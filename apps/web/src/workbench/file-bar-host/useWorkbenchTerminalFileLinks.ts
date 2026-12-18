@@ -8,9 +8,11 @@ import type { WorkbenchAuthority } from '../types/workbench-authority';
 import type { WorkbenchPanelTerminal } from '../types/workbench-focused-panel';
 import type {
 	WorkbenchPanelTerminalFileLinks,
+	WorkbenchTerminalFileMatch,
 	WorkbenchTerminalFileOpenResult,
 	WorkbenchTerminalFileTarget,
 } from '../types/workbench-terminal-surface';
+import { TerminalFileFinder } from './TerminalFileFinder';
 import { TerminalFileLinkProbe, type TerminalFileLinkPlace } from './TerminalFileLinkProbe';
 
 interface UseWorkbenchTerminalFileLinksOptions {
@@ -39,7 +41,8 @@ function failed(code: string): WorkbenchTerminalFileOpenResult {
  * overlay, as `openTerminalFileLink` does it, from the files of the machine that runs the terminal.
  * That code loads as its own chunk the first time a link is followed, and a chunk that fails to load
  * fails the link as a file that cannot open does. While the pointer rests on a link,
- * `TerminalFileLinkProbe` asks whether following it would open a file.
+ * `TerminalFileLinkProbe` asks whether following it would open a file. `TerminalFileFinder` lists the
+ * files under where a terminal stands for the conversation of the Agent it runs.
  */
 export function useWorkbenchTerminalFileLinks({
 	actionScope,
@@ -50,7 +53,9 @@ export function useWorkbenchTerminalFileLinks({
 	workspaceId,
 }: UseWorkbenchTerminalFileLinksOptions): WorkbenchPanelTerminalFileLinks | undefined {
 	const [probes] = React.useState(() => new TerminalFileLinkProbe());
+	const [finder] = React.useState(() => new TerminalFileFinder());
 	React.useEffect(() => () => probes.clear(), [probes, sessions]);
+	React.useEffect(() => () => finder.clear(), [finder, sessions]);
 	/** Where a link in the terminal names its files, which a Workspace in view holds. */
 	const placeOf = (terminal: WorkbenchPanelTerminal, shown: string): TerminalFileLinkPlace => {
 		// A terminal that runs on another machine than its Workspace's names that machine's files,
@@ -91,6 +96,16 @@ export function useWorkbenchTerminalFileLinks({
 			return probes.probe(sessions, placeOf(terminal, workspaceId), target, signal);
 		},
 	);
-	const links = React.useMemo(() => ({ open, probe }), [open, probe]);
+	const find = useMemoizedFn(
+		async (
+			terminal: WorkbenchPanelTerminal,
+			query: string,
+			signal: AbortSignal,
+		): Promise<readonly WorkbenchTerminalFileMatch[] | null> => {
+			if (sessions === null || workspaceId === null) return null;
+			return finder.find(sessions, placeOf(terminal, workspaceId), query, signal);
+		},
+	);
+	const links = React.useMemo(() => ({ find, open, probe }), [find, open, probe]);
 	return sessions === null ? undefined : links;
 }

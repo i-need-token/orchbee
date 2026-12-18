@@ -11,6 +11,22 @@ const message = createMessageDescriptorFactory(enUSAgentConversationComposerMess
  * lines of the conversation those leave.
  */
 export const agentConversationComposerMessages = defineMessages({
+	add: message(
+		'agentConversationComposer.add',
+		"Accessible name and tooltip of the button at the start of the input box's controls, which adds files, or a mention of a file, to the message.",
+	),
+	addFiles: message(
+		'agentConversationComposer.add.files',
+		"Item of the input box's add menu: picks files to send with the message, for an Agent that takes files but not images.",
+	),
+	addImages: message(
+		'agentConversationComposer.add.images',
+		"Item of the input box's add menu: picks images to send with the message, for an Agent that takes images but no other files.",
+	),
+	addImagesOrFiles: message(
+		'agentConversationComposer.add.imagesOrFiles',
+		"Item of the input box's add menu: picks images or other files to send with the message.",
+	),
 	answerFirst: message(
 		'agentConversationComposer.answerFirst',
 		'Why the message cannot be sent: the Agent waits for an answer to the question above the input box.',
@@ -131,9 +147,61 @@ export const agentConversationComposerMessages = defineMessages({
 		'agentConversationComposer.collaboration.planDescription',
 		'What Codex does in its plan collaboration mode.',
 	),
-	commandInTerminal: message(
-		'agentConversationComposer.commandInTerminal',
-		"Why a message cannot be sent from here: it starts with one of the Agent's commands, which it takes only in its terminal; command is the command, such as /compact.",
+	commandCompact: message(
+		'agentConversationComposer.command.compact',
+		"What the Agent's command to compact does, in its row of the command menu; agent is the Agent's name.",
+	),
+	commandContext: message(
+		'agentConversationComposer.command.context',
+		"What the Agent's command to show its context does, in its row of the command menu: it opens the usage details.",
+	),
+	commandEarlier: message(
+		'agentConversationComposer.command.earlier',
+		"What the Agent's command to resume an earlier conversation does, in its row of the command menu.",
+	),
+	commandFresh: message(
+		'agentConversationComposer.command.fresh',
+		"What the Agent's command to start a new conversation does, in its row of the command menu.",
+	),
+	commandGroupAgent: message(
+		'agentConversationComposer.command.group.agent',
+		"Heading in the input box's command menu: the Agent's commands that fit no other group; agent is the Agent's name.",
+	),
+	commandGroupConversation: message(
+		'agentConversationComposer.command.group.conversation',
+		"Heading in the input box's command menu: commands that start, compact or go to another conversation.",
+	),
+	commandGroupModel: message(
+		'agentConversationComposer.command.group.model',
+		"Heading in the input box's command menu: commands that change the Agent's model or modes.",
+	),
+	commandGroupRecent: message(
+		'agentConversationComposer.command.group.recent',
+		"Heading in the input box's command menu: the commands the person used last, up to five.",
+	),
+	commandGroupSkill: message(
+		'agentConversationComposer.command.group.skill',
+		"Heading in the input box's command menu: the Agent's skills, from its own folders.",
+	),
+	commandGroupView: message(
+		'agentConversationComposer.command.group.view',
+		"Heading in the input box's command menu: commands that show something, such as usage.",
+	),
+	commandGroupYours: message(
+		'agentConversationComposer.command.group.yours',
+		"Heading in the input box's command menu: commands the person wrote for the Agent themselves.",
+	),
+	commandModel: message(
+		'agentConversationComposer.command.model',
+		"What the Agent's command to change its model does, in its row of the command menu: it opens the model menu below.",
+	),
+	commandNotHere: message(
+		'agentConversationComposer.command.notHere',
+		"Why a message cannot be sent: it starts with one of the Agent's commands, which the conversation cannot send yet; command is the command, such as /review.",
+	),
+	commandUsage: message(
+		'agentConversationComposer.command.usage',
+		"What the Agent's command to show its usage does, in its row of the command menu: it opens the usage details.",
 	),
 	compactFailed: message(
 		'agentConversationComposer.compact.failed',
@@ -163,10 +231,6 @@ export const agentConversationComposerMessages = defineMessages({
 		'agentConversationComposer.control.failed',
 		'Shown when the Agent did not change a setting; value is the value the person chose.',
 	),
-	controlInTerminal: message(
-		'agentConversationComposer.control.inTerminal',
-		"The one item of a setting's menu when the Agent gives no list of values: it opens the Agent's own picker in its terminal.",
-	),
 	controlLabel: message(
 		'agentConversationComposer.control.label',
 		"Accessible name of the button that shows one of the Agent's settings and opens its choices.",
@@ -175,17 +239,25 @@ export const agentConversationComposerMessages = defineMessages({
 		'agentConversationComposer.control.locked',
 		"In a setting's menu while the Agent works and the setting cannot change.",
 	),
+	controlModelEffort: message(
+		'agentConversationComposer.control.modelEffort',
+		"The button for the model under the input box, with the effort it thinks with after it, as 'Opus 5.5 · High'. model and effort are their names.",
+	),
 	controlMore: message(
 		'agentConversationComposer.control.more',
 		'Button that holds the settings there is no room to show beside the input box.',
 	),
-	controlMoreInTerminal: message(
-		'agentConversationComposer.control.moreInTerminal',
-		"The last item of a setting's list where the Agent's terminal shows only some of its values: it opens the Agent's own picker in its terminal for the rest.",
+	controlNoValues: message(
+		'agentConversationComposer.control.noValues',
+		"In a setting's menu where the Agent gives no values to choose from and its own list cannot show; agent is the Agent's name.",
 	),
 	controlOriginal: message(
 		'agentConversationComposer.control.original',
 		"After a value's translated name, the name the Agent gives it.",
+	),
+	controlOthers: message(
+		'agentConversationComposer.control.others',
+		"The last item of the model menu where the Agent's own list holds more models than the menu shows: shows that list in the conversation, to choose from with the keys.",
 	),
 	controlStopped: message(
 		'agentConversationComposer.control.stopped',
@@ -285,6 +357,10 @@ export const agentConversationComposerMessages = defineMessages({
 		'agentConversationComposer.input.label',
 		"Accessible name of the conversation's input box; agent is the Agent's name, such as Claude Code.",
 	),
+	mentionFile: message(
+		'agentConversationComposer.add.mention',
+		"Item of the input box's add menu, or the add button's name where it does nothing else: starts a mention, which lists the files and folders in the Agent's folder to pick from, as typing @ does.",
+	),
 	modeAcceptEdits: message(
 		'agentConversationComposer.mode.acceptEdits',
 		"The Agent's mode that edits files without asking.",
@@ -363,15 +439,15 @@ export const agentConversationComposerMessages = defineMessages({
 	),
 	modelListClose: message(
 		'agentConversationComposer.modelList.close',
-		"Button beside modelList.openElsewhere that closes the Agent's list of models in its terminal.",
+		"Button beside modelList.openElsewhere that closes the Agent's list of models.",
 	),
 	modelListCloseFailed: message(
 		'agentConversationComposer.modelList.closeFailed',
-		"Shown when the Agent's list of models stayed open in its terminal; a reason may follow.",
+		"Shown when the Agent's list of models stayed open; a reason may follow.",
 	),
 	modelListOpenElsewhere: message(
 		'agentConversationComposer.modelList.openElsewhere',
-		"Above the input box while the Agent's own list of models is open in its terminal though it was not opened from this conversation; agent is the Agent's name.",
+		"Above the input box while the Agent's own list of models is open though this conversation did not open it; the Agent takes nothing else meanwhile. agent is the Agent's name.",
 	),
 	modelListOpenFailed: message(
 		'agentConversationComposer.modelList.openFailed',
@@ -396,6 +472,22 @@ export const agentConversationComposerMessages = defineMessages({
 	otherWays: message(
 		'agentConversationComposer.send.otherWays',
 		'Accessible name of the arrow beside the send button that lists the other ways to send while the Agent works.',
+	),
+	pastedCharacters: message(
+		'agentConversationComposer.pasted.characters',
+		'A long text of few lines the person pasted, shown as one block in the input box and sent as it is; count is how many characters it has.',
+	),
+	pastedLines: message(
+		'agentConversationComposer.pasted.lines',
+		'A long text the person pasted, shown as one block in the input box and sent as it is; lines is how many lines it has.',
+	),
+	pastedList: message(
+		'agentConversationComposer.pasted.list',
+		'Accessible name of the long texts the person pasted into the input box, each shown as one block.',
+	),
+	pastedRemove: message(
+		'agentConversationComposer.pasted.remove',
+		'Button on a block of pasted text in the input box that takes it out of the message.',
 	),
 	placeholderAfterTurn: message(
 		'agentConversationComposer.placeholder.afterTurn',
@@ -475,63 +567,63 @@ export const agentConversationComposerMessages = defineMessages({
 	),
 	refusedAgentGone: message(
 		'agentConversationComposer.refused.agentGone',
-		"Why Orchbee did not do what the person asked in the Agent's terminal: the Agent's program exited.",
+		"Why Orchbee did not do what the person asked of the Agent: the Agent's program exited.",
 	),
 	refusedBusy: message(
 		'agentConversationComposer.refused.busy',
-		"Why Orchbee did not do what the person asked in the Agent's terminal: it was still doing an earlier request there.",
+		'Why Orchbee did not do what the person asked of the Agent: it was still doing an earlier request.',
 	),
 	refusedDraftPresent: message(
 		'agentConversationComposer.refused.draftPresent',
-		"Why Orchbee did not do what the person asked in the Agent's terminal: the Agent's own input box holds unsent text, which Orchbee never types over.",
+		"Why Orchbee did not do what the person asked of the Agent: the Agent's own input box holds unsent text, which Orchbee never types over.",
 	),
 	refusedNoEffect: message(
 		'agentConversationComposer.refused.noEffect',
-		"Why Orchbee did not finish what the person asked in the Agent's terminal: a key it typed showed no effect.",
+		'Why Orchbee did not finish what the person asked of the Agent: what it did showed no effect.',
 	),
 	refusedNotDelivered: message(
 		'agentConversationComposer.refused.notDelivered',
-		"Why Orchbee did not do what the person asked in the Agent's terminal: its keys did not reach the terminal.",
+		'Why Orchbee did not do what the person asked of the Agent: the request did not reach the Agent.',
 	),
 	refusedPersonTyped: message(
 		'agentConversationComposer.refused.personTyped',
-		"Why Orchbee did not finish what the person asked in the Agent's terminal: someone typed there meanwhile.",
+		'Why Orchbee did not finish what the person asked of the Agent: other typing reached the Agent meanwhile.',
 	),
 	refusedStateChanged: message(
 		'agentConversationComposer.refused.stateChanged',
-		"Why Orchbee did not do what the person asked in the Agent's terminal: the screen no longer showed what the person decided on.",
+		'Why Orchbee did not do what the person asked of the Agent: the Agent no longer showed what the person decided on.',
 	),
 	refusedStopQueued: message(
 		'agentConversationComposer.refused.stopQueued',
-		'Why Orchbee did not stop the Agent: with a message in its queue, the Agent offers no key to stop its turn.',
+		'Why Orchbee did not stop the Agent: with a message in its queue, the Agent cannot stop its turn; removing the queued message lets it.',
 	),
 	refusedTerminalChanged: message(
 		'agentConversationComposer.refused.terminalChanged',
-		"Why Orchbee did not do what the person asked in the Agent's terminal: the Panel now holds another terminal, or none.",
+		'Why Orchbee did not do what the person asked of the Agent: the Panel now holds another Agent, or none.',
 	),
 	refusedTooLong: message(
 		'agentConversationComposer.refused.tooLong',
-		"Why a message was not sent through the Agent's terminal: it is longer than Orchbee types there.",
+		'Why a message was not sent: it is longer than the Agent takes at once.',
 	),
 	refusedTurnRunning: message(
 		'agentConversationComposer.refused.turnRunning',
-		"Why Orchbee did not do what the person asked in the Agent's terminal: the Agent, or a subagent it started, is still working.",
+		'Why Orchbee did not do what the person asked of the Agent: the Agent, or a subagent it started, is still working.',
 	),
 	refusedUnknownScreen: message(
 		'agentConversationComposer.refused.unknownScreen',
-		"Why Orchbee did not do what the person asked in the Agent's terminal: it cannot read what the terminal shows, which then shows in the conversation.",
+		'Why Orchbee did not do what the person asked of the Agent: it cannot read what the Agent shows, which then shows in the conversation as the Agent draws it.',
 	),
 	refusedUnreachable: message(
 		'agentConversationComposer.refused.unreachable',
-		"Why Orchbee did not do what the person asked in the Agent's terminal: the request did not reach the Session.",
+		'Why Orchbee did not do what the person asked of the Agent: the request did not reach the Session.',
 	),
 	refusedUnsendable: message(
 		'agentConversationComposer.refused.unsendable',
-		"Why a message was not sent through the Agent's terminal: it holds control characters Orchbee does not type.",
+		'Why a message was not sent: it holds control characters the Agent does not take.',
 	),
 	refusedUnsupported: message(
 		'agentConversationComposer.refused.unsupported',
-		"Why Orchbee did not do what the person asked in the Agent's terminal: the Agent takes it only from the person typing there.",
+		'Why Orchbee did not do what the person asked of the Agent: the conversation cannot ask it of the Agent yet.',
 	),
 	send: message(
 		'agentConversationComposer.send',
@@ -556,6 +648,10 @@ export const agentConversationComposerMessages = defineMessages({
 	shortcutFocusRequest: message(
 		'agentConversationComposer.shortcut.focusRequest',
 		'Name of the keyboard shortcut that moves focus to what the Agent asks of the person.',
+	),
+	shortcutSendOtherWay: message(
+		'agentConversationComposer.shortcut.sendOtherWay',
+		"Name of the shortcut that sends the message to a busy Agent the other common way: into this turn now where the Agent's default is after it, and after it otherwise.",
 	),
 	shortcutStop: message(
 		'agentConversationComposer.shortcut.stop',
@@ -602,21 +698,13 @@ export const agentConversationComposerMessages = defineMessages({
 		'agentConversationComposer.suggestion.noFiles',
 		'In the list of files to mention when none matches what was typed after @.',
 	),
-	switchToTerminal: message(
-		'agentConversationComposer.switchToTerminal',
-		"Button that brings the Agent's terminal to the front, for what only it can do.",
-	),
-	terminalFailed: message(
-		'agentConversationComposer.terminalFailed',
-		"Shown when the Agent's terminal could not be brought to the front.",
-	),
 	tryAgain: message(
 		'agentConversationComposer.tryAgain',
 		'Button that does again what did not work, such as stopping the Agent or reading a file.',
 	),
-	typeHere: message(
-		'agentConversationComposer.typeHere',
-		"Button that opens the Agent's terminal inside the conversation, to type in.",
+	typeDirectly: message(
+		'agentConversationComposer.typeDirectly',
+		"Button beside command.notHere: shows the Agent's own input box in the conversation, where the person types the command to the Agent key by key; agent is the Agent's name.",
 	),
 	unsure: message(
 		'agentConversationComposer.unsure',
@@ -642,9 +730,9 @@ export const agentConversationComposerMessages = defineMessages({
 		'agentConversationComposer.waitForTurn',
 		'Why the message cannot be sent: the Agent takes no message until its turn ends.',
 	),
-	waitingInTerminal: message(
-		'agentConversationComposer.waitingInTerminal',
-		'Why the message cannot be sent: the Agent waits on something only its terminal shows.',
+	waitingUnshown: message(
+		'agentConversationComposer.waitingUnshown',
+		"Why the message cannot be sent: the Agent waits for the person on something the conversation cannot show; agent is the Agent's name.",
 	),
 	withReason: message(
 		'agentConversationComposer.withReason',

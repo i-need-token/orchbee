@@ -43,10 +43,6 @@ import { staysOutsideFold, withoutReplacedPlanUpdates } from './conversation-req
 
 /** The command that has an Agent compact what came before in its conversation, as a person types it. */
 export const COMPACT_COMMAND = '/compact';
-/** The command that has an Agent start another conversation. */
-export const NEW_CONVERSATION_COMMAND = '/clear';
-/** The command that opens an Agent's list of its earlier conversations. */
-export const EARLIER_CONVERSATIONS_COMMAND = '/resume';
 
 /**
  * Every limit the view shows content up to, in one place: what a row shows before "show all", and

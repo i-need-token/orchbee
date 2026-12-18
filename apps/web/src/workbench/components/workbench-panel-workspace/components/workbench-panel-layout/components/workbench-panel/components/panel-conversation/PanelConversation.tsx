@@ -30,7 +30,8 @@ import { formatWorkbenchAgentProvider } from '../../../../../../../../utils/work
 import type { TerminalPresentation } from '../../../../../../model/panel-workspace-state';
 import type { WorkbenchPanelWorkspaceView } from '../../../../../../types/panel-workspace-view';
 import type { TerminalTabPresentationLayer } from '../../../../../../types/terminal-tab-presentation-layer';
-import { TerminalLine } from './components/terminal-line/TerminalLine';
+import { ReadOnlyLine } from './components/read-only-line/ReadOnlyLine';
+import { useConversationFiles } from './hooks/useConversationFiles';
 import { useConversationMessagePorts } from './hooks/useConversationMessagePorts';
 import styles from './PanelConversation.module.css';
 
@@ -49,11 +50,10 @@ interface PanelConversationProps {
 	readonly presentation: TerminalPresentation;
 	readonly view: WorkbenchPanelWorkspaceView;
 	/**
-	 * The main terminal shown inside the conversation, which `inputRequest` asks to take the keys; absent
-	 * where no terminal shows there.
+	 * What the main terminal's Agent draws itself, shown inside the conversation, which `inputRequest`
+	 * asks to take the keys; absent where it cannot show there.
 	 */
 	readonly renderIsland: ((inputRequest: number) => React.ReactNode) | undefined;
-	readonly onSwitchToTerminal: () => void;
 }
 
 /** What the conversation shows the Agent doing, by the state the Session observes in its terminal. */
@@ -67,12 +67,21 @@ const ACTIVITIES: Readonly<Record<WorkbenchAgentState, LiveConversationActivity>
 	working: 'working',
 };
 
-/** The terminal's titles in the conversation, by why it shows there. */
-const ISLAND_TITLES = {
-	picking: workbenchMessages.panelConversationIslandPickingTitle,
-	typing: workbenchMessages.panelConversationIslandTitle,
-	waiting: workbenchMessages.panelConversationIslandWaitingTitle,
-} as const satisfies Readonly<Record<ConversationIsland['kind'], MessageDescriptor>>;
+/**
+ * What the person opened of what the Agent draws itself in the conversation: its input box, to type
+ * to it directly; its list of models, to choose one the menu does not show; or its screen, which
+ * Orchbee could not read when it acted for them.
+ */
+type InPlace = 'input' | 'models' | 'screen';
+
+/** Where what shows in the conversation's place for what the Agent draws comes from, by why it shows. */
+const AREA_TITLES = {
+	input: workbenchMessages.panelConversationAreaInput,
+	models: workbenchMessages.panelConversationAreaModels,
+	picking: workbenchMessages.panelConversationAreaPicking,
+	screen: workbenchMessages.panelConversationAreaScreen,
+	waiting: workbenchMessages.panelConversationAreaWaiting,
+} as const satisfies Readonly<Record<InPlace | 'picking' | 'waiting', MessageDescriptor>>;
 
 /** Which of the conversations that show is which: another one is another view. */
 interface ShownConversation {
@@ -134,10 +143,11 @@ function statusText(
 /**
  * The conversation of the Agent in a Panel's main terminal, in the terminal's place: read from the
  * Agent's own record while it shows. Where the Session acts on the Agent's screen, the input box below
- * sends through its terminal; otherwise the conversation is only read, and the line below it
- * switches to the terminal, where the person types to the Agent. Until there is a conversation to
- * show it says why, in the Agent's name. It takes the keys as the terminal would, and counts as ready
- * for a Tab to show at once, so a Tab switch never waits on the Agent's machine.
+ * sends through its terminal; otherwise the conversation is only read, and the line below it says so,
+ * with the way to type to the Agent directly where the conversation shows what the Agent draws. Until
+ * there is a conversation to show it says why, in the Agent's name. It takes the keys as the terminal
+ * would, and counts as ready for a Tab to show at once, so a Tab switch never waits on the Agent's
+ * machine.
  */
 export function PanelConversation({
 	agent,
@@ -146,7 +156,6 @@ export function PanelConversation({
 	focusRequest,
 	layer,
 	layoutSettled,
-	onSwitchToTerminal,
 	panelId,
 	presentation,
 	renderIsland,
@@ -216,27 +225,29 @@ export function PanelConversation({
 		feed?.askedIn ?? noReading,
 		feed?.askedIn ?? noReading,
 	);
-	// The Agent's terminal shows in the conversation for a screen it waits on, which the
+	// What the Agent draws itself shows in the conversation for a screen it waits on, which the
 	// conversation cannot show as a card, for the Agent's list of conversations the person opened to
-	// pick one from, and for the person to type in; the first two leave by themselves.
+	// pick one from, and for what the person opened there; the first two leave by themselves.
 	// What it waits on is what its screen reads as asking, else what its state says.
 	// A screen Orchbee could not read when it acted for the person shows as the first does, until they
 	// put it away or the Agent no longer waits.
 	const blocked = agent.state === 'blocked';
 	const waiting = askedIn === 'terminal' || (blocked && askedIn === null);
-	const [typing, setTyping] = React.useState(false);
-	const [unread, setUnread] = React.useState(false);
+	const [inPlace, setInPlace] = React.useState<InPlace | null>(null);
 	const [waited, setWaited] = React.useState(waiting);
 	if (waited !== waiting) {
 		setWaited(waiting);
-		if (!waiting) setUnread(false);
+		if (!waiting && inPlace === 'screen') setInPlace(null);
 	}
 	const picking = askedIn === 'list';
 	const hasIsland = renderIsland !== undefined;
-	const showsIsland = hasIsland && (waiting || picking || typing || unread);
+	const showsIsland = hasIsland && (waiting || picking || inPlace !== null);
+	let shownArea: InPlace | 'picking' | 'waiting' = inPlace ?? 'input';
+	if (picking) shownArea = 'picking';
+	else if (waiting) shownArea = 'waiting';
 	let islandKind: ConversationIsland['kind'] = 'typing';
-	if (picking) islandKind = 'picking';
-	else if (waiting || (unread && !typing)) islandKind = 'waiting';
+	if (shownArea === 'picking' || shownArea === 'models') islandKind = 'picking';
+	else if (shownArea === 'waiting' || shownArea === 'screen') islandKind = 'waiting';
 	// The status and the conversation take each other's place, as one conversation does the other's,
 	// and the terminal leaves the dock; the keys one held go to what stays. They go to the input box
 	// where the person went to another conversation, or left the Agent's list of them, but on a touch
@@ -262,7 +273,12 @@ export function PanelConversation({
 		shown.kind,
 		takeKeys,
 	]);
-	const islandTitle = intl.formatMessage(ISLAND_TITLES[islandKind]);
+	const agentName = formatWorkbenchAgentProvider(intl, agent.provider);
+	const islandTitle = intl.formatMessage(AREA_TITLES[shownArea], { agent: agentName });
+	const islandHint =
+		islandKind === 'waiting'
+			? intl.formatMessage(workbenchMessages.panelConversationAreaKeys)
+			: null;
 	const collapseLabel = intl.formatMessage(workbenchMessages.panelConversationIslandCollapse);
 	const island = React.useMemo<ConversationIsland | null>(
 		() =>
@@ -270,18 +286,22 @@ export function PanelConversation({
 				? null
 				: {
 						collapseLabel,
+						hint: islandHint,
 						kind: islandKind,
-						onCollapse:
-							waiting || picking
-								? null
-								: () => {
-										setTyping(false);
-										setUnread(false);
-									},
+						onCollapse: waiting || picking ? null : () => setInPlace(null),
 						screen: renderIsland,
 						title: islandTitle,
 					},
-		[collapseLabel, islandKind, islandTitle, picking, renderIsland, showsIsland, waiting],
+		[
+			collapseLabel,
+			islandHint,
+			islandKind,
+			islandTitle,
+			picking,
+			renderIsland,
+			showsIsland,
+			waiting,
+		],
 	);
 	// What the Agent waited on in its terminal and no longer does was dealt with there, which the
 	// conversation then says where it stands; one that a card took over from the terminal was not.
@@ -291,15 +311,16 @@ export function PanelConversation({
 		if (wasWaiting.current && !waiting && asksNothing && hasIsland) hold?.noteHandledInTerminal();
 		wasWaiting.current = waiting;
 	}, [asksNothing, hasIsland, hold, waiting]);
-	const switchToTerminal = useMemoizedFn(onSwitchToTerminal);
-	const typeHere = useMemoizedFn(() => setTyping(true));
-	const showScreen = useMemoizedFn(() => setUnread(true));
+	const typeInPlace = useMemoizedFn(() => setInPlace('input'));
+	const showModels = useMemoizedFn(() => setInPlace('models'));
+	const showScreen = useMemoizedFn(() => setInPlace('screen'));
+	const findFiles = useConversationFiles(view, panelId, presentationId);
 	const line = (
-		<TerminalLine
+		<ReadOnlyLine
+			agent={agentName}
 			dealtWithAbove={waiting && hasIsland}
 			waiting={waiting && agentStatus !== undefined ? agentStatus : null}
-			onSwitch={switchToTerminal}
-			onTypeHere={hasIsland && !showsIsland ? typeHere : null}
+			onTypeDirectly={hasIsland && !showsIsland ? typeInPlace : null}
 		/>
 	);
 	if (shown.kind === 'shown') {
@@ -317,16 +338,17 @@ export function PanelConversation({
 					conversation={shown.conversation}
 					draft={shown.draft}
 					feed={shown.feed}
+					findFiles={findFiles}
 					focusRequest={keysAsked?.conversation === conversation ? keysAsked.request : null}
 					hoverless={conversations.touch}
 					input={line}
 					island={island}
 					ports={ports}
 					previous={shown.previous}
-					showTerminal={hasIsland ? showScreen : null}
+					showModels={hasIsland ? showModels : null}
+					showScreen={hasIsland ? showScreen : null}
 					subagents={shown.subagents}
-					switchToTerminal={switchToTerminal}
-					typeInTerminal={hasIsland ? typeHere : null}
+					typeInPlace={hasIsland ? typeInPlace : null}
 				/>
 			</div>
 		);
@@ -342,7 +364,7 @@ export function PanelConversation({
 		>
 			<div className={styles['status']} ref={status} tabIndex={-1}>
 				<p className={styles['statusText']} role='status'>
-					{statusText(intl, shown, formatWorkbenchAgentProvider(intl, agent.provider))}
+					{statusText(intl, shown, agentName)}
 				</p>
 				{retry === null ? null : (
 					<Button size='sm' variant='outline' onClick={() => retry.retry()}>

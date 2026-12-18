@@ -8,7 +8,7 @@ export interface ConversationWay {
 	readonly take: (refused?: () => void) => void;
 }
 
-/** The ways to another conversation, each null where the Agent takes it only in its terminal, if at all. */
+/** The ways to another conversation, each null where the conversation cannot take it for the Agent. */
 export interface ConversationSwitches {
 	/** To a new one. */
 	readonly fresh: ConversationWay | null;

@@ -6,6 +6,7 @@ import {
 } from '@orchbee/i18n';
 import { useMemo, type ReactNode } from 'react';
 
+import type { ConversationSuggestion } from '../../../agent-conversation-model';
 import {
 	AgentConversationView,
 	type ConversationActionResult,
@@ -18,6 +19,8 @@ import type {
 	LiveAnswerResult,
 	LiveConversationDraft,
 	LiveConversationFeed,
+	LiveFileFinder,
+	LiveFileMatch,
 	LiveInterfaceRefusal,
 	LiveTerminalActions,
 } from '../../agent-conversation-live-contract';
@@ -49,18 +52,51 @@ const REFUSALS: Readonly<Record<LiveInterfaceRefusal, MessageDescriptor>> = {
 	unsupported: messages.refusedUnsupported,
 };
 
-/** What the conversation does with the Agent's terminal for the person. */
-interface TerminalWays {
-	readonly showTerminal: (() => void) | null;
-	readonly switchToTerminal: () => void;
-	readonly typeInTerminal: (() => void) | null;
+/** What the conversation shows in its own place of what the Agent draws itself, for the person. */
+interface InPlaceWays {
+	readonly findFiles: LiveFileFinder | null;
+	readonly showModels: (() => void) | null;
+	readonly showScreen: (() => void) | null;
+	readonly typeInPlace: (() => void) | null;
+}
+
+/** A file or folder the person can name after `@`, as the Agent reads it. */
+function fileSuggestion({ kind, path }: LiveFileMatch): ConversationSuggestion {
+	return {
+		description: null,
+		group: null,
+		hint: null,
+		id: `${kind}:${path}`,
+		insert: `@${path}`,
+		kind,
+		name: path,
+	};
+}
+
+/** The files after `@`, which arrive at once, in one batch; nothing else is suggested from here. */
+function fileSuggestions(findFiles: LiveFileFinder): ConversationActions['suggest'] {
+	return (trigger, query, receive) => {
+		const stop = new AbortController();
+		const answer = (found: readonly LiveFileMatch[] | null): void => {
+			if (!stop.signal.aborted) {
+				receive({ more: false, suggestions: (found ?? []).map(fileSuggestion) });
+			}
+		};
+		if (trigger === '@') {
+			findFiles(query, stop.signal).then(answer, () => answer(null));
+		} else {
+			answer(null);
+		}
+		return () => stop.abort();
+	};
 }
 
 /**
  * The view's actions for a conversation whose Agent takes them through its terminal, each refusal in
- * plain words. A screen Orchbee cannot read shows the terminal inside the conversation, where the
- * person deals with it; an answer whose effect never showed stays unconfirmed, never tried again. The
- * input box's draft stays with the conversation while it does not show, until it is sent.
+ * plain words. A screen Orchbee cannot read shows in the conversation's own place for what the Agent
+ * draws, where the person deals with it; an answer whose effect never showed stays unconfirmed, never
+ * tried again. The input box's draft stays with the conversation while it does not show, until it is
+ * sent.
  */
 function terminalActions(
 	intl: IntlShape,
@@ -68,10 +104,10 @@ function terminalActions(
 	terminal: LiveTerminalActions,
 	draft: LiveConversationDraft,
 	previous: string | null,
-	{ showTerminal, switchToTerminal, typeInTerminal }: TerminalWays,
+	{ findFiles, showModels, showScreen, typeInPlace }: InPlaceWays,
 ): Partial<ConversationActions> {
 	const refusal = (reason: LiveInterfaceRefusal): string => {
-		if (reason === 'unknown-screen') showTerminal?.();
+		if (reason === 'unknown-screen') showScreen?.();
 		return intl.formatMessage(REFUSALS[reason]);
 	};
 	const acted = (result: LiveActResult): ConversationActionResult =>
@@ -95,12 +131,19 @@ function terminalActions(
 		dismiss: async (requestId) => answered(await terminal.dismiss(requestId)),
 		newConversation: async () => acted(await terminal.newConversation()),
 		openControl: async (controlId) => acted(await terminal.openControl(controlId)),
-		openConversations: async () => {
-			const result = acted(await terminal.openConversations());
-			// The list shows only in the terminal, which then takes the conversation's place.
-			if (result.kind === 'done' && showTerminal === null) switchToTerminal();
-			return result;
-		},
+		...(showModels === null
+			? {}
+			: {
+					openControlInPlace: () => {
+						// What the Agent's list has open for a menu here goes on where it draws it.
+						terminal.leaveControl();
+						showModels();
+					},
+				}),
+		// The Agent's list of its conversations shows only where the conversation shows what it draws.
+		...(showScreen === null
+			? {}
+			: { openConversations: async () => acted(await terminal.openConversations()) }),
 		...(previous === null
 			? {}
 			: { previousConversation: async () => acted(await terminal.resume(previous)) }),
@@ -141,13 +184,8 @@ function terminalActions(
 				reason: queued ? intl.formatMessage(messages.refusedStopQueued) : refusal(result.reason),
 			};
 		},
-		switchToTerminal: () => {
-			// What the Agent's list has open for a menu here goes on in the terminal.
-			terminal.leaveControlToTerminal();
-			switchToTerminal();
-			return Promise.resolve(DONE);
-		},
-		...(typeInTerminal === null ? {} : { typeInTerminal }),
+		...(findFiles === null ? {} : { suggest: fileSuggestions(findFiles) }),
+		...(typeInPlace === null ? {} : { typeInPlace }),
 		writeDraft: (text) => {
 			draft.write(text);
 			return Promise.resolve(DONE);
@@ -167,16 +205,17 @@ export function AgentConversationLive({
 	conversation,
 	draft,
 	feed,
+	findFiles,
 	focusRequest,
 	hoverless,
 	input,
 	island,
 	ports,
 	previous,
-	showTerminal,
+	showModels,
+	showScreen,
 	subagents,
-	switchToTerminal,
-	typeInTerminal,
+	typeInPlace,
 }: AgentConversationLiveProps): ReactNode {
 	const intl = useOrchbeeIntl();
 	const { close, open, opened, returned } = useOpenedSubagent(feed, subagents);
@@ -189,15 +228,16 @@ export function AgentConversationLive({
 				? feed
 				: {
 						actions: terminalActions(intl, feed, terminal, draft, previous, {
-							showTerminal,
-							switchToTerminal,
-							typeInTerminal,
+							findFiles,
+							showModels,
+							showScreen,
+							typeInPlace,
 						}),
 						current: feed.current,
 						now: feed.now,
 						subscribe: feed.subscribe,
 					},
-		[draft, feed, intl, previous, showTerminal, switchToTerminal, terminal, typeInTerminal],
+		[draft, feed, findFiles, intl, previous, showModels, showScreen, terminal, typeInPlace],
 	);
 	if (opened !== null) {
 		return (

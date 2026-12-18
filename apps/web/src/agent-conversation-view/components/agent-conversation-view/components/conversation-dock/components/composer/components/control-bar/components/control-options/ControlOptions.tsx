@@ -35,8 +35,13 @@ interface ControlOptionsProps {
 	readonly refusal: { readonly reason: string | null } | null;
 	/** Chooses a value; null where the Agent takes no choice from here. */
 	readonly onChoose: ((control: ConversationControl, optionId: string) => void) | null;
-	/** Brings the Agent's terminal to the front, to choose there; null where it cannot. */
-	readonly onTerminal: (() => void) | null;
+	/**
+	 * Leaves the Agent's own list open where the conversation shows what the Agent draws, to pick with
+	 * the keys a value the menu does not show; null where it cannot show there.
+	 */
+	readonly onInPlace: (() => void) | null;
+	/** Asks the Agent to open its own list again, after it did not. */
+	readonly onRetry: () => void;
 }
 
 const messages = agentConversationComposerMessages;
@@ -133,38 +138,22 @@ function OptionRows({
 	);
 }
 
-/** The way to the Agent's own picker in its terminal. */
-function InTerminal({
-	label,
-	onTerminal,
-}: {
-	readonly label: string;
-	readonly onTerminal: (() => void) | null;
-}): ReactNode {
-	return (
-		<DropdownMenuItem disabled={onTerminal === null} onClick={onTerminal ?? undefined}>
-			<ProductIcon name='terminal' size='menu-leading' />
-			{label}
-		</DropdownMenuItem>
-	);
-}
-
 /**
- * The Agent's own list while it is open: its models, where a choice is saved, the way to those only
- * its terminal shows, and the efforts the current model can think with.
+ * The Agent's own list while it is open: its models, where a choice is saved, the way to those the
+ * list holds beyond them, and the efforts the current model can think with.
  */
 function ListedValues({
 	list,
 	onChoose,
+	onInPlace,
 	onKeep,
-	onTerminal,
 	shown,
 	source,
 }: {
 	readonly list: ConversationControlList;
 	readonly onChoose: ((optionId: string) => void) | null;
+	readonly onInPlace: (() => void) | null;
 	readonly onKeep: () => void;
-	readonly onTerminal: (() => void) | null;
 	readonly shown: ShownControl;
 	readonly source: AgentConversationSource;
 }): ReactNode {
@@ -191,11 +180,10 @@ function ListedValues({
 					onChoose={onChoose}
 					onKeep={onKeep}
 				/>
-				{more ? (
-					<InTerminal
-						label={intl.formatMessage(messages.controlMoreInTerminal)}
-						onTerminal={onTerminal}
-					/>
+				{more && onInPlace !== null ? (
+					<DropdownMenuItem onClick={onInPlace}>
+						{intl.formatMessage(messages.controlOthers)}
+					</DropdownMenuItem>
 				) : null}
 			</DropdownMenuGroup>
 			{efforts === null ? null : (
@@ -220,14 +208,15 @@ function ListedValues({
 }
 
 /**
- * What a control's menu lists: the values the Agent offers; the Agent's own list of them, which opens
- * with the menu; or, where the Agent gives no list or did not open it, the way to its own picker in its
- * terminal.
+ * What a control's menu lists: the values the Agent offers; or the Agent's own list of them, which
+ * opens with the menu, says it is being read until it shows, and where it did not open says why, with
+ * the way to ask again.
  */
 export function ControlOptions({
 	list,
 	onChoose,
-	onTerminal,
+	onInPlace,
+	onRetry,
 	refusal,
 	shown,
 	source,
@@ -243,8 +232,8 @@ export function ControlOptions({
 				shown={shown}
 				source={source}
 				onChoose={choose}
+				onInPlace={onInPlace}
 				onKeep={() => list?.close(control)}
-				onTerminal={onTerminal}
 			/>
 		);
 	}
@@ -272,7 +261,9 @@ export function ControlOptions({
 		);
 	}
 	// The Agent opens its list as the menu opens, so until it shows the menu says it is on its way.
-	let opening: string | null = held;
+	let opening =
+		held ?? intl.formatMessage(messages.controlNoValues, { agent: agentName(intl, source) });
+	const retries = held === null && control.list !== null && list !== null && refusal !== null;
 	if (held === null && control.list !== null && list !== null) {
 		const failed = intl.formatMessage(messages.modelListOpenFailed);
 		if (refusal === null) opening = intl.formatMessage(messages.modelListOpening);
@@ -283,16 +274,14 @@ export function ControlOptions({
 	return (
 		<DropdownMenuGroup>
 			<DropdownMenuLabel>{group}</DropdownMenuLabel>
-			{opening === null ? null : (
-				<p className={styles['line']} role='status'>
-					{opening}
-				</p>
-			)}
-			{opening === null || refusal !== null ? (
-				<InTerminal
-					label={intl.formatMessage(messages.controlInTerminal)}
-					onTerminal={onTerminal}
-				/>
+			<p className={styles['line']} role='status'>
+				{opening}
+			</p>
+			{retries ? (
+				<DropdownMenuItem closeOnClick={false} onClick={onRetry}>
+					<ProductIcon name='refresh' size='menu-leading' />
+					{intl.formatMessage(messages.tryAgain)}
+				</DropdownMenuItem>
 			) : null}
 		</DropdownMenuGroup>
 	);

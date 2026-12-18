@@ -3,7 +3,6 @@ import { Button, ProductIcon } from '@orchbee/ui/components';
 import { memo, useId, type ReactNode } from 'react';
 
 import type { QueuedMessage } from '../../../../../../../../../agent-conversation-model';
-import type { ConversationActionResult } from '../../../../../../../../agent-conversation-view-ports';
 import type { ConversationClock } from '../../../../../../../../ConversationClock';
 import { SendingNote } from '../../../../../sending-note/SendingNote';
 import { firstLine } from '../../../../../../utils/conversation-format';
@@ -18,7 +17,6 @@ interface QueueActions {
 	readonly remove: ((message: QueuedMessage) => void) | null;
 	readonly sendNow: ((message: QueuedMessage) => void) | null;
 	readonly putBack: (message: QueuedMessage) => void;
-	readonly switchToTerminal: (() => Promise<ConversationActionResult>) | null;
 }
 
 interface QueueListProps {
@@ -85,7 +83,6 @@ export const QueueList = memo(function QueueList({
 										clock={clock}
 										putBack={() => actions.putBack(message)}
 										sentAt={message.sending.sentAt}
-										switchToTerminal={actions.switchToTerminal}
 									/>
 								);
 							} else if (doing !== undefined) {

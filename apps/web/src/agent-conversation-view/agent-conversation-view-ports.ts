@@ -141,6 +141,11 @@ export interface ConversationActions {
 	readonly openControl: (controlId: string) => Promise<ConversationActionResult>;
 	/** Closes that list as it is, wherever it was opened. */
 	readonly closeControl: (controlId: string) => Promise<ConversationActionResult>;
+	/**
+	 * Leaves that list open where the conversation shows what the Agent draws itself, for the person to
+	 * pick with the keys a value the control's menu does not show.
+	 */
+	readonly openControlInPlace: (controlId: string) => void;
 	/** Takes a queued message back to edit it, which then waits in the input box. */
 	readonly editQueued: (messageId: string) => Promise<ConversationActionResult>;
 	readonly removeQueued: (messageId: string) => Promise<ConversationActionResult>;
@@ -154,10 +159,11 @@ export interface ConversationActions {
 	readonly writeDraft: (text: string) => Promise<ConversationActionResult>;
 	readonly openFile: (path: string, line: number | null) => Promise<ConversationActionResult>;
 	readonly fileExists: (path: string) => Promise<boolean>;
-	/** Brings the Agent's terminal to the front, for what only it can do. */
-	readonly switchToTerminal: () => Promise<ConversationActionResult>;
-	/** Shows the Agent's terminal inside the conversation, for the person to type what only it takes. */
-	readonly typeInTerminal: () => void;
+	/**
+	 * Shows the Agent's own input box where the conversation shows what the Agent draws itself, for the
+	 * person to type there what the conversation cannot send yet, as one of the Agent's commands.
+	 */
+	readonly typeInPlace: () => void;
 	/**
 	 * Takes a file the person pasted or dropped for their next message, telling how much of it is read
 	 * as a share from 0 to 1; what it became once read, or why the Agent did not take it.

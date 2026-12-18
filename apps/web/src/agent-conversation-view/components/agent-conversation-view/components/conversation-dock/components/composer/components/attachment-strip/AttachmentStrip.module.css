@@ -1,12 +1,62 @@
-/* The files in a wrapping row at the top of the input box, each a small tag: a thumbnail or icon, its
-   name cut short, what became of it, and the way to take it out. */
+/* The files and pasted texts in a wrapping row at the top of the input box, each a small tag: a
+   thumbnail or icon, its name cut short, what became of it, and the way to take it out. A pasted
+   text opened in full shows under the row in monospace on a quiet surface, scrolling past ten lines. */
 .root {
+	display: flex;
+	flex-direction: column;
+	gap: var(--ob-ref-space-1-5);
+	padding: var(--ob-ref-space-2) var(--ob-ref-space-3) 0;
+}
+
+.list {
 	display: flex;
 	flex-wrap: wrap;
 	gap: var(--ob-ref-space-1-5);
 	margin: 0;
-	padding: var(--ob-ref-space-2) var(--ob-ref-space-3) 0;
+	padding: 0;
 	list-style: none;
+}
+
+.pasted {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--ob-ref-space-1-5);
+	min-inline-size: 0;
+	padding: 0;
+	border: none;
+	border-radius: var(--ob-ref-radius-sm);
+	background: none;
+	color: inherit;
+	font: var(--ob-sys-typography-label-sm);
+}
+
+.pasted:hover {
+	color: var(--ob-sys-color-text-primary);
+}
+
+.pasted:focus-visible {
+	outline: var(--ob-sys-focus-ring-width) solid var(--ob-sys-color-border-focus);
+}
+
+.pasted[aria-expanded='true'] {
+	color: var(--ob-sys-color-text-primary);
+}
+
+.full {
+	box-sizing: border-box;
+	max-block-size: calc(10lh + 2 * var(--ob-ref-space-2));
+	margin: 0;
+	padding: var(--ob-ref-space-2) var(--ob-ref-space-3);
+	overflow: auto;
+	border-radius: var(--ob-ref-radius-ui-md);
+	background: var(--ob-sys-color-surface-subtle);
+	color: var(--ob-sys-color-text-primary);
+	font: var(--ob-sys-typography-code-sm);
+	white-space: pre;
+}
+
+.full:focus-visible {
+	outline: var(--ob-sys-focus-ring-width) solid var(--ob-sys-color-border-focus);
 }
 
 .item {

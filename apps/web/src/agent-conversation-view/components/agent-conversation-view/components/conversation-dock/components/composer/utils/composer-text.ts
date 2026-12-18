@@ -56,18 +56,37 @@ export function mentionAt(
 	mentions: Iterable<string>,
 	direction: 'backward' | 'forward',
 ): TextRange | null {
+	for (const { end, start } of mentionRanges(text, mentions)) {
+		const touches =
+			direction === 'backward' ? caret > start && caret <= end : caret >= start && caret < end;
+		if (touches) return { end, start };
+	}
+	return null;
+}
+
+/** Whether `text` holds a whole mention from `start` to `end`: at its start or after a space, and at its end or before one. */
+function wholeAt(text: string, start: number, end: number): boolean {
+	return (
+		(start === 0 || /\s/u.test(text.charAt(start - 1))) &&
+		(end === text.length || /\s/u.test(text.charAt(end)))
+	);
+}
+
+/** Where each whole mention among `mentions` stands in the text, in the text's order. */
+export function mentionRanges(text: string, mentions: Iterable<string>): TextRange[] {
+	const ranges: TextRange[] = [];
 	for (const mention of mentions) {
 		let start = text.indexOf(mention);
 		while (start !== -1) {
 			const end = start + mention.length;
-			const whole =
-				(start === 0 || /\s/u.test(text.charAt(start - 1))) &&
-				(end === text.length || /\s/u.test(text.charAt(end)));
-			const touches =
-				direction === 'backward' ? caret > start && caret <= end : caret >= start && caret < end;
-			if (whole && touches) return { end, start };
+			if (wholeAt(text, start, end)) ranges.push({ end, start });
 			start = text.indexOf(mention, start + 1);
 		}
 	}
-	return null;
+	return ranges.sort((one, other) => one.start - other.start);
+}
+
+/** How many lines a text runs to, a line break it ends with starting none. */
+export function lineCount(text: string): number {
+	return text.replace(/\r\n?/gu, '\n').replace(/\n$/u, '').split('\n').length;
 }

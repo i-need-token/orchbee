@@ -40,7 +40,6 @@ export const enUSAgentConversationNavigationMessages = {
 		'Changing conversation has to wait until this turn ends',
 	'agentConversationNavigation.switch.alreadyNew': 'This conversation is already new',
 	'agentConversationNavigation.switch.underWay': 'Changing conversation…',
-	'agentConversationNavigation.switchToTerminal': 'Switch to terminal',
 	'agentConversationNavigation.title.new': 'New conversation',
 } as const;
 

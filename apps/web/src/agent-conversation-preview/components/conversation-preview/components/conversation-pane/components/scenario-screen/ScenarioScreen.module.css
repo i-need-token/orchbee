@@ -1,0 +1,12 @@
+/* The rows in the monospace of a screen, filling the place, scrolling where they are wider or taller
+   than it. */
+.root {
+	flex: 1 1 auto;
+	min-block-size: 0;
+	margin: 0;
+	padding: var(--ob-ref-space-2) var(--ob-ref-space-3);
+	overflow: auto;
+	color: var(--ob-sys-color-text-primary);
+	font: var(--ob-sys-typography-code-md);
+	white-space: pre;
+}

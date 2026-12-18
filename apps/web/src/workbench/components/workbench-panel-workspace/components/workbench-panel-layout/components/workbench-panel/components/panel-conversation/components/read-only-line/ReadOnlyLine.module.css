@@ -1,5 +1,6 @@
-/* The input box's place, in the conversation's column: one line that names where the person types,
-   with the Agent's waiting glyph and primary text while it waits for them. */
+/* The input box's place, in the conversation's column and in the box's shape: one line that says the
+   person cannot send from here, with the Agent's waiting glyph and primary text while it waits for
+   them. */
 .root {
 	flex: none;
 	padding: var(--ob-ref-space-2) var(--ob-ref-space-4) var(--ob-ref-space-3);

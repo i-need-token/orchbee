@@ -94,7 +94,7 @@ export const enUSAgentConversationMessages = {
 	'agentConversation.error.sendAgain': 'You can send it again',
 	'agentConversation.error.server': 'The model service had an error',
 	'agentConversation.error.signIn': 'Sign-in needed',
-	'agentConversation.error.signInNext': 'Sign in again in the terminal, then continue',
+	'agentConversation.error.signInNext': 'Sign in again, then continue',
 	'agentConversation.error.title': 'Something went wrong',
 	'agentConversation.error.tooLong': 'The conversation is too long',
 	'agentConversation.error.usageLimit': 'Usage limit reached',

@@ -37,6 +37,7 @@ import { ConversationOutbox } from '../../ConversationOutbox';
 import { ConversationSearch } from '../../ConversationSearch';
 import { ConversationTimeline } from '../../ConversationTimeline';
 import { ConversationViewport } from '../../ConversationViewport';
+import { RecentCommands } from '../../RecentCommands';
 import { ShownFeed } from '../../ShownFeed';
 import { withoutWithdrawn } from '../../withoutWithdrawn';
 import styles from './AgentConversationView.module.css';
@@ -143,6 +144,7 @@ interface ViewState {
 	readonly feed: ShownFeed;
 	readonly links: ConversationLinks;
 	readonly outbox: ConversationOutbox;
+	readonly recentCommands: RecentCommands;
 	readonly search: ConversationSearch;
 	readonly timeline: ConversationTimeline;
 	readonly viewport: ConversationViewport;
@@ -186,12 +188,13 @@ export function AgentConversationView({
 			feed: new ShownFeed(feed),
 			links: new ConversationLinks((link, read) => ports.followConversation(link, read)),
 			outbox: new ConversationOutbox(),
+			recentCommands: new RecentCommands(),
 			search: new ConversationSearch(),
 			timeline: new ConversationTimeline(disclosure),
 			viewport: new ConversationViewport(),
 		};
 	});
-	const { clock, contents, disclosure, links, outbox, timeline, viewport } = state;
+	const { clock, contents, disclosure, links, outbox, recentCommands, timeline, viewport } = state;
 	const { onScreen, snapshot } = useSyncExternalStore(state.feed.subscribe, state.feed.state);
 	const changes = useSyncExternalStore(disclosure.subscribe, disclosure.changes);
 	const withdrawn = useSyncExternalStore(outbox.subscribe, outbox.withdrawn);
@@ -373,8 +376,9 @@ export function AgentConversationView({
 			now: feed.now,
 			outbox,
 			ports,
+			recentCommands,
 		}),
-		[clock, feed.now, followEndAfterSending, latestConversation, outbox, ports],
+		[clock, feed.now, followEndAfterSending, latestConversation, outbox, ports, recentCommands],
 	);
 	const noteFailure = useMemoizedFn((said: string, reason: string | null) =>
 		dock.current?.noteFailure(said, reason),
@@ -399,16 +403,6 @@ export function AgentConversationView({
 		else if (dock.current?.run(action) !== true) return;
 		event.preventDefault();
 	});
-	const terminal = feed.actions.switchToTerminal;
-	const switchToTerminal = useMemo(
-		() =>
-			terminal === undefined
-				? null
-				: () => {
-						terminal().catch(() => undefined);
-					},
-		[terminal],
-	);
 	const nextMessage = useMemoizedFn(() => jumps.toMessage('next'));
 	const previousMessage = useMemoizedFn(() => jumps.toMessage('previous'));
 	const list = (
@@ -479,7 +473,6 @@ export function AgentConversationView({
 				findOpen={find.open}
 				platform={ports.shortcutPlatform}
 				switches={switches}
-				switchToTerminal={switchToTerminal}
 				touch={touch}
 				trail={trail}
 				waiting={shown.pending.length > 0 || island?.kind === 'waiting'}

@@ -321,8 +321,8 @@ export interface LiveTerminalActions {
 	/** Has the Agent go back to an earlier conversation, done once the window shows that one. */
 	resume(conversationId: string): Promise<LiveActResult>;
 	/**
-	 * Opens the Agent's own list of its earlier conversations in its terminal, where `askedIn` then
-	 * says the person picks one, until they have or left the list.
+	 * Opens the Agent's own list of its earlier conversations, where `askedIn` then says the person
+	 * picks one, until they have or left the list.
 	 */
 	openConversations(): Promise<LiveActResult>;
 	sendQueuedNow(messageId: string): Promise<LiveActResult>;
@@ -332,8 +332,8 @@ export interface LiveTerminalActions {
 	openControl(controlId: string): Promise<LiveActResult>;
 	/** Closes that list as it is, wherever it was opened. */
 	closeControl(controlId: string): Promise<LiveActResult>;
-	/** Leaves the list open for the person, who goes on choosing in the terminal. */
-	leaveControlToTerminal(): void;
+	/** Leaves the list open for the person, who goes on choosing in it where the Agent draws it. */
+	leaveControl(): void;
 	/** Answers the request with this id while the Agent's screen still shows it. */
 	answer(answer: PendingAnswer): Promise<LiveAnswerResult>;
 	/** Takes the way out the Agent's screen offers instead of an answer. */
@@ -405,7 +405,7 @@ export interface AgentConversationLiveProps {
 	readonly hoverless: boolean;
 	/** Takes the input box's place where the conversation is only read. */
 	readonly input: ReactNode;
-	/** The Agent's terminal shown above what the Agent asks of the person; null for none. */
+	/** What the Agent draws itself, shown above what it asks of the person; null for none. */
 	readonly island: ConversationIsland | null;
 	readonly ports: LiveConversationPorts;
 	/**
@@ -415,17 +415,34 @@ export interface AgentConversationLiveProps {
 	readonly previous: string | null;
 	/** The records of the conversation's subagents, whose conversations open from their cards. */
 	readonly subagents: LiveSubagentRecords;
-	/** Shows the Agent's terminal in the conversation's place. */
-	readonly switchToTerminal: () => void;
 	/**
-	 * Shows the Agent's terminal inside the conversation for a screen Orchbee could not read, as a
+	 * Shows what the Agent draws itself in the conversation for a screen Orchbee could not read, as a
 	 * screen the Agent waits on shows: it takes the keys only once the person presses on it. Null where
-	 * the terminal cannot show there.
+	 * what the Agent draws cannot show there.
 	 */
-	readonly showTerminal: (() => void) | null;
-	/** Shows the Agent's terminal inside the conversation to type in; null where it cannot show there. */
-	readonly typeInTerminal: (() => void) | null;
+	readonly showScreen: (() => void) | null;
+	/** Shows the Agent's own list of models in the conversation, to choose from with the keys; null likewise. */
+	readonly showModels: (() => void) | null;
+	/** Shows the Agent's own input box in the conversation, to type to it directly; null likewise. */
+	readonly typeInPlace: (() => void) | null;
+	/**
+	 * The files and folders where the Agent runs whose paths match `query`, for the person to name after
+	 * `@`, each path below there; null where none can be listed, and a null port where nothing lists them.
+	 */
+	readonly findFiles: LiveFileFinder | null;
 }
+
+/** A file or folder where the Agent runs, its path below there with forward slashes. */
+export interface LiveFileMatch {
+	readonly kind: 'file' | 'folder';
+	readonly path: string;
+}
+
+/** Finds the files and folders where the Agent runs, the best first for `query`. */
+export type LiveFileFinder = (
+	query: string,
+	signal: AbortSignal,
+) => Promise<readonly LiveFileMatch[] | null>;
 
 /** The root of the live conversation's chunk, which loads the first time a conversation shows. */
 export interface AgentConversationLiveModule {

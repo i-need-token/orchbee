@@ -8,6 +8,7 @@ import {
 	DropdownMenu,
 	DropdownMenuContent,
 	DropdownMenuItem,
+	DropdownMenuShortcut,
 	DropdownMenuTrigger,
 	Kbd,
 	ProductIcon,
@@ -20,6 +21,7 @@ import type { ReactNode } from 'react';
 
 import type { ConversationSendMode } from '../../../../../../../../../agent-conversation-model';
 import { BusyIcon } from '../../../../../busy-icon/BusyIcon';
+import { otherSendWay } from '../../utils/otherSendWay';
 import styles from './SendControls.module.css';
 
 interface SendControlsProps {
@@ -36,6 +38,8 @@ interface SendControlsProps {
 	readonly stopping: boolean;
 	/** The keys that stop the Agent, as the platform writes them. */
 	readonly stopKeys: string | null;
+	/** The keys that send the other common way, as the platform writes them. */
+	readonly otherWayKeys: string | null;
 	readonly onSend: (mode: ConversationSendMode | null) => void;
 	readonly onStop: () => void;
 }
@@ -95,8 +99,8 @@ function IconAction({
 /**
  * Sending and stopping, at the input box's bottom end. An idle Agent's box sends; a busy Agent's
  * empty box stops it. A busy Agent's filled box sends its default way, which the button names, with
- * the other ways it takes a message beside it, and stopping shrinks to an icon. A stop the Agent has
- * not answered says so in place of the stop button.
+ * the other ways it takes a message beside it, the common one with the keys that send it, and stopping
+ * shrinks to an icon. A stop the Agent has not answered says so in place of the stop button.
  */
 export function SendControls({
 	busy,
@@ -106,6 +110,7 @@ export function SendControls({
 	modes,
 	onSend,
 	onStop,
+	otherWayKeys,
 	stopKeys,
 	stopping,
 }: SendControlsProps): ReactNode {
@@ -133,6 +138,7 @@ export function SendControls({
 		);
 	}
 	const [main, ...others] = busy ? modes : [];
+	const other = otherSendWay(modes);
 	if (main === undefined || !filled) {
 		if (busy && !filled && stop !== null) return <div className={styles['root']}>{stop}</div>;
 		return (
@@ -182,6 +188,9 @@ export function SendControls({
 								<DropdownMenuItem key={mode} onClick={() => onSend(mode)}>
 									<ProductIcon name={MODES[mode].icon} size='menu-leading' />
 									{intl.formatMessage(MODES[mode].label)}
+									{mode === other && otherWayKeys !== null ? (
+										<DropdownMenuShortcut>{otherWayKeys}</DropdownMenuShortcut>
+									) : null}
 								</DropdownMenuItem>
 							))}
 						</DropdownMenuContent>

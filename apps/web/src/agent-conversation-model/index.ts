@@ -47,6 +47,7 @@ export type {
 	ConversationAttachment,
 	ConversationAutoAllow,
 	ConversationCapabilities,
+	ConversationCommandGroup,
 	ConversationControl,
 	ConversationControlList,
 	ConversationControlOption,

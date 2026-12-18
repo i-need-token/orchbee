@@ -1,4 +1,39 @@
-import type { ConversationSuggestion } from '../../../../../../../../agent-conversation-model';
+import type {
+	ConversationCommandGroup,
+	ConversationSuggestion,
+} from '../../../../../../../../agent-conversation-model';
+
+/** The order of the "/" menu's groups, by what the commands are for. */
+const GROUP_ORDER: readonly ConversationCommandGroup[] = [
+	'conversation',
+	'model',
+	'view',
+	'agent',
+	'yours',
+	'skill',
+];
+
+/** Where a suggestion goes in the "/" menu: the commands used lately first, then by group. */
+function sectionOf(suggestion: ConversationSuggestion, recent: readonly string[]): number {
+	const used = recent.indexOf(suggestion.name);
+	if (used !== -1) return used;
+	const group = suggestion.group === null ? -1 : GROUP_ORDER.indexOf(suggestion.group);
+	return recent.length + (group === -1 ? GROUP_ORDER.length : group);
+}
+
+/**
+ * The suggestions in the order the "/" menu lists them with nothing typed after the `/`: those
+ * used lately, the latest first, then each group in its place, in the order they came.
+ */
+export function inSections(
+	suggestions: readonly ConversationSuggestion[],
+	recent: readonly string[],
+): ConversationSuggestion[] {
+	return suggestions
+		.map((suggestion, order) => ({ order, section: sectionOf(suggestion, recent), suggestion }))
+		.sort((one, other) => one.section - other.section || one.order - other.order)
+		.map(({ suggestion }) => suggestion);
+}
 
 /** How well a name holds the query, the best first; null where it does not hold it. */
 function nameRank(name: string, query: string): number | null {

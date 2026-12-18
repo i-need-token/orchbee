@@ -1,5 +1,6 @@
 import type { MessageDescriptor } from '@orchbee/i18n';
 
+import type { ConversationIsland } from '../agent-conversation-island';
 import type { ConversationActions, ConversationSnapshot } from '../agent-conversation-view';
 
 /** The groups the page lists scenarios in, by what each tries out. */
@@ -35,6 +36,19 @@ export interface PreviewScenario {
 interface ScenarioSetup {
 	readonly snapshot: ConversationSnapshot;
 	readonly actions: Partial<ConversationActions>;
+	/** What the Agent draws itself, which the conversation shows in its place for it; none if left out. */
+	readonly island?: ScenarioIsland | undefined;
+}
+
+/** What a scenario's Agent draws itself, made up as rows of text in its own place. */
+export interface ScenarioIsland {
+	readonly kind: ConversationIsland['kind'];
+	/** The place's heading, `{agent}` in it taking the Agent's name. */
+	readonly title: MessageDescriptor;
+	/** How the person takes the place up with the keys; null for nothing. */
+	readonly hint: MessageDescriptor | null;
+	/** The rows the Agent draws, as its screen shows them. */
+	readonly rows: readonly string[];
 }
 
 /**

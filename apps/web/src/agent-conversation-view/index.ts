@@ -16,3 +16,4 @@ export type {
 export { AgentConversationView } from './components/agent-conversation-view/AgentConversationView';
 export { recordedSnapshot } from './recordedSnapshot';
 export { useCopyFeedback } from './components/agent-conversation-view/hooks/useCopyFeedback';
+export { agentName } from './components/agent-conversation-view/utils/agentName';

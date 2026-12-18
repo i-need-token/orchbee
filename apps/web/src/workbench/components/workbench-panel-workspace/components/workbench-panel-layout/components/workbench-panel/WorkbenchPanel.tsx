@@ -301,7 +301,6 @@ export function WorkbenchPanel({
 								presentation={content.primaryPresentation}
 								renderIsland={renderIsland}
 								view={view}
-								onSwitchToTerminal={() => showAgentView('terminal')}
 							/>
 						) : (
 							renderTerminal(

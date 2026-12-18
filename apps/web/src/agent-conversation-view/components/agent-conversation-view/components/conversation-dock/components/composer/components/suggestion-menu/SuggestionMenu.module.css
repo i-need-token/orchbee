@@ -1,5 +1,7 @@
-/* A floating list just above the input box, as wide as it, that scrolls past ten rows; each row's
-   icon and name, then a command's description in muted text that gives way first. */
+/* A floating list just above the input box, as wide as it, that scrolls past ten rows, on the surface
+   and in the rows of the product's menus. A row is a file's icon and path, or a command's name, what
+   it takes after the name and what it does in muted text, which gives way first; once a name is typed,
+   the command's group closes the row, fainter still. Headings of the groups are as a menu's labels. */
 .root {
 	position: absolute;
 	z-index: var(--ob-ref-layer-dropdown);
@@ -17,6 +19,16 @@
 .list {
 	max-block-size: calc(10 * var(--ob-ref-size-control-sm));
 	overflow-y: auto;
+}
+
+.heading {
+	padding: var(--ob-ref-space-1-5) var(--ob-ref-space-2) var(--ob-ref-space-0-5);
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-label-sm);
+}
+
+.heading:first-child {
+	padding-block-start: var(--ob-ref-space-1);
 }
 
 .option {
@@ -49,6 +61,13 @@
 	white-space: nowrap;
 }
 
+.hint {
+	flex: none;
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-code-sm);
+	white-space: nowrap;
+}
+
 .description {
 	flex: 1;
 	min-inline-size: 0;
@@ -56,6 +75,21 @@
 	color: var(--ob-sys-color-text-muted);
 	text-overflow: ellipsis;
 	white-space: nowrap;
+}
+
+.group {
+	flex: none;
+	margin-inline-start: auto;
+	color: var(--ob-sys-color-text-placeholder);
+	font: var(--ob-sys-typography-label-sm);
+	white-space: nowrap;
+}
+
+@container (max-inline-size: 24rem) {
+	.hint,
+	.group {
+		display: none;
+	}
 }
 
 .status {

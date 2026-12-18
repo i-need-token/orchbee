@@ -16,13 +16,15 @@ interface ControlMenu {
 	readonly content: ControlMenuContent;
 	/** The menu opens or closes, and why, as the menu itself tells it. */
 	readonly change: (open: boolean, details: { readonly reason: string }) => void;
+	/** Asks the Agent again to open its list, which did not open with the menu. */
+	readonly retry: () => void;
 }
 
 /**
  * A control's menu. Where the Agent lists the values itself, that list opens with the menu and closes
  * with it, however the menu goes: dismissed, gone with the view, or closed by the Agent, whose list
- * the person may close in the terminal too. A press on one of the menu's items does not close the
- * list, since what it does with it is the item's own.
+ * the person may close where the Agent draws it too. A press on one of the menu's items does not
+ * close the list, since what it does with it is the item's own.
  */
 export function useControlMenu(shown: ShownControl, list: ControlListActions | null): ControlMenu {
 	const { control } = shown;
@@ -48,12 +50,7 @@ export function useControlMenu(shown: ShownControl, list: ControlListActions | n
 		if (!open) holding.current = null;
 	}, [open]);
 	useEffect(() => () => letGo(true), [letGo]);
-	const change = useMemoizedFn((next: boolean, { reason }: { readonly reason: string }) => {
-		setOpen(next);
-		if (!next) {
-			letGo(reason !== 'item-press');
-			return;
-		}
+	const ask = useMemoizedFn(() => {
 		setRefusal(null);
 		// What the Agent asks first takes its keys, so its list waits.
 		if (list === null || control.list === null || control.state === 'waiting') return;
@@ -69,5 +66,13 @@ export function useControlMenu(shown: ShownControl, list: ControlListActions | n
 			})
 			.catch(() => refused(null));
 	});
-	return { change, content: open ? { refusal, shown } : last, open };
+	const change = useMemoizedFn((next: boolean, { reason }: { readonly reason: string }) => {
+		setOpen(next);
+		if (next) ask();
+		else letGo(reason !== 'item-press');
+	});
+	const retry = useMemoizedFn(() => {
+		if (open && refusal !== null) ask();
+	});
+	return { change, content: open ? { refusal, shown } : last, open, retry };
 }

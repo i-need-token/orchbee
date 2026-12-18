@@ -38,6 +38,5 @@ export const zhCNAgentConversationNavigationMessages = {
 	'agentConversationNavigation.switch.afterTurn': '这一轮结束后才能换对话',
 	'agentConversationNavigation.switch.alreadyNew': '这已经是新对话',
 	'agentConversationNavigation.switch.underWay': '正在换对话……',
-	'agentConversationNavigation.switchToTerminal': '切到终端',
 	'agentConversationNavigation.title.new': '新对话',
 } as const satisfies Readonly<Record<AgentConversationNavigationMessageId, string>>;

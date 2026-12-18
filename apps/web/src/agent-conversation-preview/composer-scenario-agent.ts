@@ -371,7 +371,7 @@ export function scenarioConversations(
 	return {
 		newConversation: goTo({ ...previous, entries: [], title: null }),
 		openConversations: () =>
-			stage.reply(CONFIRM_MS, { kind: 'failed', reason: 'The terminal did not react' }),
+			stage.reply(CONFIRM_MS, { kind: 'failed', reason: 'The agent did not react' }),
 		previousConversation: goTo(previous),
 	};
 }
@@ -547,6 +547,8 @@ export function scenarioQueueActions(
 const OPEN_FILES: readonly ConversationSuggestion[] = [
 	{
 		description: null,
+		group: null,
+		hint: null,
 		id: 'open-summary',
 		insert: '@src/cart/CartSummary.tsx',
 		kind: 'file',
@@ -554,6 +556,8 @@ const OPEN_FILES: readonly ConversationSuggestion[] = [
 	},
 	{
 		description: null,
+		group: null,
+		hint: null,
 		id: 'open-totals',
 		insert: '@src/cart/totals.ts',
 		kind: 'file',
@@ -561,6 +565,8 @@ const OPEN_FILES: readonly ConversationSuggestion[] = [
 	},
 	{
 		description: null,
+		group: null,
+		hint: null,
 		id: 'open-checkout',
 		insert: '@src/checkout/CheckoutPage.tsx',
 		kind: 'file',
@@ -570,9 +576,19 @@ const OPEN_FILES: readonly ConversationSuggestion[] = [
 
 /** The rest of the made-up project, which a search of its files finds later. */
 const PROJECT_FILES: readonly ConversationSuggestion[] = [
-	{ description: null, id: 'folder-cart', insert: '@src/cart/', kind: 'folder', name: 'src/cart' },
 	{
 		description: null,
+		group: null,
+		hint: null,
+		id: 'folder-cart',
+		insert: '@src/cart',
+		kind: 'folder',
+		name: 'src/cart',
+	},
+	{
+		description: null,
+		group: null,
+		hint: null,
 		id: 'file-totals-test',
 		insert: '@src/cart/totals.test.ts',
 		kind: 'file',
@@ -580,6 +596,8 @@ const PROJECT_FILES: readonly ConversationSuggestion[] = [
 	},
 	{
 		description: null,
+		group: null,
+		hint: null,
 		id: 'file-discounts',
 		insert: '@src/cart/discounts.ts',
 		kind: 'file',
@@ -587,6 +605,8 @@ const PROJECT_FILES: readonly ConversationSuggestion[] = [
 	},
 	{
 		description: null,
+		group: null,
+		hint: null,
 		id: 'file-shipping',
 		insert: '@src/checkout/shipping.ts',
 		kind: 'file',
@@ -594,6 +614,8 @@ const PROJECT_FILES: readonly ConversationSuggestion[] = [
 	},
 	{
 		description: null,
+		group: null,
+		hint: null,
 		id: 'file-rounding',
 		insert: '@docs/cart-rounding.md',
 		kind: 'file',
@@ -601,6 +623,8 @@ const PROJECT_FILES: readonly ConversationSuggestion[] = [
 	},
 	{
 		description: null,
+		group: null,
+		hint: null,
 		id: 'file-package',
 		insert: '@package.json',
 		kind: 'file',
@@ -608,41 +632,46 @@ const PROJECT_FILES: readonly ConversationSuggestion[] = [
 	},
 ];
 
+/**
+ * The Agent's commands the conversation has no part of its own for: two of the Agent's, one the person
+ * wrote, and a skill. The view offers compacting, a new conversation and the rest by itself.
+ */
 const COMMANDS: readonly ConversationSuggestion[] = [
 	{
-		description: 'Summarize the conversation so far to free up context',
-		id: 'command-compact',
-		insert: '/compact',
-		kind: 'command',
-		name: 'compact',
-	},
-	{
-		description: 'Start a new conversation',
-		id: 'command-clear',
-		insert: '/clear',
-		kind: 'command',
-		name: 'clear',
-	},
-	{
 		description: 'Review the changes on this branch',
+		group: 'agent',
+		hint: null,
 		id: 'command-review',
 		insert: '/review',
 		kind: 'command',
 		name: 'review',
 	},
 	{
-		description: 'Show how much of the usage limit is left',
-		id: 'command-usage',
-		insert: '/usage',
-		kind: 'command',
-		name: 'usage',
-	},
-	{
 		description: 'Write notes for this project that every conversation reads',
+		group: 'agent',
+		hint: null,
 		id: 'command-init',
 		insert: '/init',
 		kind: 'command',
 		name: 'init',
+	},
+	{
+		description: 'Fix the issue with the number given, then open a pull request',
+		group: 'yours',
+		hint: '[issue number]',
+		id: 'command-fix-issue',
+		insert: '/fix-issue',
+		kind: 'command',
+		name: 'fix-issue',
+	},
+	{
+		description: 'Write release notes from the changes since the last tag',
+		group: 'skill',
+		hint: null,
+		id: 'command-release-notes',
+		insert: '/release-notes',
+		kind: 'command',
+		name: 'release-notes',
 	},
 ];
 
@@ -737,11 +766,4 @@ export function scenarioStopBackground(
 			}));
 			return result;
 		});
-}
-
-/** Brings the Agent's terminal to the front, which the page has none of, so it only confirms. */
-export function scenarioSwitchToTerminal(
-	stage: ScenarioStage,
-): ConversationActions['switchToTerminal'] {
-	return () => stage.reply(CONFIRM_MS, DONE);
 }
