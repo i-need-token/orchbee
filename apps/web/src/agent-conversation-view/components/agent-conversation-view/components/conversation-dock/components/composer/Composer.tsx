@@ -40,6 +40,8 @@ import type {
 	ConversationActions,
 	ConversationControlResult,
 	ConversationOutgoingMessage,
+	ConversationStart,
+	ConversationStartChoice,
 } from '../../../../../../agent-conversation-view-ports';
 import { conversationShortcutKeys } from '../../../../../../agent-conversation-shortcuts';
 import type { OutboxReturn } from '../../../../../../ConversationOutbox';
@@ -60,6 +62,7 @@ import { EarlierConversations } from './components/earlier-conversations/Earlier
 import type { ControlListActions } from './components/control-bar/types/shown-control';
 import { QueueList, type QueueWork } from './components/queue-list/QueueList';
 import { SendControls } from './components/send-controls/SendControls';
+import { StartChoices } from './components/start-choices/StartChoices';
 import { SuggestionMenu } from './components/suggestion-menu/SuggestionMenu';
 import { UsageDetails } from './components/usage-details/UsageDetails';
 import { useComposerAttachments } from './hooks/useComposerAttachments';
@@ -106,6 +109,8 @@ interface ComposerProps {
 	readonly autoAllow: ConversationAutoAllow | null;
 	/** The ways to another conversation, which the Agent's commands for them take too. */
 	readonly switches: ConversationSwitches;
+	/** What the Agent starts with, for a conversation whose Agent has not started; null for any other. */
+	readonly start: ConversationStart | null;
 }
 
 /** A message the box recalled with ↑: which, counting back from the last, and its text. */
@@ -218,6 +223,7 @@ export const Composer = memo(function Composer({
 	ref,
 	revealItem,
 	source,
+	start,
 	stopping,
 	subagent,
 	switches,
@@ -712,6 +718,14 @@ export const Composer = memo(function Composer({
 		element?.focus();
 	});
 
+	const chooseStart = useMemoizedFn((choice: ConversationStartChoice) => {
+		const { chooseStart: choosing } = actions;
+		if (choosing === undefined) return;
+		void choosing(choice).then((result) => {
+			if (result.kind !== 'done')
+				note(failure(intl, intl.formatMessage(messages.startNotChanged), result.reason));
+		});
+	});
 	const choose = useMemoizedFn((control: ConversationControl, optionId: string) => {
 		const { setControl } = actions;
 		if (setControl === undefined) return;
@@ -1026,6 +1040,12 @@ export const Composer = memo(function Composer({
 								capabilities.mentions && actions.suggest !== undefined ? startMention : null
 							}
 						/>
+						{start === null ? null : (
+							<StartChoices
+								start={start}
+								onChoose={actions.chooseStart === undefined ? null : chooseStart}
+							/>
+						)}
 						<ControlBar
 							ref={controlBar}
 							autoAllow={autoAllow}

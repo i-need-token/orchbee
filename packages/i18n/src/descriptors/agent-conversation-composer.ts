@@ -111,6 +111,34 @@ export const agentConversationComposerMessages = defineMessages({
 		'agentConversationComposer.agentCommand.title',
 		"What Antigravity CLI's /title command does, in its row of the command menu; agent is the Agent's name where the words name it.",
 	),
+	startAgent: message(
+		'agentConversationComposer.start.agent',
+		'The name of the menu that chooses which Agent a new conversation starts, beside the input box before it starts.',
+	),
+	startFolder: message(
+		'agentConversationComposer.start.folder',
+		'The name of the menu that chooses the folder a new conversation starts its Agent in, beside the input box before it starts.',
+	),
+	startNotChanged: message(
+		'agentConversationComposer.start.notChanged',
+		'A note in the input box where the folder or the Agent a new conversation starts with did not change as the person chose; the reason follows where there is one.',
+	),
+	startNewWorktree: message(
+		'agentConversationComposer.start.newWorktree',
+		'A folder a new conversation can start its Agent in: a new worktree of the workspace, set up as new worktrees are.',
+	),
+	startStarting: message(
+		'agentConversationComposer.start.starting',
+		'The line under the first message of a new conversation while its Agent starts; agent is its name.',
+	),
+	startTaking: message(
+		'agentConversationComposer.start.taking',
+		'The line under the first message of a new conversation while its Agent, now started, takes the message; agent is its name.',
+	),
+	startWorkspaceFolder: message(
+		'agentConversationComposer.start.workspaceFolder',
+		"A folder a new conversation can start its Agent in: the workspace's own folder, whose path shows beside it.",
+	),
 	answerFirst: message(
 		'agentConversationComposer.answerFirst',
 		'Why the message cannot be sent: the Agent waits for an answer to the question above the input box.',
@@ -306,6 +334,22 @@ export const agentConversationComposerMessages = defineMessages({
 	contextNearlyFull: message(
 		'agentConversationComposer.usage.nearlyFull',
 		'In the usage details once the context is 90% full.',
+	),
+	controlAgentDefaultModeName: message(
+		'agentConversationComposer.control.agentDefaultModeName',
+		"The value of an Agent's mode before it starts, where the person chose none: the Agent starts in the mode it is set to itself.",
+	),
+	controlAgentDefaultModelName: message(
+		'agentConversationComposer.control.agentDefaultModelName',
+		"The value of an Agent's model before it starts, where the person chose none: the Agent starts with the model it is set to itself.",
+	),
+	controlAgentDefaultMode: message(
+		'agentConversationComposer.control.agentDefaultMode',
+		"What the default mode means, under it in the mode menu before an Agent starts; agent is the Agent's name.",
+	),
+	controlAgentDefaultModel: message(
+		'agentConversationComposer.control.agentDefaultModel',
+		"What the default model means, under it in the model menu before an Agent starts; agent is the Agent's name.",
 	),
 	controlCustom: message(
 		'agentConversationComposer.control.custom',

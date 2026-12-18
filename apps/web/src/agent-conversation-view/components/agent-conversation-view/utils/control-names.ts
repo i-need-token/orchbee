@@ -29,6 +29,21 @@ interface KnownValue {
 
 type ModeGroup = 'collaboration' | 'permissions';
 
+/**
+ * The value of a model or a mode an Agent that has not started is given where the person chose
+ * none, which leaves it to start with what it is set to itself; no Agent has a value by this name.
+ */
+export const AGENT_OWN_SETTING = 'orchbee:agent-own-setting';
+
+const AGENT_OWN_MODEL: KnownValue = {
+	description: agentConversationComposerMessages.controlAgentDefaultModel,
+	name: agentConversationComposerMessages.controlAgentDefaultModelName,
+};
+const AGENT_OWN_MODE: KnownValue = {
+	description: agentConversationComposerMessages.controlAgentDefaultMode,
+	name: agentConversationComposerMessages.controlAgentDefaultModeName,
+};
+
 const messages = agentConversationComposerMessages;
 
 const EFFORTS: Readonly<Record<string, KnownValue>> = {
@@ -117,6 +132,10 @@ function knownValue(
 	group: ModeGroup | null,
 	original: string,
 ): KnownValue | null {
+	if (original === AGENT_OWN_SETTING) {
+		if (category === 'model') return AGENT_OWN_MODEL;
+		if (category === 'mode') return AGENT_OWN_MODE;
+	}
 	const key = nameKey(original);
 	switch (category) {
 		case 'effort':
@@ -151,7 +170,8 @@ export function controlValueName(
 				? null
 				: intl.formatMessage(known.description, { agent: agentName(intl, source) }),
 		name,
-		original: nameKey(name) === nameKey(original) ? null : original,
+		original:
+			original === AGENT_OWN_SETTING || nameKey(name) === nameKey(original) ? null : original,
 	};
 }
 

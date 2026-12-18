@@ -2977,6 +2977,12 @@ export const workbenchMessages = defineMessages({
 		id: 'workbench.panels.conversation.area.picking',
 		defaultMessage: enUSWorkbenchMessages['workbench.panels.conversation.area.picking'],
 	},
+	panelConversationAreaExited: {
+		description:
+			"Title of the place in a Panel's conversation that shows what the Agent drew itself, here the last of its screen before it stopped without taking the first message of a new conversation; {agent} is the Agent's product name.",
+		id: 'workbench.panels.conversation.area.exited',
+		defaultMessage: enUSWorkbenchMessages['workbench.panels.conversation.area.exited'],
+	},
 	panelConversationAreaScreen: {
 		description:
 			"Title of the place in a Panel's conversation that shows what the Agent draws itself, here a screen Orchbee could not read when it acted for the person; {agent} is the Agent's product name.",

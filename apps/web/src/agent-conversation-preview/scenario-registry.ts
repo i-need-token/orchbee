@@ -4,6 +4,7 @@ import { composerScenarios } from './composer-scenarios';
 import { conversationScenarios } from './conversation-scenarios';
 import type { PreviewScenario, PreviewScenarioArea } from './preview-scenario';
 import { requestScenarios } from './request-scenarios';
+import { startScenarios } from './start-scenarios';
 
 /** The groups of scenarios in the order the page lists them, each with its heading. */
 export const SCENARIO_AREAS: readonly {
@@ -22,5 +23,6 @@ export const SCENARIO_AREAS: readonly {
 export const PREVIEW_SCENARIOS: readonly PreviewScenario[] = [
 	...requestScenarios,
 	...composerScenarios,
+	...startScenarios,
 	...conversationScenarios,
 ];

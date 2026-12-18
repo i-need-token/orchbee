@@ -241,6 +241,10 @@ export const enUSAgentConversationPreviewMessages = {
 	'agentConversationPreview.scenario.composer.mentions': '@ files in two batches',
 	'agentConversationPreview.scenario.composer.modelChanged': 'Model changes',
 	'agentConversationPreview.scenario.composer.modelFailed': 'Model change fails',
+	'agentConversationPreview.scenario.start.draft': 'New conversation, before the start',
+	'agentConversationPreview.scenario.start.exited': 'Start: the Agent stopped',
+	'agentConversationPreview.scenario.start.notFound': 'Start: the Agent isn’t installed',
+	'agentConversationPreview.scenario.start.trust': 'Start: trust the folder first',
 	'agentConversationPreview.scenario.composer.earlierList': 'Earlier conversations listed here',
 	'agentConversationPreview.scenario.composer.newConversation':
 		'A new conversation, and the one before it',

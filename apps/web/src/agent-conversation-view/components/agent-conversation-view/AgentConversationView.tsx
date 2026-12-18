@@ -41,6 +41,7 @@ import { ConversationViewport } from '../../ConversationViewport';
 import { RecentCommands } from '../../RecentCommands';
 import { ShownFeed } from '../../ShownFeed';
 import { withoutWithdrawn } from '../../withoutWithdrawn';
+import { startingActivity } from './utils/starting-activity';
 import styles from './AgentConversationView.module.css';
 import { BackButton } from './components/back-button/BackButton';
 import { ConversationRowView } from './components/conversation-row-view/ConversationRowView';
@@ -208,8 +209,13 @@ export function AgentConversationView({
 		() => withoutWithdrawn(shown.conversation, withdrawn),
 		[shown.conversation, withdrawn],
 	);
+	// While the Agent starts with the first message, the line under it says so in place of its work.
+	const rowActivity = useMemo(
+		() => startingActivity(intl, shown.activity, shown.start, conversation.source),
+		[conversation.source, intl, shown.activity, shown.start],
+	);
 	const rows = useConversationRows(timeline, {
-		activity: shown.activity,
+		activity: rowActivity,
 		changes,
 		conversation,
 		placeholderHeight: shown.placeholderHeight,
@@ -269,7 +275,7 @@ export function AgentConversationView({
 	});
 	const placeOfItem = useMemoizedFn((itemId: string, offset: number | null = null) =>
 		timeline.placeOfItem(
-			{ activity: shown.activity, conversation, showInternalSteps },
+			{ activity: rowActivity, conversation, showInternalSteps },
 			itemId,
 			offset,
 		),
