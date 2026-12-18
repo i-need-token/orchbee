@@ -407,6 +407,10 @@ export const WorkbenchCommandOutcomeSchema = z.discriminatedUnion('kind', [
 			existing: z.boolean().optional(),
 		})
 		.readonly(),
+	// The draft as the command asked it holds at `revision`, the current one where nothing changed.
+	z
+		.strictObject({ kind: z.literal('agent-draft-updated'), revision: WorkbenchRevisionSchema })
+		.readonly(),
 	z
 		.strictObject({ kind: z.literal('file-content-updated'), revision: WorkbenchRevisionSchema })
 		.readonly(),

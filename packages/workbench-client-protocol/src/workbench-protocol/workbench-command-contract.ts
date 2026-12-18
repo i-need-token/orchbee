@@ -156,6 +156,7 @@ import {
 	WorkbenchWorkspaceLaunchFieldsSchema,
 	normalizeWorkbenchTerminalLaunch,
 	WORKBENCH_MAXIMUM_ENCODED_LAUNCH_COMMAND_BYTES,
+	WorkbenchAgentMessageSchema,
 	WorkbenchTerminalGeometrySchema,
 } from './workbench-terminal-launch-contract';
 import {
@@ -191,6 +192,10 @@ import {
 	WorkbenchLabelSchema,
 	WorkbenchTabGroupLabelSchema,
 	WorkbenchPanelCustomLabelSchema,
+	WorkbenchAgentDraftSchema,
+	workbenchAgentTakesChoices,
+	workbenchAgentTakesMessage,
+	type WorkbenchAgentDraft,
 	WorkbenchPanelLabelUpdateSchema,
 	WorkbenchPanelIdSchema,
 	WorkbenchPanelSlotIdSchema,
@@ -402,6 +407,11 @@ const panelContent = {
 	contentId: WorkbenchContentIdSchema,
 };
 
+/** Whether the draft's Agent takes each of its choices, as a creation's would. */
+function takesDraft({ choices, providerId }: WorkbenchAgentDraft): boolean {
+	return choices === null || workbenchAgentTakesChoices(providerId, choices);
+}
+
 export const WorkbenchActionSchema = z.discriminatedUnion('kind', [
 	z
 		.strictObject({
@@ -428,6 +438,7 @@ export const WorkbenchActionSchema = z.discriminatedUnion('kind', [
 			(value) => !value.options?.agentStart,
 			'A new child terminal carries its Agent start in its target',
 		)
+		.refine((value) => !value.options?.agentDraft, 'Only tab.create and panel.split hold a draft')
 		.refine(
 			(value) => !value.options?.machine || value.target.kind !== 'unbound',
 			'An unbound Presentation starts on its own machine',
@@ -779,6 +790,44 @@ export const WorkbenchActionSchema = z.discriminatedUnion('kind', [
 			tabId: WorkbenchTabIdSchema,
 			insertIndex: z.number().int().min(0).max(256),
 		})
+		.readonly(),
+	/**
+	 * Replaces the Agent draft the Presentation holds, its Agent, choices, folder and machine together,
+	 * decided against the current draft rather than the expected revision; where the Server lists
+	 * `agent-drafts`.
+	 */
+	z
+		.strictObject({
+			kind: z.literal('panel.update-agent-draft'),
+			terminalContextId: WorkbenchTerminalContextIdSchema,
+			tabId: WorkbenchTabIdSchema,
+			panelId: WorkbenchPanelIdSchema,
+			presentationId: TerminalPresentationIdSchema,
+			draft: WorkbenchAgentDraftSchema,
+		})
+		.refine(({ draft }) => takesDraft(draft))
+		.readonly(),
+	/**
+	 * Starts the Agent draft the Presentation holds, in place: it first makes `draft` the draft, then
+	 * starts the Agent in a new terminal of the same Presentation with `agentMessage` as its first
+	 * message; where the Server lists `agent-drafts`.
+	 */
+	z
+		.strictObject({
+			kind: z.literal('panel.start-agent-draft'),
+			terminalContextId: WorkbenchTerminalContextIdSchema,
+			tabId: WorkbenchTabIdSchema,
+			panelId: WorkbenchPanelIdSchema,
+			presentationId: TerminalPresentationIdSchema,
+			draft: WorkbenchAgentDraftSchema,
+			geometry: WorkbenchTerminalGeometrySchema,
+			agentMessage: WorkbenchAgentMessageSchema.nullable(),
+		})
+		.refine(
+			({ agentMessage, draft }) =>
+				takesDraft(draft) &&
+				(agentMessage === null || workbenchAgentTakesMessage(draft.providerId)),
+		)
 		.readonly(),
 	/** Starts a Presentation a restore held for an unavailable directory: there again, or at home. */
 	z

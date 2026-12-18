@@ -319,6 +319,90 @@ export {
  * The Server found that the Agent start the Presentation's creation carried did not happen in the
  * current binding's terminal, at `at` Unix milliseconds. Clients show it once.
  */
+/**
+ * What a person chose for one run of the Agent a start names: a model as the Agent's `start-options`
+ * lookup lists it, effort included; a mode; and an earlier conversation to continue. Each null keeps
+ * what the Agent's configured launch arguments give.
+ */
+export const WorkbenchAgentChoicesSchema = z
+	.strictObject({
+		model: z
+			.string()
+			.regex(/^[A-Za-z0-9][A-Za-z0-9._:/@+=-]{0,127}$/u)
+			.nullable(),
+		mode: z.enum(['default', 'accept-edits', 'auto', 'plan']).nullable(),
+		conversationId: z
+			.string()
+			.regex(/^[0-9A-Za-z_-]{1,128}$/u)
+			.nullable(),
+	})
+	.readonly();
+
+/** What a person chose for one run of an Agent. */
+type WorkbenchAgentChoices = z.output<typeof WorkbenchAgentChoicesSchema>;
+type WorkbenchAgentStartProvider = z.output<typeof WorkbenchAgentStartProviderSchema>;
+
+/**
+ * What a start of each Agent takes beside its Agent, as the Server passes them as the Agent's own
+ * launch options: its choices, the modes it starts in, and a first message, which needs the Server
+ * to read its screens. Any other Agent takes none of them.
+ */
+const AGENT_START_TAKES: Partial<
+	Record<
+		WorkbenchAgentStartProvider,
+		{
+			readonly conversation: boolean;
+			readonly message: boolean;
+			readonly model: boolean;
+			readonly modes: readonly NonNullable<WorkbenchAgentChoices['mode']>[];
+		}
+	>
+> = {
+	// agy 1.6 takes only these three in `--mode`; its unnamed mode that asks first is reached only
+	// from its own settings.
+	antigravity: {
+		conversation: true,
+		message: true,
+		model: true,
+		modes: ['accept-edits', 'auto', 'plan'],
+	},
+};
+
+/** Whether a start of `provider` takes each of `choices` that is not null. */
+export function workbenchAgentTakesChoices(
+	provider: WorkbenchAgentStartProvider,
+	choices: WorkbenchAgentChoices,
+): boolean {
+	const takes = AGENT_START_TAKES[provider];
+	return (
+		(choices.model === null || takes?.model === true) &&
+		(choices.mode === null || takes?.modes.includes(choices.mode) === true) &&
+		(choices.conversationId === null || takes?.conversation === true)
+	);
+}
+
+/** Whether a start of `provider` may carry a first message, which the Server sees the Agent take. */
+export function workbenchAgentTakesMessage(provider: WorkbenchAgentStartProvider): boolean {
+	return AGENT_START_TAKES[provider]?.message === true;
+}
+
+/**
+ * An Agent's start that waits for a person to start it, which a Presentation holds in place of a
+ * terminal where the Session lists `agent-drafts`: the Agent, the choices its start passes (null for
+ * what its launch settings give), the folder it starts in (null for the folder a new Tab of its
+ * Workspace starts in) and its machine. It never holds what the person writes for it.
+ */
+export const WorkbenchAgentDraftSchema = z
+	.strictObject({
+		providerId: WorkbenchAgentStartProviderSchema,
+		choices: WorkbenchAgentChoicesSchema.nullable(),
+		directory: WorkbenchDirectoryPathSchema.nullable(),
+		machine: WorkbenchPlacementSchema,
+	})
+	.readonly();
+
+export type WorkbenchAgentDraft = z.output<typeof WorkbenchAgentDraftSchema>;
+
 const WorkbenchPresentationAgentStartFailureSchema = z
 	.strictObject({
 		at: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER),
@@ -335,6 +419,8 @@ const WorkbenchPresentationAgentStartFailureSchema = z
 
 export const WorkbenchPresentationSchema = z
 	.strictObject({
+		// An Agent's start that waits for a person, in place of a terminal; only a Panel's main one holds it.
+		agentDraft: WorkbenchAgentDraftSchema.optional(),
 		agentNotResumed: WorkbenchPresentationAgentNotResumedSchema.optional(),
 		agentStartFailure: WorkbenchPresentationAgentStartFailureSchema.optional(),
 		binding: WorkbenchPresentationBindingSchema.nullable(),
@@ -1297,9 +1383,9 @@ function validatePanelNode(
 			}
 			return;
 		}
-		validatePresentation(content.primaryPresentation, identities, context);
+		validatePresentation(content.primaryPresentation, identities, context, true);
 		for (const presentation of content.childPresentations) {
-			validatePresentation(presentation, identities, context);
+			validatePresentation(presentation, identities, context, false);
 		}
 		return;
 	}
@@ -1340,7 +1426,24 @@ function validatePresentation(
 	presentation: WorkbenchPresentation,
 	identities: SnapshotValidationIdentities,
 	context: z.RefinementCtx,
+	primary: boolean,
 ): void {
+	if (
+		presentation.agentDraft !== undefined &&
+		(!primary ||
+			presentation.binding !== null ||
+			presentation.launchFailure !== undefined ||
+			presentation.launchProgram !== undefined ||
+			presentation.agentNotResumed !== undefined ||
+			presentation.agentStartFailure !== undefined ||
+			presentation.machine !== undefined)
+	) {
+		context.addIssue({
+			code: 'custom',
+			message:
+				"An Agent draft stands only on a Panel's unbound main Presentation, beside no launch, failure or machine of its own",
+		});
+	}
 	requireUnique(
 		identities.presentationIds,
 		presentation.presentationId,
