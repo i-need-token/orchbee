@@ -25,8 +25,22 @@ pub(crate) fn windows_cmd_program_invocation(program: &str, args: &[String]) -> 
     (line.len() <= 8191).then_some(line)
 }
 
-/// Resolves a program and starts it with literal argv in a PowerShell command.
+/// Resolves a program and starts it with literal argv in a PowerShell command. Only an
+/// application or script is resolved, never an alias, function or cmdlet of that name, so a
+/// configured executable such as `curl` is never Windows PowerShell's built-in alias.
 pub(crate) fn windows_program_invocation(program: &str, args: &[String]) -> Option<String> {
+    invocation(program, args, "-CommandType Application,ExternalScript ")
+}
+
+/// Resolves an Agent's command name as a line typed at the prompt resolves it, the person's own
+/// alias or function of that name first, and starts it with literal argv: an alias or function
+/// takes the literal values as its arguments, and an application or script is started as
+/// [`windows_program_invocation`] starts it.
+pub(crate) fn windows_agent_invocation(program: &str, args: &[String]) -> Option<String> {
+    invocation(program, args, "")
+}
+
+fn invocation(program: &str, args: &[String], kinds: &str) -> Option<String> {
     if program.is_empty()
         || program.chars().any(char::is_control)
         || args.len() > 128
@@ -41,7 +55,7 @@ pub(crate) fn windows_program_invocation(program: &str, args: &[String]) -> Opti
         .collect::<Vec<_>>()
         .join(",");
     Some(format!(
-        "& {{ $ErrorActionPreference='Stop';$c=Get-Command {} -CommandType Application,ExternalScript -ErrorAction Stop | Select-Object -First 1;$a=@({values});{} }}",
+        "& {{ $ErrorActionPreference='Stop';$c=Get-Command {} {kinds}-ErrorAction Stop | Select-Object -First 1;$a=@({values});{} }}",
         literal(program),
         include_str!("windows.ps1")
     ))

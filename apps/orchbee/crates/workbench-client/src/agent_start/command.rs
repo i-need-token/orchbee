@@ -93,8 +93,9 @@ pub(super) fn fits(provider: &str, args: &[String]) -> bool {
     .is_some()
 }
 
-/// The Windows form without caller arguments. Resolve the fixed provider without aliases,
-/// preserving the caller's console and avoiding a multi-page encoded wrapper; a provider's
+/// The Windows form without caller arguments. Resolve the fixed provider as a typed line does, the
+/// person's own alias or function of its name first, preserving the caller's console and avoiding
+/// a multi-page encoded wrapper; a provider's
 /// fixed launch arguments are plain words that need no quoting. PowerShell single-quotes the
 /// session option and its id, so neither is read as a parameter or a number; cmd takes them bare,
 /// where both are inert. zsh and bash have no shorter form: their launch text is already the words.
@@ -106,7 +107,7 @@ pub(super) fn interactive(provider: &str, shell: Shell, session: Option<&str>) -
     };
     let program = executable(provider)?;
     let command = if powershell {
-        orchbee_local_runtime::windows_powershell_application(program)
+        orchbee_local_runtime::windows_powershell_agent(program)
     } else {
         program.to_owned()
     };

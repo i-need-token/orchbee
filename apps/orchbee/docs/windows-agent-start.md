@@ -231,19 +231,23 @@ the managed startup's last step clears that variable, writes the run's start mar
 token, and runs exactly the line a typed start would:
 
 ```text
-& (Get-Command '<command>' -CommandType Application,ExternalScript -ErrorAction Stop | Select-Object -First 1) '<argument>' ...
+& (Get-Command '<command>' -ErrorAction Stop | Select-Object -First 1) '<argument>' ...
 ```
 
-The shell is the Panel's process and the Agent its first command, so the process tree, command line,
-recognition and resume evidence match a typed start's, and the person is left at the same shell when
-the Agent exits. A command that is not found ends only the startup script: the shell's own error
-stays visible above its first prompt and the shell keeps working.
+The command name resolves as a line the person types resolves it: the startup runs after their
+profile, so their own alias or function of that name runs first, as their `agy` that starts agy
+through a local proxy does, and an application or script on the search path otherwise. The shell is
+the Panel's process and the Agent its first command, so the process tree, command line, recognition
+and resume evidence match a typed start's; a function runs inside the shell, so the program it
+starts is the shell's own child. The person is left at the same shell when the Agent exits. A
+command that is not found ends only the startup script: the shell's own error stays visible above
+its first prompt and the shell keeps working.
 
 On macOS and Linux, managed zsh and bash take the same variable. The Worker writes the start's
 tokens as the same [quoted words](#typed-start-in-zsh-and-bash) a typed start uses, and the managed
 startup runs that line once before the first prompt, after the person's startup files, with its own
 start marker and run token. The line runs as a typed line would, so the person's own alias or
-function of the program's name runs, where PowerShell resolves only an application or script.
+function of the program's name runs, as in PowerShell.
 
 Every other shell starts without the command; the Worker also removes the variable so a value
 inherited from its environment never runs. The Server
@@ -384,8 +388,8 @@ foreground for that step and startup keeps polling within its budget.
 ## Windows argument boundary
 
 An argument-free start, from the TUI or the CLI, uses a short provider command so the shell
-echoes one line: cmd invokes the fixed command name; PowerShell resolves Application/ExternalScript
-explicitly before invocation, excluding functions and aliases. A
+echoes one line: cmd invokes the fixed command name; PowerShell resolves it as a typed line does,
+the person's own alias or function first. A
 [launch-time id](#launch-time-conversation-ids) rides both forms: after the fixed words in the
 short form, and as ordinary arguments ahead of the caller's in the wrapper. No temporary launcher or
 execution-policy change is needed. A start with arguments uses the literal argument wrapper; its

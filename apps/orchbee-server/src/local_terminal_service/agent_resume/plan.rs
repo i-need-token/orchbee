@@ -45,7 +45,7 @@ pub(super) const fn takes_run_prefix(shell: MarkedShell) -> bool {
 
 /// The line typed for `session`, with the argument tokens of [`resume_arguments`], which shares
 /// one closed table with the reader of a running Agent's command line. PowerShell resolves the
-/// program as an application or script, so no alias, function or cmdlet of that name runs, and
+/// program as a typed line does, so the person's own alias or function of its name runs, and
 /// single-quotes every argument token, so each reaches the program verbatim and none is read as a
 /// parameter. cmd takes the tokens bare: each is inert there. zsh and bash take the words as an
 /// Agent start types them, through the shared POSIX quoting, so the person's own alias or function
@@ -65,7 +65,8 @@ pub(super) fn text(
         MarkedShell::ManagedPowerShell => {
             let quoted: Vec<String> = arguments.iter().map(|a| format!("'{a}'")).collect();
             format!(
-                "& (Get-Command '{program}' -CommandType Application,ExternalScript -ErrorAction Stop | Select-Object -First 1) {}",
+                "{} {}",
+                orchbee_local_runtime::windows_powershell_agent(program),
                 quoted.join(" ")
             )
         }

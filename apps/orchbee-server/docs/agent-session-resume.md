@@ -142,15 +142,16 @@ Not in the table:
   key is split into `--conversation default --agent <agent>` before it is typed.
   [Carried options](#carried-options) follow them and may add `:`, `/`, `\`, `.` and `+`; no token
   ever holds a space, a quote or a character that cmd, PowerShell, zsh or bash expands.
-- Programs resolve in cmd, as a PowerShell application or external script, and as a command zsh
-  and bash find on `PATH`, and none is a cmd internal command: `cursor-agent`, never the generic
+- Programs resolve in cmd, as a typed PowerShell line resolves them, the person's own alias or
+  function of the name first, and as a command zsh and bash find, and none is a cmd internal
+  command: `cursor-agent`, never the generic
   `agent`; `qodercli`, never the IDE dispatcher `qoder`; and `agy`.
 - PowerShell single-quotes every argument token. A quoted token is a plain string, never a
   parameter, so it reaches a native program verbatim and an npm `.ps1` shim's `$args` intact. cmd
   takes the tokens bare. zsh and bash take the program and tokens through the shared POSIX quoting
   of a [typed Agent start](../../orchbee/docs/windows-agent-start.md#typed-start-in-zsh-and-bash),
-  where every token is a plain word, so the person's own alias or function of the program's name
-  runs, as for a line they typed.
+  where every token is a plain word. In every shell the person's own alias or function of the
+  program's name runs, as for a line they typed.
 
 ## Inputs and trust
 
@@ -549,13 +550,13 @@ Launch programs and the restored-program policy stay unchanged.
 The Host's own launch record for the terminal's root, the `launchKind` of its process sample,
 chooses the line; the root's command line is never read.
 
-| Launch kind                                                  | Typed line                                                                                                                                          |
-| ------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Managed PowerShell: `powershell` or `pwsh` with prompt marks | `<#orchbee-run:<token>#> & (Get-Command '<program>' -CommandType Application,ExternalScript -ErrorAction Stop \| Select-Object -First 1) '<arg>' …` |
-| Interactive cmd with prompt marks                            | `<program> <arg> …`                                                                                                                                 |
-| Managed zsh or bash: the Host's startup with prompt marks    | `: orchbee-run:<token>; <program> <arg> …`                                                                                                          |
-| Any other shell, unmanaged PowerShell included               | Nothing: the reference is given up.                                                                                                                 |
-| None: the Host predates the prompt gate                      | Nothing: the reference is given up as `terminal-too-old`.                                                                                           |
+| Launch kind                                                  | Typed line                                                                                                  |
+| ------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------- |
+| Managed PowerShell: `powershell` or `pwsh` with prompt marks | `<#orchbee-run:<token>#> & (Get-Command '<program>' -ErrorAction Stop \| Select-Object -First 1) '<arg>' …` |
+| Interactive cmd with prompt marks                            | `<program> <arg> …`                                                                                         |
+| Managed zsh or bash: the Host's startup with prompt marks    | `: orchbee-run:<token>; <program> <arg> …`                                                                  |
+| Any other shell, unmanaged PowerShell included               | Nothing: the reference is given up.                                                                         |
+| None: the Host predates the prompt gate                      | Nothing: the reference is given up as `terminal-too-old`.                                                   |
 
 The line is an idle-prompt send, as an Agent start's is: the Host types it only while the root
 shell waits at a fresh, empty, marked prompt, and otherwise refuses with `prompt-unconfirmed`,
