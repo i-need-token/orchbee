@@ -729,6 +729,10 @@ fn validate_presentation_structure(presentation: &Presentation) -> Result<(), Va
     {
         return Err(ValidationError);
     }
+    // A conversation's title names the Agent a bound terminal runs.
+    if presentation.conversation_title.is_some() && presentation.binding.is_none() {
+        return Err(ValidationError);
+    }
     let Some(failure) = &presentation.launch_failure else {
         return Ok(());
     };

@@ -198,6 +198,7 @@ pub fn create_terminal_tab(
             root: PanelNode::terminal_panel(
                 fresh.panel_id,
                 Presentation {
+                    conversation_title: None,
                     new_conversation: None,
                     presentation_id: fresh.presentation_id,
                     label,

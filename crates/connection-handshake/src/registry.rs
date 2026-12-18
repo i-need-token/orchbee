@@ -87,6 +87,12 @@ pub const AGENT_START_MESSAGE: &str = "agent-start-message";
 /// offers no command list.
 pub const AGENT_COMMAND_LIST: &str = "agent-command-list";
 
+/// The `client-server` capability before a Client may send the `conversations`
+/// `workbench.agent-lookup`, which lists the Agent's earlier conversations in a folder from the
+/// Agent's own records: each by its id, its title and when it was last active, the newest first. A
+/// Client without it offers no list of its own.
+pub const AGENT_EARLIER_CONVERSATIONS: &str = "agent-earlier-conversations";
+
 /// The `client-server` capability before a Client may create an Agent draft, a Tab or split whose
 /// Presentation holds an Agent's start until a person starts it, and send
 /// `panel.update-agent-draft` and `panel.start-agent-draft`. A Server lists it only beside
@@ -94,6 +100,11 @@ pub const AGENT_COMMAND_LIST: &str = "agent-command-list";
 /// `rows` of a start that went back to its draft only to a Client that lists it; any other Client
 /// sees a draft's Presentation as unbound.
 pub const AGENT_DRAFTS: &str = "agent-drafts";
+
+/// The `client-server` capability before a Server sends a Presentation's `conversationTitle`: the
+/// title of the conversation the Agent in its terminal holds, which names the terminal while that
+/// Agent runs there. Any other Client reads that Presentation without it and names it as before.
+pub const AGENT_CONVERSATION_TITLE: &str = "agent-conversation-title";
 
 /// The `client-server` capability before a Server sends a Presentation's `newConversation`: the
 /// Agent a draft's start runs in its terminal, which names the Presentation after a new
@@ -525,7 +536,9 @@ impl ConnectionKind {
                 AGENT_COMPLETION_ACKNOWLEDGE,
                 AGENT_CONFIRMATION,
                 AGENT_CONVERSATION,
+                AGENT_CONVERSATION_TITLE,
                 AGENT_DRAFTS,
+                AGENT_EARLIER_CONVERSATIONS,
                 AGENT_INPUT_AREA,
                 AGENT_INTERFACE_ACTIONS,
                 AGENT_INTERFACE_SURFACE,
@@ -612,7 +625,9 @@ impl ConnectionKind {
                 AGENT_COMPLETION_ACKNOWLEDGE,
                 AGENT_CONFIRMATION,
                 AGENT_CONVERSATION,
+                AGENT_CONVERSATION_TITLE,
                 AGENT_DRAFTS,
+                AGENT_EARLIER_CONVERSATIONS,
                 AGENT_INPUT_AREA,
                 AGENT_INTERFACE_ACTIONS,
                 AGENT_INTERFACE_SURFACE,

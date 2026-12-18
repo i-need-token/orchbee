@@ -35,6 +35,7 @@ fn split_fixture(count: u128) -> (WorkbenchAuthority, WorkbenchGrant) {
                 node: PanelNode::terminal_panel(
                     WorkbenchPanelId::parse(&identity(102)).unwrap(),
                     Presentation {
+                        conversation_title: None,
                         new_conversation: None,
                         machine: None,
                         custom_label: None,

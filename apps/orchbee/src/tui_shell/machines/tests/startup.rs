@@ -26,6 +26,7 @@ fn snapshot(empty: bool) -> Snapshot {
         root: PanelNode::terminal_panel(
             WorkbenchPanelId::parse(&id(4)).unwrap(),
             Presentation {
+                conversation_title: None,
                 new_conversation: None,
                 machine: None,
                 custom_label: None,
@@ -101,6 +102,7 @@ fn snapshot(empty: bool) -> Snapshot {
                     other.root = PanelNode::terminal_panel(
                         WorkbenchPanelId::parse(&id(10)).unwrap(),
                         Presentation {
+                            conversation_title: None,
                             new_conversation: None,
                             machine: None,
                             custom_label: None,

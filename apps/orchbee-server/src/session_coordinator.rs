@@ -63,10 +63,13 @@ mod agent_confirmation;
 mod agent_names;
 mod agent_registration;
 mod agent_resume;
+mod conversation_titles;
 pub(crate) use agent_resume::{
-    AntigravityRun, ProcessSourceEntry, RecordMemory, RunProbe, antigravity_open, antigravity_run,
-    antigravity_starting, locate_conversation, qoder_program, read_process_sources,
-    resume_arguments,
+    AnswerReader, AntigravityRun, ConversationAgent, ConversationTitleReader, FoundConversation,
+    Location, ProcessSourceEntry, RecordMemory, RunProbe, SideReader, antigravity_deleted,
+    antigravity_open, antigravity_run, antigravity_starting, antigravity_taken, comes_back,
+    conversation_name, earlier_conversations, locate_conversation, locate_known_conversation,
+    qoder_program, read_process_sources, resume_arguments,
 };
 mod delivery_target;
 pub(crate) use delivery_target::ResumeTarget;
@@ -115,6 +118,10 @@ pub(crate) struct SessionCoordinator {
     agent_starts: agent_starts::Starts,
     /// The messages that came to Agents at work.
     agent_messages: agent_messages::Messages,
+    /// The conversations a typed line opens again, until their Agents are in them.
+    agent_returns: agent_resume::Returns,
+    /// The conversation each published Agent run was last found in.
+    found_conversations: agent_resume::FoundConversations,
 }
 
 /// The wall clock for a change to a terminal's Agent. `watched_from_start` says whether the Server
@@ -144,6 +151,8 @@ impl SessionCoordinator {
             carried_agent_sessions: agent_resume::CarriedSessions::new(),
             agent_starts: agent_starts::Starts::new(),
             agent_messages: agent_messages::Messages::new(),
+            agent_returns: agent_resume::Returns::new(),
+            found_conversations: agent_resume::FoundConversations::new(),
         }
     }
 

@@ -103,6 +103,7 @@ fn presentation(seed: u64, label: &str) -> Presentation {
         agent_not_resumed: None,
         agent_start_failure: None,
         launch_program: None,
+        conversation_title: None,
     }
 }
 

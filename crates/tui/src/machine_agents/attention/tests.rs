@@ -47,6 +47,7 @@ fn row() -> Row {
         target: super::super::test_support::target(),
         label: "terminal".into(),
         label_custom: false,
+        conversation_title: None,
         workspace: String::new(),
         tab_label: None,
         terminal_title: orchbee_workbench_protocol::TerminalTitleObservation::Unavailable {},

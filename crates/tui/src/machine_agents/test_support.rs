@@ -71,6 +71,7 @@ pub fn fixture() -> Snapshot {
 
 pub fn presentation(n: u64) -> Presentation {
     Presentation {
+        conversation_title: None,
         new_conversation: None,
         machine: None,
         custom_label: None,
@@ -115,6 +116,7 @@ pub fn row(n: u64) -> Row {
         target,
         label: "build".into(),
         label_custom: false,
+        conversation_title: None,
         workspace: "space".into(),
         tab_label: Some("Task".into()),
         terminal_title: orchbee_workbench_protocol::TerminalTitleObservation::Unavailable {},

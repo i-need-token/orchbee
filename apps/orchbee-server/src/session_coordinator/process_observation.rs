@@ -626,9 +626,10 @@ impl SessionCoordinator {
         }
         let input_revision = workbench.terminal_agent_input_revision(&physical);
         let released = departed.is_some() && retained.is_none();
-        // A draft's new conversation names its terminal only while its Agent runs there.
+        // A draft's new conversation and the title of the conversation name the terminal only
+        // while its Agent runs there.
         if released {
-            workbench.end_new_conversation(&physical.binding);
+            workbench.end_agent_conversation(&physical.binding);
         }
         self.observe_name_owner(&physical.binding, released);
         let sampled = Sampled {

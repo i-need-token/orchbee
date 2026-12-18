@@ -75,6 +75,7 @@ impl Schedule {
 }
 mod agent_resume;
 mod close;
+mod conversation_titles;
 mod directory;
 mod explanation;
 mod interface;
@@ -165,6 +166,8 @@ impl Wake {
 pub(super) struct ProcessObserver {
     wake: Arc<Wake>,
     handle: Mutex<Option<JoinHandle<()>>>,
+    /// The conversation title reads, which run beside the samples and stop with them.
+    titles: Mutex<Option<JoinHandle<()>>>,
 }
 impl ProcessObserver {
     fn cancel(&self) {
@@ -215,11 +218,24 @@ impl ProcessObserver {
         )?;
         service.configuration.install_initial(configuration)?;
         service.new_workspaces_follow_settings();
+        let titles = {
+            let service = Arc::downgrade(service);
+            let wake = Arc::clone(&self.wake);
+            thread::Builder::new()
+                .name("orchbee-conversation-titles".into())
+                .spawn(move || conversation_titles::run(service, &wake))
+        };
         let service = Arc::downgrade(service);
         let wake = Arc::clone(&self.wake);
-        let spawned = thread::Builder::new()
-            .name("orchbee-process-observer".into())
-            .spawn(move || run(service, wake, detector));
+        let spawned = titles.and_then(|titles| {
+            *self
+                .titles
+                .lock()
+                .map_err(|_| io::Error::other("Process observer titles poisoned"))? = Some(titles);
+            thread::Builder::new()
+                .name("orchbee-process-observer".into())
+                .spawn(move || run(service, wake, detector))
+        });
         match spawned {
             Ok(thread) => *handle = Some(thread),
             Err(error) => {
@@ -231,26 +247,30 @@ impl ProcessObserver {
     }
     fn stop_before(&self, deadline: Instant) -> io::Result<()> {
         self.cancel();
-        loop {
-            {
-                let mut handle = self
-                    .handle
-                    .lock()
-                    .map_err(|_| io::Error::other("Process observer handle poisoned"))?;
-                if handle.as_ref().is_none_or(|h| h.is_finished()) {
-                    if let Some(handle) = handle.take() {
-                        handle
-                            .join()
-                            .map_err(|_| io::Error::other("Process observer panicked"))?;
-                    }
-                    return Ok(());
+        join_before(&self.handle, deadline)?;
+        join_before(&self.titles, deadline)
+    }
+}
+/// Joins the thread `slot` holds, if any, once it finished, waiting for it until `deadline`.
+fn join_before(slot: &Mutex<Option<JoinHandle<()>>>, deadline: Instant) -> io::Result<()> {
+    loop {
+        {
+            let mut handle = slot
+                .lock()
+                .map_err(|_| io::Error::other("Process observer handle poisoned"))?;
+            if handle.as_ref().is_none_or(|h| h.is_finished()) {
+                if let Some(handle) = handle.take() {
+                    handle
+                        .join()
+                        .map_err(|_| io::Error::other("Process observer panicked"))?;
                 }
+                return Ok(());
             }
-            if Instant::now() >= deadline {
-                return Err(io::ErrorKind::TimedOut.into());
-            }
-            thread::sleep(Duration::from_millis(10));
         }
+        if Instant::now() >= deadline {
+            return Err(io::ErrorKind::TimedOut.into());
+        }
+        thread::sleep(Duration::from_millis(10));
     }
 }
 impl Drop for ProcessObserver {

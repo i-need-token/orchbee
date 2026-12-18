@@ -93,7 +93,7 @@ Each Workspace carries required nullable `projectId` and primary Directory refer
 membership is optional organization; the primary Directory resolves in the global Directory pool.
 The projection contains labels but no directory discovery or mutation policy, terminal content,
 terminal lifecycle policy, Environment, Checkout, Worktree, Agent (except the one-shot
-`agentNotResumed` and `agentStartFailure` and the `newConversation` below), Launch Profile, Archive, SSH, lease, fence, Host epoch, attachment, or
+`agentNotResumed` and `agentStartFailure` and the `newConversation` and `conversationTitle` below), Launch Profile, Archive, SSH, lease, fence, Host epoch, attachment, or
 persistence facts. It also contains no Client-local active location, active
 Tab, focus, disclosure, selection, maximization, split weight, viewport, geometry, search, window,
 DOM, React, or pixel state. A missing Presentation binding means only that this projection exposes
@@ -162,6 +162,25 @@ only to a Client whose answer lists `agent-new-conversation`; any other Client r
 Presentation without it. It requires a binding and is runtime-only: gone with its binding, never
 captured into a checkpoint, and not restored by a Server that adopts the terminal after a restart,
 which names it as any terminal from then on.
+
+An optional `conversationTitle` is the title of the conversation the Agent in the current binding's
+terminal holds, which the Server reads from the Agent's own record: the title the Agent gave the
+conversation where it gives one (Claude Code's custom title, its own title or summary, Codex's
+thread name, Antigravity CLI's title file), else the first line of the person's first message,
+trimmed and cut at 120 characters. It is one nonblank line of at most 512 UTF-8 bytes without a
+control, line or paragraph separator, bidirectional control or byte-order mark; the schema bounds it
+by characters and the Rust and TypeScript readers by bytes. It is present only while the Server can
+tell the conversation of an Agent that runs in that terminal and the conversation has a title: it is
+absent before the first message, while the record cannot be read, and once the Agent has left the
+terminal. A conversation the Server cannot read for a moment keeps its title; another conversation
+replaces it. Clients name the Presentation, and the Tab and Panel it names, by it after a custom
+label and ahead of `newConversation`, a title its terminal reports and its `launchProgram`, as the
+[Tab label rule](../../apps/orchbee/docs/native-tab-labels.md) orders them, in conversation mode and
+in terminal mode alike. Notifications and logs never carry it. A Server sends it only to a Client
+whose answer lists `agent-conversation-title`; any other Client reads the Presentation without it.
+It requires a binding and is runtime-only: the Server keeps only the title, in memory, never writes
+it to a checkpoint, an Agent state record or a log, and reads it again from the Agent's files after
+a restart.
 
 Project, Directory, Workspace, and Terminal Context arrays use ascending identity order. Directory
 identities are unique across the Session projection, and a non-null Workspace reference resolves in
@@ -1698,9 +1717,11 @@ look this up for that Agent or machine).
   `plugin`) and its own `description` or null, always null for a built-in command, whose words are
   the Client's. Names are unique; `partial` says some of the person's own could not be read.
 - `conversations`, after `agent-earlier-conversations`, answers the Agent's earlier conversations
-  in that folder, newest first: each `id`, which `agentChoices.conversationId` or the `resume`
-  intent sends back, its `title` or null, and `lastActive` in Unix milliseconds by the clock of the
-  Agent's machine; `more` says older ones were left out.
+  in that folder, newest first, the one a terminal runs now included: each `id`, which
+  `agentChoices.conversationId` or the `resume` intent sends back, its `title` by the rule of a
+  Presentation's `conversationTitle`, or null, and `lastActive` in Unix milliseconds by the clock of
+  the Agent's machine; `more` says older ones were left out, or may have been, where some of the
+  Agent's records could not be read.
 
 A title, a description and an argument hint carry words from the Agent's or the person's own files:
 the Server reads them only for a request, sends them only to the asking connection and logs none of

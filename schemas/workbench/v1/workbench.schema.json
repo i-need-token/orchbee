@@ -206,6 +206,9 @@
 						}
 					]
 				},
+				"conversationTitle": {
+					"$ref": "#/$defs/presentationConversationTitle"
+				},
 				"label": {
 					"$ref": "#/$defs/label"
 				},
@@ -226,6 +229,13 @@
 					"$ref": "#/$defs/presentationId"
 				}
 			}
+		},
+		"presentationConversationTitle": {
+			"$comment": "The title of the conversation the Agent in the current binding's terminal holds, which the Server reads from the Agent's own record: the title the Agent gave it, else the first line of the person's first message cut at 120 characters. Present only while that Agent runs there and its conversation has one; it requires a non-null binding, never outlives a rebinding and is never persisted. At most 512 UTF-8 bytes, one line without a control character, line or paragraph separator, bidirectional control or byte-order mark; Rust and TypeScript enforce the byte bound. Sent only to a Client that negotiated agent-conversation-title.",
+			"type": "string",
+			"minLength": 1,
+			"maxLength": 512,
+			"pattern": "^(?=[\\s\\S]*[^\\u0020\\u00a0\\u1680\\u2000-\\u200a\\u202f\\u205f\\u3000])[^\\u0000-\\u001f\\u007f-\\u009f\\u061c\\u200e\\u200f\\u2028-\\u202e\\u2066-\\u2069\\ufeff]+(?![\\s\\S])"
 		},
 		"presentationNewConversation": {
 			"$comment": "The Agent a draft's start runs in the current binding's terminal, from that start until the Agent exits or the start fails; Clients name the Presentation after a new conversation with it. Requires a non-null binding and stands beside no launchFailure or agentStartFailure on the same Presentation; Rust and TypeScript enforce that. Sent only to a Client that negotiated agent-new-conversation.",

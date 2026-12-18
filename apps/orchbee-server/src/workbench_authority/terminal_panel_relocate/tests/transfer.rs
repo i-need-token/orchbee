@@ -9,6 +9,7 @@ fn leaf(n: u128) -> PanelNode {
     PanelNode::terminal_panel(
         WorkbenchPanelId::parse(&identity(n)).unwrap(),
         Presentation {
+            conversation_title: None,
             new_conversation: None,
             machine: None,
             binding: Some(binding(n + 100_000)),

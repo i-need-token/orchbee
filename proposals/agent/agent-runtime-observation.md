@@ -535,7 +535,16 @@ application policy may then produce a device-scoped notification command.
   only while a Client shows that conversation, through the Panel Agent `conversation` stream and
   the files process's `fs.follow`, as the owner decided on 2026-12-16. That path is not
   observation: the canonical model, Agent state, notifications and Sidebar rows still carry no
-  transcript path or content, and nothing here takes either from it.
+  transcript path or content, but for the title below, and nothing here takes either from it. The
+  earlier conversations a view lists follow the same limits: the Server reads them for one request
+  of a Client that shows a conversation view, answers only that connection, logs none of them and
+  keeps nothing.
+- The title of the conversation an Agent holds is the one exception, as the owner decided on
+  2026-12-18. The Server reads it from the Agent's own record whether or not a view is open, keeps
+  only the title, in memory, and publishes it as the Presentation's `conversationTitle` to every
+  Client of the Session, which name the terminal by it in the Tab strip, the Panel title and the
+  Sidebar's Agent list, in conversation mode and terminal mode alike. Logs, notifications, Agent
+  state records, checkpoints and the durable Workbench state never carry it.
 - An Agent that started another is given that Agent's last answer, as the owner decided on
   2026-12-22: the files process of the started Agent's machine reads it from that Agent's own record
   only when the starter asks, as `agent wait` does once the Agent is at rest, and the Server passes

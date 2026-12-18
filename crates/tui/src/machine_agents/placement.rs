@@ -21,6 +21,8 @@ pub struct Placement {
     pub primary: Option<Arc<checkpoint::MainTerminal>>,
     pub label: String,
     pub label_custom: bool,
+    /// The title of the conversation the terminal's Agent holds, as the Server reads it.
+    pub conversation_title: Option<String>,
     pub workspace: String,
     pub tab_label: Option<String>,
     pub mark: Option<WorkbenchPlacement>,
@@ -153,6 +155,10 @@ fn collect(
                                     .map_or(member.label.as_str(), |l| l.as_str()),
                             ),
                             label_custom: member.custom_label.is_some(),
+                            conversation_title: member
+                                .conversation_title
+                                .as_ref()
+                                .map(|title| title.as_str().to_owned()),
                             workspace: workspace.into(),
                             tab_label: None,
                         });

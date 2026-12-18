@@ -113,6 +113,7 @@ fn exposure_walks_nested_panels_and_checks_primary_and_child_presentations() {
                         node: PanelNode::terminal_panel(
                             WorkbenchPanelId::parse(&identity(102)).unwrap(),
                             Presentation {
+                                conversation_title: None,
                                 new_conversation: None,
                                 machine: None,
                                 custom_label: None,
@@ -127,6 +128,7 @@ fn exposure_walks_nested_panels_and_checks_primary_and_child_presentations() {
                                 launch_program: None,
                             },
                             vec![Presentation {
+                                conversation_title: None,
                                 new_conversation: None,
                                 machine: None,
                                 custom_label: None,
@@ -151,6 +153,7 @@ fn exposure_walks_nested_panels_and_checks_primary_and_child_presentations() {
                                     node: PanelNode::terminal_panel(
                                         WorkbenchPanelId::parse(&identity(108)).unwrap(),
                                         Presentation {
+                                            conversation_title: None,
                                             new_conversation: None,
                                             machine: None,
                                             custom_label: None,
@@ -174,6 +177,7 @@ fn exposure_walks_nested_panels_and_checks_primary_and_child_presentations() {
                                     node: PanelNode::terminal_panel(
                                         WorkbenchPanelId::parse(&identity(111)).unwrap(),
                                         Presentation {
+                                            conversation_title: None,
                                             new_conversation: None,
                                             machine: None,
                                             custom_label: None,

@@ -1,16 +1,19 @@
 //! Answers the Workbench `workbench.agent-lookup` read: what an Agent offers before a run or beside
 //! one, from the Agent itself or its own files, read for the request. A model list and a command
-//! list are kept for a minute. Words the Agent's or the person's files hold are never logged.
+//! list are kept for a minute; a list of earlier conversations is read for each request and kept
+//! by nothing. Words the Agent's or the person's files hold are never logged.
 //! `../../docs/agent-interface.md#agent-lookups` owns where each answer comes from.
 mod commands;
 mod models;
 
 use orchbee_workbench_protocol::{
-    AgentLookupFailure as Failure, AgentLookupKind, AgentLookupOutcome as Outcome,
-    AgentLookupRequest, AgentLookupResult, AgentStartOptions, ProtocolVersion, WorkbenchPlacement,
+    AgentConversationProvider, AgentLookupFailure as Failure, AgentLookupKind,
+    AgentLookupOutcome as Outcome, AgentLookupRequest, AgentLookupResult, AgentStartOptions,
+    ProtocolVersion, WorkbenchPlacement,
 };
 
 use super::LocalTerminalService;
+use crate::session_coordinator::earlier_conversations;
 
 /// What the lookups keep between requests.
 #[derive(Default)]
@@ -28,6 +31,7 @@ impl LocalTerminalService {
     ) -> AgentLookupResult {
         let lookup = &request.lookup;
         let here = lookup.machine == WorkbenchPlacement::Local;
+        let agent = lookup.provider_id.agent().id();
         let outcome = match self.workbench_session_matches(&request.session_id) {
             None => Outcome::Failed {
                 reason: Failure::Unavailable,
@@ -35,11 +39,23 @@ impl LocalTerminalService {
             Some(false) => Outcome::Failed {
                 reason: Failure::Denied,
             },
-            Some(true) if !offered || lookup.provider_id.agent().id() != "antigravity" => {
-                Outcome::Failed {
-                    reason: Failure::Unsupported,
+            Some(true) if !offered => Outcome::Failed {
+                reason: Failure::Unsupported,
+            },
+            // The records of an Agent's earlier conversations are read on this machine only.
+            Some(true) if lookup.kind == AgentLookupKind::Conversations => {
+                match conversation_provider(agent).filter(|_| here) {
+                    Some(provider) => Outcome::Conversations {
+                        conversations: earlier_conversations(provider, lookup.folder.as_str()),
+                    },
+                    None => Outcome::Failed {
+                        reason: Failure::Unsupported,
+                    },
                 }
             }
+            Some(true) if agent != "antigravity" => Outcome::Failed {
+                reason: Failure::Unsupported,
+            },
             Some(true) => match lookup.kind {
                 AgentLookupKind::StartOptions if here => Outcome::StartOptions {
                     options: AgentStartOptions {
@@ -65,5 +81,15 @@ impl LocalTerminalService {
             session_id: request.session_id,
             outcome,
         }
+    }
+}
+
+/// The Agent whose records name its earlier conversations, for the Agent `agent`.
+fn conversation_provider(agent: &str) -> Option<AgentConversationProvider> {
+    match agent {
+        "claude-code" => Some(AgentConversationProvider::ClaudeCode),
+        "codex" => Some(AgentConversationProvider::Codex),
+        "antigravity" => Some(AgentConversationProvider::Antigravity),
+        _ => None,
     }
 }

@@ -19,18 +19,19 @@ use std::{
 };
 
 use orchbee_connection_handshake::{
-    AGENT_COMMAND_LIST, AGENT_CONVERSATION, AGENT_DRAFTS, AGENT_INTERFACE_SURFACE,
-    AGENT_NEW_CONVERSATION, AGENT_PROVIDER_DOUBAO, AGENT_START_CHOICES, AGENT_START_MESSAGE,
-    AGENT_STATE_SINCE, AcceptorLoad, AcceptorMessage, AcceptorProfile, Build, CANDIDATE_DEADLINE,
-    CLIENT_KIND, CONFIGURED_COMMAND_SOURCE_EXITED, CapabilityName, CohortIdentity, ConnectionKind,
-    Decision, DrainResult, ENDED_BEFORE_RESTART, ExitResult, Extensions, FILES, FILES_EDIT,
-    FILES_GRAPH, FILES_HISTORY, FILES_SEARCH, FILES_TERMINAL, LAUNCH_FAILURE_CAUSE,
-    MACHINE_DISCONNECTED, MANAGED_FISH, ProductVersion, RECONNECT, ReadError, RequestKind,
-    RequestName, STREAM_OUTCOME_UNKNOWN, TERMINAL_FOCUS, TERMINAL_LIMIT_REACHED,
-    TERMINAL_RUNTIME_HUB_ELEVATED, TERMINAL_RUNTIME_MACHINE_UPDATES, TERMINAL_RUNTIME_MACHINES,
-    TERMINAL_RUNTIME_STOPS, UNBOUNDED_CHILD_TERMINALS, Unsupported, WORKBENCH_AREAS,
-    WORKBENCH_PROCESSES, WORKBENCH_WEB_PAGES, WORKSPACE_GIT_CHANGES, WORKTREE_BRANCH_REMOVAL,
-    WORKTREE_PROGRESS, WORKTREES_PATH, encode_acceptor_frame, read_initiator_message,
+    AGENT_COMMAND_LIST, AGENT_CONVERSATION_RECORD, AGENT_CONVERSATION_TITLE, AGENT_DRAFTS,
+    AGENT_EARLIER_CONVERSATIONS, AGENT_INTERFACE, AGENT_NEW_CONVERSATION, AGENT_PROVIDER_DOUBAO,
+    AGENT_START_CHOICES, AGENT_START_MESSAGE, AGENT_STATE_SINCE, AcceptorLoad, AcceptorMessage,
+    AcceptorProfile, Build, CANDIDATE_DEADLINE, CLIENT_KIND, CONFIGURED_COMMAND_SOURCE_EXITED,
+    CapabilityName, CohortIdentity, ConnectionKind, Decision, DrainResult, ENDED_BEFORE_RESTART,
+    ExitResult, Extensions, FILES, FILES_EDIT, FILES_GRAPH, FILES_HISTORY, FILES_SEARCH,
+    FILES_TERMINAL, LAUNCH_FAILURE_CAUSE, MACHINE_DISCONNECTED, MANAGED_FISH, ProductVersion,
+    RECONNECT, ReadError, RequestKind, RequestName, STREAM_OUTCOME_UNKNOWN, TERMINAL_FOCUS,
+    TERMINAL_LIMIT_REACHED, TERMINAL_RUNTIME_HUB_ELEVATED, TERMINAL_RUNTIME_MACHINE_UPDATES,
+    TERMINAL_RUNTIME_MACHINES, TERMINAL_RUNTIME_STOPS, UNBOUNDED_CHILD_TERMINALS, Unsupported,
+    WORKBENCH_AREAS, WORKBENCH_PROCESSES, WORKBENCH_WEB_PAGES, WORKSPACE_GIT_CHANGES,
+    WORKTREE_BRANCH_REMOVAL, WORKTREE_PROGRESS, WORKTREES_PATH, encode_acceptor_frame,
+    read_initiator_message,
 };
 use orchbee_local_client_protocol::{
     LocalClientMessage, ReadMessageError, RejectionReason, read_message, write_message,
@@ -134,7 +135,7 @@ impl ServerIdentity {
 
     /// This identity for a Server that runs no File Bar, which therefore lists none of `files`,
     /// `files-edit`, `files-graph`, `files-history`, `files-search`, `files-terminal` and
-    /// `agent-conversation`.
+    /// `agent-conversation-record`.
     pub(crate) fn without_file_bar(mut self) -> Self {
         self.profile.capabilities = self
             .profile
@@ -145,7 +146,7 @@ impl ServerIdentity {
             .without(FILES_HISTORY)
             .without(FILES_SEARCH)
             .without(FILES_TERMINAL)
-            .without(AGENT_CONVERSATION);
+            .without(AGENT_CONVERSATION_RECORD);
         self
     }
 }
@@ -451,13 +452,17 @@ fn handle_candidate_control(
                 workbench_areas: answer.capabilities.contains(WORKBENCH_AREAS),
                 workbench_web_pages: answer.capabilities.contains(WORKBENCH_WEB_PAGES),
                 workbench_processes: answer.capabilities.contains(WORKBENCH_PROCESSES),
-                agent_conversation: answer.capabilities.contains(AGENT_CONVERSATION),
-                agent_interface_surface: answer.capabilities.contains(AGENT_INTERFACE_SURFACE),
+                agent_conversation_record: answer.capabilities.contains(AGENT_CONVERSATION_RECORD),
+                agent_interface: answer.capabilities.contains(AGENT_INTERFACE),
                 agent_start_choices: answer.capabilities.contains(AGENT_START_CHOICES),
                 agent_start_message: answer.capabilities.contains(AGENT_START_MESSAGE),
                 agent_command_list: answer.capabilities.contains(AGENT_COMMAND_LIST),
+                agent_earlier_conversations: answer
+                    .capabilities
+                    .contains(AGENT_EARLIER_CONVERSATIONS),
                 agent_drafts: answer.capabilities.contains(AGENT_DRAFTS),
                 agent_new_conversation: answer.capabilities.contains(AGENT_NEW_CONVERSATION),
+                agent_conversation_title: answer.capabilities.contains(AGENT_CONVERSATION_TITLE),
                 managed_fish: answer.capabilities.contains(MANAGED_FISH),
                 agent_state_since: answer.capabilities.contains(AGENT_STATE_SINCE),
             };

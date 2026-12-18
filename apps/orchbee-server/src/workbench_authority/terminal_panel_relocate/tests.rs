@@ -638,6 +638,7 @@ fn relocate_preserves_the_complete_panel_with_child_presentations() {
                         unreachable!("the fixture's Panel holds one terminal");
                     };
                     terminal.child_presentations.push(Presentation {
+                        conversation_title: None,
                         new_conversation: None,
                         machine: None,
                         custom_label: None,
@@ -1060,6 +1061,7 @@ fn deep_tree(depth: usize, seed: u128) -> PanelNode {
         return PanelNode::terminal_panel(
             WorkbenchPanelId::parse(&identity(seed)).unwrap(),
             Presentation {
+                conversation_title: None,
                 new_conversation: None,
                 machine: None,
                 custom_label: None,
@@ -1088,6 +1090,7 @@ fn deep_tree(depth: usize, seed: u128) -> PanelNode {
                 node: PanelNode::terminal_panel(
                     WorkbenchPanelId::parse(&identity(seed + 2)).unwrap(),
                     Presentation {
+                        conversation_title: None,
                         new_conversation: None,
                         machine: None,
                         custom_label: None,

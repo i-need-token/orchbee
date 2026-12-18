@@ -2841,6 +2841,7 @@ fn projected_tabs(tab_count: usize) -> ClientContextTabs {
                         root: PanelNode::terminal_panel(
                             WorkbenchPanelId::parse(&id(5 + offset)).unwrap(),
                             Presentation {
+                                conversation_title: None,
                                 new_conversation: None,
                                 machine: None,
                                 custom_label: None,

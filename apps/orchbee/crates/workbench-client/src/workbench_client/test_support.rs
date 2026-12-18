@@ -226,6 +226,7 @@ pub(crate) fn available_snapshot(binding: Option<PresentationBinding>) -> Workbe
                     root: PanelNode::terminal_panel(
                         WorkbenchPanelId::parse(ID).unwrap(),
                         Presentation {
+                            conversation_title: None,
                             new_conversation: None,
                             machine: None,
                             custom_label: None,

@@ -318,6 +318,7 @@ fn workspace_unbound_primary_child_and_split_preserve_missing_target_and_boundar
                         primary_presentation.binding = None;
                     } else {
                         child_presentations.push(Presentation {
+                            conversation_title: None,
                             new_conversation: None,
                             machine: None,
                             custom_label: None,

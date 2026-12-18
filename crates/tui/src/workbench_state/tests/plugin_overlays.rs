@@ -15,6 +15,7 @@ fn add_leaf(root: &mut PanelNode, seed: u128) {
                 node: PanelNode::terminal_panel(
                     panel_id(seed + 10),
                     Presentation {
+                        conversation_title: None,
                         new_conversation: None,
                         machine: None,
                         custom_label: None,
@@ -223,6 +224,7 @@ fn overlay_return_preserves_a_bound_child_presentation_through_membership_cleanu
     };
     let child_presentations = &mut found_terminal.child_presentations;
     child_presentations.push(Presentation {
+        conversation_title: None,
         new_conversation: None,
         machine: None,
         presentation_id: presentation_id(9_000),

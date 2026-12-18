@@ -180,7 +180,7 @@ fn located(
 
 /// Whether `id` is a conversation identity the Panel Agent protocol carries, which names no other
 /// folder as a path's part.
-fn identity(id: &str) -> bool {
+pub(super) fn identity(id: &str) -> bool {
     (1..=MAXIMUM_AGENT_CONVERSATION_ID_BYTES).contains(&id.len())
         && id
             .bytes()

@@ -129,6 +129,7 @@ impl TerminalPlacement {
                     return false;
                 };
                 terminal.child_presentations.push(Presentation {
+                    conversation_title: None,
                     new_conversation: None,
                     machine,
                     presentation_id: presentation_id.clone(),
@@ -171,6 +172,7 @@ impl TerminalPlacement {
                 member.agent_start_failure = None;
                 member.agent_draft = None;
                 member.new_conversation = None;
+                member.conversation_title = None;
                 true
             }
             (
@@ -206,6 +208,7 @@ impl TerminalPlacement {
                 member.launch_program = launch_program;
                 member.agent_not_resumed = None;
                 member.agent_start_failure = None;
+                member.conversation_title = None;
                 true
             }
             // This adapter owns a specific Workbench action subset; other commands use their own admission and receipt paths.

@@ -15,16 +15,23 @@ use orchbee_server::{AgentResumeProvider, RetainedAgentSession};
 use std::collections::BTreeSet;
 
 mod conversation_ids;
+mod found;
 mod process_sources;
+mod returning;
 #[cfg(test)]
 mod tests;
 
 pub(crate) use conversation_ids::resume_arguments;
+pub(super) use found::FoundConversations;
 pub(crate) use process_sources::read as read_process_sources;
 pub(crate) use process_sources::{
-    AntigravityRun, RecordMemory, antigravity_open, antigravity_run, antigravity_starting,
-    locate as locate_conversation, qoder_program,
+    AnswerReader, AntigravityRun, Found as FoundConversation, Location, RecordMemory, SideReader,
+    TitleReader as ConversationTitleReader, antigravity_deleted, antigravity_open, antigravity_run,
+    antigravity_starting, antigravity_taken, earlier_conversations, locate as locate_conversation,
+    locate_known as locate_known_conversation, name as conversation_name, qoder_program,
 };
+pub(super) use returning::Returns;
+pub(crate) use returning::{ConversationAgent, comes_back};
 
 /// The shell command evidence of one exact Terminal generation.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -79,8 +86,14 @@ pub(crate) struct RunProbe {
     pub(crate) directory: Option<String>,
     /// The conversation its own command line names, if any.
     pub(crate) named: Option<String>,
+    /// The conversation it comes back to and was not seen in yet, if a resume started it.
+    pub(crate) returns: Option<RetainedAgentSession>,
+    /// The conversation it was last found in, if any.
+    pub(crate) found: Option<FoundConversation>,
     /// Whether another published run of the same provider has the same directory.
     pub(crate) shared_directory: bool,
+    /// The processes of the other published runs of the same provider.
+    pub(crate) others: Vec<RunAnchor>,
 }
 
 impl RunProbe {
@@ -281,6 +294,7 @@ impl super::SessionCoordinator {
             worker_generation: target.target.worker.generation,
             identity: target.target.identity,
         };
+        self.expect_agent_return(target, session.clone());
         let carried = Carried {
             session,
             arguments,
@@ -384,15 +398,24 @@ impl super::SessionCoordinator {
     /// entry against the generation's published run again, so a run that changed after this read
     /// gains nothing.
     pub(crate) fn process_source_probes(&self) -> Vec<RunProbe> {
+        self.run_probes(|run, identity| {
+            matches!(identity, AgentProcessIdentity::Agent { provider, .. } if provider == run.provider)
+        })
+    }
+
+    /// A probe of every tracked generation's published run that is of a provider with a process
+    /// source and that `admits` with its generation's identity.
+    fn run_probes(
+        &self,
+        admits: impl Fn(super::process_observation::Selected, AgentProcessIdentity) -> bool,
+    ) -> Vec<RunProbe> {
         let mut probes: Vec<RunProbe> = self
             .published_run_processes()
-            .filter_map(|(run, identity, processes, arguments)| {
-                let AgentProcessIdentity::Agent { provider, .. } = identity else {
-                    return None;
-                };
-                let provider = AgentResumeProvider::from_provider_id(provider.native_provider_id())
-                    .filter(|_| provider == run.provider)
-                    .filter(|provider| process_sources::reads(*provider))?;
+            .filter(|(run, identity, ..)| admits(*run, *identity))
+            .filter_map(|(run, _, processes, arguments)| {
+                let provider =
+                    AgentResumeProvider::from_provider_id(run.provider.native_provider_id())
+                        .filter(|provider| process_sources::reads(*provider))?;
                 let anchor = RunAnchor {
                     pid: run.pid(),
                     created: run.created(),
@@ -408,68 +431,63 @@ impl super::SessionCoordinator {
                             conversation_ids::command_line_session(provider, arguments)
                         })
                         .map(|session| session.session_id().to_owned()),
+                    returns: None,
+                    found: self.found_conversation(anchor).cloned(),
                     shared_directory: false,
+                    others: Vec::new(),
                 })
             })
             .collect();
-        let shared: Vec<bool> = probes
+        let beside: Vec<(bool, Vec<RunAnchor>)> = probes
             .iter()
             .map(|probe| {
-                probes.iter().any(|other| {
-                    other.anchor != probe.anchor
-                        && other.provider == probe.provider
-                        && matches!((&other.directory, &probe.directory),
-                            (Some(left), Some(right)) if orchbee_agent_records::same_directory(left, right))
-                })
+                let others = probes.iter().filter(|other| {
+                    other.anchor != probe.anchor && other.provider == probe.provider
+                });
+                let shared = others.clone().any(|other| {
+                    matches!((&other.directory, &probe.directory),
+                        (Some(left), Some(right)) if orchbee_agent_records::same_directory(left, right))
+                });
+                let processes = others.flat_map(|other| other.processes.iter().copied());
+                (shared, processes.collect())
             })
             .collect();
-        for (probe, shared) in probes.iter_mut().zip(shared) {
+        for (probe, (shared, others)) in probes.iter_mut().zip(beside) {
             probe.shared_directory = shared;
+            probe.others = others;
         }
         probes
     }
 
-    /// The probe of the run the Agent in `presentation`'s terminal is, for locating the record it
-    /// writes now, or why none is located: read under the Session lock, the record outside it.
-    pub(crate) fn conversation_probe(
+    /// A probe of every published run. A run stands until a sample misses its process, so an Agent
+    /// that samples cannot name for a while, as while it runs more processes than one holds, still
+    /// has its conversation.
+    fn conversation_run_probes(&self) -> Vec<RunProbe> {
+        self.run_probes(|_, _| true)
+    }
+
+    /// The probe, among `probes`, of the run the Agent in the terminal `physical` names is.
+    fn agent_probe(
         &self,
-        presentation: &orchbee_workbench_protocol::TerminalPresentationId,
+        physical: &orchbee_server::TerminalAgentBinding,
+        probes: &[RunProbe],
     ) -> Result<RunProbe, orchbee_workbench_protocol::AgentConversationAbsence> {
         use orchbee_workbench_protocol::AgentConversationAbsence as Absence;
-        match self.presentation_elsewhere(presentation.as_str()) {
-            None => return Err(Absence::NoAgent),
-            Some(true) => return Err(Absence::OtherMachine),
-            Some(false) => {}
-        }
-        let facts = self
-            .agent_registration_snapshot()
-            .map_err(|_| Absence::NoAgent)?;
-        let fact = facts
-            .iter()
-            .find(|fact| fact.presentation_id().as_str() == presentation.as_str())
-            .ok_or(Absence::NoAgent)?;
-        let physical = orchbee_server::TerminalAgentBinding {
-            binding: fact.binding().clone(),
-            worker_generation: fact.worker_generation(),
-            identity: fact.identity(),
-        };
-        let AgentProcessIdentity::Agent { provider, .. } = self.process_identity(&physical) else {
-            return Err(Absence::NoAgent);
-        };
-        let run = self
-            .published_run(&physical)
-            .filter(|run| run.provider == provider)
-            .ok_or(Absence::NoAgent)?;
-        let provider = AgentResumeProvider::from_provider_id(provider.native_provider_id())
+        let run = self.published_run(physical).ok_or(Absence::NoAgent)?;
+        let provider = AgentResumeProvider::from_provider_id(run.provider.native_provider_id())
             .filter(|provider| process_sources::locates(*provider))
             .ok_or(Absence::UnsupportedAgent)?;
         let anchor = RunAnchor {
             pid: run.pid(),
             created: run.created(),
         };
-        self.process_source_probes()
-            .into_iter()
+        probes
+            .iter()
             .find(|probe| probe.provider == provider && probe.anchor == anchor)
+            .map(|probe| RunProbe {
+                returns: self.agent_return(physical),
+                ..probe.clone()
+            })
             .ok_or(Absence::NotFound)
     }
 
@@ -585,6 +603,23 @@ fn carry_options(
 }
 
 impl super::SessionCoordinator {
+    /// The options `provider`'s last run in the exact Terminal generation `physical` was started
+    /// with, as a resume carries them; none where the run there last was another Agent's or its
+    /// command line was never read.
+    pub(crate) fn last_run_options(
+        &self,
+        physical: &orchbee_server::TerminalAgentBinding,
+        provider: AgentResumeProvider,
+    ) -> Vec<String> {
+        self.last_command_line(physical)
+            .filter(|(run, _)| {
+                AgentResumeProvider::from_provider_id(run.provider.native_provider_id())
+                    == Some(provider)
+            })
+            .map(|(_, arguments)| conversation_ids::carried_options(provider, arguments))
+            .unwrap_or_default()
+    }
+
     /// Whether a restart reference still waits for delivery in this Presentation.
     pub(crate) fn has_pending_agent_session(
         &self,
@@ -654,6 +689,7 @@ impl super::SessionCoordinator {
         {
             self.carried_agent_sessions.remove(&key);
         }
+        self.drop_agent_return(target);
         if let Some(workbench) = self.workbench.as_mut() {
             workbench.return_pending_agent_session(presentation, session);
         }

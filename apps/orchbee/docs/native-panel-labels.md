@@ -114,7 +114,8 @@ schema versions and the catalog are owned by [Native CLI queries](native-cli-que
 A Panel's custom label and automatic name belong to its primary Presentation, including while a child terminal is displayed.
 For TUI names, the primary custom override wins, followed by the guarded title from the existing
 selected-Presentation [metadata observation](windows-panel-report-presentation.md#header-behavior).
-Without either, it reuses the [Tab naming rule](native-tab-labels.md): the new conversation of a
+Without either, it reuses the [Tab naming rule](native-tab-labels.md): the title of the
+conversation the Agent in its terminal holds, then the new conversation of a
 draft or its start, then the program-set title or a normalized console default title, then the
 committed launched program or failed-launch program, with its localized position last. The
 existing guarded live/retained observation owner qualifies a title by exact Presentation and
@@ -123,7 +124,8 @@ An explicit custom number stays exact. A creation label or current directory nev
 that rule. Agent tokens and state remain separate annotations.
 
 The TUI Panel menu, split header, close confirmation, rename placeholder and notification context
-use this name. A notification about an Agent in a child terminal adds the child by the name its
+use this name, notification context without the conversation title, since no notification carries
+conversation content. A notification about an Agent in a child terminal adds the child by the name its
 bottom bar shows, as `Panel <name> · Child terminal <name>`. One about another machine's Agent
 names a main terminal as `Panel <name>` and a child as `Child terminal <name>`, by its custom
 label, explicit title or program-set title. One about another Session's Agent, whose Server lists
@@ -132,8 +134,8 @@ creation label. Rename placeholders omit the current override, showing what a cl
 The navigator lists Tabs rather than Panels and keeps the existing Tab naming rule. GUI Panel
 headers, close confirmations and rename placeholders use the primary custom/automatic rule; child
 terminal strips and terminal accessibility names still identify their own Presentation. The
-human CLI `panel list` title uses the same terminal-title and launch-program naming functions;
-its ordinal/handle columns and JSON remain unchanged. The `{panel}` window-title token remains
+human CLI `panel list` title uses the same terminal-title and launch-program naming functions,
+without the conversation title; its ordinal/handle columns and JSON remain unchanged. The `{panel}` window-title token remains
 the explicitly documented manual override, not a chrome-name projection. All displayed names
 retain sanitization and display-cell truncation, without changing canonical labels or identities.
 

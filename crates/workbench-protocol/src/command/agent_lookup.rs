@@ -3,6 +3,7 @@
 //! folder. A lookup reads only, changes nothing and is answered once. Its answer may carry words
 //! from the Agent's or the person's own files, so a Client asks only while a conversation view is
 //! open, and the Server answers only the asking connection.
+use crate::conversation_title::MAXIMUM_AGENT_CONVERSATION_TITLE_BYTES;
 use crate::{
     AgentChoice, AgentModelId, AgentStartMode, AgentStartSelector, ContractError, ProtocolVersion,
     SessionId, WorkbenchDirectoryPath, WorkbenchPlacement, WorkbenchRequestId,
@@ -24,8 +25,6 @@ pub const MAXIMUM_AGENT_MODEL_LABEL_BYTES: usize = 128;
 pub const MAXIMUM_AGENT_COMMAND_HINT_BYTES: usize = 128;
 /// The most UTF-8 bytes of a command's description.
 pub const MAXIMUM_AGENT_COMMAND_DESCRIPTION_BYTES: usize = 1024;
-/// The most UTF-8 bytes of a conversation's title.
-pub const MAXIMUM_AGENT_CONVERSATION_TITLE_BYTES: usize = 512;
 const MAXIMUM_SAFE_INTEGER: u64 = 9_007_199_254_740_991;
 
 fn nullable<'de, D: Deserializer<'de>, T: Deserialize<'de>>(d: D) -> Result<Option<T>, D::Error> {

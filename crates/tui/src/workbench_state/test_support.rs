@@ -194,6 +194,7 @@ pub fn tab(index: usize) -> Tab {
         root: PanelNode::terminal_panel(
             panel_id(seed + 1),
             Presentation {
+                conversation_title: None,
                 new_conversation: None,
                 machine: None,
                 custom_label: None,

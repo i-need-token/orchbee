@@ -25,6 +25,7 @@ fn add_children(node: &mut PanelNode, next: &mut u128) {
             for _ in 0..2 {
                 *next += 1;
                 child_presentations.push(Presentation {
+                    conversation_title: None,
                     new_conversation: None,
                     machine: None,
                     custom_label: None,

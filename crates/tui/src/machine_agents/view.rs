@@ -34,8 +34,8 @@ impl Row {
     }
 
     /// What names this Agent ahead of its provider, sanitized: a person's name for it, then a Panel
-    /// name the person chose, then an explicit title, then the title its terminal program set, then
-    /// the Panel's creation label. Blank text, an automatic number, a console's launch path, text
+    /// name the person chose, then an explicit title, then the title of the conversation it holds,
+    /// then the title its terminal program set, then the Panel's creation label. Blank text, an automatic number, a console's launch path, text
     /// that only names the provider or its program, as an Agent's idle title does, and the title of
     /// an Agent whose title only reports its state, name nothing.
     pub(crate) fn identity_title(&self) -> Option<String> {
@@ -64,6 +64,7 @@ impl Row {
         [
             (self.name.as_deref(), false),
             (explicit, true),
+            (self.conversation_title.as_deref(), false),
             (observed, false),
             (creation, true),
         ]

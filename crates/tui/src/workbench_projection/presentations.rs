@@ -2,10 +2,10 @@
 use super::{ClientProjectionError, ClientTerminalBinding};
 use orchbee_workbench_protocol::{
     AgentDraft, AgentStartSelector, MAXIMUM_LABEL_LENGTH, Panel, PanelContent, PanelCustomLabel,
-    Presentation, PresentationLaunchFailure, PresentationLaunchProgram, ProcessesContent,
-    ProcessesView, TerminalPresentationId, WebContent, WebContentProfile, WebContentTitle,
-    WebContentUrl, WorkbenchContentId, WorkbenchDirectoryPath, WorkbenchLabel, WorkbenchPanelId,
-    WorkbenchPlacement,
+    Presentation, PresentationConversationTitle, PresentationLaunchFailure,
+    PresentationLaunchProgram, ProcessesContent, ProcessesView, TerminalPresentationId, WebContent,
+    WebContentProfile, WebContentTitle, WebContentUrl, WorkbenchContentId, WorkbenchDirectoryPath,
+    WorkbenchLabel, WorkbenchPanelId, WorkbenchPlacement,
 };
 
 /// Why a placeholder stands where a member's terminal would: a restore held the terminal, or the
@@ -30,6 +30,7 @@ pub struct ClientPresentation {
     pub(super) launch_program: Option<PresentationLaunchProgram>,
     pub(super) agent_draft: Option<Box<AgentDraft>>,
     pub(super) new_conversation: Option<AgentStartSelector>,
+    pub(super) conversation_title: Option<PresentationConversationTitle>,
 }
 
 impl ClientPresentation {
@@ -46,6 +47,7 @@ impl ClientPresentation {
             new_conversation: value
                 .new_conversation
                 .map(|conversation| conversation.provider_id),
+            conversation_title: value.conversation_title.clone(),
         })
     }
 
@@ -94,6 +96,13 @@ impl ClientPresentation {
             .as_ref()
             .map(|draft| draft.provider_id)
             .or(self.new_conversation)
+    }
+    /// The title of the conversation the Agent in this member's terminal holds, as the Server
+    /// reads it from the Agent's own record.
+    pub(crate) fn conversation_title(&self) -> Option<&str> {
+        self.conversation_title
+            .as_ref()
+            .map(PresentationConversationTitle::as_str)
     }
     /// The file name of the program the Server committed with the current binding.
     pub(crate) fn launch_program(&self) -> Option<&str> {

@@ -46,8 +46,7 @@ pub use command::{
     AgentLookupCommand, AgentLookupConversation, AgentLookupFailure, AgentLookupKind,
     AgentLookupModel, AgentLookupOutcome, AgentLookupRequest, AgentLookupResult, AgentStartOptions,
     MAXIMUM_AGENT_COMMAND_DESCRIPTION_BYTES, MAXIMUM_AGENT_COMMAND_HINT_BYTES,
-    MAXIMUM_AGENT_CONVERSATION_TITLE_BYTES, MAXIMUM_AGENT_LOOKUP_COMMANDS,
-    MAXIMUM_AGENT_LOOKUP_CONVERSATIONS, MAXIMUM_AGENT_LOOKUP_MODELS,
+    MAXIMUM_AGENT_LOOKUP_COMMANDS, MAXIMUM_AGENT_LOOKUP_CONVERSATIONS, MAXIMUM_AGENT_LOOKUP_MODELS,
     MAXIMUM_AGENT_MODEL_LABEL_BYTES, MAXIMUM_ENCODED_AGENT_LOOKUP_RESULT_BYTES,
 };
 pub use command::{
@@ -163,6 +162,7 @@ pub use layout_template::{
     WorkbenchTemplateTab, WorkbenchWorkspaceLayoutTemplate,
 };
 pub use split_ratio::WorkbenchSplitRatio;
+mod conversation_title;
 mod launch_program;
 mod panel_label;
 mod tab_configuration;
@@ -183,6 +183,10 @@ pub use workspace_order::{
     WorkbenchWorkspaceInsertIndex, WorkbenchWorkspaceList,
 };
 
+pub use conversation_title::{
+    InvalidConversationTitle, MAXIMUM_AGENT_CONVERSATION_TITLE_BYTES,
+    MAXIMUM_FIRST_MESSAGE_TITLE_CHARACTERS, PresentationConversationTitle,
+};
 pub use launch_program::{
     InvalidLaunchProgram, MAXIMUM_LAUNCH_PROGRAM_BYTES, PresentationLaunchProgram,
 };

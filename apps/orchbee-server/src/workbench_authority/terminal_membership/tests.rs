@@ -163,6 +163,7 @@ fn strict_membership_rejects_a_non_head_child_presentation_or_unbound_member() {
         let child_presentations = &mut found_terminal.child_presentations;
         if child {
             child_presentations.push(Presentation {
+                conversation_title: None,
                 new_conversation: None,
                 machine: None,
                 custom_label: None,
@@ -215,6 +216,7 @@ fn panel_presentation_visitor_is_depth_first_primary_then_children() {
                 node: PanelNode::terminal_panel(
                     WorkbenchPanelId::parse(&identity(102)).unwrap(),
                     Presentation {
+                        conversation_title: None,
                         new_conversation: None,
                         machine: None,
                         custom_label: None,
@@ -228,6 +230,7 @@ fn panel_presentation_visitor_is_depth_first_primary_then_children() {
                         launch_program: None,
                     },
                     vec![Presentation {
+                        conversation_title: None,
                         new_conversation: None,
                         machine: None,
                         custom_label: None,
@@ -247,6 +250,7 @@ fn panel_presentation_visitor_is_depth_first_primary_then_children() {
                 node: PanelNode::terminal_panel(
                     WorkbenchPanelId::parse(&identity(106)).unwrap(),
                     Presentation {
+                        conversation_title: None,
                         new_conversation: None,
                         machine: None,
                         custom_label: None,
@@ -299,6 +303,7 @@ fn tree_membership_collects_split_primary_leaves_for_the_workspace() {
                 node: PanelNode::terminal_panel(
                     WorkbenchPanelId::parse(&identity(102)).unwrap(),
                     Presentation {
+                        conversation_title: None,
                         new_conversation: None,
                         machine: None,
                         custom_label: None,
@@ -319,6 +324,7 @@ fn tree_membership_collects_split_primary_leaves_for_the_workspace() {
                 node: PanelNode::terminal_panel(
                     WorkbenchPanelId::parse(&identity(105)).unwrap(),
                     Presentation {
+                        conversation_title: None,
                         new_conversation: None,
                         machine: None,
                         custom_label: None,
@@ -393,6 +399,7 @@ fn tree_membership_preserves_unbound_layouts_and_enumerates_only_bound_members()
                     node: PanelNode::terminal_panel(
                         WorkbenchPanelId::parse(&identity(105)).unwrap(),
                         Presentation {
+                            conversation_title: None,
                             new_conversation: None,
                             machine: None,
                             custom_label: None,
@@ -440,6 +447,7 @@ fn tree_membership_preserves_unbound_layouts_and_enumerates_only_bound_members()
                 match case {
                     "unbound leaf" => primary_presentation.binding = None,
                     _ => child_presentations.push(Presentation {
+                        conversation_title: None,
                         new_conversation: None,
                         machine: None,
                         custom_label: None,

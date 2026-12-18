@@ -107,7 +107,8 @@ fn held_in(roots: &[PathBuf], anchors: &[RunAnchor], start: Start) -> Held {
 /// `CLAUDE_CONFIG_DIR` names, the default `~/.claude`, and each `~/.claude-*` folder, as a person
 /// keeps for another account and gives a run with `CLAUDE_CONFIG_DIR`. An entry names one process
 /// and was written by it, so it counts in whichever directory holds it.
-fn roots() -> Vec<PathBuf> {
+#[must_use]
+pub fn roots() -> Vec<PathBuf> {
     let mut roots = Vec::new();
     let mut add = |root: PathBuf| {
         if !roots.contains(&root) {
@@ -146,6 +147,17 @@ fn read_in(roots: &[PathBuf], anchors: &[RunAnchor], start: Start) -> Vec<(RunAn
 
 /// The transcript of `session`, a conversation in `directory`, when `projects` holds it.
 fn transcript(projects: &Path, directory: &str, session: &str) -> Option<PathBuf> {
+    let file = format!("{session}.jsonl");
+    transcript_folders(projects, directory)
+        .into_iter()
+        .map(|folder| folder.join(&file))
+        .find(|path| path.is_file())
+}
+
+/// The folders of `projects` that may hold the transcripts of conversations in `directory`: the
+/// one its name gives, or for a name Claude Code cuts, each whose name starts with the cut.
+#[must_use]
+pub fn transcript_folders(projects: &Path, directory: &str) -> Vec<PathBuf> {
     let name: String = directory
         .encode_utf16()
         .map(|unit| match u8::try_from(unit) {
@@ -153,23 +165,20 @@ fn transcript(projects: &Path, directory: &str, session: &str) -> Option<PathBuf
             _ => '-',
         })
         .collect();
-    let file = format!("{session}.jsonl");
     if name.len() <= MAXIMUM_FOLDER_NAME {
-        let path = projects.join(name).join(file);
-        return path.is_file().then_some(path);
+        return vec![projects.join(name)];
     }
     let cut = &name[..MAXIMUM_FOLDER_NAME];
     listed(projects)
         .into_iter()
-        .find_map(|(folder, path, metadata)| {
-            let path = path.join(&file);
-            (metadata.is_dir()
+        .filter(|(folder, _, metadata)| {
+            metadata.is_dir()
                 && folder
                     .strip_prefix(cut)
                     .is_some_and(|suffix| suffix.starts_with('-'))
-                && path.is_file())
-            .then_some(path)
         })
+        .map(|(_, path, _)| path)
+        .collect()
 }
 
 fn entry(directory: &Path, anchor: RunAnchor, start: Start) -> Option<(String, String)> {

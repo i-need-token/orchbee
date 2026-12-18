@@ -165,7 +165,7 @@ impl WorkbenchClientUi {
             matches!(command.kind, AgentNotificationKind::Request),
         );
         let body = placement.map(|placement| {
-            let view = self.view();
+            let view = self.view().without_conversation_titles();
             let tab = self
                 .state
                 .as_ref()

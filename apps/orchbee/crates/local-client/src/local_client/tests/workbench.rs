@@ -1372,6 +1372,7 @@ fn snapshot() -> Snapshot {
                 root: PanelNode::terminal_panel(
                     WorkbenchPanelId::parse(&id(3)).unwrap(),
                     Presentation {
+                        conversation_title: None,
                         new_conversation: None,
                         machine: None,
                         custom_label: None,

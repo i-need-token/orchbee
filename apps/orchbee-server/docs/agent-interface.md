@@ -175,7 +175,38 @@ own files, read only for that request.
   not followed, and where such a file exists the list is `partial`. The person's own commands are
   read on this computer and kept for a minute; for another machine the list has only the built-in
   commands and is `partial`.
-- **Earlier conversations.** The Server reads none yet, and the lookup is `unsupported`.
+- **Earlier conversations.** The Server reads them on this computer for agy, Claude Code and Codex
+  from the records each Agent keeps, for each request, and keeps nothing; for another Agent or
+  machine the lookup is `unsupported`. A list holds the conversations the Agent's own files place in
+  the folder, the one a terminal runs now included, without a subagent's or one the Agent marks
+  internal, newest first; each title follows the [conversation title](#conversation-titles) rule.
+  agy places a conversation by the last line of `~/.gemini/antigravity-cli/history.jsonl` that names
+  it, else by `cache/last_conversations.json`, which names each folder's latest, and leaves out one
+  that only its database places, one `cache/conversation_metadata.json` marks `is_internal`, and
+  one with neither a `brain` folder nor a database file; its last activity is that file's
+  `last_modified_time`, else when its transcript was written. Claude Code's are the transcripts in
+  the folder's `projects` folder of each configuration directory it may use, whose first line names
+  the folder; Codex's are the records under `~/.codex/sessions` whose `session_meta` names the
+  folder, and since a record Codex compressed, as it does a week on, is not read, `more` is set
+  while one exists. Each record is read only in bounded parts at its start and end, and at most 400
+  records, the most recently written, are read for one list.
+
+## Conversation titles
+
+The Server reads the title of the conversation an Agent holds in each terminal and publishes it as
+the Presentation's `conversationTitle` to every Client of the Session that reads it, as the
+[Workbench schema](../../../schemas/workbench/README.md#projection) defines. A thread of the
+process observer finds the conversation's record as resume does, every 2 seconds until it finds one
+and every 10 seconds after, and reads only the lines the record gained, at most 64 MiB at a time.
+The title is the one the Agent gave the conversation, else the first line of the person's first
+message: Claude Code's last `custom-title`, else its last `ai-title`, else its last `summary`,
+else the first message, else its last `last-prompt`, where a command shows as its name and
+arguments and nothing Claude Code adds itself counts; Codex's last nonblank `thread_name` for the
+thread in `~/.codex/session_index.jsonl`, else the first user message, past the instructions Codex
+puts first; agy's `title` in `annotations/<id>.pbtxt`, else the first request of its transcript,
+without the `/plan` agy records before a request it took in Plan mode. The Server keeps only the
+title, in memory; it never logs it or writes it to a checkpoint, an Agent state record or a
+notification.
 
 ## Recognizers and versions
 

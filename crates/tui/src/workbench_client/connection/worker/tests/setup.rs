@@ -2478,6 +2478,7 @@ pub(super) fn panel_node(
     PanelNode::terminal_panel(
         WorkbenchPanelId::parse(&id(panel)).unwrap(),
         Presentation {
+            conversation_title: None,
             new_conversation: None,
             machine: None,
             custom_label: None,

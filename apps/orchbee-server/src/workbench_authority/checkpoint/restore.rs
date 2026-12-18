@@ -449,6 +449,7 @@ impl WorkbenchAuthority {
             presentation.agent_not_resumed = None;
             presentation.agent_start_failure = None;
             presentation.new_conversation = None;
+            presentation.conversation_title = None;
             if let Some((_, id)) = &fresh {
                 presentation.presentation_id = id.clone();
             }

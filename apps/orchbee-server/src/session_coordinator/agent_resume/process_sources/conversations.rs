@@ -1,0 +1,140 @@
+//! What an Agent's own records say of its conversations: the title of each, by the rule its
+//! records follow, and the earlier conversations it held in a folder, each by its id, title and
+//! when it was last active. The title is what the Agent gave the conversation where it gives one,
+//! else the first line of the person's first message, cut at
+//! [`MAXIMUM_FIRST_MESSAGE_TITLE_CHARACTERS`] characters; each provider's module names its sources.
+//! Every read is bounded, and nothing read here is kept beyond what its caller holds or logged.
+//!
+//! [`MAXIMUM_FIRST_MESSAGE_TITLE_CHARACTERS`]: orchbee_workbench_protocol::MAXIMUM_FIRST_MESSAGE_TITLE_CHARACTERS
+
+use orchbee_workbench_protocol::{
+    AgentConversationList, AgentConversationProvider, AgentLookupConversation,
+    MAXIMUM_AGENT_LOOKUP_CONVERSATIONS, PresentationConversationTitle,
+};
+use std::{
+    fs::File,
+    io::{self, Read, Seek, SeekFrom},
+    path::{Path, PathBuf},
+};
+
+mod antigravity;
+mod claude_code;
+mod codex;
+mod lines;
+#[cfg(test)]
+mod tests;
+
+pub(super) use super::records::identity;
+
+/// The most bytes of a record's start a list reads.
+const LIST_HEAD_BYTES: u64 = 64 * 1024;
+/// The most bytes of a record's end a list reads.
+const LIST_TAIL_BYTES: u64 = 64 * 1024;
+/// The most records one list reads: twice what it shows, so that the subagents' and other
+/// folders' records it passes over seldom shorten it.
+const MAXIMUM_LIST_READS: usize = 2 * MAXIMUM_AGENT_LOOKUP_CONVERSATIONS;
+/// The latest time a list can carry: the largest integer a JSON number holds exactly.
+const MAXIMUM_SAFE_INTEGER: u64 = 9_007_199_254_740_991;
+
+/// One earlier conversation as a list shows it.
+#[derive(Debug)]
+struct Earlier {
+    id: String,
+    title: Option<PresentationConversationTitle>,
+    /// Unix milliseconds by this machine's clock.
+    last_active: u64,
+}
+
+/// Reads the title of one conversation as its record grows.
+#[derive(Debug)]
+pub(crate) enum TitleReader {
+    ClaudeCode(claude_code::ClaudeCode),
+    Codex(codex::Codex),
+    Antigravity(antigravity::Antigravity),
+}
+
+impl TitleReader {
+    pub(crate) fn new(provider: AgentConversationProvider) -> Self {
+        match provider {
+            AgentConversationProvider::ClaudeCode => Self::ClaudeCode(Default::default()),
+            AgentConversationProvider::Codex => Self::Codex(Default::default()),
+            AgentConversationProvider::Antigravity => Self::Antigravity(Default::default()),
+        }
+    }
+
+    /// The title of the conversation `id`, whose record is `record`, once what was read can tell
+    /// it: `Some(None)` for a conversation without one yet. `home` is the person's home folder.
+    pub(crate) fn read(
+        &mut self,
+        home: &Path,
+        id: &str,
+        record: &Path,
+    ) -> io::Result<Option<Option<PresentationConversationTitle>>> {
+        match self {
+            Self::ClaudeCode(reader) => reader.read(record),
+            Self::Codex(reader) => reader.read(home, id, record),
+            Self::Antigravity(reader) => reader.read(home, id, record),
+        }
+    }
+}
+
+/// The conversations `provider` held in `folder` on this machine, the most recently active
+/// first, as many as a list holds; `more` says older ones were left out, or may have been.
+pub(crate) fn earlier(provider: AgentConversationProvider, folder: &str) -> AgentConversationList {
+    let Some(home) = std::env::home_dir() else {
+        return AgentConversationList {
+            conversations: Vec::new(),
+            more: false,
+        };
+    };
+    earlier_in(provider, &home, &super::claude::roots(), folder)
+}
+
+/// [`earlier`] for the home folder `home` and Claude Code's configuration directories `claude`.
+fn earlier_in(
+    provider: AgentConversationProvider,
+    home: &Path,
+    claude: &[PathBuf],
+    folder: &str,
+) -> AgentConversationList {
+    let (mut found, mut more) = match provider {
+        AgentConversationProvider::ClaudeCode => claude_code::earlier(claude, folder),
+        AgentConversationProvider::Codex => codex::earlier(home, folder),
+        AgentConversationProvider::Antigravity => antigravity::earlier(home, folder),
+    };
+    found.retain(|earlier| (1..=MAXIMUM_SAFE_INTEGER).contains(&earlier.last_active));
+    found.sort_unstable_by(|left, right| {
+        right
+            .last_active
+            .cmp(&left.last_active)
+            .then_with(|| left.id.cmp(&right.id))
+    });
+    more |= found.len() > MAXIMUM_AGENT_LOOKUP_CONVERSATIONS;
+    found.truncate(MAXIMUM_AGENT_LOOKUP_CONVERSATIONS);
+    AgentConversationList {
+        conversations: found
+            .into_iter()
+            .map(|earlier| AgentLookupConversation {
+                id: earlier.id,
+                title: earlier.title.map(|title| title.as_str().to_owned()),
+                last_active: earlier.last_active,
+            })
+            .collect(),
+        more,
+    }
+}
+
+/// The last `most` bytes of the file at `path`, from the start of a line.
+fn tail_text(path: &Path, most: u64) -> io::Result<String> {
+    let mut file = File::open(path)?;
+    let start = file.metadata()?.len().saturating_sub(most);
+    file.seek(SeekFrom::Start(start))?;
+    let mut bytes = Vec::new();
+    file.take(most).read_to_end(&mut bytes)?;
+    let text = String::from_utf8_lossy(&bytes);
+    Ok(match (start, text.find('\n')) {
+        (0, _) => text.into_owned(),
+        (_, Some(end)) => text[end + 1..].to_owned(),
+        (_, None) => String::new(),
+    })
+}

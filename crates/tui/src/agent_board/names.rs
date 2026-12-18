@@ -1,12 +1,14 @@
 //! Presentation names follow the Tab strip's naming rule, so a notification and the Tab it names
-//! agree.
+//! agree, except for the title of the conversation an Agent holds: by the owner's content rule, a
+//! notification leaves it out and names the terminal as the rule would without it.
 use crate::terminal_title::{ChromeName, Program};
 use crate::workbench_projection::ClientTerminalBinding;
 use orchbee_workbench_protocol::{AgentStartSelector, TerminalPresentationId};
 
-/// Snapshot facts that name one Presentation by the Tab strip's rule: its custom label, then the
-/// new conversation a draft or its start names it by, then the title the Client view shows for its
-/// terminal, then the program the Server committed with its binding or its launch failure.
+/// Snapshot facts that name one Presentation by the Tab strip's rule without the conversation's
+/// title: its custom label, then the new conversation a draft or its start names it by, then the
+/// title the Client view shows for its terminal, then the program the Server committed with its
+/// binding or its launch failure.
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub(crate) struct NameFacts {
     pub(crate) custom_label: Option<String>,

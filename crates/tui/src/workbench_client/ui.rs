@@ -423,6 +423,9 @@ pub struct WorkbenchClientView<'a> {
     peek: Option<&'a crate::peek_box::PeekCard>,
     /// This window's part of the Ports & Processes pages.
     processes: Option<&'a processes_page::ProcessesPages>,
+    /// Whether the title of the conversation an Agent holds names its terminal: everywhere but
+    /// in what a notification says.
+    conversation_titles: bool,
 }
 
 pub(crate) use crate::localization::{FailedMember, LaunchFailure};
@@ -443,6 +446,13 @@ pub struct HeldRestoreView<'a> {
 pub(crate) use crate::localization::LaunchProfile;
 
 impl<'a> WorkbenchClientView<'a> {
+    /// This view naming terminals as a notification does: without the title of the conversation
+    /// an Agent holds, which stays out of notifications.
+    pub(crate) const fn without_conversation_titles(mut self) -> Self {
+        self.conversation_titles = false;
+        self
+    }
+
     /// A file or page card's Desktop button.
     pub(crate) const fn desktop_button(&self) -> DesktopButton {
         self.desktop
@@ -863,11 +873,12 @@ impl<'a> WorkbenchClientView<'a> {
         })
     }
 
-    /// The main terminal's custom label, the name a person gave the Panel, then the new
-    /// conversation a draft or its start names it by, then the title its program set by the
-    /// shared title rule, then the program the Server committed with its binding, then the
-    /// launched program from this Client's failed-creation record or the Server's launch failure. A child terminal the Panel shows never names the Tab; a file it
-    /// shows names it by its own label.
+    /// The main terminal's custom label, the name a person gave the Panel, then the title of the
+    /// conversation its Agent holds, then the new conversation a draft or its start names it by,
+    /// then the title its program set by the shared title rule, then the program the Server
+    /// committed with its binding, then the launched program from this Client's failed-creation
+    /// record or the Server's launch failure. A child terminal the Panel shows never names the
+    /// Tab; a file it shows names it by its own label.
     fn automatic_name(&self, panel: &'a super::ClientPanel) -> Option<ChromeName<'a>> {
         self.content_automatic_name(panel, self.shown_content(panel)?)
     }
@@ -982,10 +993,11 @@ impl<'a> WorkbenchClientView<'a> {
         )
     }
 
-    /// The Presentation's custom label, then the title its Agent reported, then the new
-    /// conversation a draft or its start names it by, then the title its program set, then the
-    /// program it launched, as the GUI names each terminal of a Panel; a creation label names none of them,
-    /// so two children running one program both show its name.
+    /// The Presentation's custom label, then the title its Agent reported, then the title of the
+    /// conversation its Agent holds, then the new conversation a draft or its start names it by,
+    /// then the title its program set, then the program it launched, as the GUI names each
+    /// terminal of a Panel; a creation label names none of them, so two children running one
+    /// program both show its name.
     fn presentation_display_name(
         &self,
         panel: &'a super::ClientPanel,
@@ -1016,14 +1028,21 @@ impl<'a> WorkbenchClientView<'a> {
             .or_else(|| self.presentation_fallback(panel, member))
     }
 
-    /// The new conversation a draft or its start names the member by, then the title by the rule
-    /// both Clients share, then the launched program. While a draft's start runs its Agent, no
-    /// title names the member: neither the shell's nor one a helper of the Agent's sets.
+    /// The title of the conversation the member's Agent holds, then the new conversation a draft
+    /// or its start names the member by, then the title by the rule both Clients share, then the
+    /// launched program. While a draft's start runs its Agent, no terminal title names the member:
+    /// neither the shell's nor one a helper of the Agent's sets. A notification's names leave the
+    /// conversation's title out.
     fn presentation_fallback(
         &self,
         panel: &'a super::ClientPanel,
         member: &'a crate::workbench_projection::ClientPresentation,
     ) -> Option<ChromeName<'a>> {
+        if self.conversation_titles
+            && let Some(title) = member.conversation_title()
+        {
+            return Some(ChromeName::Text(title));
+        }
         if let Some(agent) = member.new_conversation() {
             return Some(ChromeName::Conversation(
                 crate::agent_provider::product_name(agent.agent().id()),
@@ -1755,6 +1774,7 @@ impl<'a> WorkbenchClientView<'a> {
             unsaved_contents: &[],
             peek: None,
             processes: None,
+            conversation_titles: true,
         }
     }
 
@@ -1813,6 +1833,7 @@ impl<'a> WorkbenchClientView<'a> {
             unsaved_contents: &[],
             peek: None,
             processes: None,
+            conversation_titles: true,
         }
     }
 }
@@ -2376,6 +2397,7 @@ impl WorkbenchClientUi {
             unsaved_contents: self.unsaved_contents(),
             peek: self.peek_boxes.card(),
             processes: Some(&self.processes),
+            conversation_titles: true,
             worktree: Some(&self.worktrees.launcher),
             menu: Some(&self.menus),
             settings: Some(&self.settings),

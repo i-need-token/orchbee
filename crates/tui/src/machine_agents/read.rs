@@ -170,6 +170,7 @@ pub fn read_at(
                 primary: placement.primary,
                 label: placement.label,
                 label_custom: placement.label_custom,
+                conversation_title: placement.conversation_title,
                 workspace: placement.workspace,
                 tab_label: placement.tab_label,
                 mark: placement.mark,

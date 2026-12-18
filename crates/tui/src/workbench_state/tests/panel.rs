@@ -356,6 +356,7 @@ fn split_two_tab_baseline() -> Snapshot {
                 node: PanelNode::terminal_panel(
                     panel_id(1_001),
                     Presentation {
+                        conversation_title: None,
                         new_conversation: None,
                         machine: None,
                         custom_label: None,
@@ -379,6 +380,7 @@ fn split_two_tab_baseline() -> Snapshot {
                 node: PanelNode::terminal_panel(
                     panel_id(3_010),
                     Presentation {
+                        conversation_title: None,
                         new_conversation: None,
                         machine: None,
                         custom_label: None,
@@ -522,6 +524,7 @@ fn split_grafted_snapshot() -> Snapshot {
                             node: PanelNode::terminal_panel(
                                 panel_id(1_001),
                                 Presentation {
+                                    conversation_title: None,
                                     new_conversation: None,
                                     machine: None,
                                     custom_label: None,
@@ -545,6 +548,7 @@ fn split_grafted_snapshot() -> Snapshot {
                             node: PanelNode::terminal_panel(
                                 panel_id(90_001),
                                 Presentation {
+                                    conversation_title: None,
                                     new_conversation: None,
                                     machine: None,
                                     custom_label: None,
@@ -574,6 +578,7 @@ fn split_grafted_snapshot() -> Snapshot {
                 node: PanelNode::terminal_panel(
                     panel_id(3_010),
                     Presentation {
+                        conversation_title: None,
                         new_conversation: None,
                         machine: None,
                         custom_label: None,
@@ -612,6 +617,7 @@ fn move_grafted_snapshot() -> Snapshot {
                 node: PanelNode::terminal_panel(
                     panel_id(3_010),
                     Presentation {
+                        conversation_title: None,
                         new_conversation: None,
                         machine: None,
                         custom_label: None,
@@ -635,6 +641,7 @@ fn move_grafted_snapshot() -> Snapshot {
                 node: PanelNode::terminal_panel(
                     panel_id(1_001),
                     Presentation {
+                        conversation_title: None,
                         new_conversation: None,
                         machine: None,
                         custom_label: None,
@@ -669,6 +676,7 @@ fn selected_leaf_lost_snapshot(revision: u64) -> Snapshot {
     candidate.terminal_contexts[0].tabs[0].root = PanelNode::terminal_panel(
         panel_id(3_010),
         Presentation {
+            conversation_title: None,
             new_conversation: None,
             machine: None,
             custom_label: None,
@@ -696,6 +704,7 @@ fn second_leaf_lost_snapshot(revision: u64) -> Snapshot {
     candidate.terminal_contexts[0].tabs[0].root = PanelNode::terminal_panel(
         panel_id(1_001),
         Presentation {
+            conversation_title: None,
             new_conversation: None,
             machine: None,
             custom_label: None,

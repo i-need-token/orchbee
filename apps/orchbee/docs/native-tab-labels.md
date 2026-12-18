@@ -27,7 +27,11 @@ otherwise the Panel selecting it would focus, which is the one this Client last 
 Selecting another Tab therefore never changes a Tab's name; moving focus inside the selected Tab does.
 Automatic names come from that Panel's primary Presentation, even while the Panel shows a child
 terminal, so opening or switching a child never renames the Tab. They prefer its custom label, the
-name a person gave the Panel, then its new conversation: a Presentation that holds an
+name a person gave the Panel, then the title of the conversation the Agent in its terminal holds,
+the Presentation's [`conversationTitle`](../../../schemas/workbench/README.md#projection), in
+terminal mode as in conversation mode. A notification names the terminal as this rule would without
+that title, since no notification carries conversation content. Then its new conversation: a
+Presentation that holds an
 [Agent draft](../../../schemas/workbench/README.md#agent-drafts), or whose `newConversation` names
 the Agent a draft's start runs, is named `New conversation with {agent}` (`与 {agent} 的新对话` in
 `zh-CN`) by the Agent's product name. While a draft's start runs its Agent, no title names the

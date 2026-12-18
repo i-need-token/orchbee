@@ -92,6 +92,7 @@ fn panel(panel: u128, presentation: u128, worker: u128, terminal: u128, label: &
     PanelNode::terminal_panel(
         panel_id(panel),
         Presentation {
+            conversation_title: None,
             new_conversation: None,
             machine: None,
             custom_label: None,

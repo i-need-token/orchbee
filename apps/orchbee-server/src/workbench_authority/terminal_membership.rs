@@ -180,6 +180,7 @@ pub(super) fn append_simple_tab(
         root: PanelNode::terminal_panel(
             ids.panel_id.clone(),
             Presentation {
+                conversation_title: None,
                 new_conversation: None,
                 machine: None,
                 custom_label: None,

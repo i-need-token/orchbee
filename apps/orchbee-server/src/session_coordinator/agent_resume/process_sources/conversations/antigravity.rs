@@ -1,0 +1,390 @@
+//! An Antigravity conversation's title: the one `annotations/<id>.pbtxt` gives it, which agy makes
+//! for a conversation and `/rename` changes, else the first message the person wrote in its
+//! transcript, without the `/plan` agy records before a request it took in Plan mode. A folder's
+//! earlier conversations are those agy's own files place there: the last line of `history.jsonl`
+//! that names one, else `cache/last_conversations.json`, which names each folder's latest; one
+//! that only agy's database places is left out, as is one agy marks internal, a subagent's.
+
+use super::super::{modified, rfc3339_milliseconds, same_directory};
+use super::lines::{self, Line, Lines};
+use super::{Earlier, LIST_HEAD_BYTES, MAXIMUM_LIST_READS, identity, tail_text};
+use orchbee_workbench_protocol::{
+    MAXIMUM_FIRST_MESSAGE_TITLE_CHARACTERS, PresentationConversationTitle,
+};
+use serde::Deserialize;
+use serde_json::Value;
+use std::{
+    collections::HashMap,
+    fs::{self, File},
+    io::{self, Read},
+    path::{Path, PathBuf},
+    time::SystemTime,
+};
+
+/// The most bytes of a title file read.
+const MAXIMUM_ANNOTATION_BYTES: u64 = 64 * 1024;
+/// The most bytes of the input history and of the conversation index read.
+const MAXIMUM_INDEX_BYTES: u64 = 16 * 1024 * 1024;
+/// The most bytes of a transcript's start a list reads for the person's first message when its
+/// usual start holds none.
+const LONG_HEAD_BYTES: u64 = 1024 * 1024;
+
+#[derive(Deserialize)]
+struct Step {
+    #[serde(rename = "type")]
+    kind: Option<String>,
+    content: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct HistoryLine {
+    #[serde(rename = "conversationId")]
+    conversation: Option<String>,
+    workspace: Option<String>,
+}
+
+/// What the conversation's transcript and title file read so far say.
+#[derive(Debug, Default)]
+pub(crate) struct Antigravity {
+    lines: Lines,
+    /// The first line of the person's first message, once read.
+    prompt: Option<String>,
+    /// The title file as last read: its length and when it changed.
+    annotation: Option<(u64, Option<SystemTime>)>,
+    title: Option<String>,
+}
+
+impl Antigravity {
+    /// The title of the conversation `conversation`, whose transcript is `record`, once the
+    /// transcript is read to its end or to the person's first message.
+    pub(super) fn read(
+        &mut self,
+        home: &Path,
+        conversation: &str,
+        record: &Path,
+    ) -> io::Result<Option<Option<PresentationConversationTitle>>> {
+        self.read_annotation(&annotation(&root(home), conversation));
+        let ended = match self.prompt {
+            Some(_) => true,
+            None => {
+                let prompt = &mut self.prompt;
+                self.lines.read(record, |line| match line {
+                    Line::Restart => *prompt = None,
+                    Line::Whole(line) if prompt.is_none() => *prompt = person_prompt(line),
+                    Line::Whole(_) => {}
+                })?
+            }
+        };
+        let given = self
+            .title
+            .as_deref()
+            .and_then(|title| PresentationConversationTitle::from_text(title, None));
+        Ok((ended || given.is_some())
+            .then(|| given.or_else(|| first_message(self.prompt.as_deref()))))
+    }
+
+    /// Reads the title file again when it changed since the last read. One that is gone names no
+    /// title; one that cannot be read leaves what was read before.
+    fn read_annotation(&mut self, path: &Path) {
+        let metadata = match fs::metadata(path) {
+            Ok(metadata) => metadata,
+            Err(error) if error.kind() == io::ErrorKind::NotFound => {
+                self.annotation = None;
+                self.title = None;
+                return;
+            }
+            Err(_) => return,
+        };
+        let seen = (metadata.len(), metadata.modified().ok());
+        if self.annotation == Some(seen) {
+            return;
+        }
+        let Ok(text) = annotation_text(path) else {
+            return;
+        };
+        self.annotation = Some(seen);
+        self.title = annotation_title(&text);
+    }
+}
+
+/// The conversations agy's own files place in `folder`, as many as a list reads, the most recently
+/// active first; and whether some were left unread.
+pub(super) fn earlier(home: &Path, folder: &str) -> (Vec<Earlier>, bool) {
+    let root = root(home);
+    let mut placed: HashMap<String, String> = HashMap::new();
+    if let Ok(history) = tail_text(&root.join("history.jsonl"), MAXIMUM_INDEX_BYTES) {
+        for line in history.lines() {
+            let Ok(HistoryLine {
+                conversation: Some(id),
+                workspace: Some(workspace),
+            }) = serde_json::from_str(line)
+            else {
+                continue;
+            };
+            placed.insert(id, workspace);
+        }
+    }
+    let latest = json(&root.join("cache").join("last_conversations.json"));
+    for (workspace, id) in latest
+        .as_ref()
+        .and_then(Value::as_object)
+        .into_iter()
+        .flatten()
+    {
+        if let Some(id) = id.as_str() {
+            placed
+                .entry(id.to_owned())
+                .or_insert_with(|| workspace.clone());
+        }
+    }
+    let metadata = json(&root.join("cache").join("conversation_metadata.json"));
+    let known = metadata
+        .as_ref()
+        .and_then(|metadata| metadata.get("conversations")?.as_object());
+    let mut found: Vec<(u64, String)> = placed
+        .into_iter()
+        .filter(|(id, workspace)| identity(id) && same_directory(workspace, folder))
+        .filter_map(|(id, _)| {
+            let noted = known.and_then(|known| known.get(&id));
+            if noted.and_then(|noted| noted.get("is_internal")?.as_bool()) == Some(true) {
+                return None;
+            }
+            let brain = root.join("brain").join(&id);
+            let stored = root.join("conversations").join(format!("{id}.db"));
+            let kept = fs::metadata(&brain)
+                .ok()
+                .filter(fs::Metadata::is_dir)
+                .or_else(|| fs::metadata(&stored).ok().filter(fs::Metadata::is_file))?;
+            let last_active = noted
+                .and_then(|noted| noted.get("last_modified_time")?.as_str())
+                .and_then(rfc3339_milliseconds)
+                .or_else(|| transcript(&brain).and_then(|path| modified(&fs::metadata(path).ok()?)))
+                .or_else(|| modified(&kept))?;
+            Some((last_active, id))
+        })
+        .collect();
+    found.sort_unstable_by(|left, right| right.0.cmp(&left.0).then_with(|| left.1.cmp(&right.1)));
+    let more = found.len() > MAXIMUM_LIST_READS;
+    let listed = found
+        .into_iter()
+        .take(MAXIMUM_LIST_READS)
+        .map(|(last_active, id)| Earlier {
+            title: title(&root, &id),
+            last_active,
+            id,
+        })
+        .collect();
+    (listed, more)
+}
+
+/// agy's own folder in the home folder `home`.
+fn root(home: &Path) -> PathBuf {
+    home.join(".gemini").join("antigravity-cli")
+}
+
+/// The title file of the conversation `id`.
+fn annotation(root: &Path, id: &str) -> PathBuf {
+    root.join("annotations").join(format!("{id}.pbtxt"))
+}
+
+/// The start of a title file, at most [`MAXIMUM_ANNOTATION_BYTES`] of it.
+fn annotation_text(path: &Path) -> io::Result<String> {
+    let mut bytes = Vec::new();
+    File::open(path)?
+        .take(MAXIMUM_ANNOTATION_BYTES)
+        .read_to_end(&mut bytes)?;
+    Ok(String::from_utf8_lossy(&bytes).into_owned())
+}
+
+/// The transcript of the conversation whose folder is `brain`, the full one first.
+fn transcript(brain: &Path) -> Option<PathBuf> {
+    let logs = brain.join(".system_generated").join("logs");
+    ["transcript_full.jsonl", "transcript.jsonl"]
+        .into_iter()
+        .map(|name| logs.join(name))
+        .find(|path| path.is_file())
+}
+
+/// The title a list shows for the conversation `id`: its title file's, else the first message
+/// the person wrote in its transcript.
+fn title(root: &Path, id: &str) -> Option<PresentationConversationTitle> {
+    let given = annotation_text(&annotation(root, id))
+        .ok()
+        .and_then(|text| annotation_title(&text))
+        .and_then(|title| PresentationConversationTitle::from_text(&title, None));
+    given.or_else(|| {
+        let path = transcript(&root.join("brain").join(id))?;
+        let first = |bytes| -> Option<String> {
+            let (head, _) = lines::ends(&path, bytes, 0).ok()?;
+            head.iter().find_map(|line| person_prompt(line))
+        };
+        let longer = fs::metadata(&path).is_ok_and(|metadata| metadata.len() > LIST_HEAD_BYTES);
+        let prompt = first(LIST_HEAD_BYTES).or_else(|| longer.then(|| first(LONG_HEAD_BYTES))?);
+        first_message(prompt.as_deref())
+    })
+}
+
+/// A small JSON file of agy's, at most [`MAXIMUM_INDEX_BYTES`] of it.
+fn json(path: &Path) -> Option<Value> {
+    let mut bytes = Vec::new();
+    File::open(path)
+        .ok()?
+        .take(MAXIMUM_INDEX_BYTES)
+        .read_to_end(&mut bytes)
+        .ok()?;
+    serde_json::from_slice(&bytes).ok()
+}
+
+/// The title the first line of a person's first message gives.
+fn first_message(prompt: Option<&str>) -> Option<PresentationConversationTitle> {
+    PresentationConversationTitle::from_text(prompt?, Some(MAXIMUM_FIRST_MESSAGE_TITLE_CHARACTERS))
+}
+
+/// The first `title` field of a protocol buffer text-format message, its escapes decoded.
+fn annotation_title(text: &str) -> Option<String> {
+    text.lines().find_map(|line| {
+        let quoted = line
+            .trim_start()
+            .strip_prefix("title:")?
+            .trim_start()
+            .strip_prefix('"')?;
+        let mut escaped = false;
+        let end = quoted.char_indices().find_map(|(index, character)| {
+            let closes = character == '"' && !escaped;
+            escaped = character == '\\' && !escaped;
+            closes.then_some(index)
+        })?;
+        Some(unescape(&quoted[..end]))
+    })
+}
+
+/// Decodes a text-format string, whose bytes may be escaped one by one.
+fn unescape(raw: &str) -> String {
+    let mut bytes = Vec::with_capacity(raw.len());
+    let mut characters = raw.chars().peekable();
+    while let Some(character) = characters.next() {
+        if character != '\\' {
+            let mut buffer = [0; 4];
+            bytes.extend_from_slice(character.encode_utf8(&mut buffer).as_bytes());
+            continue;
+        }
+        let Some(next) = characters.next() else {
+            break;
+        };
+        let simple = match next {
+            '"' => Some(b'"'),
+            '\'' => Some(b'\''),
+            '\\' => Some(b'\\'),
+            'a' => Some(0x07),
+            'b' => Some(0x08),
+            'f' => Some(0x0c),
+            'n' => Some(b'\n'),
+            'r' => Some(b'\r'),
+            't' => Some(b'\t'),
+            'v' => Some(0x0b),
+            _ => None,
+        };
+        if let Some(digit) = next.to_digit(8) {
+            let mut value = digit;
+            for _ in 0..2 {
+                match characters.peek().and_then(|c| c.to_digit(8)) {
+                    Some(digit) => {
+                        value = value * 8 + digit;
+                        characters.next();
+                    }
+                    None => break,
+                }
+            }
+            bytes.push((value & 0xff) as u8);
+        } else if next == 'x' && characters.peek().is_some_and(char::is_ascii_hexdigit) {
+            let mut value = 0;
+            for _ in 0..2 {
+                match characters.peek().and_then(|c| c.to_digit(16)) {
+                    Some(digit) => {
+                        value = value * 16 + digit;
+                        characters.next();
+                    }
+                    None => break,
+                }
+            }
+            bytes.push((value & 0xff) as u8);
+        } else if let Some(byte) = simple {
+            bytes.push(byte);
+        } else {
+            let mut buffer = [0; 4];
+            bytes.extend_from_slice(next.encode_utf8(&mut buffer).as_bytes());
+        }
+    }
+    String::from_utf8_lossy(&bytes).into_owned()
+}
+
+/// The first line of the request a person wrote, when the transcript line `line` is their input.
+fn person_prompt(line: &[u8]) -> Option<String> {
+    let step = serde_json::from_slice::<Step>(line).ok()?;
+    if step.kind.as_deref() != Some("USER_INPUT") {
+        return None;
+    }
+    let text = message_text(&step.content.unwrap_or_default());
+    let line = text.split('\n').next().unwrap_or_default().trim();
+    (!line.is_empty()).then(|| line.to_owned())
+}
+
+/// What a person said in an Antigravity message: the request it wraps, as they wrote it, else the
+/// system message after the lines that introduce it, else the message without the blocks agy adds
+/// for the model.
+fn message_text(content: &str) -> String {
+    if let Some(request) = last_element(content, "USER_REQUEST") {
+        let after = content
+            .rfind("</USER_REQUEST>")
+            .map_or("", |at| &content[at..]);
+        let planned = after.match_indices("<PLAN").any(|(at, _)| {
+            after[at + "<PLAN".len()..]
+                .chars()
+                .next()
+                .is_some_and(|next| next == '>' || next.is_whitespace())
+        });
+        let plan = request
+            .strip_prefix("/plan")
+            .filter(|rest| rest.starts_with(char::is_whitespace));
+        return match (planned, plan) {
+            (true, Some(rest)) => rest.trim_start().to_owned(),
+            _ => request,
+        };
+    }
+    if let Some(system) = last_element(content, "SYSTEM_MESSAGE") {
+        return handed_on(&system).unwrap_or(system);
+    }
+    let mut text = content.to_owned();
+    for tag in ["ADDITIONAL_METADATA", "USER_SETTINGS_CHANGE"] {
+        let (open, close) = (format!("<{tag}>"), format!("</{tag}>"));
+        while let Some(start) = text.find(&open) {
+            let Some(end) = text[start..].find(&close) else {
+                break;
+            };
+            text.replace_range(start..start + end + close.len(), "");
+        }
+    }
+    text.trim().to_owned()
+}
+
+/// What a sender said in a message agy hands on: the text after its header.
+fn handed_on(system: &str) -> Option<String> {
+    let header = system.strip_prefix("[Message]")?;
+    let fields = ["timestamp=", "sender=", "priority=", "content="];
+    let mut rest = header;
+    for field in fields {
+        rest = rest.trim_start().strip_prefix(field)?;
+        if field != "content=" {
+            rest = &rest[rest.find(char::is_whitespace)?..];
+        }
+    }
+    Some(rest.trim().to_owned())
+}
+
+/// The trimmed text of the last `<tag>` element of `text`.
+fn last_element(text: &str, tag: &str) -> Option<String> {
+    let close = text.rfind(&format!("</{tag}>"))?;
+    let open_tag = format!("<{tag}>");
+    let open = text[..close].rfind(&open_tag)?;
+    Some(text[open + open_tag.len()..close].trim().to_owned())
+}

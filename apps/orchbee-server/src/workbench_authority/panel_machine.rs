@@ -246,6 +246,7 @@ impl WorkbenchAuthority {
         presentation.agent_not_resumed = None;
         presentation.agent_start_failure = None;
         presentation.new_conversation = None;
+        presentation.conversation_title = None;
         let answer = |failure| match failure {
             PlanFailure::Rejected(reason) => Box::new(result(command, self.rejected(reason))),
             PlanFailure::Internal => busy(),

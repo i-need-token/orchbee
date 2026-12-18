@@ -1549,14 +1549,21 @@ impl WorkbenchClientConnection<'_> {
         } else if !self.service.policy.read {
             Err(Failure::Denied)
         } else {
-            self.interfaces
-                .answer(&request.request_id, presentation, |held| {
+            // The record of a side question reaches only a Client that may read the Agent's
+            // records, as the conversation stream does.
+            self.interfaces.answer(
+                &request.request_id,
+                presentation,
+                self.service.policy.create_terminal,
+                |held| {
                     self.service.terminals.locate_agent_interface(
                         &request.session_id,
                         presentation,
                         held,
                     )
-                })
+                },
+                || self.service.terminals.agent_open_conversation(presentation),
+            )
         };
         PanelAgentResult {
             protocol_version: request.protocol_version,
@@ -1564,6 +1571,7 @@ impl WorkbenchClientConnection<'_> {
             session_id: request.session_id.clone(),
             outcome: match answer {
                 Ok((binding, interface)) => Outcome::Interface {
+                    interface: Box::new(interface),
                     presentation_id: presentation.clone(),
                     start: match &binding {
                         _ if !self.named.agent_start_message => None,
@@ -1575,7 +1583,6 @@ impl WorkbenchClientConnection<'_> {
                             .returned_start(presentation, self.named.agent_drafts),
                     },
                     binding,
-                    interface: Box::new(interface),
                 },
                 Err(reason) => Outcome::Failed { reason },
             },
@@ -1823,6 +1830,19 @@ impl WorkbenchClientConnection<'_> {
                 self.agent_interface(agent, presentation_id),
             ));
         }
+        if let WorkbenchRequest::PanelAgent(agent) = &request
+            && matches!(
+                agent.action,
+                orchbee_workbench_protocol::PanelAgentAction::InterfaceAct { .. }
+            )
+        {
+            if !self.service.policy.manage_navigation {
+                return WorkbenchExecution::Response(unavailable_or_denied(request, true));
+            }
+            return WorkbenchExecution::Response(WorkbenchResponse::PanelAgent(
+                self.service.terminals.execute_agent_interface(agent),
+            ));
+        }
         if let WorkbenchRequest::AgentLookup(lookup) = &request {
             if !self.service.policy.read {
                 return WorkbenchExecution::Response(unavailable_or_denied(request, true));
@@ -1835,7 +1855,9 @@ impl WorkbenchClientConnection<'_> {
                 orchbee_workbench_protocol::AgentLookupKind::Commands => {
                     self.named.agent_command_list
                 }
-                orchbee_workbench_protocol::AgentLookupKind::Conversations => false,
+                orchbee_workbench_protocol::AgentLookupKind::Conversations => {
+                    self.named.agent_earlier_conversations
+                }
             };
             return WorkbenchExecution::Response(WorkbenchResponse::AgentLookup(
                 self.service
@@ -2188,11 +2210,16 @@ pub(crate) struct Naming {
     pub(crate) agent_start_message: bool,
     /// `agent-command-list`: the `commands` Agent lookup.
     pub(crate) agent_command_list: bool,
+    /// `agent-earlier-conversations`: the `conversations` Agent lookup.
+    pub(crate) agent_earlier_conversations: bool,
     /// `agent-drafts`: Presentations that hold a draft of an Agent's start, and the last screen of
     /// a start that went back to its draft after its Agent exited.
     pub(crate) agent_drafts: bool,
     /// `agent-new-conversation`: the new conversation a draft's start names its Presentation by.
     pub(crate) agent_new_conversation: bool,
+    /// `agent-conversation-title`: the title of the conversation the Agent in a Presentation's
+    /// terminal holds.
+    pub(crate) agent_conversation_title: bool,
     /// `managed-fish`: the launch kind of a fish given the managed startup, which the Client's
     /// terminal connections name.
     pub(crate) managed_fish: bool,
@@ -2319,8 +2346,10 @@ fn earlier_client_worktree(status: &mut orchbee_workbench_protocol::WorktreeOper
 /// that Presentation without it, unbound as one whose terminal has not started. One without
 /// `agent-new-conversation` would refuse a Presentation a draft's start names by its new
 /// conversation, so it reads that Presentation without it, named as any terminal. One without
-/// `agent-state-since` would refuse a state checkpoint that says when its display state began, so
-/// it reads each checkpoint without that time.
+/// `agent-conversation-title` would refuse a Presentation that names its Agent's conversation, so
+/// it reads that Presentation without the title. One without `agent-state-since` would refuse a
+/// state checkpoint that says when its display state began, so it reads each checkpoint without
+/// that time.
 fn named_for_client(execution: WorkbenchExecution, named: Naming) -> WorkbenchExecution {
     use WorkbenchCommandUnavailableReason as Reason;
     use orchbee_workbench_protocol::{
@@ -2331,6 +2360,7 @@ fn named_for_client(execution: WorkbenchExecution, named: Naming) -> WorkbenchEx
         && named.agent_provider_doubao
         && named.agent_drafts
         && named.agent_new_conversation
+        && named.agent_conversation_title
     {
         execution
     } else {
@@ -2358,6 +2388,9 @@ fn named_for_client(execution: WorkbenchExecution, named: Naming) -> WorkbenchEx
             }
             if !named.agent_new_conversation {
                 presentation.new_conversation = None;
+            }
+            if !named.agent_conversation_title {
+                presentation.conversation_title = None;
             }
         })
     };

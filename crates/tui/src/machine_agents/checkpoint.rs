@@ -107,6 +107,8 @@ pub struct Row {
     pub label: String,
     /// Whether `label` is the Presentation's custom label rather than its creation label.
     pub label_custom: bool,
+    /// The title of the conversation the terminal's Agent holds, as the Server reads it.
+    pub conversation_title: Option<String>,
     pub workspace: String,
     pub tab_label: Option<String>,
     pub terminal_title: TerminalTitleObservation,

@@ -1093,6 +1093,7 @@ fn replace_panel(node: &mut PanelNode, replacement: &PanelSplitReplacement<'_>) 
             let new_panel = PanelNode::terminal_panel(
                 replacement.new_panel_id.clone(),
                 Presentation {
+                    conversation_title: None,
                     new_conversation: None,
                     machine: replacement.machine.clone(),
                     custom_label: replacement.custom_label.cloned(),

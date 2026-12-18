@@ -553,6 +553,7 @@ impl From<Presentation> for StoredPresentation {
 impl From<StoredPresentation> for Presentation {
     fn from(presentation: StoredPresentation) -> Self {
         Self {
+            conversation_title: None,
             new_conversation: None,
             machine: presentation.machine,
             binding: presentation.binding,

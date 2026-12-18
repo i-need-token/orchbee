@@ -117,6 +117,7 @@ fn member(
     cursor: &mut u128,
 ) -> Result<Presentation, PlanFailure> {
     Ok(Presentation {
+        conversation_title: None,
         new_conversation: None,
         machine: None,
         binding: None,
