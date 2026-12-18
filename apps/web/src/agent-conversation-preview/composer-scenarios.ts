@@ -364,7 +364,6 @@ export const composerScenarios: readonly PreviewScenario[] = [
 				source: 'antigravity',
 			}),
 			island: {
-				hint: workbenchMessages.panelConversationAreaKeys,
 				kind: 'waiting',
 				rows: TRUST_ROWS,
 				title: workbenchMessages.panelConversationAreaWaiting,
@@ -380,7 +379,6 @@ export const composerScenarios: readonly PreviewScenario[] = [
 			activity: scenarioActivity('idle', null),
 			conversation: cartConversation('composer-screen-typing', stage, { source: 'antigravity' }),
 			island: {
-				hint: null,
 				kind: 'typing',
 				rows: INPUT_ROWS,
 				title: workbenchMessages.panelConversationAreaInput,

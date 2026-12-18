@@ -272,7 +272,7 @@ export class LiveRecordFeed implements LiveConversationFeed {
 				(record) => this.#leave(record),
 				takes.trust,
 			);
-			const conversations = new LiveConversationSwitch(models.act, changed);
+			const conversations = new LiveConversationSwitch(models.act);
 			this.#controls = controls;
 			this.#models = models;
 			this.#switch = conversations;
@@ -286,7 +286,6 @@ export class LiveRecordFeed implements LiveConversationFeed {
 				leaveControl: () => models.leave(),
 				newConversation: () => conversations.start(),
 				openControl: (controlId) => controls.openList(controlId),
-				openConversations: () => conversations.list(),
 				resume: (conversationId) => conversations.resume(conversationId),
 				send: (message) => {
 					conversations.stay();
@@ -304,8 +303,7 @@ export class LiveRecordFeed implements LiveConversationFeed {
 
 	readonly terminal: LiveTerminalActions | null;
 
-	readonly askedIn = (): LiveAskedIn =>
-		this.#switch?.listing() === true ? 'list' : (this.#requests?.askedIn() ?? null);
+	readonly askedIn = (): LiveAskedIn => this.#requests?.askedIn() ?? null;
 
 	/** Whether another conversation the window hears of now is one the person went to from this one. */
 	leaving(): boolean {
@@ -371,7 +369,6 @@ export class LiveRecordFeed implements LiveConversationFeed {
 		this.#models?.read(reading);
 		this.#controls?.read(reading);
 		this.#requests?.read(reading);
-		this.#switch?.read(reading);
 	}
 
 	/** What the Session observes the Agent doing, which counts where the Agent's screen does not say. */

@@ -16,6 +16,7 @@ import * as React from 'react';
 import {
 	IslandRows,
 	type ConversationIsland,
+	type ConversationIslandWay,
 } from '../../../../../../../../../agent-conversation-island';
 import type {
 	AgentConversationLiveModule,
@@ -42,6 +43,7 @@ import type { WorkbenchPanelWorkspaceView } from '../../../../../../types/panel-
 import type { TerminalTabPresentationLayer } from '../../../../../../types/terminal-tab-presentation-layer';
 import { useConversationMessagePorts } from '../../hooks/useConversationMessagePorts';
 import { conversationStatusText } from '../../utils/conversationStatusText';
+import { waitingIsland } from '../../utils/waitingIsland';
 import { StartConversation } from './components/start-conversation/StartConversation';
 import { useLiveModule } from './hooks/useLiveModule';
 import { useStartHandOver } from './hooks/useStartHandOver';
@@ -79,6 +81,7 @@ type Actions = ConversationActions;
 
 const DONE: ConversationActionResult = { kind: 'done' };
 const NOT_DONE: ConversationActionResult = { kind: 'failed', reason: null };
+const NO_WAYS: readonly ConversationIslandWay[] = [];
 
 /** The Agent of a draft as the conversation names it; null for one whose conversations do not show. */
 function sourceOf(provider: WorkbenchAgentStartProvider): AgentConversationSource | null {
@@ -368,36 +371,60 @@ export function PanelAgentStart({
 		[messagePorts],
 	);
 
-	// What the Agent draws itself shows while it asks what no card shows; what it showed last before
-	// it stopped shows until the person puts it away or starts it again.
+	// While the Agent asks what no card shows, a line says so, with the ways to answer it here, which
+	// shows what the Agent draws itself until it no longer asks, or in the terminal; what it showed last
+	// before it stopped shows until the person puts it away or starts it again.
 	const [hiddenRows, setHiddenRows] = React.useState<readonly string[] | null>(null);
 	const { asksAside, rows } = progress;
+	const [answering, setAnswering] = React.useState(false);
+	const [askedAside, setAskedAside] = React.useState(asksAside);
+	if (askedAside !== asksAside) {
+		setAskedAside(asksAside);
+		if (!asksAside) setAnswering(false);
+	}
+	const answerHere = useMemoizedFn(() => setAnswering(true));
+	const putAway = useMemoizedFn(() => setAnswering(false));
+	// The terminal takes the keys as a press on the Panel header's switch gives them.
+	const toTerminal = useMemoizedFn(() => {
+		conversations.views.set(presentationId, 'terminal');
+		view.requestTerminalFocus();
+	});
 	const collapseLabel = intl.formatMessage(workbenchMessages.panelConversationIslandCollapse);
 	const island = React.useMemo((): ConversationIsland | null => {
 		if (asksAside && renderIsland !== undefined) {
-			return {
-				collapseLabel,
-				hint: intl.formatMessage(workbenchMessages.panelConversationAreaKeys),
-				kind: 'waiting',
-				onCollapse: null,
+			return waitingIsland(intl, {
+				agent: agentName,
+				answer: answerHere,
+				answering,
+				putAway,
 				screen: renderIsland,
-				title: intl.formatMessage(workbenchMessages.panelConversationAreaWaiting, {
-					agent: agentName,
-				}),
-			};
+				toTerminal,
+			});
 		}
 		if (rows === null || rows === hiddenRows) return null;
 		return {
 			collapseLabel,
-			hint: null,
 			kind: 'typing',
 			onCollapse: () => setHiddenRows(rows),
 			screen: () => <IslandRows rows={rows} />,
 			title: intl.formatMessage(workbenchMessages.panelConversationAreaExited, {
 				agent: agentName,
 			}),
+			ways: NO_WAYS,
 		};
-	}, [agentName, asksAside, collapseLabel, hiddenRows, intl, renderIsland, rows]);
+	}, [
+		agentName,
+		answerHere,
+		answering,
+		asksAside,
+		collapseLabel,
+		hiddenRows,
+		intl,
+		putAway,
+		renderIsland,
+		rows,
+		toTerminal,
+	]);
 
 	let status: string | null = null;
 	if (switching) {

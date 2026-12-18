@@ -1,30 +1,39 @@
 import type { ReactNode } from 'react';
 
+/** A way the place's heading offers, as a button. */
+export interface ConversationIslandWay {
+	readonly label: string;
+	readonly run: () => void;
+}
+
 /**
  * What the Agent draws itself, shown in a conversation's own place for it above what the Agent asks
- * of the person: a screen the conversation cannot show yet, which comes by itself and leaves by
- * itself; a list of the Agent's the person opened to pick from, which leaves once they have; and what
- * they opened to type to the Agent directly, which they close.
+ * of the person, and only once the person asks for it: a screen the Agent waits at that the
+ * conversation cannot show as a card, which leaves once the Agent no longer waits; a screen Orchbee
+ * could not act on for them; a list of the Agent's they opened to pick from, which leaves once they
+ * have; and what they opened to type to the Agent directly, which they close. Until they ask, a screen
+ * the Agent waits at shows as the place's heading alone, with the ways to it.
  */
 export interface ConversationIsland {
 	readonly kind: 'picking' | 'typing' | 'waiting';
 	/** Where what shows comes from, as the place's heading, which assistive technology hears too. */
 	readonly title: string;
-	/** How the person takes it up with the keys, where it takes them only once they press on it. */
-	readonly hint: string | null;
+	/** The ways the heading offers, as to show what the Agent draws or to go to its terminal. */
+	readonly ways: readonly ConversationIslandWay[];
 	/** What the button that hides the place says. */
 	readonly collapseLabel: string;
 	/** Hides the place; null where it leaves by itself. */
 	readonly onCollapse: (() => void) | null;
 	/**
-	 * What the Agent draws, as the place shows it. `inputRequest` asks it to take the Agent's input and
-	 * the keys: a number larger than the last asks again, and the one it starts with asks at once.
+	 * What the Agent draws, as the place shows it, which takes the keys as it shows, since the person
+	 * asked for it; null where only the heading shows. `inputRequest` asks it to take the Agent's
+	 * input and the keys: a number larger than the last asks again.
 	 */
-	readonly screen: (inputRequest: number) => ReactNode;
+	readonly screen: ((inputRequest: number) => ReactNode) | null;
 }
 
 /** What the place lets the rest of the dock do with it. */
 export interface IslandCardHandle {
-	/** Gives what shows there the keys; false where the place cannot take them yet. */
+	/** Gives what shows there the keys, else the first of its ways; false where it cannot yet. */
 	readonly focus: () => boolean;
 }

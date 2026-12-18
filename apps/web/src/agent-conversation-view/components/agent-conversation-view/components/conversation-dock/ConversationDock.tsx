@@ -36,8 +36,8 @@ function composerWait(
 	if (snapshot.pending.some((request) => request.kind === 'question' && request.blocking)) {
 		return 'question';
 	}
-	// The Agent's screen takes nothing else while it waits on a confirmation of its own, or while
-	// its list the person picks from is open.
+	// The Agent's screen takes nothing else while it waits on a step of its own, shown above as a card
+	// or as itself, or while its list the person opened to pick from is open.
 	if (
 		island?.kind === 'waiting' ||
 		island?.kind === 'picking' ||
@@ -136,7 +136,7 @@ export const ConversationDock = memo(function ConversationDock({
 		<div className={styles['root']} data-draft={draft ? '' : undefined}>
 			{island === null ? null : (
 				<IslandCard ref={islandCard} island={island}>
-					{unshownCommand === null || island.kind === 'picking' ? null : (
+					{unshownCommand === null || island.screen === null || island.kind === 'picking' ? null : (
 						<UnshownCommand command={unshownCommand.command} subagent={unshownCommand.subagent} />
 					)}
 				</IslandCard>

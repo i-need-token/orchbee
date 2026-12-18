@@ -14,11 +14,10 @@ import type {
 } from '../../../agent-conversation-view-ports';
 import type { ConversationSwitches } from '../types/conversation-switches';
 
-type Way = 'earlier' | 'fresh' | 'previous' | 'resume';
+type Way = 'fresh' | 'previous' | 'resume';
 
 const messages = agentConversationNavigationMessages;
 const FAILURES: Readonly<Record<Way, MessageDescriptor>> = {
-	earlier: messages.earlierConversationFailed,
 	fresh: messages.newConversationFailed,
 	previous: messages.previousConversationFailed,
 	resume: messages.resumeConversationFailed,
@@ -38,26 +37,24 @@ function heldBy({ activity, background, queue }: ConversationSnapshot): MessageD
 
 /**
  * The ways to another conversation of the same Agent, one at a time, each held while the Agent still
- * does something here. The view goes with the conversation once the Agent is in another; `picking` is
- * whether the Agent's list of them is open, and `failed` says what did not work. Where the Agent's
- * earlier conversations can be listed, the view lists them itself, in place of the Agent's own list.
+ * does something here. The view goes with the conversation once the Agent is in another, and `failed`
+ * says what did not work. An earlier conversation is picked from the view's own list of them, where
+ * they can be listed; the Agent's own list never shows.
  */
 export function useConversationSwitches(
 	actions: Partial<ConversationActions>,
 	snapshot: ConversationSnapshot,
-	picking: boolean,
 	failed: (said: string, reason: string | null) => void,
 ): ConversationSwitches {
 	const intl = useOrchbeeIntl();
-	const [taking, setTaking] = useState<Way | null>(null);
+	const [going, setGoing] = useState<Way | null>(null);
 	const [listing, setListing] = useState(false);
-	const going = taking ?? (picking ? 'earlier' : null);
 	const take = useMemoizedFn(
 		(way: Way, act: () => Promise<ConversationActionResult>, refused?: () => void) => {
 			if (going !== null) return;
-			setTaking(way);
+			setGoing(way);
 			const settle = (result: ConversationActionResult): void => {
-				setTaking(null);
+				setGoing(null);
 				if (result.kind === 'done') return;
 				refused?.();
 				failed(intl.formatMessage(FAILURES[way]), result.reason);
@@ -94,7 +91,7 @@ export function useConversationSwitches(
 						take: () => setListing(true),
 						underWay: going === 'resume',
 					}
-				: wayBy('earlier', actions.openConversations, null),
+				: null,
 			fresh: wayBy(
 				'fresh',
 				actions.newConversation,

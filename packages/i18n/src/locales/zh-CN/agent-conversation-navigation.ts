@@ -6,7 +6,6 @@ export const zhCNAgentConversationNavigationMessages = {
 	'agentConversationNavigation.announce.turnEnded': '这一轮结束了',
 	'agentConversationNavigation.backToPlace': '回到刚才的位置',
 	'agentConversationNavigation.conversation.earlier': '打开以前的对话',
-	'agentConversationNavigation.conversation.earlierFailed': '没能打开以前的对话',
 	'agentConversationNavigation.conversation.new': '新对话',
 	'agentConversationNavigation.conversation.newFailed': '没能开始新对话',
 	'agentConversationNavigation.conversation.previous': '回到刚才的对话',

@@ -396,12 +396,7 @@ export function AgentConversationView({
 	const noteFailure = useMemoizedFn((said: string, reason: string | null) =>
 		dock.current?.noteFailure(said, reason),
 	);
-	const switches = useConversationSwitches(
-		feed.actions,
-		snapshot,
-		island?.kind === 'picking',
-		noteFailure,
-	);
+	const switches = useConversationSwitches(feed.actions, snapshot, noteFailure);
 	// The view's shortcuts act wherever focus is inside it; a key the view has nothing to do for is
 	// left to the element that has focus, as Alt+Backspace to a text box while the Agent is idle, or
 	// the arrows a text box moves its caret with.

@@ -23,6 +23,7 @@ import { refusalText } from '../../refusalText';
 import { SubagentConversation } from './components/subagent-conversation/SubagentConversation';
 import { useConversationPorts } from './hooks/useConversationPorts';
 import { useOpenedSubagent } from './hooks/useOpenedSubagent';
+import { neededCommandArgument } from './utils/agent-command-words';
 import { conversationSuggestions } from './utils/conversationSuggestions';
 
 const messages = agentConversationComposerMessages;
@@ -31,6 +32,11 @@ type AnswerResult = Awaited<ReturnType<ConversationActions['answer']>>;
 
 const DONE: ConversationActionResult = { kind: 'done' };
 const UNCONFIRMED: AnswerResult = { kind: 'unconfirmed' };
+/** The refusals the Agent's own screen shows the reason for, which the person may ask to see. */
+const SHOWN_ON_SCREEN: ReadonlySet<LiveInterfaceRefusal> = new Set([
+	'draft-present',
+	'unknown-screen',
+]);
 
 /**
  * What the input box suggests from the Agent's folder and commands, and what the conversation shows
@@ -47,10 +53,9 @@ interface InPlaceWays {
 
 /**
  * The view's actions for a conversation whose Agent takes them through its terminal, each refusal in
- * plain words. A screen Orchbee cannot read shows in the conversation's own place for what the Agent
- * draws, where the person deals with it; an answer whose effect never showed stays unconfirmed, never
- * tried again. The input box's draft stays with the conversation while it does not show, until it is
- * sent.
+ * plain words, with the way to see the Agent's screen where that shows why; the screen shows only
+ * once the person asks. An answer whose effect never showed stays unconfirmed, never tried again. The
+ * input box's draft stays with the conversation while it does not show, until it is sent.
  */
 function terminalActions(
 	intl: IntlShape,
@@ -66,12 +71,16 @@ function terminalActions(
 		findFiles,
 		commands,
 	);
-	const refusal = (reason: LiveInterfaceRefusal): string => {
-		if (reason === 'unknown-screen') showScreen?.();
-		return refusalText(intl, reason);
-	};
+	const refusal = (reason: LiveInterfaceRefusal): string => refusalText(intl, reason);
+	const screenOf = (reason: LiveInterfaceRefusal): (() => void) | undefined =>
+		showScreen !== null && SHOWN_ON_SCREEN.has(reason) ? showScreen : undefined;
+	const refused = (reason: LiveInterfaceRefusal): ConversationActionResult => ({
+		kind: 'failed',
+		reason: refusal(reason),
+		showScreen: screenOf(reason),
+	});
 	const acted = (result: LiveActResult): ConversationActionResult =>
-		result.kind === 'done' ? DONE : { kind: 'failed', reason: refusal(result.reason) };
+		result.kind === 'done' ? DONE : refused(result.reason);
 	const answered = (result: LiveAnswerResult): AnswerResult =>
 		result.kind === 'unconfirmed' ? UNCONFIRMED : acted(result);
 	return {
@@ -85,11 +94,11 @@ function terminalActions(
 				case 'not-started':
 					return { kind: 'failed', reason: intl.formatMessage(messages.compactNothing) };
 				case 'refused':
-					return { kind: 'failed', reason: refusal(result.reason) };
+					return refused(result.reason);
 			}
 		},
 		dismiss: async (requestId) => answered(await terminal.dismiss(requestId)),
-		// The Agent's earlier conversations listed here take the place of its own list.
+		// The Agent's earlier conversations are picked from the view's own list of them, never its own.
 		...(earlier === null
 			? {}
 			: {
@@ -108,10 +117,8 @@ function terminalActions(
 						showModels();
 					},
 				}),
-		// The Agent's list of its conversations shows only where the conversation shows what it draws.
-		...(showScreen === null
-			? {}
-			: { openConversations: async () => acted(await terminal.openConversations()) }),
+		neededArgument: (command) =>
+			neededCommandArgument(intl, feed.current().conversation.source, command),
 		...(previous === null
 			? {}
 			: { previousConversation: async () => acted(await terminal.resume(previous)) }),
@@ -120,7 +127,8 @@ function terminalActions(
 			const back = draft.takeReturned();
 			if (back === null) return null;
 			const { refusal: reason, text } = back;
-			return { reason: reason === null ? null : refusal(reason), text, unsure: reason === null };
+			if (reason === null) return { reason: null, text, unsure: true };
+			return { reason: refusal(reason), showScreen: screenOf(reason), text, unsure: false };
 		},
 		send: async (message) => {
 			// The input box puts a message that is not sent back into the draft.
@@ -132,7 +140,7 @@ function terminalActions(
 				case 'queued':
 					return { kind: 'queued', reason: result.reason === null ? null : refusal(result.reason) };
 				case 'refused':
-					return { kind: 'failed', reason: refusal(result.reason) };
+					return refused(result.reason);
 			}
 		},
 		sendQueuedNow: async (messageId) => acted(await terminal.sendQueuedNow(messageId)),
@@ -143,7 +151,7 @@ function terminalActions(
 				case 'not-offered':
 					return result;
 				case 'refused':
-					return { kind: 'failed', reason: refusal(result.reason) };
+					return refused(result.reason);
 				case 'stopped':
 					return { ...result, reason: refusal(result.reason) };
 			}
@@ -153,10 +161,8 @@ function terminalActions(
 			if (result.kind === 'done') return DONE;
 			// The Agent offers no key to stop its turn while a message waits in its queue.
 			const queued = result.reason === 'unsupported' && feed.current().queue.length > 0;
-			return {
-				kind: 'failed',
-				reason: queued ? intl.formatMessage(messages.refusedStopQueued) : refusal(result.reason),
-			};
+			if (queued) return { kind: 'failed', reason: intl.formatMessage(messages.refusedStopQueued) };
+			return refused(result.reason);
 		},
 		...(suggest === undefined ? {} : { suggest }),
 		...(typeInPlace === null ? {} : { typeInPlace }),

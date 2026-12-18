@@ -1,8 +1,4 @@
-import {
-	agentConversationComposerMessages,
-	type IntlShape,
-	type MessageDescriptor,
-} from '@orchbee/i18n';
+import type { IntlShape } from '@orchbee/i18n';
 
 import type {
 	AgentConversation,
@@ -10,63 +6,19 @@ import type {
 	ConversationCommandGroup,
 	ConversationSuggestion,
 } from '../../../../agent-conversation-model';
-import { agentName, type ConversationActions } from '../../../../agent-conversation-view';
+import type { ConversationActions } from '../../../../agent-conversation-view';
 import type {
 	LiveAgentCommand,
 	LiveCommandList,
 	LiveFileFinder,
 	LiveFileMatch,
 } from '../../../agent-conversation-live-contract';
+import { builtInCommandWords } from './agent-command-words';
 
-const messages = agentConversationComposerMessages;
 /** How long the Agent's commands, once listed, stand for the menu's next opening. */
 const COMMANDS_KEPT_MS = 30_000;
 /** A file the person named in a message, as the input box sends one: `@` and its path, whole. */
 const MENTIONED = /(?:^|\s)@([^\s@]+)/gu;
-
-/** What Orchbee says of one of the Agent's own commands, and where the menu lists it. */
-interface BuiltIn {
-	readonly group: ConversationCommandGroup;
-	readonly description: MessageDescriptor;
-}
-
-function builtIn(group: ConversationCommandGroup, description: MessageDescriptor): BuiltIn {
-	return { description, group };
-}
-
-/**
- * Antigravity CLI's own commands, as the release Orchbee follows lists them, but for those the
- * conversation does itself; one it lists that is not here keeps its name alone, among its others.
- */
-const ANTIGRAVITY = new Map<string, BuiltIn>([
-	['add-dir', builtIn('agent', messages.agentCommandAddDir)],
-	['agents', builtIn('view', messages.agentCommandAgents)],
-	['artifact', builtIn('view', messages.agentCommandArtifact)],
-	['btw', builtIn('conversation', messages.agentCommandBtw)],
-	['changelog', builtIn('view', messages.agentCommandChangelog)],
-	['config', builtIn('agent', messages.agentCommandConfig)],
-	['copy', builtIn('conversation', messages.agentCommandCopy)],
-	['effort', builtIn('model', messages.agentCommandEffort)],
-	['exit', builtIn('agent', messages.agentCommandExit)],
-	['fork', builtIn('conversation', messages.agentCommandFork)],
-	['help', builtIn('view', messages.agentCommandHelp)],
-	['record', builtIn('agent', messages.agentCommandRecord)],
-	['remote-control', builtIn('agent', messages.agentCommandRemoteControl)],
-	['rename', builtIn('conversation', messages.agentCommandRename)],
-	['rewind', builtIn('conversation', messages.agentCommandRewind)],
-	['schedule', builtIn('agent', messages.agentCommandSchedule)],
-	['statusline', builtIn('agent', messages.agentCommandStatusline)],
-	['tasks', builtIn('view', messages.agentCommandTasks)],
-	['theme', builtIn('agent', messages.agentCommandTheme)],
-	['thinking', builtIn('view', messages.agentCommandThinking)],
-	['title', builtIn('agent', messages.agentCommandTitle)],
-]);
-
-const BUILT_INS: Readonly<Record<AgentConversationSource, ReadonlyMap<string, BuiltIn>>> = {
-	antigravity: ANTIGRAVITY,
-	'claude-code': new Map(),
-	codex: new Map(),
-};
 
 /** A file or folder the person can name after `@`, as the Agent reads it. */
 /** A path as the input box and the Agent's record both name it: forward slashes, none at the end. */
@@ -134,17 +86,15 @@ function commandSuggestion(
 	source: AgentConversationSource,
 	command: LiveAgentCommand,
 ): ConversationSuggestion {
-	const known = command.kind === 'built-in' ? BUILT_INS[source].get(command.name) : undefined;
+	const known =
+		command.kind === 'built-in' ? builtInCommandWords(intl, source, command.name) : null;
 	let group: ConversationCommandGroup = 'skill';
 	if (command.kind === 'user-command') group = 'yours';
 	else if (command.kind === 'built-in') group = known?.group ?? 'agent';
 	return {
-		description:
-			known === undefined
-				? command.description
-				: intl.formatMessage(known.description, { agent: agentName(intl, source) }),
+		description: known === null ? command.description : known.description,
 		group,
-		hint: command.argumentHint,
+		hint: command.argumentHint ?? known?.hint ?? null,
 		id: `agent:${command.name}`,
 		insert: `/${command.name}`,
 		kind: 'command',

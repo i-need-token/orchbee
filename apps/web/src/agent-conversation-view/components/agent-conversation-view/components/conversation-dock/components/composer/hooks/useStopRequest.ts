@@ -1,7 +1,10 @@
 import { useMemoizedFn } from '@orchbee/foundation/react';
 import { useRef, useState } from 'react';
 
-import type { ConversationActions } from '../../../../../../../agent-conversation-view-ports';
+import type {
+	ConversationActionResult,
+	ConversationActions,
+} from '../../../../../../../agent-conversation-view-ports';
 
 interface StopRequest {
 	/** When the person last asked the Agent to stop, in the feed's time, until it answered; null otherwise. */
@@ -17,7 +20,7 @@ interface StopRequest {
 export function useStopRequest(
 	stop: ConversationActions['stop'] | undefined,
 	now: () => number,
-	answered: (reason: { readonly stopped: boolean; readonly reason: string | null }) => void,
+	answered: (result: ConversationActionResult) => void,
 ): StopRequest {
 	const [since, setSince] = useState<number | null>(null);
 	const serial = useRef(0);
@@ -26,17 +29,15 @@ export function useStopRequest(
 		serial.current += 1;
 		const asked = serial.current;
 		setSince(now());
-		const settle = (stopped: boolean, reason: string | null): void => {
+		const settle = (result: ConversationActionResult): void => {
 			// A later request answers for itself.
 			if (asked !== serial.current) return;
 			setSince(null);
-			answered({ reason, stopped });
+			answered(result);
 		};
 		stop()
-			.then((result) =>
-				settle(result.kind === 'done', result.kind === 'failed' ? result.reason : null),
-			)
-			.catch(() => settle(false, null));
+			.then(settle)
+			.catch(() => settle({ kind: 'failed', reason: null }));
 		return true;
 	});
 	return { request, since };

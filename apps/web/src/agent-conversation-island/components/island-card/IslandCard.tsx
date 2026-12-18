@@ -1,5 +1,5 @@
 import { Button, ProductIcon } from '@orchbee/ui/components';
-import { useEffect, useImperativeHandle, useState, type ReactNode, type Ref } from 'react';
+import { useEffect, useImperativeHandle, useRef, useState, type ReactNode, type Ref } from 'react';
 
 import type {
 	ConversationIsland,
@@ -17,54 +17,86 @@ interface IslandCardProps {
 /** How long a place that came by itself takes no click or key: the gap of a double click. */
 const SETTLING_MS = 500;
 
+/** How a way of the heading looks: the first of a heading alone leads, and none beside a screen. */
+function wayVariant(index: number, screenShown: boolean): 'default' | 'ghost' | 'outline' {
+	if (screenShown) return 'ghost';
+	return index === 0 ? 'default' : 'outline';
+}
+
 /**
  * The conversation's own place for what the Agent draws itself, at the top of the dock where a
- * request waits, in the look of a command's output: where it comes from above, and what the Agent
- * shows under it. It never takes the keys by itself: a press on it, or the key that goes to it, does.
- * What the person opened, to type in or to pick from, takes them at once; a place that came by itself
- * takes no click or key for its first half second, so a press meant for something else never lands
- * in it. Its keys are the Agent's, the view's shortcuts leaving them alone, and Escape goes to the
- * Agent.
+ * request waits, in the look of a command's output: where it comes from above, with the ways its
+ * heading offers, and what the Agent shows under it once the person asks for it, which takes the keys
+ * at once. A heading that came by itself takes no click or key for its first half second, so a press
+ * meant for something else never lands on its ways. Its keys are the Agent's, the view's shortcuts
+ * leaving them alone, and Escape goes to the Agent.
  */
 export function IslandCard({ children, island, ref }: IslandCardProps): ReactNode {
-	const { kind } = island;
-	const opened = kind !== 'waiting';
-	const [inputRequest, setInputRequest] = useState(opened ? 1 : 0);
+	const { kind, screen, ways } = island;
+	const screenShown = screen !== null;
+	const [inputRequest, setInputRequest] = useState(screenShown ? 1 : 0);
 	const [waited, setWaited] = useState(false);
-	const settled = opened || waited;
+	const settled = screenShown || waited;
 	const [shownKind, setShownKind] = useState(kind);
-	if (shownKind !== kind) {
+	const [shownScreen, setShownScreen] = useState(screenShown);
+	if (shownKind !== kind || shownScreen !== screenShown) {
 		setShownKind(kind);
-		if (kind === 'picking') setInputRequest(inputRequest + 1);
+		setShownScreen(screenShown);
+		if ((shownKind !== kind && kind === 'picking') || (screenShown && !shownScreen)) {
+			setInputRequest(inputRequest + 1);
+		}
 	}
 	useEffect(() => {
-		if (opened) return undefined;
+		if (screenShown) return undefined;
 		const timer = setTimeout(() => setWaited(true), SETTLING_MS);
 		return () => clearTimeout(timer);
-	}, [opened]);
+	}, [screenShown]);
+	const waysElement = useRef<HTMLDivElement>(null);
 	useImperativeHandle(
 		ref,
 		() => ({
 			focus: () => {
 				if (!settled) return false;
-				setInputRequest((request) => request + 1);
-				return true;
+				if (screen !== null) {
+					setInputRequest((request) => request + 1);
+					return true;
+				}
+				const first = waysElement.current?.querySelector('button') ?? null;
+				first?.focus();
+				return first !== null;
 			},
 		}),
-		[settled],
+		[screen, settled],
 	);
 	return (
 		<section
 			aria-label={island.title}
 			className={styles['root']}
+			data-heading-only={screenShown ? undefined : ''}
 			data-island-card=''
 			data-kind={kind}
 		>
 			<div className={styles['card']}>
 				<div className={styles['head']}>
-					<ProductIcon name={kind === 'waiting' ? 'warning' : 'output'} />
-					<h3 className={styles['title']}>{island.title}</h3>
-					{island.hint === null ? null : <span className={styles['hint']}>{island.hint}</span>}
+					<div className={styles['label']}>
+						<ProductIcon name={kind === 'waiting' ? 'warning' : 'output'} />
+						<h3 className={styles['title']}>{island.title}</h3>
+					</div>
+					{ways.length === 0 ? null : (
+						<div className={styles['ways']} inert={!settled} ref={waysElement}>
+							{ways.map((way, index) => (
+								<Button
+									key={way.label}
+									size='xs'
+									type='button'
+									variant={wayVariant(index, screen !== null)}
+									onClick={way.run}
+								>
+									{way.label}
+								</Button>
+							))}
+						</div>
+					)}
 					{island.onCollapse === null ? null : (
 						<Button size='xs' type='button' variant='ghost' onClick={island.onCollapse}>
 							{island.collapseLabel}
@@ -72,9 +104,11 @@ export function IslandCard({ children, island, ref }: IslandCardProps): ReactNod
 					)}
 				</div>
 				{children}
-				<div className={styles['screen']} data-conversation-owns-keys='' inert={!settled}>
-					{island.screen(inputRequest)}
-				</div>
+				{screen === null ? null : (
+					<div className={styles['screen']} data-conversation-owns-keys=''>
+						{screen(inputRequest)}
+					</div>
+				)}
 			</div>
 		</section>
 	);

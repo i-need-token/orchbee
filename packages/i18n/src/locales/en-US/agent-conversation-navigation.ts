@@ -4,7 +4,6 @@ export const enUSAgentConversationNavigationMessages = {
 	'agentConversationNavigation.announce.turnEnded': 'The turn ended',
 	'agentConversationNavigation.backToPlace': 'Back to where you were',
 	'agentConversationNavigation.conversation.earlier': 'Open an earlier conversation',
-	'agentConversationNavigation.conversation.earlierFailed': 'Earlier conversations didn’t open',
 	'agentConversationNavigation.conversation.new': 'New conversation',
 	'agentConversationNavigation.conversation.newFailed': 'No new conversation started',
 	'agentConversationNavigation.conversation.previous': 'Go back to the previous conversation',

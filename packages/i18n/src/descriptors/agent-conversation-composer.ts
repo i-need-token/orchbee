@@ -35,6 +35,26 @@ export const agentConversationComposerMessages = defineMessages({
 		'agentConversationComposer.agentCommand.agents',
 		"What Antigravity CLI's /agents command does, in its row of the command menu; agent is the Agent's name where the words name it.",
 	),
+	agentCommandArgumentFolder: message(
+		'agentConversationComposer.agentCommand.argument.folder',
+		"What follows one of Antigravity CLI's commands, the folder /add-dir adds, shown faint after the command in the input box and in its row of the command menu; <> marks one the command needs and [] one it can do without.",
+	),
+	agentCommandArgumentInstruction: message(
+		'agentConversationComposer.agentCommand.argument.instruction',
+		"What follows one of Antigravity CLI's commands, what /schedule has the Agent do, shown faint after the command in the input box and in its row of the command menu; <> marks one the command needs and [] one it can do without.",
+	),
+	agentCommandArgumentLevel: message(
+		'agentConversationComposer.agentCommand.argument.level',
+		"What follows one of Antigravity CLI's commands, how much the Agent thinks, for /effort, shown faint after the command in the input box and in its row of the command menu; <> marks one the command needs and [] one it can do without.",
+	),
+	agentCommandArgumentName: message(
+		'agentConversationComposer.agentCommand.argument.name',
+		"What follows one of Antigravity CLI's commands, the new name /rename gives the conversation, shown faint after the command in the input box and in its row of the command menu; <> marks one the command needs and [] one it can do without.",
+	),
+	agentCommandArgumentQuestion: message(
+		'agentConversationComposer.agentCommand.argument.question',
+		"What follows one of Antigravity CLI's commands, the side question /btw asks, shown faint after the command in the input box and in its row of the command menu; <> marks one the command needs and [] one it can do without.",
+	),
 	agentCommandArtifact: message(
 		'agentConversationComposer.agentCommand.artifact',
 		"What Antigravity CLI's /artifact command does, in its row of the command menu; agent is the Agent's name where the words name it.",
@@ -306,6 +326,10 @@ export const agentConversationComposerMessages = defineMessages({
 	commandModel: message(
 		'agentConversationComposer.command.model',
 		"What the Agent's command to change its model does, in its row of the command menu: it opens the model menu below.",
+	),
+	commandNeeds: message(
+		'agentConversationComposer.command.needs',
+		"Why a message was not sent: it is one of the Agent's commands alone, and the command needs something after it; command is the command, such as /add-dir, and argument what it needs, as the input box shows it after the command, such as <folder>.",
 	),
 	commandNotHere: message(
 		'agentConversationComposer.command.notHere',
@@ -752,6 +776,10 @@ export const agentConversationComposerMessages = defineMessages({
 	refusedUnsupported: message(
 		'agentConversationComposer.refused.unsupported',
 		'Why Orchbee did not do what the person asked of the Agent: the conversation cannot ask it of the Agent yet.',
+	),
+	seeScreen: message(
+		'agentConversationComposer.seeScreen',
+		"Button on a note that says what the Agent did not do, where its own screen shows why: shows that screen in the conversation; agent is the Agent's name.",
 	),
 	send: message(
 		'agentConversationComposer.send',

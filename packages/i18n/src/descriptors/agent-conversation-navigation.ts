@@ -33,11 +33,7 @@ export const agentConversationNavigationMessages = defineMessages({
 	),
 	earlierConversation: message(
 		'agentConversationNavigation.conversation.earlier',
-		'Button in a Panel’s header, and its menu item where the header is narrow: opens the list of the Agent’s earlier conversations in this folder, Orchbee’s own or the Agent’s, where the person picks one.',
-	),
-	earlierConversationFailed: message(
-		'agentConversationNavigation.conversation.earlierFailed',
-		'Note above the input box when the Agent’s list of its earlier conversations did not open; the reason follows it.',
+		'Button in a Panel’s header, and its menu item where the header is narrow: opens the list of the Agent’s earlier conversations in this folder above the input box, where the person picks one.',
 	),
 	earlierFailed: message(
 		'agentConversationNavigation.earlier.failed',

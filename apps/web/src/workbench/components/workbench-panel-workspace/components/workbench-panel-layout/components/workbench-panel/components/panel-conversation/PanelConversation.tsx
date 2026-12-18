@@ -12,6 +12,7 @@ import type {
 import {
 	IslandCard,
 	type ConversationIsland,
+	type ConversationIslandWay,
 } from '../../../../../../../../../agent-conversation-island';
 import type {
 	ConversationFocusRequest,
@@ -34,6 +35,7 @@ import { useConversationFiles } from './hooks/useConversationFiles';
 import { useConversationLookups } from './hooks/useConversationLookups';
 import { useConversationMessagePorts } from '../../hooks/useConversationMessagePorts';
 import { conversationStatusText } from '../../utils/conversationStatusText';
+import { waitingIsland } from '../../utils/waitingIsland';
 import styles from './PanelConversation.module.css';
 
 interface PanelConversationProps {
@@ -72,19 +74,26 @@ const ACTIVITIES: Readonly<Record<WorkbenchAgentState, LiveConversationActivity>
 
 /**
  * What the person opened of what the Agent draws itself in the conversation: its input box, to type
- * to it directly; its list of models, to choose one the menu does not show; or its screen, which
- * Orchbee could not read when it acted for them.
+ * to it directly; its list of models, to choose one the menu does not show; its screen, to see why
+ * Orchbee could not act on it for them; or the screen it waits at, to answer it there.
  */
-type InPlace = 'input' | 'models' | 'screen';
+type InPlace = 'answer' | 'input' | 'models' | 'screen';
 
-/** Where what shows in the conversation's place for what the Agent draws comes from, by why it shows. */
+/** Where what the person opened comes from, as the heading of the place that shows it. */
 const AREA_TITLES = {
 	input: workbenchMessages.panelConversationAreaInput,
 	models: workbenchMessages.panelConversationAreaModels,
-	picking: workbenchMessages.panelConversationAreaPicking,
 	screen: workbenchMessages.panelConversationAreaScreen,
-	waiting: workbenchMessages.panelConversationAreaWaiting,
-} as const satisfies Readonly<Record<InPlace | 'picking' | 'waiting', MessageDescriptor>>;
+} as const satisfies Readonly<Record<Exclude<InPlace, 'answer'>, MessageDescriptor>>;
+
+/** How much of what the Agent draws the place shows for what the person opened. */
+const AREA_KINDS = {
+	input: 'typing',
+	models: 'picking',
+	screen: 'typing',
+} as const satisfies Readonly<Record<Exclude<InPlace, 'answer'>, ConversationIsland['kind']>>;
+
+const NO_WAYS: readonly ConversationIslandWay[] = [];
 
 /** Which of the conversations that show is which: another one is another view. */
 interface ShownConversation {
@@ -215,87 +224,75 @@ export function PanelConversation({
 		feed?.askedIn ?? noReading,
 		feed?.askedIn ?? noReading,
 	);
-	// What the Agent draws itself shows in the conversation for a screen it waits on, which the
-	// conversation cannot show as a card, for the Agent's list of conversations the person opened to
-	// pick one from, and for what the person opened there; the first two leave by themselves.
+	// What the Agent draws itself shows in the conversation only once the person asks for it: what
+	// they opened there, until they put it away, and a screen the Agent waits at that the conversation
+	// cannot show as a card, which until then shows only as a line that says so, with the ways to
+	// answer it here or in the terminal, and leaves by itself once the Agent no longer waits.
 	// What it waits on is what its screen reads as asking, else what its state says.
-	// A screen Orchbee could not read when it acted for the person shows as the first does, until they
-	// put it away or the Agent no longer waits.
 	const blocked = agent.state === 'blocked';
 	const waiting = askedIn === 'terminal' || (blocked && askedIn === null);
 	const [inPlace, setInPlace] = React.useState<InPlace | null>(null);
 	const [waited, setWaited] = React.useState(waiting);
 	if (waited !== waiting) {
 		setWaited(waiting);
-		if (!waiting && inPlace === 'screen') setInPlace(null);
+		if (!waiting && inPlace === 'answer') setInPlace(null);
 	}
-	const picking = askedIn === 'list';
 	const hasIsland = renderIsland !== undefined;
-	const showsIsland = hasIsland && (waiting || picking || inPlace !== null);
-	let shownArea: InPlace | 'picking' | 'waiting' = inPlace ?? 'input';
-	if (picking) shownArea = 'picking';
-	else if (waiting) shownArea = 'waiting';
-	let islandKind: ConversationIsland['kind'] = 'typing';
-	if (shownArea === 'picking' || shownArea === 'models') islandKind = 'picking';
-	else if (shownArea === 'waiting' || shownArea === 'screen') islandKind = 'waiting';
+	const showsIsland = hasIsland && (waiting || inPlace !== null);
 	// The status and the conversation take each other's place, as one conversation does the other's,
 	// and the terminal leaves the dock; the keys one held go to what stays. They go to the input box
-	// where the person went to another conversation, or left the Agent's list of them, but on a touch
-	// screen, where its keyboard would cover what they came to read.
+	// where the person went to another conversation, but on a touch screen, where its keyboard would
+	// cover what they came to read.
 	// Only what changes once it shows counts here; the keys it takes as it comes are the ones above.
-	const before = React.useRef<{ conversation: LiveConversation | null; picking: boolean } | null>(
-		null,
-	);
+	const before = React.useRef<{ conversation: LiveConversation | null } | null>(null);
 	React.useEffect(() => {
 		const last = before.current;
-		before.current = { conversation, picking };
+		before.current = { conversation };
 		if (last === null || !autoFocus || layer.mode !== 'active') return;
 		const document = root.current?.ownerDocument;
 		if (document === undefined || document.activeElement !== document.body) return;
 		const came = arrived && last.conversation !== conversation;
-		const left = last.picking && !picking;
-		takeKeys((came || left) && !conversations.touch ? 'input' : 'list');
+		takeKeys(came && !conversations.touch ? 'input' : 'list');
 	}, [
 		arrived,
 		autoFocus,
 		conversation,
 		conversations.touch,
 		layer.mode,
-		picking,
 		showsIsland,
 		shown.kind,
 		takeKeys,
 	]);
 	const agentName = formatWorkbenchAgentProvider(intl, agent.provider);
-	const islandTitle = intl.formatMessage(AREA_TITLES[shownArea], { agent: agentName });
-	const islandHint =
-		islandKind === 'waiting'
-			? intl.formatMessage(workbenchMessages.panelConversationAreaKeys)
-			: null;
-	const collapseLabel = intl.formatMessage(workbenchMessages.panelConversationIslandCollapse);
-	const island = React.useMemo<ConversationIsland | null>(
-		() =>
-			!showsIsland || renderIsland === undefined
-				? null
-				: {
-						collapseLabel,
-						hint: islandHint,
-						kind: islandKind,
-						onCollapse: waiting || picking ? null : () => setInPlace(null),
-						screen: renderIsland,
-						title: islandTitle,
-					},
-		[
-			collapseLabel,
-			islandHint,
-			islandKind,
-			islandTitle,
-			picking,
-			renderIsland,
-			showsIsland,
-			waiting,
-		],
-	);
+	const answer = useMemoizedFn(() => setInPlace('answer'));
+	const putAway = useMemoizedFn(() => setInPlace(null));
+	// The terminal takes the keys as a press on the Panel header's switch gives them.
+	const toTerminal = useMemoizedFn(() => {
+		conversations.views.set(presentationId, 'terminal');
+		view.requestTerminalFocus();
+	});
+	const island = React.useMemo<ConversationIsland | null>(() => {
+		if (!showsIsland || renderIsland === undefined) return null;
+		if (waiting) {
+			return waitingIsland(intl, {
+				agent: agentName,
+				answer,
+				answering: inPlace !== null,
+				putAway,
+				screen: renderIsland,
+				toTerminal,
+			});
+		}
+		if (inPlace === null || inPlace === 'answer') return null;
+		return {
+			collapseLabel: intl.formatMessage(workbenchMessages.panelConversationIslandCollapse),
+			kind: AREA_KINDS[inPlace],
+			onCollapse: putAway,
+			screen: renderIsland,
+			title: intl.formatMessage(AREA_TITLES[inPlace], { agent: agentName }),
+			ways: NO_WAYS,
+		};
+	}, [agentName, answer, inPlace, intl, putAway, renderIsland, showsIsland, toTerminal, waiting]);
 	// What the Agent waited on in its terminal and no longer does was dealt with there, which the
 	// conversation then says where it stands; one that a card took over from the terminal was not.
 	const wasWaiting = React.useRef(false);

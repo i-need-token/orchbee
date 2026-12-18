@@ -40,13 +40,14 @@ interface ScenarioSetup {
 	readonly island?: ScenarioIsland | undefined;
 }
 
-/** What a scenario's Agent draws itself, made up as rows of text in its own place. */
+/**
+ * What a scenario's Agent draws itself, made up as rows of text in its own place; a screen it waits
+ * at shows them only once the person asks to answer it here.
+ */
 export interface ScenarioIsland {
 	readonly kind: ConversationIsland['kind'];
-	/** The place's heading, `{agent}` in it taking the Agent's name. */
+	/** The place's heading while it shows the rows, `{agent}` in it taking the Agent's name. */
 	readonly title: MessageDescriptor;
-	/** How the person takes the place up with the keys; null for nothing. */
-	readonly hint: MessageDescriptor | null;
 	/** The rows the Agent draws, as its screen shows them. */
 	readonly rows: readonly string[];
 }

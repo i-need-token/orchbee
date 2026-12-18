@@ -3098,23 +3098,11 @@ export const workbenchMessages = defineMessages({
 		id: 'workbench.panels.conversation.area.input',
 		defaultMessage: enUSWorkbenchMessages['workbench.panels.conversation.area.input'],
 	},
-	panelConversationAreaKeys: {
-		description:
-			"At the end of the heading of the place in a Panel's conversation that shows what the Agent draws itself, while the Agent waits there for the person: a click on the place gives it the keyboard, and the keys then go to the Agent.",
-		id: 'workbench.panels.conversation.area.keys',
-		defaultMessage: enUSWorkbenchMessages['workbench.panels.conversation.area.keys'],
-	},
 	panelConversationAreaModels: {
 		description:
 			"Title of the place in a Panel's conversation that shows what the Agent draws itself, here its own list of models, opened for the models the menu does not show; {agent} is the Agent's product name.",
 		id: 'workbench.panels.conversation.area.models',
 		defaultMessage: enUSWorkbenchMessages['workbench.panels.conversation.area.models'],
-	},
-	panelConversationAreaPicking: {
-		description:
-			"Title of the place in a Panel's conversation that shows what the Agent draws itself, here its own list of earlier conversations, which the person opened to go to one.",
-		id: 'workbench.panels.conversation.area.picking',
-		defaultMessage: enUSWorkbenchMessages['workbench.panels.conversation.area.picking'],
 	},
 	panelConversationAreaExited: {
 		description:
@@ -3202,15 +3190,33 @@ export const workbenchMessages = defineMessages({
 	},
 	panelConversationAreaScreen: {
 		description:
-			"Title of the place in a Panel's conversation that shows what the Agent draws itself, here a screen Orchbee could not read when it acted for the person; {agent} is the Agent's product name.",
+			"Title of the place in a Panel's conversation that shows what the Agent draws itself, here its screen, which the person opened to see why Orchbee could not act on it for them; {agent} is the Agent's product name.",
 		id: 'workbench.panels.conversation.area.screen',
 		defaultMessage: enUSWorkbenchMessages['workbench.panels.conversation.area.screen'],
 	},
 	panelConversationAreaWaiting: {
 		description:
-			"Title of the place in a Panel's conversation that shows what the Agent draws itself, here a screen the Agent waits for the person at, which the conversation does not show as a card; {agent} is the Agent's product name.",
+			"Title of the place in a Panel's conversation that shows what the Agent draws itself, here a screen the Agent waits for the person at, which the conversation does not show as a card and the person opened to answer it; {agent} is the Agent's product name.",
 		id: 'workbench.panels.conversation.area.waiting',
 		defaultMessage: enUSWorkbenchMessages['workbench.panels.conversation.area.waiting'],
+	},
+	panelConversationWaitingCard: {
+		description:
+			"Says, in a Panel's conversation, that the Agent waits for the person at a screen the conversation does not show as a card; the screen shows only once they ask for it. {agent} is the Agent's product name.",
+		id: 'workbench.panels.conversation.waitingCard',
+		defaultMessage: enUSWorkbenchMessages['workbench.panels.conversation.waitingCard'],
+	},
+	panelConversationAnswerHere: {
+		description:
+			"Button on the line that says the Agent waits for an answer the conversation cannot show: shows the Agent's own screen in the conversation, where the person answers it.",
+		id: 'workbench.panels.conversation.answerHere',
+		defaultMessage: enUSWorkbenchMessages['workbench.panels.conversation.answerHere'],
+	},
+	panelConversationToTerminal: {
+		description:
+			'Button on the line that says the Agent waits for an answer the conversation cannot show: switches the Panel to its terminal, as the Conversation | Terminal switch in its header does.',
+		id: 'workbench.panels.conversation.toTerminal',
+		defaultMessage: enUSWorkbenchMessages['workbench.panels.conversation.toTerminal'],
 	},
 	panelConversationIslandCollapse: {
 		description:

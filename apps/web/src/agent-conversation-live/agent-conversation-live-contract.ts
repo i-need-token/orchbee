@@ -87,7 +87,10 @@ export type LiveInterfaceIntent =
 	| { readonly kind: 'new-conversation' }
 	/** Has an idle Agent go back to an earlier conversation, one the Session has named. */
 	| { readonly kind: 'resume'; readonly conversationId: string }
-	/** Opens the Agent's own list of its earlier conversations, where the person picks one. */
+	/**
+	 * Opens the Agent's own list of its earlier conversations, which the Session offers; a
+	 * conversation lists them itself instead, and never asks for it.
+	 */
 	| { readonly kind: 'open-conversations' }
 	/** Goes round the Agent's modes until its screen names this one. */
 	| { readonly kind: 'mode'; readonly mode: LiveInterfaceMode }
@@ -352,11 +355,6 @@ export interface LiveTerminalActions {
 	newConversation(): Promise<LiveActResult>;
 	/** Has the Agent go back to an earlier conversation, done once the window shows that one. */
 	resume(conversationId: string): Promise<LiveActResult>;
-	/**
-	 * Opens the Agent's own list of its earlier conversations, where `askedIn` then says the person
-	 * picks one, until they have or left the list.
-	 */
-	openConversations(): Promise<LiveActResult>;
 	sendQueuedNow(messageId: string): Promise<LiveActResult>;
 	/** Changes one of the settings the conversation's controls show to one of its options. */
 	setControl(controlId: string, optionId: string): Promise<LiveControlResult>;
@@ -374,10 +372,9 @@ export interface LiveTerminalActions {
 
 /**
  * Where what the Agent's screen asks of the person is dealt with: a card in the conversation, only
- * the terminal, the terminal for the Agent's list of conversations the person opened from this one,
- * nowhere for a screen that reads as asking nothing, or null where no reading says.
+ * the terminal, nowhere for a screen that reads as asking nothing, or null where no reading says.
  */
-export type LiveAskedIn = 'conversation' | 'list' | 'terminal' | 'nowhere' | null;
+export type LiveAskedIn = 'conversation' | 'terminal' | 'nowhere' | null;
 
 /** The feed of a live conversation, with what the person can do through the Agent's terminal. */
 export interface LiveConversationFeed extends ConversationFeed {
@@ -473,9 +470,8 @@ export interface AgentConversationLiveProps {
 	/** The records of the conversation's subagents, whose conversations open from their cards. */
 	readonly subagents: LiveSubagentRecords;
 	/**
-	 * Shows what the Agent draws itself in the conversation for a screen Orchbee could not read, as a
-	 * screen the Agent waits on shows: it takes the keys only once the person presses on it. Null where
-	 * what the Agent draws cannot show there.
+	 * Shows what the Agent draws itself in the conversation, for the person who asked to see why
+	 * Orchbee could not act on it for them; null where what the Agent draws cannot show there.
 	 */
 	readonly showScreen: (() => void) | null;
 	/** Shows the Agent's own list of models in the conversation, to choose from with the keys; null likewise. */
@@ -491,7 +487,7 @@ export interface AgentConversationLiveProps {
 	readonly commands: LiveCommandList | null;
 	/**
 	 * The Agent's earlier conversations in its folder, which the view lists itself for the person to go
-	 * to one; null where the Agent's own list opens instead.
+	 * to one; null where they cannot be listed, which leaves the view no way to them.
 	 */
 	readonly earlier: LiveEarlierConversations | null;
 }

@@ -806,11 +806,12 @@ export const enUSWorkbenchMessages = {
 	'workbench.panels.conversation.start.unsupportedShell':
 		'{agent} can’t start from your default launch profile. In {place}, choose “{button}” for a PowerShell, zsh, bash or fish 3.1+ profile, then send again',
 	'workbench.panels.conversation.area.input': '{agent}’s input box',
-	'workbench.panels.conversation.area.keys': 'Click to use the keyboard here',
 	'workbench.panels.conversation.area.models': '{agent}’s model list',
-	'workbench.panels.conversation.area.picking': 'Pick an earlier conversation',
 	'workbench.panels.conversation.area.screen': 'What {agent} shows now',
 	'workbench.panels.conversation.area.waiting': '{agent} is waiting for you',
+	'workbench.panels.conversation.waitingCard': '{agent} needs an answer Orchbee can’t show here',
+	'workbench.panels.conversation.answerHere': 'Answer it here',
+	'workbench.panels.conversation.toTerminal': 'Switch to Terminal',
 	'workbench.panels.conversation.island.collapse': 'Collapse',
 	'workbench.panels.conversation.dealWithAbove': 'Deal with the step above first',
 } as const;

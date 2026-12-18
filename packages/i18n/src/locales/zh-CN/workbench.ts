@@ -750,11 +750,12 @@ export const zhCNWorkbenchMessages = {
 	'workbench.panels.conversation.start.unsupportedShell':
 		'{agent} 没法从默认的启动配置启动。在 {place} 中给 PowerShell、zsh、bash 或 fish 3.1+ 的配置点“{button}”，再发一次',
 	'workbench.panels.conversation.area.input': '{agent} 的输入框',
-	'workbench.panels.conversation.area.keys': '点一下就能在这里用键盘',
 	'workbench.panels.conversation.area.models': '{agent} 的模型列表',
-	'workbench.panels.conversation.area.picking': '选一个以前的对话',
 	'workbench.panels.conversation.area.screen': '{agent} 现在显示的内容',
 	'workbench.panels.conversation.area.waiting': '{agent} 在等你处理',
+	'workbench.panels.conversation.waitingCard': '{agent} 在等你回答一件这里显示不了的事',
+	'workbench.panels.conversation.answerHere': '在这里回答',
+	'workbench.panels.conversation.toTerminal': '切换到终端',
 	'workbench.panels.conversation.island.collapse': '收起',
 	'workbench.panels.conversation.dealWithAbove': '先处理上面的事',
 } as const satisfies Readonly<Record<WorkbenchMessageId, string>>;

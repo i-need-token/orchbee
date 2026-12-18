@@ -105,6 +105,8 @@ export interface ConversationReturnedMessage {
 	/** Why it did not go, in the person's words; null where nothing says. */
 	readonly reason: string | null;
 	readonly unsure: boolean;
+	/** Shows the Agent's own screen in the conversation, where it shows why; absent likewise. */
+	readonly showScreen?: (() => void) | undefined;
 }
 
 /** A change to what the Agent starts with. */
@@ -134,7 +136,15 @@ export interface ConversationFeed {
  */
 export type ConversationActionResult =
 	| { readonly kind: 'done' }
-	| { readonly kind: 'failed'; readonly reason: string | null };
+	| {
+			readonly kind: 'failed';
+			readonly reason: string | null;
+			/**
+			 * Shows the Agent's own screen in the conversation, where it shows why; absent where it does
+			 * not, or where the conversation cannot show it.
+			 */
+			readonly showScreen?: (() => void) | undefined;
+	  };
 
 /**
  * What became of an answer to a request: as for any action, or unconfirmed, where it went to the
@@ -190,14 +200,12 @@ export interface ConversationActions {
 	readonly compact: () => Promise<ConversationActionResult>;
 	/** Has an idle Agent start another conversation, which then shows; this one stays among its earlier ones. */
 	readonly newConversation: () => Promise<ConversationActionResult>;
-	/** Opens an idle Agent's own list of its earlier conversations, where the person picks the one to show. */
-	readonly openConversations: () => Promise<ConversationActionResult>;
 	/** Changes what an Agent that has not started starts with; done once it starts with that. */
 	readonly chooseStart: (choice: ConversationStartChoice) => Promise<ConversationActionResult>;
 	/**
 	 * Lists the Agent's earlier conversations in its folder, the newest first, for the view's own list
-	 * to pick one from; null where they could not be listed now. Where it is present, the view's list
-	 * takes the place of the Agent's own.
+	 * to pick one from; null where they could not be listed now. The view never shows the Agent's own
+	 * list of them.
 	 */
 	readonly earlierConversations: () => Promise<ConversationEarlierList | null>;
 	/** Has an idle Agent go to the earlier conversation the person picked from the view's list. */
@@ -246,6 +254,12 @@ export interface ConversationActions {
 		file: File,
 		progress: (share: number) => void,
 	) => Promise<ConversationAttachResult>;
+	/**
+	 * What the Agent's command by this name, without its slash, cannot go without after it, as the
+	 * input box shows it, such as <folder>; null for one that goes alone. The input box keeps such a
+	 * command until it has one.
+	 */
+	readonly neededArgument: (command: string) => string | null;
 	/**
 	 * Asks what may follow `@` or `/` as typed so far, which arrives in batches as the Agent's sources
 	 * answer; the function it returns stops the batches still to come.
