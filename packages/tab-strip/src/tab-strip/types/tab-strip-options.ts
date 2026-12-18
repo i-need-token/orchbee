@@ -303,6 +303,13 @@ export interface TabStripOptions {
 	 * does. Without it, the groups the model holds still show, and their Tabs still leave them.
 	 */
 	offerGroups?: boolean | undefined;
+	/**
+	 * Where a horizontal row opens room, as wide as a new Tab, for a Tab that a drag from elsewhere
+	 * would put there: before the Tab at `index` in the model's order, never inside a group, or at the
+	 * end past the last one; `pinned` gives it a pinned Tab's width. The Tabs move aside as they move
+	 * for a Tab that opens, and back as it closes. Absent or null, the row opens none.
+	 */
+	insertionGap?: { readonly index: number; readonly pinned: boolean } | null | undefined;
 	onNewTabButtonPressed?: () => void;
 	/**
 	 * The New Tab button's menu, section by section. The button's own click already starts a Tab, so
