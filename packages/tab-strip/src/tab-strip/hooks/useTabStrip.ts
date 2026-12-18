@@ -105,9 +105,28 @@ import {
 	type DragState,
 	type MenuState,
 	type HoverState,
+	type VisualItem,
 } from '../utils/tab-strip-internals';
 
 const HORIZONTAL_DRAG_SETTLE_FALLBACK_DELAY_MS = TAB_BOUNDS_ANIMATION_DURATION_MS + 50;
+
+/**
+ * Where among `items` the room for a Tab from elsewhere stands: before the Tab at `gap.index`, or
+ * before the name of the group that Tab opens, or at the end; null for no room.
+ */
+function insertionGapPosition(
+	items: readonly VisualItem[],
+	tabs: readonly Readonly<TabData>[],
+	gap: { readonly index: number } | null,
+): number | null {
+	if (gap === null) return null;
+	const tab = tabs[gap.index];
+	if (tab === undefined) return items.length;
+	const position = items.findIndex((item) => item.type === 'tab' && item.tab.id === tab.id);
+	if (position === -1) return null;
+	const before = items[position - 1];
+	return before?.type === 'group' && before.group.id === tab.group ? position - 1 : position;
+}
 /** Chromium's kVerticalDetachMagnetism: how far across the strip a drag strays and stays in it. */
 const DETACH_MAGNETISM = 15;
 const NO_TABS: ReadonlySet<string> = new Set();
@@ -159,6 +178,7 @@ export function useTabStrip(
 		groupMenuItems,
 		onNameGroup,
 		offerGroups = true,
+		insertionGap = null,
 		onNewTabButtonPressed,
 		parentActionScope,
 		newTabSections,
@@ -848,13 +868,27 @@ export function useTabStrip(
 			});
 			return new TabWidthConstraints(state, sizeInfo);
 		});
+		// The room for a Tab from elsewhere lays out as a Tab of its own that nothing draws.
+		const gapAt = insertionGapPosition(items, snapshot.tabs, insertionGap);
+		if (gapAt !== null && insertionGap !== null) {
+			const gapState = new TabLayoutState(
+				TabOpen.Open,
+				insertionGap.pinned ? TabPinned.Pinned : TabPinned.Unpinned,
+				TabActive.Inactive,
+			);
+			constraints.splice(gapAt, 0, new TabWidthConstraints(gapState, TAB_SIZE));
+		}
+		const layout = calculateTabBounds(constraints, effectiveLayoutWidth);
+		if (gapAt !== null) layout.bounds.splice(gapAt, 1);
 		return {
 			activationIndependentGeometryKey: JSON.stringify([
 				layoutWidth,
 				effectiveLayoutWidth,
 				activationIndependentGeometry,
+				gapAt,
+				insertionGap?.pinned ?? null,
 			]),
-			layout: calculateTabBounds(constraints, effectiveLayoutWidth),
+			layout,
 			naturalTrailing:
 				horizontalFit === 'content' ? calculateTabBounds(constraints, null).bounds.at(-1) : null,
 		};
@@ -863,10 +897,12 @@ export function useTabStrip(
 		expandedHeaderDragGroupId,
 		horizontal,
 		horizontalFit,
+		insertionGap,
 		items,
 		layoutWidth,
 		snapshot.groups,
 		snapshot.activeTabId,
+		snapshot.tabs,
 	]);
 	const horizontalLayout = horizontalLayoutProjection?.layout ?? null;
 	const naturalTrailing = horizontalLayoutProjection?.naturalTrailing ?? null;
