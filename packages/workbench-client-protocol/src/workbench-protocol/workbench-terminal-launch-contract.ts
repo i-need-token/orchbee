@@ -68,6 +68,47 @@ export const WorkbenchLaunchEnvironmentSchema = z
 	}, 'Launch environment has duplicate names or exceeds its byte budget')
 	.readonly();
 
+/**
+ * What a person chose for one run of the Agent a start names: a model as the Agent's `start-options`
+ * lookup lists it, effort included; a mode; and an earlier conversation to continue. Each null keeps
+ * what the Agent's configured launch arguments give.
+ */
+export const WorkbenchAgentChoicesSchema = z
+	.strictObject({
+		model: z
+			.string()
+			.regex(/^[A-Za-z0-9][A-Za-z0-9._:/@+=-]{0,127}$/u)
+			.nullable(),
+		mode: z.enum(['default', 'accept-edits', 'auto', 'plan']).nullable(),
+		conversationId: z
+			.string()
+			.regex(/^[0-9A-Za-z_-]{1,128}$/u)
+			.nullable(),
+	})
+	.readonly();
+/** What a person chose for one run of an Agent. */
+type WorkbenchAgentChoices = z.output<typeof WorkbenchAgentChoicesSchema>;
+/**
+ * The person's first message to the Agent a start names, which the Server holds in memory: `send`
+ * sends it once the Agent takes a message, `draft` only puts it in the Agent's prompt box. Its text
+ * has the bounds of a Panel Agent interface text.
+ */
+export const WorkbenchAgentMessageSchema = z
+	.strictObject({
+		kind: z.enum(['send', 'draft']),
+		text: z
+			.string()
+			.refine(
+				(value) =>
+					value.replace(/^\p{White_Space}+|\p{White_Space}+$/gu, '').length > 0 &&
+					!/[\p{Cc}\uD800-\uDFFF]/u.test(value.replace(/[\t\n]/gu, '')) &&
+					utf8.encode(value).length <= 6 * 1024,
+			),
+	})
+	.readonly();
+/** The person's first message to an Agent a start names. */
+type WorkbenchAgentMessage = z.output<typeof WorkbenchAgentMessageSchema>;
+
 const WorkbenchLaunchOptionsSchema = z
 	.strictObject({
 		cwd: WorkbenchDirectoryPathSchema.nullable().optional(),
@@ -75,6 +116,10 @@ const WorkbenchLaunchOptionsSchema = z
 		pluginContext: PluginInvocationContextSchema.nullable().optional(),
 		environment: WorkbenchLaunchEnvironmentSchema.optional(),
 		agentStart: WorkbenchAgentStartProviderSchema.nullable().optional(),
+		// Only beside a non-null agentStart, and only to a Server that lists `agent-start-choices`.
+		agentChoices: WorkbenchAgentChoicesSchema.nullable().optional(),
+		// Only beside a non-null agentStart, and only to a Server that lists `agent-start-message`.
+		agentMessage: WorkbenchAgentMessageSchema.nullable().optional(),
 		closeOnExit: z.boolean().optional(),
 		// Where the new terminal runs. A Workspace launch without one runs on this computer; any other
 		// creation without one takes its parent's machine, and names one only where the Server lists
@@ -88,6 +133,10 @@ const WorkbenchLaunchOptionsSchema = z
 	.refine(
 		(value) => !value.pluginPanel || !value.agentStart,
 		'A Plugin Panel launch cannot start an Agent',
+	)
+	.refine(
+		(value) => Boolean(value.agentStart) || (!value.agentChoices && !value.agentMessage),
+		'Agent choices and a first message need an Agent start',
 	)
 	.readonly();
 
@@ -128,6 +177,8 @@ type CanonicalTerminalLaunchFields = Readonly<{
 		pluginContext?: z.output<typeof PluginInvocationContextSchema>;
 		environment?: NonNullable<z.output<typeof WorkbenchLaunchOptionsSchema>['environment']>;
 		agentStart?: z.output<typeof WorkbenchAgentStartProviderSchema>;
+		agentChoices?: WorkbenchAgentChoices;
+		agentMessage?: WorkbenchAgentMessage;
 		closeOnExit?: true;
 		machine?: z.output<typeof WorkbenchPlacementSchema>;
 	}>;
@@ -159,6 +210,12 @@ export function normalizeWorkbenchTerminalLaunch<T extends TerminalLaunchFields>
 							: {}),
 						...(options.environment?.length ? { environment: options.environment } : {}),
 						...(options.agentStart ? { agentStart: options.agentStart } : {}),
+						...(options.agentStart && options.agentChoices
+							? { agentChoices: options.agentChoices }
+							: {}),
+						...(options.agentStart && options.agentMessage
+							? { agentMessage: options.agentMessage }
+							: {}),
 						...(options.closeOnExit ? { closeOnExit: true as const } : {}),
 						...(options.machine ? { machine: options.machine } : {}),
 					},

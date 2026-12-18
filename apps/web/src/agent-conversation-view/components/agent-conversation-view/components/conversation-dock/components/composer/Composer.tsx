@@ -56,6 +56,7 @@ import { AttachmentStrip } from './components/attachment-strip/AttachmentStrip';
 import { ComposerInput } from './components/composer-input/ComposerInput';
 import { ComposerNotes } from './components/composer-notes/ComposerNotes';
 import { ControlBar, type ControlBarHandle } from './components/control-bar/ControlBar';
+import { EarlierConversations } from './components/earlier-conversations/EarlierConversations';
 import type { ControlListActions } from './components/control-bar/types/shown-control';
 import { QueueList, type QueueWork } from './components/queue-list/QueueList';
 import { SendControls } from './components/send-controls/SendControls';
@@ -71,8 +72,11 @@ import {
 	joinBefore,
 	lineCount,
 	mentionAt,
-	mentionRanges,
+	mentionMarks,
+	mentionShown,
+	mentionsSent,
 	suggestionTrigger,
+	type ComposerMention,
 	type SuggestionTrigger,
 } from './utils/composer-text';
 import { otherSendWay } from './utils/otherSendWay';
@@ -120,7 +124,10 @@ interface CommandHint {
 type StoppedQueue = 'confirmed' | 'none' | 'shown';
 
 const messages = agentConversationComposerMessages;
-const NO_MENTIONS: ReadonlySet<string> = new Set();
+/** The files and folders the text names, by what the box shows of each. */
+type Mentions = ReadonlyMap<string, ComposerMention>;
+
+const NO_MENTIONS: Mentions = new Map();
 const NO_PASTED: readonly ComposerPasted[] = [];
 const NO_SWITCHING: ReadonlyMap<string, string> = new Map();
 const NO_WORK: ReadonlyMap<string, QueueWork> = new Map();
@@ -153,9 +160,15 @@ function without<Key, Value>(
 	return next;
 }
 
-/** The whole message: what was typed, then each text pasted as a piece of its own, as it was pasted. */
-function composed(text: string, pasted: readonly ComposerPasted[]): string {
-	return pasted.reduce((message, piece) => joinBefore(message, piece.text), text.trim());
+/**
+ * The whole message: what was typed, each file or folder it names written whole, then each text
+ * pasted as a piece of its own, as it was pasted.
+ */
+function composed(text: string, pasted: readonly ComposerPasted[], mentions: Mentions): string {
+	return pasted.reduce(
+		(message, piece) => joinBefore(message, piece.text),
+		mentionsSent(text, mentions).trim(),
+	);
 }
 
 /** Which files the Agent takes with a message, as the "＋" offers them. */
@@ -219,7 +232,7 @@ export const Composer = memo(function Composer({
 	const usageId = useId();
 	const [text, setText] = useState('');
 	const [caret, setCaret] = useState(0);
-	const [mentions, setMentions] = useState<ReadonlySet<string>>(NO_MENTIONS);
+	const [mentions, setMentions] = useState<Mentions>(NO_MENTIONS);
 	const [pasted, setPasted] = useState<readonly ComposerPasted[]>(NO_PASTED);
 	const [openPasted, setOpenPasted] = useState<number | null>(null);
 	const [commandHint, setCommandHint] = useState<CommandHint | null>(null);
@@ -298,11 +311,13 @@ export const Composer = memo(function Composer({
 	const canStop =
 		busy && actions.stop !== undefined && waitsOn !== 'step-above' && waitsOn !== 'unshown';
 
-	const note = useMemoizedFn((said: string, tone: ComposerNote['tone'] = 'error') => {
-		noteSerial.current += 1;
-		const id = noteSerial.current;
-		setNotes((current) => [...current, { id, text: said, tone }]);
-	});
+	const note = useMemoizedFn(
+		(said: string, tone: ComposerNote['tone'] = 'error', action: ComposerNote['action'] = null) => {
+			noteSerial.current += 1;
+			const id = noteSerial.current;
+			setNotes((current) => [...current, { action, id, text: said, tone }]);
+		},
+	);
 	const noteFailure = useMemoizedFn((said: string, why: string | null) =>
 		note(failure(intl, said, why)),
 	);
@@ -316,14 +331,14 @@ export const Composer = memo(function Composer({
 		setCaret(saved.length);
 	});
 	const draft = useComposerDraft(actions, restoreDraft);
-	const change = useMemoizedFn((next: string, at: number) => {
+	const change = useMemoizedFn((next: string, at: number, named: Mentions = mentions) => {
 		setText(next);
 		setCaret(at);
-		draft.change(composed(next, pasted));
+		draft.change(composed(next, pasted, named));
 	});
 	/** Changes the text and puts the caret at `at` at once, as for what the person chose. */
-	const place = useMemoizedFn((next: string, at: number) => {
-		change(next, at);
+	const place = useMemoizedFn((next: string, at: number, named: Mentions = mentions) => {
+		change(next, at, named);
 		const element = input.current;
 		if (element === null) return;
 		element.value = next;
@@ -332,7 +347,7 @@ export const Composer = memo(function Composer({
 	const changePasted = useMemoizedFn((next: readonly ComposerPasted[]) => {
 		setPasted(next);
 		if (openPasted !== null && !next.some(({ key }) => key === openPasted)) setOpenPasted(null);
-		draft.change(composed(text, next));
+		draft.change(composed(text, next, mentions));
 	});
 
 	const attachments = useComposerAttachments(actions.attach, capabilities, note);
@@ -426,9 +441,20 @@ export const Composer = memo(function Composer({
 		else host.followEnd();
 		// The box that shows when the answer comes takes the message back, though the person may have
 		// switched away and back since; once the box has gone, the draft it shows again takes it.
+		// One of the Agent's commands that did not run from here can still be typed to it directly.
+		const typeInPlace = commandOf(message.text) === null ? undefined : actions.typeInPlace;
 		const failed = (reason: string | null): void => {
 			if (!host.outbox.putBack(message.localId, message.text)) draft.keep(message.text);
-			note(failure(intl, intl.formatMessage(messages.notSent), reason));
+			note(
+				failure(intl, intl.formatMessage(messages.notSent), reason),
+				'error',
+				typeInPlace === undefined
+					? null
+					: {
+							label: intl.formatMessage(messages.typeDirectly, { agent: agentName(intl, source) }),
+							run: typeInPlace,
+						},
+			);
 		};
 		deliver(message)
 			.then((result) => {
@@ -465,7 +491,7 @@ export const Composer = memo(function Composer({
 			attachments: taken.attachments,
 			localId: globalThis.crypto.randomUUID(),
 			mode,
-			text: composed(text, pasted),
+			text: composed(text, pasted, mentions),
 		});
 	});
 	/** Sends the other common way than Enter while the Agent is busy, and as Enter does while it is not. */
@@ -515,12 +541,19 @@ export const Composer = memo(function Composer({
 			});
 			return;
 		}
-		const insert = `${suggestion.insert} `;
-		place(text.slice(0, at.start) + insert + text.slice(end), at.start + insert.length);
 		if (suggestion.kind !== 'command') {
-			setMentions((current) => new Set([...current, suggestion.insert]));
+			// The box shows a file or folder by its name, and the message sends it whole.
+			const { insert: sent, kind } = suggestion;
+			const path = sent.startsWith('@') ? sent.slice(1) : sent;
+			const shown = mentionShown(path, sent, mentions);
+			const named = new Map(mentions).set(shown, { kind, path, sent });
+			const insert = `${shown} `;
+			setMentions(named);
+			place(text.slice(0, at.start) + insert + text.slice(end), at.start + insert.length, named);
 			return;
 		}
+		const insert = `${suggestion.insert} `;
+		place(text.slice(0, at.start) + insert + text.slice(end), at.start + insert.length);
 		setCommandHint(
 			suggestion.hint === null ? null : { hint: suggestion.hint, name: suggestion.name },
 		);
@@ -543,7 +576,7 @@ export const Composer = memo(function Composer({
 		[menuId, suggestions.suggestions],
 	);
 	const elementId = useMemoizedFn((id: string) => elementIds.get(id) ?? menuId);
-	const mentionMarks = useMemo(() => mentionRanges(text, mentions), [mentions, text]);
+	const marks = useMemo(() => mentionMarks(text, mentions), [mentions, text]);
 	const hint = commandHint !== null && text === `/${commandHint.name} ` ? commandHint.hint : null;
 
 	const restore = useMemoizedFn((message: OutboxReturn) => {
@@ -618,7 +651,7 @@ export const Composer = memo(function Composer({
 		}
 		if (plain && collapsed && (event.key === 'Backspace' || event.key === 'Delete')) {
 			const direction = event.key === 'Backspace' ? 'backward' : 'forward';
-			const mention = mentionAt(text, at, mentions, direction);
+			const mention = mentionAt(text, at, mentions.keys(), direction);
 			if (mention !== null) {
 				event.preventDefault();
 				place(text.slice(0, mention.start) + text.slice(mention.end), mention.start);
@@ -919,6 +952,13 @@ export const Composer = memo(function Composer({
 					onDragOver={dragOver}
 					onDrop={drop}
 				>
+					{switches.picker === null ? null : (
+						<EarlierConversations
+							now={host.now}
+							picker={switches.picker}
+							onClosed={() => input.current?.focus()}
+						/>
+					)}
 					{suggestions.trigger === null ? null : (
 						<SuggestionMenu
 							highlight={highlight?.id ?? null}
@@ -963,7 +1003,7 @@ export const Composer = memo(function Composer({
 						hint={hint}
 						inputRef={input}
 						label={intl.formatMessage(messages.inputLabel, { agent })}
-						mentions={mentionMarks}
+						mentions={marks}
 						menu={
 							suggestions.trigger === null
 								? null

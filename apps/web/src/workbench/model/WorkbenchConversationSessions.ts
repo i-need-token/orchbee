@@ -7,6 +7,7 @@ import {
 	type LiveConversationActivity,
 	type LiveConversationDraft,
 	type LiveConversationFeed,
+	type LiveIntentsTaken,
 	type LiveInterfaceAct,
 	type LiveRecordFollow,
 	type LiveRecordState,
@@ -230,7 +231,11 @@ interface ConversationPorts {
 	readonly act: AgentInterfaceAct | undefined;
 	readonly conversations: WorkbenchAgentConversations;
 	readonly interfaces: WorkbenchAgentInterfaces | undefined;
+	/** What `act` takes beyond the intents it always does. */
+	readonly takes: LiveIntentsTaken;
 }
+
+const TAKES_NOTHING_MORE: LiveIntentsTaken = { commands: false, trust: false };
 
 /**
  * The conversation of the Agent in one terminal, shared by the Panels that show it at once, as the
@@ -259,6 +264,7 @@ class WorkbenchConversationSession {
 	readonly #stopChunk: () => void;
 	readonly #subagents: LiveSubagentRecords;
 	readonly #stopFollow: () => void;
+	readonly #takes: LiveIntentsTaken;
 	#watch: { readonly watch: WorkbenchAgentInterfaceWatch; readonly stop: () => void } | null = null;
 	readonly #workspace: string | null;
 
@@ -278,6 +284,7 @@ class WorkbenchConversationSession {
 		this.#activity = start.activity;
 		this.#chunk = chunk;
 		this.#interfaces = ports.interfaces;
+		this.#takes = ports.takes;
 		this.#memory = memory;
 		this.#presentationId = presentationId;
 		this.#provider = start.provider;
@@ -421,6 +428,7 @@ class WorkbenchConversationSession {
 				context: { id, workspace: this.#workspace },
 				source: followed.kind === 'located' ? followed.provider : 'antigravity',
 				subagents: this.#subagents,
+				takes: this.#takes,
 			});
 			conversation = {
 				arrived,
@@ -513,15 +521,17 @@ export class WorkbenchConversationSessions {
 	readonly #sessions = new Map<string, WorkbenchConversationSession>();
 
 	/**
-	 * `act` carries out what the person does in a conversation on its Agent's screen, and
-	 * `interfaces` reads what that screen asks of them, where the Session serves each.
+	 * `act` carries out what the person does in a conversation on its Agent's screen, with the
+	 * intents beyond its usual ones that `takes` names, and `interfaces` reads what that screen asks
+	 * of them, where the Session serves each.
 	 */
 	constructor(
 		conversations: WorkbenchAgentConversations,
 		act: AgentInterfaceAct | undefined,
 		interfaces: WorkbenchAgentInterfaces | undefined,
+		takes: LiveIntentsTaken = TAKES_NOTHING_MORE,
 	) {
-		this.#ports = { act, conversations, interfaces };
+		this.#ports = { act, conversations, interfaces, takes };
 	}
 
 	/**

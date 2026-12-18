@@ -120,6 +120,22 @@ export type ConversationControlResult =
 			readonly reason: string | null;
 	  };
 
+/** One of the Agent's earlier conversations in its folder. */
+export interface ConversationEarlier {
+	readonly id: string;
+	/** Its title; null for one without. */
+	readonly title: string | null;
+	/** When it was last active, in Unix milliseconds by the clock of the Agent's machine. */
+	readonly lastActive: number;
+}
+
+/** The Agent's earlier conversations in its folder, the newest first. */
+export interface ConversationEarlierList {
+	readonly conversations: readonly ConversationEarlier[];
+	/** Whether older ones were left out. */
+	readonly more: boolean;
+}
+
 /** What the person does through the view, each answered once the Agent took it or did not. */
 export interface ConversationActions {
 	readonly send: (message: ConversationOutgoingMessage) => Promise<ConversationSendResult>;
@@ -130,6 +146,14 @@ export interface ConversationActions {
 	readonly newConversation: () => Promise<ConversationActionResult>;
 	/** Opens an idle Agent's own list of its earlier conversations, where the person picks the one to show. */
 	readonly openConversations: () => Promise<ConversationActionResult>;
+	/**
+	 * Lists the Agent's earlier conversations in its folder, the newest first, for the view's own list
+	 * to pick one from; null where they could not be listed now. Where it is present, the view's list
+	 * takes the place of the Agent's own.
+	 */
+	readonly earlierConversations: () => Promise<ConversationEarlierList | null>;
+	/** Has an idle Agent go to the earlier conversation the person picked from the view's list. */
+	readonly resumeConversation: (conversationId: string) => Promise<ConversationActionResult>;
 	/** Has an idle Agent go back to the conversation it was in before this one; absent where it was in none. */
 	readonly previousConversation: () => Promise<ConversationActionResult>;
 	/** Answers the request with this id; an id that is no longer asked makes the answer void. */
@@ -246,6 +270,20 @@ export interface AgentConversationViewPorts {
 	readonly copyPath: (path: string) => void;
 	/** The platform whose keys the view's shortcuts take and show. */
 	readonly shortcutPlatform: KeyboardShortcutPlatform;
+	/**
+	 * The commands the person ran lately from the input box, which its "/" menu lists first; absent
+	 * where the view keeps its own while it shows.
+	 */
+	readonly recentCommands?: ConversationRecentCommands | undefined;
+}
+
+/** The commands the person ran lately from an input box, the latest first. */
+export interface ConversationRecentCommands {
+	/** The commands' names, the latest first, the same list until one more is used. */
+	readonly names: () => readonly string[];
+	readonly subscribe: (listener: () => void) => () => void;
+	/** Puts the command first. */
+	readonly used: (name: string) => void;
 }
 
 /** The way back from a subagent's conversation to the conversations it was opened from. */

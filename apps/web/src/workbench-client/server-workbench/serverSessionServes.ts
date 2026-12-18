@@ -12,6 +12,9 @@ type ServerSessionAction =
 	| 'change-machine'
 	| 'check-for-updates'
 	| 'check-worktree-removals'
+	| 'choose-agent-start'
+	| 'list-agent-commands'
+	| 'list-earlier-conversations'
 	| 'manage-child-terminals'
 	| 'name-machine-home'
 	| 'place-worktrees-by-rule'
@@ -23,6 +26,7 @@ type ServerSessionAction =
 	| 'open-file-sessions'
 	| 'release-machines'
 	| 'report-client-kind'
+	| 'send-agent-first-message'
 	| 'transfer-terminal-files'
 	| 'use-web-pages';
 
@@ -34,6 +38,12 @@ const NEEDED_BY: readonly (readonly [string, readonly ServerSessionAction[]])[] 
 	['agent-confirmation', ['follow-agent-confirmations']],
 	// A Panel running an Agent offers its conversation view only where it is listed.
 	['agent-conversation', ['follow-agent-conversations']],
+	// A conversation's "/" menu lists the Agent's commands, which then go to the Agent as commands,
+	// only where it is listed; elsewhere it lists only the commands the conversation does itself.
+	['agent-command-list', ['list-agent-commands']],
+	// The earlier conversations' picker opens from a conversation only where it is listed; elsewhere
+	// the Agent's own list shows in the conversation.
+	['agent-earlier-conversations', ['list-earlier-conversations']],
 	// Only the CLI's recent Agent read asks for the input area.
 	['agent-input-area', []],
 	// A conversation's input box sends through the Agent's terminal only where it is listed;
@@ -42,6 +52,12 @@ const NEEDED_BY: readonly (readonly [string, readonly ServerSessionAction[]])[] 
 	// A conversation shows what its Agent's screen asks of the person, and answers it there, only
 	// where it is listed; elsewhere it shows in the terminal inside the conversation.
 	['agent-interface-surface', ['follow-agent-interfaces']],
+	// A new conversation offers the Agent's models and modes before it starts only where it is listed;
+	// elsewhere the Agent starts as its launch settings say.
+	['agent-start-choices', ['choose-agent-start']],
+	// A new conversation hands its first message to the Agent as it starts, and answers its folder
+	// trust prompt, only where it is listed.
+	['agent-start-message', ['send-agent-first-message']],
 	['child-terminal-actions', ['manage-child-terminals']],
 	// The window tells the Session it is a Desktop window, which the CLI then names, only where it is
 	// listed.

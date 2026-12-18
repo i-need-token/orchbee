@@ -4,6 +4,7 @@ import type {
 	WorkbenchAgentConfirmations,
 	WorkbenchAgentConversations,
 	WorkbenchAgentInterfaces,
+	WorkbenchAgentLookups,
 	WorkbenchAuthority,
 	WorkbenchAuthorityChange,
 	WorkbenchAuthorityContext,
@@ -109,6 +110,10 @@ interface ServerWorkbenchAuthorityOptions {
 	readonly agentConversations?: WorkbenchAgentConversations | undefined;
 	/** Absent where the Session does not read its Agents' screens for a conversation view. */
 	readonly agentInterfaces?: WorkbenchAgentInterfaces | undefined;
+	/** The intents beyond its usual ones that `actOnAgentInterface` takes. */
+	readonly agentInterfaceIntents?: WorkbenchAuthority['agentInterfaceIntents'];
+	/** Absent where the Session answers no lookup of what an Agent offers. */
+	readonly agentLookups?: WorkbenchAgentLookups | undefined;
 	/** Absent where this window publishes no view for a command to start from. */
 	readonly configuredCommands?: WorkbenchConfiguredCommands | undefined;
 	/** Where this Client works when nothing it shows names a directory. */
@@ -399,7 +404,9 @@ export function createServerWorkbenchAuthority({
 	agentCatalog,
 	agentConfirmations,
 	agentConversations,
+	agentInterfaceIntents,
 	agentInterfaces,
+	agentLookups,
 	configuredCommands,
 	defaultDirectory,
 	defaultWorkspaceLabel,
@@ -492,6 +499,8 @@ export function createServerWorkbenchAuthority({
 		...(agentConfirmations === undefined ? {} : { agentConfirmations }),
 		...(agentConversations === undefined ? {} : { agentConversations }),
 		...(agentInterfaces === undefined ? {} : { agentInterfaces }),
+		...(agentInterfaceIntents === undefined ? {} : { agentInterfaceIntents }),
+		...(agentLookups === undefined ? {} : { agentLookups }),
 		...(configuredCommands === undefined ? {} : { configuredCommands }),
 		...(terminalStopped === undefined ? {} : { terminalStopped }),
 		...(launchProfiles === undefined

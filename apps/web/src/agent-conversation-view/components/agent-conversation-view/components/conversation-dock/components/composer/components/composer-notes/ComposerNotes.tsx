@@ -127,6 +127,13 @@ export function ComposerNotes({
 				>
 					<ProductIcon name={note.tone === 'error' ? 'warning' : 'info'} />
 					<span className={styles['text']}>{note.text}</span>
+					{note.action === null ? null : (
+						<span className={styles['actions']}>
+							<Button size='xs' variant='ghost' onClick={note.action.run}>
+								{note.action.label}
+							</Button>
+						</span>
+					)}
 					<Tooltip>
 						<TooltipTrigger
 							render={

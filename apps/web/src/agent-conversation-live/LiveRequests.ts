@@ -230,8 +230,42 @@ function subagentAsked(subagent: LiveInterfaceSubagentRequest): Asked | null {
 	};
 }
 
-/** What a surface asks of the person that a card shows; null where it asks nothing a card can show. */
-function askedBy(surface: LiveInterfaceSurface): Asked | null {
+/**
+ * The Agent's question whether to trust its folder, which it asks before it starts and an option of
+ * its own answers, chosen by its label: the folder shows in Orchbee's words, the options in the
+ * Agent's, as only it knows what each does beyond trusting the folder or not.
+ */
+function trustAsked(surface: Extract<LiveInterfaceSurface, { kind: 'trust' }>): Asked {
+	const { subject } = surface;
+	const options = surface.options.map(approvalOption);
+	return {
+		answer: ({ optionId }) => {
+			const option = surface.options[options.findIndex((one) => one.id === optionId)];
+			return option === undefined ? null : { kind: 'trust', label: option.label, subject };
+		},
+		dismiss: null,
+		key: JSON.stringify(['trust', subject, surface.options]),
+		leadsOn: false,
+		request: (id, createdAt, submitting) =>
+			approvalRequest(
+				{
+					input: null,
+					options,
+					origin: { kind: 'main' },
+					subject: { kind: 'trust', path: subject.join('') },
+				},
+				id,
+				createdAt,
+				submitting,
+			),
+	};
+}
+
+/**
+ * What a surface asks of the person that a card shows; null where it asks nothing a card can show,
+ * as the Agent's question whether to trust its folder where the Session takes no answer to it.
+ */
+function askedBy(surface: LiveInterfaceSurface, trust: boolean): Asked | null {
 	switch (surface.kind) {
 		case 'main':
 			return surface.subagent === null ? null : subagentAsked(surface.subagent);
@@ -240,14 +274,14 @@ function askedBy(surface: LiveInterfaceSurface): Asked | null {
 		case 'question':
 			return questionAsked(surface);
 		case 'trust':
-			return null;
+			return trust ? trustAsked(surface) : null;
 	}
 }
 
 /** Whether a surface asks something of the person that only the terminal answers. */
-function asksInTerminal(surface: LiveInterfaceSurface): boolean {
+function asksInTerminal(surface: LiveInterfaceSurface, trust: boolean): boolean {
 	const asks = surface.kind !== 'main' || surface.subagent !== null;
-	return asks && askedBy(surface) === null;
+	return asks && askedBy(surface, trust) === null;
 }
 
 /** A request the Agent's screen shows, as its card shows it. */
@@ -287,6 +321,8 @@ export class LiveRequests {
 	/** The last reading that said what the screen shows, which stands until another does. */
 	#reading: Known = { kind: 'none' };
 	#serial = 0;
+	/** Whether the Session takes an answer to the Agent's question whether to trust its folder. */
+	readonly #trust: boolean;
 	/** Whether the screen shows something the Session cannot read, over what it read last. */
 	#unknown = false;
 
@@ -294,10 +330,12 @@ export class LiveRequests {
 		act: LiveInterfaceAct,
 		changed: () => void,
 		leave: (record: ConversationRequestRecord) => void,
+		trust: boolean,
 	) {
 		this.#act = act;
 		this.#changed = changed;
 		this.#leave = leave;
+		this.#trust = trust;
 	}
 
 	/** Takes what the Session reads of the Agent's screen now; no fresh reading changes nothing. */
@@ -333,7 +371,7 @@ export class LiveRequests {
 		if (current !== null) return 'conversation';
 		const reading = this.#reading;
 		if (reading.kind !== 'read') return null;
-		return asksInTerminal(reading.surface) ? 'terminal' : 'nowhere';
+		return asksInTerminal(reading.surface, this.#trust) ? 'terminal' : 'nowhere';
 	}
 
 	answer(answer: PendingAnswer): Promise<LiveAnswerResult> {
@@ -374,7 +412,7 @@ export class LiveRequests {
 		const current = this.#current;
 		if (current?.submitting === true) return;
 		const reading = this.#reading;
-		const asked = reading.kind === 'read' ? askedBy(reading.surface) : null;
+		const asked = reading.kind === 'read' ? askedBy(reading.surface, this.#trust) : null;
 		if (current?.answeredWith === reading && reading.kind === 'read') {
 			const passing =
 				asked === null ? reading.surface.kind !== 'main' : asked.key === current.asked.key;

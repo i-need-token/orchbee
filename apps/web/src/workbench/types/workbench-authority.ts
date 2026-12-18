@@ -7,11 +7,16 @@ import type {
 	WorkbenchAgentStartProvider,
 } from '@orchbee/workbench-client-protocol';
 
-import type { LiveInterfaceIntent, LiveInterfaceOutcome } from '../../agent-conversation-live';
+import type {
+	LiveIntentsTaken,
+	LiveInterfaceIntent,
+	LiveInterfaceOutcome,
+} from '../../agent-conversation-live';
 import type { WorkbenchAgentConfirmations } from './workbench-agent-confirmations';
 import type {
 	WorkbenchAgentConversations,
 	WorkbenchAgentInterfaces,
+	WorkbenchAgentLookups,
 } from './workbench-agent-conversations';
 import type { WorkbenchAgentCatalogSource } from './workbench-agent-start';
 import type { WorkbenchConfiguredCommands } from './workbench-configured-commands';
@@ -647,6 +652,13 @@ export interface WorkbenchAuthority {
 	readonly agentConversations?: WorkbenchAgentConversations | undefined;
 	/** Absent where no Server reads its Agents' screens for a conversation view to show. */
 	readonly agentInterfaces?: WorkbenchAgentInterfaces | undefined;
+	/**
+	 * The intents beyond its usual ones that `actOnAgentInterface` takes: the Agent's commands, and an
+	 * answer to its question whether to trust its folder; absent where it takes neither.
+	 */
+	readonly agentInterfaceIntents?: LiveIntentsTaken | undefined;
+	/** Absent where no Server answers what an Agent offers a conversation view. */
+	readonly agentLookups?: WorkbenchAgentLookups | undefined;
 	/** Absent where no Server resumes Agent conversations after a restart. */
 	readonly agentResumeNotices?: WorkbenchAgentResumeNotices | undefined;
 	/** Absent where no Server delivers the Agent start a new terminal carries. */

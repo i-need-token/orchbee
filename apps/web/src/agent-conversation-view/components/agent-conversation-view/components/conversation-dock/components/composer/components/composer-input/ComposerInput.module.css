@@ -1,10 +1,11 @@
-/* The box and a copy of its text behind it share one grid cell and one text layout, so the copy's
-   height, up to ten lines, is the box's, and what the copy marks lies under the words of the box. The
-   copy's words take no color; a mention's piece takes the selected surface, drawn a little past its
-   letters without moving them, and a command's hint the placeholder's color. Both keep the room of a
-   scroll bar, so their lines wrap alike, and the copy scrolls with the box. Text is at least 16 pixels
-   where the pointer is coarse, which keeps a phone's browser from zooming into the page when the box
-   takes focus. */
+/* The box and a copy of its text over it, after it, share one grid cell and one text layout, so the copy's
+   height, up to ten lines, is the box's, and what the copy draws lies over the words of the box. The
+   copy's words take no color and let the pointer through, but for each mention's piece, which covers
+   the box's words with the selected surface over the box's own, a little above and below its letters
+   without moving them, its icon over the `@` and its name in the text's color; a command's hint takes
+   the placeholder's color. Both keep the room of a scroll bar, so their lines wrap alike, and the copy
+   scrolls with the box. Text is at least 16 pixels where the pointer is coarse, which keeps a phone's
+   browser from zooming into the page when the box takes focus. */
 .root {
 	display: grid;
 	min-inline-size: 0;
@@ -31,10 +32,34 @@
 }
 
 .mention {
+	padding-block: var(--ob-ref-border-width-strong);
 	border-radius: var(--ob-ref-radius-sm);
-	background: var(--ob-sys-color-surface-selected);
-	box-shadow: 0 0 0 var(--ob-ref-border-width-strong) var(--ob-sys-color-surface-selected);
+	background:
+		linear-gradient(var(--ob-sys-color-surface-selected), var(--ob-sys-color-surface-selected)),
+		var(--ob-sys-color-surface-raised);
+	color: var(--ob-sys-color-text-primary);
+	pointer-events: auto;
+}
+
+.root:has(.input:disabled) .mention {
+	color: var(--ob-sys-color-text-disabled);
+}
+
+.symbol {
+	position: relative;
 	color: transparent;
+}
+
+/* A file's icon is drawn from the text size around it, here the small label's, so that it fits the
+   room of the `@` it covers. */
+.icon {
+	position: absolute;
+	inset: 0;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	color: var(--ob-sys-color-icon-muted);
+	font: var(--ob-sys-typography-label-sm);
 }
 
 .hint {

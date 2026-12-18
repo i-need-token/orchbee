@@ -13,13 +13,14 @@ import type {
 } from '../../../agent-conversation-view-ports';
 import type { ConversationSwitches, ConversationWay } from '../types/conversation-switches';
 
-type Way = 'earlier' | 'fresh' | 'previous';
+type Way = 'earlier' | 'fresh' | 'previous' | 'resume';
 
 const messages = agentConversationNavigationMessages;
 const FAILURES: Readonly<Record<Way, MessageDescriptor>> = {
 	earlier: messages.earlierConversationFailed,
 	fresh: messages.newConversationFailed,
 	previous: messages.previousConversationFailed,
+	resume: messages.resumeConversationFailed,
 };
 
 /** What the Agent still does here that leaving would take from it; null where it is free to go. */
@@ -37,7 +38,8 @@ function heldBy({ activity, background, queue }: ConversationSnapshot): MessageD
 /**
  * The ways to another conversation of the same Agent, one at a time, each held while the Agent still
  * does something here. The view goes with the conversation once the Agent is in another; `picking` is
- * whether the Agent's list of them is open, and `failed` says what did not work.
+ * whether the Agent's list of them is open, and `failed` says what did not work. Where the Agent's
+ * earlier conversations can be listed, the view lists them itself, in place of the Agent's own list.
  */
 export function useConversationSwitches(
 	actions: Partial<ConversationActions>,
@@ -47,6 +49,7 @@ export function useConversationSwitches(
 ): ConversationSwitches {
 	const intl = useOrchbeeIntl();
 	const [taking, setTaking] = useState<Way | null>(null);
+	const [listing, setListing] = useState(false);
 	const going = taking ?? (picking ? 'earlier' : null);
 	const take = useMemoizedFn(
 		(way: Way, act: () => Promise<ConversationActionResult>, refused?: () => void) => {
@@ -66,8 +69,11 @@ export function useConversationSwitches(
 	const holding = heldBy(snapshot);
 	const held = holding === null ? null : intl.formatMessage(holding);
 	const empty = snapshot.conversation.entries.length === 0 && snapshot.placeholderHeight === null;
+	const current = snapshot.conversation.id;
 	return useMemo(() => {
 		const switching = going === null ? null : intl.formatMessage(messages.switching);
+		const { earlierConversations, resumeConversation } = actions;
+		const lists = earlierConversations !== undefined && resumeConversation !== undefined;
 		const wayBy = (
 			way: Way,
 			act: (() => Promise<ConversationActionResult>) | undefined,
@@ -81,14 +87,33 @@ export function useConversationSwitches(
 						underWay: going === way,
 					};
 		return {
-			earlier: wayBy('earlier', actions.openConversations, null),
+			earlier: lists
+				? {
+						held: switching ?? held,
+						take: () => setListing(true),
+						underWay: going === 'resume',
+					}
+				: wayBy('earlier', actions.openConversations, null),
 			fresh: wayBy(
 				'fresh',
 				actions.newConversation,
 				empty ? intl.formatMessage(messages.switchAlreadyNew) : null,
 			),
+			picker:
+				lists && listing
+					? {
+							close: () => setListing(false),
+							current,
+							held: switching ?? held,
+							load: earlierConversations,
+							pick: (conversationId) => {
+								setListing(false);
+								take('resume', () => resumeConversation(conversationId));
+							},
+						}
+					: null,
 			previous: wayBy('previous', actions.previousConversation, null),
 			underWay: going !== null,
 		};
-	}, [actions, empty, going, held, intl, take]);
+	}, [actions, current, empty, going, held, intl, listing, take]);
 }

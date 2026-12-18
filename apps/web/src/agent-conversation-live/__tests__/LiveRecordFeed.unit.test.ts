@@ -56,7 +56,7 @@ function shown(source: AgentConversationSource, agentStartedAt: number | null): 
 		task('untimed', 'command', null),
 		task('new command', 'command', 21),
 	]);
-	const feed = new LiveRecordFeed(conversation, 0, 'idle', null);
+	const feed = new LiveRecordFeed(conversation, 0, 'idle', null, { commands: false, trust: false });
 	feed.setAgentStart(agentStartedAt);
 	return feed.current().background.map(({ id }) => id);
 }
@@ -71,8 +71,12 @@ describe('what a live conversation shows in the background', () => {
 
 describe('what a live conversation says the Agent does', () => {
 	it('takes it from the Agent’s screen, and from the Session while that does not say', () => {
-		const feed = new LiveRecordFeed(conversationWith('antigravity', []), 0, 'working', () =>
-			Promise.resolve({ kind: 'confirmed' }),
+		const feed = new LiveRecordFeed(
+			conversationWith('antigravity', []),
+			0,
+			'working',
+			() => Promise.resolve({ kind: 'confirmed' }),
+			{ commands: false, trust: false },
 		);
 		const state = () => feed.current().activity?.state;
 		expect(state()).toBe('working');

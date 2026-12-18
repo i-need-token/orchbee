@@ -27,6 +27,90 @@ export const agentConversationComposerMessages = defineMessages({
 		'agentConversationComposer.add.imagesOrFiles',
 		"Item of the input box's add menu: picks images or other files to send with the message.",
 	),
+	agentCommandAddDir: message(
+		'agentConversationComposer.agentCommand.addDir',
+		"What Antigravity CLI's /add-dir command does, in its row of the command menu; agent is the Agent's name where the words name it.",
+	),
+	agentCommandAgents: message(
+		'agentConversationComposer.agentCommand.agents',
+		"What Antigravity CLI's /agents command does, in its row of the command menu; agent is the Agent's name where the words name it.",
+	),
+	agentCommandArtifact: message(
+		'agentConversationComposer.agentCommand.artifact',
+		"What Antigravity CLI's /artifact command does, in its row of the command menu; agent is the Agent's name where the words name it.",
+	),
+	agentCommandBtw: message(
+		'agentConversationComposer.agentCommand.btw',
+		"What Antigravity CLI's /btw command does, in its row of the command menu; agent is the Agent's name where the words name it.",
+	),
+	agentCommandChangelog: message(
+		'agentConversationComposer.agentCommand.changelog',
+		"What Antigravity CLI's /changelog command does, in its row of the command menu; agent is the Agent's name where the words name it.",
+	),
+	agentCommandConfig: message(
+		'agentConversationComposer.agentCommand.config',
+		"What Antigravity CLI's /config command does, in its row of the command menu; agent is the Agent's name where the words name it.",
+	),
+	agentCommandCopy: message(
+		'agentConversationComposer.agentCommand.copy',
+		"What Antigravity CLI's /copy command does, in its row of the command menu; agent is the Agent's name where the words name it.",
+	),
+	agentCommandEffort: message(
+		'agentConversationComposer.agentCommand.effort',
+		"What Antigravity CLI's /effort command does, in its row of the command menu; agent is the Agent's name where the words name it.",
+	),
+	agentCommandExit: message(
+		'agentConversationComposer.agentCommand.exit',
+		"What Antigravity CLI's /exit command does, in its row of the command menu; agent is the Agent's name where the words name it.",
+	),
+	agentCommandFork: message(
+		'agentConversationComposer.agentCommand.fork',
+		"What Antigravity CLI's /fork command does, in its row of the command menu; agent is the Agent's name where the words name it.",
+	),
+	agentCommandHelp: message(
+		'agentConversationComposer.agentCommand.help',
+		"What Antigravity CLI's /help command does, in its row of the command menu; agent is the Agent's name where the words name it.",
+	),
+	agentCommandRecord: message(
+		'agentConversationComposer.agentCommand.record',
+		"What Antigravity CLI's /record command does, in its row of the command menu; agent is the Agent's name where the words name it.",
+	),
+	agentCommandRemoteControl: message(
+		'agentConversationComposer.agentCommand.remoteControl',
+		"What Antigravity CLI's /remote-control command does, in its row of the command menu; agent is the Agent's name where the words name it.",
+	),
+	agentCommandRename: message(
+		'agentConversationComposer.agentCommand.rename',
+		"What Antigravity CLI's /rename command does, in its row of the command menu; agent is the Agent's name where the words name it.",
+	),
+	agentCommandRewind: message(
+		'agentConversationComposer.agentCommand.rewind',
+		"What Antigravity CLI's /rewind command does, in its row of the command menu; agent is the Agent's name where the words name it.",
+	),
+	agentCommandSchedule: message(
+		'agentConversationComposer.agentCommand.schedule',
+		"What Antigravity CLI's /schedule command does, in its row of the command menu; agent is the Agent's name where the words name it.",
+	),
+	agentCommandStatusline: message(
+		'agentConversationComposer.agentCommand.statusline',
+		"What Antigravity CLI's /statusline command does, in its row of the command menu; agent is the Agent's name where the words name it.",
+	),
+	agentCommandTasks: message(
+		'agentConversationComposer.agentCommand.tasks',
+		"What Antigravity CLI's /tasks command does, in its row of the command menu; agent is the Agent's name where the words name it.",
+	),
+	agentCommandTheme: message(
+		'agentConversationComposer.agentCommand.theme',
+		"What Antigravity CLI's /theme command does, in its row of the command menu; agent is the Agent's name where the words name it.",
+	),
+	agentCommandThinking: message(
+		'agentConversationComposer.agentCommand.thinking',
+		"What Antigravity CLI's /thinking command does, in its row of the command menu; agent is the Agent's name where the words name it.",
+	),
+	agentCommandTitle: message(
+		'agentConversationComposer.agentCommand.title',
+		"What Antigravity CLI's /title command does, in its row of the command menu; agent is the Agent's name where the words name it.",
+	),
 	answerFirst: message(
 		'agentConversationComposer.answerFirst',
 		'Why the message cannot be sent: the Agent waits for an answer to the question above the input box.',

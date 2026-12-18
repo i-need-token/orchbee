@@ -186,6 +186,7 @@ export type {
 	WorkbenchAgentConversationState,
 	WorkbenchAgentInterfaces,
 	WorkbenchAgentInterfaceWatch,
+	WorkbenchAgentLookups,
 	WorkbenchConversationSubagent,
 } from './types/workbench-agent-conversations';
 export type {

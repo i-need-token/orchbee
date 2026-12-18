@@ -6,7 +6,9 @@ import type {
 	AgentConversationViewPorts,
 	ConversationFeed,
 	ConversationFocusRequest,
+	ConversationEarlierList,
 	ConversationOutgoingMessage,
+	ConversationRecentCommands,
 	PendingAnswer,
 } from '../agent-conversation-view';
 import type { LiveRecordFile } from '../agent-transcripts';
@@ -108,7 +110,14 @@ export type LiveInterfaceIntent =
 			readonly label: string;
 	  }
 	/** Approves or refuses what a subagent waits for. */
-	| { readonly kind: 'approve' | 'deny'; readonly name: string; readonly call: string };
+	| { readonly kind: 'approve' | 'deny'; readonly name: string; readonly call: string }
+	/** Answers the Agent's question whether to trust its folder, shown with `subject`, by an option. */
+	| { readonly kind: 'trust'; readonly subject: readonly string[]; readonly label: string }
+	/**
+	 * Runs one of the Agent's commands, by its name without the slash, with what follows the name, or
+	 * with nothing; an Agent at work takes none.
+	 */
+	| { readonly kind: 'command'; readonly name: string; readonly arguments: string | null };
 
 /** One of Antigravity CLI's modes, which say how much it does without asking. */
 export type LiveInterfaceMode = 'accept-edits' | 'auto' | 'default' | 'plan';
@@ -202,8 +211,12 @@ export type LiveInterfaceSurface =
 			/** Whether its box for an answer of the person's own is open. */
 			readonly writing: boolean;
 	  }
-	/** The Agent asks whether to trust its folder, which only its terminal answers. */
-	| { readonly kind: 'trust' };
+	/** The Agent asks whether to trust its folder, a row each of it as the Agent draws it. */
+	| {
+			readonly kind: 'trust';
+			readonly subject: readonly string[];
+			readonly options: readonly LiveInterfaceOption[];
+	  };
 
 /**
  * What the Session reads of the Agent's screen now: a surface; a screen it cannot read, which only
@@ -268,6 +281,18 @@ export interface LiveConversationOptions {
 	 * own record leaves open; null leaves them open, as where only its last steps show.
 	 */
 	readonly subagents: LiveSubagentRecords | null;
+	/**
+	 * What `act` takes beyond the intents it always does: the Agent's commands, which a message that
+	 * starts with one then runs, and an answer to its question whether to trust its folder, which a
+	 * card then gives.
+	 */
+	readonly takes: LiveIntentsTaken;
+}
+
+/** The intents an act takes beyond those it always does. */
+export interface LiveIntentsTaken {
+	readonly commands: boolean;
+	readonly trust: boolean;
 }
 
 /** What became of what the person asked through the Agent's terminal: done, or refused and why. */
@@ -391,8 +416,17 @@ export interface LiveConversationDraft {
 /** What the window does with a message's files, links and code, whichever conversation shows. */
 export type LiveConversationPorts = Pick<
 	AgentConversationViewPorts,
-	'copyPath' | 'highlight' | 'openFile' | 'openLink' | 'revealFile' | 'shortcutPlatform'
+	| 'copyPath'
+	| 'highlight'
+	| 'openFile'
+	| 'openLink'
+	| 'recentCommands'
+	| 'revealFile'
+	| 'shortcutPlatform'
 >;
+
+/** The commands the person ran lately from a conversation's input box, the latest first. */
+export type LiveRecentCommands = ConversationRecentCommands;
 
 export interface AgentConversationLiveProps {
 	readonly conversation: LiveConversation;
@@ -430,6 +464,13 @@ export interface AgentConversationLiveProps {
 	 * `@`, each path below there; null where none can be listed, and a null port where nothing lists them.
 	 */
 	readonly findFiles: LiveFileFinder | null;
+	/** The commands the Agent's `/` takes, for the person to choose after `/`; null where none are listed. */
+	readonly commands: LiveCommandList | null;
+	/**
+	 * The Agent's earlier conversations in its folder, which the view lists itself for the person to go
+	 * to one; null where the Agent's own list opens instead.
+	 */
+	readonly earlier: LiveEarlierConversations | null;
 }
 
 /** A file or folder where the Agent runs, its path below there with forward slashes. */
@@ -443,6 +484,30 @@ export type LiveFileFinder = (
 	query: string,
 	signal: AbortSignal,
 ) => Promise<readonly LiveFileMatch[] | null>;
+
+/** One of the commands the Agent's `/` takes, as the Session lists them. */
+export interface LiveAgentCommand {
+	/** Its name without the slash. */
+	readonly name: string;
+	/** What it takes after its name, as `[file]`; null for one that takes nothing. */
+	readonly argumentHint: string | null;
+	/** Built into the Agent, the person's own, a skill, or one a plugin brings. */
+	readonly kind: 'built-in' | 'plugin' | 'skill' | 'user-command';
+	/** Its own description from its file; null for a built-in one, which Orchbee words. */
+	readonly description: string | null;
+}
+
+/**
+ * Lists the commands the Agent's `/` takes, built into it first, then the person's own; null where
+ * the Session could not list them now.
+ */
+export type LiveCommandList = () => Promise<readonly LiveAgentCommand[] | null>;
+
+/**
+ * Lists the Agent's earlier conversations in its folder, the newest first; null where the Session
+ * could not list them now.
+ */
+export type LiveEarlierConversations = () => Promise<ConversationEarlierList | null>;
 
 /** The root of the live conversation's chunk, which loads the first time a conversation shows. */
 export interface AgentConversationLiveModule {

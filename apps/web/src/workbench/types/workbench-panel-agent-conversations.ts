@@ -2,7 +2,11 @@ import type { KeyboardShortcutPlatform } from '@orchbee/keyboard-shortcuts';
 
 import type { WorkbenchAgentPanelViews } from '../model/WorkbenchAgentPanelViews';
 import type { WorkbenchConversationSessions } from '../model/WorkbenchConversationSessions';
-import type { WorkbenchConversationAgent } from './workbench-agent-conversations';
+import type { WorkbenchRecentCommands } from '../model/WorkbenchRecentCommands';
+import type {
+	WorkbenchAgentLookups,
+	WorkbenchConversationAgent,
+} from './workbench-agent-conversations';
 import type { WorkbenchTerminalIsland } from './workbench-terminal-surface';
 
 /**
@@ -17,8 +21,12 @@ export interface WorkbenchPanelAgentConversations {
 	 * show or the person types to the Agent; absent where no terminal shows inside another view.
 	 */
 	readonly island: WorkbenchTerminalIsland | undefined;
+	/** Asks the Session what an Agent offers, as its commands; absent where it answers nothing of it. */
+	readonly lookups: WorkbenchAgentLookups | undefined;
 	/** Opens a web address a message gives in the person's browser; absent where nothing does. */
 	readonly openExternal: ((target: string) => void) | undefined;
+	/** The commands the person ran lately from each Agent's conversations. */
+	readonly recentCommands: WorkbenchRecentCommands;
 	/** The conversations the Panels show, each read only while one does. */
 	readonly sessions: WorkbenchConversationSessions;
 	readonly shortcutPlatform: KeyboardShortcutPlatform;

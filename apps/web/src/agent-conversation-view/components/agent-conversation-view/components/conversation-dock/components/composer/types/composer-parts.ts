@@ -27,6 +27,8 @@ export interface ComposerNote {
 	readonly id: number;
 	readonly tone: 'error' | 'info';
 	readonly text: string;
+	/** The way on from what did not work; null where there is none. */
+	readonly action: { readonly label: string; readonly run: () => void } | null;
 }
 
 /** A long text the person pasted, which the box holds as one piece apart from what they typed. */

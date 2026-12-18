@@ -26,13 +26,49 @@ export const agentConversationNavigationMessages = defineMessages({
 		'agentConversationNavigation.backToPlace',
 		'Button beside the one back to the latest, after a jump: scrolls back to what the person was reading before it.',
 	),
+	earlierClose: message(
+		'agentConversationNavigation.earlier.close',
+		"Accessible name and tooltip of the button that closes the list of the Agent's earlier conversations above the input box.",
+	),
 	earlierConversation: message(
 		'agentConversationNavigation.conversation.earlier',
-		'Header button: opens the Agent’s own list of its earlier conversations in its terminal, shown inside the conversation, where the person picks one.',
+		'Header button: opens the list of the Agent’s earlier conversations in this folder, Orchbee’s own or the Agent’s, where the person picks one.',
 	),
 	earlierConversationFailed: message(
 		'agentConversationNavigation.conversation.earlierFailed',
 		'Note above the input box when the Agent’s list of its earlier conversations did not open; the reason follows it.',
+	),
+	earlierFailed: message(
+		'agentConversationNavigation.earlier.failed',
+		"In the list of the Agent's earlier conversations, when they could not be listed; a button to try again follows.",
+	),
+	earlierLabel: message(
+		'agentConversationNavigation.earlier.label',
+		"Accessible name of the list of the Agent's earlier conversations in this folder, which opens above the input box.",
+	),
+	earlierLoading: message(
+		'agentConversationNavigation.earlier.loading',
+		"In the list of the Agent's earlier conversations while they are being listed.",
+	),
+	earlierNoMatch: message(
+		'agentConversationNavigation.earlier.noMatch',
+		"In the list of the Agent's earlier conversations when no title holds what the person searched for.",
+	),
+	earlierNone: message(
+		'agentConversationNavigation.earlier.none',
+		"In the list of the Agent's earlier conversations when the Agent has none in this folder.",
+	),
+	earlierOlder: message(
+		'agentConversationNavigation.earlier.older',
+		"Last line of the list of the Agent's earlier conversations when older ones were left out.",
+	),
+	earlierSearch: message(
+		'agentConversationNavigation.earlier.search',
+		"Placeholder and accessible name of the field that searches the Agent's earlier conversations by their titles.",
+	),
+	earlierUntitled: message(
+		'agentConversationNavigation.earlier.untitled',
+		"Row of an earlier conversation that has no title, in the list of the Agent's earlier conversations.",
 	),
 	empty: message(
 		'agentConversationNavigation.empty',
@@ -121,6 +157,10 @@ export const agentConversationNavigationMessages = defineMessages({
 	pullRequestUnnumbered: message(
 		'agentConversationNavigation.pullRequest.unnumbered',
 		'Header link to the pull request the Agent opened, where its number is not recorded.',
+	),
+	resumeConversationFailed: message(
+		'agentConversationNavigation.conversation.resumeFailed',
+		'Note above the input box when the earlier conversation the person picked did not open; the reason follows it.',
 	),
 	statusDisconnected: message(
 		'agentConversationNavigation.status.disconnected',

@@ -71,6 +71,7 @@ import {
 	settledServerTerminalLifecycle,
 	acknowledgeServerAgentCompletion,
 	actOnServerAgentInterface,
+	askServerAgentLookup,
 	ServerAgentConfirmations,
 	ServerAgentConversations,
 	ServerAgentInterfaces,
@@ -143,6 +144,21 @@ interface ServerWorkbenchFileSessions extends Omit<
 	 */
 	readonly returns?: ServerMachineReturns | undefined;
 }
+
+/** What a Server offers a conversation view of an Agent's start and its commands. */
+interface ServerAgentOffers {
+	readonly commandList: boolean;
+	readonly earlierConversations: boolean;
+	readonly startChoices: boolean;
+	readonly startMessage: boolean;
+}
+
+const NO_AGENT_OFFERS: ServerAgentOffers = {
+	commandList: false,
+	earlierConversations: false,
+	startChoices: false,
+	startMessage: false,
+};
 
 export interface CreateServerWorkbenchRuntimeOptions {
 	readonly applicationLocaleSource: ApplicationLocaleSource;
@@ -257,6 +273,12 @@ export interface CreateServerWorkbenchRuntimeOptions {
 	 */
 	readonly agentInterfaceSurface?: boolean | undefined;
 	/**
+	 * What the Session's Server offers a conversation view of an Agent's start and its commands, as
+	 * its handshake answer lists `agent-start-choices`, `agent-start-message`, `agent-command-list`
+	 * and `agent-earlier-conversations`. Without one, the view does without it.
+	 */
+	readonly agentOffers?: ServerAgentOffers | undefined;
+	/**
 	 * Whether the Session's Server publishes `workbench.terminal-runtime`, as its handshake answer
 	 * lists `terminal-runtime`. Without it, every terminal keeps its own recovery.
 	 */
@@ -318,6 +340,7 @@ export function createServerWorkbenchRuntime({
 	agentConversations,
 	agentInterfaceActions = false,
 	agentInterfaceSurface = false,
+	agentOffers = NO_AGENT_OFFERS,
 	applicationLocaleSource,
 	connection,
 	defaultDirectory,
@@ -531,6 +554,21 @@ export function createServerWorkbenchRuntime({
 		agentConfirmations: confirmations,
 		agentConversations: conversations,
 		agentInterfaces: interfaces,
+		agentInterfaceIntents: {
+			commands: agentOffers.commandList,
+			trust: agentOffers.startMessage,
+		},
+		agentLookups:
+			agentOffers.startChoices || agentOffers.commandList || agentOffers.earlierConversations
+				? {
+						lookup: (lookup) => askServerAgentLookup(session, lookup),
+						serves: {
+							commands: agentOffers.commandList,
+							conversations: agentOffers.earlierConversations,
+							'start-options': agentOffers.startChoices,
+						},
+					}
+				: undefined,
 		configuredCommands: configuredCommands.commands,
 		defaultDirectory,
 		defaultWorkspaceLabel: () =>

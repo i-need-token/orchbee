@@ -124,6 +124,8 @@ const conversationPath = z
  */
 /** An Agent's own identity of a conversation. */
 const AgentConversationIdSchema = z.string().regex(/^[0-9A-Za-z_-]{1,128}$/u);
+/** A command's name without its slash, as the Agent's `commands` lookup lists it. */
+export const AgentCommandNameSchema = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_:.-]{0,63}$/u);
 const AgentConversationSchema = z.discriminatedUnion('kind', [
 	z
 		.strictObject({
@@ -170,6 +172,7 @@ const interfaceField = z.string().refine(isInterfaceField);
 /** A call an intent names, which keeps the line breaks the Agent draws in it. */
 const interfaceCall = z.string().refine((value) => isInterfaceField(value.replaceAll('\n', ' ')));
 const interfaceOption = z.number().int().min(1).max(9);
+const interfaceSubject = z.array(interfaceField).min(1).max(8).readonly();
 /**
  * What the Agent does without asking: what its own settings allow, file edits, edits and the
  * commands it takes for safe, which not every account has, or nothing but a plan.
@@ -225,6 +228,25 @@ const AgentInterfaceIntentSchema = z.discriminatedUnion('kind', [
 	z
 		.strictObject({ kind: z.literal('resume'), conversationId: AgentConversationIdSchema })
 		.readonly(),
+	/** Answers the trust prompt with the option of `label` while it still shows `subject`. */
+	z
+		.strictObject({ kind: z.literal('trust'), subject: interfaceSubject, label: interfaceField })
+		.readonly(),
+	/**
+	 * Runs the Agent's command of `name`, as its `commands` lookup lists it without the slash, with
+	 * its `arguments` or none; the slash, the name, a space and the arguments fit a text's bounds.
+	 */
+	z
+		.strictObject({
+			kind: z.literal('command'),
+			name: AgentCommandNameSchema,
+			arguments: interfaceText.nullable(),
+		})
+		.refine(
+			({ arguments: given, name }) =>
+				encodedBytes(given === null ? `/${name}` : `/${name} ${given}`) <= 6 * 1024,
+		)
+		.readonly(),
 ]);
 const interfaceCount = z.number().int().min(0).max(255);
 /** How far an intent got, never what the screen showed; `reason` is null exactly when it was confirmed. */
@@ -274,7 +296,6 @@ const AgentInterfaceChoiceSchema = z
 		writesSettings: z.boolean(),
 	})
 	.readonly();
-const interfaceSubject = z.array(interfaceField).min(1).max(8).readonly();
 const interfaceChoices = z.array(AgentInterfaceChoiceSchema).min(1).max(9).readonly();
 /** Options numbered from one in the order drawn, as a digit chooses them. */
 const numbered = (options: readonly { readonly number: number | null }[]) =>
@@ -370,6 +391,33 @@ const AgentInterfaceSurfaceSchema = z.discriminatedUnion('kind', [
 		})
 		.readonly(),
 ]);
+/**
+ * Where the first message of the Agent's start stands: `starting` until the Agent takes a message,
+ * `waiting` while it first asks the person something, `typing` while its keys go in, then
+ * `delivered`, `unsure` (its last key went in and its effect did not show) or `failed`, with a reason
+ * exactly then. The text itself never comes back.
+ */
+const AgentInterfaceStartSchema = z
+	.strictObject({
+		kind: z.enum(['send', 'draft']),
+		state: z.enum(['starting', 'waiting', 'typing', 'delivered', 'unsure', 'failed']),
+		reason: z
+			.enum([
+				'not-found',
+				'exited',
+				'unsupported-shell',
+				'prompt-unconfirmed',
+				'terminal-too-old',
+				'person-typed',
+				'draft-present',
+				'state-changed',
+				'not-delivered',
+				'unsupported',
+			])
+			.nullable(),
+	})
+	.refine(({ reason, state }) => (state === 'failed') === (reason !== null))
+	.readonly();
 /**
  * What the Server reads of an Agent's interface: a surface; `unknown`, where the terminal itself
  * takes over; `pending` while no fresh reading is at hand; or why there is none.
@@ -1053,6 +1101,11 @@ const PanelAgentOutcomeSchema = z.discriminatedUnion('kind', [
 			presentationId: TerminalPresentationIdSchema,
 			binding: WorkbenchPresentationBindingSchema.nullable(),
 			interface: AgentInterfaceSchema,
+			/**
+			 * The first message of the Agent's start in that terminal, or null while it holds none; only
+			 * where the handshake lists `agent-start-message`.
+			 */
+			start: AgentInterfaceStartSchema.nullable().optional(),
 		})
 		.refine(
 			({ binding, interface: read }) =>

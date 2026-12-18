@@ -241,6 +241,7 @@ export const enUSAgentConversationPreviewMessages = {
 	'agentConversationPreview.scenario.composer.mentions': '@ files in two batches',
 	'agentConversationPreview.scenario.composer.modelChanged': 'Model changes',
 	'agentConversationPreview.scenario.composer.modelFailed': 'Model change fails',
+	'agentConversationPreview.scenario.composer.earlierList': 'Earlier conversations listed here',
 	'agentConversationPreview.scenario.composer.newConversation':
 		'A new conversation, and the one before it',
 	'agentConversationPreview.scenario.composer.modelListElsewhere': 'Model list open elsewhere',
