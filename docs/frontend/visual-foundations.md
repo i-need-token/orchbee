@@ -68,7 +68,7 @@ in the table below have none.
 | `--ob-sys-typography-heading-lg`      | `600 24px/32px`   | Empty-state title or focused first-run step                                        | Persistent application chrome                             |
 | `--ob-sys-typography-heading-xl`      | `700 36px/40px`   | Rare hero or product-introduction statement                                        | Ordinary application screens                              |
 | `--ob-sys-typography-code-sm`         | `400 12px/16px`   | Inline code, compact identifiers, and code-like metadata                           | Specialized cell rendering or normal prose                |
-| `--ob-sys-typography-code-md`         | `400 13px/18px`   | Code blocks, commands, logs, and adjacent read-only information                    | An interactive content canvas that owns its font settings |
+| `--ob-sys-typography-code-md`         | `400 14px/20px`   | Code blocks, commands, logs, and adjacent read-only information                    | An interactive content canvas that owns its font settings |
 
 Apply these hierarchy rules:
 
