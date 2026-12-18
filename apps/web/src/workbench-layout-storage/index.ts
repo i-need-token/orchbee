@@ -4,6 +4,12 @@ export {
 } from './workbench-agent-panel-view-storage';
 export type { WorkbenchAgentPanelView } from './workbench-agent-panel-view-storage';
 export {
+	readWorkbenchAgentRecentCommands,
+	WORKBENCH_AGENT_RECENT_COMMANDS_LIMIT,
+	writeWorkbenchAgentRecentCommands,
+} from './workbench-agent-recent-commands-storage';
+export type { WorkbenchAgentRecentCommands } from './workbench-agent-recent-commands-storage';
+export {
 	readWorkbenchChildTerminalDrawerStart,
 	writeWorkbenchChildTerminalDrawerStart,
 } from './workbench-child-terminal-drawer-storage';

@@ -1,3 +1,5 @@
+import type { ConversationRecentCommands } from './agent-conversation-view-ports';
+
 /** How many commands the "/" menu lists as used lately. */
 const MOST_RECENT = 5;
 
@@ -5,9 +7,10 @@ const NONE: readonly string[] = [];
 
 /**
  * The commands the person ran from one view's input box, the latest first, which its "/" menu lists
- * first while nothing follows the `/`. They last while the view shows; nothing stores them.
+ * first while nothing follows the `/`, where the view is given none to share. They last while the
+ * view shows; nothing stores them.
  */
-export class RecentCommands {
+export class RecentCommands implements ConversationRecentCommands {
 	readonly #listeners = new Set<() => void>();
 	#names: readonly string[] = NONE;
 
@@ -22,9 +25,9 @@ export class RecentCommands {
 	};
 
 	/** Puts the command first. */
-	used(name: string): void {
+	readonly used = (name: string): void => {
 		if (this.#names[0] === name) return;
 		this.#names = [name, ...this.#names.filter((one) => one !== name)].slice(0, MOST_RECENT);
 		for (const listener of this.#listeners) listener();
-	}
+	};
 }

@@ -17,6 +17,7 @@ import {
 	scenarioControlStops,
 	scenarioConversations,
 	scenarioDraft,
+	scenarioEarlier,
 	scenarioModelList,
 	scenarioQueueActions,
 	scenarioSend,
@@ -300,6 +301,21 @@ export const composerScenarios: readonly PreviewScenario[] = [
 			},
 			conversation,
 			snapshot: { controls: antigravityControls('auto', { plan: { fromNextMessage: true } }) },
+		};
+	}),
+	scenario('composer', 'composer-earlier-list', messages.scenarioComposerEarlierList, (stage) => {
+		const conversation = cartConversation('composer-earlier-list', stage, {
+			source: 'antigravity',
+		});
+		return {
+			activity: scenarioActivity('idle', null),
+			actions: {
+				...scenarioConversations(stage, conversation),
+				...scenarioEarlier(stage, conversation),
+				...scenarioModelList(stage, ANTIGRAVITY_MODELS),
+			},
+			conversation,
+			snapshot: { controls: antigravityControls('default', {}) },
 		};
 	}),
 	scenario(

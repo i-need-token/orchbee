@@ -38,6 +38,7 @@ export function readSubagent(
 		context: { id: link.id, workspace },
 		source,
 		subagents: opened ? subagents : null,
+		takes: { commands: false, trust: false },
 	});
 	const stopReading = conversation.subscribe(() => {
 		const reading = conversation.getSnapshot();

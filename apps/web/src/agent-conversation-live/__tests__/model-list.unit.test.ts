@@ -51,13 +51,19 @@ function screen(models: LiveInterfaceModels | null): LiveInterfaceReading {
  */
 function opened(refused: LiveInterfaceIntent['kind'] | null = null) {
 	const asked: LiveInterfaceIntent['kind'][] = [];
-	const feed: LiveRecordFeed = new LiveRecordFeed(CONVERSATION, 0, 'idle', async ({ kind }) => {
-		asked.push(kind);
-		await new Promise((resolve) => setTimeout(resolve, 50));
-		if (kind === refused) return { kind: 'refused', reason: 'person-typed' };
-		feed.setInterface(screen(kind === 'open-models' ? MODELS : null));
-		return { kind: 'confirmed' };
-	});
+	const feed: LiveRecordFeed = new LiveRecordFeed(
+		CONVERSATION,
+		0,
+		'idle',
+		async ({ kind }) => {
+			asked.push(kind);
+			await new Promise((resolve) => setTimeout(resolve, 50));
+			if (kind === refused) return { kind: 'refused', reason: 'person-typed' };
+			feed.setInterface(screen(kind === 'open-models' ? MODELS : null));
+			return { kind: 'confirmed' };
+		},
+		{ commands: false, trust: false },
+	);
 	feed.setInterface(screen(null));
 	const { terminal } = feed;
 	if (terminal === null) throw new Error('The feed acts on the Agent’s screen.');

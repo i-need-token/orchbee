@@ -17,6 +17,7 @@ import type {
 	LiveAskedIn,
 	LiveConversationActivity,
 	LiveConversationFeed,
+	LiveIntentsTaken,
 	LiveInterfaceAct,
 	LiveInterfaceReading,
 	LiveTerminalActions,
@@ -35,7 +36,8 @@ const MEGABYTE = 1024 * 1024;
  * What the input box offers where the person sends through Antigravity CLI's terminal: while the Agent
  * works, Enter there queues a message until the turn ends, and a queued message can go into the turn
  * under way at once. It reads a file mentioned as `@path`; of its commands, only those the
- * conversation does itself go from the input box, and it takes no files or images from there yet.
+ * conversation does itself go from the input box where the Session takes no others, and it takes no
+ * files or images from there yet.
  */
 const TERMINAL_CAPABILITIES: ConversationCapabilities = {
 	answersAfterTurn: false,
@@ -47,6 +49,11 @@ const TERMINAL_CAPABILITIES: ConversationCapabilities = {
 	mentions: true,
 	messagesSubagents: false,
 	sendsCommands: false,
+};
+/** The same where the Session runs the Agent's commands for the person. */
+const COMMAND_CAPABILITIES: ConversationCapabilities = {
+	...TERMINAL_CAPABILITIES,
+	sendsCommands: true,
 };
 /** How tall the part of a record still being read is guessed to be, for each megabyte of it. */
 const PLACEHOLDER_PIXELS_PER_MEGABYTE = 400;
@@ -232,6 +239,7 @@ export class LiveRecordFeed implements LiveConversationFeed {
 		unread: number,
 		activity: LiveConversationActivity,
 		act: LiveInterfaceAct | null,
+		takes: LiveIntentsTaken,
 	) {
 		this.#activity = activity;
 		this.#conversation = conversation;
@@ -250,8 +258,19 @@ export class LiveRecordFeed implements LiveConversationFeed {
 			const controls = new LiveControls(models, changed, (setting, before, value) => {
 				this.#settingsLines.changed(this.#conversation, setting, before, value);
 			});
-			const terminal = new LiveTerminal(models.act, conversation, activity, changed);
-			const requests = new LiveRequests(models.act, changed, (record) => this.#leave(record));
+			const terminal = new LiveTerminal(
+				models.act,
+				conversation,
+				activity,
+				changed,
+				takes.commands,
+			);
+			const requests = new LiveRequests(
+				models.act,
+				changed,
+				(record) => this.#leave(record),
+				takes.trust,
+			);
 			const conversations = new LiveConversationSwitch(models.act, changed);
 			this.#controls = controls;
 			this.#models = models;
@@ -496,7 +515,7 @@ export class LiveRecordFeed implements LiveConversationFeed {
 		const last = conversation.entries.at(-1);
 		return {
 			...snapshot,
-			capabilities: TERMINAL_CAPABILITIES,
+			capabilities: terminal.takesCommands ? COMMAND_CAPABILITIES : TERMINAL_CAPABILITIES,
 			controls:
 				this.#controls?.controls(last?.kind === 'turn' && last.ending === null) ??
 				snapshot.controls,

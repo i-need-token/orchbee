@@ -6,7 +6,10 @@ import {
 } from '@orchbee/i18n';
 import * as React from 'react';
 
-import type { LiveConversationPorts } from '../../../../../../../../../../agent-conversation-live';
+import type {
+	LiveConversationPorts,
+	LiveRecentCommands,
+} from '../../../../../../../../../../agent-conversation-live';
 import { loadCodeEditor } from '../../../../../../../../../../code-editor';
 import { markdownLinkTarget } from '../../../../../../../../../../markdown-preview';
 import type { WorkbenchPanelAgentConversations } from '../../../../../../../../../types/workbench-panel-agent-conversations';
@@ -22,13 +25,15 @@ const OPEN_FAILURES: ReadonlyMap<string, MessageDescriptor> = new Map([
 /**
  * What a Panel's conversation does with the files, links and code its messages name: a file opens as
  * the terminal's own file links open it, from the terminal's folder on its machine, a web address in
- * the person's browser, and a failure says why where the terminal's link would.
+ * the person's browser, and a failure says why where the terminal's link would. The commands the
+ * person ran lately are those of every conversation of the same Agent.
  */
 export function useConversationMessagePorts(
 	conversations: WorkbenchPanelAgentConversations,
 	panelId: string,
 	presentationId: string,
 	view: WorkbenchPanelWorkspaceView,
+	recentCommands: LiveRecentCommands,
 ): LiveConversationPorts {
 	const intl = useOrchbeeIntl();
 	const locale = resolveOrchbeeLocale([intl.locale]);
@@ -70,6 +75,7 @@ export function useConversationMessagePorts(
 				if (target.kind === 'address') openExternal?.(target.address);
 				else if (target.kind === 'path') openFile(target.path);
 			},
+			recentCommands,
 			shortcutPlatform,
 		};
 	}, [
@@ -80,6 +86,7 @@ export function useConversationMessagePorts(
 		openExternal,
 		panelId,
 		presentationId,
+		recentCommands,
 		shortcutPlatform,
 	]);
 }

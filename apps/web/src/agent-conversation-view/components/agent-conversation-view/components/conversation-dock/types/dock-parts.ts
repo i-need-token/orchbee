@@ -1,9 +1,11 @@
 import type { AgentConversation } from '../../../../../../agent-conversation-model';
-import type { AgentConversationViewPorts } from '../../../../../agent-conversation-view-ports';
+import type {
+	AgentConversationViewPorts,
+	ConversationRecentCommands,
+} from '../../../../../agent-conversation-view-ports';
 import type { ConversationShortcutAction } from '../../../../../agent-conversation-shortcuts';
 import type { ConversationClock } from '../../../../../ConversationClock';
 import type { ConversationOutbox } from '../../../../../ConversationOutbox';
-import type { RecentCommands } from '../../../../../RecentCommands';
 
 /**
  * What the parts of a conversation's dock do with each other: a request hands focus back to the input
@@ -78,5 +80,5 @@ export interface ComposerHost {
 	/** Has the list follow the conversation's end again, as after a message is sent. */
 	readonly followEnd: () => void;
 	/** The commands the person ran from the box lately, which its "/" menu lists first. */
-	readonly recentCommands: RecentCommands;
+	readonly recentCommands: ConversationRecentCommands;
 }

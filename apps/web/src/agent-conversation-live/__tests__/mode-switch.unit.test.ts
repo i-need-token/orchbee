@@ -49,6 +49,7 @@ function opened(
 			for (const one of passed) shows(one);
 			return Promise.resolve(outcome);
 		},
+		{ commands: false, trust: false },
 	);
 	const shows = (shown: LiveInterfaceMode): void =>
 		feed.setInterface({

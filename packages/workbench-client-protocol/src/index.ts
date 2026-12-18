@@ -44,6 +44,8 @@ export {
 } from './workbench-protocol';
 export type {
 	WorkbenchAgentCatalog,
+	WorkbenchAgentLookup,
+	WorkbenchAgentLookupOutcome,
 	WorkbenchAgentStartProvider,
 	WorkbenchCommand,
 	WorkbenchCommandResult,

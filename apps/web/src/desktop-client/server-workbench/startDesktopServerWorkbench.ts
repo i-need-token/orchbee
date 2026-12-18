@@ -553,6 +553,18 @@ async function run(
 			bootstrap.negotiatedCapabilities,
 			'follow-agent-interfaces',
 		),
+		agentOffers: {
+			commandList: serverSessionServes(bootstrap.negotiatedCapabilities, 'list-agent-commands'),
+			earlierConversations: serverSessionServes(
+				bootstrap.negotiatedCapabilities,
+				'list-earlier-conversations',
+			),
+			startChoices: serverSessionServes(bootstrap.negotiatedCapabilities, 'choose-agent-start'),
+			startMessage: serverSessionServes(
+				bootstrap.negotiatedCapabilities,
+				'send-agent-first-message',
+			),
+		},
 		machineHome: serverSessionServes(bootstrap.negotiatedCapabilities, 'name-machine-home'),
 		machinePlacement: serverSessionServes(bootstrap.negotiatedCapabilities, 'change-machine'),
 		worktreesPath: serverSessionServes(bootstrap.negotiatedCapabilities, 'place-worktrees-by-rule'),

@@ -43,7 +43,7 @@ export class RecordConversation implements LiveConversation {
 	/** How the subagents stand whose states this record leaves open; null where nothing shows them. */
 	readonly #subagents: SubagentStates | null;
 
-	constructor({ act, activity, context, source, subagents }: LiveConversationOptions) {
+	constructor({ act, activity, context, source, subagents, takes }: LiveConversationOptions) {
 		this.#activity = activity;
 		// Antigravity CLI is the one Agent whose screen the Session acts on.
 		const acts = source === 'antigravity' ? act : null;
@@ -70,7 +70,7 @@ export class RecordConversation implements LiveConversation {
 				conversation: (conversation, unread) => {
 					if (this.#disposed || this.#reading.kind === 'failed') return;
 					if (this.#feed === null) {
-						this.#open(new LiveRecordFeed(conversation, unread, this.#activity, acts));
+						this.#open(new LiveRecordFeed(conversation, unread, this.#activity, acts, takes));
 					} else this.#feed.show(conversation, unread);
 					this.#subagents?.watch(conversation.background, this.#agentStartedAt);
 					this.#watchCommand();
@@ -97,6 +97,7 @@ export class RecordConversation implements LiveConversation {
 					0,
 					activity,
 					acts,
+					takes,
 				),
 			);
 		}

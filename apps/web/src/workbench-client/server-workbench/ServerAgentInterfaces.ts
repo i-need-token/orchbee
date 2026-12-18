@@ -26,7 +26,6 @@ const CAPACITY_RETRY_MILLISECONDS = 5000;
 const PENDING: LiveInterfaceReading = { kind: 'pending' };
 const NONE: LiveInterfaceReading = { kind: 'none' };
 const UNKNOWN: LiveInterfaceReading = { kind: 'unknown' };
-const TRUST: LiveInterfaceSurface = { kind: 'trust' };
 
 /** What a conversation takes of a surface: what the person can answer or change there, and nothing else. */
 function surfaceOf(surface: AgentSurface): LiveInterfaceSurface {
@@ -58,7 +57,7 @@ function surfaceOf(surface: AgentSurface): LiveInterfaceSurface {
 				writing: surface.writing,
 			};
 		case 'trust':
-			return TRUST;
+			return { kind: 'trust', options: surface.options, subject: surface.subject };
 	}
 }
 

@@ -1,0 +1,101 @@
+/* A floating list just above the input box, as wide as it, on the surface of the product's menus, as
+   the "/" menu stands: a search field with the way to close it on the first line, then a row for each
+   earlier conversation, its title with how long ago it was active at the end in muted text, which
+   gives way last; it scrolls past ten rows. What holds the person back, and what the list has to say
+   while it has no rows, are small lines in secondary text. */
+.root {
+	position: absolute;
+	z-index: var(--ob-ref-layer-dropdown);
+	inset-block-end: calc(100% + var(--ob-ref-space-1));
+	inset-inline: 0;
+	display: flex;
+	flex-direction: column;
+	gap: var(--ob-ref-space-1);
+	padding: var(--ob-ref-space-1);
+	border: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-default);
+	border-radius: var(--ob-ref-radius-ui-lg);
+	background: var(--ob-sys-color-surface-overlay);
+	box-shadow: var(--ob-sys-shadow-overlay);
+}
+
+.search {
+	display: flex;
+	align-items: center;
+	gap: var(--ob-ref-space-1);
+	padding-inline-start: var(--ob-ref-space-2);
+}
+
+.icon {
+	display: inline-flex;
+	flex: none;
+	color: var(--ob-sys-color-icon-muted);
+}
+
+.root .input {
+	flex: 1;
+	min-inline-size: 0;
+	font: var(--ob-sys-typography-label-md);
+}
+
+.list {
+	max-block-size: calc(10 * var(--ob-ref-size-control-sm));
+	margin: 0;
+	padding: 0;
+	overflow-y: auto;
+	list-style: none;
+}
+
+.list:empty {
+	display: none;
+}
+
+.option {
+	display: flex;
+	align-items: center;
+	gap: var(--ob-ref-space-3);
+	min-block-size: var(--ob-ref-size-control-sm);
+	padding-inline: var(--ob-ref-space-2);
+	border-radius: var(--ob-ref-radius-ui-md);
+	color: var(--ob-sys-color-text-primary);
+	font: var(--ob-sys-typography-body-sm);
+	cursor: default;
+}
+
+.option[aria-selected='true'] {
+	background: var(--ob-sys-color-surface-selected);
+}
+
+.option[aria-disabled='true'] {
+	color: var(--ob-sys-color-text-disabled);
+}
+
+.title {
+	flex: 1;
+	min-inline-size: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.title[data-untitled] {
+	color: var(--ob-sys-color-text-secondary);
+}
+
+.time {
+	flex: none;
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-label-sm);
+	white-space: nowrap;
+}
+
+.held,
+.status {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	column-gap: var(--ob-ref-space-1-5);
+	margin: 0;
+	padding: var(--ob-ref-space-1) var(--ob-ref-space-2);
+	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-label-sm);
+}

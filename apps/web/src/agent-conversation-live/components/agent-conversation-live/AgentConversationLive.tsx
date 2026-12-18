@@ -6,7 +6,6 @@ import {
 } from '@orchbee/i18n';
 import { useMemo, type ReactNode } from 'react';
 
-import type { ConversationSuggestion } from '../../../agent-conversation-model';
 import {
 	AgentConversationView,
 	type ConversationActionResult,
@@ -17,16 +16,18 @@ import type {
 	AgentConversationLiveProps,
 	LiveActResult,
 	LiveAnswerResult,
+	LiveCommandList,
 	LiveConversationDraft,
 	LiveConversationFeed,
+	LiveEarlierConversations,
 	LiveFileFinder,
-	LiveFileMatch,
 	LiveInterfaceRefusal,
 	LiveTerminalActions,
 } from '../../agent-conversation-live-contract';
 import { SubagentConversation } from './components/subagent-conversation/SubagentConversation';
 import { useConversationPorts } from './hooks/useConversationPorts';
 import { useOpenedSubagent } from './hooks/useOpenedSubagent';
+import { conversationSuggestions } from './utils/conversationSuggestions';
 
 const messages = agentConversationComposerMessages;
 /** What became of an answer to a request, as the view takes it. */
@@ -52,43 +53,17 @@ const REFUSALS: Readonly<Record<LiveInterfaceRefusal, MessageDescriptor>> = {
 	unsupported: messages.refusedUnsupported,
 };
 
-/** What the conversation shows in its own place of what the Agent draws itself, for the person. */
+/**
+ * What the input box suggests from the Agent's folder and commands, and what the conversation shows
+ * in its own place of what the Agent draws itself, for the person.
+ */
 interface InPlaceWays {
+	readonly commands: LiveCommandList | null;
+	readonly earlier: LiveEarlierConversations | null;
 	readonly findFiles: LiveFileFinder | null;
 	readonly showModels: (() => void) | null;
 	readonly showScreen: (() => void) | null;
 	readonly typeInPlace: (() => void) | null;
-}
-
-/** A file or folder the person can name after `@`, as the Agent reads it. */
-function fileSuggestion({ kind, path }: LiveFileMatch): ConversationSuggestion {
-	return {
-		description: null,
-		group: null,
-		hint: null,
-		id: `${kind}:${path}`,
-		insert: `@${path}`,
-		kind,
-		name: path,
-	};
-}
-
-/** The files after `@`, which arrive at once, in one batch; nothing else is suggested from here. */
-function fileSuggestions(findFiles: LiveFileFinder): ConversationActions['suggest'] {
-	return (trigger, query, receive) => {
-		const stop = new AbortController();
-		const answer = (found: readonly LiveFileMatch[] | null): void => {
-			if (!stop.signal.aborted) {
-				receive({ more: false, suggestions: (found ?? []).map(fileSuggestion) });
-			}
-		};
-		if (trigger === '@') {
-			findFiles(query, stop.signal).then(answer, () => answer(null));
-		} else {
-			answer(null);
-		}
-		return () => stop.abort();
-	};
 }
 
 /**
@@ -104,8 +79,14 @@ function terminalActions(
 	terminal: LiveTerminalActions,
 	draft: LiveConversationDraft,
 	previous: string | null,
-	{ findFiles, showModels, showScreen, typeInPlace }: InPlaceWays,
+	{ commands, earlier, findFiles, showModels, showScreen, typeInPlace }: InPlaceWays,
 ): Partial<ConversationActions> {
+	const suggest = conversationSuggestions(
+		intl,
+		() => feed.current().conversation,
+		findFiles,
+		commands,
+	);
 	const refusal = (reason: LiveInterfaceRefusal): string => {
 		if (reason === 'unknown-screen') showScreen?.();
 		return intl.formatMessage(REFUSALS[reason]);
@@ -129,6 +110,14 @@ function terminalActions(
 			}
 		},
 		dismiss: async (requestId) => answered(await terminal.dismiss(requestId)),
+		// The Agent's earlier conversations listed here take the place of its own list.
+		...(earlier === null
+			? {}
+			: {
+					earlierConversations: earlier,
+					resumeConversation: async (conversationId) =>
+						acted(await terminal.resume(conversationId)),
+				}),
 		newConversation: async () => acted(await terminal.newConversation()),
 		openControl: async (controlId) => acted(await terminal.openControl(controlId)),
 		...(showModels === null
@@ -184,7 +173,7 @@ function terminalActions(
 				reason: queued ? intl.formatMessage(messages.refusedStopQueued) : refusal(result.reason),
 			};
 		},
-		...(findFiles === null ? {} : { suggest: fileSuggestions(findFiles) }),
+		...(suggest === undefined ? {} : { suggest }),
 		...(typeInPlace === null ? {} : { typeInPlace }),
 		writeDraft: (text) => {
 			draft.write(text);
@@ -202,8 +191,10 @@ function terminalActions(
  * with the way back to the main conversation, which then shows the card again.
  */
 export function AgentConversationLive({
+	commands,
 	conversation,
 	draft,
+	earlier,
 	feed,
 	findFiles,
 	focusRequest,
@@ -228,6 +219,8 @@ export function AgentConversationLive({
 				? feed
 				: {
 						actions: terminalActions(intl, feed, terminal, draft, previous, {
+							commands,
+							earlier,
 							findFiles,
 							showModels,
 							showScreen,
@@ -237,7 +230,19 @@ export function AgentConversationLive({
 						now: feed.now,
 						subscribe: feed.subscribe,
 					},
-		[draft, feed, findFiles, intl, previous, showModels, showScreen, terminal, typeInPlace],
+		[
+			commands,
+			draft,
+			earlier,
+			feed,
+			findFiles,
+			intl,
+			previous,
+			showModels,
+			showScreen,
+			terminal,
+			typeInPlace,
+		],
 	);
 	if (opened !== null) {
 		return (

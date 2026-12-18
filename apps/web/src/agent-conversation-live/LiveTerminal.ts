@@ -26,6 +26,10 @@ const UNRECORDED_MS = 10_000;
 const UNMATCHED_KEPT = 8;
 /** How long an Agent that took the command to compact may go without starting before it has not. */
 const START_MS = 3_000;
+/** The longest one timer waits, as a timer takes no more than 2^31 - 1 milliseconds. */
+const LONGEST_WAIT = 24 * 60 * 60 * 1000;
+/** A message that is one of the Agent's commands: a slash, its name, and what follows it. */
+const COMMAND = /^\/([A-Za-z0-9][A-Za-z0-9_:.-]{0,63})(?:\s+(.*))?$/su;
 
 const DONE: LiveActResult = { kind: 'done' };
 const NO_EFFECT: LiveCompactResult = { kind: 'refused', reason: 'no-effect' };
@@ -60,6 +64,23 @@ interface Outgoing {
 	deliveredAt: number | null;
 	/** Whether the record's copy took its place. */
 	recorded: boolean;
+	/** Whether it is one of the Agent's commands, which goes as one. */
+	readonly command: boolean;
+}
+
+/** One of the Agent's commands a message names: its name without the slash, and what follows it. */
+interface TypedCommand {
+	readonly name: string;
+	readonly arguments: string | null;
+}
+
+/** The command `text` is, where it is one. */
+function commandIn(text: string): TypedCommand | null {
+	const match = COMMAND.exec(text.trim());
+	if (match === null) return null;
+	const [, name = '', rest = ''] = match;
+	const given = rest.trim();
+	return { arguments: given === '' ? null : given, name };
 }
 
 function withoutSpace(text: string): string {
@@ -107,9 +128,9 @@ function lastUserMessage(conversation: AgentConversation): string | null {
 	return null;
 }
 
-function viaOf({ place, text }: Outgoing): ConversationUserMessage['via'] {
+function viaOf({ command, place, text }: Outgoing): ConversationUserMessage['via'] {
 	if (place === 'item') return 'queued';
-	return text === COMPACT_COMMAND ? 'command' : 'typed';
+	return command || text === COMPACT_COMMAND ? 'command' : 'typed';
 }
 
 function shownMessage(sent: Outgoing): ConversationUserMessage {
@@ -153,7 +174,11 @@ export class LiveTerminal implements Pick<
 	readonly #act: LiveInterfaceAct;
 	#activity: LiveConversationActivity;
 	readonly #changed: () => void;
+	/** Whether a message that is one of the Agent's commands goes as one. */
+	readonly #commands: boolean;
 	#disposed = false;
+	/** What waits for the Agent to be done with its turn. */
+	readonly #idle = new LiveWaits();
 	/** When the Agent last became idle; null while it is not. */
 	#idleSince: number | null;
 	/** The last of the record's messages from the person, which later ones come after. */
@@ -181,17 +206,26 @@ export class LiveTerminal implements Pick<
 		conversation: AgentConversation,
 		activity: LiveConversationActivity,
 		changed: () => void,
+		commands: boolean,
 	) {
 		this.#act = act;
 		this.#activity = activity;
 		this.#changed = changed;
+		this.#commands = commands;
 		this.#idleSince = activity === 'idle' ? Date.now() : null;
 		this.#lastRecorded = lastUserMessage(conversation);
 		this.#truncated = conversation.truncatedStart;
 	}
 
+	/** Whether a message that is one of the Agent's commands goes as one. */
+	get takesCommands(): boolean {
+		return this.#commands;
+	}
+
 	async send(message: ConversationOutgoingMessage): Promise<LiveSendResult> {
 		const { localId, mode, text } = message;
+		const command = this.#commands ? commandIn(text) : null;
+		if (command !== null) return this.#run(localId, text, command);
 		const sent = this.#show(localId, text, mode === null ? 'turn' : PLACES[mode]);
 		const typed = await this.#act({ kind: 'send', text });
 		if (typed.kind === 'refused') {
@@ -296,6 +330,7 @@ export class LiveTerminal implements Pick<
 		this.#idleSince = activity === 'idle' ? (this.#idleSince ?? Date.now()) : null;
 		if (!busy(activity)) this.#answerStops();
 		this.#starts.look();
+		this.#idle.look();
 		this.#schedule();
 	}
 
@@ -351,12 +386,41 @@ export class LiveTerminal implements Pick<
 		this.#sweep = null;
 		this.#answerStops();
 		this.#starts.end();
+		this.#idle.end();
+	}
+
+	/**
+	 * Runs one of the Agent's commands, which shows at once as the person's command. The Agent takes
+	 * none while it works, so one sent then waits in the queue until the turn under way ends.
+	 */
+	async #run(localId: string, text: string, command: TypedCommand): Promise<LiveSendResult> {
+		const sent = this.#show(localId, text, busy(this.#activity) ? 'queue' : 'turn', true);
+		while (!this.#disposed && busy(this.#activity)) {
+			await this.#idle.until(() => !busy(this.#activity), LONGEST_WAIT);
+		}
+		if (this.#disposed) return DONE;
+		if (sent.place === 'queue') {
+			sent.place = 'turn';
+			this.#changed();
+		}
+		const typed = await this.#act({
+			arguments: command.arguments,
+			kind: 'command',
+			name: command.name,
+		});
+		if (typed.kind === 'refused') {
+			this.#remove(sent);
+			return typed;
+		}
+		if (typed.kind === 'confirmed') this.#delivered(sent);
+		return DONE;
 	}
 
 	/** Shows `text` where it goes in the conversation at once, as on its way to the Agent. */
-	#show(localId: string, text: string, place: Place): Outgoing {
+	#show(localId: string, text: string, place: Place, command = false): Outgoing {
 		const sent: Outgoing = {
 			after: this.#recordedCount,
+			command,
 			deliveredAt: null,
 			key: withoutSpace(text),
 			localId,

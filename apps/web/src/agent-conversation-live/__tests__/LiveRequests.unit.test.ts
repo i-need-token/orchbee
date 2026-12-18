@@ -77,6 +77,7 @@ function requests(...outcomes: LiveInterfaceOutcome[]) {
 		act,
 		() => undefined,
 		(line) => lines.push(line),
+		false,
 	);
 	const shownId = (): string | null => live.pending()[0]?.id ?? null;
 	const choose = (optionId: string) =>

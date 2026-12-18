@@ -10,6 +10,8 @@ import {
 	WorkbenchAgentStartProviderSchema,
 } from './workbench-semantic-contract';
 import {
+	WorkbenchAgentChoicesSchema,
+	WorkbenchAgentMessageSchema,
 	WorkbenchTerminalGeometrySchema,
 	WorkbenchTerminalOutcomeSchema,
 } from './workbench-terminal-launch-contract';
@@ -102,7 +104,16 @@ const WorktreeIntentSchema = z.discriminatedUnion('kind', [
 			path: WorkbenchDirectoryPathSchema.optional(),
 			/** The Agent the new Workspace's first shell runs first; a reused Workspace starts nothing. */
 			agentStart: WorkbenchAgentStartProviderSchema.optional(),
+			/** Only beside agentStart, to a Server that lists `agent-start-choices`. */
+			agentChoices: WorkbenchAgentChoicesSchema.optional(),
+			/** Only beside agentStart, to a Server that lists `agent-start-message`. */
+			agentMessage: WorkbenchAgentMessageSchema.optional(),
 		})
+		.refine(
+			(value) =>
+				value.agentStart !== undefined ||
+				(value.agentChoices === undefined && value.agentMessage === undefined),
+		)
 		.readonly(),
 	z
 		.strictObject({ kind: z.literal('open'), ...launch, selector: WorktreeSelectorSchema })

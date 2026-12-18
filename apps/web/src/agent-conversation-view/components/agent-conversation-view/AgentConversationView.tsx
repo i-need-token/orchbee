@@ -19,6 +19,7 @@ import type {
 	AgentConversationViewPorts,
 	ConversationFeed,
 	ConversationFocusRequest,
+	ConversationRecentCommands,
 	ConversationRevealRequest,
 	ConversationTrail,
 } from '../../agent-conversation-view-ports';
@@ -144,7 +145,7 @@ interface ViewState {
 	readonly feed: ShownFeed;
 	readonly links: ConversationLinks;
 	readonly outbox: ConversationOutbox;
-	readonly recentCommands: RecentCommands;
+	readonly recentCommands: ConversationRecentCommands;
 	readonly search: ConversationSearch;
 	readonly timeline: ConversationTimeline;
 	readonly viewport: ConversationViewport;
@@ -188,7 +189,7 @@ export function AgentConversationView({
 			feed: new ShownFeed(feed),
 			links: new ConversationLinks((link, read) => ports.followConversation(link, read)),
 			outbox: new ConversationOutbox(),
-			recentCommands: new RecentCommands(),
+			recentCommands: ports.recentCommands ?? new RecentCommands(),
 			search: new ConversationSearch(),
 			timeline: new ConversationTimeline(disclosure),
 			viewport: new ConversationViewport(),

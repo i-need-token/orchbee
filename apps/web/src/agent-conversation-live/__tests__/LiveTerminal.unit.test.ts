@@ -118,7 +118,7 @@ function open(
 	opened: AgentConversation,
 	activity: LiveConversationActivity = 'idle',
 ): LiveTerminal {
-	return new LiveTerminal(act, opened, activity, () => undefined);
+	return new LiveTerminal(act, opened, activity, () => undefined, false);
 }
 
 const CONFIRMED: LiveInterfaceOutcome = { kind: 'confirmed' };

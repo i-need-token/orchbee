@@ -1,4 +1,8 @@
-import type { TerminalPresentationId } from '@orchbee/workbench-client-protocol';
+import type {
+	TerminalPresentationId,
+	WorkbenchAgentLookup,
+	WorkbenchAgentLookupOutcome,
+} from '@orchbee/workbench-client-protocol';
 
 import type { LiveInterfaceReading } from '../../agent-conversation-live';
 import type { LiveRecordFile } from '../../agent-transcripts';
@@ -100,4 +104,16 @@ export interface WorkbenchAgentInterfaceWatch {
  */
 export interface WorkbenchAgentInterfaces {
 	watch(presentationId: TerminalPresentationId): WorkbenchAgentInterfaceWatch;
+}
+
+/**
+ * What a conversation view asks the Session of an Agent, before a run or beside one: its start
+ * options, its commands and its earlier conversations in a folder, each read from the Agent or its
+ * own files for that one request. A view asks only while it is open; nothing keeps the answers.
+ */
+export interface WorkbenchAgentLookups {
+	/** The lookups the Session answers. */
+	readonly serves: Readonly<Record<WorkbenchAgentLookup['kind'], boolean>>;
+	/** Asks once; null where no answer came. */
+	lookup(lookup: WorkbenchAgentLookup): Promise<WorkbenchAgentLookupOutcome | null>;
 }

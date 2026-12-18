@@ -241,6 +241,7 @@ export const zhCNAgentConversationPreviewMessages = {
 	'agentConversationPreview.scenario.composer.mentions': '@ 的候选分两批回来',
 	'agentConversationPreview.scenario.composer.modelChanged': '换模型成功',
 	'agentConversationPreview.scenario.composer.modelFailed': '换模型失败，写出原因',
+	'agentConversationPreview.scenario.composer.earlierList': '这里列出的以前的对话',
 	'agentConversationPreview.scenario.composer.newConversation': '新对话，和之前的那个',
 	'agentConversationPreview.scenario.composer.modelListElsewhere': '模型列表在别处开着',
 	'agentConversationPreview.scenario.composer.modeInTurn': '忙的时候能换的模式',

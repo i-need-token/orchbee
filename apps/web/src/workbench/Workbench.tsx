@@ -128,6 +128,7 @@ import type {
 } from './model/WorkbenchProjectWorkspaceRuntime';
 import { workbenchEnvironmentMarkerView } from './model/workbenchEnvironmentMarkerView';
 import { WorkbenchConversationSessions } from './model/WorkbenchConversationSessions';
+import { WorkbenchRecentCommands } from './model/WorkbenchRecentCommands';
 import { WORKBENCH_RESIZE_TARGET_SIZE_PX } from './model/workbench-resize-target';
 import {
 	findFileBarPlace,
@@ -660,6 +661,8 @@ export function Workbench({
 	const agentConversationPort = view.authority.agentConversations;
 	const actOnAgentInterface = view.authority.actOnAgentInterface;
 	const agentInterfaces = view.authority.agentInterfaces;
+	const agentInterfaceIntents = view.authority.agentInterfaceIntents;
+	const agentLookups = view.authority.agentLookups;
 	const agentPanelViews = view.agentPanelViews;
 	const conversationSessions = React.useMemo(
 		() =>
@@ -669,10 +672,12 @@ export function Workbench({
 						agentConversationPort,
 						actOnAgentInterface,
 						agentInterfaces,
+						agentInterfaceIntents,
 					),
-		[actOnAgentInterface, agentConversationPort, agentInterfaces],
+		[actOnAgentInterface, agentConversationPort, agentInterfaceIntents, agentInterfaces],
 	);
 	React.useEffect(() => () => conversationSessions?.dispose(), [conversationSessions]);
+	const [recentCommands] = React.useState(() => new WorkbenchRecentCommands(layoutStorage));
 	const touchSizes = view.touchSizes;
 	const agentConversations = React.useMemo<WorkbenchPanelAgentConversations | undefined>(
 		() =>
@@ -682,16 +687,20 @@ export function Workbench({
 						agents: conversationAgents,
 						openExternal,
 						island: terminalIsland,
+						lookups: agentLookups,
+						recentCommands,
 						sessions: conversationSessions,
 						shortcutPlatform,
 						touch: touchSizes,
 						views: agentPanelViews,
 					},
 		[
+			agentLookups,
 			agentPanelViews,
 			conversationAgents,
 			conversationSessions,
 			openExternal,
+			recentCommands,
 			shortcutPlatform,
 			terminalIsland,
 			touchSizes,

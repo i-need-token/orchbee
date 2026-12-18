@@ -1,4 +1,8 @@
 export type { WorkbenchAgentCatalog } from './workbench-agent-catalog-contract';
+export type {
+	WorkbenchAgentLookup,
+	WorkbenchAgentLookupOutcome,
+} from './workbench-agent-lookup-contract';
 export {
 	WORKBENCH_MAXIMUM_BROWSER_PROFILE_NAME_BYTES,
 	WORKBENCH_MAXIMUM_LABEL_LENGTH,

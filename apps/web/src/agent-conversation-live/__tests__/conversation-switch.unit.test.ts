@@ -25,6 +25,7 @@ function opened(outcome: LiveInterfaceOutcome = { kind: 'confirmed' }) {
 			if (kind === 'open-conversations') feed.setInterface({ kind: 'unknown' });
 			return outcome;
 		},
+		{ commands: false, trust: false },
 	);
 	feed.setInterface(IDLE);
 	const { terminal } = feed;

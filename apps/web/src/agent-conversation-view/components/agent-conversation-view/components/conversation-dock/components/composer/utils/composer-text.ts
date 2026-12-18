@@ -46,6 +46,64 @@ export interface TextRange {
 }
 
 /**
+ * A file or folder the person chose to name in the message, which the box shows as one piece by its
+ * name and the message sends as the Agent writes it.
+ */
+export interface ComposerMention {
+	readonly kind: 'file' | 'folder';
+	/** Its path, as the piece shows it on hover. */
+	readonly path: string;
+	/** What the message sends for it: `@` and its path. */
+	readonly sent: string;
+}
+
+/** A mention where it stands in the text, with what it names. */
+export interface MentionMark extends TextRange {
+	readonly mention: ComposerMention;
+}
+
+/**
+ * What the box shows for a mention of `path`: `@` and its name, with as many folders before it as
+ * keep it apart from what the text already names otherwise, as `@cart/index.ts` beside `@index.ts`.
+ */
+export function mentionShown(
+	path: string,
+	sent: string,
+	mentions: ReadonlyMap<string, ComposerMention>,
+): string {
+	const parts = path.replaceAll('\\', '/').replace(/\/+$/u, '').split('/');
+	for (let count = 1; count < parts.length; count += 1) {
+		const shown = `@${parts.slice(-count).join('/')}`;
+		const named = mentions.get(shown);
+		if (named === undefined || named.sent === sent) return shown;
+	}
+	return sent;
+}
+
+/** Where each whole mention stands in the text, in the text's order, with what it names. */
+export function mentionMarks(
+	text: string,
+	mentions: ReadonlyMap<string, ComposerMention>,
+): MentionMark[] {
+	return mentionRanges(text, mentions.keys()).flatMap(({ end, start }) => {
+		const mention = mentions.get(text.slice(start, end));
+		return mention === undefined ? [] : [{ end, mention, start }];
+	});
+}
+
+/** The text as the message sends it, each mention the box shows by its name written whole. */
+export function mentionsSent(text: string, mentions: ReadonlyMap<string, ComposerMention>): string {
+	let sent = '';
+	let at = 0;
+	for (const { end, mention, start } of mentionMarks(text, mentions)) {
+		if (start < at) continue;
+		sent += text.slice(at, start) + mention.sent;
+		at = end;
+	}
+	return sent + text.slice(at);
+}
+
+/**
  * The mention among `mentions` that a deletion at `caret` would cut into: one the caret stands in or
  * just after for Backspace, in or just before for Delete. A mention is whole only where it starts the
  * text or follows a space, and ends it or comes before one.
@@ -73,7 +131,7 @@ function wholeAt(text: string, start: number, end: number): boolean {
 }
 
 /** Where each whole mention among `mentions` stands in the text, in the text's order. */
-export function mentionRanges(text: string, mentions: Iterable<string>): TextRange[] {
+function mentionRanges(text: string, mentions: Iterable<string>): TextRange[] {
 	const ranges: TextRange[] = [];
 	for (const mention of mentions) {
 		let start = text.indexOf(mention);

@@ -376,6 +376,52 @@ export function scenarioConversations(
 	};
 }
 
+/** Made-up earlier conversations of the cart project, the newest first, as long ago as each says. */
+const EARLIER: readonly {
+	readonly id: string;
+	readonly title: string | null;
+	readonly ago: number;
+}[] = [
+	{ ago: 5 * 60_000, id: 'earlier-coupons', title: 'Coupons that make the total negative' },
+	{ ago: 3 * 3_600_000, id: 'earlier-tax', title: 'Round the tax per line, not per order' },
+	{ ago: 26 * 3_600_000, id: 'earlier-untitled', title: null },
+	{ ago: 3 * 86_400_000, id: 'earlier-currency', title: 'Show prices in the shopper’s currency' },
+	{ ago: 9 * 86_400_000, id: 'earlier-tests', title: 'Speed up the checkout tests' },
+	{ ago: 40 * 86_400_000, id: 'earlier-refunds', title: 'Refund part of an order' },
+];
+
+/**
+ * Lists the Agent's earlier conversations once a moment has passed, the first time failing, and goes
+ * to the one picked once another moment has passed, with nothing in it but its title.
+ */
+export function scenarioEarlier(
+	stage: ScenarioStage,
+	current: AgentConversation,
+): Pick<ConversationActions, 'earlierConversations' | 'resumeConversation'> {
+	let lists = 0;
+	return {
+		earlierConversations: () => {
+			lists += 1;
+			if (lists === 1) return stage.reply(CONFIRM_MS, null);
+			const now = stage.now();
+			return stage.reply(CONFIRM_MS, {
+				conversations: EARLIER.map(({ ago, id, title }) => ({ id, lastActive: now - ago, title })),
+				more: true,
+			});
+		},
+		resumeConversation: (conversationId) => {
+			const title = EARLIER.find(({ id }) => id === conversationId)?.title ?? null;
+			stage.after(CONFIRM_MS, () =>
+				stage.update((snapshot) => ({
+					...snapshot,
+					conversation: { ...current, entries: [], id: conversationId, title },
+				})),
+			);
+			return stage.reply(CONFIRM_MS, DONE);
+		},
+	};
+}
+
 /** The Agent's draft, which it keeps while the scenario shows. */
 export function scenarioDraft(
 	initial: string,

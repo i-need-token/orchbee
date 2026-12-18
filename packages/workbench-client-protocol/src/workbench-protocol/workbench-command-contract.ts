@@ -38,6 +38,11 @@ import {
 	WORKBENCH_MAXIMUM_ENCODED_AGENT_CATALOG_BYTES,
 } from './workbench-agent-catalog-contract';
 import {
+	AgentLookupRequestSchema,
+	AgentLookupResultSchema,
+	WORKBENCH_MAXIMUM_ENCODED_AGENT_LOOKUP_RESULT_BYTES,
+} from './workbench-agent-lookup-contract';
+import {
 	TerminalRuntimeRequestSchema,
 	TerminalRuntimeResultSchema,
 	WORKBENCH_MAXIMUM_ENCODED_TERMINAL_RUNTIME_RESULT_BYTES,
@@ -1073,6 +1078,7 @@ export const WorkbenchRequestSchema = z
 		WorktreeRemovalFactsRequestSchema,
 		CurrentDirectoryRequestSchema,
 		AgentCatalogRequestSchema,
+		AgentLookupRequestSchema,
 		TerminalRuntimeRequestSchema,
 		WorkspaceIdleRequestSchema,
 		AgentManifestsRequestSchema,
@@ -1235,6 +1241,7 @@ export const WorkbenchResponseSchema = z
 		WorktreeRemovalFactsResultSchema,
 		CurrentDirectoryResultSchema,
 		AgentCatalogResultSchema,
+		AgentLookupResultSchema,
 		TerminalRuntimeResultSchema,
 		WorkspaceIdleResultSchema,
 		AgentManifestsResultSchema,
@@ -1315,6 +1322,8 @@ export const WorkbenchResponseSchema = z
 			maximum = WORKBENCH_MAXIMUM_CURRENT_DIRECTORY_BYTES;
 		} else if (value.kind === 'workbench.agent-catalog.result') {
 			maximum = WORKBENCH_MAXIMUM_ENCODED_AGENT_CATALOG_BYTES;
+		} else if (value.kind === 'workbench.agent-lookup.result') {
+			maximum = WORKBENCH_MAXIMUM_ENCODED_AGENT_LOOKUP_RESULT_BYTES;
 		} else if (value.kind === 'workbench.agent-integration.result') {
 			maximum = WORKBENCH_MAXIMUM_ENCODED_AGENT_INTEGRATION_RESULT_BYTES;
 		} else if (value.kind === 'workbench.pages.result') {

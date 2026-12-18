@@ -950,6 +950,10 @@ export const agentConversationPreviewMessages = defineMessages({
 		'agentConversationPreview.scenario.composer.modelListElsewhere',
 		"Scenario: the Agent's own list of models is open though this conversation did not open it, and it shows only some of them.",
 	),
+	scenarioComposerEarlierList: message(
+		'agentConversationPreview.scenario.composer.earlierList',
+		"Scenario: the person opens the list of the Agent's earlier conversations in this folder, searches it by title, and goes to one.",
+	),
 	scenarioComposerNewConversation: message(
 		'agentConversationPreview.scenario.composer.newConversation',
 		'Scenario: the Agent is in a new conversation, with the way back to the one it was in before.',

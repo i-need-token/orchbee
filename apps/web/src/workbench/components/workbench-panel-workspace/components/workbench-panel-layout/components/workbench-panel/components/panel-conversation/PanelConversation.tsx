@@ -32,6 +32,7 @@ import type { WorkbenchPanelWorkspaceView } from '../../../../../../types/panel-
 import type { TerminalTabPresentationLayer } from '../../../../../../types/terminal-tab-presentation-layer';
 import { ReadOnlyLine } from './components/read-only-line/ReadOnlyLine';
 import { useConversationFiles } from './hooks/useConversationFiles';
+import { useConversationLookups } from './hooks/useConversationLookups';
 import { useConversationMessagePorts } from './hooks/useConversationMessagePorts';
 import styles from './PanelConversation.module.css';
 
@@ -216,7 +217,13 @@ export function PanelConversation({
 		takeKeys('list');
 	}, [autoFocus, focusRequest, layer.mode, takeKeys]);
 
-	const ports = useConversationMessagePorts(conversations, panelId, presentationId, view);
+	const ports = useConversationMessagePorts(
+		conversations,
+		panelId,
+		presentationId,
+		view,
+		conversations.recentCommands.of(agent.provider),
+	);
 	const agentStatus = view.presentationAgentStatuses.get(presentationId);
 	const feed = shown.kind === 'shown' ? shown.feed : null;
 	const arrived = shown.kind === 'shown' && shown.arrived;
@@ -315,6 +322,11 @@ export function PanelConversation({
 	const showModels = useMemoizedFn(() => setInPlace('models'));
 	const showScreen = useMemoizedFn(() => setInPlace('screen'));
 	const findFiles = useConversationFiles(view, panelId, presentationId);
+	const { commands, earlier } = useConversationLookups(
+		conversations.lookups,
+		agent.provider,
+		presentation.currentCwd,
+	);
 	const line = (
 		<ReadOnlyLine
 			agent={agentName}
@@ -335,8 +347,10 @@ export function PanelConversation({
 			>
 				<AgentConversationLive
 					key={viewed.serial}
+					commands={commands}
 					conversation={shown.conversation}
 					draft={shown.draft}
+					earlier={earlier}
 					feed={shown.feed}
 					findFiles={findFiles}
 					focusRequest={keysAsked?.conversation === conversation ? keysAsked.request : null}
