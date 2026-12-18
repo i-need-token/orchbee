@@ -627,6 +627,6 @@ export interface AgentConversationLiveModule {
 		changed: () => void,
 		trust: boolean,
 	) => LiveRequestCards;
-	/** Why Orchbee did not do what the person asked, in their words. */
-	readonly refusalText: (intl: IntlShape, reason: LiveInterfaceRefusal) => string;
+	/** Why Orchbee did not do what the person asked, in their words, which name the Agent `agent`. */
+	readonly refusalText: (intl: IntlShape, reason: LiveInterfaceRefusal, agent: string) => string;
 }

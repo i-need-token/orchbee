@@ -22,6 +22,7 @@ import {
 	type RequestRow,
 } from '../../../../../agent-conversation-policy';
 import { useConversationView } from '../../contexts/conversation-view-context';
+import { useAgentName } from '../../hooks/useAgentName';
 import { firstMarkdownLine } from '../../utils/conversation-format';
 import { approvalOptionWording, declines } from '../../utils/option-wording';
 import { RequestSubject } from '../request-subject/RequestSubject';
@@ -66,10 +67,12 @@ function approvalFrame(
 	}
 }
 
+/** What became of a plan the Agent, named `agent`, asked the person to review. */
 function planText(
 	intl: IntlShape,
 	outcome: ConversationRequestOutcome,
 	option: ApprovalOption | null,
+	agent: string,
 ): string {
 	switch (outcome) {
 		case 'answered':
@@ -87,15 +90,22 @@ function planText(
 		case 'elsewhere':
 			return intl.formatMessage(messages.recordPlanElsewhere);
 		case 'timed-out':
-			return intl.formatMessage(messages.recordPlanTimedOut);
+			return intl.formatMessage(messages.recordPlanTimedOut, { agent });
 		case 'dismissed':
 		case 'void':
 			return intl.formatMessage(messages.recordPlanVoid);
 	}
 }
 
-/** What became of questions, after the line, where the person did not answer them here. */
-function questionsOutcome(intl: IntlShape, record: ConversationRequestRecord): string | null {
+/**
+ * What became of questions, after the line, where the person did not answer them here, naming the
+ * Agent `agent` where it decided.
+ */
+function questionsOutcome(
+	intl: IntlShape,
+	record: ConversationRequestRecord,
+	agent: string,
+): string | null {
 	switch (record.outcome) {
 		case 'answered':
 			return null;
@@ -107,7 +117,7 @@ function questionsOutcome(intl: IntlShape, record: ConversationRequestRecord): s
 		case 'orchbee':
 			return intl.formatMessage(messages.outcomeElsewhere);
 		case 'timed-out':
-			return intl.formatMessage(messages.outcomeTimedOut);
+			return intl.formatMessage(messages.outcomeTimedOut, { agent });
 		case 'void':
 			return intl.formatMessage(messages.outcomeVoid);
 	}
@@ -191,6 +201,7 @@ interface RecordTextProps {
 /** What became of the request, in words. */
 function RecordText({ record }: RecordTextProps): ReactNode {
 	const intl = useOrchbeeIntl();
+	const agent = useAgentName();
 	const { request } = record;
 	switch (request.kind) {
 		case 'approval': {
@@ -207,7 +218,7 @@ function RecordText({ record }: RecordTextProps): ReactNode {
 						emphasis
 						frame={approvalFrame(record.outcome, option)}
 						subject={subject}
-						values={option === null ? {} : { option: option.original }}
+						values={option === null ? { agent } : { agent, option: option.original }}
 					/>
 					{wording === null ? null : (
 						<span className={styles['fact']}>
@@ -218,11 +229,11 @@ function RecordText({ record }: RecordTextProps): ReactNode {
 			);
 		}
 		case 'plan-review':
-			return planText(intl, record.outcome, request.option);
+			return planText(intl, record.outcome, request.option, agent);
 		case 'terminal':
 			return intl.formatMessage(messages.recordTerminal);
 		case 'questions': {
-			const outcome = questionsOutcome(intl, record);
+			const outcome = questionsOutcome(intl, record, agent);
 			return (
 				<>
 					{intl.formatMessage(messages.recordQuestions, { count: request.questions.length })}

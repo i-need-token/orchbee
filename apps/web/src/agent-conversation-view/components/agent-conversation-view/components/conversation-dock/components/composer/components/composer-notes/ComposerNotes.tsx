@@ -14,6 +14,8 @@ import type { ComposerNote } from '../../types/composer-parts';
 import styles from './ComposerNotes.module.css';
 
 interface ComposerNotesProps {
+	/** The Agent's name, as a stop it does not answer names it. */
+	readonly agent: string;
 	/** What did not work, until the person dismisses it. */
 	readonly notes: readonly ComposerNote[];
 	readonly onDismiss: (id: number) => void;
@@ -36,10 +38,12 @@ const messages = agentConversationComposerMessages;
 
 /** A stop the Agent has not answered in a while, with the way to ask again. */
 function StopUnanswered({
+	agent,
 	clock,
 	onStopAgain,
 	since,
 }: {
+	readonly agent: string;
 	readonly clock: ConversationClock;
 	readonly onStopAgain: () => void;
 	readonly since: number;
@@ -50,7 +54,9 @@ function StopUnanswered({
 	return (
 		<li className={styles['note']} data-tone='error' role='alert'>
 			<ProductIcon name='warning' />
-			<span className={styles['text']}>{intl.formatMessage(messages.stopNoResponse)}</span>
+			<span className={styles['text']}>
+				{intl.formatMessage(messages.stopNoResponse, { agent })}
+			</span>
 			<span className={styles['actions']}>
 				<Button size='xs' variant='ghost' onClick={onStopAgain}>
 					{intl.formatMessage(messages.tryAgain)}
@@ -66,6 +72,7 @@ function StopUnanswered({
  * files, and a list of the Agent's own left open.
  */
 export function ComposerNotes({
+	agent,
 	clock,
 	notes,
 	onDismiss,
@@ -89,7 +96,12 @@ export function ComposerNotes({
 	return (
 		<ul className={styles['root']}>
 			{stoppingSince === null ? null : (
-				<StopUnanswered clock={clock} since={stoppingSince} onStopAgain={onStopAgain} />
+				<StopUnanswered
+					agent={agent}
+					clock={clock}
+					since={stoppingSince}
+					onStopAgain={onStopAgain}
+				/>
 			)}
 			{stoppedQueue === 0 ? null : (
 				<li className={styles['note']} data-tone='info' role='status'>

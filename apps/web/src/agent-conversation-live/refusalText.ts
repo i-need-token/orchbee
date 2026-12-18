@@ -25,7 +25,10 @@ const REFUSALS: Readonly<Record<LiveInterfaceRefusal, MessageDescriptor>> = {
 	unsupported: messages.refusedUnsupported,
 };
 
-/** Why Orchbee did not do what the person asked of the Agent's screen, in their words. */
-export function refusalText(intl: IntlShape, reason: LiveInterfaceRefusal): string {
-	return intl.formatMessage(REFUSALS[reason]);
+/**
+ * Why Orchbee did not do what the person asked of the Agent's screen, in their words, which name the
+ * Agent as `agent`, the name the product gives it.
+ */
+export function refusalText(intl: IntlShape, reason: LiveInterfaceRefusal, agent: string): string {
+	return intl.formatMessage(REFUSALS[reason], { agent });
 }

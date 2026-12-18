@@ -28,6 +28,7 @@ import {
 	chosenCount,
 	unansweredQuestions,
 } from '../../utils/question-answers';
+import { agentName } from '../../utils/agentName';
 import { questionDraftOf } from '../../utils/request-drafts';
 import { requestContentKey } from '../../utils/requestContentKey';
 import { CardMarkdown } from '../card-markdown/CardMarkdown';
@@ -67,6 +68,7 @@ export function QuestionCard({
 }: QuestionCardProps): ReactNode {
 	const intl = useOrchbeeIntl();
 	const messages = agentConversationRequestsMessages;
+	const agent = intl.formatMessage(agentName(source));
 	const set = request.questions;
 	const count = set.questions.length;
 	const page = Math.min(draft.question, count - 1);
@@ -231,7 +233,9 @@ export function QuestionCard({
 								onSelect={show}
 							/>
 						) : null}
-						{request.expiresAt === null ? null : <Countdown expiresAt={request.expiresAt} />}
+						{request.expiresAt === null ? null : (
+							<Countdown agent={agent} expiresAt={request.expiresAt} />
+						)}
 					</>
 				) : null
 			}
@@ -243,6 +247,7 @@ export function QuestionCard({
 			</div>
 			<QuestionChoices
 				key={question.id}
+				agent={agent}
 				answer={own}
 				disabled={busy}
 				labelledBy={titleId}

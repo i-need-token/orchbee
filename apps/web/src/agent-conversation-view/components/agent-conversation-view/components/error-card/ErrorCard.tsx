@@ -15,6 +15,7 @@ import type {
 } from '../../../../../agent-conversation-model';
 import { CONVERSATION_LIMITS, type ErrorRow } from '../../../../../agent-conversation-policy';
 import { useConversationView } from '../../contexts/conversation-view-context';
+import { agentName } from '../../utils/agentName';
 import { FoldedText } from '../folded-text/FoldedText';
 import styles from './ErrorCard.module.css';
 
@@ -73,7 +74,7 @@ function nextStep(intl: IntlShape, error: ConversationError): string | null {
  */
 export function ErrorCard({ row }: ErrorCardProps): ReactNode {
 	const intl = useOrchbeeIntl();
-	const { actions, toggle } = useConversationView();
+	const { actions, source, toggle } = useConversationView();
 	const { error } = row;
 	const [notCompacted, setNotCompacted] = useState<string | null>(null);
 	const ask = error.cause === 'too-long' && row.last ? actions.compact : undefined;
@@ -135,7 +136,9 @@ export function ErrorCard({ row }: ErrorCardProps): ReactNode {
 						type='button'
 						onClick={() => toggle(row, !row.open)}
 					>
-						{intl.formatMessage(agentConversationMessages.errorOwnWords)}
+						{intl.formatMessage(agentConversationMessages.errorOwnWords, {
+							agent: agentName(intl, source),
+						})}
 						<ProductIcon name={row.open ? 'chevron-down' : 'chevron-right'} size='disclosure' />
 					</button>
 					{row.open ? <div className={styles['text']}>{words}</div> : null}

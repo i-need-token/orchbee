@@ -89,7 +89,7 @@ export function OptionList({
 								) : null}
 								{option.danger ? (
 									<span className={styles['danger']}>
-										{intl.formatMessage(agentConversationRequestsMessages.danger)}
+										{intl.formatMessage(agentConversationRequestsMessages.danger, { agent })}
 									</span>
 								) : null}
 							</span>

@@ -93,7 +93,8 @@ export function PlanReviewCard({
 		if (focusDigitOption(event.nativeEvent, event.currentTarget)) event.preventDefault();
 	});
 	const wording = useMemoizedFn((option: ApprovalOption) => planOptionWording(option, source));
-	const title = intl.formatMessage(agentConversationRequestsMessages.planReady);
+	const agent = intl.formatMessage(agentName(source));
+	const title = intl.formatMessage(agentConversationRequestsMessages.planReady, { agent });
 	const { planItemId } = review;
 	return (
 		<RequestCard
@@ -124,7 +125,7 @@ export function PlanReviewCard({
 			onSubmit={submit}
 		>
 			<OptionList
-				agent={intl.formatMessage(agentName(source))}
+				agent={agent}
 				busy={busy}
 				chosen={draft.sent?.optionId ?? draft.feedbackOption}
 				landing={landingOption(request)}

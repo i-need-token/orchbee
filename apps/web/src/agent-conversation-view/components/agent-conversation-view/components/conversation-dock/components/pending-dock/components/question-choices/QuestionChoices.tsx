@@ -7,6 +7,8 @@ import type { QuestionDraft } from '../../types/request-draft';
 import styles from './QuestionChoices.module.css';
 
 interface QuestionChoicesProps {
+	/** The Agent's name, as the note for it names it. */
+	readonly agent: string;
 	/** Names the inputs of one question apart from every other's. */
 	readonly name: string;
 	/** The element that holds the question, which names its options. */
@@ -29,6 +31,7 @@ interface QuestionChoicesProps {
  * options takes words alone.
  */
 export function QuestionChoices({
+	agent,
 	answer,
 	disabled,
 	labelledBy,
@@ -78,11 +81,11 @@ export function QuestionChoices({
 	} else if (question.allowsNote && answer.note !== null) {
 		note = (
 			<input
-				aria-label={intl.formatMessage(messages.notePlaceholder)}
+				aria-label={intl.formatMessage(messages.notePlaceholder, { agent })}
 				autoFocus
 				className={styles['text']}
 				disabled={disabled}
-				placeholder={intl.formatMessage(messages.notePlaceholder)}
+				placeholder={intl.formatMessage(messages.notePlaceholder, { agent })}
 				type='text'
 				value={answer.note}
 				onChange={(event) => {

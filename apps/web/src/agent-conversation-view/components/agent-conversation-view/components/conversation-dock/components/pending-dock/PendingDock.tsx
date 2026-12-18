@@ -32,6 +32,7 @@ import { useArrivalAnnouncement } from './hooks/useArrivalAnnouncement';
 import { useFocusKept } from './hooks/useFocusKept';
 import { useRequestDrafts } from './hooks/useRequestDrafts';
 import type { RequestAnswering, RequestFailure } from './types/request-draft';
+import { agentName } from './utils/agentName';
 import { draftOf, typedText } from './utils/request-drafts';
 import styles from './PendingDock.module.css';
 
@@ -117,7 +118,7 @@ export const PendingDock = memo(function PendingDock({
 	const capabilities = useContext(ConversationViewContext);
 	const root = useRef<HTMLDivElement>(null);
 	const { asked: isAsked, change, drafts } = useRequestDrafts(pending, links.appendToDraft);
-	const announcement = useArrivalAnnouncement(pending);
+	const announcement = useArrivalAnnouncement(pending, intl.formatMessage(agentName(source)));
 	const waiting = useMemo(() => pending.filter((request) => request.blocking), [pending]);
 	const questions = useMemo(() => pending.filter((request) => !request.blocking), [pending]);
 	const [picked, setPicked] = useState<string | null>(null);

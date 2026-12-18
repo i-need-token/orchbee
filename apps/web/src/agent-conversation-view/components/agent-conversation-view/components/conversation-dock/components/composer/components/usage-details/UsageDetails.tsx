@@ -13,6 +13,8 @@ import { quotaLabel } from '../../utils/usage-labels';
 import styles from './UsageDetails.module.css';
 
 interface UsageDetailsProps {
+	/** The Agent's name, as the line of a context nearly full names it. */
+	readonly agent: string;
 	readonly id: string;
 	readonly usage: ConversationUsage;
 	/** The time now, against which a reset that is not today names its day. */
@@ -32,6 +34,7 @@ const messages = agentConversationComposerMessages;
  * Agent reports them.
  */
 export function UsageDetails({
+	agent,
 	canCompact,
 	id,
 	now,
@@ -53,7 +56,7 @@ export function UsageDetails({
 			)}
 			{context !== null && context >= CONVERSATION_LIMITS.contextWarning ? (
 				<p className={styles['line']} data-warning=''>
-					{intl.formatMessage(messages.contextNearlyFull)}
+					{intl.formatMessage(messages.contextNearlyFull, { agent })}
 				</p>
 			) : null}
 			{context === null || onCompact === null ? null : (

@@ -288,7 +288,8 @@ export function PanelConversation({
 	const closeUnread = useMemoizedFn(() => feed?.closeUnreadScreen());
 	const liveModule = shown.kind === 'shown' ? shown.module : null;
 	const refusal = useMemoizedFn(
-		(reason: LiveInterfaceRefusal): string => liveModule?.refusalText(intl, reason) ?? '',
+		(reason: LiveInterfaceRefusal): string =>
+			liveModule?.refusalText(intl, reason, agentName) ?? '',
 	);
 	const putAway = useMemoizedFn(() => setInPlace(null));
 	// The terminal takes the keys as a press on the Panel header's switch gives them.

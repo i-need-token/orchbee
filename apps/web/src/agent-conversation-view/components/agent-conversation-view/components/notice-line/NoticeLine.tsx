@@ -20,6 +20,7 @@ import {
 	withoutDirectionControls,
 } from '../../../../../agent-conversation-policy';
 import { useConversationView } from '../../contexts/conversation-view-context';
+import { useAgentName } from '../../hooks/useAgentName';
 import { firstLine, lineCount } from '../../utils/conversation-format';
 import { FoldedMarkdown } from '../folded-markdown/FoldedMarkdown';
 import { FoldedText } from '../folded-text/FoldedText';
@@ -109,11 +110,15 @@ function goalText(intl: IntlShape, notice: ConversationNotice): string {
 	}
 }
 
-/** What a notice says in our words where its topic has them; the Agent's own first line otherwise. */
+/**
+ * What a notice says in our words where its topic has them, naming the Agent `agent`; the Agent's own
+ * first line otherwise.
+ */
 function noticeText(
 	intl: IntlShape,
 	notice: ConversationNotice,
 	code: (text: string) => ReactNode,
+	agent: string,
 ): ReactNode {
 	switch (notice.topic) {
 		case 'auto-allow-stopped':
@@ -129,7 +134,7 @@ function noticeText(
 		case 'hook':
 			return intl.formatMessage(messages.noticeHook);
 		case 'restarted':
-			return intl.formatMessage(messages.noticeRestarted);
+			return intl.formatMessage(messages.noticeRestarted, { agent });
 		case 'subagents-stopped':
 			return intl.formatMessage(messages.noticeSubagentsStopped);
 		case 'goal':
@@ -176,6 +181,7 @@ function opens(notice: ConversationNotice, task: TaskNotice | null): boolean {
 export function NoticeLine({ row }: NoticeLineProps): ReactNode {
 	const intl = useOrchbeeIntl();
 	const { revealItem, toggle } = useConversationView();
+	const agent = useAgentName();
 	const notice = row.kind === 'trigger' ? row.trigger.notice : row.notice;
 	const task = row.kind === 'trigger' ? row.trigger.task : row.task;
 	const code = (text: string): ReactNode => (
@@ -184,7 +190,7 @@ export function NoticeLine({ row }: NoticeLineProps): ReactNode {
 		</code>
 	);
 	let text: ReactNode;
-	if (task === null) text = noticeText(intl, notice, code);
+	if (task === null) text = noticeText(intl, notice, code, agent);
 	else if (task.kind === 'background') text = backgroundText(intl, task, code);
 	else if (task.kind === 'message') text = messageText(intl, task);
 	else text = subagentText(intl, task);

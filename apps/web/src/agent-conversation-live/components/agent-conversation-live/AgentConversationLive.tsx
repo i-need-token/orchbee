@@ -86,7 +86,9 @@ function terminalActions(
 		findFiles,
 		commands,
 	);
-	const refusal = (reason: LiveInterfaceRefusal): string => refusalText(intl, reason);
+	// The Agent's name, which the words of what it did not do name it by.
+	const agent = (): string => agentName(intl, feed.current().conversation.source);
+	const refusal = (reason: LiveInterfaceRefusal): string => refusalText(intl, reason, agent());
 	const screenOf = (reason: LiveInterfaceRefusal): (() => void) | undefined =>
 		showScreen !== null && SHOWN_ON_SCREEN.has(reason) ? showScreen : undefined;
 	/**
@@ -108,9 +110,7 @@ function terminalActions(
 		const cause = causeOf(reason);
 		const said =
 			cause === 'agent-page'
-				? intl.formatMessage(messages.refusedPageOpen, {
-						agent: agentName(intl, feed.current().conversation.source),
-					})
+				? intl.formatMessage(messages.refusedPageOpen, { agent: agent() })
 				: refusal(reason);
 		return { cause, kind: 'failed', reason: said, showScreen: screenOf(reason) };
 	};
@@ -148,7 +148,7 @@ function terminalActions(
 			reason:
 				quote === ''
 					? refusal(reason)
-					: intl.formatMessage(messages.refusedDraftNamed, { draft: quote }),
+					: intl.formatMessage(messages.refusedDraftNamed, { agent: agent(), draft: quote }),
 			showScreen: screenOf(reason),
 		};
 	};

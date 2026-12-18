@@ -120,16 +120,17 @@ function lateText(
 	return intl.formatMessage(workbenchMessages.panelConversationStartLate, { agent });
 }
 
-/** What became of an answer to what the starting Agent asks, as the view takes it. */
+/** What became of an answer to what the starting Agent, named `agent`, asks, as the view takes it. */
 function answered(
 	intl: IntlShape,
 	module: AgentConversationLiveModule | null,
 	result: LiveAnswerResult,
+	agent: string,
 ): Awaited<ReturnType<Actions['answer']>> {
 	if (result.kind !== 'refused') return result.kind === 'done' ? DONE : result;
 	return {
 		kind: 'failed',
-		reason: module === null ? null : module.refusalText(intl, result.reason),
+		reason: module === null ? null : module.refusalText(intl, result.reason, agent),
 	};
 }
 
@@ -295,10 +296,10 @@ export function PanelAgentStart({
 		return updated(await store.update(presentationId, { ...draft, choices: chosen.choices }));
 	});
 	const answer = useMemoizedFn(async (given: Parameters<Actions['answer']>[0]) =>
-		answered(intl, module, await store.answer(presentationId, given)),
+		answered(intl, module, await store.answer(presentationId, given), agentName),
 	);
 	const dismiss = useMemoizedFn(async (requestId: string) =>
-		answered(intl, module, await store.dismiss(presentationId, requestId)),
+		answered(intl, module, await store.dismiss(presentationId, requestId), agentName),
 	);
 	const readDraft = useMemoizedFn(() => Promise.resolve(store.readText(presentationId)));
 	const writeDraft = useMemoizedFn((text: string) => {

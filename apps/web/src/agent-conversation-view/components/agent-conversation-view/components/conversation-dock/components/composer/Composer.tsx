@@ -258,6 +258,7 @@ export const Composer = memo(function Composer({
 	waitsOn,
 }: ComposerProps): ReactNode {
 	const intl = useOrchbeeIntl();
+	const agent = agentName(intl, source);
 	const input = useRef<HTMLTextAreaElement>(null);
 	const controlBar = useRef<ControlBarHandle>(null);
 	const menuId = useId();
@@ -379,7 +380,7 @@ export const Composer = memo(function Composer({
 		showScreen === undefined
 			? null
 			: {
-					label: intl.formatMessage(messages.seeScreen, { agent: agentName(intl, source) }),
+					label: intl.formatMessage(messages.seeScreen, { agent }),
 					run: showScreen,
 				};
 	/**
@@ -441,7 +442,7 @@ export const Composer = memo(function Composer({
 		draft.change(composed(text, next, mentions, picks.items));
 	});
 
-	const attachments = useComposerAttachments(actions.attach, capabilities, note);
+	const attachments = useComposerAttachments(actions.attach, capabilities, note, agent);
 	const filled =
 		text.trim() !== '' ||
 		attachments.items.length > 0 ||
@@ -551,7 +552,7 @@ export const Composer = memo(function Composer({
 				clearDraft === undefined ? screenWay(showScreen) : clearWay(clearDraft, message.mode);
 			if (onward === null && typeInPlace !== undefined) {
 				onward = {
-					label: intl.formatMessage(messages.typeDirectly, { agent: agentName(intl, source) }),
+					label: intl.formatMessage(messages.typeDirectly, { agent }),
 					run: typeInPlace,
 				};
 			}
@@ -752,7 +753,7 @@ export const Composer = memo(function Composer({
 	const stopRequest = useStopRequest(actions.stop, host.now, (result) => {
 		if (result.kind === 'done') setStoppedQueue('confirmed');
 		else {
-			const said = failure(intl, intl.formatMessage(messages.stopFailed), result.reason);
+			const said = failure(intl, intl.formatMessage(messages.stopFailed, { agent }), result.reason);
 			note(said, 'error', screenWay(result.showScreen), result.cause ?? null);
 		}
 	});
@@ -931,7 +932,7 @@ export const Composer = memo(function Composer({
 			let said = intl.formatMessage(messages.controlFailed, { value });
 			let reason: string | null;
 			if (result.kind === 'not-offered') {
-				reason = intl.formatMessage(messages.modeNotOffered, { agent: agentName(intl, source) });
+				reason = intl.formatMessage(messages.modeNotOffered, { agent });
 			} else {
 				reason = result.reason;
 			}
@@ -1083,7 +1084,6 @@ export const Composer = memo(function Composer({
 		[appendToDraft, focus, noteFailure, requestStop, sendOtherWay],
 	);
 
-	const agent = agentName(intl, source);
 	let reason: string | null = null;
 	// Where the Agent takes the message only where the person types to it directly, the way there.
 	let typeDirectly = false;
@@ -1092,9 +1092,9 @@ export const Composer = memo(function Composer({
 	// What stands in the way that the reason says, which a note that says the same leaves to it.
 	let says: ComposerNoteCause | null = null;
 	if (ended) {
-		reason = intl.formatMessage(messages.disabledEnded);
+		reason = intl.formatMessage(messages.disabledEnded, { agent });
 		says = 'agent-gone';
-	} else if (disconnected) reason = intl.formatMessage(messages.disabledDisconnected);
+	} else if (disconnected) reason = intl.formatMessage(messages.disabledDisconnected, { agent });
 	else if (actions.send === undefined && subagent) {
 		reason = intl.formatMessage(messages.disabledSubagent);
 	} else if (actions.send === undefined) reason = intl.formatMessage(messages.disabledReplay);
@@ -1161,6 +1161,7 @@ export const Composer = memo(function Composer({
 					/>
 				)}
 				<ComposerNotes
+					agent={agent}
 					clock={host.clock}
 					notes={shownNotes}
 					openList={
@@ -1314,6 +1315,7 @@ export const Composer = memo(function Composer({
 				</div>
 				{usageOpen && usage !== null ? (
 					<UsageDetails
+						agent={agent}
 						canCompact={canCompact}
 						id={usageId}
 						now={host.now}

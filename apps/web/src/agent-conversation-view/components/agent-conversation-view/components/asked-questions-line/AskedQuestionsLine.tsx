@@ -3,6 +3,7 @@ import { ProductIcon } from '@orchbee/ui/components';
 import type { ReactNode } from 'react';
 
 import { withoutDirectionControls, type AskedRow } from '../../../../../agent-conversation-policy';
+import { useAgentName } from '../../hooks/useAgentName';
 import { firstMarkdownLine } from '../../utils/conversation-format';
 import styles from './AskedQuestionsLine.module.css';
 
@@ -18,11 +19,14 @@ const messages = agentConversationRequestsMessages;
  */
 export function AskedQuestionsLine({ row }: AskedQuestionsLineProps): ReactNode {
 	const intl = useOrchbeeIntl();
+	const agent = useAgentName();
 	return (
 		<div className={styles['root']}>
 			<div className={styles['line']}>
 				<ProductIcon name='question' size='menu-leading' />
-				<span className={styles['title']}>{intl.formatMessage(messages.askedTitle)}</span>
+				<span className={styles['title']}>
+					{intl.formatMessage(messages.askedTitle, { agent })}
+				</span>
 			</div>
 			<ul className={styles['questions']}>
 				{row.asked.questions.map((question) => (

@@ -20,7 +20,7 @@ export const agentConversationRequestsMessages = defineMessages({
 	),
 	announceAsked: message(
 		'agentConversationRequests.dock.announceAsked',
-		'Announced to a screen reader when the Agent asks a question without waiting; {title} is the question.',
+		"Announced to a screen reader when the Agent asks a question without waiting; {title} is the question; agent is the Agent's name.",
 	),
 	answerPlaceholder: message(
 		'agentConversationRequests.question.answerPlaceholder',
@@ -40,7 +40,7 @@ export const agentConversationRequestsMessages = defineMessages({
 	),
 	askedTitle: message(
 		'agentConversationRequests.asked.title',
-		'Title of questions the Agent asked in the conversation without stopping to wait for the answer.',
+		"Title of questions the Agent asked in the conversation without stopping to wait for the answer; agent is the Agent's name.",
 	),
 	asyncLine: message(
 		'agentConversationRequests.async.line',
@@ -56,11 +56,11 @@ export const agentConversationRequestsMessages = defineMessages({
 	),
 	countdown: message(
 		'agentConversationRequests.question.countdown',
-		'Under a question the Agent decides by itself after a while; {time} is how long is left.',
+		"Under a question the Agent decides by itself after a while; {time} is how long is left; agent is the Agent's name.",
 	),
 	danger: message(
 		'agentConversationRequests.option.danger',
-		'Under an option the Agent itself marks as dangerous.',
+		"Under an option the Agent itself marks as dangerous; agent is the Agent's name.",
 	),
 	dismissAsked: message(
 		'agentConversationRequests.question.dismissAsked',
@@ -104,7 +104,7 @@ export const agentConversationRequestsMessages = defineMessages({
 	),
 	notePlaceholder: message(
 		'agentConversationRequests.question.notePlaceholder',
-		'Placeholder of the box for a note that goes with the answer.',
+		"Placeholder of the box for a note that goes with the answer; agent is the Agent's name.",
 	),
 	optionAllowAlways: message(
 		'agentConversationRequests.option.allowAlways',
@@ -160,7 +160,7 @@ export const agentConversationRequestsMessages = defineMessages({
 	),
 	outcomeTimedOut: message(
 		'agentConversationRequests.outcome.timedOut',
-		'After a record of questions: the Agent decided by itself when its time ran out.',
+		"After a record of questions: the Agent decided by itself when its time ran out; agent is the Agent's name.",
 	),
 	outcomeUnanswered: message(
 		'agentConversationRequests.outcome.unanswered',
@@ -228,7 +228,7 @@ export const agentConversationRequestsMessages = defineMessages({
 	),
 	planReady: message(
 		'agentConversationRequests.plan.ready',
-		'Title of the request to review a plan the Agent wrote.',
+		"Title of the request to review a plan the Agent wrote; agent is the Agent's name.",
 	),
 	planRejected: message(
 		'agentConversationRequests.planCard.rejected',
@@ -352,7 +352,7 @@ export const agentConversationRequestsMessages = defineMessages({
 	),
 	recordPlanTimedOut: message(
 		'agentConversationRequests.record.planTimedOut',
-		'Record of a plan the Agent decided on by itself when its time ran out.',
+		"Record of a plan the Agent decided on by itself when its time ran out; agent is the Agent's name.",
 	),
 	recordPlanVoid: message(
 		'agentConversationRequests.record.planVoid',
@@ -368,7 +368,7 @@ export const agentConversationRequestsMessages = defineMessages({
 	),
 	recordTimedOut: message(
 		'agentConversationRequests.record.timedOut',
-		'Record of an approval the Agent decided by itself when its time ran out; {subject} says what.',
+		"Record of an approval the Agent decided by itself when its time ran out; {subject} says what; agent is the Agent's name.",
 	),
 	recordVoid: message(
 		'agentConversationRequests.record.void',

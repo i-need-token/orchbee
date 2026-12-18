@@ -181,11 +181,11 @@ export const agentConversationComposerMessages = defineMessages({
 	),
 	attachmentNoFiles: message(
 		'agentConversationComposer.attachment.noFiles',
-		'Why a file the person pasted or dropped was not added: the Agent takes no files.',
+		"Why a file the person pasted or dropped was not added: the Agent takes no files; agent is the Agent's name.",
 	),
 	attachmentNoImages: message(
 		'agentConversationComposer.attachment.noImages',
-		'Why an image the person pasted or dropped was not added: the Agent takes no images.',
+		"Why an image the person pasted or dropped was not added: the Agent takes no images; agent is the Agent's name.",
 	),
 	attachmentReading: message(
 		'agentConversationComposer.attachment.reading',
@@ -193,7 +193,7 @@ export const agentConversationComposerMessages = defineMessages({
 	),
 	attachmentRefused: message(
 		'agentConversationComposer.attachment.refused',
-		'Why a file the person pasted or dropped was not added: the Agent did not take it, without saying why.',
+		"Why a file the person pasted or dropped was not added: the Agent did not take it, without saying why; agent is the Agent's name.",
 	),
 	attachmentRefusedReason: message(
 		'agentConversationComposer.attachment.refusedReason',
@@ -209,7 +209,7 @@ export const agentConversationComposerMessages = defineMessages({
 	),
 	attachmentTooLarge: message(
 		'agentConversationComposer.attachment.tooLarge',
-		'Why a file the person pasted or dropped was not added: it is larger than the Agent takes.',
+		"Why a file the person pasted or dropped was not added: it is larger than the Agent takes; agent is the Agent's name.",
 	),
 	attachmentWaiting: message(
 		'agentConversationComposer.attachment.waiting',
@@ -373,7 +373,7 @@ export const agentConversationComposerMessages = defineMessages({
 	),
 	contextNearlyFull: message(
 		'agentConversationComposer.usage.nearlyFull',
-		'In the usage details once the context is 90% full.',
+		"In the usage details once the context is 90% full; agent is the Agent's name.",
 	),
 	controlAgentDefaultModeName: message(
 		'agentConversationComposer.control.agentDefaultModeName',
@@ -453,11 +453,11 @@ export const agentConversationComposerMessages = defineMessages({
 	),
 	disabledDisconnected: message(
 		'agentConversationComposer.disabled.disconnected',
-		'Why nothing can be sent: Orchbee lost its connection to the Agent.',
+		"Why nothing can be sent: Orchbee lost its connection to the Agent; agent is the Agent's name.",
 	),
 	disabledEnded: message(
 		'agentConversationComposer.disabled.ended',
-		"Why nothing can be sent: the Agent's program has exited.",
+		"Why nothing can be sent: the Agent's program has exited; agent is the Agent's name.",
 	),
 	disabledReplay: message(
 		'agentConversationComposer.disabled.replay',
@@ -743,7 +743,7 @@ export const agentConversationComposerMessages = defineMessages({
 	),
 	refusedAgentGone: message(
 		'agentConversationComposer.refused.agentGone',
-		"Why Orchbee did not do what the person asked of the Agent: the Agent's program exited.",
+		"Why Orchbee did not do what the person asked of the Agent: the Agent's program exited; agent is the Agent's name.",
 	),
 	refusedBusy: message(
 		'agentConversationComposer.refused.busy',
@@ -751,19 +751,19 @@ export const agentConversationComposerMessages = defineMessages({
 	),
 	refusedDraftNamed: message(
 		'agentConversationComposer.refused.draftNamed',
-		"Why Orchbee did not send the message: the Agent's own input box holds this unsent text, which Orchbee never types over; draft is its first line, cut short.",
+		"Why Orchbee did not send the message: the Agent's own input box holds this unsent text, which Orchbee never types over; draft is its first line, cut short; agent is the Agent's name.",
 	),
 	refusedDraftPresent: message(
 		'agentConversationComposer.refused.draftPresent',
-		"Why Orchbee did not do what the person asked of the Agent: the Agent's own input box holds unsent text, which Orchbee never types over.",
+		"Why Orchbee did not do what the person asked of the Agent: the Agent's own input box holds unsent text, which Orchbee never types over; agent is the Agent's name.",
 	),
 	refusedNoEffect: message(
 		'agentConversationComposer.refused.noEffect',
-		'Why Orchbee did not finish what the person asked of the Agent: what it did showed no effect.',
+		"Why Orchbee did not finish what the person asked of the Agent: what it did showed no effect; agent is the Agent's name.",
 	),
 	refusedNotDelivered: message(
 		'agentConversationComposer.refused.notDelivered',
-		'Why Orchbee did not do what the person asked of the Agent: the request did not reach the Agent.',
+		"Why Orchbee did not do what the person asked of the Agent: the request did not reach the Agent; agent is the Agent's name.",
 	),
 	refusedPageOpen: message(
 		'agentConversationComposer.refused.pageOpen',
@@ -771,11 +771,11 @@ export const agentConversationComposerMessages = defineMessages({
 	),
 	refusedPersonTyped: message(
 		'agentConversationComposer.refused.personTyped',
-		'Why Orchbee did not finish what the person asked of the Agent: other typing reached the Agent meanwhile.',
+		"Why Orchbee did not finish what the person asked of the Agent: other typing reached the Agent meanwhile; agent is the Agent's name.",
 	),
 	refusedStateChanged: message(
 		'agentConversationComposer.refused.stateChanged',
-		'Why Orchbee did not do what the person asked of the Agent: the Agent no longer showed what the person decided on.',
+		"Why Orchbee did not do what the person asked of the Agent: the Agent no longer showed what the person decided on; agent is the Agent's name.",
 	),
 	refusedStopQueued: message(
 		'agentConversationComposer.refused.stopQueued',
@@ -783,7 +783,7 @@ export const agentConversationComposerMessages = defineMessages({
 	),
 	refusedTerminalChanged: message(
 		'agentConversationComposer.refused.terminalChanged',
-		'Why Orchbee did not do what the person asked of the Agent: the Panel now holds another Agent, or none.',
+		"Why Orchbee did not do what the person asked of the Agent: the Panel now holds another Agent, or none; agent is the Agent's name.",
 	),
 	refusedTooLong: message(
 		'agentConversationComposer.refused.tooLong',
@@ -791,19 +791,19 @@ export const agentConversationComposerMessages = defineMessages({
 	),
 	refusedTurnRunning: message(
 		'agentConversationComposer.refused.turnRunning',
-		'Why Orchbee did not do what the person asked of the Agent: the Agent, or a subagent it started, is still working.',
+		"Why Orchbee did not do what the person asked of the Agent: the Agent, or a subagent it started, is still working; agent is the Agent's name.",
 	),
 	refusedUnknownScreen: message(
 		'agentConversationComposer.refused.unknownScreen',
-		'Why Orchbee did not do what the person asked of the Agent: it cannot read what the Agent shows, which then shows in the conversation as the Agent draws it.',
+		"Why Orchbee did not do what the person asked of the Agent: it cannot read what the Agent shows, which then shows in the conversation as the Agent draws it; agent is the Agent's name.",
 	),
 	refusedUnreachable: message(
 		'agentConversationComposer.refused.unreachable',
-		'Why Orchbee did not do what the person asked of the Agent: the request did not reach the Session.',
+		"Why Orchbee did not do what the person asked of the Agent: the request did not reach the Session; agent is the Agent's name.",
 	),
 	refusedUnsendable: message(
 		'agentConversationComposer.refused.unsendable',
-		'Why a message was not sent: it holds control characters the Agent does not take.',
+		"Why a message was not sent: it holds control characters the Agent does not take; agent is the Agent's name.",
 	),
 	refusedUnsupported: message(
 		'agentConversationComposer.refused.unsupported',
@@ -848,11 +848,11 @@ export const agentConversationComposerMessages = defineMessages({
 	stop: message('agentConversationComposer.stop', "Button that stops the Agent's turn."),
 	stopFailed: message(
 		'agentConversationComposer.stop.failed',
-		'Shown when the Agent said it could not stop.',
+		"Shown when the Agent said it could not stop; agent is the Agent's name.",
 	),
 	stopNoResponse: message(
 		'agentConversationComposer.stop.noResponse',
-		'Shown when the Agent did not confirm stopping within 10 seconds of the person pressing Stop.',
+		"Shown when the Agent did not confirm stopping within 10 seconds of the person pressing Stop; agent is the Agent's name.",
 	),
 	stoppedQueue: message(
 		'agentConversationComposer.stop.queueKept',

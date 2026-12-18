@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 
 import { CONVERSATION_LIMITS, type DividerRow } from '../../../../../agent-conversation-policy';
 import { useConversationView } from '../../contexts/conversation-view-context';
+import { agentName } from '../../utils/agentName';
 import { settingChangesLabel } from '../../utils/control-names';
 import { FoldedMarkdown } from '../folded-markdown/FoldedMarkdown';
 import styles from './DividerLine.module.css';
@@ -71,7 +72,9 @@ export function DividerLine({ row }: DividerLineProps): ReactNode {
 					type='button'
 					onClick={() => toggle(row, !row.open)}
 				>
-					{intl.formatMessage(agentConversationMessages.compaction)}
+					{intl.formatMessage(agentConversationMessages.compaction, {
+						agent: agentName(intl, source),
+					})}
 					<ProductIcon name={row.open ? 'chevron-down' : 'chevron-right'} size='disclosure' />
 				</button>
 			);

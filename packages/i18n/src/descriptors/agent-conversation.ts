@@ -101,7 +101,7 @@ export const agentConversationMessages = defineMessages({
 	),
 	compaction: message(
 		'agentConversation.divider.compaction',
-		'Line across the conversation where the Agent compacted it; opens the summary.',
+		"Line across the conversation where the Agent compacted it; opens the summary; agent is the Agent's name.",
 	),
 	copied: message(
 		'agentConversation.details.copied',
@@ -133,7 +133,7 @@ export const agentConversationMessages = defineMessages({
 	),
 	detailsExitNote: message(
 		'agentConversation.details.exitNote',
-		"Under a command's output: its exit code, which is not 0, and what the Agent said of it, as that a search found nothing.",
+		"Under a command's output: its exit code, which is not 0, and what the Agent said of it, as that a search found nothing; agent is the Agent's name.",
 	),
 	detailsFailure: message(
 		'agentConversation.details.failure',
@@ -165,7 +165,7 @@ export const agentConversationMessages = defineMessages({
 	),
 	detailsOutputCut: message(
 		'agentConversation.details.outputCut',
-		"Under a command's output that the Agent kept only part of.",
+		"Under a command's output that the Agent kept only part of; agent is the Agent's name.",
 	),
 	detailsOutputFile: message(
 		'agentConversation.details.outputFile',
@@ -235,7 +235,7 @@ export const agentConversationMessages = defineMessages({
 	),
 	errorOwnWords: message(
 		'agentConversation.error.ownWords',
-		'Button on an error card that shows what the Agent itself said of the error.',
+		"Button on an error card that shows what the Agent itself said of the error; agent is the Agent's name.",
 	),
 	errorRefused: message(
 		'agentConversation.error.refused',
@@ -403,7 +403,7 @@ export const agentConversationMessages = defineMessages({
 	),
 	noticeRestarted: message(
 		'agentConversation.notice.restarted',
-		'Line: the Agent started again, which ended every subagent and task it had running in the background.',
+		"Line: the Agent started again, which ended every subagent and task it had running in the background; agent is the Agent's name.",
 	),
 	noticeSubagentsStopped: message(
 		'agentConversation.notice.subagentsStopped',

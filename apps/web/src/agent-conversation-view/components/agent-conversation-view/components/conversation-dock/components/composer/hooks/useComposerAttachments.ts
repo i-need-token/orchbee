@@ -116,23 +116,28 @@ function formatSize(intl: IntlShape, bytes: number): string {
 	return intl.formatNumber(bytes, { style: 'unit', unit: 'byte', unitDisplay: 'short' });
 }
 
-/** Why the Agent cannot take `file`, as the note above the box says; null where it may. */
+/**
+ * Why the Agent, named `agent`, cannot take `file`, as the note above the box says; null where it
+ * may.
+ */
 function refusal(
 	intl: IntlShape,
 	file: File,
 	capabilities: ConversationCapabilities,
 	canAttach: boolean,
+	agent: string,
 ): string | null {
 	const image = file.type.startsWith('image/');
 	if (image && (!canAttach || !capabilities.attachesImages)) {
-		return intl.formatMessage(messages.attachmentNoImages, { name: file.name });
+		return intl.formatMessage(messages.attachmentNoImages, { agent, name: file.name });
 	}
 	if (!image && (!canAttach || !capabilities.attachesFiles)) {
-		return intl.formatMessage(messages.attachmentNoFiles, { name: file.name });
+		return intl.formatMessage(messages.attachmentNoFiles, { agent, name: file.name });
 	}
 	const limit = capabilities.attachmentBytes;
 	if (limit !== null && file.size > limit) {
 		return intl.formatMessage(messages.attachmentTooLarge, {
+			agent,
 			limit: formatSize(intl, limit),
 			name: file.name,
 			size: formatSize(intl, file.size),
@@ -161,12 +166,14 @@ function afterRead(
 /**
  * The files the person pasted or dropped for their next message. Each is read through the Agent's
  * source, which tells how far it got; one the Agent does not take, or that is too large for it, does
- * not join, and the note above the box says why. A message sent while a file is read waits for it.
+ * not join, and the note above the box says why, naming the Agent `agent`. A message sent while a
+ * file is read waits for it.
  */
 export function useComposerAttachments(
 	attach: ConversationActions['attach'] | undefined,
 	capabilities: ConversationCapabilities,
 	note: (text: string) => void,
+	agent: string,
 ): ComposerAttachments {
 	const intl = useOrchbeeIntl();
 	const [tray] = useState(() => new AttachmentTray());
@@ -181,7 +188,7 @@ export function useComposerAttachments(
 			if (result.kind !== 'refused') return;
 			note(
 				result.reason === null
-					? intl.formatMessage(messages.attachmentRefused, { name: file.name })
+					? intl.formatMessage(messages.attachmentRefused, { agent, name: file.name })
 					: intl.formatMessage(messages.attachmentRefusedReason, {
 							name: file.name,
 							reason: result.reason,
@@ -197,7 +204,7 @@ export function useComposerAttachments(
 	const add = useMemoizedFn((files: readonly File[]) => {
 		const added: { readonly key: string; readonly file: File }[] = [];
 		for (const file of files) {
-			const reason = refusal(intl, file, capabilities, attach !== undefined);
+			const reason = refusal(intl, file, capabilities, attach !== undefined, agent);
 			if (reason === null) added.push({ file, key: tray.key() });
 			else note(reason);
 		}

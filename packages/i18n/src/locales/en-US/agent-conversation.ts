@@ -26,7 +26,7 @@ export const enUSAgentConversationMessages = {
 	'agentConversation.details.copyOutput': 'Copy output',
 	'agentConversation.details.copyRaw': 'Copy raw data',
 	'agentConversation.details.encrypted': 'Codex encrypts this, so it can’t be shown here',
-	'agentConversation.details.exitNote': 'Exit code {code} · the agent’s note: {note}',
+	'agentConversation.details.exitNote': 'Exit code {code} · {agent}’s note: {note}',
 	'agentConversation.details.failure': 'What the agent said',
 	'agentConversation.details.fetched': 'Show the fetched content',
 	'agentConversation.details.hideFetched': 'Hide the fetched content',
@@ -40,7 +40,7 @@ export const enUSAgentConversationMessages = {
 		'{count, plural, one {# more match} other {# more matches}}',
 	'agentConversation.details.noOutput': 'No output',
 	'agentConversation.details.output': 'Result',
-	'agentConversation.details.outputCut': 'The agent kept only this part of the output',
+	'agentConversation.details.outputCut': '{agent} kept only this part of the output',
 	'agentConversation.details.outputEarlier':
 		'Show {count, plural, one {# earlier line} other {# earlier lines}}',
 	'agentConversation.details.outputFile': 'The full output is in {path}',
@@ -62,7 +62,7 @@ export const enUSAgentConversationMessages = {
 	'agentConversation.diff.noContent': 'This change’s content wasn’t saved',
 	'agentConversation.diff.renamedTo': 'Renamed to {name}',
 	'agentConversation.divider.compaction':
-		'Earlier messages were compacted; the agent now remembers only a summary',
+		'Earlier messages were compacted; {agent} now remembers only a summary',
 	'agentConversation.divider.handoff': 'Everything below was sent back to the main agent',
 	'agentConversation.divider.noSummary': 'The summary wasn’t saved',
 	'agentConversation.divider.rewind':
@@ -74,7 +74,7 @@ export const enUSAgentConversationMessages = {
 	'agentConversation.error.account': 'This account can’t be used right now',
 	'agentConversation.error.continue': 'You can ask it to continue',
 	'agentConversation.error.cutOff': 'The answer was cut off',
-	'agentConversation.error.ownWords': 'The agent’s words',
+	'agentConversation.error.ownWords': '{agent}’s words',
 	'agentConversation.error.refused': 'The model declined this request',
 	'agentConversation.error.resetsAt': 'Resets {time}',
 	'agentConversation.error.sendAgain': 'You can send it again',
@@ -119,7 +119,7 @@ export const enUSAgentConversationMessages = {
 	'agentConversation.notice.hook': 'Hook message',
 	'agentConversation.notice.recap': 'While you were away',
 	'agentConversation.notice.restarted':
-		'The agent restarted, so its subagents and background tasks stopped',
+		'{agent} restarted, so its subagents and background tasks stopped',
 	'agentConversation.notice.subagentsStopped': 'All subagents were stopped',
 	'agentConversation.placeholder.reading': 'Reading earlier messages…',
 	'agentConversation.reason.changedSinceRead': 'the file changed since it was read',

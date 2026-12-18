@@ -47,13 +47,16 @@ export function approvalTitle(intl: IntlShape, subject: ConversationApprovalSubj
 	}
 }
 
-/** A request's title in one line, as a screen reader announces its arrival. */
-export function requestTitle(intl: IntlShape, request: PendingRequest): string {
+/**
+ * A request's title in one line, as a screen reader announces its arrival, naming the Agent
+ * `agent` where the title names it.
+ */
+export function requestTitle(intl: IntlShape, request: PendingRequest, agent: string): string {
 	switch (request.kind) {
 		case 'approval':
 			return firstLine(approvalTitle(intl, request.approval.subject));
 		case 'plan-review':
-			return intl.formatMessage(messages.planReady);
+			return intl.formatMessage(messages.planReady, { agent });
 		case 'question':
 			return withoutDirectionControls(
 				firstMarkdownLine(request.questions.questions[0]?.title ?? ''),

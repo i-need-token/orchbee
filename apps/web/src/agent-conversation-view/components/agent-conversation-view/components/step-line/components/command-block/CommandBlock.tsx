@@ -7,6 +7,7 @@ import {
 	withoutDirectionControls,
 } from '../../../../../../../agent-conversation-policy';
 import { useConversationView } from '../../../../contexts/conversation-view-context';
+import { useAgentName } from '../../../../hooks/useAgentName';
 import { formatDuration, sameFolder } from '../../../../utils/conversation-format';
 import { CopyButton } from '../../../copy-button/CopyButton';
 import { OutputCutNote } from '../../../output-cut-note/OutputCutNote';
@@ -40,6 +41,7 @@ function typedText(text: string): string {
 export function CommandBlock({ row }: CommandBlockProps): ReactNode {
 	const intl = useOrchbeeIntl();
 	const { workspace } = useConversationView();
+	const agent = useAgentName();
 	const { step } = row;
 	const command = step.command?.commandLine ?? step.subject ?? '';
 	const directory = step.command?.workingDirectory ?? null;
@@ -53,6 +55,7 @@ export function CommandBlock({ row }: CommandBlockProps): ReactNode {
 				{exitNote === null
 					? intl.formatMessage(agentConversationMessages.statusExitCode, { code: exitCode })
 					: intl.formatMessage(agentConversationMessages.detailsExitNote, {
+							agent,
 							code: exitCode,
 							note: withoutDirectionControls(exitNote),
 						})}
