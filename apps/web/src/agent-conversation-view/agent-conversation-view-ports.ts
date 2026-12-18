@@ -2,6 +2,7 @@ import type { KeyboardShortcutPlatform } from '@orchbee/keyboard-shortcuts';
 
 import type {
 	AgentConversation,
+	AgentConversationSource,
 	BackgroundTask,
 	ConversationActivity,
 	ConversationAttachment,
@@ -64,7 +65,38 @@ export interface ConversationSnapshot {
 	readonly capabilities: ConversationCapabilities;
 	/** Whether Orchbee answers the Agent's routine confirmations; null where it cannot for this Agent. */
 	readonly autoAllow: ConversationAutoAllow | null;
+	/** What the Agent starts with, for a conversation whose Agent has not started; absent for any other. */
+	readonly start?: ConversationStart | null | undefined;
 }
+
+/** Where a conversation's Agent starts: in the workspace's folder, or in a new worktree of it. */
+export type ConversationStartFolder = 'new-worktree' | 'workspace';
+
+/**
+ * A conversation whose Agent has not started: what it starts with, which the person can change until
+ * the first message goes, and where that message stands once it went. The model and mode it starts
+ * with are the conversation's controls.
+ */
+export interface ConversationStart {
+	readonly folder: ConversationStartFolder;
+	/** The workspace's folder, whole. */
+	readonly workspaceFolder: string;
+	/** Whether a new worktree can be chosen, as where the workspace's folder is in a Git repository. */
+	readonly worktrees: boolean;
+	readonly agent: AgentConversationSource;
+	/** The Agents installed on the machine, the one it starts among them. */
+	readonly agents: readonly AgentConversationSource[];
+	/**
+	 * Where the first message stands once it went: the Agent starting, asking the person something
+	 * before it takes a message, or taking it; null before it went.
+	 */
+	readonly progress: 'asking' | 'starting' | 'taking' | null;
+}
+
+/** A change to what the Agent starts with. */
+export type ConversationStartChoice =
+	| { readonly kind: 'agent'; readonly agent: AgentConversationSource }
+	| { readonly kind: 'folder'; readonly folder: ConversationStartFolder };
 
 /**
  * Where a view takes the conversation it shows from: what it holds now, word each time that changes,
@@ -146,6 +178,8 @@ export interface ConversationActions {
 	readonly newConversation: () => Promise<ConversationActionResult>;
 	/** Opens an idle Agent's own list of its earlier conversations, where the person picks the one to show. */
 	readonly openConversations: () => Promise<ConversationActionResult>;
+	/** Changes what an Agent that has not started starts with; done once it starts with that. */
+	readonly chooseStart: (choice: ConversationStartChoice) => Promise<ConversationActionResult>;
 	/**
 	 * Lists the Agent's earlier conversations in its folder, the newest first, for the view's own list
 	 * to pick one from; null where they could not be listed now. Where it is present, the view's list

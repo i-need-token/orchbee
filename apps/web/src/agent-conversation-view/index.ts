@@ -12,6 +12,7 @@ export type {
 	ConversationRevealRequest,
 	ConversationRevealTarget,
 	ConversationSnapshot,
+	ConversationStart,
 	ConversationTrail,
 	PendingAnswer,
 } from './agent-conversation-view-ports';
@@ -19,3 +20,4 @@ export { AgentConversationView } from './components/agent-conversation-view/Agen
 export { recordedSnapshot } from './recordedSnapshot';
 export { useCopyFeedback } from './components/agent-conversation-view/hooks/useCopyFeedback';
 export { agentName } from './components/agent-conversation-view/utils/agentName';
+export { AGENT_OWN_SETTING } from './components/agent-conversation-view/utils/control-names';

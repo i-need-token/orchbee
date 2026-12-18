@@ -25,6 +25,7 @@ import type {
 	DockShortcutAction,
 	PendingDockHandle,
 } from './types/dock-parts';
+import { startingState } from '../../utils/starting-activity';
 import styles from './ConversationDock.module.css';
 
 /** What the Agent waits on that the person deals with before a message can go; null for nothing. */
@@ -113,9 +114,26 @@ export const ConversationDock = memo(function ConversationDock({
 		noteFailure,
 		run,
 	]);
-	const { activity, unshownCommand } = snapshot;
+	const { activity, start, unshownCommand } = snapshot;
+	// While the Agent starts with the first message it is busy as in a turn, and a next message waits
+	// for the end of the first turn: it has no turn to take a message into or to stop yet.
+	const starting = startingState(start);
+	const capabilities = useMemo(
+		() =>
+			starting === null
+				? snapshot.capabilities
+				: {
+						...snapshot.capabilities,
+						busySendModes: snapshot.capabilities.busySendModes.filter(
+							(mode) => mode === 'after-turn',
+						),
+					},
+		[snapshot.capabilities, starting],
+	);
+	// A conversation whose Agent has not started has its input box in the middle of the view.
+	const draft = start?.progress === null && snapshot.conversation.entries.length === 0;
 	return (
-		<div className={styles['root']}>
+		<div className={styles['root']} data-draft={draft ? '' : undefined}>
 			{island === null ? null : (
 				<IslandCard ref={islandCard} island={island}>
 					{unshownCommand === null || island.kind === 'picking' ? null : (
@@ -146,15 +164,16 @@ export const ConversationDock = memo(function ConversationDock({
 				<Composer
 					ref={composer}
 					actions={actions}
-					agentState={activity?.state ?? null}
+					agentState={starting ?? activity?.state ?? null}
 					autoAllow={snapshot.autoAllow}
 					background={snapshot.background}
-					capabilities={snapshot.capabilities}
+					capabilities={capabilities}
 					controls={snapshot.controls}
 					host={host}
 					queue={snapshot.queue}
 					revealItem={revealItem}
 					source={snapshot.conversation.source}
+					start={snapshot.start ?? null}
 					stopping={activity?.stopping ?? false}
 					subagent={snapshot.conversation.parent !== null}
 					switches={switches}

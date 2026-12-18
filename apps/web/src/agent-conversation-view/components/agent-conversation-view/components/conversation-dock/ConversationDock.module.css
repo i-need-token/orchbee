@@ -5,6 +5,12 @@
 	flex-direction: column;
 }
 
+/* Before its Agent starts, the input box stands in the middle of the view: the dock takes as much of
+   the height as the conversation above it, from its top. */
+.root[data-draft] {
+	flex: 1 1 0;
+}
+
 /* The background tasks above what takes the input box's place, in the column the box would use. */
 .background {
 	box-sizing: border-box;

@@ -708,6 +708,7 @@ export const zhCNWorkbenchMessages = {
 	'workbench.panels.conversation.notSendable': '这里还不能给 {agent} 发消息',
 	'workbench.panels.conversation.typeDirectly': '直接输入给 {agent}',
 	'workbench.panels.conversation.waitingUnshown': '{agent} 在等你处理一件这里还显示不了的事',
+	'workbench.panels.conversation.area.exited': '{agent} 停下前显示的内容',
 	'workbench.panels.conversation.area.input': '{agent} 的输入框',
 	'workbench.panels.conversation.area.keys': '点一下就能在这里用键盘',
 	'workbench.panels.conversation.area.models': '{agent} 的模型列表',

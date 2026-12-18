@@ -950,6 +950,22 @@ export const agentConversationPreviewMessages = defineMessages({
 		'agentConversationPreview.scenario.composer.modelListElsewhere',
 		"Scenario: the Agent's own list of models is open though this conversation did not open it, and it shows only some of them.",
 	),
+	scenarioStartDraft: message(
+		'agentConversationPreview.scenario.start.draft',
+		'Scenario: a new conversation before its Agent starts, with the folder, the Agent, the model and the mode to choose, then the first message as the Agent starts and takes it.',
+	),
+	scenarioStartExited: message(
+		'agentConversationPreview.scenario.start.exited',
+		'Scenario: the Agent of a new conversation stopped before it took the first message, which is back in the input box, with what it showed last.',
+	),
+	scenarioStartNotFound: message(
+		'agentConversationPreview.scenario.start.notFound',
+		'Scenario: the Agent of a new conversation is not installed, so the first message comes back to the input box with the reason.',
+	),
+	scenarioStartTrust: message(
+		'agentConversationPreview.scenario.start.trust',
+		'Scenario: the Agent of a new conversation asks whether to trust the folder before it takes the first message.',
+	),
 	scenarioComposerEarlierList: message(
 		'agentConversationPreview.scenario.composer.earlierList',
 		"Scenario: the person opens the list of the Agent's earlier conversations in this folder, searches it by title, and goes to one.",

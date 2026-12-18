@@ -762,6 +762,7 @@ export const enUSWorkbenchMessages = {
 	'workbench.panels.conversation.typeDirectly': 'Type to {agent} directly',
 	'workbench.panels.conversation.waitingUnshown':
 		'{agent} is waiting on something this view can’t show yet',
+	'workbench.panels.conversation.area.exited': 'What {agent} showed before it stopped',
 	'workbench.panels.conversation.area.input': '{agent}’s input box',
 	'workbench.panels.conversation.area.keys': 'Click to use the keyboard here',
 	'workbench.panels.conversation.area.models': '{agent}’s model list',

@@ -1,0 +1,59 @@
+/* Menu buttons like the model's and the mode's in the input box's row of controls: an icon, the value
+   in secondary text, which gives way with an ellipsis where the row is narrow, and a chevron. In the
+   menus, the workspace's folder has its path under its name in muted small text. */
+.trigger {
+	display: inline-flex;
+	flex: 0 1 auto;
+	align-items: center;
+	gap: var(--ob-ref-space-1);
+	box-sizing: border-box;
+	min-inline-size: 0;
+	min-block-size: var(--ob-ref-size-control-xs);
+	padding: 0 var(--ob-ref-space-1-5);
+	border: none;
+	border-radius: var(--ob-ref-radius-ui-sm);
+	background: none;
+	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-label-md);
+	white-space: nowrap;
+}
+
+.trigger:hover,
+.trigger[data-popup-open] {
+	background: var(--ob-sys-color-surface-hovered);
+	color: var(--ob-sys-color-text-primary);
+}
+
+.trigger:focus-visible {
+	outline: var(--ob-sys-focus-ring-width) solid var(--ob-sys-color-border-focus);
+	outline-offset: calc(var(--ob-sys-focus-ring-width) * -1);
+}
+
+.trigger:disabled {
+	color: var(--ob-sys-color-text-disabled);
+}
+
+.value {
+	min-inline-size: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.mark {
+	display: inline-flex;
+	flex: none;
+	inline-size: var(--ob-ref-size-icon-sm);
+	block-size: var(--ob-ref-size-icon-sm);
+}
+
+.option {
+	display: flex;
+	flex-direction: column;
+	min-inline-size: 0;
+}
+
+.description {
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-label-sm);
+	overflow-wrap: anywhere;
+}
