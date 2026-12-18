@@ -830,6 +830,7 @@ fn worktree_entry_current_context_child_uses_existing_primary_presentation_switc
             worker_id: op.plan.discovery.worker.clone(),
         }),
         launch_failure: None,
+        agent_draft: None,
         agent_not_resumed: None,
         agent_start_failure: None,
         launch_program: None,

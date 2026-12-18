@@ -120,6 +120,7 @@ fn exposure_walks_nested_panels_and_checks_primary_and_child_presentations() {
                                 presentation_id: TerminalPresentationId::parse(&identity(103))
                                     .unwrap(),
                                 launch_failure: None,
+                                agent_draft: None,
                                 agent_not_resumed: None,
                                 agent_start_failure: None,
                                 launch_program: None,
@@ -132,6 +133,7 @@ fn exposure_walks_nested_panels_and_checks_primary_and_child_presentations() {
                                 presentation_id: TerminalPresentationId::parse(&identity(104))
                                     .unwrap(),
                                 launch_failure: None,
+                                agent_draft: None,
                                 agent_not_resumed: None,
                                 agent_start_failure: None,
                                 launch_program: None,
@@ -156,6 +158,7 @@ fn exposure_walks_nested_panels_and_checks_primary_and_child_presentations() {
                                             )
                                             .unwrap(),
                                             launch_failure: None,
+                                            agent_draft: None,
                                             agent_not_resumed: None,
                                             agent_start_failure: None,
                                             launch_program: None,
@@ -177,6 +180,7 @@ fn exposure_walks_nested_panels_and_checks_primary_and_child_presentations() {
                                             )
                                             .unwrap(),
                                             launch_failure: None,
+                                            agent_draft: None,
                                             agent_not_resumed: None,
                                             agent_start_failure: None,
                                             launch_program: None,

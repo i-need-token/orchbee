@@ -35,6 +35,10 @@ impl LocalTerminalService {
         capture: LaunchCapture,
     ) -> Result<WorkbenchCommandResult, PostcommitCoordinationError> {
         let capture = self.placed_capture(&command.action, capture);
+        // A draft of an Agent's start reaches no machine until it starts.
+        if super::holds_agent_draft(&command.action) {
+            return self.create_terminal_tab(command, candidate, expiry, capture, None);
+        }
         // A terminal on a machine other than its Workspace's reaches that machine instead.
         let elsewhere = match self.other_machine(&command.action) {
             Ok(elsewhere) => elsewhere,

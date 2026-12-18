@@ -213,6 +213,7 @@ impl WorkbenchAuthority {
             profile_use,
             plugin_use: None,
             created_group: None,
+            draft: None,
             workspace: Some(WorkspaceLaunchPreparation {
                 candidate,
                 ids: WorkspaceLaunchIds {

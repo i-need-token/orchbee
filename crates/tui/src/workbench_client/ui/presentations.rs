@@ -489,9 +489,13 @@ impl<'a> WorkbenchClientView<'a> {
             .is_some_and(|id| self.panel_is_unbound(id))
     }
     /// Why a restore holds the focused member, if one does.
-    pub(crate) fn selected_hold(&self) -> Option<orchbee_workbench_protocol::PresentationHold<'a>> {
+    pub(crate) fn selected_hold(&self) -> Option<super::PanelHold<'a>> {
         let id = self.focus_panel_id()?;
-        self.state.as_ref()?.panel_hold(id)
+        let state = self.state.as_ref()?;
+        state.panel_hold(id).map_or_else(
+            || state.panel_agent_draft(id).map(super::PanelHold::Draft),
+            |hold| Some(super::PanelHold::Restore(hold)),
+        )
     }
     /// The terminal member `panel` shows in this Client; `None` while it shows a file.
     pub(crate) fn selected_presentation(

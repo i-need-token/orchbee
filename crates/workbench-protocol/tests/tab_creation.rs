@@ -43,10 +43,11 @@ fn fresh(tab_id: WorkbenchTabId) -> NewTerminalTab {
         presentation_id: TerminalPresentationId::parse(&format!("{:032x}", 811)).unwrap(),
         label: WorkbenchLabel::parse("New Tab").unwrap(),
         automatic_label: true,
-        binding: PresentationBinding {
+        binding: Some(PresentationBinding {
             worker_id: WorkerId::parse(&format!("{:032x}", 812)).unwrap(),
             terminal_id: TerminalId::parse(&format!("{:032x}", 813)).unwrap(),
-        },
+        }),
+        agent_draft: None,
         launch_program: None,
         tab_machine: None,
         machine: None,

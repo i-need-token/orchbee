@@ -24,9 +24,11 @@ pub(super) enum TerminalPlacement {
 }
 
 /// The terminal a placement adds: its binding, the program it launched, and the machine it runs on
-/// while that differs from its Workspace's.
+/// while that differs from its Workspace's; or, for a new split only, the draft of an Agent's
+/// start it holds in place of a terminal.
 pub(super) struct PlacedTerminal {
-    pub(super) binding: PresentationBinding,
+    pub(super) binding: Option<PresentationBinding>,
+    pub(super) agent_draft: Option<Box<orchbee_workbench_protocol::AgentDraft>>,
     pub(super) launch_program: Option<PresentationLaunchProgram>,
     pub(super) machine: Option<WorkbenchPlacement>,
 }
@@ -65,9 +67,16 @@ impl TerminalPlacement {
     ) -> bool {
         let PlacedTerminal {
             binding,
+            agent_draft,
             launch_program,
             machine,
         } = terminal;
+        // Only a split holds a draft; every other placement binds a terminal.
+        if binding.is_some() == agent_draft.is_some()
+            || (agent_draft.is_some() && !matches!(self, Self::Split { .. }))
+        {
+            return false;
+        }
         match (self, action) {
             (
                 Self::Split {
@@ -95,6 +104,7 @@ impl TerminalPlacement {
                     label: label.as_str(),
                     custom_label: custom_label.as_ref(),
                     binding,
+                    agent_draft,
                     launch_program,
                     machine,
                 },
@@ -122,8 +132,9 @@ impl TerminalPlacement {
                     presentation_id: presentation_id.clone(),
                     label: label.as_str().to_owned(),
                     custom_label: custom_label.clone(),
-                    binding: Some(binding),
+                    binding,
                     launch_failure: None,
+                    agent_draft: None,
                     agent_not_resumed: None,
                     agent_start_failure: None,
                     launch_program,
@@ -149,8 +160,39 @@ impl TerminalPlacement {
                 else {
                     return false;
                 };
-                member.binding = Some(binding);
-                // A restore hold describes only the unbound member; the new binding replaces it.
+                member.binding = binding;
+                // A restore hold describes only the unbound member; the new binding replaces it,
+                // and a shell started in a draft's place ends the draft.
+                member.launch_failure = None;
+                member.launch_program = launch_program;
+                member.agent_not_resumed = None;
+                member.agent_start_failure = None;
+                member.agent_draft = None;
+                true
+            }
+            (
+                Self::Unbound,
+                WorkbenchAction::PanelStartAgentDraft {
+                    presentation_id: requested,
+                    ..
+                },
+            ) if requested == presentation_id => {
+                let Some(member) = root
+                    .panel_mut(panel_id)
+                    .and_then(|panel| panel.sole_terminal_mut())
+                    .map(|terminal| &mut terminal.primary_presentation)
+                    .filter(|p| {
+                        &p.presentation_id == presentation_id
+                            && p.binding.is_none()
+                            && p.agent_draft.is_some()
+                    })
+                else {
+                    return false;
+                };
+                // While its terminal runs, the Presentation holds no draft; the start's own copy
+                // returns it when the start goes back to it.
+                member.binding = binding;
+                member.agent_draft = None;
                 member.launch_failure = None;
                 member.launch_program = launch_program;
                 member.agent_not_resumed = None;
@@ -203,8 +245,12 @@ pub(super) fn prepare(
             target: WorkbenchPanelTerminalTarget::Child { .. },
             ..
         } => {
-            // A child joins the Panel's terminal; a Panel holding a file has none.
-            if panel.sole_terminal().is_none() {
+            // A child joins the Panel's terminal; a Panel holding a file has none, and a draft
+            // has none yet.
+            if panel
+                .sole_terminal()
+                .is_none_or(|terminal| terminal.primary_presentation.agent_draft.is_some())
+            {
                 return Err(PlanFailure::Rejected(
                     WorkbenchRejectionReason::PanelUnavailable,
                 ));
@@ -225,6 +271,26 @@ pub(super) fn prepare(
                 .presentations()
                 .any(|p| &p.presentation_id == presentation_id && p.binding.is_none())
             {
+                return Err(PlanFailure::Rejected(
+                    WorkbenchRejectionReason::PanelUnavailable,
+                ));
+            }
+            Ok(PreparedPlacement {
+                placement: TerminalPlacement::Unbound,
+                presentation_id: presentation_id.clone(),
+                last_identity,
+            })
+        }
+        // Only the Panel's main Presentation holds a draft, and only while it is unbound.
+        WorkbenchAction::PanelStartAgentDraft {
+            presentation_id, ..
+        } => {
+            if !panel.sole_terminal().is_some_and(|terminal| {
+                let primary = &terminal.primary_presentation;
+                &primary.presentation_id == presentation_id
+                    && primary.binding.is_none()
+                    && primary.agent_draft.is_some()
+            }) {
                 return Err(PlanFailure::Rejected(
                     WorkbenchRejectionReason::PanelUnavailable,
                 ));

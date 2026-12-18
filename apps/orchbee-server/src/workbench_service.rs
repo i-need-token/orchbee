@@ -331,7 +331,11 @@ impl WorkbenchService {
             WorkbenchRequest::Command(command)
                 if matches!(
                     &command.action,
-                    WorkbenchAction::TabCreate { .. } | WorkbenchAction::PanelSplit { .. } | WorkbenchAction::PanelCreateTerminal { .. } | WorkbenchAction::PanelRestoreTerminal { .. }
+                    WorkbenchAction::TabCreate { .. }
+                        | WorkbenchAction::PanelSplit { .. }
+                        | WorkbenchAction::PanelCreateTerminal { .. }
+                        | WorkbenchAction::PanelRestoreTerminal { .. }
+                        | WorkbenchAction::PanelStartAgentDraft { .. }
                 ) =>
             {
                 self.policy.manage_navigation && self.policy.create_terminal
@@ -684,6 +688,7 @@ impl WorkbenchService {
                     &command.action,
                     WorkbenchAction::PanelSplit { .. }
                         | WorkbenchAction::PanelCreateTerminal { .. }
+                        | WorkbenchAction::PanelStartAgentDraft { .. }
                 ) =>
             {
                 match self.terminals.execute_terminal_panel_create(command) {
@@ -1509,10 +1514,15 @@ impl WorkbenchClientConnection<'_> {
             outcome: match answer {
                 Ok((binding, interface)) => Outcome::Interface {
                     presentation_id: presentation.clone(),
-                    start: binding
-                        .as_ref()
-                        .filter(|_| self.named.agent_start_message)
-                        .and_then(|binding| self.service.terminals.first_message(binding)),
+                    start: match &binding {
+                        _ if !self.named.agent_start_message => None,
+                        Some(binding) => self.service.terminals.first_message(binding),
+                        // A draft's start that went back to it.
+                        None => self
+                            .service
+                            .terminals
+                            .returned_start(presentation, self.named.agent_drafts),
+                    },
                     binding,
                     interface: Box::new(interface),
                 },
@@ -2114,6 +2124,9 @@ pub(crate) struct Naming {
     pub(crate) agent_start_message: bool,
     /// `agent-command-list`: the `commands` Agent lookup.
     pub(crate) agent_command_list: bool,
+    /// `agent-drafts`: Presentations that hold a draft of an Agent's start, and the last screen of
+    /// a start that went back to its draft after its Agent exited.
+    pub(crate) agent_drafts: bool,
 }
 impl Naming {
     /// How this Client reads the projection.
@@ -2188,7 +2201,9 @@ fn earlier_client_children(context: &mut orchbee_workbench_protocol::TerminalCon
 /// as one whose terminal has not started. One without `agent-provider-doubao` would refuse any
 /// answer that names Doubao CLI, so it reads Doubao CLI as its own release did: an Agent catalog
 /// without its row and Recent entry, a Presentation without an Agent start failure of it, no Agent
-/// and no anchor in an identity, and an explanation of its screen as unavailable.
+/// and no anchor in an identity, and an explanation of its screen as unavailable. One without
+/// `agent-drafts` would refuse a Presentation that holds a draft of an Agent's start, so it reads
+/// that Presentation without it, unbound as one whose terminal has not started.
 fn named_for_client(execution: WorkbenchExecution, named: Naming) -> WorkbenchExecution {
     use WorkbenchCommandUnavailableReason as Reason;
     use orchbee_workbench_protocol::{
@@ -2197,6 +2212,7 @@ fn named_for_client(execution: WorkbenchExecution, named: Naming) -> WorkbenchEx
     let execution = if named.launch_failure_cause
         && named.ended_before_restart
         && named.agent_provider_doubao
+        && named.agent_drafts
     {
         execution
     } else {
@@ -2218,6 +2234,9 @@ fn named_for_client(execution: WorkbenchExecution, named: Naming) -> WorkbenchEx
                 .is_some_and(|failure| !names_provider(named, failure.provider_id.agent().id()))
             {
                 presentation.agent_start_failure = None;
+            }
+            if !named.agent_drafts {
+                presentation.agent_draft = None;
             }
         })
     };

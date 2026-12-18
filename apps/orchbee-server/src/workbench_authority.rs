@@ -879,7 +879,10 @@ impl WorkbenchAuthority {
         if command.session_id != current.session_id {
             return reject(WorkbenchRejectionReason::SessionMismatch);
         }
-        if command.expected_revision != current.revision {
+        // A draft's update is decided against the draft it names, so the last one wins.
+        if command.expected_revision != current.revision
+            && !matches!(action, PureWorkbenchAction::PanelUpdateAgentDraft { .. })
+        {
             return reject(WorkbenchRejectionReason::RevisionMismatch);
         }
         let mut candidate = current.clone();
@@ -1266,6 +1269,40 @@ impl WorkbenchAuthority {
                     let revision = self.next_revision()?;
                     candidate.revision = revision;
                     WorkbenchCommandOutcome::TabsConfigured { revision, group_id }
+                }
+                PureWorkbenchAction::PanelUpdateAgentDraft {
+                    terminal_context_id,
+                    tab_id,
+                    panel_id,
+                    presentation_id,
+                    draft,
+                } => {
+                    let held = candidate
+                        .terminal_contexts
+                        .iter_mut()
+                        .find(|context| context.terminal_context_id == terminal_context_id)
+                        .and_then(|context| {
+                            context.tabs.iter_mut().find(|tab| tab.tab_id == tab_id)
+                        })
+                        .and_then(|tab| tab.root.panel_mut(&panel_id))
+                        .and_then(|panel| panel.sole_terminal_mut())
+                        .map(|terminal| &mut terminal.primary_presentation)
+                        .filter(|primary| {
+                            primary.presentation_id == presentation_id && primary.binding.is_none()
+                        })
+                        .and_then(|primary| primary.agent_draft.as_mut())
+                        .ok_or(PlanFailure::Rejected(
+                            WorkbenchRejectionReason::PanelUnavailable,
+                        ))?;
+                    if **held == *draft {
+                        return Ok(self.settled(WorkbenchCommandOutcome::AgentDraftUpdated {
+                            revision: current.revision,
+                        }));
+                    }
+                    let revision = self.next_revision()?;
+                    *held = draft;
+                    candidate.revision = revision;
+                    WorkbenchCommandOutcome::AgentDraftUpdated { revision }
                 }
                 PureWorkbenchAction::PanelRename {
                     terminal_context_id,
@@ -1832,6 +1869,13 @@ enum PureWorkbenchAction {
         panel_id: orchbee_workbench_protocol::WorkbenchPanelId,
         label: orchbee_workbench_protocol::PanelLabelUpdate,
     },
+    PanelUpdateAgentDraft {
+        terminal_context_id: WorkbenchTerminalContextId,
+        tab_id: WorkbenchTabId,
+        panel_id: orchbee_workbench_protocol::WorkbenchPanelId,
+        presentation_id: orchbee_workbench_protocol::TerminalPresentationId,
+        draft: Box<orchbee_workbench_protocol::AgentDraft>,
+    },
     SplitRatioSet {
         terminal_context_id: WorkbenchTerminalContextId,
         tab_id: WorkbenchTabId,
@@ -1989,6 +2033,19 @@ impl PureWorkbenchAction {
                 panel_id: panel_id.clone(),
                 label: label.clone(),
             },
+            WorkbenchAction::PanelUpdateAgentDraft {
+                terminal_context_id,
+                tab_id,
+                panel_id,
+                presentation_id,
+                draft,
+            } => Self::PanelUpdateAgentDraft {
+                terminal_context_id: terminal_context_id.clone(),
+                tab_id: tab_id.clone(),
+                panel_id: panel_id.clone(),
+                presentation_id: presentation_id.clone(),
+                draft: Box::new(draft.clone()),
+            },
             WorkbenchAction::SplitRatioSet {
                 terminal_context_id,
                 tab_id,
@@ -2144,6 +2201,7 @@ impl PureWorkbenchAction {
             | WorkbenchAction::TabCreate { .. }
             | WorkbenchAction::PanelSplit { .. }
             | WorkbenchAction::PanelCreateTerminal { .. }
+            | WorkbenchAction::PanelStartAgentDraft { .. }
             | WorkbenchAction::PanelRestoreTerminal { .. }
             | WorkbenchAction::WorkspacePrimaryDirectoryAccept { .. }
             | WorkbenchAction::WorkspaceSetMachine { .. }

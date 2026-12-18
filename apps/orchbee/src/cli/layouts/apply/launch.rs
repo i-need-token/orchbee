@@ -97,6 +97,7 @@ pub(super) fn prepare(
                     agent_start: None,
                     agent_choices: None,
                     agent_message: None,
+                    agent_draft: false,
                     close_on_exit: false,
                     cwd,
                     environment: leaf.environment.clone(),

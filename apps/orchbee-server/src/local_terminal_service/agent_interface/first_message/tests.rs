@@ -23,6 +23,9 @@ fn held(now: Instant) -> Held {
         attempts: 0,
         due: now,
         stream: None,
+        draft: None,
+        returned: false,
+        rows: None,
     }
 }
 
@@ -78,4 +81,158 @@ fn an_agent_whose_processes_are_gone_for_the_whole_window_exited() {
         next(&mut held, &NO_AGENT, Some(false), back + PAUSE + GONE),
         Next::End(Reason::Exited)
     ));
+}
+
+/// A screen of `rows`, each a line's text with its prompt class and flags, the cursor on `cursor`.
+fn screen(cursor: u16, rows: &[(&str, u8, u8)]) -> TerminalTextFrame {
+    use orchbee_terminal_protocol::{
+        AttachmentId, HostEpoch, TerminalFrameRoute, TerminalInteraction, TerminalPixelGeometry,
+        TerminalTextCell, TerminalTextCursor, TerminalTextStyle,
+    };
+    let style = TerminalTextStyle {
+        foreground: 0,
+        background: 0,
+        underline_color: 0,
+        flags: 0,
+        underline: 0,
+    };
+    TerminalTextFrame {
+        route: TerminalFrameRoute {
+            attachment_id: AttachmentId::parse(&format!("{:032x}", 1)).unwrap(),
+            host_epoch: HostEpoch::parse(&format!("{:032x}", 2)).unwrap(),
+            sequence: std::num::NonZeroU64::MIN,
+            generation: std::num::NonZeroU64::MIN,
+            revision: 1,
+            base_revision: None,
+        },
+        geometry: TerminalPixelGeometry {
+            cell_pixel_height: 16,
+            cell_pixel_width: 8,
+            columns: 80,
+            rows: 24,
+        },
+        cursor: TerminalTextCursor {
+            column: 0,
+            row: cursor,
+            visible: true,
+        },
+        alternate_screen: false,
+        interaction: TerminalInteraction::default(),
+        foreground: 0,
+        background: 0,
+        theme_revision: 1,
+        scrollback_rows: 0,
+        progress: None,
+        program_status: None,
+        graphics_present: None,
+        graphics: None,
+        command_completion: None,
+        command_observation: None,
+        title: None,
+        current_directory: None,
+        rows: (0u16..)
+            .zip(rows)
+            .map(|(index, (text, prompt_class, flags))| TerminalTextRow {
+                index,
+                flags: *flags,
+                prompt_class: *prompt_class,
+                cells: text
+                    .chars()
+                    .map(|character| TerminalTextCell {
+                        text: character.to_string().into(),
+                        style,
+                        width: 0,
+                    })
+                    .collect(),
+            })
+            .collect(),
+    }
+}
+
+/// What the view shows of an exited start is what the Agent printed: the shell's marked prompts,
+/// the command line wrapped across rows included, stay out, and an unmarked screen gives all of
+/// its non-blank stretch.
+#[test]
+fn exit_rows_are_what_the_agent_printed_between_marked_prompts() {
+    let marked = screen(
+        5,
+        &[
+            ("PS C:\\project> agy --model one", 1, 0),
+            ("  --mode plan", 0, ROW_WRAP_CONTINUATION),
+            ("Error: no such model", 0, 0),
+            ("", 0, 0),
+            ("Resume with -c", 0, 0),
+            ("PS C:\\project> ", 1, 0),
+        ],
+    );
+    assert_eq!(
+        exit_rows(&marked),
+        Some(vec![
+            "Error: no such model".to_owned(),
+            String::new(),
+            "Resume with -c".to_owned(),
+        ])
+    );
+    let unmarked = screen(
+        4,
+        &[
+            ("", 0, 0),
+            ("agy started", 0, 0),
+            ("goodbye", 0, 0),
+            ("$ ", 0, 0),
+            ("", 0, 0),
+        ],
+    );
+    assert_eq!(
+        exit_rows(&unmarked),
+        Some(vec![
+            "agy started".to_owned(),
+            "goodbye".to_owned(),
+            "$".to_owned(),
+        ])
+    );
+    let mut alternate = marked.clone();
+    alternate.alternate_screen = true;
+    assert_eq!(
+        exit_rows(&alternate),
+        None,
+        "an alternate screen gives no rows"
+    );
+    let nothing = screen(
+        1,
+        &[("PS C:\\project> agy", 1, 0), ("PS C:\\project> ", 1, 0)],
+    );
+    assert_eq!(
+        exit_rows(&nothing),
+        None,
+        "an Agent that printed nothing gives no rows"
+    );
+}
+
+/// The start delivery asks after every step whether a draft's start goes back: a message still
+/// waiting keeps its draft, and one that failed before it went in gives it up once. Live, a draft
+/// taken at the first step left an exited start in its terminal.
+#[test]
+fn a_draft_goes_back_once_and_only_after_its_message_failed_before_going_in() {
+    let mut held = held(Instant::now());
+    held.draft = Some(Box::new(AgentDraft {
+        provider_id: orchbee_workbench_protocol::AgentStartSelector::parse("antigravity").unwrap(),
+        choices: None,
+        directory: None,
+        machine: orchbee_workbench_protocol::WorkbenchPlacement::Local,
+    }));
+    for _ in 0..3 {
+        assert!(
+            held.returning_draft().is_none(),
+            "a waiting message keeps its draft"
+        );
+    }
+    held.end(State::Failed, Some(Reason::PersonTyped));
+    assert!(
+        held.returning_draft().is_none(),
+        "a person's input keeps the terminal"
+    );
+    held.end(State::Failed, Some(Reason::Exited));
+    assert!(held.returning_draft().is_some());
+    assert!(held.returning_draft().is_none(), "it goes back once");
 }

@@ -147,6 +147,10 @@ struct StoredPresentation {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     machine: Option<WorkbenchPlacement>,
     presentation_id: TerminalPresentationId,
+    /// The draft of an Agent's start it holds in place of a terminal, which only version 5
+    /// spells.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    agent_draft: Option<Box<orchbee_workbench_protocol::AgentDraft>>,
 }
 
 impl StoredContext {
@@ -522,6 +526,7 @@ impl From<Presentation> for StoredPresentation {
             label: presentation.label,
             machine: presentation.machine,
             presentation_id: presentation.presentation_id,
+            agent_draft: presentation.agent_draft,
         }
     }
 }
@@ -535,6 +540,7 @@ impl From<StoredPresentation> for Presentation {
             label: presentation.label,
             presentation_id: presentation.presentation_id,
             launch_failure: None,
+            agent_draft: presentation.agent_draft,
             agent_not_resumed: None,
             agent_start_failure: None,
             launch_program: None,

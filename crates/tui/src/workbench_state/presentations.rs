@@ -283,6 +283,15 @@ impl WorkbenchClientState {
             .map(|(hold, _)| hold)
     }
 
+    /// The Agent's start the member shown in `id` holds until a person starts it, if it holds one.
+    pub(crate) fn panel_agent_draft(
+        &self,
+        id: &WorkbenchPanelId,
+    ) -> Option<&orchbee_workbench_protocol::AgentDraft> {
+        let panel = self.active_tab_panel(id)?;
+        self.selected_presentation(panel)?.agent_draft()
+    }
+
     /// The Presentation the active Tab's Panel `id` shows.
     pub(crate) fn shown_presentation_id(
         &self,

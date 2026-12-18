@@ -634,6 +634,14 @@ fn validate_panel_node_structure(
 fn validate_panel_structure(panel: &Panel) -> Result<(), ValidationError> {
     match &panel.content {
         PanelContent::Terminal(terminal) => {
+            // Only a Panel's main Presentation holds a draft of an Agent's start.
+            if terminal
+                .child_presentations
+                .iter()
+                .any(|child| child.agent_draft.is_some())
+            {
+                return Err(ValidationError);
+            }
             for presentation in terminal.presentations() {
                 validate_presentation_structure(presentation)?;
             }
@@ -689,6 +697,19 @@ fn validate_presentation_structure(presentation: &Presentation) -> Result<(), Va
     // A start that did not happen describes the current binding's terminal, at a safe-integer time.
     if let Some(fact) = &presentation.agent_start_failure
         && (presentation.binding.is_none() || fact.at == 0 || fact.at > MAXIMUM_SAFE_INTEGER)
+    {
+        return Err(ValidationError);
+    }
+    // A draft holds no terminal yet, so nothing that describes one stands beside it; it names its
+    // own machine, and only choices its Agent takes.
+    if let Some(draft) = &presentation.agent_draft
+        && (presentation.binding.is_some()
+            || presentation.launch_failure.is_some()
+            || presentation.launch_program.is_some()
+            || presentation.agent_not_resumed.is_some()
+            || presentation.agent_start_failure.is_some()
+            || presentation.machine.is_some()
+            || !draft.valid())
     {
         return Err(ValidationError);
     }

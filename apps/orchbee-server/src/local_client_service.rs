@@ -19,11 +19,11 @@ use std::{
 };
 
 use orchbee_connection_handshake::{
-    AGENT_COMMAND_LIST, AGENT_CONVERSATION, AGENT_INTERFACE_SURFACE, AGENT_PROVIDER_DOUBAO,
-    AGENT_START_CHOICES, AGENT_START_MESSAGE, AcceptorLoad, AcceptorMessage, AcceptorProfile,
-    Build, CANDIDATE_DEADLINE, CLIENT_KIND, CONFIGURED_COMMAND_SOURCE_EXITED, CapabilityName,
-    CohortIdentity, ConnectionKind, Decision, DrainResult, ENDED_BEFORE_RESTART, ExitResult,
-    Extensions, FILES, FILES_EDIT, FILES_HISTORY, FILES_SEARCH, FILES_TERMINAL,
+    AGENT_COMMAND_LIST, AGENT_CONVERSATION, AGENT_DRAFTS, AGENT_INTERFACE_SURFACE,
+    AGENT_PROVIDER_DOUBAO, AGENT_START_CHOICES, AGENT_START_MESSAGE, AcceptorLoad, AcceptorMessage,
+    AcceptorProfile, Build, CANDIDATE_DEADLINE, CLIENT_KIND, CONFIGURED_COMMAND_SOURCE_EXITED,
+    CapabilityName, CohortIdentity, ConnectionKind, Decision, DrainResult, ENDED_BEFORE_RESTART,
+    ExitResult, Extensions, FILES, FILES_EDIT, FILES_HISTORY, FILES_SEARCH, FILES_TERMINAL,
     LAUNCH_FAILURE_CAUSE, MACHINE_DISCONNECTED, ProductVersion, RECONNECT, ReadError, RequestKind,
     RequestName, STREAM_OUTCOME_UNKNOWN, TERMINAL_FOCUS, TERMINAL_LIMIT_REACHED,
     TERMINAL_RUNTIME_HUB_ELEVATED, TERMINAL_RUNTIME_MACHINE_UPDATES, TERMINAL_RUNTIME_MACHINES,
@@ -451,6 +451,7 @@ fn handle_candidate_control(
                 agent_start_choices: answer.capabilities.contains(AGENT_START_CHOICES),
                 agent_start_message: answer.capabilities.contains(AGENT_START_MESSAGE),
                 agent_command_list: answer.capabilities.contains(AGENT_COMMAND_LIST),
+                agent_drafts: answer.capabilities.contains(AGENT_DRAFTS),
             };
             // The answer's capabilities, which the File Bar relay checks, when it lists `files`.
             let files = answer

@@ -25,14 +25,16 @@ pub enum TabCreationPlacement {
 
 /// Fresh identities, the ordinary launch label/binding, and the launched program committed with
 /// that binding, all supplied by the creation owner, with the machines it chose: the Tab's own,
-/// and its terminal's, each present only while it differs from the Workspace's.
+/// and its terminal's, each present only while it differs from the Workspace's. A Tab that holds
+/// a draft of an Agent's start has no binding, program or terminal machine, only `agent_draft`.
 pub struct NewTerminalTab {
     pub tab_id: WorkbenchTabId,
     pub panel_id: WorkbenchPanelId,
     pub presentation_id: TerminalPresentationId,
     pub label: WorkbenchLabel,
     pub automatic_label: bool,
-    pub binding: PresentationBinding,
+    pub binding: Option<PresentationBinding>,
+    pub agent_draft: Option<Box<crate::AgentDraft>>,
     pub launch_program: Option<PresentationLaunchProgram>,
     pub tab_machine: Option<WorkbenchPlacement>,
     pub machine: Option<WorkbenchPlacement>,
@@ -199,8 +201,9 @@ pub fn create_terminal_tab(
                     presentation_id: fresh.presentation_id,
                     label,
                     custom_label: None,
-                    binding: Some(fresh.binding),
+                    binding: fresh.binding,
                     launch_failure: None,
+                    agent_draft: fresh.agent_draft,
                     agent_not_resumed: None,
                     agent_start_failure: None,
                     launch_program: fresh.launch_program,

@@ -2999,7 +2999,10 @@ mod workflow {
             | WorkbenchAction::WebContentUpdate { .. }
             | WorkbenchAction::BrowserProfileCreate { .. }
             | WorkbenchAction::BrowserProfileDelete { .. }
-            | WorkbenchAction::BrowserProfileDeleteComplete { .. } => {
+            | WorkbenchAction::BrowserProfileDeleteComplete { .. }
+            // Nor to a draft of an Agent's start.
+            | WorkbenchAction::PanelUpdateAgentDraft { .. }
+            | WorkbenchAction::PanelStartAgentDraft { .. } => {
                 Err(Failure::new(FailureKind::InternalFailure))
             }
         }
@@ -3383,6 +3386,12 @@ mod workflow {
             },
             WorkbenchTerminalOutcome::OutcomeUnknown {} => TerminalFact {
                 outcome: "unknown",
+                reason: None,
+                geometry: None,
+            },
+            // No command of this binary creates a draft, which holds no terminal.
+            WorkbenchTerminalOutcome::Held {} => TerminalFact {
+                outcome: "held",
                 reason: None,
                 geometry: None,
             },

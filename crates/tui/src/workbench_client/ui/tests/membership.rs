@@ -777,6 +777,7 @@ fn split_snapshot() -> Snapshot {
                         presentation_id: TerminalPresentationId::parse(&format!("{:032x}", 7_013))
                             .unwrap(),
                         launch_failure: None,
+                        agent_draft: None,
                         agent_not_resumed: None,
                         agent_start_failure: None,
                         launch_program: None,

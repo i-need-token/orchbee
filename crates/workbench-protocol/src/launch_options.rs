@@ -72,6 +72,11 @@ pub struct LaunchOptions {
     /// beside `agent_start` and only to a Server that lists `agent-start-message`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub agent_message: Option<AgentMessage>,
+    /// Hold a draft of that Agent's start in place of a terminal, which starts nothing until a
+    /// person starts it: only on a new Tab or split, and only to a Server that lists
+    /// `agent-drafts`.
+    #[serde(default, skip_serializing_if = "crate::model::is_false")]
+    pub agent_draft: bool,
     /// Close the new Panel after its program exits with code 0, as an interactive Shell's Panel
     /// closes; a default Shell launch closes so already.
     #[serde(default, skip_serializing_if = "crate::model::is_false")]
@@ -88,7 +93,7 @@ impl LaunchOptions {
     /// to, and are ones its provider takes.
     #[must_use]
     pub fn agent_start_consistent(&self) -> bool {
-        agent_start_consistent(
+        crate::agent_start_consistent(
             self.agent_start,
             self.agent_choices.as_ref(),
             self.agent_message.as_ref(),
@@ -105,6 +110,7 @@ impl LaunchOptions {
             && self.agent_start.is_none()
             && self.agent_choices.is_none()
             && self.agent_message.is_none()
+            && !self.agent_draft
             && !self.close_on_exit
             && self.machine.is_none()
     }
@@ -120,25 +126,36 @@ impl std::fmt::Debug for LaunchOptions {
             .field("agent_start", &self.agent_start)
             .field("agent_choices", &self.agent_choices)
             .field("agent_message", &self.agent_message)
+            .field("agent_draft", &self.agent_draft)
             .field("close_on_exit", &self.close_on_exit)
             .field("machine", &self.machine)
             .finish()
     }
 }
 
-/// Whether `choices` and `message` stand beside the Agent start `start` they belong to, and are
-/// ones its provider takes.
-#[must_use]
-pub fn agent_start_consistent(
-    start: Option<AgentStartSelector>,
-    choices: Option<&AgentChoices>,
-    message: Option<&AgentMessage>,
-) -> bool {
-    match start {
-        None => choices.is_none() && message.is_none(),
-        Some(provider) => {
-            choices.is_none_or(|choices| choices.valid() && choices.taken_by(provider))
-                && message.is_none_or(|message| message.valid() && provider.takes_message())
-        }
+impl LaunchOptions {
+    /// Whether a draft it asks for stands beside its Agent start and nothing a draft cannot hold:
+    /// no first message, environment, plugin Panel or close on exit.
+    #[must_use]
+    pub fn agent_draft_consistent(&self) -> bool {
+        !self.agent_draft
+            || (self.agent_start.is_some()
+                && self.agent_message.is_none()
+                && self.environment.is_empty()
+                && self.plugin_panel.is_none()
+                && self.plugin_context.is_none()
+                && !self.close_on_exit)
+    }
+
+    /// The draft these options ask a new Tab or split to hold, starting on `machine` unless they
+    /// name one; none when they ask for no draft.
+    #[must_use]
+    pub fn agent_draft(&self, machine: &crate::WorkbenchPlacement) -> Option<crate::AgentDraft> {
+        Some(crate::AgentDraft {
+            provider_id: self.agent_start.filter(|_| self.agent_draft)?,
+            choices: self.agent_choices.clone(),
+            directory: self.cwd.clone(),
+            machine: self.machine.clone().unwrap_or_else(|| machine.clone()),
+        })
     }
 }

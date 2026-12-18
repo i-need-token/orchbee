@@ -209,6 +209,10 @@ impl SessionCoordinator {
             }
             WorkbenchTabCreateBegin::Admitted(admission) => admission,
         };
+        // A draft of an Agent's start needs no Worker and starts nothing.
+        if admission.holds_draft() {
+            return PreparedTerminalTabCreate::Ready(admission.finish_draft());
+        }
         let plugin_use = admission.plugin_use().cloned();
         let (launch, profile_provenance) = match admission.profile_use() {
             Some(profile_use) => {
@@ -445,6 +449,8 @@ impl SessionCoordinator {
             terminal.command(),
             metadata.presentation_id(),
             metadata.binding(),
+            // A new Tab starts from no draft.
+            None,
         );
         let directory_cause = launch_directory_cause(terminal.command(), &completion);
         let terminal = terminals

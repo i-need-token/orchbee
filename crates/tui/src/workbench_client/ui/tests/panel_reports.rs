@@ -557,6 +557,7 @@ fn child_selection_discards_primary_report_and_paints_its_own_exact_observation(
             .unwrap(),
         ),
         launch_failure: None,
+        agent_draft: None,
         agent_not_resumed: None,
         agent_start_failure: None,
         launch_program: None,

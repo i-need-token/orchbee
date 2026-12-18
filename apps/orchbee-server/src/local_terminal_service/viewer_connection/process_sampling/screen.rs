@@ -297,6 +297,9 @@ pub(super) fn resume_facts(
         },
         rules: rules.unwrap_or_default(),
         sample,
+        rows: frame
+            .as_ref()
+            .and_then(crate::local_terminal_service::agent_interface::exit_rows),
     }
 }
 

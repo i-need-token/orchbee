@@ -279,10 +279,16 @@ impl AgentLookupResult {
             && self.validate().is_ok()
             && matches!(
                 (&self.outcome, request.lookup.kind),
-                (AgentLookupOutcome::StartOptions { .. }, AgentLookupKind::StartOptions)
-                    | (AgentLookupOutcome::Commands { .. }, AgentLookupKind::Commands)
-                    | (AgentLookupOutcome::Conversations { .. }, AgentLookupKind::Conversations)
-                    | (AgentLookupOutcome::Failed { .. }, _)
+                (
+                    AgentLookupOutcome::StartOptions { .. },
+                    AgentLookupKind::StartOptions
+                ) | (
+                    AgentLookupOutcome::Commands { .. },
+                    AgentLookupKind::Commands
+                ) | (
+                    AgentLookupOutcome::Conversations { .. },
+                    AgentLookupKind::Conversations
+                ) | (AgentLookupOutcome::Failed { .. }, _)
             )
     }
 

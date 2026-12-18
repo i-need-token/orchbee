@@ -153,6 +153,45 @@ impl AgentChoices {
     }
 }
 
+/// The start of an Agent that waits for a person to start it: the Agent, the choices its start
+/// passes, the folder and the machine it starts on. It never holds what a person writes for it.
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct AgentDraft {
+    pub provider_id: AgentStartSelector,
+    /// Null keeps what the Agent's configured launch arguments give.
+    #[serde(deserialize_with = "nullable")]
+    pub choices: Option<AgentChoices>,
+    /// Null for the folder a new Tab of its Workspace starts in.
+    #[serde(deserialize_with = "nullable")]
+    pub directory: Option<crate::WorkbenchDirectoryPath>,
+    pub machine: crate::WorkbenchPlacement,
+}
+impl AgentDraft {
+    /// Whether its choices are ones its Agent takes.
+    #[must_use]
+    pub fn valid(&self) -> bool {
+        agent_start_consistent(Some(self.provider_id), self.choices.as_ref(), None)
+    }
+}
+
+/// Whether `choices` and `message` stand beside the Agent start `start` they belong to, and are
+/// ones its provider takes.
+#[must_use]
+pub fn agent_start_consistent(
+    start: Option<AgentStartSelector>,
+    choices: Option<&AgentChoices>,
+    message: Option<&AgentMessage>,
+) -> bool {
+    match start {
+        None => choices.is_none() && message.is_none(),
+        Some(provider) => {
+            choices.is_none_or(|choices| choices.valid() && choices.taken_by(provider))
+                && message.is_none_or(|message| message.valid() && provider.takes_message())
+        }
+    }
+}
+
 /// What the Server does with a first message once the Agent takes one.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]

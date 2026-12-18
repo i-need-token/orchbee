@@ -80,6 +80,7 @@ pub use panel_agent::{
     MAXIMUM_AGENT_INTERFACE_FIELD_BYTES, MAXIMUM_AGENT_INTERFACE_MODELS,
     MAXIMUM_AGENT_INTERFACE_OPTIONS, MAXIMUM_AGENT_INTERFACE_QUEUED,
     MAXIMUM_AGENT_INTERFACE_SUBJECT_ROWS, MAXIMUM_AGENT_INTERFACE_TEXT_BYTES,
+    MAXIMUM_AGENT_START_ROW_BYTES, MAXIMUM_AGENT_START_ROWS,
     MAXIMUM_ENCODED_PANEL_AGENT_RESULT_BYTES, MAXIMUM_PANEL_AGENT_READ_ROWS,
     MAXIMUM_PRESENTATION_TITLE_BYTES, MAXIMUM_PRESENTATION_TITLE_ROWS,
     MAXIMUM_TERMINAL_AGENT_CHANGES, MAXIMUM_TERMINAL_AGENT_STATE_ROWS,
@@ -992,6 +993,30 @@ pub enum WorkbenchAction {
         presentation_id: TerminalPresentationId,
         directory: WorkbenchRestoreDirectory,
     },
+    /// Replace a draft's Agent, choices, folder and machine together. Decided against the current
+    /// draft rather than a revision fence, so the last update wins.
+    #[serde(rename = "panel.update-agent-draft")]
+    PanelUpdateAgentDraft {
+        terminal_context_id: WorkbenchTerminalContextId,
+        tab_id: WorkbenchTabId,
+        panel_id: WorkbenchPanelId,
+        presentation_id: TerminalPresentationId,
+        draft: crate::AgentDraft,
+    },
+    /// Make `draft` the draft, then start it in place: the same Presentation binds a new terminal
+    /// of `geometry` that starts the Agent, which takes `agent_message` once it is ready. Decided
+    /// against the current draft rather than a revision fence.
+    #[serde(rename = "panel.start-agent-draft")]
+    PanelStartAgentDraft {
+        terminal_context_id: WorkbenchTerminalContextId,
+        tab_id: WorkbenchTabId,
+        panel_id: WorkbenchPanelId,
+        presentation_id: TerminalPresentationId,
+        draft: crate::AgentDraft,
+        geometry: WorkbenchTerminalGeometry,
+        #[serde(deserialize_with = "Deserialize::deserialize")]
+        agent_message: Option<crate::AgentMessage>,
+    },
     /// Close one Panel with every terminal in it. With `presentation_id`, close only that child
     /// Presentation of the Panel; the Panel, its primary and its other children stay. With
     /// `leave_confirmed`, a person in a window confirmed leaving its page when it is known to ask
@@ -1762,6 +1787,8 @@ pub enum WorkbenchTerminalOutcome {
         reason: WorkbenchTerminalFailureReason,
     },
     OutcomeUnknown {},
+    /// A new Tab or split holds a draft of an Agent's start: no terminal was started.
+    Held {},
 }
 
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
@@ -2058,6 +2085,10 @@ pub enum WorkbenchCommandOutcome {
     },
     /// The page shows what the command asked; a Peek page's change leaves the revision as it was.
     WebContentUpdated {
+        revision: WorkbenchRevision,
+    },
+    /// The revision that holds the draft the command named: the current one when nothing changed.
+    AgentDraftUpdated {
         revision: WorkbenchRevision,
     },
     BrowserProfileCreated {
@@ -2365,6 +2396,9 @@ fn validate_request(request: &WorkbenchRequest) -> Result<(), ContractError> {
                 || (options.plugin_panel.is_some() && (launch.is_some() || profile.is_some()))
                 || (options.plugin_panel.is_some() && options.agent_start.is_some())
                 || !options.agent_start_consistent()
+                || !options.agent_draft_consistent()
+                // A draft starts its Agent in the default shell.
+                || (options.agent_draft && (launch.is_some() || profile.is_some()))
         }
         WorkbenchAction::WorkspaceLaunch {
             launch,
@@ -2376,6 +2410,7 @@ fn validate_request(request: &WorkbenchRequest) -> Result<(), ContractError> {
                 || options.plugin_context.is_some()
                 || (launch.is_some() && profile.is_some())
                 || !options.agent_start_consistent()
+                || options.agent_draft
         }
         // A new terminal's selector belongs to its target, and an unbound Presentation starts on
         // its own machine.
@@ -2391,10 +2426,22 @@ fn validate_request(request: &WorkbenchRequest) -> Result<(), ContractError> {
                 || options.agent_start.is_some()
                 || options.agent_choices.is_some()
                 || options.agent_message.is_some()
+                || options.agent_draft
                 || (options.machine.is_some()
                     && matches!(target, WorkbenchPanelTerminalTarget::Unbound { .. }))
                 || (launch.is_some() && profile.is_some())
         }
+        // A draft names only choices its Agent takes, and a start's first message is one it takes.
+        WorkbenchAction::PanelUpdateAgentDraft { draft, .. } => !draft.valid(),
+        WorkbenchAction::PanelStartAgentDraft {
+            draft,
+            agent_message,
+            ..
+        } => !crate::agent_start_consistent(
+            Some(draft.provider_id),
+            draft.choices.as_ref(),
+            agent_message.as_ref(),
+        ),
         // An update changes at least one thing.
         WorkbenchAction::FileContentUpdate {
             label: None,

@@ -629,10 +629,24 @@ fn creation_context(
         | WorkbenchAction::PanelRestoreTerminal {
             terminal_context_id,
             ..
+        }
+        | WorkbenchAction::PanelStartAgentDraft {
+            terminal_context_id,
+            ..
         } => Some(terminal_context_id),
         // A Workspace launch validates its new Directory on the Worker that will hold it.
         _ => None,
     }
+}
+/// Whether `action` creates a Tab or split that holds a draft of an Agent's start, which starts
+/// nothing.
+fn holds_agent_draft(action: &orchbee_workbench_protocol::WorkbenchAction) -> bool {
+    use orchbee_workbench_protocol::WorkbenchAction;
+    matches!(
+        action,
+        WorkbenchAction::TabCreate { options, .. } | WorkbenchAction::PanelSplit { options, .. }
+            if options.agent_draft
+    )
 }
 /// The carrier a new terminal of a Tab or Panel command is created on: that of the Worker of
 /// `elsewhere`, the other machine reached for it, else as [`context_handle`] chooses it for the

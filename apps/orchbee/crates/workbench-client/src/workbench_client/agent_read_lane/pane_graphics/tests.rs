@@ -65,6 +65,7 @@ fn fixture() -> (Snapshot, Source, PaneGraphicsLayer) {
                         custom_label: None,
                         label: "Panel".into(),
                         launch_failure: None,
+                        agent_draft: None,
                         agent_not_resumed: None,
                         agent_start_failure: None,
                         launch_program: None,

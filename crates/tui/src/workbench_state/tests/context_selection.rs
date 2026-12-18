@@ -131,6 +131,7 @@ fn worktree_entry_exact_primary_override_survives_cleanup_and_does_not_change_or
                 worker_id: worker_id(9102),
             }),
             launch_failure: None,
+            agent_draft: None,
             agent_not_resumed: None,
             agent_start_failure: None,
             launch_program: None,

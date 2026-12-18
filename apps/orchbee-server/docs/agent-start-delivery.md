@@ -119,7 +119,10 @@ A start that happened shows nothing new: the Agent's own screen appears, and the
 
 A start that did not happen publishes `agentStartFailure { at, providerId, reason }` on the
 Presentation in the [Workbench snapshot](../../../schemas/workbench/README.md), in one revision and
-only while the Presentation is still bound as the creation committed it:
+only while the Presentation is still bound as the creation committed it. A `send` start of an
+[Agent draft](../../../schemas/workbench/README.md#agent-drafts) whose message had not gone in, while
+no person typed, goes back to its draft instead and publishes nothing; one whose terminal cannot be
+ended publishes the fact as any start does:
 
 | Reason               | Found when                                                                  |
 | -------------------- | --------------------------------------------------------------------------- |

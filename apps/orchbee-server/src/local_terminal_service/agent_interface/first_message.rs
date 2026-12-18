@@ -3,23 +3,28 @@
 //! every check of the `interface-act` intent `send`, counting a person's input from the start: no
 //! key goes in once a person typed into the terminal since. How it stands goes to the terminal's
 //! `interface` streams; the text goes as soon as the message was typed or failed, and with the
-//! Server. Nothing here logs it. `../../../docs/agent-interface.md#agent-starts` owns the rules.
+//! Server. A draft's start whose sent message failed before it went in, because its Agent did not
+//! start or exited while nobody typed, goes back to its draft: its terminal ends, and the
+//! Presentation's streams then read how the start ended, with the last screen it left after an
+//! exit, held in memory only. Nothing here logs either.
+//! `../../../docs/agent-interface.md#agent-starts` owns the rules.
 use std::collections::BTreeMap;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
+use orchbee_terminal_protocol::{TerminalTextFrame, TerminalTextRow};
 use orchbee_workbench_protocol::{
-    AgentInterface, AgentInterfaceAbsence, AgentInterfaceResult, AgentInterfaceStart,
+    AgentDraft, AgentInterface, AgentInterfaceAbsence, AgentInterfaceResult, AgentInterfaceStart,
     AgentInterfaceStatus as Status, AgentInterfaceStop as Stop, AgentInterfaceSurface,
     AgentMessage, AgentMessageKind, AgentStartState as State, AgentStartStop as Reason,
-    PanelAgentFailure as Failure, PresentationBinding, SessionId, TerminalPresentationId,
-    agent_command_name,
+    MAXIMUM_AGENT_START_ROW_BYTES, MAXIMUM_AGENT_START_ROWS, PanelAgentFailure as Failure,
+    PresentationBinding, SessionId, TerminalPresentationId, agent_command_name,
 };
 
-use super::super::{LocalTerminalService, agent_confirmation::terminal_key};
+use super::super::{LocalTerminalService, agent_confirmation::terminal_key, serving_placement};
 use super::InterfaceStream;
 use crate::agent_interface::Intent;
-use crate::session_coordinator::AgentStartLaunch;
+use crate::session_coordinator::{AgentStartLaunch, ResumeTarget};
 
 /// How often a waiting message reads its terminal again.
 const PAUSE: Duration = Duration::from_millis(250);
@@ -67,6 +72,11 @@ struct Held {
     due: Instant,
     /// Where the terminal's readings are; while it is held, the sampler reads the screen.
     stream: Option<InterfaceStream>,
+    /// The draft a draft's start whose message is sent goes back to, until it went back.
+    draft: Option<Box<AgentDraft>>,
+    /// The start went back to its draft, and the terminal's last screen when its Agent exited.
+    returned: bool,
+    rows: Option<Vec<String>>,
 }
 
 impl Held {
@@ -76,6 +86,26 @@ impl Held {
         self.text = None;
         self.stream = None;
         self.ended = Some(Instant::now());
+    }
+
+    /// The draft its start goes back to, given up once: only after a sent message failed before it
+    /// went in because its Agent did not start or exited. Until then it keeps the draft, however
+    /// often it is asked.
+    fn returning_draft(&mut self) -> Option<Box<AgentDraft>> {
+        let goes_back = self.ended.is_some()
+            && self.kind == AgentMessageKind::Send
+            && self.state == State::Failed
+            && matches!(
+                self.reason,
+                Some(
+                    Reason::NotFound
+                        | Reason::UnsupportedShell
+                        | Reason::PromptUnconfirmed
+                        | Reason::TerminalTooOld
+                        | Reason::Exited
+                )
+            );
+        if goes_back { self.draft.take() } else { None }
     }
 }
 
@@ -143,11 +173,20 @@ impl LocalTerminalService {
             attempts: 0,
             due: now,
             stream: None,
+            draft: launch
+                .draft
+                .clone()
+                .filter(|_| message.kind == AgentMessageKind::Send),
+            returned: false,
+            rows: None,
         };
         if !started {
             held.end(State::Failed, Some(Reason::Exited));
         }
         let mut messages = self.agent_interfaces.first_messages.held();
+        // A draft's next start drops how its last one went back to it.
+        messages
+            .retain(|_, earlier| !(earlier.returned && earlier.presentation == held.presentation));
         messages.insert(terminal, held);
         // Ended messages only answer the streams of their terminals; the oldest go first.
         let mut ended: Vec<([u8; 16], Instant)> = messages
@@ -193,12 +232,101 @@ impl LocalTerminalService {
         let messages = self.agent_interfaces.first_messages.held();
         let held = messages
             .get(&terminal)
-            .filter(|held| held.binding == *binding)?;
+            .filter(|held| held.binding == *binding && !held.returned)?;
         Some(AgentInterfaceStart {
             kind: held.kind,
             state: held.state,
             reason: held.reason,
+            rows: None,
         })
+    }
+
+    /// How the last start of the draft `presentation` holds again ended, which went back to it,
+    /// with the terminal's last screen when `rows` and the Agent exited; none when it holds none.
+    /// The caller has seen the Presentation unbound: only a start's return unbinds one, and any
+    /// later binding ends the draft it returned to.
+    pub(crate) fn returned_start(
+        &self,
+        presentation: &TerminalPresentationId,
+        rows: bool,
+    ) -> Option<AgentInterfaceStart> {
+        let messages = self.agent_interfaces.first_messages.held();
+        let held = messages
+            .values()
+            .filter(|held| held.returned && held.presentation == *presentation)
+            .max_by_key(|held| held.ended)?;
+        Some(AgentInterfaceStart {
+            kind: held.kind,
+            state: held.state,
+            reason: held.reason,
+            rows: held.rows.clone().filter(|_| rows),
+        })
+    }
+
+    /// Returns the start in `terminal` to its draft when its message failed before it went in
+    /// because its Agent did not start or exited, while nobody typed: the terminal's last screen
+    /// is read after an exit, the Presentation holds the draft again and the terminal ends.
+    /// Whether it went back; called on the start delivery's thread, which holds no lock.
+    pub(in crate::local_terminal_service) fn return_to_draft(&self, terminal: [u8; 16]) -> bool {
+        let (presentation, binding, draft, exited) = {
+            let mut messages = self.agent_interfaces.first_messages.held();
+            let Some(held) = messages.get_mut(&terminal) else {
+                return false;
+            };
+            let Some(draft) = held.returning_draft() else {
+                return false;
+            };
+            (
+                held.presentation.clone(),
+                held.binding.clone(),
+                draft,
+                held.reason == Some(Reason::Exited),
+            )
+        };
+        let rows = exited
+            .then(|| self.last_rows(&presentation, &binding))
+            .flatten();
+        let returned = self.coordinator.lock().ok().and_then(|mut coordinator| {
+            coordinator.return_to_agent_draft(&presentation, &binding, *draft)
+        });
+        let Some(recorded) = returned else {
+            return false;
+        };
+        // The ended terminal's recorded stop is carried out on its Worker.
+        if recorded {
+            self.close_maintenance.notify();
+        }
+        if let Some(held) = self
+            .agent_interfaces
+            .first_messages
+            .held()
+            .get_mut(&terminal)
+        {
+            held.returned = true;
+            held.rows = rows;
+        }
+        true
+    }
+
+    /// The screen `binding`'s terminal shows now, as an exited Agent left it.
+    fn last_rows(
+        &self,
+        presentation: &TerminalPresentationId,
+        binding: &PresentationBinding,
+    ) -> Option<Vec<String>> {
+        let target = {
+            let workers = self.workers.lock().ok()?;
+            let coordinator = self.coordinator.lock().ok()?;
+            match coordinator
+                .agent_resume_target(presentation, |worker| serving_placement(&workers, worker))
+            {
+                ResumeTarget::Started(target) if target.binding == *binding => target,
+                ResumeTarget::Started(_) | ResumeTarget::Unavailable(_) | ResumeTarget::Gone => {
+                    return None;
+                }
+            }
+        };
+        self.request_resume_facts(target)?.rows
     }
 
     /// Steps each waiting message that is due, on the start delivery's thread; when one is next
@@ -215,6 +343,8 @@ impl LocalTerminalService {
             .collect();
         for terminal in due {
             self.step_first_message(terminal);
+            // A draft's start whose message just failed so goes back to its draft.
+            self.return_to_draft(terminal);
         }
         self.agent_interfaces
             .first_messages
@@ -302,6 +432,75 @@ impl LocalTerminalService {
             None => held.end(State::Failed, Some(Reason::StateChanged)),
         }
     }
+}
+
+/// The frame row flag of a row continuing the wrapped row above it.
+const ROW_WRAP_CONTINUATION: u8 = 2;
+/// The `TerminalTextRow::prompt_class` of a row holding a marked prompt.
+const ROW_PROMPT: u8 = 1;
+
+/// What a complete main-screen `frame` shows as an exited Agent left it: where the shell marks its
+/// prompts, the rows between the line that ran the Agent and the prompt the cursor stands at,
+/// otherwise every row; without blank rows at either end, the last 100, each cut to 1,024 bytes
+/// and without control characters. None when nothing is left, and for a delta frame or one of the
+/// alternate screen.
+pub(in crate::local_terminal_service) fn exit_rows(
+    frame: &TerminalTextFrame,
+) -> Option<Vec<String>> {
+    if frame.alternate_screen || frame.route.base_revision.is_some() || frame.rows.is_empty() {
+        return None;
+    }
+    let rows = &frame.rows;
+    let marked = |index: usize| {
+        rows.get(index)
+            .is_some_and(|row| row.prompt_class == ROW_PROMPT)
+    };
+    let continues = |index: usize| {
+        rows.get(index)
+            .is_some_and(|row| row.flags & ROW_WRAP_CONTINUATION != 0)
+    };
+    // Input longer than the row wraps onto rows of the same logical line.
+    let mut cursor = usize::from(frame.cursor.row).min(rows.len() - 1);
+    while cursor > 0 && !marked(cursor) && continues(cursor) {
+        cursor -= 1;
+    }
+    let end = if marked(cursor) { cursor } else { rows.len() };
+    let start = (0..end)
+        .rev()
+        .find(|index| marked(*index))
+        .map_or(0, |line| {
+            let mut next = line + 1;
+            while next < end && !marked(next) && continues(next) {
+                next += 1;
+            }
+            next
+        });
+    let mut text: Vec<String> = rows[start..end].iter().map(row_text).collect();
+    while text.last().is_some_and(String::is_empty) {
+        text.pop();
+    }
+    let first = text.iter().position(|row| !row.is_empty())?;
+    Some(text.split_off(first.max(text.len().saturating_sub(MAXIMUM_AGENT_START_ROWS))))
+}
+
+/// One row's text without trailing blanks or control characters, cut to 1,024 bytes; the tail of
+/// a wide character adds nothing.
+fn row_text(row: &TerminalTextRow) -> String {
+    let mut text = String::new();
+    for cell in row.cells.iter().filter(|cell| cell.width != 2) {
+        if cell.text.is_empty() {
+            text.push(' ');
+        } else {
+            text.extend(cell.text.chars().filter(|c| !c.is_control()));
+        }
+    }
+    let mut cut = text.trim_end().len().min(MAXIMUM_AGENT_START_ROW_BYTES);
+    while !text.is_char_boundary(cut) {
+        cut -= 1;
+    }
+    text.truncate(cut);
+    text.truncate(text.trim_end().len());
+    text
 }
 
 /// What a reading asks of the waiting message `held`; `runs` is whether the reading's process

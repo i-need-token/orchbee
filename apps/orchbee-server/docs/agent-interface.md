@@ -132,6 +132,14 @@ typed, once it fails, and when the Agent exits, its Panel closes or the Server s
   in all, then fails as `state-changed`; any other stop of the `send` script gives its own reason,
   and one whose last key went in without its effect showing is `unsure`. Nothing types a failed
   message again; the Client offers it to the person.
+- **Back to its draft.** A `send` start of an
+  [Agent draft](../../../schemas/workbench/README.md#agent-drafts) that fails before its message
+  went in, while no person typed, for its start's own reason or as `exited`, ends its terminal and
+  holds the draft again: the stream keeps answering the failed `start`, with no binding. After
+  `exited` it carries `rows`, read from the screen once the Agent was gone: the lines above the
+  cursor's logical line where shell integration marks it as a prompt, else the whole screen, each
+  time from after the last marked prompt line among them; an alternate screen gives no rows. The
+  rows stay in memory beside the start, and the Server keeps at most the 64 latest ended starts.
 
 ## Agent lookups
 

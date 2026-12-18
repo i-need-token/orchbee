@@ -6,6 +6,8 @@
 mod first_message;
 mod surface;
 
+pub(in crate::local_terminal_service) use first_message::exit_rows;
+
 use std::collections::BTreeMap;
 use std::num::{NonZeroU16, NonZeroU32, NonZeroU64};
 use std::ops::Range;

@@ -45,8 +45,11 @@ pub(crate) struct PendingTerminalPanelCreate {
     launch: Option<orchbee_client_server_protocol::LaunchSelection>,
     plugin_environment: Option<orchbee_client_server_protocol::PluginTerminalEnvironment>,
     agent_start: Option<orchbee_workbench_protocol::AgentStartSelector>,
-    /// The person's first message for that Agent, held in memory only.
-    agent_message: Option<orchbee_workbench_protocol::AgentMessage>,
+    /// The person's first message for that Agent, held in memory only. Boxed, as the draft, so a
+    /// pending creation stays small beside a ready answer.
+    agent_message: Option<Box<orchbee_workbench_protocol::AgentMessage>>,
+    /// The draft a start of one goes back to when its Agent does not start.
+    draft: Option<Box<orchbee_workbench_protocol::AgentDraft>>,
 }
 
 impl PendingTerminalPanelCreate {
@@ -134,9 +137,43 @@ impl SessionCoordinator {
             }
             WorkbenchAction::PanelSplit { options, .. }
             | WorkbenchAction::PanelCreateTerminal { options, .. } => options.clone(),
+            // A draft starts as a creation with its Agent, choices, folder and message would.
+            WorkbenchAction::PanelStartAgentDraft {
+                draft,
+                agent_message,
+                ..
+            } => Box::new(orchbee_workbench_protocol::LaunchOptions {
+                agent_start: Some(draft.provider_id),
+                agent_choices: draft.choices.clone(),
+                agent_message: agent_message.clone(),
+                cwd: draft.directory.clone(),
+                ..Default::default()
+            }),
             // This adapter owns a specific Workbench action subset; other commands use their own admission and receipt paths.
             _ => Default::default(),
         };
+        // The draft a start of one goes back to when its Agent does not start.
+        let draft = match &command.action {
+            WorkbenchAction::PanelStartAgentDraft { draft, .. } => Some(draft.clone()),
+            // Only a draft's start goes back to one.
+            _ => None,
+        };
+        // A draft's start first makes its draft the one its sender showed, as an update would.
+        if let Some(draft) = &draft
+            && let WorkbenchAction::PanelStartAgentDraft {
+                presentation_id, ..
+            } = &command.action
+            && !workbench.hold_agent_draft(presentation_id, draft)
+        {
+            return PreparedTerminalPanelCreate::Ready(WorkbenchCommandResult {
+                protocol_version: ProtocolVersion,
+                request_id: command.request_id.clone(),
+                outcome: WorkbenchCommandOutcome::Rejected {
+                    revision: workbench.snapshot().revision,
+                    reason: orchbee_workbench_protocol::WorkbenchRejectionReason::PanelUnavailable,
+                },
+            });
+        }
         let grant =
             WorkbenchGrant::manage_navigation_and_terminal_create(workbench.session_id().clone());
         let admission = match workbench.begin_terminal_panel_create(
@@ -149,6 +186,10 @@ impl SessionCoordinator {
             }
             WorkbenchPanelCreateBegin::Admitted(admission) => admission,
         };
+        // A draft of an Agent's start needs no Worker and starts nothing.
+        if admission.holds_draft() {
+            return PreparedTerminalPanelCreate::Ready(admission.finish_draft());
+        }
         // A `profile` selector resolved inside admission under the coordinator
         // lock; its frozen stored selection substitutes for the explicit
         // launch and its provenance rides alongside, immutable across the gap.
@@ -346,7 +387,8 @@ impl SessionCoordinator {
             launch,
             plugin_environment,
             agent_start: options.agent_start,
-            agent_message: options.agent_message,
+            agent_message: options.agent_message.map(Box::new),
+            draft: draft.map(Box::new),
         })
     }
 
@@ -356,15 +398,7 @@ impl SessionCoordinator {
         completion: Completion,
         current_worker: Option<WorkerPlacement>,
     ) -> Result<CompletedTerminalPanelCreate, PostcommitCoordinationError> {
-        let Self {
-            terminals,
-            workbench,
-            ..
-        } = self;
-        let Some(workbench) = workbench.as_mut() else {
-            return Err(PostcommitCoordinationError);
-        };
-        if !pending.association_matches() {
+        if self.workbench.is_none() || !pending.association_matches() {
             return Err(PostcommitCoordinationError);
         }
         let metadata = pending.workbench.metadata().clone();
@@ -379,16 +413,26 @@ impl SessionCoordinator {
             plugin_environment: _,
             agent_start,
             agent_message,
+            draft,
         } = pending;
         let agent_start = super::agent_start::launch_of(
             agent_start,
-            agent_message,
+            agent_message.map(|message| *message),
             terminal.command(),
             metadata.presentation_id(),
             metadata.binding(),
+            draft.clone(),
         );
         let directory_cause =
             super::tab_create::launch_directory_cause(terminal.command(), &completion);
+        let Self {
+            terminals,
+            workbench,
+            ..
+        } = self;
+        let Some(workbench) = workbench.as_mut() else {
+            return Err(PostcommitCoordinationError);
+        };
         let terminal = terminals
             .prepare_completion(terminal, completion, current_worker)
             .map_err(|_mismatch| PostcommitCoordinationError)?;
@@ -399,22 +443,34 @@ impl SessionCoordinator {
             .map_err(|_mismatch: WorkbenchPanelCreateSettlementTokenMismatch| {
                 PostcommitCoordinationError
             })?;
-        let agent_start = agent_start.filter(|_| {
-            matches!(
-                terminal_outcome,
-                orchbee_workbench_protocol::WorkbenchTerminalOutcome::Started { .. }
-            )
-        });
+        let started = matches!(
+            terminal_outcome,
+            orchbee_workbench_protocol::WorkbenchTerminalOutcome::Started { .. }
+        );
+        let agent_start = agent_start.filter(|_| started);
         terminal.commit();
         let result = settlement.commit();
-        record_launch_failure(
-            workbench,
-            &terminal_outcome,
-            metadata.presentation_id(),
-            metadata.binding(),
-            launch.as_ref(),
-            directory_cause,
-        );
+        // A draft's start that started no terminal leaves its Presentation holding that draft.
+        if let Some(draft) = draft.filter(|_| !started)
+            && self
+                .return_to_agent_draft(metadata.presentation_id(), metadata.binding(), *draft)
+                .is_some()
+        {
+            return Ok(CompletedTerminalPanelCreate {
+                result,
+                agent_start: None,
+            });
+        }
+        if let Some(workbench) = self.workbench.as_mut() {
+            record_launch_failure(
+                workbench,
+                &terminal_outcome,
+                metadata.presentation_id(),
+                metadata.binding(),
+                launch.as_ref(),
+                directory_cause,
+            );
+        }
         Ok(CompletedTerminalPanelCreate {
             result,
             agent_start,

@@ -57,6 +57,11 @@ pub struct PresentationBinding {
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Presentation {
+    /// The start of an Agent this Presentation holds in place of a terminal until a person starts
+    /// it: only on a Panel's unbound primary Presentation, and only for a Client that negotiated
+    /// `agent-drafts`. Boxed so a Panel's inline primary Presentation stays small.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub agent_draft: Option<Box<crate::AgentDraft>>,
     /// The Server's one-shot fact that it gave up resuming a retained Agent conversation in the
     /// current binding's terminal, typing nothing. Never persisted or carried across a rebinding.
     /// Boxed so a Panel's inline primary Presentation stays small.
@@ -86,10 +91,15 @@ pub struct Presentation {
 }
 
 impl Presentation {
-    /// Where its terminal runs: its own machine, else `workspace`, its Workspace's.
+    /// Where its terminal runs: where its draft starts, else its own machine, else `workspace`,
+    /// its Workspace's.
     #[must_use]
     pub fn placement(&self, workspace: &crate::WorkbenchPlacement) -> crate::WorkbenchPlacement {
-        self.machine.clone().unwrap_or_else(|| workspace.clone())
+        self.agent_draft
+            .as_ref()
+            .map(|draft| draft.machine.clone())
+            .or_else(|| self.machine.clone())
+            .unwrap_or_else(|| workspace.clone())
     }
 }
 
@@ -402,6 +412,13 @@ pub struct PanelSlot {
     rename_all = "lowercase",
     rename_all_fields = "camelCase",
     deny_unknown_fields
+)]
+#[allow(
+    clippy::large_enum_variant,
+    reason = "Every Split joins two nodes, so a tree holds fewer Splits than Panels, and layout \
+              walks read Panels most: Panels stay inline, and Presentation boxes its optional \
+              facts to keep the gap small. Not `expect`, as 32-bit targets stay under the \
+              threshold."
 )]
 pub enum PanelNode {
     Panel(Panel),

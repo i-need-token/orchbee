@@ -1,12 +1,12 @@
 //! Resolves a Workbench Agent start request into the first command of a new shell, names the start
-//! a settled creation leaves for the Server to deliver, publishes that start's failure fact, and
-//! records the Session's Agent starts in its catalog's Recent list. Whether and when anything is
-//! typed belongs to the start delivery.
+//! a settled creation leaves for the Server to deliver, publishes that start's failure fact or
+//! returns a draft's start to its draft, and records the Session's Agent starts in its catalog's
+//! Recent list. Whether and when anything is typed belongs to the start delivery.
 use super::{LaunchCapture, SessionCoordinator};
 use orchbee_capability_node_protocol::{AgentStartCommand, CapabilityNodeMessage, ProtocolError};
 use orchbee_workbench_protocol::{
-    AgentChoices, AgentMessage, AgentStartFailureReason, AgentStartSelector, PresentationBinding,
-    TerminalPresentationId,
+    AgentChoices, AgentDraft, AgentMessage, AgentStartFailureReason, AgentStartSelector,
+    PresentationBinding, TerminalPresentationId,
 };
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -23,6 +23,9 @@ pub(crate) struct AgentStartLaunch {
     pub(crate) provider: AgentStartSelector,
     pub(crate) command: AgentStartCommand,
     pub(crate) message: Option<AgentMessage>,
+    /// The draft the start began from, which a start of one goes back to when its Agent does not
+    /// start.
+    pub(crate) draft: Option<Box<AgentDraft>>,
 }
 
 /// The start `selector` named, as the launch `command` attached it; nothing when the creation
@@ -33,6 +36,7 @@ pub(super) fn launch_of(
     command: &CapabilityNodeMessage,
     presentation: &TerminalPresentationId,
     binding: &PresentationBinding,
+    draft: Option<Box<AgentDraft>>,
 ) -> Option<AgentStartLaunch> {
     let CapabilityNodeMessage::AuthorizedTerminalLaunch(launch) = command else {
         return None;
@@ -43,10 +47,49 @@ pub(super) fn launch_of(
         provider: selector?,
         command: launch.agent_start()?.clone(),
         message,
+        draft,
     })
 }
 
 impl SessionCoordinator {
+    /// Returns the start of a draft whose Agent did not start to `draft`: the Presentation
+    /// `presentation`, still bound as `binding`, holds the draft again in one Workbench revision,
+    /// and the terminal it started either stops through its Worker or no longer needs to. Returns
+    /// whether it did, and whether a stop was recorded for the maintenance turn to carry out; a
+    /// terminal whose stop cannot be recorded keeps everything as it is.
+    pub(crate) fn return_to_agent_draft(
+        &mut self,
+        presentation: &TerminalPresentationId,
+        binding: &PresentationBinding,
+        draft: AgentDraft,
+    ) -> Option<bool> {
+        let (terminal, worker) = super::terminal_retirement::physical_ids(binding)?;
+        let ended = self.terminals.is_definitively_uncreated(terminal, worker)
+            || self
+                .terminals
+                .gone_terminals(worker)
+                .iter()
+                .any(|gone| gone.terminal_id() == terminal && gone.worker_id() == worker);
+        if !ended && !self.terminals.stop_recordable(terminal, worker) {
+            return None;
+        }
+        if !self
+            .workbench
+            .as_mut()?
+            .return_to_agent_draft(presentation, binding, draft)
+        {
+            return None;
+        }
+        // No committed Presentation shows the terminal any more.
+        if ended {
+            let _retired = self.terminals.retire_gone(terminal, worker)
+                || self.terminals.retire_closed(terminal, worker, None);
+            Some(false)
+        } else {
+            Some(self.terminals.record_stop(terminal, worker))
+        }
+    }
+
     /// Publishes, in one Workbench revision on the launch's Presentation while it is still bound as
     /// the creation committed it, that its Agent start did not happen for `reason`, stamped now.
     /// Returns whether a fact was published.

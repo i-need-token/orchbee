@@ -65,6 +65,7 @@ pub(super) fn launch_options_with_directory(
         agent_start: None,
         agent_choices: None,
         agent_message: None,
+        agent_draft: false,
         close_on_exit: options.close_on_exit,
         cwd,
         environment,

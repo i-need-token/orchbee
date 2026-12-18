@@ -1,9 +1,9 @@
 //! Decides where a new terminal runs: the machine its creation names, else the one its parent
 //! places terminals on. A new Tab takes its Workspace's machine and a copy its source Tab's, a
-//! split its Tab's, a new child terminal its Panel's main terminal's, and an unbound Presentation
-//! started again its own. A terminal placed on a machine other than its Workspace's records that
-//! machine, and so does a Tab created there. It neither reaches a machine nor chooses the folder a
-//! terminal starts in there.
+//! split its Tab's, a new child terminal its Panel's main terminal's, an unbound Presentation
+//! started again its own, and a draft of an Agent's start the machine it names. A terminal placed
+//! on a machine other than its Workspace's records that machine, and so does a Tab created there.
+//! It neither reaches a machine nor chooses the folder a terminal starts in there.
 
 use orchbee_workbench_protocol::{
     Directory, PanelNode, Presentation, Snapshot, Tab, TabCreationPlacement, TerminalContext,
@@ -126,12 +126,33 @@ pub(super) fn launch_target(
     }
 }
 
-/// The machine `action` names for its new terminal, if any.
+/// Where a creation that holds a draft of an Agent's start places it, reaching no machine: the
+/// machine the draft starts on, and a target that starts nothing, with the new Tab recorded on
+/// that machine while it differs from the Workspace's, as a terminal's Tab would be.
+pub(super) fn held_target(
+    snapshot: &Snapshot,
+    action: &WorkbenchAction,
+    directory: &Directory,
+) -> Option<(LaunchTarget, WorkbenchPlacement)> {
+    let placed = creation_machine(snapshot, action)?;
+    let target = LaunchTarget {
+        worker_id: directory.worker_id.clone(),
+        path: None,
+        machine: None,
+        tab_machine: (matches!(action, WorkbenchAction::TabCreate { .. }) && placed.elsewhere())
+            .then(|| placed.target.clone()),
+    };
+    Some((target, placed.target))
+}
+
+/// The machine `action` names for its new terminal, if any: a draft's start names the one it
+/// starts on.
 fn named(action: &WorkbenchAction) -> Option<&WorkbenchPlacement> {
     match action {
         WorkbenchAction::TabCreate { options, .. }
         | WorkbenchAction::PanelSplit { options, .. }
         | WorkbenchAction::PanelCreateTerminal { options, .. } => options.machine.as_ref(),
+        WorkbenchAction::PanelStartAgentDraft { draft, .. } => Some(&draft.machine),
         // Only these actions start a terminal in an existing Workspace.
         _ => None,
     }
@@ -151,6 +172,10 @@ pub(super) fn creation_machine(
             ..
         }
         | WorkbenchAction::PanelCreateTerminal {
+            terminal_context_id,
+            ..
+        }
+        | WorkbenchAction::PanelStartAgentDraft {
             terminal_context_id,
             ..
         } => terminal_context_id,
@@ -185,6 +210,7 @@ pub(super) fn creation_machine(
                         .placement(workspace),
                 }
             }
+            // A draft's start names its machine; nothing is inherited.
             _ => workspace.clone(),
         })
     })
@@ -242,6 +268,10 @@ pub(super) fn rehome_presentation(
     from: &WorkbenchPlacement,
     to: &WorkbenchPlacement,
 ) {
+    // A draft names the machine it starts on whatever its Workspace's.
+    if presentation.agent_draft.is_some() {
+        return;
+    }
     let placement = presentation.placement(from);
     presentation.machine = (placement != *to).then_some(placement);
 }

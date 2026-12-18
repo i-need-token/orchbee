@@ -7,7 +7,7 @@ use std::sync::Arc;
 mod placement;
 use placement::TerminalPlacement;
 
-use super::creation_machine::{LaunchTarget, OtherMachineLaunch, launch_target};
+use super::creation_machine::{LaunchTarget, OtherMachineLaunch, held_target, launch_target};
 
 use orchbee_workbench_protocol::{
     Panel, PanelNode, PanelOrientation, PanelSlot, Presentation, PresentationBinding,
@@ -20,8 +20,8 @@ use orchbee_workbench_protocol::{
 };
 
 use super::{
-    MAXIMUM_LEDGER_BYTES, PlanFailure, RetainedRequest, SettledRequest, WorkbenchAuthority,
-    WorkbenchGrant, ledger_size, result, unavailable,
+    CommitPlan, MAXIMUM_LEDGER_BYTES, PlanFailure, RetainedRequest, SettledRequest,
+    WorkbenchAuthority, WorkbenchGrant, ledger_size, result, unavailable,
 };
 use crate::workbench_projection::PreparedProjectionAdvance;
 
@@ -175,12 +175,107 @@ pub struct WorkbenchPanelCreateAdmission<'a> {
     last_identity: u128,
     profile_use: Option<super::LaunchProfileUse>,
     plugin_use: Option<super::PluginPaneLaunch>,
+    /// The draft of an Agent's start a new split holds in place of a terminal.
+    draft: Option<orchbee_workbench_protocol::AgentDraft>,
 }
 
 impl<'a> WorkbenchPanelCreateAdmission<'a> {
     #[must_use]
     pub fn staged_metadata(&self) -> &StagedWorkbenchPanelCreateMetadata {
         &self.staged
+    }
+
+    /// Whether the new split holds a draft of an Agent's start, which `finish_draft` commits,
+    /// rather than a terminal.
+    #[must_use]
+    pub const fn holds_draft(&self) -> bool {
+        self.draft.is_some()
+    }
+
+    /// Commits the split holding its draft in place of a terminal. Nothing is reserved and nothing
+    /// starts, so the creation settles at once with the terminal outcome `held`.
+    #[must_use]
+    pub fn finish_draft(self) -> WorkbenchCommandResult {
+        let Self {
+            authority,
+            command,
+            staged,
+            last_identity,
+            draft,
+            ..
+        } = self;
+        let Some(draft) = draft else {
+            return retire(authority, &command);
+        };
+        let mut candidate = authority.projection.snapshot().clone();
+        let Some(tab) = candidate
+            .terminal_contexts
+            .iter_mut()
+            .find(|context| context.terminal_context_id == staged.terminal_context_id)
+            .and_then(|context| {
+                context
+                    .tabs
+                    .iter_mut()
+                    .find(|tab| tab.tab_id == staged.tab_id)
+            })
+        else {
+            return retire(authority, &command);
+        };
+        if !staged.placement.apply(
+            &mut tab.root,
+            &staged.panel_id,
+            &staged.presentation_id,
+            &command.action,
+            placement::PlacedTerminal {
+                binding: None,
+                agent_draft: Some(Box::new(draft)),
+                launch_program: None,
+                machine: None,
+            },
+        ) {
+            return retire(authority, &command);
+        }
+        candidate.revision = staged.revision;
+        let projection = match authority.prepare_projection(candidate) {
+            Ok(projection) => projection,
+            Err(PlanFailure::Rejected(reason)) => {
+                return authority.retain_rejection(command, reason);
+            }
+            Err(PlanFailure::Internal) => return retire(authority, &command),
+        };
+        let TerminalPlacement::Split {
+            new_panel_id,
+            split_id,
+            first_slot_id,
+            second_slot_id,
+            ..
+        } = staged.placement
+        else {
+            return retire(authority, &command);
+        };
+        let outcome = WorkbenchCommandOutcome::PanelSplitCreated {
+            revision: staged.revision,
+            terminal_context_id: staged.terminal_context_id,
+            tab_id: staged.tab_id,
+            panel_id: staged.panel_id,
+            new_panel_id,
+            split_id,
+            first_slot_id,
+            second_slot_id,
+            presentation_id: staged.presentation_id,
+            terminal_outcome: WorkbenchTerminalOutcome::Held {},
+        };
+        let plan = CommitPlan {
+            projection: Some(projection),
+            last_identity: Some(last_identity),
+            catalog_next: None,
+            peek: None,
+            outcome,
+        };
+        match authority.prepare_command_commit(command, plan) {
+            Ok(prepared) => prepared.commit(),
+            Err(result) => *result,
+        }
     }
 
     /// The catalog resolution frozen at prepare: `Some` carries the stored
@@ -239,6 +334,7 @@ impl<'a> WorkbenchPanelCreateAdmission<'a> {
             last_identity,
             profile_use: _,
             plugin_use,
+            draft: _,
         } = self;
         let mut candidate = authority.projection.snapshot().clone();
         let Some(context) = candidate
@@ -261,7 +357,8 @@ impl<'a> WorkbenchPanelCreateAdmission<'a> {
             &staged.presentation_id,
             &command.action,
             placement::PlacedTerminal {
-                binding: binding.clone(),
+                binding: Some(binding.clone()),
+                agent_draft: None,
                 launch_program,
                 machine: staged.target.machine.clone(),
             },
@@ -622,7 +719,9 @@ impl WorkbenchAuthority {
     ) -> WorkbenchPanelCreateBegin<'_> {
         let authorized = matches!(
             &command.action,
-            WorkbenchAction::PanelSplit { .. } | WorkbenchAction::PanelCreateTerminal { .. }
+            WorkbenchAction::PanelSplit { .. }
+                | WorkbenchAction::PanelCreateTerminal { .. }
+                | WorkbenchAction::PanelStartAgentDraft { .. }
         ) && grant.is_some_and(|grant| {
             grant.session_id == *self.session_id()
                 && grant.mutate_navigation
@@ -655,6 +754,13 @@ impl WorkbenchAuthority {
                     profile,
                     ..
                 } => (terminal_context_id, tab_id, panel_id, geometry, profile),
+                WorkbenchAction::PanelStartAgentDraft {
+                    terminal_context_id,
+                    tab_id,
+                    panel_id,
+                    geometry,
+                    ..
+                } => (terminal_context_id, tab_id, panel_id, geometry, None),
                 // This adapter owns a specific Workbench action subset; other commands use their own admission and receipt paths.
                 _ => return WorkbenchPanelCreateBegin::Ready(retire(self, &command)),
             };
@@ -664,7 +770,10 @@ impl WorkbenchAuthority {
                 self.retain_rejection(command, WorkbenchRejectionReason::SessionMismatch),
             );
         }
-        if command.expected_revision != snapshot.revision {
+        // A draft's start is decided against the draft it names, not a revision.
+        if command.expected_revision != snapshot.revision
+            && !matches!(command.action, WorkbenchAction::PanelStartAgentDraft { .. })
+        {
             return WorkbenchPanelCreateBegin::Ready(
                 self.retain_rejection(command, WorkbenchRejectionReason::RevisionMismatch),
             );
@@ -699,6 +808,13 @@ impl WorkbenchAuthority {
                 return WorkbenchPanelCreateBegin::Ready(retire(self, &command));
             }
         };
+        let drafting = match &command.action {
+            WorkbenchAction::PanelSplit { options, .. } if options.agent_draft => {
+                Some(options.as_ref().clone())
+            }
+            _ => None,
+        };
+        let mut draft = None;
         let target = {
             let Some(workspace) = snapshot.navigation.context_workspace(&terminal_context_id)
             else {
@@ -719,17 +835,31 @@ impl WorkbenchAuthority {
                     WorkbenchRejectionReason::WorkspaceDirectoryUnavailable,
                 ));
             };
-            // The Workspace's current directory: where its first terminal stands, otherwise its
-            // primary Directory, on that Directory's Worker; or the other machine reached for it.
-            let Some(target) =
-                launch_target(snapshot, &command.action, workspace, directory, elsewhere)
-            else {
-                return WorkbenchPanelCreateBegin::Ready(result(
-                    &command,
-                    unavailable(WorkbenchCommandUnavailableReason::ServerBusy),
-                ));
-            };
-            target
+            // A draft starts nothing, so it reaches no machine: it only names the one it starts on.
+            if let Some(options) = drafting {
+                let Some((target, machine)) = held_target(snapshot, &command.action, directory)
+                else {
+                    return WorkbenchPanelCreateBegin::Ready(result(
+                        &command,
+                        unavailable(WorkbenchCommandUnavailableReason::ServerBusy),
+                    ));
+                };
+                draft = options.agent_draft(&machine);
+                target
+            } else {
+                // The Workspace's current directory: where its first terminal stands, otherwise
+                // its primary Directory, on that Directory's Worker; or the other machine reached
+                // for it.
+                let Some(target) =
+                    launch_target(snapshot, &command.action, workspace, directory, elsewhere)
+                else {
+                    return WorkbenchPanelCreateBegin::Ready(result(
+                        &command,
+                        unavailable(WorkbenchCommandUnavailableReason::ServerBusy),
+                    ));
+                };
+                target
+            }
         };
         let last_identity = placement.last_identity;
         let revision = match self.next_revision() {
@@ -746,8 +876,11 @@ impl WorkbenchAuthority {
         // refusal is transient — nothing is retained and no terminal launch is staged, so
         // the same request can be retried after the Close publishes.
         if self.aggregate_close_fences_tab(&terminal_context_id, &tab_id)
-            || (matches!(command.action, WorkbenchAction::PanelCreateTerminal { .. })
-                && self.open_close_covers_panel(&terminal_context_id, &tab_id, &panel_id))
+            || (matches!(
+                command.action,
+                WorkbenchAction::PanelCreateTerminal { .. }
+                    | WorkbenchAction::PanelStartAgentDraft { .. }
+            ) && self.open_close_covers_panel(&terminal_context_id, &tab_id, &panel_id))
         {
             return WorkbenchPanelCreateBegin::Ready(result(
                 &command,
@@ -821,6 +954,7 @@ impl WorkbenchAuthority {
             last_identity,
             profile_use,
             plugin_use,
+            draft,
         }))
     }
 
@@ -927,7 +1061,8 @@ struct PanelSplitReplacement<'a> {
     presentation_id: &'a orchbee_workbench_protocol::TerminalPresentationId,
     label: &'a str,
     custom_label: Option<&'a orchbee_workbench_protocol::PanelCustomLabel>,
-    binding: PresentationBinding,
+    binding: Option<PresentationBinding>,
+    agent_draft: Option<Box<orchbee_workbench_protocol::AgentDraft>>,
     launch_program: Option<PresentationLaunchProgram>,
     machine: Option<orchbee_workbench_protocol::WorkbenchPlacement>,
 }
@@ -941,10 +1076,11 @@ fn replace_panel(node: &mut PanelNode, replacement: &PanelSplitReplacement<'_>) 
                 Presentation {
                     machine: replacement.machine.clone(),
                     custom_label: replacement.custom_label.cloned(),
-                    binding: Some(replacement.binding.clone()),
+                    binding: replacement.binding.clone(),
                     label: replacement.label.to_owned(),
                     presentation_id: replacement.presentation_id.clone(),
                     launch_failure: None,
+                    agent_draft: replacement.agent_draft.clone(),
                     agent_not_resumed: None,
                     agent_start_failure: None,
                     launch_program: replacement.launch_program.clone(),

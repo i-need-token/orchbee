@@ -30,6 +30,7 @@ fn add_children(node: &mut PanelNode, next: &mut u128) {
                     presentation_id: TerminalPresentationId::parse(&identity(*next + 1000))
                         .unwrap(),
                     launch_failure: None,
+                    agent_draft: None,
                     agent_not_resumed: None,
                     agent_start_failure: None,
                     launch_program: None,

@@ -1308,6 +1308,7 @@ fn workspace_launch_command(authority: &WorkbenchAuthority) -> WorkbenchCommand 
             agent_start: None,
             agent_choices: None,
             agent_message: None,
+            agent_draft: false,
             close_on_exit: false,
             cwd: Some(WorkbenchDirectoryPath::parse(r"C:\project space").unwrap()),
             environment: Default::default(),

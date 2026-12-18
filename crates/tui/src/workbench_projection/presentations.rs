@@ -1,11 +1,20 @@
 //! Canonical contents and members of one Panel; child terminals never become layout leaves.
 use super::{ClientProjectionError, ClientTerminalBinding};
 use orchbee_workbench_protocol::{
-    MAXIMUM_LABEL_LENGTH, Panel, PanelContent, PanelCustomLabel, Presentation,
+    AgentDraft, MAXIMUM_LABEL_LENGTH, Panel, PanelContent, PanelCustomLabel, Presentation,
     PresentationLaunchFailure, PresentationLaunchProgram, TerminalPresentationId, WebContent,
     WebContentProfile, WebContentTitle, WebContentUrl, WorkbenchContentId, WorkbenchDirectoryPath,
     WorkbenchLabel, WorkbenchPanelId, WorkbenchPlacement,
 };
+
+/// Why a placeholder stands where a member's terminal would: a restore held the terminal, or the
+/// member holds an Agent's start until a person starts it, which only Desktop's conversation view
+/// does.
+#[derive(Clone, Copy)]
+pub(crate) enum PanelHold<'a> {
+    Restore(orchbee_workbench_protocol::PresentationHold<'a>),
+    Draft(&'a AgentDraft),
+}
 
 /// The address a page shows before it has one of its own.
 const BLANK_PAGE_ADDRESS: &str = "about:blank";
@@ -18,6 +27,7 @@ pub struct ClientPresentation {
     pub(super) binding: Option<ClientTerminalBinding>,
     pub(super) launch_failure: Option<PresentationLaunchFailure>,
     pub(super) launch_program: Option<PresentationLaunchProgram>,
+    pub(super) agent_draft: Option<Box<AgentDraft>>,
 }
 
 impl ClientPresentation {
@@ -30,6 +40,7 @@ impl ClientPresentation {
             binding: value.binding.as_ref().map(ClientTerminalBinding::from),
             launch_failure: value.launch_failure.as_deref().cloned(),
             launch_program: value.launch_program.clone(),
+            agent_draft: value.agent_draft.clone(),
         })
     }
 
@@ -66,6 +77,10 @@ impl ClientPresentation {
     pub(crate) fn hold(&self) -> Option<(orchbee_workbench_protocol::PresentationHold<'_>, bool)> {
         let failure = self.launch_failure.as_ref()?;
         Some((failure.hold()?, failure.agent_resume))
+    }
+    /// The Agent's start this unbound member holds until a person starts it.
+    pub(crate) fn agent_draft(&self) -> Option<&AgentDraft> {
+        self.agent_draft.as_deref()
     }
     /// The file name of the program the Server committed with the current binding.
     pub(crate) fn launch_program(&self) -> Option<&str> {
