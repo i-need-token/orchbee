@@ -2995,6 +2995,12 @@ export const workbenchMessages = defineMessages({
 		id: 'workbench.panels.conversation.start.exited',
 		defaultMessage: enUSWorkbenchMessages['workbench.panels.conversation.start.exited'],
 	},
+	panelConversationStartExitedBlank: {
+		description:
+			"Why the first message of a new conversation went back into its input box: the Agent stopped before taking it and showed nothing, as where the person told it not to trust the folder; sending again starts it again. {agent} is the Agent's product name.",
+		id: 'workbench.panels.conversation.start.exitedBlank',
+		defaultMessage: enUSWorkbenchMessages['workbench.panels.conversation.start.exitedBlank'],
+	},
 	panelConversationStartFailed: {
 		description:
 			"Why the first message of a new conversation went back into its input box: Orchbee could not start the Agent in the conversation's folder; {agent} is the Agent's product name.",
