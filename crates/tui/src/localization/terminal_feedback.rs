@@ -39,11 +39,12 @@ impl Locale {
             Self::ZhCn => format!("与 {agent} 的新对话"),
         }
     }
-    /// What that placeholder says below its folder: where the held start starts.
+    /// What that placeholder says below its folder: the windows that start a held start, every
+    /// GUI window, a browser's on a phone included.
     pub(crate) const fn agent_draft_hint(self) -> &'static str {
         match self {
-            Self::EnUs => "Start this conversation in Desktop.",
-            Self::ZhCn => "在桌面端开始这个对话。",
+            Self::EnUs => "Start this conversation in a Desktop or browser window.",
+            Self::ZhCn => "在桌面端或浏览器窗口里开始这个对话。",
         }
     }
     /// What a held restore's placeholder and the status line say first: that the saved directory
