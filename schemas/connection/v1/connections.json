@@ -8,6 +8,7 @@
 				{ "name": "agent-completion-acknowledge", "addedIn": "0.1.0-beta.25" },
 				{ "name": "agent-confirmation", "addedIn": "0.1.0-beta.23" },
 				{ "name": "agent-conversation", "addedIn": "0.1.0-beta.34" },
+				{ "name": "agent-drafts", "addedIn": "0.1.0-beta.35" },
 				{ "name": "agent-input-area", "addedIn": "0.1.0" },
 				{ "name": "agent-interface-actions", "addedIn": "0.1.0-beta.34" },
 				{ "name": "agent-interface-surface", "addedIn": "0.1.0-beta.34" },

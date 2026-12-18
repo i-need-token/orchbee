@@ -438,12 +438,13 @@ Both committed outcomes carry exactly `revision`, `terminalContextId`, `tabId`, 
 but terminal completion remains pending. `tab-created` additionally carries a closed
 `terminalOutcome`:
 
-| Kind              | Fields and meaning                                         |
-| ----------------- | ---------------------------------------------------------- |
-| `started`         | `geometry`, exactly the accepted requested geometry.       |
-| `unavailable`     | `reason`: `terminal-runtime-unavailable` or `server-busy`. |
-| `failed`          | `reason`: `terminal-create-failed`.                        |
-| `outcome-unknown` | No additional fields; completion cannot be established.    |
+| Kind              | Fields and meaning                                                                                        |
+| ----------------- | --------------------------------------------------------------------------------------------------------- |
+| `started`         | `geometry`, exactly the accepted requested geometry.                                                      |
+| `unavailable`     | `reason`: `terminal-runtime-unavailable` or `server-busy`.                                                |
+| `failed`          | `reason`: `terminal-create-failed`.                                                                       |
+| `outcome-unknown` | No additional fields; completion cannot be established.                                                   |
+| `held`            | No additional fields; an [Agent draft](#agent-drafts) creation holds its Presentation without a terminal. |
 
 Every committed variant retains the same structural identities and binding. An unavailable,
 failed, or unknown terminal outcome does not roll membership back or authorize another launch.
@@ -1235,6 +1236,71 @@ spellings and the delivery. Shared conformance cases in
 `workbench-worktree-agent-start-conformance-v1.json` cover the choices, the message, the bounds and
 the refusals.
 
+#### Agent drafts
+
+With the `client-server` capability `agent-drafts`, which a Server lists only beside
+`agent-start-choices` and `agent-start-message`, the launch options of `tab.create` and
+`panel.split` accept `agentDraft`, serialized only when true, beside a non-null `agentStart`: the
+new Tab or split then holds a draft of that Agent's start instead of starting a terminal.
+`agentChoices`, `cwd` and `machine` may stand beside it; a non-null `agentMessage`, `pluginPanel`
+or `pluginContext`, any `environment`, a true `closeOnExit`, and a non-null `launch` or `profile`
+on the command may not, and `workspace.launch` and `panel.create-terminal` refuse it. The Server
+places the Tab or split as for any creation, reserves no terminal, starts no process, and answers
+`tab-created` or `panel-split-created` with the terminal outcome `held`.
+
+The new primary Presentation carries `agentDraft`: the startable `providerId`; `choices`, required
+and nullable, the [`agentChoices`](#agent-start-choices-and-first-message) its start passes;
+`directory`, the absolute folder it starts in, or null for the folder a new Tab of its Workspace
+starts in; and `machine`, where it starts, which the creation names or takes from its parent as a
+terminal would. A draft never holds what a person writes for it; that text stays in the window that
+typed it. `agentDraft` requires a null `binding` on a Panel's primary Presentation and stands
+beside no `launchFailure`, `launchProgram`, `agentNotResumed`, `agentStartFailure` or `machine` of
+the Presentation. A Server sends it only to a Client whose answer lists `agent-drafts`; any other
+Client sees an unbound Presentation. A draft's Panel moves, groups and closes as any Panel, its
+close leaves nothing behind, and `tab.close-if-idle` and `panel.close-if-idle` count it idle.
+`panel.create-terminal` refuses a child of a draft's Panel, and `panel.set-machine` and
+`panel.restore-terminal` refuse a draft, each with `rejected/panel-unavailable`. A layout template
+and a Tab duplicate keep a draft as they keep any terminal, by its label, so they start a shell in
+its place.
+
+`panel.update-agent-draft {terminalContextId, tabId, panelId, presentationId, draft}` replaces a
+draft's Agent, choices, folder and machine together, `draft` having the shape of `agentDraft`. The
+Server decides it against the current draft rather than the expected revision, so the last update
+wins: it answers `agent-draft-updated` with the revision that holds the draft, the current one when
+nothing changed, or `rejected/panel-unavailable` once the Presentation holds no draft. Choices the
+Agent does not take fail it as an invalid payload, as for a creation.
+
+`panel.start-agent-draft {terminalContextId, tabId, panelId, presentationId, draft, geometry,
+agentMessage}` starts a draft in place; `agentMessage` is an
+[`agentMessage`](#agent-start-choices-and-first-message) or null. The Server first makes `draft`
+the draft, as an update would, so the start uses what its sender showed; then it binds the same
+Presentation, in the same Panel and Tab, to a new terminal of `geometry` that starts the Agent as a
+creation with that `agentStart`, `agentChoices`, `cwd`, `machine` and `agentMessage` would. It
+decides against the current draft: it answers `panel-terminal-created` with the launch outcome,
+`panel-terminal-pending` until that is known, or `rejected/panel-unavailable` once the Presentation
+holds no draft. While its terminal runs, the Presentation holds no `agentDraft`.
+
+A start goes back to its draft as follows:
+
+- A launch that starts no terminal, `unavailable` or `failed`, leaves the Presentation holding the
+  draft it started from.
+- With an `agentMessage` of kind `send`, until the message is `delivered` and while no person has
+  typed into the terminal since the start began, when the Agent does not start (`not-found`,
+  `unsupported-shell`, `prompt-unconfirmed` or `terminal-too-old`) or exits (`exited`), the
+  Server ends the terminal it started and the Presentation holds that draft again. Its `interface`
+  stream then answers with a null `binding`, an `absent` interface and that `start`, `failed` with
+  its reason; after `exited`, `start.rows` holds the terminal's last screen.
+- A message that fails while the Agent still runs leaves the Agent running: the conversation goes
+  on, and the Client gives the text back to its composer, as for any send.
+- With kind `draft` or a null `agentMessage`, once a person typed into the terminal, and after
+  `delivered`, the terminal stays, as after any Agent start.
+
+A checkpoint keeps each draft's Agent, choices, folder and machine, and a restart restores it as
+the same draft, which never starts by itself; a start's state, reason and rows are never kept.
+Shared conformance cases in `workbench-command-agent-draft-conformance-v1.json` cover the creation,
+both actions, their outcomes and the refusals, and `workbench-agent-draft-conformance-v1.json`
+covers the Presentation.
+
 #### Child terminal actions
 
 With the negotiated `child-terminal-actions` capability, `panel.create-terminal` accepts an optional non-null `target.agentStart` on its `child` target. It starts the selected Agent as the child shell's first command. The capability also admits a non-null `presentationId` on `panel.close` and `panel.close-if-idle` to close exactly one child. Omission keeps the original Panel scope. An explicit null is invalid. A Client connected to an older Server can still create an ordinary child terminal.
@@ -1405,7 +1471,13 @@ did not show, or `failed`; and a `reason`, null exactly when it has not failed: 
 `exited`, `unsupported-shell`, `prompt-unconfirmed` or `terminal-too-old`, as the start's failure
 names it, or `person-typed`, `draft-present`, `state-changed`, `not-delivered` or `unsupported`, as
 `interface-act` names them. A failed message was never sent, so the Client offers it to the person
-again; the outcome never carries its text. Until the message went in or failed, `interface-act`
+again; the outcome never carries its text. With the capability `agent-drafts`, a `start` that
+[went back to its draft](#agent-drafts) after `exited` also carries `rows`: the terminal's screen as
+the Server last read it once the Agent was gone, without leading or trailing blank rows, 1 to 100
+rows, the last ones where the screen holds more, each of at most 1,024 UTF-8 bytes with no control
+character. They may include the shell's own prompt. The Server holds them in memory only, sends them
+only on an open `interface` stream of that Presentation, and drops them at the draft's next start,
+its close or a restart. Until the message went in or failed, `interface-act`
 answers `busy` to every intent but those that answer what the Agent asks: `trust`, `choose`,
 `answer`, `write-in`, `skip`, `approve` and `deny`. The capability also admits the intent `trust`, which
 answers a `trust` surface with the option of its `label` while the prompt still shows its
@@ -1414,7 +1486,7 @@ runs the Agent's command of that `name`, as its `commands` lookup lists it witho
 64 letters, digits and `_:.-`, the first a letter or a digit, with its `arguments`, an interface
 text or null; the slash, the name, a space and the arguments come to at most 6,144 UTF-8 bytes.
 Shared conformance cases in `workbench-panel-agent-start-conformance-v1.json` cover the `start`
-member, the two intents, the bounds and the rejected shapes.
+member, its rows, the two intents, the bounds and the rejected shapes.
 
 ## Workspace Git status reads
 

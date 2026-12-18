@@ -398,6 +398,33 @@
 									}
 								}
 							}
+						},
+						{
+							"$comment": "A draft starts no program of its own.",
+							"if": {
+								"required": ["options"],
+								"properties": {
+									"options": {
+										"required": ["agentDraft"],
+										"properties": {
+											"agentDraft": {
+												"const": true
+											}
+										},
+										"type": "object"
+									}
+								}
+							},
+							"then": {
+								"properties": {
+									"launch": {
+										"type": "null"
+									},
+									"profile": {
+										"type": "null"
+									}
+								}
+							}
 						}
 					]
 				},
@@ -515,6 +542,33 @@
 									}
 								}
 							}
+						},
+						{
+							"$comment": "A draft starts no program of its own.",
+							"if": {
+								"required": ["options"],
+								"properties": {
+									"options": {
+										"required": ["agentDraft"],
+										"properties": {
+											"agentDraft": {
+												"const": true
+											}
+										},
+										"type": "object"
+									}
+								}
+							},
+							"then": {
+								"properties": {
+									"launch": {
+										"type": "null"
+									},
+									"profile": {
+										"type": "null"
+									}
+								}
+							}
 						}
 					]
 				},
@@ -628,6 +682,80 @@
 						"panelId",
 						"presentationId",
 						"directory"
+					],
+					"additionalProperties": false
+				},
+				{
+					"type": "object",
+					"$comment": "Replaces the Agent draft the Presentation holds, its Agent, choices, folder and machine together. Decided against the current draft rather than the expected revision. Sent only where the Server lists agent-drafts.",
+					"properties": {
+						"kind": {
+							"const": "panel.update-agent-draft"
+						},
+						"terminalContextId": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/terminalContextId"
+						},
+						"tabId": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/tabId"
+						},
+						"panelId": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/panelId"
+						},
+						"presentationId": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/presentationId"
+						},
+						"draft": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/agentDraft"
+						}
+					},
+					"required": ["kind", "terminalContextId", "tabId", "panelId", "presentationId", "draft"],
+					"additionalProperties": false
+				},
+				{
+					"type": "object",
+					"$comment": "Starts the Agent draft the Presentation holds, in place: it first makes draft the draft, then starts the Agent in a new terminal of the same Presentation with agentMessage as its first message. Decided against the current draft rather than the expected revision. Sent only where the Server lists agent-drafts.",
+					"properties": {
+						"kind": {
+							"const": "panel.start-agent-draft"
+						},
+						"terminalContextId": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/terminalContextId"
+						},
+						"tabId": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/tabId"
+						},
+						"panelId": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/panelId"
+						},
+						"presentationId": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/presentationId"
+						},
+						"draft": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/agentDraft"
+						},
+						"geometry": {
+							"$ref": "#/$defs/terminalGeometry"
+						},
+						"agentMessage": {
+							"anyOf": [
+								{
+									"$ref": "#/$defs/agentMessage"
+								},
+								{
+									"type": "null"
+								}
+							]
+						}
+					},
+					"required": [
+						"kind",
+						"terminalContextId",
+						"tabId",
+						"panelId",
+						"presentationId",
+						"draft",
+						"geometry",
+						"agentMessage"
 					],
 					"additionalProperties": false
 				},
@@ -1395,6 +1523,23 @@
 									}
 								}
 							}
+						},
+						{
+							"$comment": "Only tab.create and panel.split hold a draft.",
+							"not": {
+								"required": ["options"],
+								"properties": {
+									"options": {
+										"required": ["agentDraft"],
+										"properties": {
+											"agentDraft": {
+												"const": true
+											}
+										},
+										"type": "object"
+									}
+								}
+							}
 						}
 					]
 				},
@@ -1865,7 +2010,26 @@
 								"type": "string"
 							}
 						}
-					}
+					},
+					"allOf": [
+						{
+							"$comment": "Only tab.create and panel.split hold a draft.",
+							"not": {
+								"required": ["options"],
+								"properties": {
+									"options": {
+										"required": ["agentDraft"],
+										"properties": {
+											"agentDraft": {
+												"const": true
+											}
+										},
+										"type": "object"
+									}
+								}
+							}
+						}
+					]
 				},
 				{
 					"type": "object",
@@ -2167,6 +2331,17 @@
 					"properties": {
 						"kind": {
 							"const": "outcome-unknown"
+						}
+					},
+					"required": ["kind"],
+					"additionalProperties": false
+				},
+				{
+					"type": "object",
+					"$comment": "A draft creation holds the new Presentation without a terminal.",
+					"properties": {
+						"kind": {
+							"const": "held"
 						}
 					},
 					"required": ["kind"],
@@ -2972,6 +3147,20 @@
 					"properties": {
 						"kind": {
 							"const": "web-content-updated"
+						},
+						"revision": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/revision"
+						}
+					},
+					"required": ["kind", "revision"],
+					"additionalProperties": false
+				},
+				{
+					"$comment": "The page shows what the command asked; a Peek page's change leaves the revision as it was.",
+					"type": "object",
+					"properties": {
+						"kind": {
+							"const": "agent-draft-updated"
 						},
 						"revision": {
 							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/revision"
@@ -4491,6 +4680,10 @@
 					],
 					"$comment": "Only beside a non-null agentStart, and only to a Server that lists agent-start-message."
 				},
+				"agentDraft": {
+					"type": "boolean",
+					"$comment": "With true, tab.create and panel.split hold a draft of agentStart's start in their new Presentation instead of starting a terminal; serialized only when true, and only to a Server that lists agent-drafts."
+				},
 				"closeOnExit": {
 					"type": "boolean",
 					"$comment": "Close the new Panel after its program exits with code 0, as an interactive Shell's Panel closes; serialized only when true."
@@ -4557,55 +4750,49 @@
 							}
 						}
 					}
+				},
+				{
+					"$comment": "A draft names its Agent and may carry its choices, folder and machine; it holds no message, environment, plugin or exit rule.",
+					"if": {
+						"required": ["agentDraft"],
+						"properties": {
+							"agentDraft": {
+								"const": true
+							}
+						}
+					},
+					"then": {
+						"required": ["agentStart"],
+						"properties": {
+							"agentStart": {
+								"$ref": "#/$defs/agentStartProvider"
+							},
+							"agentMessage": {
+								"type": "null"
+							},
+							"environment": {
+								"type": "array",
+								"maxItems": 0
+							},
+							"pluginPanel": {
+								"type": "null"
+							},
+							"pluginContext": {
+								"type": "null"
+							},
+							"closeOnExit": {
+								"const": false
+							}
+						}
+					}
 				}
 			]
 		},
 		"agentChoices": {
-			"$comment": "What a person chose for this one run of the Agent agentStart names. The Server passes each choice as a launch option of that run only, replacing the same option among the Agent's configured launch arguments, and writes no Agent setting. A choice the Agent does not take fails the command as an invalid payload.",
-			"type": "object",
-			"properties": {
-				"model": {
-					"anyOf": [
-						{
-							"$ref": "#/$defs/agentModelId"
-						},
-						{
-							"type": "null"
-						}
-					],
-					"$comment": "A model id the Agent's start-options lookup listed, the thinking effort included; null keeps the Agent's own."
-				},
-				"mode": {
-					"anyOf": [
-						{
-							"enum": ["default", "accept-edits", "auto", "plan"]
-						},
-						{
-							"type": "null"
-						}
-					],
-					"$comment": "The mode the Agent starts in; null keeps the configured one."
-				},
-				"conversationId": {
-					"anyOf": [
-						{
-							"type": "string",
-							"pattern": "^[0-9A-Za-z_-]{1,128}$"
-						},
-						{
-							"type": "null"
-						}
-					],
-					"$comment": "An earlier conversation for the Agent to continue, as its conversations lookup lists one; null starts a new conversation."
-				}
-			},
-			"required": ["model", "mode", "conversationId"],
-			"additionalProperties": false
+			"$ref": "urn:orchbee:schema:workbench:v1#/$defs/agentChoices"
 		},
 		"agentModelId": {
-			"$comment": "A model id as an Agent lists it; it never starts with a dash, so it cannot read as an option.",
-			"type": "string",
-			"pattern": "^[A-Za-z0-9][A-Za-z0-9._:/@+=-]{0,127}$"
+			"$ref": "urn:orchbee:schema:workbench:v1#/$defs/agentModelId"
 		},
 		"agentMessage": {
 			"$comment": "The person's first message to the Agent agentStart names, held in the Server's memory only. send sends it once the Agent takes a message; draft puts it in the Agent's prompt box and sends nothing.",

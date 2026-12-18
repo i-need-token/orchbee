@@ -1,0 +1,1088 @@
+{
+	"contractVersion": 1,
+	"valid": [
+		{
+			"name": "agent-draft-tab-create",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.command",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000009",
+				"sessionId": "00000000000000000000000000000001",
+				"expectedRevision": "7",
+				"action": {
+					"kind": "tab.create",
+					"terminalContextId": "00000000000000000000000000000004",
+					"label": "agy",
+					"geometry": {
+						"columns": 120,
+						"rows": 36,
+						"cellPixelWidth": 9,
+						"cellPixelHeight": 18
+					},
+					"options": {
+						"agentStart": "antigravity",
+						"agentDraft": true,
+						"agentChoices": {
+							"model": "example-model-high",
+							"mode": "plan",
+							"conversationId": null
+						},
+						"cwd": "C:\\Users\\user\\project",
+						"machine": "local"
+					}
+				}
+			}
+		},
+		{
+			"name": "agent-draft-tab-create-defaults",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.command",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000009",
+				"sessionId": "00000000000000000000000000000001",
+				"expectedRevision": "7",
+				"action": {
+					"kind": "tab.create",
+					"terminalContextId": "00000000000000000000000000000004",
+					"label": "agy",
+					"geometry": {
+						"columns": 120,
+						"rows": 36,
+						"cellPixelWidth": 9,
+						"cellPixelHeight": 18
+					},
+					"options": {
+						"agentStart": "codex",
+						"agentDraft": true
+					}
+				}
+			}
+		},
+		{
+			"name": "agent-draft-split",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.command",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000009",
+				"sessionId": "00000000000000000000000000000001",
+				"expectedRevision": "7",
+				"action": {
+					"kind": "panel.split",
+					"terminalContextId": "00000000000000000000000000000004",
+					"tabId": "00000000000000000000000000000005",
+					"panelId": "00000000000000000000000000000006",
+					"direction": "right",
+					"label": "agy",
+					"geometry": {
+						"columns": 120,
+						"rows": 36,
+						"cellPixelWidth": 9,
+						"cellPixelHeight": 18
+					},
+					"options": {
+						"agentStart": "claude-code",
+						"agentDraft": true,
+						"agentChoices": null
+					}
+				}
+			}
+		},
+		{
+			"name": "agent-draft-update",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.command",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000009",
+				"sessionId": "00000000000000000000000000000001",
+				"expectedRevision": "7",
+				"action": {
+					"kind": "panel.update-agent-draft",
+					"terminalContextId": "00000000000000000000000000000004",
+					"tabId": "00000000000000000000000000000005",
+					"panelId": "00000000000000000000000000000006",
+					"presentationId": "00000000000000000000000000000007",
+					"draft": {
+						"providerId": "antigravity",
+						"choices": {
+							"model": "example-model-high",
+							"mode": "plan",
+							"conversationId": null
+						},
+						"directory": "C:\\Users\\user\\project",
+						"machine": "local"
+					}
+				}
+			}
+		},
+		{
+			"name": "agent-draft-update-defaults",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.command",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000009",
+				"sessionId": "00000000000000000000000000000001",
+				"expectedRevision": "7",
+				"action": {
+					"kind": "panel.update-agent-draft",
+					"terminalContextId": "00000000000000000000000000000004",
+					"tabId": "00000000000000000000000000000005",
+					"panelId": "00000000000000000000000000000006",
+					"presentationId": "00000000000000000000000000000007",
+					"draft": {
+						"providerId": "antigravity",
+						"choices": null,
+						"directory": null,
+						"machine": "local"
+					}
+				}
+			}
+		},
+		{
+			"name": "agent-draft-update-machine",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.command",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000009",
+				"sessionId": "00000000000000000000000000000001",
+				"expectedRevision": "7",
+				"action": {
+					"kind": "panel.update-agent-draft",
+					"terminalContextId": "00000000000000000000000000000004",
+					"tabId": "00000000000000000000000000000005",
+					"panelId": "00000000000000000000000000000006",
+					"presentationId": "00000000000000000000000000000007",
+					"draft": {
+						"providerId": "antigravity",
+						"choices": {
+							"model": "example-model-high",
+							"mode": "plan",
+							"conversationId": null
+						},
+						"directory": "C:\\Users\\user\\project",
+						"machine": "0123456789abcdef0123456789abcdef"
+					}
+				}
+			}
+		},
+		{
+			"name": "agent-draft-start-send",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.command",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000009",
+				"sessionId": "00000000000000000000000000000001",
+				"expectedRevision": "7",
+				"action": {
+					"kind": "panel.start-agent-draft",
+					"terminalContextId": "00000000000000000000000000000004",
+					"tabId": "00000000000000000000000000000005",
+					"panelId": "00000000000000000000000000000006",
+					"presentationId": "00000000000000000000000000000007",
+					"draft": {
+						"providerId": "antigravity",
+						"choices": {
+							"model": "example-model-high",
+							"mode": "plan",
+							"conversationId": null
+						},
+						"directory": "C:\\Users\\user\\project",
+						"machine": "local"
+					},
+					"geometry": {
+						"columns": 120,
+						"rows": 36,
+						"cellPixelWidth": 9,
+						"cellPixelHeight": 18
+					},
+					"agentMessage": {
+						"kind": "send",
+						"text": "Summarize the plan in two lines."
+					}
+				}
+			}
+		},
+		{
+			"name": "agent-draft-start-draft",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.command",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000009",
+				"sessionId": "00000000000000000000000000000001",
+				"expectedRevision": "7",
+				"action": {
+					"kind": "panel.start-agent-draft",
+					"terminalContextId": "00000000000000000000000000000004",
+					"tabId": "00000000000000000000000000000005",
+					"panelId": "00000000000000000000000000000006",
+					"presentationId": "00000000000000000000000000000007",
+					"draft": {
+						"providerId": "antigravity",
+						"choices": {
+							"model": "example-model-high",
+							"mode": "plan",
+							"conversationId": null
+						},
+						"directory": "C:\\Users\\user\\project",
+						"machine": "local"
+					},
+					"geometry": {
+						"columns": 120,
+						"rows": 36,
+						"cellPixelWidth": 9,
+						"cellPixelHeight": 18
+					},
+					"agentMessage": {
+						"kind": "draft",
+						"text": "Look at the failing test"
+					}
+				}
+			}
+		},
+		{
+			"name": "agent-draft-start-without-message",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.command",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000009",
+				"sessionId": "00000000000000000000000000000001",
+				"expectedRevision": "7",
+				"action": {
+					"kind": "panel.start-agent-draft",
+					"terminalContextId": "00000000000000000000000000000004",
+					"tabId": "00000000000000000000000000000005",
+					"panelId": "00000000000000000000000000000006",
+					"presentationId": "00000000000000000000000000000007",
+					"draft": {
+						"providerId": "antigravity",
+						"choices": null,
+						"directory": "C:\\Users\\user\\project",
+						"machine": "local"
+					},
+					"geometry": {
+						"columns": 120,
+						"rows": 36,
+						"cellPixelWidth": 9,
+						"cellPixelHeight": 18
+					},
+					"agentMessage": null
+				}
+			}
+		},
+		{
+			"name": "agent-draft-held",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.command.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000009",
+				"outcome": {
+					"kind": "tab-created",
+					"revision": "8",
+					"terminalContextId": "00000000000000000000000000000004",
+					"tabId": "00000000000000000000000000000005",
+					"panelId": "00000000000000000000000000000006",
+					"presentationId": "00000000000000000000000000000007",
+					"terminalOutcome": {
+						"kind": "held"
+					}
+				}
+			}
+		},
+		{
+			"name": "agent-draft-split-held",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.command.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000009",
+				"outcome": {
+					"kind": "panel-split-created",
+					"revision": "8",
+					"terminalContextId": "00000000000000000000000000000004",
+					"tabId": "00000000000000000000000000000005",
+					"panelId": "00000000000000000000000000000006",
+					"splitId": "0000000000000000000000000000000a",
+					"firstSlotId": "0000000000000000000000000000000b",
+					"secondSlotId": "0000000000000000000000000000000c",
+					"newPanelId": "0000000000000000000000000000000d",
+					"presentationId": "0000000000000000000000000000000e",
+					"terminalOutcome": {
+						"kind": "held"
+					}
+				}
+			}
+		},
+		{
+			"name": "agent-draft-updated",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.command.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000009",
+				"outcome": {
+					"kind": "agent-draft-updated",
+					"revision": "8"
+				}
+			}
+		},
+		{
+			"name": "agent-draft-started",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.command.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000009",
+				"outcome": {
+					"kind": "panel-terminal-created",
+					"revision": "9",
+					"terminalContextId": "00000000000000000000000000000004",
+					"tabId": "00000000000000000000000000000005",
+					"panelId": "00000000000000000000000000000006",
+					"presentationId": "00000000000000000000000000000007",
+					"terminalOutcome": {
+						"kind": "started",
+						"geometry": {
+							"columns": 120,
+							"rows": 36,
+							"cellPixelWidth": 9,
+							"cellPixelHeight": 18
+						}
+					}
+				}
+			}
+		},
+		{
+			"name": "agent-draft-start-unavailable",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.command.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000009",
+				"outcome": {
+					"kind": "panel-terminal-created",
+					"revision": "9",
+					"terminalContextId": "00000000000000000000000000000004",
+					"tabId": "00000000000000000000000000000005",
+					"panelId": "00000000000000000000000000000006",
+					"presentationId": "00000000000000000000000000000007",
+					"terminalOutcome": {
+						"kind": "unavailable",
+						"reason": "terminal-runtime-unavailable"
+					}
+				}
+			}
+		},
+		{
+			"name": "agent-draft-gone",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.command.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000009",
+				"outcome": {
+					"kind": "rejected",
+					"revision": "9",
+					"reason": "panel-unavailable"
+				}
+			}
+		}
+	],
+	"invalid": [
+		{
+			"name": "agent-draft-without-agent",
+			"direction": "request",
+			"boundary": "schema",
+			"document": {
+				"kind": "workbench.command",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000009",
+				"sessionId": "00000000000000000000000000000001",
+				"expectedRevision": "7",
+				"action": {
+					"kind": "tab.create",
+					"terminalContextId": "00000000000000000000000000000004",
+					"label": "agy",
+					"geometry": {
+						"columns": 120,
+						"rows": 36,
+						"cellPixelWidth": 9,
+						"cellPixelHeight": 18
+					},
+					"options": {
+						"agentDraft": true,
+						"agentChoices": {
+							"model": "example-model-high",
+							"mode": "plan",
+							"conversationId": null
+						},
+						"cwd": "C:\\Users\\user\\project",
+						"machine": "local"
+					}
+				}
+			}
+		},
+		{
+			"name": "agent-draft-null-agent",
+			"direction": "request",
+			"boundary": "schema",
+			"document": {
+				"kind": "workbench.command",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000009",
+				"sessionId": "00000000000000000000000000000001",
+				"expectedRevision": "7",
+				"action": {
+					"kind": "tab.create",
+					"terminalContextId": "00000000000000000000000000000004",
+					"label": "agy",
+					"geometry": {
+						"columns": 120,
+						"rows": 36,
+						"cellPixelWidth": 9,
+						"cellPixelHeight": 18
+					},
+					"options": {
+						"agentStart": null,
+						"agentDraft": true,
+						"agentChoices": {
+							"model": "example-model-high",
+							"mode": "plan",
+							"conversationId": null
+						},
+						"cwd": "C:\\Users\\user\\project",
+						"machine": "local"
+					}
+				}
+			}
+		},
+		{
+			"name": "agent-draft-not-boolean",
+			"direction": "request",
+			"boundary": "schema",
+			"document": {
+				"kind": "workbench.command",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000009",
+				"sessionId": "00000000000000000000000000000001",
+				"expectedRevision": "7",
+				"action": {
+					"kind": "tab.create",
+					"terminalContextId": "00000000000000000000000000000004",
+					"label": "agy",
+					"geometry": {
+						"columns": 120,
+						"rows": 36,
+						"cellPixelWidth": 9,
+						"cellPixelHeight": 18
+					},
+					"options": {
+						"agentStart": "antigravity",
+						"agentDraft": "yes",
+						"agentChoices": {
+							"model": "example-model-high",
+							"mode": "plan",
+							"conversationId": null
+						},
+						"cwd": "C:\\Users\\user\\project",
+						"machine": "local"
+					}
+				}
+			}
+		},
+		{
+			"name": "agent-draft-with-message",
+			"direction": "request",
+			"boundary": "schema",
+			"document": {
+				"kind": "workbench.command",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000009",
+				"sessionId": "00000000000000000000000000000001",
+				"expectedRevision": "7",
+				"action": {
+					"kind": "tab.create",
+					"terminalContextId": "00000000000000000000000000000004",
+					"label": "agy",
+					"geometry": {
+						"columns": 120,
+						"rows": 36,
+						"cellPixelWidth": 9,
+						"cellPixelHeight": 18
+					},
+					"options": {
+						"agentStart": "antigravity",
+						"agentDraft": true,
+						"agentChoices": {
+							"model": "example-model-high",
+							"mode": "plan",
+							"conversationId": null
+						},
+						"cwd": "C:\\Users\\user\\project",
+						"machine": "local",
+						"agentMessage": {
+							"kind": "send",
+							"text": "hello"
+						}
+					}
+				}
+			}
+		},
+		{
+			"name": "agent-draft-with-environment",
+			"direction": "request",
+			"boundary": "schema",
+			"document": {
+				"kind": "workbench.command",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000009",
+				"sessionId": "00000000000000000000000000000001",
+				"expectedRevision": "7",
+				"action": {
+					"kind": "tab.create",
+					"terminalContextId": "00000000000000000000000000000004",
+					"label": "agy",
+					"geometry": {
+						"columns": 120,
+						"rows": 36,
+						"cellPixelWidth": 9,
+						"cellPixelHeight": 18
+					},
+					"options": {
+						"agentStart": "antigravity",
+						"agentDraft": true,
+						"agentChoices": {
+							"model": "example-model-high",
+							"mode": "plan",
+							"conversationId": null
+						},
+						"cwd": "C:\\Users\\user\\project",
+						"machine": "local",
+						"environment": [["NAME", "value"]]
+					}
+				}
+			}
+		},
+		{
+			"name": "agent-draft-with-close-on-exit",
+			"direction": "request",
+			"boundary": "schema",
+			"document": {
+				"kind": "workbench.command",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000009",
+				"sessionId": "00000000000000000000000000000001",
+				"expectedRevision": "7",
+				"action": {
+					"kind": "tab.create",
+					"terminalContextId": "00000000000000000000000000000004",
+					"label": "agy",
+					"geometry": {
+						"columns": 120,
+						"rows": 36,
+						"cellPixelWidth": 9,
+						"cellPixelHeight": 18
+					},
+					"options": {
+						"agentStart": "antigravity",
+						"agentDraft": true,
+						"agentChoices": {
+							"model": "example-model-high",
+							"mode": "plan",
+							"conversationId": null
+						},
+						"cwd": "C:\\Users\\user\\project",
+						"machine": "local",
+						"closeOnExit": true
+					}
+				}
+			}
+		},
+		{
+			"name": "agent-draft-with-plugin",
+			"direction": "request",
+			"boundary": "schema",
+			"document": {
+				"kind": "workbench.command",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000009",
+				"sessionId": "00000000000000000000000000000001",
+				"expectedRevision": "7",
+				"action": {
+					"kind": "tab.create",
+					"terminalContextId": "00000000000000000000000000000004",
+					"label": "agy",
+					"geometry": {
+						"columns": 120,
+						"rows": 36,
+						"cellPixelWidth": 9,
+						"cellPixelHeight": 18
+					},
+					"options": {
+						"agentStart": "antigravity",
+						"agentDraft": true,
+						"agentChoices": {
+							"model": "example-model-high",
+							"mode": "plan",
+							"conversationId": null
+						},
+						"cwd": "C:\\Users\\user\\project",
+						"machine": "local",
+						"pluginPanel": "plugin.example:panel"
+					}
+				}
+			}
+		},
+		{
+			"name": "agent-draft-with-profile",
+			"direction": "request",
+			"boundary": "schema",
+			"document": {
+				"kind": "workbench.command",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000009",
+				"sessionId": "00000000000000000000000000000001",
+				"expectedRevision": "7",
+				"action": {
+					"kind": "tab.create",
+					"terminalContextId": "00000000000000000000000000000004",
+					"label": "agy",
+					"geometry": {
+						"columns": 120,
+						"rows": 36,
+						"cellPixelWidth": 9,
+						"cellPixelHeight": 18
+					},
+					"options": {
+						"agentStart": "antigravity",
+						"agentDraft": true,
+						"agentChoices": {
+							"model": "example-model-high",
+							"mode": "plan",
+							"conversationId": null
+						},
+						"cwd": "C:\\Users\\user\\project",
+						"machine": "local"
+					},
+					"profile": "pwsh"
+				}
+			}
+		},
+		{
+			"name": "agent-draft-on-workspace-launch",
+			"direction": "request",
+			"boundary": "schema",
+			"document": {
+				"kind": "workbench.command",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000009",
+				"sessionId": "00000000000000000000000000000001",
+				"expectedRevision": "7",
+				"action": {
+					"kind": "workspace.launch",
+					"label": "project",
+					"directory": "C:\\Users\\user\\project",
+					"geometry": {
+						"columns": 120,
+						"rows": 36,
+						"cellPixelWidth": 9,
+						"cellPixelHeight": 18
+					},
+					"options": {
+						"agentStart": "antigravity",
+						"agentDraft": true,
+						"agentChoices": {
+							"model": "example-model-high",
+							"mode": "plan",
+							"conversationId": null
+						},
+						"cwd": "C:\\Users\\user\\project",
+						"machine": "local"
+					}
+				}
+			}
+		},
+		{
+			"name": "agent-draft-on-child-terminal",
+			"direction": "request",
+			"boundary": "schema",
+			"document": {
+				"kind": "workbench.command",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000009",
+				"sessionId": "00000000000000000000000000000001",
+				"expectedRevision": "7",
+				"action": {
+					"kind": "panel.create-terminal",
+					"terminalContextId": "00000000000000000000000000000004",
+					"tabId": "00000000000000000000000000000005",
+					"panelId": "00000000000000000000000000000006",
+					"target": {
+						"kind": "child"
+					},
+					"geometry": {
+						"columns": 120,
+						"rows": 36,
+						"cellPixelWidth": 9,
+						"cellPixelHeight": 18
+					},
+					"options": {
+						"agentStart": "antigravity",
+						"agentDraft": true,
+						"agentChoices": {
+							"model": "example-model-high",
+							"mode": "plan",
+							"conversationId": null
+						},
+						"cwd": "C:\\Users\\user\\project",
+						"machine": "local"
+					}
+				}
+			}
+		},
+		{
+			"name": "agent-draft-update-without-draft",
+			"direction": "request",
+			"boundary": "schema",
+			"document": {
+				"kind": "workbench.command",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000009",
+				"sessionId": "00000000000000000000000000000001",
+				"expectedRevision": "7",
+				"action": {
+					"kind": "panel.update-agent-draft",
+					"terminalContextId": "00000000000000000000000000000004",
+					"tabId": "00000000000000000000000000000005",
+					"panelId": "00000000000000000000000000000006",
+					"presentationId": "00000000000000000000000000000007"
+				}
+			}
+		},
+		{
+			"name": "agent-draft-update-without-machine",
+			"direction": "request",
+			"boundary": "schema",
+			"document": {
+				"kind": "workbench.command",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000009",
+				"sessionId": "00000000000000000000000000000001",
+				"expectedRevision": "7",
+				"action": {
+					"kind": "panel.update-agent-draft",
+					"terminalContextId": "00000000000000000000000000000004",
+					"tabId": "00000000000000000000000000000005",
+					"panelId": "00000000000000000000000000000006",
+					"presentationId": "00000000000000000000000000000007",
+					"draft": {
+						"providerId": "antigravity",
+						"choices": {
+							"model": "example-model-high",
+							"mode": "plan",
+							"conversationId": null
+						},
+						"directory": "C:\\Users\\user\\project"
+					}
+				}
+			}
+		},
+		{
+			"name": "agent-draft-update-null-machine",
+			"direction": "request",
+			"boundary": "schema",
+			"document": {
+				"kind": "workbench.command",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000009",
+				"sessionId": "00000000000000000000000000000001",
+				"expectedRevision": "7",
+				"action": {
+					"kind": "panel.update-agent-draft",
+					"terminalContextId": "00000000000000000000000000000004",
+					"tabId": "00000000000000000000000000000005",
+					"panelId": "00000000000000000000000000000006",
+					"presentationId": "00000000000000000000000000000007",
+					"draft": {
+						"providerId": "antigravity",
+						"choices": {
+							"model": "example-model-high",
+							"mode": "plan",
+							"conversationId": null
+						},
+						"directory": "C:\\Users\\user\\project",
+						"machine": null
+					}
+				}
+			}
+		},
+		{
+			"name": "agent-draft-update-without-directory",
+			"direction": "request",
+			"boundary": "schema",
+			"document": {
+				"kind": "workbench.command",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000009",
+				"sessionId": "00000000000000000000000000000001",
+				"expectedRevision": "7",
+				"action": {
+					"kind": "panel.update-agent-draft",
+					"terminalContextId": "00000000000000000000000000000004",
+					"tabId": "00000000000000000000000000000005",
+					"panelId": "00000000000000000000000000000006",
+					"presentationId": "00000000000000000000000000000007",
+					"draft": {
+						"providerId": "antigravity",
+						"choices": {
+							"model": "example-model-high",
+							"mode": "plan",
+							"conversationId": null
+						},
+						"machine": "local"
+					}
+				}
+			}
+		},
+		{
+			"name": "agent-draft-update-with-text",
+			"direction": "request",
+			"boundary": "schema",
+			"document": {
+				"kind": "workbench.command",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000009",
+				"sessionId": "00000000000000000000000000000001",
+				"expectedRevision": "7",
+				"action": {
+					"kind": "panel.update-agent-draft",
+					"terminalContextId": "00000000000000000000000000000004",
+					"tabId": "00000000000000000000000000000005",
+					"panelId": "00000000000000000000000000000006",
+					"presentationId": "00000000000000000000000000000007",
+					"draft": {
+						"providerId": "antigravity",
+						"choices": {
+							"model": "example-model-high",
+							"mode": "plan",
+							"conversationId": null
+						},
+						"directory": "C:\\Users\\user\\project",
+						"machine": "local",
+						"text": "hello"
+					}
+				}
+			}
+		},
+		{
+			"name": "agent-draft-update-unknown-agent",
+			"direction": "request",
+			"boundary": "schema",
+			"document": {
+				"kind": "workbench.command",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000009",
+				"sessionId": "00000000000000000000000000000001",
+				"expectedRevision": "7",
+				"action": {
+					"kind": "panel.update-agent-draft",
+					"terminalContextId": "00000000000000000000000000000004",
+					"tabId": "00000000000000000000000000000005",
+					"panelId": "00000000000000000000000000000006",
+					"presentationId": "00000000000000000000000000000007",
+					"draft": {
+						"providerId": "agy",
+						"choices": {
+							"model": "example-model-high",
+							"mode": "plan",
+							"conversationId": null
+						},
+						"directory": "C:\\Users\\user\\project",
+						"machine": "local"
+					}
+				}
+			}
+		},
+		{
+			"name": "agent-draft-update-relative-directory",
+			"direction": "request",
+			"boundary": "schema",
+			"document": {
+				"kind": "workbench.command",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000009",
+				"sessionId": "00000000000000000000000000000001",
+				"expectedRevision": "7",
+				"action": {
+					"kind": "panel.update-agent-draft",
+					"terminalContextId": "00000000000000000000000000000004",
+					"tabId": "00000000000000000000000000000005",
+					"panelId": "00000000000000000000000000000006",
+					"presentationId": "00000000000000000000000000000007",
+					"draft": {
+						"providerId": "antigravity",
+						"choices": {
+							"model": "example-model-high",
+							"mode": "plan",
+							"conversationId": null
+						},
+						"directory": "project",
+						"machine": "local"
+					}
+				}
+			}
+		},
+		{
+			"name": "agent-draft-start-without-message",
+			"direction": "request",
+			"boundary": "schema",
+			"document": {
+				"kind": "workbench.command",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000009",
+				"sessionId": "00000000000000000000000000000001",
+				"expectedRevision": "7",
+				"action": {
+					"kind": "panel.start-agent-draft",
+					"terminalContextId": "00000000000000000000000000000004",
+					"tabId": "00000000000000000000000000000005",
+					"panelId": "00000000000000000000000000000006",
+					"presentationId": "00000000000000000000000000000007",
+					"draft": {
+						"providerId": "antigravity",
+						"choices": {
+							"model": "example-model-high",
+							"mode": "plan",
+							"conversationId": null
+						},
+						"directory": "C:\\Users\\user\\project",
+						"machine": "local"
+					},
+					"geometry": {
+						"columns": 120,
+						"rows": 36,
+						"cellPixelWidth": 9,
+						"cellPixelHeight": 18
+					}
+				}
+			}
+		},
+		{
+			"name": "agent-draft-start-without-geometry",
+			"direction": "request",
+			"boundary": "schema",
+			"document": {
+				"kind": "workbench.command",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000009",
+				"sessionId": "00000000000000000000000000000001",
+				"expectedRevision": "7",
+				"action": {
+					"kind": "panel.start-agent-draft",
+					"terminalContextId": "00000000000000000000000000000004",
+					"tabId": "00000000000000000000000000000005",
+					"panelId": "00000000000000000000000000000006",
+					"presentationId": "00000000000000000000000000000007",
+					"draft": {
+						"providerId": "antigravity",
+						"choices": {
+							"model": "example-model-high",
+							"mode": "plan",
+							"conversationId": null
+						},
+						"directory": "C:\\Users\\user\\project",
+						"machine": "local"
+					},
+					"agentMessage": null
+				}
+			}
+		},
+		{
+			"name": "agent-draft-start-blank-message",
+			"direction": "request",
+			"boundary": "schema",
+			"document": {
+				"kind": "workbench.command",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000009",
+				"sessionId": "00000000000000000000000000000001",
+				"expectedRevision": "7",
+				"action": {
+					"kind": "panel.start-agent-draft",
+					"terminalContextId": "00000000000000000000000000000004",
+					"tabId": "00000000000000000000000000000005",
+					"panelId": "00000000000000000000000000000006",
+					"presentationId": "00000000000000000000000000000007",
+					"draft": {
+						"providerId": "antigravity",
+						"choices": {
+							"model": "example-model-high",
+							"mode": "plan",
+							"conversationId": null
+						},
+						"directory": "C:\\Users\\user\\project",
+						"machine": "local"
+					},
+					"geometry": {
+						"columns": 120,
+						"rows": 36,
+						"cellPixelWidth": 9,
+						"cellPixelHeight": 18
+					},
+					"agentMessage": {
+						"kind": "send",
+						"text": "   "
+					}
+				}
+			}
+		},
+		{
+			"name": "agent-draft-held-with-geometry",
+			"direction": "response",
+			"boundary": "schema",
+			"document": {
+				"kind": "workbench.command.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000009",
+				"outcome": {
+					"kind": "tab-created",
+					"revision": "8",
+					"terminalContextId": "00000000000000000000000000000004",
+					"tabId": "00000000000000000000000000000005",
+					"panelId": "00000000000000000000000000000006",
+					"presentationId": "00000000000000000000000000000007",
+					"terminalOutcome": {
+						"kind": "held",
+						"geometry": {
+							"columns": 120,
+							"rows": 36,
+							"cellPixelWidth": 9,
+							"cellPixelHeight": 18
+						}
+					}
+				}
+			}
+		},
+		{
+			"name": "agent-draft-updated-without-revision",
+			"direction": "response",
+			"boundary": "schema",
+			"document": {
+				"kind": "workbench.command.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000009",
+				"outcome": {
+					"kind": "agent-draft-updated"
+				}
+			}
+		}
+	]
+}
