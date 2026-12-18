@@ -5,22 +5,36 @@
 	min-height: 0;
 }
 
-/* At the window's top, the column's part of the window's title bar, on the title bar's surface, which
-   holds only the places of the buttons floating over it: the Sidebar button's at the window's start,
-   the File Bar button's and the caption buttons' at its end. */
+/* Only where a desktop window's caption buttons stand at the window's top end, the column's part of
+   the title bar above its row, on the title bar's surface: it holds the places of the File Bar button
+   and the caption buttons floating over it, which leave the row too little room beside its toggles.
+   Everywhere else the row is the column's top, as a Tab row is an Area's. */
 .topRow {
-	display: flex;
+	display: none;
 	flex: none;
 	height: var(--ob-comp-workbench-horizontal-chrome-height);
 	background: var(--ob-sys-color-surface-raised);
 }
 
+:global(:root[data-window-controls='trailing']) .topRow {
+	display: flex;
+}
+
 /* The File Bar toggle's fill and 8 px on each side, as the Tab bar reserves it. */
-.fileBarTogglePlace {
+.fileBarTogglePlace,
+.rowFileBarTogglePlace {
 	flex: none;
 	width: calc(var(--ob-ref-size-control-sm) + var(--ob-ref-space-4));
 	height: 100%;
+}
+
+.fileBarTogglePlace {
 	margin-inline-start: auto;
+}
+
+/* Where the band above holds the File Bar button's place, the row keeps none. */
+:global(:root[data-window-controls='trailing']) .rowFileBarTogglePlace {
+	display: none;
 }
 
 /* Empty unless a desktop window's caption buttons stand at the top end. */
@@ -29,15 +43,31 @@
 	height: 100%;
 }
 
-/* The view toggles below the title bar, as tabs on a baseline as tall as a Panel's title row, level
-   with it. They start 8 px in, and the rest of the row is left for what joins them. */
+/* The view toggles as tabs on a baseline, as tall as a Tab row and level with the Tab rows beside
+   it; at the window's top it is the column's part of the title bar, on the title bar's surface, and
+   keeps the places of the buttons floating over it. The toggles start 8 px in, after the Sidebar
+   button's place where it keeps one, and the rest of the row is left for what joins them. */
 .togglesRow {
 	position: relative;
 	display: flex;
 	flex: none;
 	align-items: stretch;
-	height: var(--ob-comp-workbench-panel-header-height);
+	height: var(--ob-comp-workbench-horizontal-chrome-height);
 	padding-inline-start: var(--ob-ref-space-2);
+}
+
+.togglesRow:has(> [data-sidebar-toggle-place]) {
+	padding-inline-start: var(--ob-ref-space-0);
+}
+
+.togglesRow[data-title-bar] {
+	background: var(--ob-sys-color-surface-raised);
+}
+
+/* Below the band, the row is level with the title rows of the Panels beside it. */
+:global(:root[data-window-controls='trailing']) .togglesRow[data-trailing-places] {
+	height: var(--ob-comp-workbench-panel-header-height);
+	background: none;
 }
 
 .togglesRow::before {
@@ -56,7 +86,8 @@
 	height: calc(var(--ob-ref-size-control-lg) + var(--ob-ref-space-2));
 }
 
-:global([data-workbench-touch]) .fileBarTogglePlace {
+:global([data-workbench-touch]) .fileBarTogglePlace,
+:global([data-workbench-touch]) .rowFileBarTogglePlace {
 	width: calc(var(--ob-ref-size-control-lg) + var(--ob-ref-space-2));
 }
 

@@ -32,9 +32,10 @@ const FILE_BAR_KEYBOARD_SCOPE: WorkbenchKeyboardScope = { kind: 'file-bar' };
 
 /**
  * The toggles row, where the view toggles sit and whose menu holds them and the File Bar's place,
- * above the active view, after the column's own band in the window's title bar while it stands at
- * the window's top. A view mounts the first time it shows and stays while the column does, as VS
- * Code keeps a view it has created, so switching back finds it as it was.
+ * above the active view. At the window's top the row stands level with the Tab rows, as their
+ * equal; only where a desktop window's caption buttons cover its end does a band above it hold
+ * them. A view mounts the first time it shows and stays while the column does, as VS Code keeps a
+ * view it has created, so switching back finds it as it was.
  */
 export function FileBarColumn({
 	actionRuntime,
@@ -134,30 +135,30 @@ export function FileBarColumn({
 		[intl, session],
 	);
 	const viewReference = useFileBarViewFocusRequest(viewFocusRequest, focusView);
+	const trailingPlaces = topRow?.trailingPlaces ?? false;
 	return (
 		<div className={styles['root']} ref={rootReference}>
-			{topRow === null ? null : (
+			{/* Only where a desktop window's caption buttons stand at the top end does the column keep a
+			    band above its row for them; its stylesheet shows the band there and nowhere else. */}
+			{trailingPlaces ? (
 				<div className={styles['topRow']} data-slot='file-bar-top-row'>
-					{topRow.leadingPlace}
-					{/* The File Bar toggle floats over its place, and the window's caption buttons over theirs. */}
-					{topRow.trailingPlaces ? (
-						<>
-							<span className={styles['fileBarTogglePlace']} data-file-bar-toggle-place='' />
-							<span
-								className={styles['windowControlsPlace']}
-								data-slot='file-bar-window-controls-place'
-							/>
-						</>
-					) : null}
+					<span className={styles['fileBarTogglePlace']} data-file-bar-toggle-place='' />
+					<span
+						className={styles['windowControlsPlace']}
+						data-slot='file-bar-window-controls-place'
+					/>
 				</div>
-			)}
+			) : null}
 			<ContextMenu open={menu.open} onOpenChange={menu.onOpenChange}>
 				<ContextMenuTrigger
 					className={styles['togglesRow']}
 					data-slot='file-bar-toggles-row'
+					data-title-bar={topRow === null ? undefined : ''}
+					data-trailing-places={trailingPlaces || undefined}
 					onPointerDown={onRowPointerDown ?? undefined}
 					ref={rowReference}
 				>
+					{topRow?.leadingPlace ?? null}
 					<FileBarViewSwitcher
 						activeView={activeView}
 						changes={changes}
@@ -167,6 +168,9 @@ export function FileBarColumn({
 						viewId={viewId}
 					/>
 					<FileBarAreaMenu entries={areaMenu} rowReference={rowReference} />
+					{trailingPlaces ? (
+						<span className={styles['rowFileBarTogglePlace']} data-file-bar-toggle-place='' />
+					) : null}
 				</ContextMenuTrigger>
 				<FileBarRowMenu
 					entries={menu.entries}

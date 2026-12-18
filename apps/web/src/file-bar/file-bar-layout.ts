@@ -9,10 +9,12 @@ export type FileBarViewId = (typeof FILE_BAR_VIEW_IDS)[number];
  */
 export type FileBarPosition = 'left' | 'right';
 
-/** The File Bar column's widths in pixels. */
+/**
+ * The File Bar column's widths in pixels. It takes any width past its least one that leaves the Areas
+ * beside it theirs, as the dividers between Areas do.
+ */
 export const FILE_BAR_WIDTH = {
 	default: 300,
-	maximum: 560,
 	minimum: 240,
 } as const;
 

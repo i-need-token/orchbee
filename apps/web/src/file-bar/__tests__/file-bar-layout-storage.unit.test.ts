@@ -41,15 +41,22 @@ describe('File Bar layout storage', () => {
 		expect(readFileBarLayout(storageHolding(storedValue))).toEqual(DEFAULT_FILE_BAR_LAYOUT);
 	});
 
-	it('restores a layout it wrote under the canonical key', () => {
+	it('restores a layout it wrote, at any width a window shows', () => {
 		const storage = storageHolding(null);
+		const wide = { ...STORED_LAYOUT, width: 1200 };
 
-		writeFileBarLayout(storage, STORED_LAYOUT);
+		writeFileBarLayout(storage, wide);
 
-		expect(storage.setItem).toHaveBeenCalledWith(
-			'orchbee:file-bar:layout:v1',
-			'{"activeView":"source-control","hiddenToggles":["explorer"],"visible":true,"width":360}',
-		);
+		expect(readFileBarLayout(storage)).toEqual(wide);
+	});
+
+	it('starts from the layout an earlier release kept', () => {
+		const earlier = JSON.stringify(STORED_LAYOUT);
+		const storage = {
+			getItem: (key: string) => (key === 'orchbee:file-bar:layout:v1' ? earlier : null),
+			setItem: vi.fn<(key: string, value: string) => void>(),
+		};
+
 		expect(readFileBarLayout(storage)).toEqual(STORED_LAYOUT);
 	});
 

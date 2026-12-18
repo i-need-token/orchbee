@@ -1587,7 +1587,6 @@ export function Workbench({
 									defaultSize: fileBarColumn.defaultSize,
 									handle: fileBarHandle,
 									id: fileBarColumn.id,
-									maxSize: fileBarColumn.maxSize,
 									minSize: fileBarColumn.minSize,
 									neighborMinSize: fileBarColumn.neighborMinSize,
 									onResize: fileBarColumn.onResize,
