@@ -135,6 +135,11 @@ class ConversationChunk {
 interface ConversationMemory {
 	/** What the person typed in each conversation's input box and has not sent, by `draftKey`. */
 	readonly drafts: Map<string, string>;
+	/**
+	 * What the person typed and has not sent on the page each terminal's Agent started from, which
+	 * the conversation that next shows there takes into its draft.
+	 */
+	readonly handed: Map<TerminalPresentationId, string>;
 	/** The ID of the last conversation seen in each terminal whose Agent can be sent back to it. */
 	readonly last: Map<TerminalPresentationId, string>;
 	/** A message that came back in each terminal before its conversation showed, until one takes it. */
@@ -146,47 +151,58 @@ function draftKey(presentationId: TerminalPresentationId, id: string | null): st
 	return id === null ? `${presentationId}\n` : `${presentationId}\n${id}`;
 }
 
+/** `first`, a blank line, and `rest`, or whichever of them is not empty. */
+function joined(first: string, rest: string): string {
+	return first === '' || rest === '' ? first + rest : `${first}\n\n${rest}`;
+}
+
 /** The draft of one conversation's input box, which can go along to another conversation. */
 class ConversationDraft implements LiveConversationDraft {
 	/** What the draft this one went along to held already and the input box does not show. */
 	#before = '';
-	readonly #drafts: Map<string, string>;
 	#key: string;
-	readonly #takeReturned: () => LiveReturnedMessage | null;
+	readonly #memory: ConversationMemory;
+	readonly #presentationId: TerminalPresentationId;
 
-	constructor(
-		drafts: Map<string, string>,
-		key: string,
-		takeReturned: () => LiveReturnedMessage | null,
-	) {
-		this.#drafts = drafts;
+	constructor(memory: ConversationMemory, presentationId: TerminalPresentationId, key: string) {
+		this.#memory = memory;
+		this.#presentationId = presentationId;
 		this.#key = key;
-		this.#takeReturned = takeReturned;
 	}
 
 	takeReturned(): LiveReturnedMessage | null {
-		return this.#takeReturned();
+		const { returned } = this.#memory;
+		const message = returned.get(this.#presentationId) ?? null;
+		returned.delete(this.#presentationId);
+		return message;
 	}
 
 	read(): string {
 		// An input box that shows all of it writes all of it.
 		this.#before = '';
-		return this.#drafts.get(this.#key) ?? '';
+		// What the person typed on the page the Agent started from goes after what the draft held.
+		const { drafts, handed } = this.#memory;
+		const typed = handed.get(this.#presentationId);
+		if (typed !== undefined) {
+			handed.delete(this.#presentationId);
+			this.write(joined(drafts.get(this.#key) ?? '', typed));
+		}
+		return drafts.get(this.#key) ?? '';
 	}
 
 	write(text: string): void {
-		const before = this.#before;
-		const whole = before === '' || text === '' ? before + text : `${before}\n\n${text}`;
-		if (whole === '') this.#drafts.delete(this.#key);
-		else this.#drafts.set(this.#key, whole);
+		const whole = joined(this.#before, text);
+		if (whole === '') this.#memory.drafts.delete(this.#key);
+		else this.#memory.drafts.set(this.#key, whole);
 	}
 
 	/** Goes on as the draft `key` names, after what that one holds, as does what is written later. */
 	moveTo(key: string): void {
 		const text = this.read();
-		this.#drafts.delete(this.#key);
+		const { drafts } = this.#memory;
+		drafts.delete(this.#key);
 		this.#key = key;
-		this.#before = this.#drafts.get(key) ?? '';
+		this.#before = drafts.get(key) ?? '';
 		this.write(text);
 	}
 }
@@ -432,7 +448,7 @@ class WorkbenchConversationSession {
 			return UNREADABLE;
 		}
 		const id = followed.kind === 'located' ? followed.conversationId : null;
-		const { drafts, last, returned } = this.#memory;
+		const { last } = this.#memory;
 		if (id !== null && this.#acts()) last.set(this.#presentationId, id);
 		const arrived = this.#leaveFor(id);
 		const module = this.#chunk.module();
@@ -449,11 +465,11 @@ class WorkbenchConversationSession {
 			});
 			conversation = {
 				arrived,
-				draft: new ConversationDraft(drafts, draftKey(this.#presentationId, id), () => {
-					const message = returned.get(this.#presentationId) ?? null;
-					returned.delete(this.#presentationId);
-					return message;
-				}),
+				draft: new ConversationDraft(
+					this.#memory,
+					this.#presentationId,
+					draftKey(this.#presentationId, id),
+				),
 				id,
 				live,
 				stop: live.subscribe(() => this.#refresh()),
@@ -539,6 +555,7 @@ export class WorkbenchConversationSessions {
 	readonly #chunk = new ConversationChunk();
 	readonly #memory: ConversationMemory = {
 		drafts: new Map(),
+		handed: new Map(),
 		last: new Map(),
 		returned: new Map(),
 	};
@@ -623,10 +640,21 @@ export class WorkbenchConversationSessions {
 		this.#memory.returned.set(presentationId, message);
 	}
 
+	/**
+	 * Gives the conversation that next shows in a terminal what the person typed and has not sent on
+	 * the page its Agent started from, for its input box to show after what its draft holds, in place of
+	 * what an earlier call gave that no conversation took yet.
+	 */
+	handDraft(presentationId: TerminalPresentationId, text: string): void {
+		if (text === '') this.#memory.handed.delete(presentationId);
+		else this.#memory.handed.set(presentationId, text);
+	}
+
 	dispose(): void {
 		for (const session of this.#sessions.values()) session.close();
 		this.#sessions.clear();
 		this.#memory.drafts.clear();
+		this.#memory.handed.clear();
 		this.#memory.last.clear();
 		this.#memory.returned.clear();
 	}

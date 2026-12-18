@@ -22,6 +22,7 @@ const DRAFT: WorkbenchAgentDraft = {
 	providerId: 'antigravity',
 };
 const FIRST = { sentAt: 1, text: 'Find why the cart total is off by a cent.' };
+const TYPING = (): boolean => true;
 
 /**
  * A draft whose start the Session answers with `started`, and whose Agent's screen then reports each
@@ -31,12 +32,16 @@ function startedDraft(started: WorkbenchAgentDraftStart) {
 	let start: WorkbenchAgentStartProgress | null = null;
 	let heard = (): void => undefined;
 	const returned: LiveReturnedMessage[] = [];
+	const handed: string[] = [];
 	const starts = new WorkbenchAgentStarts(
 		{
 			start: () => Promise.resolve(started),
 			update: () => Promise.resolve({ kind: 'updated' }),
 		},
-		{ returnMessage: (_presentationId, message) => returned.push(message) },
+		{
+			handDraft: (_presentationId, text) => handed.push(text),
+			returnMessage: (_presentationId, message) => returned.push(message),
+		},
 		{
 			watch: () => ({
 				close: () => undefined,
@@ -55,13 +60,13 @@ function startedDraft(started: WorkbenchAgentDraftStart) {
 		start = { kind: 'send', reason: null, rows: null, state: 'starting', ...next };
 		heard();
 	};
-	return { report, returned, starts };
+	return { handed, report, returned, starts };
 }
 
 describe('WorkbenchAgentStarts', () => {
 	it('puts a start whose Agent never ran back to its draft, with what the Agent showed last', async () => {
 		const { report, returned, starts } = startedDraft({ kind: 'started' });
-		const ended = starts.send(TERMINAL, DRAFT, FIRST);
+		const ended = starts.send(TERMINAL, DRAFT, FIRST, TYPING);
 		await vi.waitFor(() => expect(starts.view(TERMINAL).first?.step).toBe('starting'));
 		report({ reason: 'exited', rows: ['Error: model not available.'], state: 'failed' });
 
@@ -80,14 +85,20 @@ describe('WorkbenchAgentStarts', () => {
 
 	it('gives the running Agent’s conversation the first message it refused, or may have taken', async () => {
 		const refused = startedDraft({ kind: 'started' });
-		const ended = refused.starts.send(TERMINAL, DRAFT, FIRST);
+		const ended = refused.starts.send(TERMINAL, DRAFT, FIRST, TYPING);
 		await vi.waitFor(() => expect(refused.starts.view(TERMINAL).starting).toBe(true));
+		refused.starts.writeText(TERMINAL, 'And the tax line.');
 		refused.report({ reason: 'person-typed', state: 'failed' });
 		await expect(ended).resolves.toEqual({ kind: 'running' });
 		expect(refused.returned).toEqual([{ refusal: 'person-typed', text: FIRST.text }]);
+		// What the person typed meanwhile goes along, as does what the box writes as it goes, and they
+		// go on typing there.
+		refused.starts.writeText(TERMINAL, 'And the tax line, too.');
+		expect(refused.handed).toEqual(['And the tax line.', 'And the tax line, too.']);
+		expect(refused.starts.takeKeys(TERMINAL)).toBe(true);
 
 		const unsure = startedDraft({ kind: 'started' });
-		const unsureEnded = unsure.starts.send(TERMINAL, DRAFT, FIRST);
+		const unsureEnded = unsure.starts.send(TERMINAL, DRAFT, FIRST, TYPING);
 		await vi.waitFor(() => expect(unsure.starts.view(TERMINAL).starting).toBe(true));
 		unsure.report({ state: 'unsure' });
 		await expect(unsureEnded).resolves.toEqual({ kind: 'running' });
@@ -95,8 +106,8 @@ describe('WorkbenchAgentStarts', () => {
 	});
 
 	it('keeps the first message the Agent took on the page until its conversation holds it', async () => {
-		const { report, returned, starts } = startedDraft({ kind: 'started' });
-		const ended = starts.send(TERMINAL, DRAFT, FIRST);
+		const { handed, report, returned, starts } = startedDraft({ kind: 'started' });
+		const ended = starts.send(TERMINAL, DRAFT, FIRST, TYPING);
 		await vi.waitFor(() => expect(starts.view(TERMINAL).starting).toBe(true));
 		// The Panel shows the Agent's conversation from the start, before the Session reports the Agent.
 		expect(starts.agentOf(TERMINAL)).toEqual({ provider: 'antigravity', state: 'working' });
@@ -126,13 +137,12 @@ describe('WorkbenchAgentStarts', () => {
 
 		// The conversation holds it: what the box held, and writes as it goes, is the conversation's.
 		starts.writeText(TERMINAL, 'And the tax line.');
-		const written: string[] = [];
-		starts.handOver(TERMINAL, { write: (text) => written.push(text) }, false);
+		starts.handOver(TERMINAL);
 		starts.writeText(TERMINAL, 'And the tax line, too.');
 
 		await expect(ended).resolves.toEqual({ kind: 'running' });
 		expect(starts.shows(TERMINAL)).toBe(false);
-		expect(written).toEqual(['And the tax line.', 'And the tax line, too.']);
+		expect(handed).toEqual(['And the tax line.', 'And the tax line, too.']);
 		expect(returned).toEqual([]);
 		// The Agent stays the conversation's until the Session reports it, which says from then on.
 		expect(starts.agentOf(TERMINAL)).toEqual({ provider: 'antigravity', state: 'working' });
@@ -143,7 +153,7 @@ describe('WorkbenchAgentStarts', () => {
 	it('keeps the draft where its terminal never started', async () => {
 		const { starts } = startedDraft({ kind: 'not-started', reason: 'busy' });
 
-		await expect(starts.send(TERMINAL, DRAFT, FIRST)).resolves.toEqual({
+		await expect(starts.send(TERMINAL, DRAFT, FIRST, TYPING)).resolves.toEqual({
 			kind: 'back',
 			reason: 'busy',
 		});

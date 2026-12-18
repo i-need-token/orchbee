@@ -5,6 +5,28 @@ export function joinBefore(first: string, rest: string): string {
 	return `${first.trimEnd()}\n\n${rest.trimStart()}`;
 }
 
+/** What the input box holds, and where its caret stands. */
+export interface BoxText {
+	readonly text: string;
+	readonly caret: number;
+}
+
+/**
+ * The input box once `back`, a message that comes back into it, goes in before what the person typed
+ * there, a blank line between, with the caret where they left it in their own text at `caret`, or
+ * after the message where they typed nothing. Every message that comes back goes in so, and nothing
+ * the person typed meanwhile is lost or moved from under the caret.
+ */
+export function putBack(back: string, typed: string, caret: number): BoxText {
+	const at = Math.min(Math.max(caret, 0), typed.length);
+	if (back.trim() === '') return { caret: at, text: typed };
+	const text = joinBefore(back, typed);
+	if (typed.trim() === '') return { caret: text.length, text };
+	// Their text ends the box's, without the blank space it started with.
+	const lead = typed.length - typed.trimStart().length;
+	return { caret: text.length - (typed.length - Math.max(at, lead)), text };
+}
+
 /** What the person typed after `@` or at the start of the message after `/`, up to the caret. */
 export interface SuggestionTrigger {
 	readonly trigger: '/' | '@';
