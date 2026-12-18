@@ -51,7 +51,7 @@ export interface PanelDropTarget {
 }
 
 /** What follows the pointer while the layout holds a Panel's drag: the Panel's name, beside it. */
-export interface PanelDragGhost {
+interface PanelDragGhost {
 	readonly clientX: number;
 	readonly clientY: number;
 	readonly label: string;
