@@ -131,7 +131,8 @@ export function EarlierConversations({
 				</Button>
 			</>
 		);
-	} else if (shown.length === 0) {
+	} else if (shown.length === 0 && (query.trim() !== '' || listed?.more !== true)) {
+		// Where older ones were left out, the line that says so stands for an empty list.
 		status = intl.formatMessage(
 			query.trim() === '' ? messages.earlierNone : messages.earlierNoMatch,
 		);
@@ -197,7 +198,7 @@ export function EarlierConversations({
 					{status}
 				</p>
 			)}
-			{listed?.more === true && shown.length > 0 ? (
+			{listed?.more === true ? (
 				<p className={styles['status']}>{intl.formatMessage(messages.earlierOlder)}</p>
 			) : null}
 		</section>

@@ -51,8 +51,8 @@ const NEEDED_BY: readonly (readonly [string, readonly ServerSessionAction[]])[] 
 	// A conversation's "/" menu lists the Agent's commands, which then go to the Agent as commands,
 	// only where it is listed; elsewhere it lists only the commands the conversation does itself.
 	['agent-command-list', ['list-agent-commands']],
-	// The earlier conversations' picker opens from a conversation only where it is listed; elsewhere
-	// the Agent's own list shows in the conversation.
+	// A conversation lists the Agent's earlier conversations only where it is listed; elsewhere it
+	// offers none, and never opens the Agent's own list.
 	['agent-earlier-conversations', ['list-earlier-conversations']],
 	// Only the CLI's recent Agent read asks for the input area.
 	['agent-input-area', []],

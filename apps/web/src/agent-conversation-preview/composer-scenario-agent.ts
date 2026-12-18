@@ -389,8 +389,9 @@ const EARLIER: readonly {
 ];
 
 /**
- * Lists the Agent's earlier conversations once a moment has passed, the first time failing, and goes
- * to the one picked once another moment has passed, with nothing in it but its title.
+ * Lists the Agent's earlier conversations once a moment has passed, the first time failing, with the
+ * one under way among them as a Session lists it, and goes to the one picked once another moment has
+ * passed, with nothing in it but its title.
  */
 export function scenarioEarlier(
 	stage: ScenarioStage,
@@ -403,7 +404,10 @@ export function scenarioEarlier(
 			if (lists === 1) return stage.reply(CONFIRM_MS, null);
 			const now = stage.now();
 			return stage.reply(CONFIRM_MS, {
-				conversations: EARLIER.map(({ ago, id, title }) => ({ id, lastActive: now - ago, title })),
+				conversations: [
+					{ id: current.id, lastActive: now, title: current.title },
+					...EARLIER.map(({ ago, id, title }) => ({ id, lastActive: now - ago, title })),
+				],
 				more: true,
 			});
 		},
