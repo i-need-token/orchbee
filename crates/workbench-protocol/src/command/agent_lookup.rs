@@ -277,13 +277,13 @@ impl AgentLookupResult {
         self.request_id == request.request_id
             && self.session_id == request.session_id
             && self.validate().is_ok()
-            && match (&self.outcome, request.lookup.kind) {
+            && matches!(
+                (&self.outcome, request.lookup.kind),
                 (AgentLookupOutcome::StartOptions { .. }, AgentLookupKind::StartOptions)
-                | (AgentLookupOutcome::Commands { .. }, AgentLookupKind::Commands)
-                | (AgentLookupOutcome::Conversations { .. }, AgentLookupKind::Conversations)
-                | (AgentLookupOutcome::Failed { .. }, _) => true,
-                _ => false,
-            }
+                    | (AgentLookupOutcome::Commands { .. }, AgentLookupKind::Commands)
+                    | (AgentLookupOutcome::Conversations { .. }, AgentLookupKind::Conversations)
+                    | (AgentLookupOutcome::Failed { .. }, _)
+            )
     }
 
     pub fn validate(&self) -> Result<(), ContractError> {

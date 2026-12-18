@@ -211,6 +211,11 @@ pub enum WorktreeIntent {
         leave_confirmed: bool,
     },
 }
+#[expect(
+    clippy::large_enum_variant,
+    reason = "a worktree start is a rare command moved once from its request into its plan; \
+              boxing its intent would only add an allocation to that one move"
+)]
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(
     tag = "kind",

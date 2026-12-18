@@ -929,6 +929,7 @@ pub(super) fn observe(
         viewer.service.observe_agent_interface(
             viewer.target,
             selected,
+            crate::session_coordinator::named_providers(&sample),
             agent
                 .zip(captured.as_ref())
                 .zip(projection)
