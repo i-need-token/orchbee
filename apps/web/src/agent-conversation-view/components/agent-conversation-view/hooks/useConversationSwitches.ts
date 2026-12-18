@@ -9,6 +9,7 @@ import { useMemo, useState } from 'react';
 import type {
 	ConversationActionResult,
 	ConversationActions,
+	ConversationHindrance,
 	ConversationSnapshot,
 	ConversationWay,
 } from '../../../agent-conversation-view-ports';
@@ -45,7 +46,7 @@ function heldBy({ activity, background, queue }: ConversationSnapshot): MessageD
 export function useConversationSwitches(
 	actions: Partial<ConversationActions>,
 	snapshot: ConversationSnapshot,
-	failed: (said: string, reason: string | null) => void,
+	failed: (said: string, reason: string | null, cause?: ConversationHindrance) => void,
 ): ConversationSwitches {
 	const intl = useOrchbeeIntl();
 	const [going, setGoing] = useState<Way | null>(null);
@@ -67,7 +68,7 @@ export function useConversationSwitches(
 				setGoing(null);
 				if (result.kind === 'done') return;
 				refused?.();
-				failed(intl.formatMessage(FAILURES[way]), result.reason);
+				failed(intl.formatMessage(FAILURES[way]), result.reason, result.cause);
 			};
 			act()
 				.then(settle)

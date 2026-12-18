@@ -36,6 +36,7 @@ function screen(models: LiveInterfaceModels | null): LiveInterfaceReading {
 		kind: 'read',
 		surface: {
 			busy: false,
+			draft: false,
 			kind: 'main',
 			mode: null,
 			model: 'Small · low',

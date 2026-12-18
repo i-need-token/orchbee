@@ -201,6 +201,8 @@ export type LiveInterfaceSurface =
 			readonly kind: 'main';
 			/** Whether a turn is under way, which what only the background still does is not. */
 			readonly busy: boolean;
+			/** Whether the input box holds text, which a message would have to type over. */
+			readonly draft: boolean;
 			/** What a subagent waits for the person to approve; null where none does. */
 			readonly subagent: LiveInterfaceSubagentRequest | null;
 			/** The mode the Agent works in; null where the screen names none, as a narrow one. */

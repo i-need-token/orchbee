@@ -10,7 +10,15 @@ import { ownRecord } from './subagent-record-harness';
 
 const IDLE: LiveInterfaceReading = {
 	kind: 'read',
-	surface: { busy: false, kind: 'main', mode: null, model: null, models: null, subagent: null },
+	surface: {
+		busy: false,
+		draft: false,
+		kind: 'main',
+		mode: null,
+		model: null,
+		models: null,
+		subagent: null,
+	},
 };
 
 /** The conversation of an Agent that takes a moment over each intent and then answers `outcome`. */

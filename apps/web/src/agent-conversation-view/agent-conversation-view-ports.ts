@@ -79,7 +79,32 @@ export interface ConversationSnapshot {
 	 * the Agent's screen.
 	 */
 	readonly agentPageOpen?: boolean | undefined;
+	/**
+	 * Whether the Agent's own input box holds text, which a message would have to type over, as its
+	 * screen read last shows it. Absent where nothing reads the Agent's screen.
+	 */
+	readonly agentDraft?: boolean | undefined;
+	/**
+	 * Whether the Agent shows a screen the conversation cannot show, as the line above the input box
+	 * says once it lasts, a page among them. Absent where nothing reads the Agent's screen.
+	 */
+	readonly agentScreenUnread?: boolean | undefined;
 }
+
+/**
+ * What keeps an action from going for as long as it lasts, as the reason a refusal gives names it:
+ * text in the Agent's own input box, the Agent gone, its own list of earlier conversations or a page
+ * of its own open in its input box's place, a screen of its own the conversation cannot show, a
+ * message in its queue, or a turn under way.
+ */
+export type ConversationHindrance =
+	| 'agent-draft'
+	| 'agent-gone'
+	| 'agent-list'
+	| 'agent-page'
+	| 'agent-screen'
+	| 'queue'
+	| 'turn';
 
 /** Where a conversation's Agent starts: in the workspace's folder, or in a new worktree of it. */
 export type ConversationStartFolder = 'new-worktree' | 'workspace';
@@ -118,6 +143,8 @@ export interface ConversationReturnedMessage {
 	readonly unsure: boolean;
 	/** Shows the Agent's own screen in the conversation, where it shows why; absent likewise. */
 	readonly showScreen?: (() => void) | undefined;
+	/** What kept it from going, where the reason names what lasts; absent for what happened once. */
+	readonly cause?: ConversationHindrance | undefined;
 }
 
 /** A change to what the Agent starts with. */
@@ -160,6 +187,11 @@ export type ConversationActionResult =
 			 * from being done, while the box still holds just that; absent where nothing can.
 			 */
 			readonly clearDraft?: (() => Promise<ConversationAnswerResult>) | undefined;
+			/**
+			 * What kept it from being done, where the reason names what lasts, which what says so then
+			 * leaves with; absent for what happened once, as a message that never reached the Agent.
+			 */
+			readonly cause?: ConversationHindrance | undefined;
 	  };
 
 /**

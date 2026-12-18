@@ -56,6 +56,7 @@ function opened(
 			kind: 'read',
 			surface: {
 				busy: ending !== 'completed',
+				draft: false,
 				kind: 'main',
 				mode: shown,
 				model: null,

@@ -15,6 +15,7 @@ function asking(name: string | null, call = 'RunCommand()'): LiveInterfaceReadin
 		kind: 'read',
 		surface: {
 			busy: true,
+			draft: false,
 			kind: 'main',
 			mode: null,
 			model: null,

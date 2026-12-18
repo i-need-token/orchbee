@@ -39,6 +39,7 @@ function surfaceOf(surface: AgentSurface): LiveInterfaceSurface {
 		case 'main':
 			return {
 				busy: surface.busy,
+				draft: surface.draft,
 				kind: 'main',
 				mode: surface.mode,
 				model: surface.model,

@@ -236,6 +236,8 @@ export class LiveRecordFeed implements LiveConversationFeed {
 	#screenSays = false;
 	/** Whether the Agent's own list of its earlier conversations is open, as its screen read last. */
 	#agentListOpen = false;
+	/** Whether the Agent's own input box holds text, as its screen read last as that box. */
+	#agentDraft = false;
 	readonly #settingsLines = new LiveSettingsLines();
 	#snapshot: ConversationSnapshot;
 	#subagentStates = NO_STATES;
@@ -406,14 +408,19 @@ export class LiveRecordFeed implements LiveConversationFeed {
 		// observes.
 		if (reading.kind === 'read' || reading.kind === 'none') this.#screenActivity = said;
 		const listWas = this.#agentListOpen;
+		const draftWas = this.#agentDraft;
 		if (reading.kind === 'read') this.#agentListOpen = listing;
 		else if (reading.kind === 'none') this.#agentListOpen = false;
+		// What the Agent's input box holds shows only with that box, and stays under what covers it.
+		if (reading.kind === 'read' && reading.surface.kind === 'main') {
+			this.#agentDraft = reading.surface.draft;
+		} else if (reading.kind === 'none') this.#agentDraft = false;
 		this.#settleActivity();
 		this.#models?.read(reading);
 		this.#controls?.read(reading);
 		this.#requests?.read(reading);
 		this.#unreadScreen?.read(reading);
-		if (this.#agentListOpen !== listWas) this.#changed();
+		if (this.#agentListOpen !== listWas || this.#agentDraft !== draftWas) this.#changed();
 	}
 
 	/** What the Session observes the Agent doing, which counts where the Agent's screen does not say. */
@@ -569,6 +576,8 @@ export class LiveRecordFeed implements LiveConversationFeed {
 			unshownCommand: this.#unshownCommand,
 			agentListOpen: this.#agentListOpen,
 			agentPageOpen: (this.#unreadScreen?.current()?.close ?? null) !== null,
+			agentDraft: this.#agentDraft,
+			agentScreenUnread: (this.#unreadScreen?.current() ?? null) !== null,
 		};
 	}
 

@@ -39,6 +39,7 @@ import type {
 	ConversationActionResult,
 	ConversationActions,
 	ConversationControlResult,
+	ConversationHindrance,
 	ConversationOutgoingMessage,
 	ConversationReturnedMessage,
 	ConversationStart,
@@ -69,7 +70,12 @@ import { useComposerDraft } from './hooks/useComposerDraft';
 import { useComposerPicks } from './hooks/useComposerPicks';
 import { useComposerSuggestions } from './hooks/useComposerSuggestions';
 import { useStopRequest } from './hooks/useStopRequest';
-import type { ComposerNote, ComposerPasted, ComposerPicked } from './types/composer-parts';
+import type {
+	ComposerNote,
+	ComposerNoteCause,
+	ComposerPasted,
+	ComposerPicked,
+} from './types/composer-parts';
 import { agentName } from '../../../../utils/agentName';
 import {
 	joinBefore,
@@ -84,6 +90,7 @@ import {
 	type ComposerMention,
 	type SuggestionTrigger,
 } from './utils/composer-text';
+import { notesStillTrue } from './utils/notesStillTrue';
 import { otherSendWay } from './utils/otherSendWay';
 import { sentHistory } from './utils/sentHistory';
 import { bareCommand, commandOf, viewCommands, type ViewCommand } from './utils/view-commands';
@@ -103,6 +110,8 @@ interface ComposerProps {
 	readonly stopping: boolean;
 	/** What the Agent waits on that the person deals with before a message can go; null for nothing. */
 	readonly waitsOn: ComposerWait | null;
+	/** What stands in the way of what the person does now, which a note that names it leaves with. */
+	readonly hindrances: ReadonlySet<ConversationHindrance>;
 	readonly queue: readonly QueuedMessage[];
 	readonly background: readonly BackgroundTask[];
 	readonly controls: readonly ConversationControl[];
@@ -151,10 +160,14 @@ const PLACEHOLDERS: Readonly<Record<ConversationSendMode, MessageDescriptor>> = 
 	'stop-and-send': messages.placeholderStopAndSend,
 };
 
+/** An action that did not happen, as the Agent's answer says. */
+type Refused = Extract<ConversationActionResult, { readonly kind: 'failed' }>;
+
 /** Clears the text the Agent's own input box holds that kept a message from going. */
-type ClearDraft = NonNullable<
-	Extract<ConversationActionResult, { readonly kind: 'failed' }>['clearDraft']
->;
+type ClearDraft = NonNullable<Refused['clearDraft']>;
+
+/** An action that did not happen for no reason the Agent gave. */
+const UNANSWERED: Refused = { kind: 'failed', reason: null };
 
 /** What did not happen, with the Agent's reason where it gave one. */
 function failure(intl: IntlShape, text: string, reason: string | null): string {
@@ -231,6 +244,7 @@ export const Composer = memo(function Composer({
 	background,
 	capabilities,
 	controls,
+	hindrances,
 	host,
 	queue,
 	ref,
@@ -344,14 +358,21 @@ export const Composer = memo(function Composer({
 		busy && actions.stop !== undefined && (waitsOn === null || waitsOn === 'question');
 
 	const note = useMemoizedFn(
-		(said: string, tone: ComposerNote['tone'] = 'error', action: ComposerNote['action'] = null) => {
+		(
+			said: string,
+			tone: ComposerNote['tone'] = 'error',
+			action: ComposerNote['action'] = null,
+			cause: ComposerNoteCause | null = null,
+		) => {
 			noteSerial.current += 1;
 			const id = noteSerial.current;
-			setNotes((current) => [...current, { action, id, text: said, tone }]);
+			const added: ComposerNote = { action, cause, id, seen: false, text: said, tone };
+			setNotes((current) => [...current, added]);
 		},
 	);
-	const noteFailure = useMemoizedFn((said: string, why: string | null) =>
-		note(failure(intl, said, why)),
+	const noteFailure = useMemoizedFn(
+		(said: string, why: string | null, cause?: ConversationHindrance) =>
+			note(failure(intl, said, why), 'error', null, cause ?? null),
 	);
 	/** The way to see the Agent's screen on a note, where it shows why; null where it does not. */
 	const screenWay = (showScreen: (() => void) | undefined): ComposerNote['action'] =>
@@ -449,19 +470,20 @@ export const Composer = memo(function Composer({
 		setNotes([]);
 		setUsageOpen(false);
 		host.followEnd();
-		const failed = (reason: string | null, showScreen?: () => void): void => {
+		const failed = ({ cause, reason, showScreen }: Refused): void => {
 			if (typed !== null) restoreCommand(typed);
 			note(
 				failure(intl, intl.formatMessage(messages.compactFailed), reason),
 				'error',
 				screenWay(showScreen),
+				cause ?? null,
 			);
 		};
 		ask()
 			.then((result) => {
-				if (result.kind === 'failed') failed(result.reason, result.showScreen);
+				if (result.kind === 'failed') failed(result);
 			})
-			.catch(() => failed(null));
+			.catch(() => failed(UNANSWERED));
 	});
 	/**
 	 * Does what one of the Agent's commands the conversation has a part of its own for does, as the
@@ -472,7 +494,7 @@ export const Composer = memo(function Composer({
 		host.recentCommands.used(chosen.name);
 		switch (chosen.work) {
 			case 'compact':
-				if (busy) note(intl.formatMessage(messages.compactWhenIdle), 'info');
+				if (busy) note(intl.formatMessage(messages.compactWhenIdle), 'info', null, 'turn');
 				else compact(typed);
 				return;
 			case 'fresh':
@@ -480,7 +502,7 @@ export const Composer = memo(function Composer({
 				const taken = chosen.work === 'fresh' ? switches.fresh : switches.earlier;
 				if (taken === null) return;
 				if (taken.held !== null) {
-					note(taken.held, 'info');
+					note(taken.held, 'info', null, chosen.work === 'fresh' ? 'fresh-held' : 'earlier-held');
 					return;
 				}
 				takeCommand();
@@ -523,11 +545,7 @@ export const Composer = memo(function Composer({
 		// Where the Agent's screen shows why it did not go, the way to see it; else one of the Agent's
 		// commands that did not run from here can still be typed to it directly.
 		const typeInPlace = commandOf(message.text) === null ? undefined : actions.typeInPlace;
-		const failed = (
-			reason: string | null,
-			showScreen?: () => void,
-			clearDraft?: ClearDraft,
-		): void => {
+		const failed = ({ cause, clearDraft, reason, showScreen }: Refused): void => {
 			if (!host.outbox.putBack(message.localId, message.text)) draft.keep(message.text);
 			let onward =
 				clearDraft === undefined ? screenWay(showScreen) : clearWay(clearDraft, message.mode);
@@ -537,18 +555,22 @@ export const Composer = memo(function Composer({
 					run: typeInPlace,
 				};
 			}
-			note(failure(intl, intl.formatMessage(messages.notSent), reason), 'error', onward);
+			note(
+				failure(intl, intl.formatMessage(messages.notSent), reason),
+				'error',
+				onward,
+				cause ?? null,
+			);
 		};
 		deliver(message)
 			.then((result) => {
-				if (result.kind === 'failed') {
-					failed(result.reason, result.showScreen, result.clearDraft);
-				} else if (result.kind === 'queued') {
+				if (result.kind === 'failed') failed(result);
+				else if (result.kind === 'queued') {
 					setQueueOpen(true);
 					note(failure(intl, intl.formatMessage(messages.queuedInstead), result.reason), 'info');
 				}
 			})
-			.catch(() => failed(null));
+			.catch(() => failed(UNANSWERED));
 	});
 	const send = useMemoizedFn((chosen: ConversationSendMode | null): void => {
 		const deliver = actions.send;
@@ -559,7 +581,7 @@ export const Composer = memo(function Composer({
 		}
 		const taken = attachments.taken();
 		if (taken.kind === 'failed') {
-			note(intl.formatMessage(messages.attachmentBlocks));
+			note(intl.formatMessage(messages.attachmentBlocks), 'error', null, 'file');
 			return;
 		}
 		if (taken.kind === 'reading') {
@@ -599,6 +621,7 @@ export const Composer = memo(function Composer({
 						failure(intl, intl.formatMessage(messages.notCleared), result.reason),
 						'error',
 						onward,
+						result.cause ?? null,
 					);
 				}
 			}
@@ -711,6 +734,7 @@ export const Composer = memo(function Composer({
 				failure(intl, intl.formatMessage(messages.notSent), back.reason),
 				'error',
 				screenWay(back.showScreen),
+				back.cause ?? null,
 			);
 			return;
 		}
@@ -729,12 +753,31 @@ export const Composer = memo(function Composer({
 		if (result.kind === 'done') setStoppedQueue('confirmed');
 		else {
 			const said = failure(intl, intl.formatMessage(messages.stopFailed), result.reason);
-			note(said, 'error', screenWay(result.showScreen));
+			note(said, 'error', screenWay(result.showScreen), result.cause ?? null);
 		}
 	});
 	// The queued messages a stop kept from going say so once the Agent is idle, until its next turn.
 	if (stoppedQueue === 'confirmed' && !busy) setStoppedQueue('shown');
 	else if (stoppedQueue === 'shown' && busy) setStoppedQueue('none');
+	/** Whether what a note says stands in the way still does. */
+	const stands = ({ cause, text: said }: ComposerNote): boolean => {
+		switch (cause) {
+			case null:
+				return true;
+			case 'file':
+				return attachments.items.some(({ state }) => state === 'failed');
+			case 'earlier-held':
+				return switches.earlier?.held === said;
+			case 'fresh-held':
+				return switches.fresh?.held === said;
+			default:
+				return hindrances.has(cause);
+		}
+	};
+	// A note about what stands in the way leaves once that is over, as a page closed or the text in
+	// the Agent's own input box cleared.
+	const standing = notesStillTrue(notes, stands);
+	if (standing !== notes) setNotes(standing);
 	const requestStop = useMemoizedFn((): boolean => {
 		if (!canStop) return false;
 		return stopRequest.since !== null || stopRequest.request();
@@ -858,8 +901,9 @@ export const Composer = memo(function Composer({
 		const { chooseStart: choosing } = actions;
 		if (choosing === undefined) return;
 		void choosing(choice).then((result) => {
-			if (result.kind !== 'done')
-				note(failure(intl, intl.formatMessage(messages.startNotChanged), result.reason));
+			if (result.kind === 'done') return;
+			const said = failure(intl, intl.formatMessage(messages.startNotChanged), result.reason);
+			note(said, 'error', null, result.cause ?? null);
 		});
 	});
 	const choose = useMemoizedFn((control: ConversationControl, optionId: string) => {
@@ -897,7 +941,12 @@ export const Composer = memo(function Composer({
 					{ stopped: nameOf(result.optionId), value },
 				);
 			}
-			note(failure(intl, said, reason));
+			note(
+				failure(intl, said, reason),
+				'error',
+				null,
+				result.kind === 'failed' ? result.cause : null,
+			);
 		};
 		setControl(control.id, optionId)
 			.then(settle)
@@ -906,13 +955,18 @@ export const Composer = memo(function Composer({
 	const closeList = useMemoizedFn((control: ConversationControl) => {
 		const { closeControl } = actions;
 		if (closeControl === undefined) return;
-		const failed = (reason: string | null): void =>
-			note(failure(intl, intl.formatMessage(messages.modelListCloseFailed), reason));
+		const failed = ({ cause, reason }: Refused): void =>
+			note(
+				failure(intl, intl.formatMessage(messages.modelListCloseFailed), reason),
+				'error',
+				null,
+				cause ?? null,
+			);
 		closeControl(control.id)
 			.then((result) => {
-				if (result.kind === 'failed') failed(result.reason);
+				if (result.kind === 'failed') failed(result);
 			})
-			.catch(() => failed(null));
+			.catch(() => failed(UNANSWERED));
 	});
 	const controlList = useMemo((): ControlListActions | null => {
 		const { closeControl, openControl } = actions;
@@ -927,15 +981,15 @@ export const Composer = memo(function Composer({
 		const { setAutoAllow } = actions;
 		if (setAutoAllow === undefined) return;
 		setAutoAllowPending(choice);
-		const settle = (failed: boolean, reason: string | null): void => {
+		const settle = (result: ConversationActionResult): void => {
 			setAutoAllowPending((current) => (current === choice ? null : current));
-			if (failed) note(failure(intl, intl.formatMessage(messages.autoAllowFailed), reason));
+			if (result.kind === 'done') return;
+			const said = failure(intl, intl.formatMessage(messages.autoAllowFailed), result.reason);
+			note(said, 'error', null, result.cause ?? null);
 		};
 		setAutoAllow(choice)
-			.then((result) =>
-				settle(result.kind === 'failed', result.kind === 'failed' ? result.reason : null),
-			)
-			.catch(() => settle(true, null));
+			.then(settle)
+			.catch(() => settle(UNANSWERED));
 	});
 	const toggleUsage = useMemoizedFn(() => setUsageOpen((open) => !open));
 	const toggleQueue = useMemoizedFn(() => setQueueOpen((open) => !open));
@@ -960,7 +1014,13 @@ export const Composer = memo(function Composer({
 			const settle = (result: ConversationActionResult): void => {
 				setQueueWork((current) => without(current, message.id, work));
 				if (result.kind === 'done') done();
-				else note(failure(intl, intl.formatMessage(failed), result.reason));
+				else
+					note(
+						failure(intl, intl.formatMessage(failed), result.reason),
+						'error',
+						null,
+						result.cause ?? null,
+					);
 			};
 			act(message.id)
 				.then(settle)
@@ -1029,8 +1089,12 @@ export const Composer = memo(function Composer({
 	let typeDirectly = false;
 	// Where the Agent's own list of its earlier conversations is open, the view's own list in its place.
 	let pickWay: ConversationWay | null = null;
-	if (ended) reason = intl.formatMessage(messages.disabledEnded);
-	else if (disconnected) reason = intl.formatMessage(messages.disabledDisconnected);
+	// What stands in the way that the reason says, which a note that says the same leaves to it.
+	let says: ComposerNoteCause | null = null;
+	if (ended) {
+		reason = intl.formatMessage(messages.disabledEnded);
+		says = 'agent-gone';
+	} else if (disconnected) reason = intl.formatMessage(messages.disabledDisconnected);
 	else if (actions.send === undefined && subagent) {
 		reason = intl.formatMessage(messages.disabledSubagent);
 	} else if (actions.send === undefined) reason = intl.formatMessage(messages.disabledReplay);
@@ -1041,13 +1105,19 @@ export const Composer = memo(function Composer({
 		reason = intl.formatMessage(agentConversationNavigationMessages.switching);
 	} else if (waitsOn === 'agent-list') {
 		reason = intl.formatMessage(messages.agentListOpen, { agent });
+		says = 'agent-list';
 		if (switches.picker === null) pickWay = switches.earlier;
 	} else if (waitsOn === 'agent-page') {
 		reason = intl.formatMessage(messages.agentPageOpen, { agent });
+		says = 'agent-page';
 	} else if (own?.work === 'compact') {
-		if (busy) reason = intl.formatMessage(messages.compactWhenIdle);
+		if (busy) {
+			reason = intl.formatMessage(messages.compactWhenIdle);
+			says = 'turn';
+		}
 	} else if (way !== null) {
 		reason = way.held;
+		if (reason !== null) says = own?.work === 'fresh' ? 'fresh-held' : 'earlier-held';
 	} else if (unsendable) {
 		reason = intl.formatMessage(messages.commandNotHere, { command });
 		typeDirectly = !keptBack && actions.typeInPlace !== undefined;
@@ -1057,7 +1127,10 @@ export const Composer = memo(function Composer({
 			reason = intl.formatMessage(messages.commandNeeds, { argument: needed, command });
 	} else if (busy && filled && (modes.length === 0 || (sentCommand && !goes))) {
 		reason = intl.formatMessage(messages.waitForTurn);
+		says = 'turn';
 	}
+	// A note shows only where the box does not say the same.
+	const shownNotes = says === null ? standing : standing.filter(({ cause }) => cause !== says);
 	// The placeholder says what Enter does; where nothing can go, the reason above says why.
 	let placeholder = '';
 	const defaultMode = modes[0];
@@ -1089,7 +1162,7 @@ export const Composer = memo(function Composer({
 				)}
 				<ComposerNotes
 					clock={host.clock}
-					notes={notes}
+					notes={shownNotes}
 					openList={
 						strayList === undefined
 							? null

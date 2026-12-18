@@ -33,7 +33,15 @@ function conversationWith(
 function inputBox(busy: boolean): LiveInterfaceReading {
 	return {
 		kind: 'read',
-		surface: { busy, kind: 'main', mode: null, model: null, models: null, subagent: null },
+		surface: {
+			busy,
+			draft: false,
+			kind: 'main',
+			mode: null,
+			model: null,
+			models: null,
+			subagent: null,
+		},
 	};
 }
 

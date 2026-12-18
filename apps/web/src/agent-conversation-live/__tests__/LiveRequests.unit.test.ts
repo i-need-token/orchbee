@@ -53,7 +53,15 @@ function formQuestion(index: number): LiveInterfaceReading {
 
 const INPUT_BOX: LiveInterfaceReading = {
 	kind: 'read',
-	surface: { busy: false, kind: 'main', mode: null, model: null, models: null, subagent: null },
+	surface: {
+		busy: false,
+		draft: false,
+		kind: 'main',
+		mode: null,
+		model: null,
+		models: null,
+		subagent: null,
+	},
 };
 const UNREADABLE: LiveInterfaceReading = { kind: 'unknown' };
 const CONFIRMED: LiveInterfaceOutcome = { kind: 'confirmed' };

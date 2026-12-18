@@ -1,6 +1,7 @@
 import type { AgentConversation } from '../../../../../../agent-conversation-model';
 import type {
 	AgentConversationViewPorts,
+	ConversationHindrance,
 	ConversationRecentCommands,
 } from '../../../../../agent-conversation-view-ports';
 import type { ConversationShortcutAction } from '../../../../../agent-conversation-shortcuts';
@@ -25,8 +26,15 @@ export interface ComposerHandle {
 	readonly focus: () => boolean;
 	/** Adds `text` to the end of the draft, a blank line after what the draft holds. */
 	readonly appendToDraft: (text: string) => void;
-	/** Says above the box what did not work, with the Agent's reason where it gave one. */
-	readonly noteFailure: (said: string, reason: string | null) => void;
+	/**
+	 * Says above the box what did not work, with the Agent's reason where it gave one; where that
+	 * names what stood in the way, `cause`, the line leaves once that is over.
+	 */
+	readonly noteFailure: (
+		said: string,
+		reason: string | null,
+		cause?: ConversationHindrance,
+	) => void;
 	/** Asks the Agent to stop its turn; false where it has none to stop, or cannot be stopped from here. */
 	readonly stop: () => boolean;
 	/**
@@ -54,8 +62,15 @@ export interface ConversationDockHandle {
 	readonly run: (action: DockShortcutAction) => boolean;
 	/** Moves focus to the input box; false where none takes text. */
 	readonly focusInput: () => boolean;
-	/** Says above the input box what did not work, with the Agent's reason where it gave one. */
-	readonly noteFailure: (said: string, reason: string | null) => void;
+	/**
+	 * Says above the input box what did not work, with the Agent's reason where it gave one; where
+	 * that names what stood in the way, `cause`, the line leaves once that is over.
+	 */
+	readonly noteFailure: (
+		said: string,
+		reason: string | null,
+		cause?: ConversationHindrance,
+	) => void;
 }
 
 /**

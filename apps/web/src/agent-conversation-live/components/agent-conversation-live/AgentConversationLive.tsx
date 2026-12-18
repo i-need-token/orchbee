@@ -7,6 +7,7 @@ import {
 	type ConversationActionResult,
 	type ConversationActions,
 	type ConversationFeed,
+	type ConversationHindrance,
 } from '../../../agent-conversation-view';
 import type {
 	AgentConversationLiveProps,
@@ -31,6 +32,8 @@ import { quotedDraft } from './utils/quotedDraft';
 const messages = agentConversationComposerMessages;
 /** What became of an answer to a request, as the view takes it. */
 type AnswerResult = Awaited<ReturnType<ConversationActions['answer']>>;
+/** An action that did not happen, as the view takes it. */
+type Refused = Extract<ConversationActionResult, { readonly kind: 'failed' }>;
 
 const DONE: ConversationActionResult = { kind: 'done' };
 const UNCONFIRMED: AnswerResult = { kind: 'unconfirmed' };
@@ -38,6 +41,16 @@ const UNCONFIRMED: AnswerResult = { kind: 'unconfirmed' };
 const SHOWN_ON_SCREEN: ReadonlySet<LiveInterfaceRefusal> = new Set([
 	'draft-present',
 	'unknown-screen',
+]);
+/** What the refusals for a reason that lasts name, which what says so then leaves with. */
+const LASTING: ReadonlyMap<LiveInterfaceRefusal, ConversationHindrance> = new Map<
+	LiveInterfaceRefusal,
+	ConversationHindrance
+>([
+	['agent-gone', 'agent-gone'],
+	['draft-present', 'agent-draft'],
+	['turn-running', 'turn'],
+	['unknown-screen', 'agent-screen'],
 ]);
 
 /**
@@ -77,21 +90,30 @@ function terminalActions(
 	const screenOf = (reason: LiveInterfaceRefusal): (() => void) | undefined =>
 		showScreen !== null && SHOWN_ON_SCREEN.has(reason) ? showScreen : undefined;
 	/**
-	 * Why it did not happen, as things stand when it did not: a page of the Agent's own that asks
-	 * nothing in its input box's place, which the Session takes for a change of screen, is to close
-	 * first, as the line above the input box offers once the page lasts.
+	 * What stood in the way where the reason names what lasts, as things stand when it did not
+	 * happen: for a change of screen, a page of the Agent's own that asks nothing in its input box's
+	 * place, or its own list of its earlier conversations, both of which take every key until they
+	 * close.
 	 */
-	const refusalNow = (reason: LiveInterfaceRefusal): string => {
-		if (reason !== 'state-changed' || !feed.pageOpen()) return refusal(reason);
-		return intl.formatMessage(messages.refusedPageOpen, {
-			agent: agentName(intl, feed.current().conversation.source),
-		});
+	const causeOf = (reason: LiveInterfaceRefusal): ConversationHindrance | undefined => {
+		if (reason !== 'state-changed') return LASTING.get(reason);
+		if (feed.pageOpen()) return 'agent-page';
+		return feed.current().agentListOpen === true ? 'agent-list' : undefined;
 	};
-	const refused = (reason: LiveInterfaceRefusal): ConversationActionResult => ({
-		kind: 'failed',
-		reason: refusalNow(reason),
-		showScreen: screenOf(reason),
-	});
+	/**
+	 * Why it did not happen, and what stood in the way where that lasts: a page is to close first, as
+	 * the line above the input box offers once the page lasts.
+	 */
+	const refused = (reason: LiveInterfaceRefusal): Refused => {
+		const cause = causeOf(reason);
+		const said =
+			cause === 'agent-page'
+				? intl.formatMessage(messages.refusedPageOpen, {
+						agent: agentName(intl, feed.current().conversation.source),
+					})
+				: refusal(reason);
+		return { cause, kind: 'failed', reason: said, showScreen: screenOf(reason) };
+	};
 	const acted = (result: LiveActResult): ConversationActionResult =>
 		result.kind === 'done' ? DONE : refused(result.reason);
 	const answered = (result: LiveAnswerResult): AnswerResult =>
@@ -116,14 +138,11 @@ function terminalActions(
 			if (cleared.reason === 'person-typed') {
 				return { clearDraft, kind: 'failed', reason: refusal(cleared.reason) };
 			}
-			return {
-				kind: 'failed',
-				reason: refusal(cleared.reason),
-				showScreen: showScreen ?? undefined,
-			};
+			return { ...refused(cleared.reason), showScreen: showScreen ?? undefined };
 		};
 		const quote = quotedDraft(draftText);
 		return {
+			cause: 'agent-draft',
 			clearDraft,
 			kind: 'failed',
 			reason:
@@ -178,7 +197,8 @@ function terminalActions(
 			if (back === null) return null;
 			const { refusal: reason, text } = back;
 			if (reason === null) return { reason: null, text, unsure: true };
-			return { reason: refusal(reason), showScreen: screenOf(reason), text, unsure: false };
+			const { cause, reason: said, showScreen: shows } = refused(reason);
+			return { cause, reason: said, showScreen: shows, text, unsure: false };
 		},
 		send: async (message) => {
 			// The input box puts a message that is not sent back into the draft.
@@ -211,7 +231,13 @@ function terminalActions(
 			if (result.kind === 'done') return DONE;
 			// The Agent offers no key to stop its turn while a message waits in its queue.
 			const queued = result.reason === 'unsupported' && feed.current().queue.length > 0;
-			if (queued) return { kind: 'failed', reason: intl.formatMessage(messages.refusedStopQueued) };
+			if (queued) {
+				return {
+					cause: 'queue',
+					kind: 'failed',
+					reason: intl.formatMessage(messages.refusedStopQueued),
+				};
+			}
 			return refused(result.reason);
 		},
 		...(suggest === undefined ? {} : { suggest }),

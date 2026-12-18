@@ -3,6 +3,7 @@ import { memo, useImperativeHandle, useMemo, useRef, type ReactNode, type Ref } 
 
 import type {
 	ConversationActions,
+	ConversationHindrance,
 	ConversationSnapshot,
 } from '../../../../agent-conversation-view-ports';
 import {
@@ -94,8 +95,9 @@ export const ConversationDock = memo(function ConversationDock({
 	const focusComposer = useMemoizedFn(() => {
 		focusInput();
 	});
-	const noteFailure = useMemoizedFn((said: string, reason: string | null) =>
-		composer.current?.noteFailure(said, reason),
+	const noteFailure = useMemoizedFn(
+		(said: string, reason: string | null, cause?: ConversationHindrance) =>
+			composer.current?.noteFailure(said, reason, cause),
 	);
 	const focusPending = useMemoizedFn(() => pending.current?.focus() ?? false);
 	const appendToDraft = useMemoizedFn((text: string) => composer.current?.appendToDraft(text));
@@ -134,6 +136,20 @@ export const ConversationDock = memo(function ConversationDock({
 					},
 		[snapshot.capabilities, starting],
 	);
+	const agentState = starting ?? activity?.state ?? null;
+	const { agentDraft, agentListOpen, agentPageOpen, agentScreenUnread } = snapshot;
+	const queued = snapshot.queue.length > 0;
+	const hindrances = useMemo((): ReadonlySet<ConversationHindrance> => {
+		const standing = new Set<ConversationHindrance>();
+		if (agentDraft === true) standing.add('agent-draft');
+		if (agentState === 'ended') standing.add('agent-gone');
+		if (agentListOpen === true) standing.add('agent-list');
+		if (agentPageOpen === true) standing.add('agent-page');
+		if (agentScreenUnread === true) standing.add('agent-screen');
+		if (queued) standing.add('queue');
+		if (agentState === 'working' || agentState === 'waiting') standing.add('turn');
+		return standing;
+	}, [agentDraft, agentListOpen, agentPageOpen, agentScreenUnread, agentState, queued]);
 	// A conversation whose Agent has not started has its input box in the middle of the view.
 	const draft = start?.progress === null && snapshot.conversation.entries.length === 0;
 	return (
@@ -168,11 +184,12 @@ export const ConversationDock = memo(function ConversationDock({
 				<Composer
 					ref={composer}
 					actions={actions}
-					agentState={starting ?? activity?.state ?? null}
+					agentState={agentState}
 					autoAllow={snapshot.autoAllow}
 					background={snapshot.background}
 					capabilities={capabilities}
 					controls={snapshot.controls}
+					hindrances={hindrances}
 					host={host}
 					queue={snapshot.queue}
 					revealItem={revealItem}

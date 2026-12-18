@@ -7,6 +7,7 @@ export type {
 	ConversationFeed,
 	ConversationFocusRequest,
 	ConversationHeading,
+	ConversationHindrance,
 	ConversationMove,
 	ConversationOrigin,
 	ConversationOutgoingMessage,

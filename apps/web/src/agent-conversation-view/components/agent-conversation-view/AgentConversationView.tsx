@@ -19,6 +19,7 @@ import type {
 	AgentConversationViewPorts,
 	ConversationFeed,
 	ConversationFocusRequest,
+	ConversationHindrance,
 	ConversationRecentCommands,
 	ConversationRevealRequest,
 	ConversationTrail,
@@ -384,8 +385,9 @@ export function AgentConversationView({
 		}),
 		[clock, feed.now, followEndAfterSending, latestConversation, outbox, ports, recentCommands],
 	);
-	const noteFailure = useMemoizedFn((said: string, reason: string | null) =>
-		dock.current?.noteFailure(said, reason),
+	const noteFailure = useMemoizedFn(
+		(said: string, reason: string | null, cause?: ConversationHindrance) =>
+			dock.current?.noteFailure(said, reason, cause),
 	);
 	const switches = useConversationSwitches(feed.actions, snapshot, noteFailure);
 	// The view's shortcuts act wherever focus is inside it; a key the view has nothing to do for is
