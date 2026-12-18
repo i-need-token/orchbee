@@ -3,6 +3,7 @@
 //! It does not own canonical Workbench state or install Client presentation membership.
 
 mod agent_integration;
+mod agent_lookup;
 mod agent_manifests;
 mod agent_view;
 pub mod client_view;
