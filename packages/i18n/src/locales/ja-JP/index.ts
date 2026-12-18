@@ -1,0 +1,1 @@
+export { jaJPMessages } from './messages';

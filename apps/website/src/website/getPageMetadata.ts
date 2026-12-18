@@ -1,13 +1,19 @@
 import {
 	createOrchbeeIntl,
-	ORCHBEE_LOCALES,
 	websiteHomeMessages,
 	websiteShellMessages,
 	type MessageDescriptor,
-	type OrchbeeLocale,
 } from '@orchbee/i18n';
 
-import { pagePath, pageTheme, type PageTheme, type RenderedPage, type WebsitePage } from './pages';
+import {
+	pagePath,
+	type PageTheme,
+	pageTheme,
+	type RenderedPage,
+	WEBSITE_LOCALES,
+	type WebsiteLocale,
+	type WebsitePage,
+} from './pages';
 
 const SITE_ORIGIN = 'https://orchbee.com';
 
@@ -20,18 +26,18 @@ const META: Readonly<
 export interface PageMetadata {
 	readonly title: string;
 	readonly description: string;
-	readonly language: OrchbeeLocale;
+	readonly language: WebsiteLocale;
 	/** The page's look, which its document root carries as data-theme and color-scheme. */
 	readonly theme: PageTheme;
 	readonly origin: string;
 	/** The page's absolute address; absent on the 404 page, which has no address of its own. */
 	readonly canonical: string | undefined;
 	/** The page's absolute address in every language, absent on the 404 page. */
-	readonly alternates: readonly { readonly language: OrchbeeLocale; readonly href: string }[];
+	readonly alternates: readonly { readonly language: WebsiteLocale; readonly href: string }[];
 }
 
 // The document title, description and discovery links of one page in one language.
-export function getPageMetadata(locale: OrchbeeLocale, page: RenderedPage): PageMetadata {
+export function getPageMetadata(locale: WebsiteLocale, page: RenderedPage): PageMetadata {
 	const intl = createOrchbeeIntl(locale);
 	if (page === 'not-found')
 		return {
@@ -50,7 +56,7 @@ export function getPageMetadata(locale: OrchbeeLocale, page: RenderedPage): Page
 		theme: pageTheme(page),
 		origin: SITE_ORIGIN,
 		canonical: `${SITE_ORIGIN}${pagePath(page, locale)}`,
-		alternates: ORCHBEE_LOCALES.map((language) => ({
+		alternates: WEBSITE_LOCALES.map((language) => ({
 			language,
 			href: `${SITE_ORIGIN}${pagePath(page, language)}`,
 		})),

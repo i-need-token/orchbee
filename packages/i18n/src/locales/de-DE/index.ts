@@ -1,0 +1,1 @@
+export { deDEMessages } from './messages';

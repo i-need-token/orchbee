@@ -2,12 +2,11 @@ import {
 	useOrchbeeIntl,
 	websiteHomeMessages as homeMessages,
 	websiteShellMessages as shellMessages,
-	type OrchbeeLocale,
 } from '@orchbee/i18n';
 import type { ReactElement } from 'react';
 
 import { useLanguageLink } from '../../language-link/useLanguageLink';
-import { pagePath, type RenderedPage } from '../../pages';
+import { pagePath, type RenderedPage, type WebsiteLocale } from '../../pages';
 import type { Release } from '../../release';
 import { BrandMark } from '../brand-mark/BrandMark';
 import { Icon } from '../icon/Icon';
@@ -23,7 +22,7 @@ export function HomeBar({
 	page,
 	release,
 }: {
-	locale: OrchbeeLocale;
+	locale: WebsiteLocale;
 	page: RenderedPage;
 	release: Release;
 }): ReactElement {

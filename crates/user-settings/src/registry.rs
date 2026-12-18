@@ -415,7 +415,10 @@ const TUI: SettingClients = SettingClients::Tui;
 pub const SETTING_KEYS: &[SettingKey] = &[
     key(
         "general.language",
-        V::Choice(&["system", "en-US", "zh-CN"]),
+        V::Choice(&[
+            "system", "en-US", "zh-CN", "zh-TW", "ja-JP", "ko-KR", "de-DE", "es-ES", "fr-FR", "pt-BR",
+            "pt-PT",
+        ]),
         D::Text("system"),
         (C::General, G::Basics),
         CLIENT,

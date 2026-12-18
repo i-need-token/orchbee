@@ -1,0 +1,1 @@
+export { koKRMessages } from './messages';

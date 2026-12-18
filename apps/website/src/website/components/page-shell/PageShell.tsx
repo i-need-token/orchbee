@@ -1,7 +1,6 @@
-import type { OrchbeeLocale } from '@orchbee/i18n';
 import type { ReactElement, ReactNode } from 'react';
 
-import type { RenderedPage } from '../../pages';
+import { type RenderedPage, type WebsiteLocale } from '../../pages';
 import type { Release } from '../../release';
 import { DownloadDialog } from '../download-dialog/DownloadDialog';
 import { HomeBar } from '../home-bar/HomeBar';
@@ -20,7 +19,7 @@ export function PageShell({
 	release,
 	children,
 }: {
-	locale: OrchbeeLocale;
+	locale: WebsiteLocale;
 	page: RenderedPage;
 	release: Release;
 	children: ReactNode;

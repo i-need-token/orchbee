@@ -1,4 +1,4 @@
-import { OrchbeeI18nProvider, type OrchbeeLocale } from '@orchbee/i18n';
+import { OrchbeeI18nProvider } from '@orchbee/i18n';
 import { renderToStaticMarkup } from 'react-dom/server';
 
 import {
@@ -10,12 +10,13 @@ import {
 	type Release,
 	type RenderedPage,
 	type StructuredData,
+	type WebsiteLocale,
 } from '../website';
 
 // Renders one page in one language to static markup, with the metadata and the structured data its
 // document head needs.
 export function renderPage(
-	locale: OrchbeeLocale,
+	locale: WebsiteLocale,
 	page: RenderedPage,
 	currentRelease: Release = release,
 ): PageMetadata & { markup: string; structuredData: StructuredData | undefined } {

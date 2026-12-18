@@ -16,6 +16,51 @@ pub enum SettingsLocale {
     EnUs,
     #[serde(rename = "zh-CN")]
     ZhCn,
+    #[serde(rename = "zh-TW")]
+    ZhTw,
+    #[serde(rename = "ja-JP")]
+    JaJp,
+    #[serde(rename = "ko-KR")]
+    KoKr,
+    #[serde(rename = "de-DE")]
+    DeDe,
+    #[serde(rename = "es-ES")]
+    EsEs,
+    #[serde(rename = "fr-FR")]
+    FrFr,
+    #[serde(rename = "pt-BR")]
+    PtBr,
+    #[serde(rename = "pt-PT")]
+    PtPt,
+}
+
+impl SettingsLocale {
+    /// The locale the TUI, the CLI and the Server write their own copy in. They ship English and
+    /// Simplified Chinese; every other locale the Desktop and web Clients ship reads English there.
+    #[must_use]
+    pub const fn native_copy(self) -> NativeCopyLocale {
+        match self {
+            Self::System => NativeCopyLocale::System,
+            Self::ZhCn => NativeCopyLocale::ZhCn,
+            Self::EnUs
+            | Self::ZhTw
+            | Self::JaJp
+            | Self::KoKr
+            | Self::DeDe
+            | Self::EsEs
+            | Self::FrFr
+            | Self::PtBr
+            | Self::PtPt => NativeCopyLocale::EnUs,
+        }
+    }
+}
+
+/// [`SettingsLocale`] narrowed to the languages native copy ships.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum NativeCopyLocale {
+    System,
+    EnUs,
+    ZhCn,
 }
 
 /// System follows host appearance without pretending the client can change its host.

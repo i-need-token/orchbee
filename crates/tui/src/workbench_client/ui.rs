@@ -2083,11 +2083,11 @@ impl WorkbenchClientUi {
     /// The language of the copy this Client writes: the confirmed setting, or under System this
     /// process's locale.
     pub(super) fn authored_locale(&self) -> crate::localization::Locale {
-        use orchbee_workbench_protocol::SettingsLocale;
-        match self.preferences.locale {
-            SettingsLocale::EnUs => crate::localization::Locale::EnUs,
-            SettingsLocale::ZhCn => crate::localization::Locale::ZhCn,
-            SettingsLocale::System => self.host.locale,
+        use orchbee_workbench_protocol::NativeCopyLocale;
+        match self.preferences.locale.native_copy() {
+            NativeCopyLocale::EnUs => crate::localization::Locale::EnUs,
+            NativeCopyLocale::ZhCn => crate::localization::Locale::ZhCn,
+            NativeCopyLocale::System => self.host.locale,
         }
     }
 
