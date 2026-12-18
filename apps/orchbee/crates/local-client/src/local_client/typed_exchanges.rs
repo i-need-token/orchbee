@@ -50,16 +50,17 @@ use orchbee_client_server_protocol::{
     TerminalViewerResult,
 };
 use orchbee_workbench_protocol::{
-    AgentIntegrationRequest, AgentIntegrationResult, AgentManifestsRequest, AgentManifestsResult,
-    AgentViewRequest, AgentViewResult, CloseOperationRead, CloseOperationResult,
-    ConfigurationRequest, ConfigurationResult, ConfiguredCommandRequest, ConfiguredCommandResult,
-    CurrentDirectoryRequest, CurrentDirectoryResult, NotificationRequest, NotificationResult,
-    PageOperationRequest, PageOperationResult, PagesRequest, PagesResult, PaneGraphicsRequest,
-    PaneGraphicsResult, PanelAgentRequest, PanelAgentResult, PanelMetadataRequest,
-    PanelMetadataResult, PluginRequest, PluginResult, PublicationReadIntent, SemanticEventsRequest,
-    SemanticEventsResult, SnapshotReadIntent, TerminalRuntimeRequest, TerminalRuntimeResult,
-    WindowTitleRequest, WindowTitleResult, WorkbenchClientViewRequest, WorkbenchClientViewResult,
-    WorkbenchCommand, WorkbenchLaunchProfileCatalogRead, WorkbenchLaunchProfileCatalogResult,
+    AgentIntegrationRequest, AgentIntegrationResult, AgentLookupRequest, AgentLookupResult,
+    AgentManifestsRequest, AgentManifestsResult, AgentViewRequest, AgentViewResult,
+    CloseOperationRead, CloseOperationResult, ConfigurationRequest, ConfigurationResult,
+    ConfiguredCommandRequest, ConfiguredCommandResult, CurrentDirectoryRequest,
+    CurrentDirectoryResult, NotificationRequest, NotificationResult, PageOperationRequest,
+    PageOperationResult, PagesRequest, PagesResult, PaneGraphicsRequest, PaneGraphicsResult,
+    PanelAgentRequest, PanelAgentResult, PanelMetadataRequest, PanelMetadataResult, PluginRequest,
+    PluginResult, PublicationReadIntent, SemanticEventsRequest, SemanticEventsResult,
+    SnapshotReadIntent, TerminalRuntimeRequest, TerminalRuntimeResult, WindowTitleRequest,
+    WindowTitleResult, WorkbenchClientViewRequest, WorkbenchClientViewResult, WorkbenchCommand,
+    WorkbenchLaunchProfileCatalogRead, WorkbenchLaunchProfileCatalogResult,
     WorkbenchMachineReleaseRequest, WorkbenchMachineReleaseResult, WorkbenchPublicationResult,
     WorkbenchRequestId, WorkbenchRevision, WorkbenchSnapshotResult, WorkbenchTabCloseRead,
     WorkbenchTabCloseReadOutcome, WorkbenchTabCloseResume, WorkbenchTabSetCloseRequest,
@@ -393,6 +394,15 @@ impl LocalClient {
         wake: Option<LocalIo<'_>>,
     ) -> Result<NotificationResult, MetadataExchangeError> {
         self.exchanges(wake).notification(request, deadline)
+    }
+
+    /// Runs `Exchanges::agent_lookup` over this client.
+    pub fn agent_lookup(
+        &mut self,
+        request: AgentLookupRequest,
+        deadline: Instant,
+    ) -> Result<AgentLookupResult, MetadataExchangeError> {
+        self.exchanges(None).agent_lookup(request, deadline)
     }
 
     /// Runs `Exchanges::panel_agent` over this client, with `wake` joined to every wait.

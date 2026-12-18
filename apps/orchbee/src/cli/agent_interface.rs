@@ -1,17 +1,20 @@
 //! A development build's hidden check of the Agent interface actions: it carries one intent to the
 //! Agent in a terminal and prints the Server's answer, or, for `watch`, `watch-conversation` and
 //! `watch-subagent:<id>`, prints what the terminal's `interface` or `conversation` stream answers as
-//! it changes, the last for the record of that subagent of the conversation, so an Agent version's
-//! interface can be tried before a Client offers it. No release accepts it, and it is outside the
-//! command surface.
+//! it changes, the last for the record of that subagent of the conversation. `start:<options>`
+//! opens a new Tab beside the terminal with those launch options, an Agent start with its choices
+//! and first message among them, and watches its `interface` stream; `lookup:<lookup>` prints the
+//! answer to one Agent lookup. So an Agent version's interface can be tried before a Client offers
+//! it. No release accepts it, and it is outside the command surface.
 
 use super::{Failure, FailureKind, Output, failure_output, query, results};
 use crate::invocation::{OutputFormat, Target};
 use crate::local_client::StreamEvent;
 use crate::localization::Locale;
 use orchbee_workbench_protocol::{
-    AgentInterfaceIntent, PanelAgentAction, PanelAgentRequest, PanelAgentResult, StreamMode,
-    WorkbenchRequest, WorkbenchResponse, read_workbench_response,
+    AgentInterfaceIntent, AgentLookup, AgentLookupRequest, LaunchOptions, PanelAgentAction,
+    PanelAgentRequest, PanelAgentResult, StreamMode, WorkbenchAction, WorkbenchLabel,
+    WorkbenchRequest, WorkbenchResponse, WorkbenchTerminalGeometry, read_workbench_response,
 };
 use std::time::{Duration, Instant};
 
@@ -33,6 +36,8 @@ pub(crate) fn run(target: &str, intent: &str, locale: Locale) -> Output {
             target,
             Some(subagent.strip_prefix("watch-subagent:").map(str::to_owned)),
         ),
+        start if start.starts_with("start:") => start_beside(target, &start["start:".len()..]),
+        lookup if lookup.starts_with("lookup:") => look_up(&lookup["lookup:".len()..]),
         _ => submit(target, intent).and_then(|result| {
             let mut line = serde_json::to_vec(&result)
                 .map_err(|_| Failure::new(FailureKind::InternalFailure))?;
@@ -103,6 +108,63 @@ fn watch(target: &str, conversation: Option<Option<String>>) -> Result<Vec<u8>, 
     }
     stream.cancel();
     Ok(lines)
+}
+
+/// Opens a new Tab in the Area of the terminal `target` names, with `options`, the launch options'
+/// JSON, then prints its creation's identities and watches its `interface` stream.
+fn start_beside(target: &str, options: &str) -> Result<Vec<u8>, Failure> {
+    let options: LaunchOptions =
+        serde_json::from_str(options).map_err(|_| Failure::new(FailureKind::InvalidUsage))?;
+    let deadline = Instant::now() + BUDGET;
+    let (mut client, snapshot) = query::stream_snapshot(deadline, None)?;
+    let found = results::panel_terminal(&snapshot, &Target::TerminalOrPanelId(target.to_owned()))?;
+    let context = found.located.context;
+    let internal = |_| Failure::new(FailureKind::InternalFailure);
+    let action = WorkbenchAction::TabCreate {
+        placement: None,
+        automatic_label: true,
+        terminal_context_id: context.terminal_context_id.clone(),
+        label: WorkbenchLabel::parse(&(context.tabs.len() + 1).to_string()).map_err(internal)?,
+        geometry: WorkbenchTerminalGeometry::new(120, 40, 0, 0).map_err(internal)?,
+        launch: None,
+        profile: None,
+        options: Box::new(options),
+    };
+    let receipt = super::mutation::submit_action(&mut client, &snapshot, action, deadline, None)?;
+    let panel = receipt
+        .id_value("panelId")
+        .ok_or_else(|| Failure::new(FailureKind::InternalFailure))?
+        .to_owned();
+    let mut lines = serde_json::to_vec(&serde_json::json!({ "panelId": panel }))
+        .map_err(|_| Failure::new(FailureKind::InternalFailure))?;
+    lines.push(b'\n');
+    lines.extend(watch(&panel, None)?);
+    Ok(lines)
+}
+
+/// Prints the answer to the Agent lookup `lookup`, its JSON.
+fn look_up(lookup: &str) -> Result<Vec<u8>, Failure> {
+    let lookup: AgentLookup =
+        serde_json::from_str(lookup).map_err(|_| Failure::new(FailureKind::InvalidUsage))?;
+    let deadline = Instant::now() + BUDGET;
+    let (mut client, snapshot) = query::stream_snapshot(deadline, None)?;
+    let request = AgentLookupRequest {
+        protocol_version: snapshot.protocol_version,
+        request_id: query::request_id()?,
+        session_id: snapshot.session_id,
+        lookup,
+    };
+    let result = client.agent_lookup(request, deadline).map_err(|error| {
+        Failure::new(if error.submitted {
+            FailureKind::OutcomeUnknown
+        } else {
+            FailureKind::ServiceUnavailable
+        })
+    })?;
+    let mut line =
+        serde_json::to_vec(&result).map_err(|_| Failure::new(FailureKind::InternalFailure))?;
+    line.push(b'\n');
+    Ok(line)
 }
 
 fn submit(target: &str, intent: &str) -> Result<PanelAgentResult, Failure> {
