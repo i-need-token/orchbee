@@ -430,7 +430,7 @@ fn answer_pump_request(
     match message {
         CapabilityNodeMessage::AgentProbeJobRequest(request) => {
             let (job_id, outcome) = match request.action {
-                AgentProbeJobAction::Start { .. } => (
+                AgentProbeJobAction::Start { .. } | AgentProbeJobAction::StartModels { .. } => (
                     request.operation_id,
                     AgentProbeJobOutcome::Start(AgentProbeJobStartOutcome::Unsupported),
                 ),
