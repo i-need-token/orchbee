@@ -52,6 +52,7 @@ fn workspace_uses_first_terminal_primary_instead_of_later_tab_or_child_agent() {
     };
     let child_presentations = &mut found_terminal.child_presentations;
     child_presentations.push(Presentation {
+        new_conversation: None,
         machine: None,
         custom_label: None,
         presentation_id: TerminalPresentationId::parse(&id(9001)).unwrap(),

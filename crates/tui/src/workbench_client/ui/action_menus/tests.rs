@@ -430,6 +430,7 @@ fn a_pane_menu_closes_the_terminal_it_opened_on() {
     let child_presentations = &mut found_terminal.child_presentations;
     let child = TerminalPresentationId::parse(&format!("{:032x}", 9000)).unwrap();
     child_presentations.push(Presentation {
+        new_conversation: None,
         machine: None,
         presentation_id: child.clone(),
         label: "child".into(),

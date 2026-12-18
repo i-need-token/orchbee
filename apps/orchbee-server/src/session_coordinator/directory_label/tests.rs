@@ -20,6 +20,7 @@ fn binding(terminal: u128) -> PresentationBinding {
 
 fn presentation(presentation: u128, terminal: Option<u128>) -> Presentation {
     Presentation {
+        new_conversation: None,
         machine: None,
         binding: terminal.map(binding),
         custom_label: None,

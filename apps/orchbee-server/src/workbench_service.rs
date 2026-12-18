@@ -2127,6 +2127,8 @@ pub(crate) struct Naming {
     /// `agent-drafts`: Presentations that hold a draft of an Agent's start, and the last screen of
     /// a start that went back to its draft after its Agent exited.
     pub(crate) agent_drafts: bool,
+    /// `agent-new-conversation`: the new conversation a draft's start names its Presentation by.
+    pub(crate) agent_new_conversation: bool,
 }
 impl Naming {
     /// How this Client reads the projection.
@@ -2203,7 +2205,9 @@ fn earlier_client_children(context: &mut orchbee_workbench_protocol::TerminalCon
 /// without its row and Recent entry, a Presentation without an Agent start failure of it, no Agent
 /// and no anchor in an identity, and an explanation of its screen as unavailable. One without
 /// `agent-drafts` would refuse a Presentation that holds a draft of an Agent's start, so it reads
-/// that Presentation without it, unbound as one whose terminal has not started.
+/// that Presentation without it, unbound as one whose terminal has not started. One without
+/// `agent-new-conversation` would refuse a Presentation a draft's start names by its new
+/// conversation, so it reads that Presentation without it, named as any terminal.
 fn named_for_client(execution: WorkbenchExecution, named: Naming) -> WorkbenchExecution {
     use WorkbenchCommandUnavailableReason as Reason;
     use orchbee_workbench_protocol::{
@@ -2213,6 +2217,7 @@ fn named_for_client(execution: WorkbenchExecution, named: Naming) -> WorkbenchEx
         && named.ended_before_restart
         && named.agent_provider_doubao
         && named.agent_drafts
+        && named.agent_new_conversation
     {
         execution
     } else {
@@ -2237,6 +2242,9 @@ fn named_for_client(execution: WorkbenchExecution, named: Naming) -> WorkbenchEx
             }
             if !named.agent_drafts {
                 presentation.agent_draft = None;
+            }
+            if !named.agent_new_conversation {
+                presentation.new_conversation = None;
             }
         })
     };

@@ -7,7 +7,7 @@ use super::{
     results::{self, PanelRow, Projection},
 };
 use crate::cli_text::CliText;
-use crate::terminal_title::{display_name, program_name};
+use crate::terminal_title::{conversation_name, display_name, program_name};
 use crate::{
     invocation::{QueryCommand, Target},
     local_client::LocalClient,
@@ -151,8 +151,9 @@ pub(super) fn read(
     Ok(Document { rows })
 }
 
-/// The Panel list TITLE: the Panel's own label, else the primary terminal's title named by the
-/// shared terminal title rule, then its launched program, else the Presentation label.
+/// The Panel list TITLE: the Panel's own label, else the new conversation of a draft or its
+/// start, else the primary terminal's title named by the shared terminal title rule, then its
+/// launched program, else the Presentation label.
 pub(super) fn panel_title(
     panel: &PanelRow,
     terminal_title: Option<&str>,
@@ -161,6 +162,11 @@ pub(super) fn panel_title(
     panel
         .custom_label
         .clone()
+        .or_else(|| {
+            panel
+                .new_conversation
+                .map(|agent| conversation_name(agent, locale))
+        })
         .or_else(|| terminal_title.and_then(|title| display_name(title, locale)))
         .or_else(|| {
             panel

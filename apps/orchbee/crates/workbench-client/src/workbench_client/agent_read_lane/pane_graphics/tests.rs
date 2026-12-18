@@ -59,6 +59,7 @@ fn fixture() -> (Snapshot, Source, PaneGraphicsLayer) {
                 root: PanelNode::terminal_panel(
                     target.panel_id.clone(),
                     Presentation {
+                        new_conversation: None,
                         machine: None,
                         presentation_id: target.presentation_id.clone().unwrap(),
                         binding: None,

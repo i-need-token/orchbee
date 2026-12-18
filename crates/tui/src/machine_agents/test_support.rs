@@ -71,6 +71,7 @@ pub fn fixture() -> Snapshot {
 
 pub fn presentation(n: u64) -> Presentation {
     Presentation {
+        new_conversation: None,
         machine: None,
         custom_label: None,
         label: "terminal\u{202e}label".into(),

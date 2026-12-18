@@ -2,14 +2,15 @@
 //! agree.
 use crate::terminal_title::{ChromeName, Program};
 use crate::workbench_projection::ClientTerminalBinding;
-use orchbee_workbench_protocol::TerminalPresentationId;
+use orchbee_workbench_protocol::{AgentStartSelector, TerminalPresentationId};
 
 /// Snapshot facts that name one Presentation by the Tab strip's rule: its custom label, then the
-/// title the Client view shows for its terminal, then the program the Server committed with its
-/// binding or its launch failure.
+/// new conversation a draft or its start names it by, then the title the Client view shows for its
+/// terminal, then the program the Server committed with its binding or its launch failure.
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub(crate) struct NameFacts {
     pub(crate) custom_label: Option<String>,
+    pub(crate) new_conversation: Option<AgentStartSelector>,
     pub(crate) launch_program: Option<String>,
     pub(crate) presentation: Option<TerminalPresentationId>,
     pub(crate) binding: Option<ClientTerminalBinding>,
@@ -19,6 +20,7 @@ impl NameFacts {
     pub(crate) fn of(member: &crate::workbench_projection::ClientPresentation) -> Self {
         Self {
             custom_label: member.custom_label().map(str::to_owned),
+            new_conversation: member.new_conversation(),
             launch_program: member
                 .launch_program()
                 .or_else(|| member.launch_failure()?.executable.as_deref())
@@ -37,6 +39,13 @@ impl NameFacts {
         self.custom_label
             .as_deref()
             .map(ChromeName::Text)
+            .or_else(|| {
+                self.new_conversation.map(|agent| {
+                    ChromeName::Conversation(crate::agent_provider::product_name(
+                        agent.agent().id(),
+                    ))
+                })
+            })
             .or_else(|| live?.terminal_title(self.presentation.as_ref()?, self.binding.as_ref()))
             .or_else(|| {
                 Program::from_path(self.launch_program.as_deref()?).map(|program| {

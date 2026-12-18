@@ -223,6 +223,7 @@ fn presentation_snapshot() -> Snapshot {
                 root: PanelNode::terminal_panel(
                     panel_id(6),
                     Presentation {
+                        new_conversation: None,
                         machine: None,
                         custom_label: None,
                         label: "Terminal".to_owned(),
@@ -277,6 +278,7 @@ fn presentation_index_resolves_only_live_panel_identities() {
     };
     let child_presentations = &mut found_terminal.child_presentations;
     child_presentations.push(Presentation {
+        new_conversation: None,
         machine: None,
         presentation_id: TerminalPresentationId::parse(&hex(43)).unwrap(),
         label: "child".into(),

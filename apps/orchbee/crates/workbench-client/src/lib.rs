@@ -432,7 +432,7 @@ pub mod application {
     }
 
     pub mod terminal_title {
-        pub use crate::localization::{display_name, program_name};
+        pub use crate::localization::{conversation_name, display_name, program_name};
         pub use orchbee_workbench_protocol::strip_terminal_title as stripped;
     }
 

@@ -122,6 +122,7 @@ fn worktree_entry_exact_primary_override_survives_cleanup_and_does_not_change_or
         };
         let child_presentations = &mut found_terminal.child_presentations;
         child_presentations.push(Presentation {
+            new_conversation: None,
             machine: None,
             presentation_id: child_id.clone(),
             label: "child".into(),

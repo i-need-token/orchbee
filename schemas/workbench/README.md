@@ -93,7 +93,7 @@ Each Workspace carries required nullable `projectId` and primary Directory refer
 membership is optional organization; the primary Directory resolves in the global Directory pool.
 The projection contains labels but no directory discovery or mutation policy, terminal content,
 terminal lifecycle policy, Environment, Checkout, Worktree, Agent (except the one-shot
-`agentNotResumed` and `agentStartFailure` below), Launch Profile, Archive, SSH, lease, fence, Host epoch, attachment, or
+`agentNotResumed` and `agentStartFailure` and the `newConversation` below), Launch Profile, Archive, SSH, lease, fence, Host epoch, attachment, or
 persistence facts. It also contains no Client-local active location, active
 Tab, focus, disclosure, selection, maximization, split weight, viewport, geometry, search, window,
 DOM, React, or pixel state. A missing Presentation binding means only that this projection exposes
@@ -148,6 +148,19 @@ Snapshot, Delta and layout event for any other Client. It requires a binding and
 fact, shown once while fresh, as the
 [start delivery owner](../../apps/orchbee-server/docs/agent-start-delivery.md#what-clients-show)
 defines.
+
+An optional `newConversation` names the Agent a [draft's start](#agent-drafts) runs in the current
+binding's terminal: `providerId`, the draft's startable provider. The Server commits it with the
+binding the start commits and removes it in one revision when the Agent's run leaves the terminal,
+and with the failure fact when the start does not happen, so it never stands beside
+`agentStartFailure` or `launchFailure`; a start that goes back to its draft leaves with its binding.
+While it stands, Clients name the Presentation, and the Tab and Panel it names, after a new
+conversation with that Agent, ahead of any title its terminal reports and its `launchProgram`, as
+the [Tab label rule](../../apps/orchbee/docs/native-tab-labels.md) orders them. A Server sends it
+only to a Client whose answer lists `agent-new-conversation`; any other Client reads the
+Presentation without it. It requires a binding and is runtime-only: gone with its binding, never
+captured into a checkpoint, and not restored by a Server that adopts the terminal after a restart,
+which names it as any terminal from then on.
 
 Project, Directory, Workspace, and Terminal Context arrays use ascending identity order. Directory
 identities are unique across the Session projection, and a non-null Workspace reference resolves in
@@ -1279,7 +1292,9 @@ Presentation, in the same Panel and Tab, to a new terminal of `geometry` that st
 creation with that `agentStart`, `agentChoices`, `cwd`, `machine` and `agentMessage` would. It
 decides against the current draft: it answers `panel-terminal-created` with the launch outcome,
 `panel-terminal-pending` until that is known, or `rejected/panel-unavailable` once the Presentation
-holds no draft. While its terminal runs, the Presentation holds no `agentDraft`.
+holds no draft. While its terminal runs, the Presentation holds no `agentDraft`; with
+`agent-new-conversation`, it carries the [`newConversation`](#projection) that names it
+until the Agent's run ends.
 
 A start goes back to its draft as follows:
 
@@ -1299,8 +1314,9 @@ A start goes back to its draft as follows:
 A checkpoint keeps each draft's Agent, choices, folder and machine, and a restart restores it as
 the same draft, which never starts by itself; a start's state, reason and rows are never kept.
 Shared conformance cases in `workbench-command-agent-draft-conformance-v1.json` cover the creation,
-both actions, their outcomes and the refusals, and `workbench-agent-draft-conformance-v1.json`
-covers the Presentation.
+both actions, their outcomes and the refusals, `workbench-agent-draft-conformance-v1.json`
+covers the Presentation, and `workbench-new-conversation-conformance-v1.json` covers its
+`newConversation`.
 
 #### Child terminal actions
 

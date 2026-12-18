@@ -10,6 +10,7 @@ fn source() -> Snapshot {
     };
     let child_presentations = &mut found_terminal.child_presentations;
     child_presentations.push(Presentation {
+        new_conversation: None,
         machine: None,
         presentation_id: presentation_id(9000),
         label: "child".into(),

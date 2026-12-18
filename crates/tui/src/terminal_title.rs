@@ -17,6 +17,9 @@ pub(crate) enum ChromeName<'a> {
         program: Program<'a>,
         command: Option<&'a str>,
     },
+    /// A new conversation with the Agent of this product name: a draft of its start, or the Agent
+    /// a draft's start runs until it exits or the start fails.
+    Conversation(&'a str),
 }
 
 impl<'a> ChromeName<'a> {

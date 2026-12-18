@@ -5155,6 +5155,7 @@ impl Authority {
         let new_leaf = PanelNode::terminal_panel(
             new_panel_id.clone(),
             Presentation {
+                new_conversation: None,
                 machine: None,
                 custom_label: None,
                 binding: Some(PresentationBinding {
@@ -5257,6 +5258,7 @@ fn leaf_node(
     PanelNode::terminal_panel(
         panel,
         Presentation {
+            new_conversation: None,
             machine: None,
             custom_label: None,
             binding: Some(PresentationBinding {

@@ -546,6 +546,7 @@ fn child_selection_discards_primary_report_and_paints_its_own_exact_observation(
     primary_presentation.launch_program =
         Some(PresentationLaunchProgram::parse("pwsh.exe").unwrap());
     child_presentations.push(Presentation {
+        new_conversation: None,
         machine: None,
         presentation_id: child_id.clone(),
         label: "child shell".into(),

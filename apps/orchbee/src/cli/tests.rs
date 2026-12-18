@@ -457,6 +457,7 @@ fn console_launch_path_names_one_program_in_terminal_and_panel_lists() {
         label: "1".to_owned(),
         custom_label: None,
         launch_program: Some(launch_path.into()),
+        new_conversation: None,
         display_label: "1".to_owned(),
         panel_id: "3".repeat(32),
         tab_id: "4".repeat(32),

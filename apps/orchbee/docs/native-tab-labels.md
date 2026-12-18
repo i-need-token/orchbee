@@ -27,7 +27,12 @@ otherwise the Panel selecting it would focus, which is the one this Client last 
 Selecting another Tab therefore never changes a Tab's name; moving focus inside the selected Tab does.
 Automatic names come from that Panel's primary Presentation, even while the Panel shows a child
 terminal, so opening or switching a child never renames the Tab. They prefer its custom label, the
-name a person gave the Panel, then the title its program set
+name a person gave the Panel, then its new conversation: a Presentation that holds an
+[Agent draft](../../../schemas/workbench/README.md#agent-drafts), or whose `newConversation` names
+the Agent a draft's start runs, is named `New conversation with {agent}` (`与 {agent} 的新对话` in
+`zh-CN`) by the Agent's product name. While a draft's start runs its Agent, no title names the
+Presentation: neither the shell's during the start nor one a helper of the Agent's sets, since a
+console title carries no process that set it. Without either, the title its program set
 for the Presentation's current binding, by the [background title rule](#background-terminal-titles):
 the live OSC title of a frame this Client draws or the title the Server publishes, whichever changed
 last. A console

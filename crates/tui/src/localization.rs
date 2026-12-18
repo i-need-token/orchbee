@@ -105,7 +105,7 @@ pub(crate) use tab_close::{CloseImpact, CloseSetStatus, CloseStatusKind, CloseSt
 mod tab_rename;
 mod terminal_history;
 mod terminal_title;
-pub use terminal_title::{display_name, program_name};
+pub use terminal_title::{conversation_name, display_name, program_name};
 mod tooltip;
 pub(crate) use tooltip::TooltipLabel;
 mod workspace_close;

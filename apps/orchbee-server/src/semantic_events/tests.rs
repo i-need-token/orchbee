@@ -171,6 +171,7 @@ fn semantic_event_projection_records_intermediate_commits_and_noop_revision() {
         root: PanelNode::terminal_panel(
             WorkbenchPanelId::parse(&format!("{:032x}", 5)).unwrap(),
             Presentation {
+                new_conversation: None,
                 machine: None,
                 presentation_id: TerminalPresentationId::parse(&format!("{:032x}", 6)).unwrap(),
                 binding: None,

@@ -113,10 +113,11 @@ schema versions and the catalog are owned by [Native CLI queries](native-cli-que
 A Panel's custom label and automatic name belong to its primary Presentation, including while a child terminal is displayed.
 For TUI names, the primary custom override wins, followed by the guarded title from the existing
 selected-Presentation [metadata observation](windows-panel-report-presentation.md#header-behavior).
-Without either, it reuses the [Tab naming rule](native-tab-labels.md): the program-set
-title or a normalized console default title, then the committed launched program or failed-launch
-program, with its localized position last. The existing guarded live/retained observation owner
-qualifies a title by exact Presentation and binding; a child's frame never names its parent.
+Without either, it reuses the [Tab naming rule](native-tab-labels.md): the new conversation of a
+draft or its start, then the program-set title or a normalized console default title, then the
+committed launched program or failed-launch program, with its localized position last. The
+existing guarded live/retained observation owner qualifies a title by exact Presentation and
+binding; a child's frame never names its parent.
 An explicit custom number stays exact. A creation label or current directory never outranks
 that rule. Agent tokens and state remain separate annotations.
 

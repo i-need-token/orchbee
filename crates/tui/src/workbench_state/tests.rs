@@ -1253,6 +1253,7 @@ fn peer_panel_split_refresh_preserves_active_panel_identity() {
                 node: PanelNode::terminal_panel(
                     WorkbenchPanelId::parse(&id(3_010)).unwrap(),
                     Presentation {
+                        new_conversation: None,
                         machine: None,
                         custom_label: None,
                         binding: Some(PresentationBinding {
@@ -1307,6 +1308,7 @@ fn peer_panel_split_refresh_preserves_active_panel_identity() {
                             node: PanelNode::terminal_panel(
                                 WorkbenchPanelId::parse(&id(3_030)).unwrap(),
                                 Presentation {
+                                    new_conversation: None,
                                     machine: None,
                                     custom_label: None,
                                     binding: Some(PresentationBinding {
@@ -1378,6 +1380,7 @@ fn split_panel_baseline() -> Snapshot {
                 node: PanelNode::terminal_panel(
                     WorkbenchPanelId::parse(&id(3_010)).unwrap(),
                     Presentation {
+                        new_conversation: None,
                         machine: None,
                         custom_label: None,
                         binding: Some(PresentationBinding {
@@ -1418,6 +1421,7 @@ fn split_root(root: &mut PanelNode, seed: u128) {
                 node: PanelNode::terminal_panel(
                     panel_id(seed + 10),
                     Presentation {
+                        new_conversation: None,
                         machine: None,
                         custom_label: None,
                         binding: Some(PresentationBinding {

@@ -857,10 +857,10 @@ impl<'a> WorkbenchClientView<'a> {
         })
     }
 
-    /// The main terminal's custom label, the name a person gave the Panel, then the title its
-    /// program set by the shared title rule, then the program the Server committed with its
-    /// binding, then the launched program from this Client's failed-creation record or the
-    /// Server's launch failure. A child terminal the Panel shows never names the Tab; a file it
+    /// The main terminal's custom label, the name a person gave the Panel, then the new
+    /// conversation a draft or its start names it by, then the title its program set by the
+    /// shared title rule, then the program the Server committed with its binding, then the
+    /// launched program from this Client's failed-creation record or the Server's launch failure. A child terminal the Panel shows never names the Tab; a file it
     /// shows names it by its own label.
     fn automatic_name(&self, panel: &'a super::ClientPanel) -> Option<ChromeName<'a>> {
         self.content_automatic_name(panel, self.shown_content(panel)?)
@@ -968,8 +968,9 @@ impl<'a> WorkbenchClientView<'a> {
         )
     }
 
-    /// The Presentation's custom label, then the title its program set, then the program it
-    /// launched, as the GUI names each terminal of a Panel; a creation label names none of them,
+    /// The Presentation's custom label, then the title its Agent reported, then the new
+    /// conversation a draft or its start names it by, then the title its program set, then the
+    /// program it launched, as the GUI names each terminal of a Panel; a creation label names none of them,
     /// so two children running one program both show its name.
     fn presentation_display_name(
         &self,
@@ -1001,12 +1002,19 @@ impl<'a> WorkbenchClientView<'a> {
             .or_else(|| self.presentation_fallback(panel, member))
     }
 
-    /// The title by the rule both Clients share, then the launched program.
+    /// The new conversation a draft or its start names the member by, then the title by the rule
+    /// both Clients share, then the launched program. While a draft's start runs its Agent, no
+    /// title names the member: neither the shell's nor one a helper of the Agent's sets.
     fn presentation_fallback(
         &self,
         panel: &'a super::ClientPanel,
         member: &'a crate::workbench_projection::ClientPresentation,
     ) -> Option<ChromeName<'a>> {
+        if let Some(agent) = member.new_conversation() {
+            return Some(ChromeName::Conversation(
+                crate::agent_provider::product_name(agent.agent().id()),
+            ));
+        }
         self.terminal_title_name(
             member.presentation_id(),
             member.binding(),

@@ -219,8 +219,22 @@
 					"$ref": "#/$defs/placement",
 					"$comment": "Where its terminal runs; present only while that differs from its Workspace's machine."
 				},
+				"newConversation": {
+					"$ref": "#/$defs/presentationNewConversation"
+				},
 				"presentationId": {
 					"$ref": "#/$defs/presentationId"
+				}
+			}
+		},
+		"presentationNewConversation": {
+			"$comment": "The Agent a draft's start runs in the current binding's terminal, from that start until the Agent exits or the start fails; Clients name the Presentation after a new conversation with it. Requires a non-null binding and stands beside no launchFailure or agentStartFailure on the same Presentation; Rust and TypeScript enforce that. Sent only to a Client that negotiated agent-new-conversation.",
+			"type": "object",
+			"additionalProperties": false,
+			"required": ["providerId"],
+			"properties": {
+				"providerId": {
+					"$ref": "#/$defs/agentStartProvider"
 				}
 			}
 		},

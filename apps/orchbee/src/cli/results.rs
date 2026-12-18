@@ -239,6 +239,9 @@ pub(crate) struct PanelRow {
     pub(crate) custom_label: Option<String>,
     /// Human naming fallback only; never serialized into the Panel query document.
     pub(crate) launch_program: Option<String>,
+    /// The Agent whose new conversation names the Panel, a draft's or the one its start runs;
+    /// human naming only, never serialized into the Panel query document.
+    pub(crate) new_conversation: Option<orchbee_workbench_protocol::AgentStartSelector>,
     pub(crate) display_label: String,
     pub(crate) panel_id: String,
     pub(crate) tab_id: String,
@@ -3095,6 +3098,12 @@ fn collect_panels<'a>(
                     display_label: main
                         .map_or_else(content_label, |main| main.display_label().to_owned()),
                     launch_program: main.and_then(launch_program),
+                    new_conversation: main.and_then(|main| {
+                        main.agent_draft
+                            .as_ref()
+                            .map(|draft| draft.provider_id)
+                            .or_else(|| main.new_conversation.map(|it| it.provider_id))
+                    }),
                     panel_id: panel.panel_id.as_str().to_owned(),
                     tab_id: tab.tab_id.as_str().to_owned(),
                     terminal_context_id: context.terminal_context_id.as_str().to_owned(),

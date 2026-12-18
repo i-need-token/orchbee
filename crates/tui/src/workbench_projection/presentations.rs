@@ -1,10 +1,10 @@
 //! Canonical contents and members of one Panel; child terminals never become layout leaves.
 use super::{ClientProjectionError, ClientTerminalBinding};
 use orchbee_workbench_protocol::{
-    AgentDraft, MAXIMUM_LABEL_LENGTH, Panel, PanelContent, PanelCustomLabel, Presentation,
-    PresentationLaunchFailure, PresentationLaunchProgram, TerminalPresentationId, WebContent,
-    WebContentProfile, WebContentTitle, WebContentUrl, WorkbenchContentId, WorkbenchDirectoryPath,
-    WorkbenchLabel, WorkbenchPanelId, WorkbenchPlacement,
+    AgentDraft, AgentStartSelector, MAXIMUM_LABEL_LENGTH, Panel, PanelContent, PanelCustomLabel,
+    Presentation, PresentationLaunchFailure, PresentationLaunchProgram, TerminalPresentationId,
+    WebContent, WebContentProfile, WebContentTitle, WebContentUrl, WorkbenchContentId,
+    WorkbenchDirectoryPath, WorkbenchLabel, WorkbenchPanelId, WorkbenchPlacement,
 };
 
 /// Why a placeholder stands where a member's terminal would: a restore held the terminal, or the
@@ -28,6 +28,7 @@ pub struct ClientPresentation {
     pub(super) launch_failure: Option<PresentationLaunchFailure>,
     pub(super) launch_program: Option<PresentationLaunchProgram>,
     pub(super) agent_draft: Option<Box<AgentDraft>>,
+    pub(super) new_conversation: Option<AgentStartSelector>,
 }
 
 impl ClientPresentation {
@@ -41,6 +42,9 @@ impl ClientPresentation {
             launch_failure: value.launch_failure.as_deref().cloned(),
             launch_program: value.launch_program.clone(),
             agent_draft: value.agent_draft.clone(),
+            new_conversation: value
+                .new_conversation
+                .map(|conversation| conversation.provider_id),
         })
     }
 
@@ -81,6 +85,14 @@ impl ClientPresentation {
     /// The Agent's start this unbound member holds until a person starts it.
     pub(crate) fn agent_draft(&self) -> Option<&AgentDraft> {
         self.agent_draft.as_deref()
+    }
+    /// The Agent whose new conversation names this member: the one the draft it holds starts, or
+    /// the one a draft's start runs in its terminal until the Agent exits or the start fails.
+    pub(crate) fn new_conversation(&self) -> Option<AgentStartSelector> {
+        self.agent_draft
+            .as_ref()
+            .map(|draft| draft.provider_id)
+            .or(self.new_conversation)
     }
     /// The file name of the program the Server committed with the current binding.
     pub(crate) fn launch_program(&self) -> Option<&str> {

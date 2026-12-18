@@ -767,6 +767,7 @@ fn split_snapshot() -> Snapshot {
                 node: PanelNode::terminal_panel(
                     WorkbenchPanelId::parse(&format!("{:032x}", 7_010)).unwrap(),
                     Presentation {
+                        new_conversation: None,
                         machine: None,
                         custom_label: None,
                         binding: Some(PresentationBinding {
