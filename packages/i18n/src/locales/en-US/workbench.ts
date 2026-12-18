@@ -769,6 +769,8 @@ export const enUSWorkbenchMessages = {
 	'workbench.panels.conversation.start.failed':
 		'Orchbee couldn’t start {agent} in this folder. Check that the folder still exists, then send again',
 	'workbench.panels.conversation.start.gone': 'This conversation was started or closed elsewhere',
+	'workbench.panels.conversation.start.late':
+		'{agent} has your message, but Orchbee hasn’t found this conversation’s record yet',
 	'workbench.panels.conversation.start.notFound':
 		'{agent} isn’t on this computer. Install it and send again, or choose another Agent',
 	'workbench.panels.conversation.start.notSent':

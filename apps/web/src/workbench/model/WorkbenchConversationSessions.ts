@@ -254,8 +254,9 @@ const TAKES_NOTHING_MORE: LiveIntentsTaken = { commands: false, trust: false };
  * The conversation of the Agent in one terminal, shared by the Panels that show it at once, as the
  * old and new layout of a Tab do while the new one takes over: the Session's follow of the record,
  * the conversation read from it, and, where the Session acts on Antigravity CLI's screen, its
- * reading of that screen, all of which end with the last hold. Such an Agent's conversation shows
- * before its first message, which the person can send from it.
+ * reading of that screen, all of which end with the last hold, unless a view takes it on in the same
+ * moment. Such an Agent's conversation shows before its first message, which the person can send
+ * from it.
  */
 class WorkbenchConversationSession {
 	/** Acts on the screen of the Agent in this terminal; null where nothing can. */
@@ -329,12 +330,15 @@ class WorkbenchConversationSession {
 		this.#holds += 1;
 	}
 
-	/** Ends one hold; true once none is left and the session closed. */
+	/** Ends one hold; true once none is left. */
 	release(): boolean {
 		this.#holds -= 1;
-		if (this.#holds > 0) return false;
-		this.close();
-		return true;
+		return this.#holds === 0;
+	}
+
+	/** Whether it stands without a hold, as after the last one ended and no view took it on. */
+	unheld(): boolean {
+		return this.#holds === 0 && !this.#closed;
 	}
 
 	setActivity(activity: LiveConversationActivity): void {
@@ -586,9 +590,14 @@ export class WorkbenchConversationSessions {
 			release: () => {
 				if (released) return;
 				released = true;
-				if (held.release() && this.#sessions.get(presentationId) === held) {
-					this.#sessions.delete(presentationId);
-				}
+				if (!held.release()) return;
+				// A view that takes over from this one in the same moment, as a conversation does from
+				// the page its Agent started on, goes on with it as it stands.
+				queueMicrotask(() => {
+					if (!held.unheld()) return;
+					held.close();
+					if (this.#sessions.get(presentationId) === held) this.#sessions.delete(presentationId);
+				});
 			},
 			noteHandledInTerminal: () => held.noteHandledInTerminal(),
 			retry: () => held.retry(),
@@ -596,6 +605,14 @@ export class WorkbenchConversationSessions {
 			setProvider: (next) => held.setProvider(next),
 			subscribe: held.subscribe,
 		};
+	}
+
+	/**
+	 * What the conversation in a terminal that a view holds shows now, for a view that takes it over to
+	 * show from its first frame; null where none holds it.
+	 */
+	peek(presentationId: TerminalPresentationId): WorkbenchConversationShown | null {
+		return this.#sessions.get(presentationId)?.getSnapshot() ?? null;
 	}
 
 	/**

@@ -29,6 +29,11 @@ import styles from './WorkbenchPanel.module.css';
 /** The version of what the Panels running Agents show, where nothing can show a conversation. */
 const noViews = (): number => 0;
 
+/** Whether the terminal behind a Presentation ended, or never ran. */
+function ended({ kind }: TerminalPresentation['lifecycle']): boolean {
+	return kind === 'exited' || kind === 'failed' || kind === 'launch-failed';
+}
+
 /** Where the file views draw into a Panel: its body, and the file's own place in its title bar. */
 const FILE_VIEW_SLOTS =
 	'[data-slot="workbench-panel-file"], [data-slot="workbench-panel-header-content-actions"]';
@@ -68,10 +73,24 @@ export function WorkbenchPanel({
 		viewsVersion,
 		viewsVersion,
 	);
-	const conversationAgent =
-		content === null || conversations === undefined
+	const starts = conversations?.starts;
+	const startsVersion = starts?.starts.getSnapshot ?? noViews;
+	React.useSyncExternalStore(
+		starts?.starts.subscribe ?? subscribeToNothing,
+		startsVersion,
+		startsVersion,
+	);
+	// An Agent that starts from its conversation's page is that conversation's from the start, before
+	// the Session reports it, until its terminal ends.
+	const presentation = content?.primaryPresentation ?? null;
+	const startedAgent =
+		presentation === null || ended(presentation.lifecycle)
 			? undefined
-			: conversations.agents.get(content.primaryPresentation.presentationId);
+			: starts?.starts.agentOf(presentation.presentationId);
+	const conversationAgent =
+		presentation === null || conversations === undefined
+			? undefined
+			: (conversations.agents.get(presentation.presentationId) ?? startedAgent);
 	const agentView: WorkbenchAgentPanelView =
 		content === null || conversations === undefined || conversationAgent === undefined
 			? 'terminal'
@@ -86,13 +105,6 @@ export function WorkbenchPanel({
 	// The main Presentation's Agent that has not started, whose conversation's page shows in the
 	// terminal's place until its Agent runs, and while it starts unless the person switched to the
 	// terminal. Its terminal side starts a draft there, with what its input box holds.
-	const starts = conversations?.starts;
-	const startsVersion = starts?.starts.getSnapshot ?? noViews;
-	React.useSyncExternalStore(
-		starts?.starts.subscribe ?? subscribeToNothing,
-		startsVersion,
-		startsVersion,
-	);
 	const agentDraft = content?.primaryPresentation.agentDraft ?? null;
 	const startShown =
 		content !== null &&

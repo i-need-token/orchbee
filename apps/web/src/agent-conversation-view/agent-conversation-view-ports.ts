@@ -88,9 +88,10 @@ export interface ConversationStart {
 	readonly agents: readonly AgentConversationSource[];
 	/**
 	 * Where the first message stands once it went: the Agent starting, asking the person something
-	 * before it takes a message, or taking it; null before it went.
+	 * before it takes a message, taking it, or working on it once it took it, until the conversation
+	 * it writes shows; null before it went.
 	 */
-	readonly progress: 'asking' | 'starting' | 'taking' | null;
+	readonly progress: 'asking' | 'starting' | 'taken' | 'taking' | null;
 }
 
 /**

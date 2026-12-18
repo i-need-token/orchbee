@@ -94,17 +94,50 @@ describe('WorkbenchAgentStarts', () => {
 		expect(unsure.returned).toEqual([{ refusal: null, text: FIRST.text }]);
 	});
 
-	it('hands over once the Agent takes the first message, giving nothing back', async () => {
+	it('keeps the first message the Agent took on the page until its conversation holds it', async () => {
 		const { report, returned, starts } = startedDraft({ kind: 'started' });
 		const ended = starts.send(TERMINAL, DRAFT, FIRST);
 		await vi.waitFor(() => expect(starts.view(TERMINAL).starting).toBe(true));
+		// The Panel shows the Agent's conversation from the start, before the Session reports the Agent.
+		expect(starts.agentOf(TERMINAL)).toEqual({ provider: 'antigravity', state: 'working' });
 		report({ state: 'waiting' });
 		expect(starts.view(TERMINAL)).toMatchObject({ asksAside: true, first: { step: 'asking' } });
-		report({ state: 'delivered' });
+		vi.useFakeTimers();
+		try {
+			report({ state: 'delivered' });
+			// Whatever the screen reports once the Agent took it, the message stays, and the page says
+			// so where the conversation takes longer than any lookup usually does to hold it.
+			report({ state: 'starting' });
+			expect(starts.view(TERMINAL).first).toMatchObject({
+				late: false,
+				message: FIRST,
+				step: 'taken',
+			});
+			vi.advanceTimersByTime(60_000);
+			expect(starts.view(TERMINAL).first).toMatchObject({
+				late: true,
+				message: FIRST,
+				step: 'taken',
+			});
+			expect(starts.shows(TERMINAL)).toBe(true);
+		} finally {
+			vi.useRealTimers();
+		}
+
+		// The conversation holds it: what the box held, and writes as it goes, is the conversation's.
+		starts.writeText(TERMINAL, 'And the tax line.');
+		const written: string[] = [];
+		starts.handOver(TERMINAL, { write: (text) => written.push(text) }, false);
+		starts.writeText(TERMINAL, 'And the tax line, too.');
 
 		await expect(ended).resolves.toEqual({ kind: 'running' });
 		expect(starts.shows(TERMINAL)).toBe(false);
+		expect(written).toEqual(['And the tax line.', 'And the tax line, too.']);
 		expect(returned).toEqual([]);
+		// The Agent stays the conversation's until the Session reports it, which says from then on.
+		expect(starts.agentOf(TERMINAL)).toEqual({ provider: 'antigravity', state: 'working' });
+		starts.retain(new Map([[TERMINAL, null]]));
+		expect(starts.agentOf(TERMINAL)).toBeUndefined();
 	});
 
 	it('keeps the draft where its terminal never started', async () => {
