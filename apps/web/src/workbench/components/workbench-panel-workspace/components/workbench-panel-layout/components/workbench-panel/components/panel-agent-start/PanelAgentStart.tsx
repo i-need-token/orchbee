@@ -27,6 +27,7 @@ import type {
 	ConversationActionResult,
 	ConversationActions,
 	ConversationFocusRequest,
+	ConversationHeading,
 } from '../../../../../../../../../agent-conversation-view';
 import type { WorkbenchConversationShown } from '../../../../../../../../model/WorkbenchConversationSessions';
 import type { WorkbenchAgentDraftUpdate } from '../../../../../../../../types/workbench-agent-start';
@@ -66,6 +67,8 @@ interface PanelAgentStartProps {
 	readonly presentation: TerminalPresentation;
 	/** What the starting Agent draws itself, which `inputRequest` asks to take the keys; absent where it cannot show. */
 	readonly renderIsland: ((inputRequest: number) => React.ReactNode) | undefined;
+	/** Shows what names the conversation and the ways from it in the Panel's header. */
+	readonly showHeading: (heading: ConversationHeading | null) => void;
 	readonly starts: WorkbenchPanelAgentStarts;
 	/** Each number larger than the last starts the Agent with the draft left in its terminal's input box. */
 	readonly terminalRequest: number;
@@ -149,6 +152,7 @@ export function PanelAgentStart({
 	panelId,
 	presentation,
 	renderIsland,
+	showHeading,
 	starts,
 	terminalRequest,
 	view,
@@ -348,6 +352,7 @@ export function PanelAgentStart({
 		presentationId,
 		view,
 		conversations.recentCommands.of(source ?? 'antigravity'),
+		showHeading,
 	);
 	const ports = React.useMemo(
 		(): AgentConversationViewPorts => ({

@@ -19,7 +19,7 @@ interface FindBarProps {
 }
 
 /**
- * The conversation's find box in the corner under its header, as VS Code's find widget: the text,
+ * The conversation's find box in the list's top corner, as VS Code's find widget: the text,
  * which match of how many the conversation is at, the ways to the matches and out, and whether find
  * also looks in what commands printed and in the Agent's thinking.
  */

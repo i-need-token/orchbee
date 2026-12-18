@@ -6,6 +6,8 @@ export type {
 	ConversationEarlierList,
 	ConversationFeed,
 	ConversationFocusRequest,
+	ConversationHeading,
+	ConversationMove,
 	ConversationOrigin,
 	ConversationOutgoingMessage,
 	ConversationRecentCommands,
@@ -14,6 +16,7 @@ export type {
 	ConversationSnapshot,
 	ConversationStart,
 	ConversationTrail,
+	ConversationWay,
 	PendingAnswer,
 } from './agent-conversation-view-ports';
 export { AgentConversationView } from './components/agent-conversation-view/AgentConversationView';

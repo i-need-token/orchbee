@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 
 import type { AgentConversationSource } from '../../../../../agent-conversation-model';
 import { AgentProviderIcon } from '../../../../../agent-provider-icon';
-import type { ConversationWay } from '../../types/conversation-switches';
+import type { ConversationWay } from '../../../../agent-conversation-view-ports';
 import { BusyIcon } from '../busy-icon/BusyIcon';
 import styles from './EmptyConversation.module.css';
 

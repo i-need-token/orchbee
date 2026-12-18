@@ -1,3 +1,4 @@
+import { agentConversationNavigationMessages, useOrchbeeIntl } from '@orchbee/i18n';
 import {
 	Button,
 	ContextMenu,
@@ -21,12 +22,18 @@ import { WorkbenchMachineMarkText } from '../../../../../../../workbench-machine
 import type { WorkbenchMachineMark } from '../../../../../../../../types/workbench-other-machines';
 import { WORKBENCH_ACTION_IDS } from '../../../../../../../../actions/workbench-action-ids';
 import type { PanelContent } from '../../../../../../model/panel-layout-types';
+import { subscribeToNothing } from '../../../../../../../../utils/subscribeToNothing';
 import { panelContentTitle, type PanelLeaf } from '../../../../../../model/panel-workspace-state';
+import type { PanelConversationHeading } from '../../../../../../model/PanelConversationHeading';
 import type { WorkbenchPanelWorkspaceView } from '../../../../../../types/panel-workspace-view';
 import { buildWorkbenchPanelMenuEntries } from '../../utils/buildWorkbenchPanelMenuEntries';
 import { PanelRestoreButton } from '../panel-restore-button/PanelRestoreButton';
 import { AgentViewSwitch } from './components/agent-view-switch/AgentViewSwitch';
+import { ConversationBusyIcon } from './components/conversation-busy-icon/ConversationBusyIcon';
+import { ConversationWayButton } from './components/conversation-way-button/ConversationWayButton';
+import { useNarrowHeader } from './hooks/useNarrowHeader';
 import { usePanelTerminalFind } from './hooks/usePanelTerminalFind';
+import { conversationMenuEntries } from './utils/conversationMenuEntries';
 import styles from './WorkbenchPanelHeader.module.css';
 
 interface WorkbenchPanelHeaderProps {
@@ -37,6 +44,11 @@ interface WorkbenchPanelHeaderProps {
 	readonly agentView?: React.ComponentProps<typeof AgentViewSwitch> | undefined;
 	/** The rows of the shown file's More Actions, which start the Panel menu; null without any. */
 	readonly fileMenuRows: React.ReactNode;
+	/**
+	 * What names the conversation the Panel shows and the ways from it, as its view tells them; absent
+	 * while the Panel shows no conversation.
+	 */
+	readonly conversation?: PanelConversationHeading | undefined;
 	/**
 	 * Takes the place, before the Panel menu, where the file views draw the shown file's own title
 	 * actions, as the overlay's row shows them; absent while the Panel shows a terminal.
@@ -67,9 +79,15 @@ function contentKindIcon(content: PanelContent): React.ReactNode {
 	}
 }
 
+/** What a Panel without a conversation reads where one's heading would be. */
+function noHeading(): null {
+	return null;
+}
+
 export function WorkbenchPanelHeader({
 	agentView,
 	fileMenuRows,
+	conversation,
 	fileTitleActions,
 	machine,
 	panel,
@@ -79,6 +97,12 @@ export function WorkbenchPanelHeader({
 	// The header names the main terminal, or the file the Panel shows; the child terminal drawer names
 	// the child it shows.
 	const shown = panel.content;
+	const intl = useOrchbeeIntl();
+	const heading = React.useSyncExternalStore(
+		conversation?.subscribe ?? subscribeToNothing,
+		conversation?.current ?? noHeading,
+		conversation?.current ?? noHeading,
+	);
 	const agentStatus =
 		shown.kind === 'terminal'
 			? view.presentationAgentStatuses.get(shown.primaryPresentation.presentationId)
@@ -115,8 +139,24 @@ export function WorkbenchPanelHeader({
 			? view.shortcutLabelForAction(WORKBENCH_ACTION_IDS.closeActiveTerminal)
 			: undefined;
 	const headerRef = React.useRef<HTMLElement>(null);
-	// Whether a row handed the keys on: a split to its new Panel's terminal, Find to the find it opened.
-	const rowTookFocus = React.useRef(false);
+	// Where a chosen row of the menu leaves the keys once it closes: in the conversation, or `kept` by
+	// what it opened, a split's new terminal or the terminal's find; null for where they were.
+	const keysAfterMenu = React.useRef<'conversation' | 'kept' | null>(null);
+	// While the conversation shows, the header names it, unless the person named the Panel: a
+	// subagent's conversation by the way back to the main one, any other by its title once it has one.
+	// Before that the Panel keeps its own name, as a draft's. The name stays in this window.
+	const trail = heading?.trail ?? null;
+	let title = panelContentTitle(shown);
+	let titleDirection: 'auto' | undefined;
+	const named = shown.kind === 'terminal' && shown.primaryPresentation.customTitle !== null;
+	if (heading !== null && heading.title !== null && !named) {
+		title = heading.title;
+		titleDirection = 'auto';
+	}
+	// The ways to another conversation fold into the menu where the header leaves them no room, and on
+	// a touch screen, whose icons no tooltip names.
+	const narrow = useNarrowHeader(headerRef, heading !== null);
+	const foldsWays = heading !== null && (heading.touch || narrow);
 	// Find looks in the terminal the Panel shows: the child its drawer is open on, else the main
 	// terminal, unless a conversation stands in that one's place.
 	let findPresentationId: string | null = null;
@@ -127,7 +167,7 @@ export function WorkbenchPanelHeader({
 	}
 	const terminalFind = usePanelTerminalFind({
 		onOpened: () => {
-			rowTookFocus.current = true;
+			keysAfterMenu.current = 'kept';
 		},
 		presentationId: findPresentationId,
 		view,
@@ -140,20 +180,60 @@ export function WorkbenchPanelHeader({
 		rename: true,
 		source: 'menu',
 		split: (direction) => {
-			rowTookFocus.current = view.splitPanel(panel.id, direction, 'menu') !== null;
+			keysAfterMenu.current = view.splitPanel(panel.id, direction, 'menu') === null ? null : 'kept';
 		},
 		view,
 	});
-	// The new panel's terminal takes focus after a split, the terminal's find after Find, and a dialog
-	// a row opened, such as Rename, takes it as the menu closes. Base UI returns focus unconditionally
-	// for a callback, so returning it to this header would undo any of them.
-	const menuFinalFocus = (): boolean => {
-		const tookFocus = rowTookFocus.current;
-		rowTookFocus.current = false;
+	const menuEntries =
+		heading === null
+			? panelMenuEntries
+			: [
+					...conversationMenuEntries({
+						busyMark: <ConversationBusyIcon menuLeading />,
+						foldsWays,
+						heading,
+						intl,
+						leavesKeys: (where) => {
+							keysAfterMenu.current = where;
+						},
+					}),
+					...panelMenuEntries,
+				];
+	let ways: React.ReactNode = null;
+	if (heading !== null && !foldsWays && (heading.fresh !== null || heading.earlier !== null)) {
+		ways = (
+			<div className={styles['ways']}>
+				{heading.fresh === null ? null : (
+					<ConversationWayButton
+						icon='add'
+						label={intl.formatMessage(agentConversationNavigationMessages.newConversation)}
+						way={heading.fresh}
+					/>
+				)}
+				{heading.earlier === null ? null : (
+					<ConversationWayButton
+						icon='history'
+						label={intl.formatMessage(agentConversationNavigationMessages.earlierConversation)}
+						way={heading.earlier}
+					/>
+				)}
+			</div>
+		);
+	}
+	// The new panel's terminal takes focus after a split, the terminal's or the conversation's find
+	// after Find, and a dialog a row opened, such as Rename, takes it as the menu closes. Base UI
+	// returns focus unconditionally for a callback, so returning it to this header would undo any of
+	// them. A row that leads into the conversation leaves the keys there, as the page around the open
+	// menu takes none.
+	const menuFinalFocus = (): boolean | HTMLElement => {
+		const after = keysAfterMenu.current;
+		keysAfterMenu.current = null;
 		const dialog =
 			headerRef.current?.ownerDocument.querySelector('[role="dialog"], [role="alertdialog"]') ??
 			null;
-		return !tookFocus && dialog === null;
+		if (dialog !== null || after === 'kept') return false;
+		if (after === 'conversation') return conversation?.current()?.keysHolder() ?? false;
+		return true;
 	};
 
 	const header = (
@@ -186,12 +266,23 @@ export function WorkbenchPanelHeader({
 		>
 			<div className={styles['titleGroup']}>
 				{glyph}
-				<div className={styles['title']} data-slot='workbench-panel-header-title'>
-					{panelContentTitle(shown)}
-				</div>
+				{trail === null ? (
+					<div
+						className={styles['title']}
+						data-slot='workbench-panel-header-title'
+						dir={titleDirection}
+					>
+						{title}
+					</div>
+				) : (
+					<div className={styles['trail']} data-slot='workbench-panel-header-title'>
+						{trail}
+					</div>
+				)}
 				{machine === undefined ? null : <WorkbenchMachineMarkText besideGlyph mark={machine} />}
 			</div>
 			<div className={styles['actions']} data-slot='workbench-panel-header-actions'>
+				{ways}
 				{agentView === undefined ? null : (
 					<AgentViewSwitch shown={agentView.shown} onShow={agentView.onShow} />
 				)}
@@ -225,7 +316,7 @@ export function WorkbenchPanelHeader({
 							<ProductIcon name='ellipsis' />
 						</DropdownMenuTrigger>
 						<WorkbenchActionDropdownMenuContent
-							entries={panelMenuEntries}
+							entries={menuEntries}
 							finalFocus={menuFinalFocus}
 							leading={fileMenuRows}
 						/>
@@ -263,7 +354,7 @@ export function WorkbenchPanelHeader({
 			<ContextMenuTrigger render={<div className={styles['contextTrigger']} />}>
 				{header}
 			</ContextMenuTrigger>
-			<WorkbenchActionContextMenuContent entries={panelMenuEntries} finalFocus={menuFinalFocus} />
+			<WorkbenchActionContextMenuContent entries={menuEntries} finalFocus={menuFinalFocus} />
 		</ContextMenu>
 	);
 }

@@ -11,6 +11,7 @@ import {
 import { useConversationView } from '../../contexts/conversation-view-context';
 import { useConversationText } from '../../hooks/useConversationText';
 import { firstLines, lineCount } from '../../utils/conversation-format';
+import { messageTime } from '../../utils/messageTime';
 import { CopyButton } from '../copy-button/CopyButton';
 import { FoldedMarkdown } from '../folded-markdown/FoldedMarkdown';
 import { FoldedText } from '../folded-text/FoldedText';
@@ -144,7 +145,7 @@ function MessageParts({ row }: MessageBubbleProps): ReactNode {
  */
 export function MessageBubble({ row }: MessageBubbleProps): ReactNode {
 	const intl = useOrchbeeIntl();
-	const { clock, outbox, ports, togglePart } = useConversationView();
+	const { clock, outbox, ports, today, togglePart } = useConversationView();
 	const { message } = row;
 	const { sending } = message;
 	const content = useConversationText(message.text);
@@ -236,9 +237,7 @@ export function MessageBubble({ row }: MessageBubbleProps): ReactNode {
 			{sending === null ? (
 				<div className={styles['actions']}>
 					{message.time === null ? null : (
-						<span className={styles['time']}>
-							{intl.formatTime(message.time, { hour: 'numeric', minute: '2-digit' })}
-						</span>
+						<span className={styles['time']}>{messageTime(intl, message.time, today)}</span>
 					)}
 					<CopyButton
 						label={intl.formatMessage(agentConversationMessages.copyMessage)}

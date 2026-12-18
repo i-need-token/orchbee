@@ -1,14 +1,7 @@
-import type { ConversationEarlierList } from '../../../agent-conversation-view-ports';
-
-/** One way to another conversation of the same Agent. */
-export interface ConversationWay {
-	/** Why the person cannot take it now, in words for them; null where they can. */
-	readonly held: string | null;
-	/** Whether the Agent is taking it. */
-	readonly underWay: boolean;
-	/** Takes it; `refused` hears where the Agent did not, besides what the view says of it. */
-	readonly take: (refused?: () => void) => void;
-}
+import type {
+	ConversationEarlierList,
+	ConversationWay,
+} from '../../../agent-conversation-view-ports';
 
 /** The view's own list of the Agent's earlier conversations, while it is open. */
 export interface ConversationEarlierPicker {

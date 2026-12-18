@@ -1,0 +1,37 @@
+/* One line of a Panel header's height over the conversation: the title in small muted text, as the
+   header writes it, and the buttons at its end in the header's muted icon color. */
+.root {
+	display: flex;
+	flex: none;
+	align-items: center;
+	gap: var(--ob-ref-space-2);
+	box-sizing: border-box;
+	block-size: var(--ob-ref-size-control-md);
+	padding-inline: var(--ob-ref-space-3) var(--ob-ref-space-1);
+	border-block-end: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-subtle);
+}
+
+.title {
+	flex: 1;
+	min-inline-size: 0;
+	overflow: hidden;
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-label-xs);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.actions {
+	display: flex;
+	flex: none;
+	align-items: center;
+}
+
+.action {
+	color: var(--ob-sys-color-icon-muted);
+}
+
+.action[aria-disabled='true'] {
+	background: none;
+	color: var(--ob-sys-color-icon-disabled);
+}

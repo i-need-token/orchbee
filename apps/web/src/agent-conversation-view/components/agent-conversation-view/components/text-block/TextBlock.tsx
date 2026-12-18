@@ -5,6 +5,7 @@ import type { MarkdownMessageFolding } from '../../../../../markdown-preview';
 import { CONVERSATION_LIMITS, type TextRow } from '../../../../../agent-conversation-policy';
 import { useConversationView } from '../../contexts/conversation-view-context';
 import { useConversationText } from '../../hooks/useConversationText';
+import { messageTime } from '../../utils/messageTime';
 import { CopyButton } from '../copy-button/CopyButton';
 import styles from './TextBlock.module.css';
 
@@ -20,7 +21,7 @@ interface TextBlockProps {
  */
 export function TextBlock({ row }: TextBlockProps): ReactNode {
 	const intl = useOrchbeeIntl();
-	const { markdown: Markdown, messagePorts, togglePart } = useConversationView();
+	const { markdown: Markdown, messagePorts, today, togglePart } = useConversationView();
 	const { text } = row.message;
 	const content = useConversationText(text);
 	const whole = content?.kind === 'read' ? content.text : null;
@@ -67,9 +68,7 @@ export function TextBlock({ row }: TextBlockProps): ReactNode {
 						text={() => whole}
 					/>
 					{row.message.time === null ? null : (
-						<span className={styles['time']}>
-							{intl.formatTime(row.message.time, { hour: 'numeric', minute: '2-digit' })}
-						</span>
+						<span className={styles['time']}>{messageTime(intl, row.message.time, today)}</span>
 					)}
 				</div>
 			) : null}

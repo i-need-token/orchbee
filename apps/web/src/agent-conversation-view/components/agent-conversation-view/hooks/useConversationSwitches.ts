@@ -10,8 +10,9 @@ import type {
 	ConversationActionResult,
 	ConversationActions,
 	ConversationSnapshot,
+	ConversationWay,
 } from '../../../agent-conversation-view-ports';
-import type { ConversationSwitches, ConversationWay } from '../types/conversation-switches';
+import type { ConversationSwitches } from '../types/conversation-switches';
 
 type Way = 'earlier' | 'fresh' | 'previous' | 'resume';
 

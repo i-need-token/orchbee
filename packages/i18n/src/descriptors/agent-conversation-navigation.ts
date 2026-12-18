@@ -6,13 +6,14 @@ import { createMessageDescriptorFactory } from './createMessageDescriptorFactory
 const message = createMessageDescriptorFactory(enUSAgentConversationNavigationMessages);
 
 /**
- * Finding one's way in an Agent conversation: its header, finding in it, jumping between the
- * person's messages and back, a file's actions, and what a screen reader is told as it goes on.
+ * Finding one's way in an Agent conversation: the ways from the header and menu of the Panel it shows
+ * in, finding in it, jumping between the person's messages and back, a file's actions, and what a
+ * screen reader is told as it goes on.
  */
 export const agentConversationNavigationMessages = defineMessages({
 	actionHeld: message(
 		'agentConversationNavigation.action.held',
-		'Tooltip and accessible name of a greyed header button: {action} is what it does, {reason} why it cannot be used now.',
+		'Tooltip and accessible name of a greyed button in a Panel’s header that goes to another conversation: {action} is what it does, {reason} why it cannot be used now.',
 	),
 	announceError: message(
 		'agentConversationNavigation.announce.error',
@@ -32,7 +33,7 @@ export const agentConversationNavigationMessages = defineMessages({
 	),
 	earlierConversation: message(
 		'agentConversationNavigation.conversation.earlier',
-		'Header button: opens the list of the Agent’s earlier conversations in this folder, Orchbee’s own or the Agent’s, where the person picks one.',
+		'Button in a Panel’s header, and its menu item where the header is narrow: opens the list of the Agent’s earlier conversations in this folder, Orchbee’s own or the Agent’s, where the person picks one.',
 	),
 	earlierConversationFailed: message(
 		'agentConversationNavigation.conversation.earlierFailed',
@@ -88,7 +89,7 @@ export const agentConversationNavigationMessages = defineMessages({
 	),
 	find: message(
 		'agentConversationNavigation.find',
-		'Header button and shortcut name: opens the bar that finds text in the conversation.',
+		'Item in a Panel’s menu and shortcut name: opens the bar that finds text in the conversation.',
 	),
 	findClose: message(
 		'agentConversationNavigation.find.close',
@@ -122,21 +123,17 @@ export const agentConversationNavigationMessages = defineMessages({
 		'agentConversationNavigation.find.searching',
 		'Find bar count while it still reads the conversation; {total} is how many places it found so far.',
 	),
-	more: message(
-		'agentConversationNavigation.more',
-		'The menu that holds the actions of a conversation’s header on a touch screen, which names each of them.',
-	),
 	nextMessage: message(
 		'agentConversationNavigation.message.next',
-		'Header button and shortcut name: scrolls to the person’s next message in the conversation.',
+		'Item in a Panel’s menu and shortcut name: scrolls to the person’s next message in the conversation.',
 	),
 	previousMessage: message(
 		'agentConversationNavigation.message.previous',
-		'Header button and shortcut name: scrolls to the person’s message before the one at the top.',
+		'Item in a Panel’s menu and shortcut name: scrolls to the person’s message before the one at the top.',
 	),
 	newConversation: message(
 		'agentConversationNavigation.conversation.new',
-		'Header button: has the Agent start another conversation; the one that shows stays among its earlier ones.',
+		'Button in a Panel’s header, and its menu item where the header is narrow: has the Agent start another conversation; the one that shows stays among its earlier ones.',
 	),
 	newConversationFailed: message(
 		'agentConversationNavigation.conversation.newFailed',
@@ -152,23 +149,15 @@ export const agentConversationNavigationMessages = defineMessages({
 	),
 	pullRequest: message(
 		'agentConversationNavigation.pullRequest',
-		'Header link to the pull request the Agent opened; {number} is its number.',
+		'Item in a Panel’s menu that opens the pull request the Agent opened; {number} is its number.',
 	),
 	pullRequestUnnumbered: message(
 		'agentConversationNavigation.pullRequest.unnumbered',
-		'Header link to the pull request the Agent opened, where its number is not recorded.',
+		'Item in a Panel’s menu that opens the pull request the Agent opened, where its number is not recorded.',
 	),
 	resumeConversationFailed: message(
 		'agentConversationNavigation.conversation.resumeFailed',
 		'Note above the input box when the earlier conversation the person picked did not open; the reason follows it.',
-	),
-	statusDisconnected: message(
-		'agentConversationNavigation.status.disconnected',
-		'Header status: the connection to the Agent is lost.',
-	),
-	statusEnded: message(
-		'agentConversationNavigation.status.ended',
-		'Header status: the Agent’s program has ended.',
 	),
 	stepRunning: message(
 		'agentConversationNavigation.step.running',
@@ -193,9 +182,5 @@ export const agentConversationNavigationMessages = defineMessages({
 	switching: message(
 		'agentConversationNavigation.switch.underWay',
 		'On the greyed actions that go to another conversation and above the input box, while the Agent goes to one.',
-	),
-	titleNew: message(
-		'agentConversationNavigation.title.new',
-		'Header title of a conversation with neither a title nor a message yet.',
 	),
 });

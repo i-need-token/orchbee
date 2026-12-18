@@ -173,7 +173,7 @@ export const zhCNAgentConversationPreviewMessages = {
 	'agentConversationPreview.landing.duplicate': '不显示（重复）',
 	'agentConversationPreview.landing.error': 'T12 错误卡片',
 	'agentConversationPreview.landing.fold': 'T9 折叠行',
-	'agentConversationPreview.landing.header': 'H1 对话头部',
+	'agentConversationPreview.landing.header': 'H1 标题和链接',
 	'agentConversationPreview.landing.internal': '不显示（内部）',
 	'agentConversationPreview.landing.later': '不显示（留给以后）',
 	'agentConversationPreview.landing.message': 'T1 你的消息',

@@ -172,7 +172,7 @@ export const enUSAgentConversationPreviewMessages = {
 	'agentConversationPreview.landing.duplicate': 'Not shown (repeats another record)',
 	'agentConversationPreview.landing.error': 'T12 Error card',
 	'agentConversationPreview.landing.fold': 'T9 Fold line',
-	'agentConversationPreview.landing.header': 'H1 Header',
+	'agentConversationPreview.landing.header': 'H1 Title and links',
 	'agentConversationPreview.landing.internal': 'Not shown (the Agent’s bookkeeping)',
 	'agentConversationPreview.landing.later': 'Not shown (kept for later)',
 	'agentConversationPreview.landing.message': 'T1 Your message',

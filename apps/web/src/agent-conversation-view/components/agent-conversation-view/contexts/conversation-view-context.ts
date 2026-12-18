@@ -13,7 +13,10 @@ import type { ConversationOutbox } from '../../../ConversationOutbox';
 import type { ConversationRow } from '../../../../agent-conversation-policy';
 import type { MarkdownMessageComponent } from '../hooks/useMarkdownMessage';
 
-/** What every row of one conversation view reads, which stays the same while the view shows. */
+/**
+ * What every row of one conversation view reads, which stays the same while the view shows, but for
+ * the day, which moves on at midnight.
+ */
 export interface ConversationViewCapabilities {
 	/** The time the counters of what is under way show, which stands still while the view is hidden. */
 	readonly clock: ConversationClock;
@@ -51,6 +54,8 @@ export interface ConversationViewCapabilities {
 	 * the system's.
 	 */
 	readonly touch: boolean;
+	/** The start of the day it is now, which a message's time is dated against. */
+	readonly today: number;
 }
 
 export const ConversationViewContext = createContext<ConversationViewCapabilities | null>(null);

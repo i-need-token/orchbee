@@ -718,7 +718,7 @@ export const agentConversationPreviewMessages = defineMessages({
 	),
 	landingHeader: message(
 		'agentConversationPreview.landing.header',
-		'Where a record type shows: the conversation’s header (H1).',
+		'Where a record type shows: what names the conversation and links from it, which its Panel’s header and menu show (H1).',
 	),
 	landingInternal: message(
 		'agentConversationPreview.landing.internal',
@@ -880,7 +880,7 @@ export const agentConversationPreviewMessages = defineMessages({
 	),
 	scenarioAreaConversation: message(
 		'agentConversationPreview.scenario.area.conversation',
-		'Heading of the scenarios of the conversation as a whole: its header, and what it shows with nothing in it.',
+		'Heading of the scenarios of the conversation as a whole: what names it and links from it, and what it shows with nothing in it.',
 	),
 	scenarioAreaPlan: message(
 		'agentConversationPreview.scenario.area.plan',
@@ -1036,7 +1036,7 @@ export const agentConversationPreviewMessages = defineMessages({
 	),
 	scenarioConversationPullRequest: message(
 		'agentConversationPreview.scenario.conversation.pullRequest',
-		"Scenario: the Agent opened a pull request, which the conversation's header links to.",
+		"Scenario: the Agent opened a pull request, which the menu of the conversation's Panel opens.",
 	),
 	scenarioConversationUnknown: message(
 		'agentConversationPreview.scenario.conversation.unknown',

@@ -1,6 +1,7 @@
 import { useMemoizedFn } from '@orchbee/foundation/react';
 import * as React from 'react';
 
+import { PanelConversationHeading } from '../../../../model/PanelConversationHeading';
 import {
 	firstPanel,
 	type PanelLeaf,
@@ -224,6 +225,9 @@ export function WorkbenchPanel({
 	if (startShown) headerAgentView = { shown: 'conversation', onShow: showStartView };
 	else if (conversationAgent !== undefined)
 		headerAgentView = { shown: agentView, onShow: showAgentView };
+	// What names the conversation the Panel shows, and the ways from it, which its view tells the
+	// header while it shows.
+	const [conversationHeading] = React.useState(() => new PanelConversationHeading());
 
 	// The main terminal's place: the page of a new conversation before its Agent runs, the Agent's
 	// conversation, or the terminal. The conversation takes the main terminal's place, which leaves
@@ -253,6 +257,7 @@ export function WorkbenchPanel({
 					panelId={panel.id}
 					presentation={content.primaryPresentation}
 					renderIsland={renderIsland}
+					showHeading={conversationHeading.show}
 					starts={starts}
 					terminalRequest={terminalRequest}
 					view={view}
@@ -274,6 +279,7 @@ export function WorkbenchPanel({
 					panelId={panel.id}
 					presentation={content.primaryPresentation}
 					renderIsland={renderIsland}
+					showHeading={conversationHeading.show}
 					view={view}
 				/>
 			);
@@ -324,6 +330,7 @@ export function WorkbenchPanel({
 				<WorkbenchPanelHeader
 					agentView={headerAgentView}
 					fileMenuRows={fileMenuRows}
+					conversation={headerAgentView?.shown === 'conversation' ? conversationHeading : undefined}
 					fileTitleActions={shown.kind === 'file' ? setFileTitleActions : undefined}
 					machine={machine}
 					panel={panel}

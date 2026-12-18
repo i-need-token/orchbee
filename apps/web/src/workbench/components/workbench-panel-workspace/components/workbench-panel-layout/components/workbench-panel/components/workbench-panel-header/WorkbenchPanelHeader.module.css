@@ -70,6 +70,14 @@
 	white-space: nowrap;
 }
 
+/* A subagent's way back to the main conversation stands where its title would, its parts keeping
+   their own height. */
+.trail {
+	display: flex;
+	min-width: 0;
+	overflow: hidden;
+}
+
 /* The shown file's own title actions stand apart from the Panel's own past a divider, as the
    overlay's row sets its own apart from the tab's. */
 .fileActions {
@@ -95,4 +103,11 @@
 .mutedAction:focus-visible,
 .mutedAction[aria-expanded='true'] {
 	color: var(--ob-sys-color-icon-hover);
+}
+
+/* The ways to another conversation stand apart from the Conversation | Terminal switch. */
+.ways {
+	display: flex;
+	align-items: center;
+	margin-inline-end: var(--ob-ref-space-1);
 }

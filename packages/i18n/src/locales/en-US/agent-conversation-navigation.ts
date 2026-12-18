@@ -34,13 +34,10 @@ export const enUSAgentConversationNavigationMessages = {
 	'agentConversationNavigation.find.previous': 'Previous match',
 	'agentConversationNavigation.find.searching':
 		'{total, plural, =0 {Searching…} one {# so far…} other {# so far…}}',
-	'agentConversationNavigation.message.next': 'Next message of yours',
-	'agentConversationNavigation.message.previous': 'Previous message of yours',
-	'agentConversationNavigation.more': 'More',
+	'agentConversationNavigation.message.next': 'Your next message',
+	'agentConversationNavigation.message.previous': 'Your previous message',
 	'agentConversationNavigation.pullRequest': 'PR #{number}',
 	'agentConversationNavigation.pullRequest.unnumbered': 'Pull request',
-	'agentConversationNavigation.status.disconnected': 'Disconnected',
-	'agentConversationNavigation.status.ended': 'Ended',
 	'agentConversationNavigation.step.running': 'Running',
 	'agentConversationNavigation.switch.afterQueue':
 		'Changing conversation has to wait until the queued messages are sent',
@@ -50,7 +47,6 @@ export const enUSAgentConversationNavigationMessages = {
 		'Changing conversation has to wait until this turn ends',
 	'agentConversationNavigation.switch.alreadyNew': 'This conversation is already new',
 	'agentConversationNavigation.switch.underWay': 'Changing conversation…',
-	'agentConversationNavigation.title.new': 'New conversation',
 } as const;
 
 export type AgentConversationNavigationMessageId =

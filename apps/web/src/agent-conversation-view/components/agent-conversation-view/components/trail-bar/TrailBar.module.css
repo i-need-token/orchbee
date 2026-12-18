@@ -1,5 +1,6 @@
-/* The path in one line of small text where the header's title stands, its parts links back, the last
-   the name of the subagent whose conversation shows. */
+/* The path in one line of small text where a title stands, as in a Panel's header, its parts links
+   back, the last the name of the subagent whose conversation shows, in the title's own color. Where
+   the line is short, the names give way to an ellipsis. */
 .root {
 	min-inline-size: 0;
 }
@@ -13,7 +14,7 @@
 	padding: 0;
 	list-style: none;
 	color: var(--ob-sys-color-text-muted);
-	font: var(--ob-sys-typography-label-sm);
+	font: var(--ob-sys-typography-label-xs);
 }
 
 .part {
@@ -21,6 +22,13 @@
 	align-items: center;
 	gap: var(--ob-ref-space-1);
 	min-inline-size: 0;
+}
+
+/* A way back keeps its width up to half the line, so the name of the subagent that shows gives way
+   first without taking the way back out of reach. */
+.part:not(:last-child) {
+	flex-shrink: 0;
+	max-inline-size: 50%;
 }
 
 .back,
@@ -36,15 +44,11 @@
 	border-radius: var(--ob-ref-radius-sm);
 	background: none;
 	color: inherit;
-	font: var(--ob-sys-typography-label-sm);
+	font: var(--ob-sys-typography-label-xs);
 }
 
 .back {
 	color: var(--ob-sys-color-text-link);
-}
-
-.current {
-	color: var(--ob-sys-color-text-primary);
 }
 
 button.back:hover,

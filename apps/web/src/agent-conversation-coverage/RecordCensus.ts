@@ -31,7 +31,7 @@ export type RecordLanding =
 	| 'question'
 	/** T15: what became of an approval the person was asked for. */
 	| 'approval'
-	/** H1: the conversation's title, folder and links. */
+	/** H1: the conversation's title, folder and links, which its Panel's header and menu show. */
 	| 'header'
 	/** C3–C6: the values the model, effort, mode and usage controls show. */
 	| 'controls'

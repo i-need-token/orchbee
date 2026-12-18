@@ -19,8 +19,8 @@ interface TrailBarProps {
 }
 
 /**
- * In a subagent's conversation's header, the way back: the main conversation, any subagent between,
- * then this one, whose part lists the subagents started with it to switch to.
+ * For a subagent's conversation, the way back where its title would stand: the main conversation, any
+ * subagent between, then this one, whose part lists the subagents started with it to switch to.
  */
 export function TrailBar({ trail }: TrailBarProps): ReactNode {
 	const intl = useOrchbeeIntl();
@@ -39,9 +39,11 @@ export function TrailBar({ trail }: TrailBarProps): ReactNode {
 					// The path's parts keep their order, from the main conversation in.
 					<li key={index} className={styles['part']}>
 						<button className={styles['back']} type='button' onClick={ancestor.back}>
-							{index === 0
-								? intl.formatMessage(agentConversationMessages.trailMain)
-								: nameOf(ancestor.name)}
+							<span className={styles['name']}>
+								{index === 0
+									? intl.formatMessage(agentConversationMessages.trailMain)
+									: nameOf(ancestor.name)}
+							</span>
 						</button>
 						<ProductIcon name='chevron-right' size='disclosure' />
 					</li>

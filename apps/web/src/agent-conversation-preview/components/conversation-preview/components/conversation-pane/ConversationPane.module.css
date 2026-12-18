@@ -10,11 +10,19 @@
 
 .frame {
 	position: relative;
+	display: flex;
+	flex-direction: column;
 	box-sizing: border-box;
 	inline-size: 100%;
 	max-inline-size: var(--ob-comp-agent-conversation-preview-width);
 	min-block-size: 0;
 	background: var(--ob-sys-color-surface-canvas);
+}
+
+/* The conversation takes the frame's height below the strip. */
+.view {
+	flex: 1;
+	min-block-size: 0;
 }
 
 .frame:not([data-width='full']) {

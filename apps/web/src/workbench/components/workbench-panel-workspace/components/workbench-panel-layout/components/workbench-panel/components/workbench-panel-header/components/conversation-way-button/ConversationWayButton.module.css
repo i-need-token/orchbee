@@ -1,0 +1,10 @@
+/* In the muted color of the header's other icon buttons; one that cannot be used now is greyed and
+   keeps no hover. */
+.root {
+	color: var(--ob-sys-color-icon-muted);
+}
+
+.root[aria-disabled='true'] {
+	background: none;
+	color: var(--ob-sys-color-icon-disabled);
+}

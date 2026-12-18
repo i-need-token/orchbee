@@ -43,13 +43,11 @@ import type {
 	ConversationReturnedMessage,
 	ConversationStart,
 	ConversationStartChoice,
+	ConversationWay,
 } from '../../../../../../agent-conversation-view-ports';
 import { conversationShortcutKeys } from '../../../../../../agent-conversation-shortcuts';
 import type { OutboxReturn } from '../../../../../../ConversationOutbox';
-import type {
-	ConversationSwitches,
-	ConversationWay,
-} from '../../../../types/conversation-switches';
+import type { ConversationSwitches } from '../../../../types/conversation-switches';
 import { controlValueName } from '../../../../utils/control-names';
 import type { ComposerHandle, ComposerHost, ComposerWait } from '../../types/dock-parts';
 import { BackgroundList } from '../background-list/BackgroundList';

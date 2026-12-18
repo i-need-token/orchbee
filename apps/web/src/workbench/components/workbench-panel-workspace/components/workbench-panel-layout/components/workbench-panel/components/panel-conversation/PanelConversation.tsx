@@ -12,7 +12,10 @@ import {
 	IslandCard,
 	type ConversationIsland,
 } from '../../../../../../../../../agent-conversation-island';
-import type { ConversationFocusRequest } from '../../../../../../../../../agent-conversation-view';
+import type {
+	ConversationFocusRequest,
+	ConversationHeading,
+} from '../../../../../../../../../agent-conversation-view';
 import type {
 	WorkbenchConversationHold,
 	WorkbenchConversationShown,
@@ -51,6 +54,8 @@ interface PanelConversationProps {
 	 * asks to take the keys; absent where it cannot show there.
 	 */
 	readonly renderIsland: ((inputRequest: number) => React.ReactNode) | undefined;
+	/** Shows what names the conversation and the ways from it in the Panel's header. */
+	readonly showHeading: (heading: ConversationHeading | null) => void;
 }
 
 /** What the conversation shows the Agent doing, by the state the Session observes in its terminal. */
@@ -114,6 +119,7 @@ export function PanelConversation({
 	panelId,
 	presentation,
 	renderIsland,
+	showHeading,
 	view,
 }: PanelConversationProps): React.ReactNode {
 	const intl = useOrchbeeIntl();
@@ -187,6 +193,7 @@ export function PanelConversation({
 		presentationId,
 		view,
 		conversations.recentCommands.of(agent.provider),
+		showHeading,
 	);
 	const agentStatus = view.presentationAgentStatuses.get(presentationId);
 	const feed = shown.kind === 'shown' ? shown.feed : null;

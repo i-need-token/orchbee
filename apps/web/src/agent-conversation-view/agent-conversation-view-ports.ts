@@ -1,4 +1,5 @@
 import type { KeyboardShortcutPlatform } from '@orchbee/keyboard-shortcuts';
+import type { ReactElement } from 'react';
 
 import type {
 	AgentConversation,
@@ -324,6 +325,64 @@ export interface AgentConversationViewPorts {
 	 * where the view keeps its own while it shows.
 	 */
 	readonly recentCommands?: ConversationRecentCommands | undefined;
+	/**
+	 * Shows what names the conversation and the ways from it where the application names the view, as
+	 * a Panel's header does: again each time it changes, and null once the view leaves. It holds what
+	 * the person reads, for this window alone. Absent where nothing shows it.
+	 */
+	readonly showHeading?: ((heading: ConversationHeading | null) => void) | undefined;
+}
+
+/** One way to another conversation of the same Agent. */
+export interface ConversationWay {
+	/** Why the person cannot take it now, in words for them; null where they can. */
+	readonly held: string | null;
+	/** Whether the Agent is taking it. */
+	readonly underWay: boolean;
+	/** Takes it; `refused` hears where the Agent did not, besides what the view says of it. */
+	readonly take: (refused?: () => void) => void;
+}
+
+/** A way through the conversation that shows, which gives it the keys. */
+export interface ConversationMove {
+	/** Its keys as the view's shortcuts take them on its platform; null for none. */
+	readonly keys: string | null;
+	readonly run: () => void;
+}
+
+/**
+ * What names the conversation that shows and the ways from it, for the application to show where it
+ * names the view. A way to another conversation taken from there gives the conversation the keys
+ * first, so that they follow it to the one it goes to.
+ */
+export interface ConversationHeading {
+	/**
+	 * The Agent's title for the conversation, else how the person's first message starts, in one line;
+	 * null before either.
+	 */
+	readonly title: string | null;
+	/** For a subagent's conversation, the way back, drawn where the title would stand; null for none. */
+	readonly trail: ReactElement | null;
+	/** To a new conversation; null where the conversation cannot take it for the Agent. */
+	readonly fresh: ConversationWay | null;
+	/** To an earlier one, likewise. */
+	readonly earlier: ConversationWay | null;
+	readonly previousMessage: ConversationMove;
+	readonly nextMessage: ConversationMove;
+	readonly find: ConversationMove;
+	/** The pull request the Agent opened, with what opens it; null for none. */
+	readonly pullRequest: {
+		/** Its number; null where the Agent's record does not say. */
+		readonly number: number | null;
+		readonly open: () => void;
+	} | null;
+	/** Whether the view shows as on a screen without hover, where no tooltip names an icon. */
+	readonly touch: boolean;
+	/**
+	 * What takes the conversation's keys: where a menu leaves them as it closes after a way or a jump
+	 * was chosen from it, since the page around an open menu takes none; null once nothing shows.
+	 */
+	readonly keysHolder: () => HTMLElement | null;
 }
 
 /** The commands the person ran lately from an input box, the latest first. */

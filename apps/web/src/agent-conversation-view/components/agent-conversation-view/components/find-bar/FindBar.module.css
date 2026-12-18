@@ -1,4 +1,4 @@
-/* In the corner under the header, clear of the list's scrollbar, as VS Code's find widget and the
+/* In the list's top corner, clear of its scrollbar, as VS Code's find widget and the
    Markdown preview's find box: the text with the count and the ways to the matches on one line, and
    the option on a line below. */
 .root {

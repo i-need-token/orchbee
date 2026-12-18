@@ -1,13 +1,17 @@
 import { agentConversationPreviewMessages, useOrchbeeIntl } from '@orchbee/i18n';
 import { Button, ViewProgress } from '@orchbee/ui/components';
-import { useSyncExternalStore, type ReactNode } from 'react';
+import { useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
 
-import { AgentConversationView } from '../../../../../agent-conversation-view';
+import {
+	AgentConversationView,
+	type ConversationHeading,
+} from '../../../../../agent-conversation-view';
 import type { OpenedTranscript } from '../../../../OpenedTranscript';
 import type { PreviewNotice } from '../../../../PreviewNotice';
 import type { PreviewReplay } from '../../../../PreviewReplay';
 import type { PreviewScenarios } from '../../../../PreviewScenarios';
 import type { PreviewSettings } from '../../../../PreviewSettings';
+import { HeadingStrip } from './components/heading-strip/HeadingStrip';
 import { NoticeLine } from './components/notice-line/NoticeLine';
 import styles from './ConversationPane.module.css';
 import { useScenarioIsland } from './hooks/useScenarioIsland';
@@ -22,8 +26,9 @@ interface ConversationPaneProps {
 
 /**
  * The chosen scenario, or else the chosen conversation or a replay of its longest turn, as wide as the
- * width switch says and hidden while the switch hides it; or what stands in its place. The page's
- * word on a press it cannot carry out shows over it.
+ * width switch says and hidden while the switch hides it; or what stands in its place. What names
+ * the conversation and the ways from it stand above it where a Panel's header would show them, and
+ * the page's word on a press it cannot carry out shows over it.
  */
 export function ConversationPane({
 	notice,
@@ -42,6 +47,18 @@ export function ConversationPane({
 		settings.state,
 	);
 	const messages = agentConversationPreviewMessages;
+	// The strip above the view hears what names the conversation through the view's ports.
+	const [heading, setHeading] = useState<ConversationHeading | null>(null);
+	const shownScenarioPorts = scenario.kind === 'shown' ? scenario.ports : null;
+	const scenarioPorts = useMemo(
+		() => (shownScenarioPorts === null ? null : { ...shownScenarioPorts, showHeading: setHeading }),
+		[shownScenarioPorts],
+	);
+	const shownRecordPorts = state.kind === 'shown' ? state.ports : null;
+	const recordPorts = useMemo(
+		() => (shownRecordPorts === null ? null : { ...shownRecordPorts, showHeading: setHeading }),
+		[shownRecordPorts],
+	);
 	let content: ReactNode;
 	if (scenario.kind === 'shown') {
 		content = (
@@ -50,7 +67,7 @@ export function ConversationPane({
 				feed={scenario.feed}
 				hoverless={touch}
 				island={island}
-				ports={scenario.ports}
+				ports={scenarioPorts ?? scenario.ports}
 				revealRequest={null}
 				showInternalSteps={internalSteps}
 				trail={null}
@@ -88,7 +105,7 @@ export function ConversationPane({
 						}
 						feed={shown?.feed ?? state.feed}
 						hoverless={touch}
-						ports={state.ports}
+						ports={recordPorts ?? state.ports}
 						revealRequest={state.revealRequest}
 						showInternalSteps={internalSteps}
 						trail={state.trail}
@@ -109,7 +126,8 @@ export function ConversationPane({
 						width === 'full' ? '100%' : `${String(width)}px`,
 				}}
 			>
-				{content}
+				<HeadingStrip heading={heading} />
+				<div className={styles['view']}>{content}</div>
 				<NoticeLine notice={notice} />
 			</div>
 		</main>

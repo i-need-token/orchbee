@@ -159,7 +159,7 @@ function sameInput(one: ConversationTimelineInput, other: ConversationTimelineIn
 
 /**
  * All the rows of one conversation, in order: each turn's rows as the display policy builds them,
- * the date where a turn starts on another day than the one before, and the lines where the
+ * the date where a turn starts on another day than the turn before, and the lines where the
  * conversation was compacted or rewound.
  *
  * A turn's rows are built once and kept until the turn or what is open in it changes, so opening one
@@ -343,12 +343,11 @@ export class ConversationTimeline {
 				rows.push(this.#separatorRow(entry));
 				continue;
 			}
+			// The first turn's day goes unsaid here: its messages' times carry it.
 			if (entry.startedAt !== null) {
 				const entryDay = dayOf(entry.startedAt);
-				if (entryDay !== day) {
-					day = entryDay;
-					rows.push(this.#dateRow(entry.id, entry.startedAt));
-				}
+				if (day !== null && entryDay !== day) rows.push(this.#dateRow(entry.id, entry.startedAt));
+				day = entryDay;
 			}
 			for (const row of this.#turnRows(entry, turnShape(input, ends, entry))) rows.push(row);
 		}

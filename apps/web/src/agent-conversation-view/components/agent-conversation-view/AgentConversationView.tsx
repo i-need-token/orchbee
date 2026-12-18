@@ -50,12 +50,12 @@ import type {
 	ComposerHost,
 	ConversationDockHandle,
 } from './components/conversation-dock/types/dock-parts';
-import { ConversationHeader } from './components/conversation-header/ConversationHeader';
 import { EmptyConversation } from './components/empty-conversation/EmptyConversation';
 import { FileMenu } from './components/file-menu/FileMenu';
 import { FindBar } from './components/find-bar/FindBar';
 import { LatestButton } from './components/latest-button/LatestButton';
 import { TitleTooltip } from './components/title-tooltip/TitleTooltip';
+import { TrailBar } from './components/trail-bar/TrailBar';
 import {
 	ConversationViewContext,
 	type ConversationViewCapabilities,
@@ -64,6 +64,7 @@ import { ConversationWaitsContext } from './contexts/conversation-waits-context'
 import { useAutoOpenHolds } from './hooks/useAutoOpenHolds';
 import { useConversationAnnouncement } from './hooks/useConversationAnnouncement';
 import { useConversationFind } from './hooks/useConversationFind';
+import { useConversationHeading } from './hooks/useConversationHeading';
 import { useConversationJumps } from './hooks/useConversationJumps';
 import { useConversationRows } from './hooks/useConversationRows';
 import { useConversationSwitches } from './hooks/useConversationSwitches';
@@ -74,6 +75,7 @@ import { useMarkdownMessage } from './hooks/useMarkdownMessage';
 import { useRowKeyboard } from './hooks/useRowKeyboard';
 import { useStickyLineOffset } from './hooks/useStickyLineOffset';
 import { useTitleTooltip } from './hooks/useTitleTooltip';
+import { useToday } from './hooks/useToday';
 
 export interface AgentConversationViewProps {
 	/**
@@ -162,8 +164,9 @@ interface ViewState {
  * what they then read stays as it is. A view off screen takes nothing from its feed and counts no
  * time, and takes the feed as it stands once back.
  *
- * Above the list, the header names the conversation and has the ways to the person's messages and
- * find; jumps leave a way back to where the person read before.
+ * What names the conversation and the ways to another one, to the person's messages and find go to
+ * the application, which shows them where it names the view, as a Panel's header does; jumps leave a
+ * way back to where the person read before.
  *
  * Another conversation is another view: its parent keys it by the feed.
  */
@@ -181,6 +184,7 @@ export function AgentConversationView({
 	const intl = useOrchbeeIntl();
 	const markdown = useMarkdownMessage();
 	const touch = useHoverless() || hoverless;
+	const today = useToday(feed.now);
 	const [state] = useState((): ViewState => {
 		const disclosure = new ConversationDisclosure();
 		return {
@@ -341,6 +345,7 @@ export function AgentConversationView({
 						revealItem,
 						setThinking,
 						source: conversation.source,
+						today,
 						toggle,
 						togglePart,
 						touch,
@@ -362,6 +367,7 @@ export function AgentConversationView({
 			reveal,
 			revealItem,
 			setThinking,
+			today,
 			toggle,
 			togglePart,
 			touch,
@@ -410,8 +416,17 @@ export function AgentConversationView({
 		else if (dock.current?.run(action) !== true) return;
 		event.preventDefault();
 	});
-	const nextMessage = useMemoizedFn(() => jumps.toMessage('next'));
-	const previousMessage = useMemoizedFn(() => jumps.toMessage('previous'));
+	const trailBar = useMemo(() => (trail === null ? null : <TrailBar trail={trail} />), [trail]);
+	useConversationHeading({
+		conversation,
+		find: find.show,
+		list: listReference,
+		ports,
+		switches,
+		toMessage: jumps.toMessage,
+		touch,
+		trail: trailBar,
+	});
 	const list = (
 		<section
 			ref={listReference}
@@ -474,20 +489,6 @@ export function AgentConversationView({
 	);
 	return (
 		<div className={styles['frame']} data-touch={touch ? '' : undefined} onKeyDown={keyDown}>
-			<ConversationHeader
-				activity={shown.activity}
-				conversation={conversation}
-				findOpen={find.open}
-				platform={ports.shortcutPlatform}
-				switches={switches}
-				touch={touch}
-				trail={trail}
-				waiting={shown.pending.length > 0 || island?.kind === 'waiting'}
-				onFind={find.show}
-				onNextMessage={nextMessage}
-				onPreviousMessage={previousMessage}
-				openLink={ports.openLink}
-			/>
 			<div className={styles['body']}>
 				{list}
 				{conversation.entries.length === 0 && shown.placeholderHeight === null ? (
