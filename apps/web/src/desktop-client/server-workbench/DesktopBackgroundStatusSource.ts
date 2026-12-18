@@ -109,9 +109,15 @@ function addAgentStatus(
 		if (state === 'working') summary.workingAgents += 1;
 		if (state === 'done') summary.hasUnseenCompletion = true;
 		if (state !== 'blocked' && state !== 'error') continue;
+		// The menu names an Agent as the Sidebar's list does, by its conversation's title too: like that
+		// list, it is Orchbee's own, and only the person opens it.
 		const { agentLabel, titleLabel } = resolveWorkbenchAgentRowName(
 			intl,
-			{ creationLabel: presentation.label, customTitle: presentation.customLabel ?? undefined },
+			{
+				conversationTitle: presentation.conversationTitle,
+				creationLabel: presentation.label,
+				customTitle: presentation.customLabel ?? undefined,
+			},
 			observation,
 			namesByPresentation.get(presentationId),
 		);
