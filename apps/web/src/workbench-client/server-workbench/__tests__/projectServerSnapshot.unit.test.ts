@@ -276,6 +276,17 @@ describe('projectServerSnapshot', () => {
 					),
 					{ automaticLabel: true },
 				),
+				snapshotTab(
+					3,
+					snapshotPanel(
+						3,
+						snapshotPresentation(3, {
+							launchProgram: 'pwsh.exe',
+							newConversation: { providerId: 'claude-code' },
+						}),
+					),
+					{ automaticLabel: true },
+				),
 			]),
 		);
 		// What the window last saw the terminal call itself outlives a start that went back to a draft.
@@ -290,7 +301,11 @@ describe('projectServerSnapshot', () => {
 		const titles = activeTerminalContext(runtime)
 			.tabModel.getSnapshot()
 			.tabs.map((candidate) => candidate.title);
-		expect(titles).toEqual(['New conversation with Antigravity CLI', 'notes']);
+		expect(titles).toEqual([
+			'New conversation with Antigravity CLI',
+			'notes',
+			'New conversation with Claude Code',
+		]);
 	});
 });
 

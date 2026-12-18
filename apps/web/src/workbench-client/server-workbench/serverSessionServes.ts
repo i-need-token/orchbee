@@ -56,6 +56,9 @@ const NEEDED_BY: readonly (readonly [string, readonly ServerSessionAction[]])[] 
 	// A conversation shows what its Agent's screen asks of the person, and answers it there, only
 	// where it is listed; elsewhere it shows in the terminal inside the conversation.
 	['agent-interface-surface', ['follow-agent-interfaces']],
+	// A Panel keeps its new conversation's name while the Agent its start ran goes on only where it
+	// is listed; elsewhere the Session sends no such Agent, and the Panel follows its terminal's title.
+	['agent-new-conversation', []],
 	// A new conversation offers the Agent's models and modes before it starts only where it is listed;
 	// elsewhere the Agent starts as its launch settings say.
 	['agent-start-choices', ['choose-agent-start']],
