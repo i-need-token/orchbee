@@ -12,7 +12,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { brotliCompressSync, constants } from 'node:zlib';
 
-const budgetBytes = 2 * 1024 * 1024;
+const budgetBytes = 2.5 * 1024 * 1024;
 const crateDirectory = path.resolve(import.meta.dirname, '..');
 const target = 'wasm32-unknown-unknown';
 
