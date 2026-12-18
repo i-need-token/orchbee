@@ -66,7 +66,6 @@ import {
 } from '../model/panel-visual-selection';
 import { projectTerminalTabPresentationRevision } from '../model/projectTerminalTabPresentationRevision';
 import type {
-	PanelDragGhost,
 	PanelDropTarget,
 	PanelWorkspaceMessages,
 	PendingPanelClose,
@@ -76,7 +75,6 @@ import type {
 	WorkbenchChildTerminalClose,
 	WorkbenchTerminalMenuBuilder,
 } from '../types/panel-workspace-view';
-import { createPanelDragSnapshot } from '../utils/createPanelDragSnapshot';
 import { buildWorkbenchContentMoveGroups } from '../utils/buildWorkbenchContentMoveGroups';
 import type { WorkbenchContentMoveMenuTarget } from '../../../model/WorkbenchMoveMenu';
 import type { WorkbenchDragHover } from '../../../model/WorkbenchDragHover';
@@ -156,8 +154,6 @@ interface PanelDragSession {
 	 * title bar and middle take its contents.
 	 */
 	readonly edges: PanelDropEdges;
-	readonly grabOffsetX: number;
-	readonly grabOffsetY: number;
 	/** Shows the Tabs and Workspaces the drag rests over; null where Panels move only within their Tab. */
 	readonly hover: WorkbenchDragHover | null;
 	/** The Panel's name, beside the pointer once the drag leaves this layout. */
@@ -166,14 +162,8 @@ interface PanelDragSession {
 	readonly leaveWindow: (() => void) | null;
 	readonly panelId: string;
 	readonly pointerId: number;
-	readonly previewHeight: number;
-	readonly previewScale: number;
-	readonly previewWidth: number;
-	readonly sourceElement: HTMLElement;
-	readonly sourceHeight: number;
 	readonly sourceRevision: string;
 	readonly sourceRoot: PanelLayoutNode;
-	readonly sourceWidth: number;
 	readonly startX: number;
 	readonly startY: number;
 	readonly tabId: string;
@@ -187,8 +177,6 @@ type ActiveTabPanelWorkspaceEventInput = ActiveTabPanelWorkspaceEvent extends in
 		: never
 	: never;
 
-const PANEL_DRAG_PREVIEW_MAX_HEIGHT_PX = 192;
-const PANEL_DRAG_PREVIEW_MAX_WIDTH_PX = 320;
 const EMPTY_PANEL_DRAG: WorkbenchPanelWorkspaceView['panelDrag'] = Object.freeze({
 	draggingPanelId: null,
 	dropTarget: null,
@@ -346,13 +334,6 @@ export function useWorkbenchPanelWorkspace({
 			},
 			floatPanel: intl.formatMessage(workbenchMessages.panelFloat),
 			panelAlreadyFloating: intl.formatMessage(workbenchMessages.panelAlreadyFloating),
-			contentDrop: {
-				newTab: intl.formatMessage(workbenchMessages.contentDropNewTab),
-				splitAbove: intl.formatMessage(workbenchMessages.contentDropSplitAbove),
-				splitBelow: intl.formatMessage(workbenchMessages.contentDropSplitBelow),
-				splitLeft: intl.formatMessage(workbenchMessages.contentDropSplitLeft),
-				splitRight: intl.formatMessage(workbenchMessages.contentDropSplitRight),
-			},
 			visualSelectionFocusLabel: intl.formatMessage(
 				workbenchMessages.panelVisualSelectionFocusLabel,
 			),
@@ -753,23 +734,9 @@ export function useWorkbenchPanelWorkspace({
 			const workspaceElement = event.currentTarget.closest(
 				'[data-slot="workbench-panel-workspace"]',
 			);
-			const sourceElement = event.currentTarget.closest('[data-slot="workbench-panel"]');
-			if (
-				panel === null ||
-				!(sourceElement instanceof HTMLElement) ||
-				!(workspaceElement instanceof HTMLElement)
-			) {
+			if (panel === null || !(workspaceElement instanceof HTMLElement)) {
 				return;
 			}
-			const sourceBounds = sourceElement.getBoundingClientRect();
-			if (sourceBounds.width <= 0 || sourceBounds.height <= 0) {
-				return;
-			}
-			const previewScale = Math.min(1, PANEL_DRAG_PREVIEW_MAX_WIDTH_PX / sourceBounds.width);
-			const previewHeight = Math.min(
-				sourceBounds.height * previewScale,
-				PANEL_DRAG_PREVIEW_MAX_HEIGHT_PX,
-			);
 			event.preventDefault();
 			workspaceElement.setPointerCapture(event.pointerId);
 			const { tabId } = activeTab;
@@ -834,8 +801,6 @@ export function useWorkbenchPanelWorkspace({
 								terminalContextId,
 							},
 				float,
-				grabOffsetX: (event.clientX - sourceBounds.left) * previewScale,
-				grabOffsetY: (event.clientY - sourceBounds.top) * previewScale,
 				hover,
 				label: panelContentTitle(panel.content),
 				leaveWindow:
@@ -846,14 +811,8 @@ export function useWorkbenchPanelWorkspace({
 						: null,
 				panelId,
 				pointerId: event.pointerId,
-				previewHeight,
-				previewScale,
-				previewWidth: sourceBounds.width * previewScale,
-				sourceElement,
-				sourceHeight: sourceBounds.height,
 				sourceRevision,
 				sourceRoot: activeTab.root,
-				sourceWidth: sourceBounds.width,
 				startX: event.clientX,
 				startY: event.clientY,
 				tabId: activeTab.tabId,
@@ -883,24 +842,17 @@ export function useWorkbenchPanelWorkspace({
 		let frame: number | null = null;
 		let attached = true;
 		const { float } = panelDragSession;
-		// The middle of the card the drag shows, which the pointer holds by the title bar, chooses the
-		// Panel and its side, here and in the Panels of other Tabs.
+		// The pointer chooses the Panel and its side, here and in the Panels of other Tabs.
 		const aimAt = (pointer: Pick<PointerDragPoint, 'clientX' | 'clientY'>) =>
-			aimPanelDrag(ownerDocument, pointer, {
-				height: panelDragSession.previewHeight,
-				left: pointer.clientX - panelDragSession.grabOffsetX,
-				top: pointer.clientY - panelDragSession.grabOffsetY,
-				width: panelDragSession.previewWidth,
-			});
+			aimPanelDrag(ownerDocument, pointer);
 		const updateFloat = () => {
 			floats = endFloat !== null && (altHeld || overFloat);
 			float?.light(floats);
 		};
-		let mountSnapshot: PanelDragGhost['mountSnapshot'] | null = null;
 		let previewRoot: PanelLayoutNode | null = null;
 		// The places outside the Tab's layout that take the Panel, such as a Tab row, hear it through
 		// the drop targets a content's drag reaches, on every frame, so a still pointer rests there; the
-		// ghost stands for the label. The layout's preview rearranges its Panels beneath the pointer, so
+		// layout draws the label meanwhile. The layout's preview rearranges its Panels beneath the pointer, so
 		// a place leaving the window ends the drag only once it goes on by itself.
 		let elsewhere: PointerDragCarrier | null = null;
 		const tick = () => {
@@ -1076,14 +1028,6 @@ export function useWorkbenchPanelWorkspace({
 			if (endHover === null && panelDragSession.hover !== null) {
 				endHover = panelDragSession.hover.begin(ownerDocument);
 			}
-			if (mountSnapshot === null) {
-				const snapshot = createPanelDragSnapshot(panelDragSession.sourceElement);
-				if (snapshot === null) {
-					finishDrag(false);
-					return;
-				}
-				mountSnapshot = snapshot.mount;
-			}
 			const hitElement = ownerDocument.elementFromPoint(event.clientX, event.clientY);
 			altHeld = event.altKey;
 			overFloat = (hitElement?.closest('[data-slot="workbench-float-drop"]') ?? null) !== null;
@@ -1149,16 +1093,7 @@ export function useWorkbenchPanelWorkspace({
 				draggingPanelId: panelDragSession.panelId,
 				// The preview of a Panel already at its target is the layout it started from.
 				dropTarget: previewRoot === panelDragSession.sourceRoot ? null : dropTarget,
-				ghost: {
-					blockStart: event.clientY - panelDragSession.grabOffsetY,
-					height: panelDragSession.previewHeight,
-					inlineStart: event.clientX - panelDragSession.grabOffsetX,
-					mountSnapshot,
-					scale: panelDragSession.previewScale,
-					sourceHeight: panelDragSession.sourceHeight,
-					sourceWidth: panelDragSession.sourceWidth,
-					width: panelDragSession.previewWidth,
-				},
+				ghost: { clientX: event.clientX, clientY: event.clientY, label: panelDragSession.label },
 				previewRoot,
 				sourceRevision: panelDragSession.sourceRevision,
 			});

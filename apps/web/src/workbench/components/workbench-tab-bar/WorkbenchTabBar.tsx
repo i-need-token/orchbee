@@ -32,7 +32,6 @@ import { NameDialog } from '../name-dialog/NameDialog';
 import { WorkbenchActionContextMenuContent } from '../workbench-action-context-menu-content/WorkbenchActionContextMenuContent';
 import { TabMoveMenu } from './components/tab-move-menu/TabMoveMenu';
 import { TabRowAreaMenu } from './components/tab-row-area-menu/TabRowAreaMenu';
-import { WorkbenchDropHint } from '../workbench-drop-hint/WorkbenchDropHint';
 import type { PanelWorkspaceStore } from '../workbench-panel-workspace/model/PanelWorkspaceStore';
 import { useTabGroupNameDialog } from './hooks/useTabGroupNameDialog';
 import { useWorkbenchTabRowDrop, type WorkbenchTabRowDrops } from './hooks/useWorkbenchTabRowDrop';
@@ -291,6 +290,7 @@ export const WorkbenchTabBar = memo(function WorkbenchTabBar({
 					orientation={orientation}
 					activeTabStandsOut={!behind}
 					horizontalFit={followed ? 'content' : 'fill'}
+					insertionGap={drop}
 					parentActionScope={parentActionScope}
 					showGroupHoverCards={false}
 					showHoverCardMemoryUsage={false}
@@ -301,23 +301,6 @@ export const WorkbenchTabBar = memo(function WorkbenchTabBar({
 					touchUi={touchUi}
 					verticalFill={fill}
 				/>
-				{drop === null || (drop.kind === 'refused' && drop.hint === null) ? null : (
-					<div
-						aria-hidden='true'
-						className={styles['contentDrop']}
-						data-hint-start={(drop.kind === 'insert' && drop.hintAtStart) || undefined}
-						data-insertion-only={drop.hint === null || undefined}
-						data-refused={drop.kind === 'refused' || undefined}
-					>
-						{drop.kind === 'insert' && drop.inlineStart !== null ? (
-							<span
-								className={styles['contentDropLine']}
-								style={{ '--ob-comp-workbench-tab-row-drop-inline-start': `${drop.inlineStart}px` }}
-							/>
-						) : null}
-						{drop.hint === null ? null : <WorkbenchDropHint>{drop.hint}</WorkbenchDropHint>}
-					</div>
-				)}
 			</div>
 			{moveMenu === undefined || root === null ? null : (
 				<TabMoveMenu

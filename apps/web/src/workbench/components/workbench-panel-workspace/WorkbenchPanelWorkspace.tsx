@@ -2,7 +2,7 @@ import type { ActionRuntime, ActionScope } from '@orchbee/actions';
 import { holdDragCursor } from '@orchbee/ui/components';
 import * as React from 'react';
 
-import { runningPointerDrags } from '../../../pointer-drag';
+import { PointerDragLabel, runningPointerDrags } from '../../../pointer-drag';
 import type { WorkbenchSharedPanelTerminalCreate } from '../../actions/createSharedPanelTerminal';
 import type { PanelWorkspaceStore } from './model/PanelWorkspaceStore';
 import type { WorkbenchAgentStatusView } from '../../utils/formatWorkbenchAgentStatus';
@@ -17,7 +17,6 @@ import type {
 } from '../../types/workbench-terminal-surface';
 import type { WorkbenchAuthorityNoticeView } from '../../hooks/useWorkbenchAuthorityNotice';
 import { WorkbenchPanelCloseDialog } from './components/workbench-panel-close-dialog/WorkbenchPanelCloseDialog';
-import { WorkbenchPanelDragGhost } from './components/workbench-panel-drag-ghost/WorkbenchPanelDragGhost';
 import { WorkbenchPanelLayout } from './components/workbench-panel-layout/WorkbenchPanelLayout';
 import { useWorkbenchPanelWorkspace } from './hooks/useWorkbenchPanelWorkspace';
 import { useTerminalHandoffKeystrokes } from './hooks/useTerminalHandoffKeystrokes';
@@ -239,7 +238,15 @@ export const WorkbenchPanelWorkspace = React.memo(function WorkbenchPanelWorkspa
 					</div>
 				);
 			})}
-			{view.panelDrag.ghost !== null && <WorkbenchPanelDragGhost ghost={view.panelDrag.ghost} />}
+			{view.panelDrag.ghost === null ? null : (
+				<PointerDragLabel
+					clientX={view.panelDrag.ghost.clientX}
+					clientY={view.panelDrag.ghost.clientY}
+					ownerDocument={document}
+				>
+					{view.panelDrag.ghost.label}
+				</PointerDragLabel>
+			)}
 			<WorkbenchPanelCloseDialog view={view} />
 		</div>
 	);

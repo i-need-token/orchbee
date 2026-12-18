@@ -1,46 +1,8 @@
-/* In the middle of the small floating window's box during a drag the window can take: laid out there,
-   and drawn at that spot. */
-.standIn,
+/* Over the whole of picture in picture, above what it shows, while a drag it takes runs; the frame
+   beneath lights up for it. */
 .root {
-	box-sizing: border-box;
-	display: flex;
-	align-items: center;
-	gap: var(--ob-ref-space-2);
-	padding: var(--ob-ref-space-3) var(--ob-ref-space-4);
-	border: var(--ob-ref-border-width-default) dashed var(--ob-sys-color-border-strong);
-	border-radius: var(--ob-ref-radius-lg);
-	font: var(--ob-sys-typography-body-sm);
-	white-space: nowrap;
-}
-
-.standIn {
 	position: absolute;
-	top: var(--ob-comp-workbench-drop-label-block-start);
-	left: var(--ob-comp-workbench-drop-label-inline-start);
-	pointer-events: none;
-	transform: translate(-50%, -50%);
-	visibility: hidden;
-}
-
-/* Above the floating window, below the drag's own label. */
-.root {
-	position: fixed;
-	top: var(--ob-comp-workbench-drop-label-block-start);
-	left: var(--ob-comp-workbench-drop-label-inline-start);
-	z-index: var(--ob-ref-layer-modal);
-	background: var(--ob-sys-color-surface-overlay);
-	box-shadow: var(--ob-sys-shadow-overlay);
-	color: var(--ob-sys-color-text-secondary);
-}
-
-/* A release would move what the drag carries into the window. */
-.root[data-lit] {
-	border-style: solid;
-	border-color: var(--ob-sys-color-border-focus);
-	background: color-mix(
-		in oklch,
-		var(--ob-sys-color-border-focus) 14%,
-		var(--ob-sys-color-surface-overlay)
-	);
-	color: var(--ob-sys-color-text-primary);
+	z-index: var(--ob-ref-layer-overlay);
+	inset: 0;
+	pointer-events: auto;
 }

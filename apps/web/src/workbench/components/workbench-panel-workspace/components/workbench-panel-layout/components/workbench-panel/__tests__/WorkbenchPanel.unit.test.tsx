@@ -158,13 +158,6 @@ function renderPanel(
 			},
 			floatPanel: 'Move to Floating Window',
 			panelAlreadyFloating: 'Already in the floating window',
-			contentDrop: {
-				newTab: 'Move to a new Tab',
-				splitAbove: 'Split Panel up',
-				splitBelow: 'Split Panel down',
-				splitLeft: 'Split Panel left',
-				splitRight: 'Split Panel right',
-			},
 			visualSelectionFocusLabel: 'Choose a panel to focus.',
 			visualSelectionFocusTarget: (label) => `Focus panel ${label}`,
 			visualSelectionSwapLabel: 'Choose a panel to swap.',
