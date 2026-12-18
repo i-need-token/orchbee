@@ -13,6 +13,7 @@ import * as React from 'react';
 
 import { WorkbenchActionContextMenuContent } from '../../../../../../../workbench-action-context-menu-content/WorkbenchActionContextMenuContent';
 import { WorkbenchActionDropdownMenuContent } from '../../../../../../../workbench-action-dropdown-menu-content/WorkbenchActionDropdownMenuContent';
+import { AgentProviderIcon } from '../../../../../../../../../agent-provider-icon';
 import { AgentStateGlyph } from '../../../../../../../../../agent-state-glyph';
 import { WorkbenchMachineMarkText } from '../../../../../../../workbench-machine-mark-text/WorkbenchMachineMarkText';
 import type { WorkbenchMachineMark } from '../../../../../../../../types/workbench-other-machines';
@@ -37,6 +38,11 @@ interface WorkbenchPanelHeaderProps {
 	/** The machine the main terminal runs on, where that differs from its Tab's. */
 	readonly machine: WorkbenchMachineMark | undefined;
 	readonly panel: PanelLeaf;
+	/**
+	 * The Agent the main terminal is for while the Session reports none there, as for a new
+	 * conversation's draft and the Agent that starts from it; null for any other terminal.
+	 */
+	readonly startingAgent: string | null;
 	readonly view: WorkbenchPanelWorkspaceView;
 }
 
@@ -45,6 +51,7 @@ export function WorkbenchPanelHeader({
 	fileTitleActions,
 	machine,
 	panel,
+	startingAgent,
 	view,
 }: WorkbenchPanelHeaderProps): React.ReactNode {
 	// The header names the main terminal, or the file the Panel shows; the child terminal drawer names
@@ -54,6 +61,23 @@ export function WorkbenchPanelHeader({
 		shown.kind === 'terminal'
 			? view.presentationAgentStatuses.get(shown.primaryPresentation.presentationId)
 			: undefined;
+	const iconPrefix = React.useId().replaceAll(':', '');
+	// The title leads with the main terminal's Agent: its state once the Session reports it, and
+	// before that the Agent it starts, as its Tab shows it; a terminal without one leads with nothing.
+	let glyph: React.ReactNode = null;
+	if (agentStatus !== undefined) {
+		glyph = (
+			<span aria-label={agentStatus.status} className={styles['agentGlyph']} role='img'>
+				<AgentStateGlyph status={agentStatus} />
+			</span>
+		);
+	} else if (startingAgent !== null) {
+		glyph = (
+			<span className={styles['agentGlyph']}>
+				<AgentProviderIcon agents={[startingAgent]} gradientPrefix={iconPrefix} />
+			</span>
+		);
+	}
 	// As the TUI moves a Panel whichever terminal it shows, only a lone Panel has nowhere to go
 	// unless contents move between Areas of Tabs: there it drags into another Area's Panels or Tab
 	// row, or out into a floating window, as a floating window's only Panel drags into the layout.
@@ -118,16 +142,12 @@ export function WorkbenchPanelHeader({
 		>
 			<div className={styles['left']} data-slot='workbench-panel-header-leading' />
 			<div className={styles['titleGroup']}>
-				{agentStatus === undefined ? null : (
-					<span aria-label={agentStatus.status} className={styles['agentGlyph']} role='img'>
-						<AgentStateGlyph status={agentStatus} />
-					</span>
-				)}
+				{glyph}
 				<div className={styles['title']} data-slot='workbench-panel-header-title'>
 					{panelContentTitle(shown)}
 				</div>
 				{machine === undefined ? null : (
-					<WorkbenchMachineMarkText besideGlyph={agentStatus !== undefined} mark={machine} />
+					<WorkbenchMachineMarkText besideGlyph={glyph !== null} mark={machine} />
 				)}
 			</div>
 			<div className={styles['actions']} data-slot='workbench-panel-header-actions'>

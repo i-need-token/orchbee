@@ -10,6 +10,7 @@ import {
 	getDisplayedTerminal,
 	panelTerminalPresentations,
 } from '../components/workbench-panel-workspace/model/panel-workspace-state';
+import type { WorkbenchAgentStarts } from '../model/WorkbenchAgentStarts';
 import type {
 	WorkbenchProjectWorkspaceRuntime,
 	WorkbenchTerminalContext,
@@ -60,6 +61,7 @@ import { focusedPresentationId } from '../utils/panel-presentations';
 import { resolveWorkbenchAgentDisplayState } from '../utils/resolveWorkbenchAgentDisplayState';
 import { subscribeToNothing } from '../utils/subscribeToNothing';
 import { workbenchConversationProvider } from '../utils/workbenchConversationProvider';
+import { workbenchStartingAgent } from '../utils/workbench-starting-agent';
 import { useAgentSnapshot } from './useAgentSnapshot';
 import { useWorkbenchAgentNotifications } from './useWorkbenchAgentNotifications';
 import { useWorkbenchAgentPaintWitness } from './useWorkbenchAgentPaintWitness';
@@ -80,6 +82,11 @@ interface UseWorkbenchAgentPresentationOptions {
 	readonly projectWorkspaceRuntime: WorkbenchProjectWorkspaceRuntime;
 	readonly root: React.RefObject<HTMLElement | null>;
 	readonly source: WorkbenchAgentSource | undefined;
+	/**
+	 * The starts of new conversations' Agents, whose Tabs show the Agent a draft starts until the
+	 * Session reports it; absent where the Session holds no drafts.
+	 */
+	readonly starts?: Pick<WorkbenchAgentStarts, 'agentOf' | 'getSnapshot' | 'subscribe'> | undefined;
 	/** The active Workspace's context, whose Tabs carry Agent marks; null while none is open. */
 	readonly terminalContext: WorkbenchTerminalContext | null;
 }
@@ -144,8 +151,9 @@ interface TabAgentPresentation {
 	readonly agents: readonly string[];
 	readonly gradientPrefix: string;
 	readonly identityIcon: React.ReactNode;
-	readonly state: WorkbenchAgentState;
-	readonly statusAdornment: Readonly<TabStatusAdornment>;
+	/** The most urgent state the Session reports; null for the Agent a draft starts, which has none. */
+	readonly state: WorkbenchAgentState | null;
+	readonly statusAdornment: Readonly<TabStatusAdornment> | null;
 }
 
 interface TabAgentPresentations {
@@ -193,6 +201,7 @@ export function useWorkbenchAgentPresentation({
 	projectWorkspaceRuntime,
 	root,
 	source,
+	starts,
 	terminalContext,
 }: UseWorkbenchAgentPresentationOptions): WorkbenchAgentPresentationView {
 	const agentIconGradientPrefix = React.useId().replaceAll(':', '');
@@ -275,27 +284,47 @@ export function useWorkbenchAgentPresentation({
 	const toggleMainAgentRow = useMemoizedFn((panelId: string): void => {
 		setFolds((current) => toggleWorkbenchMainAgentRowFold(current, panelId));
 	});
+	const readStarts = () => starts?.getSnapshot() ?? 0;
+	const startsVersion = React.useSyncExternalStore(
+		starts?.subscribe ?? subscribeToNothing,
+		readStarts,
+		readStarts,
+	);
 	// The Tab strip skips a Tab whose mark objects keep their identity, so a Tab whose Agent facts
 	// did not change keeps the objects of the last result. A result from a render React discards
 	// is still right for its facts, so it may be reused as well.
 	const lastTabPresentation = React.useRef(NO_TAB_AGENT_PRESENTATIONS);
 	const tabPresentation = React.useMemo(() => {
 		const previous = lastTabPresentation.current;
+		// Starts that changed after this render read them are drawn by the render React makes for
+		// them, so marks never mix two moments of the starts.
+		if (starts !== undefined && starts.getSnapshot() !== startsVersion) return previous;
 		const reusable = previous.intl === intl ? previous.byTab : NO_TAB_AGENT_PRESENTATIONS.byTab;
 		const byTab = new Map<string, TabAgentPresentation>();
 		for (const tab of panelTabs) {
-			const presentationIds = collectPanelLeaves(tab.root).flatMap((panel) =>
-				panelTerminalPresentations(panel).map((presentation) => presentation.presentationId),
+			const presentations = collectPanelLeaves(tab.root).flatMap((panel) =>
+				panelTerminalPresentations(panel),
 			);
-			const observations = presentationIds.flatMap((id) => {
-				const observation = snapshot.presentations.get(id);
+			const observations = presentations.flatMap(({ presentationId }) => {
+				const observation = snapshot.presentations.get(presentationId);
 				return observation === undefined ? [] : [observation];
 			});
 			const state = mostUrgentWorkbenchAgentState(
 				observations.map((observation) => observation.state),
 			);
-			if (state === null) continue;
-			const agents = [...new Set(observations.map((observation) => observation.agent))];
+			// Until the Session reports an Agent in the Tab, a new conversation's draft there, and the
+			// Agent that starts from it, show that Agent, which has no state yet.
+			const agents = [
+				...new Set(
+					state === null
+						? presentations.flatMap((presentation) => {
+								const agent = workbenchStartingAgent(presentation, starts);
+								return agent === null ? [] : [agent];
+							})
+						: observations.map((observation) => observation.agent),
+				),
+			];
+			if (agents.length === 0) continue;
 			const gradientPrefix = `${agentIconGradientPrefix}-${byTab.size}`;
 			const prior = reusable.get(tab.tabId);
 			if (
@@ -308,19 +337,17 @@ export function useWorkbenchAgentPresentation({
 				continue;
 			}
 			const identityIcon = React.createElement(AgentProviderIcon, { agents, gradientPrefix });
-			const status = formatWorkbenchAgentStatus(intl, state);
-			byTab.set(tab.tabId, {
-				agents,
-				gradientPrefix,
-				identityIcon,
-				state,
-				statusAdornment: {
+			let statusAdornment: Readonly<TabStatusAdornment> | null = null;
+			if (state !== null) {
+				const status = formatWorkbenchAgentStatus(intl, state);
+				statusAdornment = {
 					accessibleLabel: `${formatWorkbenchAgentGroupName(intl, agents)}: ${status.status}`,
 					mark: React.createElement(AgentStateGlyph, { status }),
 					icon: identityIcon,
 					kind: TAB_ADORNMENT_KINDS[state],
-				},
-			});
+				};
+			}
+			byTab.set(tab.tabId, { agents, gradientPrefix, identityIcon, state, statusAdornment });
 		}
 		const next: TabAgentPresentations =
 			previous.intl === intl && sameTabAgentPresentations(previous.byTab, byTab)
@@ -332,12 +359,14 @@ export function useWorkbenchAgentPresentation({
 						),
 						intl,
 						statusAdornments: new Map(
-							[...byTab].map(([tabId, presentation]) => [tabId, presentation.statusAdornment]),
+							[...byTab].flatMap(([tabId, { statusAdornment }]) =>
+								statusAdornment === null ? [] : [[tabId, statusAdornment] as const],
+							),
 						),
 					};
 		lastTabPresentation.current = next;
 		return next;
-	}, [agentIconGradientPrefix, intl, panelTabs, snapshot]);
+	}, [agentIconGradientPrefix, intl, panelTabs, snapshot, starts, startsVersion]);
 	const presentationAgentStatuses = React.useMemo(() => {
 		const statuses = new Map<string, WorkbenchAgentStatusView>();
 		for (const [presentationId, observation] of snapshot.presentations) {
