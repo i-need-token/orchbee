@@ -784,15 +784,12 @@ export class WorkbenchProjectWorkspaceRuntime {
 	 * starts while nothing else names one; null where no Area holds it or its Workspace records none.
 	 */
 	public getPresentationWorkspaceFolder(presentationId: TerminalPresentationId): string | null {
-		for (const [terminalContextId, context] of this.contexts) {
-			const tabs = context.panelWorkspaceStore.getSnapshot().tabs;
-			if (!tabs.some((tab) => findTerminal(tab.root, presentationId) !== null)) continue;
-			const workspace = this.getSnapshot().workspaces.find((candidate) =>
-				workspaceHoldsArea(candidate, terminalContextId),
-			);
-			return workspace?.directory?.path ?? null;
-		}
-		return null;
+		return this.presentationWorkspace(presentationId)?.directory?.path ?? null;
+	}
+
+	/** The Workspace whose Area of Tabs holds `presentationId`; null where no Area holds it. */
+	public getPresentationWorkspaceId(presentationId: TerminalPresentationId): string | null {
+		return this.presentationWorkspace(presentationId)?.id ?? null;
 	}
 
 	public applyTerminalMetadataObservation(
@@ -844,6 +841,19 @@ export class WorkbenchProjectWorkspaceRuntime {
 		this.state = result.state;
 		this.emit();
 		return result;
+	}
+
+	private presentationWorkspace(presentationId: TerminalPresentationId): WorkbenchWorkspace | null {
+		for (const [terminalContextId, context] of this.contexts) {
+			const tabs = context.panelWorkspaceStore.getSnapshot().tabs;
+			if (!tabs.some((tab) => findTerminal(tab.root, presentationId) !== null)) continue;
+			return (
+				this.getSnapshot().workspaces.find((candidate) =>
+					workspaceHoldsArea(candidate, terminalContextId),
+				) ?? null
+			);
+		}
+		return null;
 	}
 
 	private requireContext(terminalContextId: string): PublishedWorkbenchTerminalContext {

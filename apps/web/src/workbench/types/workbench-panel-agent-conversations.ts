@@ -41,6 +41,14 @@ export interface WorkbenchPanelAgentConversations {
 	 */
 	readonly starts: WorkbenchPanelAgentStarts | undefined;
 	readonly shortcutPlatform: KeyboardShortcutPlatform;
+	/**
+	 * Where the terminal a Panel shows stands, as the Session reads it now: the directory its shell
+	 * reported, else its process's, else its Workspace's; null without an answer. Absent where nothing
+	 * reads it.
+	 */
+	readonly terminalFolder:
+		| ((panelId: string, presentationId: TerminalPresentationId) => Promise<string | null>)
+		| undefined;
 	/** Touch sizes, where what shows on hover shows at all times. */
 	readonly touch: boolean;
 	/** What each Panel running an Agent shows. */

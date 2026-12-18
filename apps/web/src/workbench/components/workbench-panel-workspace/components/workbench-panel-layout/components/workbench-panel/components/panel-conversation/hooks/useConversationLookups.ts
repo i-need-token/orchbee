@@ -22,30 +22,44 @@ const NONE: ConversationLookups = { commands: null, earlier: null };
  * What the Agent in a Panel's main terminal offers its conversation, as the Session lists it for the
  * folder the terminal stands in: the commands its `/` takes, and its earlier conversations there. A
  * conversation shows only for an Agent on this machine, so the Session looks there. Each list is
- * asked for only when the conversation needs it, and nothing keeps the answers.
+ * asked for only when the conversation needs it, and nothing keeps the answers. A terminal reports
+ * its folder only while it shows, so where `folder` is null, as for a conversation shown from the
+ * start, `readFolder` asks the Session where the terminal stands.
  */
 export function useConversationLookups(
 	lookups: WorkbenchAgentLookups | undefined,
 	provider: WorkbenchConversationProvider,
 	folder: string | null,
+	readFolder: (() => Promise<string | null>) | undefined,
 ): ConversationLookups {
 	return React.useMemo(() => {
-		const directory = folder === null ? null : WorkbenchDirectoryPathSchema.safeParse(folder);
-		if (lookups === undefined || directory?.success !== true) return NONE;
-		const where = { folder: directory.data, machine: 'local', providerId: provider } as const;
+		const reported = WorkbenchDirectoryPathSchema.safeParse(folder);
+		if (lookups === undefined || (!reported.success && readFolder === undefined)) return NONE;
+		const where = async () => {
+			const directory = reported.success
+				? reported
+				: WorkbenchDirectoryPathSchema.safeParse(await readFolder?.());
+			return directory.success
+				? ({ folder: directory.data, machine: 'local', providerId: provider } as const)
+				: null;
+		};
 		return {
 			commands: lookups.serves.commands
 				? async () => {
-						const outcome = await lookups.lookup({ ...where, kind: 'commands' });
+						const place = await where();
+						if (place === null) return null;
+						const outcome = await lookups.lookup({ ...place, kind: 'commands' });
 						return outcome?.kind === 'commands' ? outcome.commands.commands : null;
 					}
 				: null,
 			earlier: lookups.serves.conversations
 				? async () => {
-						const outcome = await lookups.lookup({ ...where, kind: 'conversations' });
+						const place = await where();
+						if (place === null) return null;
+						const outcome = await lookups.lookup({ ...place, kind: 'conversations' });
 						return outcome?.kind === 'conversations' ? outcome.conversations : null;
 					}
 				: null,
 		};
-	}, [folder, lookups, provider]);
+	}, [folder, lookups, provider, readFolder]);
 }

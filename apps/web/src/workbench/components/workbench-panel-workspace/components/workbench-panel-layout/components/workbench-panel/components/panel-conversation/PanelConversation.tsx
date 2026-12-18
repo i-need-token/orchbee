@@ -348,10 +348,17 @@ export function PanelConversation({
 	const showModels = useMemoizedFn(() => setInPlace('models'));
 	const showScreen = useMemoizedFn(() => setInPlace('screen'));
 	const findFiles = useConversationFiles(view, panelId, presentationId);
+	const { terminalFolder } = conversations;
+	const readFolder = React.useMemo(
+		() =>
+			terminalFolder === undefined ? undefined : () => terminalFolder(panelId, presentationId),
+		[panelId, presentationId, terminalFolder],
+	);
 	const { commands, earlier } = useConversationLookups(
 		conversations.lookups,
 		agent.provider,
 		presentation.currentCwd,
+		readFolder,
 	);
 	const line = (
 		<ReadOnlyLine
