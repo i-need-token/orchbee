@@ -126,7 +126,8 @@ fn surface(reading: &Reading) -> Option<AgentInterfaceSurface> {
             skippable: question.skip_key.is_some(),
             writing: question.answer.is_some(),
         },
-        Surface::Conversations | Surface::Page(_) => return None,
+        Surface::Conversations(_) => AgentInterfaceSurface::Conversations {},
+        Surface::Page(_) => return None,
     })
 }
 

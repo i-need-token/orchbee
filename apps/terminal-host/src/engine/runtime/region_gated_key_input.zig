@@ -105,6 +105,7 @@ pub fn stroke(key: terminal_input.RegionGatedKey) key_tap.Stroke {
         .control_k => letter("KeyK", "k", .{ .control = true }),
         .alt_j => letter("KeyJ", "j", .{ .alt = true }),
         .control_r => letter("KeyR", "r", .{ .control = true }),
+        .control_u => letter("KeyU", "u", .{ .control = true }),
     };
 }
 

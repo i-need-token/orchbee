@@ -30,8 +30,8 @@ use sha2::{Digest, Sha256};
 
 use super::{LocalTerminalService, agent_confirmation::terminal_key, serving_placement};
 use crate::agent_interface::{
-    Capture, DialogKind, Intent, Mode, Open, Outcome, Recognizers, Script, StepKey, Stop, Terminal,
-    Typed, drive,
+    Capture, DialogKind, Draft, Intent, Mode, Open, Outcome, Recognizers, Script, StepKey, Stop,
+    Terminal, Typed, drive,
 };
 use crate::session_coordinator::{
     AntigravityRun, HostAgentRun, ProcessObservationTarget, RunProbe, antigravity_open,
@@ -360,6 +360,8 @@ fn intent(intent: &AgentInterfaceIntent) -> Intent {
         AgentInterfaceIntent::Command { name, arguments } => Intent::Command {
             line: orchbee_workbench_protocol::agent_command_line(&name, arguments.as_deref()),
         },
+        AgentInterfaceIntent::ClearInput { text } => Intent::ClearInput { text },
+        AgentInterfaceIntent::ClosePage {} => Intent::ClosePage,
     }
 }
 
@@ -376,6 +378,14 @@ fn stop(reason: Stop) -> AgentInterfaceStop {
         Stop::Busy => AgentInterfaceStop::Busy,
         Stop::TurnRunning => AgentInterfaceStop::TurnRunning,
     }
+}
+
+/// The draft as a refusal names it, its rows joined by line breaks; none where the prompt box
+/// shows only its last rows.
+fn drawn(draft: &Draft) -> Option<String> {
+    (draft.above == 0)
+        .then(|| draft.rows.join("\n"))
+        .filter(|text| orchbee_workbench_protocol::agent_message_text(text))
 }
 
 fn result(outcome: Outcome, steps: usize) -> AgentInterfaceResult {
@@ -488,21 +498,26 @@ impl LocalTerminalService {
         // A start's first message goes in before anything but an answer to what the Agent asks.
         let waits = terminal_key(expected)
             .is_some_and(|terminal| self.agent_interfaces.first_messages.waits(terminal));
-        let result = if waits && !answers(requested) {
+        let (result, draft) = if waits && !answers(requested) {
             let script = Script::new(intent(requested));
-            result(script.stopped(Stop::Busy), script.steps())
+            (result(script.stopped(Stop::Busy), script.steps()), None)
         } else {
             self.carry_out(session, presentation_id, expected, intent(requested), began)?
         };
+        // Only this answer names the draft, which the Server keeps nowhere.
+        let refused = result.status == AgentInterfaceStatus::Refused
+            && result.reason == Some(AgentInterfaceStop::DraftPresent);
         Ok(PanelAgentOutcome::InterfaceActed {
             presentation_id: presentation_id.clone(),
             binding: expected.clone(),
             result,
+            draft_text: refused.then(|| draft.as_ref().and_then(drawn)),
         })
     }
 
     /// Carries `intent` out on the Presentation's terminal while it shows `expected`, no key going
-    /// in once a person typed there since `began`.
+    /// in once a person typed there since `began`, with the draft it stopped for, where one stood
+    /// in the way.
     fn carry_out(
         &self,
         session: &SessionId,
@@ -510,7 +525,7 @@ impl LocalTerminalService {
         expected: &PresentationBinding,
         intent: Intent,
         began: Instant,
-    ) -> Result<AgentInterfaceResult, Failure> {
+    ) -> Result<(AgentInterfaceResult, Option<Draft>), Failure> {
         match self.workbench_session_matches(session) {
             None => return Err(Failure::Unavailable),
             Some(false) => return Err(Failure::SessionMismatch),
@@ -558,7 +573,8 @@ impl LocalTerminalService {
                 }
             }
         };
-        Ok(result(outcome, script.steps()))
+        let draft = script.draft().cloned();
+        Ok((result(outcome, script.steps()), draft))
     }
 
     pub(super) fn execute_agent_interface(&self, request: &PanelAgentRequest) -> PanelAgentResult {

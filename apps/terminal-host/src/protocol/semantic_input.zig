@@ -226,6 +226,7 @@ pub const RegionGatedKey = enum(u8) {
     control_k = 20,
     alt_j = 21,
     control_r = 22,
+    control_u = 23,
 };
 
 /// SHA-256 of the region's rows.

@@ -113,6 +113,14 @@ pub enum AgentInterfaceIntent {
         #[serde(deserialize_with = "nullable")]
         arguments: Option<String>,
     },
+    /// Clears the draft `text` from the Agent's prompt box, as the `draftText` of a refusal
+    /// named it, while the box still holds exactly that, and nothing else. Sent only to a Server
+    /// that lists `agent-clear-input`.
+    ClearInput { text: String },
+    /// Leaves the page the Agent shows in its prompt box's place, a sub-agent's page or its own
+    /// list of earlier conversations, with the key the page names for going back. Sent only to a
+    /// Server that lists `agent-close-page`.
+    ClosePage {},
 }
 
 pub(super) fn text(value: &str) -> bool {
@@ -154,14 +162,17 @@ pub(super) fn call_text(value: &str) -> bool {
 impl AgentInterfaceIntent {
     pub(super) fn valid(&self) -> bool {
         match self {
-            Self::Send { text: value } | Self::SendNow { text: value } => text(value),
+            Self::Send { text: value }
+            | Self::SendNow { text: value }
+            | Self::ClearInput { text: value } => text(value),
             Self::Stop {}
             | Self::Compact {}
             | Self::Mode { .. }
             | Self::OpenModels {}
             | Self::CloseModels {}
             | Self::NewConversation {}
-            | Self::OpenConversations {} => true,
+            | Self::OpenConversations {}
+            | Self::ClosePage {} => true,
             Self::Resume { conversation_id } => valid_id(conversation_id),
             Self::Trust { subject, label } => {
                 !subject.is_empty()

@@ -89,9 +89,22 @@ pub const AGENT_COMMAND_LIST: &str = "agent-command-list";
 
 /// The `client-server` capability before a Client may send the `conversations`
 /// `workbench.agent-lookup`, which lists the Agent's earlier conversations in a folder from the
-/// Agent's own records: each by its id, its title and when it was last active, the newest first. A
-/// Client without it offers no list of its own.
+/// Agent's own records: each by its id, its title and when it was last active, the newest first.
+/// The `interface` stream then also reads the Agent's own list open in its terminal as the
+/// `conversations` surface, so the Client can show its own list there. A Client without it offers
+/// no list of its own, and reads the Agent's open list as `unknown`.
 pub const AGENT_EARLIER_CONVERSATIONS: &str = "agent-earlier-conversations";
+
+/// The `client-server` capability before a Client may send the `clear-input` intent, which clears
+/// the draft that stood in the way of another intent and nothing else. The answer to an intent the
+/// draft refused then names it as `draftText`, which only the Client that sent the intent reads.
+/// Any other Client reads the refusal without it and offers no such action.
+pub const AGENT_CLEAR_INPUT: &str = "agent-clear-input";
+
+/// The `client-server` capability before a Client may send the `close-page` intent, which leaves a
+/// page the Agent shows in its prompt box's place, such as a sub-agent's page or the Agent's own
+/// list of earlier conversations. A Client without it offers no such action.
+pub const AGENT_CLOSE_PAGE: &str = "agent-close-page";
 
 /// The `client-server` capability before a Client may create an Agent draft, a Tab or split whose
 /// Presentation holds an Agent's start until a person starts it, and send
@@ -532,6 +545,8 @@ impl ConnectionKind {
     pub fn capabilities(self) -> CapabilitySet {
         let names: &[&str] = match self {
             Self::ClientServer => &[
+                AGENT_CLEAR_INPUT,
+                AGENT_CLOSE_PAGE,
                 AGENT_COMMAND_LIST,
                 AGENT_COMPLETION_ACKNOWLEDGE,
                 AGENT_CONFIRMATION,
@@ -621,6 +636,8 @@ impl ConnectionKind {
     pub fn declared_capabilities(self) -> CapabilitySet {
         match self {
             Self::ClientServer => capability_set(&[
+                AGENT_CLEAR_INPUT,
+                AGENT_CLOSE_PAGE,
                 AGENT_COMMAND_LIST,
                 AGENT_COMPLETION_ACKNOWLEDGE,
                 AGENT_CONFIRMATION,

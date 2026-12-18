@@ -61,6 +61,7 @@ pub enum SendRegionKey {
     ControlK,
     AltJ,
     ControlR,
+    ControlU,
 }
 
 const CONTROL: u8 = 1;
@@ -68,7 +69,7 @@ const ALT: u8 = 2;
 const SHIFT: u8 = 4;
 
 impl SendRegionKey {
-    pub const ALL: [Self; 22] = [
+    pub const ALL: [Self; 23] = [
         Self::Digit1,
         Self::Digit2,
         Self::Digit3,
@@ -91,6 +92,7 @@ impl SendRegionKey {
         Self::ControlK,
         Self::AltJ,
         Self::ControlR,
+        Self::ControlU,
     ];
 
     /// The digit key that chooses option `number`, one to nine.
@@ -127,6 +129,7 @@ impl SendRegionKey {
             Self::ControlK => (SendStrokeKey::Character('k'), CONTROL),
             Self::AltJ => (SendStrokeKey::Character('j'), ALT),
             Self::ControlR => (SendStrokeKey::Character('r'), CONTROL),
+            Self::ControlU => (SendStrokeKey::Character('u'), CONTROL),
         }
     }
 

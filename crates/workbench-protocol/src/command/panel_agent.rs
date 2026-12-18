@@ -70,6 +70,12 @@ pub const MAXIMUM_ENCODED_PANEL_AGENT_RESULT_BYTES: usize = 512 * 1024;
 fn nullable<'de, D: Deserializer<'de>, T: Deserialize<'de>>(d: D) -> Result<Option<T>, D::Error> {
     Option::<T>::deserialize(d)
 }
+/// A member that may be absent, or present as null: `Some(None)` is a present null.
+fn present_nullable<'de, D: Deserializer<'de>, T: Deserialize<'de>>(
+    d: D,
+) -> Result<Option<Option<T>>, D::Error> {
+    Option::<T>::deserialize(d).map(Some)
+}
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum PanelAgentState {
@@ -577,6 +583,16 @@ pub enum PanelAgentOutcome {
         presentation_id: TerminalPresentationId,
         binding: PresentationBinding,
         result: AgentInterfaceResult,
+        /// The draft that refused the intent, as the prompt box draws it with its rows joined by
+        /// line breaks, which a `clear-input` names; null where the box shows only part of it.
+        /// Present exactly with a `draft-present` refusal, and sent only in the answer to a Client
+        /// whose handshake answer lists `agent-clear-input`.
+        #[serde(
+            default,
+            skip_serializing_if = "Option::is_none",
+            deserialize_with = "present_nullable"
+        )]
+        draft_text: Option<Option<String>>,
     },
     /// The interface the requested Presentation's Agent shows. It carries no Workbench revision,
     /// so a State stream of it changes only when what the screen shows does. `binding` names the
@@ -717,7 +733,16 @@ impl PanelAgentResult {
             }
             PanelAgentOutcome::ConfirmationChosen { presentation } => presentation.valid(),
             PanelAgentOutcome::Conversation { conversation, .. } => conversation.valid(),
-            PanelAgentOutcome::InterfaceActed { result, .. } => result.valid(),
+            PanelAgentOutcome::InterfaceActed {
+                result, draft_text, ..
+            } => {
+                result.valid()
+                    && draft_text.as_ref().is_none_or(|drawn| {
+                        result.status == AgentInterfaceStatus::Refused
+                            && result.reason == Some(AgentInterfaceStop::DraftPresent)
+                            && drawn.as_deref().is_none_or(crate::agent_message_text)
+                    })
+            }
             PanelAgentOutcome::Interface {
                 binding,
                 interface,

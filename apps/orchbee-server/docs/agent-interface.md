@@ -30,7 +30,9 @@ gate each key passes.
   typed at most once. When its effect does not show, the answer is `unknown`, and nothing types
   it again.
 - **No change to a draft.** A draft in the prompt box is the person's: an intent that would
-  have to type over it answers `draft-present`.
+  have to type over it answers `draft-present`. Only `clear-input` changes one: the draft that
+  refusal showed the person, while the box still holds just that. The refusal names the draft to
+  the connection that sent the intent alone, and the Server keeps nothing of it.
 - **No change to the Agent.** It adds no launch argument but the choices a person made for that
   one run, writes no Agent setting and changes no keybinding. Each key is the one the Agent's own
   hint names, so a person's bindings are followed; where no hint names a key, as for agy's modes,
@@ -351,8 +353,26 @@ Measured on agy 1.5.32 under Windows:
   before any key, and `resume` of the open conversation ends as `state-changed`.
 - `open-conversations` runs `/resume`, which opens agy's own list of earlier conversations, and
   is confirmed once the list shows. It refuses beside work like `resume`, and need not know which
-  conversation is open. Nothing of the list is read but that it is open: the surface reads
-  `unknown`, and the person picks a conversation or leaves the list in the terminal.
+  conversation is open. Of the list only that it is open is read, as the `conversations` surface,
+  with the key its hint names for going back, so a Client shows its own list in its place.
+- The list takes every key while it is open. Esc there first clears a search typed into it, which
+  agy 1.6.0 does not draw while the list is empty, and only then leaves the list. `resume` on the
+  list presses Esc once, and goes on as from the prompt box once the box shows; where the list
+  stays open, it ends as `no-effect` after that key, since a second Esc could reach the prompt box
+  and start a rewind. A window too low for the list's hint shows no such key, and there `resume`
+  ends as `unsupported` before any key.
+- `close-page` presses Esc where a sub-agent's page or the list names it for going back, and is
+  confirmed once the prompt box shows; a page that stays open after it ends the intent as
+  `unknown`, and no second Esc goes in. The Host types no key twice on a screen that has not
+  changed since, so until agy draws anew a later `close-page` or `resume` there ends as
+  `state-changed`, and the person leaves the list in the terminal. A sub-agent's page that asks about a call names Esc for
+  cancelling instead, so there `close-page` is `unsupported`.
+- On agy 1.6.0, Ctrl+U deletes from the cursor back to the start of its line, and at the start of a line joins
+  it to the line above; a line agy wraps over several rows goes at once, and so does a folded
+  paste. It works while a turn runs too, and with the command menu open, which closes. `clear-input`
+  presses it until the box is empty, each press only once the last one's effect shows and the box
+  holds just what is left of the draft, with the cursor after it, as typing or a paste leaves it,
+  and at most 64 times.
 - A conversation `/clear` opened has no record until its first message.
 - In a folder it does not trust, agy asks `Do you trust the contents of this project?` before its
   first screen, with `Yes, I trust this folder`, which adds the folder to `trustedWorkspaces` in

@@ -50,6 +50,15 @@ pub(crate) struct Draft {
     pub(crate) rows: Vec<String>,
     /// The cells a row of the box holds.
     pub(crate) width: usize,
+    /// The cursor stands after the last row's text.
+    pub(crate) end: bool,
+}
+
+/// agy's list of earlier conversations, open under the prompt box.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(crate) struct ConversationList {
+    /// The key the list's hint names for going back, none where the window cuts the hint off.
+    pub(crate) back_key: Option<String>,
 }
 
 /// What agy does without asking, which its mode key cycles through.
@@ -251,7 +260,7 @@ pub(crate) enum Surface {
     Main(Main),
     Models(ModelList),
     /// agy's list of earlier conversations, which takes every key until it closes.
-    Conversations,
+    Conversations(ConversationList),
     Dialog(Dialog),
     Question(Question),
     Page(SubagentPage),

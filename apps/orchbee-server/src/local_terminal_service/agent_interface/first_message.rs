@@ -415,7 +415,9 @@ impl LocalTerminalService {
             }
             return;
         };
-        let acted = self.carry_out(&session, &presentation, &binding, intent, began);
+        let acted = self
+            .carry_out(&session, &presentation, &binding, intent, began)
+            .map(|(acted, _)| acted);
         let mut guard = messages.held();
         let Some(held) = guard.get_mut(&terminal).filter(|held| held.ended.is_none()) else {
             return;
@@ -564,9 +566,11 @@ fn next(held: &mut Held, interface: &AgentInterface, runs: Option<bool>, now: In
             held.ready = None;
             Next::Wait(State::Starting)
         }
+        // The person opened the Agent's own list of conversations, which takes every key.
         AgentInterfaceSurface::Trust { .. }
         | AgentInterfaceSurface::Dialog { .. }
-        | AgentInterfaceSurface::Question { .. } => {
+        | AgentInterfaceSurface::Question { .. }
+        | AgentInterfaceSurface::Conversations {} => {
             held.ready = None;
             Next::Wait(State::Waiting)
         }

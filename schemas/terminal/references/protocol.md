@@ -537,20 +537,20 @@ as they did. It names a region of the screen instead of a whole frame, so output
 an animated progress row, does not refuse it. The 104-byte header starts with the 24-byte
 authority.
 
-| Bytes    | Field                                                                                                                                                                                                         |
-| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `24`     | Key: `0` pastes. `1` to `9` are the digits 1 to 9, `10` Enter, `11` Escape, `12` Tab, `13` Shift+Tab, `14` Space, `15` to `18` Up, Down, Left and Right, `19` Alt+M, `20` Ctrl+K, `21` Alt+J and `22` Ctrl+R. |
-| `25`     | Flags, zero.                                                                                                                                                                                                  |
-| `26-27`  | Reserved zero.                                                                                                                                                                                                |
-| `28-31`  | Process ID of the program the key is for.                                                                                                                                                                     |
-| `32-39`  | Generation of the frame the sender decided on.                                                                                                                                                                |
-| `40-47`  | Content revision of that frame.                                                                                                                                                                               |
-| `48-55`  | Age: whole milliseconds between the beginning of the person's request and this message, on the sender's clock.                                                                                                |
-| `56-63`  | Creation time of that process, as the Host's process sample reports it.                                                                                                                                       |
-| `64-67`  | Columns, then rows, of the frame the sender read.                                                                                                                                                             |
-| `68-71`  | First row of the region, counted from the top of the visible screen, then its row count. The region ends inside the frame's rows.                                                                             |
-| `72-103` | SHA-256 of the region's text.                                                                                                                                                                                 |
-| `104+`   | For key `0`, one nonempty UTF-8 text without DEL or C0 controls other than tab and line feed, within the `PasteAutoInput` content bound. A key carries nothing.                                               |
+| Bytes    | Field                                                                                                                                                                                                                      |
+| -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `24`     | Key: `0` pastes. `1` to `9` are the digits 1 to 9, `10` Enter, `11` Escape, `12` Tab, `13` Shift+Tab, `14` Space, `15` to `18` Up, Down, Left and Right, `19` Alt+M, `20` Ctrl+K, `21` Alt+J, `22` Ctrl+R and `23` Ctrl+U. |
+| `25`     | Flags, zero.                                                                                                                                                                                                               |
+| `26-27`  | Reserved zero.                                                                                                                                                                                                             |
+| `28-31`  | Process ID of the program the key is for.                                                                                                                                                                                  |
+| `32-39`  | Generation of the frame the sender decided on.                                                                                                                                                                             |
+| `40-47`  | Content revision of that frame.                                                                                                                                                                                            |
+| `48-55`  | Age: whole milliseconds between the beginning of the person's request and this message, on the sender's clock.                                                                                                             |
+| `56-63`  | Creation time of that process, as the Host's process sample reports it.                                                                                                                                                    |
+| `64-67`  | Columns, then rows, of the frame the sender read.                                                                                                                                                                          |
+| `68-71`  | First row of the region, counted from the top of the visible screen, then its row count. The region ends inside the frame's rows.                                                                                          |
+| `72-103` | SHA-256 of the region's text.                                                                                                                                                                                              |
+| `104+`   | For key `0`, one nonempty UTF-8 text without DEL or C0 controls other than tab and line feed, within the `PasteAutoInput` content bound. A key carries nothing.                                                            |
 
 Nonzero flags or reserved bytes, an undefined key, and a zero process ID, creation time, generation,
 column count, row count or region row count are rejected. The region's text is each of its rows as

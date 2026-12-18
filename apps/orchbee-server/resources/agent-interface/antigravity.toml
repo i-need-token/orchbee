@@ -150,9 +150,11 @@ rows = [
 ]
 
 # agy's list of earlier conversations, which `/resume` opens under the prompt box, flat or grouped
-# by workspace. A person picks there, so only that it is open is read. A low window cuts the list's
-# end off, and in normal mode what stands above it, so the block starts at the title. No rule stands
-# in it: a text that spells the title above a live prompt box is no list.
+# by workspace. A person picks there, so only that it is open is read, and the key its hint names
+# for going back. A low window cuts the list's end off, the hint with it, and in normal mode what
+# stands above it, so the block starts at the title. Every row but the hint's starts with a space or
+# the mark: a text that spells the title above a live prompt box is no list, and neither is one
+# with a picker drawn over its end.
 [[surface]]
 name = "conversations"
 versions = { from = "1.5.32" }
@@ -160,7 +162,10 @@ top = '  Conversations'
 rows = [
 	'  Conversations\n',
 	'  (?:Type to search|Loading|No) conversations[^\n]*\n',
-	'(?:(?:[^─\n][^\n]*)?\n)*',
+	'(?:(?:[ >][^\n]*)?\n)*?',
+	'(?:Keyboard: (?:(?:[^\n]*\n  )*[^\n]*  |(?:[^\n]*\n  )+)?(?P<back_key>\S+) Go back[^\n]*\n(?:(?: [^\n]*)?\n)*',
+	'|Keyboard: [^\n]*\n(?:(?: [^\n]*)?\n)*)?',
+	'{usage}',
 ]
 
 # A command to run, with agy's default permissions. Options 2 and 3 wrap where the width asks for

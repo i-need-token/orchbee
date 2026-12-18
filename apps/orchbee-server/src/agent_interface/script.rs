@@ -10,7 +10,7 @@ use std::borrow::Cow;
 use orchbee_capability_node_protocol::SendRegionKey;
 
 use super::{
-    Anchor, Answer, Composer, DialogKind, Main, Mode, PageRequest, SubagentRequest, Surface,
+    Anchor, Answer, Composer, DialogKind, Draft, Main, Mode, PageRequest, SubagentRequest, Surface,
 };
 use walk::Walk;
 
@@ -72,6 +72,13 @@ pub(crate) enum Intent {
     /// Answers the prompt that asks whether to trust the folder `subject` names with the option
     /// labelled `label`, moving to it with the arrow keys: the prompt has no numbers.
     Trust { subject: Vec<String>, label: String },
+    /// Clears the draft `text`, as the prompt box draws it with its rows joined by line breaks,
+    /// and nothing else: the key that deletes back to a line's start, pressed until the box is
+    /// empty.
+    ClearInput { text: String },
+    /// Leaves the page agy shows in the prompt box's place, a sub-agent's or its list of earlier
+    /// conversations, with the key the page names for going back.
+    ClosePage,
 }
 
 /// Which conversation agy has open, as the files of its run tell. No screen shows it.
@@ -267,6 +274,13 @@ pub(crate) struct Script {
     open: Open,
     /// The option a trust answer's last arrow key moves the mark to; none once Enter was pressed.
     aim: Option<usize>,
+    /// The keys typed before the intent's own: the one that leaves agy's list of earlier
+    /// conversations before a resume.
+    lead: usize,
+    /// The rows of the draft being cleared that the next key must find, the cursor after them.
+    left: Vec<String>,
+    /// The draft the script stopped for, where one stood in the way.
+    draft: Option<Draft>,
 }
 
 /// Text without its spacing: agy wraps and indents what it shows.
@@ -384,6 +398,38 @@ fn hint(name: Option<&str>, anchor: Anchor) -> Ready {
 /// The question form's last option, which opens a field for one's own words.
 const WRITE_IN: &str = "Write-in...";
 
+/// The most keys a draft is cleared with: one empties a line, and one more joins an emptied line
+/// to the one above, so a box of up to 32 rows.
+const CLEAR_KEYS: usize = 64;
+
+/// The keys that clear `rows` at most: two a row, but one for the first, and one fewer where the
+/// last row is already empty.
+fn clearing(rows: &[String]) -> usize {
+    let empty = rows.last().is_some_and(String::is_empty);
+    (2 * rows.len()).saturating_sub(1 + usize::from(empty))
+}
+
+/// Whether the draft rows `after` are what the key that deletes back to a line's start leaves of
+/// `before`, the cursor at its end: the last line emptied, or an emptied last line joined to the
+/// one above. A line agy wraps over several rows goes with all of them.
+fn shortened(after: &[String], before: &[String]) -> bool {
+    match before.split_last() {
+        Some((last, above)) if last.is_empty() => after == above,
+        Some(_) => after.split_last().is_some_and(|(last, kept)| {
+            last.is_empty() && kept.len() < before.len() && before.starts_with(kept)
+        }),
+        None => false,
+    }
+}
+
+/// The key a page names for going back, which is Esc: on any other key the terminal takes over.
+fn back(name: Option<&str>, anchor: Anchor) -> Ready {
+    match name.and_then(hinted) {
+        Some(SendRegionKey::Escape) => Ready::Go(StepKey::Key(SendRegionKey::Escape), anchor),
+        _ => Ready::Refuse(Stop::Unsupported),
+    }
+}
+
 /// agy's name for its shell tool, whose calls are commands.
 const SHELL: &str = "Bash";
 
@@ -421,6 +467,10 @@ fn passes_a_freer(from: Option<Mode>, to: Mode) -> bool {
 
 impl Script {
     pub(crate) fn new(intent: Intent) -> Self {
+        let left = match &intent {
+            Intent::ClearInput { text } => text.split('\n').map(str::to_owned).collect(),
+            _ => Vec::new(),
+        };
         Self {
             intent,
             step: 0,
@@ -430,7 +480,15 @@ impl Script {
             began_in: Open::Untold,
             open: Open::Untold,
             aim: None,
+            lead: 0,
+            left,
+            draft: None,
         }
+    }
+
+    /// The draft the prompt box held where the script stopped because of it.
+    pub(crate) const fn draft(&self) -> Option<&Draft> {
+        self.draft.as_ref()
     }
 
     /// Whether the script has to know which conversation agy has open.
@@ -461,16 +519,18 @@ impl Script {
             // The second key refuses; a third leaves the page where it names the key for that.
             Intent::Deny { .. } => (self.step + usize::from(self.typed)).max(2),
             // Each key shows the mode after the last one, so how many it takes shows only then.
-            // An answer to the trust prompt moves the mark one option a key before Enter.
-            Intent::Mode { .. } | Intent::Trust { .. } => {
+            // An answer to the trust prompt moves the mark one option a key before Enter, and
+            // each key that clears a draft shows what is left of it.
+            Intent::Mode { .. } | Intent::Trust { .. } | Intent::ClearInput { .. } => {
                 (self.step + usize::from(self.typed)).max(1)
             }
             Intent::ChooseModel { .. } => self.walk.keys(),
+            // A resume from agy's list of earlier conversations leaves it first.
+            Intent::Resume { .. } => 2 + self.lead,
             Intent::Send { .. }
             | Intent::Compact
             | Intent::OpenModels
             | Intent::NewConversation
-            | Intent::Resume { .. }
             | Intent::OpenConversations
             | Intent::Command { .. } => 2,
             Intent::WriteIn { .. } => 3,
@@ -481,7 +541,8 @@ impl Script {
             | Intent::Skip { .. }
             | Intent::Choose { .. }
             | Intent::Approve { .. }
-            | Intent::CloseModels => 1,
+            | Intent::CloseModels
+            | Intent::ClosePage => 1,
         }
     }
 
@@ -496,6 +557,12 @@ impl Script {
                 Effect::Met => {
                     self.typed = false;
                     self.step += 1;
+                    if let (Intent::ClearInput { .. }, Some(Surface::Main(main))) =
+                        (&self.intent, surface)
+                        && let Composer::Draft(draft) = &main.composer
+                    {
+                        self.left.clone_from(&draft.rows);
+                    }
                     if self.finished(surface) {
                         Next::Done(Outcome::Confirmed { steps: self.step })
                     } else {
@@ -529,9 +596,22 @@ impl Script {
                         _ => None,
                     };
                 }
+                if matches!(self.intent, Intent::Resume { .. }) && self.step == 0 {
+                    self.lead = usize::from(matches!(surface, Surface::Conversations(_)));
+                }
                 Next::Press { key, anchor }
             }
-            Ready::Refuse(reason) => Next::Done(self.stopped(reason)),
+            Ready::Refuse(reason) => {
+                if reason == Stop::DraftPresent
+                    && let Surface::Main(Main {
+                        composer: Composer::Draft(draft),
+                        ..
+                    }) = surface
+                {
+                    self.draft = Some(draft.clone());
+                }
+                Next::Done(self.stopped(reason))
+            }
         }
     }
 
@@ -549,6 +629,13 @@ impl Script {
             Intent::Trust { .. } => {
                 !matches!(surface, Some(Surface::Dialog(dialog)) if dialog.kind == DialogKind::Trust)
             }
+            Intent::ClearInput { .. } => !matches!(
+                surface,
+                Some(Surface::Main(Main {
+                    composer: Composer::Draft(_),
+                    ..
+                }))
+            ),
             _ => self.step == self.steps(),
         }
     }
@@ -584,13 +671,40 @@ impl Script {
 
     fn ready(&self, surface: &Surface) -> Ready {
         use Ready::{Go, Refuse};
-        match (&self.intent, self.step, surface) {
+        // A resume that left agy's list of earlier conversations goes on as one begun at the
+        // prompt box.
+        let step = self.step.saturating_sub(self.lead);
+        match (&self.intent, step, surface) {
             // A message starting with `/` is a command, which has actions of its own.
             (Intent::Send { text } | Intent::Draft { text }, 0, _)
                 if compact(text).is_empty() || text.trim_start().starts_with('/') =>
             {
                 Refuse(Stop::Unsupported)
             }
+            // Even a `/` alone, which opens the command menu.
+            (Intent::Send { .. } | Intent::Draft { .. }, 0, Surface::Main(main))
+                if matches!(main.composer, Composer::Draft(_)) =>
+            {
+                Refuse(Stop::DraftPresent)
+            }
+            // agy's list of earlier conversations takes every key: a resume leaves it first, with
+            // one key only, as another could reach the prompt box, where Esc arms a rewind.
+            (Intent::Resume { .. }, _, Surface::Conversations(list)) if self.step == 0 => {
+                if self.open == Open::Untold {
+                    Refuse(Stop::Unsupported)
+                } else if self.moved() {
+                    Refuse(Stop::StateChanged)
+                } else {
+                    back(list.back_key.as_deref(), Anchor::Block)
+                }
+            }
+            (Intent::ClosePage, 0, Surface::Page(page)) => {
+                back(page.back_key.as_deref(), Anchor::Hint)
+            }
+            (Intent::ClosePage, 0, Surface::Conversations(list)) => {
+                back(list.back_key.as_deref(), Anchor::Block)
+            }
+            (Intent::ClearInput { .. }, step, Surface::Main(main)) => self.clear(step, main),
             (Intent::Draft { text }, 0, Surface::Main(main))
                 if main.menu.is_none() && main.subagent.is_none() =>
             {
@@ -831,13 +945,13 @@ impl Script {
         };
         let marked = main.menu.as_ref().map(|menu| menu.marked_command());
         match step {
-            0 if marked.is_some() => Refuse(Stop::StateChanged),
             0 if !beside && (at_work || !main.queued.is_empty()) => Refuse(Stop::TurnRunning),
             0 => match main.composer {
+                Composer::Draft(_) => Refuse(Stop::DraftPresent),
+                _ if marked.is_some() => Refuse(Stop::StateChanged),
                 Composer::Empty | Composer::Placeholder => {
                     Go(StepKey::Paste(command.into_owned()), Anchor::Composer)
                 }
-                Composer::Draft(_) => Refuse(Stop::DraftPresent),
             },
             1 if (beside || !at_work)
                 && main.subagent.is_none()
@@ -850,11 +964,39 @@ impl Script {
         }
     }
 
+    /// The key of step `step` that clears the draft the person saw on agy's prompt box `main`:
+    /// the box must hold whole what is left of it, with the cursor after it. A sub-agent's
+    /// request may take the key.
+    fn clear(&self, step: usize, main: &Main) -> Ready {
+        use Ready::{Go, Refuse};
+        let Composer::Draft(draft) = &main.composer else {
+            return Refuse(Stop::StateChanged);
+        };
+        if main.subagent.is_some() {
+            Refuse(Stop::TurnRunning)
+        } else if draft.above > 0 || draft.rows != self.left {
+            Refuse(Stop::StateChanged)
+        } else if !draft.end || step + clearing(&draft.rows) > CLEAR_KEYS {
+            Refuse(Stop::Unsupported)
+        } else {
+            Go(StepKey::Key(SendRegionKey::ControlU), Anchor::Composer)
+        }
+    }
+
     /// Whether the effect of the current step's key shows on `surface`.
     fn effect(&self, surface: &Surface) -> Effect {
+        if self.step < self.lead {
+            // The key that leaves agy's list of earlier conversations: the prompt box is back.
+            return match surface {
+                Surface::Main(_) => Effect::Met,
+                Surface::Conversations(_) => Effect::Pending,
+                _ => Effect::Broken,
+            };
+        }
+        let step = self.step - self.lead;
         let asked =
             |question: &str| matches!(surface, Surface::Question(asked) if asked.text == question);
-        match (&self.intent, self.step) {
+        match (&self.intent, step) {
             (Intent::Send { text }, 0) => match surface {
                 Surface::Main(main) if main.menu.is_none() => match held(main, text) {
                     Held::Whole => Effect::Met,
@@ -874,7 +1016,7 @@ impl Script {
                 },
                 // The message went, and agy already asks about its first step.
                 Surface::Dialog(_) | Surface::Question(_) => Effect::Met,
-                Surface::Models(_) | Surface::Conversations | Surface::Page(_) => Effect::Broken,
+                Surface::Models(_) | Surface::Conversations(_) | Surface::Page(_) => Effect::Broken,
             },
             (
                 Intent::Compact
@@ -889,7 +1031,7 @@ impl Script {
                     Surface::Models(_) if step > 0 && self.intent == Intent::OpenModels => {
                         return Effect::Met;
                     }
-                    Surface::Conversations
+                    Surface::Conversations(_)
                         if step > 0 && self.intent == Intent::OpenConversations =>
                     {
                         return Effect::Met;
@@ -953,7 +1095,29 @@ impl Script {
             (Intent::CloseModels, _) => match surface {
                 Surface::Models(_) => Effect::Pending,
                 Surface::Main(_) | Surface::Dialog(_) | Surface::Question(_) => Effect::Met,
-                Surface::Conversations | Surface::Page(_) => Effect::Broken,
+                Surface::Conversations(_) | Surface::Page(_) => Effect::Broken,
+            },
+            // The page gave way to the prompt box.
+            (Intent::ClosePage, _) => match surface {
+                Surface::Main(_) => Effect::Met,
+                Surface::Page(_) | Surface::Conversations(_) => Effect::Pending,
+                _ => Effect::Broken,
+            },
+            // The key emptied the last line, or joined an emptied one to the line above.
+            (Intent::ClearInput { .. }, _) => match surface {
+                Surface::Main(main) => match &main.composer {
+                    Composer::Empty | Composer::Placeholder => Effect::Met,
+                    Composer::Draft(draft) if draft.above == 0 && draft.rows == self.left => {
+                        Effect::Pending
+                    }
+                    Composer::Draft(draft)
+                        if draft.above == 0 && shortened(&draft.rows, &self.left) =>
+                    {
+                        Effect::Met
+                    }
+                    Composer::Draft(_) => Effect::Broken,
+                },
+                _ => Effect::Broken,
             },
             (Intent::Mode { .. }, step) => match surface {
                 Surface::Main(main)
@@ -979,7 +1143,7 @@ impl Script {
                     Effect::Pending
                 }
                 Surface::Main(_) | Surface::Dialog(_) | Surface::Question(_) => Effect::Met,
-                Surface::Models(_) | Surface::Conversations | Surface::Page(_) => Effect::Broken,
+                Surface::Models(_) | Surface::Conversations(_) | Surface::Page(_) => Effect::Broken,
             },
             (Intent::Stop, _) => match surface {
                 Surface::Main(main) if main.busy() => Effect::Pending,

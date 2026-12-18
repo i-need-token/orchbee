@@ -233,6 +233,7 @@ test "screen gate: region keys type what a person's keyboard types in the termin
         .{ .space, " " },            .{ .arrow_up, "\x1b[A" },   .{ .arrow_down, "\x1b[B" },
         .{ .arrow_right, "\x1b[C" }, .{ .arrow_left, "\x1b[D" }, .{ .alt_m, "\x1bm" },
         .{ .control_k, "\x0b" },     .{ .alt_j, "\x1bj" },       .{ .control_r, "\x12" },
+        .{ .control_u, "\x15" },
     };
     for (legacy) |case| {
         try fixture.output("\x1b[20;1H.");

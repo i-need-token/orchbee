@@ -1027,6 +1027,17 @@
 						},
 						"result": {
 							"$ref": "#/$defs/interfaceResult"
+						},
+						"draftText": {
+							"$comment": "Sent only in the answer to a Client that lists agent-clear-input: the draft that refused the intent, as the prompt box draws it with its rows joined by line breaks, or null where the box shows only part of it. Present exactly with a draft-present refusal, which Rust and TypeScript enforce.",
+							"anyOf": [
+								{
+									"$ref": "#/$defs/interfaceText"
+								},
+								{
+									"type": "null"
+								}
+							]
 						}
 					},
 					"required": ["kind", "presentationId", "binding", "result"]
@@ -2539,6 +2550,31 @@
 						}
 					},
 					"required": ["kind", "name", "arguments"]
+				},
+				{
+					"$comment": "Sent only to a Server that lists agent-clear-input: clears the draft a refusal's draftText named from the prompt box, while the box still holds exactly that, and nothing else.",
+					"type": "object",
+					"additionalProperties": false,
+					"properties": {
+						"kind": {
+							"const": "clear-input"
+						},
+						"text": {
+							"$ref": "#/$defs/interfaceText"
+						}
+					},
+					"required": ["kind", "text"]
+				},
+				{
+					"$comment": "Sent only to a Server that lists agent-close-page: leaves the page the Agent shows in its prompt box's place, a sub-agent's page or its own list of earlier conversations, with the key the page names for going back.",
+					"type": "object",
+					"additionalProperties": false,
+					"properties": {
+						"kind": {
+							"const": "close-page"
+						}
+					},
+					"required": ["kind"]
 				}
 			]
 		},
@@ -2971,6 +3007,17 @@
 						}
 					},
 					"required": ["kind", "subject", "options"]
+				},
+				{
+					"$comment": "Sent only to a Client that lists agent-earlier-conversations: the Agent's own list of earlier conversations is open. A resume leaves it first.",
+					"type": "object",
+					"additionalProperties": false,
+					"properties": {
+						"kind": {
+							"const": "conversations"
+						}
+					},
+					"required": ["kind"]
 				}
 			]
 		},

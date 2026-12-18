@@ -1561,7 +1561,7 @@ went in, and a closed `reason` that is null exactly when the intent was confirme
 `state-changed`, `draft-present`, `unsupported`, `person-typed`, `agent-gone`, `not-delivered`,
 `no-effect`, `busy` or `turn-running`. A confirmed intent typed every key; a refused one typed
 `step` or one fewer keys; an unknown one ended at its last step with every key typed. The result
-never carries screen content. A Presentation without a terminal fails `unbound`, and another
+never carries screen content, and the outcome only the draft a refusal names, as below. A Presentation without a terminal fails `unbound`, and another
 terminal than the expected one `binding-changed`. A Client sends it only after the Server's
 handshake answer lists the `client-server` capability `agent-interface-actions`. Rust and TypeScript
 enforce the byte bounds and the result's agreement with its status in addition to JSON Schema.
@@ -1626,6 +1626,33 @@ runs the Agent's command of that `name`, as its `commands` lookup lists it witho
 text or null; the slash, the name, a space and the arguments come to at most 6,144 UTF-8 bytes.
 Shared conformance cases in `workbench-panel-agent-start-conformance-v1.json` cover the `start`
 member, its rows, the two intents, the bounds and the rejected shapes.
+
+With the `client-server` capability `agent-clear-input`, an `interface-acted` outcome whose `result`
+is a `draft-present` refusal also carries `draftText`: the draft that refused the intent, as the
+Agent's prompt box draws it with its rows joined by line breaks, or null where the box shows only
+its last rows. The Server puts it only into the answer to the Client that sent the intent, keeps it
+nowhere and logs none of it. The capability also admits the intent `clear-input`, whose `text`
+names such a draft: the Server clears it one line at a time with the key that deletes back to a
+line's start, each key only while the box holds whole what is left of that text with the cursor
+after it, and nothing else. It is refused `state-changed` where the box holds anything else or
+nothing, `unsupported` where the cursor stands inside the draft or clearing it could take more than
+64 keys, and `turn-running` while a sub-agent's request waits above the box. How many keys it
+takes shows only as they go: a key whose effect does not show ends it as `unknown`, and a stop
+before a later key as `refused` with the keys typed so far. With the capability
+`agent-close-page`, `interface-act` also takes `close-page`, which carries nothing: on a page the
+Agent shows in its prompt box's place, a sub-agent's page or its own list of earlier
+conversations, the Server presses Esc where the page names it for going back, and the intent is
+confirmed once the prompt box is back. It is refused `state-changed` on any other screen and
+`unsupported` where the page names no such key. A page that stays open after the key, as the list
+does when the key only clears a search the list does not draw, ends `unknown` with `no-effect`; no
+second key goes in.
+
+With the capability `agent-earlier-conversations`, a surface may also be `conversations`, which
+carries nothing, while the Agent's own list of earlier conversations is open, so the Client can
+show its own list in its place; any other Client reads that screen as `unknown`. A `resume` there
+first leaves the list with the Esc it names for going back, then types the Agent's command once the
+prompt box is back, so it takes three keys. It presses Esc once only: where the list stays open, the
+intent is refused `no-effect` after that key.
 
 ## Workspace Git status reads
 

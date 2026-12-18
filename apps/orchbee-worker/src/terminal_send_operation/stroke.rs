@@ -149,5 +149,6 @@ pub(super) const fn region_key(key: SendRegionKey) -> RegionGatedKey {
         SendRegionKey::ControlK => RegionGatedKey::ControlK,
         SendRegionKey::AltJ => RegionGatedKey::AltJ,
         SendRegionKey::ControlR => RegionGatedKey::ControlR,
+        SendRegionKey::ControlU => RegionGatedKey::ControlU,
     }
 }

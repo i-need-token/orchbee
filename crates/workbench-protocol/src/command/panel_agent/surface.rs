@@ -194,6 +194,10 @@ pub enum AgentInterfaceSurface {
         subject: Vec<String>,
         options: Vec<AgentInterfaceOption>,
     },
+    /// The Agent's own list of earlier conversations is open, where a person picks one; a
+    /// `resume` leaves it first. Sent only to a Client whose handshake answer lists
+    /// `agent-earlier-conversations`; any other Client reads the interface as `unknown`.
+    Conversations {},
 }
 
 /// What the Server reads of the Agent's interface, or why it reads nothing.
@@ -281,6 +285,7 @@ impl AgentInterfaceSurface {
                 subject: rows,
                 options: drawn,
             } => subject(rows) && (options(drawn, true) || options(drawn, false)),
+            Self::Conversations {} => true,
         }
     }
 }

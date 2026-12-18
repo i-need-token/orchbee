@@ -1,8 +1,8 @@
 //! Each recording reads as the one surface it shows, with what it shows; a screen missing one
 //! of a surface's marks, or drawn for another width or agy version, reads as nothing.
 use super::super::{
-    Anchor, Choice, Composer, DialogKind, Draft, Efforts, Main, Meaning, Mode, Notice,
-    OptionMeaning, PageRequest, Queued, Reading, Recognizers, Screen, SubagentPage,
+    Anchor, Choice, Composer, ConversationList, DialogKind, Draft, Efforts, Main, Meaning, Mode,
+    Notice, OptionMeaning, PageRequest, Queued, Reading, Recognizers, Screen, SubagentPage,
     SubagentRequest, Surface, interface,
 };
 use super::{Capture, EARLIER, RECORDED, STOP_LINE, capture, long_answer, recording, tall_message};
@@ -79,10 +79,16 @@ fn meanings(options: &[Option<(Meaning, bool)>]) -> Vec<Option<OptionMeaning>> {
 
 /// A draft of one row on a screen `columns` wide.
 fn draft(text: &str, columns: u16) -> Composer {
+    drawn(text, columns, true)
+}
+
+/// A one-row draft of `text`, with the cursor after it or not.
+fn drawn(text: &str, columns: u16, end: bool) -> Composer {
     Composer::Draft(Draft {
         above: 0,
         rows: vec![text.to_owned()],
         width: usize::from(columns) - 2,
+        end,
     })
 }
 
@@ -476,9 +482,15 @@ fn check(name: &str, capture: &Capture, reading: &Reading) {
                 ..idle()
             });
         }
-        // Flat, grouped by workspace, empty, and cut at either end by a low window.
+        // Flat, grouped by workspace, empty, and cut at either end by a low window, which in
+        // full mode cuts off the hint that names the key going back.
         _ if surface.starts_with("conversations") => {
-            assert_eq!(reading.surface, Surface::Conversations, "{name}");
+            let back_key = (surface != "conversations-low" || !full).then(|| "esc".to_owned());
+            assert_eq!(
+                reading.surface,
+                Surface::Conversations(ConversationList { back_key }),
+                "{name}"
+            );
         }
         // A command with its argument shows no menu.
         "resume-typed" => main(Main {
@@ -660,8 +672,7 @@ fn every_recording_reads_as_the_surface_it_shows() {
         if let Surface::Main(_) = reading.surface {
             assert!(reading.meanings().is_empty(), "{name}");
         }
-        // A conversation view is given the whole surface; a sub-agent's page and the list of
-        // conversations are the terminal's.
+        // A conversation view is given the whole surface; a sub-agent's page is the terminal's.
         let screen = Screen {
             rows: &capture.rows,
             columns: capture.columns,
@@ -672,7 +683,7 @@ fn every_recording_reads_as_the_surface_it_shows() {
                 interface(&recognizers, &screen, None),
                 AgentInterface::Read { .. }
             ),
-            !name.starts_with("page-") && !name.starts_with("conversations-"),
+            !name.starts_with("page-"),
             "{name}"
         );
         // The version Orchbee read covers the same surfaces.
@@ -1043,17 +1054,17 @@ fn a_log_line_agy_printed_into_the_prompt_box_reads_as_no_part_of_it() {
         );
         // A person who typed the same text leaves the cursor after it, and without the cursor
         // on the row an empty box is never read.
-        for cursor in [Some((column(STOP_LINE), y)), None] {
+        for (cursor, end) in [(Some((column(STOP_LINE), y)), true), (None, false)] {
             assert_eq!(
                 boxed(alone.clone(), cursor),
-                draft(STOP_LINE, recorded.columns),
+                drawn(STOP_LINE, recorded.columns, end),
                 "{name}"
             );
         }
         // A cursor inside the line refutes taking it out.
         assert_eq!(
             boxed(printed_after, Some((40, y))),
-            draft(&format!("{message}{STOP_LINE}"), recorded.columns),
+            drawn(&format!("{message}{STOP_LINE}"), recorded.columns, false),
             "{name}"
         );
         // After a longer message the line goes on over the start of the rule below the box.

@@ -13,9 +13,9 @@ use regex::{Regex, RegexBuilder};
 use serde::Deserialize;
 
 use super::{
-    Answer, Choice, Composer, Dialog, DialogKind, Draft, Efforts, Main, Menu, Mode, Model,
-    ModelList, Notice, OptionMeaning, PageRequest, Question, Queued, Reading, Screen, SubagentPage,
-    SubagentRequest, Surface,
+    Answer, Choice, Composer, ConversationList, Dialog, DialogKind, Draft, Efforts, Main, Menu,
+    Mode, Model, ModelList, Notice, OptionMeaning, PageRequest, Question, Queued, Reading, Screen,
+    SubagentPage, SubagentRequest, Surface,
 };
 use crate::agent_screen::Version;
 
@@ -512,7 +512,9 @@ impl Recognizers {
                     Surface::Main(main)
                 }
             }
-            Kind::Conversations => Surface::Conversations,
+            Kind::Conversations => Surface::Conversations(ConversationList {
+                back_key: text("back_key").map(str::to_owned),
+            }),
             Kind::Command | Kind::FileWrite | Kind::Trust => {
                 let (options, marked) = options(&lines("options"), screen.columns)?;
                 let subject = match surface.kind {
@@ -603,7 +605,10 @@ impl Recognizers {
             }
         };
         let drawn = match &surface_read {
-            Surface::Main(_) | Surface::Models(_) | Surface::Conversations | Surface::Page(_) => 0,
+            Surface::Main(_)
+            | Surface::Models(_)
+            | Surface::Conversations(_)
+            | Surface::Page(_) => 0,
             Surface::Dialog(dialog) => dialog.options.len(),
             Surface::Question(question) => question.options.len(),
         };
@@ -702,11 +707,11 @@ impl Recognizers {
     /// the text would start.
     fn composer(
         &self,
-        rows: &[String],
+        raw: &[String],
         row: usize,
         screen: &Screen<'_>,
     ) -> Option<(Composer, Option<Mode>)> {
-        let (first, rest) = rows.split_first()?;
+        let (first, rest) = raw.split_first()?;
         let first = first.strip_prefix('>')?;
         if rest.is_empty() && first.is_empty() {
             return Some((Composer::Empty, None));
@@ -737,10 +742,18 @@ impl Recognizers {
             Some(above) => (above, rest.collect()),
             None => (0, std::iter::once(first.to_owned()).chain(rest).collect()),
         };
+        // The cursor stands on the box's last row, after its text.
+        let end = screen.cursor.is_some_and(|(x, y)| {
+            usize::from(y) + 1 == row + raw.len()
+                && raw
+                    .last()
+                    .is_some_and(|drawn| usize::from(x) >= strays::width(drawn))
+        });
         let draft = Draft {
             above,
             rows,
             width: usize::from(screen.columns).saturating_sub(2),
+            end,
         };
         Some((Composer::Draft(draft), None))
     }

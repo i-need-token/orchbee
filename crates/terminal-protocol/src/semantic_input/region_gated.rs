@@ -45,10 +45,11 @@ pub enum RegionGatedKey {
     ControlK = 20,
     AltJ = 21,
     ControlR = 22,
+    ControlU = 23,
 }
 
 impl RegionGatedKey {
-    pub const ALL: [Self; 22] = [
+    pub const ALL: [Self; 23] = [
         Self::Digit1,
         Self::Digit2,
         Self::Digit3,
@@ -71,6 +72,7 @@ impl RegionGatedKey {
         Self::ControlK,
         Self::AltJ,
         Self::ControlR,
+        Self::ControlU,
     ];
 
     /// The wire code; zero is a paste.
