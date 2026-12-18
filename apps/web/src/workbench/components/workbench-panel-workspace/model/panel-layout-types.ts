@@ -24,7 +24,8 @@ export interface TerminalPresentation {
 	readonly lifecycle: TerminalPresentationLifecycle;
 	/**
 	 * The name a new conversation with an Agent gives the Presentation ahead of everything its
-	 * terminal reports about itself, while it holds the conversation's draft; absent otherwise.
+	 * terminal reports about itself, while it holds the conversation's draft and then while the Agent
+	 * its start ran goes on; absent otherwise.
 	 */
 	readonly newConversationTitle?: string | undefined;
 	/**

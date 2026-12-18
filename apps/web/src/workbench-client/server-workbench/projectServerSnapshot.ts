@@ -489,7 +489,7 @@ function projectPanelContent(
 /**
  * The program comes from the Server's launch of the current binding, else from its failed launch;
  * the Server's raw label is not a name a person chose, so it names only an Agent row. A new
- * conversation's draft names the Presentation by its Agent.
+ * conversation's draft, and then the Agent its start runs, name the Presentation by that Agent.
  */
 function projectPresentation(
 	presentation: WorkbenchPresentation,
@@ -497,13 +497,14 @@ function projectPresentation(
 ): WorkbenchTerminalPresentation {
 	const launched = presentation.launchProgram ?? presentation.launchFailure?.executable ?? null;
 	const { agentDraft } = presentation;
+	const conversing = agentDraft ?? presentation.newConversation;
 	return {
-		...(agentDraft === undefined
+		...(agentDraft === undefined ? {} : { agentDraft }),
+		...(conversing === undefined
 			? {}
 			: {
-					agentDraft,
 					newConversationTitle: intl.formatMessage(workbenchTabMessages.newConversationTitle, {
-						agent: formatWorkbenchAgentProvider(intl, agentDraft.providerId),
+						agent: formatWorkbenchAgentProvider(intl, conversing.providerId),
 					}),
 				}),
 		creationLabel: presentation.label,

@@ -403,6 +403,14 @@ export const WorkbenchAgentDraftSchema = z
 
 export type WorkbenchAgentDraft = z.output<typeof WorkbenchAgentDraftSchema>;
 
+/**
+ * The Agent a draft's start runs in the current binding's terminal, from that start until the Agent
+ * exits or the start fails, which a Session sends where it lists `agent-new-conversation`.
+ */
+const WorkbenchPresentationNewConversationSchema = z
+	.strictObject({ providerId: WorkbenchAgentStartProviderSchema })
+	.readonly();
+
 const WorkbenchPresentationAgentStartFailureSchema = z
 	.strictObject({
 		at: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER),
@@ -430,6 +438,8 @@ export const WorkbenchPresentationSchema = z
 		launchProgram: WorkbenchPresentationLaunchProgramSchema.optional(),
 		// Where its terminal runs, present only while that differs from its Workspace's machine.
 		machine: WorkbenchPlacementSchema.optional(),
+		// The Agent a draft's start runs in its terminal, which names the Presentation meanwhile.
+		newConversation: WorkbenchPresentationNewConversationSchema.optional(),
 		presentationId: TerminalPresentationIdSchema,
 	})
 	.readonly();
@@ -1466,6 +1476,15 @@ function validatePresentation(
 				'An unavailable directory names its directory and may wait for an Agent conversation; an ended terminal names how it ended; a failed creation names a directory exactly beside its cause',
 		});
 	}
+	if (
+		presentation.newConversation !== undefined &&
+		(presentation.launchFailure !== undefined || presentation.agentStartFailure !== undefined)
+	) {
+		context.addIssue({
+			code: 'custom',
+			message: "A new conversation's start stands beside no launch failure or start failure",
+		});
+	}
 	if (presentation.binding !== null) {
 		requireUnique(
 			identities.boundTerminalIds,
@@ -1502,6 +1521,12 @@ function validatePresentation(
 			context.addIssue({
 				code: 'custom',
 				message: 'A start that did not happen names only a bound Terminal Presentation',
+			});
+		}
+		if (presentation.newConversation !== undefined) {
+			context.addIssue({
+				code: 'custom',
+				message: "A new conversation's start names only a bound Terminal Presentation",
 			});
 		}
 	}
