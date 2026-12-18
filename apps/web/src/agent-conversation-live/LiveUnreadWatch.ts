@@ -48,6 +48,11 @@ export class LiveUnreadWatch {
 		return this.#shown;
 	}
 
+	/** Whether the screen read last is a page that asks nothing, which the Session closes. */
+	pageOpen(): boolean {
+		return this.#closable;
+	}
+
 	/** The person's command `line`, as `/config`, goes in now. */
 	commandSent(line: string): void {
 		this.#command = { at: Date.now(), line };
@@ -130,6 +135,7 @@ export class LiveUnreadWatch {
 
 	/** The screen is over, with whatever close was on its way. */
 	#end(): void {
+		this.#closable = false;
 		this.#shown = null;
 		this.#close = READY;
 		this.#closes += 1;

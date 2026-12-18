@@ -163,6 +163,10 @@ export const agentConversationComposerMessages = defineMessages({
 		'agentConversationComposer.agentListOpen',
 		"Why the message cannot be sent: the Agent's own list of its earlier conversations is open, which takes every key; agent is the Agent's name.",
 	),
+	agentPageOpen: message(
+		'agentConversationComposer.agentPageOpen',
+		"Why the message cannot be sent yet: the Agent shows a page of its own that asks nothing in its input box's place, which takes every key until it closes, and the line above offers to close it; agent is the Agent's name.",
+	),
 	answerFirst: message(
 		'agentConversationComposer.answerFirst',
 		'Why the message cannot be sent: the Agent waits for an answer to the question above the input box.',
@@ -760,6 +764,10 @@ export const agentConversationComposerMessages = defineMessages({
 	refusedNotDelivered: message(
 		'agentConversationComposer.refused.notDelivered',
 		'Why Orchbee did not do what the person asked of the Agent: the request did not reach the Agent.',
+	),
+	refusedPageOpen: message(
+		'agentConversationComposer.refused.pageOpen',
+		"Why Orchbee did not do what the person asked of the Agent: the Agent shows a page of its own in its input box's place, which the person closes first; agent is the Agent's name.",
 	),
 	refusedPersonTyped: message(
 		'agentConversationComposer.refused.personTyped',

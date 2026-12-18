@@ -39,6 +39,7 @@ export const enUSAgentConversationComposerMessages = {
 	'agentConversationComposer.start.taking': 'Giving {agent} your message…',
 	'agentConversationComposer.start.workspaceFolder': 'Workspace folder',
 	'agentConversationComposer.agentListOpen': '{agent}’s list of earlier conversations is open',
+	'agentConversationComposer.agentPageOpen': 'Close the screen {agent} shows first',
 	'agentConversationComposer.answerFirst': 'Answer the question above first',
 	'agentConversationComposer.attachment.blocks':
 		'A file couldn’t be read: remove it or try it again',
@@ -207,6 +208,7 @@ export const enUSAgentConversationComposerMessages = {
 	'agentConversationComposer.refused.draftPresent': 'the agent is holding text that wasn’t sent',
 	'agentConversationComposer.refused.noEffect': 'the agent didn’t respond',
 	'agentConversationComposer.refused.notDelivered': 'it didn’t reach the agent',
+	'agentConversationComposer.refused.pageOpen': 'close the screen {agent} shows first',
 	'agentConversationComposer.refused.personTyped':
 		'other typing reached the agent at the same time, so it stopped',
 	'agentConversationComposer.refused.stateChanged': 'the agent changed before Orchbee could act',

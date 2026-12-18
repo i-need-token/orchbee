@@ -73,6 +73,12 @@ export interface ConversationSnapshot {
 	 * it closes; the view's own list stands in for it. Absent where nothing reads the Agent's screen.
 	 */
 	readonly agentListOpen?: boolean | undefined;
+	/**
+	 * Whether the Agent shows a page that asks nothing in its input box's place, which takes every
+	 * key until it closes, as the line above the input box offers to do. Absent where nothing reads
+	 * the Agent's screen.
+	 */
+	readonly agentPageOpen?: boolean | undefined;
 }
 
 /** Where a conversation's Agent starts: in the workspace's folder, or in a new worktree of it. */

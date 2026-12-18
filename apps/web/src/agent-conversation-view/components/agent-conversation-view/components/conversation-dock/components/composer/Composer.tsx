@@ -1042,6 +1042,8 @@ export const Composer = memo(function Composer({
 	} else if (waitsOn === 'agent-list') {
 		reason = intl.formatMessage(messages.agentListOpen, { agent });
 		if (switches.picker === null) pickWay = switches.earlier;
+	} else if (waitsOn === 'agent-page') {
+		reason = intl.formatMessage(messages.agentPageOpen, { agent });
 	} else if (own?.work === 'compact') {
 		if (busy) reason = intl.formatMessage(messages.compactWhenIdle);
 	} else if (way !== null) {

@@ -444,6 +444,11 @@ export interface LiveConversationFeed extends ConversationFeed {
 	readonly unreadScreen: () => LiveUnreadScreen | null;
 	/** Closes that screen where `unreadScreen` offers to, which then says how that stands. */
 	readonly closeUnreadScreen: () => void;
+	/**
+	 * Whether the Agent's screen reads now as a page that asks nothing, which takes every key until
+	 * it closes, and which `unreadScreen` offers to close once it lasts.
+	 */
+	readonly pageOpen: () => boolean;
 }
 
 /** What a follow of a record says: the file as it stands, none for now, or that it cannot be read. */

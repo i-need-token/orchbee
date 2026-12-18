@@ -3,6 +3,7 @@ import { useMemo, type ReactNode } from 'react';
 
 import {
 	AgentConversationView,
+	agentName,
 	type ConversationActionResult,
 	type ConversationActions,
 	type ConversationFeed,
@@ -75,9 +76,20 @@ function terminalActions(
 	const refusal = (reason: LiveInterfaceRefusal): string => refusalText(intl, reason);
 	const screenOf = (reason: LiveInterfaceRefusal): (() => void) | undefined =>
 		showScreen !== null && SHOWN_ON_SCREEN.has(reason) ? showScreen : undefined;
+	/**
+	 * Why it did not happen, as things stand when it did not: a page of the Agent's own that asks
+	 * nothing in its input box's place, which the Session takes for a change of screen, is to close
+	 * first, as the line above the input box offers once the page lasts.
+	 */
+	const refusalNow = (reason: LiveInterfaceRefusal): string => {
+		if (reason !== 'state-changed' || !feed.pageOpen()) return refusal(reason);
+		return intl.formatMessage(messages.refusedPageOpen, {
+			agent: agentName(intl, feed.current().conversation.source),
+		});
+	};
 	const refused = (reason: LiveInterfaceRefusal): ConversationActionResult => ({
 		kind: 'failed',
-		reason: refusal(reason),
+		reason: refusalNow(reason),
 		showScreen: screenOf(reason),
 	});
 	const acted = (result: LiveActResult): ConversationActionResult =>

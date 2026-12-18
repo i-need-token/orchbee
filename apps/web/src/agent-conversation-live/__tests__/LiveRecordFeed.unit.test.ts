@@ -225,9 +225,14 @@ describe('a page the Agent shows in its input box’s place', () => {
 			feed.setInterface(page(true));
 			await vi.advanceTimersByTimeAsync(1000);
 			expect(close()).toBeNull();
+			expect(feed.pageOpen()).toBe(false);
+			expect(feed.current().agentPageOpen).toBe(false);
 
 			feed.setInterface(page(false));
 			expect(close()).toEqual({ kind: 'ready' });
+			// It takes every key, so nothing goes to the input box until it closes.
+			expect(feed.pageOpen()).toBe(true);
+			expect(feed.current().agentPageOpen).toBe(true);
 			feed.closeUnreadScreen();
 			feed.closeUnreadScreen();
 			expect(act.mock.calls).toEqual([[{ kind: 'close-page' }]]);
@@ -245,6 +250,8 @@ describe('a page the Agent shows in its input box’s place', () => {
 			outcomes[2]?.({ kind: 'confirmed' });
 			await vi.advanceTimersByTimeAsync(0);
 			expect(feed.unreadScreen()).toBeNull();
+			expect(feed.pageOpen()).toBe(false);
+			expect(feed.current().agentPageOpen).toBe(false);
 		} finally {
 			vi.useRealTimers();
 		}
@@ -255,6 +262,8 @@ describe('a page the Agent shows in its input box’s place', () => {
 		try {
 			const { feed, outcomes } = feedWith(true);
 			feed.setInterface(page(false));
+			// What the Session refuses meanwhile is for that page, before the line above shows it.
+			expect(feed.pageOpen()).toBe(true);
 			await vi.advanceTimersByTimeAsync(1000);
 			feed.closeUnreadScreen();
 			feed.setInterface(inputBox(false));
@@ -268,6 +277,7 @@ describe('a page the Agent shows in its input box’s place', () => {
 			elsewhere.setInterface(page(false));
 			await vi.advanceTimersByTimeAsync(1000);
 			expect(elsewhere.unreadScreen()).toMatchObject({ close: null });
+			expect(elsewhere.pageOpen()).toBe(false);
 		} finally {
 			vi.useRealTimers();
 		}

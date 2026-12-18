@@ -48,8 +48,10 @@ function composerWait(
 	) {
 		return 'step-above';
 	}
-	// The Agent's own list of its earlier conversations takes every key until it closes.
+	// The Agent's own list of its earlier conversations, and a page of its own in its input box's
+	// place, take every key until they close.
 	if (snapshot.agentListOpen === true) return 'agent-list';
+	if (snapshot.agentPageOpen === true) return 'agent-page';
 	// Waiting with nothing to show here, the Agent waits on what the view cannot show.
 	if (snapshot.activity?.state === 'waiting' && snapshot.pending.length === 0) return 'unshown';
 	return null;

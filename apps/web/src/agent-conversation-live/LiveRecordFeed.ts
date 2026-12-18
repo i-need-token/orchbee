@@ -346,6 +346,8 @@ export class LiveRecordFeed implements LiveConversationFeed {
 
 	readonly closeUnreadScreen = (): void => this.#unreadScreen?.close();
 
+	readonly pageOpen = (): boolean => this.#unreadScreen?.pageOpen() ?? false;
+
 	/** Whether another conversation the window hears of now is one the person went to from this one. */
 	leaving(): boolean {
 		return this.#switch?.leaving() ?? false;
@@ -572,6 +574,7 @@ export class LiveRecordFeed implements LiveConversationFeed {
 			queue: terminal.queued(),
 			unshownCommand: this.#unshownCommand,
 			agentListOpen: this.#agentListOpen,
+			agentPageOpen: (this.#unreadScreen?.current()?.close ?? null) !== null,
 		};
 	}
 
