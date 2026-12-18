@@ -95,7 +95,10 @@ fn a_release_comes_only_from_the_one_log_its_run_made() {
 fn the_mode_key_counts_only_with_bindings_the_run_started_with() {
     let home = Home::new();
     home.log("cli-20261217_015016.log", PID);
-    let cycles = || home.run(0).expect("the run's log").cycles_modes;
+    // The run started a second before this home was made, so the bindings written next are
+    // plainly written since: a file system dates a write by a coarser clock, which can read a
+    // little earlier than the clock read just before the write.
+    let cycles = || home.run(-1_000).expect("the run's log").cycles_modes;
     assert!(cycles(), "Antigravity's own bindings");
     home.write("keybindings.json", r#"{"cli.cycle_mode": ["shift+tab"]}"#);
     assert!(!cycles(), "written since the run started");
