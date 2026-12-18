@@ -504,9 +504,12 @@ export function getTerminalDisplayTitle(terminal: TerminalPresentation): string 
 	return terminal.customTitle ?? getTerminalAutomaticTitle(terminal);
 }
 
-/** The program-set title, then the projected launch-program or positional fallback. */
+/**
+ * A new conversation's name, then the program-set title, then the projected launch-program or
+ * positional fallback.
+ */
 export function getTerminalAutomaticTitle(terminal: TerminalPresentation): string {
-	return terminal.naturalTitle ?? terminal.title;
+	return terminal.newConversationTitle ?? terminal.naturalTitle ?? terminal.title;
 }
 
 export function findTerminal(
