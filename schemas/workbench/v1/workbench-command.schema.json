@@ -4469,6 +4469,28 @@
 					],
 					"$comment": "Accepted by tab.create, panel.split and workspace.launch, never beside pluginPanel; the Server resolves the provider id to the new shell's first command."
 				},
+				"agentChoices": {
+					"anyOf": [
+						{
+							"$ref": "#/$defs/agentChoices"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"$comment": "Only beside a non-null agentStart, and only to a Server that lists agent-start-choices."
+				},
+				"agentMessage": {
+					"anyOf": [
+						{
+							"$ref": "#/$defs/agentMessage"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"$comment": "Only beside a non-null agentStart, and only to a Server that lists agent-start-message."
+				},
 				"closeOnExit": {
 					"type": "boolean",
 					"$comment": "Close the new Panel after its program exits with code 0, as an interactive Shell's Panel closes; serialized only when true."
@@ -4505,8 +4527,106 @@
 							}
 						}
 					}
+				},
+				{
+					"if": {
+						"anyOf": [
+							{
+								"required": ["agentChoices"],
+								"properties": {
+									"agentChoices": {
+										"type": "object"
+									}
+								}
+							},
+							{
+								"required": ["agentMessage"],
+								"properties": {
+									"agentMessage": {
+										"type": "object"
+									}
+								}
+							}
+						]
+					},
+					"then": {
+						"required": ["agentStart"],
+						"properties": {
+							"agentStart": {
+								"$ref": "#/$defs/agentStartProvider"
+							}
+						}
+					}
 				}
 			]
+		},
+		"agentChoices": {
+			"$comment": "What a person chose for this one run of the Agent agentStart names. The Server passes each choice as a launch option of that run only, replacing the same option among the Agent's configured launch arguments, and writes no Agent setting. A choice the Agent does not take fails the command as an invalid payload.",
+			"type": "object",
+			"properties": {
+				"model": {
+					"anyOf": [
+						{
+							"$ref": "#/$defs/agentModelId"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"$comment": "A model id the Agent's start-options lookup listed, the thinking effort included; null keeps the Agent's own."
+				},
+				"mode": {
+					"anyOf": [
+						{
+							"enum": ["default", "accept-edits", "auto", "plan"]
+						},
+						{
+							"type": "null"
+						}
+					],
+					"$comment": "The mode the Agent starts in; null keeps the configured one."
+				},
+				"conversationId": {
+					"anyOf": [
+						{
+							"type": "string",
+							"pattern": "^[0-9A-Za-z_-]{1,128}$"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"$comment": "An earlier conversation for the Agent to continue, as its conversations lookup lists one; null starts a new conversation."
+				}
+			},
+			"required": ["model", "mode", "conversationId"],
+			"additionalProperties": false
+		},
+		"agentModelId": {
+			"$comment": "A model id as an Agent lists it; it never starts with a dash, so it cannot read as an option.",
+			"type": "string",
+			"pattern": "^[A-Za-z0-9][A-Za-z0-9._:/@+=-]{0,127}$"
+		},
+		"agentMessage": {
+			"$comment": "The person's first message to the Agent agentStart names, held in the Server's memory only. send sends it once the Agent takes a message; draft puts it in the Agent's prompt box and sends nothing.",
+			"type": "object",
+			"properties": {
+				"kind": {
+					"enum": ["send", "draft"]
+				},
+				"text": {
+					"$comment": "The bounds of the Panel Agent interfaceText: 1 to 6,144 UTF-8 bytes, which Rust and TypeScript enforce, not blank, no control character but a tab or a line break.",
+					"type": "string",
+					"minLength": 1,
+					"maxLength": 6144,
+					"pattern": "^[^\\u0000-\\u0008\\u000b-\\u001f\\u007f-\\u009f]*$",
+					"not": {
+						"pattern": "^[\\u0009-\\u000d\\u0020\\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000]*$"
+					}
+				}
+			},
+			"required": ["kind", "text"],
+			"additionalProperties": false
 		},
 		"panelTerminalTarget": {
 			"oneOf": [

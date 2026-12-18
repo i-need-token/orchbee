@@ -1204,6 +1204,35 @@ defines the folder each change chooses and what it refuses.
 
 The same launch options admit `agentStart`, one canonical provider id from the closed startable Agent catalog (`#/$defs/agentStartProvider`), on `tab.create`, `panel.split` and `workspace.launch`; it is refused beside `pluginPanel` and on an `unbound` target. The Server resolves it to the command the new shell runs first; no request carries command text, and aliases or report labels select nothing. The command corpus covers the three creations, an alias, a free command string, the plugin conflict and the `unbound` refusal. A Worktree Create intent admits the same id as optional `agentStart` for the first shell of the Workspace it launches, against its own copy of the catalog (`workbench-worktree.schema.json#/$defs/agentStartProvider`); explicit null, a command string and the field on Open are refused, and the Worktree corpus covers each.
 
+#### Agent start choices and first message
+
+With the `client-server` capability `agent-start-choices`, the launch options of `tab.create`,
+`panel.split` and `workspace.launch`, and a Worktree Create intent, accept `agentChoices` beside a
+non-null `agentStart`: what a person chose for that one run of the Agent. It holds a `model`, an id
+the Agent's `start-options` [lookup](#agent-lookups) listed, its thinking effort included, 1 to 128
+letters, digits and `._:/@+=-`, the first a letter or a digit; a `mode`, `default`,
+`accept-edits`, `auto` or `plan`; and a `conversationId`, an earlier conversation for the Agent to
+continue, as its `conversations` lookup lists one. Each is required and null keeps what the
+Agent's configured launch arguments give. The Server passes each choice as an option of that run's
+first command, in place of the same option among the configured arguments, and writes none of them
+to the Agent's settings; a chosen mode, the default one included, also leaves out the configured
+auto-approve flag, as a configured mode does. A choice the Agent's `start-options` lookup does not
+list among those it `takes` fails the command as an invalid payload.
+
+With the capability `agent-start-message`, the same places accept `agentMessage` beside a non-null
+`agentStart`: the person's first message, a `kind` and a `text` with the bounds of a Panel Agent
+interface text. `send` sends the text once the Agent takes a message, and `draft` puts it in the
+Agent's prompt box and sends nothing. The Server holds the text in memory only, types it with every
+check of the `interface-act` intent `send`, and tells how it stands in the Panel Agent `interface`
+stream; for an Agent whose screens it does not read, the command fails as an invalid payload.
+Explicit null equals omission, either field without `agentStart` is invalid, and a Worktree Create
+that reuses a Workspace starts nothing and drops both. The
+[Server](../../apps/orchbee-server/docs/agent-interface.md#agent-starts) owns each Agent's option
+spellings and the delivery. Shared conformance cases in
+`workbench-command-agent-start-conformance-v1.json` and
+`workbench-worktree-agent-start-conformance-v1.json` cover the choices, the message, the bounds and
+the refusals.
+
 #### Child terminal actions
 
 With the negotiated `child-terminal-actions` capability, `panel.create-terminal` accepts an optional non-null `target.agentStart` on its `child` target. It starts the selected Agent as the child shell's first command. The capability also admits a non-null `presentationId` on `panel.close` and `panel.close-if-idle` to close exactly one child. Omission keeps the original Panel scope. An explicit null is invalid. A Client connected to an older Server can still create an ordinary child terminal.
@@ -1364,6 +1393,25 @@ byte bounds, the numbering, the one mark of a list and the binding rule in addit
 Shared conformance cases in `workbench-panel-agent-interface-surface-conformance-v1.json` cover the
 action, each surface and reading, the bounds and the rejected shapes.
 
+With the `client-server` capability `agent-start-message`, an `interface` outcome also carries
+`start`: the first message of the Agent's [start](#agent-start-choices-and-first-message) in that
+terminal, or null while the terminal holds none, as after the Server started again. It has the
+message's `kind`, `send` or `draft`; its `state`, `starting` until the Agent takes a message,
+`waiting` while the Agent first asks the person something, such as whether to trust the folder,
+`typing` while its keys go in, then `delivered`, `unsure` when its last key went in and its effect
+did not show, or `failed`; and a `reason`, null exactly when it has not failed: `not-found`,
+`exited`, `unsupported-shell`, `prompt-unconfirmed` or `terminal-too-old`, as the start's failure
+names it, or `person-typed`, `draft-present`, `state-changed`, `not-delivered` or `unsupported`, as
+`interface-act` names them. A failed message was never sent, so the Client offers it to the person
+again; the outcome never carries its text. The capability also admits the intent `trust`, which
+answers a `trust` surface with the option of its `label` while the prompt still shows its
+`subject`. With the capability `agent-command-list`, `interface-act` also takes `command`, which
+runs the Agent's command of that `name`, as its `commands` lookup lists it without the slash, 1 to
+64 letters, digits and `_:.-`, the first a letter or a digit, with its `arguments`, an interface
+text or null; the slash, the name, a space and the arguments come to at most 6,144 UTF-8 bytes.
+Shared conformance cases in `workbench-panel-agent-start-conformance-v1.json` cover the `start`
+member, the two intents, the bounds and the rejected shapes.
+
 ## Workspace Git status reads
 
 [`workbench-workspace-git.schema.json`](v1/workbench-workspace-git.schema.json)
@@ -1429,6 +1477,46 @@ CLI's row. The bindings also enforce one row per startable provider in catalog o
 provider that joined after the seal may have none, product names of at most 64 UTF-8 bytes, and the
 32 KiB result limit; the request keeps the 16 KiB intent cap. The
 [Server](../../apps/orchbee-server/README.md#agent-catalog) owns the lookup and publication.
+
+## Agent lookups
+
+[`workbench-agent-lookup.schema.json`](v1/workbench-agent-lookup.schema.json) owns
+`workbench.agent-lookup` and its `.result`, OBWP kinds 93/94: what a conversation view asks of an
+Agent before a run or beside one. The request's `lookup` names its `kind`, the Agent's `providerId`
+from the `agentStartProvider` enum, the `machine` it runs on as a placement and the `folder` it
+works in, and the Server answers it once. An outcome is the lookup's own or `failed` with `denied`,
+`unavailable` (the machine or the Agent cannot be asked now) or `unsupported` (the Server does not
+look this up for that Agent or machine).
+
+- `start-options`, which a Client sends only after the Server's handshake answer lists
+  `agent-start-choices`, answers `options`: `takes`, the [`agentChoices`](#agent-start-choices-and-first-message)
+  members the Agent takes, in the order `model`, `mode`, `conversation`; `models`, in the Agent's
+  own order, each with the `id` that `agentChoices.model` sends back, its `label`, its `family`,
+  the label without the effort, its `effort` (`none`, `minimal`, `low`, `medium`, `high`, `xhigh`,
+  `max` or null) and whether it is the `default` model the Agent starts with, at most one, or null
+  while the Agent's list could not be read, when only the Agent's own default can be had; and
+  `modes`, those it can start in.
+- `commands`, after `agent-command-list`, answers the commands the Agent's `/` takes: those built
+  into the Agent's release, in its own order, then the person's own, by name. Each has its `name`
+  without the slash, its `argumentHint` or null, its `kind` (`built-in`, `user-command`, `skill` or
+  `plugin`) and its own `description` or null, always null for a built-in command, whose words are
+  the Client's. Names are unique; `partial` says some of the person's own could not be read.
+- `conversations`, after `agent-earlier-conversations`, answers the Agent's earlier conversations
+  in that folder, newest first: each `id`, which `agentChoices.conversationId` or the `resume`
+  intent sends back, its `title` or null, and `lastActive` in Unix milliseconds by the clock of the
+  Agent's machine; `more` says older ones were left out.
+
+A title, a description and an argument hint carry words from the Agent's or the person's own files:
+the Server reads them only for a request, sends them only to the asking connection and logs none of
+them, and a Client asks only while a conversation view is open. Strings are control-free and not
+blank: a label and a family hold at most 128 UTF-8 bytes, an argument hint 128, a description 1,024
+and a title 512, with at most 128 models, 256 commands and 200 conversations. Rust and TypeScript
+enforce the byte bounds, unique names and ids, the newest-first order, null descriptions of built-in
+commands, at most one default model and the 256 KiB result limit in addition to JSON Schema. Shared
+conformance cases in `workbench-agent-lookup-conformance-v1.json` cover each lookup, each failure,
+the bounds and the rejected shapes. The
+[Server](../../apps/orchbee-server/docs/agent-interface.md#agent-lookups) owns where each answer
+comes from.
 
 ## Session terminal-runtime reads
 

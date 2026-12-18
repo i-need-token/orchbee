@@ -1,0 +1,325 @@
+{
+	"$schema": "https://json-schema.org/draft/2020-12/schema",
+	"$id": "https://orchbee.dev/schemas/workbench/v1/workbench-agent-lookup.schema.json",
+	"title": "Session Agent lookups",
+	"$comment": "Rust and TypeScript additionally enforce the UTF-8 byte bounds, one mark of a default model, unique names and ids, the newest-first order of conversations, null descriptions of built-in commands, and the 256 KiB result budget.",
+	"$defs": {
+		"provider": {
+			"$ref": "urn:orchbee:schema:workbench-command:v1#/$defs/agentStartProvider"
+		},
+		"lookup": {
+			"type": "object",
+			"additionalProperties": false,
+			"required": ["kind", "providerId", "machine", "folder"],
+			"properties": {
+				"kind": {
+					"enum": ["start-options", "commands", "conversations"]
+				},
+				"providerId": {
+					"$ref": "#/$defs/provider"
+				},
+				"machine": {
+					"$ref": "urn:orchbee:schema:workbench:v1#/$defs/placement"
+				},
+				"folder": {
+					"$ref": "urn:orchbee:schema:workbench:v1#/$defs/directoryPath"
+				}
+			}
+		},
+		"text": {
+			"$comment": "A control-free, not blank string; each use bounds its UTF-8 bytes.",
+			"type": "string",
+			"minLength": 1,
+			"pattern": "^[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+			"not": {
+				"pattern": "^[\\u0009-\\u000d\\u0020\\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000]*$"
+			}
+		},
+		"effort": {
+			"enum": ["none", "minimal", "low", "medium", "high", "xhigh", "max"]
+		},
+		"mode": {
+			"enum": ["default", "accept-edits", "auto", "plan"]
+		},
+		"model": {
+			"type": "object",
+			"additionalProperties": false,
+			"required": ["id", "label", "family", "effort", "default"],
+			"properties": {
+				"id": {
+					"$comment": "What agentChoices.model sends back to start the Agent with this model.",
+					"$ref": "urn:orchbee:schema:workbench-command:v1#/$defs/agentModelId"
+				},
+				"label": {
+					"$comment": "As the Agent names the model; at most 128 UTF-8 bytes.",
+					"$ref": "#/$defs/text",
+					"maxLength": 128
+				},
+				"family": {
+					"$comment": "The label without the thinking effort, the same for every effort of one model; at most 128 UTF-8 bytes.",
+					"$ref": "#/$defs/text",
+					"maxLength": 128
+				},
+				"effort": {
+					"anyOf": [
+						{
+							"$ref": "#/$defs/effort"
+						},
+						{
+							"type": "null"
+						}
+					]
+				},
+				"default": {
+					"$comment": "The model the Agent starts with when none is chosen, where the Server can tell; at most one.",
+					"type": "boolean"
+				}
+			}
+		},
+		"startOptions": {
+			"type": "object",
+			"additionalProperties": false,
+			"required": ["takes", "models", "modes"],
+			"properties": {
+				"takes": {
+					"$comment": "The agentChoices members this Agent takes, in this order.",
+					"type": "array",
+					"maxItems": 3,
+					"uniqueItems": true,
+					"items": {
+						"enum": ["model", "mode", "conversation"]
+					}
+				},
+				"models": {
+					"$comment": "In the Agent's own order; null while the Agent's list could not be read, when only its own default can start it.",
+					"anyOf": [
+						{
+							"type": "array",
+							"maxItems": 128,
+							"items": {
+								"$ref": "#/$defs/model"
+							}
+						},
+						{
+							"type": "null"
+						}
+					]
+				},
+				"modes": {
+					"type": "array",
+					"maxItems": 4,
+					"uniqueItems": true,
+					"items": {
+						"$ref": "#/$defs/mode"
+					}
+				}
+			}
+		},
+		"command": {
+			"type": "object",
+			"additionalProperties": false,
+			"required": ["name", "argumentHint", "kind", "description"],
+			"properties": {
+				"name": {
+					"$comment": "Without its slash; the same shape as workbench-panel-agent's commandName.",
+					"type": "string",
+					"pattern": "^[A-Za-z0-9][A-Za-z0-9_:.-]{0,63}$"
+				},
+				"argumentHint": {
+					"$comment": "What the command takes after its name, as the Agent or the command's own file words it; null for a command that takes nothing. At most 128 UTF-8 bytes.",
+					"anyOf": [
+						{
+							"$ref": "#/$defs/text",
+							"maxLength": 128
+						},
+						{
+							"type": "null"
+						}
+					]
+				},
+				"kind": {
+					"enum": ["built-in", "user-command", "skill", "plugin"]
+				},
+				"description": {
+					"$comment": "The command's own description from its file, at most 1,024 UTF-8 bytes; always null for a built-in command, whose words are the Client's.",
+					"anyOf": [
+						{
+							"$ref": "#/$defs/text",
+							"maxLength": 1024
+						},
+						{
+							"type": "null"
+						}
+					]
+				}
+			}
+		},
+		"commandList": {
+			"type": "object",
+			"additionalProperties": false,
+			"required": ["commands", "partial"],
+			"properties": {
+				"commands": {
+					"$comment": "Built-in commands in the Agent's own order, then the person's own by name.",
+					"type": "array",
+					"maxItems": 256,
+					"items": {
+						"$ref": "#/$defs/command"
+					}
+				},
+				"partial": {
+					"$comment": "Some of the person's own commands could not be read.",
+					"type": "boolean"
+				}
+			}
+		},
+		"conversation": {
+			"type": "object",
+			"additionalProperties": false,
+			"required": ["id", "title", "lastActive"],
+			"properties": {
+				"id": {
+					"$comment": "What agentChoices.conversationId or the resume intent sends back.",
+					"type": "string",
+					"pattern": "^[0-9A-Za-z_-]{1,128}$"
+				},
+				"title": {
+					"$comment": "The Agent's title for the conversation, else the start of its first message; at most 512 UTF-8 bytes.",
+					"anyOf": [
+						{
+							"$ref": "#/$defs/text",
+							"maxLength": 512
+						},
+						{
+							"type": "null"
+						}
+					]
+				},
+				"lastActive": {
+					"$comment": "Unix milliseconds by the clock of the Agent's machine.",
+					"type": "integer",
+					"minimum": 1,
+					"maximum": 9007199254740991
+				}
+			}
+		},
+		"conversationList": {
+			"type": "object",
+			"additionalProperties": false,
+			"required": ["conversations", "more"],
+			"properties": {
+				"conversations": {
+					"$comment": "Newest first.",
+					"type": "array",
+					"maxItems": 200,
+					"items": {
+						"$ref": "#/$defs/conversation"
+					}
+				},
+				"more": {
+					"$comment": "Older conversations of the folder were left out.",
+					"type": "boolean"
+				}
+			}
+		}
+	},
+	"oneOf": [
+		{
+			"type": "object",
+			"additionalProperties": false,
+			"required": ["kind", "protocolVersion", "requestId", "sessionId", "lookup"],
+			"properties": {
+				"kind": {
+					"const": "workbench.agent-lookup"
+				},
+				"protocolVersion": {
+					"const": 1
+				},
+				"requestId": {
+					"$ref": "urn:orchbee:schema:workbench:v1#/$defs/identity"
+				},
+				"sessionId": {
+					"$ref": "urn:orchbee:schema:workbench:v1#/$defs/identity"
+				},
+				"lookup": {
+					"$ref": "#/$defs/lookup"
+				}
+			}
+		},
+		{
+			"type": "object",
+			"additionalProperties": false,
+			"required": ["kind", "protocolVersion", "requestId", "sessionId", "outcome"],
+			"properties": {
+				"kind": {
+					"const": "workbench.agent-lookup.result"
+				},
+				"protocolVersion": {
+					"const": 1
+				},
+				"requestId": {
+					"$ref": "urn:orchbee:schema:workbench:v1#/$defs/identity"
+				},
+				"sessionId": {
+					"$ref": "urn:orchbee:schema:workbench:v1#/$defs/identity"
+				},
+				"outcome": {
+					"oneOf": [
+						{
+							"type": "object",
+							"additionalProperties": false,
+							"required": ["kind", "options"],
+							"properties": {
+								"kind": {
+									"const": "start-options"
+								},
+								"options": {
+									"$ref": "#/$defs/startOptions"
+								}
+							}
+						},
+						{
+							"type": "object",
+							"additionalProperties": false,
+							"required": ["kind", "commands"],
+							"properties": {
+								"kind": {
+									"const": "commands"
+								},
+								"commands": {
+									"$ref": "#/$defs/commandList"
+								}
+							}
+						},
+						{
+							"type": "object",
+							"additionalProperties": false,
+							"required": ["kind", "conversations"],
+							"properties": {
+								"kind": {
+									"const": "conversations"
+								},
+								"conversations": {
+									"$ref": "#/$defs/conversationList"
+								}
+							}
+						},
+						{
+							"type": "object",
+							"additionalProperties": false,
+							"required": ["kind", "reason"],
+							"properties": {
+								"kind": {
+									"const": "failed"
+								},
+								"reason": {
+									"enum": ["denied", "unavailable", "unsupported"]
+								}
+							}
+						}
+					]
+				}
+			}
+		}
+	]
+}

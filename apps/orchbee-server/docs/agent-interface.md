@@ -3,34 +3,39 @@
 The conversation view lets a person act on an Agent through the Agent's own interface: send a
 message, stop a turn, answer a question, choose an option of a confirmation, approve or refuse a
 sub-agent's request, compact the conversation, switch the Agent's mode or its model, start a new
-conversation or go back to an earlier one. The Server carries out each such intent by typing the
-Agent's own keys into its terminal, and reads what the Agent shows into surfaces the view draws
-as cards. This reference owns the rules of that typing and reading: when a key may go in, how a
-screen is read, and what an answer means. The rules are the module `agent_interface`, which is
+conversation or go back to an earlier one. It also starts an Agent with what a person chose for
+the run and hands it the person's first message, and it asks an Agent what it offers before a run:
+its models, its commands and its earlier conversations. The Server carries out each such intent by
+typing the Agent's own keys into its terminal, and reads what the Agent shows into surfaces the view
+draws as cards. This reference owns the rules of that typing and reading: when a key may go in, how
+a screen is read, and what an answer means. The rules are the module `agent_interface`, which is
 pure; `local_terminal_service/agent_interface.rs` reads screens through the screen sampler and
 types through the Worker. The [Workbench contract](../../../schemas/workbench/README.md) owns the
-`interface-act` request, the `interface` stream and their answers, and the Terminal Host's
+`interface-act` request, the `interface` stream, the start choices and first message, the Agent
+lookups and their answers, and the Terminal Host's
 [runtime model](../../terminal-host/docs/runtime-model.md#screen-gated-input) owns the region
 gate each key passes.
 
 ## What it never does
 
 - **No key without a person.** A key is typed only for an intent a person chose, and only that
-  intent's keys: one key from the Host's fixed table or one paste of the person's own text. The
+  intent's keys: one key from the Host's fixed table or one paste of the person's own text. A first
+  message's keys are those of the Send that started the Agent. The
   [routine confirmations](agent-confirmation.md) the Server answers by itself are a separate rule
   set and still type only Enter.
 - **No key on a screen it cannot read.** A screen no surface matches whole takes no key and
-  answers `unknown-screen`; the Client then gives the person the terminal itself.
+  answers `unknown-screen`; the Client then shows the person the Agent's own screen, whose keys
+  are then the person's.
 - **No second try.** The key that settles an intent, such as the Enter that sends a message, is
   typed at most once. When its effect does not show, the answer is `unknown`, and nothing types
   it again.
 - **No change to a draft.** A draft in the prompt box is the person's: an intent that would
   have to type over it answers `draft-present`.
-- **No change to the Agent.** It adds no launch argument, writes no Agent setting and changes no
-  keybinding. Each key is the one the Agent's own hint names, so a person's bindings are followed;
-  where no hint names a key, as for agy's modes, the Agent's own files must show what it does. An
-  option that writes the Agent's settings is offered as the Agent shows it, but tests never choose
-  one.
+- **No change to the Agent.** It adds no launch argument but the choices a person made for that
+  one run, writes no Agent setting and changes no keybinding. Each key is the one the Agent's own
+  hint names, so a person's bindings are followed; where no hint names a key, as for agy's modes,
+  the Agent's own files must show what it does. An option that writes the Agent's settings is
+  offered as the Agent shows it, but tests never choose one.
 
 ## Keys and gates
 
@@ -77,10 +82,89 @@ writes the Agent's own settings; a Client words the rest by their labels.
   content: it stays in memory, reaches only the connection that holds the stream, and no
   diagnostic names it.
 - **Unknown hands over.** A screen no surface matches whole, or one with words longer than an
-  intent names, reads `unknown`, and the Client gives the person the terminal itself. `pending`
+  intent names, reads `unknown`, and the Client shows the person the Agent's own screen. `pending`
   stands until the first reading, and again whenever the sampler has not read the terminal for a
   few seconds; `absent` says that no Agent runs there or that the Server reads none of its
   screens.
+
+## Agent starts
+
+A start's `agentChoices` become options of the Agent's first command. For each choice the Server
+knows every spelling of the option it replaces: it removes each configured launch argument that
+spells it, with its value, and adds the chosen option after the configured arguments; a null choice
+removes nothing. The choice holds for that run only, and a resume keeps it as one of the run's
+[carried options](agent-session-resume.md#carried-options). agy reads its options with Go's flag
+parser, so `-model` spells `--model` too, and a value follows a space or `=`:
+
+| Choice           | agy's option                        | Also removed                                             |
+| ---------------- | ----------------------------------- | -------------------------------------------------------- |
+| `model`          | `--model <id>`                      | `--effort`, since each id agy lists names its own effort |
+| `mode`           | `--mode <mode>`, none for `default` | the auto-approve flag Orchbee's launch setting adds      |
+| `conversationId` | `--conversation <id>`               | `-r`, `--resume`, `-c` and `--continue`                  |
+
+agy refuses a model id that names an effort beside another `--effort`, and starts in its own
+default mode without `--mode`, which takes `accept-edits`, `auto` and `plan`. None of these options
+is written to agy's `settings.json`.
+
+A start's `agentMessage` waits in the Server's memory with its Presentation, and nowhere else: it is
+never written, logged or sent anywhere but into the Agent's prompt box, and it is dropped once it is
+typed, once it fails, and when the Agent exits, its Panel closes or the Server stops.
+
+- **Watched without a view.** While a terminal holds a message, the Server reads its screen as for
+  an open `interface` stream, whether a view is open or not, until the message settles.
+- **Starting and waiting.** The message is `starting` until the Agent's prompt box shows idle and
+  empty, and `waiting` while the screen shows a surface that waits for a person, such as agy's
+  trust prompt, or for more than a second one the Server does not read, such as a sign-in.
+- **Typed as the Send's keys.** Once the prompt box is idle and empty, `send` runs the script of
+  the `send` intent, and `draft` the same script without its Enter. Every gate holds, and no key
+  a person typed in the terminal since the start may precede it: one ends the message as
+  `person-typed`. A text that starts with `/` goes in as the `command` intent types a command.
+- **Alone on its terminal.** While a message is held or typed, the terminal takes the `trust`
+  intent and answers every other one `busy`, so no other message can overtake it.
+- **Failed for good.** A start that fails gives its own reason, an Agent that exits before the
+  message went in gives `exited`, and the reasons of the `send` script stand as they are. Nothing
+  types a failed message again; the Client offers it to the person.
+
+## Agent lookups
+
+A Panel's conversation view, and the page that starts a new one, asks an Agent what it offers with
+the Workbench `workbench.agent-lookup` request. Each answer comes from the Agent itself or from its
+own files, read only for that request.
+
+- **Start options.** agy's models come from `agy models`, which this computer's Worker runs the way
+  its [Agent probe](../../orchbee-worker/README.md#agent-probe-job) looks an Agent up, in the
+  environment a new terminal gets, with the `--settings` values of the configured launch arguments
+  before the subcommand, since they can name other models; no other configured argument goes with
+  it. Each line is an id and a label. The family is the label without a last word in parentheses,
+  such as ` (High)`, and the effort is that word; a custom model's effort is the end of its id after
+  `:`, such as `:high`. An id the contract cannot carry is left out. The default model is the one
+  the configured `--model` names, else the one `model` in agy's `settings.json` names, by id or
+  label. A list holds for a minute for the same settings, and a run that fails or takes more than 15
+  seconds answers no list. agy takes `model`, `mode` and `conversation`, and its modes are
+  `default`, `accept-edits`, `auto` and `plan`. For another machine the lookup is `unsupported`.
+- **Commands.** The commands built into an agy release are data compiled into the Server beside its
+  surfaces: what the release's `/` menu lists in a home without a skill, workflow or plugin of a
+  person's, with the hint it shows for an argument. A release without its own table takes the
+  newest. The person's own are found where agy finds them: each skill folder's `SKILL.md` under
+  `~/.gemini/config/skills` and `~/.agents/skills`, and under `.agents/skills`, `.agent/skills`,
+  `_agents/skills` or `_agent/skills` of the folder and each parent up to its repository's root,
+  the nearer one winning a name and `~/.gemini` winning over `~/.agents`; the skills of each
+  enabled plugin under `~/.gemini/config/plugins`, as `plugin`; and the workflows, `*.md` under
+  `~/.gemini/config/global_workflows`, `~/.gemini/config/workflows` and the folder's
+  `.agents/workflows` and its three other spellings, as `user-command`. A file is read only up to
+  the end of its front matter, at most 8 KiB, for its `name`, else the file's or folder's name, its
+  `description` and its `argument-hint`; one with `disable-slash-command: true` is left out, and no
+  body is read. An entry that `skills.json`, `plugins.json` or `workflows.json` names elsewhere is
+  not followed, and where such a file exists the list is `partial`. The person's own commands are
+  read on this computer and kept for a minute; for another machine the list has only the built-in
+  commands and is `partial`.
+- **Earlier conversations.** agy keeps a row per conversation in
+  `~/.gemini/antigravity-cli/conversation_summaries.db`, a SQLite database it writes as it runs.
+  The Server opens it read-only for each request and reads only the rows whose `workspace_uris`
+  names the folder and that are no sub-agent's, with a `nesting_depth` of 0 and no
+  `parent_conversation_id`: the newest 200 by `last_modified_time`, each with its `title`, else the
+  start of its `preview`. It keeps nothing of them. For another machine the lookup is
+  `unsupported`.
 
 ## Recognizers and versions
 
@@ -228,3 +312,12 @@ Measured on agy 1.5.32 under Windows:
   conversation is open. Nothing of the list is read but that it is open: the surface reads
   `unknown`, and the person picks a conversation or leaves the list in the terminal.
 - A conversation `/clear` opened has no record until its first message.
+- In a folder it does not trust, agy asks `Do you trust the contents of this project?` before its
+  first screen, with `Yes, I trust this folder`, which adds the folder to `trustedWorkspaces` in
+  its `settings.json`, and `No, exit`, which ends agy. The options carry no digits: `trust` moves
+  the mark with the arrow keys, each key only once the prompt shows what the last one did, presses
+  Enter on the option of its label, and is confirmed once the prompt is gone.
+- `command` pastes `/name`, and a space and its arguments where there are any, into an idle, empty
+  prompt box, and presses Enter only while that can run nothing else: agy's command menu marks
+  exactly that name, or no menu shows. A command agy does not know goes in as typed, and agy
+  answers it. While a turn runs, `command` ends as `turn-running`.

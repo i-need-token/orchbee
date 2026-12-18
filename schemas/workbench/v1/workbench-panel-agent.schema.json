@@ -925,6 +925,17 @@
 						},
 						"interface": {
 							"$ref": "#/$defs/interface"
+						},
+						"start": {
+							"$comment": "Sent only to a Client whose handshake answer lists agent-start-message: the first message of the Agent's start, or null while the terminal holds none.",
+							"anyOf": [
+								{
+									"$ref": "#/$defs/interfaceStart"
+								},
+								{
+									"type": "null"
+								}
+							]
 						}
 					},
 					"required": ["kind", "presentationId", "binding", "interface"]
@@ -2222,6 +2233,113 @@
 						}
 					},
 					"required": ["kind", "conversationId"]
+				},
+				{
+					"$comment": "Sent only to a Server that lists agent-start-message: answers the trust prompt with the option of this label.",
+					"type": "object",
+					"additionalProperties": false,
+					"properties": {
+						"kind": {
+							"const": "trust"
+						},
+						"subject": {
+							"$ref": "#/$defs/interfaceSubject"
+						},
+						"label": {
+							"$ref": "#/$defs/interfaceField"
+						}
+					},
+					"required": ["kind", "subject", "label"]
+				},
+				{
+					"$comment": "Sent only to a Server that lists agent-command-list: runs the Agent's command of this name, with its arguments or none. Rust and TypeScript enforce that the slash, the name, a space and the arguments come to at most 6,144 UTF-8 bytes.",
+					"type": "object",
+					"additionalProperties": false,
+					"properties": {
+						"kind": {
+							"const": "command"
+						},
+						"name": {
+							"$ref": "#/$defs/commandName"
+						},
+						"arguments": {
+							"anyOf": [
+								{
+									"$ref": "#/$defs/interfaceText"
+								},
+								{
+									"type": "null"
+								}
+							]
+						}
+					},
+					"required": ["kind", "name", "arguments"]
+				}
+			]
+		},
+		"commandName": {
+			"$comment": "A command's name without its slash, as the Agent's commands lookup lists it.",
+			"type": "string",
+			"pattern": "^[A-Za-z0-9][A-Za-z0-9_:.-]{0,63}$"
+		},
+		"interfaceStart": {
+			"$comment": "Where the first message of the Agent's start stands: starting until the Agent takes a message, waiting while it asks the person something first, typing while its keys go in, then delivered, unsure (its last key went in and its effect did not show) or failed with a reason. The text itself is never echoed.",
+			"type": "object",
+			"additionalProperties": false,
+			"properties": {
+				"kind": {
+					"enum": ["send", "draft"]
+				},
+				"state": {
+					"enum": ["starting", "waiting", "typing", "delivered", "unsure", "failed"]
+				},
+				"reason": {
+					"anyOf": [
+						{
+							"enum": [
+								"not-found",
+								"exited",
+								"unsupported-shell",
+								"prompt-unconfirmed",
+								"terminal-too-old",
+								"person-typed",
+								"draft-present",
+								"state-changed",
+								"not-delivered",
+								"unsupported"
+							]
+						},
+						{
+							"type": "null"
+						}
+					],
+					"$comment": "Null exactly when state is not failed."
+				}
+			},
+			"required": ["kind", "state", "reason"],
+			"allOf": [
+				{
+					"if": {
+						"properties": {
+							"state": {
+								"const": "failed"
+							}
+						}
+					},
+					"then": {
+						"properties": {
+							"reason": {
+								"type": "string"
+							}
+						}
+					},
+					"else": {
+						"properties": {
+							"reason": {
+								"type": "null"
+							}
+						}
+					}
 				}
 			]
 		},
