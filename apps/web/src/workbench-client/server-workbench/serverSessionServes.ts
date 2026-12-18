@@ -13,6 +13,8 @@ type ServerSessionAction =
 	| 'check-for-updates'
 	| 'check-worktree-removals'
 	| 'choose-agent-start'
+	| 'clear-agent-input'
+	| 'close-agent-pages'
 	| 'list-agent-commands'
 	| 'list-earlier-conversations'
 	| 'manage-child-terminals'
@@ -62,6 +64,12 @@ const NEEDED_BY: readonly (readonly [string, readonly ServerSessionAction[]])[] 
 	// A conversation shows what its Agent's screen asks of the person, and answers it there, only
 	// where it is listed; elsewhere it shows in the terminal inside the conversation.
 	['agent-interface-surface', ['follow-agent-interfaces']],
+	// A send refused for text the person left in the Agent's input box shows that text and offers to
+	// clear it and send only where it is listed; elsewhere the refusal offers to show the screen.
+	['agent-clear-input', ['clear-agent-input']],
+	// A conversation offers to leave a page of the Agent's it cannot show, such as a sub-agent's,
+	// only where it is listed; elsewhere the person leaves it in the terminal.
+	['agent-close-page', ['close-agent-pages']],
 	// A Panel keeps its new conversation's name while the Agent its start ran goes on only where it
 	// is listed; elsewhere the Session sends no such Agent, and the Panel follows its terminal's title.
 	['agent-new-conversation', []],

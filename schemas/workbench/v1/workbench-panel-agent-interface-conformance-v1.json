@@ -284,6 +284,71 @@
 			}
 		},
 		{
+			"name": "interface-act-clear-input",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.panel-agent",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"action": {
+					"kind": "interface-act",
+					"presentationId": "33333333333333333333333333333333",
+					"expectedBinding": {
+						"workerId": "44444444444444444444444444444444",
+						"terminalId": "66666666666666666666666666666666"
+					},
+					"intent": {
+						"kind": "clear-input",
+						"text": "Rename the tax helper"
+					}
+				}
+			}
+		},
+		{
+			"name": "interface-act-clear-input-several-rows",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.panel-agent",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"action": {
+					"kind": "interface-act",
+					"presentationId": "33333333333333333333333333333333",
+					"expectedBinding": {
+						"workerId": "44444444444444444444444444444444",
+						"terminalId": "66666666666666666666666666666666"
+					},
+					"intent": {
+						"kind": "clear-input",
+						"text": "Rename the tax helper\nand its tests"
+					}
+				}
+			}
+		},
+		{
+			"name": "interface-act-close-page",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.panel-agent",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"action": {
+					"kind": "interface-act",
+					"presentationId": "33333333333333333333333333333333",
+					"expectedBinding": {
+						"workerId": "44444444444444444444444444444444",
+						"terminalId": "66666666666666666666666666666666"
+					},
+					"intent": {
+						"kind": "close-page"
+					}
+				}
+			}
+		},
+		{
 			"name": "interface-act-answer",
 			"direction": "request",
 			"document": {
@@ -495,6 +560,58 @@
 						"typed": 0,
 						"reason": "draft-present"
 					}
+				}
+			}
+		},
+		{
+			"name": "interface-acted-refused-for-a-draft-it-names",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "interface-acted",
+					"presentationId": "33333333333333333333333333333333",
+					"binding": {
+						"workerId": "44444444444444444444444444444444",
+						"terminalId": "66666666666666666666666666666666"
+					},
+					"result": {
+						"status": "refused",
+						"step": 1,
+						"steps": 2,
+						"typed": 0,
+						"reason": "draft-present"
+					},
+					"draftText": "Rename the tax helper\nand its tests"
+				}
+			}
+		},
+		{
+			"name": "interface-acted-refused-for-a-draft-partly-shown",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "interface-acted",
+					"presentationId": "33333333333333333333333333333333",
+					"binding": {
+						"workerId": "44444444444444444444444444444444",
+						"terminalId": "66666666666666666666666666666666"
+					},
+					"result": {
+						"status": "refused",
+						"step": 1,
+						"steps": 2,
+						"typed": 0,
+						"reason": "draft-present"
+					},
+					"draftText": null
 				}
 			}
 		},
@@ -1109,6 +1226,74 @@
 			}
 		},
 		{
+			"name": "interface-act-clear-input-without-text",
+			"direction": "request",
+			"boundary": "schema",
+			"document": {
+				"kind": "workbench.panel-agent",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"action": {
+					"kind": "interface-act",
+					"presentationId": "33333333333333333333333333333333",
+					"expectedBinding": {
+						"workerId": "44444444444444444444444444444444",
+						"terminalId": "66666666666666666666666666666666"
+					},
+					"intent": {
+						"kind": "clear-input"
+					}
+				}
+			}
+		},
+		{
+			"name": "interface-act-clear-input-with-escape",
+			"direction": "request",
+			"boundary": "schema",
+			"document": {
+				"kind": "workbench.panel-agent",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"action": {
+					"kind": "interface-act",
+					"presentationId": "33333333333333333333333333333333",
+					"expectedBinding": {
+						"workerId": "44444444444444444444444444444444",
+						"terminalId": "66666666666666666666666666666666"
+					},
+					"intent": {
+						"kind": "clear-input",
+						"text": "draft\u001b[2K"
+					}
+				}
+			}
+		},
+		{
+			"name": "interface-act-close-page-with-text",
+			"direction": "request",
+			"boundary": "schema",
+			"document": {
+				"kind": "workbench.panel-agent",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"action": {
+					"kind": "interface-act",
+					"presentationId": "33333333333333333333333333333333",
+					"expectedBinding": {
+						"workerId": "44444444444444444444444444444444",
+						"terminalId": "66666666666666666666666666666666"
+					},
+					"intent": {
+						"kind": "close-page",
+						"text": "Esc"
+					}
+				}
+			}
+		},
+		{
 			"name": "interface-act-without-binding",
 			"direction": "request",
 			"boundary": "schema",
@@ -1356,6 +1541,87 @@
 						"typed": -1,
 						"reason": "busy"
 					}
+				}
+			}
+		},
+		{
+			"name": "interface-acted-draft-text-for-another-refusal",
+			"direction": "response",
+			"boundary": "semantic",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "interface-acted",
+					"presentationId": "33333333333333333333333333333333",
+					"binding": {
+						"workerId": "44444444444444444444444444444444",
+						"terminalId": "66666666666666666666666666666666"
+					},
+					"result": {
+						"status": "refused",
+						"step": 2,
+						"steps": 2,
+						"typed": 1,
+						"reason": "state-changed"
+					},
+					"draftText": "Rename the tax helper"
+				}
+			}
+		},
+		{
+			"name": "interface-acted-draft-text-when-confirmed",
+			"direction": "response",
+			"boundary": "semantic",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "interface-acted",
+					"presentationId": "33333333333333333333333333333333",
+					"binding": {
+						"workerId": "44444444444444444444444444444444",
+						"terminalId": "66666666666666666666666666666666"
+					},
+					"result": {
+						"status": "confirmed",
+						"step": 1,
+						"steps": 1,
+						"typed": 1,
+						"reason": null
+					},
+					"draftText": null
+				}
+			}
+		},
+		{
+			"name": "interface-acted-draft-text-with-escape",
+			"direction": "response",
+			"boundary": "schema",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "interface-acted",
+					"presentationId": "33333333333333333333333333333333",
+					"binding": {
+						"workerId": "44444444444444444444444444444444",
+						"terminalId": "66666666666666666666666666666666"
+					},
+					"result": {
+						"status": "refused",
+						"step": 1,
+						"steps": 2,
+						"typed": 0,
+						"reason": "draft-present"
+					},
+					"draftText": "draft\u001b[2K"
 				}
 			}
 		}

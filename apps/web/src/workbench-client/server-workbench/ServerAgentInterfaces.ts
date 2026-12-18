@@ -23,7 +23,10 @@ import type { ServerWorkbenchSession } from './ServerWorkbenchSession';
 type InterfaceOutcome = Extract<ServerPanelAgentOutcome, { readonly kind: 'interface' }>;
 type AgentInterface = InterfaceOutcome['interface'];
 type AgentInterfaceStart = InterfaceOutcome['start'];
-type AgentSurface = Extract<AgentInterface, { readonly kind: 'read' }>['surface'];
+type AgentSurface = Exclude<
+	Extract<AgentInterface, { readonly kind: 'read' }>['surface'],
+	{ readonly kind: 'conversations' }
+>;
 type InterfaceConnection = Pick<ServerConnection, 'subscribe'>;
 
 /** A stream the Server closed for capacity is opened again after this long. */
@@ -78,6 +81,8 @@ function startOf(
 function readingOf(read: AgentInterface): LiveInterfaceReading {
 	switch (read.kind) {
 		case 'read':
+			// The Agent's own list of earlier conversations is a screen the conversation does not show.
+			if (read.surface.kind === 'conversations') return UNKNOWN;
 			return { kind: 'read', surface: surfaceOf(read.surface) };
 		case 'unknown':
 			return UNKNOWN;

@@ -275,6 +275,18 @@ const AgentInterfaceIntentSchema = z.discriminatedUnion('kind', [
 				encodedBytes(given === null ? `/${name}` : `/${name} ${given}`) <= 6 * 1024,
 		)
 		.readonly(),
+	/**
+	 * Clears the draft `text` from the Agent's prompt box, as a refusal's `draftText` named it,
+	 * while the box still holds exactly that, and nothing else; only where the handshake lists
+	 * `agent-clear-input`.
+	 */
+	z.strictObject({ kind: z.literal('clear-input'), text: interfaceText }).readonly(),
+	/**
+	 * Leaves the page the Agent shows in its prompt box's place, a sub-agent's page or its own list
+	 * of earlier conversations, with the key the page names for going back; only where the
+	 * handshake lists `agent-close-page`.
+	 */
+	z.strictObject({ kind: z.literal('close-page') }).readonly(),
 ]);
 const interfaceCount = z.number().int().min(0).max(255);
 /** How far an intent got, never what the screen showed; `reason` is null exactly when it was confirmed. */
@@ -418,6 +430,11 @@ const AgentInterfaceSurfaceSchema = z.discriminatedUnion('kind', [
 			),
 		})
 		.readonly(),
+	/**
+	 * The Agent's own list of earlier conversations is open; a `resume` leaves it first. Only where
+	 * the handshake lists `agent-earlier-conversations`; elsewhere it reads as `unknown`.
+	 */
+	z.strictObject({ kind: z.literal('conversations') }).readonly(),
 ]);
 /**
  * Where the first message of the Agent's start stands: `starting` until the Agent takes a message,
@@ -1196,7 +1213,18 @@ const PanelAgentOutcomeSchema = z.discriminatedUnion('kind', [
 			presentationId: TerminalPresentationIdSchema,
 			binding: WorkbenchPresentationBindingSchema,
 			result: AgentInterfaceResultSchema,
+			/**
+			 * The draft that refused the intent, as the prompt box draws it with its rows joined by line
+			 * breaks, which a `clear-input` names; null where the box shows only part of it. Only with a
+			 * `draft-present` refusal, and only where the handshake lists `agent-clear-input`.
+			 */
+			draftText: interfaceText.nullable().optional(),
 		})
+		.refine(
+			({ draftText, result }) =>
+				draftText === undefined ||
+				(result.status === 'refused' && result.reason === 'draft-present'),
+		)
 		.readonly(),
 	/** The interface the Presentation's Agent shows; `binding` is null only while it has no terminal. */
 	z

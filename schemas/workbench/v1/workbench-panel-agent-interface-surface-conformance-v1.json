@@ -577,6 +577,30 @@
 			}
 		},
 		{
+			"name": "interface-conversations",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "interface",
+					"presentationId": "33333333333333333333333333333333",
+					"binding": {
+						"workerId": "44444444444444444444444444444444",
+						"terminalId": "66666666666666666666666666666666"
+					},
+					"interface": {
+						"kind": "read",
+						"surface": {
+							"kind": "conversations"
+						}
+					}
+				}
+			}
+		},
+		{
 			"name": "interface-unknown",
 			"direction": "response",
 			"document": {
@@ -1956,6 +1980,32 @@
 				}
 			},
 			"boundary": "semantic"
+		},
+		{
+			"name": "interface-conversations-with-rows",
+			"direction": "response",
+			"boundary": "schema",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "interface",
+					"presentationId": "33333333333333333333333333333333",
+					"binding": {
+						"workerId": "44444444444444444444444444444444",
+						"terminalId": "66666666666666666666666666666666"
+					},
+					"interface": {
+						"kind": "read",
+						"surface": {
+							"kind": "conversations",
+							"rows": ["Fix the cart total"]
+						}
+					}
+				}
+			}
 		}
 	]
 }
