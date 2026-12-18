@@ -322,6 +322,21 @@ export function antigravityHandedOn(content: string): AntigravityHandedOn | null
 		: { ...message, content: said.slice(idle[0].length), idle: idle[1] ?? null };
 }
 
+/** The command Antigravity records before a request it took in Plan mode. */
+const PLAN_COMMAND = /^\/plan\s+/u;
+
+/**
+ * The request a person's Antigravity message wraps, as they wrote it: agy records a request it took
+ * in Plan mode as `/plan` and the text, with a PLAN element after the request, while one typed with
+ * `/plan` and no such element stays as typed.
+ */
+function antigravityRequestText(content: string): string | null {
+	const request = lastElementText(content, 'USER_REQUEST');
+	if (request === null) return null;
+	const planned = /<PLAN[\s>]/u.test(content.slice(content.lastIndexOf('</USER_REQUEST>')));
+	return planned ? request.replace(PLAN_COMMAND, '') : request;
+}
+
 /**
  * What a person or the system said in an Antigravity message: the request a person's message wraps,
  * or the system's message after the lines that introduce it, which for a message handed on is what
@@ -329,7 +344,7 @@ export function antigravityHandedOn(content: string): AntigravityHandedOn | null
  */
 export function antigravityMessageText(content: string): string {
 	return (
-		lastElementText(content, 'USER_REQUEST') ??
+		antigravityRequestText(content) ??
 		antigravityHandedOn(content)?.content ??
 		lastElementText(content, 'SYSTEM_MESSAGE') ??
 		content.replace(ANTIGRAVITY_METADATA, '').trim()

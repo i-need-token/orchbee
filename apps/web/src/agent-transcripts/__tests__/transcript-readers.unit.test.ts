@@ -547,6 +547,27 @@ describe('Antigravity transcripts', () => {
 		]);
 	});
 
+	it('shows a request agy took in Plan mode as the person wrote it, in its turn and the title', async () => {
+		const conversation = await read(
+			new AntigravityTranscript(CONTEXT),
+			transcript([
+				record(0, 'USER_INPUT', {
+					content:
+						'<USER_REQUEST>\n/plan Draft the notes\n</USER_REQUEST>\n<ADDITIONAL_METADATA>\n<PLAN>\nPlanning.\n</PLAN>\n</ADDITIONAL_METADATA>',
+				}),
+				record(1, 'PLANNER_RESPONSE', { content: 'Done.' }),
+				// Typed with the command, and nothing says agy took it in Plan mode.
+				record(2, 'USER_INPUT', { content: '<USER_REQUEST>/plan later</USER_REQUEST>' }),
+				record(3, 'PLANNER_RESPONSE', { content: 'Done.' }),
+			]),
+		);
+		expect(turnsOf(conversation.entries).map(({ prompt }) => text(prompt?.text))).toEqual([
+			'Draft the notes',
+			'/plan later',
+		]);
+		expect(conversation.title).toBe('Draft the notes');
+	});
+
 	it('shows a message handed on by who sent it, never as the person’s or with its header', async () => {
 		const child = '11111111-2222-4333-8444-555555555555';
 		const task = '99999999-8888-4777-8666-555555555555/task-1';
