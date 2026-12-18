@@ -154,7 +154,7 @@ function createContents(searchEditor = new FakeSearchEditor()) {
 		};
 		return { document, kind: 'text', release, viewStateKey: key, viewStates };
 	};
-	const store = new FileOverlayRegistry(false).store('w');
+	const store = new FileOverlayRegistry().store('w');
 	const contents = new FileTabContents(
 		store,
 		() => {

@@ -4,11 +4,20 @@ import * as React from 'react';
 import { runningPointerDrags, type PointerDropTarget } from '../../../../pointer-drag';
 import {
 	floatingFrameCover,
+	floatingFrameInsets,
+	floatingFrameOpenBox,
 	floatingFramePipBox,
+	floatingFramePipPosition,
+	floatingFramePipSize,
+	resizeFloatingFrame,
+	resizeFloatingFramePip,
+	type FloatingFrameBox,
+	type FloatingFrameInsets,
 	type FloatingFrameMode,
 	type FloatingFrameModeEvent,
 	type FloatingFramePipPosition,
 	type FloatingFramePipSize,
+	type FloatingFrameRegions,
 } from '../../../model';
 import type { FloatingFrameClose, FloatingFrameFocusRequest } from '../../floating-frame-contract';
 import {
@@ -16,9 +25,8 @@ import {
 	useFloatingFrameRegions,
 	type FloatingFrameRegionElements,
 } from '../../../hooks';
-import { FloatingFrameEdge } from './components/floating-frame-edge/FloatingFrameEdge';
+import { FloatingFrameEdges } from './components/floating-frame-edges/FloatingFrameEdges';
 import { FloatingFramePip } from './components/floating-frame-pip/FloatingFramePip';
-import { FloatingFramePipEdges } from './components/floating-frame-pip-edges/FloatingFramePipEdges';
 import { useFloatingFrameCompactEditors } from './hooks/useFloatingFrameCompactEditors';
 import { useFloatingFrameEscape } from './hooks/useFloatingFrameEscape';
 import styles from './FloatingFrame.module.css';
@@ -58,6 +66,11 @@ interface FloatingFrameProps {
 	readonly onFocus?: React.FocusEventHandler<HTMLElement> | undefined;
 	/** Hears the frame's element as it comes and goes. */
 	readonly onFrame?: ((frame: HTMLElement | null) => void) | undefined;
+	/**
+	 * Where a resize left the open frame, the same for every Workspace; null opens it inside the
+	 * terminal area.
+	 */
+	readonly openInsets: FloatingFrameInsets | null;
 	/** Where picture-in-picture shows; null places it at the terminal area's bottom-right corner. */
 	readonly pipPosition: FloatingFramePipPosition | null;
 	/** How large picture-in-picture shows; null lets the terminal area's size decide. */
@@ -65,6 +78,8 @@ interface FloatingFrameProps {
 	/** What picture-in-picture says it shows, with room at its end for the controls over it. */
 	readonly pipTitle: React.ReactNode;
 	readonly regions: FloatingFrameRegionElements;
+	/** Keeps where a resize left the open frame, or null as a double click on a side puts it back. */
+	readonly resizeOpen: (insets: FloatingFrameInsets | null) => void;
 	/** Keeps where and how large a resize left picture-in-picture. */
 	readonly resizePip: (position: FloatingFramePipPosition, size: FloatingFramePipSize) => void;
 	/** The name of picture-in-picture, whose activation shows the frame again. */
@@ -73,8 +88,6 @@ interface FloatingFrameProps {
 	readonly returnFocus: () => void;
 	/** Takes drops on the scrim, for what it covers; null where nothing drops there. */
 	readonly scrimDrop: PointerDropTarget | null;
-	/** Whether the Sidebar shows docked, which left-expand covers. */
-	readonly sidebarDocked: boolean;
 	/**
 	 * Whether the File Bar shows over the terminal area rather than docked, where it covers the
 	 * frame; showing it there shrinks the frame, so it covers picture-in-picture where they meet.
@@ -82,19 +95,20 @@ interface FloatingFrameProps {
 	readonly underFileBar: boolean;
 }
 
-/** Which side of the middle of the cover picture-in-picture is on along one axis: -1, 0 or 1. */
-function pipSide(start: number, size: number, coverStart: number, coverSize: number): number {
-	return Math.sign(start + size / 2 - (coverStart + coverSize / 2));
+/** Which side of the open frame's middle picture-in-picture is on along one axis: -1, 0 or 1. */
+function pipSide(start: number, size: number, openStart: number, openSize: number): number {
+	return Math.sign(start + size / 2 - (openStart + openSize / 2));
 }
 
 /**
  * A frame over the Workbench, outside its layout, so the terminal area keeps its size: a region
  * landmark, never a dialog, since the rest of the window stays operable. While it is open, the scrim
- * dims the tier's cover below the 36px row and the frame sits inside it. What drops on the scrim
- * drops on what it covers. While the window offers left-expand, the frame's left edge chooses between
- * it and default. Shrunk, the same frame shows at picture-in-picture's box with everything around it
- * operable, so its content stays mounted, under a title and a click shield, and the scrim fades out
- * of the way. While a drag inside the window runs, picture-in-picture fades and lets it through to
+ * dims the terminal area, which leaves the Sidebar and a File Bar at the layout's end operable, or
+ * expanded the whole width below the 36px row. What drops on the scrim drops on what it covers. The
+ * open frame's sides and corners resize it anywhere below the 36px row, over the Sidebar and the File
+ * Bar too, and a double click on one puts it back inside the terminal area. Shrunk, the same frame
+ * shows at picture-in-picture's box with everything around it operable, so its content stays
+ * mounted, under a title and a click shield, and the scrim fades out of the way. While a drag inside the window runs, picture-in-picture fades and lets it through to
  * the places beneath; files dragged in from outside, which nothing beneath takes, still drop on it. A
  * File Bar shown over the terminal area covers it, and picture-in-picture shows again where it was
  * once that File Bar closes. Esc that nothing inside took shrinks the open frame.
@@ -114,20 +128,21 @@ export function FloatingFrame({
 	movePip,
 	onFocus,
 	onFrame,
+	openInsets,
 	pipPosition,
 	pipSize,
 	pipTitle,
 	regions,
+	resizeOpen,
 	resizePip,
 	restoreLabel,
 	returnFocus,
 	scrimDrop,
-	sidebarDocked,
 	underFileBar,
 }: FloatingFrameProps): React.ReactNode {
-	const { kind, leftExpandOffered, tier } = mode;
+	const { kind, tier } = mode;
 	const shown = kind !== 'closed';
-	const measured = useFloatingFrameRegions(regions, sidebarDocked, fileBarPosition, shown);
+	const measured = useFloatingFrameRegions(regions, fileBarPosition, shown);
 	// An ask the frame does not show for lapses, so that it cannot move the keys when it shows later.
 	// While the frame shows, its content or picture-in-picture takes the ask.
 	React.useLayoutEffect(() => {
@@ -161,11 +176,18 @@ export function FloatingFrame({
 	const present = shown && measured !== null;
 	useFloatingFrameEscape({ dispatch, focusTerminal, frameReference, present, shrunk: pip });
 	useFloatingFrameCompactEditors(present && pip ? contentReference : null);
+	const keepOpen = useMemoizedFn((current: FloatingFrameRegions, landed: FloatingFrameBox) => {
+		resizeOpen(floatingFrameInsets(current, landed));
+	});
+	const keepPip = useMemoizedFn((current: FloatingFrameRegions, landed: FloatingFrameBox) => {
+		resizePip(floatingFramePipPosition(current, landed), floatingFramePipSize(landed));
+	});
+	const putBack = useMemoizedFn(() => resizeOpen(null));
 	if (!shown || measured === null) return null;
 	const cover = floatingFrameCover(measured, tier);
+	const openBox = floatingFrameOpenBox(measured, tier, openInsets);
 	const pipBox = floatingFramePipBox(measured, pipPosition, pipSize);
-	const edgeTier =
-		pip || tier === 'full' || !leftExpandOffered || measured.sidebar === null ? null : tier;
+	const box = pip ? pipBox : openBox;
 	// Each child keeps its place whichever mode shows, so the frame and its content stay mounted.
 	return (
 		<div
@@ -181,22 +203,22 @@ export function FloatingFrame({
 					'--ob-comp-floating-frame-cover-block-start': `${cover.top}px`,
 					'--ob-comp-floating-frame-cover-inline-size': `${cover.width}px`,
 					'--ob-comp-floating-frame-cover-inline-start': `${cover.left}px`,
+					'--ob-comp-floating-frame-block-size': `${box.height}px`,
+					'--ob-comp-floating-frame-block-start': `${box.top}px`,
+					'--ob-comp-floating-frame-inline-size': `${box.width}px`,
+					'--ob-comp-floating-frame-inline-start': `${box.left}px`,
 					'--ob-comp-floating-frame-pip-block-side': pipSide(
 						pipBox.top,
 						pipBox.height,
-						cover.top,
-						cover.height,
+						openBox.top,
+						openBox.height,
 					),
-					'--ob-comp-floating-frame-pip-block-size': `${pipBox.height}px`,
-					'--ob-comp-floating-frame-pip-block-start': `${pipBox.top}px`,
 					'--ob-comp-floating-frame-pip-inline-side': pipSide(
 						pipBox.left,
 						pipBox.width,
-						cover.left,
-						cover.width,
+						openBox.left,
+						openBox.width,
 					),
-					'--ob-comp-floating-frame-pip-inline-size': `${pipBox.width}px`,
-					'--ob-comp-floating-frame-pip-inline-start': `${pipBox.left}px`,
 				} satisfies React.CSSProperties
 			}
 		>
@@ -239,18 +261,28 @@ export function FloatingFrame({
 					/>
 				) : null}
 			</section>
-			{/* Its sides and corners lie over its border, which the frame would clip. */}
+			{/* Its sides and corners lie over its border, which the frame would clip. Expanded, it has none. */}
 			{pip ? (
-				<FloatingFramePipEdges
+				<FloatingFrameEdges
+					key='pip'
 					box={pipBox}
 					frameReference={frameReference}
+					keep={keepPip}
 					regions={measured}
-					resize={resizePip}
+					resizeAt={resizeFloatingFramePip}
 				/>
 			) : null}
-			{edgeTier === null ? null : (
-				<FloatingFrameEdge dispatch={dispatch} regions={measured} tier={edgeTier} />
-			)}
+			{!pip && tier !== 'full' ? (
+				<FloatingFrameEdges
+					key='open'
+					box={openBox}
+					frameReference={frameReference}
+					keep={keepOpen}
+					regions={measured}
+					reset={putBack}
+					resizeAt={resizeFloatingFrame}
+				/>
+			) : null}
 		</div>
 	);
 }

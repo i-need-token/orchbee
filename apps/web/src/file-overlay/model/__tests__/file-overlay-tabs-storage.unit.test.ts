@@ -53,7 +53,7 @@ function changed(
 	storage: Storage,
 	id: string,
 	events: readonly FileOverlayEvent[],
-	from: FileOverlayState = createFileOverlayState(true),
+	from: FileOverlayState = createFileOverlayState(),
 ): FileOverlayState {
 	let state = from;
 	for (const event of events) {
@@ -103,7 +103,7 @@ describe('file overlay tabs storage', () => {
 			kind: 'file',
 			resource: { key: '/w/panel.ts', path: '/w/Panel.ts' },
 		};
-		let state = createFileOverlayState(true);
+		let state = createFileOverlayState();
 		for (const event of [
 			opened('/w/Own.ts'),
 			{
@@ -116,9 +116,9 @@ describe('file overlay tabs storage', () => {
 			state = next;
 		}
 
-		expect(tabIds(readFileOverlayTabs(storage, id, true, 'own-views'))).toEqual(['file:/w/own.ts']);
+		expect(tabIds(readFileOverlayTabs(storage, id, 'own-views'))).toEqual(['file:/w/own.ts']);
 		expect(takeFileOverlayTabs(storage, id)).toBeNull();
-		expect(tabIds(readFileOverlayTabs(storage, id, true, 'own-views'))).toEqual(['file:/w/own.ts']);
+		expect(tabIds(readFileOverlayTabs(storage, id, 'own-views'))).toEqual(['file:/w/own.ts']);
 	});
 
 	it('keeps among the own views the views no Panel can show of the record from before Panels', () => {
@@ -133,7 +133,7 @@ describe('file overlay tabs storage', () => {
 		const id = workspaceId(1);
 		// Its path names it twice in a content's text, longer than a content holds.
 		const long = `/w/${'a'.repeat(4090)}`;
-		let state = createFileOverlayState(true);
+		let state = createFileOverlayState();
 		for (const event of [opened('/w/A.ts'), opened(long)]) {
 			const next = transitionFileOverlay(state, event).state;
 			writeFileOverlayTabs(storage, id, next, state);
@@ -143,7 +143,7 @@ describe('file overlay tabs storage', () => {
 		keepFileOverlayOwnViews(storage, id);
 		keepFileOverlayOwnViews(storage, id);
 
-		expect(tabIds(readFileOverlayTabs(storage, id, true, 'own-views'))).toEqual([
+		expect(tabIds(readFileOverlayTabs(storage, id, 'own-views'))).toEqual([
 			`file:${long.toLowerCase()}`,
 		]);
 		expect(takeFileOverlayTabs(storage, id)?.tabs.tabs.map((tab) => tab.id)).toEqual([
@@ -161,12 +161,11 @@ describe('file overlay tabs storage', () => {
 			opened('/w/C.ts', true),
 			{ id: 'file:/w/a.ts', type: 'tab-activated' },
 			{ id: 'file:/w/a.ts', type: 'unsaved-changed', unsaved: true },
-			{ tier: 'left-expand', type: 'tier-chosen' },
 			{ type: 'full-toggled' },
 		]);
 		changed(storage, workspaceId(2), [opened('/x/D.ts')]);
 
-		const restored = readFileOverlayTabs(storage, id, true);
+		const restored = readFileOverlayTabs(storage, id);
 
 		// The preview opened next to B, the active tab then, as VS Code opens editors.
 		expect(tabIds(restored)).toEqual(['file:/w/b.ts', 'file:/w/c.ts', 'file:/w/a.ts']);
@@ -185,14 +184,9 @@ describe('file overlay tabs storage', () => {
 		// Content is not kept, so no tab comes back with unsaved edits.
 		expect(restored?.tabs.tabs.some((tab) => tab.unsaved)).toBe(false);
 		// The terminal takes the keys as a Workspace first shows, so an open overlay comes back shrunk.
-		expect(restored?.mode).toEqual({
-			kind: 'pip',
-			leftExpandOffered: true,
-			restoreTier: 'left-expand',
-			tier: 'full',
-		});
-		expect(tabIds(readFileOverlayTabs(storage, workspaceId(2), true))).toEqual(['file:/x/d.ts']);
-		expect(readFileOverlayTabs(storage, workspaceId(3), true)).toBeNull();
+		expect(restored?.mode).toEqual({ kind: 'pip', tier: 'full' });
+		expect(tabIds(readFileOverlayTabs(storage, workspaceId(2)))).toEqual(['file:/x/d.ts']);
+		expect(readFileOverlayTabs(storage, workspaceId(3))).toBeNull();
 	});
 
 	it('brings back the previews and the changes that a later run can show again', () => {
@@ -227,7 +221,7 @@ describe('file overlay tabs storage', () => {
 			inputs.map((input) => ({ input, preview: false, type: 'file-opened' })),
 		);
 
-		const restored = readFileOverlayTabs(storage, id, true)?.tabs.tabs.map(({ input }) => input);
+		const restored = readFileOverlayTabs(storage, id)?.tabs.tabs.map(({ input }) => input);
 
 		expect(restored).toEqual([
 			inputs[0],
@@ -250,7 +244,7 @@ describe('file overlay tabs storage', () => {
 			opened('/w/c.svg'),
 		]);
 
-		const restored = readFileOverlayTabs(storage, id, true)?.tabs.tabs;
+		const restored = readFileOverlayTabs(storage, id)?.tabs.tabs;
 
 		expect(restored?.map((tab) => tab.editor)).toEqual([
 			'markdown-preview',
@@ -259,27 +253,34 @@ describe('file overlay tabs storage', () => {
 		]);
 	});
 
-	it('restores a left-expand tier at the default tier in a window that does not offer it', () => {
-		const { storage } = memoryStorage();
+	it('reads the tier earlier releases kept over the Sidebar as default and keeps theirs readable', () => {
 		const id = workspaceId(1);
-		changed(storage, id, [opened('/w/A.ts'), { tier: 'left-expand', type: 'tier-chosen' }]);
+		const record = recordWith({ restoreTier: 'left-expand', tier: 'left-expand' });
+		const { storage, value } = memoryStorage(record);
 
-		expect(readFileOverlayTabs(storage, id, false)?.mode).toMatchObject({
-			kind: 'pip',
-			tier: 'default',
+		const restored = readFileOverlayTabs(storage, id);
+		expect(restored?.mode).toEqual({ kind: 'pip', tier: 'default' });
+		changed(
+			storage,
+			id,
+			[{ type: 'pip-restored' }, { type: 'full-toggled' }],
+			restored ?? undefined,
+		);
+
+		expect(JSON.parse(value() ?? '{}')).toMatchObject({
+			workspaces: [{ restoreTier: 'default', tier: 'full' }],
 		});
-		expect(readFileOverlayTabs(storage, id, true)?.mode).toMatchObject({ tier: 'left-expand' });
 	});
 
 	it('brings shrunk overlays back shrunk and lets closed ones leave the record', () => {
 		const { storage, value } = memoryStorage();
 		const id = workspaceId(1);
 		const shown = changed(storage, id, [opened('/w/A.ts'), { type: 'terminal-replaced' }]);
-		expect(readFileOverlayTabs(storage, id, true)?.mode.kind).toBe('pip');
+		expect(readFileOverlayTabs(storage, id)?.mode.kind).toBe('pip');
 
 		changed(storage, id, [{ target: { kind: 'overlay' }, type: 'close-requested' }], shown);
 
-		expect(readFileOverlayTabs(storage, id, true)).toBeNull();
+		expect(readFileOverlayTabs(storage, id)).toBeNull();
 		expect(value()).toBe('{"workspaces":[]}');
 	});
 
@@ -312,7 +313,7 @@ describe('file overlay tabs storage', () => {
 			paths.map((path) => opened(path)),
 		);
 
-		const restored = readFileOverlayTabs(storage, workspaceId(0), true);
+		const restored = readFileOverlayTabs(storage, workspaceId(0));
 		expect(restored?.tabs.tabs).toHaveLength(200);
 		expect(restored?.tabs.tabs.map((tab) => fileTabPath(tab.input))[0]).toBe('/w/1.ts');
 		expect(restored?.tabs.activeId).toBe('file:/w/200.ts');
@@ -320,9 +321,9 @@ describe('file overlay tabs storage', () => {
 		for (let index = 1; index <= 50; index += 1) {
 			changed(storage, workspaceId(index), [opened('/w/A.ts')]);
 		}
-		expect(readFileOverlayTabs(storage, workspaceId(0), true)).toBeNull();
-		expect(readFileOverlayTabs(storage, workspaceId(1), true)).not.toBeNull();
-		expect(readFileOverlayTabs(storage, workspaceId(50), true)).not.toBeNull();
+		expect(readFileOverlayTabs(storage, workspaceId(0))).toBeNull();
+		expect(readFileOverlayTabs(storage, workspaceId(1))).not.toBeNull();
+		expect(readFileOverlayTabs(storage, workspaceId(50))).not.toBeNull();
 
 		// One Workspace too long for the record on its own leaves the others where they were.
 		const long = `/w/${'x'.repeat(3000)}`;
@@ -331,8 +332,8 @@ describe('file overlay tabs storage', () => {
 			workspaceId(51),
 			paths.slice(0, 100).map((path) => opened(`${long}${path}`)),
 		);
-		expect(readFileOverlayTabs(storage, workspaceId(51), true)).toBeNull();
-		expect(readFileOverlayTabs(storage, workspaceId(50), true)).not.toBeNull();
+		expect(readFileOverlayTabs(storage, workspaceId(51))).toBeNull();
+		expect(readFileOverlayTabs(storage, workspaceId(50))).not.toBeNull();
 		expect(value()?.length).toBeLessThanOrEqual(500_000);
 	});
 
@@ -347,7 +348,7 @@ describe('file overlay tabs storage', () => {
 		const storages = scopes.map((scope) => ({ ...storage, scopeOf: () => scope }));
 		storages.forEach((scoped, index) => changed(scoped, id, [opened(`/${index}.ts`)]));
 
-		expect(storages.map((scoped) => tabIds(readFileOverlayTabs(scoped, id, true)))).toEqual([
+		expect(storages.map((scoped) => tabIds(readFileOverlayTabs(scoped, id)))).toEqual([
 			['file:/0.ts'],
 			['file:/1.ts'],
 			['file:/2.ts'],
@@ -355,7 +356,7 @@ describe('file overlay tabs storage', () => {
 
 		// A Workspace that is gone takes what each of its machines kept, and leaves another Session's.
 		forgetFileOverlayTabs(storage, [id]);
-		expect(storages.map((scoped) => readFileOverlayTabs(scoped, id, true) === null)).toEqual([
+		expect(storages.map((scoped) => readFileOverlayTabs(scoped, id) === null)).toEqual([
 			true,
 			false,
 			true,
@@ -371,8 +372,8 @@ describe('file overlay tabs storage', () => {
 
 		forgetFileOverlayTabs(storage, [workspaceId(1)]);
 
-		expect(readFileOverlayTabs(storage, workspaceId(1), true)).toBeNull();
-		expect(tabIds(readFileOverlayTabs(storage, workspaceId(2), true))).toEqual(['file:/x/b.ts']);
+		expect(readFileOverlayTabs(storage, workspaceId(1))).toBeNull();
+		expect(tabIds(readFileOverlayTabs(storage, workspaceId(2)))).toEqual(['file:/x/b.ts']);
 	});
 
 	it.each([
@@ -419,14 +420,14 @@ describe('file overlay tabs storage', () => {
 			}),
 		],
 	])('starts the overlay closed from a record with %s', (_name, record) => {
-		expect(readFileOverlayTabs(memoryStorage(record).storage, workspaceId(1), true)).toBeNull();
+		expect(readFileOverlayTabs(memoryStorage(record).storage, workspaceId(1))).toBeNull();
 	});
 
 	it('restores a well-formed record and survives storage that fails', () => {
 		const id = workspaceId(1);
 		const record = recordWith({ activeIndex: 1, mode: 'pip', previewIndex: 1, stickyCount: 1 });
-		expect(readFileOverlayTabs(memoryStorage(record).storage, id, true)).toMatchObject({
-			mode: { kind: 'pip', restoreTier: 'default', tier: 'full' },
+		expect(readFileOverlayTabs(memoryStorage(record).storage, id)).toMatchObject({
+			mode: { kind: 'pip', tier: 'full' },
 			tabs: { activeId: 'file:/w/b.ts', previewId: 'file:/w/b.ts', stickyCount: 1 },
 		});
 
@@ -439,8 +440,8 @@ describe('file overlay tabs storage', () => {
 				throw new Error('Storage is full');
 			},
 		};
-		expect(readFileOverlayTabs(failing, id, true)).toBeNull();
-		const before = createFileOverlayState(true);
+		expect(readFileOverlayTabs(failing, id)).toBeNull();
+		const before = createFileOverlayState();
 		const after = transitionFileOverlay(before, opened('/w/A.ts')).state;
 		expect(() => writeFileOverlayTabs(failing, id, after, before)).not.toThrow();
 		expect(() => forgetFileOverlayTabs(failing, [id])).not.toThrow();

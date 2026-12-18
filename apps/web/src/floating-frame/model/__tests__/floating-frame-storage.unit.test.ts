@@ -5,7 +5,7 @@ import {
 	readFloatingFramePipSize,
 	writeFloatingFramePipPosition,
 	writeFloatingFramePipSize,
-} from '../floating-frame-pip-storage';
+} from '../floating-frame-storage';
 import type { FloatingFramePipPosition, FloatingFramePipSize } from '../floating-frame-pip';
 
 const STORED_POSITION: FloatingFramePipPosition = { corner: 'top-left', x: 40, y: 12 };

@@ -102,6 +102,10 @@ const StoredWorkspaceSchema = z.strictObject({
 		.min(0)
 		.max(MAXIMUM_STORED_TABS - 1)
 		.nullable(),
+	/**
+	 * What releases whose overlay widened over the Sidebar restored to. They read the record too, so
+	 * this one keeps writing default here, and it reads their left-expand tier as default.
+	 */
 	restoreTier: z.enum(['default', 'left-expand']),
 	stickyCount: z.number().int().min(0).max(MAXIMUM_STORED_TABS),
 	/** The row, left to right. */
@@ -156,14 +160,13 @@ function tabSnapshotOf(stored: StoredTab): FileOverlaySnapshot['tabs']['tabs'][n
 function snapshotOf(stored: StoredWorkspace): FileOverlaySnapshot {
 	return {
 		kind: stored.mode,
-		restoreTier: stored.restoreTier,
 		tabs: {
 			activeIndex: stored.activeIndex,
 			previewIndex: stored.previewIndex,
 			stickyCount: stored.stickyCount,
 			tabs: stored.tabs.map(tabSnapshotOf),
 		},
-		tier: stored.tier,
+		tier: stored.tier === 'full' ? 'full' : 'default',
 	};
 }
 
@@ -199,7 +202,7 @@ function entryOf(
 		activeIndex: snapshot.tabs.activeIndex,
 		mode: snapshot.kind,
 		previewIndex: snapshot.tabs.previewIndex,
-		restoreTier: snapshot.restoreTier,
+		restoreTier: 'default',
 		stickyCount: snapshot.tabs.stickyCount,
 		tabs: snapshot.tabs.tabs.map(({ editor, input, machine, terminal }) =>
 			input.kind === 'file'
@@ -229,20 +232,19 @@ function withinLength(
 }
 
 /**
- * The overlay a Workspace had when this device last kept it in `record`, as a window that offers
- * left-expand or not restores it; null, when there is none it can trust, starts it closed.
+ * The overlay a Workspace had when this device last kept it in `record`; null, when there is none it
+ * can trust, starts it closed.
  */
 export function readFileOverlayTabs(
 	storage: FileRecordStorage | undefined,
 	workspaceId: string,
-	leftExpandOffered: boolean,
 	record: FileOverlayRecord = 'overlay',
 ): FileOverlayState | null {
 	if (storage === undefined) return null;
 	const stored = readStored(storage, record)?.workspaces.find((entry) =>
 		isFileRecordOf(storage, workspaceId, entry),
 	);
-	return stored === undefined ? null : restoreFileOverlay(snapshotOf(stored), leftExpandOffered);
+	return stored === undefined ? null : restoreFileOverlay(snapshotOf(stored));
 }
 
 /**
@@ -285,7 +287,7 @@ export function takeFileOverlayTabs(
 		'overlay',
 		stored.workspaces.filter((each) => each !== entry),
 	);
-	const state = restoreFileOverlay(snapshotOf(entry), false);
+	const state = restoreFileOverlay(snapshotOf(entry));
 	if (state === null) return null;
 	const putBack = (): void => {
 		const others = (readStored(storage, 'overlay')?.workspaces ?? []).filter(
@@ -310,9 +312,9 @@ export function keepFileOverlayOwnViews(
 	const stored = readStored(storage, 'overlay');
 	const entry = stored?.workspaces.find((each) => isFileRecordOf(storage, workspaceId, each));
 	if (stored === null || entry === undefined) return;
-	const state = restoreFileOverlay(snapshotOf(entry), true);
+	const state = restoreFileOverlay(snapshotOf(entry));
 	if (state === null || state.tabs.tabs.every(panelsShow)) return;
-	const kept = readFileOverlayTabs(storage, workspaceId, true, 'own-views');
+	const kept = readFileOverlayTabs(storage, workspaceId, 'own-views');
 	const added = state.tabs.tabs.filter(
 		(tab) => !panelsShow(tab) && kept?.tabs.tabs.some(({ id }) => id === tab.id) !== true,
 	);

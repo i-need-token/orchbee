@@ -18,7 +18,7 @@
 	opacity: var(--ob-sys-opacity-disabled);
 }
 
-.layer[data-drag-through] :is(.frame, [data-slot='floating-frame-pip-edge']) {
+.layer[data-drag-through] :is(.frame, [data-slot='floating-frame-edge']) {
 	pointer-events: none;
 }
 
@@ -59,17 +59,17 @@
 	pointer-events: none;
 }
 
-/* The frame stands 24 px inside the tier's cover on every side. It fades in where it stands as it
+/* The frame stands at the box the layer gives it, open or shrunk. It fades in where it stands as it
    opens or shows again, since the tab that holds the keys on their way to the content may open its
-   tooltip, which would follow a moving tab every frame, and comes in from the side of the cover as
-   it shrinks. It only ever moves and fades, so nothing in it lays out twice. */
+   tooltip, which would follow a moving tab every frame, and comes in from the side of the open frame
+   as it shrinks. It only ever moves and fades, so nothing in it lays out twice. */
 .frame {
 	position: absolute;
-	top: calc(var(--ob-comp-floating-frame-cover-block-start) + var(--ob-ref-space-6));
-	left: calc(var(--ob-comp-floating-frame-cover-inline-start) + var(--ob-ref-space-6));
+	top: var(--ob-comp-floating-frame-block-start);
+	left: var(--ob-comp-floating-frame-inline-start);
 	display: flex;
-	width: calc(var(--ob-comp-floating-frame-cover-inline-size) - 2 * var(--ob-ref-space-6));
-	height: calc(var(--ob-comp-floating-frame-cover-block-size) - 2 * var(--ob-ref-space-6));
+	width: var(--ob-comp-floating-frame-inline-size);
+	height: var(--ob-comp-floating-frame-block-size);
 	flex-direction: column;
 	overflow: hidden;
 	border: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-strong);
@@ -95,10 +95,6 @@
    of the rows, raised further while a drag carries it. The drag moves it by its own translation,
    which the compositor alone follows. */
 .frame[data-pip] {
-	top: var(--ob-comp-floating-frame-pip-block-start);
-	left: var(--ob-comp-floating-frame-pip-inline-start);
-	width: var(--ob-comp-floating-frame-pip-inline-size);
-	height: var(--ob-comp-floating-frame-pip-block-size);
 	border-radius: var(--ob-ref-radius-xl);
 	box-shadow: var(--ob-comp-floating-frame-pip-shadow);
 	animation-name: floating-frame-shrink;

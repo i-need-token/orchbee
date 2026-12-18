@@ -1,3 +1,8 @@
+import {
+	floatingFrameWithin,
+	resizeFloatingFrameBox,
+	type FloatingFrameHandle,
+} from './floating-frame-box';
 import type { FloatingFrameBox, FloatingFrameRegions } from './floatingFrameCover';
 
 /** Picture-in-picture's width over its height. */
@@ -47,32 +52,9 @@ export interface FloatingFramePipSize {
 	readonly width: number;
 }
 
-/** The sides and corners picture-in-picture is resized by. */
-export const FLOATING_FRAME_PIP_HANDLES = [
-	'top',
-	'right',
-	'bottom',
-	'left',
-	'top-left',
-	'top-right',
-	'bottom-right',
-	'bottom-left',
-] as const;
-
-export type FloatingFramePipHandle = (typeof FLOATING_FRAME_PIP_HANDLES)[number];
-
 function nearestCorner(fromLeft: boolean, fromTop: boolean): FloatingFramePipPosition['corner'] {
 	if (fromTop) return fromLeft ? 'top-left' : 'top-right';
 	return fromLeft ? 'bottom-left' : 'bottom-right';
-}
-
-/** Moves `box`, no larger than `area`, the least distance that puts it inside `area`. */
-function within(area: FloatingFrameBox, box: FloatingFrameBox): FloatingFrameBox {
-	return {
-		...box,
-		left: Math.max(area.left, Math.min(box.left, area.left + area.width - box.width)),
-		top: Math.max(area.top, Math.min(box.top, area.top + area.height - box.height)),
-	};
 }
 
 /**
@@ -124,7 +106,7 @@ export function floatingFramePipBox(
 	const height = Math.min(Math.max(chosen.height, least.height), area.height);
 	const width = Math.min(Math.max(chosen.width, least.width), area.width);
 	if (position === null) {
-		return within(area, {
+		return floatingFrameWithin(area, {
 			height,
 			left: area.left + area.width - PIP_INSET - width,
 			top: area.top + area.height - PIP_INSET - height,
@@ -133,7 +115,7 @@ export function floatingFramePipBox(
 	}
 	const fromLeft = position.corner === 'bottom-left' || position.corner === 'top-left';
 	const fromTop = position.corner === 'top-left' || position.corner === 'top-right';
-	return within(area, {
+	return floatingFrameWithin(area, {
 		height,
 		left: fromLeft ? area.left + position.x : area.left + area.width - position.x - width,
 		top: fromTop ? area.top + position.y : area.top + area.height - position.y - height,
@@ -150,7 +132,7 @@ export function moveFloatingFramePip(
 	deltaX: number,
 	deltaY: number,
 ): FloatingFrameBox {
-	return within(regions.terminal, {
+	return floatingFrameWithin(regions.terminal, {
 		...origin,
 		left: origin.left + deltaX,
 		top: origin.top + deltaY,
@@ -165,30 +147,12 @@ export function moveFloatingFramePip(
 export function resizeFloatingFramePip(
 	regions: FloatingFrameRegions,
 	origin: FloatingFrameBox,
-	handle: FloatingFramePipHandle,
+	handle: FloatingFrameHandle,
 	deltaX: number,
 	deltaY: number,
 ): FloatingFrameBox {
 	const area = regions.terminal;
-	const least = smallest(area);
-	const sides = handle.split('-');
-	let left = origin.left;
-	let top = origin.top;
-	let right = origin.left + origin.width;
-	let bottom = origin.top + origin.height;
-	if (sides.includes('left')) {
-		left = Math.max(area.left, Math.min(left + deltaX, right - least.width));
-	}
-	if (sides.includes('right')) {
-		right = Math.min(area.left + area.width, Math.max(right + deltaX, left + least.width));
-	}
-	if (sides.includes('top')) {
-		top = Math.max(area.top, Math.min(top + deltaY, bottom - least.height));
-	}
-	if (sides.includes('bottom')) {
-		bottom = Math.min(area.top + area.height, Math.max(bottom + deltaY, top + least.height));
-	}
-	return { height: bottom - top, left, top, width: right - left };
+	return resizeFloatingFrameBox(area, smallest(area), origin, handle, deltaX, deltaY);
 }
 
 /** The size that keeps picture-in-picture as large as `box`, in whole pixels. */

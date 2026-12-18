@@ -1,4 +1,5 @@
 import type {
+	FloatingFrameInsets,
 	FloatingFrameMode,
 	FloatingFrameModeEvent,
 	FloatingFramePipPlace,
@@ -21,6 +22,10 @@ export interface WorkbenchFloatingFrame {
 export interface WorkbenchFloatingFrameLayout extends FloatingFramePipPlace {
 	/** Keeps where a drag left picture-in-picture. */
 	readonly movePip: (position: FloatingFramePipPosition) => void;
+	/** Where a resize left the open frame; null opens it inside the terminal area. */
+	readonly openInsets: FloatingFrameInsets | null;
+	/** Keeps where a resize left the open frame, or null as a double click on a side puts it back. */
+	readonly resizeOpen: (insets: FloatingFrameInsets | null) => void;
 	/** Keeps where and how large a resize left picture-in-picture. */
 	readonly resizePip: (position: FloatingFramePipPosition, size: FloatingFramePipSize) => void;
 	/**

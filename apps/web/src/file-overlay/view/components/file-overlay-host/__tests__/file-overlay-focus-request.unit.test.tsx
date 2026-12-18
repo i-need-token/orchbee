@@ -89,16 +89,16 @@ function frameLayout(): FileOverlayFrameLayout {
 		fileBarPosition: 'right',
 		kind: 'frame',
 		movePip: () => undefined,
+		openInsets: null,
 		pipPosition: null,
 		pipSize: null,
 		regions: {
 			root: { current: element() },
-			sidebar: { current: null },
 			terminalArea: element(),
 		},
+		resizeOpen: () => undefined,
 		resizePip: () => undefined,
 		scrimDrop: null,
-		sidebarDocked: false,
 		underFileBar: false,
 	};
 }
@@ -106,7 +106,7 @@ function frameLayout(): FileOverlayFrameLayout {
 /** The overlay's frame with a tab for each path, and the handle the Workbench asks for the keys by. */
 function renderOverlay(paths: readonly string[]) {
 	vi.stubGlobal('ResizeObserver', TestResizeObserver);
-	const store = new FileOverlayRegistry(true).store('workspace-1');
+	const store = new FileOverlayRegistry().store('workspace-1');
 	for (const path of paths) {
 		store.dispatch({
 			input: { kind: 'file', resource: { key: path, path } },
@@ -181,7 +181,7 @@ describe('the file overlay focus request', () => {
 
 	it('gives the keys to the view of the Panel whose tab is active once it shows, the overlay closed', () => {
 		vi.stubGlobal('ResizeObserver', TestResizeObserver);
-		const store = new FileOverlayRegistry(true).store('workspace-1');
+		const store = new FileOverlayRegistry().store('workspace-1');
 		store.dispatch({
 			contents: [
 				{

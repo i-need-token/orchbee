@@ -38,14 +38,13 @@ test('a frame follows the terminal area from its mount on, also to an element ma
 	}: {
 		readonly elements: FloatingFrameRegionElements;
 	}): React.ReactNode {
-		seen.push(useFloatingFrameRegions(elements, false, 'right', true));
+		seen.push(useFloatingFrameRegions(elements, 'right', true));
 		return null;
 	}
 	function Workbench({ width }: { readonly width: number }): React.ReactNode {
 		const root = React.useRef<HTMLDivElement>(null);
-		const sidebar = React.useRef<HTMLDivElement>(null);
 		const [terminalArea, setTerminalArea] = React.useState<HTMLDivElement | null>(null);
-		const elements = React.useMemo(() => ({ root, sidebar, terminalArea }), [terminalArea]);
+		const elements = React.useMemo(() => ({ root, terminalArea }), [terminalArea]);
 		return (
 			<div ref={root}>
 				<Frame elements={elements} />

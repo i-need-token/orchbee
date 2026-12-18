@@ -38,7 +38,7 @@ function go(store: FileOverlayStore, direction: 'back' | 'forward'): string | nu
 }
 
 function emptyStore(): FileOverlayStore {
-	return new FileOverlayRegistry(false).store('w1');
+	return new FileOverlayRegistry().store('w1');
 }
 
 describe('FileTabHistory', () => {

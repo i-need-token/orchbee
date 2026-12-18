@@ -46,7 +46,7 @@ function viewStates() {
 
 /** A run of the window over the device's storage, whose editors the test leaves where it likes. */
 function startRun(stored: Map<string, string>) {
-	const registry = new FileOverlayRegistry(true, {
+	const registry = new FileOverlayRegistry({
 		getItem: (key) => stored.get(key) ?? null,
 		scopeOf: () => ({ machine: 'local', session: 'default' }),
 		setItem: (key, value) => stored.set(key, value),

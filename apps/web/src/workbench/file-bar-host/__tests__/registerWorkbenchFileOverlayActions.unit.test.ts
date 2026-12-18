@@ -12,7 +12,7 @@ const WORKSPACE_ID = 'workspace-1';
 
 /** The shown Workspace's overlay with a tab for each path, opened in order, and its Actions. */
 function createHarness(paths: readonly string[]) {
-	const registry = new FileOverlayRegistry(true);
+	const registry = new FileOverlayRegistry();
 	const store = registry.store(WORKSPACE_ID);
 	for (const path of paths) {
 		store.dispatch({

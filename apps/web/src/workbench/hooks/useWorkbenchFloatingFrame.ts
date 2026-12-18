@@ -3,19 +3,20 @@ import * as React from 'react';
 
 import type { FileBarPosition } from '../../file-bar';
 import {
+	readFloatingFrameInsets,
 	readFloatingFramePipPosition,
 	readFloatingFramePipSize,
+	writeFloatingFrameInsets,
 	writeFloatingFramePipPosition,
 	writeFloatingFramePipSize,
+	type FloatingFrameInsets,
 	type FloatingFramePipPosition,
 	type FloatingFramePipSize,
-	type FloatingFramePipStorage,
 	type FloatingFrameRegionElements,
-	type FloatingFrameTier,
+	type FloatingFrameStorage,
 } from '../../floating-frame';
 import { findWorkbenchWorkspace } from '../../project-workspace';
 import type { WorkbenchTerminalPathDrops } from '../file-bar-host/WorkbenchTerminalPathDrops';
-import type { WorkbenchFocusRegion } from '../model/resolveWorkbenchFocusTarget';
 import type { WorkbenchProjectWorkspaceRuntime } from '../model/WorkbenchProjectWorkspaceRuntime';
 import type {
 	WorkbenchFloatingFrame,
@@ -24,18 +25,16 @@ import type {
 import { resolveActiveTerminalPresentationId } from '../utils/resolveActiveTerminalPresentationId';
 import { resolveWorkbenchFocusRegionFromTarget } from '../utils/workbench-focus-dom';
 
-const DOCKED_AREA = '[data-slot="workbench-docked-area"]';
 /** What lies over the layout: the frame itself, and the Peek above it. */
 const IN_FRONT = '[data-slot="floating-frame"], [data-slot="workbench-web-peek-layer"]';
+/** What of the open frame lies over the layout: the frame, and the scrim that dims beneath it. */
+const OVER_LAYOUT = ['[data-slot="floating-frame"]', '[data-slot="floating-frame-scrim"]'];
 
 interface UseWorkbenchFloatingFrameOptions {
 	/**
-	 * Whether the File Bar shows docked beside the terminal area, where only the full tier covers it;
-	 * opened over the terminal area, it takes the place every tier covers, so the keys entering it
-	 * shrink the frame, whose picture-in-picture it then covers.
+	 * Whether the File Bar shows over the terminal area, where the scrim lies beneath it: the keys
+	 * entering it shrink the frame, whose picture-in-picture it then covers.
 	 */
-	readonly fileBarDocked: boolean;
-	/** Whether the File Bar shows over the terminal area. */
 	readonly fileBarOverContent: boolean;
 	readonly fileBarPosition: FileBarPosition;
 	/** The frame over the shown Workspace's layout; null where none can show. */
@@ -43,10 +42,11 @@ interface UseWorkbenchFloatingFrameOptions {
 	/** The Workbench root, which places the frame. */
 	readonly rootReference: React.RefObject<HTMLElement | null>;
 	readonly runtime: WorkbenchProjectWorkspaceRuntime;
-	/** Whether the Sidebar shows docked, which left-expand covers. */
-	readonly sidebarDocked: boolean;
-	/** Where picture-in-picture's position and size persist, read once as the Workbench starts. */
-	readonly storage: FloatingFramePipStorage | undefined;
+	/**
+	 * Where the open frame's insets and picture-in-picture's position and size persist, read once as
+	 * the Workbench starts.
+	 */
+	readonly storage: FloatingFrameStorage | undefined;
 	/** Drops of files on terminals, which the scrim passes to the terminal it covers. */
 	readonly terminalPathDrops: WorkbenchTerminalPathDrops | undefined;
 }
@@ -55,44 +55,17 @@ interface WorkbenchFloatingFrameView {
 	/** Whether the open frame lies over an element, which then cannot take the keys without it shrinking. */
 	readonly covers: (target: EventTarget | null) => boolean;
 	readonly layout: WorkbenchFloatingFrameLayout;
-	/** The Sidebar's panel, whose box left-expand covers. */
-	readonly sidebarReference: React.RefObject<HTMLDivElement | null>;
-	/** Takes the terminal area's element, whose box the default tier covers. */
+	/** Takes the terminal area's element, whose box the scrim dims. */
 	readonly terminalAreaReference: (element: HTMLDivElement | null) => void;
 }
 
-/**
- * Whether the open frame lies over a region at its tier. Every tier covers the terminal area and none
- * the 36px row the Tab Strip is in; left-expand adds the docked Sidebar, and full adds the docked
- * File Bar too. A Sidebar or File Bar that is not docked opens over the terminal area, which every
- * tier covers.
- */
-function coversFocusRegion(
-	tier: FloatingFrameTier,
-	region: WorkbenchFocusRegion,
-	sidebarDocked: boolean,
-	fileBarDocked: boolean,
-): boolean {
-	switch (region) {
-		case 'terminal':
-			return true;
-		case 'sidebar':
-			return !sidebarDocked || tier !== 'default';
-		case 'file-bar':
-			return !fileBarDocked || tier === 'full';
-		case 'file-overlay':
-		case 'tab-strip':
-			return false;
-	}
-}
-
-/** Whether `target` is in a docked Area that starts below the terminal area's top, its Tab row too. */
-function liesInLowerArea(target: Element, terminalArea: HTMLElement | null): boolean {
-	const area = target.closest(DOCKED_AREA);
+/** Whether two boxes share some of their area. */
+function overlap(first: DOMRect, second: DOMRect): boolean {
 	return (
-		area !== null &&
-		terminalArea !== null &&
-		area.getBoundingClientRect().top >= terminalArea.getBoundingClientRect().top
+		first.left < second.right &&
+		second.left < first.right &&
+		first.top < second.bottom &&
+		second.top < first.bottom
 	);
 }
 
@@ -102,22 +75,27 @@ function liesInLowerArea(target: Element, terminalArea: HTMLElement | null): boo
  * terminal does, so the frame shrinks and the keys stay where they went.
  */
 export function useWorkbenchFloatingFrame({
-	fileBarDocked,
 	fileBarOverContent,
 	fileBarPosition,
 	frame,
 	rootReference,
 	runtime,
-	sidebarDocked,
 	storage,
 	terminalPathDrops,
 }: UseWorkbenchFloatingFrameOptions): WorkbenchFloatingFrameView {
-	const sidebarReference = React.useRef<HTMLDivElement>(null);
 	const [terminalArea, setTerminalArea] = React.useState<HTMLDivElement | null>(null);
 	const regions = React.useMemo<FloatingFrameRegionElements>(
-		() => ({ root: rootReference, sidebar: sidebarReference, terminalArea }),
+		() => ({ root: rootReference, terminalArea }),
 		[rootReference, terminalArea],
 	);
+	// Every Workspace's frame opens where a resize last left one.
+	const [openInsets, setOpenInsets] = React.useState<FloatingFrameInsets | null>(() =>
+		readFloatingFrameInsets(storage),
+	);
+	const resizeOpen = useMemoizedFn((insets: FloatingFrameInsets | null) => {
+		setOpenInsets(insets);
+		writeFloatingFrameInsets(storage, insets);
+	});
 	// Every Workspace's picture-in-picture shows where a drag last left one, as large as a resize
 	// last left one.
 	const [pipPosition, setPipPosition] = React.useState<FloatingFramePipPosition | null>(() =>
@@ -156,16 +134,19 @@ export function useWorkbenchFloatingFrame({
 		() => terminalPathDrops?.currentTerminalTarget(coveredTerminal, uncoverTerminal) ?? null,
 		[coveredTerminal, terminalPathDrops, uncoverTerminal],
 	);
+	// The open frame lies over what it or its scrim shares any of its box with: everything in the
+	// terminal area, and the Sidebar or a File Bar at the layout's end where a resize or Expand took
+	// the frame over them; the 36px row stays clear.
 	const covers = useMemoizedFn((target: EventTarget | null): boolean => {
 		const mode = frame?.getMode();
 		if (mode?.kind !== 'open' || !(target instanceof Element)) return false;
 		if (target.closest(IN_FRONT) !== null) return false;
-		const region = resolveWorkbenchFocusRegionFromTarget(target);
-		if (region === null) return false;
-		return (
-			coversFocusRegion(mode.tier, region, sidebarDocked, fileBarDocked) ||
-			(region === 'tab-strip' && liesInLowerArea(target, terminalArea))
-		);
+		if (resolveWorkbenchFocusRegionFromTarget(target) === null) return false;
+		const box = target.getBoundingClientRect();
+		return OVER_LAYOUT.some((selector) => {
+			const over = rootReference.current?.querySelector(selector);
+			return over !== null && over !== undefined && overlap(over.getBoundingClientRect(), box);
+		});
 	});
 	React.useEffect(() => {
 		const root = rootReference.current;
@@ -181,15 +162,15 @@ export function useWorkbenchFloatingFrame({
 		layout: {
 			fileBarPosition,
 			movePip,
+			openInsets,
 			pipPosition,
 			pipSize,
 			regions,
+			resizeOpen,
 			resizePip,
 			scrimDrop,
-			sidebarDocked,
 			underFileBar: fileBarOverContent,
 		},
-		sidebarReference,
 		terminalAreaReference: setTerminalArea,
 	};
 }

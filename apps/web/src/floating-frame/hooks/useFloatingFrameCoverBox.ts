@@ -7,13 +7,9 @@ import { useFloatingFrameRegions } from './useFloatingFrameRegions';
  * shows there by itself. It follows the terminal area while `active`; null until it is measured.
  */
 export function useFloatingFrameCoverBox(
-	{
-		fileBarPosition,
-		regions,
-		sidebarDocked,
-	}: Pick<FloatingFramePipPlace, 'fileBarPosition' | 'regions' | 'sidebarDocked'>,
+	{ fileBarPosition, regions }: Pick<FloatingFramePipPlace, 'fileBarPosition' | 'regions'>,
 	active: boolean,
 ): FloatingFrameBox | null {
-	const measured = useFloatingFrameRegions(regions, sidebarDocked, fileBarPosition, active);
+	const measured = useFloatingFrameRegions(regions, fileBarPosition, active);
 	return measured === null ? null : floatingFrameCover(measured, 'default');
 }

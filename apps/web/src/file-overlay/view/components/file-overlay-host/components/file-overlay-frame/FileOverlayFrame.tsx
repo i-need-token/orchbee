@@ -93,15 +93,16 @@ export function FileOverlayFrame({ drop, layout }: FileOverlayFrameProps): React
 			mode={mode}
 			movePip={layout.movePip}
 			onFrame={attachFrame}
+			openInsets={layout.openInsets}
 			pipPosition={layout.pipPosition}
 			pipSize={layout.pipSize}
 			pipTitle={<FileOverlayPipTitle />}
 			regions={layout.regions}
+			resizeOpen={layout.resizeOpen}
 			resizePip={layout.resizePip}
 			restoreLabel={intl.formatMessage(fileOverlayMessages.restorePip)}
 			returnFocus={returnFocus}
 			scrimDrop={layout.scrimDrop}
-			sidebarDocked={layout.sidebarDocked}
 			underFileBar={layout.underFileBar}
 		>
 			<FileOverlayFrameStoreProvider>

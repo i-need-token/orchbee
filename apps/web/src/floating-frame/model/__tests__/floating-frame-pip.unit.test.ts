@@ -1,16 +1,15 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 
+import { FLOATING_FRAME_HANDLES, type FloatingFrameHandle } from '../floating-frame-box';
 import type { FloatingFrameBox, FloatingFrameRegions } from '../floatingFrameCover';
 import {
 	FLOATING_FRAME_PIP_CORNERS,
-	FLOATING_FRAME_PIP_HANDLES,
 	floatingFramePipBox,
 	floatingFramePipPosition,
 	floatingFramePipSize,
 	moveFloatingFramePip,
 	resizeFloatingFramePip,
-	type FloatingFramePipHandle,
 	type FloatingFramePipPosition,
 	type FloatingFramePipSize,
 } from '../floating-frame-pip';
@@ -26,7 +25,6 @@ const regionsArbitrary = fc
 	})
 	.map(
 		({ fileBar, height, row, sidebar, terminal }): FloatingFrameRegions => ({
-			sidebar: sidebar === 0 ? null : { left: 0, right: sidebar },
 			terminal: { height, left: sidebar, top: row, width: terminal },
 			width: sidebar + terminal + fileBar,
 		}),
@@ -54,7 +52,7 @@ const deltaArbitrary = fc.integer({ max: 10_000, min: -10_000 });
 type Side = 'bottom' | 'left' | 'right' | 'top';
 
 /** The sides each handle holds, which follow the pointer. */
-const HELD_SIDES: Record<FloatingFramePipHandle, readonly Side[]> = {
+const HELD_SIDES: Record<FloatingFrameHandle, readonly Side[]> = {
 	bottom: ['bottom'],
 	'bottom-left': ['bottom', 'left'],
 	'bottom-right': ['bottom', 'right'],
@@ -83,7 +81,6 @@ function insideTerminalArea({ terminal }: FloatingFrameRegions, box: FloatingFra
 }
 
 const WIDE: FloatingFrameRegions = {
-	sidebar: { left: 0, right: 300 },
 	terminal: { height: 864, left: 300, top: 36, width: 1000 },
 	width: 1600,
 };
@@ -157,7 +154,6 @@ describe('picture-in-picture geometry', () => {
 		const nearBottomRight = floatingFramePipPosition(WIDE, floatingFramePipBox(WIDE, null, null));
 		expect(nearBottomRight.corner).toBe('bottom-right');
 		const narrower: FloatingFrameRegions = {
-			sidebar: null,
 			terminal: { height: 600, left: 0, top: 36, width: 900 },
 			width: 1200,
 		};
@@ -174,7 +170,7 @@ describe('picture-in-picture geometry', () => {
 				regionsArbitrary,
 				positionArbitrary,
 				sizeArbitrary,
-				fc.constantFrom(...FLOATING_FRAME_PIP_HANDLES),
+				fc.constantFrom(...FLOATING_FRAME_HANDLES),
 				deltaArbitrary,
 				deltaArbitrary,
 				(regions, position, size, handle, deltaX, deltaY) => {
@@ -214,7 +210,7 @@ describe('picture-in-picture geometry', () => {
 				regionsArbitrary,
 				positionArbitrary,
 				sizeArbitrary,
-				fc.constantFrom(...FLOATING_FRAME_PIP_HANDLES),
+				fc.constantFrom(...FLOATING_FRAME_HANDLES),
 				deltaArbitrary,
 				deltaArbitrary,
 				(regions, position, size, handle, deltaX, deltaY) => {

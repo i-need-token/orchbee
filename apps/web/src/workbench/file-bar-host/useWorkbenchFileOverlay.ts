@@ -47,14 +47,13 @@ import {
 	type FileTabSelection,
 	projectFileOverlayRow,
 } from '../../file-overlay';
-import type { FileBarPosition } from '../../file-bar';
 import type {
 	DesktopLocalFileHost,
 	FileRecordStorage,
 	FileResource,
 	FileSessionRegistry,
 } from '../../file-session';
-import type { FloatingFramePipStorage } from '../../floating-frame';
+import type { FloatingFrameStorage } from '../../floating-frame';
 import type { WorkbenchWorkspace } from '../../project-workspace';
 import {
 	registerWorkbenchFileOverlayActions,
@@ -167,15 +166,8 @@ interface UseWorkbenchFileOverlayOptions {
 	readonly shortcutLabelForAction: (actionId: string) => string | undefined;
 	/** The platform whose pointer and key conventions the overlay follows. */
 	readonly shortcutPlatform: WorkbenchShortcutPlatform;
-	/** Whether the Sidebar shows docked, which offers left-expand while the File Bar is on the right. */
-	readonly sidebarDocked: boolean;
-	/**
-	 * The File Bar's side of the terminal area: on the left it lies between the Sidebar and the
-	 * terminal area, where left-expand would cover it, so left-expand is not offered.
-	 */
-	readonly fileBarPosition: FileBarPosition;
 	/** Where how diffs show persists, read once as the Workbench starts. */
-	readonly storage: FloatingFramePipStorage | undefined;
+	readonly storage: FloatingFrameStorage | undefined;
 	/** Adds the shown overlay to the region cycle. */
 	readonly supplyFocusRegion: WorkbenchFocusRouting['supplyRegion'];
 	/**
@@ -376,7 +368,6 @@ export function useWorkbenchFileOverlay({
 	changes,
 	coverTerminal,
 	elsewhere,
-	fileBarPosition,
 	fileBarShown,
 	fileOpened,
 	floatingFrame,
@@ -398,7 +389,6 @@ export function useWorkbenchFileOverlay({
 	sessions,
 	shortcutLabelForAction,
 	shortcutPlatform,
-	sidebarDocked,
 	storage,
 	supplyFocusRegion,
 	tabContent = NO_TAB_CONTENT,
@@ -409,10 +399,7 @@ export function useWorkbenchFileOverlay({
 	workspaces,
 }: UseWorkbenchFileOverlayOptions): WorkbenchFileOverlayView {
 	const intl = useOrchbeeIntl();
-	const leftExpandOffered = sidebarDocked && fileBarPosition === 'right';
-	const [registry] = React.useState(
-		() => new FileOverlayRegistry(leftExpandOffered, recordStorage, areas),
-	);
+	const [registry] = React.useState(() => new FileOverlayRegistry(recordStorage, areas));
 	// Declared below; a file content another Client shows here takes the keys through it.
 	const focusFiles = useMemoizedFn((stands?: () => boolean) => focusOverlay(true, stands));
 	const fileContents = useWorkbenchFileContents({
@@ -835,9 +822,6 @@ export function useWorkbenchFileOverlay({
 			workspaceId === null ? null : { tabId: activeTabId, terminalContextId, workspaceId },
 		);
 	}, [activeTabId, areas, registry, terminalContextId, workspaceId]);
-	React.useEffect(() => {
-		registry.setLeftExpandOffered(leftExpandOffered);
-	}, [leftExpandOffered, registry]);
 	React.useEffect(() => {
 		registry.retain(new Set(workspaces.map((workspace) => workspace.id)));
 	}, [registry, workspaces]);

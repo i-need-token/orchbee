@@ -6,7 +6,7 @@ import { FileOverlayRegistry } from '../FileOverlayRegistry';
 
 /** An overlay whose tabs all have unsaved edits, closing every tab and answering Save All. */
 function savingAll(save: FileTabContentPort['save']) {
-	const store = new FileOverlayRegistry(false).store('w1');
+	const store = new FileOverlayRegistry().store('w1');
 	for (const path of ['/a', '/b']) {
 		store.dispatch({
 			input: { kind: 'file', resource: { key: path, path } },

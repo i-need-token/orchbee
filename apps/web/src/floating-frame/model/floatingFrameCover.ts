@@ -10,8 +10,6 @@ export interface FloatingFrameBox {
 
 /** What a floating frame lies over, measured in the Workbench root. */
 export interface FloatingFrameRegions {
-	/** The docked Sidebar's left and right edges, or null while the Sidebar is not docked. */
-	readonly sidebar: { readonly left: number; readonly right: number } | null;
 	/** The terminal area, from the 36px row down to the window's bottom. */
 	readonly terminal: FloatingFrameBox;
 	/** The Workbench root's width. */
@@ -19,28 +17,16 @@ export interface FloatingFrameRegions {
 }
 
 /**
- * The part of the window a tier covers: the scrim dims it and the frame sits inside it, inset on
- * every side. Every tier starts below the 36px row and reaches the window's bottom, so the row stays
- * uncovered. Left-expand covers what default does while no Sidebar is docked, until the layout change
- * that withdrew it reaches the frame's tier.
+ * The part of the window the scrim of an open frame dims at its tier: the terminal area, which
+ * leaves the Sidebar and a File Bar at the layout's end clear, or expanded the whole width. Both start
+ * below the 36px row and reach the window's bottom, so the row stays uncovered.
  */
 export function floatingFrameCover(
 	regions: FloatingFrameRegions,
 	tier: FloatingFrameTier,
 ): FloatingFrameBox {
-	const { terminal } = regions;
-	switch (tier) {
-		case 'default':
-			return terminal;
-		case 'left-expand':
-			return regions.sidebar === null
-				? terminal
-				: spanning(terminal, regions.sidebar.left, terminal.left + terminal.width);
-		case 'full':
-			return spanning(terminal, 0, regions.width);
-	}
-}
-
-function spanning(terminal: FloatingFrameBox, left: number, right: number): FloatingFrameBox {
-	return { height: terminal.height, left, top: terminal.top, width: Math.max(0, right - left) };
+	const { terminal, width } = regions;
+	return tier === 'full'
+		? { height: terminal.height, left: 0, top: terminal.top, width }
+		: terminal;
 }

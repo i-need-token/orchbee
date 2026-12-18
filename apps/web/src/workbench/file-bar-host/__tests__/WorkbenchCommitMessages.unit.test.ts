@@ -17,7 +17,7 @@ function windowWith(areas: boolean, ...workspaces: readonly string[]) {
 	const port = new MemoryFileSessionPort();
 	const sessions = new FileSessionRegistry(port);
 	const gitSessions = new WorkbenchGitSessions(sessions);
-	const overlays = new FileOverlayRegistry(false, undefined, areas);
+	const overlays = new FileOverlayRegistry(undefined, areas);
 	const opened: string[] = [];
 	for (const workspace of workspaces) {
 		port.makeDirectory(`/${workspace}`);

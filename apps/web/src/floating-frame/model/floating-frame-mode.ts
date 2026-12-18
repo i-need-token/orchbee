@@ -1,11 +1,8 @@
 /**
- * How much of the window an open floating frame covers below the 36px row: the terminal area, the
- * Sidebar and the terminal area, or the whole width.
+ * How an open floating frame stands below the 36px row: at the box a resize left it at, or before
+ * one inside the terminal area, or expanded across the whole width.
  */
-export type FloatingFrameTier = 'default' | 'full' | 'left-expand';
-
-/** The tiers below full, which Restore returns to and the frame's left edge chooses between. */
-export type FloatingFrameNarrowTier = Exclude<FloatingFrameTier, 'full'>;
+export type FloatingFrameTier = 'default' | 'full';
 
 /**
  * A Workspace's floating frame: closed, open at its tier, or shrunk to picture-in-picture. Closed and
@@ -13,13 +10,6 @@ export type FloatingFrameNarrowTier = Exclude<FloatingFrameTier, 'full'>;
  */
 export interface FloatingFrameMode {
 	readonly kind: 'closed' | 'open' | 'pip';
-	/**
-	 * Whether the window offers left-expand: the Sidebar shows docked and the File Bar is on the
-	 * right. Neither tier field names left-expand while it is not offered.
-	 */
-	readonly leftExpandOffered: boolean;
-	/** Where Restore returns while the tier is full. */
-	readonly restoreTier: FloatingFrameNarrowTier;
 	readonly tier: FloatingFrameTier;
 }
 
@@ -34,19 +24,16 @@ export type FloatingFrameModeEvent =
 	| { readonly type: 'file-bar-control-activated' }
 	/** Expand or Restore at the end of the tab row, or `Mod+K Mod+M`. */
 	| { readonly type: 'full-toggled' }
-	| { readonly leftExpandOffered: boolean; readonly type: 'layout-changed' }
 	/** Picture-in-picture was clicked, or activated with Enter or Space. */
 	| { readonly type: 'pip-restored' }
 	/**
 	 * Something replaced what the terminal area showed behind the frame: another Tab or Workspace,
 	 * focus moving into a region the frame covers, or an Action writing into the current terminal.
 	 */
-	| { readonly type: 'terminal-replaced' }
-	/** The frame's left edge was released over a tier. */
-	| { readonly tier: FloatingFrameNarrowTier; readonly type: 'tier-chosen' };
+	| { readonly type: 'terminal-replaced' };
 
-export function createFloatingFrameMode(leftExpandOffered: boolean): FloatingFrameMode {
-	return { kind: 'closed', leftExpandOffered, restoreTier: 'default', tier: 'default' };
+export function createFloatingFrameMode(): FloatingFrameMode {
+	return { kind: 'closed', tier: 'default' };
 }
 
 /** Shows a closed or picture-in-picture frame at its remembered tier, as opening a file does. */
@@ -61,10 +48,9 @@ export function closeFloatingFrameMode(mode: FloatingFrameMode): FloatingFrameMo
 
 /**
  * Dismissing the frame or replacing the terminal behind it shrinks it to picture-in-picture, and
- * restoring that shows it again at its tier. Tier changes apply only to the open frame, whose row
- * shows Expand and Restore and whose frame has the left edge. A File Bar control restores the
- * pre-full tier before it acts, so the File Bar it acts on shows. A tier that stops
- * being offered falls back to default, so Restore then returns to default.
+ * restoring that shows it again at its tier. Expand and Restore apply only to the open frame,
+ * whose row shows them. A File Bar control restores an expanded frame before it acts, so the File
+ * Bar it acts on shows.
  */
 export function transitionFloatingFrameMode(
 	mode: FloatingFrameMode,
@@ -77,26 +63,9 @@ export function transitionFloatingFrameMode(
 		case 'pip-restored':
 			return mode.kind === 'pip' ? { ...mode, kind: 'open' } : mode;
 		case 'file-bar-control-activated':
-			return mode.kind === 'open' && mode.tier === 'full'
-				? { ...mode, tier: mode.restoreTier }
-				: mode;
+			return mode.kind === 'open' && mode.tier === 'full' ? { ...mode, tier: 'default' } : mode;
 		case 'full-toggled':
 			if (mode.kind !== 'open') return mode;
-			return mode.tier === 'full'
-				? { ...mode, tier: mode.restoreTier }
-				: { ...mode, restoreTier: mode.tier, tier: 'full' };
-		case 'tier-chosen':
-			if (mode.kind !== 'open' || mode.tier === 'full' || mode.tier === event.tier) return mode;
-			if (event.tier === 'left-expand' && !mode.leftExpandOffered) return mode;
-			return { ...mode, tier: event.tier };
-		case 'layout-changed':
-			if (event.leftExpandOffered === mode.leftExpandOffered) return mode;
-			if (event.leftExpandOffered) return { ...mode, leftExpandOffered: true };
-			return {
-				...mode,
-				leftExpandOffered: false,
-				restoreTier: 'default',
-				tier: mode.tier === 'left-expand' ? 'default' : mode.tier,
-			};
+			return { ...mode, tier: mode.tier === 'full' ? 'default' : 'full' };
 	}
 }
