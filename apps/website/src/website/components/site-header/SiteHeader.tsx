@@ -1,11 +1,7 @@
-import {
-	useOrchbeeIntl,
-	websiteShellMessages as messages,
-	type OrchbeeLocale,
-} from '@orchbee/i18n';
+import { useOrchbeeIntl, websiteShellMessages as messages } from '@orchbee/i18n';
 import type { ReactElement } from 'react';
 
-import { pagePath, type RenderedPage } from '../../pages';
+import { pagePath, type RenderedPage, type WebsiteLocale } from '../../pages';
 import { useLanguageLink } from '../../language-link/useLanguageLink';
 import { REPOSITORY_URL, type Release } from '../../release';
 import { BrandMark } from '../brand-mark/BrandMark';
@@ -19,7 +15,7 @@ export function SiteHeader({
 	page,
 	release,
 }: {
-	locale: OrchbeeLocale;
+	locale: WebsiteLocale;
 	page: RenderedPage;
 	release: Release;
 }): ReactElement {

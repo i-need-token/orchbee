@@ -17,8 +17,10 @@ language worker is bundled. The worker's fallback URL inside Monaco still makes 
 
 Monaco's messages, services and worker environment are page-wide, and its modules read their
 messages while they evaluate. The language of the first load therefore stays until the page
-reloads. A zh-CN load first installs the pinned package's own zh-CN table and writes
-`zhCNMonacoMessageOverrides` from `@orchbee/i18n` over it.
+reloads. A load in a locale that the pinned package translates (zh-CN, zh-TW, ja-JP, ko-KR,
+de-DE, es-ES, fr-FR and pt-BR) first installs that package table; zh-CN then writes
+`zhCNMonacoMessageOverrides` from `@orchbee/i18n` over it. The package has no European Portuguese
+table, so pt-PT keeps Monaco's English.
 
 ## Theme
 
@@ -281,19 +283,20 @@ Measured from the production build of `569267980` with `monaco-editor` 0.58.0; a
 them reports the new sizes. The production web build's growth counts every file that only the editor
 loads and the editor's lines that the source maps find in the other files.
 
-| Output                                           | Raw         | Gzip        |
-| ------------------------------------------------ | ----------- | ----------- |
-| Editor core and features                         | 3,476,533 B | 884,478 B   |
-| Codicon registry                                 | 151,718 B   | 37,858 B    |
-| Editor stylesheet                                | 158,348 B   | 22,973 B    |
-| Monaco's Codicon font                            | 154,520 B   | 76,112 B    |
-| Editor worker, loaded when a model needs it      | 200,596 B   | 64,701 B    |
-| zh-CN message table, loaded only in zh-CN        | 96,957 B    | 26,219 B    |
-| 94 grammar chunks, each loaded with its language | 452,142 B   | 160,870 B   |
-| Largest grammar chunk                            | 18,564 B    | 4,463 B     |
-| Theme, languages, documents and views            | 169,299 B   | 51,413 B    |
-| Views' stylesheet                                | 13,205 B    | 2,928 B     |
-| Production web build growth                      | 4,908,405 B | 1,336,583 B |
+| Output                                           | Raw          | Gzip         |
+| ------------------------------------------------ | ------------ | ------------ |
+| Editor core and features                         | 3,476,533 B  | 884,478 B    |
+| Codicon registry                                 | 151,718 B    | 37,858 B     |
+| Editor stylesheet                                | 158,348 B    | 22,973 B     |
+| Monaco's Codicon font                            | 154,520 B    | 76,112 B     |
+| Editor worker, loaded when a model needs it      | 200,596 B    | 64,701 B     |
+| zh-CN message table, loaded only in zh-CN        | 96,957 B     | 26,219 B     |
+| Each other locale's table, loaded only in it     | not measured | not measured |
+| 94 grammar chunks, each loaded with its language | 452,142 B    | 160,870 B    |
+| Largest grammar chunk                            | 18,564 B     | 4,463 B      |
+| Theme, languages, documents and views            | 169,299 B    | 51,413 B     |
+| Views' stylesheet                                | 13,205 B     | 2,928 B      |
+| Production web build growth                      | 4,908,405 B  | 1,336,583 B  |
 
 What the editor adds to the main bundle counts toward the
 [File Bar's main bundle cost](file-bar.md#main-bundle-cost): the Settings names of its

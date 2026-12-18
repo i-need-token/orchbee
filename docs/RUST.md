@@ -398,7 +398,8 @@ contracts.
 ## Localized product copy
 
 Native product copy — diagnostics, help, labels, and confirmations shown to a person — ships in
-`en-US` and `zh-CN` like every other product message. Frontend catalogs follow
+`en-US` and `zh-CN`. The frontend's other shipped locales have no native copy yet: a native
+executable whose `general.language` setting names one of them shows `en-US`. Frontend catalogs follow
 [Frontend Localization](frontend/localization.md); native executables follow these rules.
 
 - Every human-facing string ships in every supported locale through the types of the executable's

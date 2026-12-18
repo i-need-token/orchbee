@@ -97,8 +97,9 @@ const SIDEBAR_KEY_MILLISECONDS = 150;
 /** Enter, the one key a demo program answers. */
 const ENTER: DemoTuiKey = { code: 'Enter' };
 
+/** The terminal interface ships English and Simplified Chinese; every other locale reads English. */
 function interfaceLocale(locale: string): 'en-US' | 'zh-CN' {
-	return locale.toLowerCase().startsWith('zh') ? 'zh-CN' : 'en-US';
+	return locale === 'zh-CN' ? 'zh-CN' : 'en-US';
 }
 
 function samePlace(left: DemoTuiPlace, right: DemoTuiPlace): boolean {

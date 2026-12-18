@@ -1,0 +1,60 @@
+import { esESWebsiteShellMessages } from './website-shell';
+import { esESWebsiteHomeMessages } from './website-home';
+import { esESWebsiteDemoMessages } from './website-demo';
+import type { OrchbeeMessageId } from '../en-US';
+import { esESAgentObservationMessages } from './agent-observation';
+import { esESAgentStartMessages } from './agent-start';
+import { esESApplicationRoutingMessages } from './application-routing';
+import { esESCodeEditorMessages } from './code-editor';
+
+import { esESDesktopDiagnosticsMessages } from './desktop-diagnostics';
+import { esESDesktopMenuMessages } from './desktop-menu';
+import { esESDesktopSecureKeyboardEntryMessages } from './desktop-secure-keyboard-entry';
+import { esESDesktopTrayMessages } from './desktop-tray';
+
+import { esESDesktopWindowMessages } from './desktop-window';
+import { esESFileBarMessages } from './file-bar';
+import { esESFileExplorerMessages } from './file-explorer';
+import { esESFileOverlayMessages } from './file-overlay';
+import { esESFileSearchMessages } from './file-search';
+import { esESFileTimelineMessages } from './file-timeline';
+import { esESKeyboardShortcutMessages } from './keyboard-shortcuts';
+import { esESMarkdownPreviewMessages } from './markdown-preview';
+import { esESProjectedTerminalMessages } from './projected-terminal';
+import { esESSessionConnectionMessages } from './session-connection';
+import { esESSessionSwitcherMessages } from './session-switcher';
+import { esESSourceControlMessages } from './source-control';
+
+import { esESTerminalSettingsMessages } from './terminal-settings';
+import { esESWorkbenchMessages } from './workbench';
+
+export const esESMessages = {
+	...esESWebsiteShellMessages,
+	...esESWebsiteHomeMessages,
+	...esESWebsiteDemoMessages,
+	...esESAgentObservationMessages,
+	...esESAgentStartMessages,
+	...esESApplicationRoutingMessages,
+	...esESCodeEditorMessages,
+
+	...esESDesktopDiagnosticsMessages,
+	...esESDesktopMenuMessages,
+	...esESDesktopSecureKeyboardEntryMessages,
+	...esESDesktopTrayMessages,
+
+	...esESDesktopWindowMessages,
+	...esESFileBarMessages,
+	...esESFileExplorerMessages,
+	...esESFileOverlayMessages,
+	...esESFileSearchMessages,
+	...esESFileTimelineMessages,
+	...esESKeyboardShortcutMessages,
+	...esESMarkdownPreviewMessages,
+	...esESProjectedTerminalMessages,
+	...esESSessionConnectionMessages,
+	...esESSessionSwitcherMessages,
+	...esESSourceControlMessages,
+
+	...esESTerminalSettingsMessages,
+	...esESWorkbenchMessages,
+} as const satisfies Readonly<Record<OrchbeeMessageId, string>>;

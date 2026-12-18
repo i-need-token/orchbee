@@ -1,10 +1,9 @@
-import type { OrchbeeLocale } from '@orchbee/i18n';
 import type { ReactElement } from 'react';
 
 import { HomePage } from './components/home-page/HomePage';
 import { NotFoundPage } from './components/not-found-page/NotFoundPage';
 import { PageShell } from './components/page-shell/PageShell';
-import type { RenderedPage } from './pages';
+import { type RenderedPage, type WebsiteLocale } from './pages';
 import type { Release } from './release';
 
 function PageContent({
@@ -12,7 +11,7 @@ function PageContent({
 	page,
 	release,
 }: {
-	locale: OrchbeeLocale;
+	locale: WebsiteLocale;
 	page: RenderedPage;
 	release: Release;
 }): ReactElement {
@@ -30,7 +29,7 @@ export function Website({
 	page,
 	release,
 }: {
-	locale: OrchbeeLocale;
+	locale: WebsiteLocale;
 	page: RenderedPage;
 	release: Release;
 }): ReactElement {

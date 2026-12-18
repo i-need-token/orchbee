@@ -212,12 +212,15 @@ fn parse_login(act: &str, value: &mut Value) -> Option<Intent> {
     })
 }
 
-/// The locale a page names by its language tag.
+/// The locale a page names by its language tag. Native copy ships English and Simplified Chinese,
+/// so every other locale the page ships reads English.
 #[must_use]
 pub fn parse_locale(tag: &str) -> Option<Locale> {
     match tag {
-        "en-US" => Some(Locale::EnUs),
         "zh-CN" => Some(Locale::ZhCn),
+        "en-US" | "zh-TW" | "ja-JP" | "ko-KR" | "de-DE" | "es-ES" | "fr-FR" | "pt-BR" | "pt-PT" => {
+            Some(Locale::EnUs)
+        }
         _ => None,
     }
 }

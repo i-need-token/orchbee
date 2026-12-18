@@ -22,8 +22,27 @@ export function loadCodeEditor(locale: OrchbeeLocale): Promise<CodeEditorRuntime
 	return runtime;
 }
 
+/**
+ * Installs each locale's message table from the pinned `monaco-editor`; zh-CN adds Orchbee's
+ * overrides. Monaco ships no European Portuguese table, so pt-PT keeps Monaco's English rather
+ * than borrow the Brazilian one.
+ */
+const MONACO_MESSAGE_TABLES: Readonly<Record<OrchbeeLocale, (() => Promise<unknown>) | undefined>> =
+	{
+		'en-US': undefined,
+		'zh-CN': () => import('./monaco-messages'),
+		'zh-TW': () => import('monaco-editor/nls/lang/zh-tw'),
+		'ja-JP': () => import('monaco-editor/nls/lang/ja'),
+		'ko-KR': () => import('monaco-editor/nls/lang/ko'),
+		'de-DE': () => import('monaco-editor/nls/lang/de'),
+		'es-ES': () => import('monaco-editor/nls/lang/es'),
+		'fr-FR': () => import('monaco-editor/nls/lang/fr'),
+		'pt-BR': () => import('monaco-editor/nls/lang/pt-br'),
+		'pt-PT': undefined,
+	};
+
 async function importCodeEditorRuntime(locale: OrchbeeLocale): Promise<CodeEditorRuntime> {
 	// Monaco reads its messages while its modules evaluate, so the table must be in place first.
-	if (locale === 'zh-CN') await import('./monaco-messages');
+	await MONACO_MESSAGE_TABLES[locale]?.();
 	return import('./code-editor-runtime');
 }

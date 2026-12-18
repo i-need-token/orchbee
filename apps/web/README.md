@@ -331,7 +331,7 @@ Agent type whose routine confirmations Orchbee can answer. Startup, search, and
 category navigation perform no mutation; only an explicit control action changes a setting, as one
 edit of the settings file.
 
-General offers System, English and Simplified Chinese. Desktop reads the same `general.language`
+General offers System and each shipped locale, every one named in its own language. Desktop reads the same `general.language`
 key of the settings file as TUI. System follows declared locale
 inputs, while explicit locale wins. Confirmed changes update mounted product copy without reload.
 
