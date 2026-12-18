@@ -133,7 +133,7 @@ export type LiveInterfaceIntent =
 	 * just that.
 	 */
 	| { readonly kind: 'clear-input'; readonly text: string }
-	/** Leaves the page the Agent shows in its input box's place, with the key the page names for it. */
+	/** Leaves the page the Agent shows in its input box's place, with the key the page names. */
 	| { readonly kind: 'close-page' };
 
 /** One of Antigravity CLI's modes, which say how much it does without asking. */
@@ -409,10 +409,10 @@ export interface LiveTerminalActions {
 export type LiveAskedIn = 'conversation' | 'terminal' | 'nowhere' | null;
 
 /**
- * A screen the Agent shows that the conversation cannot show, which only the terminal shows: one the
- * Session cannot read, or a page in the Agent's input box's place. `command` is the command the
- * person sent from the conversation that opened it, as `/config`, or null for one the Agent showed
- * otherwise.
+ * A screen the Agent shows that the conversation cannot show, which only the terminal shows: one
+ * the Session cannot read, or a page in the Agent's input box's place. `command` is the command
+ * the person sent from the conversation that opened it, as `/config`, or null for one the Agent
+ * showed otherwise.
  */
 export interface LiveUnreadScreen {
 	readonly command: string | null;

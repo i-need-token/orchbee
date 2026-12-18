@@ -20,8 +20,8 @@ const STILL_OPEN: LivePageClose = { kind: 'still-open' };
  * sent from the conversation that opened it, and how closing it from here stands, for a page that
  * asks nothing. A screen that reads so only for a moment, as while the Agent draws, does not count:
  * one counts once it stays so a little while, and is over once the screen reads as another, or a
- * close the Agent's screen showed done. A command opened it where it came soon after the command went
- * in, not before.
+ * close the Agent's screen showed done. A command opened it where it came soon after the command
+ * went in, not before.
  */
 export class LiveUnreadWatch {
 	readonly #changed: () => void;
@@ -31,7 +31,7 @@ export class LiveUnreadWatch {
 	#closable = false;
 	/** How closing the screen stands, while it shows. */
 	#close: LivePageClose = READY;
-	/** Counts the closes and the screens that ended, so that only the last close on its screen shows. */
+	/** Counts closes and the screens that ended, so that only the last close on its screen shows. */
 	#closes = 0;
 	/** The person's last command and when it went in, until a screen it opened counts. */
 	#command: { readonly line: string; readonly at: number } | null = null;

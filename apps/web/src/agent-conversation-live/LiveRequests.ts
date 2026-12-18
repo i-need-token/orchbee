@@ -285,8 +285,6 @@ function askedBy(surface: LiveInterfaceSurface, trust: boolean): Asked | null {
 function asksInTerminal(surface: LiveInterfaceSurface, trust: boolean): boolean {
 	// The Agent's list of its earlier conversations asks nothing: the view's own list stands in for it.
 	if (surface.kind === 'conversations') return false;
-	// A page asks only about a subagent's call, which only the terminal answers.
-	if (surface.kind === 'page') return surface.asking;
 	const asks = surface.kind !== 'main' || surface.subagent !== null;
 	return asks && askedBy(surface, trust) === null;
 }
@@ -313,10 +311,11 @@ type Known = Extract<LiveInterfaceReading, { kind: 'none' | 'read' }>;
 /**
  * What the Agent's screen asks of the person, as cards in its conversation, and the person's answers
  * to it, which Orchbee types there for them. A request shows while the screen shows it. A screen the
- * Session cannot read hands over to the terminal: the card steps aside until the screen reads again,
- * and comes back as it was where the request still stands. One the screen moved on from leaves a line
- * in the conversation where Antigravity CLI's own record keeps none, a confirmation's or a
- * subagent's: what the person chose here, or that it was dealt with in the terminal.
+ * Session cannot read, or a page in the input box's place, hands over to the terminal: the card
+ * steps aside until the screen reads again, and comes back as it was where the request still
+ * stands. One the screen moved on from leaves a line in the conversation where Antigravity CLI's
+ * own record keeps none, a confirmation's or a subagent's: what the person chose here, or that it
+ * was dealt with in the terminal.
  */
 export class LiveRequests {
 	readonly #act: LiveInterfaceAct;
@@ -332,6 +331,8 @@ export class LiveRequests {
 	readonly #trust: boolean;
 	/** Whether the screen shows something the Session cannot read, over what it read last. */
 	#unknown = false;
+	/** The page the screen shows in its input box's place, over what it read last; null for none. */
+	#page: Extract<LiveInterfaceSurface, { kind: 'page' }> | null = null;
 
 	constructor(
 		act: LiveInterfaceAct,
@@ -348,7 +349,12 @@ export class LiveRequests {
 	/** Takes what the Session reads of the Agent's screen now; no fresh reading changes nothing. */
 	read(reading: LiveInterfaceReading): void {
 		if (this.#disposed || reading.kind === 'pending') return;
-		if (reading.kind === 'unknown') {
+		// A screen the Session cannot read for a moment leaves the page it read last.
+		if (reading.kind !== 'unknown') {
+			this.#page =
+				reading.kind === 'read' && reading.surface.kind === 'page' ? reading.surface : null;
+		}
+		if (reading.kind === 'unknown' || this.#page !== null) {
 			this.#unknown = true;
 		} else {
 			this.#unknown = false;
@@ -374,6 +380,8 @@ export class LiveRequests {
 	askedIn(): LiveAskedIn {
 		const current = this.#current;
 		if (current?.submitting === true) return 'conversation';
+		// A page asks only about a subagent's call, which only the terminal answers.
+		if (this.#page !== null) return this.#page.asking ? 'terminal' : 'nowhere';
 		if (this.#unknown) return null;
 		if (current !== null) return 'conversation';
 		const reading = this.#reading;

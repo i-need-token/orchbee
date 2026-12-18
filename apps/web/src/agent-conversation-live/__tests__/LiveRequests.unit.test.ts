@@ -132,6 +132,22 @@ describe('LiveRequests', () => {
 		expect(shownId()).toBe(shown);
 	});
 
+	it('keeps a request under a page in the input box’s place, which asks only about a subagent’s call', () => {
+		const { lines, live, shownId } = requests();
+		live.read(confirmation('npm test'));
+		const shown = shownId();
+
+		live.read({ kind: 'read', surface: { asking: true, kind: 'page' } });
+		expect(shownId()).toBeNull();
+		expect(live.askedIn()).toBe('terminal');
+		live.read({ kind: 'read', surface: { asking: false, kind: 'page' } });
+		expect(live.askedIn()).toBe('nowhere');
+
+		live.read(confirmation('npm test'));
+		expect(shownId()).toBe(shown);
+		expect(lines).toEqual([]);
+	});
+
 	it('leaves the choice made here, or that the terminal dealt with it, once the screen moves on', async () => {
 		const { choose, lines, live } = requests(CONFIRMED);
 		live.read(confirmation('npm test'));
