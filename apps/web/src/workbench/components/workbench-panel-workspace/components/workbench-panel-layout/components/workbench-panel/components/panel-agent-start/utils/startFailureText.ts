@@ -19,6 +19,8 @@ export function startFailureText(
 			return intl.formatMessage(messages.panelConversationStartBusy);
 		case 'exited':
 			return intl.formatMessage(messages.panelConversationStartExited, { agent });
+		case 'exited-blank':
+			return intl.formatMessage(messages.panelConversationStartExitedBlank, { agent });
 		case 'failed':
 			return intl.formatMessage(messages.panelConversationStartFailed, { agent });
 		case 'gone':

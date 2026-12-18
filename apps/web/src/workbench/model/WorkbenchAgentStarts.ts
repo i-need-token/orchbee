@@ -33,10 +33,15 @@ type AgentInterfaceAct = NonNullable<WorkbenchAuthority['actOnAgentInterface']>;
  */
 type HandedOver = Pick<WorkbenchConversationSessions, 'handDraft' | 'returnMessage'>;
 
-/** Why a start went back to its draft, which its page says as the message goes back in its box. */
+/**
+ * Why a start went back to its draft, which its page says as the message goes back in its box:
+ * `exited` where the Agent stopped and left its last screen to show, `exited-blank` where it left
+ * nothing, as where the person told it to leave the folder it asked to trust.
+ */
 export type WorkbenchAgentStartReturn =
 	| WorkbenchAgentDraftNotStarted
 	| 'exited'
+	| 'exited-blank'
 	| 'gone'
 	| 'not-found'
 	| 'prompt-unconfirmed'
@@ -187,6 +192,11 @@ function readStart(start: WorkbenchAgentStartProgress | null): StartRead {
 		case 'failed':
 			switch (start.reason) {
 				case 'exited':
+					return {
+						kind: 'back',
+						reason: start.rows === null ? 'exited-blank' : 'exited',
+						rows: start.rows,
+					};
 				case 'not-found':
 				case 'prompt-unconfirmed':
 				case 'terminal-too-old':

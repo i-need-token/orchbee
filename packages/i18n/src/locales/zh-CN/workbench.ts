@@ -712,6 +712,8 @@ export const zhCNWorkbenchMessages = {
 	'workbench.panels.conversation.start.busy': 'Orchbee 正忙。稍等一下再发',
 	'workbench.panels.conversation.start.exited':
 		'{agent} 在收到消息前就停下了。看看它显示了什么，处理好后再发',
+	'workbench.panels.conversation.start.exitedBlank':
+		'{agent} 在收到消息前就停下了。再发一次会重新启动它',
 	'workbench.panels.conversation.start.failed':
 		'Orchbee 没能在这个文件夹里启动 {agent}。确认文件夹还在，再发一次',
 	'workbench.panels.conversation.start.gone': '这个对话已经在别处开始或关闭了',

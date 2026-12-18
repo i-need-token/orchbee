@@ -766,6 +766,8 @@ export const enUSWorkbenchMessages = {
 	'workbench.panels.conversation.start.busy': 'Orchbee is busy. Send again in a moment',
 	'workbench.panels.conversation.start.exited':
 		'{agent} stopped before it took your message. See what it showed, then send again',
+	'workbench.panels.conversation.start.exitedBlank':
+		'{agent} stopped before it took your message. Send again to start it again',
 	'workbench.panels.conversation.start.failed':
 		'Orchbee couldn’t start {agent} in this folder. Check that the folder still exists, then send again',
 	'workbench.panels.conversation.start.gone': 'This conversation was started or closed elsewhere',
