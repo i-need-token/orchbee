@@ -5,7 +5,8 @@
 use super::{LaunchCapture, SessionCoordinator};
 use orchbee_capability_node_protocol::{AgentStartCommand, CapabilityNodeMessage, ProtocolError};
 use orchbee_workbench_protocol::{
-    AgentStartFailureReason, AgentStartSelector, PresentationBinding, TerminalPresentationId,
+    AgentChoices, AgentMessage, AgentStartFailureReason, AgentStartSelector, PresentationBinding,
+    TerminalPresentationId,
 };
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -13,19 +14,22 @@ use std::time::{SystemTime, UNIX_EPOCH};
 const MAXIMUM_UNIX_MILLISECONDS: u64 = 9_007_199_254_740_991;
 
 /// The Agent start of a creation whose terminal started: the Presentation and the binding the
-/// creation committed, the provider it named and the command its new shell received.
+/// creation committed, the provider it named, the command its new shell received, and the person's
+/// first message for the Agent until the start delivery takes it.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) struct AgentStartLaunch {
     pub(crate) presentation: TerminalPresentationId,
     pub(crate) binding: PresentationBinding,
     pub(crate) provider: AgentStartSelector,
     pub(crate) command: AgentStartCommand,
+    pub(crate) message: Option<AgentMessage>,
 }
 
 /// The start `selector` named, as the launch `command` attached it; nothing when the creation
 /// named none or its launch carries no start.
 pub(super) fn launch_of(
     selector: Option<AgentStartSelector>,
+    message: Option<AgentMessage>,
     command: &CapabilityNodeMessage,
     presentation: &TerminalPresentationId,
     binding: &PresentationBinding,
@@ -38,6 +42,7 @@ pub(super) fn launch_of(
         binding: binding.clone(),
         provider: selector?,
         command: launch.agent_start()?.clone(),
+        message,
     })
 }
 
@@ -73,18 +78,23 @@ fn unix_milliseconds() -> Option<u64> {
 
 /// The catalog command for `selector`, with a fresh conversation id for a provider that takes
 /// one at launch, so a later resume can name the conversation. Entropy failure starts without an
-/// id rather than with a predictable one.
+/// id rather than with a predictable one. The person's `choices` for this run override the
+/// configured arguments they replace.
 pub(super) fn agent_start_command(
     selector: &AgentStartSelector,
+    choices: Option<&AgentChoices>,
     capture: &LaunchCapture,
 ) -> Result<AgentStartCommand, ProtocolError> {
     let agent = selector.agent();
-    let extra = capture
+    let mut extra = capture
         .agent_launch(*selector)
         .map(|settings| settings.extra_arguments(*selector))
         .transpose()
         .map_err(|_| ProtocolError::InvalidPayload)?
         .unwrap_or_default();
+    if let Some(choices) = choices {
+        extra = selector.with_choices(extra, choices);
+    }
     let session = agent
         .session_option()
         .filter(|_| !agent.chooses_session(&extra))

@@ -114,6 +114,8 @@ impl Fixture {
                 geometry: WorkbenchTerminalGeometry::new(80, 24, 8, 16).unwrap(),
                 trust_repository: false,
                 agent_start: None,
+                agent_choices: None,
+                agent_message: None,
             },
             source,
             source_workspace_id: Some(workspace_id),

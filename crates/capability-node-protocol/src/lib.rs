@@ -22,7 +22,9 @@ mod agent_probe_job;
 pub use agent_probe_job::{
     AgentProbeJobAction, AgentProbeJobCancelOutcome, AgentProbeJobOutcome,
     AgentProbeJobPollOutcome, AgentProbeJobRequest, AgentProbeJobResult, AgentProbeJobStartOutcome,
-    AgentProbeResult, MAXIMUM_AGENT_PROBE_COMMAND_BYTES, MAXIMUM_AGENT_PROBE_COMMANDS,
+    AgentProbeResult, MAXIMUM_AGENT_MODEL_LINE_BYTES, MAXIMUM_AGENT_MODEL_LINES,
+    MAXIMUM_AGENT_MODELS_SETTING_BYTES, MAXIMUM_AGENT_MODELS_SETTINGS,
+    MAXIMUM_AGENT_PROBE_COMMAND_BYTES, MAXIMUM_AGENT_PROBE_COMMANDS,
 };
 mod codec;
 mod error;

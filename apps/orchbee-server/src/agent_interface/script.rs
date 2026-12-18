@@ -65,6 +65,13 @@ pub(crate) enum Intent {
     Resume { conversation: String },
     /// Opens agy's list of earlier conversations through agy's own command.
     OpenConversations,
+    /// Runs `line`, a `/` command with its arguments after a space, through agy's own `/`.
+    Command { line: String },
+    /// Puts `text` in the empty prompt box and sends nothing.
+    Draft { text: String },
+    /// Answers the prompt that asks whether to trust the folder `subject` names with the option
+    /// labelled `label`, moving to it with the arrow keys: the prompt has no numbers.
+    Trust { subject: Vec<String>, label: String },
 }
 
 /// Which conversation agy has open, as the files of its run tell. No screen shows it.
@@ -86,6 +93,7 @@ impl Intent {
             Self::NewConversation => "/clear".into(),
             Self::Resume { conversation } => format!("/resume {conversation}").into(),
             Self::OpenConversations => "/resume".into(),
+            Self::Command { line } => Cow::Owned(line.clone()),
             _ => return None,
         })
     }
@@ -257,6 +265,8 @@ pub(crate) struct Script {
     /// The conversation agy had open as the intent began, and the one it has open now.
     began_in: Open,
     open: Open,
+    /// The option a trust answer's last arrow key moves the mark to; none once Enter was pressed.
+    aim: Option<usize>,
 }
 
 /// Text without its spacing: agy wraps and indents what it shows.
@@ -419,6 +429,7 @@ impl Script {
             walk: Walk::default(),
             began_in: Open::Untold,
             open: Open::Untold,
+            aim: None,
         }
     }
 
@@ -450,15 +461,20 @@ impl Script {
             // The second key refuses; a third leaves the page where it names the key for that.
             Intent::Deny { .. } => (self.step + usize::from(self.typed)).max(2),
             // Each key shows the mode after the last one, so how many it takes shows only then.
-            Intent::Mode { .. } => (self.step + usize::from(self.typed)).max(1),
+            // An answer to the trust prompt moves the mark one option a key before Enter.
+            Intent::Mode { .. } | Intent::Trust { .. } => {
+                (self.step + usize::from(self.typed)).max(1)
+            }
             Intent::ChooseModel { .. } => self.walk.keys(),
             Intent::Send { .. }
             | Intent::Compact
             | Intent::OpenModels
             | Intent::NewConversation
             | Intent::Resume { .. }
-            | Intent::OpenConversations => 2,
+            | Intent::OpenConversations
+            | Intent::Command { .. } => 2,
             Intent::WriteIn { .. } => 3,
+            Intent::Draft { .. } => 1,
             Intent::SendNow { .. }
             | Intent::Stop
             | Intent::Answer { .. }
@@ -506,6 +522,13 @@ impl Script {
                     self.modes.truncate(self.step);
                     self.modes.push(main.mode);
                 }
+                if let (Intent::Trust { .. }, Surface::Dialog(dialog)) = (&self.intent, surface) {
+                    self.aim = match key {
+                        StepKey::Key(SendRegionKey::Up) => dialog.marked.checked_sub(1),
+                        StepKey::Key(SendRegionKey::Down) => Some(dialog.marked + 1),
+                        _ => None,
+                    };
+                }
                 Next::Press { key, anchor }
             }
             Ready::Refuse(reason) => Next::Done(self.stopped(reason)),
@@ -522,6 +545,9 @@ impl Script {
             }
             Intent::Mode { mode } => {
                 matches!(surface, Some(Surface::Main(main)) if main.mode == Some(mode))
+            }
+            Intent::Trust { .. } => {
+                !matches!(surface, Some(Surface::Dialog(dialog)) if dialog.kind == DialogKind::Trust)
             }
             _ => self.step == self.steps(),
         }
@@ -560,10 +586,40 @@ impl Script {
         use Ready::{Go, Refuse};
         match (&self.intent, self.step, surface) {
             // A message starting with `/` is a command, which has actions of its own.
-            (Intent::Send { text }, 0, _)
+            (Intent::Send { text } | Intent::Draft { text }, 0, _)
                 if compact(text).is_empty() || text.trim_start().starts_with('/') =>
             {
                 Refuse(Stop::Unsupported)
+            }
+            (Intent::Draft { text }, 0, Surface::Main(main))
+                if main.menu.is_none() && main.subagent.is_none() =>
+            {
+                match main.composer {
+                    Composer::Empty | Composer::Placeholder => {
+                        Go(StepKey::Paste(text.clone()), Anchor::Composer)
+                    }
+                    Composer::Draft(_) => Refuse(Stop::DraftPresent),
+                }
+            }
+            (Intent::Trust { subject, label }, step, Surface::Dialog(dialog))
+                if dialog.kind == DialogKind::Trust && dialog.subject == *subject =>
+            {
+                match dialog
+                    .options
+                    .iter()
+                    .position(|option| option.label == *label)
+                {
+                    None => Refuse(Stop::StateChanged),
+                    // Never more arrow keys than there are options to pass.
+                    Some(_) if step > dialog.options.len() => Refuse(Stop::Unsupported),
+                    Some(target) if target == dialog.marked => {
+                        Go(StepKey::Key(SendRegionKey::Enter), Anchor::Block)
+                    }
+                    Some(target) if target < dialog.marked => {
+                        Go(StepKey::Key(SendRegionKey::Up), Anchor::Block)
+                    }
+                    Some(_) => Go(StepKey::Key(SendRegionKey::Down), Anchor::Block),
+                }
             }
             (Intent::Send { text }, 0, Surface::Main(main)) if main.menu.is_none() => {
                 match main.composer {
@@ -851,6 +907,39 @@ impl Script {
                     Held::Part | Held::Other => Effect::Broken,
                 }
             }
+            (Intent::Draft { text }, _) => match surface {
+                Surface::Main(main) if main.menu.is_none() => match held(main, text) {
+                    Held::Whole => Effect::Met,
+                    Held::Part | Held::Nothing => Effect::Pending,
+                    Held::Other => Effect::Broken,
+                },
+                _ => Effect::Broken,
+            },
+            (Intent::Command { line }, step) => match surface {
+                Surface::Main(main) => match held(main, line) {
+                    Held::Whole if step == 0 => Effect::Met,
+                    Held::Whole => Effect::Pending,
+                    Held::Nothing | Held::Part if step == 0 => Effect::Pending,
+                    Held::Nothing => Effect::Met,
+                    Held::Part | Held::Other => Effect::Broken,
+                },
+                // What the command opens takes the prompt box's place.
+                _ if step > 0 => Effect::Met,
+                _ => Effect::Broken,
+            },
+            (Intent::Trust { subject, .. }, _) => match surface {
+                Surface::Dialog(dialog)
+                    if dialog.kind == DialogKind::Trust && dialog.subject == *subject =>
+                {
+                    match self.aim {
+                        Some(aim) if dialog.marked == aim => Effect::Met,
+                        _ => Effect::Pending,
+                    }
+                }
+                // Enter answered it: the prompt is gone.
+                _ if self.aim.is_none() => Effect::Met,
+                _ => Effect::Broken,
+            },
             (Intent::ChooseModel { label, effort }, step) => match surface {
                 Surface::Models(list) => self.walk.effect(step, list),
                 // The list closed on the key that chooses, and the footer, where it names a model

@@ -1,0 +1,718 @@
+{
+	"contractVersion": 1,
+	"valid": [
+		{
+			"name": "start-options",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.agent-lookup",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"lookup": {
+					"kind": "start-options",
+					"providerId": "antigravity",
+					"machine": "local",
+					"folder": "C:/repo"
+				}
+			}
+		},
+		{
+			"name": "commands",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.agent-lookup",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"lookup": {
+					"kind": "commands",
+					"providerId": "antigravity",
+					"machine": "local",
+					"folder": "C:/repo"
+				}
+			}
+		},
+		{
+			"name": "conversations",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.agent-lookup",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"lookup": {
+					"kind": "conversations",
+					"providerId": "antigravity",
+					"machine": "local",
+					"folder": "C:/repo"
+				}
+			}
+		},
+		{
+			"name": "on-a-machine",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.agent-lookup",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"lookup": {
+					"kind": "commands",
+					"providerId": "antigravity",
+					"machine": "00000000000000000000000000000007",
+					"folder": "/home/me/repo"
+				}
+			}
+		},
+		{
+			"name": "start-options-listed",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.agent-lookup.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "start-options",
+					"options": {
+						"takes": ["model", "mode", "conversation"],
+						"models": [
+							{
+								"id": "example-model-high",
+								"label": "Example Model (High)",
+								"family": "Example Model",
+								"effort": "high",
+								"default": true
+							},
+							{
+								"id": "example-model-low",
+								"label": "Example Model (Low)",
+								"family": "Example Model",
+								"effort": "low",
+								"default": false
+							},
+							{
+								"id": "provider/family/model-9-pro:xhigh",
+								"label": "provider/family/model-9-pro:xhigh",
+								"family": "provider/family/model-9-pro",
+								"effort": "xhigh",
+								"default": false
+							},
+							{
+								"id": "other-model",
+								"label": "Other Model",
+								"family": "Other Model",
+								"effort": null,
+								"default": false
+							}
+						],
+						"modes": ["accept-edits", "auto", "plan"]
+					}
+				}
+			}
+		},
+		{
+			"name": "start-options-unread",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.agent-lookup.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "start-options",
+					"options": {
+						"takes": ["model", "mode", "conversation"],
+						"models": null,
+						"modes": ["accept-edits", "auto", "plan"]
+					}
+				}
+			}
+		},
+		{
+			"name": "start-options-take-nothing",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.agent-lookup.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "start-options",
+					"options": {
+						"takes": [],
+						"models": null,
+						"modes": []
+					}
+				}
+			}
+		},
+		{
+			"name": "commands-listed",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.agent-lookup.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "commands",
+					"commands": {
+						"commands": [
+							{
+								"name": "clear",
+								"argumentHint": null,
+								"kind": "built-in",
+								"description": null
+							},
+							{
+								"name": "plan",
+								"argumentHint": null,
+								"kind": "built-in",
+								"description": null
+							},
+							{
+								"name": "release-notes",
+								"argumentHint": "[version]",
+								"kind": "user-command",
+								"description": "Drafts the release notes."
+							},
+							{
+								"name": "review",
+								"argumentHint": null,
+								"kind": "skill",
+								"description": "Reviews the current change."
+							},
+							{
+								"name": "team:lint",
+								"argumentHint": null,
+								"kind": "plugin",
+								"description": null
+							}
+						],
+						"partial": false
+					}
+				}
+			}
+		},
+		{
+			"name": "commands-partial",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.agent-lookup.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "commands",
+					"commands": {
+						"commands": [],
+						"partial": true
+					}
+				}
+			}
+		},
+		{
+			"name": "conversations-listed",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.agent-lookup.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "conversations",
+					"conversations": {
+						"conversations": [
+							{
+								"id": "c0ffee-0002",
+								"title": "Plan the release",
+								"lastActive": 1765000000000
+							},
+							{
+								"id": "c0ffee-0001",
+								"title": null,
+								"lastActive": 1764000000000
+							}
+						],
+						"more": true
+					}
+				}
+			}
+		},
+		{
+			"name": "failed-unsupported",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.agent-lookup.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "failed",
+					"reason": "unsupported"
+				}
+			}
+		},
+		{
+			"name": "failed-denied",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.agent-lookup.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "failed",
+					"reason": "denied"
+				}
+			}
+		},
+		{
+			"name": "failed-unavailable",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.agent-lookup.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "failed",
+					"reason": "unavailable"
+				}
+			}
+		}
+	],
+	"invalid": [
+		{
+			"name": "kind-unknown",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.agent-lookup",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"lookup": {
+					"kind": "skills",
+					"providerId": "antigravity",
+					"machine": "local",
+					"folder": "C:/repo"
+				}
+			}
+		},
+		{
+			"name": "provider-unknown",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.agent-lookup",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"lookup": {
+					"kind": "commands",
+					"providerId": "nobody",
+					"machine": "local",
+					"folder": "C:/repo"
+				}
+			}
+		},
+		{
+			"name": "folder-relative",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.agent-lookup",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"lookup": {
+					"kind": "commands",
+					"providerId": "antigravity",
+					"machine": "local",
+					"folder": "repo"
+				}
+			}
+		},
+		{
+			"name": "two-defaults",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.agent-lookup.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "start-options",
+					"options": {
+						"takes": ["model", "mode", "conversation"],
+						"models": [
+							{
+								"id": "example-model-high",
+								"label": "Example Model (High)",
+								"family": "Example Model",
+								"effort": "high",
+								"default": true
+							},
+							{
+								"id": "example-model-low",
+								"label": "Example Model (Low)",
+								"family": "Example Model",
+								"effort": "low",
+								"default": true
+							}
+						],
+						"modes": ["accept-edits", "auto", "plan"]
+					}
+				}
+			}
+		},
+		{
+			"name": "model-twice",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.agent-lookup.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "start-options",
+					"options": {
+						"takes": ["model", "mode", "conversation"],
+						"models": [
+							{
+								"id": "example-model-high",
+								"label": "Example Model (High)",
+								"family": "Example Model",
+								"effort": "high",
+								"default": true
+							},
+							{
+								"id": "example-model-high",
+								"label": "Example Model (High)",
+								"family": "Example Model",
+								"effort": "high",
+								"default": false
+							}
+						],
+						"modes": ["accept-edits", "auto", "plan"]
+					}
+				}
+			}
+		},
+		{
+			"name": "model-label-too-long",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.agent-lookup.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "start-options",
+					"options": {
+						"takes": ["model", "mode", "conversation"],
+						"models": [
+							{
+								"id": "other-model",
+								"label": "lllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllll",
+								"family": "Other Model",
+								"effort": null,
+								"default": false
+							}
+						],
+						"modes": ["accept-edits", "auto", "plan"]
+					}
+				}
+			}
+		},
+		{
+			"name": "model-effort-unknown",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.agent-lookup.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "start-options",
+					"options": {
+						"takes": ["model", "mode", "conversation"],
+						"models": [
+							{
+								"id": "other-model",
+								"label": "Other Model",
+								"family": "Other Model",
+								"effort": "extreme",
+								"default": false
+							}
+						],
+						"modes": ["accept-edits", "auto", "plan"]
+					}
+				}
+			}
+		},
+		{
+			"name": "takes-out-of-order",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.agent-lookup.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "start-options",
+					"options": {
+						"takes": ["mode", "model"],
+						"models": [
+							{
+								"id": "example-model-high",
+								"label": "Example Model (High)",
+								"family": "Example Model",
+								"effort": "high",
+								"default": true
+							},
+							{
+								"id": "example-model-low",
+								"label": "Example Model (Low)",
+								"family": "Example Model",
+								"effort": "low",
+								"default": false
+							},
+							{
+								"id": "provider/family/model-9-pro:xhigh",
+								"label": "provider/family/model-9-pro:xhigh",
+								"family": "provider/family/model-9-pro",
+								"effort": "xhigh",
+								"default": false
+							},
+							{
+								"id": "other-model",
+								"label": "Other Model",
+								"family": "Other Model",
+								"effort": null,
+								"default": false
+							}
+						],
+						"modes": ["accept-edits", "auto", "plan"]
+					}
+				}
+			}
+		},
+		{
+			"name": "mode-twice",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.agent-lookup.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "start-options",
+					"options": {
+						"takes": ["model", "mode", "conversation"],
+						"models": [
+							{
+								"id": "example-model-high",
+								"label": "Example Model (High)",
+								"family": "Example Model",
+								"effort": "high",
+								"default": true
+							},
+							{
+								"id": "example-model-low",
+								"label": "Example Model (Low)",
+								"family": "Example Model",
+								"effort": "low",
+								"default": false
+							},
+							{
+								"id": "provider/family/model-9-pro:xhigh",
+								"label": "provider/family/model-9-pro:xhigh",
+								"family": "provider/family/model-9-pro",
+								"effort": "xhigh",
+								"default": false
+							},
+							{
+								"id": "other-model",
+								"label": "Other Model",
+								"family": "Other Model",
+								"effort": null,
+								"default": false
+							}
+						],
+						"modes": ["plan", "plan"]
+					}
+				}
+			}
+		},
+		{
+			"name": "built-in-with-description",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.agent-lookup.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "commands",
+					"commands": {
+						"commands": [
+							{
+								"name": "clear",
+								"argumentHint": null,
+								"kind": "built-in",
+								"description": "Clears."
+							}
+						],
+						"partial": false
+					}
+				}
+			}
+		},
+		{
+			"name": "command-twice",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.agent-lookup.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "commands",
+					"commands": {
+						"commands": [
+							{
+								"name": "clear",
+								"argumentHint": null,
+								"kind": "built-in",
+								"description": null
+							},
+							{
+								"name": "clear",
+								"argumentHint": null,
+								"kind": "built-in",
+								"description": null
+							}
+						],
+						"partial": false
+					}
+				}
+			}
+		},
+		{
+			"name": "command-name-with-slash",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.agent-lookup.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "commands",
+					"commands": {
+						"commands": [
+							{
+								"name": "/clear",
+								"argumentHint": null,
+								"kind": "built-in",
+								"description": null
+							}
+						],
+						"partial": false
+					}
+				}
+			}
+		},
+		{
+			"name": "command-kind-unknown",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.agent-lookup.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "commands",
+					"commands": {
+						"commands": [
+							{
+								"name": "clear",
+								"argumentHint": null,
+								"kind": "macro",
+								"description": null
+							}
+						],
+						"partial": false
+					}
+				}
+			}
+		},
+		{
+			"name": "conversations-out-of-order",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.agent-lookup.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "conversations",
+					"conversations": {
+						"conversations": [
+							{
+								"id": "c0ffee-0001",
+								"title": null,
+								"lastActive": 1764000000000
+							},
+							{
+								"id": "c0ffee-0002",
+								"title": "Plan the release",
+								"lastActive": 1765000000000
+							}
+						],
+						"more": true
+					}
+				}
+			}
+		},
+		{
+			"name": "conversation-id-invalid",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.agent-lookup.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "conversations",
+					"conversations": {
+						"conversations": [
+							{
+								"id": "a b",
+								"title": null,
+								"lastActive": 1
+							}
+						],
+						"more": false
+					}
+				}
+			}
+		},
+		{
+			"name": "failed-reason-unknown",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.agent-lookup.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "failed",
+					"reason": "busy"
+				}
+			}
+		}
+	],
+	"validJson": [],
+	"invalidJson": []
+}

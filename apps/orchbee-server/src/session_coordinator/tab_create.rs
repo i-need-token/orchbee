@@ -44,6 +44,8 @@ pub(crate) struct PendingTerminalTabCreate {
     launch: Option<orchbee_client_server_protocol::LaunchSelection>,
     plugin_environment: Option<orchbee_client_server_protocol::PluginTerminalEnvironment>,
     agent_start: Option<orchbee_workbench_protocol::AgentStartSelector>,
+    /// The person's first message for that Agent, held in memory only.
+    agent_message: Option<orchbee_workbench_protocol::AgentMessage>,
 }
 
 impl PendingTerminalTabCreate {
@@ -340,9 +342,13 @@ impl SessionCoordinator {
             terminal.close_on_exit();
         }
         if let Some(selector) = &options.agent_start
-            && super::agent_start::agent_start_command(selector, capture)
-                .and_then(|start| terminal.set_agent_start(start))
-                .is_err()
+            && super::agent_start::agent_start_command(
+                selector,
+                options.agent_choices.as_ref(),
+                capture,
+            )
+            .and_then(|start| terminal.set_agent_start(start))
+            .is_err()
         {
             drop(terminal);
             return PreparedTerminalTabCreate::Ready(admission.retire_composition_failure());
@@ -399,6 +405,7 @@ impl SessionCoordinator {
             launch,
             plugin_environment,
             agent_start: options.agent_start,
+            agent_message: options.agent_message,
         })
     }
 
@@ -430,9 +437,11 @@ impl SessionCoordinator {
             launch,
             plugin_environment: _,
             agent_start,
+            agent_message,
         } = pending;
         let agent_start = super::agent_start::launch_of(
             agent_start,
+            agent_message,
             terminal.command(),
             metadata.presentation_id(),
             metadata.binding(),

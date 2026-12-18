@@ -165,7 +165,9 @@ impl ApplicationRequest {
                 | WorkbenchRequest::CurrentDirectory(_)
                 | WorkbenchRequest::WorktreeQuery(_)
                 | WorkbenchRequest::WorktreeListRead(_)
-                | WorkbenchRequest::WorktreeRemovalFacts(_),
+                | WorkbenchRequest::WorktreeRemovalFacts(_)
+                // It can wait for the Agent's own list.
+                | WorkbenchRequest::AgentLookup(_),
             ) => true,
             // Keys typed for a person wait for each screen they are decided on.
             Some(WorkbenchRequest::PanelAgent(request)) => matches!(
@@ -263,6 +265,8 @@ impl ApplicationRequest {
             ApplicationRequestKind::Workbench(WorkbenchRequest::WorkspaceIdle(_)) => false,
             // Each evaluation would run Git in the checkout again; it stays one-shot.
             ApplicationRequestKind::Workbench(WorkbenchRequest::WorktreeRemovalFacts(_)) => false,
+            // Each evaluation would ask the Agent again; it stays one-shot.
+            ApplicationRequestKind::Workbench(WorkbenchRequest::AgentLookup(_)) => false,
             // Each evaluation would run the operation on the page again; it stays one-shot.
             ApplicationRequestKind::Workbench(WorkbenchRequest::PageOperation(_)) => false,
             // Each evaluation would report, answer or register again; only the attachment is a

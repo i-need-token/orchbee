@@ -3,6 +3,7 @@
 //! gate, so it is typed only while the rows it was decided on still hold, the Agent process is the
 //! one the intent began with, and nobody has typed since. `../../docs/agent-interface.md` owns the
 //! rules.
+mod first_message;
 mod surface;
 
 use std::collections::BTreeMap;
@@ -25,7 +26,7 @@ use orchbee_workbench_protocol::{
 };
 use sha2::{Digest, Sha256};
 
-use super::{LocalTerminalService, serving_placement};
+use super::{LocalTerminalService, agent_confirmation::terminal_key, serving_placement};
 use crate::agent_interface::{
     Capture, DialogKind, Intent, Mode, Open, Outcome, Recognizers, Script, StepKey, Stop, Terminal,
     Typed, drive,
@@ -44,12 +45,14 @@ const STEP_TIME: Duration = Duration::from_secs(5);
 const READ_PAUSE: Duration = Duration::from_millis(60);
 
 /// The bundled recognizers, the terminals an intent is under way in, each with whether a
-/// Client's input has reached it since, and those whose interface a stream reads.
+/// Client's input has reached it since, those whose interface a stream reads, and the first
+/// messages of Agent starts.
 #[derive(Default)]
 pub(super) struct AgentInterfaces {
     recognizers: OnceLock<Option<Recognizers>>,
     running: Mutex<BTreeMap<[u8; 16], bool>>,
     surfaces: Arc<surface::Surfaces>,
+    first_messages: first_message::FirstMessages,
 }
 
 /// One terminal's claim to an intent, released when dropped.
@@ -285,6 +288,21 @@ fn typed(result: Result<WorkerOperationResult, WorkerRequestError>) -> Typed {
     }
 }
 
+/// Whether `intent` answers what the Agent asks, which may go in while a start's first message
+/// waits for it.
+const fn answers(intent: &AgentInterfaceIntent) -> bool {
+    matches!(
+        intent,
+        AgentInterfaceIntent::Trust { .. }
+            | AgentInterfaceIntent::Choose { .. }
+            | AgentInterfaceIntent::Answer { .. }
+            | AgentInterfaceIntent::WriteIn { .. }
+            | AgentInterfaceIntent::Skip { .. }
+            | AgentInterfaceIntent::Approve { .. }
+            | AgentInterfaceIntent::Deny { .. }
+    )
+}
+
 fn intent(intent: &AgentInterfaceIntent) -> Intent {
     match intent.clone() {
         AgentInterfaceIntent::Send { text } => Intent::Send { text },
@@ -335,6 +353,10 @@ fn intent(intent: &AgentInterfaceIntent) -> Intent {
         AgentInterfaceIntent::OpenConversations {} => Intent::OpenConversations,
         AgentInterfaceIntent::Resume { conversation_id } => Intent::Resume {
             conversation: conversation_id,
+        },
+        AgentInterfaceIntent::Trust { subject, label } => Intent::Trust { subject, label },
+        AgentInterfaceIntent::Command { name, arguments } => Intent::Command {
+            line: orchbee_workbench_protocol::agent_command_line(&name, arguments.as_deref()),
         },
     }
 }
@@ -389,15 +411,17 @@ impl LocalTerminalService {
     /// A Client's typing, paste or send reached `target`: an intent under way there names the
     /// stop it causes `person-typed`.
     pub(super) fn note_interface_input(&self, target: BindingViewerTarget) {
+        let terminal = target.terminal_id.as_bytes();
         if let Some(arrived) = self
             .agent_interfaces
             .running
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
-            .get_mut(&target.terminal_id.as_bytes())
+            .get_mut(&terminal)
         {
             *arrived = true;
         }
+        self.agent_interfaces.first_messages.note_input(terminal);
     }
 
     /// Where an intent on the Presentation acts, while the terminal it shows is still the one
@@ -459,6 +483,32 @@ impl LocalTerminalService {
         requested: &AgentInterfaceIntent,
     ) -> Result<PanelAgentOutcome, Failure> {
         let began = Instant::now();
+        // A start's first message goes in before anything but an answer to what the Agent asks.
+        let waits = terminal_key(expected)
+            .is_some_and(|terminal| self.agent_interfaces.first_messages.waits(terminal));
+        let result = if waits && !answers(requested) {
+            let script = Script::new(intent(requested));
+            result(script.stopped(Stop::Busy), script.steps())
+        } else {
+            self.carry_out(session, presentation_id, expected, intent(requested), began)?
+        };
+        Ok(PanelAgentOutcome::InterfaceActed {
+            presentation_id: presentation_id.clone(),
+            binding: expected.clone(),
+            result,
+        })
+    }
+
+    /// Carries `intent` out on the Presentation's terminal while it shows `expected`, no key going
+    /// in once a person typed there since `began`.
+    fn carry_out(
+        &self,
+        session: &SessionId,
+        presentation_id: &TerminalPresentationId,
+        expected: &PresentationBinding,
+        intent: Intent,
+        began: Instant,
+    ) -> Result<AgentInterfaceResult, Failure> {
         match self.workbench_session_matches(session) {
             None => return Err(Failure::Unavailable),
             Some(false) => return Err(Failure::SessionMismatch),
@@ -470,17 +520,15 @@ impl LocalTerminalService {
             .recognizers()
             .ok_or(Failure::Unavailable)?;
         let (agent, files) = place.files().unzip();
-        let mut script = Script::new(intent(requested));
+        let switches_mode = matches!(intent, Intent::Mode { .. });
+        let mut script = Script::new(intent);
         let outcome = match self
             .agent_interfaces
             .claim(place.target.target.terminal_id.as_bytes())
         {
             None => script.stopped(Stop::Busy),
             // agy shows its mode but not the key that goes on to the next one.
-            Some(_)
-                if matches!(requested, AgentInterfaceIntent::Mode { .. })
-                    && !files.as_ref().is_some_and(|files| files.cycles_modes) =>
-            {
+            Some(_) if switches_mode && !files.as_ref().is_some_and(|files| files.cycles_modes) => {
                 script.stopped(Stop::Unsupported)
             }
             Some(claim) => {
@@ -508,11 +556,7 @@ impl LocalTerminalService {
                 }
             }
         };
-        Ok(PanelAgentOutcome::InterfaceActed {
-            presentation_id: presentation_id.clone(),
-            binding: expected.clone(),
-            result: result(outcome, script.steps()),
-        })
+        Ok(result(outcome, script.steps()))
     }
 
     pub(super) fn execute_agent_interface(&self, request: &PanelAgentRequest) -> PanelAgentResult {

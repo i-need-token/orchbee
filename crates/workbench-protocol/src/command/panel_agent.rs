@@ -11,6 +11,7 @@ mod conversation;
 mod explanation;
 mod interface;
 pub(super) mod manifest;
+mod start;
 mod surface;
 pub use confirmation::{
     AgentConfirmationChoice, AgentConfirmationKind, AgentConfirmationPress, AgentConfirmationView,
@@ -23,12 +24,14 @@ pub use conversation::{
 };
 pub use interface::{
     AgentInterfaceDialog, AgentInterfaceIntent, AgentInterfaceMode, AgentInterfaceResult,
-    AgentInterfaceStatus, AgentInterfaceStop, MAXIMUM_AGENT_INTERFACE_FIELD_BYTES,
-    MAXIMUM_AGENT_INTERFACE_SUBJECT_ROWS, MAXIMUM_AGENT_INTERFACE_TEXT_BYTES,
+    AgentInterfaceStatus, AgentInterfaceStop, MAXIMUM_AGENT_COMMAND_NAME_BYTES,
+    MAXIMUM_AGENT_INTERFACE_FIELD_BYTES, MAXIMUM_AGENT_INTERFACE_SUBJECT_ROWS,
+    MAXIMUM_AGENT_INTERFACE_TEXT_BYTES, agent_command_line, agent_command_name,
 };
 pub use manifest::{
     AgentDetectionManifest, AgentManifestSource, AgentManifestWarning, AgentManifestWarningKind,
 };
+pub use start::{AgentInterfaceStart, AgentStartState, AgentStartStop};
 pub use surface::{
     AgentInterface, AgentInterfaceAbsence, AgentInterfaceMeaning, AgentInterfaceModel,
     AgentInterfaceModels, AgentInterfaceOption, AgentInterfaceQueued, AgentInterfaceSubagent,
@@ -520,6 +523,11 @@ pub enum PanelAgentOutcome {
         #[serde(deserialize_with = "nullable")]
         binding: Option<PresentationBinding>,
         interface: Box<AgentInterface>,
+        /// The first message of the Agent's start in that terminal, sent only to a Client whose
+        /// handshake answer lists `agent-start-message`; absent or null while the terminal holds
+        /// none.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        start: Option<AgentInterfaceStart>,
     },
     Failed {
         reason: PanelAgentFailure,
@@ -623,8 +631,15 @@ impl PanelAgentResult {
             PanelAgentOutcome::Conversation { conversation, .. } => conversation.valid(),
             PanelAgentOutcome::InterfaceActed { result, .. } => result.valid(),
             PanelAgentOutcome::Interface {
-                binding, interface, ..
-            } => interface.valid() && (binding.is_some() || !interface.needs_terminal()),
+                binding,
+                interface,
+                start,
+                ..
+            } => {
+                interface.valid()
+                    && (binding.is_some() || !interface.needs_terminal())
+                    && start.as_ref().is_none_or(AgentInterfaceStart::valid)
+            }
             PanelAgentOutcome::CompletionAcknowledged { .. } | PanelAgentOutcome::Failed { .. } => {
                 true
             }

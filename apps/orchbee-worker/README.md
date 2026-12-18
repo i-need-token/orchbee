@@ -526,7 +526,8 @@ Worker has none, since the Server starts its own session. Other platforms search
 ## Agent probe job
 
 `agent_probe_jobs::AgentProbeJobs` answers OBCN kind 37 in both the pre-Host and Host request loops
-and runs the node's one Agent probe, the lookup behind the Server's Agent catalog. Every action is
+and runs the node's one Agent probe, the lookup behind the Server's Agent catalog, or one Agent's
+model list. Every action is
 fenced to this Worker ID and generation before owner access. Start runs one lookup thread for the
 requested command names; while it runs, another Start answers `Busy`, and a replayed Start with the
 same names answers `Accepted`. Poll returns one result per name in request order; Cancel sets the
@@ -561,6 +562,19 @@ person's shell. The whole probe gets six seconds before the process group settle
 before a deadline or a cancellation stay answers, and every other name, or a missing marker, is
 `Unavailable`. The lookup thread clears its signal mask before it starts the shell, because a
 child keeps the mask of the thread that starts it.
+
+A model list, `StartModels`, runs the named Agent's `models` subcommand the way a person's new
+terminal runs a command they type: through the shell such a terminal starts, after its profile or
+startup files, so their own alias or function of the name applies. The name is limited to ASCII
+letters, digits, `.`, `_` and `-`, and each `--settings` value goes in single-quoted. On Windows
+the default PowerShell, with its profile, reads the script on standard input with `-NoLogo
+-NonInteractive -Command -`, in the person's home folder, with the registry search path above and
+no window, in a kill-on-close Job; on macOS and Linux the system shell above runs `-i -l -c` with
+the command line in `ORCHBEE_AGENT_MODELS`, which it evaluates, so the person's shell parses it
+there. The script first prints `orchbee-agent-models` and what the name resolved to, so the Server
+can tell the person's own wrapper from the program. The run gets 14 seconds and at most 256 KiB of
+output; the lines from the marker on, up to 128, are the answer only when the command exits 0, and
+none otherwise. Nothing it prints is logged.
 
 ## orchbee-files process
 

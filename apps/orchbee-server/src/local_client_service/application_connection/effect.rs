@@ -100,6 +100,8 @@ pub(super) fn workbench(request: &WorkbenchRequest) -> Effect {
         | WorkbenchRequest::CurrentDirectory(_)
         // A refresh only renews the cached lookup of what this machine has installed.
         | WorkbenchRequest::AgentCatalog(_)
+        // It reads what an Agent offers and changes nothing.
+        | WorkbenchRequest::AgentLookup(_)
         | WorkbenchRequest::TerminalRuntime(_)
         // It reads each terminal's evidence and closes, reserves and retains nothing.
         | WorkbenchRequest::WorkspaceIdle(_)

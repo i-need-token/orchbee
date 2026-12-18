@@ -44,6 +44,25 @@ fn branch_removal_corpus_keeps_rust_and_typescript_semantics_aligned() {
 }
 
 #[test]
+fn agent_start_worktree_corpus_keeps_rust_and_typescript_semantics_aligned() {
+    let corpus: serde_json::Value = serde_json::from_str(include_str!(
+        "../../../schemas/workbench/v1/workbench-worktree-agent-start-conformance-v1.json"
+    ))
+    .unwrap();
+    for (group, expected) in [("valid", true), ("invalid", false)] {
+        for case in corpus[group].as_array().unwrap() {
+            let bytes = serde_json::to_vec(&case["document"]).unwrap();
+            assert_eq!(
+                parse_workbench_request(&bytes).is_ok(),
+                expected,
+                "{}",
+                case["name"]
+            );
+        }
+    }
+}
+
+#[test]
 fn shared_worktree_corpus_keeps_rust_and_typescript_semantics_aligned() {
     let corpus: serde_json::Value = serde_json::from_str(include_str!(
         "../../../schemas/workbench/v1/workbench-worktree-conformance-v1.json"
@@ -162,6 +181,8 @@ fn request_variants_preserve_identity_intent_and_strict_frame_direction() {
             geometry,
             trust_repository: true,
             agent_start: None,
+            agent_choices: None,
+            agent_message: None,
         },
         WorktreeIntent::Create {
             source: source(),
@@ -172,6 +193,8 @@ fn request_variants_preserve_identity_intent_and_strict_frame_direction() {
             geometry,
             trust_repository: false,
             agent_start: orchbee_workbench_protocol::AgentStartSelector::parse("codex"),
+            agent_choices: None,
+            agent_message: None,
         },
         WorktreeIntent::Open {
             source: WorktreeSource::Workspace {
@@ -243,6 +266,8 @@ fn create_agent_start_is_an_optional_catalog_id_never_command_text() {
                 geometry: WorkbenchTerminalGeometry::new(80, 24, 0, 0).unwrap(),
                 trust_repository: false,
                 agent_start,
+                agent_choices: None,
+                agent_message: None,
             },
         })
     };

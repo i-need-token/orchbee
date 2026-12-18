@@ -96,15 +96,16 @@ removes nothing. The choice holds for that run only, and a resume keeps it as on
 [carried options](agent-session-resume.md#carried-options). agy reads its options with Go's flag
 parser, so `-model` spells `--model` too, and a value follows a space or `=`:
 
-| Choice           | agy's option                        | Also removed                                             |
-| ---------------- | ----------------------------------- | -------------------------------------------------------- |
-| `model`          | `--model <id>`                      | `--effort`, since each id agy lists names its own effort |
-| `mode`           | `--mode <mode>`, none for `default` | the auto-approve flag Orchbee's launch setting adds      |
-| `conversationId` | `--conversation <id>`               | `-r`, `--resume`, `-c` and `--continue`                  |
+| Choice           | agy's option          | Also removed                                             |
+| ---------------- | --------------------- | -------------------------------------------------------- |
+| `model`          | `--model <id>`        | `--effort`, since each id agy lists names its own effort |
+| `mode`           | `--mode <mode>`       | the auto-approve flag Orchbee's launch setting adds      |
+| `conversationId` | `--conversation <id>` | `-r`, `--resume`, `-c` and `--continue`                  |
 
-agy refuses a model id that names an effort beside another `--effort`, and starts in its own
-default mode without `--mode`, which takes `accept-edits`, `auto` and `plan`. None of these options
-is written to agy's `settings.json`.
+agy refuses a model id that names an effort beside another `--effort`. Its `--mode` takes
+`accept-edits`, `auto` and `plan`; the default mode its Shift+Tab cycle passes has no spelling, so
+agy is offered no `default` choice, and a start without a chosen mode keeps what the configured
+arguments and agy's settings give. None of these options is written to agy's `settings.json`.
 
 A start's `agentMessage` waits in the Server's memory with its Presentation, and nowhere else: it is
 never written, logged or sent anywhere but into the Agent's prompt box, and it is dropped once it is
@@ -112,18 +113,25 @@ typed, once it fails, and when the Agent exits, its Panel closes or the Server s
 
 - **Watched without a view.** While a terminal holds a message, the Server reads its screen as for
   an open `interface` stream, whether a view is open or not, until the message settles.
-- **Starting and waiting.** The message is `starting` until the Agent's prompt box shows idle and
-  empty, and `waiting` while the screen shows a surface that waits for a person, such as agy's
-  trust prompt, or for more than a second one the Server does not read, such as a sign-in.
-- **Typed as the Send's keys.** Once the prompt box is idle and empty, `send` runs the script of
-  the `send` intent, and `draft` the same script without its Enter. Every gate holds, and no key
-  a person typed in the terminal since the start may precede it: one ends the message as
-  `person-typed`. A text that starts with `/` goes in as the `command` intent types a command.
-- **Alone on its terminal.** While a message is held or typed, the terminal takes the `trust`
-  intent and answers every other one `busy`, so no other message can overtake it.
-- **Failed for good.** A start that fails gives its own reason, an Agent that exits before the
-  message went in gives `exited`, and the reasons of the `send` script stand as they are. Nothing
-  types a failed message again; the Client offers it to the person.
+- **Starting and waiting.** The message is `starting` until agy's main screen has stood idle, with
+  no menu or sub-agent, for half a second, and `waiting` while the screen shows a surface that
+  waits for a person, such as agy's trust prompt, or for two seconds one the Server does not read,
+  such as a sign-in.
+- **Typed as the Send's keys.** Then `send` runs the script of the `send` intent, and `draft` the
+  same script without its Enter, so a draft already in the prompt box fails it as `draft-present`.
+  Every gate holds, and no key goes in once a person typed in the terminal since the start: that
+  ends the message as `person-typed`, whenever it happens before the message went in. A `send`
+  text that starts with `/` goes in as the `command` intent types a command; a `draft` one is
+  `unsupported`.
+- **First on its terminal.** Until the message went in or failed, the terminal takes the intents
+  that answer what the Agent asks, `trust`, `choose`, `answer`, `write-in`, `skip`, `approve` and
+  `deny`, and answers every other one `busy`, so no other message can overtake it.
+- **Failed for good.** A start that fails gives its own reason, and an Agent that exits before the
+  message went in gives `exited`, once its terminal has run no Agent for a second and a half. A
+  script that stopped before its first key tries again on a later read, at most eight times in all,
+  then fails as `state-changed`; any other stop of the `send` script gives its own reason, and one
+  whose last key went in without its effect showing is `unsure`. Nothing types a failed message
+  again; the Client offers it to the person.
 
 ## Agent lookups
 
@@ -131,21 +139,22 @@ A Panel's conversation view, and the page that starts a new one, asks an Agent w
 the Workbench `workbench.agent-lookup` request. Each answer comes from the Agent itself or from its
 own files, read only for that request.
 
-- **Start options.** agy's models come from `agy models`, which this computer's Worker runs the way
-  its [Agent probe](../../orchbee-worker/README.md#agent-probe-job) looks an Agent up, in the
-  environment a new terminal gets, with the `--settings` values of the configured launch arguments
-  before the subcommand, since they can name other models; no other configured argument goes with
-  it. Each line is an id and a label. The family is the label without a last word in parentheses,
+- **Start options.** agy's models come from `agy models`, which this computer's Worker runs through
+  the shell a new terminal starts, after its profile or startup files, so the person's own `agy`
+  alias or function applies as when they type it, with the `--settings` values of the configured
+  launch arguments before the subcommand, since they can name other models; no other configured
+  argument goes with it. Each line is an id, a tab and a label. The family is the label without a last word in parentheses,
   such as ` (High)`, and the effort is that word; a custom model's effort is the end of its id after
   `:`, such as `:high`. An id the contract cannot carry is left out. The default model is the one
   the configured `--model` names, else the one `model` in agy's `settings.json` names, by id or
-  label. A list holds for a minute for the same settings, and a run that fails or takes more than 15
-  seconds answers no list. agy takes `model`, `mode` and `conversation`, and its modes are
-  `default`, `accept-edits`, `auto` and `plan`. For another machine the lookup is `unsupported`.
+  label; none is marked when `agy` is the person's own alias or function, which may choose one of
+  its own. A list holds for a minute for the same settings, and a run that fails or takes more than
+  15 seconds answers no list. agy takes `model`, `mode` and `conversation`, and its modes are
+  `accept-edits`, `auto` and `plan`. For another machine the lookup is `unsupported`.
 - **Commands.** The commands built into an agy release are data compiled into the Server beside its
   surfaces: what the release's `/` menu lists in a home without a skill, workflow or plugin of a
-  person's, with the hint it shows for an argument. A release without its own table takes the
-  newest. The person's own are found where agy finds them: each skill folder's `SKILL.md` under
+  person's, by name only, since the menu shows no argument hint. A release takes the newest table
+  from it or an earlier release, and one older than every table takes the oldest. The person's own are found where agy finds them: each skill folder's `SKILL.md` under
   `~/.gemini/config/skills` and `~/.agents/skills`, and under `.agents/skills`, `.agent/skills`,
   `_agents/skills` or `_agent/skills` of the folder and each parent up to its repository's root,
   the nearer one winning a name and `~/.gemini` winning over `~/.agents`; the skills of each
@@ -158,13 +167,7 @@ own files, read only for that request.
   not followed, and where such a file exists the list is `partial`. The person's own commands are
   read on this computer and kept for a minute; for another machine the list has only the built-in
   commands and is `partial`.
-- **Earlier conversations.** agy keeps a row per conversation in
-  `~/.gemini/antigravity-cli/conversation_summaries.db`, a SQLite database it writes as it runs.
-  The Server opens it read-only for each request and reads only the rows whose `workspace_uris`
-  names the folder and that are no sub-agent's, with a `nesting_depth` of 0 and no
-  `parent_conversation_id`: the newest 200 by `last_modified_time`, each with its `title`, else the
-  start of its `preview`. It keeps nothing of them. For another machine the lookup is
-  `unsupported`.
+- **Earlier conversations.** The Server reads none yet, and the lookup is `unsupported`.
 
 ## Recognizers and versions
 

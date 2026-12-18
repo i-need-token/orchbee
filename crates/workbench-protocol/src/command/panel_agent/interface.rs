@@ -7,7 +7,9 @@ use super::nullable;
 use serde::{Deserialize, Serialize};
 
 /// The most UTF-8 bytes of the text an intent sends or writes in. Line breaks are `\n`.
-pub const MAXIMUM_AGENT_INTERFACE_TEXT_BYTES: usize = 6 * 1024;
+pub const MAXIMUM_AGENT_INTERFACE_TEXT_BYTES: usize = crate::MAXIMUM_AGENT_MESSAGE_BYTES;
+/// The most UTF-8 bytes of a command's name, without its slash.
+pub const MAXIMUM_AGENT_COMMAND_NAME_BYTES: usize = 64;
 /// The most UTF-8 bytes of a question, label, name, call or subject row an intent names.
 pub const MAXIMUM_AGENT_INTERFACE_FIELD_BYTES: usize = 512;
 /// The most rows of a dialog's subject an intent names.
@@ -100,15 +102,42 @@ pub enum AgentInterfaceIntent {
     OpenConversations {},
     /// Leaves the conversation and goes on with the Agent's conversation `conversation_id`.
     Resume { conversation_id: String },
+    /// Answers the prompt that asks whether to trust the folder `subject` names, the rows the
+    /// prompt shows it in, with the option labelled `label`. Sent only to a Server that lists
+    /// `agent-start-message`.
+    Trust { subject: Vec<String>, label: String },
+    /// Runs the Agent's command `name`, without its slash, with `arguments` or none. Sent only to
+    /// a Server that lists `agent-command-list`.
+    Command {
+        name: String,
+        #[serde(deserialize_with = "nullable")]
+        arguments: Option<String>,
+    },
 }
 
 pub(super) fn text(value: &str) -> bool {
-    !value.trim().is_empty()
-        && value.len() <= MAXIMUM_AGENT_INTERFACE_TEXT_BYTES
-        // The Terminal Host pastes no control character other than a tab or a line break.
-        && value
-            .chars()
-            .all(|c| c == '\t' || c == '\n' || !c.is_control())
+    crate::agent_message_text(value)
+}
+
+/// Whether `value` is a command's name as the Agent's commands lookup lists it, without its
+/// slash: a letter or a digit, then letters, digits and `_:.-`.
+pub fn agent_command_name(value: &str) -> bool {
+    let mut bytes = value.bytes();
+    bytes
+        .next()
+        .is_some_and(|first| first.is_ascii_alphanumeric())
+        && value.len() <= MAXIMUM_AGENT_COMMAND_NAME_BYTES
+        && bytes.all(|byte| byte.is_ascii_alphanumeric() || b"_:.-".contains(&byte))
+}
+
+/// The line a `command` intent types: the slash, the name, and a space and the arguments where
+/// there are any.
+#[must_use]
+pub fn agent_command_line(name: &str, arguments: Option<&str>) -> String {
+    match arguments {
+        Some(arguments) => format!("/{name} {arguments}"),
+        None => format!("/{name}"),
+    }
 }
 
 pub(super) fn field(value: &str) -> bool {
@@ -134,6 +163,17 @@ impl AgentInterfaceIntent {
             | Self::NewConversation {}
             | Self::OpenConversations {} => true,
             Self::Resume { conversation_id } => valid_id(conversation_id),
+            Self::Trust { subject, label } => {
+                !subject.is_empty()
+                    && subject.len() <= MAXIMUM_AGENT_INTERFACE_SUBJECT_ROWS
+                    && subject.iter().all(|row| field(row))
+                    && field(label)
+            }
+            Self::Command { name, arguments } => {
+                agent_command_name(name)
+                    && arguments.as_deref().is_none_or(text)
+                    && text(&agent_command_line(name, arguments.as_deref()))
+            }
             Self::ChooseModel { label, effort } => {
                 field(label) && effort.as_deref().is_none_or(field)
             }

@@ -7,8 +7,10 @@ pub mod agent_view;
 pub mod exchange;
 mod user_settings;
 pub use agent_start::{
-    AgentStartSelector, MAXIMUM_AGENT_ARGUMENT_INPUT_BYTES, UserAgentLaunch,
-    UserAgentLaunchSettings, parse_agent_arguments,
+    AgentChoice, AgentChoices, AgentMessage, AgentMessageKind, AgentModelId, AgentStartMode,
+    AgentStartSelector, MAXIMUM_AGENT_ARGUMENT_INPUT_BYTES, MAXIMUM_AGENT_MESSAGE_BYTES,
+    MAXIMUM_AGENT_MODEL_ID_BYTES, UserAgentLaunch, UserAgentLaunchSettings, agent_message_text,
+    parse_agent_arguments,
 };
 pub use agent_view::{
     AgentViewAction, AgentViewBuiltinField, AgentViewBuiltinSortField, AgentViewContextOperand,
@@ -38,6 +40,15 @@ pub use command::{
     AgentCatalogLookup, AgentCatalogLookupStatus, AgentCatalogOutcome, AgentCatalogRequest,
     AgentCatalogResult, MAXIMUM_AGENT_CATALOG_ROWS, MAXIMUM_ENCODED_AGENT_CATALOG_BYTES,
     MAXIMUM_RECENT_AGENTS, NEGOTIATED_AGENT_PROVIDER_IDS, WorkbenchAgentCatalog,
+};
+pub use command::{
+    AgentCommandKind, AgentCommandList, AgentConversationList, AgentEffort, AgentLookup,
+    AgentLookupCommand, AgentLookupConversation, AgentLookupFailure, AgentLookupKind,
+    AgentLookupModel, AgentLookupOutcome, AgentLookupRequest, AgentLookupResult, AgentStartOptions,
+    MAXIMUM_AGENT_COMMAND_DESCRIPTION_BYTES, MAXIMUM_AGENT_COMMAND_HINT_BYTES,
+    MAXIMUM_AGENT_CONVERSATION_TITLE_BYTES, MAXIMUM_AGENT_LOOKUP_COMMANDS,
+    MAXIMUM_AGENT_LOOKUP_CONVERSATIONS, MAXIMUM_AGENT_LOOKUP_MODELS,
+    MAXIMUM_AGENT_MODEL_LABEL_BYTES, MAXIMUM_ENCODED_AGENT_LOOKUP_RESULT_BYTES,
 };
 pub use command::{
     AgentIntegrationAction, AgentIntegrationFailure, AgentIntegrationJob, AgentIntegrationOutcome,
@@ -317,7 +328,7 @@ pub use command::{
 };
 
 mod launch_options;
-pub use launch_options::{LaunchOptions, PluginPaneSelector};
+pub use launch_options::{LaunchOptions, PluginPaneSelector, agent_start_consistent};
 mod launch_environment;
 pub use launch_environment::{
     LaunchEnvironment, MAXIMUM_LAUNCH_ENVIRONMENT_BYTES, MAXIMUM_LAUNCH_ENVIRONMENT_ENTRIES,
@@ -338,9 +349,10 @@ pub use command::{
     AgentDetectionManifest, AgentDetectionRule, AgentDetectionSample, AgentInterface,
     AgentInterfaceAbsence, AgentInterfaceDialog, AgentInterfaceIntent, AgentInterfaceMeaning,
     AgentInterfaceMode, AgentInterfaceModel, AgentInterfaceModels, AgentInterfaceOption,
-    AgentInterfaceQueued, AgentInterfaceResult, AgentInterfaceStatus, AgentInterfaceStop,
-    AgentInterfaceSubagent, AgentInterfaceSurface, AgentManifestSource, AgentManifestWarning,
-    AgentManifestWarningKind, AgentScreenExplanation, MAXIMUM_AGENT_CONFIRMATION_ROWS,
+    AgentInterfaceQueued, AgentInterfaceResult, AgentInterfaceStart, AgentInterfaceStatus,
+    AgentInterfaceStop, AgentInterfaceSubagent, AgentInterfaceSurface, AgentManifestSource,
+    AgentManifestWarning, AgentManifestWarningKind, AgentScreenExplanation, AgentStartState,
+    AgentStartStop, MAXIMUM_AGENT_COMMAND_NAME_BYTES, MAXIMUM_AGENT_CONFIRMATION_ROWS,
     MAXIMUM_AGENT_CONFIRMATION_TEXT_BYTES, MAXIMUM_AGENT_CONVERSATION_ID_BYTES,
     MAXIMUM_AGENT_CONVERSATION_PATH_BYTES, MAXIMUM_AGENT_INTERFACE_EFFORTS,
     MAXIMUM_AGENT_INTERFACE_FIELD_BYTES, MAXIMUM_AGENT_INTERFACE_MODELS,
@@ -354,8 +366,8 @@ pub use command::{
     PanelAgentRequest, PanelAgentResult, PanelAgentRow, PanelAgentState, PanelAgentView,
     PresentationAgentRow, PresentationConfirmationRow, PresentationTitle, PresentationTitleRow,
     TerminalAgentChange, TerminalAgentExplanation, TerminalAgentObservation, TerminalAgentStateRow,
-    TerminalAgentStateSnapshot, TerminalTitleObservation, TerminalTitleRow, project_terminal_title,
-    strip_terminal_title,
+    TerminalAgentStateSnapshot, TerminalTitleObservation, TerminalTitleRow, agent_command_line,
+    agent_command_name, project_terminal_title, strip_terminal_title,
 };
 
 pub use command::agent_manifests::{

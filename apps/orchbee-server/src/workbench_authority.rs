@@ -250,6 +250,7 @@ impl TryFrom<WorkbenchRequest> for WorkbenchReadOrNavigationRequest {
             | WorkbenchRequest::WorktreeRemovalFacts(_)
             | WorkbenchRequest::CurrentDirectory(_)
             | WorkbenchRequest::AgentCatalog(_)
+            | WorkbenchRequest::AgentLookup(_)
             | WorkbenchRequest::TerminalRuntime(_)
             | WorkbenchRequest::WorkspaceIdle(_)
             | WorkbenchRequest::ConfiguredCommand(_)

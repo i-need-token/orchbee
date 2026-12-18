@@ -1217,7 +1217,8 @@ Agent's configured launch arguments give. The Server passes each choice as an op
 first command, in place of the same option among the configured arguments, and writes none of them
 to the Agent's settings; a chosen mode, the default one included, also leaves out the configured
 auto-approve flag, as a configured mode does. A choice the Agent's `start-options` lookup does not
-list among those it `takes` fails the command as an invalid payload.
+list among those it `takes`, or a mode it does not list among its `modes`, fails the command as an
+invalid payload.
 
 With the capability `agent-start-message`, the same places accept `agentMessage` beside a non-null
 `agentStart`: the person's first message, a `kind` and a `text` with the bounds of a Panel Agent
@@ -1225,8 +1226,9 @@ interface text. `send` sends the text once the Agent takes a message, and `draft
 Agent's prompt box and sends nothing. The Server holds the text in memory only, types it with every
 check of the `interface-act` intent `send`, and tells how it stands in the Panel Agent `interface`
 stream; for an Agent whose screens it does not read, the command fails as an invalid payload.
-Explicit null equals omission, either field without `agentStart` is invalid, and a Worktree Create
-that reuses a Workspace starts nothing and drops both. The
+In launch options an explicit null equals omission; in a Worktree Create intent, as for its
+`agentStart`, an explicit null is invalid. Either field without `agentStart` is invalid, and a
+Worktree Create that reuses a Workspace starts nothing and drops both. The
 [Server](../../apps/orchbee-server/docs/agent-interface.md#agent-starts) owns each Agent's option
 spellings and the delivery. Shared conformance cases in
 `workbench-command-agent-start-conformance-v1.json` and
@@ -1403,7 +1405,9 @@ did not show, or `failed`; and a `reason`, null exactly when it has not failed: 
 `exited`, `unsupported-shell`, `prompt-unconfirmed` or `terminal-too-old`, as the start's failure
 names it, or `person-typed`, `draft-present`, `state-changed`, `not-delivered` or `unsupported`, as
 `interface-act` names them. A failed message was never sent, so the Client offers it to the person
-again; the outcome never carries its text. The capability also admits the intent `trust`, which
+again; the outcome never carries its text. Until the message went in or failed, `interface-act`
+answers `busy` to every intent but those that answer what the Agent asks: `trust`, `choose`,
+`answer`, `write-in`, `skip`, `approve` and `deny`. The capability also admits the intent `trust`, which
 answers a `trust` surface with the option of its `label` while the prompt still shows its
 `subject`. With the capability `agent-command-list`, `interface-act` also takes `command`, which
 runs the Agent's command of that `name`, as its `commands` lookup lists it without the slash, 1 to

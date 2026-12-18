@@ -59,6 +59,23 @@ pub const AGENT_INTERFACE_ACTIONS: &str = "agent-interface-actions";
 /// surface, while the Client shows that conversation. A Client without it reads no surface.
 pub const AGENT_INTERFACE_SURFACE: &str = "agent-interface-surface";
 
+/// The `client-server` capability before a Client may send `agentChoices` beside an Agent start,
+/// the model, mode and earlier conversation a person chose for that one run, and the
+/// `start-options` `workbench.agent-lookup` that lists them. A Client without it starts the Agent
+/// with its configured launch arguments alone.
+pub const AGENT_START_CHOICES: &str = "agent-start-choices";
+
+/// The `client-server` capability before a Client may send `agentMessage` beside an Agent start,
+/// the person's first message, which the Server holds in memory and types once the Agent takes
+/// it; the `interface` stream then tells how it stands in `start`, and the `trust` intent answers
+/// a folder trust prompt. A Client without it sends the first message itself.
+pub const AGENT_START_MESSAGE: &str = "agent-start-message";
+
+/// The `client-server` capability before a Client may send the `commands` `workbench.agent-lookup`
+/// and the `command` intent, which runs one of the Agent's `/` commands. A Client without it
+/// offers no command list.
+pub const AGENT_COMMAND_LIST: &str = "agent-command-list";
+
 /// The `client-server` capability before a Server names Doubao CLI, which joined the startable
 /// Agent catalog after a release sealed it: in a row or the Recent list of
 /// `workbench.agent-catalog`, in a Presentation's Agent start failure, or in a
@@ -431,6 +448,7 @@ impl ConnectionKind {
     pub fn capabilities(self) -> CapabilitySet {
         let names: &[&str] = match self {
             Self::ClientServer => &[
+                AGENT_COMMAND_LIST,
                 AGENT_COMPLETION_ACKNOWLEDGE,
                 AGENT_CONFIRMATION,
                 AGENT_CONVERSATION,
@@ -438,6 +456,8 @@ impl ConnectionKind {
                 AGENT_INTERFACE_ACTIONS,
                 AGENT_INTERFACE_SURFACE,
                 AGENT_PROVIDER_DOUBAO,
+                AGENT_START_CHOICES,
+                AGENT_START_MESSAGE,
                 CHILD_TERMINAL_ACTIONS,
                 CHILD_TERMINAL_LABEL,
                 CLIENT_KIND,
@@ -503,6 +523,7 @@ impl ConnectionKind {
     pub fn declared_capabilities(self) -> CapabilitySet {
         match self {
             Self::ClientServer => capability_set(&[
+                AGENT_COMMAND_LIST,
                 AGENT_COMPLETION_ACKNOWLEDGE,
                 AGENT_CONFIRMATION,
                 AGENT_CONVERSATION,
@@ -510,6 +531,8 @@ impl ConnectionKind {
                 AGENT_INTERFACE_ACTIONS,
                 AGENT_INTERFACE_SURFACE,
                 AGENT_PROVIDER_DOUBAO,
+                AGENT_START_CHOICES,
+                AGENT_START_MESSAGE,
                 CHILD_TERMINAL_ACTIONS,
                 CHILD_TERMINAL_LABEL,
                 CLIENT_KIND,

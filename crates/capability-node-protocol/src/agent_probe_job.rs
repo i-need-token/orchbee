@@ -1,7 +1,8 @@
 //! Defines generation-fenced start, poll, and cancellation actions and outcomes for the one
 //! Worker-owned Agent probe job, which reports whether each named command is found on the search
-//! path a newly started shell would use. Requests carry bare command names only; the Server
-//! chooses them and the Worker resolves them.
+//! path a newly started shell would use, or lists the models one Agent offers as a person's new
+//! terminal would run it. Requests carry bare command names and the Agent's own `--settings`
+//! values only; the Server chooses them and the Worker runs them.
 
 use crate::{OperationId, ProtocolError, WorkerGeneration, WorkerId};
 
@@ -9,12 +10,31 @@ use crate::{OperationId, ProtocolError, WorkerGeneration, WorkerId};
 pub const MAXIMUM_AGENT_PROBE_COMMANDS: usize = 64;
 /// Bytes of one command name.
 pub const MAXIMUM_AGENT_PROBE_COMMAND_BYTES: usize = 64;
+/// `--settings` values one models lookup may carry, and the bytes of one.
+pub const MAXIMUM_AGENT_MODELS_SETTINGS: usize = 4;
+pub const MAXIMUM_AGENT_MODELS_SETTING_BYTES: usize = 2048;
+/// Lines one completed models lookup carries, and the bytes of one.
+pub const MAXIMUM_AGENT_MODEL_LINES: usize = 128;
+pub const MAXIMUM_AGENT_MODEL_LINE_BYTES: usize = 255;
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum AgentProbeJobAction {
-    Start { commands: Vec<String> },
-    Poll { job_id: OperationId },
-    Cancel { job_id: OperationId },
+    Start {
+        commands: Vec<String>,
+    },
+    /// Lists the models of the Agent whose command is `command`, run through the shell a new
+    /// terminal starts, where the person's own alias or function of that name applies, with each
+    /// of `settings` as a `--settings` value before the subcommand.
+    StartModels {
+        command: String,
+        settings: Vec<String>,
+    },
+    Poll {
+        job_id: OperationId,
+    },
+    Cancel {
+        job_id: OperationId,
+    },
 }
 
 impl AgentProbeJobAction {
@@ -30,10 +50,27 @@ impl AgentProbeJobAction {
         Ok(Self::Start { commands })
     }
 
+    /// A command as [`start`](Self::start) admits one, and up to four settings values of 1 to
+    /// 2,048 bytes without a control character.
+    pub fn start_models(command: String, settings: Vec<String>) -> Result<Self, ProtocolError> {
+        if !valid_command(&command)
+            || settings.len() > MAXIMUM_AGENT_MODELS_SETTINGS
+            || !settings.iter().all(|value| {
+                (1..=MAXIMUM_AGENT_MODELS_SETTING_BYTES).contains(&value.len())
+                    && !value.chars().any(char::is_control)
+            })
+        {
+            return Err(ProtocolError::InvalidPayload);
+        }
+        Ok(Self::StartModels { command, settings })
+    }
+
     #[must_use]
     pub fn admits(&self, outcome: &AgentProbeJobOutcome) -> bool {
         match self {
-            Self::Start { .. } => matches!(outcome, AgentProbeJobOutcome::Start(_)),
+            Self::Start { .. } | Self::StartModels { .. } => {
+                matches!(outcome, AgentProbeJobOutcome::Start(_))
+            }
             Self::Poll { .. } => matches!(outcome, AgentProbeJobOutcome::Poll(_)),
             Self::Cancel { .. } => matches!(outcome, AgentProbeJobOutcome::Cancel(_)),
         }
@@ -82,7 +119,14 @@ pub enum AgentProbeResult {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum AgentProbeJobPollOutcome {
     Pending,
-    Completed { results: Vec<AgentProbeResult> },
+    Completed {
+        results: Vec<AgentProbeResult>,
+    },
+    /// What a models lookup's run printed to its standard output, a line each, blank lines left
+    /// out. It is empty when the run printed nothing or did not end well.
+    Listed {
+        lines: Vec<String>,
+    },
     Abandoned,
     Unknown,
     RejectedFencing,
@@ -94,6 +138,20 @@ impl AgentProbeJobPollOutcome {
             return Err(ProtocolError::InvalidPayload);
         }
         Ok(Self::Completed { results })
+    }
+
+    /// At most 128 lines of 1 to 255 bytes without a control character other than a tab, which
+    /// agy prints between a model's id and its label.
+    pub fn listed(lines: Vec<String>) -> Result<Self, ProtocolError> {
+        if lines.len() > MAXIMUM_AGENT_MODEL_LINES
+            || !lines.iter().all(|line| {
+                (1..=MAXIMUM_AGENT_MODEL_LINE_BYTES).contains(&line.len())
+                    && !line.chars().any(|c| c.is_control() && c != '\t')
+            })
+        {
+            return Err(ProtocolError::InvalidPayload);
+        }
+        Ok(Self::Listed { lines })
     }
 }
 

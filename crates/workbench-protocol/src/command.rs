@@ -71,9 +71,10 @@ pub use panel_agent::{
     AgentDetectionManifest, AgentDetectionRule, AgentDetectionSample, AgentInterface,
     AgentInterfaceAbsence, AgentInterfaceDialog, AgentInterfaceIntent, AgentInterfaceMeaning,
     AgentInterfaceMode, AgentInterfaceModel, AgentInterfaceModels, AgentInterfaceOption,
-    AgentInterfaceQueued, AgentInterfaceResult, AgentInterfaceStatus, AgentInterfaceStop,
-    AgentInterfaceSubagent, AgentInterfaceSurface, AgentManifestSource, AgentManifestWarning,
-    AgentManifestWarningKind, AgentScreenExplanation, MAXIMUM_AGENT_CONFIRMATION_ROWS,
+    AgentInterfaceQueued, AgentInterfaceResult, AgentInterfaceStart, AgentInterfaceStatus,
+    AgentInterfaceStop, AgentInterfaceSubagent, AgentInterfaceSurface, AgentManifestSource,
+    AgentManifestWarning, AgentManifestWarningKind, AgentScreenExplanation, AgentStartState,
+    AgentStartStop, MAXIMUM_AGENT_COMMAND_NAME_BYTES, MAXIMUM_AGENT_CONFIRMATION_ROWS,
     MAXIMUM_AGENT_CONFIRMATION_TEXT_BYTES, MAXIMUM_AGENT_CONVERSATION_ID_BYTES,
     MAXIMUM_AGENT_CONVERSATION_PATH_BYTES, MAXIMUM_AGENT_INTERFACE_EFFORTS,
     MAXIMUM_AGENT_INTERFACE_FIELD_BYTES, MAXIMUM_AGENT_INTERFACE_MODELS,
@@ -87,8 +88,8 @@ pub use panel_agent::{
     PanelAgentRequest, PanelAgentResult, PanelAgentRow, PanelAgentState, PanelAgentView,
     PresentationAgentRow, PresentationConfirmationRow, PresentationTitle, PresentationTitleRow,
     TerminalAgentChange, TerminalAgentExplanation, TerminalAgentObservation, TerminalAgentStateRow,
-    TerminalAgentStateSnapshot, TerminalTitleObservation, TerminalTitleRow, project_terminal_title,
-    strip_terminal_title,
+    TerminalAgentStateSnapshot, TerminalTitleObservation, TerminalTitleRow, agent_command_line,
+    agent_command_name, project_terminal_title, strip_terminal_title,
 };
 mod panel_metadata;
 pub use panel_metadata::{
@@ -230,6 +231,16 @@ pub use agent_integration::{
     AgentIntegrationRequest, AgentIntegrationResult,
     MAXIMUM_ENCODED_AGENT_INTEGRATION_REQUEST_BYTES,
     MAXIMUM_ENCODED_AGENT_INTEGRATION_RESULT_BYTES,
+};
+mod agent_lookup;
+pub use agent_lookup::{
+    AgentCommandKind, AgentCommandList, AgentConversationList, AgentEffort, AgentLookup,
+    AgentLookupCommand, AgentLookupConversation, AgentLookupFailure, AgentLookupKind,
+    AgentLookupModel, AgentLookupOutcome, AgentLookupRequest, AgentLookupResult, AgentStartOptions,
+    MAXIMUM_AGENT_COMMAND_DESCRIPTION_BYTES, MAXIMUM_AGENT_COMMAND_HINT_BYTES,
+    MAXIMUM_AGENT_CONVERSATION_TITLE_BYTES, MAXIMUM_AGENT_LOOKUP_COMMANDS,
+    MAXIMUM_AGENT_LOOKUP_CONVERSATIONS, MAXIMUM_AGENT_LOOKUP_MODELS,
+    MAXIMUM_AGENT_MODEL_LABEL_BYTES, MAXIMUM_ENCODED_AGENT_LOOKUP_RESULT_BYTES,
 };
 mod agent_catalog;
 pub use agent_catalog::{
@@ -1571,6 +1582,8 @@ pub enum WorkbenchRequest {
     CurrentDirectory(CurrentDirectoryRequest),
     #[serde(rename = "workbench.agent-catalog")]
     AgentCatalog(AgentCatalogRequest),
+    #[serde(rename = "workbench.agent-lookup")]
+    AgentLookup(AgentLookupRequest),
     #[serde(rename = "workbench.terminal-runtime")]
     TerminalRuntime(TerminalRuntimeRequest),
     #[serde(rename = "workbench.workspace-idle")]
@@ -2160,6 +2173,8 @@ pub enum WorkbenchResponse {
     CurrentDirectory(CurrentDirectoryResult),
     #[serde(rename = "workbench.agent-catalog.result")]
     AgentCatalog(AgentCatalogResult),
+    #[serde(rename = "workbench.agent-lookup.result")]
+    AgentLookup(AgentLookupResult),
     #[serde(rename = "workbench.terminal-runtime.result")]
     TerminalRuntime(TerminalRuntimeResult),
     #[serde(rename = "workbench.workspace-idle.result")]
@@ -2349,6 +2364,7 @@ fn validate_request(request: &WorkbenchRequest) -> Result<(), ContractError> {
                 || (options.plugin_context.is_some() && options.plugin_panel.is_none())
                 || (options.plugin_panel.is_some() && (launch.is_some() || profile.is_some()))
                 || (options.plugin_panel.is_some() && options.agent_start.is_some())
+                || !options.agent_start_consistent()
         }
         WorkbenchAction::WorkspaceLaunch {
             launch,
@@ -2359,6 +2375,7 @@ fn validate_request(request: &WorkbenchRequest) -> Result<(), ContractError> {
             options.plugin_panel.is_some()
                 || options.plugin_context.is_some()
                 || (launch.is_some() && profile.is_some())
+                || !options.agent_start_consistent()
         }
         // A new terminal's selector belongs to its target, and an unbound Presentation starts on
         // its own machine.
@@ -2372,6 +2389,8 @@ fn validate_request(request: &WorkbenchRequest) -> Result<(), ContractError> {
             options.plugin_panel.is_some()
                 || options.plugin_context.is_some()
                 || options.agent_start.is_some()
+                || options.agent_choices.is_some()
+                || options.agent_message.is_some()
                 || (options.machine.is_some()
                     && matches!(target, WorkbenchPanelTerminalTarget::Unbound { .. }))
                 || (launch.is_some() && profile.is_some())
@@ -2623,6 +2642,10 @@ fn validate_response(response: &WorkbenchResponse, encoded: &[u8]) -> Result<(),
         }
         WorkbenchResponse::AgentCatalog(result) => {
             enforce_encoded_limit(encoded, MAXIMUM_ENCODED_AGENT_CATALOG_BYTES)?;
+            result.validate()
+        }
+        WorkbenchResponse::AgentLookup(result) => {
+            enforce_encoded_limit(encoded, MAXIMUM_ENCODED_AGENT_LOOKUP_RESULT_BYTES)?;
             result.validate()
         }
         WorkbenchResponse::TerminalRuntime(result) => {

@@ -63,6 +63,8 @@ pub(super) fn launch_options_with_directory(
         plugin_panel: None,
         plugin_context: None,
         agent_start: None,
+        agent_choices: None,
+        agent_message: None,
         close_on_exit: options.close_on_exit,
         cwd,
         environment,

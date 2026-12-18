@@ -38,6 +38,8 @@ pub(super) fn intent_from_source(
             geometry: command.geometry,
             trust_repository: command.trust_repository,
             agent_start: None,
+            agent_choices: None,
+            agent_message: None,
         },
         WorktreeStartKind::Open { selector } => WorktreeIntent::Open {
             source,

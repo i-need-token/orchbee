@@ -164,6 +164,22 @@ pub enum WorktreeIntent {
             deserialize_with = "deserialize_present"
         )]
         agent_start: Option<AgentStartSelector>,
+        /// What a person chose for that run of the Agent, under the same rule as
+        /// `LaunchOptions::agent_choices`; a reused Workspace drops it.
+        #[serde(
+            default,
+            skip_serializing_if = "Option::is_none",
+            deserialize_with = "deserialize_present"
+        )]
+        agent_choices: Option<crate::AgentChoices>,
+        /// The person's first message to that Agent, under the same rule as
+        /// `LaunchOptions::agent_message`; a reused Workspace drops it.
+        #[serde(
+            default,
+            skip_serializing_if = "Option::is_none",
+            deserialize_with = "deserialize_present"
+        )]
+        agent_message: Option<crate::AgentMessage>,
     },
     Open {
         source: WorktreeSource,
@@ -291,6 +307,24 @@ impl WorkbenchWorktreeRequest {
                     source: WorktreeSource::Directory { .. },
                     ..
                 }
+            )
+        {
+            return Err(ContractError::InvalidDocument);
+        }
+        if let WorkbenchWorktreeAction::Start {
+            intent:
+                WorktreeIntent::Create {
+                    agent_start,
+                    agent_choices,
+                    agent_message,
+                    ..
+                },
+            ..
+        } = &self.action
+            && !crate::agent_start_consistent(
+                *agent_start,
+                agent_choices.as_ref(),
+                agent_message.as_ref(),
             )
         {
             return Err(ContractError::InvalidDocument);
