@@ -61,6 +61,11 @@ const newConversationCorpusUrl = new URL(
 	'../../../../../schemas/workbench/v1/workbench-new-conversation-conformance-v1.json',
 	import.meta.url,
 );
+/** The `agent-conversation-title` cases: the title of the conversation a terminal's Agent holds. */
+const conversationTitleCorpusUrl = new URL(
+	'../../../../../schemas/workbench/v1/workbench-conversation-title-conformance-v1.json',
+	import.meta.url,
+);
 
 const MAXIMUM_DIRECTORIES = 256 * 256;
 const jsonObjectSchema = z.record(z.string(), z.unknown());
@@ -90,6 +95,7 @@ async function readContractArtifacts() {
 		processesContentText,
 		agentDraftText,
 		newConversationText,
+		conversationTitleText,
 	] = await Promise.all([
 		readFile(schemaUrl, 'utf8'),
 		readFile(corpusUrl, 'utf8'),
@@ -100,6 +106,7 @@ async function readContractArtifacts() {
 		readFile(processesContentCorpusUrl, 'utf8'),
 		readFile(agentDraftCorpusUrl, 'utf8'),
 		readFile(newConversationCorpusUrl, 'utf8'),
+		readFile(conversationTitleCorpusUrl, 'utf8'),
 	]);
 	const corpus = corpusSchema.parse(JSON.parse(corpusText));
 	return {
@@ -112,6 +119,7 @@ async function readContractArtifacts() {
 			corpusSchema.parse(JSON.parse(processesContentText)),
 			corpusSchema.parse(JSON.parse(agentDraftText)),
 			corpusSchema.parse(JSON.parse(newConversationText)),
+			corpusSchema.parse(JSON.parse(conversationTitleText)),
 		],
 		corpus,
 		schema: jsonObjectSchema.parse(JSON.parse(schemaText)),

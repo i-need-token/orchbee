@@ -505,7 +505,8 @@ function projectPanelContent(
 /**
  * The program comes from the Server's launch of the current binding, else from its failed launch;
  * the Server's raw label is not a name a person chose, so it names only an Agent row. A new
- * conversation's draft, and then the Agent its start runs, name the Presentation by that Agent.
+ * conversation's draft, and then the Agent its start runs, name the Presentation by that Agent, and
+ * the title of the conversation its Agent holds names it ahead of them.
  */
 function projectPresentation(
 	presentation: WorkbenchPresentation,
@@ -516,6 +517,9 @@ function projectPresentation(
 	const conversing = agentDraft ?? presentation.newConversation;
 	return {
 		...(agentDraft === undefined ? {} : { agentDraft }),
+		...(presentation.conversationTitle === undefined
+			? {}
+			: { conversationTitle: presentation.conversationTitle }),
 		...(conversing === undefined
 			? {}
 			: {

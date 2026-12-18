@@ -248,8 +248,9 @@ current-directory metadata with the exact `TerminalPresentationId`. The shared c
 normalizes that observation with the trusted terminal-machine hostname from the client-session
 bootstrap and applies it to the matching Workbench presentation. Natural titles and accepted
 current CWD remain transient. The Server holds each Tab's fallback and chosen name; Workbench
-shows the chosen name, or else the focused terminal's natural title, launched program, or
-fallback. The page never derives terminal trust from its own URL hostname.
+shows the chosen name, or else the title of the conversation the focused terminal's Agent holds, a
+new conversation's name, the focused terminal's natural title, launched program, or fallback. The
+page never derives terminal trust from its own URL hostname.
 
 Terminals without a mounted surface take their natural titles from `ServerTerminalTitleSource`,
 which reads the Server's `panel-agent` `presentation-titles` State streams: every bound

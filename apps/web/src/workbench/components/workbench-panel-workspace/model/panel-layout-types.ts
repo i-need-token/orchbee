@@ -16,6 +16,12 @@ export interface TerminalPresentation {
 	 */
 	readonly agentDraft?: WorkbenchAgentDraft | undefined;
 	/**
+	 * The title of the conversation the Agent in the terminal holds, which a Session that reads it
+	 * sends; it names the Presentation after a name a person chose and ahead of everything else, but
+	 * never in a notification. Absent while the Agent's conversation has none.
+	 */
+	readonly conversationTitle?: string | undefined;
+	/**
 	 * The label the Server gave the terminal when it was created. No person chose it, so only an
 	 * Agent row shows it, as the TUI's does, and never an automatic number.
 	 */

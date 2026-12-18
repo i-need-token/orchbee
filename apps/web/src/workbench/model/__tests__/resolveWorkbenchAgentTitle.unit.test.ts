@@ -6,8 +6,8 @@ import { resolveWorkbenchAgentRowName } from '../../utils/workbench-agent-names'
 import type { WorkbenchAgentTitleSource } from '../resolveWorkbenchAgentTitle';
 
 // The TUI Agent row's rule: the name a person gave the Agent, then a person's Panel name or else a
-// reported title, then the terminal's own title, then the creation label, skipping blank text,
-// automatic numbers and the provider's own names.
+// reported title, then the title of the Agent's conversation, then the terminal's own title, then the
+// creation label, skipping blank text, automatic numbers and the provider's own names.
 const intl = createOrchbeeIntl('en-US');
 
 type Reported = Pick<WorkbenchAgentNames, 'name' | 'reportedTitle' | 'terminalTitle'>;
@@ -38,6 +38,13 @@ describe('resolveWorkbenchAgentTitle', () => {
 		// A Panel name a person chose fixes the title ahead of a reported one.
 		expect(title(TERMINAL, { ...reported, name: null })).toBe('Login fix');
 		expect(title(uncustomized, { ...reported, name: null })).toBe('Ship login');
+		// The title of the Agent's conversation follows those, ahead of the terminal's own title.
+		const conversing = { ...uncustomized, conversationTitle: 'Cart totals' };
+		expect(
+			title({ ...TERMINAL, conversationTitle: 'Cart totals' }, { ...reported, name: null }),
+		).toBe('Login fix');
+		expect(title(conversing, { ...reported, name: null })).toBe('Ship login');
+		expect(title(conversing, { ...UNNAMED, terminalTitle: 'Run tests' })).toBe('Cart totals');
 		expect(title(uncustomized, { ...UNNAMED, terminalTitle: 'Run tests' })).toBe('Run tests');
 		expect(title(uncustomized, UNNAMED)).toBe('review');
 		// Until the Server has read the terminal's title, the one this window saw stands in.

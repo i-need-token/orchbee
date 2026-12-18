@@ -181,7 +181,8 @@ in terminal mode alike. Notifications and logs never carry it. A Server sends it
 whose answer lists `agent-conversation-title`; any other Client reads the Presentation without it.
 It requires a binding and is runtime-only: the Server keeps only the title, in memory, never writes
 it to a checkpoint, an Agent state record or a log, and reads it again from the Agent's files after
-a restart.
+a restart. The [conversation title corpus](v1/workbench-conversation-title-conformance-v1.json)
+holds its cases for every binding.
 
 Project, Directory, Workspace, and Terminal Context arrays use ascending identity order. Directory
 identities are unique across the Session projection, and a non-null Workspace reference resolves in

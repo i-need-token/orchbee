@@ -142,17 +142,19 @@ export function WorkbenchPanelHeader({
 	// Where a chosen row of the menu leaves the keys once it closes: in the conversation, or `kept` by
 	// what it opened, a split's new terminal or the terminal's find; null for where they were.
 	const keysAfterMenu = React.useRef<'conversation' | 'kept' | null>(null);
-	// While the conversation shows, the header names it, unless the person named the Panel: a
-	// subagent's conversation by the way back to the main one, any other by its title once it has one.
-	// Before that the Panel keeps its own name, as a draft's. The name stays in this window.
+	// Unless the person named the Panel, the title of the conversation its Agent holds names it in both
+	// modes, as it names its Tab; while the conversation shows, the title this window reads from it
+	// stands in where the Session sends none, and stays in this window. Before either, the Panel keeps
+	// its own name, as a draft's. A subagent's conversation shows the way back to the main one instead.
 	const trail = heading?.trail ?? null;
-	let title = panelContentTitle(shown);
-	let titleDirection: 'auto' | undefined;
-	const named = shown.kind === 'terminal' && shown.primaryPresentation.customTitle !== null;
-	if (heading !== null && heading.title !== null && !named) {
-		title = heading.title;
-		titleDirection = 'auto';
-	}
+	const terminal = shown.kind === 'terminal' ? shown.primaryPresentation : null;
+	const conversationTitle =
+		terminal === null || terminal.customTitle !== undefined
+			? null
+			: (terminal.conversationTitle ?? heading?.title ?? null);
+	const title = conversationTitle ?? panelContentTitle(shown);
+	// A conversation's title is in the person's own words, which may run either way.
+	const titleDirection = conversationTitle === null ? undefined : 'auto';
 	// The ways to another conversation fold into the menu where the header leaves them no room, and on
 	// a touch screen, whose icons no tooltip names.
 	const narrow = useNarrowHeader(headerRef, heading !== null);

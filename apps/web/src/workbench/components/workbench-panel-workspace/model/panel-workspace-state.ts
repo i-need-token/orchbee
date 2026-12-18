@@ -469,6 +469,13 @@ export function panelContentTitle(content: PanelContent): string {
 	}
 }
 
+/** What a notification names a content by: its Panel header's name, without a conversation's title. */
+export function panelContentNoticeTitle(content: PanelContent): string {
+	return content.kind === 'terminal'
+		? getTerminalNoticeTitle(content.primaryPresentation)
+		: panelContentTitle(content);
+}
+
 /**
  * A page's address as its names and cards write it, as a browser names a page without a title: no
  * scheme, query or fragment, so that a narrow Tab still shows the site.
@@ -511,10 +518,22 @@ export function getTerminalDisplayTitle(terminal: TerminalPresentation): string 
 }
 
 /**
- * A new conversation's name, then the program-set title, then the projected launch-program or
- * positional fallback.
+ * The title of the conversation the terminal's Agent holds, then a new conversation's name, then the
+ * program-set title, then the projected launch-program or positional fallback.
  */
 export function getTerminalAutomaticTitle(terminal: TerminalPresentation): string {
+	return terminal.conversationTitle ?? untitledAutomaticTitle(terminal);
+}
+
+/**
+ * The terminal's name as a notification gives it: the one it shows everywhere else, but without the
+ * title of its Agent's conversation, which stays out of notifications.
+ */
+function getTerminalNoticeTitle(terminal: TerminalPresentation): string {
+	return terminal.customTitle ?? untitledAutomaticTitle(terminal);
+}
+
+function untitledAutomaticTitle(terminal: TerminalPresentation): string {
 	return terminal.newConversationTitle ?? terminal.naturalTitle ?? terminal.title;
 }
 

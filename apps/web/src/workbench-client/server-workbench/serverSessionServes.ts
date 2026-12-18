@@ -42,6 +42,9 @@ const NEEDED_BY: readonly (readonly [string, readonly ServerSessionAction[]])[] 
 	['agent-confirmation', ['follow-agent-confirmations']],
 	// A Panel running an Agent offers its conversation view only where it is listed.
 	['agent-conversation', ['follow-agent-conversations']],
+	// Panels, their Tabs and the Agent lists name an Agent's terminal by its conversation's title only
+	// where it is listed; elsewhere the Session sends no title, and they name it as before.
+	['agent-conversation-title', []],
 	// Start Agent opens a new conversation's page before its Agent starts, on a device that shows
 	// conversations, only where it is listed; elsewhere the Agent starts at once, as in a terminal.
 	['agent-drafts', ['hold-agent-drafts']],

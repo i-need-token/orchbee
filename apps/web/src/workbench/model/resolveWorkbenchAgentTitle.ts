@@ -4,7 +4,7 @@ import type { WorkbenchAgentNames } from '../types/workbench-agent-observation';
 /** What an Agent row may be named from: its terminal's names as this window holds them. */
 export type WorkbenchAgentTitleSource = Pick<
 	TerminalPresentation,
-	'creationLabel' | 'customTitle' | 'naturalTask'
+	'conversationTitle' | 'creationLabel' | 'customTitle' | 'naturalTask'
 >;
 
 /** What the Server reports for the Agent's current terminal incarnation, if it was read. */
@@ -18,16 +18,16 @@ const AUTOMATIC_NUMBER = /^\d+$/u;
 /**
  * What names an Agent ahead of its provider, by the TUI Agent row's rule: the name a person gave the
  * Agent; then a Panel name a person chose, or else the title an Agent report or Panel metadata gives
- * the terminal; then what the terminal's own title names; then the label the Server gave the
- * terminal at creation. A Panel name fixes the title, so later terminal titles leave it be. The
- * terminal's title is the one the Server reports for every terminal, as the TUI reads it, and until
- * that first report the one this window last saw. Blank text, an automatic number and text that only
- * names the provider, as an Agent's idle title does, name nothing, and so does the terminal's title
- * when `terminalTitleNames` is false, for an Agent whose title only reports its state; null leaves
- * the provider alone.
+ * the terminal; then the title of the conversation the Agent holds; then what the terminal's own
+ * title names; then the label the Server gave the terminal at creation. A Panel name fixes the
+ * title, so later terminal titles leave it be. The terminal's title is the one the Server reports for
+ * every terminal, as the TUI reads it, and until that first report the one this window last saw.
+ * Blank text, an automatic number and text that only names the provider, as an Agent's idle title
+ * does, name nothing, and so does the terminal's title when `terminalTitleNames` is false, for an
+ * Agent whose title only reports its state; null leaves the provider alone.
  */
 export function resolveWorkbenchAgentTitle(
-	{ creationLabel, customTitle, naturalTask }: WorkbenchAgentTitleSource,
+	{ conversationTitle, creationLabel, customTitle, naturalTask }: WorkbenchAgentTitleSource,
 	reported: WorkbenchAgentReportedNames | undefined,
 	providerNames: readonly string[],
 	terminalTitleNames = true,
@@ -38,6 +38,7 @@ export function resolveWorkbenchAgentTitle(
 	const candidates: ReadonlyArray<readonly [string | null | undefined, boolean]> = [
 		[reported?.name, false],
 		[customTitle === undefined ? reported?.reportedTitle : customTitle, true],
+		[conversationTitle, false],
 		[terminalTitleNames ? terminalTitle : undefined, false],
 		[customTitle === undefined ? creationLabel : undefined, true],
 	];

@@ -411,6 +411,23 @@ const WorkbenchPresentationNewConversationSchema = z
 	.strictObject({ providerId: WorkbenchAgentStartProviderSchema })
 	.readonly();
 
+const WORKBENCH_MAXIMUM_CONVERSATION_TITLE_BYTES = 512;
+
+/**
+ * The title of the conversation the Agent in the current binding's terminal holds, which a Session
+ * sends where it lists `agent-conversation-title`: one nonblank line of at most 512 UTF-8 bytes
+ * without a control, line or paragraph separator, bidirectional control or byte-order mark.
+ */
+const WorkbenchPresentationConversationTitleSchema = z
+	.string()
+	.refine(
+		(value) =>
+			value.replace(/^\p{White_Space}+|\p{White_Space}+$/gu, '').length > 0 &&
+			!/[\p{Cc}\u061C\u200E\u200F\u2028-\u202E\u2066-\u2069\uFEFF\uD800-\uDFFF]/u.test(value) &&
+			launchUtf8.encode(value).length <= WORKBENCH_MAXIMUM_CONVERSATION_TITLE_BYTES,
+		'A conversation title must be one nonblank bounded line without a control or direction mark',
+	);
+
 const WorkbenchPresentationAgentStartFailureSchema = z
 	.strictObject({
 		at: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER),
@@ -432,6 +449,8 @@ export const WorkbenchPresentationSchema = z
 		agentNotResumed: WorkbenchPresentationAgentNotResumedSchema.optional(),
 		agentStartFailure: WorkbenchPresentationAgentStartFailureSchema.optional(),
 		binding: WorkbenchPresentationBindingSchema.nullable(),
+		// The title of the conversation the Agent in its terminal holds, which names it meanwhile.
+		conversationTitle: WorkbenchPresentationConversationTitleSchema.optional(),
 		customLabel: WorkbenchPanelCustomLabelSchema.nullable(),
 		label: WorkbenchLabelSchema,
 		launchFailure: WorkbenchPresentationLaunchFailureSchema.optional(),
@@ -1553,6 +1572,12 @@ function validatePresentation(
 			context.addIssue({
 				code: 'custom',
 				message: "A new conversation's start names only a bound Terminal Presentation",
+			});
+		}
+		if (presentation.conversationTitle !== undefined) {
+			context.addIssue({
+				code: 'custom',
+				message: "A conversation's title names only a bound Terminal Presentation",
 			});
 		}
 	}

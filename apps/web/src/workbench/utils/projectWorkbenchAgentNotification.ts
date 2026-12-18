@@ -21,7 +21,8 @@ interface ProjectWorkbenchAgentNotificationOptions {
 
 /**
  * A notification about a terminal this Workbench still holds; activating it opens that terminal
- * while the same incarnation still hosts the Agent, and otherwise opens nothing else.
+ * while the same incarnation still hosts the Agent, and otherwise opens nothing else. It names the
+ * Tab without the title of an Agent's conversation, which stays out of notifications.
  */
 export function projectWorkbenchAgentNotification({
 	candidate,
@@ -34,8 +35,12 @@ export function projectWorkbenchAgentNotification({
 	if (destination === null) return null;
 	const { agent, binding, sequence } = candidate.observation;
 	const provider = formatWorkbenchAgentName(intl, agent);
+	const tabTitle =
+		runtime
+			.getTerminalContext(destination.terminalContextId)
+			?.panelWorkspaceStore.getTabNoticeTitle(destination.tabId) ?? destination.tabTitle;
 	const place = {
-		location: formatWorkbenchAgentLocation(intl, destination),
+		location: formatWorkbenchAgentLocation(intl, { ...destination, tabTitle }),
 		workspace: destination.workspaceName,
 	};
 	return {

@@ -32,6 +32,9 @@ const AGENT_DRAFT_CORPUS: &str =
 /// The `agent-new-conversation` cases: a Presentation whose terminal runs a draft's start.
 const NEW_CONVERSATION_CORPUS: &str =
     include_str!("../../../schemas/workbench/v1/workbench-new-conversation-conformance-v1.json");
+/// The `agent-conversation-title` cases: the title of the conversation a terminal's Agent holds.
+const CONVERSATION_TITLE_CORPUS: &str =
+    include_str!("../../../schemas/workbench/v1/workbench-conversation-title-conformance-v1.json");
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -90,6 +93,10 @@ fn consumes_every_canonical_document() -> Result<(), Box<dyn Error>> {
         (serde_json::from_str::<Corpus>(AGENT_DRAFT_CORPUS)?, true),
         (
             serde_json::from_str::<Corpus>(NEW_CONVERSATION_CORPUS)?,
+            true,
+        ),
+        (
+            serde_json::from_str::<Corpus>(CONVERSATION_TITLE_CORPUS)?,
             true,
         ),
     ] {
