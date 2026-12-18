@@ -127,11 +127,11 @@ typed, once it fails, and when the Agent exits, its Panel closes or the Server s
   that answer what the Agent asks, `trust`, `choose`, `answer`, `write-in`, `skip`, `approve` and
   `deny`, and answers every other one `busy`, so no other message can overtake it.
 - **Failed for good.** A start that fails gives its own reason, and an Agent that exits before the
-  message went in gives `exited`, once its terminal has run no Agent for a second and a half. A
-  script that stopped before its first key tries again on a later read, at most eight times in all,
-  then fails as `state-changed`; any other stop of the `send` script gives its own reason, and one
-  whose last key went in without its effect showing is `unsure`. Nothing types a failed message
-  again; the Client offers it to the person.
+  message went in gives `exited`, once its terminal has run no process of it for a second and a
+  half. A script that stopped before its first key tries again on a later read, at most eight times
+  in all, then fails as `state-changed`; any other stop of the `send` script gives its own reason,
+  and one whose last key went in without its effect showing is `unsure`. Nothing types a failed
+  message again; the Client offers it to the person.
 
 ## Agent lookups
 

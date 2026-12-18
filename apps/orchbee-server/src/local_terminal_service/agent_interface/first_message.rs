@@ -27,8 +27,10 @@ const PAUSE: Duration = Duration::from_millis(250);
 const SETTLE: Duration = Duration::from_millis(500);
 /// How long a screen the Server does not read must stand before the message waits on it.
 const UNREAD: Duration = Duration::from_secs(2);
-/// How long a terminal that ran the Agent must run none before the Agent counts as exited, so a
-/// release that starts itself again in its place is not taken for an exit.
+/// How long a terminal that ran the Agent must run no process of it before the Agent counts as
+/// exited, so a release that starts itself again in its place is not taken for an exit. A reading
+/// that names no Agent is no proof alone: identification names none while the Agent runs beside
+/// a helper of its own that outlived its parent and reads as another Agent.
 const GONE: Duration = Duration::from_millis(1500);
 /// How many times a message that typed nothing tries again.
 const ATTEMPTS: u8 = 8;
@@ -43,6 +45,8 @@ struct Held {
     session: SessionId,
     presentation: TerminalPresentationId,
     binding: PresentationBinding,
+    /// The started Agent's provider, whose processes a terminal must run none of before it exited.
+    provider: &'static str,
     kind: AgentMessageKind,
     /// The text, until the message was typed or failed; out while its keys go in.
     text: Option<String>,
@@ -125,6 +129,7 @@ impl LocalTerminalService {
             session,
             presentation: launch.presentation.clone(),
             binding: launch.binding.clone(),
+            provider: launch.provider.agent().id(),
             kind: message.kind,
             text: Some(message.text),
             state: State::Starting,
@@ -250,13 +255,14 @@ impl LocalTerminalService {
                 }
             };
             let (binding, interface) = stream.read();
+            let runs = stream.runs(held.provider);
             held.stream = Some(stream);
             held.due = now + PAUSE;
             if binding.as_ref() != Some(&held.binding) {
                 held.end(State::Failed, Some(Reason::Exited));
                 return;
             }
-            match next(held, &interface, now) {
+            match next(held, &interface, runs, now) {
                 Next::Wait(state) => {
                     held.state = state;
                     return;
@@ -298,8 +304,9 @@ impl LocalTerminalService {
     }
 }
 
-/// What a reading asks of the waiting message `held`.
-fn next(held: &mut Held, interface: &AgentInterface, now: Instant) -> Next {
+/// What a reading asks of the waiting message `held`; `runs` is whether the reading's process
+/// sample named a process of the started Agent, when that is known.
+fn next(held: &mut Held, interface: &AgentInterface, runs: Option<bool>, now: Instant) -> Next {
     let shown = match interface {
         AgentInterface::Pending {} => return Next::Wait(held.state),
         AgentInterface::Absent {
@@ -309,8 +316,13 @@ fn next(held: &mut Held, interface: &AgentInterface, now: Instant) -> Next {
             if !held.seen {
                 return Next::Wait(State::Starting);
             }
+            // The Agent's own process still runs though no run is named: not gone.
+            if runs == Some(true) {
+                held.gone = None;
+                return Next::Wait(held.state);
+            }
             let since = *held.gone.get_or_insert(now);
-            return if now.duration_since(since) >= GONE {
+            return if runs == Some(false) && now.duration_since(since) >= GONE {
                 Next::End(Reason::Exited)
             } else {
                 Next::Wait(held.state)
@@ -411,3 +423,6 @@ fn settled(acted: Result<AgentInterfaceResult, Failure>) -> Option<(State, Optio
         (Status::Refused, _) => failed(Reason::StateChanged),
     }
 }
+
+#[cfg(test)]
+mod tests;

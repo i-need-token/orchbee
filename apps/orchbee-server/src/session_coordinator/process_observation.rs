@@ -278,6 +278,25 @@ pub(crate) fn names_provider(sample: &TerminalProcessInfo, provider: &str) -> bo
     })
 }
 
+/// The providers whose processes the rows of one complete Host sample name on their own, read as
+/// [`names_provider`] reads them; none when a row the Host could not open, or a sample at its row
+/// limit, may hide one. Identification can name no run while such a process still runs, as when
+/// a helper of the Agent outlives its parent and reads as another provider's.
+pub(crate) fn named_providers(sample: &TerminalProcessInfo) -> Option<Vec<&'static str>> {
+    let rows = rows(sample, None);
+    if sample.processes.len() >= MAXIMUM_PROCESS_SAMPLE_ROWS || rows.iter().any(|row| row.opaque) {
+        return None;
+    }
+    let mut named: Vec<&'static str> = rows
+        .iter()
+        .filter_map(|row| row.anchor_provider())
+        .map(AgentReportProvider::native_provider_id)
+        .collect();
+    named.sort_unstable();
+    named.dedup();
+    Some(named)
+}
+
 /// Windows sample rows carry FILETIME creation times: 100 ns units since 1601.
 const UNIX_EPOCH_FILETIME: u64 = 116_444_736_000_000_000;
 

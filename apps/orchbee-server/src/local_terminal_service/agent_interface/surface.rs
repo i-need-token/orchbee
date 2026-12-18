@@ -48,6 +48,9 @@ struct Read {
     physical: Physical,
     frame: Option<(u64, u64)>,
     interface: AgentInterface,
+    /// The providers whose processes the reading's process sample named, read row by row; none
+    /// when a row could hide one.
+    named: Option<Vec<&'static str>>,
     observed: Instant,
 }
 
@@ -126,16 +129,31 @@ impl InterfaceStream {
                 reason: AgentInterfaceAbsence::NoAgent,
             },
             Some(watch) => watch
-                .surfaces
-                .watched()
-                .get(&watch.terminal)
-                .and_then(|entry| entry.read.as_ref())
-                .filter(|read| {
-                    read.physical == watch.physical && read.observed.elapsed() < STALE_AFTER
-                })
-                .map_or(AgentInterface::Pending {}, |read| read.interface.clone()),
+                .current(|read| read.interface.clone())
+                .unwrap_or(AgentInterface::Pending {}),
         };
         (self.binding.clone(), interface)
+    }
+
+    /// Whether the terminal's last reading found a process of `provider` running, read row by
+    /// row, which an Agent identification cannot always name; none while that is not known.
+    pub(crate) fn runs(&self, provider: &str) -> Option<bool> {
+        self.terminal
+            .as_ref()?
+            .current(|read| read.named.as_ref().map(|named| named.contains(&provider)))
+            .flatten()
+    }
+}
+
+impl Watch {
+    /// `of` the terminal's last reading, while it is of this physical terminal and fresh.
+    fn current<T>(&self, of: impl FnOnce(&Read) -> T) -> Option<T> {
+        self.surfaces
+            .watched()
+            .get(&self.terminal)
+            .and_then(|entry| entry.read.as_ref())
+            .filter(|read| read.physical == self.physical && read.observed.elapsed() < STALE_AFTER)
+            .map(of)
     }
 }
 
@@ -159,6 +177,7 @@ impl LocalTerminalService {
         &self,
         target: BindingViewerTarget,
         selected: Option<HostAgentRun>,
+        named: Option<Vec<&'static str>>,
         screen: Option<(HostAgentRun, &str, &TerminalTextFrame)>,
     ) {
         let surfaces = &self.agent_interfaces.surfaces;
@@ -188,6 +207,7 @@ impl LocalTerminalService {
                     .filter(|last| last.physical == physical && last.frame == Some(read))
                 {
                     last.observed = observed;
+                    last.named = named;
                     return;
                 }
                 let Some(recognizers) = self.agent_interfaces.recognizers() else {
@@ -215,6 +235,7 @@ impl LocalTerminalService {
                 physical,
                 frame,
                 interface,
+                named,
                 observed,
             });
         }
