@@ -18,7 +18,7 @@ import type {
 	WorkbenchAgentInterfaces,
 	WorkbenchAgentLookups,
 } from './workbench-agent-conversations';
-import type { WorkbenchAgentCatalogSource } from './workbench-agent-start';
+import type { WorkbenchAgentCatalogSource, WorkbenchAgentDrafts } from './workbench-agent-start';
 import type { WorkbenchConfiguredCommands } from './workbench-configured-commands';
 import type { WorkbenchFocusedPanel, WorkbenchPanelTerminal } from './workbench-focused-panel';
 import type { WorkbenchProjectCreationReceipt } from './workbench-project-folder-acquisition';
@@ -171,6 +171,11 @@ export type WorkbenchAuthorityCreation =
 
 /** A Tab with its first terminal, committed as one change. */
 export interface WorkbenchAuthorityTabCreation {
+	/**
+	 * Holds the start of `agentStart` as a draft in place of a terminal until a person starts it; only
+	 * where the authority holds drafts.
+	 */
+	readonly agentDraft?: true | undefined;
 	/** The Agent the new terminal runs first; the Server delivers the start, and this Client types nothing. */
 	readonly agentStart?: WorkbenchAgentStartProvider | undefined;
 	/** Where the terminal starts. Without one, the authority chooses as it does for any new Tab. */
@@ -650,6 +655,8 @@ export interface WorkbenchAuthority {
 	readonly agentConfirmations?: WorkbenchAgentConfirmations | undefined;
 	/** Absent where no Server reads the conversations of the Agents in its terminals. */
 	readonly agentConversations?: WorkbenchAgentConversations | undefined;
+	/** Absent where no Server holds an Agent's start as a draft until a person starts it. */
+	readonly agentDrafts?: WorkbenchAgentDrafts | undefined;
 	/** Absent where no Server reads its Agents' screens for a conversation view to show. */
 	readonly agentInterfaces?: WorkbenchAgentInterfaces | undefined;
 	/**

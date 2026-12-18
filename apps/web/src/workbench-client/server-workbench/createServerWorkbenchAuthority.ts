@@ -32,6 +32,7 @@ import { createServerWebContents } from './createServerWebContents';
 import { createServerWorkbenchClose } from './createServerWorkbenchClose';
 import { createServerWorktrees } from './createServerWorktrees';
 import { createServerAgentResumeNotices } from './createServerAgentResumeNotices';
+import { createServerAgentDrafts } from './createServerAgentDrafts';
 import { createServerAgentStartNotices } from './createServerAgentStartNotices';
 import { createServerHeldRestores } from './createServerHeldRestores';
 import { duplicateServerTabs } from './duplicateServerTabs';
@@ -108,6 +109,8 @@ interface ServerWorkbenchAuthorityOptions {
 	readonly agentConfirmations?: WorkbenchAgentConfirmations | undefined;
 	/** Absent where the Session does not read the conversations of its Agents. */
 	readonly agentConversations?: WorkbenchAgentConversations | undefined;
+	/** Whether the Session holds an Agent's start as a draft until a person starts it. */
+	readonly agentDrafts?: boolean | undefined;
 	/** Absent where the Session does not read its Agents' screens for a conversation view. */
 	readonly agentInterfaces?: WorkbenchAgentInterfaces | undefined;
 	/** The intents beyond its usual ones that `actOnAgentInterface` takes. */
@@ -404,6 +407,7 @@ export function createServerWorkbenchAuthority({
 	agentCatalog,
 	agentConfirmations,
 	agentConversations,
+	agentDrafts = false,
 	agentInterfaceIntents,
 	agentInterfaces,
 	agentLookups,
@@ -498,6 +502,7 @@ export function createServerWorkbenchAuthority({
 		...(agentCatalog === undefined ? {} : { agentCatalog }),
 		...(agentConfirmations === undefined ? {} : { agentConfirmations }),
 		...(agentConversations === undefined ? {} : { agentConversations }),
+		...(agentDrafts ? { agentDrafts: createServerAgentDrafts(session) } : {}),
 		...(agentInterfaces === undefined ? {} : { agentInterfaces }),
 		...(agentInterfaceIntents === undefined ? {} : { agentInterfaceIntents }),
 		...(agentLookups === undefined ? {} : { agentLookups }),

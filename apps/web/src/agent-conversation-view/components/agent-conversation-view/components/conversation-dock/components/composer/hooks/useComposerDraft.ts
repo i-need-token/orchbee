@@ -1,7 +1,10 @@
 import { useMemoizedFn } from '@orchbee/foundation/react';
 import { useEffect, useRef } from 'react';
 
-import type { ConversationActions } from '../../../../../../../agent-conversation-view-ports';
+import type {
+	ConversationActions,
+	ConversationReturnedMessage,
+} from '../../../../../../../agent-conversation-view-ports';
 import { joinBefore } from '../utils/composer-text';
 
 /** How long typing pauses before the input box writes its draft. */
@@ -19,11 +22,13 @@ interface ComposerDraft {
 /**
  * The input box's draft, which the conversation keeps while the box does not show: read once the box
  * shows, unless the person typed first, written once typing pauses, and written at once when the box
- * goes, so switching away and back keeps it.
+ * goes, so switching away and back keeps it. A message that came back before the box showed goes
+ * before the draft, but for one that may have gone all the same, which only `returned` hears of.
  */
 export function useComposerDraft(
-	actions: Pick<Partial<ConversationActions>, 'readDraft' | 'writeDraft'>,
+	actions: Pick<Partial<ConversationActions>, 'readDraft' | 'takeReturned' | 'writeDraft'>,
 	restore: (text: string) => void,
+	returned: (message: ConversationReturnedMessage) => void,
 ): ComposerDraft {
 	const waiting = useRef<{ readonly timer: number; readonly text: string } | null>(null);
 	const write = useMemoizedFn((text: string) => {
@@ -51,6 +56,8 @@ export function useComposerDraft(
 		};
 	});
 	const read = useMemoizedFn(() => actions.readDraft?.() ?? Promise.resolve(''));
+	const takeReturned = useMemoizedFn(() => actions.takeReturned?.() ?? null);
+	const cameBack = useMemoizedFn((message: ConversationReturnedMessage) => returned(message));
 	const keep = useMemoizedFn((text: string) => {
 		if (actions.writeDraft === undefined) return;
 		read()
@@ -62,7 +69,11 @@ export function useComposerDraft(
 		let shown = true;
 		read()
 			.then((text) => {
-				if (shown && text !== '') restore(text);
+				if (!shown) return;
+				const back = takeReturned();
+				const kept = back === null || back.unsure ? text : joinBefore(back.text, text);
+				if (kept !== '') restore(kept);
+				if (back !== null) cameBack(back);
 			})
 			// A draft that cannot be read leaves the box empty, as a new one is.
 			.catch(() => undefined);
@@ -70,6 +81,6 @@ export function useComposerDraft(
 			shown = false;
 			flush();
 		};
-	}, [flush, read, restore]);
+	}, [cameBack, flush, read, restore, takeReturned]);
 	return { change, drop, keep };
 }

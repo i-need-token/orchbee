@@ -763,6 +763,26 @@ export const enUSWorkbenchMessages = {
 	'workbench.panels.conversation.waitingUnshown':
 		'{agent} is waiting on something this view can’t show yet',
 	'workbench.panels.conversation.area.exited': 'What {agent} showed before it stopped',
+	'workbench.panels.conversation.start.busy': 'Orchbee is busy. Send again in a moment',
+	'workbench.panels.conversation.start.exited':
+		'{agent} stopped before it took your message. See what it showed, then send again',
+	'workbench.panels.conversation.start.failed':
+		'Orchbee couldn’t start {agent} in this folder. Check that the folder still exists, then send again',
+	'workbench.panels.conversation.start.gone': 'This conversation was started or closed elsewhere',
+	'workbench.panels.conversation.start.notFound':
+		'{agent} isn’t on this computer. Install it and send again, or choose another Agent',
+	'workbench.panels.conversation.start.notSent':
+		'Orchbee lost its connection. Send again once it’s back',
+	'workbench.panels.conversation.start.promptUnconfirmed':
+		'{agent} took too long to start. Send again',
+	'workbench.panels.conversation.start.terminalTooOld':
+		'An older Orchbee is still running in the background, so {agent} couldn’t start. Restart Orchbee, then send again',
+	'workbench.panels.conversation.start.unavailable':
+		'Orchbee can’t start {agent} right now. Send again in a moment',
+	'workbench.panels.conversation.start.unknown':
+		'Orchbee lost its connection while starting {agent}. If {agent} doesn’t start, send again',
+	'workbench.panels.conversation.start.unsupportedShell':
+		'{agent} can’t start from your default launch profile. In {place}, choose “{button}” for a PowerShell, bash or zsh profile, then send again',
 	'workbench.panels.conversation.area.input': '{agent}’s input box',
 	'workbench.panels.conversation.area.keys': 'Click to use the keyboard here',
 	'workbench.panels.conversation.area.models': '{agent}’s model list',

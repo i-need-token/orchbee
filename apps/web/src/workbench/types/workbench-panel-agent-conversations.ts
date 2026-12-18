@@ -1,12 +1,15 @@
 import type { KeyboardShortcutPlatform } from '@orchbee/keyboard-shortcuts';
+import type { TerminalPresentationId } from '@orchbee/workbench-client-protocol';
 
 import type { WorkbenchAgentPanelViews } from '../model/WorkbenchAgentPanelViews';
+import type { WorkbenchAgentStarts } from '../model/WorkbenchAgentStarts';
 import type { WorkbenchConversationSessions } from '../model/WorkbenchConversationSessions';
 import type { WorkbenchRecentCommands } from '../model/WorkbenchRecentCommands';
 import type {
 	WorkbenchAgentLookups,
 	WorkbenchConversationAgent,
 } from './workbench-agent-conversations';
+import type { WorkbenchAgentCatalogSource } from './workbench-agent-start';
 import type { WorkbenchTerminalIsland } from './workbench-terminal-surface';
 
 /**
@@ -29,9 +32,24 @@ export interface WorkbenchPanelAgentConversations {
 	readonly recentCommands: WorkbenchRecentCommands;
 	/** The conversations the Panels show, each read only while one does. */
 	readonly sessions: WorkbenchConversationSessions;
+	/**
+	 * The pages of new conversations whose Agents have not started; absent where the Session holds no
+	 * Agent's start for a person to start.
+	 */
+	readonly starts: WorkbenchPanelAgentStarts | undefined;
 	readonly shortcutPlatform: KeyboardShortcutPlatform;
 	/** Touch sizes, where what shows on hover shows at all times. */
 	readonly touch: boolean;
 	/** What each Panel running an Agent shows. */
 	readonly views: WorkbenchAgentPanelViews;
+}
+
+/** What a Panel needs to show the page of a new conversation before its Agent starts. */
+export interface WorkbenchPanelAgentStarts {
+	/** The Session's Agents, for those a new conversation can start; absent where it lists none. */
+	readonly catalog: WorkbenchAgentCatalogSource | undefined;
+	/** The folder a new Tab of the Workspace holding the Presentation starts in; null where unknown. */
+	readonly folderOf: (presentationId: TerminalPresentationId) => string | null;
+	/** Each draft's input box and start in this window. */
+	readonly starts: WorkbenchAgentStarts;
 }

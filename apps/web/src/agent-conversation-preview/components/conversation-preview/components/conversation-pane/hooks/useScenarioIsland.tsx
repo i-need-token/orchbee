@@ -1,10 +1,9 @@
 import { useOrchbeeIntl, workbenchMessages } from '@orchbee/i18n';
 import { useMemo, useState } from 'react';
 
-import type { ConversationIsland } from '../../../../../../agent-conversation-island';
+import { IslandRows, type ConversationIsland } from '../../../../../../agent-conversation-island';
 import { agentName } from '../../../../../../agent-conversation-view';
 import type { PreviewScenarioState } from '../../../../../PreviewScenarios';
-import { ScenarioScreen } from '../components/scenario-screen/ScenarioScreen';
 
 /**
  * What the shown scenario's Agent draws itself, as the conversation shows it in its place for it,
@@ -26,7 +25,7 @@ export function useScenarioIsland(state: PreviewScenarioState): ConversationIsla
 			hint: island.hint === null ? null : intl.formatMessage(island.hint, { agent }),
 			kind: island.kind,
 			onCollapse: island.kind === 'waiting' ? null : () => setHidden(serial),
-			screen: () => <ScenarioScreen rows={island.rows} />,
+			screen: () => <IslandRows rows={island.rows} />,
 			title: intl.formatMessage(island.title, { agent }),
 		};
 	}, [hidden, intl, island, serial, source]);

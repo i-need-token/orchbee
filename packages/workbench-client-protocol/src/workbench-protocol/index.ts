@@ -8,6 +8,7 @@ export {
 	WORKBENCH_MAXIMUM_LABEL_LENGTH,
 	WORKBENCH_PROTOCOL_VERSION,
 	WORKBENCH_RESERVED_BROWSER_PROFILE_NAMES,
+	WorkbenchAgentChoicesSchema,
 	WorkbenchAgentStartProviderSchema,
 	WorkbenchBrowserProfileNameSchema,
 	WorkbenchContentIdSchema,
@@ -21,9 +22,13 @@ export {
 	panelPresentations,
 	panelSoleTerminal,
 	panelTerminals,
+	workbenchAgentTakesChoices,
+	workbenchAgentTakesMessage,
 	workbenchContentId,
 } from './workbench-semantic-contract';
 export type {
+	WorkbenchAgentChoices,
+	WorkbenchAgentDraft,
 	WorkbenchAgentStartProvider,
 	WorkbenchPanelNode,
 	WorkbenchPresentation,

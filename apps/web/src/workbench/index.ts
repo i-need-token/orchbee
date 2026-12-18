@@ -19,7 +19,12 @@ export {
 } from './model/workbench-client-selection';
 export type { WorkbenchClientTarget, WorkbenchShownArea } from './model/workbench-client-selection';
 export type { WorkbenchWindowView } from './model/workbench-window-view';
-export type { WorkbenchAgentCatalogSource } from './types/workbench-agent-start';
+export type {
+	WorkbenchAgentCatalogSource,
+	WorkbenchAgentDrafts,
+	WorkbenchAgentDraftStart,
+	WorkbenchAgentDraftUpdate,
+} from './types/workbench-agent-start';
 export type {
 	WorkbenchClientUpdate,
 	WorkbenchUpdateOffer,
@@ -187,6 +192,7 @@ export type {
 	WorkbenchAgentInterfaces,
 	WorkbenchAgentInterfaceWatch,
 	WorkbenchAgentLookups,
+	WorkbenchAgentStartProgress,
 	WorkbenchConversationSubagent,
 } from './types/workbench-agent-conversations';
 export type {

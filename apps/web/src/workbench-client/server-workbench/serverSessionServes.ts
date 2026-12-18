@@ -23,6 +23,7 @@ type ServerSessionAction =
 	| 'follow-agent-interfaces'
 	| 'follow-terminal-runtime'
 	| 'follow-update-phases'
+	| 'hold-agent-drafts'
 	| 'open-file-sessions'
 	| 'release-machines'
 	| 'report-client-kind'
@@ -38,6 +39,9 @@ const NEEDED_BY: readonly (readonly [string, readonly ServerSessionAction[]])[] 
 	['agent-confirmation', ['follow-agent-confirmations']],
 	// A Panel running an Agent offers its conversation view only where it is listed.
 	['agent-conversation', ['follow-agent-conversations']],
+	// Start Agent opens a new conversation's page before its Agent starts, on a device that shows
+	// conversations, only where it is listed; elsewhere the Agent starts at once, as in a terminal.
+	['agent-drafts', ['hold-agent-drafts']],
 	// A conversation's "/" menu lists the Agent's commands, which then go to the Agent as commands,
 	// only where it is listed; elsewhere it lists only the commands the conversation does itself.
 	['agent-command-list', ['list-agent-commands']],

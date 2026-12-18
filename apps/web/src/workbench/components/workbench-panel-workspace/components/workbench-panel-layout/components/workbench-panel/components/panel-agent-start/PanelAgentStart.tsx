@@ -1,0 +1,395 @@
+import { useMemoizedFn } from '@orchbee/foundation/react';
+import {
+	agentConversationComposerMessages,
+	useOrchbeeIntl,
+	workbenchMessages,
+	type IntlShape,
+} from '@orchbee/i18n';
+import { Button } from '@orchbee/ui/components';
+import {
+	workbenchAgentTakesMessage,
+	type WorkbenchAgentDraft,
+	type WorkbenchAgentStartProvider,
+} from '@orchbee/workbench-client-protocol';
+import * as React from 'react';
+
+import {
+	IslandRows,
+	type ConversationIsland,
+} from '../../../../../../../../../agent-conversation-island';
+import type {
+	AgentConversationLiveModule,
+	LiveAnswerResult,
+} from '../../../../../../../../../agent-conversation-live';
+import type { AgentConversationSource } from '../../../../../../../../../agent-conversation-model';
+import type {
+	AgentConversationViewPorts,
+	ConversationActionResult,
+	ConversationActions,
+	ConversationFocusRequest,
+} from '../../../../../../../../../agent-conversation-view';
+import type { WorkbenchAgentDraftUpdate } from '../../../../../../../../types/workbench-agent-start';
+import type {
+	WorkbenchPanelAgentConversations,
+	WorkbenchPanelAgentStarts,
+} from '../../../../../../../../types/workbench-panel-agent-conversations';
+import { subscribeToNothing } from '../../../../../../../../utils/subscribeToNothing';
+import { formatWorkbenchAgentProvider } from '../../../../../../../../utils/workbench-agent-names';
+import type { TerminalPresentation } from '../../../../../../model/panel-workspace-state';
+import type { WorkbenchPanelWorkspaceView } from '../../../../../../types/panel-workspace-view';
+import type { TerminalTabPresentationLayer } from '../../../../../../types/terminal-tab-presentation-layer';
+import { useConversationMessagePorts } from '../../hooks/useConversationMessagePorts';
+import { StartConversation } from './components/start-conversation/StartConversation';
+import { useLiveModule } from './hooks/useLiveModule';
+import { useStartOptions } from './hooks/useStartOptions';
+import styles from './PanelAgentStart.module.css';
+import { chosenStart, startControls } from './utils/start-controls';
+import { startFailureText } from './utils/startFailureText';
+import { startSnapshot } from './utils/startSnapshot';
+
+interface PanelAgentStartProps {
+	/** Whether the page takes the keys by itself, as the terminal in its place would. */
+	readonly autoFocus: boolean;
+	readonly conversations: WorkbenchPanelAgentConversations;
+	/** The draft the main Presentation holds; null while its Agent starts. */
+	readonly draft: WorkbenchAgentDraft | null;
+	/** Each number larger than the last gives the page the keys, as it would the terminal. */
+	readonly focusRequest: number;
+	readonly layer: TerminalTabPresentationLayer;
+	/** Whether the Panel layout has its sizes, before which an incoming Tab is not ready to show. */
+	readonly layoutSettled: boolean;
+	readonly panelId: string;
+	/** The main Presentation, which holds the draft until its Agent starts. */
+	readonly presentation: TerminalPresentation;
+	/** What the starting Agent draws itself, which `inputRequest` asks to take the keys; absent where it cannot show. */
+	readonly renderIsland: ((inputRequest: number) => React.ReactNode) | undefined;
+	readonly starts: WorkbenchPanelAgentStarts;
+	/** Each number larger than the last starts the Agent with the draft left in its terminal's input box. */
+	readonly terminalRequest: number;
+	readonly view: WorkbenchPanelWorkspaceView;
+}
+
+type Actions = ConversationActions;
+
+const DONE: ConversationActionResult = { kind: 'done' };
+const NOT_DONE: ConversationActionResult = { kind: 'failed', reason: null };
+
+/** The Agent of a draft as the conversation names it; null for one whose conversations do not show. */
+function sourceOf(provider: WorkbenchAgentStartProvider): AgentConversationSource | null {
+	switch (provider) {
+		case 'antigravity':
+		case 'claude-code':
+		case 'codex':
+			return provider;
+		default:
+			return null;
+	}
+}
+
+/** What became of an answer to what the starting Agent asks, as the view takes it. */
+function answered(
+	intl: IntlShape,
+	module: AgentConversationLiveModule | null,
+	result: LiveAnswerResult,
+): Awaited<ReturnType<Actions['answer']>> {
+	if (result.kind !== 'refused') return result.kind === 'done' ? DONE : result;
+	return {
+		kind: 'failed',
+		reason: module === null ? null : module.refusalText(intl, result.reason),
+	};
+}
+
+/**
+ * The page of a new conversation before its Agent starts, in the terminal's place: the Agent, its
+ * folder and its choices by an empty input box, each change going to the Session's draft. The first
+ * message starts the Agent with it and shows at once, the line under it saying how the start goes;
+ * what the Agent asks meanwhile shows as cards, or as the Agent draws it. A start that goes back puts
+ * the message back in the box with why and what to do, and what the Agent showed last where it
+ * stopped; sending again tries again. Once the Agent runs, its conversation takes over. The text in
+ * the box stays in this window.
+ */
+export function PanelAgentStart({
+	autoFocus,
+	conversations,
+	draft,
+	focusRequest,
+	layer,
+	layoutSettled,
+	panelId,
+	presentation,
+	renderIsland,
+	starts,
+	terminalRequest,
+	view,
+}: PanelAgentStartProps): React.ReactNode {
+	const intl = useOrchbeeIntl();
+	const { presentationId } = presentation;
+	const { catalog, folderOf, starts: store } = starts;
+	const version = React.useSyncExternalStore(store.subscribe, store.getSnapshot, store.getSnapshot);
+	const progress = store.view(presentationId);
+	// While its Agent starts, the Presentation holds no draft, and the page shows the one that started.
+	const shownDraft = draft ?? store.draftOf(presentationId);
+	React.useEffect(() => {
+		if (draft !== null) store.sawDraft(presentationId);
+	}, [draft, presentationId, store, version]);
+
+	const reportReady = useMemoizedFn(() =>
+		layer.reportPresentationReady(presentationId, 'activation-ready'),
+	);
+	React.useEffect(() => {
+		if (layer.mode === 'retained' || (layer.mode === 'incoming' && !layoutSettled)) return;
+		reportReady();
+	}, [layer.epoch, layer.mode, layoutSettled, reportReady]);
+
+	const root = React.useRef<HTMLDivElement>(null);
+	const [keys, setKeys] = React.useState<ConversationFocusRequest | null>(null);
+	const appliedFocusRequest = React.useRef(0);
+	React.useEffect(() => {
+		if (layer.mode !== 'active') return;
+		const requested = focusRequest > appliedFocusRequest.current;
+		if (requested) appliedFocusRequest.current = focusRequest;
+		else if (!autoFocus) return;
+		const element = root.current;
+		if (!requested && element?.contains(element.ownerDocument.activeElement) === true) return;
+		// On a touch screen the keyboard would cover the page the person came to read.
+		setKeys({ target: conversations.touch ? 'list' : 'input' });
+	}, [autoFocus, conversations.touch, focusRequest, layer.mode]);
+
+	const provider = shownDraft?.providerId ?? null;
+	const source = provider === null ? null : sourceOf(provider);
+	const agentName = provider === null ? '' : formatWorkbenchAgentProvider(intl, provider);
+	const workspaceFolder = shownDraft?.directory ?? folderOf(presentationId);
+	const options = useStartOptions(conversations.lookups, shownDraft, workspaceFolder);
+	const { retry, state: chunk } = useLiveModule();
+	const module = chunk.kind === 'ready' ? chunk.module : null;
+
+	// The Agents a new conversation can start: those found here that take a first message.
+	const readCatalog = () => catalog?.getSnapshot() ?? null;
+	const listed = React.useSyncExternalStore(
+		catalog?.subscribe ?? subscribeToNothing,
+		readCatalog,
+		readCatalog,
+	);
+	const agents = React.useMemo(() => {
+		const found: AgentConversationSource[] = [];
+		for (const entry of listed?.agents ?? []) {
+			const agent = sourceOf(entry.providerId);
+			if (agent === null || entry.state !== 'found') continue;
+			if (workbenchAgentTakesMessage(entry.providerId)) found.push(agent);
+		}
+		return source === null || found.includes(source) ? found : [source, ...found];
+	}, [listed, source]);
+
+	const snapshot = React.useMemo(() => {
+		if (module === null || source === null || shownDraft === null) return null;
+		return startSnapshot({
+			agents,
+			controls: startControls(
+				module.agentOwnSetting,
+				shownDraft.providerId,
+				options,
+				shownDraft.choices,
+				progress.starting,
+			),
+			id: presentationId,
+			source,
+			start: progress,
+			workspaceFolder: workspaceFolder ?? '',
+		});
+	}, [agents, module, options, presentationId, progress, shownDraft, source, workspaceFolder]);
+
+	const updated = (result: WorkbenchAgentDraftUpdate): ConversationActionResult => {
+		if (result.kind === 'updated') return DONE;
+		if (result.kind === 'not-updated') return NOT_DONE;
+		return {
+			kind: 'failed',
+			reason: intl.formatMessage(workbenchMessages.panelConversationStartGone),
+		};
+	};
+	const send = useMemoizedFn(async (message: Parameters<Actions['send']>[0]) => {
+		// Only a draft that stands now starts.
+		if (draft === null) return NOT_DONE;
+		const started = store.send(presentationId, draft, { sentAt: Date.now(), text: message.text });
+		if (started === null) return NOT_DONE;
+		// The conversation shows once the Agent runs, whatever this device shows first.
+		conversations.views.starts(presentationId);
+		const end = await started;
+		return end.kind === 'running'
+			? DONE
+			: { kind: 'failed' as const, reason: startFailureText(intl, end.reason, agentName) };
+	});
+	const chooseStart = useMemoizedFn(async (choice: Parameters<Actions['chooseStart']>[0]) => {
+		if (draft === null) return NOT_DONE;
+		// The workspace's folder is the one it starts in.
+		if (choice.kind === 'folder') return choice.folder === 'workspace' ? DONE : NOT_DONE;
+		if (choice.agent === draft.providerId) return DONE;
+		return updated(
+			await store.update(presentationId, { ...draft, choices: null, providerId: choice.agent }),
+		);
+	});
+	const setControl = useMemoizedFn(async (controlId: string, optionId: string) => {
+		if (draft === null || module === null) return NOT_DONE;
+		const chosen = chosenStart(module.agentOwnSetting, draft.choices, controlId, optionId);
+		if (chosen === null) return { kind: 'not-offered' as const };
+		return updated(await store.update(presentationId, { ...draft, choices: chosen.choices }));
+	});
+	const answer = useMemoizedFn(async (given: Parameters<Actions['answer']>[0]) =>
+		answered(intl, module, await store.answer(presentationId, given)),
+	);
+	const dismiss = useMemoizedFn(async (requestId: string) =>
+		answered(intl, module, await store.dismiss(presentationId, requestId)),
+	);
+	const readDraft = useMemoizedFn(() => Promise.resolve(store.readText(presentationId)));
+	const writeDraft = useMemoizedFn((text: string) => {
+		store.writeText(presentationId, text);
+		return Promise.resolve(DONE);
+	});
+	const takeReturned = useMemoizedFn(() => {
+		const reason = store.takeReturned(presentationId);
+		return reason === null
+			? null
+			: { reason: startFailureText(intl, reason, agentName), text: '', unsure: false };
+	});
+	const actions = React.useMemo(
+		(): Partial<Actions> => ({
+			answer,
+			chooseStart,
+			dismiss,
+			readDraft,
+			send,
+			setControl,
+			takeReturned,
+			writeDraft,
+		}),
+		[answer, chooseStart, dismiss, readDraft, send, setControl, takeReturned, writeDraft],
+	);
+
+	// Starting the Agent in its terminal waits for the input box to go, which writes what it holds.
+	const [switching, setSwitching] = React.useState(false);
+	const [seenTerminalRequest, setSeenTerminalRequest] = React.useState(terminalRequest);
+	if (terminalRequest !== seenTerminalRequest) {
+		setSeenTerminalRequest(terminalRequest);
+		if (terminalRequest > seenTerminalRequest && draft !== null && !progress.starting) {
+			setSwitching(true);
+		}
+	}
+	const startInTerminal = useMemoizedFn(() => {
+		const started = draft === null ? null : store.startInTerminal(presentationId, draft);
+		if (started === null) {
+			setSwitching(false);
+			return;
+		}
+		conversations.views.set(presentationId, 'terminal');
+		void started.then(() => setSwitching(false));
+	});
+	React.useEffect(() => {
+		if (switching) startInTerminal();
+	}, [startInTerminal, switching]);
+
+	const messagePorts = useConversationMessagePorts(
+		conversations,
+		panelId,
+		presentationId,
+		view,
+		conversations.recentCommands.of(source ?? 'antigravity'),
+	);
+	const ports = React.useMemo(
+		(): AgentConversationViewPorts => ({
+			...messagePorts,
+			canOpenConversation: () => false,
+			followConversation: (_link, read) => {
+				read(null);
+				return () => undefined;
+			},
+			openConversation: () => undefined,
+			readContent: () => Promise.reject(new Error('A new conversation names no content.')),
+		}),
+		[messagePorts],
+	);
+
+	// What the Agent draws itself shows while it asks what no card shows; what it showed last before
+	// it stopped shows until the person puts it away or starts it again.
+	const [hiddenRows, setHiddenRows] = React.useState<readonly string[] | null>(null);
+	const { asksAside, rows } = progress;
+	const collapseLabel = intl.formatMessage(workbenchMessages.panelConversationIslandCollapse);
+	const island = React.useMemo((): ConversationIsland | null => {
+		if (asksAside && renderIsland !== undefined) {
+			return {
+				collapseLabel,
+				hint: intl.formatMessage(workbenchMessages.panelConversationAreaKeys),
+				kind: 'waiting',
+				onCollapse: null,
+				screen: renderIsland,
+				title: intl.formatMessage(workbenchMessages.panelConversationAreaWaiting, {
+					agent: agentName,
+				}),
+			};
+		}
+		if (rows === null || rows === hiddenRows) return null;
+		return {
+			collapseLabel,
+			hint: null,
+			kind: 'typing',
+			onCollapse: () => setHiddenRows(rows),
+			screen: () => <IslandRows rows={rows} />,
+			title: intl.formatMessage(workbenchMessages.panelConversationAreaExited, {
+				agent: agentName,
+			}),
+		};
+	}, [agentName, asksAside, collapseLabel, hiddenRows, intl, renderIsland, rows]);
+
+	let status: string | null = null;
+	if (switching) {
+		status = intl.formatMessage(agentConversationComposerMessages.startStarting, {
+			agent: agentName,
+		});
+	} else if (chunk.kind === 'failed') {
+		status = intl.formatMessage(workbenchMessages.panelConversationLoadFailed);
+	} else if (provider !== null && source === null) {
+		status = intl.formatMessage(workbenchMessages.panelConversationUnsupportedAgent, {
+			agent: agentName,
+		});
+	} else if (snapshot === null) {
+		status = intl.formatMessage(workbenchMessages.panelConversationOpening);
+	}
+	if (status === null && snapshot !== null && module !== null) {
+		return (
+			<div
+				className={styles['root']}
+				data-conversation-presentation-id={presentationId}
+				data-slot='workbench-panel-agent-start'
+				ref={root}
+			>
+				<StartConversation
+					actions={actions}
+					focusRequest={keys}
+					hoverless={conversations.touch}
+					island={island}
+					module={module}
+					ports={ports}
+					snapshot={snapshot}
+				/>
+			</div>
+		);
+	}
+	return (
+		<div
+			className={styles['root']}
+			data-conversation-presentation-id={presentationId}
+			data-slot='workbench-panel-agent-start'
+			data-status=''
+			ref={root}
+		>
+			<div className={styles['status']} tabIndex={-1}>
+				<p className={styles['statusText']} role='status'>
+					{status}
+				</p>
+				{chunk.kind === 'failed' ? (
+					<Button size='sm' variant='outline' onClick={retry}>
+						{intl.formatMessage(workbenchMessages.panelConversationRetry)}
+					</Button>
+				) : null}
+			</div>
+		</div>
+	);
+}

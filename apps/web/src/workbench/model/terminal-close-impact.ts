@@ -12,16 +12,18 @@ export interface TerminalCloseImpact {
  * Counts as the TUI does: a terminal ended once its launch failed, its Host settled it where this
  * Client saw, or a machine stopped it for good, as `stopped` answers. Every other terminal, however
  * idle, still runs, and so does a Presentation the Server bound no terminal to, since nothing proves
- * it ended.
+ * it ended. One that holds an Agent's start nobody has started never had a terminal, and counts as
+ * neither.
  */
 export function terminalCloseImpact(
 	terminals: readonly TerminalPresentation[],
 	stopped: ((presentationId: TerminalPresentationId) => boolean) | undefined,
 ): TerminalCloseImpact {
-	const ended = terminals.filter(
+	const counted = terminals.filter((terminal) => terminal.agentDraft === undefined);
+	const ended = counted.filter(
 		(terminal) => terminalHasEnded(terminal) || stopped?.(terminal.presentationId) === true,
 	).length;
-	return { ended, running: terminals.length - ended };
+	return { ended, running: counted.length - ended };
 }
 
 /** The values the close warning reads: which of its sentences applies, and both counts. */

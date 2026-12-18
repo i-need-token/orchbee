@@ -2983,6 +2983,72 @@ export const workbenchMessages = defineMessages({
 		id: 'workbench.panels.conversation.area.exited',
 		defaultMessage: enUSWorkbenchMessages['workbench.panels.conversation.area.exited'],
 	},
+	panelConversationStartBusy: {
+		description:
+			"Why the first message of a new conversation went back into its input box: Orchbee had no room to start the Agent's terminal just then.",
+		id: 'workbench.panels.conversation.start.busy',
+		defaultMessage: enUSWorkbenchMessages['workbench.panels.conversation.start.busy'],
+	},
+	panelConversationStartExited: {
+		description:
+			"Why the first message of a new conversation went back into its input box: the Agent stopped before taking it, and what it showed last stands above the input box; {agent} is the Agent's product name.",
+		id: 'workbench.panels.conversation.start.exited',
+		defaultMessage: enUSWorkbenchMessages['workbench.panels.conversation.start.exited'],
+	},
+	panelConversationStartFailed: {
+		description:
+			"Why the first message of a new conversation went back into its input box: Orchbee could not start the Agent in the conversation's folder; {agent} is the Agent's product name.",
+		id: 'workbench.panels.conversation.start.failed',
+		defaultMessage: enUSWorkbenchMessages['workbench.panels.conversation.start.failed'],
+	},
+	panelConversationStartGone: {
+		description:
+			'Why the first message of a new conversation went back into its input box: someone started or closed the conversation from another window or device.',
+		id: 'workbench.panels.conversation.start.gone',
+		defaultMessage: enUSWorkbenchMessages['workbench.panels.conversation.start.gone'],
+	},
+	panelConversationStartNotFound: {
+		description:
+			"Why the first message of a new conversation went back into its input box: the Agent is not installed on this computer; {agent} is the Agent's product name.",
+		id: 'workbench.panels.conversation.start.notFound',
+		defaultMessage: enUSWorkbenchMessages['workbench.panels.conversation.start.notFound'],
+	},
+	panelConversationStartNotSent: {
+		description:
+			"Why the first message of a new conversation went back into its input box: the request never reached Orchbee's background service.",
+		id: 'workbench.panels.conversation.start.notSent',
+		defaultMessage: enUSWorkbenchMessages['workbench.panels.conversation.start.notSent'],
+	},
+	panelConversationStartPromptUnconfirmed: {
+		description:
+			"Why the first message of a new conversation went back into its input box: the Agent did not get going within half a minute, and nothing was sent; {agent} is the Agent's product name.",
+		id: 'workbench.panels.conversation.start.promptUnconfirmed',
+		defaultMessage: enUSWorkbenchMessages['workbench.panels.conversation.start.promptUnconfirmed'],
+	},
+	panelConversationStartTerminalTooOld: {
+		description:
+			"Why the first message of a new conversation went back into its input box: an older Orchbee version still runs in the background and cannot start the Agent; {agent} is the Agent's product name.",
+		id: 'workbench.panels.conversation.start.terminalTooOld',
+		defaultMessage: enUSWorkbenchMessages['workbench.panels.conversation.start.terminalTooOld'],
+	},
+	panelConversationStartUnavailable: {
+		description:
+			"Why the first message of a new conversation went back into its input box: Orchbee cannot start programs right now; {agent} is the Agent's product name.",
+		id: 'workbench.panels.conversation.start.unavailable',
+		defaultMessage: enUSWorkbenchMessages['workbench.panels.conversation.start.unavailable'],
+	},
+	panelConversationStartUnknown: {
+		description:
+			"Why the first message of a new conversation went back into its input box: the connection ended while the start was on its way, so whether the Agent started is not known; {agent} is the Agent's product name.",
+		id: 'workbench.panels.conversation.start.unknown',
+		defaultMessage: enUSWorkbenchMessages['workbench.panels.conversation.start.unknown'],
+	},
+	panelConversationStartUnsupportedShell: {
+		description:
+			"Why the first message of a new conversation went back into its input box: the person's default launch profile runs a shell Orchbee cannot start an Agent from; {place} is the Settings place, as Settings › Terminal › Launch profiles in the product's own labels, and {button} the label of the button there that makes a profile the default; {agent} is the Agent's product name.",
+		id: 'workbench.panels.conversation.start.unsupportedShell',
+		defaultMessage: enUSWorkbenchMessages['workbench.panels.conversation.start.unsupportedShell'],
+	},
 	panelConversationAreaScreen: {
 		description:
 			"Title of the place in a Panel's conversation that shows what the Agent draws itself, here a screen Orchbee could not read when it acted for the person; {agent} is the Agent's product name.",

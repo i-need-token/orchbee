@@ -9,11 +9,11 @@ import * as React from 'react';
 import type {
 	LiveConversationPorts,
 	LiveRecentCommands,
-} from '../../../../../../../../../../agent-conversation-live';
-import { loadCodeEditor } from '../../../../../../../../../../code-editor';
-import { markdownLinkTarget } from '../../../../../../../../../../markdown-preview';
-import type { WorkbenchPanelAgentConversations } from '../../../../../../../../../types/workbench-panel-agent-conversations';
-import type { WorkbenchPanelWorkspaceView } from '../../../../../../../types/panel-workspace-view';
+} from '../../../../../../../../agent-conversation-live';
+import { loadCodeEditor } from '../../../../../../../../code-editor';
+import { markdownLinkTarget } from '../../../../../../../../markdown-preview';
+import type { WorkbenchPanelAgentConversations } from '../../../../../../../types/workbench-panel-agent-conversations';
+import type { WorkbenchPanelWorkspaceView } from '../../../../../types/panel-workspace-view';
 
 /** What a file that would not open says, by the File Bar's code for why, as a terminal link does. */
 const OPEN_FAILURES: ReadonlyMap<string, MessageDescriptor> = new Map([

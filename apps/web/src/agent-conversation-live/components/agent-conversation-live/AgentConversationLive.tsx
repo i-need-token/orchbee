@@ -1,9 +1,4 @@
-import {
-	agentConversationComposerMessages,
-	useOrchbeeIntl,
-	type IntlShape,
-	type MessageDescriptor,
-} from '@orchbee/i18n';
+import { agentConversationComposerMessages, useOrchbeeIntl, type IntlShape } from '@orchbee/i18n';
 import { useMemo, type ReactNode } from 'react';
 
 import {
@@ -24,6 +19,7 @@ import type {
 	LiveInterfaceRefusal,
 	LiveTerminalActions,
 } from '../../agent-conversation-live-contract';
+import { refusalText } from '../../refusalText';
 import { SubagentConversation } from './components/subagent-conversation/SubagentConversation';
 import { useConversationPorts } from './hooks/useConversationPorts';
 import { useOpenedSubagent } from './hooks/useOpenedSubagent';
@@ -35,23 +31,6 @@ type AnswerResult = Awaited<ReturnType<ConversationActions['answer']>>;
 
 const DONE: ConversationActionResult = { kind: 'done' };
 const UNCONFIRMED: AnswerResult = { kind: 'unconfirmed' };
-
-const REFUSALS: Readonly<Record<LiveInterfaceRefusal, MessageDescriptor>> = {
-	'agent-gone': messages.refusedAgentGone,
-	busy: messages.refusedBusy,
-	'draft-present': messages.refusedDraftPresent,
-	'no-effect': messages.refusedNoEffect,
-	'not-delivered': messages.refusedNotDelivered,
-	'person-typed': messages.refusedPersonTyped,
-	'state-changed': messages.refusedStateChanged,
-	'terminal-changed': messages.refusedTerminalChanged,
-	'too-long': messages.refusedTooLong,
-	'turn-running': messages.refusedTurnRunning,
-	unavailable: messages.refusedUnreachable,
-	'unknown-screen': messages.refusedUnknownScreen,
-	unsendable: messages.refusedUnsendable,
-	unsupported: messages.refusedUnsupported,
-};
 
 /**
  * What the input box suggests from the Agent's folder and commands, and what the conversation shows
@@ -89,7 +68,7 @@ function terminalActions(
 	);
 	const refusal = (reason: LiveInterfaceRefusal): string => {
 		if (reason === 'unknown-screen') showScreen?.();
-		return intl.formatMessage(REFUSALS[reason]);
+		return refusalText(intl, reason);
 	};
 	const acted = (result: LiveActResult): ConversationActionResult =>
 		result.kind === 'done' ? DONE : { kind: 'failed', reason: refusal(result.reason) };
@@ -137,6 +116,12 @@ function terminalActions(
 			? {}
 			: { previousConversation: async () => acted(await terminal.resume(previous)) }),
 		readDraft: () => Promise.resolve(draft.read()),
+		takeReturned: () => {
+			const back = draft.takeReturned();
+			if (back === null) return null;
+			const { refusal: reason, text } = back;
+			return { reason: reason === null ? null : refusal(reason), text, unsure: reason === null };
+		},
 		send: async (message) => {
 			// The input box puts a message that is not sent back into the draft.
 			draft.write('');

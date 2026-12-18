@@ -20,6 +20,7 @@ import {
 	type TabStripDragDetach,
 	type TabTitleMark,
 } from '@orchbee/tab-strip';
+import type { TerminalPresentationId } from '@orchbee/workbench-client-protocol';
 import * as React from 'react';
 import { createPortal, flushSync } from 'react-dom';
 
@@ -127,6 +128,7 @@ import type {
 	WorkbenchTerminalContext,
 } from './model/WorkbenchProjectWorkspaceRuntime';
 import { workbenchEnvironmentMarkerView } from './model/workbenchEnvironmentMarkerView';
+import { WorkbenchAgentStarts } from './model/WorkbenchAgentStarts';
 import { WorkbenchConversationSessions } from './model/WorkbenchConversationSessions';
 import { WorkbenchRecentCommands } from './model/WorkbenchRecentCommands';
 import { WORKBENCH_RESIZE_TARGET_SIZE_PX } from './model/workbench-resize-target';
@@ -677,6 +679,41 @@ export function Workbench({
 		[actOnAgentInterface, agentConversationPort, agentInterfaceIntents, agentInterfaces],
 	);
 	React.useEffect(() => () => conversationSessions?.dispose(), [conversationSessions]);
+	// The starts of new conversations' Agents, where the Session holds a start for a person to start.
+	const agentDrafts = view.authority.agentDrafts;
+	const agentStarts = React.useMemo(
+		() =>
+			agentDrafts === undefined || conversationSessions === undefined
+				? undefined
+				: new WorkbenchAgentStarts(
+						agentDrafts,
+						conversationSessions,
+						agentInterfaces,
+						actOnAgentInterface,
+						agentInterfaceIntents?.trust ?? false,
+					),
+		[
+			actOnAgentInterface,
+			agentDrafts,
+			agentInterfaceIntents,
+			agentInterfaces,
+			conversationSessions,
+		],
+	);
+	React.useEffect(() => () => agentStarts?.dispose(), [agentStarts]);
+	const agentCatalog = view.authority.agentCatalog;
+	const panelAgentStarts = React.useMemo(
+		() =>
+			agentStarts === undefined
+				? undefined
+				: {
+						catalog: agentCatalog,
+						folderOf: (presentationId: TerminalPresentationId) =>
+							projectWorkspaceRuntime.getPresentationWorkspaceFolder(presentationId),
+						starts: agentStarts,
+					},
+		[agentCatalog, agentStarts, projectWorkspaceRuntime],
+	);
 	const [recentCommands] = React.useState(() => new WorkbenchRecentCommands(layoutStorage));
 	const touchSizes = view.touchSizes;
 	const agentConversations = React.useMemo<WorkbenchPanelAgentConversations | undefined>(
@@ -691,6 +728,7 @@ export function Workbench({
 						recentCommands,
 						sessions: conversationSessions,
 						shortcutPlatform,
+						starts: panelAgentStarts,
 						touch: touchSizes,
 						views: agentPanelViews,
 					},
@@ -700,6 +738,7 @@ export function Workbench({
 			conversationAgents,
 			conversationSessions,
 			openExternal,
+			panelAgentStarts,
 			recentCommands,
 			shortcutPlatform,
 			terminalIsland,

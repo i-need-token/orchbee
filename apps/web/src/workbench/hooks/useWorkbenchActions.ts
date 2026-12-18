@@ -392,6 +392,9 @@ export function useWorkbenchActions({
 				: registerWorkbenchAgentStartActions({
 						agentCatalog: authority.agentCatalog,
 						authority,
+						showsConversations: () =>
+							authority.agentConversations !== undefined &&
+							agentPanelViews.next() === 'conversation',
 						beginTerminalHandover: focusRouting.beginTerminalHandover,
 						elsewhere: agentStartElsewhere,
 						navigation,

@@ -1,12 +1,18 @@
 import type {
 	TerminalPresentationId,
 	TerminalPresentationLifecycle,
+	WorkbenchAgentDraft,
 } from '@orchbee/workbench-client-protocol';
 
 export type PanelSplitDirection = 'above' | 'below' | 'left' | 'right';
 export type PanelSplitOrientation = 'horizontal' | 'vertical';
 
 export interface TerminalPresentation {
+	/**
+	 * The Agent start a Panel's main Presentation holds in place of a terminal until a person starts
+	 * it, which a Session that holds drafts sends; absent for every other Presentation.
+	 */
+	readonly agentDraft?: WorkbenchAgentDraft | undefined;
 	/**
 	 * The label the Server gave the terminal when it was created. No person chose it, so only an
 	 * Agent row shows it, as the TUI's does, and never an automatic number.

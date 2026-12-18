@@ -709,6 +709,23 @@ export const zhCNWorkbenchMessages = {
 	'workbench.panels.conversation.typeDirectly': '直接输入给 {agent}',
 	'workbench.panels.conversation.waitingUnshown': '{agent} 在等你处理一件这里还显示不了的事',
 	'workbench.panels.conversation.area.exited': '{agent} 停下前显示的内容',
+	'workbench.panels.conversation.start.busy': 'Orchbee 正忙。稍等一下再发',
+	'workbench.panels.conversation.start.exited':
+		'{agent} 在收到消息前就停下了。看看它显示了什么，处理好后再发',
+	'workbench.panels.conversation.start.failed':
+		'Orchbee 没能在这个文件夹里启动 {agent}。确认文件夹还在，再发一次',
+	'workbench.panels.conversation.start.gone': '这个对话已经在别处开始或关闭了',
+	'workbench.panels.conversation.start.notFound':
+		'这台电脑上没有 {agent}。装好后再发，或者换一个 Agent',
+	'workbench.panels.conversation.start.notSent': 'Orchbee 的连接断了。连上后再发',
+	'workbench.panels.conversation.start.promptUnconfirmed': '{agent} 启动得太久了。再发一次',
+	'workbench.panels.conversation.start.terminalTooOld':
+		'后台还在运行旧版 Orchbee，所以 {agent} 没能启动。重启 Orchbee 后再发',
+	'workbench.panels.conversation.start.unavailable': 'Orchbee 现在没法启动 {agent}。稍等一下再发',
+	'workbench.panels.conversation.start.unknown':
+		'启动 {agent} 时 Orchbee 的连接断了。如果 {agent} 没有启动，再发一次',
+	'workbench.panels.conversation.start.unsupportedShell':
+		'{agent} 没法从默认的启动配置启动。在 {place} 中给 PowerShell、bash 或 zsh 的配置点“{button}”，再发一次',
 	'workbench.panels.conversation.area.input': '{agent} 的输入框',
 	'workbench.panels.conversation.area.keys': '点一下就能在这里用键盘',
 	'workbench.panels.conversation.area.models': '{agent} 的模型列表',

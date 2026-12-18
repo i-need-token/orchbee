@@ -1,5 +1,6 @@
 export type {
 	AgentConversationLiveModule,
+	LiveAnswerResult,
 	LiveAskedIn,
 	LiveCommandList,
 	LiveConversation,
@@ -19,6 +20,8 @@ export type {
 	LiveRecentCommands,
 	LiveRecordFollow,
 	LiveRecordState,
+	LiveRequestCards,
+	LiveReturnedMessage,
 	LiveSubagentRecords,
 } from './agent-conversation-live-contract';
 export { loadAgentConversationLive } from './loadAgentConversationLive';

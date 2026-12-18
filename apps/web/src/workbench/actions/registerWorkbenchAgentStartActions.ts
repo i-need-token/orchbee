@@ -9,6 +9,7 @@ import {
 	type TypedActionRuntime,
 } from '@orchbee/actions';
 import { agentStartMessages, workbenchMessages } from '@orchbee/i18n';
+import { workbenchAgentTakesMessage } from '@orchbee/workbench-client-protocol';
 
 import { findWorkbenchWorkspace } from '../../project-workspace';
 import type { WorkbenchProjectWorkspaceRuntime } from '../model/WorkbenchProjectWorkspaceRuntime';
@@ -31,6 +32,8 @@ import {
 interface RegisterWorkbenchAgentStartActionsOptions {
 	readonly agentCatalog: WorkbenchAgentCatalogSource;
 	readonly authority: WorkbenchAuthority;
+	/** Whether a new Panel on this device shows an Agent's conversation rather than its terminal. */
+	readonly showsConversations: () => boolean;
 	readonly beginTerminalHandover: () => WorkbenchTerminalHandover;
 	readonly elsewhere: WorkbenchAgentStartElsewhere;
 	readonly navigation?: WorkbenchNavigationPort | undefined;
@@ -68,11 +71,14 @@ function withoutValue<Value>(result: ActionResult<Value>): ActionResult<void> {
  * submitted the Server starts the Agent in the Workspace the Worktree opens; cancelling it starts
  * nothing. Each place keeps the availability and focus handover of the command it delegates to, and
  * one that opens on another machine than this computer is unavailable, so the dialog leaves it out.
- * While every place that could serve opens there, Start Agent is unavailable and says why.
+ * While every place that could serve opens there, Start Agent is unavailable and says why. On a
+ * device that shows conversations, a New Tab start of an Agent that takes a first message opens its
+ * conversation's page first where the Session holds drafts, and the Agent starts with that message.
  */
 export function registerWorkbenchAgentStartActions({
 	agentCatalog,
 	authority,
+	showsConversations,
 	beginTerminalHandover,
 	elsewhere,
 	navigation,
@@ -186,7 +192,15 @@ export function registerWorkbenchAgentStartActions({
 							case 'new-tab':
 								return await createSharedTab(
 									context,
-									{ agentStart: providerId, placement: null },
+									{
+										...(authority.agentDrafts !== undefined &&
+										showsConversations() &&
+										workbenchAgentTakesMessage(providerId)
+											? { agentDraft: true }
+											: {}),
+										agentStart: providerId,
+										placement: null,
+									},
 									{
 										authority,
 										beginTerminalHandover,

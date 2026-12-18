@@ -93,6 +93,18 @@ export interface ConversationStart {
 	readonly progress: 'asking' | 'starting' | 'taking' | null;
 }
 
+/**
+ * A message the Agent did not take that comes back as the input box shows, from where it went before
+ * the box showed: into the box with why, or, where it may have reached the Agent all the same, out of
+ * it until the person puts it back.
+ */
+export interface ConversationReturnedMessage {
+	readonly text: string;
+	/** Why it did not go, in the person's words; null where nothing says. */
+	readonly reason: string | null;
+	readonly unsure: boolean;
+}
+
 /** A change to what the Agent starts with. */
 export type ConversationStartChoice =
 	| { readonly kind: 'agent'; readonly agent: AgentConversationSource }
@@ -215,6 +227,8 @@ export interface ConversationActions {
 	 */
 	readonly readDraft: () => Promise<string>;
 	readonly writeDraft: (text: string) => Promise<ConversationActionResult>;
+	/** Takes, once, the message that came back before the input box showed; null for none. */
+	readonly takeReturned: () => ConversationReturnedMessage | null;
 	readonly openFile: (path: string, line: number | null) => Promise<ConversationActionResult>;
 	readonly fileExists: (path: string) => Promise<boolean>;
 	/**

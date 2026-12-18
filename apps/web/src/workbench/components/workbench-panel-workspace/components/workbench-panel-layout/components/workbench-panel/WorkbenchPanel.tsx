@@ -9,6 +9,7 @@ import type { WorkbenchTerminalSurface } from '../../../../../../types/workbench
 import type { WorkbenchTerminalFocusRequest } from '../../../../../../model/resolveWorkbenchFocusTarget';
 import { subscribeToNothing } from '../../../../../../utils/subscribeToNothing';
 import { ContentMoveMenu } from './components/content-move-menu/ContentMoveMenu';
+import { PanelAgentStart } from './components/panel-agent-start/PanelAgentStart';
 import { PanelConversation } from './components/panel-conversation/PanelConversation';
 import { WorkbenchChildTerminalDrawer } from './components/workbench-child-terminal-drawer/WorkbenchChildTerminalDrawer';
 import { WorkbenchPanelBottomBar } from './components/workbench-panel-bottom-bar/WorkbenchPanelBottomBar';
@@ -82,6 +83,32 @@ export function WorkbenchPanel({
 			conversations.views.set(content.primaryPresentation.presentationId, next);
 		view.requestTerminalFocus();
 	});
+	// The main Presentation's Agent that has not started, whose conversation's page shows in the
+	// terminal's place until its Agent runs, and while it starts unless the person switched to the
+	// terminal. Its terminal side starts a draft there, with what its input box holds.
+	const starts = conversations?.starts;
+	const startsVersion = starts?.starts.getSnapshot ?? noViews;
+	React.useSyncExternalStore(
+		starts?.starts.subscribe ?? subscribeToNothing,
+		startsVersion,
+		startsVersion,
+	);
+	const agentDraft = content?.primaryPresentation.agentDraft ?? null;
+	const startShown =
+		content !== null &&
+		conversations !== undefined &&
+		starts !== undefined &&
+		(agentDraft !== null ||
+			(starts.starts.shows(content.primaryPresentation.presentationId) &&
+				conversations.views.of(content.primaryPresentation.presentationId) === 'conversation'));
+	const [terminalRequest, setTerminalRequest] = React.useState(0);
+	const showStartView = useMemoizedFn((next: WorkbenchAgentPanelView) => {
+		if (next === 'terminal' && content !== null && conversations !== undefined) {
+			if (agentDraft !== null) setTerminalRequest((last) => last + 1);
+			else conversations.views.set(content.primaryPresentation.presentationId, 'terminal');
+		}
+		view.requestTerminalFocus();
+	});
 	// A lone Panel needs no header: its Tab names it, and its child terminal drawer the child it shows.
 	// Only a main terminal on another machine than its Tab's gets one, to name that machine, and a
 	// Panel whose Agent's conversation can show, whose bar carries the switch between it and the
@@ -92,6 +119,7 @@ export function WorkbenchPanel({
 		view.panelCount > 1 ||
 		machine !== undefined ||
 		conversationAgent !== undefined ||
+		startShown ||
 		(shown.kind === 'file' && rowContentActions === undefined);
 	const rowTitleActions = layer.mode === 'active' ? (rowContentActions ?? null) : null;
 	const warmChildren = useWarmChildTerminals(content);
@@ -184,6 +212,71 @@ export function WorkbenchPanel({
 					</Island>
 				);
 
+	let headerAgentView: React.ComponentProps<typeof WorkbenchPanelHeader>['agentView'];
+	if (startShown) headerAgentView = { shown: 'conversation', onShow: showStartView };
+	else if (conversationAgent !== undefined)
+		headerAgentView = { shown: agentView, onShow: showAgentView };
+
+	// The main terminal's place: the page of a new conversation before its Agent runs, the Agent's
+	// conversation, or the terminal. The conversation takes the main terminal's place, which leaves
+	// this window's view of the terminal; the terminal keeps running at its size.
+	let primary: React.ReactNode = null;
+	if (content !== null) {
+		const mainAutoFocus =
+			content.activeChildPresentationId === null &&
+			terminalAutoFocusAllowed &&
+			layoutSettled &&
+			layer.mode === 'active' &&
+			view.activeTab?.focusedPanelId === panel.id;
+		const mainFocusRequest =
+			terminalFocusRequest?.presentationId === content.primaryPresentation.presentationId
+				? terminalFocusRequest.sequence
+				: 0;
+		if (startShown && conversations !== undefined && starts !== undefined) {
+			primary = (
+				<PanelAgentStart
+					autoFocus={mainAutoFocus}
+					conversations={conversations}
+					draft={agentDraft}
+					focusRequest={mainFocusRequest}
+					layer={layer}
+					layoutSettled={layoutSettled}
+					panelId={panel.id}
+					presentation={content.primaryPresentation}
+					renderIsland={renderIsland}
+					starts={starts}
+					terminalRequest={terminalRequest}
+					view={view}
+				/>
+			);
+		} else if (
+			agentView === 'conversation' &&
+			conversations !== undefined &&
+			conversationAgent !== undefined
+		) {
+			primary = (
+				<PanelConversation
+					agent={conversationAgent}
+					autoFocus={mainAutoFocus}
+					conversations={conversations}
+					focusRequest={mainFocusRequest}
+					layer={layer}
+					layoutSettled={layoutSettled}
+					panelId={panel.id}
+					presentation={content.primaryPresentation}
+					renderIsland={renderIsland}
+					view={view}
+				/>
+			);
+		} else {
+			primary = renderTerminal(
+				content.primaryPresentation,
+				'primary',
+				content.activeChildPresentationId === null,
+			);
+		}
+	}
+
 	if (isDropPlaceholder) {
 		return (
 			<section
@@ -215,11 +308,7 @@ export function WorkbenchPanel({
 		>
 			{showHeader && (
 				<WorkbenchPanelHeader
-					agentView={
-						conversationAgent === undefined
-							? undefined
-							: { shown: agentView, onShow: showAgentView }
-					}
+					agentView={headerAgentView}
 					fileTitleActions={shown.kind === 'file' ? setFileTitleActions : undefined}
 					machine={machine}
 					panel={panel}
@@ -274,41 +363,7 @@ export function WorkbenchPanel({
 				) : null}
 				{content === null ? null : (
 					<React.Fragment key={content.primaryPresentation.presentationId}>
-						{/* The conversation takes the main terminal's place, which leaves this window's
-						    view of the terminal; the terminal keeps running at its size. */}
-						{agentView === 'conversation' &&
-						conversations !== undefined &&
-						conversationAgent !== undefined ? (
-							<PanelConversation
-								agent={conversationAgent}
-								autoFocus={
-									content.activeChildPresentationId === null &&
-									terminalAutoFocusAllowed &&
-									layoutSettled &&
-									layer.mode === 'active' &&
-									view.activeTab?.focusedPanelId === panel.id
-								}
-								conversations={conversations}
-								focusRequest={
-									terminalFocusRequest?.presentationId ===
-									content.primaryPresentation.presentationId
-										? terminalFocusRequest.sequence
-										: 0
-								}
-								layer={layer}
-								layoutSettled={layoutSettled}
-								panelId={panel.id}
-								presentation={content.primaryPresentation}
-								renderIsland={renderIsland}
-								view={view}
-							/>
-						) : (
-							renderTerminal(
-								content.primaryPresentation,
-								'primary',
-								content.activeChildPresentationId === null,
-							)
-						)}
+						{primary}
 						{warmChildren.length === 0 ? null : (
 							<WorkbenchChildTerminalDrawer
 								content={content}
