@@ -1,0 +1,769 @@
+{
+	"contractVersion": 1,
+	"valid": [
+		{
+			"name": "start-starting",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "interface",
+					"presentationId": "33333333333333333333333333333333",
+					"binding": {
+						"workerId": "44444444444444444444444444444444",
+						"terminalId": "66666666666666666666666666666666"
+					},
+					"interface": {
+						"kind": "absent",
+						"reason": "no-agent"
+					},
+					"start": {
+						"kind": "send",
+						"state": "starting",
+						"reason": null
+					}
+				}
+			}
+		},
+		{
+			"name": "start-waiting-on-trust",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "interface",
+					"presentationId": "33333333333333333333333333333333",
+					"binding": {
+						"workerId": "44444444444444444444444444444444",
+						"terminalId": "66666666666666666666666666666666"
+					},
+					"interface": {
+						"kind": "read",
+						"surface": {
+							"kind": "trust",
+							"subject": [
+								"Accessing workspace: C:/repo",
+								"Do you trust the contents of this project?"
+							],
+							"options": [
+								{
+									"number": null,
+									"label": "Yes, I trust this folder",
+									"meaning": "trust",
+									"writesSettings": true
+								},
+								{
+									"number": null,
+									"label": "No, exit",
+									"meaning": "exit",
+									"writesSettings": false
+								}
+							]
+						}
+					},
+					"start": {
+						"kind": "send",
+						"state": "waiting",
+						"reason": null
+					}
+				}
+			}
+		},
+		{
+			"name": "start-typing",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "interface",
+					"presentationId": "33333333333333333333333333333333",
+					"binding": {
+						"workerId": "44444444444444444444444444444444",
+						"terminalId": "66666666666666666666666666666666"
+					},
+					"interface": {
+						"kind": "read",
+						"surface": {
+							"kind": "main",
+							"busy": false,
+							"draft": false,
+							"menu": false,
+							"queued": [],
+							"subagent": null,
+							"mode": "default",
+							"model": "Example Model",
+							"models": null
+						}
+					},
+					"start": {
+						"kind": "send",
+						"state": "typing",
+						"reason": null
+					}
+				}
+			}
+		},
+		{
+			"name": "start-delivered",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "interface",
+					"presentationId": "33333333333333333333333333333333",
+					"binding": {
+						"workerId": "44444444444444444444444444444444",
+						"terminalId": "66666666666666666666666666666666"
+					},
+					"interface": {
+						"kind": "read",
+						"surface": {
+							"kind": "main",
+							"busy": false,
+							"draft": false,
+							"menu": false,
+							"queued": [],
+							"subagent": null,
+							"mode": "default",
+							"model": "Example Model",
+							"models": null
+						}
+					},
+					"start": {
+						"kind": "send",
+						"state": "delivered",
+						"reason": null
+					}
+				}
+			}
+		},
+		{
+			"name": "start-unsure",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "interface",
+					"presentationId": "33333333333333333333333333333333",
+					"binding": {
+						"workerId": "44444444444444444444444444444444",
+						"terminalId": "66666666666666666666666666666666"
+					},
+					"interface": {
+						"kind": "read",
+						"surface": {
+							"kind": "main",
+							"busy": false,
+							"draft": false,
+							"menu": false,
+							"queued": [],
+							"subagent": null,
+							"mode": "default",
+							"model": "Example Model",
+							"models": null
+						}
+					},
+					"start": {
+						"kind": "send",
+						"state": "unsure",
+						"reason": null
+					}
+				}
+			}
+		},
+		{
+			"name": "start-draft-delivered",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "interface",
+					"presentationId": "33333333333333333333333333333333",
+					"binding": {
+						"workerId": "44444444444444444444444444444444",
+						"terminalId": "66666666666666666666666666666666"
+					},
+					"interface": {
+						"kind": "read",
+						"surface": {
+							"kind": "main",
+							"busy": false,
+							"draft": false,
+							"menu": false,
+							"queued": [],
+							"subagent": null,
+							"mode": "default",
+							"model": "Example Model",
+							"models": null
+						}
+					},
+					"start": {
+						"kind": "draft",
+						"state": "delivered",
+						"reason": null
+					}
+				}
+			}
+		},
+		{
+			"name": "start-failed-exited",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "interface",
+					"presentationId": "33333333333333333333333333333333",
+					"binding": {
+						"workerId": "44444444444444444444444444444444",
+						"terminalId": "66666666666666666666666666666666"
+					},
+					"interface": {
+						"kind": "absent",
+						"reason": "no-agent"
+					},
+					"start": {
+						"kind": "send",
+						"state": "failed",
+						"reason": "exited"
+					}
+				}
+			}
+		},
+		{
+			"name": "start-failed-person-typed",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "interface",
+					"presentationId": "33333333333333333333333333333333",
+					"binding": {
+						"workerId": "44444444444444444444444444444444",
+						"terminalId": "66666666666666666666666666666666"
+					},
+					"interface": {
+						"kind": "read",
+						"surface": {
+							"kind": "main",
+							"busy": false,
+							"draft": false,
+							"menu": false,
+							"queued": [],
+							"subagent": null,
+							"mode": "default",
+							"model": "Example Model",
+							"models": null
+						}
+					},
+					"start": {
+						"kind": "send",
+						"state": "failed",
+						"reason": "person-typed"
+					}
+				}
+			}
+		},
+		{
+			"name": "start-none",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "interface",
+					"presentationId": "33333333333333333333333333333333",
+					"binding": {
+						"workerId": "44444444444444444444444444444444",
+						"terminalId": "66666666666666666666666666666666"
+					},
+					"interface": {
+						"kind": "read",
+						"surface": {
+							"kind": "main",
+							"busy": false,
+							"draft": false,
+							"menu": false,
+							"queued": [],
+							"subagent": null,
+							"mode": "default",
+							"model": "Example Model",
+							"models": null
+						}
+					},
+					"start": null
+				}
+			}
+		},
+		{
+			"name": "trust",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.panel-agent",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"action": {
+					"kind": "interface-act",
+					"presentationId": "33333333333333333333333333333333",
+					"expectedBinding": {
+						"workerId": "44444444444444444444444444444444",
+						"terminalId": "66666666666666666666666666666666"
+					},
+					"intent": {
+						"kind": "trust",
+						"subject": [
+							"Accessing workspace: C:/repo",
+							"Do you trust the contents of this project?"
+						],
+						"label": "Yes, I trust this folder"
+					}
+				}
+			}
+		},
+		{
+			"name": "command",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.panel-agent",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"action": {
+					"kind": "interface-act",
+					"presentationId": "33333333333333333333333333333333",
+					"expectedBinding": {
+						"workerId": "44444444444444444444444444444444",
+						"terminalId": "66666666666666666666666666666666"
+					},
+					"intent": {
+						"kind": "command",
+						"name": "plan",
+						"arguments": "Split the work in three steps."
+					}
+				}
+			}
+		},
+		{
+			"name": "command-without-arguments",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.panel-agent",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"action": {
+					"kind": "interface-act",
+					"presentationId": "33333333333333333333333333333333",
+					"expectedBinding": {
+						"workerId": "44444444444444444444444444444444",
+						"terminalId": "66666666666666666666666666666666"
+					},
+					"intent": {
+						"kind": "command",
+						"name": "compact",
+						"arguments": null
+					}
+				}
+			}
+		},
+		{
+			"name": "command-namespaced",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.panel-agent",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"action": {
+					"kind": "interface-act",
+					"presentationId": "33333333333333333333333333333333",
+					"expectedBinding": {
+						"workerId": "44444444444444444444444444444444",
+						"terminalId": "66666666666666666666666666666666"
+					},
+					"intent": {
+						"kind": "command",
+						"name": "team:review.v2",
+						"arguments": null
+					}
+				}
+			}
+		}
+	],
+	"invalid": [
+		{
+			"name": "start-failed-without-reason",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "interface",
+					"presentationId": "33333333333333333333333333333333",
+					"binding": {
+						"workerId": "44444444444444444444444444444444",
+						"terminalId": "66666666666666666666666666666666"
+					},
+					"interface": {
+						"kind": "read",
+						"surface": {
+							"kind": "main",
+							"busy": false,
+							"draft": false,
+							"menu": false,
+							"queued": [],
+							"subagent": null,
+							"mode": "default",
+							"model": "Example Model",
+							"models": null
+						}
+					},
+					"start": {
+						"kind": "send",
+						"state": "failed",
+						"reason": null
+					}
+				}
+			}
+		},
+		{
+			"name": "start-delivered-with-reason",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "interface",
+					"presentationId": "33333333333333333333333333333333",
+					"binding": {
+						"workerId": "44444444444444444444444444444444",
+						"terminalId": "66666666666666666666666666666666"
+					},
+					"interface": {
+						"kind": "read",
+						"surface": {
+							"kind": "main",
+							"busy": false,
+							"draft": false,
+							"menu": false,
+							"queued": [],
+							"subagent": null,
+							"mode": "default",
+							"model": "Example Model",
+							"models": null
+						}
+					},
+					"start": {
+						"kind": "send",
+						"state": "delivered",
+						"reason": "exited"
+					}
+				}
+			}
+		},
+		{
+			"name": "start-state-unknown",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "interface",
+					"presentationId": "33333333333333333333333333333333",
+					"binding": {
+						"workerId": "44444444444444444444444444444444",
+						"terminalId": "66666666666666666666666666666666"
+					},
+					"interface": {
+						"kind": "read",
+						"surface": {
+							"kind": "main",
+							"busy": false,
+							"draft": false,
+							"menu": false,
+							"queued": [],
+							"subagent": null,
+							"mode": "default",
+							"model": "Example Model",
+							"models": null
+						}
+					},
+					"start": {
+						"kind": "send",
+						"state": "queued",
+						"reason": null
+					}
+				}
+			}
+		},
+		{
+			"name": "start-reason-unknown",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "interface",
+					"presentationId": "33333333333333333333333333333333",
+					"binding": {
+						"workerId": "44444444444444444444444444444444",
+						"terminalId": "66666666666666666666666666666666"
+					},
+					"interface": {
+						"kind": "read",
+						"surface": {
+							"kind": "main",
+							"busy": false,
+							"draft": false,
+							"menu": false,
+							"queued": [],
+							"subagent": null,
+							"mode": "default",
+							"model": "Example Model",
+							"models": null
+						}
+					},
+					"start": {
+						"kind": "send",
+						"state": "failed",
+						"reason": "timeout"
+					}
+				}
+			}
+		},
+		{
+			"name": "start-with-text",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "interface",
+					"presentationId": "33333333333333333333333333333333",
+					"binding": {
+						"workerId": "44444444444444444444444444444444",
+						"terminalId": "66666666666666666666666666666666"
+					},
+					"interface": {
+						"kind": "read",
+						"surface": {
+							"kind": "main",
+							"busy": false,
+							"draft": false,
+							"menu": false,
+							"queued": [],
+							"subagent": null,
+							"mode": "default",
+							"model": "Example Model",
+							"models": null
+						}
+					},
+					"start": {
+						"kind": "send",
+						"state": "starting",
+						"reason": null,
+						"text": "hi"
+					}
+				}
+			}
+		},
+		{
+			"name": "trust-label-blank",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.panel-agent",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"action": {
+					"kind": "interface-act",
+					"presentationId": "33333333333333333333333333333333",
+					"expectedBinding": {
+						"workerId": "44444444444444444444444444444444",
+						"terminalId": "66666666666666666666666666666666"
+					},
+					"intent": {
+						"kind": "trust",
+						"subject": ["Do you trust the contents of this project?"],
+						"label": " "
+					}
+				}
+			}
+		},
+		{
+			"name": "trust-without-subject",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.panel-agent",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"action": {
+					"kind": "interface-act",
+					"presentationId": "33333333333333333333333333333333",
+					"expectedBinding": {
+						"workerId": "44444444444444444444444444444444",
+						"terminalId": "66666666666666666666666666666666"
+					},
+					"intent": {
+						"kind": "trust",
+						"subject": [],
+						"label": "Yes, I trust this folder"
+					}
+				}
+			}
+		},
+		{
+			"name": "command-with-slash",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.panel-agent",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"action": {
+					"kind": "interface-act",
+					"presentationId": "33333333333333333333333333333333",
+					"expectedBinding": {
+						"workerId": "44444444444444444444444444444444",
+						"terminalId": "66666666666666666666666666666666"
+					},
+					"intent": {
+						"kind": "command",
+						"name": "/plan",
+						"arguments": null
+					}
+				}
+			}
+		},
+		{
+			"name": "command-name-too-long",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.panel-agent",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"action": {
+					"kind": "interface-act",
+					"presentationId": "33333333333333333333333333333333",
+					"expectedBinding": {
+						"workerId": "44444444444444444444444444444444",
+						"terminalId": "66666666666666666666666666666666"
+					},
+					"intent": {
+						"kind": "command",
+						"name": "ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+						"arguments": null
+					}
+				}
+			}
+		},
+		{
+			"name": "command-arguments-missing",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.panel-agent",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"action": {
+					"kind": "interface-act",
+					"presentationId": "33333333333333333333333333333333",
+					"expectedBinding": {
+						"workerId": "44444444444444444444444444444444",
+						"terminalId": "66666666666666666666666666666666"
+					},
+					"intent": {
+						"kind": "command",
+						"name": "plan"
+					}
+				}
+			}
+		},
+		{
+			"name": "command-arguments-blank",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.panel-agent",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"action": {
+					"kind": "interface-act",
+					"presentationId": "33333333333333333333333333333333",
+					"expectedBinding": {
+						"workerId": "44444444444444444444444444444444",
+						"terminalId": "66666666666666666666666666666666"
+					},
+					"intent": {
+						"kind": "command",
+						"name": "plan",
+						"arguments": "  "
+					}
+				}
+			}
+		},
+		{
+			"name": "command-line-too-long",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.panel-agent",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"action": {
+					"kind": "interface-act",
+					"presentationId": "33333333333333333333333333333333",
+					"expectedBinding": {
+						"workerId": "44444444444444444444444444444444",
+						"terminalId": "66666666666666666666666666666666"
+					},
+					"intent": {
+						"kind": "command",
+						"name": "plan",
+						"arguments": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+					}
+				}
+			}
+		}
+	],
+	"validJson": [],
+	"invalidJson": []
+}

@@ -273,6 +273,8 @@ impl Draft {
                     )?),
                     None => None,
                 },
+                agent_choices: None,
+                agent_message: None,
             },
             WorktreeMode::Open => {
                 let selected = self.discovery.entries.get(self.selected_checkout)?;

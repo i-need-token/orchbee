@@ -95,6 +95,8 @@ pub(super) fn prepare(
                     plugin_panel: None,
                     plugin_context: None,
                     agent_start: None,
+                    agent_choices: None,
+                    agent_message: None,
                     close_on_exit: false,
                     cwd,
                     environment: leaf.environment.clone(),

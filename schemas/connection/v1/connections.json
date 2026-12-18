@@ -4,6 +4,7 @@
 			"generations": { "lowest": 1, "highest": 1 },
 			"superseded": [],
 			"capabilities": [
+				{ "name": "agent-command-list", "addedIn": "0.1.0-beta.35" },
 				{ "name": "agent-completion-acknowledge", "addedIn": "0.1.0-beta.25" },
 				{ "name": "agent-confirmation", "addedIn": "0.1.0-beta.23" },
 				{ "name": "agent-conversation", "addedIn": "0.1.0-beta.34" },
@@ -11,6 +12,8 @@
 				{ "name": "agent-interface-actions", "addedIn": "0.1.0-beta.34" },
 				{ "name": "agent-interface-surface", "addedIn": "0.1.0-beta.34" },
 				{ "name": "agent-provider-doubao", "addedIn": "0.1.0-beta.31" },
+				{ "name": "agent-start-choices", "addedIn": "0.1.0-beta.35" },
+				{ "name": "agent-start-message", "addedIn": "0.1.0-beta.35" },
 				{ "name": "child-terminal-actions", "addedIn": "0.1.0-beta.27" },
 				{ "name": "child-terminal-label", "addedIn": "0.1.0-beta.28" },
 				{ "name": "client-kind", "addedIn": "0.1.0-beta.28" },
@@ -381,6 +384,9 @@
 			"sha256": "e4df8b5a46a6e0891e213550c688d84733ce980e7a41e16f5ece05693f865085"
 		},
 		{
+			"path": "schemas/workbench/v1/workbench-agent-lookup-conformance-v1.json"
+		},
+		{
 			"path": "schemas/workbench/v1/workbench-agent-manifests-conformance-v1.json",
 			"sha256": "7dc6d26991b2b81032097af74cdd14a7dad647c0988d39de3c810fd2a08c85cc"
 		},
@@ -411,6 +417,9 @@
 		},
 		{
 			"path": "schemas/workbench/v1/workbench-client-view-workspace-view-conformance-v1.json"
+		},
+		{
+			"path": "schemas/workbench/v1/workbench-command-agent-start-conformance-v1.json"
 		},
 		{
 			"path": "schemas/workbench/v1/workbench-command-areas-conformance-v1.json"
@@ -511,6 +520,9 @@
 			"path": "schemas/workbench/v1/workbench-panel-agent-interface-surface-conformance-v1.json"
 		},
 		{
+			"path": "schemas/workbench/v1/workbench-panel-agent-start-conformance-v1.json"
+		},
+		{
 			"path": "schemas/workbench/v1/workbench-panel-graphics-conformance-v1.json",
 			"sha256": "518c24b8846c47fcd0278b7aa42dc8c7cfce1c6d568df58c66ce43130707b02f"
 		},
@@ -574,6 +586,9 @@
 		{
 			"path": "schemas/workbench/v1/workbench-workspace-metadata-conformance-v1.json",
 			"sha256": "9adbb8d9d671d8ea477060c1099e0e2e7e6b51a9aaac6efb767ebe1625956e6c"
+		},
+		{
+			"path": "schemas/workbench/v1/workbench-worktree-agent-start-conformance-v1.json"
 		},
 		{
 			"path": "schemas/workbench/v1/workbench-worktree-branch-removal-conformance-v1.json"

@@ -214,6 +214,11 @@ impl SessionCoordinator {
         Some(self.workbench.as_ref()?.session_id() == session)
     }
 
+    /// The Session the open Workbench belongs to.
+    pub(crate) fn workbench_session(&self) -> Option<orchbee_workbench_protocol::SessionId> {
+        Some(self.workbench.as_ref()?.session_id().clone())
+    }
+
     /// The Workbench revision a command that commits nothing answers with.
     pub(crate) fn workbench_revision(
         &self,

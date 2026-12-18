@@ -34,6 +34,8 @@ fn intent() -> WorktreeIntent {
         geometry: WorkbenchTerminalGeometry::new(80, 24, 8, 16).unwrap(),
         trust_repository: false,
         agent_start: None,
+        agent_choices: None,
+        agent_message: None,
     }
 }
 fn start(project: &WorkbenchProjectId, id: u128) -> Action {

@@ -215,7 +215,7 @@ impl WorkbenchService {
                 | orchbee_workbench_protocol::PanelAgentAction::CompletionAcknowledge { .. }
                 | orchbee_workbench_protocol::PanelAgentAction::InterfaceAct { .. } => self.policy.manage_navigation,
             },
-            WorkbenchRequest::CurrentDirectory(_) | WorkbenchRequest::AgentCatalog(_) | WorkbenchRequest::TerminalRuntime(_) | WorkbenchRequest::WorkspaceIdle(_) | WorkbenchRequest::WorktreeRemovalFacts(_) => self.policy.read,
+            WorkbenchRequest::CurrentDirectory(_) | WorkbenchRequest::AgentCatalog(_) | WorkbenchRequest::AgentLookup(_) | WorkbenchRequest::TerminalRuntime(_) | WorkbenchRequest::WorkspaceIdle(_) | WorkbenchRequest::WorktreeRemovalFacts(_) => self.policy.read,
             WorkbenchRequest::WorkspaceMetadata(request) => match request.action {
                 orchbee_workbench_protocol::WorkspaceMetadataAction::Read { .. } => self.policy.read,
                 orchbee_workbench_protocol::WorkspaceMetadataAction::Report { .. } => self.policy.manage_navigation,
@@ -368,7 +368,7 @@ impl WorkbenchService {
         leave: Option<&mut crate::page_registry::LeaveGate>,
     ) -> WorkbenchExecution {
         match &request {
-            WorkbenchRequest::PaneGraphics(_) | WorkbenchRequest::ConfiguredCommand(_) | WorkbenchRequest::Events(_) | WorkbenchRequest::SessionStop(_) | WorkbenchRequest::UpdateCheck(_) | WorkbenchRequest::MachineRelease(_) | WorkbenchRequest::WorkspaceGit(_) | WorkbenchRequest::PageHost(_) | WorkbenchRequest::PageOperation(_) => return WorkbenchExecution::Response(unavailable_or_denied(request, true)),
+            WorkbenchRequest::PaneGraphics(_) | WorkbenchRequest::ConfiguredCommand(_) | WorkbenchRequest::Events(_) | WorkbenchRequest::SessionStop(_) | WorkbenchRequest::UpdateCheck(_) | WorkbenchRequest::MachineRelease(_) | WorkbenchRequest::WorkspaceGit(_) | WorkbenchRequest::AgentLookup(_) | WorkbenchRequest::PageHost(_) | WorkbenchRequest::PageOperation(_) => return WorkbenchExecution::Response(unavailable_or_denied(request, true)),
             WorkbenchRequest::Pages(request) => {
                 return WorkbenchExecution::Response(WorkbenchResponse::Pages(self.read_pages(request)));
             }
@@ -1045,6 +1045,20 @@ pub(crate) fn unavailable_or_denied(request: WorkbenchRequest, denied: bool) -> 
                 },
             },
         ),
+        WorkbenchRequest::AgentLookup(request) => {
+            WorkbenchResponse::AgentLookup(orchbee_workbench_protocol::AgentLookupResult {
+                protocol_version: ProtocolVersion,
+                request_id: request.request_id,
+                session_id: request.session_id,
+                outcome: orchbee_workbench_protocol::AgentLookupOutcome::Failed {
+                    reason: if denied {
+                        orchbee_workbench_protocol::AgentLookupFailure::Denied
+                    } else {
+                        orchbee_workbench_protocol::AgentLookupFailure::Unavailable
+                    },
+                },
+            })
+        }
         WorkbenchRequest::AgentCatalog(request) => {
             WorkbenchResponse::AgentCatalog(orchbee_workbench_protocol::AgentCatalogResult {
                 protocol_version: ProtocolVersion,
@@ -1495,6 +1509,10 @@ impl WorkbenchClientConnection<'_> {
             outcome: match answer {
                 Ok((binding, interface)) => Outcome::Interface {
                     presentation_id: presentation.clone(),
+                    start: binding
+                        .as_ref()
+                        .filter(|_| self.named.agent_start_message)
+                        .and_then(|binding| self.service.terminals.first_message(binding)),
                     binding,
                     interface: Box::new(interface),
                 },
@@ -1734,6 +1752,26 @@ impl WorkbenchClientConnection<'_> {
         {
             return WorkbenchExecution::Response(WorkbenchResponse::PanelAgent(
                 self.agent_interface(agent, presentation_id),
+            ));
+        }
+        if let WorkbenchRequest::AgentLookup(lookup) = &request {
+            if !self.service.policy.read {
+                return WorkbenchExecution::Response(unavailable_or_denied(request, true));
+            }
+            // A lookup runs only for a Client that reads its answer.
+            let offered = match lookup.lookup.kind {
+                orchbee_workbench_protocol::AgentLookupKind::StartOptions => {
+                    self.named.agent_start_choices
+                }
+                orchbee_workbench_protocol::AgentLookupKind::Commands => {
+                    self.named.agent_command_list
+                }
+                orchbee_workbench_protocol::AgentLookupKind::Conversations => false,
+            };
+            return WorkbenchExecution::Response(WorkbenchResponse::AgentLookup(
+                self.service
+                    .terminals
+                    .execute_agent_lookup(lookup.clone(), offered),
             ));
         }
         if let WorkbenchRequest::WorkspaceGit(read) = &request {
@@ -2069,6 +2107,13 @@ pub(crate) struct Naming {
     pub(crate) agent_conversation: bool,
     /// `agent-interface-surface`: the Panel Agent `interface` stream.
     pub(crate) agent_interface_surface: bool,
+    /// `agent-start-choices`: the `start-options` Agent lookup.
+    pub(crate) agent_start_choices: bool,
+    /// `agent-start-message`: how the first message of an Agent's start stands, in the
+    /// `interface` stream's `start`.
+    pub(crate) agent_start_message: bool,
+    /// `agent-command-list`: the `commands` Agent lookup.
+    pub(crate) agent_command_list: bool,
 }
 impl Naming {
     /// How this Client reads the projection.

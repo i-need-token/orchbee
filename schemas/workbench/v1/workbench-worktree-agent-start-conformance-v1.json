@@ -1,0 +1,253 @@
+{
+	"contractVersion": 1,
+	"valid": [
+		{
+			"name": "create-with-agent-choices-and-message",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.worktree.operation",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"action": {
+					"kind": "start",
+					"operationId": "00000000000000000000000000000003",
+					"projectId": null,
+					"intent": {
+						"kind": "create",
+						"source": {
+							"kind": "workspace",
+							"workspaceId": "00000000000000000000000000000006"
+						},
+						"geometry": {
+							"columns": 80,
+							"rows": 24,
+							"cellPixelWidth": 0,
+							"cellPixelHeight": 0
+						},
+						"trustRepository": false,
+						"branch": "agent/agy",
+						"agentStart": "antigravity",
+						"agentChoices": {
+							"model": "example-model-high",
+							"mode": "plan",
+							"conversationId": null
+						},
+						"agentMessage": {
+							"kind": "send",
+							"text": "Summarize the plan in two lines."
+						}
+					}
+				}
+			}
+		}
+	],
+	"invalid": [
+		{
+			"name": "create-agent-choices-without-start",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.worktree.operation",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"action": {
+					"kind": "start",
+					"operationId": "00000000000000000000000000000003",
+					"projectId": null,
+					"intent": {
+						"kind": "create",
+						"source": {
+							"kind": "workspace",
+							"workspaceId": "00000000000000000000000000000006"
+						},
+						"geometry": {
+							"columns": 80,
+							"rows": 24,
+							"cellPixelWidth": 0,
+							"cellPixelHeight": 0
+						},
+						"trustRepository": false,
+						"branch": "agent/agy",
+						"agentChoices": {
+							"model": "example-model-high",
+							"mode": "plan",
+							"conversationId": null
+						}
+					}
+				}
+			}
+		},
+		{
+			"name": "create-agent-message-without-start",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.worktree.operation",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"action": {
+					"kind": "start",
+					"operationId": "00000000000000000000000000000003",
+					"projectId": null,
+					"intent": {
+						"kind": "create",
+						"source": {
+							"kind": "workspace",
+							"workspaceId": "00000000000000000000000000000006"
+						},
+						"geometry": {
+							"columns": 80,
+							"rows": 24,
+							"cellPixelWidth": 0,
+							"cellPixelHeight": 0
+						},
+						"trustRepository": false,
+						"branch": "agent/agy",
+						"agentMessage": {
+							"kind": "send",
+							"text": "Summarize the plan in two lines."
+						}
+					}
+				}
+			}
+		},
+		{
+			"name": "create-agent-message-unread-agent",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.worktree.operation",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"action": {
+					"kind": "start",
+					"operationId": "00000000000000000000000000000003",
+					"projectId": null,
+					"intent": {
+						"kind": "create",
+						"source": {
+							"kind": "workspace",
+							"workspaceId": "00000000000000000000000000000006"
+						},
+						"geometry": {
+							"columns": 80,
+							"rows": 24,
+							"cellPixelWidth": 0,
+							"cellPixelHeight": 0
+						},
+						"trustRepository": false,
+						"branch": "agent/agy",
+						"agentStart": "codex",
+						"agentMessage": {
+							"kind": "send",
+							"text": "Summarize the plan in two lines."
+						}
+					}
+				}
+			}
+		},
+		{
+			"name": "create-agent-mode-not-offered",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.worktree.operation",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"action": {
+					"kind": "start",
+					"operationId": "00000000000000000000000000000003",
+					"projectId": null,
+					"intent": {
+						"kind": "create",
+						"source": {
+							"kind": "workspace",
+							"workspaceId": "00000000000000000000000000000006"
+						},
+						"geometry": {
+							"columns": 80,
+							"rows": 24,
+							"cellPixelWidth": 0,
+							"cellPixelHeight": 0
+						},
+						"trustRepository": false,
+						"branch": "agent/agy",
+						"agentStart": "antigravity",
+						"agentChoices": {
+							"model": null,
+							"mode": "default",
+							"conversationId": null
+						}
+					}
+				}
+			}
+		},
+		{
+			"name": "create-agent-choices-null",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.worktree.operation",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"action": {
+					"kind": "start",
+					"operationId": "00000000000000000000000000000003",
+					"projectId": null,
+					"intent": {
+						"kind": "create",
+						"source": {
+							"kind": "workspace",
+							"workspaceId": "00000000000000000000000000000006"
+						},
+						"geometry": {
+							"columns": 80,
+							"rows": 24,
+							"cellPixelWidth": 0,
+							"cellPixelHeight": 0
+						},
+						"trustRepository": false,
+						"branch": "agent/agy",
+						"agentStart": "antigravity",
+						"agentChoices": null
+					}
+				}
+			}
+		},
+		{
+			"name": "create-agent-message-null",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.worktree.operation",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000001",
+				"sessionId": "00000000000000000000000000000002",
+				"action": {
+					"kind": "start",
+					"operationId": "00000000000000000000000000000003",
+					"projectId": null,
+					"intent": {
+						"kind": "create",
+						"source": {
+							"kind": "workspace",
+							"workspaceId": "00000000000000000000000000000006"
+						},
+						"geometry": {
+							"columns": 80,
+							"rows": 24,
+							"cellPixelWidth": 0,
+							"cellPixelHeight": 0
+						},
+						"trustRepository": false,
+						"branch": "agent/agy",
+						"agentStart": "antigravity",
+						"agentMessage": null
+					}
+				}
+			}
+		}
+	],
+	"validJson": [],
+	"invalidJson": []
+}

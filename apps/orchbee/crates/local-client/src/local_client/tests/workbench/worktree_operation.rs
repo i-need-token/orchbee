@@ -29,6 +29,8 @@ fn start() -> R {
             geometry: terminal_geometry(),
             trust_repository: false,
             agent_start: None,
+            agent_choices: None,
+            agent_message: None,
         },
     })
 }

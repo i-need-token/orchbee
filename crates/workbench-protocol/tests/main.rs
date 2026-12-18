@@ -2,6 +2,7 @@
 
 mod agent_catalog;
 mod agent_integration;
+mod agent_lookup;
 mod agent_manifests;
 mod client_layout;
 mod client_view;

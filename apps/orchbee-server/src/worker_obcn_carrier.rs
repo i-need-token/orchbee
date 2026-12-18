@@ -2837,7 +2837,9 @@ fn validate_response(
             }
             let expected_job = match &expected.action {
                 // A Start's job ID is its own operation identity.
-                AgentProbeJobAction::Start { .. } => expected.operation_id,
+                AgentProbeJobAction::Start { .. } | AgentProbeJobAction::StartModels { .. } => {
+                    expected.operation_id
+                }
                 AgentProbeJobAction::Poll { job_id } | AgentProbeJobAction::Cancel { job_id } => {
                     *job_id
                 }

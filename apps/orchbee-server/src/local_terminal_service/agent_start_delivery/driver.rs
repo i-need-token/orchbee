@@ -23,7 +23,7 @@ use crate::{
 use orchbee_agent_observation_protocol::{ShellRoot, idle_shell_only};
 use orchbee_client_server_protocol::SendPromptState;
 use orchbee_terminal_protocol::MAXIMUM_PROCESS_SAMPLE_ROWS;
-use orchbee_workbench_protocol::AgentStartFailureReason;
+use orchbee_workbench_protocol::{AgentStartFailureReason, AgentStartStop};
 use std::{
     collections::BTreeMap,
     io,
@@ -236,20 +236,28 @@ impl LocalTerminalService {
     }
 
     /// Hands a settled creation's Agent start to the thread as one candidate for the terminal it
-    /// started. The caller holds the registry and coordinator locks the creation settled under, so
-    /// notes about that terminal start before any Client input can reach it.
+    /// started, and its first message to the holder, which this thread steps too. The caller holds
+    /// the registry and coordinator locks the creation settled under, so notes about that terminal
+    /// start before any Client input can reach it.
     pub(in crate::local_terminal_service) fn deliver_agent_start(
         &self,
         coordinator: &mut SessionCoordinator,
         current: Option<WorkerPlacement>,
-        launch: &AgentStartLaunch,
+        launch: &mut AgentStartLaunch,
     ) {
+        let message = launch.message.take().zip(coordinator.workbench_session());
         let target = match coordinator.agent_resume_target(&launch.presentation, |_| current) {
             ResumeTarget::Started(target) if target.binding == launch.binding => target,
             ResumeTarget::Started(_) | ResumeTarget::Unavailable(_) | ResumeTarget::Gone => {
+                if let Some((message, session)) = message {
+                    self.hold_first_message(session, launch, message, false);
+                }
                 return report("dropped:unavailable");
             }
         };
+        if let Some((message, session)) = message {
+            self.hold_first_message(session, launch, message, true);
+        }
         let now = Instant::now();
         let candidate = Candidate {
             launch: launch.clone(),
@@ -258,6 +266,7 @@ impl LocalTerminalService {
             due: now,
         };
         if !self.agent_start_delivery.signals.offer(candidate) {
+            self.fail_first_message(&launch.binding, AgentStartStop::Exited);
             report("dropped:not-running");
         }
     }
@@ -381,6 +390,16 @@ impl LocalTerminalService {
         let Some(reason) = reason else {
             return;
         };
+        self.fail_first_message(
+            &candidate.launch.binding,
+            match reason {
+                AgentStartFailureReason::NotFound => AgentStartStop::NotFound,
+                AgentStartFailureReason::Exited => AgentStartStop::Exited,
+                AgentStartFailureReason::UnsupportedShell => AgentStartStop::UnsupportedShell,
+                AgentStartFailureReason::PromptUnconfirmed => AgentStartStop::PromptUnconfirmed,
+                AgentStartFailureReason::TerminalTooOld => AgentStartStop::TerminalTooOld,
+            },
+        );
         if let Ok(mut coordinator) = self.coordinator.lock() {
             coordinator.publish_agent_start_failure(&candidate.launch, reason);
         }
@@ -438,6 +457,13 @@ fn run(service: &Weak<LocalTerminalService>, signals: &Signals) {
     let mut candidates: Vec<Candidate> = Vec::new();
     loop {
         candidates.append(&mut signals.take_offered());
+        // First messages are held beside their candidates, which wake this thread when offered.
+        let Some(messages) = service
+            .upgrade()
+            .map(|service| service.advance_first_messages())
+        else {
+            break;
+        };
         let next = candidates
             .iter()
             .enumerate()
@@ -446,7 +472,8 @@ fn run(service: &Weak<LocalTerminalService>, signals: &Signals) {
         let index = match next {
             Some((index, due)) if due <= Instant::now() => index,
             _ => {
-                if signals.wait(next.map(|(_, due)| due)) {
+                let until = next.map(|(_, due)| due).into_iter().chain(messages).min();
+                if signals.wait(until) {
                     continue;
                 }
                 break;

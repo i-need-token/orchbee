@@ -91,6 +91,8 @@ fn repository_defaults_yield_to_explicit_base_and_setup_cannot_undo_creation() {
             geometry: WorkbenchTerminalGeometry::new(80, 24, 8, 16).unwrap(),
             trust_repository: false,
             agent_start: None,
+            agent_choices: None,
+            agent_message: None,
         };
         assert!(matches!(
             fixture.start(intent.clone()),
@@ -155,6 +157,8 @@ fn create_hands_its_agent_start_to_the_new_workspaces_first_shell_only_when_name
                     geometry: WorkbenchTerminalGeometry::new(80, 24, 8, 16).unwrap(),
                     trust_repository: false,
                     agent_start,
+                    agent_choices: None,
+                    agent_message: None,
                 }),
                 Outcome::Available { .. }
             ),

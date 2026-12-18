@@ -1,6 +1,8 @@
 //! One launch's cwd and environment overrides. These do not select a program,
 //! mutate a catalog profile, or change Workspace directory membership.
-use crate::{AgentStartSelector, LaunchEnvironment, WorkbenchDirectoryPath};
+use crate::{
+    AgentChoices, AgentMessage, AgentStartSelector, LaunchEnvironment, WorkbenchDirectoryPath,
+};
 use serde::{Deserialize, Serialize};
 
 /// Catalog identity only. The Server, never the caller, resolves executable intent.
@@ -62,6 +64,14 @@ pub struct LaunchOptions {
     /// without it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub agent_start: Option<AgentStartSelector>,
+    /// What a person chose for that run of the Agent, only beside `agent_start` and only to a
+    /// Server that lists `agent-start-choices`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub agent_choices: Option<AgentChoices>,
+    /// The person's first message to that Agent, which the Server holds in memory only; only
+    /// beside `agent_start` and only to a Server that lists `agent-start-message`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub agent_message: Option<AgentMessage>,
     /// Close the new Panel after its program exits with code 0, as an interactive Shell's Panel
     /// closes; a default Shell launch closes so already.
     #[serde(default, skip_serializing_if = "crate::model::is_false")]
@@ -74,6 +84,17 @@ pub struct LaunchOptions {
     pub machine: Option<crate::WorkbenchPlacement>,
 }
 impl LaunchOptions {
+    /// Whether the start's choices and first message stand beside the Agent start they belong
+    /// to, and are ones its provider takes.
+    #[must_use]
+    pub fn agent_start_consistent(&self) -> bool {
+        agent_start_consistent(
+            self.agent_start,
+            self.agent_choices.as_ref(),
+            self.agent_message.as_ref(),
+        )
+    }
+
     /// Whether no per-launch override is requested.
     #[must_use]
     pub fn is_empty(&self) -> bool {
@@ -82,6 +103,8 @@ impl LaunchOptions {
             && self.plugin_panel.is_none()
             && self.plugin_context.is_none()
             && self.agent_start.is_none()
+            && self.agent_choices.is_none()
+            && self.agent_message.is_none()
             && !self.close_on_exit
             && self.machine.is_none()
     }
@@ -95,8 +118,27 @@ impl std::fmt::Debug for LaunchOptions {
             .field("plugin_panel", &self.plugin_panel)
             .field("plugin_context_present", &self.plugin_context.is_some())
             .field("agent_start", &self.agent_start)
+            .field("agent_choices", &self.agent_choices)
+            .field("agent_message", &self.agent_message)
             .field("close_on_exit", &self.close_on_exit)
             .field("machine", &self.machine)
             .finish()
+    }
+}
+
+/// Whether `choices` and `message` stand beside the Agent start `start` they belong to, and are
+/// ones its provider takes.
+#[must_use]
+pub fn agent_start_consistent(
+    start: Option<AgentStartSelector>,
+    choices: Option<&AgentChoices>,
+    message: Option<&AgentMessage>,
+) -> bool {
+    match start {
+        None => choices.is_none() && message.is_none(),
+        Some(provider) => {
+            choices.is_none_or(|choices| choices.valid() && choices.taken_by(provider))
+                && message.is_none_or(|message| message.valid() && provider.takes_message())
+        }
     }
 }

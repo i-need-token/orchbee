@@ -95,6 +95,7 @@ impl RenameServer {
                             | WorkbenchRequest::WorkspaceGit(_)
                             | WorkbenchRequest::CurrentDirectory(_)
                             | WorkbenchRequest::AgentCatalog(_)
+                            | WorkbenchRequest::AgentLookup(_)
                             | WorkbenchRequest::TerminalRuntime(_)
                             | WorkbenchRequest::WorkspaceIdle(_)
                             | WorkbenchRequest::ClientView(_)

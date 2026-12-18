@@ -40,6 +40,7 @@ mod agent_confirmation;
 mod agent_drain_read;
 mod agent_integration;
 mod agent_interface;
+mod agent_lookup;
 pub(crate) use agent_interface::InterfaceStream;
 mod agent_names;
 mod agent_quota_resume;
@@ -125,6 +126,7 @@ pub(crate) struct LocalTerminalService {
     agent_start_delivery: agent_start_delivery::AgentStartDelivery,
     agent_confirmations: agent_confirmation::AgentConfirmations,
     agent_interfaces: agent_interface::AgentInterfaces,
+    agent_lookups: agent_lookup::AgentLookups,
     moves_ended: moves_report::MovesEnded,
     moves_waiting: moves_report::MovesWaiting,
     #[cfg(windows)]
@@ -187,6 +189,7 @@ impl LocalTerminalService {
             agent_start_delivery: agent_start_delivery::AgentStartDelivery::default(),
             agent_confirmations: agent_confirmation::AgentConfirmations::default(),
             agent_interfaces: agent_interface::AgentInterfaces::default(),
+            agent_lookups: agent_lookup::AgentLookups::default(),
             moves_ended: moves_report::MovesEnded::default(),
             moves_waiting: moves_report::MovesWaiting::default(),
             #[cfg(windows)]

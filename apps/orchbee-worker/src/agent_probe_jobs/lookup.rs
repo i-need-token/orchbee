@@ -5,6 +5,7 @@
 //! the person's shell as an interactive login shell and resolve each command with `command -v` on
 //! the `PATH` its startup files leave, as a new terminal there starts a login shell.
 
+mod models;
 #[cfg(windows)]
 mod shell_path;
 #[cfg(all(test, windows))]
@@ -24,4 +25,9 @@ pub(super) fn executor() -> super::Execute {
 #[cfg(unix)]
 pub(super) fn executor() -> super::Execute {
     unix::run
+}
+
+/// The models lookup this platform runs.
+pub(super) fn models() -> super::ListModels {
+    models::run
 }

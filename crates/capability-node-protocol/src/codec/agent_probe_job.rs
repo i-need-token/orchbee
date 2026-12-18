@@ -18,6 +18,7 @@ pub(super) const RESULT_KIND: u8 = 38;
 const ACTION_START: u8 = 1;
 const ACTION_POLL: u8 = 2;
 const ACTION_CANCEL: u8 = 3;
+const ACTION_START_MODELS: u8 = 4;
 
 const START_ACCEPTED: u8 = 1;
 const START_BUSY: u8 = 2;
@@ -28,6 +29,7 @@ const START_DEAD: u8 = 5;
 const POLL_PENDING: u8 = 1;
 const POLL_COMPLETED: u8 = 2;
 const POLL_ABANDONED: u8 = 3;
+const POLL_LISTED: u8 = 4;
 
 const CANCEL_REGISTERED: u8 = 1;
 const CANCEL_ALREADY_TERMINAL: u8 = 2;
@@ -53,6 +55,16 @@ pub(super) fn encode_request(request: &AgentProbeJobRequest) -> Vec<u8> {
             for command in commands {
                 bytes.push(command.len() as u8);
                 bytes.extend_from_slice(command.as_bytes());
+            }
+        }
+        AgentProbeJobAction::StartModels { command, settings } => {
+            bytes.push(ACTION_START_MODELS);
+            bytes.push(command.len() as u8);
+            bytes.extend_from_slice(command.as_bytes());
+            bytes.push(settings.len() as u8);
+            for value in settings {
+                bytes.extend_from_slice(&(value.len() as u16).to_be_bytes());
+                bytes.extend_from_slice(value.as_bytes());
             }
         }
         AgentProbeJobAction::Poll { job_id } => {
@@ -85,6 +97,17 @@ pub(super) fn decode_request(bytes: &[u8]) -> Result<AgentProbeJobRequest, Proto
                 commands.push(command.to_owned());
             }
             AgentProbeJobAction::start(commands)?
+        }
+        ACTION_START_MODELS => {
+            let length = usize::from(reader.read_u8()?);
+            let command = text(reader.read_slice(length)?)?;
+            let count = usize::from(reader.read_u8()?);
+            let mut settings = Vec::with_capacity(count.min(4));
+            for _ in 0..count {
+                let length = usize::from(u16::from_be_bytes(reader.read_array()?));
+                settings.push(text(reader.read_slice(length)?)?);
+            }
+            AgentProbeJobAction::start_models(command, settings)?
         }
         ACTION_POLL => AgentProbeJobAction::Poll {
             job_id: OperationId::from_bytes(reader.read_array()?)?,
@@ -133,6 +156,14 @@ pub(super) fn encode_result(result: &AgentProbeJobResult) -> Vec<u8> {
                     AgentProbeResult::Unavailable => RESULT_UNAVAILABLE,
                 }));
             }
+            AgentProbeJobPollOutcome::Listed { lines } => {
+                bytes.push(POLL_LISTED);
+                bytes.push(lines.len() as u8);
+                for line in lines {
+                    bytes.push(line.len() as u8);
+                    bytes.extend_from_slice(line.as_bytes());
+                }
+            }
             AgentProbeJobPollOutcome::Abandoned => bytes.push(POLL_ABANDONED),
             AgentProbeJobPollOutcome::Unknown => bytes.push(UNKNOWN),
             AgentProbeJobPollOutcome::RejectedFencing => bytes.push(REJECTED_FENCING),
@@ -178,6 +209,15 @@ pub(super) fn decode_result(bytes: &[u8]) -> Result<AgentProbeJobResult, Protoco
                     .collect::<Result<Vec<_>, _>>()?;
                 AgentProbeJobPollOutcome::completed(results)?
             }
+            POLL_LISTED => {
+                let count = usize::from(reader.read_u8()?);
+                let mut lines = Vec::with_capacity(count);
+                for _ in 0..count {
+                    let length = usize::from(reader.read_u8()?);
+                    lines.push(text(reader.read_slice(length)?)?);
+                }
+                AgentProbeJobPollOutcome::listed(lines)?
+            }
             POLL_ABANDONED => AgentProbeJobPollOutcome::Abandoned,
             UNKNOWN => AgentProbeJobPollOutcome::Unknown,
             REJECTED_FENCING => AgentProbeJobPollOutcome::RejectedFencing,
@@ -198,4 +238,10 @@ pub(super) fn decode_result(bytes: &[u8]) -> Result<AgentProbeJobResult, Protoco
         job_id,
         outcome,
     })
+}
+
+fn text(bytes: &[u8]) -> Result<String, ProtocolError> {
+    std::str::from_utf8(bytes)
+        .map(str::to_owned)
+        .map_err(|_| ProtocolError::InvalidPayload)
 }

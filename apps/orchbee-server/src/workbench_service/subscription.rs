@@ -22,6 +22,8 @@ pub(crate) fn subscription_request(request: &WorkbenchRequest) -> bool {
         | WorkbenchRequest::CurrentDirectory(_) => true,
         // A refresh changes only the catalog, which publishes its own revisions.
         WorkbenchRequest::AgentCatalog(_) => true,
+        // It reads what an Agent offers and changes nothing.
+        WorkbenchRequest::AgentLookup(_) => true,
         // The state publishes its own revisions.
         WorkbenchRequest::TerminalRuntime(_) => true,
         // It reads evidence and changes nothing.

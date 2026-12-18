@@ -40,6 +40,9 @@ fn a_named_reason_reaches_only_a_client_that_negotiated_it() {
         workbench_web_pages: true,
         agent_conversation: true,
         agent_interface_surface: true,
+        agent_start_choices: true,
+        agent_start_message: true,
+        agent_command_list: true,
     };
     for (reason, named, older) in [
         (

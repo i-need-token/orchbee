@@ -177,6 +177,8 @@ fn maximum_legal_launch_commands_fit_the_intent_bound() {
         plugin_panel: None,
         plugin_context: None,
         agent_start: None,
+        agent_choices: None,
+        agent_message: None,
         close_on_exit: true,
         cwd: Some(WorkbenchDirectoryPath::parse(&format!("/{}", "\u{1}".repeat(4095))).unwrap()),
         environment: crate::LaunchEnvironment::new({

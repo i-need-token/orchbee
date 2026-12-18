@@ -1,8 +1,9 @@
 //! Owns the node's one Agent probe job: Worker-generation fencing, one running lookup thread at a
-//! time, cooperative cancellation, and bounded retention of results. The lookup answers whether
+//! time, cooperative cancellation, and bounded retention of results. A lookup answers whether
 //! each requested command is found on the search path a newly started shell has: before its
-//! profile runs on Windows, after its login startup files on macOS. This module neither chooses
-//! the commands nor interprets the answers.
+//! profile runs on Windows, after its login startup files on macOS; or lists the models one Agent
+//! prints, run through the shell a new terminal starts. This module neither chooses the commands
+//! nor interprets the answers.
 use orchbee_capability_node_protocol::{
     AgentProbeJobAction as Action, AgentProbeJobCancelOutcome as Cancel,
     AgentProbeJobOutcome as Outcome, AgentProbeJobPollOutcome as Poll, AgentProbeJobRequest,
@@ -30,19 +31,36 @@ const CAPACITY: usize = 8;
 type Results = Vec<AgentProbeResult>;
 /// Runs one lookup until it ends, its own deadline passes, or the flag is set.
 type Execute = fn(&[String], &AtomicBool) -> Results;
+/// Runs one Agent's model list the same way, with its command and `--settings` values.
+type ListModels = fn(&str, &[String], &AtomicBool) -> Vec<String>;
+
+/// What one job looks up.
+#[derive(Clone, Eq, PartialEq)]
+enum Ask {
+    Commands(Vec<String>),
+    Models {
+        command: String,
+        settings: Vec<String>,
+    },
+}
+
+enum Answer {
+    Results(Results),
+    Lines(Vec<String>),
+}
 
 enum State {
     Running {
         cancel: Arc<AtomicBool>,
-        join: JoinHandle<Results>,
+        join: JoinHandle<Answer>,
     },
-    Completed(Results),
+    Completed(Answer),
     Abandoned,
 }
 
 struct Record {
     id: OperationId,
-    commands: Vec<String>,
+    ask: Ask,
     state: State,
 }
 
@@ -54,6 +72,7 @@ struct Inner {
 pub(crate) struct AgentProbeJobs {
     inner: Mutex<Inner>,
     execute: Execute,
+    list_models: ListModels,
 }
 
 impl AgentProbeJobs {
@@ -64,6 +83,7 @@ impl AgentProbeJobs {
                 stopping: false,
             }),
             execute: lookup::executor(),
+            list_models: lookup::models(),
         }
     }
 
@@ -83,7 +103,15 @@ impl AgentProbeJobs {
                 Outcome::Start(if fenced {
                     Start::RejectedFencing
                 } else {
-                    self.start(request.operation_id, commands)
+                    self.start(request.operation_id, Ask::Commands(commands))
+                }),
+            ),
+            Action::StartModels { command, settings } => (
+                request.operation_id,
+                Outcome::Start(if fenced {
+                    Start::RejectedFencing
+                } else {
+                    self.start(request.operation_id, Ask::Models { command, settings })
                 }),
             ),
             Action::Poll { job_id } => (
@@ -110,15 +138,15 @@ impl AgentProbeJobs {
         }
     }
 
-    fn start(&self, id: OperationId, commands: Vec<String>) -> Start {
-        let execute = self.execute;
+    fn start(&self, id: OperationId, ask: Ask) -> Start {
+        let (execute, list_models) = (self.execute, self.list_models);
         let Ok(mut inner) = self.inner.lock() else {
             return Start::Dead;
         };
         settle(&mut inner);
         if let Some(record) = inner.records.iter().find(|record| record.id == id) {
-            // A replayed Start names the same job; different commands under it never run.
-            return if record.commands == commands {
+            // A replayed Start names the same job; a different lookup under it never runs.
+            return if record.ask == ask {
                 Start::Accepted
             } else {
                 Start::Busy
@@ -139,16 +167,21 @@ impl AgentProbeJobs {
         }
         let cancel = Arc::new(AtomicBool::new(false));
         let thread_cancel = Arc::clone(&cancel);
-        let thread_commands = commands.clone();
+        let thread_ask = ask.clone();
         let Ok(join) = thread::Builder::new()
             .name("orchbee-agent-probe".into())
-            .spawn(move || execute(&thread_commands, &thread_cancel))
+            .spawn(move || match thread_ask {
+                Ask::Commands(commands) => Answer::Results(execute(&commands, &thread_cancel)),
+                Ask::Models { command, settings } => {
+                    Answer::Lines(list_models(&command, &settings, &thread_cancel))
+                }
+            })
         else {
             return Start::SpawnThreadFailed;
         };
         inner.records.push_back(Record {
             id,
-            commands,
+            ask,
             state: State::Running { cancel, join },
         });
         Start::Accepted
@@ -164,9 +197,13 @@ impl AgentProbeJobs {
                 ..
             }) => Poll::Pending,
             Some(Record {
-                state: State::Completed(results),
+                state: State::Completed(Answer::Results(results)),
                 ..
             }) => Poll::completed(results.clone()).unwrap_or(Poll::Abandoned),
+            Some(Record {
+                state: State::Completed(Answer::Lines(lines)),
+                ..
+            }) => Poll::listed(lines.clone()).unwrap_or(Poll::Abandoned),
             Some(Record {
                 state: State::Abandoned,
                 ..
@@ -239,10 +276,16 @@ fn settle(inner: &mut Inner) {
             unreachable!("finished job checked above")
         };
         // Results of another length cannot be paired with the request, so the job is abandoned.
-        if let Ok(results) = join.join()
-            && results.len() == record.commands.len()
-        {
-            record.state = State::Completed(results);
+        match (join.join(), &record.ask) {
+            (Ok(Answer::Results(results)), Ask::Commands(commands))
+                if results.len() == commands.len() =>
+            {
+                record.state = State::Completed(Answer::Results(results));
+            }
+            (Ok(Answer::Lines(lines)), Ask::Models { .. }) => {
+                record.state = State::Completed(Answer::Lines(lines));
+            }
+            _ => {}
         }
     }
 }

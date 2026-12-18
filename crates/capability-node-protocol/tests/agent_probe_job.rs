@@ -2,9 +2,10 @@ use orchbee_capability_node_protocol::{
     AgentProbeJobAction as Action, AgentProbeJobCancelOutcome as Cancel,
     AgentProbeJobOutcome as Outcome, AgentProbeJobPollOutcome as Poll, AgentProbeJobRequest,
     AgentProbeJobResult, AgentProbeJobStartOutcome as Start, AgentProbeResult as Probe,
-    CapabilityNodeMessage as Message, MAXIMUM_AGENT_PROBE_COMMAND_BYTES,
-    MAXIMUM_AGENT_PROBE_COMMANDS, OperationId, WorkerGeneration, WorkerId, decode_message,
-    encode_message,
+    CapabilityNodeMessage as Message, MAXIMUM_AGENT_MODEL_LINE_BYTES, MAXIMUM_AGENT_MODEL_LINES,
+    MAXIMUM_AGENT_MODELS_SETTING_BYTES, MAXIMUM_AGENT_MODELS_SETTINGS,
+    MAXIMUM_AGENT_PROBE_COMMAND_BYTES, MAXIMUM_AGENT_PROBE_COMMANDS, OperationId, WorkerGeneration,
+    WorkerId, decode_message, encode_message,
 };
 use std::num::NonZeroU64;
 
@@ -50,6 +51,12 @@ fn every_action_and_outcome_round_trips_without_trailing_bytes() {
             Poll::Pending,
             Poll::completed(vec![Probe::Found, Probe::Missing, Probe::Unavailable]).unwrap(),
             Poll::Abandoned,
+            Poll::listed(commands(&[
+                "orchbee-agent-models Function",
+                "model-a\tModel A (High)",
+            ]))
+            .unwrap(),
+            Poll::listed(Vec::new()).unwrap(),
             Poll::Unknown,
             Poll::RejectedFencing,
         ]
@@ -68,6 +75,8 @@ fn every_action_and_outcome_round_trips_without_trailing_bytes() {
         request(Action::start(commands(&["codex", "kiro-cli", "qwen"])).unwrap()),
         request(Action::Poll { job_id: id(3) }),
         request(Action::Cancel { job_id: id(3) }),
+        request(Action::start_models("agy".into(), commands(&["{\"model\":\"m\"}"])).unwrap()),
+        request(Action::start_models("agy".into(), Vec::new()).unwrap()),
     ]
     .into_iter()
     .chain(outcomes.map(result));
@@ -112,6 +121,41 @@ fn commands_and_results_stay_inside_their_bounds_and_actions_admit_only_their_ou
     assert_eq!(
         decode_message(&encode_message(&largest).unwrap()).unwrap(),
         largest
+    );
+    // A model list names one command, at most four settings and 128 lines of one row each.
+    assert!(Action::start_models("agy models".into(), Vec::new()).is_err());
+    let setting = "s".repeat(MAXIMUM_AGENT_MODELS_SETTING_BYTES);
+    assert!(
+        Action::start_models(
+            "agy".into(),
+            vec![setting.clone(); MAXIMUM_AGENT_MODELS_SETTINGS]
+        )
+        .is_ok()
+    );
+    assert!(
+        Action::start_models(
+            "agy".into(),
+            vec![setting.clone(); MAXIMUM_AGENT_MODELS_SETTINGS + 1]
+        )
+        .is_err()
+    );
+    assert!(Action::start_models("agy".into(), vec![format!("{setting}s")]).is_err());
+    assert!(Action::start_models("agy".into(), commands(&["a\nb"])).is_err());
+    let line = "l".repeat(MAXIMUM_AGENT_MODEL_LINE_BYTES);
+    let largest = result(Outcome::Poll(
+        Poll::listed(vec![line.clone(); MAXIMUM_AGENT_MODEL_LINES]).unwrap(),
+    ));
+    assert_eq!(
+        decode_message(&encode_message(&largest).unwrap()).unwrap(),
+        largest
+    );
+    assert!(Poll::listed(vec![line.clone(); MAXIMUM_AGENT_MODEL_LINES + 1]).is_err());
+    assert!(Poll::listed(vec![format!("{line}l")]).is_err());
+    assert!(Poll::listed(commands(&["", "a\rb"])).is_err());
+    assert!(
+        Action::start_models("agy".into(), Vec::new())
+            .unwrap()
+            .admits(&Outcome::Start(Start::Busy))
     );
     assert!(Action::Poll { job_id: id(3) }.admits(&Outcome::Poll(Poll::Pending)));
     assert!(!Action::Poll { job_id: id(3) }.admits(&Outcome::Cancel(Cancel::Registered)));
