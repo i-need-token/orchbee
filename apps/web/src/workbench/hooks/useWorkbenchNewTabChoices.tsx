@@ -1,5 +1,10 @@
 import { useMemoizedFn } from '@orchbee/foundation/react';
-import { useOrchbeeIntl, webPageMessages, workbenchTabMessages } from '@orchbee/i18n';
+import {
+	fileOverlayMessages,
+	useOrchbeeIntl,
+	webPageMessages,
+	workbenchTabMessages,
+} from '@orchbee/i18n';
 import type { TabStripNewTabChoice, TabStripNewTabSection } from '@orchbee/tab-strip';
 import type {
 	UserLaunchProfile,
@@ -25,6 +30,14 @@ interface WorkbenchNewTabChoices {
 	 */
 	readonly childTerminalCreation: (panelId: string) => WorkbenchChildTerminalCreation | undefined;
 	readonly newTabSections: readonly TabStripNewTabSection[] | undefined;
+	/**
+	 * The New Tab menu of an Area of Tabs other than the one the keys act on, such as the floating
+	 * window's, whose choices start their Tab there, then New File where `newFile` opens one.
+	 */
+	readonly newTabSectionsIn: (
+		terminalContextId: string,
+		newFile: (() => void) | undefined,
+	) => readonly TabStripNewTabSection[] | undefined;
 }
 
 /**
@@ -57,23 +70,33 @@ interface UseWorkbenchNewTabChoicesOptions {
 	/** Creates a Tab with the default launch profile, as the New Tab button does. */
 	readonly createDefaultTab: () => void;
 	readonly createTab: (profile: UserLaunchProfile) => void;
+	/** Starts a Tab at the end of the Area of Tabs, with the profile or else the default one. */
+	readonly createTabIn: (terminalContextId: string, profile: UserLaunchProfile | null) => void;
 	/** Opens New Web Page in a new Tab; absent where this window opens no pages. */
 	readonly createWebPage: (() => void) | undefined;
+	/** Opens New Web Page in a new Tab at the end of the Area of Tabs, where this window opens pages. */
+	readonly createWebPageIn: ((terminalContextId: string) => void) | undefined;
 	readonly elsewhere: WorkbenchNewTerminalsElsewhere;
 	readonly inWorkspace: boolean;
 	readonly launchProfiles: WorkbenchLaunchProfiles | undefined;
 	/** Runs `workbench.agent.start-provider` with the new-Tab place. */
 	readonly startAgentInNewTab: (providerId: WorkbenchAgentStartProvider) => void;
+	/** Runs `workbench.agent.start-provider` with the new-Tab place in the Area of Tabs. */
+	readonly startAgentIn: (
+		terminalContextId: string,
+		providerId: WorkbenchAgentStartProvider,
+	) => void;
 }
 
 /**
- * The New Tab button's menu, as in the TUI: every saved launch profile, the default first and marked
- * Default, then, while the Session can start an Agent, an Agents section with every installed Agent
- * by product name, the Recent then Installed rows of Start Agent. A profile starts one Tab with it
- * and never changes the default; an Agent starts in a new Tab without a question. Where this window
- * opens pages, New Web Page follows in a section of its own. Without a Workspace there is nowhere to
- * put that Tab, so the button offers no menu. Where the new terminal runs on another machine than
- * this computer, the list holds only that machine's System shell.
+ * The New Tab button's menu, by the kind of Tab it starts: every saved launch profile, the default
+ * first and marked Default, then, while the Session can start an Agent, an Agents row whose submenu
+ * searches every installed Agent by product name, the Recent then Installed rows of Start Agent. A
+ * profile starts one Tab with it and never changes the default; an Agent starts in a new Tab without
+ * a question. Where this window opens pages, New Web Page follows in a section of its own, which the
+ * floating window's menu ends with New File. Without a Workspace there is nowhere to put that Tab, so
+ * the button offers no menu. Where the new terminal runs on another machine than this computer, the
+ * list holds only that machine's System shell.
  */
 export function useWorkbenchNewTabChoices({
 	agentCatalog,
@@ -81,10 +104,13 @@ export function useWorkbenchNewTabChoices({
 	createChildTerminal,
 	createDefaultTab,
 	createTab,
+	createTabIn,
 	createWebPage,
+	createWebPageIn,
 	elsewhere,
 	inWorkspace,
 	launchProfiles,
+	startAgentIn,
 	startAgentInNewTab,
 }: UseWorkbenchNewTabChoicesOptions): WorkbenchNewTabChoices {
 	const intl = useOrchbeeIntl();
@@ -111,13 +137,7 @@ export function useWorkbenchNewTabChoices({
 			},
 		);
 		if (sections === undefined || createWebPage === undefined) return sections;
-		const page: TabStripNewTabChoice = {
-			icon: 'globe',
-			id: 'web-page',
-			label: intl.formatMessage(webPageMessages.newWebPage),
-			select: createWebPage,
-		};
-		return [...sections, { choices: [page], id: 'pages' }];
+		return [...sections, { choices: [webPageChoice(intl, createWebPage)], id: 'pages' }];
 	}, [
 		agents,
 		createDefaultTab,
@@ -129,6 +149,64 @@ export function useWorkbenchNewTabChoices({
 		markPrefix,
 		profileCatalog,
 		startAgentInNewTab,
+	]);
+	const createIn = useMemoizedFn(createTabIn);
+	const startIn = useMemoizedFn(startAgentIn);
+	const openPageIn = useMemoizedFn((terminalContextId: string) =>
+		createWebPageIn?.(terminalContextId),
+	);
+	const pagesOpen = createWebPageIn !== undefined;
+	// A new identity whenever the Agents or launch profiles change, as the docked rows' menu has.
+	const newTabSectionsIn = React.useMemo(() => {
+		const known = new Map<
+			string,
+			{
+				readonly newFile: (() => void) | undefined;
+				readonly sections: readonly TabStripNewTabSection[] | undefined;
+			}
+		>();
+		return (terminalContextId: string, newFile: (() => void) | undefined) => {
+			const kept = known.get(terminalContextId);
+			if (kept !== undefined && kept.newFile === newFile) return kept.sections;
+			const sections = buildNewTabSections(
+				{ agents, elsewhere: elsewhere.tab, inWorkspace, intl, markPrefix, profileCatalog },
+				{
+					chooseAgent: (providerId) => startIn(terminalContextId, providerId),
+					chooseDefault: () => createIn(terminalContextId, null),
+					chooseProfile: (profile) => createIn(terminalContextId, profile),
+				},
+			);
+			const others = [
+				...(pagesOpen ? [webPageChoice(intl, () => openPageIn(terminalContextId))] : []),
+				...(newFile === undefined
+					? []
+					: [
+							{
+								icon: 'new-file',
+								id: 'new-file',
+								label: intl.formatMessage(fileOverlayMessages.newUntitledFile),
+								select: newFile,
+							} satisfies TabStripNewTabChoice,
+						]),
+			];
+			const all =
+				sections === undefined || others.length === 0
+					? sections
+					: [...sections, { choices: others, id: 'pages' }];
+			known.set(terminalContextId, { newFile, sections: all });
+			return all;
+		};
+	}, [
+		agents,
+		createIn,
+		elsewhere.tab,
+		inWorkspace,
+		intl,
+		markPrefix,
+		openPageIn,
+		pagesOpen,
+		profileCatalog,
+		startIn,
 	]);
 	const createChild = useMemoizedFn(createChildTerminal);
 	// A new identity whenever the Agents or launch profiles change, so the memoized Panels that offer
@@ -199,9 +277,21 @@ export function useWorkbenchNewTabChoices({
 		],
 	);
 	return React.useMemo(
-		() => ({ childTerminalCreation, newTabSections }),
-		[childTerminalCreation, newTabSections],
+		() => ({ childTerminalCreation, newTabSections, newTabSectionsIn }),
+		[childTerminalCreation, newTabSections, newTabSectionsIn],
 	);
+}
+
+function webPageChoice(
+	intl: ReturnType<typeof useOrchbeeIntl>,
+	select: () => void,
+): TabStripNewTabChoice {
+	return {
+		icon: 'globe',
+		id: 'web-page',
+		label: intl.formatMessage(webPageMessages.newWebPage),
+		select,
+	};
 }
 
 interface NewTabChoiceSources {
@@ -282,6 +372,7 @@ function buildNewTabSections(
 		choices: agentChoices,
 		id: 'agents',
 		label: intl.formatMessage(workbenchTabMessages.newTabAgentsHeading),
+		submenuIcon: 'agent',
 	});
 	return sections;
 }

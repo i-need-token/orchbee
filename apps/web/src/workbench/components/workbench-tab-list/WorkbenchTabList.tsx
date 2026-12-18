@@ -10,7 +10,7 @@ import {
 	type TabStatusAdornment,
 	type TabStripChangeCallback,
 	type TabStripCloseCallback,
-	TabStripNewTabSearch,
+	TabStripNewTabMenu,
 	type TabStripMessages,
 	type TabStripNewTabSection,
 	type TabStripNewTabRequest,
@@ -222,7 +222,7 @@ export function WorkbenchTabList({
 					) : null}
 				</ContextMenuTrigger>
 				<ContextMenuContent aria-label={tabStripMessages.newTabMenu}>
-					<TabStripNewTabSearch
+					<TabStripNewTabMenu
 						messages={tabStripMessages}
 						sections={newTabSections}
 						onChoose={(newTabChoice) => {

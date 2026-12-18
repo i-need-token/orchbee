@@ -64,6 +64,11 @@ interface WorkbenchFloatingWindowProps {
 		rowActions: HTMLElement | null,
 	) => React.ReactNode;
 	/**
+	 * Draws the New Tab button of the window's Area after the own views' tabs while they follow its
+	 * Tabs, whose row then draws none of its own.
+	 */
+	readonly renderNewTab: (context: WorkbenchTerminalContext) => React.ReactNode;
+	/**
 	 * Draws the Tab row of the window's Area: `followed` while the own views' tabs stand after it, and
 	 * `behind` while the window shows one of those.
 	 */
@@ -136,6 +141,7 @@ export function WorkbenchFloatingWindow({
 	previewTabs,
 	renderOwnViews,
 	renderPanels,
+	renderNewTab,
 	renderTabs,
 	returnToTerminal,
 	shortcuts,
@@ -307,6 +313,7 @@ export function WorkbenchFloatingWindow({
 							data-present={ownViews || undefined}
 							ref={setOwnTabs}
 						/>
+						{context === null || !ownViews ? null : renderNewTab(context)}
 					</div>
 					<FloatingFrameTitleActions
 						close={frameClose}

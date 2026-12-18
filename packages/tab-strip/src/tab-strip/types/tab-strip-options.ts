@@ -121,6 +121,11 @@ export interface TabStripNewTabSection {
 	readonly id: string;
 	/** A heading above the choices, which is neither selectable nor focusable. */
 	readonly label?: string | undefined;
+	/**
+	 * Draws the group, for a long catalog such as the Agents, as one row named by `label` after this
+	 * icon, whose submenu lists the choices under a search field.
+	 */
+	readonly submenuIcon?: ProductIconName | undefined;
 }
 
 /**

@@ -23,7 +23,7 @@ import { useTabStripMessages } from '../../../../hooks/useTabStripMessages';
 import type { TabStripActions } from '../../../../types/tab-strip-actions';
 import { TAB_STRIP_ACTION_IDS } from '../../../../actions/tab-strip-action-contracts';
 import type { TabStripOptions } from '../../../../types/tab-strip-options';
-import { TabStripNewTabSearch } from './components/tab-strip-new-tab-search/TabStripNewTabSearch';
+import { TabStripNewTabMenu } from './components/tab-strip-new-tab-menu/TabStripNewTabMenu';
 
 interface TabStripContextMenuProps {
 	actions: TabStripActions;
@@ -84,10 +84,7 @@ export function TabStripContextMenu({
 		// Grouped and other new-Tab variants are Search Actions; this menu only picks how the Tab starts.
 		return (
 			<ContextMenuContent aria-label={messages.newTabMenu}>
-				<TabStripNewTabSearch
-					sections={newTabSections}
-					onChoose={(choice) => run(choice.select)()}
-				/>
+				<TabStripNewTabMenu sections={newTabSections} onChoose={(choice) => run(choice.select)()} />
 			</ContextMenuContent>
 		);
 	}

@@ -514,9 +514,10 @@ export interface WorkbenchWebPageReferenceSendInput extends WorkbenchWebPageInpu
 
 /**
  * Where a new page opens. Absent, a blank page in a new Tab at the end of the Area the window's keys
- * act on, on its Workspace's machine; after a Panel, a blank page in a new Tab right after the
- * Panel's Tab, on that Tab's machine; from a page, an address that page's link or window opens, in a
- * new Tab right after the page's Tab, with its machine and profile, shown unless `background`.
+ * act on, on its Workspace's machine; in an Area, the same at the end of that Area of Tabs; after a
+ * Panel, a blank page in a new Tab right after the Panel's Tab, on that Tab's machine; from a page,
+ * an address that page's link or window opens, in a new Tab right after the page's Tab, with its
+ * machine and profile, shown unless `background`.
  */
 export type WorkbenchWebPageCreateInput =
 	| void
@@ -531,7 +532,9 @@ export type WorkbenchWebPageCreateInput =
 			readonly contentId: string;
 			readonly kind: 'from-page';
 			readonly url: string;
-	  };
+	  }
+	/** A new Tab at the end of the Area of Tabs, such as the floating window's. */
+	| { readonly kind: 'in-area'; readonly terminalContextId: string };
 
 /**
  * Where the window's Peek moves its page into the shown Workspace: beside the Panel of the terminal
@@ -1097,12 +1100,14 @@ export const workbenchAgentStartInput: ActionInputValidation<WorkbenchAgentStart
 		if (!isRecord(input)) return { success: false, code: 'expected-workbench-agent-start' };
 		const providerId = WorkbenchAgentStartProviderSchema.safeParse(input['providerId']);
 		const place = WORKBENCH_AGENT_START_PLACES.find((candidate) => candidate === input['place']);
-		const workspaceId = input['workspaceId'];
+		const { terminalContextId, workspaceId } = input;
 		if (
 			!providerId.success ||
 			place === undefined ||
 			(workspaceId !== undefined &&
-				(place !== 'new-tab' || typeof workspaceId !== 'string' || workspaceId === ''))
+				(place !== 'new-tab' || typeof workspaceId !== 'string' || workspaceId === '')) ||
+			(terminalContextId !== undefined &&
+				(place !== 'new-tab' || workspaceId !== undefined || !isId(terminalContextId)))
 		) {
 			return { success: false, code: 'expected-workbench-agent-start' };
 		}
@@ -1111,6 +1116,7 @@ export const workbenchAgentStartInput: ActionInputValidation<WorkbenchAgentStart
 			data: {
 				place,
 				providerId: providerId.data,
+				...(terminalContextId === undefined ? {} : { terminalContextId }),
 				...(workspaceId === undefined ? {} : { workspaceId }),
 			},
 		};
@@ -1664,6 +1670,12 @@ export const workbenchWebPageCreateInput: ActionInputValidation<WorkbenchWebPage
 			if (typeof background === 'boolean' && isId(contentId) && typeof url === 'string') {
 				return { success: true, data: { background, contentId, kind: 'from-page', url } };
 			}
+		}
+		if (isRecord(input) && input['kind'] === 'in-area' && isId(input['terminalContextId'])) {
+			return {
+				success: true,
+				data: { kind: 'in-area', terminalContextId: input['terminalContextId'] },
+			};
 		}
 		return { success: false, code: 'expected-web-page-create-input' };
 	},

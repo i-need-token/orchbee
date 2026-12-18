@@ -180,7 +180,7 @@ export function registerWorkbenchAgentStartActions({
 					return elsewhere('new-tab', input.workspaceId) ? OTHER_MACHINE : { kind: 'enabled' };
 				},
 				handler: {
-					execute: async (context, { place, providerId, workspaceId }) => {
+					execute: async (context, { place, providerId, terminalContextId, workspaceId }) => {
 						const invocation = { scope, source: context.source };
 						switch (place) {
 							case 'new-tab':
@@ -192,6 +192,7 @@ export function registerWorkbenchAgentStartActions({
 										beginTerminalHandover,
 										navigation,
 										runtime: projectWorkspaceRuntime,
+										terminalContextId,
 										workspaceId,
 									},
 								);

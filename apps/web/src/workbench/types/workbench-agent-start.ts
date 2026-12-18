@@ -56,5 +56,7 @@ export interface WorkbenchWorkspaceAgentLaunch {
 export interface WorkbenchAgentStartInput {
 	readonly place: WorkbenchAgentStartPlace;
 	readonly providerId: WorkbenchAgentStartProvider;
+	/** The Area of Tabs a new-Tab start adds its Tab to, such as the floating window's. */
+	readonly terminalContextId?: string;
 	readonly workspaceId?: string;
 }

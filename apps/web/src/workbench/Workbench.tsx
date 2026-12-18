@@ -16,7 +16,11 @@ import {
 	workbenchTabMessages,
 } from '@orchbee/i18n';
 import type { ActionRuntime, ActionScope } from '@orchbee/actions';
-import type { TabStripDragDetach, TabTitleMark } from '@orchbee/tab-strip';
+import {
+	TabStripNewTabButtons,
+	type TabStripDragDetach,
+	type TabTitleMark,
+} from '@orchbee/tab-strip';
 import * as React from 'react';
 import { createPortal, flushSync } from 'react-dom';
 
@@ -528,6 +532,9 @@ export function Workbench({
 	});
 	const fileBar = fileBarView?.fileBar;
 	const fileOverlay = fileBarView?.fileOverlay;
+	const newUntitledFile = useMemoizedFn(() => fileOverlay?.newUntitledFile('pointer'));
+	// The floating window's New File, as a double click on its row's blank space starts one.
+	const newFloatingFile = fileOverlay === undefined ? undefined : newUntitledFile;
 	// An Area's Tab row takes a dragged content or Panel as a new Tab where the authority moves them,
 	// and hands a Tab dragged out of it to the window, which carries it to the other Areas.
 	const movesContents = view.authority.changeAreas !== undefined;
@@ -1354,7 +1361,8 @@ export function Workbench({
 				floating
 				focusRequest={0}
 				followed={followed}
-				onNewTerminal={undefined}
+				newTabSections={view.newTabSectionsIn(terminalContextId, newFloatingFile)}
+				onNewTerminal={(request) => view.newTabIn(terminalContextId, request)}
 				onTabDragDetach={carryTabFrom(terminalContextId)}
 				onCloseTabs={(actionContext, request) =>
 					areaTabs.close(terminalContextId, actionContext, request)
@@ -1821,9 +1829,7 @@ export function Workbench({
 				frame={view.floatingFrame}
 				lastLines={terminalLastLines}
 				layout={floatingFrame.layout}
-				newFile={
-					fileOverlay === undefined ? undefined : () => fileOverlay.newUntitledFile('pointer')
-				}
+				newFile={newFloatingFile}
 				renderOwnViews={({ front: shown, slots }) =>
 					renderFileOverlay({
 						front: shown === 'own-views',
@@ -1837,6 +1843,15 @@ export function Workbench({
 						{renderPanelWorkspace(context, true, rowActions)}
 						{renderAreaDrop({ kind: 'tabs', terminalContextId: context.terminalContextId }, false)}
 					</>
+				)}
+				renderNewTab={({ terminalContextId }) => (
+					<TabStripNewTabButtons
+						messages={tabStripMessages}
+						sections={view.newTabSectionsIn(terminalContextId, newFloatingFile)}
+						onNewTab={() => {
+							void view.newTabIn(terminalContextId, { groupId: null, source: 'button' });
+						}}
+					/>
 				)}
 				renderTabs={renderFloatingTabRow}
 				previewTabs={previewTab?.ids}
