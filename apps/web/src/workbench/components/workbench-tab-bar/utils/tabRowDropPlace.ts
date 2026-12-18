@@ -1,5 +1,7 @@
 import type { TabModel } from '@orchbee/tab-strip';
 
+import type { TabRowItemBox } from './measureTabRow';
+
 type TabRowSnapshot = ReturnType<TabModel['getSnapshot']>;
 type TabRowGroup = TabRowSnapshot['groups'][number];
 
@@ -7,13 +9,11 @@ type TabRowGroup = TabRowSnapshot['groups'][number];
 export type TabRowDropPlace =
 	/**
 	 * A new Tab at `index`, a boundary among the row's Tabs, or at the end without one, joining
-	 * `group`, the group of the Tab before it, or none. The insertion shows `inlineStart` pixels from
-	 * the row's start.
+	 * `group`, the group of the Tab before it, or none.
 	 */
 	| {
 			readonly group: TabRowGroup | null;
 			readonly index: number | undefined;
-			readonly inlineStart: number;
 			readonly kind: 'insert';
 	  }
 	/** Before a pinned Tab, where no new Tab can go. */
@@ -31,16 +31,11 @@ interface RowSlot {
 	readonly right: number;
 }
 
-/** The Tabs and group names the row shows now, in their order. */
-function rowSlots(row: HTMLElement, snapshot: TabRowSnapshot): readonly RowSlot[] {
+/** The Tabs and group names of `boxes`, in their order. */
+function rowSlots(boxes: readonly TabRowItemBox[], snapshot: TabRowSnapshot): readonly RowSlot[] {
 	const groups = new Map(snapshot.groups.map((group) => [group.id, group]));
 	const slots: RowSlot[] = [];
-	for (const element of row.querySelectorAll<HTMLElement>(
-		'[role="tab"][data-tab-id], [data-tab-strip-group-header][data-group-id]',
-	)) {
-		const rect = element.getBoundingClientRect();
-		if (rect.width <= 0) continue;
-		const { groupId, tabId } = element.dataset;
+	for (const { groupId, left, right, tabId } of boxes) {
 		if (tabId !== undefined) {
 			const index = snapshot.tabs.findIndex((tab) => tab.id === tabId);
 			const tab = snapshot.tabs[index];
@@ -48,7 +43,7 @@ function rowSlots(row: HTMLElement, snapshot: TabRowSnapshot): readonly RowSlot[
 			if (tab === undefined || (tab.group !== null && groups.get(tab.group)?.collapsed === true)) {
 				continue;
 			}
-			slots.push({ after: index + 1, before: index, left: rect.left, right: rect.right });
+			slots.push({ after: index + 1, before: index, left, right });
 			continue;
 		}
 		const group = groupId === undefined ? undefined : groups.get(groupId);
@@ -60,36 +55,30 @@ function rowSlots(row: HTMLElement, snapshot: TabRowSnapshot): readonly RowSlot[
 		slots.push({
 			after: group.collapsed ? last + 1 : first,
 			before: first,
-			left: rect.left,
-			right: rect.right,
+			left,
+			right,
 		});
 	}
 	return slots.sort((a, b) => a.left - b.left);
 }
 
 /**
- * Where a drop at `clientX` on `row`, an Area's horizontal Tab row showing `snapshot`, puts a new
- * Tab. Over a Tab or a group's name the drop goes before or after it by the pointer's half; past the
+ * Where a drop at `clientX` among `boxes`, an Area's horizontal Tab row measured as it shows
+ * `snapshot`, puts a new Tab. Over a Tab or a group's name the drop goes before or after it by the pointer's half; past the
  * last Tab it goes at the end, in no group. `closingTabId` names the Tab of this Area that the move
  * closes, which counts as the Server counts it: the boundaries on both its sides are where it stands.
  * The new Tab joins the group of the Tab before it that stays, never a pinned Tab's, and never goes
  * before a pinned Tab that stays.
  */
 export function tabRowDropPlace(
-	row: HTMLElement,
+	boxes: readonly TabRowItemBox[],
 	snapshot: TabRowSnapshot,
 	clientX: number,
 	closingTabId: string | null,
 ): TabRowDropPlace {
-	const slots = rowSlots(row, snapshot);
-	const slot = slots.find((candidate) => candidate.right > clientX);
-	const before = slot !== undefined && clientX < (slot.left + slot.right) / 2;
+	const slot = rowSlots(boxes, snapshot).find((candidate) => candidate.right > clientX);
 	let index: number | undefined;
-	let edge = slots.at(-1)?.right ?? row.getBoundingClientRect().left;
-	if (slot !== undefined) {
-		index = before ? slot.before : slot.after;
-		edge = before ? slot.left : slot.right;
-	}
+	if (slot !== undefined) index = clientX < (slot.left + slot.right) / 2 ? slot.before : slot.after;
 	const boundary = index ?? snapshot.tabs.length;
 	const closing =
 		closingTabId === null ? -1 : snapshot.tabs.findIndex((tab) => tab.id === closingTabId);
@@ -108,7 +97,6 @@ export function tabRowDropPlace(
 		group:
 			groupId === null ? null : (snapshot.groups.find((group) => group.id === groupId) ?? null),
 		index,
-		inlineStart: edge - row.getBoundingClientRect().left,
 		kind: 'insert',
 	};
 }

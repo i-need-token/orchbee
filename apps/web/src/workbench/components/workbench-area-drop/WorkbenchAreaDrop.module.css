@@ -4,9 +4,6 @@
 	position: absolute;
 	z-index: var(--ob-ref-layer-overlay);
 	box-sizing: border-box;
-	display: flex;
-	align-items: center;
-	justify-content: center;
 	inset: 0;
 	border: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-focus);
 	background: color-mix(in oklch, var(--ob-sys-color-border-focus) 14%, transparent);

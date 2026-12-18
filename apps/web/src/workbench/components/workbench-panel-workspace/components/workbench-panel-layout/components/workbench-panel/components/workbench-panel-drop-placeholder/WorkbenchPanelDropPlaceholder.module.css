@@ -8,9 +8,6 @@
 
 /* Where a release moves the Panel, in the accent's tint, as a content's drop shows its place. */
 .root[data-moves] {
-	display: flex;
-	align-items: center;
-	justify-content: center;
 	border: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-focus);
 	background: color-mix(
 		in oklch,

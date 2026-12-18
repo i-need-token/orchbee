@@ -2691,70 +2691,6 @@ export const workbenchMessages = defineMessages({
 		description:
 			"Detail after an Area's name in a Move to list, where another Area with the same name sits in the same third of the layout: {cell} is that third, as for the plain detail, and {order} the Area's place among them in reading order, top to bottom, then left to right, counted from 1.",
 	},
-	areaDropLeft: {
-		id: 'workbench.areas.drop.left',
-		defaultMessage: enUSWorkbenchMessages['workbench.areas.drop.left'],
-		description:
-			'Hint while a whole Area, dragged by its Tab row or the File Bar by its views row, would move to the left of the Area under the pointer.',
-	},
-	areaDropRight: {
-		id: 'workbench.areas.drop.right',
-		defaultMessage: enUSWorkbenchMessages['workbench.areas.drop.right'],
-		description:
-			'Hint while a whole dragged Area would move to the right of the Area under the pointer.',
-	},
-	areaDropAbove: {
-		id: 'workbench.areas.drop.above',
-		defaultMessage: enUSWorkbenchMessages['workbench.areas.drop.above'],
-		description: 'Hint while a whole dragged Area would move above the Area under the pointer.',
-	},
-	areaDropBelow: {
-		id: 'workbench.areas.drop.below',
-		defaultMessage: enUSWorkbenchMessages['workbench.areas.drop.below'],
-		description: 'Hint while a whole dragged Area would move below the Area under the pointer.',
-	},
-	areaDropFileBarLeft: {
-		id: 'workbench.areas.drop.fileBarLeft',
-		defaultMessage: enUSWorkbenchMessages['workbench.areas.drop.fileBarLeft'],
-		description:
-			"Hint while the File Bar, dragged by its views row onto the left edge of an Area at the layout's own left edge, would dock along the whole layout's left side as a full-height column, as Move File Bar Left does.",
-	},
-	areaDropFileBarRight: {
-		id: 'workbench.areas.drop.fileBarRight',
-		defaultMessage: enUSWorkbenchMessages['workbench.areas.drop.fileBarRight'],
-		description:
-			"Hint while the File Bar, dragged by its views row onto the right edge of an Area at the layout's own right edge, would dock along the whole layout's right side as a full-height column, as Move File Bar Right does.",
-	},
-	areaDropFileBarBesideAbove: {
-		id: 'workbench.areas.drop.fileBarBesideAbove',
-		defaultMessage: enUSWorkbenchMessages['workbench.areas.drop.fileBarBesideAbove'],
-		description:
-			'Hint while the File Bar, dragged by its views row onto the top edge of an Area of Tabs, would move above that Area, beside it in the layout. {name} names that Area by the title of the Tab it shows.',
-	},
-	areaDropFileBarBesideBelow: {
-		id: 'workbench.areas.drop.fileBarBesideBelow',
-		defaultMessage: enUSWorkbenchMessages['workbench.areas.drop.fileBarBesideBelow'],
-		description:
-			'Hint while the File Bar, dragged by its views row onto the bottom edge of an Area of Tabs, would move below that Area, beside it in the layout. {name} names that Area by the title of the Tab it shows.',
-	},
-	areaDropFileBarBesideLeft: {
-		id: 'workbench.areas.drop.fileBarBesideLeft',
-		defaultMessage: enUSWorkbenchMessages['workbench.areas.drop.fileBarBesideLeft'],
-		description:
-			"Hint while the File Bar, dragged by its views row onto an Area of Tabs' left edge inside the layout, would move left of that Area, beside it in the layout. {name} names that Area by the title of the Tab it shows.",
-	},
-	areaDropFileBarBesideRight: {
-		id: 'workbench.areas.drop.fileBarBesideRight',
-		defaultMessage: enUSWorkbenchMessages['workbench.areas.drop.fileBarBesideRight'],
-		description:
-			"Hint while the File Bar, dragged by its views row onto an Area of Tabs' right edge inside the layout, would move right of that Area, beside it in the layout. {name} names that Area by the title of the Tab it shows.",
-	},
-	areaDropMerge: {
-		id: 'workbench.areas.drop.merge',
-		defaultMessage: enUSWorkbenchMessages['workbench.areas.drop.merge'],
-		description:
-			"Hint while a whole dragged Area of Tabs would merge into the Area under the pointer, its Tabs joining that Area's end. {name} names that Area by the title of the Tab it shows.",
-	},
 	contentMoveMenu: {
 		id: 'workbench.contents.move.menu',
 		defaultMessage: enUSWorkbenchMessages['workbench.contents.move.menu'],
@@ -2824,63 +2760,11 @@ export const workbenchMessages = defineMessages({
 		description:
 			'Status notice after a close, a move of a web page or a worktree removal stopped because a web page did not answer whether it may be left, so nobody could be asked about it and nothing changed.',
 	},
-	contentDropSplitAbove: {
-		id: 'workbench.contents.drop.split-above',
-		defaultMessage: enUSWorkbenchMessages['workbench.contents.drop.split-above'],
-		description: 'Hint while a dragged whole Panel would stand above the Panel under the pointer.',
-	},
-	contentDropSplitBelow: {
-		id: 'workbench.contents.drop.split-below',
-		defaultMessage: enUSWorkbenchMessages['workbench.contents.drop.split-below'],
-		description: 'Hint while a dragged whole Panel would stand below the Panel under the pointer.',
-	},
-	contentDropSplitLeft: {
-		id: 'workbench.contents.drop.split-left',
-		defaultMessage: enUSWorkbenchMessages['workbench.contents.drop.split-left'],
-		description:
-			'Hint while a dragged whole Panel would stand left of the Panel under the pointer.',
-	},
-	contentDropSplitRight: {
-		id: 'workbench.contents.drop.split-right',
-		defaultMessage: enUSWorkbenchMessages['workbench.contents.drop.split-right'],
-		description:
-			'Hint while a dragged whole Panel would stand right of the Panel under the pointer.',
-	},
-	contentDropNewTab: {
-		id: 'workbench.contents.drop.new-tab',
-		defaultMessage: enUSWorkbenchMessages['workbench.contents.drop.new-tab'],
-		description:
-			"Hint while a dragged whole Panel would become a new Tab in no Tab group: over an Area's Tab row, or over the middle or title bar of another Panel, right after the Tab its Area shows.",
-	},
-	contentDropNewTabInGroup: {
-		id: 'workbench.contents.drop.new-tab-in-group',
-		defaultMessage: enUSWorkbenchMessages['workbench.contents.drop.new-tab-in-group'],
-		description:
-			"Hint over an Area's Tab row while a dragged whole Panel would become a new Tab between two Tabs, joining the Tab group named {group} of the Tab before it.",
-	},
-	contentDropNewTabInUnnamedGroup: {
-		id: 'workbench.contents.drop.new-tab-in-unnamed-group',
-		defaultMessage: enUSWorkbenchMessages['workbench.contents.drop.new-tab-in-unnamed-group'],
-		description:
-			"Hint over an Area's Tab row while a dragged whole Panel would become a new Tab joining the unnamed Tab group of the Tab before it.",
-	},
-	tabRowDropPinned: {
-		id: 'workbench.contents.drop.pinned',
-		defaultMessage: enUSWorkbenchMessages['workbench.contents.drop.pinned'],
-		description:
-			"Hint over an Area's Tab row, with the no-drop pointer, while a dragged whole Panel is between pinned Tabs, where no new Tab can go.",
-	},
 	tabRowDropPinnedRefused: {
 		id: 'workbench.areas.pinnedRefused',
 		defaultMessage: enUSWorkbenchMessages['workbench.areas.pinnedRefused'],
 		description:
 			'Notice after a drop between pinned Tabs was refused because another window pinned a Tab there first.',
-	},
-	floatingWindowDrop: {
-		id: 'workbench.floating.drop',
-		defaultMessage: enUSWorkbenchMessages['workbench.floating.drop'],
-		description:
-			'The place in the corner where the floating window stands small, shown during a drag of a whole Panel or a Tab, where a release moves what the drag carries into that window.',
 	},
 	contentMoveLayout: {
 		id: 'workbench.contents.move.layout',

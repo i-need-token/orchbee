@@ -50,15 +50,11 @@ export interface PanelDropTarget {
 	readonly panelId: string;
 }
 
+/** What follows the pointer while the layout holds a Panel's drag: the Panel's name, beside it. */
 export interface PanelDragGhost {
-	readonly blockStart: number;
-	readonly height: number;
-	readonly inlineStart: number;
-	readonly mountSnapshot: (host: HTMLDivElement | null) => void;
-	readonly scale: number;
-	readonly sourceHeight: number;
-	readonly sourceWidth: number;
-	readonly width: number;
+	readonly clientX: number;
+	readonly clientY: number;
+	readonly label: string;
 }
 
 export interface PanelWorkspaceMessages {
@@ -93,22 +89,10 @@ export interface PanelWorkspaceMessages {
 	/** The Panel menu's Move to Floating Window, and why a Panel of that window has none. */
 	readonly floatPanel: string;
 	readonly panelAlreadyFloating: string;
-	/** What a dragged Panel's release over a Panel does, which the place it would take shows. */
-	readonly contentDrop: WorkbenchPanelContentDropMessages;
 	readonly visualSelectionFocusLabel: string;
 	readonly visualSelectionFocusTarget: (label: string) => string;
 	readonly visualSelectionSwapLabel: string;
 	readonly visualSelectionSwapTarget: (label: string) => string;
-}
-
-/** A dragged whole Panel's release over a Panel, by where it would go. */
-export interface WorkbenchPanelContentDropMessages {
-	/** A new Tab of the Panel's Area, after the Tab shown there. */
-	readonly newTab: string;
-	readonly splitAbove: string;
-	readonly splitBelow: string;
-	readonly splitLeft: string;
-	readonly splitRight: string;
 }
 
 type WorkbenchTerminalMenuEntry = WorkbenchActionMenuChoice | WorkbenchActionMenuEntry;

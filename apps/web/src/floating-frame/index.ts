@@ -1,4 +1,4 @@
-export { useFloatingFrameCoverBox, useFloatingFrameDrop, useFloatingFramePipBox } from './hooks';
+export { useFloatingFrameCoverBox, useFloatingFrameDrop } from './hooks';
 export type { FloatingFramePipPlace, FloatingFrameRegionElements } from './hooks';
 export {
 	closeFloatingFrameMode,

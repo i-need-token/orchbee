@@ -358,36 +358,6 @@ export const workbenchTabMessages = defineMessages({
 		description:
 			"Dimmed row under the Move to menu's Into Tab heading when the Area holds no other Tab.",
 	},
-	tabDropArea: {
-		id: 'workbench.tabs.drop.area',
-		defaultMessage: enUSWorkbenchMessages['workbench.tabs.drop.area'],
-		description:
-			"Hint while a dragged Tab, or a Tab Group dragged by its name, would move into another Area of Tabs, over that Area's Tab row or middle. {name} names the Area by the title of the Tab it shows.",
-	},
-	tabDropNewAreaLeft: {
-		id: 'workbench.tabs.drop.newAreaLeft',
-		defaultMessage: enUSWorkbenchMessages['workbench.tabs.drop.newAreaLeft'],
-		description:
-			'Hint while a dragged Tab, or a dragged Tab Group, would become a new Area of Tabs on the left of the Area under the pointer.',
-	},
-	tabDropNewAreaRight: {
-		id: 'workbench.tabs.drop.newAreaRight',
-		defaultMessage: enUSWorkbenchMessages['workbench.tabs.drop.newAreaRight'],
-		description:
-			'Hint while a dragged Tab, or a dragged Tab Group, would become a new Area of Tabs on the right of the Area under the pointer.',
-	},
-	tabDropNewAreaAbove: {
-		id: 'workbench.tabs.drop.newAreaAbove',
-		defaultMessage: enUSWorkbenchMessages['workbench.tabs.drop.newAreaAbove'],
-		description:
-			'Hint while a dragged Tab, or a dragged Tab Group, would become a new Area of Tabs above the Area under the pointer.',
-	},
-	tabDropNewAreaBelow: {
-		id: 'workbench.tabs.drop.newAreaBelow',
-		defaultMessage: enUSWorkbenchMessages['workbench.tabs.drop.newAreaBelow'],
-		description:
-			'Hint while a dragged Tab, or a dragged Tab Group, would become a new Area of Tabs below the Area under the pointer.',
-	},
 	tabOptions: {
 		id: 'workbench.tabs.menus.tab',
 		defaultMessage: enUSWorkbenchMessages['workbench.tabs.menus.tab'],

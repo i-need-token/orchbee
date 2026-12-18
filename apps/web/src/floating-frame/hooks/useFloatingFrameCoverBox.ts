@@ -1,6 +1,21 @@
-import { floatingFrameCover, type FloatingFrameBox } from '../model';
-import type { FloatingFramePipPlace } from './useFloatingFramePipBox';
-import { useFloatingFrameRegions } from './useFloatingFrameRegions';
+import {
+	floatingFrameCover,
+	type FloatingFrameBox,
+	type FloatingFramePipPosition,
+	type FloatingFramePipSize,
+} from '../model';
+import {
+	useFloatingFrameRegions,
+	type FloatingFrameRegionElements,
+} from './useFloatingFrameRegions';
+
+/** What decides where picture-in-picture stands. */
+export interface FloatingFramePipPlace {
+	readonly fileBarPosition: 'left' | 'right';
+	readonly pipPosition: FloatingFramePipPosition | null;
+	readonly pipSize: FloatingFramePipSize | null;
+	readonly regions: FloatingFrameRegionElements;
+}
 
 /**
  * The box a floating frame covers as it first opens, in the Workbench root's coordinates, for what

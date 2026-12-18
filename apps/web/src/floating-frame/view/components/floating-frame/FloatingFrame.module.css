@@ -12,8 +12,8 @@
 	z-index: var(--ob-ref-layer-base);
 }
 
-/* While a drag runs, picture-in-picture fades and lets it through to the places beneath, which show
-   where it would drop; it comes back as the drag ends. */
+/* While a drag it does not take runs, picture-in-picture fades and lets it through to the places
+   beneath, which show where it would drop; it comes back as the drag ends. */
 .layer[data-drag-through] {
 	opacity: var(--ob-sys-opacity-disabled);
 }

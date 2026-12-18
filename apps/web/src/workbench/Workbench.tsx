@@ -12,7 +12,6 @@ import {
 	terminalSettingsMessages,
 	useOrchbeeIntl,
 	webPageMessages,
-	workbenchMessages,
 	workbenchTabMessages,
 } from '@orchbee/i18n';
 import type { ActionRuntime, ActionScope } from '@orchbee/actions';
@@ -63,7 +62,6 @@ import { WorkbenchSearchSurface } from './components/workbench-search-surface/Wo
 import { WorkbenchSessionDialogs } from './components/workbench-session-dialogs/WorkbenchSessionDialogs';
 import { WorkbenchSessionSwitcher } from './components/workbench-session-switcher/WorkbenchSessionSwitcher';
 import { WorkbenchAreaDrop } from './components/workbench-area-drop/WorkbenchAreaDrop';
-import { WorkbenchFloatDropZone } from './components/workbench-float-drop-zone/WorkbenchFloatDropZone';
 import { WorkbenchFloatingWindow } from './components/workbench-floating-window/WorkbenchFloatingWindow';
 import type { FileOverlayFrameLayout, FileOverlayWindowLayout } from '../file-overlay';
 import type { WorkbenchTabRowDrops } from './components/workbench-tab-bar/hooks/useWorkbenchTabRowDrop';
@@ -546,19 +544,9 @@ export function Workbench({
 	// A docked Area, the docked File Bar or the floating window's Area takes a whole Tab dragged to it.
 	const renderAreaDrop = (area: WorkbenchAreaReference, docked = true): React.ReactNode => {
 		if (areaDrags === undefined || shownWorkspace === undefined) return null;
-		const areaName = () => {
-			if (area.kind === 'file-bar') return '';
-			const tabs = projectWorkspaceRuntime.getTerminalContext(area.terminalContextId)?.tabModel;
-			const { activeTabId, tabs: shown } = tabs?.getSnapshot() ?? { activeTabId: null, tabs: [] };
-			return (
-				(shown.find((tab) => tab.id === activeTabId) ?? shown[0])?.title ??
-				intl.formatMessage(workbenchMessages.contentMoveLayout)
-			);
-		};
 		return (
 			<WorkbenchAreaDrop
 				area={area}
-				areaName={areaName}
 				docked={docked}
 				float={areaDrags.float}
 				workspaceId={shownWorkspace.id}
@@ -1824,6 +1812,7 @@ export function Workbench({
 				agentStatuses={agentPresentation.presentationAgentStatuses}
 				close={closeFloatingWindow}
 				context={floatingContext}
+				floatDrop={contentFloat}
 				focusArea={view.requestTerminalFocus}
 				focusOwnViews={focusOwnViews}
 				frame={view.floatingFrame}
@@ -2074,9 +2063,6 @@ export function Workbench({
 			<div className={styles['fileOverlayRegion']} data-workbench-focus-region='file-overlay'>
 				{floatingWindow}
 			</div>
-			{movesContents ? (
-				<WorkbenchFloatDropZone float={contentFloat} pipPlace={floatingFrame.layout} />
-			) : null}
 			{webPageHost === null ? null : (
 				<WorkbenchWebPeek
 					closeShortcut={shortcutLabelForAction(WORKBENCH_ACTION_IDS.closeActiveTerminal)}

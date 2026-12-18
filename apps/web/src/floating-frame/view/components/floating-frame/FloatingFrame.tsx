@@ -89,6 +89,12 @@ interface FloatingFrameProps {
 	/** Takes drops on the scrim, for what it covers; null where nothing drops there. */
 	readonly scrimDrop: PointerDropTarget | null;
 	/**
+	 * Whether the running drag is one that drops into the frame as it shows small, where a place over
+	 * picture in picture takes it: picture in picture then stays as it is rather than fading and
+	 * letting the drag through.
+	 */
+	readonly takesDrag?: boolean | undefined;
+	/**
 	 * Whether the File Bar shows over the terminal area rather than docked, where it covers the
 	 * frame; showing it there shrinks the frame, so it covers picture-in-picture where they meet.
 	 */
@@ -138,6 +144,7 @@ export function FloatingFrame({
 	restoreLabel,
 	returnFocus,
 	scrimDrop,
+	takesDrag = false,
 	underFileBar,
 }: FloatingFrameProps): React.ReactNode {
 	const { kind, tier } = mode;
@@ -153,7 +160,8 @@ export function FloatingFrame({
 	// Only picture-in-picture lets a running drag through; the open frame ignores drags.
 	const drags = runningPointerDrags(document);
 	const pipDragThrough = (): boolean => kind === 'pip' && drags.runs();
-	const dragThrough = React.useSyncExternalStore(drags.subscribe, pipDragThrough, pipDragThrough);
+	const dragsRun = React.useSyncExternalStore(drags.subscribe, pipDragThrough, pipDragThrough);
+	const dragThrough = dragsRun && !takesDrag;
 	// A press on the scrim shrinks the frame to picture-in-picture and gives the terminal the keys. The
 	// scrim is gone before the press's mousedown, which would land on the Workbench root and blur the
 	// terminal again, so the press is cancelled.

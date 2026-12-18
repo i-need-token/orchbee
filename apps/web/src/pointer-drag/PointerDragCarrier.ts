@@ -8,12 +8,9 @@ import type {
 	PointerDropTarget,
 } from './pointer-drag-types';
 import { dropTargetOver } from './pointer-drop-targets';
-import styles from './PointerDragLabel.module.css';
+import styles from './components/pointer-drag-label/PointerDragLabel.module.css';
 import { pointerDragModifiers } from './pointerDragModifiers';
 import { runningPointerDrags } from './runningPointerDrags';
-
-/** How far right of and below the pointer the label sits, as VS Code places its drag image. */
-const LABEL_OFFSET = 10;
 
 /** On the label while a drop where the pointer is would copy. */
 const COPY_ATTRIBUTE = 'data-copy';
@@ -110,14 +107,8 @@ export class PointerDragCarrier {
 		this.clientX = pointer.clientX;
 		this.clientY = pointer.clientY;
 		this.drag.modifiers = pointerDragModifiers(pointer);
-		this.label.style.setProperty(
-			'--ob-comp-pointer-drag-label-inline-start',
-			`${this.clientX + LABEL_OFFSET}px`,
-		);
-		this.label.style.setProperty(
-			'--ob-comp-pointer-drag-label-block-start',
-			`${this.clientY + LABEL_OFFSET}px`,
-		);
+		this.label.style.setProperty('--ob-comp-pointer-drag-label-inline-start', `${this.clientX}px`);
+		this.label.style.setProperty('--ob-comp-pointer-drag-label-block-start', `${this.clientY}px`);
 	}
 
 	/**

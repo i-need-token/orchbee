@@ -9,11 +9,11 @@ from outside Orchbee arrive as the browser's own drag events, which it turns int
 the targets that take them. The API and its contracts are the TSDoc of `startPointerDrag`,
 `carryPointerDrag`, `followReorderPress`, `PointerDragKind`, `registerPointerDropTarget`,
 `registerSystemFileDropTarget`, `PointerDragCarrier`, `runningPointerDrags` and
-`pointer-drag-types.ts`. A drag that moves by its own pointer and draws its own image, as a whole
-Panel's does, lets the targets hear it through a `PointerDragCarrier` without a label, and gives it
-the `aim` by which the image finds the targets marked `byImage`; once it stops drawing that image, it
-shows the carrier's label and hands the drag to `carryPointerDrag`, which runs it to its end as
-`startPointerDrag` runs one, by the pointer alone. A Tab Strip drag that leaves its strip is handed
+`pointer-drag-types.ts`. A drag that moves by its own pointer and draws its own label with
+`PointerDragLabel`, as a whole Panel's does, lets the targets hear it through a `PointerDragCarrier`
+without a label, and gives it the `aim` by which it finds the targets marked `byImage`; once it stops
+drawing that label, it shows the carrier's and hands the drag to `carryPointerDrag`, which runs it to
+its end as `startPointerDrag` runs one, by the pointer alone. A Tab Strip drag that leaves its strip is handed
 over the same way, through the strip's `onDragDetach`.
 
 ## Dragging from a surface and dropping on one
@@ -35,8 +35,8 @@ over the same way, through the strip's `onDragDetach`.
   through to its Panel. `over` runs on every frame while the drag is over the element, so cache its answer by what
   it depends on, as the virtual tree caches it by row and keys held.
 - A surface that floats over the places a drag drops on, such as a picture in picture, reads
-  `runningPointerDrags` and lets a running drag through to them. A drag that draws its own image
-  counts itself there while it runs, as a whole Panel's does.
+  `runningPointerDrags` and lets a running drag through to them, unless it takes that drag itself. A
+  drag that draws its own label counts itself there while it runs, as a whole Panel's does.
 - Register an element that also takes files from outside with `registerSystemFileDropTarget` and the
   same target. Such a drag is of the kind `SYSTEM_FILE_DRAG`, whose payload holds the drop's
   `DataTransfer` once it drops; read what it carries before `drop` returns.
@@ -58,15 +58,17 @@ over the same way, through the strip's `onDragDetach`.
 - **The target under the pointer hears the drag on every frame**, not only on pointer moves, so a
   list that scrolls or a folder that expands beneath a still pointer updates its feedback, as the
   browser repeats `dragover`.
-- **A large image aims by its middle.** A Panel is dragged by its title bar, so the card it shows as
-  hangs below the pointer, and a side chosen by the pointer lands above where the card seems to lie.
-  The Panels therefore take the card's middle, and every place as small as a Tab or a row takes the
-  pointer, which wins where both are over something.
+- **Every drag shows its name beside the pointer, and the pointer aims.** A picture of what moves,
+  such as a card of a dragged Panel, covers the places it could land and leaves the person guessing
+  which part of it aims, so every drag shows only its label, as VS Code shows an editor's name, and
+  a release lands where the pointer is. A drag whose own layout carries it, as a whole Panel's does
+  in its Tab, draws the same label with `PointerDragLabel`, and its places tell no words either: a
+  place shows only in the accent's tint, or as room that opens where a Tab would go.
 - **A drag whose place leaves the window ends.** When the registered element the drag is over
   leaves the document, as an Area another window closes does, the drag cancels as Escape cancels it,
   and a release at that moment drops nothing: what the person aimed at is gone, and whatever took its
-  place was never chosen. A drag that draws its own image within its own layout, as a whole Panel's
-  does, ignores this while that layout rearranges itself beneath it, and ends by it once it goes on by
+  place was never chosen. A drag that its own layout carries, as a whole Panel's is in its Tab,
+  ignores this while that layout rearranges itself beneath it, and ends by it once it goes on by
   itself.
 - **The label is a pill 10 px right of and below the pointer**, where VS Code places its drag
   image's label, above every layer, as the system draws a drag image. While a drop where the pointer

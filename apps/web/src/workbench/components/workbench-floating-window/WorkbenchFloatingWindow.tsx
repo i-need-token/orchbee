@@ -13,6 +13,7 @@ import type {
 	WorkbenchFloatingWindowFront,
 	WorkbenchFloatingWindows,
 } from '../../model/WorkbenchFloatingWindows';
+import type { WorkbenchFloatDrop } from '../../model/WorkbenchFloatDrop';
 import type { WorkbenchTerminalContext } from '../../model/WorkbenchProjectWorkspaceRuntime';
 import type {
 	WorkbenchFloatingFrame,
@@ -21,6 +22,7 @@ import type {
 import type { WorkbenchFocusRouting } from '../../types/workbench-focus-routing';
 import type { WorkbenchTerminalLastLines } from '../../types/workbench-terminal-last-lines';
 import type { WorkbenchAgentStatusView } from '../../utils/formatWorkbenchAgentStatus';
+import { WorkbenchFloatDropZone } from '../workbench-float-drop-zone/WorkbenchFloatDropZone';
 import { FloatingWindowAreaTitle } from './components/floating-window-area-title/FloatingWindowAreaTitle';
 import { useFloatingAreaSummary } from './hooks/useFloatingAreaSummary';
 import { useFloatingWindowLastLine } from './hooks/useFloatingWindowLastLine';
@@ -44,6 +46,11 @@ interface WorkbenchFloatingWindowProps {
 	readonly focusArea: () => void;
 	/** Gives the keys to the tab of the own view the window shows. */
 	readonly focusOwnViews: () => void;
+	/**
+	 * Where a drag of a Panel or a whole Tab drops into the window: over picture in picture, which
+	 * then lights up.
+	 */
+	readonly floatDrop: WorkbenchFloatDrop;
 	readonly frame: WorkbenchFloatingFrame;
 	/** The last line of a terminal picture-in-picture shows, where this window reads them. */
 	readonly lastLines: WorkbenchTerminalLastLines | undefined;
@@ -134,6 +141,7 @@ export function WorkbenchFloatingWindow({
 	context,
 	focusArea,
 	focusOwnViews,
+	floatDrop,
 	frame,
 	lastLines,
 	layout,
@@ -158,6 +166,12 @@ export function WorkbenchFloatingWindow({
 	const ownViews = window.ownViews > 0;
 	const { kind } = mode;
 	const pip = kind === 'pip';
+	const floatDropState = React.useSyncExternalStore(
+		floatDrop.subscribe,
+		floatDrop.getSnapshot,
+		floatDrop.getSnapshot,
+	);
+	const takesDrag = pip && floatDropState.shown;
 	const summary = useFloatingAreaSummary(context);
 	const areaInFront = context !== null && front === 'area';
 	// Everything its row holds, whichever of it shows.
@@ -245,6 +259,7 @@ export function WorkbenchFloatingWindow({
 				close={frameClose}
 				contentReference={areaInFront && !fileAlone ? null : bodyReference}
 				dispatch={frame.dispatch}
+				dropLit={takesDrag && floatDropState.lit}
 				fileBarPosition={layout.fileBarPosition}
 				focusContent={focusContent}
 				focusRequest={request}
@@ -282,6 +297,7 @@ export function WorkbenchFloatingWindow({
 				}
 				returnFocus={returnToTerminal}
 				scrimDrop={layout.scrimDrop}
+				takesDrag={takesDrag}
 				underFileBar={layout.underFileBar}
 			>
 				<div
@@ -358,6 +374,7 @@ export function WorkbenchFloatingWindow({
 						</div>
 					)}
 				</div>
+				{takesDrag ? <WorkbenchFloatDropZone float={floatDrop} /> : null}
 			</FloatingFrame>
 			{renderOwnViews({ front, slots })}
 		</>

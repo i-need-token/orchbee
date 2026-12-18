@@ -988,24 +988,11 @@
 	/* A quick pick's rows sit at their own offsets in a content as tall as all of them. */
 	--ob-comp-workbench-quick-pick-content-height: 0px;
 	--ob-comp-workbench-quick-pick-row-start: 0px;
-	--ob-comp-workbench-panel-drag-inline-start: 0px;
-	--ob-comp-workbench-panel-drag-block-start: 0px;
-	--ob-comp-workbench-panel-drag-width: 0px;
-	--ob-comp-workbench-panel-drag-height: 0px;
-	--ob-comp-workbench-panel-drag-source-width: 0px;
-	--ob-comp-workbench-panel-drag-source-height: 0px;
-	--ob-comp-workbench-panel-drag-scale: 1;
-	--ob-comp-workbench-panel-drag-opacity: 0.96;
 	/* Where picture-in-picture draws the floating window's content, and how much smaller than the
 	   large window. */
 	--ob-comp-workbench-floating-window-picture-block-start: 0px;
 	--ob-comp-workbench-floating-window-picture-inline-start: 0px;
 	--ob-comp-workbench-floating-window-picture-scale: 1;
-	/* Where a dragged content's or Panel's new Tab would go on a Tab row, from the row's start. */
-	--ob-comp-workbench-tab-row-drop-inline-start: 0px;
-	/* Where a drop place's label is drawn, above everything, at the spot the place lays it out. */
-	--ob-comp-workbench-drop-label-inline-start: 0px;
-	--ob-comp-workbench-drop-label-block-start: 0px;
 	--ob-comp-projected-terminal-progress-value: 0%;
 	--ob-comp-workbench-navigation-reorder-block-start: 0px;
 	--ob-comp-workbench-navigation-reorder-inline-size: 0px;

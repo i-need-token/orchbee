@@ -10,6 +10,7 @@ export type {
 	PointerDropTarget,
 } from './pointer-drag-types';
 export { PointerDragCarrier } from './PointerDragCarrier';
+export { PointerDragLabel } from './components/pointer-drag-label/PointerDragLabel';
 export { registerPointerDropTarget } from './pointer-drop-targets';
 export { runningPointerDrags } from './runningPointerDrags';
 export { startPointerDrag } from './startPointerDrag';
