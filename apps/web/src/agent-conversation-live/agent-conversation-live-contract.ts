@@ -127,7 +127,12 @@ export type LiveInterfaceIntent =
 	 * Runs one of the Agent's commands, by its name without the slash, with what follows the name, or
 	 * with nothing; an Agent at work takes none.
 	 */
-	| { readonly kind: 'command'; readonly name: string; readonly arguments: string | null };
+	| { readonly kind: 'command'; readonly name: string; readonly arguments: string | null }
+	/**
+	 * Clears `text` from the Agent's own input box, as a refusal named it, while the box still holds
+	 * just that.
+	 */
+	| { readonly kind: 'clear-input'; readonly text: string };
 
 /** One of Antigravity CLI's modes, which say how much it does without asking. */
 export type LiveInterfaceMode = 'accept-edits' | 'auto' | 'default' | 'plan';
@@ -226,7 +231,9 @@ export type LiveInterfaceSurface =
 			readonly kind: 'trust';
 			readonly subject: readonly string[];
 			readonly options: readonly LiveInterfaceOption[];
-	  };
+	  }
+	/** The Agent's own list of its earlier conversations is open, which takes every key. */
+	| { readonly kind: 'conversations' };
 
 /**
  * What the Session reads of the Agent's screen now: a surface; a screen it cannot read, which only
@@ -266,8 +273,18 @@ export type LiveInterfaceRefusal =
  */
 export type LiveInterfaceOutcome =
 	| { readonly kind: 'confirmed' }
-	| { readonly kind: 'refused'; readonly reason: LiveInterfaceRefusal }
+	| LiveRefused
 	| { readonly kind: 'unknown' };
+
+/**
+ * A refusal, with the text the Agent's own input box holds where that is why and the Session names
+ * it: as the box draws it, or null where the box shows only part of it.
+ */
+interface LiveRefused {
+	readonly kind: 'refused';
+	readonly reason: LiveInterfaceRefusal;
+	readonly draftText?: string | null | undefined;
+}
 
 /** Carries out one intent on the screen of the Agent whose conversation this is. */
 export type LiveInterfaceAct = (intent: LiveInterfaceIntent) => Promise<LiveInterfaceOutcome>;
@@ -301,14 +318,14 @@ export interface LiveConversationOptions {
 
 /** The intents an act takes beyond those it always does. */
 export interface LiveIntentsTaken {
+	/** Clearing what the Agent's own input box holds, as a refusal named it. */
+	readonly clearInput: boolean;
 	readonly commands: boolean;
 	readonly trust: boolean;
 }
 
 /** What became of what the person asked through the Agent's terminal: done, or refused and why. */
-export type LiveActResult =
-	| { readonly kind: 'done' }
-	| { readonly kind: 'refused'; readonly reason: LiveInterfaceRefusal };
+export type LiveActResult = { readonly kind: 'done' } | LiveRefused;
 
 /**
  * What became of a message: sent, waiting in the Agent's queue until its turn ends where it was to go
@@ -356,6 +373,11 @@ export interface LiveTerminalActions {
 	/** Has the Agent go back to an earlier conversation, done once the window shows that one. */
 	resume(conversationId: string): Promise<LiveActResult>;
 	sendQueuedNow(messageId: string): Promise<LiveActResult>;
+	/**
+	 * Clears `text` from the Agent's own input box, as a refusal named it, while the box still holds
+	 * just that; null where the Session does not.
+	 */
+	readonly clearInput: ((text: string) => Promise<LiveAnswerResult>) | null;
 	/** Changes one of the settings the conversation's controls show to one of its options. */
 	setControl(controlId: string, optionId: string): Promise<LiveControlResult>;
 	/** Opens the Agent's own list of a setting's values, done once the control has it. */

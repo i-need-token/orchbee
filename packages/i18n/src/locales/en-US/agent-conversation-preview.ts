@@ -249,6 +249,9 @@ export const enUSAgentConversationPreviewMessages = {
 	'agentConversationPreview.scenario.composer.earlierList': 'Earlier conversations listed here',
 	'agentConversationPreview.scenario.composer.newConversation':
 		'A new conversation, and the one before it',
+	'agentConversationPreview.scenario.composer.agentDraft': 'The agent holds unsent text',
+	'agentConversationPreview.scenario.composer.agentList':
+		'The agent’s own conversation list is open',
 	'agentConversationPreview.scenario.composer.modelListElsewhere': 'Model list open elsewhere',
 	'agentConversationPreview.scenario.composer.modeInTurn': 'Busy: modes to change to',
 	'agentConversationPreview.scenario.composer.modeStopped': 'Mode change stops partway',

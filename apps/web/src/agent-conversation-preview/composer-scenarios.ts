@@ -18,6 +18,7 @@ import {
 	scenarioConversations,
 	scenarioDraft,
 	scenarioEarlier,
+	scenarioHeldDraft,
 	scenarioModelList,
 	scenarioQueueActions,
 	scenarioSend,
@@ -262,6 +263,16 @@ export const composerScenarios: readonly PreviewScenario[] = [
 			},
 		};
 	}),
+	scenario('composer', 'composer-agent-draft', messages.scenarioComposerAgentDraft, (stage) => ({
+		activity: scenarioActivity('idle', null),
+		actions: {
+			...scenarioModelList(stage, ANTIGRAVITY_MODELS),
+			send: scenarioHeldDraft(stage, scenarioSend(stage, { kind: 'taken' })),
+		},
+		conversation: cartConversation('composer-agent-draft', stage, { source: 'antigravity' }),
+		draft: 'Check the coupon path too.',
+		snapshot: { controls: antigravityControls('default', {}) },
+	})),
 	scenario('composer', 'composer-model-changed', messages.scenarioComposerModelChanged, (stage) =>
 		idleAgent('composer-model-changed', stage),
 	),
@@ -311,11 +322,32 @@ export const composerScenarios: readonly PreviewScenario[] = [
 			activity: scenarioActivity('idle', null),
 			actions: {
 				...scenarioConversations(stage, conversation),
-				...scenarioEarlier(stage, conversation),
+				...scenarioEarlier(stage, conversation, true),
 				...scenarioModelList(stage, ANTIGRAVITY_MODELS),
 			},
 			conversation,
 			snapshot: { controls: antigravityControls('default', {}) },
+		};
+	}),
+	scenario('composer', 'composer-agent-list', messages.scenarioComposerAgentList, (stage) => {
+		const conversation = cartConversation('composer-agent-list', stage, {
+			source: 'antigravity',
+		});
+		const earlier = scenarioEarlier(stage, conversation, false);
+		return {
+			activity: scenarioActivity('idle', null),
+			actions: {
+				...earlier,
+				// The Agent's own list closes as it goes to the conversation picked.
+				resumeConversation: (conversationId) =>
+					earlier.resumeConversation(conversationId).then((result) => {
+						stage.update((snapshot) => ({ ...snapshot, agentListOpen: false }));
+						return result;
+					}),
+				...scenarioModelList(stage, ANTIGRAVITY_MODELS),
+			},
+			conversation,
+			snapshot: { agentListOpen: true, controls: antigravityControls('default', {}) },
 		};
 	}),
 	scenario(

@@ -25,6 +25,7 @@ import { useConversationPorts } from './hooks/useConversationPorts';
 import { useOpenedSubagent } from './hooks/useOpenedSubagent';
 import { neededCommandArgument } from './utils/agent-command-words';
 import { conversationSuggestions } from './utils/conversationSuggestions';
+import { quotedDraft } from './utils/quotedDraft';
 
 const messages = agentConversationComposerMessages;
 /** What became of an answer to a request, as the view takes it. */
@@ -83,6 +84,43 @@ function terminalActions(
 		result.kind === 'done' ? DONE : refused(result.reason);
 	const answered = (result: LiveAnswerResult): AnswerResult =>
 		result.kind === 'unconfirmed' ? UNCONFIRMED : acted(result);
+	/**
+	 * A message refused for text the Agent's own input box holds names that text, with the way to
+	 * clear it, where the Session read the text whole and takes a clear.
+	 */
+	const sendRefused = (
+		result: Extract<LiveActResult, { readonly kind: 'refused' }>,
+	): ConversationActionResult => {
+		const { draftText, reason } = result;
+		const { clearInput } = terminal;
+		if (reason !== 'draft-present' || typeof draftText !== 'string' || clearInput === null) {
+			return refused(reason);
+		}
+		const clearDraft = async (): Promise<AnswerResult> => {
+			const cleared = await clearInput(draftText);
+			if (cleared.kind !== 'refused') return answered(cleared);
+			// Keys someone typed there just now stopped it, and the next press may find them done; for
+			// anything else, the Agent's screen shows what its input box holds.
+			if (cleared.reason === 'person-typed') {
+				return { clearDraft, kind: 'failed', reason: refusal(cleared.reason) };
+			}
+			return {
+				kind: 'failed',
+				reason: refusal(cleared.reason),
+				showScreen: showScreen ?? undefined,
+			};
+		};
+		const quote = quotedDraft(draftText);
+		return {
+			clearDraft,
+			kind: 'failed',
+			reason:
+				quote === ''
+					? refusal(reason)
+					: intl.formatMessage(messages.refusedDraftNamed, { draft: quote }),
+			showScreen: screenOf(reason),
+		};
+	};
 	return {
 		answer: async (answer) => answered(await terminal.answer(answer)),
 		closeControl: async (controlId) => acted(await terminal.closeControl(controlId)),
@@ -140,7 +178,7 @@ function terminalActions(
 				case 'queued':
 					return { kind: 'queued', reason: result.reason === null ? null : refusal(result.reason) };
 				case 'refused':
-					return refused(result.reason);
+					return sendRefused(result);
 			}
 		},
 		sendQueuedNow: async (messageId) => acted(await terminal.sendQueuedNow(messageId)),

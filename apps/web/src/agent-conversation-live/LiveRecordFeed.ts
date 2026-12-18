@@ -14,6 +14,7 @@ import {
 	type ConversationSnapshot,
 } from '../agent-conversation-view';
 import type {
+	LiveAnswerResult,
 	LiveAskedIn,
 	LiveConversationActivity,
 	LiveConversationFeed,
@@ -67,6 +68,8 @@ const LONGEST_WAIT = 24 * 60 * 60 * 1000;
 type SubagentStatesByStep = ReadonlyMap<string, ConversationSubagentState>;
 
 const NO_STATES: SubagentStatesByStep = new Map();
+const CLEARED: LiveAnswerResult = { kind: 'done' };
+const CLEARED_UNSURE: LiveAnswerResult = { kind: 'unconfirmed' };
 
 /** Whether the turn is the person's command to compact what came before, with nothing recorded of it yet. */
 function compacts({ items, prompt }: ConversationTurn): boolean {
@@ -82,6 +85,8 @@ function compacts({ items, prompt }: ConversationTurn): boolean {
 function activityOn(reading: LiveInterfaceReading): LiveConversationActivity | null {
 	if (reading.kind !== 'read') return null;
 	const { surface } = reading;
+	// The Agent's list of its earlier conversations does not say whether a turn runs.
+	if (surface.kind === 'conversations') return null;
 	if (surface.kind !== 'main') return 'waiting';
 	if (!surface.busy) return 'idle';
 	return surface.subagent === null ? 'working' : 'waiting';
@@ -227,6 +232,8 @@ export class LiveRecordFeed implements LiveConversationFeed {
 	#screenActivity: LiveConversationActivity | null = null;
 	/** Whether the last reading said what the Agent does. */
 	#screenSays = false;
+	/** Whether the Agent's own list of its earlier conversations is open, as its screen read last. */
+	#agentListOpen = false;
 	readonly #settingsLines = new LiveSettingsLines();
 	#snapshot: ConversationSnapshot;
 	#subagentStates = NO_STATES;
@@ -308,6 +315,15 @@ export class LiveRecordFeed implements LiveConversationFeed {
 					return terminal.send(message);
 				},
 				sendQueuedNow: (messageId) => terminal.sendQueuedNow(messageId),
+				clearInput: takes.clearInput
+					? async (text) => {
+							const cleared = await models.act({ kind: 'clear-input', text });
+							if (cleared.kind === 'confirmed') return CLEARED;
+							return cleared.kind === 'refused'
+								? { kind: 'refused', reason: cleared.reason }
+								: CLEARED_UNSURE;
+						}
+					: null,
 				setControl: (controlId, optionId) => controls.choose(controlId, optionId),
 				stop: () => terminal.stop(),
 			};
@@ -383,11 +399,15 @@ export class LiveRecordFeed implements LiveConversationFeed {
 		this.#screenSays = said !== null;
 		// A screen the Session cannot read for a moment leaves what it read last.
 		if (said !== null || reading.kind === 'none') this.#screenActivity = said;
+		const listWas = this.#agentListOpen;
+		if (reading.kind === 'read') this.#agentListOpen = reading.surface.kind === 'conversations';
+		else if (reading.kind === 'none') this.#agentListOpen = false;
 		this.#settleActivity();
 		this.#models?.read(reading);
 		this.#controls?.read(reading);
 		this.#requests?.read(reading);
 		this.#unreadScreen?.read(reading);
+		if (this.#agentListOpen !== listWas) this.#changed();
 	}
 
 	/** What the Session observes the Agent doing, which counts where the Agent's screen does not say. */
@@ -541,6 +561,7 @@ export class LiveRecordFeed implements LiveConversationFeed {
 			pending: this.#requests?.pending() ?? snapshot.pending,
 			queue: terminal.queued(),
 			unshownCommand: this.#unshownCommand,
+			agentListOpen: this.#agentListOpen,
 		};
 	}
 

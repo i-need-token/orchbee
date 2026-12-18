@@ -978,6 +978,14 @@ export const agentConversationPreviewMessages = defineMessages({
 		'agentConversationPreview.scenario.composer.newConversation',
 		'Scenario: the Agent is in a new conversation, with the way back to the one it was in before.',
 	),
+	scenarioComposerAgentDraft: message(
+		'agentConversationPreview.scenario.composer.agentDraft',
+		"Scenario: a message is refused for text the Agent's own input box holds, which the person clears to send it.",
+	),
+	scenarioComposerAgentList: message(
+		'agentConversationPreview.scenario.composer.agentList',
+		"Scenario: the Agent's own list of its earlier conversations is open, and the conversation's own list opens in its place.",
+	),
 	scenarioComposerModeInTurn: message(
 		'agentConversationPreview.scenario.composer.modeInTurn',
 		"Scenario: the person changes the Agent's mode while a turn runs, where one holds only from the next message.",

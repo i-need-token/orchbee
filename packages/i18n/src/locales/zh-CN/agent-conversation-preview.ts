@@ -248,6 +248,8 @@ export const zhCNAgentConversationPreviewMessages = {
 	'agentConversationPreview.scenario.start.trust': '启动：先问信不信任文件夹',
 	'agentConversationPreview.scenario.composer.earlierList': '这里列出的以前的对话',
 	'agentConversationPreview.scenario.composer.newConversation': '新对话，和之前的那个',
+	'agentConversationPreview.scenario.composer.agentDraft': 'Agent 那边有没发出去的字',
+	'agentConversationPreview.scenario.composer.agentList': 'Agent 自己的对话列表开着',
 	'agentConversationPreview.scenario.composer.modelListElsewhere': '模型列表在别处开着',
 	'agentConversationPreview.scenario.composer.modeInTurn': '忙的时候能换的模式',
 	'agentConversationPreview.scenario.composer.modeStopped': '换模式停在半路',

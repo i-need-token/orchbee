@@ -266,6 +266,30 @@ export function scenarioSend(
 	};
 }
 
+/**
+ * Refuses each message for text the made-up Agent's own input box holds, with the way to clear that
+ * text, which clears it once a moment has passed; from then on it sends as `send` does.
+ */
+export function scenarioHeldDraft(
+	stage: ScenarioStage,
+	send: ConversationActions['send'],
+): ConversationActions['send'] {
+	let held = true;
+	const clearDraft = (): Promise<ConversationActionResult> =>
+		stage.reply(CONFIRM_MS, DONE).then((result) => {
+			held = false;
+			return result;
+		});
+	return (message) =>
+		held
+			? stage.reply(CONFIRM_MS, {
+					clearDraft,
+					kind: 'failed',
+					reason: 'the agent is holding “Also rename sumLines”, which wasn’t sent',
+				} as const)
+			: send(message);
+}
+
 /** Answers the turn the Agent started, and ends it, once a moment has passed. */
 function answerLater(stage: ScenarioStage, turnId: string): void {
 	stage.after(ANSWER_MS, () =>
@@ -389,19 +413,20 @@ const EARLIER: readonly {
 ];
 
 /**
- * Lists the Agent's earlier conversations once a moment has passed, the first time failing, with the
- * one under way among them as a Session lists it, and goes to the one picked once another moment has
- * passed, with nothing in it but its title.
+ * Lists the Agent's earlier conversations once a moment has passed, the first time failing where
+ * `failsFirst`, with the one under way among them as a Session lists it, and goes to the one picked
+ * once another moment has passed, with nothing in it but its title.
  */
 export function scenarioEarlier(
 	stage: ScenarioStage,
 	current: AgentConversation,
+	failsFirst: boolean,
 ): Pick<ConversationActions, 'earlierConversations' | 'resumeConversation'> {
 	let lists = 0;
 	return {
 		earlierConversations: () => {
 			lists += 1;
-			if (lists === 1) return stage.reply(CONFIRM_MS, null);
+			if (failsFirst && lists === 1) return stage.reply(CONFIRM_MS, null);
 			const now = stage.now();
 			return stage.reply(CONFIRM_MS, {
 				conversations: [

@@ -38,6 +38,7 @@ export const enUSAgentConversationComposerMessages = {
 	'agentConversationComposer.start.starting': 'Starting {agent}…',
 	'agentConversationComposer.start.taking': 'Giving {agent} your message…',
 	'agentConversationComposer.start.workspaceFolder': 'Workspace folder',
+	'agentConversationComposer.agentListOpen': '{agent}’s list of earlier conversations is open',
 	'agentConversationComposer.answerFirst': 'Answer the question above first',
 	'agentConversationComposer.attachment.blocks':
 		'A file couldn’t be read: remove it or try it again',
@@ -71,6 +72,9 @@ export const enUSAgentConversationComposerMessages = {
 		'{count, plural, one {# background task running} other {# background tasks running}}',
 	'agentConversationComposer.background.unknown': 'Status unknown',
 	'agentConversationComposer.background.waiting': 'Waiting',
+	'agentConversationComposer.clearAndSend': 'Clear it and send',
+	'agentConversationComposer.clearUnsure':
+		'Couldn’t tell whether it was cleared, so your message wasn’t sent',
 	'agentConversationComposer.collaboration.defaultDescription': 'Gets to work directly',
 	'agentConversationComposer.collaboration.planDescription':
 		'Makes a plan first and starts once you agree',
@@ -165,6 +169,7 @@ export const enUSAgentConversationComposerMessages = {
 		'{agent}’s model list is open, and it takes nothing else until the list closes',
 	'agentConversationComposer.modelList.openFailed': 'Couldn’t open the model list',
 	'agentConversationComposer.modelList.opening': 'Reading the models…',
+	'agentConversationComposer.notCleared': 'Couldn’t clear it',
 	'agentConversationComposer.notSent': 'Not sent; your message is back in the box',
 	'agentConversationComposer.option.afterTurn': 'After this turn',
 	'agentConversationComposer.option.fromNextMessage':
@@ -175,6 +180,7 @@ export const enUSAgentConversationComposerMessages = {
 		'Pasted text · {lines, plural, one {# line} other {# lines}}',
 	'agentConversationComposer.pasted.list': 'Pasted text',
 	'agentConversationComposer.pasted.remove': 'Remove the pasted text',
+	'agentConversationComposer.pickHere': 'Pick one here',
 	'agentConversationComposer.placeholder.afterTurn': 'Enter: send after this turn',
 	'agentConversationComposer.placeholder.idle': 'Message {agent}',
 	'agentConversationComposer.placeholder.intoTurn': 'Enter: send into this turn now',
@@ -196,6 +202,8 @@ export const enUSAgentConversationComposerMessages = {
 	'agentConversationComposer.queuedInstead': 'Queued for after this turn instead',
 	'agentConversationComposer.refused.agentGone': 'the agent has exited',
 	'agentConversationComposer.refused.busy': 'the previous action is still in progress',
+	'agentConversationComposer.refused.draftNamed':
+		'the agent is holding “{draft}”, which wasn’t sent',
 	'agentConversationComposer.refused.draftPresent': 'the agent is holding text that wasn’t sent',
 	'agentConversationComposer.refused.noEffect': 'the agent didn’t respond',
 	'agentConversationComposer.refused.notDelivered': 'it didn’t reach the agent',

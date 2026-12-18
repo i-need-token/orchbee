@@ -159,6 +159,10 @@ export const agentConversationComposerMessages = defineMessages({
 		'agentConversationComposer.start.workspaceFolder',
 		"A folder a new conversation can start its Agent in: the workspace's own folder, whose path shows beside it.",
 	),
+	agentListOpen: message(
+		'agentConversationComposer.agentListOpen',
+		"Why the message cannot be sent: the Agent's own list of its earlier conversations is open, which takes every key; agent is the Agent's name.",
+	),
 	answerFirst: message(
 		'agentConversationComposer.answerFirst',
 		'Why the message cannot be sent: the Agent waits for an answer to the question above the input box.',
@@ -270,6 +274,14 @@ export const agentConversationComposerMessages = defineMessages({
 	backgroundWaiting: message(
 		'agentConversationComposer.background.waiting',
 		'State of a background task that waits for something.',
+	),
+	clearAndSend: message(
+		'agentConversationComposer.clearAndSend',
+		"Button on a note that says a message was not sent for text the Agent's own input box holds: clears that text, then sends the message.",
+	),
+	clearUnsure: message(
+		'agentConversationComposer.clearUnsure',
+		"Note after the person asked to clear the text the Agent's own input box holds, where its effect never showed: the message stays in the box, unsent.",
 	),
 	collaborationDefaultDescription: message(
 		'agentConversationComposer.collaboration.defaultDescription',
@@ -609,6 +621,10 @@ export const agentConversationComposerMessages = defineMessages({
 		'agentConversationComposer.modelList.opening',
 		"In the model menu while the Agent's list of models opens.",
 	),
+	notCleared: message(
+		'agentConversationComposer.notCleared',
+		"Note that the text the Agent's own input box holds was not cleared, before the reason.",
+	),
 	notSent: message(
 		'agentConversationComposer.notSent',
 		'Shown when the Agent said a message did not arrive, whose text and files are back in the input box.',
@@ -640,6 +656,10 @@ export const agentConversationComposerMessages = defineMessages({
 	pastedRemove: message(
 		'agentConversationComposer.pasted.remove',
 		'Button on a block of pasted text in the input box that takes it out of the message.',
+	),
+	pickHere: message(
+		'agentConversationComposer.pickHere',
+		"Button beside the line that says the Agent's own list of its earlier conversations is open: opens the conversation's own list of them to pick from.",
 	),
 	placeholderAfterTurn: message(
 		'agentConversationComposer.placeholder.afterTurn',
@@ -724,6 +744,10 @@ export const agentConversationComposerMessages = defineMessages({
 	refusedBusy: message(
 		'agentConversationComposer.refused.busy',
 		'Why Orchbee did not do what the person asked of the Agent: it was still doing an earlier request.',
+	),
+	refusedDraftNamed: message(
+		'agentConversationComposer.refused.draftNamed',
+		"Why Orchbee did not send the message: the Agent's own input box holds this unsent text, which Orchbee never types over; draft is its first line, cut short.",
 	),
 	refusedDraftPresent: message(
 		'agentConversationComposer.refused.draftPresent',

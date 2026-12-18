@@ -62,7 +62,7 @@ function opened(refused: LiveInterfaceIntent['kind'] | null = null) {
 			feed.setInterface(screen(kind === 'open-models' ? MODELS : null));
 			return { kind: 'confirmed' };
 		},
-		{ commands: false, trust: false },
+		{ clearInput: false, commands: false, trust: false },
 	);
 	feed.setInterface(screen(null));
 	const { terminal } = feed;

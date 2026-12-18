@@ -147,6 +147,8 @@ interface ServerWorkbenchFileSessions extends Omit<
 
 /** What a Server offers a conversation view of an Agent's start and its commands. */
 interface ServerAgentOffers {
+	/** Clears what an Agent's own input box holds, as a refusal named it. */
+	readonly clearInput: boolean;
 	readonly commandList: boolean;
 	/** Holds a new conversation's start until its first message; only beside the two below. */
 	readonly drafts: boolean;
@@ -156,6 +158,7 @@ interface ServerAgentOffers {
 }
 
 const NO_AGENT_OFFERS: ServerAgentOffers = {
+	clearInput: false,
 	commandList: false,
 	drafts: false,
 	earlierConversations: false,
@@ -578,6 +581,7 @@ export function createServerWorkbenchRuntime({
 		agentDrafts: agentOffers.drafts && agentOffers.startChoices && agentOffers.startMessage,
 		agentInterfaces: interfaces,
 		agentInterfaceIntents: {
+			clearInput: agentOffers.clearInput,
 			commands: agentOffers.commandList,
 			trust: agentOffers.startMessage,
 		},

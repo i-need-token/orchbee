@@ -151,6 +151,11 @@ const PLACEHOLDERS: Readonly<Record<ConversationSendMode, MessageDescriptor>> = 
 	'stop-and-send': messages.placeholderStopAndSend,
 };
 
+/** Clears the text the Agent's own input box holds that kept a message from going. */
+type ClearDraft = NonNullable<
+	Extract<ConversationActionResult, { readonly kind: 'failed' }>['clearDraft']
+>;
+
 /** What did not happen, with the Agent's reason where it gave one. */
 function failure(intl: IntlShape, text: string, reason: string | null): string {
 	return reason === null ? text : intl.formatMessage(messages.withReason, { reason, text });
@@ -333,9 +338,10 @@ export const Composer = memo(function Composer({
 	// Whether anything can go now, whatever the box holds.
 	const sendable = canType && actions.send !== undefined && waitsOn === null && !switches.underWay;
 	const canSend = sendable && goes;
-	// A step that the view cannot show is dealt with where it shows, stopping included.
+	// A step that the view cannot show is dealt with where it shows, stopping included, and so is a
+	// pick from the Agent's own list of its earlier conversations.
 	const canStop =
-		busy && actions.stop !== undefined && waitsOn !== 'step-above' && waitsOn !== 'unshown';
+		busy && actions.stop !== undefined && (waitsOn === null || waitsOn === 'question');
 
 	const note = useMemoizedFn(
 		(said: string, tone: ComposerNote['tone'] = 'error', action: ComposerNote['action'] = null) => {
@@ -355,6 +361,23 @@ export const Composer = memo(function Composer({
 					label: intl.formatMessage(messages.seeScreen, { agent: agentName(intl, source) }),
 					run: showScreen,
 				};
+	/**
+	 * The way to clear the text the Agent's own input box holds, which kept a message sent `mode` from
+	 * going, and then send the box again; the note that offers it goes once it is taken.
+	 */
+	const clearWay = (
+		clear: ClearDraft,
+		mode: ConversationSendMode | null,
+	): ComposerNote['action'] => {
+		const action: NonNullable<ComposerNote['action']> = {
+			label: intl.formatMessage(messages.clearAndSend),
+			run: () => {
+				setNotes((current) => current.filter((one) => one.action !== action));
+				clearThenSend(clear, mode);
+			},
+		};
+		return action;
+	};
 	const dismissNote = useMemoizedFn((id: number) =>
 		setNotes((current) => current.filter((one) => one.id !== id)),
 	);
@@ -500,9 +523,14 @@ export const Composer = memo(function Composer({
 		// Where the Agent's screen shows why it did not go, the way to see it; else one of the Agent's
 		// commands that did not run from here can still be typed to it directly.
 		const typeInPlace = commandOf(message.text) === null ? undefined : actions.typeInPlace;
-		const failed = (reason: string | null, showScreen?: () => void): void => {
+		const failed = (
+			reason: string | null,
+			showScreen?: () => void,
+			clearDraft?: ClearDraft,
+		): void => {
 			if (!host.outbox.putBack(message.localId, message.text)) draft.keep(message.text);
-			let onward = screenWay(showScreen);
+			let onward =
+				clearDraft === undefined ? screenWay(showScreen) : clearWay(clearDraft, message.mode);
 			if (onward === null && typeInPlace !== undefined) {
 				onward = {
 					label: intl.formatMessage(messages.typeDirectly, { agent: agentName(intl, source) }),
@@ -514,7 +542,7 @@ export const Composer = memo(function Composer({
 		deliver(message)
 			.then((result) => {
 				if (result.kind === 'failed') {
-					failed(result.reason, result.showScreen);
+					failed(result.reason, result.showScreen, result.clearDraft);
 				} else if (result.kind === 'queued') {
 					setQueueOpen(true);
 					note(failure(intl, intl.formatMessage(messages.queuedInstead), result.reason), 'info');
@@ -548,6 +576,36 @@ export const Composer = memo(function Composer({
 			mode,
 			text: composed(text, pasted, mentions, picks.items),
 		});
+	});
+	/**
+	 * Clears the text the Agent's own input box holds, then sends the box as `mode` would; where that
+	 * did not clear, or may not have, the message stays in the box and a note says so.
+	 */
+	const clearThenSend = useMemoizedFn((clear: ClearDraft, mode: ConversationSendMode | null) => {
+		const settle = (result: Awaited<ReturnType<ClearDraft>>): void => {
+			switch (result.kind) {
+				case 'done':
+					send(mode);
+					return;
+				case 'unconfirmed':
+					note(intl.formatMessage(messages.clearUnsure), 'info');
+					return;
+				case 'failed': {
+					const onward =
+						result.clearDraft === undefined
+							? screenWay(result.showScreen)
+							: clearWay(result.clearDraft, mode);
+					note(
+						failure(intl, intl.formatMessage(messages.notCleared), result.reason),
+						'error',
+						onward,
+					);
+				}
+			}
+		};
+		clear()
+			.then(settle)
+			.catch(() => settle({ kind: 'failed', reason: null }));
 	});
 	/** Sends the other common way than Enter while the Agent is busy, and as Enter does while it is not. */
 	const sendOtherWay = useMemoizedFn((): boolean => {
@@ -969,6 +1027,8 @@ export const Composer = memo(function Composer({
 	let reason: string | null = null;
 	// Where the Agent takes the message only where the person types to it directly, the way there.
 	let typeDirectly = false;
+	// Where the Agent's own list of its earlier conversations is open, the view's own list in its place.
+	let pickWay: ConversationWay | null = null;
 	if (ended) reason = intl.formatMessage(messages.disabledEnded);
 	else if (disconnected) reason = intl.formatMessage(messages.disabledDisconnected);
 	else if (actions.send === undefined && subagent) {
@@ -979,6 +1039,9 @@ export const Composer = memo(function Composer({
 	else if (waitsOn === 'unshown') reason = intl.formatMessage(messages.waitingUnshown, { agent });
 	else if (switches.underWay) {
 		reason = intl.formatMessage(agentConversationNavigationMessages.switching);
+	} else if (waitsOn === 'agent-list') {
+		reason = intl.formatMessage(messages.agentListOpen, { agent });
+		if (switches.picker === null) pickWay = switches.earlier;
 	} else if (own?.work === 'compact') {
 		if (busy) reason = intl.formatMessage(messages.compactWhenIdle);
 	} else if (way !== null) {
@@ -1079,6 +1142,11 @@ export const Composer = memo(function Composer({
 									{intl.formatMessage(messages.typeDirectly, { agent })}
 								</Button>
 							) : null}
+							{pickWay === null ? null : (
+								<Button size='xs' variant='ghost' onClick={() => pickWay.take()}>
+									{intl.formatMessage(messages.pickHere)}
+								</Button>
+							)}
 						</p>
 					)}
 					{attachments.items.length === 0 &&

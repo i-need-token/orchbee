@@ -264,7 +264,7 @@ interface ConversationPorts {
 	readonly takes: LiveIntentsTaken;
 }
 
-const TAKES_NOTHING_MORE: LiveIntentsTaken = { commands: false, trust: false };
+const TAKES_NOTHING_MORE: LiveIntentsTaken = { clearInput: false, commands: false, trust: false };
 
 /**
  * The conversation of the Agent in one terminal, shared by the Panels that show it at once, as the

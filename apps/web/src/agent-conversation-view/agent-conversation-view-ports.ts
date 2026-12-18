@@ -68,6 +68,11 @@ export interface ConversationSnapshot {
 	readonly autoAllow: ConversationAutoAllow | null;
 	/** What the Agent starts with, for a conversation whose Agent has not started; absent for any other. */
 	readonly start?: ConversationStart | null | undefined;
+	/**
+	 * Whether the Agent's own list of its earlier conversations is open, which takes every key until
+	 * it closes; the view's own list stands in for it. Absent where nothing reads the Agent's screen.
+	 */
+	readonly agentListOpen?: boolean | undefined;
 }
 
 /** Where a conversation's Agent starts: in the workspace's folder, or in a new worktree of it. */
@@ -144,6 +149,11 @@ export type ConversationActionResult =
 			 * not, or where the conversation cannot show it.
 			 */
 			readonly showScreen?: (() => void) | undefined;
+			/**
+			 * Clears the text the Agent's own input box holds, which the reason names and which kept it
+			 * from being done, while the box still holds just that; absent where nothing can.
+			 */
+			readonly clearDraft?: (() => Promise<ConversationAnswerResult>) | undefined;
 	  };
 
 /**

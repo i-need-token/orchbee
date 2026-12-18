@@ -60,9 +60,10 @@ export interface ConversationDockHandle {
 
 /**
  * What the Agent waits on that the person deals with before a message can go: a question the view
- * shows, a step shown above the input box, or something the view cannot show.
+ * shows, a step shown above the input box, something the view cannot show, or a pick from its own
+ * list of earlier conversations, which the view's own list stands in for.
  */
-export type ComposerWait = 'question' | 'step-above' | 'unshown';
+export type ComposerWait = 'question' | 'step-above' | 'unshown' | 'agent-list';
 
 /** What the input box takes from the view around it, the same object while the view shows. */
 export interface ComposerHost {

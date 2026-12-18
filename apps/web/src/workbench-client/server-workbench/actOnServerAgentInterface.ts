@@ -90,5 +90,8 @@ export async function actOnServerAgentInterface(
 	}
 	const { reason, status } = outcome.result;
 	if (status === 'confirmed') return CONFIRMED;
-	return status === 'refused' && reason !== null ? refused(reason) : UNKNOWN;
+	if (status !== 'refused' || reason === null) return UNKNOWN;
+	// The text the Agent's input box holds comes only with the refusal it caused.
+	const { draftText } = outcome;
+	return draftText === undefined ? refused(reason) : { draftText, kind: 'refused', reason };
 }

@@ -39,7 +39,8 @@ function heldBy({ activity, background, queue }: ConversationSnapshot): MessageD
  * The ways to another conversation of the same Agent, one at a time, each held while the Agent still
  * does something here. The view goes with the conversation once the Agent is in another, and `failed`
  * says what did not work. An earlier conversation is picked from the view's own list of them, where
- * they can be listed; the Agent's own list never shows.
+ * they can be listed; the Agent's own list never shows, and the view's opens in its place when the
+ * Agent's opens but for a switch of the view's own.
  */
 export function useConversationSwitches(
 	actions: Partial<ConversationActions>,
@@ -49,6 +50,15 @@ export function useConversationSwitches(
 	const intl = useOrchbeeIntl();
 	const [going, setGoing] = useState<Way | null>(null);
 	const [listing, setListing] = useState(false);
+	// A resume of the view's own passes through the Agent's list, which then stays the Agent's.
+	const agentList = snapshot.agentListOpen === true;
+	const [agentListSeen, setAgentListSeen] = useState(false);
+	if (agentList !== agentListSeen) {
+		setAgentListSeen(agentList);
+		const listable =
+			actions.earlierConversations !== undefined && actions.resumeConversation !== undefined;
+		if (agentList && listable && going === null) setListing(true);
+	}
 	const take = useMemoizedFn(
 		(way: Way, act: () => Promise<ConversationActionResult>, refused?: () => void) => {
 			if (going !== null) return;

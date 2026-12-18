@@ -56,7 +56,11 @@ function shown(source: AgentConversationSource, agentStartedAt: number | null): 
 		task('untimed', 'command', null),
 		task('new command', 'command', 21),
 	]);
-	const feed = new LiveRecordFeed(conversation, 0, 'idle', null, { commands: false, trust: false });
+	const feed = new LiveRecordFeed(conversation, 0, 'idle', null, {
+		clearInput: false,
+		commands: false,
+		trust: false,
+	});
 	feed.setAgentStart(agentStartedAt);
 	return feed.current().background.map(({ id }) => id);
 }
@@ -76,7 +80,7 @@ describe('what a live conversation says the Agent does', () => {
 			0,
 			'working',
 			() => Promise.resolve({ kind: 'confirmed' }),
-			{ commands: false, trust: false },
+			{ clearInput: false, commands: false, trust: false },
 		);
 		const state = () => feed.current().activity?.state;
 		expect(state()).toBe('working');
@@ -106,7 +110,7 @@ describe('a screen of the Agent’s that the Session cannot read', () => {
 				0,
 				'idle',
 				() => Promise.resolve({ kind: 'confirmed' }),
-				{ commands: true, trust: false },
+				{ clearInput: false, commands: true, trust: false },
 			);
 			feed.setInterface(inputBox(false));
 
@@ -138,5 +142,33 @@ describe('a screen of the Agent’s that the Session cannot read', () => {
 		} finally {
 			vi.useRealTimers();
 		}
+	});
+});
+
+describe('the Agent’s own list of its earlier conversations', () => {
+	it('stays open through a screen the Session cannot read for a moment, until another one shows', () => {
+		const feed = new LiveRecordFeed(
+			conversationWith('antigravity', []),
+			0,
+			'idle',
+			() => Promise.resolve({ kind: 'confirmed' }),
+			{ clearInput: false, commands: false, trust: false },
+		);
+		const open = () => feed.current().agentListOpen;
+		const list: LiveInterfaceReading = { kind: 'read', surface: { kind: 'conversations' } };
+		feed.setInterface(inputBox(false));
+		expect(open()).toBe(false);
+		feed.setInterface(list);
+		expect(open()).toBe(true);
+
+		feed.setInterface({ kind: 'unknown' });
+		feed.setInterface({ kind: 'pending' });
+		expect(open()).toBe(true);
+		feed.setInterface(inputBox(false));
+		expect(open()).toBe(false);
+
+		feed.setInterface(list);
+		feed.setInterface({ kind: 'none' });
+		expect(open()).toBe(false);
 	});
 });
