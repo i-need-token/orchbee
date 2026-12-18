@@ -258,6 +258,40 @@ describe('projectServerSnapshot', () => {
 			.tabs.map((candidate) => candidate.title);
 		expect(titles).toEqual(['PowerShell', 'node', 'Tab 3', 'build']);
 	});
+
+	it("names a new conversation by its Agent after a person's name and ahead of the terminal's", () => {
+		const draft = { choices: null, directory: null, machine: 'local', providerId: 'antigravity' };
+		const runtime = createSnapshotRuntime(
+			oneWorkspaceSnapshot(1, [
+				snapshotTab(
+					1,
+					snapshotPanel(1, snapshotPresentation(1, { agentDraft: draft, binding: null })),
+					{ automaticLabel: true },
+				),
+				snapshotTab(
+					2,
+					snapshotPanel(
+						2,
+						snapshotPresentation(2, { agentDraft: draft, binding: null, customLabel: 'notes' }),
+					),
+					{ automaticLabel: true },
+				),
+			]),
+		);
+		// What the window last saw the terminal call itself outlives a start that went back to a draft.
+		runtime.applyTerminalMetadataObservation(
+			activeLeaf(runtime).primaryPresentation.presentationId,
+			{
+				currentDirectory: { currentCwd: 'C:\\project', kind: 'reported' },
+				naturalTitle: 'pwsh',
+			},
+		);
+
+		const titles = activeTerminalContext(runtime)
+			.tabModel.getSnapshot()
+			.tabs.map((candidate) => candidate.title);
+		expect(titles).toEqual(['New conversation with Antigravity CLI', 'notes']);
+	});
 });
 
 describe('applyPublishedWorkbench', () => {

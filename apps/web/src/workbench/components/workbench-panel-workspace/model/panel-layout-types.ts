@@ -23,6 +23,11 @@ export interface TerminalPresentation {
 	readonly customTitle?: string | undefined;
 	readonly lifecycle: TerminalPresentationLifecycle;
 	/**
+	 * The name a new conversation with an Agent gives the Presentation ahead of everything its
+	 * terminal reports about itself, while it holds the conversation's draft; absent otherwise.
+	 */
+	readonly newConversationTitle?: string | undefined;
+	/**
 	 * What the natural title names for an Agent row: null when nothing is left or a console's launch
 	 * path names only its program; absent until this window reads the terminal's title.
 	 */

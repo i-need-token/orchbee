@@ -410,6 +410,7 @@ export const zhCNWorkbenchMessages = {
 	'workbench.tabs.titles.commandPrompt': '命令提示符',
 	'workbench.tabs.titles.loading': '正在加载…',
 	'workbench.tabs.titles.new': '新标签页',
+	'workbench.tabs.titles.newConversation': '与 {agent} 的新对话',
 	'workbench.tabs.titles.position': '标签页 {position}',
 	'workbench.tabs.titles.terminal': '终端',
 	'workbench.tabs.actions.new': '新建标签页',

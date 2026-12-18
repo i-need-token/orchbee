@@ -1,10 +1,11 @@
 import { workbenchTabMessages, type IntlShape } from '@orchbee/i18n';
 import { listDockedAreaContexts, type WorkbenchDockedArea } from '../../project-workspace';
-import type {
-	WorkbenchPublication,
-	WorkbenchPublishedTab,
-	WorkbenchPublishedTerminalContext,
-	WorkbenchTerminalPresentation,
+import {
+	formatWorkbenchAgentProvider,
+	type WorkbenchPublication,
+	type WorkbenchPublishedTab,
+	type WorkbenchPublishedTerminalContext,
+	type WorkbenchTerminalPresentation,
 } from '../../workbench';
 import {
 	panelContent,
@@ -487,15 +488,24 @@ function projectPanelContent(
 
 /**
  * The program comes from the Server's launch of the current binding, else from its failed launch;
- * the Server's raw label is not a name a person chose, so it names only an Agent row.
+ * the Server's raw label is not a name a person chose, so it names only an Agent row. A new
+ * conversation's draft names the Presentation by its Agent.
  */
 function projectPresentation(
 	presentation: WorkbenchPresentation,
 	{ intl, observedEnds, tabTitle }: PanelProjection,
 ): WorkbenchTerminalPresentation {
 	const launched = presentation.launchProgram ?? presentation.launchFailure?.executable ?? null;
+	const { agentDraft } = presentation;
 	return {
-		...(presentation.agentDraft === undefined ? {} : { agentDraft: presentation.agentDraft }),
+		...(agentDraft === undefined
+			? {}
+			: {
+					agentDraft,
+					newConversationTitle: intl.formatMessage(workbenchTabMessages.newConversationTitle, {
+						agent: formatWorkbenchAgentProvider(intl, agentDraft.providerId),
+					}),
+				}),
 		creationLabel: presentation.label,
 		currentCwd: null,
 		...(presentation.customLabel === null ? {} : { customTitle: presentation.customLabel }),
