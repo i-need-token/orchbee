@@ -4,7 +4,6 @@ export { pageStructuredData, type StructuredData } from './pageStructuredData';
 export {
 	pageAtPath,
 	pageTheme,
-	WEBSITE_LOCALES,
 	WEBSITE_PAGES,
 	type RenderedPage,
 	type WebsiteLocale,
