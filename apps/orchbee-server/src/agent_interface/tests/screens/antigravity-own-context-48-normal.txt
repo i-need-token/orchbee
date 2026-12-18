@@ -1,0 +1,41 @@
+size=48x40 cursor=0,39
+─────────────────────────────────────────────
+> add a fourth errand to buy bread
+
+  Added "buy bread" as the fourth errand in
+  notes.txt.
+
+─────────────────────────────────────────────
+> list the files in this folder
+
+  The folder holds two files: notes.txt and
+  todo.txt.
+
+────────────────────────────────────────────────
+>
+────────────────────────────────────────────────
+└ Context Usage
+example/model-flash-01 · 0/128.0k tokens (0.0%)
+Auto-compact at 120.0k tokens (server default)
+To change it, set AGY_CLI_AUTO_COMPACT_LIMIT
+(e.g. 100000, 100K, 80%)
+Estimated usage (excluding attachments)
+◉ User messages: 0 tokens (0.0%)
+◉ Agent responses: 0 tokens (0.0%)
+◉ Tool calls: 0 tokens (0.0%)
+□ Free space: 128.0k (100.0%)
+
+□ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □
+□ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □
+□ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □
+□ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □
+□ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □
+□ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □
+□ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □
+□ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □
+□ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □ □
+
+Related: /artifact · /skill · /rewind
+  ↑/↓ Scroll · pgup/pgdown Page
+  ctrl+end Bottom · ctrl+home Top · esc Close
+                          example/model-flash-01

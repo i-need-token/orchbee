@@ -76,8 +76,8 @@ pub(crate) enum Intent {
     /// and nothing else: the key that deletes back to a line's start, pressed until the box is
     /// empty.
     ClearInput { text: String },
-    /// Leaves the page agy shows in the prompt box's place, a sub-agent's or its list of earlier
-    /// conversations, with the key the page names for going back.
+    /// Leaves the page agy shows in the prompt box's place, a sub-agent's, one of agy's own or its
+    /// list of earlier conversations, with the key the page names for going back.
     ClosePage,
 }
 
@@ -701,6 +701,9 @@ impl Script {
             (Intent::ClosePage, 0, Surface::Page(page)) => {
                 back(page.back_key.as_deref(), Anchor::Hint)
             }
+            (Intent::ClosePage, 0, Surface::AgentPage(page)) => {
+                back(Some(&page.back_key), Anchor::Hint)
+            }
             (Intent::ClosePage, 0, Surface::Conversations(list)) => {
                 back(list.back_key.as_deref(), Anchor::Block)
             }
@@ -1016,7 +1019,10 @@ impl Script {
                 },
                 // The message went, and agy already asks about its first step.
                 Surface::Dialog(_) | Surface::Question(_) => Effect::Met,
-                Surface::Models(_) | Surface::Conversations(_) | Surface::Page(_) => Effect::Broken,
+                Surface::Models(_)
+                | Surface::Conversations(_)
+                | Surface::Page(_)
+                | Surface::AgentPage(_) => Effect::Broken,
             },
             (
                 Intent::Compact
@@ -1095,12 +1101,16 @@ impl Script {
             (Intent::CloseModels, _) => match surface {
                 Surface::Models(_) => Effect::Pending,
                 Surface::Main(_) | Surface::Dialog(_) | Surface::Question(_) => Effect::Met,
-                Surface::Conversations(_) | Surface::Page(_) => Effect::Broken,
+                Surface::Conversations(_) | Surface::Page(_) | Surface::AgentPage(_) => {
+                    Effect::Broken
+                }
             },
             // The page gave way to the prompt box.
             (Intent::ClosePage, _) => match surface {
                 Surface::Main(_) => Effect::Met,
-                Surface::Page(_) | Surface::Conversations(_) => Effect::Pending,
+                Surface::Page(_) | Surface::Conversations(_) | Surface::AgentPage(_) => {
+                    Effect::Pending
+                }
                 _ => Effect::Broken,
             },
             // The key emptied the last line, or joined an emptied one to the line above.
@@ -1143,7 +1153,10 @@ impl Script {
                     Effect::Pending
                 }
                 Surface::Main(_) | Surface::Dialog(_) | Surface::Question(_) => Effect::Met,
-                Surface::Models(_) | Surface::Conversations(_) | Surface::Page(_) => Effect::Broken,
+                Surface::Models(_)
+                | Surface::Conversations(_)
+                | Surface::Page(_)
+                | Surface::AgentPage(_) => Effect::Broken,
             },
             (Intent::Stop, _) => match surface {
                 Surface::Main(main) if main.busy() => Effect::Pending,

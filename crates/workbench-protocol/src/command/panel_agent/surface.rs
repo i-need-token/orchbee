@@ -198,6 +198,12 @@ pub enum AgentInterfaceSurface {
     /// `resume` leaves it first. Sent only to a Client whose handshake answer lists
     /// `agent-earlier-conversations`; any other Client reads the interface as `unknown`.
     Conversations {},
+    /// A page the Agent shows in its prompt box's place, a sub-agent's page or one of its own
+    /// that a command opened, which takes every key until it closes; `close-page` closes it.
+    /// One that is `asking` about a call names no key for that: its Esc answers the call. Sent
+    /// only to a Client whose handshake answer lists `agent-close-page`; any other Client reads
+    /// the interface as `unknown`.
+    Page { asking: bool },
 }
 
 /// What the Server reads of the Agent's interface, or why it reads nothing.
@@ -285,7 +291,7 @@ impl AgentInterfaceSurface {
                 subject: rows,
                 options: drawn,
             } => subject(rows) && (options(drawn, true) || options(drawn, false)),
-            Self::Conversations {} => true,
+            Self::Conversations {} | Self::Page { .. } => true,
         }
     }
 }

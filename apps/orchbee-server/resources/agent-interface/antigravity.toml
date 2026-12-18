@@ -9,7 +9,8 @@
 # `{wrap:text}` stands for that text with any of its spaces drawn as a line break. A surface with a
 # `top` starts at a row that pattern matches, and only one such row may lead to a whole match; one
 # without starts at the highest row from which the rest of the screen matches, so every live row
-# agy draws above its prompt box belongs to the block.
+# agy draws above its prompt box belongs to the block. A surface marked `fallback` reads only a
+# screen that no surface without the mark matches.
 #
 # agy draws every key hint from its keybindings, so a capture ending in `_key` reads the key a
 # person has bound to that action; a row naming such a key is never read cut. The option a key
@@ -165,6 +166,53 @@ rows = [
 	'(?:(?:[ >][^\n]*)?\n)*?',
 	'(?:Keyboard: (?:(?:[^\n]*\n  )*[^\n]*  |(?:[^\n]*\n  )+)?(?P<back_key>\S+) Go back[^\n]*\n(?:(?: [^\n]*)?\n)*',
 	'|Keyboard: [^\n]*\n(?:(?: [^\n]*)?\n)*)?',
+	'{usage}',
+]
+
+# A page of agy's own, which a command such as `/help`, `/config`, `/mcp` or `/permissions` opens
+# under the prompt box, where it takes every key until it closes: a title, what the page shows,
+# and its key hints, which wrap like those of the list of models and name last the key that closes
+# the page. Of the page only that it is open is read, and that key. agy draws its lists of models
+# and of conversations the same way, and each of them reads as its own surface. A page whose hints
+# name no such key, as those of `/tasks` and `/hooks` do, or leave it out where the window is too
+# narrow for it, as `/config` does at 48 columns, is not read.
+[[surface]]
+name = "page"
+versions = { from = "1.6.0" }
+fallback = true
+volatile = ["spinner", "tips", "usage"]
+rows = [
+	'{notice}',
+	'{subagent}',
+	'{spinner}',
+	'{tips}',
+	'{queued}',
+	'{composer}',
+	'(?:[^\n]*\n)*?',
+	'\n',
+	'(?P<hint>Keyboard: (?:(?:[^\n]*\n  )*[^\n]*  |(?:[^\n]*\n  )+)?(?P<back_key>\S+) (?:Close|Exit|Cancel|Dismiss|Go Back|Clear Search/Exit)\n)',
+	'(?:\n{footer})?',
+	'{usage}',
+]
+
+# The same for a page that scrolls itself, such as `/context` or `/usage`: its title starts with
+# `└`, and its key hints, `·` apart, follow its last row without a blank one.
+[[surface]]
+name = "scrolling-page"
+versions = { from = "1.6.0" }
+fallback = true
+volatile = ["spinner", "tips", "usage"]
+rows = [
+	'{notice}',
+	'{subagent}',
+	'{spinner}',
+	'{tips}',
+	'{queued}',
+	'{composer}',
+	'└ [^\n]+\n',
+	'(?:[^\n]*\n)*?',
+	'(?P<hint>  ↑/↓ Scroll(?:{then}[^\n·]+)*{then}(?P<back_key>\S+) Close\n)',
+	'(?:{footer})?',
 	'{usage}',
 ]
 

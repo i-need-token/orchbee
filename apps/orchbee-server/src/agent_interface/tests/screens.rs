@@ -1,9 +1,9 @@
 //! Each recording reads as the one surface it shows, with what it shows; a screen missing one
 //! of a surface's marks, or drawn for another width or agy version, reads as nothing.
 use super::super::{
-    Anchor, Choice, Composer, ConversationList, DialogKind, Draft, Efforts, Main, Meaning, Mode,
-    Notice, OptionMeaning, PageRequest, Queued, Reading, Recognizers, Screen, SubagentPage,
-    SubagentRequest, Surface, interface,
+    AgentPage, Anchor, Choice, Composer, ConversationList, DialogKind, Draft, Efforts, Main,
+    Meaning, Mode, Notice, OptionMeaning, PageRequest, Queued, Reading, Recognizers, Screen,
+    SubagentPage, SubagentRequest, Surface, interface,
 };
 use super::{Capture, EARLIER, RECORDED, STOP_LINE, capture, long_answer, recording, tall_message};
 use crate::agent_screen::Version;
@@ -492,6 +492,26 @@ fn check(name: &str, capture: &Capture, reading: &Reading) {
                 "{name}"
             );
         }
+        // A page of agy's own reads only as open, with the key that closes it, which rests on the
+        // whole page from the prompt box to its hints and the footer.
+        _ if surface.starts_with("own-") => {
+            assert_eq!(
+                reading.surface,
+                Surface::AgentPage(AgentPage {
+                    back_key: "esc".into()
+                }),
+                "{name}"
+            );
+            let rule = "─".repeat(capture.columns.into());
+            let box_top = capture
+                .rows
+                .iter()
+                .rposition(|row| *row == rule)
+                .and_then(|bottom| bottom.checked_sub(2))
+                .expect("prompt box");
+            let decided = gated(Anchor::Hint);
+            assert!(decided.start <= box_top && decided.end > footer, "{name}");
+        }
         // A command with its argument shows no menu.
         "resume-typed" => main(Main {
             composer: draft(&format!("/resume {EARLIER}"), capture.columns),
@@ -672,23 +692,30 @@ fn every_recording_reads_as_the_surface_it_shows() {
         if let Surface::Main(_) = reading.surface {
             assert!(reading.meanings().is_empty(), "{name}");
         }
-        // A conversation view is given the whole surface; a sub-agent's page is the terminal's.
+        // A conversation view is given the whole surface. A page tells whether it asks about a
+        // call, where its Esc answers the call instead of closing the page.
         let screen = Screen {
             rows: &capture.rows,
             columns: capture.columns,
             cursor: capture.cursor,
         };
+        let AgentInterface::Read { surface: carried } = interface(&recognizers, &screen, None)
+        else {
+            panic!("{name} reads no surface")
+        };
+        if name.starts_with("page-") || name.starts_with("own-") {
+            let asking = name.starts_with("page-request") || name.starts_with("page-folded");
+            assert_eq!(carried, AgentInterfaceSurface::Page { asking }, "{name}");
+        }
+        // The version Orchbee read covers the same surfaces: agy's own pages from 1.6.0, where
+        // they were recorded.
+        let version = if name.starts_with("own-") {
+            "1.6.0"
+        } else {
+            "1.5.32"
+        };
         assert_eq!(
-            matches!(
-                interface(&recognizers, &screen, None),
-                AgentInterface::Read { .. }
-            ),
-            !name.starts_with("page-"),
-            "{name}"
-        );
-        // The version Orchbee read covers the same surfaces.
-        assert_eq!(
-            read(&recognizers, &capture, Some("1.5.32")).as_ref(),
+            read(&recognizers, &capture, Some(version)).as_ref(),
             Some(&reading),
             "{name}"
         );
@@ -791,8 +818,21 @@ fn a_screen_missing_a_mark_or_drawn_otherwise_reads_as_nothing() {
             }),
         ),
         (
-            "a list of models narrowed by a search",
-            edited("models-80-full", &replace("  Search:", "  Search: sam")),
+            "a page whose hints name no key that closes it",
+            edited(
+                "own-help-120-normal",
+                &replace(
+                    "Keyboard: ↑/↓ Navigate  ←/→ Switch View  esc Close",
+                    "Keyboard: ↑/↓ Navigate  ←/→ Page  enter View output  k Kill Task",
+                ),
+            ),
+        ),
+        (
+            "a page that scrolls itself without its title",
+            edited(
+                "own-usage-120-full",
+                &replace("└ Models & Quota", "Models & Quota"),
+            ),
         ),
         (
             "a list of models with two marked",
@@ -858,6 +898,19 @@ fn a_screen_missing_a_mark_or_drawn_otherwise_reads_as_nothing() {
     let idle = recording("idle-120-full");
     assert_eq!(read(&recognizers, &idle, Some("1.5.31")), None);
     assert!(read(&recognizers, &idle, Some("1.6.0")).is_some());
+    assert_eq!(
+        read(&recognizers, &recording("own-mcp-80-full"), Some("1.5.32")),
+        None
+    );
+    // A list of models narrowed by a search is not read as one, only as a page agy closes with
+    // the key it names.
+    let narrowed = edited("models-80-full", &replace("  Search:", "  Search: sam"));
+    assert_eq!(
+        read(&recognizers, &narrowed, None).map(|reading| reading.surface),
+        Some(Surface::AgentPage(AgentPage {
+            back_key: "esc".into()
+        }))
+    );
     // A text that spells the list of conversations above the prompt box opens none.
     let mut spelled = idle.clone();
     spelled.rows[2] = "  Conversations".into();

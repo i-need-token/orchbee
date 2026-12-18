@@ -1,6 +1,7 @@
 //! Bundled surface recognizers. A surface describes one block of an Agent's screen exactly as the
 //! Agent draws it, from its first row to its last row that is not blank; whatever it does not
-//! describe is a mismatch, and a screen no surface matches whole, or two match, is unknown.
+//! describe is a mismatch, and a screen no surface matches whole, or two match, is unknown. A
+//! fallback surface reads only a screen no other surface matches.
 //! Recognizers are compiled in and never read from a file a person or a download can change: a
 //! rule a key may follow ships only inside a release.
 mod strays;
@@ -13,9 +14,9 @@ use regex::{Regex, RegexBuilder};
 use serde::Deserialize;
 
 use super::{
-    Answer, Choice, Composer, ConversationList, Dialog, DialogKind, Draft, Efforts, Main, Menu,
-    Mode, Model, ModelList, Notice, OptionMeaning, PageRequest, Question, Queued, Reading, Screen,
-    SubagentPage, SubagentRequest, Surface,
+    AgentPage, Answer, Choice, Composer, ConversationList, Dialog, DialogKind, Draft, Efforts,
+    Main, Menu, Mode, Model, ModelList, Notice, OptionMeaning, PageRequest, Question, Queued,
+    Reading, Screen, SubagentPage, SubagentRequest, Surface,
 };
 use crate::agent_screen::Version;
 
@@ -73,6 +74,9 @@ struct RawSurface {
     /// Captures whose rows change on their own.
     #[serde(default)]
     volatile: Vec<String>,
+    /// Reads only a screen that no surface without it matches.
+    #[serde(default)]
+    fallback: bool,
     /// What each option does, in the order drawn, for a list whose every option the pattern
     /// spells out.
     #[serde(default)]
@@ -104,6 +108,8 @@ enum Kind {
     Trust,
     SubagentPage,
     SubagentPageEnd,
+    /// A page of agy's own.
+    Page,
 }
 
 struct SurfaceSpec {
@@ -114,6 +120,7 @@ struct SurfaceSpec {
     /// The joined pattern with `{rule}` still in it.
     pattern: String,
     volatile: Vec<String>,
+    fallback: bool,
     options: Vec<OptionMeaning>,
     last_option: Option<OptionMeaning>,
 }
@@ -216,6 +223,7 @@ fn parse(source: &str) -> Result<Parsed, String> {
             "trust" => Kind::Trust,
             "subagent-page" => Kind::SubagentPage,
             "subagent-page-end" => Kind::SubagentPageEnd,
+            "page" | "scrolling-page" => Kind::Page,
             _ => {
                 return Err(format!(
                     "Agent interface surface {} is unknown",
@@ -283,6 +291,7 @@ fn parse(source: &str) -> Result<Parsed, String> {
             top,
             pattern,
             volatile: surface.volatile,
+            fallback: surface.fallback,
             options: surface.options,
             last_option: surface.last_option,
         });
@@ -380,7 +389,8 @@ impl Recognizers {
     }
 
     /// The one surface `screen` shows whole, read for an agy of `version`, which is `None` when
-    /// Orchbee cannot read it. A screen that matches no surface, or more than one, reads `None`.
+    /// Orchbee cannot read it. A screen that matches no surface, or more than one, reads `None`;
+    /// a fallback surface counts only where no other surface matches.
     pub(crate) fn read(&self, screen: &Screen<'_>, version: Option<&Version>) -> Option<Reading> {
         if screen.rows.len() > SCREEN_ROWS
             || screen.rows.iter().map(String::len).sum::<usize>() > SCREEN_BYTES
@@ -397,6 +407,7 @@ impl Recognizers {
         let block = Block::new(&rows[..=last]);
         let compiled = self.compiled(screen.columns)?;
         let mut found = None;
+        let mut fallback = None;
         for (surface, pattern) in self.surfaces.iter().zip(&compiled.patterns) {
             let covered = match version {
                 Some(version) => {
@@ -415,11 +426,16 @@ impl Recognizers {
                 continue;
             };
             let reading = self.reading(surface, pattern, &block, start, screen)?;
-            if found.replace(reading).is_some() {
+            let slot = if surface.fallback {
+                &mut fallback
+            } else {
+                &mut found
+            };
+            if slot.replace(reading).is_some() {
                 return None;
             }
         }
-        found
+        found.or(fallback)
     }
 
     fn reading(
@@ -603,12 +619,16 @@ impl Recognizers {
                     back_key: text("back_key").map(str::to_owned),
                 })
             }
+            Kind::Page => Surface::AgentPage(AgentPage {
+                back_key: text("back_key")?.to_owned(),
+            }),
         };
         let drawn = match &surface_read {
             Surface::Main(_)
             | Surface::Models(_)
             | Surface::Conversations(_)
-            | Surface::Page(_) => 0,
+            | Surface::Page(_)
+            | Surface::AgentPage(_) => 0,
             Surface::Dialog(dialog) => dialog.options.len(),
             Surface::Question(question) => question.options.len(),
         };

@@ -1296,10 +1296,24 @@ fn cases(columns: u16, mode: &str, usage: bool) -> Vec<Case> {
         ],
     );
 
-    // Leave agy's list of earlier conversations, or a sub-agent's page, with the key it names.
+    // Leave agy's list of earlier conversations, a sub-agent's page, or one of agy's own, with
+    // the key it names.
     let mut pages = vec![("the list", list.clone())];
     if has("page-refused", columns, mode, usage) {
         pages.push(("a sub-agent's page", at("page-refused").1));
+    }
+    for own in [
+        "own-config",
+        "own-context",
+        "own-credits",
+        "own-help",
+        "own-mcp",
+        "own-plugin",
+        "own-usage",
+    ] {
+        if has(own, columns, mode, usage) {
+            pages.push((own, at(own).1));
+        }
     }
     for (name, page) in pages {
         let mut world = World::new(("page".into(), page));
@@ -2258,6 +2272,15 @@ fn an_intent_the_screen_does_not_match_takes_no_key() {
     );
     let low = || recording("conversations-low-80-full");
     refused(low(), Intent::ClosePage, Stop::Unsupported);
+    // A page of agy's own whose hint names another key for closing it.
+    let mut other = recording("own-mcp-80-full");
+    let hint = other
+        .rows
+        .iter()
+        .position(|row| row.starts_with("Keyboard: "))
+        .expect("hint");
+    other.rows[hint] = other.rows[hint].replace("esc Exit", "q Exit");
+    refused(other, Intent::ClosePage, Stop::Unsupported);
     refused(
         low(),
         Intent::Resume {
@@ -2339,4 +2362,20 @@ fn a_list_that_stays_open_takes_one_key() {
         assert_eq!(outcome, expected, "{intent:?}");
         assert_eq!(agy.typed, [key(SendRegionKey::Escape)], "{intent:?}");
     }
+    // So does a page of agy's own, such as its settings, where Esc clears a search first.
+    let mut world = World::new(("page".into(), recording("own-config-120-normal")));
+    world.key(0, key(SendRegionKey::Escape), 0);
+    let mut agy = Agy::new(&world, 5, 0, None);
+    let outcome = drive(
+        &mut Script::new(Intent::ClosePage),
+        &recognizers,
+        None,
+        &mut agy,
+    );
+    let expected = Outcome::Unknown {
+        step: 1,
+        reason: Stop::NoEffect,
+    };
+    assert_eq!(outcome, expected);
+    assert_eq!(agy.typed, [key(SendRegionKey::Escape)]);
 }

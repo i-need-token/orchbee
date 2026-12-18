@@ -330,7 +330,7 @@ Measured on agy 1.5.32 under Windows:
   messages too. `open-models` opens it the way `compact` runs its command, the surface of the
   prompt box then carries it as `models`, and `close-models` closes it with the key it names. The
   list takes every key while it is open, so every other intent ends as `state-changed` until
-  then. A list narrowed by a search reads `unknown`.
+  then. A list narrowed by a search is read only as one of agy's own pages.
 - A window too low for every model shows those around the marked one and counts them, which the
   surface tells as `more`; only the models shown can be chosen. The thinking efforts of the
   marked model take rows of their own under the list, and in a window too low for them they push
@@ -361,12 +361,21 @@ Measured on agy 1.5.32 under Windows:
   stays open, it ends as `no-effect` after that key, since a second Esc could reach the prompt box
   and start a rewind. A window too low for the list's hint shows no such key, and there `resume`
   ends as `unsupported` before any key.
-- `close-page` presses Esc where a sub-agent's page or the list names it for going back, and is
-  confirmed once the prompt box shows; a page that stays open after it ends the intent as
-  `unknown`, and no second Esc goes in. The Host types no key twice on a screen that has not
-  changed since, so until agy draws anew a later `close-page` or `resume` there ends as
-  `state-changed`, and the person leaves the list in the terminal. A sub-agent's page that asks about a call names Esc for
-  cancelling instead, so there `close-page` is `unsupported`.
+- From 1.6.0, agy's own commands open pages of its own under the prompt box, which take every key
+  while open: `/help`, `/config`, `/mcp`, `/permissions`, `/skills`, `/agents`, `/plugin`,
+  `/projects`, `/credits`, `/artifact`, `/effort`, `/theme` and `/rewind` end in a `Keyboard:`
+  hint row, and `/context` and `/usage` scroll themselves under a title starting with `└`. Such a
+  page is read only as open, with the key its hint names for closing it, and only where no other
+  surface reads the screen; the `page` surface carries it, and a sub-agent's page too, with
+  whether that page is asking about a call. Pages whose hint names no such key, as for `/tasks`
+  and `/hooks`, or leaves it out in a narrow window, as for `/config`, read `unknown`, and so do
+  `/changelog` and `/diff`, drawn without the prompt box, and the editor `/keybindings` opens.
+- `close-page` presses Esc where a sub-agent's page, one of agy's own or the list names it for
+  going back, and is confirmed once the prompt box shows; a page that stays open after it ends the
+  intent as `unknown`, and no second Esc goes in. The Host types no key twice on a screen that has
+  not changed since, so until agy draws anew a later `close-page` or `resume` there ends as
+  `state-changed`, and the person leaves the page in the terminal. A sub-agent's page that asks
+  about a call names Esc for cancelling instead, so there `close-page` is `unsupported`.
 - On agy 1.6.0, Ctrl+U deletes from the cursor back to the start of its line, and at the start of a line joins
   it to the line above; a line agy wraps over several rows goes at once, and so does a folded
   paste. It works while a turn runs too, and with the command menu open, which closes. `clear-input`

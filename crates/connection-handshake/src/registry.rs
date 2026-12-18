@@ -102,8 +102,10 @@ pub const AGENT_EARLIER_CONVERSATIONS: &str = "agent-earlier-conversations";
 pub const AGENT_CLEAR_INPUT: &str = "agent-clear-input";
 
 /// The `client-server` capability before a Client may send the `close-page` intent, which leaves a
-/// page the Agent shows in its prompt box's place, such as a sub-agent's page or the Agent's own
-/// list of earlier conversations. A Client without it offers no such action.
+/// page the Agent shows in its prompt box's place, such as a sub-agent's page, one of the Agent's
+/// own pages or its list of earlier conversations, and before the Server reads such a page to it
+/// as the `interface` stream's `page` surface. A Client without it reads that screen as `unknown`
+/// and offers no such action.
 pub const AGENT_CLOSE_PAGE: &str = "agent-close-page";
 
 /// The `client-server` capability before a Client may create an Agent draft, a Tab or split whose

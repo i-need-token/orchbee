@@ -117,9 +117,9 @@ pub enum AgentInterfaceIntent {
     /// named it, while the box still holds exactly that, and nothing else. Sent only to a Server
     /// that lists `agent-clear-input`.
     ClearInput { text: String },
-    /// Leaves the page the Agent shows in its prompt box's place, a sub-agent's page or its own
-    /// list of earlier conversations, with the key the page names for going back. Sent only to a
-    /// Server that lists `agent-close-page`.
+    /// Leaves the page the Agent shows in its prompt box's place, a sub-agent's page, one of its
+    /// own pages or its list of earlier conversations, with the key the page names for going back.
+    /// Sent only to a Server that lists `agent-close-page`.
     ClosePage {},
 }
 

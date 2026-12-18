@@ -95,10 +95,10 @@ fn models(list: &ModelList) -> AgentInterfaceModels {
     }
 }
 
-/// A recognized screen as the contract carries it; none for one that only a script reads.
-fn surface(reading: &Reading) -> Option<AgentInterfaceSurface> {
+/// A recognized screen as the contract carries it.
+fn surface(reading: &Reading) -> AgentInterfaceSurface {
     let meanings = reading.meanings();
-    Some(match &reading.surface {
+    match &reading.surface {
         Surface::Main(shown) => main(shown, None),
         Surface::Models(list) => main(&list.main, Some(Box::new(models(list)))),
         Surface::Dialog(dialog) => {
@@ -127,8 +127,12 @@ fn surface(reading: &Reading) -> Option<AgentInterfaceSurface> {
             writing: question.answer.is_some(),
         },
         Surface::Conversations(_) => AgentInterfaceSurface::Conversations {},
-        Surface::Page(_) => return None,
-    })
+        // A sub-agent's page that asks about a call names no key for going back: Esc answers it.
+        Surface::Page(page) => AgentInterfaceSurface::Page {
+            asking: page.back_key.is_none(),
+        },
+        Surface::AgentPage(_) => AgentInterfaceSurface::Page { asking: false },
+    }
 }
 
 /// What a screen of an agy of `version` reads as: a surface the contract carries whole, else
@@ -140,8 +144,9 @@ pub(crate) fn interface(
 ) -> AgentInterface {
     recognizers
         .read(screen, version)
-        .and_then(|reading| surface(&reading))
-        .map(|surface| AgentInterface::Read { surface })
+        .map(|reading| AgentInterface::Read {
+            surface: surface(&reading),
+        })
         .filter(AgentInterface::valid)
         .unwrap_or(AgentInterface::Unknown {})
 }

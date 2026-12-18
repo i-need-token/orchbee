@@ -1,0 +1,41 @@
+size=120x40 cursor=0,39
+
+  notes.txt lists three errands for the weekend.
+
+────────────────────────────────────────────────────────────
+> what is the first errand
+
+  The first errand is to return two library books.
+
+────────────────────────────────────────────────────────────
+> add a fourth errand to buy bread
+
+  Added "buy bread" as the fourth errand in notes.txt.
+
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+>
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+Antigravity CLI   general    commands    shortcuts   (←/→ or tab to cycle)
+Antigravity CLI understands your codebase, makes edits with your permission,
+and executes commands — right from your terminal.
+
+Version 1.6.0
+someone@example.com (Antigravity Example Quota)
+Workspace:      C:/work/demo-workspace/sample-application
+Project Config: ~/.gemini/config/projects/default-cli-project.json
+Log File:       ~/.gemini/antigravity-cli/log/cli-20260101_120000.log
+Conversation:   0f3a9c1e-5b7d-4e2a-9c61-2d8b4f7a1e30
+
+Quick Reference
+  /  Type / to see available commands
+
+Keyboard: ↑/↓ Navigate  ←/→ Switch View  esc Close
+
+                                                                                                  example/model-flash-01
+
+
+
+
+
+
+

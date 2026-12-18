@@ -566,11 +566,13 @@ fn next(held: &mut Held, interface: &AgentInterface, runs: Option<bool>, now: In
             held.ready = None;
             Next::Wait(State::Starting)
         }
-        // The person opened the Agent's own list of conversations, which takes every key.
+        // The person opened the Agent's own list of conversations, or a page, which takes every
+        // key.
         AgentInterfaceSurface::Trust { .. }
         | AgentInterfaceSurface::Dialog { .. }
         | AgentInterfaceSurface::Question { .. }
-        | AgentInterfaceSurface::Conversations {} => {
+        | AgentInterfaceSurface::Conversations {}
+        | AgentInterfaceSurface::Page { .. } => {
             held.ready = None;
             Next::Wait(State::Waiting)
         }

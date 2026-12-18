@@ -7,7 +7,9 @@
 //! row a live run showed when agy drew that message over the line, printed first; and
 //! `usage-compact-stop-line-120-full` keeps that line after a cancelled compaction. The `page-`
 //! recordings show a sub-agent's own page and the `models` ones agy's list of models, which agy
-//! draws the same in both modes.
+//! draws the same in both modes. The `own-` recordings show pages of agy 1.6.0's own, each named by
+//! the command that opens it, with their titles and key hints as agy draws them in both modes and
+//! what each page shows made up.
 mod screens;
 mod scripts;
 
@@ -114,6 +116,14 @@ const RECORDED: &[(&str, &str)] = recorded![
     "models-low-80-full",
     "models-low-family-80-full",
     "models-queued-80-full",
+    "own-config-120-normal",
+    "own-context-48-normal",
+    "own-credits-200-normal",
+    "own-help-120-normal",
+    "own-help-48-full",
+    "own-mcp-80-full",
+    "own-plugin-80-full",
+    "own-usage-120-full",
     "page-folded-48-full",
     "page-folded-80-full",
     "page-refused-120-full",

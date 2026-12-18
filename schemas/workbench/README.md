@@ -1640,12 +1640,15 @@ nothing, `unsupported` where the cursor stands inside the draft or clearing it c
 takes shows only as they go: a key whose effect does not show ends it as `unknown`, and a stop
 before a later key as `refused` with the keys typed so far. With the capability
 `agent-close-page`, `interface-act` also takes `close-page`, which carries nothing: on a page the
-Agent shows in its prompt box's place, a sub-agent's page or its own list of earlier
-conversations, the Server presses Esc where the page names it for going back, and the intent is
-confirmed once the prompt box is back. It is refused `state-changed` on any other screen and
-`unsupported` where the page names no such key. A page that stays open after the key, as the list
-does when the key only clears a search the list does not draw, ends `unknown` with `no-effect`; no
-second key goes in.
+Agent shows in its prompt box's place, a sub-agent's page, one of its own pages or its list of
+earlier conversations, the Server presses Esc where the page names it for going back, and the
+intent is confirmed once the prompt box is back. It is refused `state-changed` on any other screen
+and `unsupported` where the page names no such key. A page that stays open after the key, as the
+list does when the key only clears a search the list does not draw, ends `unknown` with
+`no-effect`; no second key goes in. The capability also lets a surface be `page` while a
+sub-agent's page or one of the Agent's own is open, with whether it is `asking` about a call: such
+a page names no key for going back, as its Esc answers the call, so `close-page` there is
+`unsupported`. Any other Client reads that screen as `unknown`.
 
 With the capability `agent-earlier-conversations`, a surface may also be `conversations`, which
 carries nothing, while the Agent's own list of earlier conversations is open, so the Client can

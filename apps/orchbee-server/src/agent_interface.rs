@@ -122,6 +122,14 @@ pub(crate) struct PageRequest {
     pub(crate) deny: u8,
 }
 
+/// A page of agy's own, such as its settings or its help, which a command opened under the prompt
+/// box.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(crate) struct AgentPage {
+    /// The key the page's hint names for closing it.
+    pub(crate) back_key: String,
+}
+
 /// agy's main screen: the prompt box and what agy draws around it.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) struct Main {
@@ -264,6 +272,8 @@ pub(crate) enum Surface {
     Dialog(Dialog),
     Question(Question),
     Page(SubagentPage),
+    /// A page of agy's own, which takes every key until it closes.
+    AgentPage(AgentPage),
 }
 
 /// What choosing an option does, as the conversation view words it.
