@@ -100,6 +100,7 @@ fn removal_tab(index: usize) -> Tab {
         root: PanelNode::terminal_panel(
             panel_id(seed + 1),
             Presentation {
+                new_conversation: None,
                 machine: None,
                 custom_label: None,
                 binding: Some(PresentationBinding {

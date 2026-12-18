@@ -2252,6 +2252,7 @@ fn commit_edit(
             let added = PanelNode::terminal_panel(
                 new_panel_id.clone(),
                 Presentation {
+                    new_conversation: None,
                     machine: None,
                     custom_label: None,
                     binding: Some(PresentationBinding {

@@ -87,6 +87,12 @@ pub struct Presentation {
     /// Where its terminal runs, present only while that differs from its Workspace's machine.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub machine: Option<crate::WorkbenchPlacement>,
+    /// The Agent a draft's start runs in the current binding's terminal, from that start until the
+    /// Agent exits or its start fails, while Clients name the Presentation after a new
+    /// conversation with it; only for a Client that negotiated `agent-new-conversation`. Never
+    /// carried across a rebinding.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub new_conversation: Option<PresentationNewConversation>,
     pub presentation_id: TerminalPresentationId,
 }
 
@@ -364,6 +370,15 @@ pub struct PresentationAgentStartFailure {
     /// The startable provider the creation named.
     pub provider_id: crate::AgentStartSelector,
     pub reason: AgentStartFailureReason,
+}
+
+/// The Agent a draft's start runs in a Presentation's terminal, whose new conversation names the
+/// Presentation until the Agent exits or its start fails.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct PresentationNewConversation {
+    /// The startable provider of the draft that started it.
+    pub provider_id: crate::AgentStartSelector,
 }
 
 /// Why an Agent start did not happen.

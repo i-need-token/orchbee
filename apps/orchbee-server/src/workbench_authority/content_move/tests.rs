@@ -82,6 +82,7 @@ fn fixture() -> Fixture {
         PanelContent::Terminal(TerminalContent {
             child_presentations: Vec::new(),
             primary_presentation: Presentation {
+                new_conversation: None,
                 machine: None,
                 custom_label: None,
                 binding: Some(PresentationBinding {

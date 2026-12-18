@@ -2443,6 +2443,7 @@ pub(super) fn panel_node(
     PanelNode::terminal_panel(
         WorkbenchPanelId::parse(&id(panel)).unwrap(),
         Presentation {
+            new_conversation: None,
             machine: None,
             custom_label: None,
             binding: Some(PresentationBinding {

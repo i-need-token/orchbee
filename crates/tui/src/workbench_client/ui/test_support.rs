@@ -479,6 +479,7 @@ pub(crate) fn snapshot(count: usize, revision: u64) -> Snapshot {
                         root: PanelNode::terminal_panel(
                             WorkbenchPanelId::parse(&format!("{:032x}", base + 1)).unwrap(),
                             Presentation {
+                                new_conversation: None,
                                 machine: None,
                                 custom_label: None,
                                 label: format!("Terminal {index}"),
@@ -529,6 +530,7 @@ pub(in crate::workbench_client) fn split_snapshot(revision: u64) -> Snapshot {
                 node: PanelNode::terminal_panel(
                     WorkbenchPanelId::parse(&format!("{:032x}", 3_010)).unwrap(),
                     Presentation {
+                        new_conversation: None,
                         machine: None,
                         custom_label: None,
                         binding: Some(PresentationBinding {

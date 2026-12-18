@@ -113,6 +113,7 @@ fn member(
     cursor: &mut u128,
 ) -> Result<Presentation, PlanFailure> {
     Ok(Presentation {
+        new_conversation: None,
         machine: None,
         binding: None,
         label: template.label.as_str().to_owned(),

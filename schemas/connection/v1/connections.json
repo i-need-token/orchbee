@@ -12,6 +12,7 @@
 				{ "name": "agent-input-area", "addedIn": "0.1.0" },
 				{ "name": "agent-interface-actions", "addedIn": "0.1.0-beta.34" },
 				{ "name": "agent-interface-surface", "addedIn": "0.1.0-beta.34" },
+				{ "name": "agent-new-conversation", "addedIn": "0.1.0-beta.35" },
 				{ "name": "agent-provider-doubao", "addedIn": "0.1.0-beta.31" },
 				{ "name": "agent-start-choices", "addedIn": "0.1.0-beta.35" },
 				{ "name": "agent-start-message", "addedIn": "0.1.0-beta.35" },

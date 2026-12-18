@@ -17,6 +17,7 @@ pub(super) fn add_children(node: &mut PanelNode, next: &mut u128) {
             for label in ["first child", "second child"] {
                 *next += 1;
                 child_presentations.push(Presentation {
+                    new_conversation: None,
                     machine: None,
                     presentation_id: TerminalPresentationId::parse(&identity(*next)).unwrap(),
                     label: label.to_owned(),

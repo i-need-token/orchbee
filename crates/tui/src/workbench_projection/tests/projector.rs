@@ -192,6 +192,7 @@ fn rejects_malformed_metadata_and_unsupported_members_without_filtering() {
     };
     let child_presentations = &mut found_terminal.child_presentations;
     child_presentations.push(Presentation {
+        new_conversation: None,
         machine: None,
         custom_label: None,
         binding: None,

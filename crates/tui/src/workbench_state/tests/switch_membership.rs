@@ -28,6 +28,7 @@ fn panel_focus_switch_keeps_the_tab_and_targets_the_selected_leaf_binding() {
                 node: PanelNode::terminal_panel(
                     WorkbenchPanelId::parse(&super::id(2_010)).unwrap(),
                     Presentation {
+                        new_conversation: None,
                         machine: None,
                         custom_label: None,
                         binding: Some(PresentationBinding {

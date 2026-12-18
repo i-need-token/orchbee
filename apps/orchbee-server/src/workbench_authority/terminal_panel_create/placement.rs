@@ -5,9 +5,10 @@ use super::{
 };
 use orchbee_workbench_protocol::{
     MAXIMUM_PANEL_NODES_PER_CONTEXT, PanelNode, Presentation, PresentationBinding,
-    PresentationLaunchProgram, TerminalContext, TerminalPresentationId, WorkbenchAction,
-    WorkbenchPanelId, WorkbenchPanelSlotId, WorkbenchPanelSplitDirection,
-    WorkbenchPanelTerminalTarget, WorkbenchPlacement, WorkbenchRejectionReason, WorkbenchSplitId,
+    PresentationLaunchProgram, PresentationNewConversation, TerminalContext,
+    TerminalPresentationId, WorkbenchAction, WorkbenchPanelId, WorkbenchPanelSlotId,
+    WorkbenchPanelSplitDirection, WorkbenchPanelTerminalTarget, WorkbenchPlacement,
+    WorkbenchRejectionReason, WorkbenchSplitId,
 };
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -128,6 +129,7 @@ impl TerminalPlacement {
                     return false;
                 };
                 terminal.child_presentations.push(Presentation {
+                    new_conversation: None,
                     machine,
                     presentation_id: presentation_id.clone(),
                     label: label.as_str().to_owned(),
@@ -168,12 +170,14 @@ impl TerminalPlacement {
                 member.agent_not_resumed = None;
                 member.agent_start_failure = None;
                 member.agent_draft = None;
+                member.new_conversation = None;
                 true
             }
             (
                 Self::Unbound,
                 WorkbenchAction::PanelStartAgentDraft {
                     presentation_id: requested,
+                    draft,
                     ..
                 },
             ) if requested == presentation_id => {
@@ -190,7 +194,12 @@ impl TerminalPlacement {
                     return false;
                 };
                 // While its terminal runs, the Presentation holds no draft; the start's own copy
-                // returns it when the start goes back to it.
+                // returns it when the start goes back to it. Its new conversation names it until
+                // the Agent exits or the start fails.
+                member.new_conversation =
+                    binding.is_some().then_some(PresentationNewConversation {
+                        provider_id: draft.provider_id,
+                    });
                 member.binding = binding;
                 member.agent_draft = None;
                 member.launch_failure = None;

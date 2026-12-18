@@ -18,6 +18,7 @@ impl Locale {
                 program,
                 command: Some(command),
             } => Cow::Owned(format!("{} - {command}", self.program_name(program))),
+            ChromeName::Conversation(agent) => Cow::Owned(self.agent_draft_heading(agent)),
         }
     }
 
@@ -51,6 +52,19 @@ impl Locale {
 /// terminal set it.
 pub fn display_name(title: &str, locale: crate::localization::Locale) -> Option<String> {
     ChromeName::of_title(title).map(|name| locale.chrome_name(name).into_owned())
+}
+
+/// The new conversation with `agent` that a draft of its start, or the Agent a draft's start runs,
+/// names its Tab and Panel by, in human output as in native chrome.
+pub fn conversation_name(
+    agent: orchbee_workbench_protocol::AgentStartSelector,
+    locale: crate::localization::Locale,
+) -> String {
+    locale
+        .chrome_name(ChromeName::Conversation(
+            crate::agent_provider::product_name(agent.agent().id()),
+        ))
+        .into_owned()
 }
 
 /// The same launch-program fallback used by automatic Tab and Panel names.

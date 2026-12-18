@@ -157,6 +157,7 @@ fn fixture() -> (Snapshot, PaneGraphicsTarget) {
                 root: PanelNode::terminal_panel(
                     panel_id.clone(),
                     Presentation {
+                        new_conversation: None,
                         machine: None,
                         presentation_id,
                         binding: None,

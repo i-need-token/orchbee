@@ -713,6 +713,14 @@ fn validate_presentation_structure(presentation: &Presentation) -> Result<(), Va
     {
         return Err(ValidationError);
     }
+    // A new conversation names a running start: a bound terminal whose start has not failed.
+    if presentation.new_conversation.is_some()
+        && (presentation.binding.is_none()
+            || presentation.launch_failure.is_some()
+            || presentation.agent_start_failure.is_some())
+    {
+        return Err(ValidationError);
+    }
     let Some(failure) = &presentation.launch_failure else {
         return Ok(());
     };

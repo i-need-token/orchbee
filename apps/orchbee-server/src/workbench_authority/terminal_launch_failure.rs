@@ -1,5 +1,6 @@
 //! Publishes a known terminal launch failure, or another one-shot Server fact, on the Presentation
-//! still bound to that terminal, and returns a draft's start that did not happen to its draft.
+//! still bound to that terminal, ends a draft's new conversation there once its Agent left, and
+//! returns a draft's start that did not happen to its draft.
 use super::WorkbenchAuthority;
 use orchbee_workbench_protocol::{
     AgentDraft, AgentStartFailureReason, AgentStartSelector, PanelNode, Presentation,
@@ -23,14 +24,16 @@ impl WorkbenchAuthority {
                 return false;
             }
             presentation.launch_failure = Some(Box::new(failure));
+            presentation.new_conversation = None;
             true
         })
     }
 
     /// Publishes, in exactly one revision on the Presentation still bound as `binding`, that the
     /// Agent start its creation carried did not happen for `reason`, found at `at` Unix
-    /// milliseconds. Returns whether a fact was published; nothing later clears it except a
-    /// rebinding, a removal or the end of this Server lifetime.
+    /// milliseconds, which ends a draft's new conversation there. Returns whether a fact was
+    /// published; nothing later clears it except a rebinding, a removal or the end of this Server
+    /// lifetime.
     pub fn record_agent_start_failure(
         &mut self,
         presentation_id: &TerminalPresentationId,
@@ -46,7 +49,34 @@ impl WorkbenchAuthority {
         };
         self.commit_presentation_fact(presentation_id, binding, |presentation| {
             presentation.agent_start_failure = Some(Box::new(fact));
+            presentation.new_conversation = None;
             true
+        })
+    }
+
+    /// Ends, in exactly one revision, the new conversation of the Presentation bound as `binding`,
+    /// whose Agent left its terminal. Returns whether one ended; nothing advances when no
+    /// Presentation bound so names one.
+    pub fn end_new_conversation(&mut self, binding: &PresentationBinding) -> bool {
+        let Some(presentation_id) = self
+            .projection
+            .snapshot()
+            .terminal_contexts
+            .iter()
+            .flat_map(|context| &context.tabs)
+            .flat_map(|tab| tab.root.panels())
+            .filter_map(|panel| panel.sole_terminal())
+            .map(|terminal| &terminal.primary_presentation)
+            .find(|presentation| {
+                presentation.binding.as_ref() == Some(binding)
+                    && presentation.new_conversation.is_some()
+            })
+            .map(|presentation| presentation.presentation_id.clone())
+        else {
+            return false;
+        };
+        self.commit_presentation_fact(&presentation_id, binding, |presentation| {
+            presentation.new_conversation.take().is_some()
         })
     }
 
@@ -116,6 +146,7 @@ impl WorkbenchAuthority {
                 presentation.launch_program = None;
                 presentation.agent_not_resumed = None;
                 presentation.agent_start_failure = None;
+                presentation.new_conversation = None;
                 // The draft names its machine itself.
                 presentation.machine = None;
                 presentation.agent_draft = Some(Box::new(draft));

@@ -291,6 +291,7 @@ fn split_close_uses_the_attached_leaf_binding_for_confirmation_and_submission() 
                 node: PanelNode::terminal_panel(
                     WorkbenchPanelId::parse(&super::id(2_010)).unwrap(),
                     Presentation {
+                        new_conversation: None,
                         machine: None,
                         custom_label: None,
                         binding: Some(peer_binding.clone()),

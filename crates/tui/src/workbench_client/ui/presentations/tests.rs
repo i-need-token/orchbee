@@ -157,6 +157,7 @@ fn prefix_choice_queues_exact_child_and_does_not_display_primary_report() {
     let child_presentations = &mut found_terminal.child_presentations;
     let child = TerminalPresentationId::parse(&format!("{:032x}", 9000)).unwrap();
     child_presentations.push(Presentation {
+        new_conversation: None,
         machine: None,
         presentation_id: child.clone(),
         label: "child shell".into(),
@@ -228,6 +229,7 @@ fn child_source(split: bool) -> orchbee_workbench_protocol::Snapshot {
                     let child_presentations = &mut terminal.child_presentations;
                     for _ in 0..2 {
                         child_presentations.push(Presentation {
+                            new_conversation: None,
                             machine: None,
                             presentation_id: TerminalPresentationId::parse(&format!(
                                 "{:032x}",

@@ -282,7 +282,7 @@ pub use model::{
     PanelContent, PanelNode, PanelOrientation, PanelSlot, Presentation,
     PresentationAgentNotResumed, PresentationAgentStartFailure, PresentationBinding,
     PresentationHold, PresentationLaunchFailure, PresentationLaunchFailureCause,
-    PresentationLaunchFailureReason, PresentationTerminalEnd, Project,
+    PresentationLaunchFailureReason, PresentationNewConversation, PresentationTerminalEnd, Project,
     RESERVED_BROWSER_PROFILE_NAMES, Snapshot, SnapshotReadIntent, Tab, TabGroup, TabGroupColor,
     TerminalContent, TerminalContext, WebContent, WebContentOpener, WebContentProfile,
     WebContentTitle, WebContentTitleError, WebContentUrl, WebContentUrlError,

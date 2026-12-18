@@ -19,6 +19,7 @@ fn leaf(panel: u128, presentation: u128, worker: u128, terminal: u128, label: &s
     PanelNode::terminal_panel(
         WorkbenchPanelId::parse(&id(panel)).unwrap(),
         Presentation {
+            new_conversation: None,
             machine: None,
             custom_label: None,
             binding: Some(PresentationBinding {

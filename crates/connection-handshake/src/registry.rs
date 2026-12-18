@@ -84,6 +84,12 @@ pub const AGENT_COMMAND_LIST: &str = "agent-command-list";
 /// sees a draft's Presentation as unbound.
 pub const AGENT_DRAFTS: &str = "agent-drafts";
 
+/// The `client-server` capability before a Server sends a Presentation's `newConversation`: the
+/// Agent a draft's start runs in its terminal, which names the Presentation after a new
+/// conversation with it from that start until the Agent exits or the start fails. Any other Client
+/// reads that Presentation without it and names it as any terminal.
+pub const AGENT_NEW_CONVERSATION: &str = "agent-new-conversation";
+
 /// The `client-server` capability before a Server names Doubao CLI, which joined the startable
 /// Agent catalog after a release sealed it: in a row or the Recent list of
 /// `workbench.agent-catalog`, in a Presentation's Agent start failure, or in a
@@ -464,6 +470,7 @@ impl ConnectionKind {
                 AGENT_INPUT_AREA,
                 AGENT_INTERFACE_ACTIONS,
                 AGENT_INTERFACE_SURFACE,
+                AGENT_NEW_CONVERSATION,
                 AGENT_PROVIDER_DOUBAO,
                 AGENT_START_CHOICES,
                 AGENT_START_MESSAGE,
@@ -540,6 +547,7 @@ impl ConnectionKind {
                 AGENT_INPUT_AREA,
                 AGENT_INTERFACE_ACTIONS,
                 AGENT_INTERFACE_SURFACE,
+                AGENT_NEW_CONVERSATION,
                 AGENT_PROVIDER_DOUBAO,
                 AGENT_START_CHOICES,
                 AGENT_START_MESSAGE,

@@ -569,6 +569,7 @@ fn child_only_bindings_cannot_be_omitted_from_idle_proof() {
         let primary_presentation = &mut found_terminal.primary_presentation;
         let child_presentations = &mut found_terminal.child_presentations;
         child_presentations.push(Presentation {
+            new_conversation: None,
             machine: None,
             custom_label: None,
             presentation_id: TerminalPresentationId::parse(&identity(8800)).unwrap(),

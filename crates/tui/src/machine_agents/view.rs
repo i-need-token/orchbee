@@ -50,7 +50,7 @@ impl Row {
                 title: Some(title), ..
             } => match ChromeName::of_title(title) {
                 Some(ChromeName::Text(title)) => Some(title),
-                Some(ChromeName::Program { .. }) | None => None,
+                Some(ChromeName::Program { .. } | ChromeName::Conversation(_)) | None => None,
             },
             TerminalTitleObservation::Observed { title: None, .. }
             | TerminalTitleObservation::Unavailable {} => None,

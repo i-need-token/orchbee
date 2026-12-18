@@ -534,6 +534,7 @@ impl From<Presentation> for StoredPresentation {
 impl From<StoredPresentation> for Presentation {
     fn from(presentation: StoredPresentation) -> Self {
         Self {
+            new_conversation: None,
             machine: presentation.machine,
             binding: presentation.binding,
             custom_label: presentation.custom_label,

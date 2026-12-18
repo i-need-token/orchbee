@@ -40,6 +40,7 @@ fn plugin_overlay_open_pins_actual_source_member_and_preserves_creation_on_focus
                 };
                 let child_presentations = &mut found_terminal.child_presentations;
                 child_presentations.push(Presentation {
+                    new_conversation: None,
                     machine: None,
                     presentation_id: TerminalPresentationId::parse(&id(206)).unwrap(),
                     label: "child".into(),

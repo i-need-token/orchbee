@@ -44,6 +44,7 @@ fn a_named_reason_reaches_only_a_client_that_negotiated_it() {
         agent_start_message: true,
         agent_command_list: true,
         agent_drafts: true,
+        agent_new_conversation: true,
     };
     for (reason, named, older) in [
         (
@@ -251,6 +252,7 @@ fn a_panel_shows_more_than_sixteen_children_only_to_a_client_that_negotiated_it(
     };
     let id = |n: u32| format!("{n:032x}");
     let presentation = |n: u32| Presentation {
+        new_conversation: None,
         agent_draft: None,
         agent_not_resumed: None,
         agent_start_failure: None,
