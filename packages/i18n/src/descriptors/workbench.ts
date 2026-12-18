@@ -3218,6 +3218,12 @@ export const workbenchMessages = defineMessages({
 		id: 'workbench.panels.conversation.toTerminal',
 		defaultMessage: enUSWorkbenchMessages['workbench.panels.conversation.toTerminal'],
 	},
+	panelConversationShowHere: {
+		description:
+			'Button on the line that names what the Agent showed before it stopped, in a new conversation whose Agent stopped before it took the first message: shows that in the conversation.',
+		id: 'workbench.panels.conversation.showHere',
+		defaultMessage: enUSWorkbenchMessages['workbench.panels.conversation.showHere'],
+	},
 	panelConversationIslandCollapse: {
 		description:
 			"Button on the place in a Panel's conversation that shows what the Agent draws itself: hides it again.",

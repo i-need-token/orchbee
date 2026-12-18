@@ -364,6 +364,10 @@ export const composerScenarios: readonly PreviewScenario[] = [
 				source: 'antigravity',
 			}),
 			island: {
+				card: {
+					title: workbenchMessages.panelConversationWaitingCard,
+					way: workbenchMessages.panelConversationAnswerHere,
+				},
 				kind: 'waiting',
 				rows: TRUST_ROWS,
 				title: workbenchMessages.panelConversationAreaWaiting,

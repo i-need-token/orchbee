@@ -16,7 +16,6 @@ import * as React from 'react';
 import {
 	IslandRows,
 	type ConversationIsland,
-	type ConversationIslandWay,
 } from '../../../../../../../../../agent-conversation-island';
 import type {
 	AgentConversationLiveModule,
@@ -81,7 +80,6 @@ type Actions = ConversationActions;
 
 const DONE: ConversationActionResult = { kind: 'done' };
 const NOT_DONE: ConversationActionResult = { kind: 'failed', reason: null };
-const NO_WAYS: readonly ConversationIslandWay[] = [];
 
 /** The Agent of a draft as the conversation names it; null for one whose conversations do not show. */
 function sourceOf(provider: WorkbenchAgentStartProvider): AgentConversationSource | null {
@@ -371,10 +369,11 @@ export function PanelAgentStart({
 		[messagePorts],
 	);
 
-	// While the Agent asks what no card shows, a line says so, with the ways to answer it here, which
-	// shows what the Agent draws itself until it no longer asks, or in the terminal; what it showed last
-	// before it stopped shows until the person puts it away or starts it again.
-	const [hiddenRows, setHiddenRows] = React.useState<readonly string[] | null>(null);
+	// What the Agent draws itself shows only once the person asks for it. While the Agent asks what no
+	// card shows, a line says so, with the ways to answer it here, which shows what the Agent draws
+	// until it no longer asks, or in the terminal; where it stopped, a line says what it showed last is
+	// kept, with the ways to show that here, until the person puts it away, or in the terminal.
+	const [shownRows, setShownRows] = React.useState<readonly string[] | null>(null);
 	const { asksAside, rows } = progress;
 	const [answering, setAnswering] = React.useState(false);
 	const [askedAside, setAskedAside] = React.useState(asksAside);
@@ -401,16 +400,37 @@ export function PanelAgentStart({
 				toTerminal,
 			});
 		}
-		if (rows === null || rows === hiddenRows) return null;
+		if (rows === null) return null;
+		const title = intl.formatMessage(workbenchMessages.panelConversationAreaExited, {
+			agent: agentName,
+		});
+		const terminal = {
+			label: intl.formatMessage(workbenchMessages.panelConversationToTerminal),
+			run: toTerminal,
+		};
+		if (rows === shownRows) {
+			return {
+				collapseLabel,
+				kind: 'typing',
+				onCollapse: () => setShownRows(null),
+				screen: () => <IslandRows rows={rows} />,
+				title,
+				ways: [terminal],
+			};
+		}
 		return {
 			collapseLabel,
 			kind: 'typing',
-			onCollapse: () => setHiddenRows(rows),
-			screen: () => <IslandRows rows={rows} />,
-			title: intl.formatMessage(workbenchMessages.panelConversationAreaExited, {
-				agent: agentName,
-			}),
-			ways: NO_WAYS,
+			onCollapse: null,
+			screen: null,
+			title,
+			ways: [
+				{
+					label: intl.formatMessage(workbenchMessages.panelConversationShowHere),
+					run: () => setShownRows(rows),
+				},
+				terminal,
+			],
 		};
 	}, [
 		agentName,
@@ -418,11 +438,11 @@ export function PanelAgentStart({
 		answering,
 		asksAside,
 		collapseLabel,
-		hiddenRows,
 		intl,
 		putAway,
 		renderIsland,
 		rows,
+		shownRows,
 		toTerminal,
 	]);
 

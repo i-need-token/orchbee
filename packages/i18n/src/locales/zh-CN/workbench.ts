@@ -756,6 +756,7 @@ export const zhCNWorkbenchMessages = {
 	'workbench.panels.conversation.waitingCard': '{agent} 在等你回答一件这里显示不了的事',
 	'workbench.panels.conversation.answerHere': '在这里回答',
 	'workbench.panels.conversation.toTerminal': '切换到终端',
+	'workbench.panels.conversation.showHere': '在这里显示',
 	'workbench.panels.conversation.island.collapse': '收起',
 	'workbench.panels.conversation.dealWithAbove': '先处理上面的事',
 } as const satisfies Readonly<Record<WorkbenchMessageId, string>>;

@@ -285,6 +285,10 @@ const EXITED_ROWS: readonly string[] = [
 ];
 
 const EXITED: ScenarioIsland = {
+	card: {
+		title: workbenchMessages.panelConversationAreaExited,
+		way: workbenchMessages.panelConversationShowHere,
+	},
 	kind: 'typing',
 	rows: EXITED_ROWS,
 	title: workbenchMessages.panelConversationAreaExited,

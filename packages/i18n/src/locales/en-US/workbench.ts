@@ -812,6 +812,7 @@ export const enUSWorkbenchMessages = {
 	'workbench.panels.conversation.waitingCard': '{agent} needs an answer Orchbee can’t show here',
 	'workbench.panels.conversation.answerHere': 'Answer it here',
 	'workbench.panels.conversation.toTerminal': 'Switch to Terminal',
+	'workbench.panels.conversation.showHere': 'Show it here',
 	'workbench.panels.conversation.island.collapse': 'Collapse',
 	'workbench.panels.conversation.dealWithAbove': 'Deal with the step above first',
 } as const;

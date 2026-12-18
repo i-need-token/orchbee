@@ -46,8 +46,8 @@ interface ScenarioSetup {
 }
 
 /**
- * What a scenario's Agent draws itself, made up as rows of text in its own place; a screen it waits
- * at shows them only once the person asks to answer it here.
+ * What a scenario's Agent draws itself, made up as rows of text in its own place; one with a line
+ * that says so shows them only once the person asks for them there.
  */
 export interface ScenarioIsland {
 	readonly kind: ConversationIsland['kind'];
@@ -55,6 +55,13 @@ export interface ScenarioIsland {
 	readonly title: MessageDescriptor;
 	/** The rows the Agent draws, as its screen shows them. */
 	readonly rows: readonly string[];
+	/**
+	 * The line that shows until the person asks for the rows, `{agent}` in it taking the Agent's name,
+	 * and the way that shows them; none where the person opened the rows themselves.
+	 */
+	readonly card?:
+		| { readonly title: MessageDescriptor; readonly way: MessageDescriptor }
+		| undefined;
 }
 
 /**
