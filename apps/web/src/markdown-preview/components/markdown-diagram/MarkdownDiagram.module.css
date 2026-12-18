@@ -1,0 +1,41 @@
+/* A diagram drawn from a Mermaid code block: centered in a frame as wide as the text, at its drawn
+   size or smaller where the text is narrower, with its buttons in the corner where a code block's
+   copy button stands. */
+.root {
+	position: relative;
+	display: flex;
+	justify-content: center;
+	margin-block-end: var(--ob-ref-space-4);
+	padding: var(--ob-ref-space-4);
+	border: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-subtle);
+	border-radius: var(--ob-ref-radius-sm);
+	background: var(--ob-sys-color-surface-raised);
+}
+
+.image {
+	display: block;
+	max-inline-size: 100%;
+	block-size: auto;
+}
+
+.toolbar {
+	position: absolute;
+	inset-block-start: var(--ob-ref-space-2);
+	inset-inline-end: var(--ob-ref-space-2);
+}
+
+/* Shown under the pointer where there is one, and while a button holds the focus, the menu is open,
+   or the buttons say how an action went; on a screen without hover, always shown. */
+@media (hover: hover) {
+	.root:not(:hover, [data-touch] *)
+		> .toolbar:not(:focus-within, :has([data-popup-open], [data-saying])) {
+		opacity: 0;
+	}
+}
+
+/* The note under a code block that does not draw, close to the block it speaks of. */
+.failed {
+	margin-block: calc(var(--ob-ref-space-1) - var(--ob-ref-space-4)) var(--ob-ref-space-4);
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-label-sm);
+}

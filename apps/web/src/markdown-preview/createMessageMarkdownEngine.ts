@@ -2,6 +2,7 @@ import MarkdownIt, { type Token } from 'markdown-it';
 
 import { alignTableCell } from './alignTableCell';
 import type { RenderMarkdown } from './createMarkdownEngine';
+import { fenceClosed } from './fenceClosed';
 
 /** A task list item's mark, as GitHub reads it: a box, checked or not, then a space. */
 const TASK = /^\[(?<mark>[ xX])\][ \t]/u;
@@ -68,12 +69,14 @@ export function createMessageMarkdownEngine(): RenderMarkdown {
 			}
 		}
 	});
-	// The block names its language where the code block that shows it looks for it.
+	// The block names its language, and whether it is closed yet, where the code block that shows it
+	// looks for them.
 	engine.renderer.rules.fence = (tokens, index) => {
 		const token = tokens[index];
 		if (token === undefined) return '';
 		const language = unescapeAll(token.info).trim().split(/\s+/u)[0] ?? '';
-		return `<pre dir="auto"><code data-language="${escapeHtml(language)}">${escapeHtml(token.content)}</code></pre>\n`;
+		const unclosed = fenceClosed(token) ? '' : ' data-unclosed';
+		return `<pre dir="auto"><code data-language="${escapeHtml(language)}"${unclosed}>${escapeHtml(token.content)}</code></pre>\n`;
 	};
 	return (text) => engine.render(text);
 }

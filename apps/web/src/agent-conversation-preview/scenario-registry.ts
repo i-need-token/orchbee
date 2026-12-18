@@ -2,6 +2,7 @@ import { agentConversationPreviewMessages, type MessageDescriptor } from '@orchb
 
 import { composerScenarios } from './composer-scenarios';
 import { conversationScenarios } from './conversation-scenarios';
+import { diagramScenarios } from './diagram-scenarios';
 import type { PreviewScenario, PreviewScenarioArea } from './preview-scenario';
 import { requestScenarios } from './request-scenarios';
 import { startScenarios } from './start-scenarios';
@@ -25,4 +26,5 @@ export const PREVIEW_SCENARIOS: readonly PreviewScenario[] = [
 	...composerScenarios,
 	...startScenarios,
 	...conversationScenarios,
+	...diagramScenarios,
 ];

@@ -32,6 +32,7 @@
 		"fzstd": "0.1.1",
 		"jsonc-parser": "3.3.1",
 		"markdown-it": "14.3.3",
+		"mermaid": "13.0.0",
 		"monaco-editor": "0.58.0",
 		"react": "catalog:",
 		"react-dom": "catalog:",

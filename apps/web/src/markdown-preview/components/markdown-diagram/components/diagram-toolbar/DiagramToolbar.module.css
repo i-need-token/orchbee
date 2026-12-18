@@ -1,0 +1,31 @@
+/* A drawn diagram's buttons, on the frame's background as a code block's copy button is on the
+   block's, and before them how the last of their actions went. */
+.root {
+	display: flex;
+	align-items: center;
+	border-radius: var(--ob-ref-radius-ui-md);
+	background: var(--ob-sys-color-surface-raised);
+	user-select: none;
+}
+
+/* A copied code is read out, as the copy button's check shows it; a copied picture, and a failure,
+   are shown too, the failure in the danger color. */
+.status:not([data-shown]) {
+	position: absolute;
+	inline-size: var(--ob-ref-border-width-default);
+	block-size: var(--ob-ref-border-width-default);
+	padding: var(--ob-ref-space-0);
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
+}
+
+.status[data-shown] {
+	padding-inline: var(--ob-ref-space-2);
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-label-sm);
+}
+
+.status[data-failed] {
+	color: var(--ob-sys-color-status-danger-text);
+}

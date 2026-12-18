@@ -262,6 +262,7 @@ export const zhCNAgentConversationPreviewMessages = {
 	'agentConversationPreview.scenario.composer.sendUnsure': '发出去 10 秒没有确认',
 	'agentConversationPreview.scenario.composer.stoppedQueue': '停止之后排队的没发',
 	'agentConversationPreview.scenario.composer.twoModeGroups': '两组模式',
+	'agentConversationPreview.scenario.conversation.diagrams': '回答里的图表',
 	'agentConversationPreview.scenario.conversation.disconnected': '一轮没完就断开了',
 	'agentConversationPreview.scenario.conversation.new': '新对话，还没发过消息',
 	'agentConversationPreview.scenario.conversation.pullRequest': '开了一个 PR',

@@ -1030,6 +1030,10 @@ export const agentConversationPreviewMessages = defineMessages({
 		'agentConversationPreview.scenario.composer.twoModeGroups',
 		"Scenario: an Agent with two groups of modes, as Codex's permissions and collaboration.",
 	),
+	scenarioConversationDiagrams: message(
+		'agentConversationPreview.scenario.conversation.diagrams',
+		'Scenario: the Agent answers with Mermaid diagrams of several kinds, one whose code is wrong, and one it is still writing.',
+	),
 	scenarioConversationDisconnected: message(
 		'agentConversationPreview.scenario.conversation.disconnected',
 		'Scenario: Orchbee lost touch with the Agent in the middle of a turn.',

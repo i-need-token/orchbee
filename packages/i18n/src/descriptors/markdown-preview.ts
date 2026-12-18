@@ -31,6 +31,58 @@ export const markdownPreviewMessages = defineMessages({
 		'markdownPreview.menu.copyImage',
 		'Item of an image’s context menu in the preview that copies the image.',
 	),
+	diagramClose: message(
+		'markdownPreview.diagram.close',
+		'Accessible name of the button that closes a diagram shown large.',
+	),
+	diagramCopied: message(
+		'markdownPreview.diagram.copied',
+		'Beside the buttons of a diagram drawn from a Mermaid code block, and what a screen reader hears, once its code or its picture was copied.',
+	),
+	diagramCopyCode: message(
+		'markdownPreview.diagram.copyCode',
+		'Tooltip and accessible name of the button on a diagram drawn from a Mermaid code block that copies the block’s code.',
+	),
+	diagramCopyFailed: message(
+		'markdownPreview.diagram.copyFailed',
+		'Beside the buttons of a diagram drawn from a Mermaid code block, when its code or its picture could not be written to the clipboard.',
+	),
+	diagramCopyImage: message(
+		'markdownPreview.diagram.copyImage',
+		'Item of a diagram’s More Actions menu that copies the diagram as a PNG picture.',
+	),
+	diagramEnlarge: message(
+		'markdownPreview.diagram.enlarge',
+		'Tooltip and accessible name of the button on a diagram drawn from a Mermaid code block that shows the diagram large, over the window.',
+	),
+	diagramFailed: message(
+		'markdownPreview.diagram.failed',
+		'Note under a Mermaid code block whose code does not draw as a diagram, so the block shows as code.',
+	),
+	diagramFileName: message(
+		'markdownPreview.diagram.fileName',
+		'Name, without its extension, that a diagram’s picture is saved under at first.',
+	),
+	diagramLabel: message(
+		'markdownPreview.diagram.label',
+		'Accessible name of a diagram drawn from a Mermaid code block, and title of the diagram shown large.',
+	),
+	diagramMoreActions: message(
+		'markdownPreview.diagram.moreActions',
+		'Tooltip and accessible name of the button on a diagram that opens its menu of more actions.',
+	),
+	diagramSave: message(
+		'markdownPreview.diagram.save',
+		'Button of the system’s save dialog that saves a diagram’s picture.',
+	),
+	diagramSaveFailed: message(
+		'markdownPreview.diagram.saveFailed',
+		'Beside the buttons of a diagram drawn from a Mermaid code block, when its picture could not be saved.',
+	),
+	diagramSaveImage: message(
+		'markdownPreview.diagram.saveImage',
+		'Item of a diagram’s More Actions menu that saves the diagram as a PNG picture, and title of the system’s save dialog it opens.',
+	),
 	disabled: message(
 		'markdownPreview.content.disabled',
 		'Note at the top of a preview whose document has images that the preview does not load, because they are not reached over https.',

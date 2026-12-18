@@ -57,3 +57,56 @@ policy, which cannot tell the preview's images from others, so its `img-src` adm
 the whole page. Nothing else in the page shows an image from an address that a file holds, and nothing
 else may start to: any other view of text from a repository would tell servers about it as well. An
 [HTML preview](html-preview.md) loads from the web too, in a frame with a policy of its own.
+
+## Diagrams
+
+A code block in `mermaid` shows as the diagram Mermaid draws from it, in a preview and in a message
+alike. It shows as code until its closing fence is written: an Agent writes a diagram a line at a
+time, and Mermaid would read each part as another diagram or as none. A block Mermaid cannot read
+stays code, with a note under it in place of Mermaid's own picture of the error.
+
+Mermaid 13 draws without a DOM, so it runs in a same-origin worker that the build emits as chunks of
+its own, loaded with the first diagram that shows; a window that shows none never loads them. Drawn
+in the page, Mermaid would add its elements to the page to measure them, and its SVG would need a
+sanitizer of its own on the way in. The page shows the SVG instead as an image from a `data:` URL,
+which runs no script, follows no link, takes no style from the page and loads nothing, not even the
+image over https that Mermaid's `strict` level still lets a diagram name. The content security
+policy needs nothing new: the worker is a script from the page's origin, and `img-src` admits
+`data:` images.
+
+The worker draws in Mermaid's base theme, with values read from the page's tokens, and every diagram
+draws again when the appearance changes. Mermaid derives colors only from values it can compute,
+such as hex, `rgb()` and `hsl()` ones; from an `oklch()` or `color-mix()` token it would derive from
+its own theme's colors, so a canvas turns each token into sRGB first. An image's SVG sets text only
+in fonts installed on the system, never in a font the page loads: diagrams take the product's type
+because it is a stack of system fonts, and would not follow a font the product came to load. Copy as
+Image writes a PNG, the one image type Chromium's clipboard writes, and Save as Image saves the same
+PNG.
+
+## Diagram size
+
+Measured from the production web build with `mermaid` 13.0.0; growth is against the same build
+without diagrams. A change that grows them reports the new sizes.
+
+| Output                                                         | Raw         | Gzip        |
+| -------------------------------------------------------------- | ----------- | ----------- |
+| Worker entry                                                   | 6,177 B     | 3,415 B     |
+| Mermaid's core, loaded as the worker starts                    | 281,500 B   | 103,575 B   |
+| 126 chunks, each loaded with the diagram types that need it    | 2,672,701 B | 1,032,552 B |
+| Largest of those chunks                                        | 159,196 B   | 53,342 B    |
+| Diagram views, in the Markdown chunks                          | 11,426 B    | 3,348 B     |
+| Main bundle: messages, the downloads context, the worker's URL | 2,444 B     | 474 B       |
+| Production web build growth                                    | 2,974,246 B | 1,143,366 B |
+
+## Upgrading Mermaid
+
+1. Pin the exact version in `apps/web/package.json`.
+2. Confirm that `createMermaid()` still draws without a DOM, and that each theme variable
+   `mermaid-worker.ts` sets is still one the base theme reads.
+3. Search the worker's chunks in a production build for `fetch(`, `XMLHttpRequest`, `WebSocket`,
+   `sendBeacon`, `eval(` and `new Function`. The development server's policy admits `eval`, so only
+   this search shows that the worker needs none. In 13.0.0 the one `fetch(` is a method of the state
+   diagram's parser.
+4. On the development server's `/agent-conversations`, open "Diagrams in answers" in both
+   appearances and both languages: every diagram draws, the invalid one shows its note, and
+   the console reports no content security violation. Then update the sizes above.

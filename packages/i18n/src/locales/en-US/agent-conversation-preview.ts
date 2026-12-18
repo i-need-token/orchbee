@@ -263,6 +263,7 @@ export const enUSAgentConversationPreviewMessages = {
 	'agentConversationPreview.scenario.composer.sendUnsure': 'Send not confirmed in 10 s',
 	'agentConversationPreview.scenario.composer.stoppedQueue': 'Stopped, the queue not sent',
 	'agentConversationPreview.scenario.composer.twoModeGroups': 'Two groups of modes',
+	'agentConversationPreview.scenario.conversation.diagrams': 'Diagrams in answers',
 	'agentConversationPreview.scenario.conversation.disconnected': 'Disconnected mid-turn',
 	'agentConversationPreview.scenario.conversation.new': 'New, nothing sent yet',
 	'agentConversationPreview.scenario.conversation.pullRequest': 'Opened a pull request',

@@ -1,6 +1,7 @@
 import { createElement, type ReactNode } from 'react';
 
 import { MarkdownCodeBlock } from './components/markdown-code-block/MarkdownCodeBlock';
+import { MarkdownDiagram } from './components/markdown-diagram/MarkdownDiagram';
 import { MarkdownLink } from './components/markdown-link/MarkdownLink';
 import { MARKDOWN_ELEMENTS } from './markdown-markup';
 import {
@@ -119,28 +120,18 @@ export function renderMarkdownElement(
 	}
 	const code = name === 'pre' && element.childNodes.length === 1 ? element.firstElementChild : null;
 	if (code?.localName === 'code') {
-		const language = code.getAttribute('data-language');
-		if (renderers.block !== undefined) {
-			const shown = renderers.block(
-				{
-					code: code.textContent,
-					kind: 'code',
-					language,
-					properties,
-				},
-				key,
-			);
-			if (shown !== undefined) return shown;
-		}
+		const block = renderCodeBlock(code, key, properties, renderers);
+		// A Mermaid block shows as its diagram, and as its code until that is drawn or where it cannot be.
+		if (code.getAttribute('data-language')?.toLowerCase() !== 'mermaid') return block;
 		return (
-			<MarkdownCodeBlock
+			<MarkdownDiagram
 				key={key}
-				code={code.textContent}
-				language={language}
+				closed={!code.hasAttribute('data-unclosed')}
 				properties={properties}
+				source={code.textContent}
 			>
-				{renderMarkdownChildren(code, false, { image: renderers.image })}
-			</MarkdownCodeBlock>
+				{block}
+			</MarkdownDiagram>
 		);
 	}
 	if (
@@ -156,6 +147,38 @@ export function renderMarkdownElement(
 		return renderers.text({ kind: 'code', shown, text: element.textContent }, key);
 	}
 	return createElement(name, { ...properties, key }, EMPTY.has(name) ? undefined : children());
+}
+
+/** A code block, as `renderers` show it where they do, and colored as the document shows it otherwise. */
+function renderCodeBlock(
+	code: Element,
+	key: number,
+	properties: MarkdownElementProperties,
+	renderers: MarkdownRenderers,
+): ReactNode {
+	const language = code.getAttribute('data-language');
+	if (renderers.block !== undefined) {
+		const shown = renderers.block(
+			{
+				code: code.textContent,
+				kind: 'code',
+				language,
+				properties,
+			},
+			key,
+		);
+		if (shown !== undefined) return shown;
+	}
+	return (
+		<MarkdownCodeBlock
+			key={key}
+			code={code.textContent}
+			language={language}
+			properties={properties}
+		>
+			{renderMarkdownChildren(code, false, { image: renderers.image })}
+		</MarkdownCodeBlock>
+	);
 }
 
 /**

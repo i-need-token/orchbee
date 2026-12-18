@@ -42,10 +42,14 @@ export const MARKDOWN_ATTRIBUTES: ReadonlyMap<string, string> = new Map([
 /** The attributes those elements keep that are set by being there. */
 export const MARKDOWN_FLAGS: readonly string[] = ['checked', 'open', 'reversed'];
 
-/** The attributes that the preview reads to build its own links, images and code blocks. */
+/**
+ * The attributes that the preview reads to build its own links, images and code blocks; a code block
+ * whose closing fence is not written yet is `data-unclosed`.
+ */
 export const MARKDOWN_SOURCES: readonly string[] = [
 	'alt',
 	'data-language',
+	'data-unclosed',
 	'height',
 	'href',
 	'src',

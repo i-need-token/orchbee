@@ -1,6 +1,7 @@
 import MarkdownIt, { type StateBlock, type Token } from 'markdown-it';
 
 import { alignTableCell } from './alignTableCell';
+import { fenceClosed } from './fenceClosed';
 import { headingAnchors } from './headingAnchors';
 import { parseFrontMatter, type FrontMatterValue } from './parseFrontMatter';
 
@@ -98,9 +99,10 @@ export function createMarkdownEngine(frontMatterLabel: string): RenderMarkdown {
 		const language = unescapeAll(token.info).trim().split(/\s+/u)[0] ?? '';
 		const line = Number(token.attrGet('data-line') ?? 0);
 		const endLine = line + token.content.split('\n').length - 1;
+		const unclosed = fenceClosed(token) ? '' : ' data-unclosed';
 		return (
 			`<pre dir="auto" data-line="${line}" data-end-line="${endLine}">` +
-			`<code data-language="${escapeHtml(language)}">${escapeHtml(token.content)}</code></pre>\n`
+			`<code data-language="${escapeHtml(language)}"${unclosed}>${escapeHtml(token.content)}</code></pre>\n`
 		);
 	};
 	// Raw HTML carries no attributes of its own, so an empty element before it names its line.
