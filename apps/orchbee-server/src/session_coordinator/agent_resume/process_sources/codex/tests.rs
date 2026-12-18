@@ -1,6 +1,8 @@
 //! A Codex run's thread is the one it opened or wrote last, wherever its record lies, and a
 //! subagent's record goes only with the conversation its own line names.
-use super::{Headers, RunAnchor, RunProbe, current, held_session, stored_sessions, subagent};
+#[cfg(windows)]
+use super::held_session;
+use super::{Headers, RunAnchor, RunProbe, current, stored_sessions, subagent};
 use orchbee_server::AgentResumeProvider;
 use orchbee_workbench_protocol::AgentConversationAbsence as Absence;
 use std::{
@@ -166,11 +168,17 @@ fn a_thread_is_the_runs_by_its_command_line_or_its_own_lock_where_the_directory_
     // Without a name only the run that holds the lock itself is told from the other.
     run.named = None;
     assert_eq!(shown(&run), Err(Absence::SharedDirectory));
-    let (pid, created) = orchbee_local_runtime::live_process(std::process::id()).unwrap();
-    run.processes = vec![RunAnchor { pid, created }];
-    assert_eq!(shown(&run), Ok(record));
-    let resumed = held_session(&home.path, &run.processes);
-    assert_eq!(resumed.unwrap().session_id(), MINE);
+    // A run's processes come from a Terminal Host sample, whose start time only Windows reads
+    // from a live process as is; macOS and Linux derive it, so there this process cannot stand
+    // in for a sampled one.
+    #[cfg(windows)]
+    {
+        let (pid, created) = orchbee_local_runtime::live_process(std::process::id()).unwrap();
+        run.processes = vec![RunAnchor { pid, created }];
+        assert_eq!(shown(&run), Ok(record));
+        let resumed = held_session(&home.path, &run.processes);
+        assert_eq!(resumed.unwrap().session_id(), MINE);
+    }
 }
 
 #[test]
