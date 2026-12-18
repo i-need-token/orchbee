@@ -1256,8 +1256,9 @@ terminal would. A draft never holds what a person writes for it; that text stays
 typed it. `agentDraft` requires a null `binding` on a Panel's primary Presentation and stands
 beside no `launchFailure`, `launchProgram`, `agentNotResumed`, `agentStartFailure` or `machine` of
 the Presentation. A Server sends it only to a Client whose answer lists `agent-drafts`; any other
-Client sees an unbound Presentation. A draft's Panel moves, groups and closes as any Panel, its
-close leaves nothing behind, and `tab.close-if-idle` and `panel.close-if-idle` count it idle.
+Client sees an unbound Presentation. The TUI shows a draft and closes it, and starting one needs a
+GUI window for now. A draft's Panel moves, groups and closes as any Panel, its close leaves nothing
+behind, and `tab.close-if-idle` and `panel.close-if-idle` count it idle.
 `panel.create-terminal` refuses a child of a draft's Panel, and `panel.set-machine` and
 `panel.restore-terminal` refuse a draft, each with `rejected/panel-unavailable`. A layout template
 and a Tab duplicate keep a draft as they keep any terminal, by its label, so they start a shell in
