@@ -4,6 +4,7 @@ import type {
 	LivePageClose,
 	LiveUnreadScreen,
 } from './agent-conversation-live-contract';
+import type { CommandWatch, SentCommand } from './LiveTerminal';
 
 /** How long a screen reads as one the Session cannot read before it counts: a redraw reads so briefly. */
 const SETTLE_MS = 600;
@@ -21,9 +22,10 @@ const STILL_OPEN: LivePageClose = { kind: 'still-open' };
  * asks nothing. A screen that reads so only for a moment, as while the Agent draws, does not count:
  * one counts once it stays so a little while, and is over once the screen reads as another, or a
  * close the Agent's screen showed done. A command opened it where it came soon after the command
- * went in, not before.
+ * went in, not before, and the conversation then takes that command as gone in, as the screen names
+ * it, unless it turns out not to have gone in after all, when the screen names none.
  */
-export class LiveUnreadWatch {
+export class LiveUnreadWatch implements CommandWatch {
 	readonly #changed: () => void;
 	/** Closes the page the Agent shows; null where the Session does not. */
 	readonly #closePage: (() => Promise<LiveInterfaceOutcome>) | null;
@@ -33,8 +35,10 @@ export class LiveUnreadWatch {
 	#close: LivePageClose = READY;
 	/** Counts closes and the screens that ended, so that only the last close on its screen shows. */
 	#closes = 0;
-	/** The person's last command and when it went in, until a screen it opened counts. */
-	#command: { readonly line: string; readonly at: number } | null = null;
+	/** The person's last command as it went in, until a screen it opened counts. */
+	#command: SentCommand | null = null;
+	/** The command that opened the screen shown; null for none known. */
+	#openedBy: SentCommand | null = null;
 	#settling: ReturnType<typeof setTimeout> | null = null;
 	#shown: LiveUnreadScreen | null = null;
 
@@ -53,14 +57,15 @@ export class LiveUnreadWatch {
 		return this.#closable;
 	}
 
-	/** The person's command `line`, as `/config`, goes in now. */
-	commandSent(line: string): void {
-		this.#command = { at: Date.now(), line };
+	commandSent(command: SentCommand): void {
+		this.#command = command;
 	}
 
-	/** The command that went in last did not, so it opened nothing. */
-	commandRefused(): void {
-		this.#command = null;
+	commandRefused(command: SentCommand): void {
+		if (this.#command === command) this.#command = null;
+		if (this.#openedBy !== command) return;
+		this.#openedBy = null;
+		if (this.#shown !== null) this.#show();
 	}
 
 	/** Takes what the Session reads of the Agent's screen now. */
@@ -80,7 +85,7 @@ export class LiveUnreadWatch {
 		// screen the Session cannot read, if only for a moment, cannot be closed meanwhile.
 		this.#closable = this.#closePage !== null && page !== null && !page.asking;
 		if (this.#shown !== null) {
-			this.#show(this.#shown.command);
+			this.#show();
 			return;
 		}
 		if (this.#settling !== null) return;
@@ -91,7 +96,9 @@ export class LiveUnreadWatch {
 			this.#command = null;
 			const opened =
 				command !== null && since >= command.at && since - command.at <= OPENS_WITHIN_MS;
-			this.#show(opened ? command.line : null);
+			this.#openedBy = opened ? command : null;
+			this.#openedBy?.opened();
+			this.#show();
 		}, SETTLE_MS);
 	}
 
@@ -104,7 +111,7 @@ export class LiveUnreadWatch {
 		this.#closes += 1;
 		const closing = this.#closes;
 		this.#close = CLOSING;
-		this.#show(shown.command);
+		this.#show();
 		void closePage().then((outcome) => {
 			if (closing !== this.#closes) return;
 			if (outcome.kind === 'confirmed') {
@@ -116,7 +123,7 @@ export class LiveUnreadWatch {
 			}
 			this.#close =
 				outcome.kind === 'refused' ? { kind: 'refused', reason: outcome.reason } : STILL_OPEN;
-			if (this.#shown !== null) this.#show(this.#shown.command);
+			if (this.#shown !== null) this.#show();
 		});
 	}
 
@@ -125,8 +132,9 @@ export class LiveUnreadWatch {
 		this.#closes += 1;
 	}
 
-	#show(command: string | null): void {
+	#show(): void {
 		const close = this.#closable ? this.#close : null;
+		const command = this.#openedBy?.line ?? null;
 		const shown = this.#shown;
 		if (shown !== null && shown.command === command && shown.close === close) return;
 		this.#shown = { close, command };
@@ -137,6 +145,7 @@ export class LiveUnreadWatch {
 	#end(): void {
 		this.#closable = false;
 		this.#shown = null;
+		this.#openedBy = null;
 		this.#close = READY;
 		this.#closes += 1;
 	}

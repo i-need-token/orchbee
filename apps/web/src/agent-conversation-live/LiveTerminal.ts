@@ -66,12 +66,33 @@ interface Outgoing {
 	recorded: boolean;
 	/** Whether it is one of the Agent's commands, which goes as one. */
 	readonly command: boolean;
+	/** Whether it is a command that opened a screen of the Agent's own, which starts no turn. */
+	openedScreen: boolean;
 }
 
 /** One of the Agent's commands a message names: its name without the slash, and what follows it. */
 interface TypedCommand {
 	readonly name: string;
 	readonly arguments: string | null;
+}
+
+/**
+ * One of the Agent's commands as it goes in: its line, as `/config`, and when, with the way to take
+ * it as the command that opened the screen the conversation shows a card for.
+ */
+export interface SentCommand {
+	readonly line: string;
+	readonly at: number;
+	/** It opened that screen: it went in, and starts no turn, as the card names it. */
+	opened(): void;
+}
+
+/** What learns which of the Agent's screens a command opens, as the commands go in. */
+export interface CommandWatch {
+	/** `command` goes in now. */
+	commandSent(command: SentCommand): void;
+	/** `command` did not go in, so it opened nothing. */
+	commandRefused(command: SentCommand): void;
 }
 
 /** The command `text` is, where it is one. */
@@ -152,7 +173,8 @@ function shownTurn(sent: Outgoing): ConversationTurn {
 	return {
 		continued: false,
 		durationMs: null,
-		ending: null,
+		// A command that opened a screen of the Agent's own is done, with nothing under way.
+		ending: sent.openedScreen ? 'completed' : null,
 		id: `sent-turn-${sent.localId}`,
 		items: [],
 		kind: 'turn',
@@ -165,7 +187,9 @@ function shownTurn(sent: Outgoing): ConversationTurn {
 /**
  * What the person does in a conversation through the Agent's terminal, which Orchbee types there for
  * them. A message shows where it goes at once, and the record's own copy takes its place once the
- * Agent writes it, matched by its text, or else by order once the Agent's screen showed it taken.
+ * Agent writes it, matched by its text, or else by order once the Agent's screen showed it taken. A
+ * command that opened a screen of the Agent's own, as the watch of its commands learns, went in
+ * though the Agent's screen could not show it taken, and starts no turn.
  */
 export class LiveTerminal implements Pick<
 	LiveTerminalActions,
@@ -174,6 +198,8 @@ export class LiveTerminal implements Pick<
 	readonly #act: LiveInterfaceAct;
 	#activity: LiveConversationActivity;
 	readonly #changed: () => void;
+	/** What learns which screen each command opens; null where nothing does. */
+	readonly #commandWatch: CommandWatch | null;
 	/** Whether a message that is one of the Agent's commands goes as one. */
 	readonly #commands: boolean;
 	#disposed = false;
@@ -207,10 +233,12 @@ export class LiveTerminal implements Pick<
 		activity: LiveConversationActivity,
 		changed: () => void,
 		commands: boolean,
+		commandWatch: CommandWatch | null = null,
 	) {
 		this.#act = act;
 		this.#activity = activity;
 		this.#changed = changed;
+		this.#commandWatch = commandWatch;
 		this.#commands = commands;
 		this.#idleSince = activity === 'idle' ? Date.now() : null;
 		this.#lastRecorded = lastUserMessage(conversation);
@@ -403,17 +431,36 @@ export class LiveTerminal implements Pick<
 			sent.place = 'turn';
 			this.#changed();
 		}
+		const going: SentCommand = {
+			at: Date.now(),
+			line: `/${command.name}`,
+			opened: () => this.#opened(sent),
+		};
+		this.#commandWatch?.commandSent(going);
 		const typed = await this.#act({
 			arguments: command.arguments,
 			kind: 'command',
 			name: command.name,
 		});
 		if (typed.kind === 'refused') {
+			this.#commandWatch?.commandRefused(going);
 			this.#remove(sent);
 			return typed;
 		}
-		if (typed.kind === 'confirmed') this.#delivered(sent);
+		// One whose screen showed already went in then.
+		if (typed.kind === 'confirmed' && sent.deliveredAt === null) this.#delivered(sent);
 		return DONE;
+	}
+
+	/**
+	 * Takes `sent`, one of the Agent's commands, as the one that opened the screen the conversation
+	 * shows a card for: it went in, whatever else the screen showed of it, and starts no turn.
+	 */
+	#opened(sent: Outgoing): void {
+		if (!this.#messages.includes(sent) || sent.openedScreen) return;
+		sent.openedScreen = true;
+		if (sent.deliveredAt === null) this.#delivered(sent);
+		else this.#changed();
 	}
 
 	/** Shows `text` where it goes in the conversation at once, as on its way to the Agent. */
@@ -424,6 +471,7 @@ export class LiveTerminal implements Pick<
 			deliveredAt: null,
 			key: withoutSpace(text),
 			localId,
+			openedScreen: false,
 			place,
 			recorded: false,
 			sending: true,

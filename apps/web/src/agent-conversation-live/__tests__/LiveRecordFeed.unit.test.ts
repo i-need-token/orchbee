@@ -148,6 +148,67 @@ describe('a screen of the Agent’s that the Session cannot read', () => {
 			vi.useRealTimers();
 		}
 	});
+
+	it('shows the command it names as sent with no turn, and names none refused', async () => {
+		vi.useFakeTimers();
+		try {
+			const outcomes: ((outcome: LiveInterfaceOutcome) => void)[] = [];
+			const feed = new LiveRecordFeed(
+				conversationWith('antigravity', []),
+				0,
+				'idle',
+				() => new Promise<LiveInterfaceOutcome>((resolve) => outcomes.push(resolve)),
+				{ clearInput: false, closePage: false, commands: true, trust: false },
+			);
+			const sent = (text: string) =>
+				feed
+					.current()
+					.conversation.entries.find(
+						(entry) =>
+							entry.kind === 'turn' &&
+							entry.prompt?.text.kind === 'inline' &&
+							entry.prompt.text.text === text,
+					);
+			const send = (text: string) =>
+				void feed.terminal?.send({ attachments: [], localId: text, mode: null, text });
+			feed.setInterface(inputBox(false));
+
+			send('/hooks');
+			feed.setInterface({ kind: 'unknown' });
+			await vi.advanceTimersByTimeAsync(1000);
+			expect(feed.unreadScreen()).toMatchObject({ command: '/hooks' });
+			expect(sent('/hooks')).toMatchObject({ ending: 'completed', prompt: { sending: null } });
+			// Whatever the Agent's screen could show of it, it stays so.
+			outcomes[0]?.({ kind: 'unknown' });
+			await vi.advanceTimersByTimeAsync(0);
+			expect(sent('/hooks')).toMatchObject({ ending: 'completed', prompt: { sending: null } });
+
+			feed.setInterface(inputBox(false));
+			send('/tasks');
+			feed.setInterface({ kind: 'unknown' });
+			await vi.advanceTimersByTimeAsync(1000);
+			expect(feed.unreadScreen()).toMatchObject({ command: '/tasks' });
+			outcomes[1]?.({ kind: 'refused', reason: 'state-changed' });
+			await vi.advanceTimersByTimeAsync(0);
+			expect(feed.unreadScreen()).toMatchObject({ command: null });
+			expect(sent('/tasks')).toBeUndefined();
+
+			// A message that is no command is not taken as gone in by a screen that came after it.
+			feed.setInterface(inputBox(false));
+			send('hello');
+			feed.setInterface({ kind: 'unknown' });
+			await vi.advanceTimersByTimeAsync(1000);
+			outcomes[2]?.({ kind: 'unknown' });
+			await vi.advanceTimersByTimeAsync(0);
+			expect(feed.unreadScreen()).toMatchObject({ command: null });
+			expect(sent('hello')).toMatchObject({
+				ending: null,
+				prompt: { sending: { localId: 'hello' } },
+			});
+		} finally {
+			vi.useRealTimers();
+		}
+	});
 });
 
 describe('the Agent’s own list of its earlier conversations', () => {

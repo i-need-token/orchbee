@@ -277,21 +277,15 @@ export class LiveRecordFeed implements LiveConversationFeed {
 				changed,
 				takes.closePage ? () => models.act({ kind: 'close-page' }) : null,
 			);
-			// A screen the Session cannot read that came soon after the person's command is the one it
-			// opened.
-			const terminalAct: LiveInterfaceAct = async (intent) => {
-				if (intent.kind !== 'command') return models.act(intent);
-				unreadScreen.commandSent(`/${intent.name}`);
-				const outcome = await models.act(intent);
-				if (outcome.kind === 'refused') unreadScreen.commandRefused();
-				return outcome;
-			};
+			// A screen the Session cannot show that came soon after the person's command is the one it
+			// opened, which the command's message then shows as gone in.
 			const terminal = new LiveTerminal(
-				terminalAct,
+				models.act,
 				conversation,
 				activity,
 				changed,
 				takes.commands,
+				unreadScreen,
 			);
 			const requests = new LiveRequests(
 				models.act,
