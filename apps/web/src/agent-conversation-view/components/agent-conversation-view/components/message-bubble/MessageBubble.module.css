@@ -23,19 +23,6 @@
 	max-inline-size: 80%;
 }
 
-.file {
-	display: inline-flex;
-	align-items: center;
-	gap: var(--ob-ref-space-1);
-	min-inline-size: 0;
-	padding: var(--ob-ref-space-0-5) var(--ob-ref-space-2);
-	border: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-subtle);
-	border-radius: var(--ob-ref-radius-sm);
-	color: var(--ob-sys-color-text-secondary);
-	font: var(--ob-sys-typography-label-sm);
-	overflow-wrap: anywhere;
-}
-
 .bubble {
 	box-sizing: border-box;
 	max-inline-size: 80%;

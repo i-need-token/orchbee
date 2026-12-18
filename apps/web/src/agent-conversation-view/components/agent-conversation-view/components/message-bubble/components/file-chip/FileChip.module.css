@@ -1,0 +1,47 @@
+/* A file a message names, as a small piece of it: its icon and its name, which takes the hover fill
+   and opens the file. Above the bubble it is a tag of its own; among the message's words it is one of
+   them, in their size, over the selected surface, as the input box showed it. */
+.root {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--ob-ref-space-1);
+	min-inline-size: 0;
+	max-inline-size: 100%;
+	padding: var(--ob-ref-space-0-5) var(--ob-ref-space-2);
+	border: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-subtle);
+	border-radius: var(--ob-ref-radius-sm);
+	background: none;
+	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-label-sm);
+	text-align: start;
+	cursor: pointer;
+}
+
+.root:hover {
+	background: var(--ob-sys-color-surface-hovered);
+	color: var(--ob-sys-color-text-primary);
+}
+
+.root:focus-visible {
+	outline: var(--ob-sys-focus-ring-width) solid var(--ob-sys-color-border-focus);
+}
+
+.root[data-inline] {
+	padding: 0 var(--ob-ref-space-1);
+	border: none;
+	background:
+		linear-gradient(var(--ob-sys-color-surface-selected), var(--ob-sys-color-surface-selected)),
+		var(--ob-sys-color-surface-raised);
+	color: var(--ob-sys-color-text-primary);
+	font: var(--ob-sys-typography-body-md);
+	vertical-align: bottom;
+}
+
+.root[data-inline]:hover {
+	background: var(--ob-sys-color-surface-hovered);
+}
+
+.name {
+	min-inline-size: 0;
+	overflow-wrap: anywhere;
+}

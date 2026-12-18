@@ -18,10 +18,21 @@ import { FoldedText } from '../folded-text/FoldedText';
 import { ImageThumbnails } from '../image-thumbnails/ImageThumbnails';
 import { OutputLines } from '../output-lines/OutputLines';
 import { SendingNote } from '../sending-note/SendingNote';
+import { FileChip } from './components/file-chip/FileChip';
 import styles from './MessageBubble.module.css';
+import { attachedAtEnd, fileNames, filesBesides, messagePieces } from './utils/message-files';
 
 interface MessageBubbleProps {
 	readonly row: MessageRow;
+}
+
+/** What a message's words show besides themselves: its web addresses, and the files it names. */
+interface MessageWords {
+	/** The files the Agent's record says the message attached, by the paths it names them by. */
+	readonly attached: readonly string[];
+	/** What names each file the message names. */
+	readonly names: ReadonlyMap<string, string>;
+	readonly openLink: (href: string) => void;
 }
 
 /** A web address in a message, up to the space or the closing mark that ends it. */
@@ -31,7 +42,7 @@ const ADDRESS = /https?:\/\/[^\s<>"'`）」』】]+[^\s<>"'`）」』】.,;:!?�
  * A message's text with its web addresses as links the application opens, which carry their address
  * so that the pointer and the system's menu for links show where each leads.
  */
-function linkedText(text: string, openLink: (href: string) => void): ReactNode[] {
+function linkedText(text: string, openLink: (href: string) => void, key: string): ReactNode[] {
 	const nodes: ReactNode[] = [];
 	let end = 0;
 	for (const match of text.matchAll(ADDRESS)) {
@@ -44,7 +55,7 @@ function linkedText(text: string, openLink: (href: string) => void): ReactNode[]
 		};
 		nodes.push(
 			<a
-				key={start}
+				key={`${key}${String(start)}`}
 				className={styles['link']}
 				draggable={false}
 				href={address}
@@ -66,16 +77,33 @@ function linkedText(text: string, openLink: (href: string) => void): ReactNode[]
 	return nodes;
 }
 
+/** A message's words with its web addresses as links and each file it names as a chip among them. */
+function messageText(text: string, words: MessageWords): ReactNode[] {
+	return messagePieces(text, words.attached).flatMap((piece, index): ReactNode[] =>
+		piece.kind === 'file'
+			? [
+					<FileChip
+						key={index}
+						inline
+						name={words.names.get(piece.path) ?? piece.path}
+						path={piece.path}
+					/>,
+				]
+			: linkedText(piece.text, words.openLink, `${String(index)}:`),
+	);
+}
+
+/** The files a message names among the words that show, in order. */
+function filesIn(texts: readonly string[], attached: readonly string[]): string[] {
+	return texts.flatMap((text) =>
+		messagePieces(text, attached).flatMap((piece) => (piece.kind === 'file' ? [piece.path] : [])),
+	);
+}
+
 /** A slash command the person gave, its name as a tag and what follows it. */
 function slashCommand(text: string): { readonly name: string; readonly rest: string } | null {
 	const match = /^(\/\S+)\s*([\s\S]*)$/u.exec(text);
 	return match === null ? null : { name: match[1] ?? '', rest: match[2] ?? '' };
-}
-
-/** A path's last part, which a file's tag shows. */
-function fileName(path: string): string {
-	const parts = path.split(/[\\/]/u).filter((part) => part !== '');
-	return parts.at(-1) ?? path;
 }
 
 /** In a subagent's conversation, the task the main Agent gave it: Markdown on the left, not a bubble. */
@@ -97,15 +125,18 @@ function TaskMessage({ row }: MessageBubbleProps): ReactNode {
 }
 
 /** A message with blocks the person pasted: what they typed as written, each pasted block folded to a line. */
-function MessageParts({ row }: MessageBubbleProps): ReactNode {
+function MessageParts({
+	row,
+	words,
+}: MessageBubbleProps & { readonly words: MessageWords }): ReactNode {
 	const intl = useOrchbeeIntl();
-	const { ports, togglePart } = useConversationView();
+	const { togglePart } = useConversationView();
 	return row.message.parts.map((part, index) => {
 		if (part.kind === 'typed') {
 			return (
 				// A message's parts keep their order and have no identity of their own.
 				<p key={index} className={styles['text']}>
-					{linkedText(part.text, ports.openLink)}
+					{messageText(part.text, words)}
 				</p>
 			);
 		}
@@ -138,10 +169,13 @@ function MessageParts({ row }: MessageBubbleProps): ReactNode {
 /**
  * A message the person sent, as a bubble on the right with its text as they wrote it: a long one
  * folds to its first lines, a pasted block to a line, a command shows as one with what it printed,
- * and the message read partway through a turn says so. Its images show above it and the files it
- * attached as tags; its time and a copy button show on hover, and while the Agent has not confirmed
- * it, that it is being sent. In a subagent's conversation, the task the main Agent gave it shows as
- * that Agent's text.
+ * and the message read partway through a turn says so. Its images show above it, and the files it
+ * attached as chips that open them: those its record names and those its last paragraph names alone,
+ * which the bubble then leaves out, as the input box adds the files picked for it. A file named among
+ * its words is a chip there, and no message shows a file's `@` and path. Its time and a copy button,
+ * which copies the message as sent, show on hover, and while the Agent has not confirmed it, that it
+ * is being sent. In a subagent's conversation, the task the main Agent gave it shows as that Agent's
+ * text.
  */
 export function MessageBubble({ row }: MessageBubbleProps): ReactNode {
 	const intl = useOrchbeeIntl();
@@ -151,17 +185,28 @@ export function MessageBubble({ row }: MessageBubbleProps): ReactNode {
 	const content = useConversationText(message.text);
 	if (row.task) return <TaskMessage row={row} />;
 	const text = content?.kind === 'read' ? content.text : textAtHand(message.text);
-	const lines = lineCount(text);
 	const slash = message.via === 'command' ? slashCommand(text) : null;
-	const foldable =
-		lines > CONVERSATION_LIMITS.messageLines &&
-		slash === null &&
-		message.via !== 'shell' &&
-		message.parts.length === 0;
+	const plain = slash === null && message.via !== 'shell' && message.parts.length === 0;
+	const attached = message.files;
+	const { body, files: atEnd } = plain ? attachedAtEnd(text, attached) : { body: text, files: [] };
+	let worded: readonly string[] = [];
+	if (slash !== null) worded = [slash.rest];
+	else if (message.parts.length > 0) {
+		worded = message.parts.flatMap((part) => (part.kind === 'typed' ? [part.text] : []));
+	} else if (plain) worded = [body];
+	const named = filesIn(worded, attached);
+	const files = filesBesides([...atEnd, ...attached], named);
+	const words: MessageWords = {
+		attached,
+		names: fileNames([...named, ...files]),
+		openLink: ports.openLink,
+	};
+	const lines = lineCount(body);
+	const foldable = plain && lines > CONVERSATION_LIMITS.messageLines;
 	const folded = foldable && !row.parts.has('all');
-	let body: ReactNode;
+	let shown: ReactNode = null;
 	if (message.via === 'shell') {
-		body = (
+		shown = (
 			<p className={styles['text']}>
 				{intl.formatMessage(agentConversationMessages.ranCommand, {
 					command: (
@@ -173,21 +218,18 @@ export function MessageBubble({ row }: MessageBubbleProps): ReactNode {
 			</p>
 		);
 	} else if (slash !== null) {
-		body = (
+		shown = (
 			<p className={styles['text']}>
 				<span className={styles['tag']}>{slash.name}</span>
-				{slash.rest === '' ? null : ` ${slash.rest}`}
+				{slash.rest === '' ? null : [' ', ...messageText(slash.rest, words)]}
 			</p>
 		);
 	} else if (message.parts.length > 0) {
-		body = <MessageParts row={row} />;
-	} else {
-		body = (
+		shown = <MessageParts row={row} words={words} />;
+	} else if (body.trim() !== '') {
+		shown = (
 			<p className={styles['text']}>
-				{linkedText(
-					folded ? firstLines(text, CONVERSATION_LIMITS.messageLines) : text,
-					ports.openLink,
-				)}
+				{messageText(folded ? firstLines(body, CONVERSATION_LIMITS.messageLines) : body, words)}
 			</p>
 		);
 	}
@@ -203,37 +245,35 @@ export function MessageBubble({ row }: MessageBubbleProps): ReactNode {
 					<ImageThumbnails align='end' images={message.images} />
 				</div>
 			) : null}
-			{message.files.length > 0 ? (
+			{files.length > 0 ? (
 				<div className={styles['files']}>
-					{message.files.map((path, index) => (
-						// The files keep the order they were attached in and may repeat.
-						<span key={index} className={styles['file']}>
-							<ProductIcon name='file' size='menu-leading' />
-							{withoutDirectionControls(fileName(path))}
-						</span>
+					{files.map((path) => (
+						<FileChip key={path} inline={false} name={words.names.get(path) ?? path} path={path} />
 					))}
 				</div>
 			) : null}
-			<div className={styles['bubble']} dir='auto'>
-				{body}
-				{message.via === 'shell' && message.output !== null ? (
-					<div className={styles['output']}>
-						<OutputLines part='output' row={row} tail={false} terminal text={message.output} />
-					</div>
-				) : null}
-				{foldable ? (
-					<button
-						className={styles['toggle']}
-						type='button'
-						onClick={() => togglePart(row, 'all', folded)}
-					>
-						{intl.formatMessage(
-							folded ? agentConversationMessages.showAll : agentConversationMessages.showLess,
-							{ count: lines },
-						)}
-					</button>
-				) : null}
-			</div>
+			{shown === null ? null : (
+				<div className={styles['bubble']} dir='auto'>
+					{shown}
+					{message.via === 'shell' && message.output !== null ? (
+						<div className={styles['output']}>
+							<OutputLines part='output' row={row} tail={false} terminal text={message.output} />
+						</div>
+					) : null}
+					{foldable ? (
+						<button
+							className={styles['toggle']}
+							type='button'
+							onClick={() => togglePart(row, 'all', folded)}
+						>
+							{intl.formatMessage(
+								folded ? agentConversationMessages.showAll : agentConversationMessages.showLess,
+								{ count: lines },
+							)}
+						</button>
+					) : null}
+				</div>
+			)}
 			{sending === null ? (
 				<div className={styles['actions']}>
 					{message.time === null ? null : (
