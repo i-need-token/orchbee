@@ -171,4 +171,22 @@ describe('the Agent’s own list of its earlier conversations', () => {
 		feed.setInterface({ kind: 'none' });
 		expect(open()).toBe(false);
 	});
+
+	it('leaves whether a turn runs to what the Session observes', () => {
+		const feed = new LiveRecordFeed(
+			conversationWith('antigravity', []),
+			0,
+			'idle',
+			() => Promise.resolve({ kind: 'confirmed' }),
+			{ clearInput: false, commands: false, trust: false },
+		);
+		const state = () => feed.current().activity?.state;
+		feed.setInterface(inputBox(true));
+		expect(state()).toBe('working');
+
+		feed.setInterface({ kind: 'read', surface: { kind: 'conversations' } });
+		expect(state()).toBe('idle');
+		feed.setActivity('working');
+		expect(state()).toBe('working');
+	});
 });

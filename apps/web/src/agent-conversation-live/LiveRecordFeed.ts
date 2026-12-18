@@ -396,11 +396,13 @@ export class LiveRecordFeed implements LiveConversationFeed {
 	 */
 	setInterface(reading: LiveInterfaceReading): void {
 		const said = activityOn(reading);
+		const listing = reading.kind === 'read' && reading.surface.kind === 'conversations';
 		this.#screenSays = said !== null;
-		// A screen the Session cannot read for a moment leaves what it read last.
-		if (said !== null || reading.kind === 'none') this.#screenActivity = said;
+		// A screen the Session cannot read for a moment leaves what it read last. The Agent's list of
+		// its earlier conversations says nothing of a turn, so what the Session observes counts there.
+		if (said !== null || reading.kind === 'none' || listing) this.#screenActivity = said;
 		const listWas = this.#agentListOpen;
-		if (reading.kind === 'read') this.#agentListOpen = reading.surface.kind === 'conversations';
+		if (reading.kind === 'read') this.#agentListOpen = listing;
 		else if (reading.kind === 'none') this.#agentListOpen = false;
 		this.#settleActivity();
 		this.#models?.read(reading);
