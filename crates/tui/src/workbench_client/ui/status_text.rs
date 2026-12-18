@@ -175,7 +175,8 @@ impl WorkbenchClientView<'_> {
             && view.notice().is_none()
             && setup.is_none()
             && view.phase() == crate::localization::DisplayPhase::SelectedWithoutAttachment
-            && let Some(hold) = view.selected_hold()
+            // An Agent's held start is no fault: its line is an ordinary fact.
+            && let Some(super::PanelHold::Restore(hold)) = view.selected_hold()
         {
             Some(match hold {
                 PresentationHold::DirectoryUnavailable { .. } => {
@@ -304,11 +305,16 @@ impl WorkbenchClientView<'_> {
             && view.selected_is_unbound()
             && view.retirement().is_none()
         {
-            // A held restore names what its placeholder says; any other unbound member is an
-            // empty slot.
+            // A held restore or an Agent's held start names what its placeholder says; any other
+            // unbound member is an empty slot.
             return view.selected_hold().map_or_else(
                 || locale.native_unbound_terminal().to_owned(),
-                |hold| locale.held_restore_heading(hold),
+                |hold| match hold {
+                    super::PanelHold::Restore(hold) => locale.held_restore_heading(hold),
+                    super::PanelHold::Draft(draft) => locale.agent_draft_heading(
+                        crate::agent_provider::product_name(draft.provider_id.agent().id()),
+                    ),
+                },
             );
         }
         locale.native_phase_status_values(

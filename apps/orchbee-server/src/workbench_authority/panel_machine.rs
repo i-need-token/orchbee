@@ -308,7 +308,9 @@ impl WorkbenchAuthority {
             .find(|context| &context.terminal_context_id == terminal_context_id)
             .and_then(|context| context.tabs.iter().find(|tab| &tab.tab_id == tab_id))
             .ok_or_else(|| reject(WorkbenchRejectionReason::TabUnavailable))?;
+        // A draft of an Agent's start names its machine itself.
         let presentation = presentation(&tab.root, panel_id, presentation_id.as_ref())
+            .filter(|presentation| presentation.agent_draft.is_none())
             .ok_or_else(|| reject(WorkbenchRejectionReason::PanelUnavailable))?;
         // A Close or a creation still settling decides over the Panel's terminals first.
         if self.worktree_removal_active()

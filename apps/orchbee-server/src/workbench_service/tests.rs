@@ -471,6 +471,7 @@ fn workspace_launch_requires_navigation_directory_and_terminal_grants() {
                 agent_start: None,
                 agent_choices: None,
                 agent_message: None,
+                agent_draft: false,
                 close_on_exit: false,
                 cwd: Some(
                     orchbee_workbench_protocol::WorkbenchDirectoryPath::parse(r"C:\workspace")

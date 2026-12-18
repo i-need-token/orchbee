@@ -460,6 +460,7 @@ impl ConnectionKind {
                 AGENT_COMPLETION_ACKNOWLEDGE,
                 AGENT_CONFIRMATION,
                 AGENT_CONVERSATION,
+                AGENT_DRAFTS,
                 AGENT_INPUT_AREA,
                 AGENT_INTERFACE_ACTIONS,
                 AGENT_INTERFACE_SURFACE,

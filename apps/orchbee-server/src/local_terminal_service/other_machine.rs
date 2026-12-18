@@ -152,6 +152,7 @@ fn folder_named(action: &WorkbenchAction) -> bool {
         WorkbenchAction::TabCreate { options, .. }
         | WorkbenchAction::PanelSplit { options, .. }
         | WorkbenchAction::PanelCreateTerminal { options, .. } => options.cwd.is_some(),
+        WorkbenchAction::PanelStartAgentDraft { draft, .. } => draft.directory.is_some(),
         // Only these actions start a terminal in an existing Workspace.
         _ => false,
     }

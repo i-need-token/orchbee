@@ -58,7 +58,8 @@ fn placed_creation_receipt_rejects_extra_writes_wrong_position_and_reused_group_
                 presentation_id: primary_presentation.presentation_id.clone(),
                 label: label("4"),
                 automatic_label: true,
-                binding: primary_presentation.binding.clone().unwrap(),
+                binding: primary_presentation.binding.clone(),
+                agent_draft: None,
                 // The Server's launched-program fact rides in the binding commit.
                 launch_program: orchbee_workbench_protocol::PresentationLaunchProgram::parse(
                     "pwsh.exe",

@@ -32,6 +32,20 @@ impl Locale {
             Self::ZhCn => "目录不可用",
         }
     }
+    /// What the placeholder of a Panel that holds an Agent's start and the status line say first.
+    pub(crate) fn agent_draft_heading(self, agent: &str) -> String {
+        match self {
+            Self::EnUs => format!("New conversation with {agent}"),
+            Self::ZhCn => format!("与 {agent} 的新对话"),
+        }
+    }
+    /// What that placeholder says below its folder: where the held start starts.
+    pub(crate) const fn agent_draft_hint(self) -> &'static str {
+        match self {
+            Self::EnUs => "Start this conversation in Desktop.",
+            Self::ZhCn => "在桌面端开始这个对话。",
+        }
+    }
     /// What a held restore's placeholder and the status line say first: that the saved directory
     /// is unavailable, or how the terminal had ended before the restart.
     pub(crate) fn held_restore_heading(

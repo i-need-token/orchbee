@@ -108,7 +108,11 @@ impl Answer {
                         terminal_outcome, ..
                     } => match terminal_outcome {
                         None | Some(WorkbenchTerminalOutcome::Started { .. }) => 0,
-                        Some(WorkbenchTerminalOutcome::OutcomeUnknown {}) => 8,
+                        // An opened Workspace's terminal never holds a draft.
+                        Some(
+                            WorkbenchTerminalOutcome::OutcomeUnknown {}
+                            | WorkbenchTerminalOutcome::Held {},
+                        ) => 8,
                         Some(WorkbenchTerminalOutcome::Unavailable { .. }) => 4,
                         Some(WorkbenchTerminalOutcome::Failed { .. }) => 3,
                     },

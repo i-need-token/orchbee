@@ -457,6 +457,10 @@ fn run(steps: &[Step]) -> Result<(), String> {
                 | WorkbenchAction::BrowserProfileDeleteComplete { .. } => {
                     return Err("navigation trace generated a web page command".to_owned());
                 }
+                WorkbenchAction::PanelUpdateAgentDraft { .. }
+                | WorkbenchAction::PanelStartAgentDraft { .. } => {
+                    return Err("navigation trace generated an Agent draft command".to_owned());
+                }
             }
         } else {
             require(

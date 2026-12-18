@@ -50,6 +50,8 @@ impl WorkbenchCommand {
             | WorkbenchAction::PanelCloseIfIdle { .. }
             | WorkbenchAction::PanelSetMachine { .. }
             | WorkbenchAction::PanelSetMachineIfIdle { .. }
+            | WorkbenchAction::PanelUpdateAgentDraft { .. }
+            | WorkbenchAction::PanelStartAgentDraft { .. }
             | WorkbenchAction::PanelMove { .. }
             | WorkbenchAction::PanelSwap { .. }
             | WorkbenchAction::PanelRelocate { .. }

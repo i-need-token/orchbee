@@ -53,7 +53,10 @@ const RANDOM_PROJECTS: u32 = 2;
 const AREAS: u32 = 3;
 /// The version this build writes once a Panel holds a web page or the Session keeps a browser
 /// profile, which version 3 cannot spell.
-const VERSION: u32 = 4;
+const PAGES: u32 = 4;
+/// The version this build writes once a Presentation holds a draft of an Agent's start, which
+/// version 4 cannot spell.
+const VERSION: u32 = 5;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum WorkbenchCheckpointError {
@@ -401,7 +404,7 @@ impl WorkbenchCheckpoint {
             .map_err(|_error| WorkbenchCheckpointError::InvalidDocument)?;
         if !matches!(
             checkpoint.version,
-            COUNTER_PROJECTS | RANDOM_PROJECTS | AREAS | VERSION
+            COUNTER_PROJECTS | RANDOM_PROJECTS | AREAS | PAGES | VERSION
         ) {
             return Err(WorkbenchCheckpointError::UnsupportedVersion(
                 checkpoint.version,
@@ -463,7 +466,7 @@ impl WorkbenchCheckpoint {
 
 impl WorkbenchCheckpoint {
     /// Whether this checkpoint still takes Project identities from the Session's counter, which
-    /// [`Self::upgrade`] steps up. Version 2 needs no step: versions 3 and 4 only add what it cannot
+    /// [`Self::upgrade`] steps up. Version 2 needs no step: versions 3 to 5 only add what it cannot
     /// spell.
     #[must_use]
     pub fn upgrade_needed(&self) -> bool {
@@ -493,7 +496,7 @@ impl WorkbenchCheckpoint {
                 .iter()
                 .any(StoredContext::holds_pages)
         {
-            VERSION
+            PAGES
         } else if next.navigation.has_layouts()
             || next
                 .terminal_contexts
@@ -817,8 +820,9 @@ impl Identities {
 }
 
 /// The version a checkpoint of `snapshot` whose Project identities are random is written at:
-/// version 2 unless a Workspace has a layout or a Panel holds a file, which version 3 spells, or a
-/// Panel holds a web page or the Session keeps a browser profile, which only version 4 spells.
+/// version 2 unless a Workspace has a layout or a Panel holds a file, which version 3 spells, a
+/// Panel holds a web page or the Session keeps a browser profile, which version 4 spells, or a
+/// Presentation holds a draft of an Agent's start, which only version 5 spells.
 fn written_version(snapshot: &Snapshot) -> u32 {
     let layouts = snapshot
         .navigation
@@ -833,8 +837,13 @@ fn written_version(snapshot: &Snapshot) -> u32 {
             .flat_map(|tab| tab.root.panels())
     };
     let pages = panels().any(|panel| panel.content.web().is_some());
-    if pages || !snapshot.navigation.browser_profiles.is_empty() {
+    let drafts = panels()
+        .filter_map(|panel| panel.sole_terminal())
+        .any(|terminal| terminal.primary_presentation.agent_draft.is_some());
+    if drafts {
         VERSION
+    } else if pages || !snapshot.navigation.browser_profiles.is_empty() {
+        PAGES
     } else if layouts || panels().any(|panel| !panel.is_sole_terminal()) {
         AREAS
     } else {

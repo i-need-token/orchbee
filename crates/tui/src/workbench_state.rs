@@ -678,7 +678,10 @@ impl CreateTerminalProvenance {
             WorkbenchTerminalOutcome::Started { .. } => Self::Started,
             WorkbenchTerminalOutcome::Unavailable { reason } => Self::Unavailable(reason),
             WorkbenchTerminalOutcome::Failed { reason } => Self::Failed(reason),
-            WorkbenchTerminalOutcome::OutcomeUnknown {} => Self::OutcomeUnknown,
+            // This Client never asks for a draft, whose creation holds no terminal.
+            WorkbenchTerminalOutcome::OutcomeUnknown {} | WorkbenchTerminalOutcome::Held {} => {
+                Self::OutcomeUnknown
+            }
         }
     }
 }
@@ -4900,6 +4903,13 @@ impl<'a> WorkbenchClientView<'a> {
         panel: &WorkbenchPanelId,
     ) -> Option<orchbee_workbench_protocol::PresentationHold<'a>> {
         self.state.panel_hold(panel)
+    }
+    /// The Agent's start the member the active Tab's `panel` shows holds, if it holds one.
+    pub(crate) fn panel_agent_draft(
+        &self,
+        panel: &WorkbenchPanelId,
+    ) -> Option<&'a orchbee_workbench_protocol::AgentDraft> {
+        self.state.panel_agent_draft(panel)
     }
     /// The Presentation the active Tab's `panel` shows.
     pub(crate) fn shown_presentation_id(

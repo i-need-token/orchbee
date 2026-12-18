@@ -68,10 +68,14 @@ pub(crate) fn validate_created_tab(
                 presentation_id: expected.presentation_id.clone(),
                 label: expected.requested_label.clone(),
                 automatic_label: expected.automatic_label,
-                binding: primary_presentation
-                    .binding
-                    .clone()
-                    .ok_or(ClientProjectionDivergence)?,
+                binding: Some(
+                    primary_presentation
+                        .binding
+                        .clone()
+                        .ok_or(ClientProjectionDivergence)?,
+                ),
+                // This Client never asks for a draft.
+                agent_draft: None,
                 launch_program: primary_presentation.launch_program.clone(),
                 // Where the Server placed the Tab and its terminal rides in the commit as well.
                 tab_machine: created.machine.clone(),

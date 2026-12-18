@@ -56,8 +56,10 @@ impl Driver<'_> {
         for index in 0..self.plan.members.len() {
             match self.copy(index, &session_id)? {
                 WorkbenchTerminalOutcome::Started { .. } => {}
+                // A copy starts a terminal; it never holds a draft.
                 WorkbenchTerminalOutcome::Unavailable { .. }
-                | WorkbenchTerminalOutcome::Failed { .. } => {
+                | WorkbenchTerminalOutcome::Failed { .. }
+                | WorkbenchTerminalOutcome::Held {} => {
                     return Err(Failure::TerminalNotStarted);
                 }
                 WorkbenchTerminalOutcome::OutcomeUnknown {} => return Err(Failure::OutcomeUnknown),

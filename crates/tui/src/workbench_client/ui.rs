@@ -57,7 +57,7 @@ use crate::{
         ViewportWindow, decode_history_changed,
     },
     time::Clock,
-    workbench_projection::ShownContent,
+    workbench_projection::{PanelHold, ShownContent},
 };
 // The UI's tests build it over a clock they advance by hand.
 #[cfg(test)]
@@ -421,14 +421,14 @@ pub struct WorkbenchClientView<'a> {
 
 pub(crate) use crate::localization::{FailedMember, LaunchFailure};
 
-/// What a held restore's placeholder paints: the Panel and Presentation its actions address, why
-/// the restore holds it, the actions it offers in reading order, of which a child terminal offers
-/// Close only where it closes alone, its keyboard focus while the Panel holds focus, and whether a
-/// restore is in flight.
+/// What a held Panel's placeholder paints: the Panel and Presentation its actions address, why it
+/// is held, the actions it offers in reading order, of which a child terminal offers Close only
+/// where it closes alone, its keyboard focus while the Panel holds focus, and whether a restore is
+/// in flight.
 pub struct HeldRestoreView<'a> {
     pub(crate) panel: &'a WorkbenchPanelId,
     pub(crate) presentation: &'a orchbee_workbench_protocol::TerminalPresentationId,
-    pub(crate) hold: orchbee_workbench_protocol::PresentationHold<'a>,
+    pub(crate) hold: PanelHold<'a>,
     pub(crate) actions: &'static [crate::localization::HeldRestoreAction],
     pub(crate) focused: Option<crate::localization::HeldRestoreAction>,
     pub(crate) pending: bool,
@@ -621,7 +621,8 @@ impl<'a> WorkbenchClientView<'a> {
             },
         })
     }
-    /// The placeholder a held restore shows in `panel`, while this Client may act on it.
+    /// The placeholder a held restore or an Agent's held start shows in `panel`, while this
+    /// Client may act on it.
     pub(crate) fn held_restore(
         &self,
         panel: &'a super::ClientPanel,
@@ -630,17 +631,24 @@ impl<'a> WorkbenchClientView<'a> {
             return None;
         }
         let member = self.state.as_ref()?.selected_presentation(panel)?;
-        let (hold, _) = member.hold()?;
+        let hold = match member.hold() {
+            Some((hold, _)) => PanelHold::Restore(hold),
+            None => PanelHold::Draft(member.agent_draft()?),
+        };
         let owner = self.held_restore?;
         let presentation = member.presentation_id();
-        let actions = held_restore::actions(
-            matches!(
-                hold,
-                orchbee_workbench_protocol::PresentationHold::EndedBeforeRestart { .. }
+        let closable = panel.is_main(presentation) || self.child_closes_alone;
+        let actions = match hold {
+            PanelHold::Restore(hold) => held_restore::actions(
+                matches!(
+                    hold,
+                    orchbee_workbench_protocol::PresentationHold::EndedBeforeRestart { .. }
+                ),
+                owner.folder_gone(presentation),
+                closable,
             ),
-            owner.folder_gone(presentation),
-            panel.is_main(presentation) || self.child_closes_alone,
-        );
+            PanelHold::Draft(_) => held_restore::draft_actions(closable),
+        };
         // Focus left on an action no longer offered rests on the first, as the keys find it.
         let focused = owner
             .focused(presentation)

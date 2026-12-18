@@ -1,8 +1,8 @@
 //! Publishes a known terminal launch failure, or another one-shot Server fact, on the Presentation
-//! still bound to that terminal.
+//! still bound to that terminal, and returns a draft's start that did not happen to its draft.
 use super::WorkbenchAuthority;
 use orchbee_workbench_protocol::{
-    AgentStartFailureReason, AgentStartSelector, PanelNode, Presentation,
+    AgentDraft, AgentStartFailureReason, AgentStartSelector, PanelNode, Presentation,
     PresentationAgentStartFailure, PresentationBinding, PresentationLaunchFailure,
     TerminalPresentationId, WorkbenchRevision,
 };
@@ -48,6 +48,79 @@ impl WorkbenchAuthority {
             presentation.agent_start_failure = Some(Box::new(fact));
             true
         })
+    }
+
+    /// Makes `draft` the draft the unbound Presentation `presentation_id` holds, as an update of
+    /// it would, before a start of it; whether the Presentation holds that draft now. Nothing
+    /// advances when it holds it already.
+    pub fn hold_agent_draft(
+        &mut self,
+        presentation_id: &TerminalPresentationId,
+        draft: &AgentDraft,
+    ) -> bool {
+        if self.retired {
+            return false;
+        }
+        let mut candidate = self.projection.snapshot().clone();
+        let Some(held) = candidate
+            .terminal_contexts
+            .iter_mut()
+            .flat_map(|context| context.tabs.iter_mut())
+            .find_map(|tab| presentation_mut(&mut tab.root, presentation_id))
+            .filter(|presentation| presentation.binding.is_none())
+            .and_then(|presentation| presentation.agent_draft.as_mut())
+        else {
+            return false;
+        };
+        if **held == *draft {
+            return true;
+        }
+        **held = draft.clone();
+        let Some(revision) = candidate.revision.value().checked_add(1) else {
+            return false;
+        };
+        candidate.revision = WorkbenchRevision::new(revision);
+        let Ok(prepared) = self.projection.prepare_candidate(candidate) else {
+            return false;
+        };
+        self.projection.commit_prepared(prepared);
+        true
+    }
+
+    /// Returns the start of a draft whose terminal, the one `binding` names, did not start its
+    /// Agent: in exactly one revision the Presentation still bound as `binding` leaves it and holds
+    /// `draft` again, as the draft it was. Only the main terminal of a Panel without child
+    /// terminals goes back. Returns whether it did; the caller ends the terminal.
+    pub fn return_to_agent_draft(
+        &mut self,
+        presentation_id: &TerminalPresentationId,
+        binding: &PresentationBinding,
+        draft: AgentDraft,
+    ) -> bool {
+        let alone = self
+            .projection
+            .snapshot()
+            .terminal_contexts
+            .iter()
+            .flat_map(|context| &context.tabs)
+            .flat_map(|tab| tab.root.panels())
+            .filter_map(|panel| panel.sole_terminal())
+            .any(|terminal| {
+                &terminal.primary_presentation.presentation_id == presentation_id
+                    && terminal.child_presentations.is_empty()
+            });
+        alone
+            && self.commit_presentation_fact(presentation_id, binding, |presentation| {
+                presentation.binding = None;
+                presentation.launch_failure = None;
+                presentation.launch_program = None;
+                presentation.agent_not_resumed = None;
+                presentation.agent_start_failure = None;
+                // The draft names its machine itself.
+                presentation.machine = None;
+                presentation.agent_draft = Some(Box::new(draft));
+                true
+            })
     }
 
     /// Advances the projection by exactly one revision with `apply`'s change to the Presentation

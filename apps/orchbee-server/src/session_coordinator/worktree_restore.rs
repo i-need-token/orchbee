@@ -136,8 +136,10 @@ impl SessionCoordinator {
         }
         match outcome {
             WorkbenchTerminalOutcome::Started { .. } => receipt.started += 1,
+            // A restored terminal starts; it never holds a draft.
             WorkbenchTerminalOutcome::Failed { .. }
-            | WorkbenchTerminalOutcome::Unavailable { .. } => receipt.failed += 1,
+            | WorkbenchTerminalOutcome::Unavailable { .. }
+            | WorkbenchTerminalOutcome::Held {} => receipt.failed += 1,
             WorkbenchTerminalOutcome::OutcomeUnknown {} => receipt.unknown += 1,
         }
         if !workbench.publish_worktree_operation(

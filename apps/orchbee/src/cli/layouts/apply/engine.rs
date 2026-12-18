@@ -520,9 +520,9 @@ impl workflow::Port for Engine<'_> {
                         Some(FailureKind::ServiceUnavailable)
                     }
                     WorkbenchTerminalOutcome::Failed { .. } => Some(FailureKind::Rejected),
-                    WorkbenchTerminalOutcome::OutcomeUnknown {} => {
-                        Some(FailureKind::OutcomeUnknown)
-                    }
+                    // A layout's terminal never holds a draft.
+                    WorkbenchTerminalOutcome::OutcomeUnknown {}
+                    | WorkbenchTerminalOutcome::Held {} => Some(FailureKind::OutcomeUnknown),
                 },
             ),
             // This step consumes its specific mutation receipt; other command results cannot confirm the requested postcondition.

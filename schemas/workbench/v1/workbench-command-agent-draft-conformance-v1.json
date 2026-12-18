@@ -84,8 +84,7 @@
 					},
 					"options": {
 						"agentStart": "claude-code",
-						"agentDraft": true,
-						"agentChoices": null
+						"agentDraft": true
 					}
 				}
 			}
@@ -1084,5 +1083,7 @@
 				}
 			}
 		}
-	]
+	],
+	"validJson": [],
+	"invalidJson": []
 }

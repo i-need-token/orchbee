@@ -27,6 +27,8 @@ pub(in crate::local_terminal_service) struct ResumeFacts {
     /// The rules of the machine the terminal runs on, by which `directory` compares.
     pub(in crate::local_terminal_service) rules: TerminalPathRules,
     pub(in crate::local_terminal_service) sample: Option<TerminalProcessInfo>,
+    /// The screen as an exited Agent left it, from the same frame as `report`.
+    pub(in crate::local_terminal_service) rows: Option<Vec<String>>,
 }
 
 /// A shell the Host launched with prompt marks, as its own launch record names it.

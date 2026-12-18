@@ -244,7 +244,8 @@ impl WorkbenchAuthority {
 
     /// Adds to `targets` each Presentation of `context`, whose Workspace places terminals on
     /// `workspace`, that runs where `source` restores and is unbound or shows one of its gone
-    /// terminals, bound on its Worker in `folder`; never one whose terminal a machine stopped.
+    /// terminals, bound on its Worker in `folder`; never one whose terminal a machine stopped, nor
+    /// a draft of an Agent's start.
     fn push_targets(
         &self,
         targets: &mut Vec<WorkbenchRestoreTarget>,
@@ -270,7 +271,9 @@ impl WorkbenchAuthority {
                         .binding
                         .as_ref()
                         .filter(|shown| gone.contains(shown));
+                    // A draft of an Agent's start never starts by itself.
                     if (presentation.binding.is_none() || replaces.is_some())
+                        && presentation.agent_draft.is_none()
                         && !self.machine_stopped(&presentation.presentation_id)
                     {
                         targets.push(WorkbenchRestoreTarget {
@@ -302,10 +305,10 @@ impl WorkbenchAuthority {
         }
     }
 
-    /// Each remote machine some unbound Presentation whose terminal no machine stopped runs its
-    /// terminal on, a terminal the Session no longer runs there, which it starts there again once
-    /// the node serves; with the Worker id the Session's Directories name for that machine's node,
-    /// if any.
+    /// Each remote machine some unbound Presentation, not a draft, whose terminal no machine
+    /// stopped runs its terminal on, a terminal the Session no longer runs there, which it starts
+    /// there again once the node serves; with the Worker id the Session's Directories name for that
+    /// machine's node, if any.
     #[must_use]
     pub fn nodes_to_reopen(&self) -> Vec<(WorkbenchMachineId, Option<WorkerId>)> {
         let snapshot = self.snapshot();
@@ -319,6 +322,7 @@ impl WorkbenchAuthority {
                     &tab.root,
                     &mut |_, presentation| {
                         if presentation.binding.is_none()
+                            && presentation.agent_draft.is_none()
                             && !self.machine_stopped(&presentation.presentation_id)
                             && let WorkbenchPlacement::Machine(machine) =
                                 presentation.placement(&workspace)

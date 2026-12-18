@@ -2,11 +2,13 @@
 //! was unavailable offers Retry, Start in home folder and Close; one whose terminal had ended
 //! before the restart says how it ended and offers Reopen, which starts a new shell in its folder
 //! below its earlier output, and Close; once a Reopen here finds that folder gone, it offers Start
-//! in home folder between them. The global Actions menu offers the same Reopen. This owner keeps
-//! the placeholder's keyboard focus, sends one restore request at a time and answers its outcome
-//! with a short notice. The Server decides whether the directory is back; this Client never retries
-//! on its own. Close closes the held terminal: a main terminal with its Panel, a child terminal
-//! alone, which a Session that closes no child terminal alone does not offer.
+//! in home folder between them. The global Actions menu offers the same Reopen. A Panel that holds
+//! an Agent's start until a person starts it in Desktop shows the same placeholder with Close
+//! alone. This owner keeps the placeholder's keyboard focus, sends one restore request at a time
+//! and answers its outcome with a short notice. The Server decides whether the directory is back;
+//! this Client never retries on its own. Close closes the held terminal: a main terminal with its
+//! Panel, a child terminal alone, which a Session that closes no child terminal alone does not
+//! offer.
 
 use super::{ClientActionDisposition, WorkbenchClientUi};
 use crate::{
@@ -43,6 +45,15 @@ const ENDED_FOLDER_GONE_ACTIONS: [HeldRestoreAction; 3] = [
     HeldRestoreAction::StartInHome,
     HeldRestoreAction::Close,
 ];
+
+/// The actions of a placeholder that holds an Agent's start: Close alone, since only Desktop's
+/// conversation view starts it.
+const DRAFT_ACTIONS: [HeldRestoreAction; 1] = [HeldRestoreAction::Close];
+
+/// The actions a placeholder that holds an Agent's start offers: Close where it closes from here.
+pub(super) fn draft_actions(closable: bool) -> &'static [HeldRestoreAction] {
+    if closable { &DRAFT_ACTIONS } else { &[] }
+}
 
 /// The actions a placeholder offers in reading order: those of its hold, with Start in home folder
 /// for an ended terminal whose folder a Reopen found gone, less Close where the held terminal does
@@ -93,6 +104,8 @@ struct Held {
     ended: bool,
     /// Whether the held terminal is one of the Panel's child terminals.
     child: bool,
+    /// Whether it holds an Agent's start rather than a restore.
+    draft: bool,
 }
 
 /// One key the focused placeholder owns.
@@ -385,10 +398,14 @@ impl WorkbenchClientUi {
     /// The actions `held`'s placeholder offers: all of its hold's, except Close for a child
     /// terminal where the Session closes no child terminal alone.
     fn held_actions(&self, held: &Held) -> &'static [HeldRestoreAction] {
+        let closable = !held.child || self.child_terminal_actions();
+        if held.draft {
+            return draft_actions(closable);
+        }
         actions(
             held.ended,
             self.held_restore.folder_gone(&held.presentation_id),
-            !held.child || self.child_terminal_actions(),
+            closable,
         )
     }
 
@@ -408,18 +425,29 @@ impl WorkbenchClientUi {
         let tab = state.cache().tabs().get(active.index())?;
         let panel = tab.panel(tab.panel_index(panel)?)?;
         let member = state.selected_presentation(panel)?;
-        let (hold, agent_resume) = member.hold()?;
+        let (agent_resume, ended, draft) = match member.hold() {
+            Some((hold, agent_resume)) => (
+                agent_resume,
+                matches!(
+                    hold,
+                    orchbee_workbench_protocol::PresentationHold::EndedBeforeRestart { .. }
+                ),
+                false,
+            ),
+            None => {
+                member.agent_draft()?;
+                (false, false, true)
+            }
+        };
         Some(Held {
             terminal_context_id: state.cache().terminal_context_id()?.clone(),
             tab_id: tab.tab_id().clone(),
             panel_id: panel.panel_id().clone(),
             presentation_id: member.presentation_id().clone(),
             agent_resume,
-            ended: matches!(
-                hold,
-                orchbee_workbench_protocol::PresentationHold::EndedBeforeRestart { .. }
-            ),
+            ended,
             child: !panel.is_main(member.presentation_id()),
+            draft,
         })
     }
 }

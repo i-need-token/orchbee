@@ -2851,6 +2851,7 @@ fn projected_tabs(tab_count: usize) -> ClientContextTabs {
                                 presentation_id: TerminalPresentationId::parse(&id(4 + offset))
                                     .unwrap(),
                                 launch_failure: None,
+                                agent_draft: None,
                                 agent_not_resumed: None,
                                 agent_start_failure: None,
                                 launch_program: None,

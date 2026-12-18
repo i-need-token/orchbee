@@ -376,7 +376,8 @@ impl LocalTerminalService {
     }
 
     /// Ends the candidate: publishes its fact on the Presentation still bound as the launch
-    /// committed it, and lets a `not-found` mark its catalog row.
+    /// committed it, unless a draft's start went back to its draft for it, and lets a `not-found`
+    /// mark its catalog row.
     fn end_agent_start(&self, candidate: &Candidate, reason: Option<AgentStartFailureReason>) {
         report(match (reason, candidate.delivery.typed()) {
             (None, false) => "ended",
@@ -400,7 +401,11 @@ impl LocalTerminalService {
                 AgentStartFailureReason::TerminalTooOld => AgentStartStop::TerminalTooOld,
             },
         );
-        if let Ok(mut coordinator) = self.coordinator.lock() {
+        let returned = crate::local_terminal_service::agent_confirmation::terminal_key(
+            &candidate.launch.binding,
+        )
+        .is_some_and(|terminal| self.return_to_draft(terminal));
+        if !returned && let Ok(mut coordinator) = self.coordinator.lock() {
             coordinator.publish_agent_start_failure(&candidate.launch, reason);
         }
         if reason == AgentStartFailureReason::NotFound

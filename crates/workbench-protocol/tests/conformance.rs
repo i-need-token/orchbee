@@ -23,6 +23,9 @@ const AREAS_CORPUS: &str =
 /// The `workbench-web-pages` cases: web contents and the Session's browser profiles.
 const WEB_PAGES_CORPUS: &str =
     include_str!("../../../schemas/workbench/v1/workbench-web-pages-conformance-v1.json");
+/// The `agent-drafts` cases: a Presentation that holds a draft of an Agent's start.
+const AGENT_DRAFT_CORPUS: &str =
+    include_str!("../../../schemas/workbench/v1/workbench-agent-draft-conformance-v1.json");
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -74,6 +77,7 @@ fn consumes_every_canonical_document() -> Result<(), Box<dyn Error>> {
         ),
         (serde_json::from_str::<Corpus>(AREAS_CORPUS)?, true),
         (serde_json::from_str::<Corpus>(WEB_PAGES_CORPUS)?, true),
+        (serde_json::from_str::<Corpus>(AGENT_DRAFT_CORPUS)?, true),
     ] {
         assert_eq!(corpus.contract_version, 1);
         for name in &corpus.valid_documents {

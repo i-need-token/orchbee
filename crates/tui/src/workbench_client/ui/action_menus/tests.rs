@@ -439,6 +439,7 @@ fn a_pane_menu_closes_the_terminal_it_opened_on() {
             terminal_id: TerminalId::parse(&format!("{:032x}", 9002)).unwrap(),
         }),
         launch_failure: None,
+        agent_draft: None,
         agent_not_resumed: None,
         agent_start_failure: None,
         launch_program: None,

@@ -31,7 +31,10 @@ pub use interface::{
 pub use manifest::{
     AgentDetectionManifest, AgentManifestSource, AgentManifestWarning, AgentManifestWarningKind,
 };
-pub use start::{AgentInterfaceStart, AgentStartState, AgentStartStop};
+pub use start::{
+    AgentInterfaceStart, AgentStartState, AgentStartStop, MAXIMUM_AGENT_START_ROW_BYTES,
+    MAXIMUM_AGENT_START_ROWS,
+};
 pub use surface::{
     AgentInterface, AgentInterfaceAbsence, AgentInterfaceMeaning, AgentInterfaceModel,
     AgentInterfaceModels, AgentInterfaceOption, AgentInterfaceQueued, AgentInterfaceSubagent,

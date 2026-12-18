@@ -2,7 +2,9 @@
 //! directory or how the terminal had ended before the restart, the directory it starts in when it
 //! names one, and the buttons of its actions, the first leading: Retry, Start in home folder and
 //! Close, or Reopen, Start in home folder once a Reopen found the folder gone, and Close, Close
-//! where the held terminal closes from here. Buttons that no longer fit beside the previous one
+//! where the held terminal closes from here. A Panel that holds an Agent's start names the Agent,
+//! the folder it starts in when it names one, and that Desktop starts it, above a Close that does
+//! not lead. Buttons that no longer fit beside the previous one
 //! move to the next row; a button that fits nowhere is not painted and so cannot be clicked. The
 //! focused button shows its focus only while the Panel owns keyboard input, so a sidebar,
 //! navigator or overlay that holds the keys is the only region showing focus.
@@ -21,6 +23,7 @@ use crate::{
     },
     tui_theme::{Role, Theme},
     workbench_client::HeldRestoreView,
+    workbench_projection::PanelHold,
 };
 use ratatui::{
     Frame,
@@ -40,23 +43,35 @@ pub(super) fn render(
     hits: &mut HitMapBuilder,
 ) {
     let heading = theme.style(Role::TextPrimary).add_modifier(Modifier::BOLD);
-    let mut lines: Vec<Line<'_>> = wrap_text(
-        &Text::from(locale.held_restore_heading(held.hold)),
-        area.width,
-    )
-    .lines
-    .into_iter()
-    .map(|line| line.style(heading))
-    .collect();
-    if let Some(directory) = held.hold.saved_directory() {
+    let (title, directory, hint) = match &held.hold {
+        PanelHold::Restore(hold) => (
+            locale.held_restore_heading(*hold),
+            hold.saved_directory(),
+            None,
+        ),
+        PanelHold::Draft(draft) => (
+            locale.agent_draft_heading(crate::agent_provider::product_name(
+                draft.provider_id.agent().id(),
+            )),
+            draft.directory.as_ref(),
+            Some(locale.agent_draft_hint()),
+        ),
+    };
+    let mut lines: Vec<Line<'_>> = wrap_text(&Text::from(title), area.width)
+        .lines
+        .into_iter()
+        .map(|line| line.style(heading))
+        .collect();
+    let secondary = directory
+        .map(|directory| sanitize_terminal_text(directory.as_str()))
+        .into_iter()
+        .chain(hint.map(std::borrow::Cow::Borrowed));
+    for text in secondary {
         lines.extend(
-            wrap_text(
-                &Text::from(sanitize_terminal_text(directory.as_str())),
-                area.width,
-            )
-            .lines
-            .into_iter()
-            .map(|line| line.style(theme.style(Role::TextSecondary))),
+            wrap_text(&Text::from(text), area.width)
+                .lines
+                .into_iter()
+                .map(|line| line.style(theme.style(Role::TextSecondary))),
         );
     }
     let text_rows = u16::try_from(lines.len()).unwrap_or(u16::MAX);
@@ -72,7 +87,8 @@ pub(super) fn render(
         let spec = |pointer| {
             ActionSpec::new(
                 locale.held_restore_action(action),
-                if position == 0 {
+                // A draft's lone Close is no call to action: Desktop starts the conversation.
+                if position == 0 && !matches!(held.hold, PanelHold::Draft(_)) {
                     ActionKind::Primary
                 } else {
                     ActionKind::Secondary

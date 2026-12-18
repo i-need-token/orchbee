@@ -4,17 +4,18 @@
 //! owner still checks the answer again at its effect boundary.
 
 use orchbee_connection_handshake::{
-    AGENT_COMPLETION_ACKNOWLEDGE, AGENT_CONFIRMATION, AGENT_CONVERSATION, AGENT_INPUT_AREA,
-    AGENT_INTERFACE_ACTIONS, AGENT_INTERFACE_SURFACE, AGENT_PROVIDER_DOUBAO,
-    CHILD_TERMINAL_ACTIONS, CHILD_TERMINAL_LABEL, CLIENT_KIND, COMPATIBILITY_WINDOW,
-    CONFIGURED_COMMAND_SOURCE_EXITED, CURRENT_DIRECTORY_HOME, CapabilitySet, ENDED_BEFORE_RESTART,
-    FILES, FILES_EDIT, FILES_HISTORY, FILES_SEARCH, FILES_TERMINAL, LAUNCH_FAILURE_CAUSE,
-    MACHINE_DISCONNECTED, MACHINE_PLACEMENT, MACHINE_RELEASE, PROJECT_IDENTITY, PROMPT_GATED_INPUT,
-    RECONNECT, STREAM_OUTCOME_UNKNOWN, TERMINAL_FILE_TRANSFER, TERMINAL_FOCUS,
-    TERMINAL_LIMIT_REACHED, TERMINAL_RUNTIME, TERMINAL_RUNTIME_HUB_ELEVATED,
-    TERMINAL_RUNTIME_MACHINE_UPDATES, TERMINAL_RUNTIME_MACHINES, TERMINAL_RUNTIME_STOPS,
-    UNBOUNDED_CHILD_TERMINALS, UPDATE_CHECK, UPDATE_PHASES, WORKBENCH_AREAS, WORKBENCH_WEB_PAGES,
-    WORKSPACE_GIT_CHANGES, WORKSPACE_IDLE, WORKTREE_BRANCH_REMOVAL, WORKTREES_PATH,
+    AGENT_COMMAND_LIST, AGENT_COMPLETION_ACKNOWLEDGE, AGENT_CONFIRMATION, AGENT_CONVERSATION,
+    AGENT_DRAFTS, AGENT_INPUT_AREA, AGENT_INTERFACE_ACTIONS, AGENT_INTERFACE_SURFACE,
+    AGENT_PROVIDER_DOUBAO, AGENT_START_CHOICES, AGENT_START_MESSAGE, CHILD_TERMINAL_ACTIONS,
+    CHILD_TERMINAL_LABEL, CLIENT_KIND, COMPATIBILITY_WINDOW, CONFIGURED_COMMAND_SOURCE_EXITED,
+    CURRENT_DIRECTORY_HOME, CapabilitySet, ENDED_BEFORE_RESTART, FILES, FILES_EDIT, FILES_HISTORY,
+    FILES_SEARCH, FILES_TERMINAL, LAUNCH_FAILURE_CAUSE, MACHINE_DISCONNECTED, MACHINE_PLACEMENT,
+    MACHINE_RELEASE, PROJECT_IDENTITY, PROMPT_GATED_INPUT, RECONNECT, STREAM_OUTCOME_UNKNOWN,
+    TERMINAL_FILE_TRANSFER, TERMINAL_FOCUS, TERMINAL_LIMIT_REACHED, TERMINAL_RUNTIME,
+    TERMINAL_RUNTIME_HUB_ELEVATED, TERMINAL_RUNTIME_MACHINE_UPDATES, TERMINAL_RUNTIME_MACHINES,
+    TERMINAL_RUNTIME_STOPS, UNBOUNDED_CHILD_TERMINALS, UPDATE_CHECK, UPDATE_PHASES,
+    WORKBENCH_AREAS, WORKBENCH_WEB_PAGES, WORKSPACE_GIT_CHANGES, WORKSPACE_IDLE,
+    WORKTREE_BRANCH_REMOVAL, WORKTREES_PATH,
 };
 
 /// A TUI action that only a Session listing a certain capability can serve.
@@ -37,6 +38,8 @@ pub enum SessionAction {
 /// Every capability this build's `client-server` offer lists, with the TUI actions that need it,
 /// those a release switch withholds included.
 const NEEDED_BY: &[(&str, &[SessionAction])] = &[
+    // The TUI shows an Agent's terminal itself, where a person types its `/` commands directly.
+    (AGENT_COMMAND_LIST, &[]),
     // Without it, a double-click on a finished Agent's row only opens the Agent; typing into its
     // terminal still acknowledges it.
     (
@@ -48,6 +51,10 @@ const NEEDED_BY: &[(&str, &[SessionAction])] = &[
     (AGENT_CONFIRMATION, &[]),
     // The TUI shows an Agent's terminal itself and has no conversation view to follow a record.
     (AGENT_CONVERSATION, &[]),
+    // The Server reads it itself: without it, a Panel that holds an Agent's start shows as one
+    // without a terminal. With it, the TUI names the held start and offers Close; only Desktop's
+    // conversation view starts it.
+    (AGENT_DRAFTS, &[]),
     // Only the CLI's recent Agent read asks for the input area, and it reads without one.
     (AGENT_INPUT_AREA, &[]),
     // The TUI shows an Agent's terminal itself, where a person types into the Agent directly.
@@ -56,6 +63,10 @@ const NEEDED_BY: &[(&str, &[SessionAction])] = &[
     // The Server reads it itself: without it, the Agent catalog lists no Doubao CLI, so the Start
     // Agent picker offers none.
     (AGENT_PROVIDER_DOUBAO, &[]),
+    // The TUI starts an Agent with its configured launch arguments and sends no first message;
+    // a person types into the Agent's terminal directly.
+    (AGENT_START_CHOICES, &[]),
+    (AGENT_START_MESSAGE, &[]),
     (
         CHILD_TERMINAL_ACTIONS,
         &[SessionAction::ChildTerminalActions],

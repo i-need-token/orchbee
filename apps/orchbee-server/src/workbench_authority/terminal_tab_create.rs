@@ -14,11 +14,11 @@ use orchbee_workbench_protocol::{
     WorkbenchTerminalUnavailableReason, WorkerId, create_terminal_tab, validate_tab_creation,
 };
 
-use super::creation_machine::{LaunchTarget, OtherMachineLaunch, launch_target};
+use super::creation_machine::{LaunchTarget, OtherMachineLaunch, held_target, launch_target};
 use super::terminal_membership::parse_tab_ids;
 use super::{
-    MAXIMUM_LEDGER_BYTES, PlanFailure, RetainedRequest, SettledRequest, WorkbenchAuthority,
-    WorkbenchGrant, allocate, ledger_size, result, unavailable,
+    CommitPlan, MAXIMUM_LEDGER_BYTES, PlanFailure, RetainedRequest, SettledRequest,
+    WorkbenchAuthority, WorkbenchGrant, allocate, ledger_size, result, unavailable,
 };
 use crate::workbench_projection::PreparedProjectionAdvance;
 
@@ -183,9 +183,105 @@ pub struct WorkbenchTabCreateAdmission<'a> {
     plugin_use: Option<super::PluginPaneLaunch>,
     workspace: Option<WorkspaceLaunchPreparation>,
     created_group: Option<WorkbenchTabGroupId>,
+    /// The draft of an Agent's start the new Tab holds in place of a terminal.
+    draft: Option<orchbee_workbench_protocol::AgentDraft>,
 }
 
 impl<'a> WorkbenchTabCreateAdmission<'a> {
+    /// Whether the new Tab holds a draft of an Agent's start, which `finish_draft` commits, rather
+    /// than a terminal.
+    #[must_use]
+    pub const fn holds_draft(&self) -> bool {
+        self.draft.is_some()
+    }
+
+    /// Commits the Tab holding its draft in place of a terminal. Nothing is reserved and nothing
+    /// starts, so the creation settles at once with the terminal outcome `held`.
+    #[must_use]
+    pub fn finish_draft(self) -> WorkbenchCommandResult {
+        let Self {
+            authority,
+            command,
+            label,
+            staged,
+            last_identity,
+            workspace,
+            created_group,
+            draft,
+            ..
+        } = self;
+        let (Some(draft), None) = (draft, workspace) else {
+            return retire(authority, &command);
+        };
+        let mut candidate = authority.projection.snapshot().clone();
+        let Some(context) = candidate
+            .terminal_contexts
+            .iter_mut()
+            .find(|context| context.terminal_context_id == staged.terminal_context_id)
+        else {
+            return retire(authority, &command);
+        };
+        let (automatic_label, placement) = match &command.action {
+            WorkbenchAction::TabCreate {
+                automatic_label,
+                placement,
+                ..
+            } => (*automatic_label, placement.as_ref()),
+            // Only a Tab creation holds a draft here.
+            _ => return retire(authority, &command),
+        };
+        let Ok(label) = orchbee_workbench_protocol::WorkbenchLabel::parse(&label) else {
+            return retire(authority, &command);
+        };
+        *context = match create_terminal_tab(
+            context,
+            placement,
+            NewTerminalTab {
+                tab_id: staged.tab_id.clone(),
+                panel_id: staged.panel_id.clone(),
+                presentation_id: staged.presentation_id.clone(),
+                label,
+                automatic_label,
+                binding: None,
+                agent_draft: Some(Box::new(draft)),
+                launch_program: None,
+                tab_machine: staged.target.tab_machine.clone(),
+                machine: None,
+            },
+            created_group.as_ref(),
+        ) {
+            Ok(context) => context,
+            Err(reason) => return retain_rejection(authority, command, reason),
+        };
+        candidate.revision = staged.revision;
+        let projection = match authority.prepare_projection(candidate) {
+            Ok(projection) => projection,
+            Err(PlanFailure::Rejected(reason)) => {
+                return retain_rejection(authority, command, reason);
+            }
+            Err(PlanFailure::Internal) => return retire(authority, &command),
+        };
+        let outcome = WorkbenchCommandOutcome::TabCreated {
+            revision: staged.revision,
+            terminal_context_id: staged.terminal_context_id,
+            tab_id: staged.tab_id,
+            panel_id: staged.panel_id,
+            presentation_id: staged.presentation_id,
+            terminal_outcome: WorkbenchTerminalOutcome::Held {},
+        };
+        let plan = CommitPlan {
+            projection: Some(projection),
+            last_identity: Some(last_identity),
+            catalog_next: None,
+            peek: None,
+            outcome,
+        };
+        match authority.prepare_command_commit(command, plan) {
+            Ok(prepared) => prepared.commit(),
+            Err(result) => *result,
+        }
+    }
+
     #[must_use]
     pub fn staged_metadata(&self) -> &StagedWorkbenchTabCreateMetadata {
         &self.staged
@@ -247,6 +343,7 @@ impl<'a> WorkbenchTabCreateAdmission<'a> {
             staged,
             last_identity,
             profile_use: _,
+            draft: _,
             plugin_use,
             workspace,
             created_group,
@@ -286,7 +383,8 @@ impl<'a> WorkbenchTabCreateAdmission<'a> {
                 presentation_id: staged.presentation_id.clone(),
                 label,
                 automatic_label,
-                binding: binding.clone(),
+                binding: Some(binding.clone()),
+                agent_draft: None,
                 launch_program,
                 tab_machine: staged.target.tab_machine.clone(),
                 machine: staged.target.machine.clone(),
@@ -537,6 +635,13 @@ impl WorkbenchAuthority {
         if let Err(reason) = validate_tab_creation(context, placement.as_ref()) {
             return WorkbenchTabCreateBegin::Ready(retain_rejection(self, command, reason));
         }
+        let drafting = match &command.action {
+            WorkbenchAction::TabCreate { options, .. } if options.agent_draft => {
+                Some(options.as_ref().clone())
+            }
+            _ => None,
+        };
+        let mut draft = None;
         let target = {
             let Some(workspace) = snapshot.navigation.context_workspace(&terminal_context_id)
             else {
@@ -560,17 +665,31 @@ impl WorkbenchAuthority {
                     WorkbenchRejectionReason::WorkspaceDirectoryUnavailable,
                 ));
             };
-            // The Workspace's current directory: where its first terminal stands, otherwise its
-            // primary Directory, on that Directory's Worker; or the other machine reached for it.
-            let Some(target) =
-                launch_target(snapshot, &command.action, workspace, directory, elsewhere)
-            else {
-                return WorkbenchTabCreateBegin::Ready(result(
-                    &command,
-                    unavailable(WorkbenchCommandUnavailableReason::ServerBusy),
-                ));
-            };
-            target
+            // A draft starts nothing, so it reaches no machine: it only names the one it starts on.
+            if let Some(options) = drafting {
+                let Some((target, machine)) = held_target(snapshot, &command.action, directory)
+                else {
+                    return WorkbenchTabCreateBegin::Ready(result(
+                        &command,
+                        unavailable(WorkbenchCommandUnavailableReason::ServerBusy),
+                    ));
+                };
+                draft = options.agent_draft(&machine);
+                target
+            } else {
+                // The Workspace's current directory: where its first terminal stands, otherwise
+                // its primary Directory, on that Directory's Worker; or the other machine reached
+                // for it.
+                let Some(target) =
+                    launch_target(snapshot, &command.action, workspace, directory, elsewhere)
+                else {
+                    return WorkbenchTabCreateBegin::Ready(result(
+                        &command,
+                        unavailable(WorkbenchCommandUnavailableReason::ServerBusy),
+                    ));
+                };
+                target
+            }
         };
         // An open Context Close fences every membership change in its
         // Terminal Context: a new member would invalidate the captured
@@ -680,6 +799,7 @@ impl WorkbenchAuthority {
             plugin_use,
             workspace: None,
             created_group,
+            draft,
         }))
     }
 

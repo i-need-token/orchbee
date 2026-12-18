@@ -1475,9 +1475,12 @@ again; the outcome never carries its text. With the capability `agent-drafts`, a
 [went back to its draft](#agent-drafts) after `exited` also carries `rows`: the terminal's screen as
 the Server last read it once the Agent was gone, without leading or trailing blank rows, 1 to 100
 rows, the last ones where the screen holds more, each of at most 1,024 UTF-8 bytes with no control
-character. They may include the shell's own prompt. The Server holds them in memory only, sends them
-only on an open `interface` stream of that Presentation, and drops them at the draft's next start,
-its close or a restart. Until the message went in or failed, `interface-act`
+character. Where shell integration marks the shell's prompts, the rows start after the last marked
+prompt above the Agent's output and end before the prompt the shell showed after it; without marks
+they may include the shell's own prompt. The Server holds them in memory only, for a bounded number
+of recent starts, sends them only on an open `interface` stream of that Presentation while it holds
+the draft, and drops them at the draft's next start or a restart. Until the message went in or
+failed, `interface-act`
 answers `busy` to every intent but those that answer what the Agent asks: `trust`, `choose`,
 `answer`, `write-in`, `skip`, `approve` and `deny`. The capability also admits the intent `trust`, which
 answers a `trust` surface with the option of its `label` while the prompt still shows its

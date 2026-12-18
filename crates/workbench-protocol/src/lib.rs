@@ -7,10 +7,10 @@ pub mod agent_view;
 pub mod exchange;
 mod user_settings;
 pub use agent_start::{
-    AgentChoice, AgentChoices, AgentMessage, AgentMessageKind, AgentModelId, AgentStartMode,
-    AgentStartSelector, MAXIMUM_AGENT_ARGUMENT_INPUT_BYTES, MAXIMUM_AGENT_MESSAGE_BYTES,
-    MAXIMUM_AGENT_MODEL_ID_BYTES, UserAgentLaunch, UserAgentLaunchSettings, agent_message_text,
-    parse_agent_arguments,
+    AgentChoice, AgentChoices, AgentDraft, AgentMessage, AgentMessageKind, AgentModelId,
+    AgentStartMode, AgentStartSelector, MAXIMUM_AGENT_ARGUMENT_INPUT_BYTES,
+    MAXIMUM_AGENT_MESSAGE_BYTES, MAXIMUM_AGENT_MODEL_ID_BYTES, UserAgentLaunch,
+    UserAgentLaunchSettings, agent_message_text, agent_start_consistent, parse_agent_arguments,
 };
 pub use agent_view::{
     AgentViewAction, AgentViewBuiltinField, AgentViewBuiltinSortField, AgentViewContextOperand,
@@ -328,7 +328,7 @@ pub use command::{
 };
 
 mod launch_options;
-pub use launch_options::{LaunchOptions, PluginPaneSelector, agent_start_consistent};
+pub use launch_options::{LaunchOptions, PluginPaneSelector};
 mod launch_environment;
 pub use launch_environment::{
     LaunchEnvironment, MAXIMUM_LAUNCH_ENVIRONMENT_BYTES, MAXIMUM_LAUNCH_ENVIRONMENT_ENTRIES,
@@ -358,6 +358,7 @@ pub use command::{
     MAXIMUM_AGENT_INTERFACE_FIELD_BYTES, MAXIMUM_AGENT_INTERFACE_MODELS,
     MAXIMUM_AGENT_INTERFACE_OPTIONS, MAXIMUM_AGENT_INTERFACE_QUEUED,
     MAXIMUM_AGENT_INTERFACE_SUBJECT_ROWS, MAXIMUM_AGENT_INTERFACE_TEXT_BYTES,
+    MAXIMUM_AGENT_START_ROW_BYTES, MAXIMUM_AGENT_START_ROWS,
     MAXIMUM_ENCODED_PANEL_AGENT_RESULT_BYTES, MAXIMUM_PANEL_AGENT_READ_ROWS,
     MAXIMUM_PRESENTATION_TITLE_BYTES, MAXIMUM_PRESENTATION_TITLE_ROWS,
     MAXIMUM_TERMINAL_AGENT_CHANGES, MAXIMUM_TERMINAL_AGENT_STATE_ROWS,
