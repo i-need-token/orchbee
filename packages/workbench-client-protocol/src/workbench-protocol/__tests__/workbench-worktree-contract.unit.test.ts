@@ -22,21 +22,26 @@ const corpusSchema = z.strictObject({
 			canonical: z.unknown(),
 		}),
 	),
+	// This test reads no invalid JSON text; a corpus that gains some is read here first.
+	invalidJson: z.tuple([]).optional(),
 });
+const corpusFile = (name: string) =>
+	readFile(new URL(`../../../../../schemas/workbench/v1/${name}`, import.meta.url), 'utf8');
 
 describe('retained Worktree operations', () => {
 	it('shares strict documents and semantic failures with the independent Rust binding', async () => {
-		const corpus = corpusSchema.parse(
-			JSON.parse(
-				await readFile(
-					new URL(
-						'../../../../../schemas/workbench/v1/workbench-worktree-conformance-v1.json',
-						import.meta.url,
-					),
-					'utf8',
-				),
-			),
+		// The cases of a Worktree that starts an Agent came after the first corpus.
+		const corpora = await Promise.all(
+			[
+				'workbench-worktree-conformance-v1.json',
+				'workbench-worktree-agent-start-conformance-v1.json',
+			].map(async (name) => corpusSchema.parse(JSON.parse(await corpusFile(name)))),
 		);
+		const corpus = {
+			valid: corpora.flatMap((each) => each.valid),
+			invalid: corpora.flatMap((each) => each.invalid),
+			validJson: corpora.flatMap((each) => each.validJson),
+		};
 		const schema = z
 			.record(z.string(), z.unknown())
 			.parse(

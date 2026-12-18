@@ -285,6 +285,7 @@
 		{
 			"name": "agent-message-unread-agent",
 			"direction": "request",
+			"boundary": "semantic",
 			"document": {
 				"kind": "workbench.command",
 				"protocolVersion": 1,
@@ -314,6 +315,7 @@
 		{
 			"name": "agent-choices-not-taken",
 			"direction": "request",
+			"boundary": "semantic",
 			"document": {
 				"kind": "workbench.command",
 				"protocolVersion": 1,
@@ -344,6 +346,7 @@
 		{
 			"name": "agent-mode-not-offered",
 			"direction": "request",
+			"boundary": "semantic",
 			"document": {
 				"kind": "workbench.command",
 				"protocolVersion": 1,
