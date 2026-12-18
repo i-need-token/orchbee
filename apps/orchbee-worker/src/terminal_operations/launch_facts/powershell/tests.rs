@@ -208,11 +208,7 @@ fn agent_start_reaches_only_shells_that_run_the_managed_startup() {
     let claude = start("claude", &["--session-id", ID]);
     let openclaw = start("openclaw", &["chat"]);
     let codex = start("codex", &[]);
-    let resolve = |program: &str| {
-        format!(
-            "& (Get-Command '{program}' -CommandType Application,ExternalScript -ErrorAction Stop | Select-Object -First 1)"
-        )
-    };
+    let resolve = orchbee_local_runtime::windows_powershell_agent;
     let claude_line = format!("{} '--session-id' '{ID}'", resolve("claude"));
     let openclaw_line = format!("{} 'chat'", resolve("openclaw"));
     let codex_line = resolve("codex");

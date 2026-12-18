@@ -15,7 +15,9 @@ function q([string]$v, [bool]$batch) {
 	$out += ('\' * (2 * $slashes)) + [char]34
 	return $out
 }
-if ($c.CommandType -eq 'ExternalScript') {
+if ($c.CommandType -in 'Alias', 'Function', 'Filter', 'Cmdlet') {
+	& $c @a
+} elseif ($c.CommandType -eq 'ExternalScript') {
 	& $c.Path @a
 } elseif ([IO.Path]::GetExtension($c.Path) -in '.cmd', '.bat') {
 	$joined = @($a | ForEach-Object { q $_ $true }) -join ' '

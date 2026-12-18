@@ -29,28 +29,29 @@ pub fn windows_interactive_powershell_initialization() -> String {
     .to_owned()
 }
 
-/// How PowerShell resolves an Agent's command name: an application or script on the search path,
-/// never an alias, function or cmdlet of the same name, and the first match only.
+/// How PowerShell resolves an Agent's command name: as a line the person types at the prompt
+/// resolves it, so their own alias or function of that name runs first, before an application or
+/// script on the search path, and the first match only. A name that resolves to nothing stops the
+/// line with PowerShell's own error before anything runs.
 #[must_use]
-pub fn windows_powershell_application(program: &str) -> String {
-    format!(
-        "& (Get-Command '{program}' -CommandType Application,ExternalScript -ErrorAction Stop | Select-Object -First 1)"
-    )
+pub fn windows_powershell_agent(program: &str) -> String {
+    format!("& (Get-Command '{program}' -ErrorAction Stop | Select-Object -First 1)")
 }
 
-/// The line managed PowerShell runs as its first command with literal arguments. The original
-/// short invocation remains suitable for plain tokens; general argv uses the same Windows
-/// adapter as a configured executable.
+/// The line managed PowerShell runs as its first command with literal arguments, resolving the
+/// program as [a typed line does](windows_powershell_agent). The short invocation suits plain
+/// tokens; general argv uses the Windows adapter of a configured executable, which hands an alias
+/// or function the literal values as its arguments.
 #[must_use]
 pub fn windows_agent_start_command(program: &str, arguments: &[String]) -> Option<String> {
     if !plain_agent_token(program) {
         return None;
     }
     if !arguments.iter().all(|argument| plain_agent_token(argument)) {
-        return crate::command::windows_program_invocation(program, arguments);
+        return crate::command::windows_agent_invocation(program, arguments);
     }
     Some(
-        std::iter::once(windows_powershell_application(program))
+        std::iter::once(windows_powershell_agent(program))
             .chain(arguments.iter().map(|argument| format!("'{argument}'")))
             .collect::<Vec<_>>()
             .join(" "),

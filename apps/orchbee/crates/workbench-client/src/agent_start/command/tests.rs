@@ -45,7 +45,7 @@ fn a_typed_line_carries_the_prefix_its_shell_strips() {
 }
 
 #[test]
-fn argument_free_interactive_launch_is_short_and_excludes_powershell_aliases() {
+fn argument_free_interactive_launch_is_short() {
     assert_eq!(
         interactive("codex", Shell::Cmd, None).as_deref(),
         Some("codex")
@@ -53,7 +53,6 @@ fn argument_free_interactive_launch_is_short_and_excludes_powershell_aliases() {
     let text = interactive("claude-code", Shell::Powershell, None).unwrap();
     assert!(text.len() < 160);
     assert!(text.contains("'claude'"));
-    assert!(text.contains("-CommandType Application,ExternalScript"));
     assert!(!text.contains("EncodedCommand"));
     assert!(interactive("unknown", Shell::Powershell, None).is_none());
     // A provider whose bare command is not a chat starts with its fixed subcommand.
