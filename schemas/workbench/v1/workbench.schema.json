@@ -176,6 +176,10 @@
 			"additionalProperties": false,
 			"required": ["binding", "label", "presentationId", "customLabel"],
 			"properties": {
+				"agentDraft": {
+					"$ref": "#/$defs/agentDraft",
+					"$comment": "An Agent draft the Presentation holds in place of a terminal. Requires a null binding on a Panel's primary Presentation and stands beside no launchFailure, launchProgram, agentNotResumed, agentStartFailure or machine; Rust and TypeScript enforce that. Sent only to a Client that negotiated agent-drafts."
+				},
 				"agentNotResumed": {
 					"$ref": "#/$defs/presentationAgentNotResumed"
 				},
@@ -1218,6 +1222,90 @@
 				},
 				"sessionId": {
 					"$ref": "#/$defs/sessionId"
+				}
+			}
+		},
+		"agentModelId": {
+			"$comment": "A model id as an Agent lists it; it never starts with a dash, so it cannot read as an option.",
+			"type": "string",
+			"pattern": "^[A-Za-z0-9][A-Za-z0-9._:/@+=-]{0,127}$"
+		},
+		"agentChoices": {
+			"$comment": "What a person chose for this one run of the Agent agentStart names. The Server passes each choice as a launch option of that run only, replacing the same option among the Agent's configured launch arguments, and writes no Agent setting. A choice the Agent does not take fails the command as an invalid payload.",
+			"type": "object",
+			"properties": {
+				"model": {
+					"anyOf": [
+						{
+							"$ref": "#/$defs/agentModelId"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"$comment": "A model id the Agent's start-options lookup listed, the thinking effort included; null keeps the Agent's own."
+				},
+				"mode": {
+					"anyOf": [
+						{
+							"enum": ["default", "accept-edits", "auto", "plan"]
+						},
+						{
+							"type": "null"
+						}
+					],
+					"$comment": "The mode the Agent starts in; null keeps the configured one."
+				},
+				"conversationId": {
+					"anyOf": [
+						{
+							"type": "string",
+							"pattern": "^[0-9A-Za-z_-]{1,128}$"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"$comment": "An earlier conversation for the Agent to continue, as its conversations lookup lists one; null starts a new conversation."
+				}
+			},
+			"required": ["model", "mode", "conversationId"],
+			"additionalProperties": false
+		},
+		"agentDraft": {
+			"$comment": "An Agent's start that waits for a person to start it: the Agent, its choices, its folder and its machine, never what the person writes for it.",
+			"type": "object",
+			"additionalProperties": false,
+			"required": ["providerId", "choices", "directory", "machine"],
+			"properties": {
+				"providerId": {
+					"$ref": "#/$defs/agentStartProvider"
+				},
+				"choices": {
+					"anyOf": [
+						{
+							"$ref": "#/$defs/agentChoices"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"$comment": "The agentChoices its start passes; null keeps what the Agent's configured launch arguments give."
+				},
+				"directory": {
+					"anyOf": [
+						{
+							"$ref": "#/$defs/directoryPath"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"$comment": "The folder it starts in; null for the folder a new Tab of its Workspace starts in."
+				},
+				"machine": {
+					"$ref": "#/$defs/placement",
+					"$comment": "Where it starts."
 				}
 			}
 		}

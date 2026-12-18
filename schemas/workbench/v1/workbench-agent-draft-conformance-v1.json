@@ -1,0 +1,532 @@
+{
+	"contractVersion": 1,
+	"documents": {
+		"snapshot-agent-draft": {
+			"kind": "workbench.snapshot",
+			"navigation": {
+				"directories": [],
+				"projects": [],
+				"workspaces": [
+					{
+						"label": "Workspace",
+						"primaryDirectoryId": null,
+						"projectId": null,
+						"terminalContextId": "33333333333333333333333333333333",
+						"workspaceId": "33333333333333333333333333333333"
+					}
+				]
+			},
+			"protocolVersion": 1,
+			"revision": "2",
+			"sessionId": "11111111111111111111111111111111",
+			"terminalContexts": [
+				{
+					"groups": [],
+					"tabs": [
+						{
+							"groupId": null,
+							"label": "agy",
+							"pinned": false,
+							"root": {
+								"childPresentations": [],
+								"kind": "panel",
+								"panelId": "99999999999999999999999999999999",
+								"primaryPresentation": {
+									"agentDraft": {
+										"providerId": "antigravity",
+										"choices": {
+											"model": "example-model-high",
+											"mode": "plan",
+											"conversationId": null
+										},
+										"directory": "/home/user/project",
+										"machine": "local"
+									},
+									"binding": null,
+									"customLabel": null,
+									"label": "agy",
+									"presentationId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+								}
+							},
+							"tabId": "88888888888888888888888888888888"
+						}
+					],
+					"terminalContextId": "33333333333333333333333333333333"
+				}
+			]
+		},
+		"snapshot-agent-draft-defaults": {
+			"kind": "workbench.snapshot",
+			"navigation": {
+				"directories": [],
+				"projects": [],
+				"workspaces": [
+					{
+						"label": "Workspace",
+						"primaryDirectoryId": null,
+						"projectId": null,
+						"terminalContextId": "33333333333333333333333333333333",
+						"workspaceId": "33333333333333333333333333333333"
+					}
+				]
+			},
+			"protocolVersion": 1,
+			"revision": "2",
+			"sessionId": "11111111111111111111111111111111",
+			"terminalContexts": [
+				{
+					"groups": [],
+					"tabs": [
+						{
+							"groupId": null,
+							"label": "agy",
+							"pinned": false,
+							"root": {
+								"childPresentations": [],
+								"kind": "panel",
+								"panelId": "99999999999999999999999999999999",
+								"primaryPresentation": {
+									"agentDraft": {
+										"providerId": "codex",
+										"choices": null,
+										"directory": null,
+										"machine": "0123456789abcdef0123456789abcdef"
+									},
+									"binding": null,
+									"customLabel": null,
+									"label": "agy",
+									"presentationId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+								}
+							},
+							"tabId": "88888888888888888888888888888888"
+						}
+					],
+					"terminalContextId": "33333333333333333333333333333333"
+				}
+			]
+		}
+	},
+	"validDocuments": ["snapshot-agent-draft", "snapshot-agent-draft-defaults"],
+	"invalidDocuments": [
+		{
+			"boundary": "semantic",
+			"name": "agent-draft-bound",
+			"value": {
+				"kind": "workbench.snapshot",
+				"navigation": {
+					"directories": [],
+					"projects": [],
+					"workspaces": [
+						{
+							"label": "Workspace",
+							"primaryDirectoryId": null,
+							"projectId": null,
+							"terminalContextId": "33333333333333333333333333333333",
+							"workspaceId": "33333333333333333333333333333333"
+						}
+					]
+				},
+				"protocolVersion": 1,
+				"revision": "2",
+				"sessionId": "11111111111111111111111111111111",
+				"terminalContexts": [
+					{
+						"groups": [],
+						"tabs": [
+							{
+								"groupId": null,
+								"label": "agy",
+								"pinned": false,
+								"root": {
+									"childPresentations": [],
+									"kind": "panel",
+									"panelId": "99999999999999999999999999999999",
+									"primaryPresentation": {
+										"agentDraft": {
+											"providerId": "antigravity",
+											"choices": {
+												"model": "example-model-high",
+												"mode": "plan",
+												"conversationId": null
+											},
+											"directory": "/home/user/project",
+											"machine": "local"
+										},
+										"binding": {
+											"terminalId": "55555555555555555555555555555555",
+											"workerId": "44444444444444444444444444444444"
+										},
+										"customLabel": null,
+										"label": "agy",
+										"presentationId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+									}
+								},
+								"tabId": "88888888888888888888888888888888"
+							}
+						],
+						"terminalContextId": "33333333333333333333333333333333"
+					}
+				]
+			}
+		},
+		{
+			"boundary": "semantic",
+			"name": "agent-draft-with-launch-failure",
+			"value": {
+				"kind": "workbench.snapshot",
+				"navigation": {
+					"directories": [],
+					"projects": [],
+					"workspaces": [
+						{
+							"label": "Workspace",
+							"primaryDirectoryId": null,
+							"projectId": null,
+							"terminalContextId": "33333333333333333333333333333333",
+							"workspaceId": "33333333333333333333333333333333"
+						}
+					]
+				},
+				"protocolVersion": 1,
+				"revision": "2",
+				"sessionId": "11111111111111111111111111111111",
+				"terminalContexts": [
+					{
+						"groups": [],
+						"tabs": [
+							{
+								"groupId": null,
+								"label": "agy",
+								"pinned": false,
+								"root": {
+									"childPresentations": [],
+									"kind": "panel",
+									"panelId": "99999999999999999999999999999999",
+									"primaryPresentation": {
+										"agentDraft": {
+											"providerId": "antigravity",
+											"choices": {
+												"model": "example-model-high",
+												"mode": "plan",
+												"conversationId": null
+											},
+											"directory": "/home/user/project",
+											"machine": "local"
+										},
+										"binding": null,
+										"customLabel": null,
+										"label": "agy",
+										"presentationId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+										"launchFailure": {
+											"directory": "/home/user/project",
+											"executable": null,
+											"reason": "directory-unavailable"
+										}
+									}
+								},
+								"tabId": "88888888888888888888888888888888"
+							}
+						],
+						"terminalContextId": "33333333333333333333333333333333"
+					}
+				]
+			}
+		},
+		{
+			"boundary": "semantic",
+			"name": "agent-draft-with-machine",
+			"value": {
+				"kind": "workbench.snapshot",
+				"navigation": {
+					"directories": [],
+					"projects": [],
+					"workspaces": [
+						{
+							"label": "Workspace",
+							"primaryDirectoryId": null,
+							"projectId": null,
+							"terminalContextId": "33333333333333333333333333333333",
+							"workspaceId": "33333333333333333333333333333333"
+						}
+					]
+				},
+				"protocolVersion": 1,
+				"revision": "2",
+				"sessionId": "11111111111111111111111111111111",
+				"terminalContexts": [
+					{
+						"groups": [],
+						"tabs": [
+							{
+								"groupId": null,
+								"label": "agy",
+								"pinned": false,
+								"root": {
+									"childPresentations": [],
+									"kind": "panel",
+									"panelId": "99999999999999999999999999999999",
+									"primaryPresentation": {
+										"agentDraft": {
+											"providerId": "antigravity",
+											"choices": {
+												"model": "example-model-high",
+												"mode": "plan",
+												"conversationId": null
+											},
+											"directory": "/home/user/project",
+											"machine": "local"
+										},
+										"binding": null,
+										"customLabel": null,
+										"label": "agy",
+										"presentationId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+										"machine": "local"
+									}
+								},
+								"tabId": "88888888888888888888888888888888"
+							}
+						],
+						"terminalContextId": "33333333333333333333333333333333"
+					}
+				]
+			}
+		},
+		{
+			"boundary": "semantic",
+			"name": "agent-draft-with-agent-start-failure",
+			"value": {
+				"kind": "workbench.snapshot",
+				"navigation": {
+					"directories": [],
+					"projects": [],
+					"workspaces": [
+						{
+							"label": "Workspace",
+							"primaryDirectoryId": null,
+							"projectId": null,
+							"terminalContextId": "33333333333333333333333333333333",
+							"workspaceId": "33333333333333333333333333333333"
+						}
+					]
+				},
+				"protocolVersion": 1,
+				"revision": "2",
+				"sessionId": "11111111111111111111111111111111",
+				"terminalContexts": [
+					{
+						"groups": [],
+						"tabs": [
+							{
+								"groupId": null,
+								"label": "agy",
+								"pinned": false,
+								"root": {
+									"childPresentations": [],
+									"kind": "panel",
+									"panelId": "99999999999999999999999999999999",
+									"primaryPresentation": {
+										"agentDraft": {
+											"providerId": "antigravity",
+											"choices": {
+												"model": "example-model-high",
+												"mode": "plan",
+												"conversationId": null
+											},
+											"directory": "/home/user/project",
+											"machine": "local"
+										},
+										"binding": null,
+										"customLabel": null,
+										"label": "agy",
+										"presentationId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+										"agentStartFailure": {
+											"at": 1,
+											"providerId": "antigravity",
+											"reason": "exited"
+										}
+									}
+								},
+								"tabId": "88888888888888888888888888888888"
+							}
+						],
+						"terminalContextId": "33333333333333333333333333333333"
+					}
+				]
+			}
+		},
+		{
+			"boundary": "semantic",
+			"name": "agent-draft-child",
+			"value": {
+				"kind": "workbench.snapshot",
+				"navigation": {
+					"directories": [],
+					"projects": [],
+					"workspaces": [
+						{
+							"label": "Workspace",
+							"primaryDirectoryId": null,
+							"projectId": null,
+							"terminalContextId": "33333333333333333333333333333333",
+							"workspaceId": "33333333333333333333333333333333"
+						}
+					]
+				},
+				"protocolVersion": 1,
+				"revision": "2",
+				"sessionId": "11111111111111111111111111111111",
+				"terminalContexts": [
+					{
+						"groups": [],
+						"tabs": [
+							{
+								"groupId": null,
+								"label": "agy",
+								"pinned": false,
+								"root": {
+									"childPresentations": [
+										{
+											"agentDraft": {
+												"providerId": "antigravity",
+												"choices": {
+													"model": "example-model-high",
+													"mode": "plan",
+													"conversationId": null
+												},
+												"directory": "/home/user/project",
+												"machine": "local"
+											},
+											"binding": null,
+											"customLabel": null,
+											"label": "agy",
+											"presentationId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+										}
+									],
+									"kind": "panel",
+									"panelId": "99999999999999999999999999999999",
+									"primaryPresentation": {
+										"binding": null,
+										"customLabel": null,
+										"label": "Shell",
+										"presentationId": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+									}
+								},
+								"tabId": "88888888888888888888888888888888"
+							}
+						],
+						"terminalContextId": "33333333333333333333333333333333"
+					}
+				]
+			}
+		},
+		{
+			"boundary": "schema",
+			"name": "agent-draft-with-text",
+			"value": {
+				"kind": "workbench.snapshot",
+				"navigation": {
+					"directories": [],
+					"projects": [],
+					"workspaces": [
+						{
+							"label": "Workspace",
+							"primaryDirectoryId": null,
+							"projectId": null,
+							"terminalContextId": "33333333333333333333333333333333",
+							"workspaceId": "33333333333333333333333333333333"
+						}
+					]
+				},
+				"protocolVersion": 1,
+				"revision": "2",
+				"sessionId": "11111111111111111111111111111111",
+				"terminalContexts": [
+					{
+						"groups": [],
+						"tabs": [
+							{
+								"groupId": null,
+								"label": "agy",
+								"pinned": false,
+								"root": {
+									"childPresentations": [],
+									"kind": "panel",
+									"panelId": "99999999999999999999999999999999",
+									"primaryPresentation": {
+										"agentDraft": {
+											"providerId": "antigravity",
+											"choices": null,
+											"directory": null,
+											"machine": "local",
+											"text": "hello"
+										},
+										"binding": null,
+										"customLabel": null,
+										"label": "agy",
+										"presentationId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+									}
+								},
+								"tabId": "88888888888888888888888888888888"
+							}
+						],
+						"terminalContextId": "33333333333333333333333333333333"
+					}
+				]
+			}
+		},
+		{
+			"boundary": "schema",
+			"name": "agent-draft-without-machine",
+			"value": {
+				"kind": "workbench.snapshot",
+				"navigation": {
+					"directories": [],
+					"projects": [],
+					"workspaces": [
+						{
+							"label": "Workspace",
+							"primaryDirectoryId": null,
+							"projectId": null,
+							"terminalContextId": "33333333333333333333333333333333",
+							"workspaceId": "33333333333333333333333333333333"
+						}
+					]
+				},
+				"protocolVersion": 1,
+				"revision": "2",
+				"sessionId": "11111111111111111111111111111111",
+				"terminalContexts": [
+					{
+						"groups": [],
+						"tabs": [
+							{
+								"groupId": null,
+								"label": "agy",
+								"pinned": false,
+								"root": {
+									"childPresentations": [],
+									"kind": "panel",
+									"panelId": "99999999999999999999999999999999",
+									"primaryPresentation": {
+										"agentDraft": {
+											"providerId": "antigravity",
+											"choices": null,
+											"directory": null
+										},
+										"binding": null,
+										"customLabel": null,
+										"label": "agy",
+										"presentationId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+									}
+								},
+								"tabId": "88888888888888888888888888888888"
+							}
+						],
+						"terminalContextId": "33333333333333333333333333333333"
+					}
+				]
+			}
+		}
+	],
+	"transitions": []
+}

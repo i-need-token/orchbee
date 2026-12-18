@@ -76,6 +76,14 @@ pub const AGENT_START_MESSAGE: &str = "agent-start-message";
 /// offers no command list.
 pub const AGENT_COMMAND_LIST: &str = "agent-command-list";
 
+/// The `client-server` capability before a Client may create an Agent draft, a Tab or split whose
+/// Presentation holds an Agent's start until a person starts it, and send
+/// `panel.update-agent-draft` and `panel.start-agent-draft`. A Server lists it only beside
+/// `agent-start-choices` and `agent-start-message`, and sends a Presentation's `agentDraft` and the
+/// `rows` of a start that went back to its draft only to a Client that lists it; any other Client
+/// sees a draft's Presentation as unbound.
+pub const AGENT_DRAFTS: &str = "agent-drafts";
+
 /// The `client-server` capability before a Server names Doubao CLI, which joined the startable
 /// Agent catalog after a release sealed it: in a row or the Recent list of
 /// `workbench.agent-catalog`, in a Presentation's Agent start failure, or in a
@@ -527,6 +535,7 @@ impl ConnectionKind {
                 AGENT_COMPLETION_ACKNOWLEDGE,
                 AGENT_CONFIRMATION,
                 AGENT_CONVERSATION,
+                AGENT_DRAFTS,
                 AGENT_INPUT_AREA,
                 AGENT_INTERFACE_ACTIONS,
                 AGENT_INTERFACE_SURFACE,
