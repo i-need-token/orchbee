@@ -1,5 +1,7 @@
 import type {
+	TerminalPresentationId,
 	WorkbenchAgentCatalog,
+	WorkbenchAgentDraft,
 	WorkbenchAgentStartProvider,
 } from '@orchbee/workbench-client-protocol';
 
@@ -59,4 +61,55 @@ export interface WorkbenchAgentStartInput {
 	/** The Area of Tabs a new-Tab start adds its Tab to, such as the floating window's. */
 	readonly terminalContextId?: string;
 	readonly workspaceId?: string;
+}
+
+/** The person's first message to a draft's Agent: sent once it takes one, or left in its input box. */
+export interface WorkbenchAgentDraftMessage {
+	readonly kind: 'draft' | 'send';
+	readonly text: string;
+}
+
+/** What became of a change to a draft: the Session holds it, the draft is gone, or nothing reached it. */
+export type WorkbenchAgentDraftUpdate =
+	| { readonly kind: 'gone' }
+	| { readonly kind: 'not-updated' }
+	| { readonly kind: 'updated' };
+
+/** Why a draft's start started no terminal, which leaves the draft as it was. */
+export type WorkbenchAgentDraftNotStarted =
+	/** The Session's terminals cannot start one now. */
+	| 'busy'
+	/** The Session could not start the terminal in the draft's folder. */
+	| 'failed'
+	/** The request never reached the Session. */
+	| 'not-sent'
+	/** Whether it started is not known, as where the connection ended on the way. */
+	| 'unknown'
+	/** The Session's terminals are unavailable. */
+	| 'unavailable';
+
+/** What became of a start of a draft. */
+export type WorkbenchAgentDraftStart =
+	/** Its terminal started, and the Agent's interface stream tells how the first message goes. */
+	| { readonly kind: 'started' }
+	/** The Presentation holds no draft any longer: it started elsewhere, or closed. */
+	| { readonly kind: 'gone' }
+	| { readonly kind: 'not-started'; readonly reason: WorkbenchAgentDraftNotStarted };
+
+/**
+ * The Agent starts the Session holds as drafts, each in a Panel's main Presentation until a person
+ * starts it; absent where the Session holds none. The Session never holds what the person writes.
+ */
+export interface WorkbenchAgentDrafts {
+	/** Replaces the draft's Agent, choices, folder and machine together; the last change wins. */
+	update(
+		presentationId: TerminalPresentationId,
+		draft: WorkbenchAgentDraft,
+	): Promise<WorkbenchAgentDraftUpdate>;
+	/** Starts the draft in place as `draft` says, with the person's first message, if any. */
+	start(
+		presentationId: TerminalPresentationId,
+		draft: WorkbenchAgentDraft,
+		message: WorkbenchAgentDraftMessage | null,
+	): Promise<WorkbenchAgentDraftStart>;
 }

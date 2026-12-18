@@ -33,7 +33,7 @@ import type { TerminalTabPresentationLayer } from '../../../../../../types/termi
 import { ReadOnlyLine } from './components/read-only-line/ReadOnlyLine';
 import { useConversationFiles } from './hooks/useConversationFiles';
 import { useConversationLookups } from './hooks/useConversationLookups';
-import { useConversationMessagePorts } from './hooks/useConversationMessagePorts';
+import { useConversationMessagePorts } from '../../hooks/useConversationMessagePorts';
 import styles from './PanelConversation.module.css';
 
 interface PanelConversationProps {

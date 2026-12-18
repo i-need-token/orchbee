@@ -156,12 +156,13 @@ export function serverProfileLaunch(
  * its source's name and whether that name follows the terminal.
  */
 export function tabCreateAction(
-	{ agentStart, cwd, placement, terminalContextId }: WorkbenchAuthorityTabCreation,
+	{ agentDraft, agentStart, cwd, placement, terminalContextId }: WorkbenchAuthorityTabCreation,
 	snapshot: WorkbenchSnapshot,
 	launch?: ServerLaunchSelection,
 ): ServerWorkbenchAction | null {
 	const options = {
 		...(agentStart === undefined ? {} : { agentStart }),
+		...(agentStart !== undefined && agentDraft === true ? { agentDraft } : {}),
 		...(cwd === undefined ? {} : { cwd }),
 	};
 	const context = terminalContextOf(snapshot, terminalContextId);

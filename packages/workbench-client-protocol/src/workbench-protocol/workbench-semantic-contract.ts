@@ -339,7 +339,7 @@ export const WorkbenchAgentChoicesSchema = z
 	.readonly();
 
 /** What a person chose for one run of an Agent. */
-type WorkbenchAgentChoices = z.output<typeof WorkbenchAgentChoicesSchema>;
+export type WorkbenchAgentChoices = z.output<typeof WorkbenchAgentChoicesSchema>;
 type WorkbenchAgentStartProvider = z.output<typeof WorkbenchAgentStartProviderSchema>;
 
 /**

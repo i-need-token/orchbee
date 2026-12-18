@@ -90,9 +90,40 @@ export interface WorkbenchAgentConversations {
 	): WorkbenchAgentConversationFollow;
 }
 
+/** Why the first message of an Agent's start did not go, as the Session tells it. */
+type WorkbenchAgentStartFailure =
+	| 'draft-present'
+	| 'exited'
+	| 'not-delivered'
+	| 'not-found'
+	| 'person-typed'
+	| 'prompt-unconfirmed'
+	| 'state-changed'
+	| 'terminal-too-old'
+	| 'unsupported'
+	| 'unsupported-shell';
+
+/**
+ * How the first message of the Agent's start in a terminal stands: on its way, with the Agent
+ * starting, waiting for the person, or being typed; taken; perhaps taken; or not taken, and why.
+ */
+export interface WorkbenchAgentStartProgress {
+	/** Whether the message was to be sent, or only left in the Agent's input box. */
+	readonly kind: 'draft' | 'send';
+	readonly reason: WorkbenchAgentStartFailure | null;
+	/**
+	 * After a start that went back to its draft because the Agent stopped, the rows its screen showed
+	 * last; null otherwise.
+	 */
+	readonly rows: readonly string[] | null;
+	readonly state: 'delivered' | 'failed' | 'starting' | 'typing' | 'unsure' | 'waiting';
+}
+
 /** One Panel's watch of what the Session reads of its Agent's screen, which lasts while its view shows. */
 export interface WorkbenchAgentInterfaceWatch {
 	readonly getSnapshot: () => LiveInterfaceReading;
+	/** How the first message of the start in the terminal stands; null while it holds none. */
+	readonly getStart: () => WorkbenchAgentStartProgress | null;
 	readonly subscribe: (listener: () => void) => () => void;
 	/** Ends the watch, and with it the Session's reading of the Agent's screen for it. */
 	close(): void;

@@ -555,6 +555,7 @@ async function run(
 		),
 		agentOffers: {
 			commandList: serverSessionServes(bootstrap.negotiatedCapabilities, 'list-agent-commands'),
+			drafts: serverSessionServes(bootstrap.negotiatedCapabilities, 'hold-agent-drafts'),
 			earlierConversations: serverSessionServes(
 				bootstrap.negotiatedCapabilities,
 				'list-earlier-conversations',

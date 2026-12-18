@@ -22,6 +22,7 @@ export {
 	WORKBENCH_MAXIMUM_LABEL_LENGTH,
 	WORKBENCH_PROTOCOL_VERSION,
 	WORKBENCH_RESERVED_BROWSER_PROFILE_NAMES,
+	WorkbenchAgentChoicesSchema,
 	WorkbenchAgentStartProviderSchema,
 	WorkbenchBrowserProfileNameSchema,
 	WorkbenchContentIdSchema,
@@ -40,10 +41,14 @@ export {
 	parseWorkbenchAction,
 	parseWorkbenchRequest,
 	parseWorkbenchResponse,
+	workbenchAgentTakesChoices,
+	workbenchAgentTakesMessage,
 	workbenchContentId,
 } from './workbench-protocol';
 export type {
 	WorkbenchAgentCatalog,
+	WorkbenchAgentChoices,
+	WorkbenchAgentDraft,
 	WorkbenchAgentLookup,
 	WorkbenchAgentLookupOutcome,
 	WorkbenchAgentStartProvider,

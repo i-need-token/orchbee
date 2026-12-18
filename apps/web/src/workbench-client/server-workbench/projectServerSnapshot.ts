@@ -495,6 +495,7 @@ function projectPresentation(
 ): WorkbenchTerminalPresentation {
 	const launched = presentation.launchProgram ?? presentation.launchFailure?.executable ?? null;
 	return {
+		...(presentation.agentDraft === undefined ? {} : { agentDraft: presentation.agentDraft }),
 		creationLabel: presentation.label,
 		currentCwd: null,
 		...(presentation.customLabel === null ? {} : { customTitle: presentation.customLabel }),

@@ -11,6 +11,7 @@ import {
 	type LiveInterfaceAct,
 	type LiveRecordFollow,
 	type LiveRecordState,
+	type LiveReturnedMessage,
 	type LiveSubagentRecords,
 } from '../../agent-conversation-live';
 import type {
@@ -136,6 +137,8 @@ interface ConversationMemory {
 	readonly drafts: Map<string, string>;
 	/** The ID of the last conversation seen in each terminal whose Agent can be sent back to it. */
 	readonly last: Map<TerminalPresentationId, string>;
+	/** A message that came back in each terminal before its conversation showed, until one takes it. */
+	readonly returned: Map<TerminalPresentationId, LiveReturnedMessage>;
 }
 
 /** The key of the draft of the conversation `id` in a terminal, or of its conversation before one. */
@@ -149,10 +152,20 @@ class ConversationDraft implements LiveConversationDraft {
 	#before = '';
 	readonly #drafts: Map<string, string>;
 	#key: string;
+	readonly #takeReturned: () => LiveReturnedMessage | null;
 
-	constructor(drafts: Map<string, string>, key: string) {
+	constructor(
+		drafts: Map<string, string>,
+		key: string,
+		takeReturned: () => LiveReturnedMessage | null,
+	) {
 		this.#drafts = drafts;
 		this.#key = key;
+		this.#takeReturned = takeReturned;
+	}
+
+	takeReturned(): LiveReturnedMessage | null {
+		return this.#takeReturned();
 	}
 
 	read(): string {
@@ -415,7 +428,7 @@ class WorkbenchConversationSession {
 			return UNREADABLE;
 		}
 		const id = followed.kind === 'located' ? followed.conversationId : null;
-		const { drafts, last } = this.#memory;
+		const { drafts, last, returned } = this.#memory;
 		if (id !== null && this.#acts()) last.set(this.#presentationId, id);
 		const arrived = this.#leaveFor(id);
 		const module = this.#chunk.module();
@@ -432,7 +445,11 @@ class WorkbenchConversationSession {
 			});
 			conversation = {
 				arrived,
-				draft: new ConversationDraft(drafts, draftKey(this.#presentationId, id)),
+				draft: new ConversationDraft(drafts, draftKey(this.#presentationId, id), () => {
+					const message = returned.get(this.#presentationId) ?? null;
+					returned.delete(this.#presentationId);
+					return message;
+				}),
 				id,
 				live,
 				stop: live.subscribe(() => this.#refresh()),
@@ -516,7 +533,11 @@ class WorkbenchConversationSession {
  */
 export class WorkbenchConversationSessions {
 	readonly #chunk = new ConversationChunk();
-	readonly #memory: ConversationMemory = { drafts: new Map(), last: new Map() };
+	readonly #memory: ConversationMemory = {
+		drafts: new Map(),
+		last: new Map(),
+		returned: new Map(),
+	};
 	readonly #ports: ConversationPorts;
 	readonly #sessions = new Map<string, WorkbenchConversationSession>();
 
@@ -577,10 +598,19 @@ export class WorkbenchConversationSessions {
 		};
 	}
 
+	/**
+	 * Gives the conversation that next shows in a terminal a message that came back before it showed,
+	 * as the first message of its Agent's start that the Agent did not take.
+	 */
+	returnMessage(presentationId: TerminalPresentationId, message: LiveReturnedMessage): void {
+		this.#memory.returned.set(presentationId, message);
+	}
+
 	dispose(): void {
 		for (const session of this.#sessions.values()) session.close();
 		this.#sessions.clear();
 		this.#memory.drafts.clear();
 		this.#memory.last.clear();
+		this.#memory.returned.clear();
 	}
 }

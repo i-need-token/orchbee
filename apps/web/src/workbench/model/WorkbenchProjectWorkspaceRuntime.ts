@@ -716,6 +716,22 @@ export class WorkbenchProjectWorkspaceRuntime {
 		);
 	}
 
+	/**
+	 * The folder of the Workspace whose Area of Tabs holds `presentationId`, where a new Tab of it
+	 * starts while nothing else names one; null where no Area holds it or its Workspace records none.
+	 */
+	public getPresentationWorkspaceFolder(presentationId: TerminalPresentationId): string | null {
+		for (const [terminalContextId, context] of this.contexts) {
+			const tabs = context.panelWorkspaceStore.getSnapshot().tabs;
+			if (!tabs.some((tab) => findTerminal(tab.root, presentationId) !== null)) continue;
+			const workspace = this.getSnapshot().workspaces.find((candidate) =>
+				workspaceHoldsArea(candidate, terminalContextId),
+			);
+			return workspace?.directory?.path ?? null;
+		}
+		return null;
+	}
+
 	public applyTerminalMetadataObservation(
 		presentationId: TerminalPresentationId,
 		observation: WorkbenchTerminalMetadataObservation,

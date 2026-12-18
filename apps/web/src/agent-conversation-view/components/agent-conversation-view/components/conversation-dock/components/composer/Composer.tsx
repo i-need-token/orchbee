@@ -40,6 +40,7 @@ import type {
 	ConversationActions,
 	ConversationControlResult,
 	ConversationOutgoingMessage,
+	ConversationReturnedMessage,
 	ConversationStart,
 	ConversationStartChoice,
 } from '../../../../../../agent-conversation-view-ports';
@@ -336,7 +337,7 @@ export const Composer = memo(function Composer({
 		setText(saved);
 		setCaret(saved.length);
 	});
-	const draft = useComposerDraft(actions, restoreDraft);
+	const draft = useComposerDraft(actions, restoreDraft, (back) => tookBack(back));
 	const change = useMemoizedFn((next: string, at: number, named: Mentions = mentions) => {
 		setText(next);
 		setCaret(at);
@@ -591,6 +592,18 @@ export const Composer = memo(function Composer({
 		attachments.restore(message.attachments);
 	});
 	useEffect(() => host.outbox.connect({ restore }), [host.outbox, restore]);
+	// What came back before the box showed says so as one sent from it would: why, in the box, or that
+	// it may have gone all the same, with the way to put it back.
+	const tookBack = useMemoizedFn((back: ConversationReturnedMessage) => {
+		if (!back.unsure) {
+			note(failure(intl, intl.formatMessage(messages.notSent), back.reason));
+			return;
+		}
+		note(intl.formatMessage(messages.unsure), 'info', {
+			label: intl.formatMessage(messages.putBack),
+			run: () => restore({ attachments: [], text: back.text }),
+		});
+	});
 
 	const stopRequest = useStopRequest(actions.stop, host.now, (answer) => {
 		if (answer.stopped) setStoppedQueue('confirmed');

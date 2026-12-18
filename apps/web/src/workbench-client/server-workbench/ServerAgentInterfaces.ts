@@ -5,7 +5,11 @@ import {
 } from '@orchbee/workbench-client-protocol';
 
 import type { LiveInterfaceReading, LiveInterfaceSurface } from '../../agent-conversation-live';
-import type { WorkbenchAgentInterfaces, WorkbenchAgentInterfaceWatch } from '../../workbench';
+import type {
+	WorkbenchAgentInterfaces,
+	WorkbenchAgentInterfaceWatch,
+	WorkbenchAgentStartProgress,
+} from '../../workbench';
 import {
 	decodeWorkbenchResponse,
 	encodeWorkbenchRequest,
@@ -16,7 +20,9 @@ import { createWorkbenchRequestId } from './createWorkbenchRequestId';
 import type { ServerPanelAgentOutcome } from './ServerPresentationRowSource';
 import type { ServerWorkbenchSession } from './ServerWorkbenchSession';
 
-type AgentInterface = Extract<ServerPanelAgentOutcome, { readonly kind: 'interface' }>['interface'];
+type InterfaceOutcome = Extract<ServerPanelAgentOutcome, { readonly kind: 'interface' }>;
+type AgentInterface = InterfaceOutcome['interface'];
+type AgentInterfaceStart = InterfaceOutcome['start'];
 type AgentSurface = Extract<AgentInterface, { readonly kind: 'read' }>['surface'];
 type InterfaceConnection = Pick<ServerConnection, 'subscribe'>;
 
@@ -61,6 +67,14 @@ function surfaceOf(surface: AgentSurface): LiveInterfaceSurface {
 	}
 }
 
+/** How the first message of the start in the terminal stands, as the window takes it. */
+function startOf(
+	start: AgentInterfaceStart | null | undefined,
+): WorkbenchAgentStartProgress | null {
+	if (start === null || start === undefined) return null;
+	return { kind: start.kind, reason: start.reason, rows: start.rows ?? null, state: start.state };
+}
+
 function readingOf(read: AgentInterface): LiveInterfaceReading {
 	switch (read.kind) {
 		case 'read':
@@ -88,6 +102,7 @@ class ServerInterfaceWatch implements WorkbenchAgentInterfaceWatch {
 	#requestId = '';
 	#retry: ReturnType<typeof setTimeout> | null = null;
 	readonly #session: Pick<ServerWorkbenchSession, 'snapshot'>;
+	#start: WorkbenchAgentStartProgress | null = null;
 	#subscription: ServerSubscription | null = null;
 
 	constructor(
@@ -104,6 +119,8 @@ class ServerInterfaceWatch implements WorkbenchAgentInterfaceWatch {
 	}
 
 	readonly getSnapshot = (): LiveInterfaceReading => this.#reading;
+
+	readonly getStart = (): WorkbenchAgentStartProgress | null => this.#start;
 
 	readonly subscribe = (listener: () => void): (() => void) => {
 		this.#listeners.add(listener);
@@ -169,11 +186,12 @@ class ServerInterfaceWatch implements WorkbenchAgentInterfaceWatch {
 		}
 		const { outcome } = response;
 		// The Session refused the reading, or cannot give it now, which reads as none.
-		this.#publish(
-			outcome.kind === 'interface' && outcome.presentationId === this.#presentationId
-				? readingOf(outcome.interface)
-				: NONE,
-		);
+		if (outcome.kind !== 'interface' || outcome.presentationId !== this.#presentationId) {
+			this.#publish(NONE);
+			return;
+		}
+		this.#start = startOf(outcome.start);
+		this.#publish(readingOf(outcome.interface));
 	}
 
 	#closedBy(requestId: string, reason: string): void {

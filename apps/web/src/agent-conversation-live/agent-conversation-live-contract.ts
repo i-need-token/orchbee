@@ -1,9 +1,16 @@
 import type { ReactNode } from 'react';
 
-import type { AgentConversationSource, ConversationLink } from '../agent-conversation-model';
+import type { IntlShape } from '@orchbee/i18n';
+
+import type {
+	AgentConversationSource,
+	ConversationLink,
+	PendingRequest,
+} from '../agent-conversation-model';
 import type { ConversationIsland } from '../agent-conversation-island';
 import type {
 	AgentConversationViewPorts,
+	AgentConversationViewProps,
 	ConversationFeed,
 	ConversationFocusRequest,
 	ConversationEarlierList,
@@ -411,6 +418,17 @@ export interface LiveConversationDraft {
 	read(): string;
 	/** Keeps `text` as the draft; empty text leaves none. */
 	write(text: string): void;
+	/** Takes, once, a message that came back before the conversation showed; null for none. */
+	takeReturned(): LiveReturnedMessage | null;
+}
+
+/**
+ * A message that came back before its conversation showed, as the first message of its Agent's start
+ * that the Agent did not take while it ran: why, or null where it may have gone all the same.
+ */
+export interface LiveReturnedMessage {
+	readonly refusal: LiveInterfaceRefusal | null;
+	readonly text: string;
 }
 
 /** What the window does with a message's files, links and code, whichever conversation shows. */
@@ -510,7 +528,34 @@ export type LiveCommandList = () => Promise<readonly LiveAgentCommand[] | null>;
 export type LiveEarlierConversations = () => Promise<ConversationEarlierList | null>;
 
 /** The root of the live conversation's chunk, which loads the first time a conversation shows. */
+/**
+ * What the Agent's screen asks of the person as cards, while no conversation of it shows yet, as
+ * while it starts: read from each reading of its screen, answered through `act`.
+ */
+export interface LiveRequestCards {
+	read(reading: LiveInterfaceReading): void;
+	/** What the screen asks that a card shows. */
+	pending(): readonly PendingRequest[];
+	/** Where what the screen asks is dealt with now, as a conversation's are. */
+	askedIn(): LiveAskedIn;
+	answer(answer: PendingAnswer): Promise<LiveAnswerResult>;
+	dismiss(requestId: string): Promise<LiveAnswerResult>;
+	dispose(): void;
+}
+
 export interface AgentConversationLiveModule {
 	readonly AgentConversationLive: (props: AgentConversationLiveProps) => ReactNode;
+	/** The value of a model or mode before an Agent starts that leaves it to the Agent's own setting. */
+	readonly agentOwnSetting: string;
+	/** The view itself, for a conversation the window builds, as a new one's before its Agent starts. */
+	readonly AgentConversationView: (props: AgentConversationViewProps) => ReactNode;
 	readonly openLiveConversation: (options: LiveConversationOptions) => LiveConversation;
+	/** Cards for what the Agent's screen asks, `changed` called as they change. */
+	readonly openRequestCards: (
+		act: LiveInterfaceAct,
+		changed: () => void,
+		trust: boolean,
+	) => LiveRequestCards;
+	/** Why Orchbee did not do what the person asked, in their words. */
+	readonly refusalText: (intl: IntlShape, reason: LiveInterfaceRefusal) => string;
 }

@@ -148,6 +148,8 @@ interface ServerWorkbenchFileSessions extends Omit<
 /** What a Server offers a conversation view of an Agent's start and its commands. */
 interface ServerAgentOffers {
 	readonly commandList: boolean;
+	/** Holds a new conversation's start until its first message; only beside the two below. */
+	readonly drafts: boolean;
 	readonly earlierConversations: boolean;
 	readonly startChoices: boolean;
 	readonly startMessage: boolean;
@@ -155,6 +157,7 @@ interface ServerAgentOffers {
 
 const NO_AGENT_OFFERS: ServerAgentOffers = {
 	commandList: false,
+	drafts: false,
 	earlierConversations: false,
 	startChoices: false,
 	startMessage: false,
@@ -553,6 +556,8 @@ export function createServerWorkbenchRuntime({
 		agentCatalog,
 		agentConfirmations: confirmations,
 		agentConversations: conversations,
+		// The Session lists drafts only beside a start's choices and first message, which drafts use.
+		agentDrafts: agentOffers.drafts && agentOffers.startChoices && agentOffers.startMessage,
 		agentInterfaces: interfaces,
 		agentInterfaceIntents: {
 			commands: agentOffers.commandList,

@@ -458,6 +458,8 @@ export function useWorkbenchAuthorityNotice(
 			agentCatalog: authority.agentCatalog,
 			agentConfirmations: authority.agentConfirmations,
 			agentConversations: authority.agentConversations,
+			// How a draft's start went shows on its own page, so it needs no notice here.
+			agentDrafts: authority.agentDrafts,
 			agentInterfaceIntents: authority.agentInterfaceIntents,
 			agentInterfaces: authority.agentInterfaces,
 			agentLookups: authority.agentLookups,
