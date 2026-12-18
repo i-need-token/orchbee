@@ -276,6 +276,7 @@ function askedBy(surface: LiveInterfaceSurface, trust: boolean): Asked | null {
 		case 'trust':
 			return trust ? trustAsked(surface) : null;
 		case 'conversations':
+		case 'page':
 			return null;
 	}
 }
@@ -284,6 +285,8 @@ function askedBy(surface: LiveInterfaceSurface, trust: boolean): Asked | null {
 function asksInTerminal(surface: LiveInterfaceSurface, trust: boolean): boolean {
 	// The Agent's list of its earlier conversations asks nothing: the view's own list stands in for it.
 	if (surface.kind === 'conversations') return false;
+	// A page asks only about a subagent's call, which only the terminal answers.
+	if (surface.kind === 'page') return surface.asking;
 	const asks = surface.kind !== 'main' || surface.subagent !== null;
 	return asks && askedBy(surface, trust) === null;
 }

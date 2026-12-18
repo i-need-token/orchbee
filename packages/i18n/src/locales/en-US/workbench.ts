@@ -816,6 +816,11 @@ export const enUSWorkbenchMessages = {
 	'workbench.panels.conversation.unreadCard': '{agent} shows a screen Orchbee can’t show here',
 	'workbench.panels.conversation.commandCard': '{command} opened a screen Orchbee can’t show here',
 	'workbench.panels.conversation.openHere': 'Open it here',
+	'workbench.panels.conversation.closePage': 'Close it',
+	'workbench.panels.conversation.closingPage': 'Closing…',
+	'workbench.panels.conversation.pageStillOpen':
+		'{agent} still shows a screen Orchbee can’t show here',
+	'workbench.panels.conversation.pageNotClosed': 'Couldn’t close it: {reason}',
 	'workbench.panels.conversation.island.collapse': 'Collapse',
 	'workbench.panels.conversation.dealWithAbove': 'Deal with the step above first',
 } as const;

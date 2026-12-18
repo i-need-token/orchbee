@@ -23,10 +23,7 @@ import type { ServerWorkbenchSession } from './ServerWorkbenchSession';
 type InterfaceOutcome = Extract<ServerPanelAgentOutcome, { readonly kind: 'interface' }>;
 type AgentInterface = InterfaceOutcome['interface'];
 type AgentInterfaceStart = InterfaceOutcome['start'];
-type AgentSurface = Exclude<
-	Extract<AgentInterface, { readonly kind: 'read' }>['surface'],
-	{ readonly kind: 'page' }
->;
+type AgentSurface = Extract<AgentInterface, { readonly kind: 'read' }>['surface'];
 type InterfaceConnection = Pick<ServerConnection, 'subscribe'>;
 
 /** A stream the Server closed for capacity is opened again after this long. */
@@ -69,6 +66,8 @@ function surfaceOf(surface: AgentSurface): LiveInterfaceSurface {
 			return { kind: 'trust', options: surface.options, subject: surface.subject };
 		case 'conversations':
 			return { kind: 'conversations' };
+		case 'page':
+			return { asking: surface.asking, kind: 'page' };
 	}
 }
 
@@ -83,8 +82,6 @@ function startOf(
 function readingOf(read: AgentInterface): LiveInterfaceReading {
 	switch (read.kind) {
 		case 'read':
-			// A page in the prompt box's place is a screen the conversation does not show.
-			if (read.surface.kind === 'page') return UNKNOWN;
 			return { kind: 'read', surface: surfaceOf(read.surface) };
 		case 'unknown':
 			return UNKNOWN;

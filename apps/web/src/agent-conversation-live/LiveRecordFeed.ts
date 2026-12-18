@@ -85,8 +85,10 @@ function compacts({ items, prompt }: ConversationTurn): boolean {
 function activityOn(reading: LiveInterfaceReading): LiveConversationActivity | null {
 	if (reading.kind !== 'read') return null;
 	const { surface } = reading;
-	// The Agent's list of its earlier conversations does not say whether a turn runs.
+	// The Agent's list of its earlier conversations, and a page in its input box's place that asks
+	// nothing, do not say whether a turn runs.
 	if (surface.kind === 'conversations') return null;
+	if (surface.kind === 'page') return surface.asking ? 'waiting' : null;
 	if (surface.kind !== 'main') return 'waiting';
 	if (!surface.busy) return 'idle';
 	return surface.subagent === null ? 'working' : 'waiting';
@@ -271,7 +273,10 @@ export class LiveRecordFeed implements LiveConversationFeed {
 			const controls = new LiveControls(models, changed, (setting, before, value) => {
 				this.#settingsLines.changed(this.#conversation, setting, before, value);
 			});
-			const unreadScreen = new LiveUnreadWatch(changed);
+			const unreadScreen = new LiveUnreadWatch(
+				changed,
+				takes.closePage ? () => models.act({ kind: 'close-page' }) : null,
+			);
 			// A screen the Session cannot read that came soon after the person's command is the one it
 			// opened.
 			const terminalAct: LiveInterfaceAct = async (intent) => {
@@ -339,6 +344,8 @@ export class LiveRecordFeed implements LiveConversationFeed {
 
 	readonly unreadScreen = (): LiveUnreadScreen | null => this.#unreadScreen?.current() ?? null;
 
+	readonly closeUnreadScreen = (): void => this.#unreadScreen?.close();
+
 	/** Whether another conversation the window hears of now is one the person went to from this one. */
 	leaving(): boolean {
 		return this.#switch?.leaving() ?? false;
@@ -398,9 +405,10 @@ export class LiveRecordFeed implements LiveConversationFeed {
 		const said = activityOn(reading);
 		const listing = reading.kind === 'read' && reading.surface.kind === 'conversations';
 		this.#screenSays = said !== null;
-		// A screen the Session cannot read for a moment leaves what it read last. The Agent's list of
-		// its earlier conversations says nothing of a turn, so what the Session observes counts there.
-		if (said !== null || reading.kind === 'none' || listing) this.#screenActivity = said;
+		// A screen the Session cannot read for a moment leaves what it read last. One that says nothing
+		// of a turn, as the Agent's list of its earlier conversations, leaves it to what the Session
+		// observes.
+		if (reading.kind === 'read' || reading.kind === 'none') this.#screenActivity = said;
 		const listWas = this.#agentListOpen;
 		if (reading.kind === 'read') this.#agentListOpen = listing;
 		else if (reading.kind === 'none') this.#agentListOpen = false;

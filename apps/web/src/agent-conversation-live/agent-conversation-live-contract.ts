@@ -132,7 +132,9 @@ export type LiveInterfaceIntent =
 	 * Clears `text` from the Agent's own input box, as a refusal named it, while the box still holds
 	 * just that.
 	 */
-	| { readonly kind: 'clear-input'; readonly text: string };
+	| { readonly kind: 'clear-input'; readonly text: string }
+	/** Leaves the page the Agent shows in its input box's place, with the key the page names for it. */
+	| { readonly kind: 'close-page' };
 
 /** One of Antigravity CLI's modes, which say how much it does without asking. */
 export type LiveInterfaceMode = 'accept-edits' | 'auto' | 'default' | 'plan';
@@ -233,7 +235,13 @@ export type LiveInterfaceSurface =
 			readonly options: readonly LiveInterfaceOption[];
 	  }
 	/** The Agent's own list of its earlier conversations is open, which takes every key. */
-	| { readonly kind: 'conversations' };
+	| { readonly kind: 'conversations' }
+	/**
+	 * A page the Agent shows in its input box's place, a subagent's or one of its own that a command
+	 * opened, which takes every key until it closes. One `asking` about a subagent's call is answered
+	 * there, with the key that would close another.
+	 */
+	| { readonly kind: 'page'; readonly asking: boolean };
 
 /**
  * What the Session reads of the Agent's screen now: a surface; a screen it cannot read, which only
@@ -320,6 +328,8 @@ export interface LiveConversationOptions {
 export interface LiveIntentsTaken {
 	/** Clearing what the Agent's own input box holds, as a refusal named it. */
 	readonly clearInput: boolean;
+	/** Leaving a page the Agent shows in its input box's place. */
+	readonly closePage: boolean;
 	readonly commands: boolean;
 	readonly trust: boolean;
 }
@@ -399,13 +409,30 @@ export interface LiveTerminalActions {
 export type LiveAskedIn = 'conversation' | 'terminal' | 'nowhere' | null;
 
 /**
- * A screen the Agent shows that the Session cannot read, which only the terminal shows: the command
- * the person sent from the conversation that opened it, as `/config`, or null for one the Agent
- * showed otherwise.
+ * A screen the Agent shows that the conversation cannot show, which only the terminal shows: one the
+ * Session cannot read, or a page in the Agent's input box's place. `command` is the command the
+ * person sent from the conversation that opened it, as `/config`, or null for one the Agent showed
+ * otherwise.
  */
 export interface LiveUnreadScreen {
 	readonly command: string | null;
+	/**
+	 * Closing it from the conversation, where it is a page that asks nothing and the Session closes
+	 * pages; null elsewhere, as for a page that asks about a subagent's call, whose key answers that.
+	 */
+	readonly close: LivePageClose | null;
 }
+
+/**
+ * Where closing a page of the Agent's from the conversation stands: it can be closed; a close is on
+ * its way; the last one went and the page still shows, as one opened inside another does after its
+ * key; or Orchbee refused it, for `reason`. A close the Agent's screen shows done leaves no page.
+ */
+export type LivePageClose =
+	| { readonly kind: 'ready' }
+	| { readonly kind: 'closing' }
+	| { readonly kind: 'still-open' }
+	| { readonly kind: 'refused'; readonly reason: LiveInterfaceRefusal };
 
 /** The feed of a live conversation, with what the person can do through the Agent's terminal. */
 export interface LiveConversationFeed extends ConversationFeed {
@@ -413,8 +440,10 @@ export interface LiveConversationFeed extends ConversationFeed {
 	readonly terminal: LiveTerminalActions | null;
 	/** Where what the Agent's screen asks now is dealt with, which changes as `subscribe` says. */
 	readonly askedIn: () => LiveAskedIn;
-	/** The screen the Agent shows that the Session cannot read; null while it shows none. */
+	/** The screen the Agent shows that the conversation cannot show; null while it shows none. */
 	readonly unreadScreen: () => LiveUnreadScreen | null;
+	/** Closes that screen where `unreadScreen` offers to, which then says how that stands. */
+	readonly closeUnreadScreen: () => void;
 }
 
 /** What a follow of a record says: the file as it stands, none for now, or that it cannot be read. */

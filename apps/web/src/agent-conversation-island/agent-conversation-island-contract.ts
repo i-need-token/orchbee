@@ -4,6 +4,8 @@ import type { ReactNode } from 'react';
 export interface ConversationIslandWay {
 	readonly label: string;
 	readonly run: () => void;
+	/** Whether it is under way, so that it takes no press until it ends. */
+	readonly busy?: boolean | undefined;
 }
 
 /**

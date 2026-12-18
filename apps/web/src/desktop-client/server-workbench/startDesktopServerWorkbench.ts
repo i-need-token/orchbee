@@ -589,6 +589,7 @@ async function run(
 		),
 		agentOffers: {
 			clearInput: serverSessionServes(bootstrap.negotiatedCapabilities, 'clear-agent-input'),
+			closePage: serverSessionServes(bootstrap.negotiatedCapabilities, 'close-agent-pages'),
 			commandList: serverSessionServes(bootstrap.negotiatedCapabilities, 'list-agent-commands'),
 			drafts: serverSessionServes(bootstrap.negotiatedCapabilities, 'hold-agent-drafts'),
 			earlierConversations: serverSessionServes(

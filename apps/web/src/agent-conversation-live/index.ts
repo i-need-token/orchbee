@@ -17,6 +17,7 @@ export type {
 	LiveInterfaceReading,
 	LiveInterfaceRefusal,
 	LiveInterfaceSurface,
+	LivePageClose,
 	LiveRecentCommands,
 	LiveRecordFollow,
 	LiveRecordState,

@@ -8,6 +8,7 @@ import type {
 	LiveConversation,
 	LiveConversationActivity,
 	LiveConversationPorts,
+	LiveInterfaceRefusal,
 	LiveUnreadScreen,
 } from '../../../../../../../../../agent-conversation-live';
 import {
@@ -284,6 +285,11 @@ export function PanelConversation({
 	const agentName = formatWorkbenchAgentProvider(intl, agent.provider);
 	const answer = useMemoizedFn(() => setInPlace('answer'));
 	const openUnread = useMemoizedFn(() => setInPlace('unread'));
+	const closeUnread = useMemoizedFn(() => feed?.closeUnreadScreen());
+	const liveModule = shown.kind === 'shown' ? shown.module : null;
+	const refusal = useMemoizedFn(
+		(reason: LiveInterfaceRefusal): string => liveModule?.refusalText(intl, reason) ?? '',
+	);
 	const putAway = useMemoizedFn(() => setInPlace(null));
 	// The terminal takes the keys as a press on the Panel header's switch gives them.
 	const toTerminal = useMemoizedFn(() => {
@@ -306,10 +312,13 @@ export function PanelConversation({
 		if (unread !== null && (inPlace === null || inPlace === 'unread')) {
 			return unreadIsland(intl, {
 				agent: agentName,
+				close: unread.close,
+				closePage: closeUnread,
 				command: unread.command,
 				open: openUnread,
 				opened: inPlace === 'unread',
 				putAway,
+				refusal,
 				screen: renderIsland,
 				toTerminal,
 			});
@@ -326,10 +335,12 @@ export function PanelConversation({
 	}, [
 		agentName,
 		answer,
+		closeUnread,
 		inPlace,
 		intl,
 		openUnread,
 		putAway,
+		refusal,
 		renderIsland,
 		showsIsland,
 		toTerminal,

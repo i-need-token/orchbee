@@ -3242,6 +3242,30 @@ export const workbenchMessages = defineMessages({
 		id: 'workbench.panels.conversation.openHere',
 		defaultMessage: enUSWorkbenchMessages['workbench.panels.conversation.openHere'],
 	},
+	panelConversationClosePage: {
+		description:
+			"Button on the line that says the Agent shows a page the conversation cannot show, one that asks nothing, such as the one a command like /config opens: closes that page with the key it names for that, as in the terminal, so the Agent's input box shows again.",
+		id: 'workbench.panels.conversation.closePage',
+		defaultMessage: enUSWorkbenchMessages['workbench.panels.conversation.closePage'],
+	},
+	panelConversationClosingPage: {
+		description:
+			'The same button while the close it asked for is on its way, when it takes no press.',
+		id: 'workbench.panels.conversation.closingPage',
+		defaultMessage: enUSWorkbenchMessages['workbench.panels.conversation.closingPage'],
+	},
+	panelConversationPageStillOpen: {
+		description:
+			"Says, in a Panel's conversation, that the Agent still shows the page the person asked to close there: its key went, and the page did not close, as one opened inside another closes only the inner one. {agent} is the Agent's product name.",
+		id: 'workbench.panels.conversation.pageStillOpen',
+		defaultMessage: enUSWorkbenchMessages['workbench.panels.conversation.pageStillOpen'],
+	},
+	panelConversationPageNotClosed: {
+		description:
+			"Says, in a Panel's conversation, that Orchbee did not close the Agent's page the person asked to close there; {reason} says why, in lower case, as 'the agent changed before Orchbee could act'.",
+		id: 'workbench.panels.conversation.pageNotClosed',
+		defaultMessage: enUSWorkbenchMessages['workbench.panels.conversation.pageNotClosed'],
+	},
 	panelConversationIslandCollapse: {
 		description:
 			"Button on the place in a Panel's conversation that shows what the Agent draws itself: hides it again.",

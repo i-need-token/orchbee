@@ -760,6 +760,10 @@ export const zhCNWorkbenchMessages = {
 	'workbench.panels.conversation.unreadCard': '{agent} 开着一个这里显示不了的页面',
 	'workbench.panels.conversation.commandCard': '{command} 打开了一个这里显示不了的页面',
 	'workbench.panels.conversation.openHere': '在这里打开',
+	'workbench.panels.conversation.closePage': '关闭',
+	'workbench.panels.conversation.closingPage': '正在关闭…',
+	'workbench.panels.conversation.pageStillOpen': '{agent} 还开着一个这里显示不了的页面',
+	'workbench.panels.conversation.pageNotClosed': '没能关闭：{reason}',
 	'workbench.panels.conversation.island.collapse': '收起',
 	'workbench.panels.conversation.dealWithAbove': '先处理上面的事',
 } as const satisfies Readonly<Record<WorkbenchMessageId, string>>;

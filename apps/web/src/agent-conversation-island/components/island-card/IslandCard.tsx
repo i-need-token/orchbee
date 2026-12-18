@@ -87,6 +87,7 @@ export function IslandCard({ children, island, ref }: IslandCardProps): ReactNod
 							{ways.map((way, index) => (
 								<Button
 									key={way.label}
+									disabled={way.busy === true}
 									size='xs'
 									type='button'
 									variant={wayVariant(index, screen !== null)}
