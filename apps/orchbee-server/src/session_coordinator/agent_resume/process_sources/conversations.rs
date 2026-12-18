@@ -1,7 +1,7 @@
 //! What an Agent's own records say of its conversations: the title of each, by the rule its
 //! records follow, and the earlier conversations it held in a folder, each by its id, title and
 //! when it was last active. The title is what the Agent gave the conversation where it gives one,
-//! else the first line of the person's first message, cut at
+//! else the first line of the person's first message that is more than a slash command, cut at
 //! [`MAXIMUM_FIRST_MESSAGE_TITLE_CHARACTERS`] characters; each provider's module names its sources.
 //! Every read is bounded, and nothing read here is kept beyond what its caller holds or logged.
 //!
@@ -122,6 +122,18 @@ fn earlier_in(
             .collect(),
         more,
     }
+}
+
+/// Whether `request`, a message the person sent, is only a slash command such as `/compact`: a
+/// slash and the command's name, which may hold `-`, `_` and `:`, and nothing else. A message that
+/// is a path, such as `/etc/hosts`, names no command: its slash or its dot is no part of a name.
+fn bare_command(request: &str) -> bool {
+    request.trim().strip_prefix('/').is_some_and(|name| {
+        !name.is_empty()
+            && name.chars().all(|character| {
+                character.is_ascii_alphanumeric() || matches!(character, '-' | '_' | ':')
+            })
+    })
 }
 
 /// The last `most` bytes of the file at `path`, from the start of a line.

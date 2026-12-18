@@ -185,8 +185,9 @@ own files, read only for that request.
   agy places a conversation by the last line of `~/.gemini/antigravity-cli/history.jsonl` that names
   it, else by `cache/last_conversations.json`, which names each folder's latest, and leaves out one
   that only its database places, one `cache/conversation_metadata.json` marks `is_internal`, and
-  one with neither a `brain` folder nor a database file; its last activity is that file's
-  `last_modified_time`, else when its transcript was written. Claude Code's are the transcripts in
+  one with neither a transcript nor a title file, which is how agy keeps a conversation in which
+  the person only ran commands; its last activity is that file's `last_modified_time`, else when
+  its transcript or title file was written. Claude Code's are the transcripts in
   the folder's `projects` folder of each configuration directory it may use, whose first line names
   the folder; Codex's are the records under `~/.codex/sessions` whose `session_meta` names the
   folder, and since a record Codex compressed, as it does a week on, is not read, `more` is set
@@ -201,12 +202,15 @@ the Presentation's `conversationTitle` to every Client of the Session that reads
 process observer finds the conversation's record as resume does, every 2 seconds until it finds one
 and every 10 seconds after, and reads only the lines the record gained, at most 64 MiB at a time.
 The title is the one the Agent gave the conversation, else the first line of the person's first
-message: Claude Code's last `custom-title`, else its last `ai-title`, else its last `summary`,
-else the first message, else its last `last-prompt`, where a command shows as its name and
-arguments and nothing Claude Code adds itself counts; Codex's last nonblank `thread_name` for the
-thread in `~/.codex/session_index.jsonl`, else the first user message, past the instructions Codex
-puts first; agy's `title` in `annotations/<id>.pbtxt`, else the first request of its transcript,
-without the `/plan` agy records before a request it took in Plan mode. The Server keeps only the
+message that is more than a slash command, such as `/compact` alone: Claude Code's last
+`custom-title`, else its last `ai-title`, else its last `summary`, else the first message, else its
+last `last-prompt`, where nothing Claude Code adds itself counts, a command it marks as one with
+`<command-name>` included, with or without arguments, and a last prompt that repeats such a command
+does not count either; Codex's last nonblank `thread_name` for the thread in
+`~/.codex/session_index.jsonl`, else the first user message, past the instructions Codex puts first;
+agy's `title` in `annotations/<id>.pbtxt`, else the first request of its transcript, without the
+`/plan` agy records before a request it took in Plan mode. A message that starts with a path, such
+as `/etc/hosts`, is no command. The Server keeps only the
 title, in memory; it never logs it or writes it to a checkpoint, an Agent state record or a
 notification.
 

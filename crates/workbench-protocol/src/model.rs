@@ -77,8 +77,9 @@ pub struct Presentation {
     pub binding: Option<PresentationBinding>,
     /// The title of the conversation the Agent in the current binding's terminal holds, which the
     /// Server reads from the Agent's own record: the title the Agent gave it, else the first line
-    /// of the person's first message. Present only while that Agent runs there and its
-    /// conversation has one, and only for a Client that negotiated `agent-conversation-title`.
+    /// of the person's first message that is more than a slash command. Present only while that
+    /// Agent runs there and its conversation has one, and only for a Client that negotiated
+    /// `agent-conversation-title`.
     /// Never persisted or carried across a rebinding.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub conversation_title: Option<crate::PresentationConversationTitle>,

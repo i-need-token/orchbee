@@ -166,8 +166,9 @@ which names it as any terminal from then on.
 An optional `conversationTitle` is the title of the conversation the Agent in the current binding's
 terminal holds, which the Server reads from the Agent's own record: the title the Agent gave the
 conversation where it gives one (Claude Code's custom title, its own title or summary, Codex's
-thread name, Antigravity CLI's title file), else the first line of the person's first message,
-trimmed and cut at 120 characters. It is one nonblank line of at most 512 UTF-8 bytes without a
+thread name, Antigravity CLI's title file), else the first line of the person's first message that
+is more than a slash command, trimmed and cut at 120 characters; a command Claude Code marks as one
+is skipped with its arguments. It is one nonblank line of at most 512 UTF-8 bytes without a
 control, line or paragraph separator, bidirectional control or byte-order mark; the schema bounds it
 by characters and the Rust and TypeScript readers by bytes. It is present only while the Server can
 tell the conversation of an Agent that runs in that terminal and the conversation has a title: it is

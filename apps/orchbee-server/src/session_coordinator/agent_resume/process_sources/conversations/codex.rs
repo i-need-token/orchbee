@@ -1,12 +1,16 @@
 //! A Codex thread's title: the last name `session_index.jsonl` in `~/.codex` gives the thread, else
-//! the first message the person wrote in its record, past the instructions Codex puts first. A
+//! the first message the person wrote in its record that is more than a slash command, past the
+//! instructions Codex puts first. A
 //! folder's earlier threads are those whose records under `~/.codex/sessions` started there and
 //! no other thread started: a record Codex compressed, as it does a week on, is not read, so a
 //! list leaves those out and says older ones may be missing.
 
 use super::super::{listed, modified, rfc3339_milliseconds, same_directory};
 use super::lines::{self, Line, Lines};
-use super::{Earlier, LIST_HEAD_BYTES, LIST_TAIL_BYTES, MAXIMUM_LIST_READS, identity, tail_text};
+use super::{
+    Earlier, LIST_HEAD_BYTES, LIST_TAIL_BYTES, MAXIMUM_LIST_READS, bare_command, identity,
+    tail_text,
+};
 use orchbee_workbench_protocol::{
     MAXIMUM_FIRST_MESSAGE_TITLE_CHARACTERS, PresentationConversationTitle,
 };
@@ -52,7 +56,7 @@ struct IndexLine {
 #[derive(Debug, Default)]
 pub(crate) struct Codex {
     lines: Lines,
-    /// The first line of the person's first message, once read.
+    /// The first line of the person's first message that is more than a slash command, once read.
     prompt: Option<String>,
     /// The index as last read: its length and when it changed.
     index: Option<(u64, Option<SystemTime>)>,
@@ -268,8 +272,9 @@ fn first_message(prompt: Option<&str>) -> Option<PresentationConversationTitle> 
     PresentationConversationTitle::from_text(prompt?, Some(MAXIMUM_FIRST_MESSAGE_TITLE_CHARACTERS))
 }
 
-/// The first line of the message a person wrote, when the record line `line` is one: a user
-/// message item, or a user message that holds no text Codex put there for the model.
+/// The first line of the message a person wrote, when the record line `line` is one and it is more
+/// than a slash command: a user message item, or a user message that holds no text Codex put there
+/// for the model.
 fn person_prompt(line: &[u8]) -> Option<String> {
     let payload = serde_json::from_slice::<RecordLine>(line).ok()?.payload?;
     let texts = |content: Option<&Value>| -> Option<String> {
@@ -297,5 +302,5 @@ fn person_prompt(line: &[u8]) -> Option<String> {
         }
     };
     let line = text.split('\n').next().unwrap_or_default().trim();
-    (!line.is_empty()).then(|| line.to_owned())
+    (!line.is_empty() && !bare_command(&text)).then(|| line.to_owned())
 }

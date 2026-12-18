@@ -1,7 +1,8 @@
 //! Each provider's rules, read from records written as the Agents write them: a conversation's
-//! title is the one the Agent gave it, else the first line of the person's first message; a
-//! folder's list holds the conversations the Agent's own files place there, newest first, without
-//! a subagent's, an internal one or another folder's.
+//! title is the one the Agent gave it, else the first line of the person's first message that is
+//! more than a slash command; a folder's list holds the conversations the Agent's own files place
+//! there, newest first, without a subagent's, an internal one, another folder's or one of agy's
+//! that holds nothing the person said.
 use super::super::claude;
 use super::{antigravity::Antigravity, claude_code::ClaudeCode, codex::Codex, earlier_in};
 use orchbee_workbench_protocol::{
@@ -100,18 +101,37 @@ fn claude_code_names_by_the_given_title_over_the_first_message() {
 }
 
 #[test]
-fn claude_code_names_a_command_and_cuts_a_long_first_line() {
+fn claude_code_names_by_a_message_past_commands_and_cuts_a_long_first_line() {
     let home = Home::new();
-    let command = home.append(
-        "command.jsonl",
-        &[&claude_user(
-            "<command-name>/review</command-name>\n<command-args>the parser</command-args>",
-        )],
+    // A command names nothing, bare or with arguments, and neither does what it printed; a message
+    // that starts with a path is no command.
+    let commands = home.append(
+        "commands.jsonl",
+        &[
+            &claude_user(
+                "<command-name>/model</command-name>\n<command-message>model</command-message>\n<command-args></command-args>",
+            ),
+            &claude_user("<local-command-stdout>Set model to Example</local-command-stdout>"),
+            &claude_user(
+                "<command-message>review is running…</command-message>\n<command-name>/review</command-name>\n<command-args>the parser</command-args>",
+            ),
+            &claude_user("/compact"),
+            &claude_user("/etc/hosts lists the test names\nCheck it"),
+        ],
     );
     assert_eq!(
-        title(ClaudeCode::default().read(&command)),
-        Some("/review the parser".into())
+        title(ClaudeCode::default().read(&commands)),
+        Some("/etc/hosts lists the test names".into())
     );
+    // Nor does the last prompt Claude Code noted for a command it marked.
+    let only = home.append(
+        "only.jsonl",
+        &[
+            &claude_user("<command-name>/effort</command-name>\n<command-args>high</command-args>"),
+            r#"{"type":"last-prompt","lastPrompt":"/effort high"}"#,
+        ],
+    );
+    assert_eq!(title(ClaudeCode::default().read(&only)), None);
     let long = "字".repeat(130);
     let record = home.append("long.jsonl", &[&claude_user(&long)]);
     assert_eq!(
@@ -154,12 +174,16 @@ fn antigravity_names_by_its_title_file_over_the_first_request() {
     let home = Home::new();
     let conversation = "4f8fad5b-d9cb-469f-a165-70867728950e";
     let request = "<USER_REQUEST>\n/plan Draft the release notes\nfor beta 35\n</USER_REQUEST>\n<ADDITIONAL_METADATA>time</ADDITIONAL_METADATA>\n<PLAN>\n</PLAN>";
+    // A request that is only a slash command names nothing.
+    let command = "<USER_REQUEST>\n/compact\n</USER_REQUEST>";
     let record = home.append(
         "transcript_full.jsonl",
         &[
-            &serde_json::json!({"step_index": 0, "type": "USER_INPUT", "content": request})
+            &serde_json::json!({"step_index": 0, "type": "USER_INPUT", "content": command})
                 .to_string(),
-            &serde_json::json!({"step_index": 1, "type": "PLANNER_RESPONSE", "content": "Sure"})
+            &serde_json::json!({"step_index": 1, "type": "USER_INPUT", "content": request})
+                .to_string(),
+            &serde_json::json!({"step_index": 2, "type": "PLANNER_RESPONSE", "content": "Sure"})
                 .to_string(),
         ],
     );
@@ -332,7 +356,7 @@ fn a_codex_list_leaves_out_other_folders_and_subagents_and_tells_of_compressed_r
 }
 
 #[test]
-fn an_antigravity_list_holds_what_its_files_place_in_the_folder_without_internal_ones() {
+fn an_antigravity_list_holds_what_its_files_place_in_the_folder_without_internal_or_empty_ones() {
     let home = Home::new();
     let folder = home.0.join("app").display().to_string();
     let other = home.0.join("other").display().to_string();
@@ -349,6 +373,7 @@ fn an_antigravity_list_holds_what_its_files_place_in_the_folder_without_internal
             placed("left", &folder),
             placed("left", &other),
             placed("unkept", &folder),
+            placed("commands", &folder),
         ],
     );
     write(
@@ -365,10 +390,14 @@ fn an_antigravity_list_holds_what_its_files_place_in_the_folder_without_internal
             "internal": noted(true, "2026-12-12T10:00:00Z"),
             "left": noted(false, "2026-12-12T00:00:00Z"),
             "latest": noted(false, "2026-12-09T00:00:00Z"),
+            "commands": noted(false, "2026-12-13T00:00:00Z"),
         }})],
     );
-    for id in ["titled", "internal", "left"] {
+    // agy keeps a folder and a database file even for a conversation in which the person only ran
+    // commands, which writes no transcript.
+    for id in ["titled", "internal", "left", "commands"] {
         fs::create_dir_all(root.join("brain").join(id)).unwrap();
+        write(&root.join(format!("conversations/{id}.db")), &[json!(0)]);
     }
     write(
         &root.join("brain/moved/.system_generated/logs/transcript_full.jsonl"),
@@ -376,7 +405,13 @@ fn an_antigravity_list_holds_what_its_files_place_in_the_folder_without_internal
             json!({"step_index": 0, "type": "USER_INPUT", "content": "<USER_REQUEST>\nMove the config\n</USER_REQUEST>"}),
         ],
     );
-    write(&root.join("conversations/latest.db"), &[json!(0)]);
+    // A transcript whose one request is a slash command names nothing.
+    write(
+        &root.join("brain/latest/.system_generated/logs/transcript.jsonl"),
+        &[
+            json!({"step_index": 0, "type": "USER_INPUT", "content": "<USER_REQUEST>\n/compact\n</USER_REQUEST>"}),
+        ],
+    );
     fs::create_dir_all(root.join("annotations")).unwrap();
     fs::write(
         root.join("annotations/titled.pbtxt"),

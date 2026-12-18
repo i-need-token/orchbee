@@ -1,13 +1,15 @@
 //! An Antigravity conversation's title: the one `annotations/<id>.pbtxt` gives it, which agy makes
 //! for a conversation and `/rename` changes, else the first message the person wrote in its
-//! transcript, without the `/plan` agy records before a request it took in Plan mode. A folder's
-//! earlier conversations are those agy's own files place there: the last line of `history.jsonl`
-//! that names one, else `cache/last_conversations.json`, which names each folder's latest; one
-//! that only agy's database places is left out, as is one agy marks internal, a subagent's.
+//! transcript that is more than a slash command, without the `/plan` agy records before a request
+//! it took in Plan mode. A folder's earlier conversations are those agy's own files place there:
+//! the last line of `history.jsonl` that names one, else `cache/last_conversations.json`, which
+//! names each folder's latest; one that only agy's database places is left out, as is one agy
+//! marks internal, a subagent's, and one with neither a transcript nor a title file, in which the
+//! person only ran commands.
 
 use super::super::{modified, rfc3339_milliseconds, same_directory};
 use super::lines::{self, Line, Lines};
-use super::{Earlier, LIST_HEAD_BYTES, MAXIMUM_LIST_READS, identity, tail_text};
+use super::{Earlier, LIST_HEAD_BYTES, MAXIMUM_LIST_READS, bare_command, identity, tail_text};
 use orchbee_workbench_protocol::{
     MAXIMUM_FIRST_MESSAGE_TITLE_CHARACTERS, PresentationConversationTitle,
 };
@@ -47,7 +49,7 @@ struct HistoryLine {
 #[derive(Debug, Default)]
 pub(crate) struct Antigravity {
     lines: Lines,
-    /// The first line of the person's first message, once read.
+    /// The first line of the person's first message that is more than a slash command, once read.
     prompt: Option<String>,
     /// The title file as last read: its length and when it changed.
     annotation: Option<(u64, Option<SystemTime>)>,
@@ -149,17 +151,13 @@ pub(super) fn earlier(home: &Path, folder: &str) -> (Vec<Earlier>, bool) {
             if noted.and_then(|noted| noted.get("is_internal")?.as_bool()) == Some(true) {
                 return None;
             }
-            let brain = root.join("brain").join(&id);
-            let stored = root.join("conversations").join(format!("{id}.db"));
-            let kept = fs::metadata(&brain)
-                .ok()
-                .filter(fs::Metadata::is_dir)
-                .or_else(|| fs::metadata(&stored).ok().filter(fs::Metadata::is_file))?;
+            // agy keeps one in which the person only ran commands without a transcript or a title.
+            let kept = transcript(&root.join("brain").join(&id))
+                .or_else(|| Some(annotation(&root, &id)).filter(|path| path.is_file()))?;
             let last_active = noted
                 .and_then(|noted| noted.get("last_modified_time")?.as_str())
                 .and_then(rfc3339_milliseconds)
-                .or_else(|| transcript(&brain).and_then(|path| modified(&fs::metadata(path).ok()?)))
-                .or_else(|| modified(&kept))?;
+                .or_else(|| modified(&fs::metadata(kept).ok()?))?;
             Some((last_active, id))
         })
         .collect();
@@ -318,7 +316,8 @@ fn unescape(raw: &str) -> String {
     String::from_utf8_lossy(&bytes).into_owned()
 }
 
-/// The first line of the request a person wrote, when the transcript line `line` is their input.
+/// The first line of the request a person wrote, when the transcript line `line` is their input
+/// and it is more than a slash command.
 fn person_prompt(line: &[u8]) -> Option<String> {
     let step = serde_json::from_slice::<Step>(line).ok()?;
     if step.kind.as_deref() != Some("USER_INPUT") {
@@ -326,7 +325,7 @@ fn person_prompt(line: &[u8]) -> Option<String> {
     }
     let text = message_text(&step.content.unwrap_or_default());
     let line = text.split('\n').next().unwrap_or_default().trim();
-    (!line.is_empty()).then(|| line.to_owned())
+    (!line.is_empty() && !bare_command(&text)).then(|| line.to_owned())
 }
 
 /// What a person said in an Antigravity message: the request it wraps, as they wrote it, else the

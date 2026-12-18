@@ -1,12 +1,16 @@
 //! A Claude Code conversation's title, from its transcript: the last title a person gave it with
 //! `/rename`, else the last one Claude Code made for it, else the last summary of it, else the
-//! first message the person wrote, else the last prompt it noted. A folder's earlier
-//! conversations are the transcripts Claude Code keeps for it in each of its directories, each read
-//! only at its start and end, as Claude Code's own list reads them.
+//! first message the person wrote, else the last prompt it noted. A command the person ran names
+//! nothing, with or without arguments: Claude Code marks it as a command, and its last prompt
+//! repeats a command by the name it marked; a bare slash command names nothing either. A folder's
+//! earlier conversations are the transcripts Claude Code keeps for it in each of its directories,
+//! each read only at its start and end, as Claude Code's own list reads them.
 
 use super::super::{claude, listed, modified, rfc3339_milliseconds, same_directory};
 use super::lines::{self, Line, Lines};
-use super::{Earlier, LIST_HEAD_BYTES, LIST_TAIL_BYTES, MAXIMUM_LIST_READS, identity};
+use super::{
+    Earlier, LIST_HEAD_BYTES, LIST_TAIL_BYTES, MAXIMUM_LIST_READS, bare_command, identity,
+};
 use orchbee_workbench_protocol::{
     MAXIMUM_FIRST_MESSAGE_TITLE_CHARACTERS, PresentationConversationTitle,
 };
@@ -17,6 +21,11 @@ use std::{
     io,
     path::{Path, PathBuf},
 };
+
+/// The mark Claude Code puts around the name of a command the person ran.
+const COMMAND_MARK: &[u8] = b"<command-name>";
+/// The most command names one transcript's reading keeps.
+const MAXIMUM_COMMANDS: usize = 64;
 
 /// What every transcript line says that a title or a list needs, read without its other fields.
 #[derive(Deserialize)]
@@ -61,6 +70,8 @@ struct Titles {
     summary: Option<String>,
     prompt: Option<String>,
     last_prompt: Option<String>,
+    /// The names of the commands Claude Code marked as the person's.
+    commands: Vec<String>,
 }
 
 impl Titles {
@@ -68,11 +79,29 @@ impl Titles {
     /// the conversation only while `prompts` says it can be their first.
     fn take(&mut self, line: &[u8], head: &Head, prompts: bool) {
         match head.kind.as_deref() {
-            Some("user") if prompts && self.prompt.is_none() && head.meta != Some(true) => {
-                self.prompt = serde_json::from_slice::<User>(line)
+            Some("user") if head.meta != Some(true) => {
+                let first = prompts && self.prompt.is_none();
+                // Past the first message only a command's name is read, from a line that marks one.
+                if !first && !holds(line, COMMAND_MARK) {
+                    return;
+                }
+                let Some(text) = serde_json::from_slice::<User>(line)
                     .ok()
                     .and_then(|user| user.message?.content)
-                    .and_then(|content| person_prompt(&content));
+                    .map(|content| plain_text(&content))
+                else {
+                    return;
+                };
+                match command(&text) {
+                    Some(name) => {
+                        if self.commands.len() < MAXIMUM_COMMANDS && !self.commands.contains(&name)
+                        {
+                            self.commands.push(name);
+                        }
+                    }
+                    None if first => self.prompt = person_prompt(&text),
+                    None => {}
+                }
             }
             Some(kind @ ("custom-title" | "ai-title" | "summary" | "last-prompt")) => {
                 let Ok(titled) = serde_json::from_slice::<Titled>(line) else {
@@ -97,8 +126,9 @@ impl Titles {
             .into_iter()
             .flatten()
             .find_map(|text| PresentationConversationTitle::from_text(text, None));
+        let last_prompt = (self.last_prompt.as_ref()).filter(|text| !self.ran(text));
         given.or_else(|| {
-            [&self.prompt, &self.last_prompt]
+            [self.prompt.as_ref(), last_prompt]
                 .into_iter()
                 .flatten()
                 .find_map(|text| {
@@ -108,6 +138,18 @@ impl Titles {
                     )
                 })
         })
+    }
+
+    /// Whether `prompt`, a last prompt Claude Code noted, is a command the person ran: a bare one,
+    /// or one Claude Code marked, with its arguments after its name.
+    fn ran(&self, prompt: &str) -> bool {
+        let prompt = prompt.trim();
+        bare_command(prompt)
+            || self.commands.iter().any(|name| {
+                prompt
+                    .strip_prefix(name.as_str())
+                    .is_some_and(|rest| rest.is_empty() || rest.starts_with(char::is_whitespace))
+            })
     }
 }
 
@@ -202,20 +244,29 @@ fn summary(path: &Path, folder: &str, written: u64, id: String) -> Option<Earlie
     })
 }
 
-/// The text a person wrote in a user line's content: a command as its name and arguments, and
-/// nothing for what Claude Code adds itself, which starts with a tag, an interruption note or a
-/// caveat.
-fn person_prompt(content: &Value) -> Option<String> {
-    let text = plain_text(content);
-    if let Some(command) = tagged(&text, "command-name") {
-        let arguments = tagged(&text, "command-args").unwrap_or_default();
-        return Some(format!("{command} {arguments}").trim().to_owned());
+/// The name of the command a user line's text `text` marks as one the person ran, such as
+/// `/model`; Claude Code starts such a text with its tags.
+fn command(text: &str) -> Option<String> {
+    if !text.trim_start().starts_with('<') {
+        return None;
     }
+    tagged(text, "command-name").filter(|name| !name.is_empty())
+}
+
+/// The first line of the message a person wrote in a user line's text `text`: nothing for a bare
+/// slash command, or for what Claude Code adds itself, which starts with a tag, an interruption
+/// note or a caveat.
+fn person_prompt(text: &str) -> Option<String> {
     let added = text.starts_with('<')
         || text.starts_with("[Request interrupted")
         || text.starts_with("Caveat:");
     let line = text.split('\n').next().unwrap_or_default().trim();
-    (!added && !line.is_empty()).then(|| line.to_owned())
+    (!added && !line.is_empty() && !bare_command(text)).then(|| line.to_owned())
+}
+
+/// Whether `bytes` hold `part`.
+fn holds(bytes: &[u8], part: &[u8]) -> bool {
+    bytes.windows(part.len()).any(|window| window == part)
 }
 
 /// A content's text: a string as it is, and of blocks the text of each, any other block standing
