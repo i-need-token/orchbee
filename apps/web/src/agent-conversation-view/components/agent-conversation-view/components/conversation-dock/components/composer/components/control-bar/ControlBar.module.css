@@ -1,5 +1,6 @@
-/* Quiet buttons in one line along the input box's bottom start, wrapping only once everything that
-   can has gone into "More". A hidden copy of the buttons, taking no room, gives their widths. A value
+/* Quiet buttons in one line along the input box's bottom, wrapping only once everything that can has
+   gone into "More": the controls from the start, and how much context and quota is used at the end,
+   next to the send button. A hidden copy of the buttons, taking no room, gives their widths. A value
    that lets the Agent act without asking takes the danger color; a context nearly full, the warning
    color. */
 .root {
@@ -69,4 +70,13 @@
 .label {
 	overflow: hidden;
 	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.end {
+	display: flex;
+	flex: none;
+	align-items: center;
+	gap: var(--ob-ref-space-0-5);
+	margin-inline-start: auto;
 }

@@ -10,6 +10,7 @@ import type { PreviewScenarios } from '../../../../PreviewScenarios';
 import type { PreviewSettings } from '../../../../PreviewSettings';
 import { NoticeLine } from './components/notice-line/NoticeLine';
 import styles from './ConversationPane.module.css';
+import { useScenarioIsland } from './hooks/useScenarioIsland';
 
 interface ConversationPaneProps {
 	readonly notice: PreviewNotice;
@@ -35,6 +36,7 @@ export function ConversationPane({
 	const state = useSyncExternalStore(opened.subscribe, opened.state);
 	const replayed = useSyncExternalStore(replay.subscribe, replay.state).replay;
 	const scenario = useSyncExternalStore(scenarios.subscribe, scenarios.state);
+	const island = useScenarioIsland(scenario);
 	const { hidden, internalSteps, touch, width } = useSyncExternalStore(
 		settings.subscribe,
 		settings.state,
@@ -47,6 +49,7 @@ export function ConversationPane({
 				key={`scenario-${String(scenario.serial)}`}
 				feed={scenario.feed}
 				hoverless={touch}
+				island={island}
 				ports={scenario.ports}
 				revealRequest={null}
 				showInternalSteps={internalSteps}

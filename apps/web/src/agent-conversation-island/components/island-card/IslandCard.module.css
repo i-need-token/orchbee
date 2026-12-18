@@ -1,44 +1,86 @@
-/* The Agent's terminal in a raised box at the top of the dock, with the yellow bar of what waits for
-   the person while it came by itself: three fifths of the view's height at most, and about as many
-   rows of the terminal as an approval's box would take, more for a list to pick from, and fewer for
-   the one the person opened to type in, which shows the end of the terminal where the Agent's own
-   input box is. */
+/* The place for what the Agent draws itself, in the column the conversation's rows and the input box
+   use, in the look of a command's output: a quiet box with where it comes from at the top and the
+   Agent's screen under a rule. While the Agent waits for the person there, the box takes the yellow
+   bar of what waits for them and says how to take it up. It is three fifths of the view's height at
+   most, and about as many rows as an approval's box would take, more for a list to pick from, and
+   fewer for the Agent's own input box, which shows the end of what it draws. Holding the keys, the
+   box takes the focus ring, since every key then goes to the Agent. */
+.root {
+	box-sizing: border-box;
+	inline-size: 100%;
+	max-inline-size: calc(var(--ob-ref-container-3xl) + 2 * var(--ob-ref-space-4));
+	margin-inline: auto;
+	padding: var(--ob-ref-space-2) var(--ob-ref-space-4) 0;
+}
+
 .card {
 	display: flex;
 	flex-direction: column;
 	box-sizing: border-box;
 	max-block-size: 60cqb;
 	min-inline-size: 0;
-	margin: var(--ob-ref-space-2) var(--ob-ref-space-4) 0;
-	border: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-subtle);
 	border-radius: var(--ob-ref-radius-md);
-	background: var(--ob-sys-color-surface-raised);
+	background: var(--ob-sys-color-surface-subtle);
 }
 
-.card[data-kind='waiting'] {
+.root[data-kind='waiting'] .card {
 	border-inline-start: var(--ob-ref-border-width-strong) solid var(--ob-sys-color-status-warning);
+}
+
+.card:focus-within {
+	outline: var(--ob-sys-focus-ring-width) solid var(--ob-sys-color-border-focus);
+	outline-offset: calc(var(--ob-sys-focus-ring-width) * -1);
 }
 
 .head {
 	display: flex;
 	flex: none;
 	align-items: center;
-	gap: var(--ob-ref-space-2);
+	gap: var(--ob-ref-space-1-5);
 	min-inline-size: 0;
-	padding: var(--ob-ref-space-1-5) var(--ob-ref-space-2) var(--ob-ref-space-1-5)
-		var(--ob-ref-space-3);
+	min-block-size: var(--ob-ref-size-control-sm);
+	padding: 0 var(--ob-ref-space-1) 0 var(--ob-ref-space-3);
+	color: var(--ob-sys-color-text-muted);
+}
+
+.root[data-kind='waiting'] .head {
+	color: var(--ob-sys-color-status-warning-text);
 }
 
 .title {
 	flex: 1;
 	min-inline-size: 0;
 	margin: 0;
-	color: var(--ob-sys-color-text-primary);
-	font: var(--ob-sys-typography-heading-sm);
-	overflow-wrap: anywhere;
+	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-label-md);
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
 }
 
-/* The terminal fills the box, which gives it the room its cells are counted in. */
+.root[data-kind='waiting'] .title {
+	color: var(--ob-sys-color-text-primary);
+}
+
+/* The way to take the place up gives way once the keys are there, and first in a narrow column. */
+.hint {
+	flex: none;
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-label-sm);
+	white-space: nowrap;
+}
+
+.card:focus-within .hint {
+	display: none;
+}
+
+@container (max-inline-size: 40rem) {
+	.hint {
+		display: none;
+	}
+}
+
+/* The Agent's screen fills the box, which gives it the room its cells are counted in. */
 .screen {
 	display: flex;
 	flex: 0 1 auto;
@@ -50,20 +92,20 @@
 	border-end-end-radius: var(--ob-ref-radius-md);
 }
 
-.card[data-kind='waiting'] .screen {
+.root[data-kind='waiting'] .screen {
 	block-size: 13lh;
 }
 
-.card[data-kind='picking'] .screen {
+.root[data-kind='picking'] .screen {
 	block-size: 18lh;
 }
 
-.card[data-kind='typing'] .screen {
+.root[data-kind='typing'] .screen {
 	block-size: 8lh;
 }
 
 @container (max-inline-size: 40rem) {
-	.card[data-kind='waiting'] .screen {
+	.root[data-kind='waiting'] .screen {
 		block-size: 10lh;
 	}
 }

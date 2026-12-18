@@ -124,7 +124,7 @@ export interface ConversationCapabilities {
 	readonly commands: boolean;
 	/**
 	 * Whether a message that starts with / reaches the Agent as one of its commands; where it does not,
-	 * the person types the command in the Agent's terminal.
+	 * only the commands the view does itself go from the input box.
 	 */
 	readonly sendsCommands: boolean;
 	/** Whether the person can message a subagent directly. */
@@ -140,6 +140,18 @@ export interface ConversationCapabilities {
  */
 export type ConversationAutoAllow = 'agent-type' | 'off' | 'run';
 
+/**
+ * What a command is for, by which the input box groups the commands: going between conversations, the
+ * model and modes, what the person looks at, the Agent's other commands, the person's own, and skills.
+ */
+export type ConversationCommandGroup =
+	| 'agent'
+	| 'conversation'
+	| 'model'
+	| 'skill'
+	| 'view'
+	| 'yours';
+
 /** A file to mention after `@`, or one of the Agent's commands after `/`. */
 export interface ConversationSuggestion {
 	/** Unique among the suggestions for one query. */
@@ -151,6 +163,10 @@ export interface ConversationSuggestion {
 	readonly description: string | null;
 	/** What takes the place of the typed text, written as the Agent reads it, as `@src/cart/totals.ts`. */
 	readonly insert: string;
+	/** What a command is for; null for a file or folder. */
+	readonly group: ConversationCommandGroup | null;
+	/** What a command takes after its name, as `[instructions]`; null where it takes nothing. */
+	readonly hint: string | null;
 }
 
 /** Suggestions as one of the Agent's sources answers, each batch after the one before. */

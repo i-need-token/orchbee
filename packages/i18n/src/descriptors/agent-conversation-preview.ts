@@ -174,7 +174,7 @@ export const agentConversationPreviewMessages = defineMessages({
 	),
 	formApprovalElsewhere: message(
 		'agentConversationPreview.form.approvalElsewhere',
-		"In the coverage panel, under the component it belongs to, the name of one form the conversation view shows: an approval handled in the Agent's terminal or allowed by Orchbee.",
+		'In the coverage panel, under the component it belongs to, the name of one form the conversation view shows: an approval handled outside the conversation or allowed by Orchbee.',
 	),
 	formApprovalEnded: message(
 		'agentConversationPreview.form.approvalEnded',
@@ -386,7 +386,7 @@ export const agentConversationPreviewMessages = defineMessages({
 	),
 	formQuestionElsewhere: message(
 		'agentConversationPreview.form.questionElsewhere',
-		"In the coverage panel, under the component it belongs to, the name of one form the conversation view shows: questions answered in the Agent's terminal, where the record does not say how.",
+		'In the coverage panel, under the component it belongs to, the name of one form the conversation view shows: questions answered outside the conversation, where the record does not say how.',
 	),
 	formQuestionEnded: message(
 		'agentConversationPreview.form.questionEnded',
@@ -948,7 +948,7 @@ export const agentConversationPreviewMessages = defineMessages({
 	),
 	scenarioComposerModelListElsewhere: message(
 		'agentConversationPreview.scenario.composer.modelListElsewhere',
-		"Scenario: the Agent's own list of models is open in its terminal, which shows only some of them.",
+		"Scenario: the Agent's own list of models is open though this conversation did not open it, and it shows only some of them.",
 	),
 	scenarioComposerNewConversation: message(
 		'agentConversationPreview.scenario.composer.newConversation',
@@ -977,6 +977,14 @@ export const agentConversationPreviewMessages = defineMessages({
 	scenarioComposerQuota: message(
 		'agentConversationPreview.scenario.composer.quota',
 		"Scenario: the person's usage limit is 91% used.",
+	),
+	scenarioComposerScreenTyping: message(
+		'agentConversationPreview.scenario.composer.screenTyping',
+		'Scenario: the person opened a place in the conversation to type to the Agent directly.',
+	),
+	scenarioComposerScreenWaiting: message(
+		'agentConversationPreview.scenario.composer.screenWaiting',
+		'Scenario: the Agent waits on the person in something the conversation cannot show yet, so it shows what the Agent draws itself.',
 	),
 	scenarioComposerSendFailed: message(
 		'agentConversationPreview.scenario.composer.sendFailed',
@@ -1064,7 +1072,7 @@ export const agentConversationPreviewMessages = defineMessages({
 	),
 	scenarioRequestOutcomes: message(
 		'agentConversationPreview.scenario.request.outcomes',
-		'Scenario: requests that ended without the person: handled in the terminal first, timed out, void at the turn’s end, and allowed by Orchbee.',
+		'Scenario: requests that ended without the person: handled outside the conversation first, timed out, void at the turn’s end, and allowed by Orchbee.',
 	),
 	scenarioRequestPlanProgress: message(
 		'agentConversationPreview.scenario.request.planProgress',

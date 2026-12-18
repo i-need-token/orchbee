@@ -1,27 +1,44 @@
-/* The box and a hidden copy of its text share one grid cell and one text layout, so the copy's height,
-   up to ten lines, is the box's. Text is at least 16 pixels where the pointer is coarse, which keeps a
-   phone's browser from zooming into the page when the box takes focus. */
+/* The box and a copy of its text behind it share one grid cell and one text layout, so the copy's
+   height, up to ten lines, is the box's, and what the copy marks lies under the words of the box. The
+   copy's words take no color; a mention's piece takes the selected surface, drawn a little past its
+   letters without moving them, and a command's hint the placeholder's color. Both keep the room of a
+   scroll bar, so their lines wrap alike, and the copy scrolls with the box. Text is at least 16 pixels
+   where the pointer is coarse, which keeps a phone's browser from zooming into the page when the box
+   takes focus. */
 .root {
 	display: grid;
 	min-inline-size: 0;
 }
 
-.root::after {
-	content: attr(data-replica) ' ';
-	visibility: hidden;
-	white-space: pre-wrap;
-	overflow-wrap: anywhere;
-}
-
-.root::after,
+.replica,
 .input {
 	grid-area: 1 / 1;
 	box-sizing: border-box;
 	max-block-size: calc(10lh + 2 * var(--ob-ref-space-2));
 	margin: 0;
 	padding: var(--ob-ref-space-2) var(--ob-ref-space-3);
-	overflow: hidden;
 	font: var(--ob-sys-typography-body-md);
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+	scrollbar-gutter: stable;
+}
+
+.replica {
+	overflow: hidden;
+	color: transparent;
+	pointer-events: none;
+	user-select: none;
+}
+
+.mention {
+	border-radius: var(--ob-ref-radius-sm);
+	background: var(--ob-sys-color-surface-selected);
+	box-shadow: 0 0 0 var(--ob-ref-border-width-strong) var(--ob-sys-color-surface-selected);
+	color: transparent;
+}
+
+.hint {
+	color: var(--ob-sys-color-text-placeholder);
 }
 
 .input {
@@ -32,7 +49,6 @@
 	background: transparent;
 	color: var(--ob-sys-color-text-primary);
 	resize: none;
-	overflow-wrap: anywhere;
 }
 
 .input::placeholder {
@@ -44,7 +60,7 @@
 }
 
 @media (pointer: coarse) {
-	.root::after,
+	.replica,
 	.input {
 		font: var(--ob-sys-typography-body-lg);
 	}

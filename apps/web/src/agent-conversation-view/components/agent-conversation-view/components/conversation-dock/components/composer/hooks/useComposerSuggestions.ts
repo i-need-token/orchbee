@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ConversationSuggestion } from '../../../../../../../../agent-conversation-model';
 import type { ConversationActions } from '../../../../../../../agent-conversation-view-ports';
 import type { SuggestionTrigger } from '../utils/composer-text';
-import { rankSuggestions, typedInFull } from '../utils/suggestion-ranking';
+import { inSections, rankSuggestions, typedInFull } from '../utils/suggestion-ranking';
 
 /** The suggestions received so far for one trigger and query. */
 interface ReceivedSuggestions {
@@ -41,8 +41,20 @@ interface ComposerSuggestions {
 	readonly dismiss: () => void;
 }
 
+const NONE: readonly ConversationSuggestion[] = [];
+
 function triggerKey(trigger: SuggestionTrigger | null): string | null {
 	return trigger === null ? null : `${trigger.trigger}${String(trigger.start)}:${trigger.query}`;
+}
+
+/** `first`, then those of `rest` whose names `first` does not have. */
+function merged(
+	first: readonly ConversationSuggestion[],
+	rest: readonly ConversationSuggestion[],
+): readonly ConversationSuggestion[] {
+	if (rest.length === 0) return first;
+	const names = new Set(first.map(({ kind, name }) => `${kind}:${name}`));
+	return [...first, ...rest.filter(({ kind, name }) => !names.has(`${kind}:${name}`))];
 }
 
 /** The highlighted suggestion: the one the person moved to while it is listed, the best otherwise. */
@@ -56,14 +68,20 @@ function highlighted(
 }
 
 /**
- * The files after `@` or the commands after `/` that the Agent suggests, which arrive in batches. The
- * highlight stays on the best name, so a later batch with the name typed in full takes it over, until
- * the person moves it; from then on it stays where they put it.
+ * The files after `@` or the commands after `/` that the Agent suggests, which arrive in batches, the
+ * commands the conversation does itself first. With nothing typed after the `/`, the commands come in
+ * the menu's sections, those used lately first. The highlight stays on the best name, so a later
+ * batch with the name typed in full takes it over, until the person moves it; from then on it stays
+ * where they put it.
  */
 export function useComposerSuggestions(
 	suggest: ConversationActions['suggest'] | undefined,
 	trigger: SuggestionTrigger | null,
 	take: (trigger: SuggestionTrigger, suggestion: ConversationSuggestion) => void,
+	/** The commands the conversation does itself, which no source needs to answer. */
+	own: readonly ConversationSuggestion[],
+	/** The names of the commands used lately, the latest first. */
+	recent: readonly string[],
 ): ComposerSuggestions {
 	const key = triggerKey(trigger);
 	const [received, setReceived] = useState<ReceivedSuggestions | null>(null);
@@ -72,23 +90,30 @@ export function useComposerSuggestions(
 	// The trigger the person pressed Enter on before the name they typed in full arrived, which a
 	// batch arriving before the next render still answers.
 	const accepting = useRef<string | null>(null);
-	const shown = received?.key === key ? received : null;
+	const kind = trigger?.trigger ?? null;
+	const local = kind === '/' ? own : NONE;
+	const asked = suggest !== undefined;
+	const shown = useMemo(
+		(): ReceivedSuggestions =>
+			received?.key === key ? received : { key: key ?? '', more: asked, suggestions: NONE },
+		[asked, key, received],
+	);
 	const chosen = choice?.key === key ? choice.chosen : null;
 	const query = trigger?.query ?? '';
-	const ranked = useMemo(
-		() => (shown === null ? [] : rankSuggestions(shown.suggestions, query)),
-		[query, shown],
-	);
+	const all = useMemo(() => {
+		const listed = merged(local, shown.suggestions);
+		return kind === '/' && query === '' ? inSections(listed, recent) : listed;
+	}, [kind, local, query, recent, shown]);
+	const ranked = useMemo(() => rankSuggestions(all, query), [all, query]);
 	const highlight = highlighted(ranked, chosen);
 	const settle = useMemoizedFn((next: ReceivedSuggestions) => {
 		if (trigger === null || accepting.current !== next.key) return;
-		const best = rankSuggestions(next.suggestions, trigger.query)[0];
+		const best = rankSuggestions(merged(local, next.suggestions), trigger.query)[0];
 		const ready = !next.more || (best !== undefined && typedInFull(best, trigger.query));
 		if (!ready) return;
 		accepting.current = null;
 		if (best !== undefined) take(trigger, best);
 	});
-	const kind = trigger?.trigger ?? null;
 	useEffect(() => {
 		if (suggest === undefined || key === null || kind === null) return undefined;
 		let next: ReceivedSuggestions = { key, more: true, suggestions: [] };
@@ -113,19 +138,19 @@ export function useComposerSuggestions(
 	const accept = useMemoizedFn(() => {
 		if (trigger === null || key === null) return;
 		const waits =
-			(shown?.more ?? true) &&
+			shown.more &&
 			chosen === null &&
 			(highlight === null || !typedInFull(highlight, trigger.query));
 		if (waits) accepting.current = key;
 		else if (highlight !== null) take(trigger, highlight);
 	});
 	const dismiss = useMemoizedFn(() => setDismissed(key));
-	const open = suggest !== undefined && key !== null && dismissed !== key;
+	const open = (asked || local.length > 0) && key !== null && dismissed !== key;
 	return {
 		accept,
 		dismiss,
 		highlight,
-		more: shown?.more ?? true,
+		more: shown.more,
 		move,
 		point,
 		suggestions: ranked,

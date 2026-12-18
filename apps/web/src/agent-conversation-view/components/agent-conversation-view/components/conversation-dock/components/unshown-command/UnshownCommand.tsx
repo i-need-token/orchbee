@@ -10,7 +10,7 @@ interface UnshownCommandProps {
 	readonly subagent: string | null;
 }
 
-/** The command a subagent asks to run where the Agent's terminal, right under it, names only the tool. */
+/** The command a subagent asks to run where what the Agent draws itself, right under it, names only the tool. */
 export function UnshownCommand({ command, subagent }: UnshownCommandProps): ReactNode {
 	const intl = useOrchbeeIntl();
 	const messages = agentConversationRequestsMessages;

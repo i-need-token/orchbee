@@ -1,4 +1,4 @@
-import { Button } from '@orchbee/ui/components';
+import { Button, ProductIcon } from '@orchbee/ui/components';
 import { useEffect, useImperativeHandle, useState, type ReactNode, type Ref } from 'react';
 
 import type {
@@ -9,20 +9,21 @@ import styles from './IslandCard.module.css';
 
 interface IslandCardProps {
 	readonly ref?: Ref<IslandCardHandle> | undefined;
-	/** What the terminal leaves out of what it shows, above it. */
+	/** What the Agent leaves out of what it shows, above it. */
 	readonly children?: ReactNode | undefined;
 	readonly island: ConversationIsland;
 }
 
-/** How long a card that came by itself takes no click or key: the gap of a double click. */
+/** How long a place that came by itself takes no click or key: the gap of a double click. */
 const SETTLING_MS = 500;
 
 /**
- * The Agent's terminal in a card at the top of the dock, in the place a request waits in. It never
- * takes the keys by itself: a press on it, or the key that goes to the card, does. What the person
- * opened, to type in or to pick from, takes them at once; a card that came by itself takes no click
- * or key for its first half second, so a press meant for something else never lands in the terminal.
- * Its keys are the terminal's own, the view's shortcuts leaving them alone, and Escape goes to the
+ * The conversation's own place for what the Agent draws itself, at the top of the dock where a
+ * request waits, in the look of a command's output: where it comes from above, and what the Agent
+ * shows under it. It never takes the keys by itself: a press on it, or the key that goes to it, does.
+ * What the person opened, to type in or to pick from, takes them at once; a place that came by itself
+ * takes no click or key for its first half second, so a press meant for something else never lands
+ * in it. Its keys are the Agent's, the view's shortcuts leaving them alone, and Escape goes to the
  * Agent.
  */
 export function IslandCard({ children, island, ref }: IslandCardProps): ReactNode {
@@ -55,21 +56,25 @@ export function IslandCard({ children, island, ref }: IslandCardProps): ReactNod
 	return (
 		<section
 			aria-label={island.title}
-			className={styles['card']}
+			className={styles['root']}
 			data-island-card=''
 			data-kind={kind}
 		>
-			<div className={styles['head']}>
-				<h3 className={styles['title']}>{island.title}</h3>
-				{island.onCollapse === null ? null : (
-					<Button size='xs' type='button' variant='ghost' onClick={island.onCollapse}>
-						{island.collapseLabel}
-					</Button>
-				)}
-			</div>
-			{children}
-			<div className={styles['screen']} data-conversation-owns-keys='' inert={!settled}>
-				{island.screen(inputRequest)}
+			<div className={styles['card']}>
+				<div className={styles['head']}>
+					<ProductIcon name={kind === 'waiting' ? 'warning' : 'output'} />
+					<h3 className={styles['title']}>{island.title}</h3>
+					{island.hint === null ? null : <span className={styles['hint']}>{island.hint}</span>}
+					{island.onCollapse === null ? null : (
+						<Button size='xs' type='button' variant='ghost' onClick={island.onCollapse}>
+							{island.collapseLabel}
+						</Button>
+					)}
+				</div>
+				{children}
+				<div className={styles['screen']} data-conversation-owns-keys='' inert={!settled}>
+					{island.screen(inputRequest)}
+				</div>
 			</div>
 		</section>
 	);

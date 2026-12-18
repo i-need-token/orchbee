@@ -6,6 +6,7 @@ export type {
 	LiveConversationDraft,
 	LiveConversationFeed,
 	LiveConversationPorts,
+	LiveFileFinder,
 	LiveInterfaceAct,
 	LiveInterfaceIntent,
 	LiveInterfaceOutcome,

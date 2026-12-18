@@ -1,0 +1,31 @@
+/* A quiet square button at the start of the input box's controls, the size and look of the controls
+   beside it. */
+.trigger {
+	display: inline-flex;
+	flex: none;
+	align-items: center;
+	justify-content: center;
+	box-sizing: border-box;
+	inline-size: var(--ob-ref-size-control-xs);
+	block-size: var(--ob-ref-size-control-xs);
+	padding: 0;
+	border: none;
+	border-radius: var(--ob-ref-radius-ui-sm);
+	background: none;
+	color: var(--ob-sys-color-icon-muted);
+}
+
+.trigger:hover,
+.trigger[data-popup-open] {
+	background: var(--ob-sys-color-surface-hovered);
+	color: var(--ob-sys-color-text-primary);
+}
+
+.trigger:focus-visible {
+	outline: var(--ob-sys-focus-ring-width) solid var(--ob-sys-color-border-focus);
+	outline-offset: calc(var(--ob-sys-focus-ring-width) * -1);
+}
+
+.trigger:disabled {
+	color: var(--ob-sys-color-text-disabled);
+}

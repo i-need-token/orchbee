@@ -12,14 +12,16 @@ import {
 } from '@orchbee/keyboard-shortcuts';
 
 /**
- * What a key does in a conversation view: stop the Agent's turn, go to what it asks of the person,
- * find in the conversation, or go to the person's message before or after the one at the top.
+ * What a key does in a conversation view: stop the Agent's turn, send a message to a busy Agent the
+ * other common way, go to what it asks of the person, find in the conversation, or go to the person's
+ * message before or after the one at the top.
  */
 export type ConversationShortcutAction =
 	| 'find'
 	| 'focus-request'
 	| 'next-message'
 	| 'previous-message'
+	| 'send-other-way'
 	| 'stop';
 
 interface ConversationShortcut {
@@ -52,6 +54,15 @@ const CONVERSATION_SHORTCUTS: readonly ConversationShortcut[] = [
 		inText: true,
 		name: agentConversationComposerMessages.shortcutStop,
 		shortcutId: 'agent-conversation.turn.stop',
+	},
+	// Enter sends the way the Agent takes a message while it works; the modified Enter of chat inputs,
+	// which VS Code's chat takes to send as well, sends the other common way.
+	{
+		action: 'send-other-way',
+		defaults: { apple: chord('Enter', ['mod']), standard: chord('Enter', ['mod']) },
+		inText: true,
+		name: agentConversationComposerMessages.shortcutSendOtherWay,
+		shortcutId: 'agent-conversation.message.sendOtherWay',
 	},
 	// VS Code's Focus Chat Confirmation.
 	{

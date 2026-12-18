@@ -57,8 +57,6 @@ interface ConversationHeaderProps {
 	readonly onNextMessage: () => void;
 	readonly openLink: (href: string) => void;
 	readonly switches: ConversationSwitches;
-	/** Shows the Agent's terminal; null where the view is not connected to one. */
-	readonly switchToTerminal: (() => void) | null;
 }
 
 /** How long a title taken from the first message runs before the header cuts it. */
@@ -213,7 +211,7 @@ function HeaderMenu({
 /**
  * Above the conversation: its title, or for a subagent's conversation the path to it, with the ways
  * to another conversation of the Agent's where the view can take them, to the person's messages
- * before and after, find, and the Agent's terminal where the view is connected to one; below it the
+ * before and after, and find; below it the
  * Agent's mark and name, its state as the product shows it, and the pull request it opened. In a
  * narrow view, which leaves the title no room beside them, and on a screen without hover, where no
  * tooltip would name them, the actions are items of a menu, each with its name.
@@ -228,7 +226,6 @@ export const ConversationHeader = memo(function ConversationHeader({
 	openLink,
 	platform,
 	switches,
-	switchToTerminal,
 	touch,
 	trail,
 	waiting,
@@ -297,17 +294,6 @@ export const ConversationHeader = memo(function ConversationHeader({
 			run: onFind,
 		},
 	);
-	if (switchToTerminal !== null) {
-		actions.push({
-			busy: false,
-			held: null,
-			icon: 'terminal',
-			keys: null,
-			label: intl.formatMessage(messages.switchToTerminal),
-			pressed: null,
-			run: switchToTerminal,
-		});
-	}
 	return (
 		<header className={styles['root']}>
 			<div className={styles['line']}>

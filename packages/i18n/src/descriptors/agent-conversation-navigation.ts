@@ -154,10 +154,6 @@ export const agentConversationNavigationMessages = defineMessages({
 		'agentConversationNavigation.switch.underWay',
 		'On the greyed actions that go to another conversation and above the input box, while the Agent goes to one.',
 	),
-	switchToTerminal: message(
-		'agentConversationNavigation.switchToTerminal',
-		'Header button: shows the Agent’s terminal in place of the conversation.',
-	),
 	titleNew: message(
 		'agentConversationNavigation.title.new',
 		'Header title of a conversation with neither a title nor a message yet.',

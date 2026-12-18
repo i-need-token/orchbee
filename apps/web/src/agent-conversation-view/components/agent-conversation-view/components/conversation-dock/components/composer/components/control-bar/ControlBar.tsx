@@ -20,7 +20,15 @@ import {
 	type ProductIconName,
 } from '@orchbee/ui/components';
 import { useMemoizedFn } from '@orchbee/foundation/react';
-import { memo, useLayoutEffect, useRef, type ReactNode } from 'react';
+import {
+	memo,
+	useImperativeHandle,
+	useLayoutEffect,
+	useRef,
+	useState,
+	type ReactNode,
+	type Ref,
+} from 'react';
 
 import type {
 	AgentConversationSource,
@@ -36,12 +44,20 @@ import {
 } from '../../../../../../utils/control-names';
 import { agentName } from '../../../../../../utils/agentName';
 import { contextLabel, quotaLabel } from '../../utils/usage-labels';
-import { ControlMenu } from './components/control-menu/ControlMenu';
+import { ControlMenu, type ControlMenuHandle } from './components/control-menu/ControlMenu';
+import { ControlOptions } from './components/control-options/ControlOptions';
 import styles from './ControlBar.module.css';
 import { useControlFit } from './hooks/useControlFit';
 import type { ControlListActions, ShownControl } from './types/shown-control';
 
+/** What the bar lets the input box do with it. */
+export interface ControlBarHandle {
+	/** Opens the model's menu, or the "More" menu that holds it; false where there is no model to choose. */
+	readonly openModel: () => boolean;
+}
+
 interface ControlBarProps {
+	readonly ref?: Ref<ControlBarHandle> | undefined;
 	readonly source: AgentConversationSource;
 	readonly controls: readonly ConversationControl[];
 	/** The value the person chose for each control the Agent has not yet answered for. */
@@ -60,8 +76,11 @@ interface ControlBarProps {
 	/** Chooses a value; null where the Agent takes no choice from here. */
 	readonly onChoose: ((control: ConversationControl, optionId: string) => void) | null;
 	readonly onChooseAutoAllow: ((choice: ConversationAutoAllow) => void) | null;
-	/** Brings the Agent's terminal to the front, to choose there; null where it cannot. */
-	readonly onTerminal: (() => void) | null;
+	/**
+	 * Leaves a control's own list of the Agent open where the conversation shows what the Agent draws,
+	 * to pick with the keys a value the menus do not show; null where it cannot show there.
+	 */
+	readonly onInPlace: ((controlId: string) => void) | null;
 	readonly onToggleUsage: () => void;
 }
 
@@ -75,8 +94,8 @@ const CATEGORY_ICONS: Readonly<Record<ConversationControl['category'], ProductIc
 	model: 'agent',
 };
 
-/** The order controls go into the "More" menu: effort first, then modes, the model last. */
-const COLLAPSE_ORDER: readonly ConversationControl['category'][] = ['effort', 'mode', 'model'];
+/** The order the bar shows the controls in, from its start: the modes, then the model. */
+const BAR_ORDER: readonly ConversationControl['category'][] = ['mode', 'effort', 'model'];
 
 function shownControl(
 	intl: IntlShape,
@@ -194,11 +213,13 @@ function AutoAllowGroup({
 }
 
 /**
- * The bar under the input box: a button for each value the Agent lets the person choose, its model,
- * effort and modes, each opening its values; a value that lets the Agent act without asking in the
- * danger color with its own icon, and the plan mode with its icon. Where the bar is too narrow, effort
- * goes into a "More" menu first, then the modes, the model last; a danger value never does. Beside
- * them, while they apply, Orchbee's auto-allow and how much context and quota the Agent used.
+ * The controls along the bottom of the input box: from its start, a button for each of the Agent's
+ * modes and for its model, with the effort the model thinks with after the model's name, each opening
+ * its values, and the effort's below the model's; a value that lets the Agent act without asking in
+ * the danger color with its own icon, and the plan mode with its icon. At the bar's end, while they
+ * apply, how much context and quota the Agent used. Where the bar is too narrow, the model's button
+ * drops the effort first, then the modes go into a "More" menu, the model last; a danger value never
+ * does. Orchbee's auto-allow, while it is on, sits after the modes.
  */
 export const ControlBar = memo(function ControlBar({
 	autoAllow,
@@ -208,8 +229,9 @@ export const ControlBar = memo(function ControlBar({
 	now,
 	onChoose,
 	onChooseAutoAllow,
-	onTerminal,
+	onInPlace,
 	onToggleUsage,
+	ref,
 	source,
 	switching,
 	usage,
@@ -221,14 +243,27 @@ export const ControlBar = memo(function ControlBar({
 	const measure = useRef<HTMLDivElement>(null);
 	const chip = useRef<HTMLButtonElement>(null);
 	const refocus = useRef<HTMLElement | null>(null);
-	const shown = controls.map((control) =>
-		shownControl(intl, source, control, switching.get(control.id) ?? null),
+	const menus = useRef(new Map<string, ControlMenuHandle>());
+	const [moreOpen, setMoreOpen] = useState(false);
+	const shown = BAR_ORDER.flatMap((category) =>
+		controls
+			.filter((control) => control.category === category)
+			.map((control) => shownControl(intl, source, control, switching.get(control.id) ?? null)),
 	);
-	const collapse = COLLAPSE_ORDER.flatMap((category) =>
-		shown
-			.filter((one) => one.control.category === category && !one.danger)
+	const model = shown.find(({ control }) => control.category === 'model');
+	// The effort shows after the model's name, and its values below the model's, where both are.
+	const effort =
+		model === undefined ? undefined : shown.find(({ control }) => control.category === 'effort');
+	const bars = shown.filter((one) => one !== effort);
+	const collapse = [
+		...(effort === undefined || effort.danger ? [] : [effort.control.id]),
+		...bars
+			.filter((one) => one.control.category === 'mode' && !one.danger)
 			.map((one) => one.control.id),
-	);
+		...bars
+			.filter((one) => one.control.category !== 'mode' && !one.danger)
+			.map((one) => one.control.id),
+	];
 	const autoAllowValue = autoAllowPending ?? autoAllow;
 	const autoAllowOn = autoAllowValue !== null && autoAllowValue !== 'off';
 	// Turning auto-allow off from its chip takes the chip, and the focus in it, away; the button
@@ -253,6 +288,10 @@ export const ControlBar = memo(function ControlBar({
 	const showsContext = context !== null && context >= CONVERSATION_LIMITS.contextShown;
 	const showsQuota = quota !== null && quota.used >= CONVERSATION_LIMITS.quotaShown;
 	const more = intl.formatMessage(messages.controlMore);
+	const effortSuffix =
+		effort === undefined
+			? ''
+			: intl.formatMessage(messages.controlModelEffort, { effort: effort.label, model: '' });
 	const layout = [
 		...shown.map(({ label }) => label),
 		autoAllowOn ? String(autoAllowPending) : '',
@@ -262,140 +301,190 @@ export const ControlBar = memo(function ControlBar({
 	].join('\n');
 	const hidden = useControlFit(bar, measure, collapse, layout);
 	// Orchbee's auto-allow sits under the Agent's modes, or under its first control where it has none.
-	const host = (shown.find((one) => one.control.category === 'mode') ?? shown[0])?.control.id;
+	const host = (bars.find((one) => one.control.category === 'mode') ?? bars[0])?.control.id;
 	const autoAllowGroup = (id: string): ReactNode =>
 		autoAllowValue === null || id !== host ? null : (
 			<AutoAllowGroup source={source} value={autoAllowValue} onChoose={onChooseAutoAllow} />
 		);
+	const effortGroup = (id: string): ReactNode =>
+		effort === undefined || id !== model?.control.id ? null : (
+			<>
+				<DropdownMenuSeparator />
+				<ControlOptions
+					list={null}
+					refusal={null}
+					shown={effort}
+					source={source}
+					onChoose={onChoose}
+					onInPlace={null}
+					onRetry={() => undefined}
+				/>
+			</>
+		);
 	const label = (one: ShownControl): string =>
 		intl.formatMessage(messages.controlLabel, { group: one.group, value: one.label });
-	const folded = shown.filter(({ control }) => hidden.has(control.id));
+	const withEffort = effort !== undefined && !hidden.has(effort.control.id);
+	const faceLabel = (one: ShownControl): string =>
+		one === model && withEffort
+			? intl.formatMessage(messages.controlModelEffort, { effort: effort.label, model: one.label })
+			: one.label;
+	const triggerLabel = (one: ShownControl): string =>
+		one === model && effort !== undefined
+			? intl.formatList([label(one), label(effort)], { type: 'unit' })
+			: label(one);
+	const folded = bars.filter(({ control }) => hidden.has(control.id));
+	const register = (id: string) => (handle: ControlMenuHandle | null) => {
+		if (handle === null) menus.current.delete(id);
+		else menus.current.set(id, handle);
+	};
+	useImperativeHandle(
+		ref,
+		() => ({
+			openModel: () => {
+				if (model === undefined) return false;
+				const menu = menus.current.get(model.control.id);
+				if (menu !== undefined && !hidden.has(model.control.id)) menu.open();
+				else setMoreOpen(true);
+				return true;
+			},
+		}),
+		[hidden, model],
+	);
+	const menuOf = (one: ShownControl, trigger: ReactNode, nested: boolean): ReactNode => (
+		<ControlMenu
+			key={one.control.id}
+			ref={nested ? undefined : register(one.control.id)}
+			list={list}
+			nested={nested}
+			shown={one}
+			source={source}
+			trigger={trigger}
+			onChoose={onChoose}
+			onInPlace={onInPlace === null ? null : () => onInPlace(one.control.id)}
+		>
+			{effortGroup(one.control.id)}
+			{autoAllowGroup(one.control.id)}
+		</ControlMenu>
+	);
+	const autoAllowChip = autoAllowOn ? (
+		<DropdownMenu>
+			<DropdownMenuTrigger
+				render={<button ref={chip} className={styles['trigger']} data-fixed='' type='button' />}
+			>
+				<TriggerFace
+					icon='keyboard'
+					label={intl.formatMessage(
+						autoAllowPending === null ? messages.autoAllowOn : messages.controlSwitching,
+					)}
+				/>
+			</DropdownMenuTrigger>
+			<DropdownMenuContent
+				aria-label={intl.formatMessage(workbenchMessages.agentConfirmationMenu)}
+				side='top'
+			>
+				<DropdownMenuGroup>
+					<DropdownMenuLabel>{intl.formatMessage(messages.autoAllowGroup)}</DropdownMenuLabel>
+					<AutoAllowChoices
+						source={source}
+						value={autoAllowValue}
+						onChoose={onChooseAutoAllow === null ? null : chooseFromChip}
+					/>
+				</DropdownMenuGroup>
+			</DropdownMenuContent>
+		</DropdownMenu>
+	) : null;
+	const modes = bars.filter(({ control }) => control.category === 'mode');
+	const rest = bars.filter(({ control }) => control.category !== 'mode');
+	const button = (one: ShownControl): ReactNode =>
+		hidden.has(one.control.id)
+			? null
+			: menuOf(
+					one,
+					<DropdownMenuTrigger
+						render={
+							<button
+								aria-label={triggerLabel(one)}
+								className={styles['trigger']}
+								data-danger={one.danger ? '' : undefined}
+								type='button'
+							/>
+						}
+					>
+						<TriggerFace icon={one.icon} label={faceLabel(one)} />
+					</DropdownMenuTrigger>,
+					false,
+				);
 	return (
 		<div ref={bar} className={styles['root']}>
 			<div ref={measure} aria-hidden className={styles['measure']} inert>
-				{shown.map((one) => (
+				{bars.map((one) => (
 					<span key={one.control.id} className={styles['trigger']} data-control={one.control.id}>
 						<TriggerFace icon={one.icon} label={one.label} />
 					</span>
 				))}
+				{effort === undefined ? null : (
+					<span className={styles['label']} data-control={effort.control.id}>
+						{effortSuffix}
+					</span>
+				)}
 				<span className={styles['trigger']} data-more=''>
 					<TriggerFace icon={null} label={more} />
 				</span>
 			</div>
-			{shown
-				.filter(({ control }) => !hidden.has(control.id))
-				.map((one) => (
-					<ControlMenu
-						key={one.control.id}
-						list={list}
-						nested={false}
-						shown={one}
-						source={source}
-						trigger={
-							<DropdownMenuTrigger
-								render={
-									<button
-										aria-label={label(one)}
-										className={styles['trigger']}
-										data-danger={one.danger ? '' : undefined}
-										type='button'
-									/>
-								}
-							>
-								<TriggerFace icon={one.icon} label={one.label} />
-							</DropdownMenuTrigger>
-						}
-						onChoose={onChoose}
-						onTerminal={onTerminal}
-					>
-						{autoAllowGroup(one.control.id)}
-					</ControlMenu>
-				))}
+			{modes.map(button)}
+			{autoAllowChip}
+			{rest.map(button)}
 			{folded.length === 0 ? null : (
-				<DropdownMenu>
+				<DropdownMenu open={moreOpen} onOpenChange={setMoreOpen}>
 					<DropdownMenuTrigger
 						render={<button aria-label={more} className={styles['trigger']} type='button' />}
 					>
 						<TriggerFace icon={null} label={more} />
 					</DropdownMenuTrigger>
 					<DropdownMenuContent aria-label={more} side='top'>
-						{folded.map((one) => (
-							<ControlMenu
-								key={one.control.id}
-								nested
-								list={list}
-								shown={one}
-								source={source}
-								trigger={
-									// Opening the Agent's own list presses its keys, which only a press asks for.
-									<DropdownMenuSubTrigger openOnHover={one.control.list === null}>
-										<ProductIcon
-											name={one.icon ?? CATEGORY_ICONS[one.control.category]}
-											size='menu-leading'
-										/>
-										{label(one)}
-									</DropdownMenuSubTrigger>
-								}
-								onChoose={onChoose}
-								onTerminal={onTerminal}
-							>
-								{autoAllowGroup(one.control.id)}
-							</ControlMenu>
-						))}
+						{folded.map((one) =>
+							menuOf(
+								one,
+								// Opening the Agent's own list presses its keys, which only a press asks for.
+								<DropdownMenuSubTrigger openOnHover={one.control.list === null}>
+									<ProductIcon
+										name={one.icon ?? CATEGORY_ICONS[one.control.category]}
+										size='menu-leading'
+									/>
+									{triggerLabel(one)}
+								</DropdownMenuSubTrigger>,
+								true,
+							),
+						)}
 					</DropdownMenuContent>
 				</DropdownMenu>
 			)}
-			{autoAllowOn ? (
-				<DropdownMenu>
-					<DropdownMenuTrigger
-						render={<button ref={chip} className={styles['trigger']} data-fixed='' type='button' />}
-					>
-						<TriggerFace
-							icon='keyboard'
-							label={intl.formatMessage(
-								autoAllowPending === null ? messages.autoAllowOn : messages.controlSwitching,
-							)}
-						/>
-					</DropdownMenuTrigger>
-					<DropdownMenuContent
-						aria-label={intl.formatMessage(workbenchMessages.agentConfirmationMenu)}
-						side='top'
-					>
-						<DropdownMenuGroup>
-							<DropdownMenuLabel>{intl.formatMessage(messages.autoAllowGroup)}</DropdownMenuLabel>
-							<AutoAllowChoices
-								source={source}
-								value={autoAllowValue}
-								onChoose={onChooseAutoAllow === null ? null : chooseFromChip}
-							/>
-						</DropdownMenuGroup>
-					</DropdownMenuContent>
-				</DropdownMenu>
-			) : null}
-			{showsContext ? (
-				<button
-					aria-controls={usageOpen ? usageId : undefined}
-					aria-expanded={usageOpen}
-					className={styles['chip']}
-					data-fixed=''
-					data-warning={context >= CONVERSATION_LIMITS.contextWarning ? '' : undefined}
-					type='button'
-					onClick={onToggleUsage}
-				>
-					{contextLabel(intl, context)}
-				</button>
-			) : null}
-			{showsQuota ? (
-				<button
-					aria-controls={usageOpen ? usageId : undefined}
-					aria-expanded={usageOpen}
-					className={styles['chip']}
-					data-fixed=''
-					type='button'
-					onClick={onToggleUsage}
-				>
-					{quotaLabel(intl, quota, now())}
-				</button>
+			{showsContext || showsQuota ? (
+				<div className={styles['end']} data-fixed=''>
+					{showsContext ? (
+						<button
+							aria-controls={usageOpen ? usageId : undefined}
+							aria-expanded={usageOpen}
+							className={styles['chip']}
+							data-warning={context >= CONVERSATION_LIMITS.contextWarning ? '' : undefined}
+							type='button'
+							onClick={onToggleUsage}
+						>
+							{contextLabel(intl, context)}
+						</button>
+					) : null}
+					{showsQuota ? (
+						<button
+							aria-controls={usageOpen ? usageId : undefined}
+							aria-expanded={usageOpen}
+							className={styles['chip']}
+							type='button'
+							onClick={onToggleUsage}
+						>
+							{quotaLabel(intl, quota, now())}
+						</button>
+					) : null}
+				</div>
 			) : null}
 		</div>
 	);

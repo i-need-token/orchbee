@@ -1,7 +1,7 @@
 import { agentConversationPreviewMessages, type MessageDescriptor } from '@orchbee/i18n';
 
 import type { AgentConversation, ConversationActivity } from '../agent-conversation-model';
-import { scenarioDraft, scenarioSend, scenarioSwitchToTerminal } from './composer-scenario-agent';
+import { scenarioDraft, scenarioSend } from './composer-scenario-agent';
 import { CAPABLE, cartConversation, claudeControls } from './composer-scenario-data';
 import type { PreviewScenario, ScenarioStage } from './preview-scenario';
 import { commandStep, scenarioRemark, scenarioStep } from './request-scenario-kit';
@@ -34,7 +34,6 @@ function scenario(
 				actions: {
 					...scenarioDraft(''),
 					send: scenarioSend(stage, { kind: 'taken' }),
-					switchToTerminal: scenarioSwitchToTerminal(stage),
 				},
 				snapshot: scenarioSnapshot(conversation, activity, {
 					autoAllow: 'off',

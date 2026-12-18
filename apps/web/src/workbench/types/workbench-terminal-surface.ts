@@ -80,6 +80,12 @@ type WorkbenchTerminalFileProbe = (
 	signal: AbortSignal,
 ) => Promise<boolean | null>;
 
+/** A file or folder under where a terminal stands, its path below there with forward slashes. */
+export interface WorkbenchTerminalFileMatch {
+	readonly kind: 'file' | 'folder';
+	readonly path: string;
+}
+
 /** The file links of the terminals Panels show, each from where its terminal stands. */
 export interface WorkbenchPanelTerminalFileLinks {
 	/** Opens the file a followed link names. */
@@ -94,6 +100,15 @@ export interface WorkbenchPanelTerminalFileLinks {
 		target: WorkbenchTerminalFileTarget,
 		signal: AbortSignal,
 	) => Promise<boolean | null>;
+	/**
+	 * The files and folders under where the terminal stands whose paths match `query`, the best first,
+	 * for the conversation of the Agent it runs to name after `@`; null where they cannot be listed.
+	 */
+	readonly find: (
+		terminal: WorkbenchPanelTerminal,
+		query: string,
+		signal: AbortSignal,
+	) => Promise<readonly WorkbenchTerminalFileMatch[] | null>;
 }
 
 /**

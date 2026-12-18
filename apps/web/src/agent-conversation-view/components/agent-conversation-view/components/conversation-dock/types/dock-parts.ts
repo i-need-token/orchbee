@@ -3,6 +3,7 @@ import type { AgentConversationViewPorts } from '../../../../../agent-conversati
 import type { ConversationShortcutAction } from '../../../../../agent-conversation-shortcuts';
 import type { ConversationClock } from '../../../../../ConversationClock';
 import type { ConversationOutbox } from '../../../../../ConversationOutbox';
+import type { RecentCommands } from '../../../../../RecentCommands';
 
 /**
  * What the parts of a conversation's dock do with each other: a request hands focus back to the input
@@ -26,6 +27,11 @@ export interface ComposerHandle {
 	readonly noteFailure: (said: string, reason: string | null) => void;
 	/** Asks the Agent to stop its turn; false where it has none to stop, or cannot be stopped from here. */
 	readonly stop: () => boolean;
+	/**
+	 * Sends the message to a busy Agent the other common way than Enter does; false where the box
+	 * holds nothing to send that way.
+	 */
+	readonly sendOtherWay: () => boolean;
 }
 
 /** What the requests at the top of the dock let the rest of it do with them. */
@@ -35,7 +41,10 @@ export interface PendingDockHandle {
 }
 
 /** The view's shortcuts that act on the dock: the rest act on the conversation above it. */
-export type DockShortcutAction = Extract<ConversationShortcutAction, 'focus-request' | 'stop'>;
+export type DockShortcutAction = Extract<
+	ConversationShortcutAction,
+	'focus-request' | 'send-other-way' | 'stop'
+>;
 
 /** What a conversation's dock lets the view around it do with it. */
 export interface ConversationDockHandle {
@@ -49,9 +58,9 @@ export interface ConversationDockHandle {
 
 /**
  * What the Agent waits on that the person deals with before a message can go: a question the view
- * shows, the step its terminal shows above the input box, or something only its terminal shows.
+ * shows, a step shown above the input box, or something the view cannot show.
  */
-export type ComposerWait = 'question' | 'step-above' | 'terminal';
+export type ComposerWait = 'question' | 'step-above' | 'unshown';
 
 /** What the input box takes from the view around it, the same object while the view shows. */
 export interface ComposerHost {
@@ -68,4 +77,6 @@ export interface ComposerHost {
 	readonly conversation: () => AgentConversation;
 	/** Has the list follow the conversation's end again, as after a message is sent. */
 	readonly followEnd: () => void;
+	/** The commands the person ran from the box lately, which its "/" menu lists first. */
+	readonly recentCommands: RecentCommands;
 }

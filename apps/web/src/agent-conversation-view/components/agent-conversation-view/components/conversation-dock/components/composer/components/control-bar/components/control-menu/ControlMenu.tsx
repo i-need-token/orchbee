@@ -4,7 +4,7 @@ import {
 	DropdownMenuSub,
 	DropdownMenuSubContent,
 } from '@orchbee/ui/components';
-import type { ReactNode } from 'react';
+import { useImperativeHandle, type ReactNode, type Ref } from 'react';
 
 import type {
 	AgentConversationSource,
@@ -14,7 +14,14 @@ import type { ControlListActions, ShownControl } from '../../types/shown-control
 import { ControlOptions } from '../control-options/ControlOptions';
 import { useControlMenu } from './hooks/useControlMenu';
 
+/** What a control's menu lets the bar do with it. */
+export interface ControlMenuHandle {
+	/** Opens the menu, as a press on its button would. */
+	readonly open: () => void;
+}
+
 interface ControlMenuProps {
+	readonly ref?: Ref<ControlMenuHandle> | undefined;
 	readonly shown: ShownControl;
 	readonly source: AgentConversationSource;
 	/** The button that opens the menu, or the row of the "More" menu that does where it is `nested`. */
@@ -23,7 +30,11 @@ interface ControlMenuProps {
 	/** Opens and closes the Agent's own list of values; null where nothing can. */
 	readonly list: ControlListActions | null;
 	readonly onChoose: ((control: ConversationControl, optionId: string) => void) | null;
-	readonly onTerminal: (() => void) | null;
+	/**
+	 * Leaves the Agent's own list open where the conversation shows what the Agent draws, to pick with
+	 * the keys a value the menu does not show; null where it cannot show there.
+	 */
+	readonly onInPlace: (() => void) | null;
 	/** What the menu has below the control's values. */
 	readonly children: ReactNode;
 }
@@ -34,12 +45,16 @@ export function ControlMenu({
 	list,
 	nested,
 	onChoose,
-	onTerminal,
+	onInPlace,
+	ref,
 	shown,
 	source,
 	trigger,
 }: ControlMenuProps): ReactNode {
-	const { change, content, open } = useControlMenu(shown, list);
+	const { change, content, open, retry } = useControlMenu(shown, list);
+	useImperativeHandle(ref, () => ({ open: () => change(true, { reason: 'trigger-press' }) }), [
+		change,
+	]);
 	const values = (
 		<>
 			<ControlOptions
@@ -48,7 +63,8 @@ export function ControlMenu({
 				shown={content.shown}
 				source={source}
 				onChoose={onChoose}
-				onTerminal={onTerminal}
+				onInPlace={onInPlace}
+				onRetry={retry}
 			/>
 			{children}
 		</>

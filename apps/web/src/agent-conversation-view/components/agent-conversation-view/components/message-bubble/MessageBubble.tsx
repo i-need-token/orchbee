@@ -144,7 +144,7 @@ function MessageParts({ row }: MessageBubbleProps): ReactNode {
  */
 export function MessageBubble({ row }: MessageBubbleProps): ReactNode {
 	const intl = useOrchbeeIntl();
-	const { actions, clock, outbox, ports, togglePart } = useConversationView();
+	const { clock, outbox, ports, togglePart } = useConversationView();
 	const { message } = row;
 	const { sending } = message;
 	const content = useConversationText(message.text);
@@ -250,7 +250,6 @@ export function MessageBubble({ row }: MessageBubbleProps): ReactNode {
 					clock={clock}
 					putBack={() => outbox.putBack(sending.localId, text)}
 					sentAt={sending.sentAt}
-					switchToTerminal={actions.switchToTerminal ?? null}
 				/>
 			)}
 		</div>

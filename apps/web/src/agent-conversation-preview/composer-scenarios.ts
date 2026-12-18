@@ -1,4 +1,8 @@
-import { agentConversationPreviewMessages, type MessageDescriptor } from '@orchbee/i18n';
+import {
+	agentConversationPreviewMessages,
+	workbenchMessages,
+	type MessageDescriptor,
+} from '@orchbee/i18n';
 
 import type {
 	AgentConversation,
@@ -21,7 +25,6 @@ import {
 	scenarioStop,
 	scenarioStopBackground,
 	scenarioSuggest,
-	scenarioSwitchToTerminal,
 } from './composer-scenario-agent';
 import {
 	ANTIGRAVITY_MODELS,
@@ -33,7 +36,12 @@ import {
 	codexControls,
 	queuedMessage,
 } from './composer-scenario-data';
-import type { PreviewScenario, PreviewScenarioArea, ScenarioStage } from './preview-scenario';
+import type {
+	PreviewScenario,
+	PreviewScenarioArea,
+	ScenarioIsland,
+	ScenarioStage,
+} from './preview-scenario';
 import {
 	scenarioActivity,
 	scenarioSnapshot,
@@ -53,7 +61,30 @@ interface ComposerSetup {
 	readonly draft?: string;
 	/** What the Agent does otherwise than take everything at once. */
 	readonly actions?: Partial<ConversationActions>;
+	/** What the Agent draws itself, which the conversation shows in its place for it. */
+	readonly island?: ScenarioIsland;
 }
+
+/** A made-up question of the Agent's that the conversation cannot show yet, as the Agent draws it. */
+const TRUST_ROWS: readonly string[] = [
+	'╭────────────────────────────────────────────────────────╮',
+	'│ Do you trust the files in this folder?                 │',
+	'│                                                        │',
+	'│   ~/work/cart-demo                                     │',
+	'│                                                        │',
+	'│ The agent may read, change and run the files here.     │',
+	'│                                                        │',
+	'│ > 1. Yes, trust this folder                            │',
+	'│   2. No, leave                                         │',
+	'╰────────────────────────────────────────────────────────╯',
+];
+
+/** The Agent's own input box, as it draws it, with what the person started typing in it. */
+const INPUT_ROWS: readonly string[] = [
+	'╭────────────────────────────────────────────────────────╮',
+	'│ > Check the coupon path too                            │',
+	'╰────────────────────────────────────────────────────────╯',
+];
 
 /** The actions of a made-up Claude Code that takes everything the person does after a moment. */
 function capableActions(stage: ScenarioStage, draft: string): Partial<ConversationActions> {
@@ -68,7 +99,6 @@ function capableActions(stage: ScenarioStage, draft: string): Partial<Conversati
 		stop: scenarioStop(stage, true),
 		stopBackground: scenarioStopBackground(stage),
 		suggest: scenarioSuggest(stage),
-		switchToTerminal: scenarioSwitchToTerminal(stage),
 	};
 }
 
@@ -82,9 +112,17 @@ function scenario(
 		area,
 		id,
 		start: (stage) => {
-			const { actions = {}, activity, conversation, draft = '', snapshot = {} } = setup(stage);
+			const {
+				actions = {},
+				activity,
+				conversation,
+				draft = '',
+				island,
+				snapshot = {},
+			} = setup(stage);
 			return {
 				actions: { ...capableActions(stage, draft), ...actions },
+				island,
 				snapshot: scenarioSnapshot(conversation, activity, {
 					autoAllow: 'off',
 					capabilities: CAPABLE,
@@ -189,7 +227,7 @@ export const composerScenarios: readonly PreviewScenario[] = [
 			send: scenarioSend(stage, {
 				afterMs: 5_000,
 				kind: 'failed',
-				reason: 'The terminal did not take the text',
+				reason: 'The agent did not take the text',
 			}),
 		},
 		draft: 'Rename `sumLines` to `lineTotal` as well.',
@@ -241,7 +279,7 @@ export const composerScenarios: readonly PreviewScenario[] = [
 			setControl: scenarioControlStops(
 				stage,
 				'accept-edits',
-				'You typed in the terminal, so it stopped',
+				'Other typing reached the agent, so it stopped',
 			),
 		},
 		conversation: cartConversation('composer-mode-stopped', stage, { source: 'antigravity' }),
@@ -298,6 +336,41 @@ export const composerScenarios: readonly PreviewScenario[] = [
 				snapshot: { controls: antigravityControls('default', {}, list) },
 			};
 		},
+	),
+	scenario(
+		'composer',
+		'composer-screen-waiting',
+		messages.scenarioComposerScreenWaiting,
+		(stage) => ({
+			activity: scenarioActivity('waiting', stage.now() - 20_000),
+			conversation: cartConversation('composer-screen-waiting', stage, {
+				busy: true,
+				source: 'antigravity',
+			}),
+			island: {
+				hint: workbenchMessages.panelConversationAreaKeys,
+				kind: 'waiting',
+				rows: TRUST_ROWS,
+				title: workbenchMessages.panelConversationAreaWaiting,
+			},
+			snapshot: { controls: antigravityControls('default', {}) },
+		}),
+	),
+	scenario(
+		'composer',
+		'composer-screen-typing',
+		messages.scenarioComposerScreenTyping,
+		(stage) => ({
+			activity: scenarioActivity('idle', null),
+			conversation: cartConversation('composer-screen-typing', stage, { source: 'antigravity' }),
+			island: {
+				hint: null,
+				kind: 'typing',
+				rows: INPUT_ROWS,
+				title: workbenchMessages.panelConversationAreaInput,
+			},
+			snapshot: { controls: antigravityControls('default', {}) },
+		}),
 	),
 	scenario('composer', 'composer-no-model-list', messages.scenarioComposerNoModelList, (stage) => ({
 		...idleAgent('composer-no-model-list', stage),

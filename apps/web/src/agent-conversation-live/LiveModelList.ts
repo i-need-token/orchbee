@@ -168,7 +168,7 @@ export class LiveModelList {
 		});
 	}
 
-	/** Leaves the list to the person, who goes on choosing in the terminal. */
+	/** Leaves the list to the person, who goes on choosing in it where the Agent draws it. */
 	leave(): void {
 		this.#ours = false;
 	}

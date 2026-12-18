@@ -47,8 +47,8 @@ function composerWait(
 	) {
 		return 'step-above';
 	}
-	// Waiting with nothing to show here, the Agent waits on what only its terminal shows.
-	if (snapshot.activity?.state === 'waiting' && snapshot.pending.length === 0) return 'terminal';
+	// Waiting with nothing to show here, the Agent waits on what the view cannot show.
+	if (snapshot.activity?.state === 'waiting' && snapshot.pending.length === 0) return 'unshown';
 	return null;
 }
 
@@ -61,15 +61,16 @@ interface ConversationDockProps {
 	/** What the input box takes from the view around it. */
 	readonly host: ComposerHost;
 	readonly switches: ConversationSwitches;
-	/** The Agent's terminal shown above what the Agent asks of the person; null for none. */
+	/** What the Agent draws itself, shown above what it asks of the person; null for none. */
 	readonly island?: ConversationIsland | null | undefined;
 	/** Takes the input box's place, as where the conversation is only read. */
 	readonly input?: ReactNode | undefined;
 }
 
 /**
- * What stays below a conversation: what the Agent asks of the person on top, the plan it keeps, then
- * its background tasks and queued messages, and the input box with the Agent's settings.
+ * What stays below a conversation: what the Agent draws itself where the view has no card for it and
+ * what the Agent asks of the person on top, the plan it keeps, then its background tasks and queued
+ * messages, and the input box with the Agent's settings.
  */
 export const ConversationDock = memo(function ConversationDock({
 	actions,
@@ -101,6 +102,8 @@ export const ConversationDock = memo(function ConversationDock({
 		switch (action) {
 			case 'focus-request':
 				return focusPending() || (islandCard.current?.focus() ?? false);
+			case 'send-other-way':
+				return composer.current?.sendOtherWay() ?? false;
 			case 'stop':
 				return composer.current?.stop() ?? false;
 		}

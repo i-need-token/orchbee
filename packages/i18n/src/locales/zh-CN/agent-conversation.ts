@@ -86,7 +86,7 @@ export const zhCNAgentConversationMessages = {
 	'agentConversation.error.sendAgain': '可以再发一次',
 	'agentConversation.error.server': '模型那边出错了',
 	'agentConversation.error.signIn': '需要重新登录',
-	'agentConversation.error.signInNext': '在终端里重新登录后再继续',
+	'agentConversation.error.signInNext': '重新登录后再继续',
 	'agentConversation.error.title': '出错了',
 	'agentConversation.error.tooLong': '对话太长，放不下了',
 	'agentConversation.error.usageLimit': '用量到上限了',

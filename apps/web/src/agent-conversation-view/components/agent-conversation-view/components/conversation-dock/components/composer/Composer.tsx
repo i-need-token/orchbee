@@ -35,11 +35,6 @@ import type {
 	ConversationUsage,
 	QueuedMessage,
 } from '../../../../../../../agent-conversation-model';
-import {
-	COMPACT_COMMAND,
-	EARLIER_CONVERSATIONS_COMMAND,
-	NEW_CONVERSATION_COMMAND,
-} from '../../../../../../../agent-conversation-policy';
 import type {
 	ConversationActionResult,
 	ConversationActions,
@@ -48,15 +43,19 @@ import type {
 } from '../../../../../../agent-conversation-view-ports';
 import { conversationShortcutKeys } from '../../../../../../agent-conversation-shortcuts';
 import type { OutboxReturn } from '../../../../../../ConversationOutbox';
-import type { ConversationSwitches } from '../../../../types/conversation-switches';
+import type {
+	ConversationSwitches,
+	ConversationWay,
+} from '../../../../types/conversation-switches';
 import { controlValueName } from '../../../../utils/control-names';
 import type { ComposerHandle, ComposerHost, ComposerWait } from '../../types/dock-parts';
 import { BackgroundList } from '../background-list/BackgroundList';
 import styles from './Composer.module.css';
+import { AddMenu } from './components/add-menu/AddMenu';
 import { AttachmentStrip } from './components/attachment-strip/AttachmentStrip';
 import { ComposerInput } from './components/composer-input/ComposerInput';
 import { ComposerNotes } from './components/composer-notes/ComposerNotes';
-import { ControlBar } from './components/control-bar/ControlBar';
+import { ControlBar, type ControlBarHandle } from './components/control-bar/ControlBar';
 import type { ControlListActions } from './components/control-bar/types/shown-control';
 import { QueueList, type QueueWork } from './components/queue-list/QueueList';
 import { SendControls } from './components/send-controls/SendControls';
@@ -66,15 +65,19 @@ import { useComposerAttachments } from './hooks/useComposerAttachments';
 import { useComposerDraft } from './hooks/useComposerDraft';
 import { useComposerSuggestions } from './hooks/useComposerSuggestions';
 import { useStopRequest } from './hooks/useStopRequest';
-import type { ComposerNote } from './types/composer-parts';
+import type { ComposerNote, ComposerPasted } from './types/composer-parts';
 import { agentName } from '../../../../utils/agentName';
 import {
 	joinBefore,
+	lineCount,
 	mentionAt,
+	mentionRanges,
 	suggestionTrigger,
 	type SuggestionTrigger,
 } from './utils/composer-text';
+import { otherSendWay } from './utils/otherSendWay';
 import { sentHistory } from './utils/sentHistory';
+import { bareCommand, commandOf, viewCommands, type ViewCommand } from './utils/view-commands';
 
 interface ComposerProps {
 	readonly ref?: Ref<ComposerHandle> | undefined;
@@ -107,13 +110,26 @@ interface Recall {
 	readonly text: string;
 }
 
+/** What a command the box put in takes after its name, shown faint while nothing follows it. */
+interface CommandHint {
+	readonly name: string;
+	readonly hint: string;
+}
+
 /** Whether the person stopped the Agent with messages queued: just now, and since it went idle. */
 type StoppedQueue = 'confirmed' | 'none' | 'shown';
 
 const messages = agentConversationComposerMessages;
 const NO_MENTIONS: ReadonlySet<string> = new Set();
+const NO_PASTED: readonly ComposerPasted[] = [];
 const NO_SWITCHING: ReadonlyMap<string, string> = new Map();
 const NO_WORK: ReadonlyMap<string, QueueWork> = new Map();
+/**
+ * A paste longer than the box shows, which would push what the person wrote out of sight, keeps to a
+ * piece of its own: past this many lines, or this many characters.
+ */
+const PASTE_PIECE_LINES = 10;
+const PASTE_PIECE_CHARACTERS = 1_000;
 
 const PLACEHOLDERS: Readonly<Record<ConversationSendMode, MessageDescriptor>> = {
 	'after-turn': messages.placeholderAfterTurn,
@@ -124,12 +140,6 @@ const PLACEHOLDERS: Readonly<Record<ConversationSendMode, MessageDescriptor>> = 
 /** What did not happen, with the Agent's reason where it gave one. */
 function failure(intl: IntlShape, text: string, reason: string | null): string {
 	return reason === null ? text : intl.formatMessage(messages.withReason, { reason, text });
-}
-
-/** The command a message starts with, as `/compact`; null for a message that starts with none. */
-function commandOf(text: string): string | null {
-	const trimmed = text.trimStart();
-	return trimmed.startsWith('/') ? (trimmed.split(/\s/u, 1)[0] ?? null) : null;
 }
 
 function without<Key, Value>(
@@ -143,11 +153,45 @@ function without<Key, Value>(
 	return next;
 }
 
+/** The whole message: what was typed, then each text pasted as a piece of its own, as it was pasted. */
+function composed(text: string, pasted: readonly ComposerPasted[]): string {
+	return pasted.reduce((message, piece) => joinBefore(message, piece.text), text.trim());
+}
+
+/** Which files the Agent takes with a message, as the "＋" offers them. */
+function attachable(capabilities: ConversationCapabilities): 'both' | 'files' | 'images' | null {
+	if (capabilities.attachesFiles && capabilities.attachesImages) return 'both';
+	if (capabilities.attachesImages) return 'images';
+	if (capabilities.attachesFiles) return 'files';
+	return null;
+}
+
+/** A command the conversation does itself, as the "/" menu lists it. */
+function viewSuggestion(
+	intl: IntlShape,
+	source: AgentConversationSource,
+	command: ViewCommand,
+): ConversationSuggestion {
+	return {
+		description: intl.formatMessage(command.description, { agent: agentName(intl, source) }),
+		group: command.group,
+		hint: null,
+		id: `view:${command.name}`,
+		insert: `/${command.name}`,
+		kind: 'command',
+		name: command.name,
+	};
+}
+
 /**
  * The input box with the Agent's background tasks, queued messages and what did not work above it,
- * and its model, effort, modes, context and usage below. The box shares its draft with the Agent's
- * own; Enter sends as the Agent's own box would, which its placeholder says, and Shift+Enter starts a
- * line. A message sent shows at once, and comes back into the box if it does not reach the Agent.
+ * and below its text, inside it, the "＋", the Agent's modes and model, how much context and usage is
+ * left, and sending. Enter sends as the Agent's own box would, which its placeholder says, and
+ * Shift+Enter starts a line; a busy Agent takes the other common way to send with Ctrl+Enter, or
+ * ⌘+Enter. A long paste keeps to a piece of its own; a file named after `@` is one piece; the "/" menu
+ * lists the Agent's commands by what they are for, and those the conversation has parts of its own
+ * for open them here. A message sent shows at once, and comes back into the box if it does not reach
+ * the Agent.
  */
 export const Composer = memo(function Composer({
 	actions,
@@ -169,12 +213,16 @@ export const Composer = memo(function Composer({
 }: ComposerProps): ReactNode {
 	const intl = useOrchbeeIntl();
 	const input = useRef<HTMLTextAreaElement>(null);
+	const controlBar = useRef<ControlBarHandle>(null);
 	const menuId = useId();
 	const reasonId = useId();
 	const usageId = useId();
 	const [text, setText] = useState('');
 	const [caret, setCaret] = useState(0);
 	const [mentions, setMentions] = useState<ReadonlySet<string>>(NO_MENTIONS);
+	const [pasted, setPasted] = useState<readonly ComposerPasted[]>(NO_PASTED);
+	const [openPasted, setOpenPasted] = useState<number | null>(null);
+	const [commandHint, setCommandHint] = useState<CommandHint | null>(null);
 	const [recall, setRecall] = useState<Recall | null>(null);
 	const [notes, setNotes] = useState<readonly ComposerNote[]>([]);
 	const [queueOpen, setQueueOpen] = useState(false);
@@ -185,7 +233,13 @@ export const Composer = memo(function Composer({
 	const [queueWork, setQueueWork] = useState<ReadonlyMap<string, QueueWork>>(NO_WORK);
 	const [dragging, setDragging] = useState(false);
 	const noteSerial = useRef(0);
+	const pasteSerial = useRef(0);
 	const withdrawn = useSyncExternalStore(host.outbox.subscribe, host.outbox.withdrawn);
+	const recent = useSyncExternalStore(
+		host.recentCommands.subscribe,
+		host.recentCommands.names,
+		host.recentCommands.names,
+	);
 
 	const busy = agentState === 'working' || agentState === 'waiting';
 	const ended = agentState === 'ended';
@@ -193,22 +247,56 @@ export const Composer = memo(function Composer({
 	const canType =
 		!ended && !disconnected && (actions.send !== undefined || actions.writeDraft !== undefined);
 	const modes = busy ? capabilities.busySendModes : [];
-	// The Agent takes its commands only where the person types them, in its terminal, but for those
-	// that do what the view can ask for: compacting, and going to another conversation.
-	const command = capabilities.sendsCommands ? null : commandOf(text);
-	const bare = command === text.trim() ? command : null;
-	const compacts = bare === COMPACT_COMMAND && actions.compact !== undefined;
 	const canCompact = canType && actions.compact !== undefined && waitsOn === null && !busy;
-	let way = bare === NEW_CONVERSATION_COMMAND ? switches.fresh : null;
-	if (bare === EARLIER_CONVERSATIONS_COMMAND) way = switches.earlier;
-	let goes = command === null && (!busy || modes.length > 0);
-	if (compacts) goes = canCompact;
+	const hasModel = controls.some(({ category }) => category === 'model');
+	// The Agent's commands the conversation has parts of its own for, which it does here.
+	const ownCommands = useMemo(
+		() =>
+			viewCommands(source, (work) => {
+				switch (work) {
+					case 'compact':
+						return actions.compact !== undefined;
+					case 'earlier':
+						return switches.earlier !== null;
+					case 'fresh':
+						return switches.fresh !== null;
+					case 'model':
+						return hasModel;
+					case 'usage':
+						return usage !== null;
+				}
+			}),
+		[actions.compact, hasModel, source, switches.earlier, switches.fresh, usage],
+	);
+	const ownSuggestions = useMemo(
+		() =>
+			capabilities.commands
+				? ownCommands.map((command) => viewSuggestion(intl, source, command))
+				: [],
+		[capabilities.commands, intl, ownCommands, source],
+	);
+	const command = commandOf(text);
+	const bare = bareCommand(text);
+	const own = bare === null ? undefined : ownCommands.find(({ name }) => name === bare);
+	// The Agent takes its other commands only where the person types them to it directly.
+	const unsendable = own === undefined && command !== null && !capabilities.sendsCommands;
+	// A command that goes to the Agent waits for the turn under way to end, as its result in the
+	// middle of a turn is hard to tell.
+	const sentCommand = own === undefined && command !== null && capabilities.sendsCommands;
+	let way: ConversationWay | null = null;
+	if (own?.work === 'fresh') way = switches.fresh;
+	else if (own?.work === 'earlier') way = switches.earlier;
+	let goes = !unsendable && (!busy || modes.length > 0);
+	if (sentCommand && busy) goes = modes.includes('after-turn');
+	if (own?.work === 'compact') goes = canCompact;
 	else if (way !== null) goes = way.held === null;
-	const canSend =
-		canType && actions.send !== undefined && waitsOn === null && !switches.underWay && goes;
-	// A step that only the Agent's terminal shows is dealt with there, stopping included.
+	else if (own !== undefined) goes = true;
+	// Whether anything can go now, whatever the box holds.
+	const sendable = canType && actions.send !== undefined && waitsOn === null && !switches.underWay;
+	const canSend = sendable && goes;
+	// A step that the view cannot show is dealt with where it shows, stopping included.
 	const canStop =
-		busy && actions.stop !== undefined && waitsOn !== 'step-above' && waitsOn !== 'terminal';
+		busy && actions.stop !== undefined && waitsOn !== 'step-above' && waitsOn !== 'unshown';
 
 	const note = useMemoizedFn((said: string, tone: ComposerNote['tone'] = 'error') => {
 		noteSerial.current += 1;
@@ -223,7 +311,7 @@ export const Composer = memo(function Composer({
 	);
 
 	const restoreDraft = useMemoizedFn((saved: string) => {
-		if (text !== '') return;
+		if (text !== '' || pasted.length > 0) return;
 		setText(saved);
 		setCaret(saved.length);
 	});
@@ -231,7 +319,7 @@ export const Composer = memo(function Composer({
 	const change = useMemoizedFn((next: string, at: number) => {
 		setText(next);
 		setCaret(at);
-		draft.change(next);
+		draft.change(composed(next, pasted));
 	});
 	/** Changes the text and puts the caret at `at` at once, as for what the person chose. */
 	const place = useMemoizedFn((next: string, at: number) => {
@@ -241,23 +329,209 @@ export const Composer = memo(function Composer({
 		element.value = next;
 		element.setSelectionRange(at, at);
 	});
+	const changePasted = useMemoizedFn((next: readonly ComposerPasted[]) => {
+		setPasted(next);
+		if (openPasted !== null && !next.some(({ key }) => key === openPasted)) setOpenPasted(null);
+		draft.change(composed(text, next));
+	});
 
 	const attachments = useComposerAttachments(actions.attach, capabilities, note);
-	const filled = text.trim() !== '' || attachments.items.length > 0;
+	const filled = text.trim() !== '' || attachments.items.length > 0 || pasted.length > 0;
 
 	const trigger = useMemo(
 		() => (canType ? suggestionTrigger(text, caret, capabilities) : null),
 		[canType, capabilities, caret, text],
 	);
+
+	/** Takes a command that runs out of the box, and out of the draft with it. */
+	const takeCommand = useMemoizedFn(() => {
+		change('', 0);
+		setRecall(null);
+		setNotes([]);
+	});
+	/** Puts a command that did not run back in the box, unless the person has typed on. */
+	const restoreCommand = useMemoizedFn((typed: string) => {
+		if (text === '') change(typed, typed.length);
+	});
+	const compact = useMemoizedFn((typed: string | null) => {
+		const ask = actions.compact;
+		if (ask === undefined || !canCompact) return;
+		if (typed !== null) takeCommand();
+		setNotes([]);
+		setUsageOpen(false);
+		host.followEnd();
+		const failed = (reason: string | null): void => {
+			if (typed !== null) restoreCommand(typed);
+			note(failure(intl, intl.formatMessage(messages.compactFailed), reason));
+		};
+		ask()
+			.then((result) => {
+				if (result.kind === 'failed') failed(result.reason);
+			})
+			.catch(() => failed(null));
+	});
+	/**
+	 * Does what one of the Agent's commands the conversation has a part of its own for does, as the
+	 * person typed it, which comes back into the box where it does not run; null where they chose it
+	 * from the menu.
+	 */
+	const runOwn = useMemoizedFn((chosen: ViewCommand, typed: string | null) => {
+		host.recentCommands.used(chosen.name);
+		switch (chosen.work) {
+			case 'compact':
+				if (busy) note(intl.formatMessage(messages.compactWhenIdle), 'info');
+				else compact(typed);
+				return;
+			case 'fresh':
+			case 'earlier': {
+				const taken = chosen.work === 'fresh' ? switches.fresh : switches.earlier;
+				if (taken === null) return;
+				if (taken.held !== null) {
+					note(taken.held, 'info');
+					return;
+				}
+				takeCommand();
+				taken.take(() => {
+					if (typed !== null) restoreCommand(typed);
+				});
+				return;
+			}
+			case 'model':
+				takeCommand();
+				controlBar.current?.openModel();
+				return;
+			case 'usage':
+				takeCommand();
+				setUsageOpen(true);
+		}
+	});
+
+	/** Sends `message`, which empties the box, and puts it back in the box where it does not go. */
+	const dispatch = useMemoizedFn((message: ConversationOutgoingMessage): void => {
+		const deliver = actions.send;
+		if (deliver === undefined) return;
+		host.outbox.sent(message);
+		draft.drop();
+		setText('');
+		setCaret(0);
+		setMentions(NO_MENTIONS);
+		setPasted(NO_PASTED);
+		setOpenPasted(null);
+		setCommandHint(null);
+		setRecall(null);
+		setNotes([]);
+		setStoppedQueue('none');
+		attachments.clear();
+		if (message.mode === 'after-turn') setQueueOpen(true);
+		else host.followEnd();
+		// The box that shows when the answer comes takes the message back, though the person may have
+		// switched away and back since; once the box has gone, the draft it shows again takes it.
+		const failed = (reason: string | null): void => {
+			if (!host.outbox.putBack(message.localId, message.text)) draft.keep(message.text);
+			note(failure(intl, intl.formatMessage(messages.notSent), reason));
+		};
+		deliver(message)
+			.then((result) => {
+				if (result.kind === 'failed') {
+					failed(result.reason);
+				} else if (result.kind === 'queued') {
+					setQueueOpen(true);
+					note(failure(intl, intl.formatMessage(messages.queuedInstead), result.reason), 'info');
+				}
+			})
+			.catch(() => failed(null));
+	});
+	const send = useMemoizedFn((chosen: ConversationSendMode | null): void => {
+		const deliver = actions.send;
+		if (deliver === undefined || !canSend || !filled) return;
+		if (own !== undefined && bare !== null) {
+			runOwn(own, `/${bare}`);
+			return;
+		}
+		const taken = attachments.taken();
+		if (taken.kind === 'failed') {
+			note(intl.formatMessage(messages.attachmentBlocks));
+			return;
+		}
+		if (taken.kind === 'reading') {
+			attachments.whenRead(() => send(chosen));
+			return;
+		}
+		let mode: ConversationSendMode | null = null;
+		if (busy) mode = chosen !== null && modes.includes(chosen) ? chosen : (modes[0] ?? null);
+		if (busy && sentCommand) mode = 'after-turn';
+		if (command !== null) host.recentCommands.used(command.slice(1));
+		dispatch({
+			attachments: taken.attachments,
+			localId: globalThis.crypto.randomUUID(),
+			mode,
+			text: composed(text, pasted),
+		});
+	});
+	/** Sends the other common way than Enter while the Agent is busy, and as Enter does while it is not. */
+	const sendOtherWay = useMemoizedFn((): boolean => {
+		if (!canSend || !filled) return false;
+		if (!busy) {
+			send(null);
+			return true;
+		}
+		const other = otherSendWay(modes);
+		if (other === null) return false;
+		send(other);
+		return true;
+	});
+
 	const take = useMemoizedFn((at: SuggestionTrigger, suggestion: ConversationSuggestion) => {
 		const end = at.start + 1 + at.query.length;
+		const kept = text.slice(0, at.start) + text.slice(end);
+		const chosenOwn =
+			suggestion.kind === 'command' && suggestion.id.startsWith('view:')
+				? ownCommands.find(({ name }) => name === suggestion.name)
+				: undefined;
+		if (chosenOwn !== undefined) {
+			place(kept, at.start);
+			runOwn(chosenOwn, null);
+			return;
+		}
+		// A command of the Agent's that takes nothing after its name goes as it is chosen, at the end
+		// of the turn under way where the Agent is busy, unless the box holds more.
+		const alone = kept.trim() === '' && pasted.length === 0 && attachments.items.length === 0;
+		const goesNow = !busy || modes.includes('after-turn');
+		if (
+			suggestion.kind === 'command' &&
+			suggestion.hint === null &&
+			capabilities.sendsCommands &&
+			alone &&
+			sendable &&
+			goesNow
+		) {
+			host.recentCommands.used(suggestion.name);
+			setRecall(null);
+			dispatch({
+				attachments: [],
+				localId: globalThis.crypto.randomUUID(),
+				mode: busy ? 'after-turn' : null,
+				text: suggestion.insert,
+			});
+			return;
+		}
 		const insert = `${suggestion.insert} `;
 		place(text.slice(0, at.start) + insert + text.slice(end), at.start + insert.length);
 		if (suggestion.kind !== 'command') {
 			setMentions((current) => new Set([...current, suggestion.insert]));
+			return;
 		}
+		setCommandHint(
+			suggestion.hint === null ? null : { hint: suggestion.hint, name: suggestion.name },
+		);
 	});
-	const suggestions = useComposerSuggestions(actions.suggest, trigger, take);
+	const suggestions = useComposerSuggestions(
+		actions.suggest,
+		trigger,
+		take,
+		ownSuggestions,
+		recent,
+	);
 	const elementIds = useMemo(
 		() =>
 			new Map(
@@ -269,6 +543,8 @@ export const Composer = memo(function Composer({
 		[menuId, suggestions.suggestions],
 	);
 	const elementId = useMemoizedFn((id: string) => elementIds.get(id) ?? menuId);
+	const mentionMarks = useMemo(() => mentionRanges(text, mentions), [mentions, text]);
+	const hint = commandHint !== null && text === `/${commandHint.name} ` ? commandHint.hint : null;
 
 	const restore = useMemoizedFn((message: OutboxReturn) => {
 		const next = joinBefore(message.text, text);
@@ -292,96 +568,11 @@ export const Composer = memo(function Composer({
 		stopRequest.request();
 	});
 
-	/** Takes a command that runs out of the box, and out of the draft with it. */
-	const takeCommand = useMemoizedFn(() => {
-		change('', 0);
-		setRecall(null);
-		setNotes([]);
-	});
-	/** Puts a command that did not run back in the box, unless the person has typed on. */
-	const restoreCommand = useMemoizedFn((typed: string) => {
-		if (text === '') change(typed, typed.length);
-	});
-	const compact = useMemoizedFn((typed: boolean) => {
-		const ask = actions.compact;
-		if (ask === undefined || !canCompact) return;
-		if (typed) takeCommand();
-		setNotes([]);
-		setUsageOpen(false);
-		host.followEnd();
-		const failed = (reason: string | null): void => {
-			if (typed) restoreCommand(COMPACT_COMMAND);
-			note(failure(intl, intl.formatMessage(messages.compactFailed), reason));
-		};
-		ask()
-			.then((result) => {
-				if (result.kind === 'failed') failed(result.reason);
-			})
-			.catch(() => failed(null));
-	});
-
-	const send = useMemoizedFn((chosen: ConversationSendMode | null): void => {
-		const deliver = actions.send;
-		if (deliver === undefined || !canSend || !filled) return;
-		if (compacts) {
-			compact(true);
-			return;
-		}
-		if (way !== null && bare !== null) {
-			takeCommand();
-			way.take(() => restoreCommand(bare));
-			return;
-		}
-		const taken = attachments.taken();
-		if (taken.kind === 'failed') {
-			note(intl.formatMessage(messages.attachmentBlocks));
-			return;
-		}
-		if (taken.kind === 'reading') {
-			attachments.whenRead(() => send(chosen));
-			return;
-		}
-		let mode: ConversationSendMode | null = null;
-		if (busy) mode = chosen !== null && modes.includes(chosen) ? chosen : (modes[0] ?? null);
-		const message: ConversationOutgoingMessage = {
-			attachments: taken.attachments,
-			localId: globalThis.crypto.randomUUID(),
-			mode,
-			text: text.trim(),
-		};
-		host.outbox.sent(message);
-		draft.drop();
-		setText('');
-		setCaret(0);
-		setMentions(NO_MENTIONS);
-		setRecall(null);
-		setNotes([]);
-		setStoppedQueue('none');
-		attachments.clear();
-		if (mode === 'after-turn') setQueueOpen(true);
-		else host.followEnd();
-		// The box that shows when the answer comes takes the message back, though the person may have
-		// switched away and back since; once the box has gone, the draft it shows again takes it.
-		const failed = (reason: string | null): void => {
-			if (!host.outbox.putBack(message.localId, message.text)) draft.keep(message.text);
-			note(failure(intl, intl.formatMessage(messages.notSent), reason));
-		};
-		deliver(message)
-			.then((result) => {
-				if (result.kind === 'failed') {
-					failed(result.reason);
-				} else if (result.kind === 'queued') {
-					setQueueOpen(true);
-					note(failure(intl, intl.formatMessage(messages.queuedInstead), result.reason), 'info');
-				}
-			})
-			.catch(() => failed(null));
-	});
-
 	/** Recalls the message sent before the one recalled, or the last; false where ↑ only moves the caret. */
 	const recallOlder = (at: number): boolean => {
 		const continuing = recall !== null && text !== '' && text === recall.text;
 		if (text !== '' && (!continuing || text.slice(0, at).includes('\n'))) return false;
+		if (!continuing && pasted.length > 0) return false;
 		const index = continuing ? recall.index + 1 : 0;
 		const older = sentHistory(host.conversation())[index];
 		if (older === undefined) return false;
@@ -450,9 +641,16 @@ export const Composer = memo(function Composer({
 
 	const paste = useMemoizedFn((event: ClipboardEvent<HTMLTextAreaElement>) => {
 		const files = [...event.clipboardData.files];
-		if (files.length === 0) return;
-		if (event.clipboardData.getData('text/plain') === '') event.preventDefault();
-		attachments.add(files);
+		const typed = event.clipboardData.getData('text/plain');
+		if (files.length > 0) {
+			if (typed === '') event.preventDefault();
+			attachments.add(files);
+			return;
+		}
+		if (lineCount(typed) <= PASTE_PIECE_LINES && typed.length <= PASTE_PIECE_CHARACTERS) return;
+		event.preventDefault();
+		pasteSerial.current += 1;
+		changePasted([...pasted, { key: pasteSerial.current, text: typed }]);
 	});
 	const dragOver = useMemoizedFn((event: DragEvent<HTMLDivElement>) => {
 		if (!canType || !event.dataTransfer.types.includes('Files')) return;
@@ -470,6 +668,15 @@ export const Composer = memo(function Composer({
 		if (!canType || files.length === 0) return;
 		event.preventDefault();
 		attachments.add(files);
+	});
+	/** Starts naming a file where the caret is, as typing `@` there does. */
+	const startMention = useMemoizedFn(() => {
+		const element = input.current;
+		const at = element?.selectionStart ?? text.length;
+		const before = text.slice(0, at);
+		const insert = before === '' || /\s$/u.test(before) ? '@' : ' @';
+		place(before + insert + text.slice(at), at + insert.length);
+		element?.focus();
 	});
 
 	const choose = useMemoizedFn((control: ConversationControl, optionId: string) => {
@@ -547,19 +754,15 @@ export const Composer = memo(function Composer({
 			)
 			.catch(() => settle(true, null));
 	});
-	const toTerminal = useMemoizedFn(() => {
-		const { switchToTerminal } = actions;
-		if (switchToTerminal === undefined) return;
-		const failed = (reason: string | null): void =>
-			note(failure(intl, intl.formatMessage(messages.terminalFailed), reason));
-		switchToTerminal()
-			.then((result) => {
-				if (result.kind === 'failed') failed(result.reason);
-			})
-			.catch(() => failed(null));
-	});
 	const toggleUsage = useMemoizedFn(() => setUsageOpen((open) => !open));
 	const toggleQueue = useMemoizedFn(() => setQueueOpen((open) => !open));
+	const togglePasted = useMemoizedFn((key: number) =>
+		setOpenPasted((open) => (open === key ? null : key)),
+	);
+	const removePasted = useMemoizedFn((key: number) => {
+		changePasted(pasted.filter((piece) => piece.key !== key));
+		input.current?.focus();
+	});
 
 	/** Does what the person asked of a queued message, which waits until the Agent answers. */
 	const actOnQueued = useMemoizedFn(
@@ -611,7 +814,6 @@ export const Composer = memo(function Composer({
 			putBack: putBackQueued,
 			remove: actions.removeQueued === undefined ? null : removeQueued,
 			sendNow: actions.sendQueuedNow === undefined ? null : sendQueuedNow,
-			switchToTerminal: actions.switchToTerminal ?? null,
 		}),
 		[actions, editQueued, putBackQueued, removeQueued, sendQueuedNow],
 	);
@@ -633,16 +835,16 @@ export const Composer = memo(function Composer({
 		const next = joinBefore(text, appended);
 		change(next, next.length);
 	});
-	useImperativeHandle(ref, () => ({ appendToDraft, focus, noteFailure, stop: requestStop }), [
-		appendToDraft,
-		focus,
-		noteFailure,
-		requestStop,
-	]);
+	useImperativeHandle(
+		ref,
+		() => ({ appendToDraft, focus, noteFailure, sendOtherWay, stop: requestStop }),
+		[appendToDraft, focus, noteFailure, requestStop, sendOtherWay],
+	);
 
+	const agent = agentName(intl, source);
 	let reason: string | null = null;
-	// Where the reason is the Agent's terminal, the way there goes with it.
-	let terminalWay = false;
+	// Where the Agent takes the message only where the person types to it directly, the way there.
+	let typeDirectly = false;
 	if (ended) reason = intl.formatMessage(messages.disabledEnded);
 	else if (disconnected) reason = intl.formatMessage(messages.disabledDisconnected);
 	else if (actions.send === undefined && subagent) {
@@ -650,34 +852,25 @@ export const Composer = memo(function Composer({
 	} else if (actions.send === undefined) reason = intl.formatMessage(messages.disabledReplay);
 	else if (waitsOn === 'question') reason = intl.formatMessage(messages.answerFirst);
 	else if (waitsOn === 'step-above') reason = intl.formatMessage(messages.dealWithAbove);
-	else if (waitsOn === 'terminal') {
-		reason = intl.formatMessage(messages.waitingInTerminal);
-		terminalWay = true;
-	} else if (switches.underWay) {
+	else if (waitsOn === 'unshown') reason = intl.formatMessage(messages.waitingUnshown, { agent });
+	else if (switches.underWay) {
 		reason = intl.formatMessage(agentConversationNavigationMessages.switching);
-	} else if (compacts) {
+	} else if (own?.work === 'compact') {
 		if (busy) reason = intl.formatMessage(messages.compactWhenIdle);
 	} else if (way !== null) {
 		reason = way.held;
-	} else if (command !== null) {
-		reason = intl.formatMessage(messages.commandInTerminal, { command });
-		terminalWay = true;
-	} else if (busy && modes.length === 0 && filled) {
+	} else if (unsendable) {
+		reason = intl.formatMessage(messages.commandNotHere, { command });
+		typeDirectly = actions.typeInPlace !== undefined;
+	} else if (busy && filled && (modes.length === 0 || (sentCommand && !goes))) {
 		reason = intl.formatMessage(messages.waitForTurn);
-	}
-	let terminalAction: { readonly label: string; readonly run: () => void } | null = null;
-	if (terminalWay && actions.typeInTerminal !== undefined) {
-		terminalAction = { label: intl.formatMessage(messages.typeHere), run: actions.typeInTerminal };
-	} else if (terminalWay && actions.switchToTerminal !== undefined) {
-		terminalAction = { label: intl.formatMessage(messages.switchToTerminal), run: toTerminal };
 	}
 	// The placeholder says what Enter does; where nothing can go, the reason above says why.
 	let placeholder = '';
 	const defaultMode = modes[0];
 	if (!canType || actions.send === undefined || waitsOn !== null) placeholder = '';
-	else if (!busy) {
-		placeholder = intl.formatMessage(messages.placeholderIdle, { agent: agentName(intl, source) });
-	} else if (defaultMode === undefined) placeholder = intl.formatMessage(messages.waitForTurn);
+	else if (!busy) placeholder = intl.formatMessage(messages.placeholderIdle, { agent });
+	else if (defaultMode === undefined) placeholder = intl.formatMessage(messages.waitForTurn);
 	else placeholder = intl.formatMessage(PLACEHOLDERS[defaultMode]);
 	const highlight = suggestions.highlight;
 	return (
@@ -709,9 +902,7 @@ export const Composer = memo(function Composer({
 							? null
 							: {
 									close: controlList === null ? null : () => closeList(strayList),
-									text: intl.formatMessage(messages.modelListOpenElsewhere, {
-										agent: agentName(intl, source),
-									}),
+									text: intl.formatMessage(messages.modelListOpenElsewhere, { agent }),
 								}
 					}
 					stoppedQueue={stoppedQueue === 'shown' ? shownQueue.length : 0}
@@ -719,7 +910,6 @@ export const Composer = memo(function Composer({
 					waitingFiles={attachments.waiting}
 					onDismiss={dismissNote}
 					onStopAgain={stopAgain}
-					onTerminal={actions.switchToTerminal === undefined ? null : toTerminal}
 				/>
 				<div
 					className={styles['box']}
@@ -735,6 +925,9 @@ export const Composer = memo(function Composer({
 							id={menuId}
 							more={suggestions.more}
 							optionId={elementId}
+							query={suggestions.trigger.query}
+							recent={recent}
+							source={source}
 							suggestions={suggestions.suggestions}
 							trigger={suggestions.trigger.trigger}
 							onPoint={suggestions.point}
@@ -746,25 +939,31 @@ export const Composer = memo(function Composer({
 					{reason === null ? null : (
 						<p className={styles['reason']}>
 							<span id={reasonId}>{reason}</span>
-							{terminalAction === null ? null : (
-								<Button size='xs' variant='ghost' onClick={terminalAction.run}>
-									{terminalAction.label}
+							{typeDirectly && actions.typeInPlace !== undefined ? (
+								<Button size='xs' variant='ghost' onClick={actions.typeInPlace}>
+									{intl.formatMessage(messages.typeDirectly, { agent })}
 								</Button>
-							)}
+							) : null}
 						</p>
 					)}
-					{attachments.items.length === 0 ? null : (
+					{attachments.items.length === 0 && pasted.length === 0 ? null : (
 						<AttachmentStrip
 							items={attachments.items}
+							openPasted={openPasted}
+							pasted={pasted}
 							onRemove={attachments.remove}
+							onRemovePasted={removePasted}
 							onRetry={attachments.retry}
+							onTogglePasted={togglePasted}
 						/>
 					)}
 					<ComposerInput
 						describedBy={reason === null ? undefined : reasonId}
 						disabled={!canType}
+						hint={hint}
 						inputRef={input}
-						label={intl.formatMessage(messages.inputLabel, { agent: agentName(intl, source) })}
+						label={intl.formatMessage(messages.inputLabel, { agent })}
+						mentions={mentionMarks}
 						menu={
 							suggestions.trigger === null
 								? null
@@ -778,7 +977,17 @@ export const Composer = memo(function Composer({
 						onPaste={paste}
 					/>
 					<div className={styles['footer']}>
+						<AddMenu
+							disabled={!canType}
+							files={actions.attach === undefined ? null : attachable(capabilities)}
+							focusAfter={input}
+							onFiles={attachments.add}
+							onMention={
+								capabilities.mentions && actions.suggest !== undefined ? startMention : null
+							}
+						/>
 						<ControlBar
+							ref={controlBar}
 							autoAllow={autoAllow}
 							autoAllowPending={autoAllowPending}
 							controls={controls}
@@ -791,7 +1000,7 @@ export const Composer = memo(function Composer({
 							usageOpen={usageOpen}
 							onChoose={actions.setControl === undefined ? null : choose}
 							onChooseAutoAllow={actions.setAutoAllow === undefined ? null : chooseAutoAllow}
-							onTerminal={actions.switchToTerminal === undefined ? null : toTerminal}
+							onInPlace={actions.openControlInPlace ?? null}
 							onToggleUsage={toggleUsage}
 						/>
 						<SendControls
@@ -800,6 +1009,7 @@ export const Composer = memo(function Composer({
 							canStop={canStop}
 							filled={filled}
 							modes={modes}
+							otherWayKeys={conversationShortcutKeys('send-other-way', host.ports.shortcutPlatform)}
 							stopKeys={conversationShortcutKeys('stop', host.ports.shortcutPlatform)}
 							stopping={stopping || stopRequest.since !== null}
 							onSend={send}
@@ -813,7 +1023,7 @@ export const Composer = memo(function Composer({
 						id={usageId}
 						now={host.now}
 						usage={usage}
-						onCompact={actions.compact === undefined ? null : () => compact(false)}
+						onCompact={actions.compact === undefined ? null : () => compact(null)}
 					/>
 				) : null}
 			</div>

@@ -5,7 +5,12 @@ import type {
 	ConversationSnapshot,
 } from '../agent-conversation-view';
 import { scenarioDraft, scenarioSend } from './composer-scenario-agent';
-import type { PreviewScenario, ScenarioCapabilities, ScenarioStage } from './preview-scenario';
+import type {
+	PreviewScenario,
+	ScenarioCapabilities,
+	ScenarioIsland,
+	ScenarioStage,
+} from './preview-scenario';
 
 /** Whether the control is the model's and the Agent gives a list of them. */
 function listsModels({ category, list, options }: ConversationControl): boolean {
@@ -100,6 +105,8 @@ export class ScenarioFeed implements ConversationFeed {
 	#frame: number | null = null;
 	#left = false;
 	readonly actions: Partial<ConversationActions>;
+	/** What the scenario's Agent draws itself; null for nothing. */
+	readonly island: ScenarioIsland | null;
 
 	constructor(view: Window, scenario: PreviewScenario, capabilities: ScenarioCapabilities) {
 		this.#view = view;
@@ -114,6 +121,7 @@ export class ScenarioFeed implements ConversationFeed {
 		const setup = scenario.start(stage);
 		this.#snapshot = limited(setup.snapshot, capabilities);
 		this.actions = limitedActions(withInputBox(stage, setup.actions), capabilities);
+		this.island = setup.island ?? null;
 	}
 
 	readonly current = (): ConversationSnapshot => this.#snapshot;

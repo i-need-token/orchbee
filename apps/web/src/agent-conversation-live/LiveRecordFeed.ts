@@ -34,7 +34,8 @@ const MEGABYTE = 1024 * 1024;
 /**
  * What the input box offers where the person sends through Antigravity CLI's terminal: while the Agent
  * works, Enter there queues a message until the turn ends, and a queued message can go into the turn
- * under way at once. Its commands, files and images are typed in the terminal.
+ * under way at once. It reads a file mentioned as `@path`; of its commands, only those the
+ * conversation does itself go from the input box, and it takes no files or images from there yet.
  */
 const TERMINAL_CAPABILITIES: ConversationCapabilities = {
 	answersAfterTurn: false,
@@ -42,8 +43,8 @@ const TERMINAL_CAPABILITIES: ConversationCapabilities = {
 	attachesImages: false,
 	attachmentBytes: null,
 	busySendModes: ['after-turn', 'into-turn'],
-	commands: false,
-	mentions: false,
+	commands: true,
+	mentions: true,
 	messagesSubagents: false,
 	sendsCommands: false,
 };
@@ -262,7 +263,7 @@ export class LiveRecordFeed implements LiveConversationFeed {
 				closeControl: (controlId) => controls.closeList(controlId),
 				compact: () => terminal.compact(),
 				dismiss: (requestId) => requests.dismiss(requestId),
-				leaveControlToTerminal: () => models.leave(),
+				leaveControl: () => models.leave(),
 				newConversation: () => conversations.start(),
 				openControl: (controlId) => controls.openList(controlId),
 				openConversations: () => conversations.list(),

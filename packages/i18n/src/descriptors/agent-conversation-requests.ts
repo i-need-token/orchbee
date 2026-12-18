@@ -156,7 +156,7 @@ export const agentConversationRequestsMessages = defineMessages({
 	),
 	outcomeElsewhere: message(
 		'agentConversationRequests.outcome.elsewhere',
-		'After a record of questions: someone answered them in the Agent’s terminal.',
+		'After a record of questions: someone answered them outside this conversation, where the record does not say how.',
 	),
 	outcomeReplied: message(
 		'agentConversationRequests.outcome.replied',
@@ -324,11 +324,11 @@ export const agentConversationRequestsMessages = defineMessages({
 	),
 	recordElsewhere: message(
 		'agentConversationRequests.record.elsewhere',
-		'Record of an approval someone handled in the Agent’s terminal first; {subject} says what.',
+		'Record of an approval someone handled outside this conversation first; {subject} says what.',
 	),
 	recordTerminal: message(
 		'agentConversationRequests.record.terminal',
-		'Record of a step the conversation does not show, which someone handled in the Agent’s terminal.',
+		'Record of a step the conversation does not show, which someone handled outside it.',
 	),
 	recordNoAnswer: message(
 		'agentConversationRequests.record.noAnswer',
@@ -348,7 +348,7 @@ export const agentConversationRequestsMessages = defineMessages({
 	),
 	recordPlanElsewhere: message(
 		'agentConversationRequests.record.planElsewhere',
-		'Record of a plan someone handled in the Agent’s terminal first.',
+		'Record of a plan someone handled outside this conversation first.',
 	),
 	recordPlanRejected: message(
 		'agentConversationRequests.record.planRejected',

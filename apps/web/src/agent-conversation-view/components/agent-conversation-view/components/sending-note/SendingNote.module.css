@@ -1,5 +1,5 @@
 /* Small muted text under a message being sent; once it may not have arrived, the warning color for
-   its icon and its words, and the ways to act on it beside them, wrapping on a narrow column. */
+   its icon and its words, and the way to take it back beside them, wrapping on a narrow column. */
 .root {
 	display: inline-flex;
 	flex-wrap: wrap;
@@ -12,8 +12,4 @@
 
 .root[data-unsure] {
 	color: var(--ob-sys-color-status-warning-text);
-}
-
-.failed {
-	color: var(--ob-sys-color-status-danger-text);
 }

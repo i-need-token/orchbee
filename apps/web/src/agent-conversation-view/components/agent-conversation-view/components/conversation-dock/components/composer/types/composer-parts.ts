@@ -28,3 +28,11 @@ export interface ComposerNote {
 	readonly tone: 'error' | 'info';
 	readonly text: string;
 }
+
+/** A long text the person pasted, which the box holds as one piece apart from what they typed. */
+export interface ComposerPasted {
+	/** Unique among the pieces the box held while it showed. */
+	readonly key: number;
+	/** What was pasted, as it goes to the Agent. */
+	readonly text: string;
+}

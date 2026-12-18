@@ -21,31 +21,27 @@ interface ComposerNotesProps {
 	readonly stoppingSince: number | null;
 	readonly clock: ConversationClock;
 	readonly onStopAgain: () => void;
-	/** Brings the Agent's terminal to the front; null where the Agent has none to bring. */
-	readonly onTerminal: (() => void) | null;
 	/** How many queued messages wait since the person stopped the Agent, which did not send them. */
 	readonly stoppedQueue: number;
 	/** Whether a message waits for its files to be read. */
 	readonly waitingFiles: boolean;
 	/**
-	 * A list of the Agent's own that is open in its terminal though nothing here opened it, and what
-	 * closes it; null for none.
+	 * A list of the Agent's own that is open though nothing here opened it, and what closes it; null
+	 * for none.
 	 */
 	readonly openList: { readonly text: string; readonly close: (() => void) | null } | null;
 }
 
 const messages = agentConversationComposerMessages;
 
-/** A stop the Agent has not answered in a while, with the ways on from there. */
+/** A stop the Agent has not answered in a while, with the way to ask again. */
 function StopUnanswered({
 	clock,
 	onStopAgain,
-	onTerminal,
 	since,
 }: {
 	readonly clock: ConversationClock;
 	readonly onStopAgain: () => void;
-	readonly onTerminal: (() => void) | null;
 	readonly since: number;
 }): ReactNode {
 	const intl = useOrchbeeIntl();
@@ -59,11 +55,6 @@ function StopUnanswered({
 				<Button size='xs' variant='ghost' onClick={onStopAgain}>
 					{intl.formatMessage(messages.tryAgain)}
 				</Button>
-				{onTerminal === null ? null : (
-					<Button size='xs' variant='ghost' onClick={onTerminal}>
-						{intl.formatMessage(messages.switchToTerminal)}
-					</Button>
-				)}
 			</span>
 		</li>
 	);
@@ -72,14 +63,13 @@ function StopUnanswered({
 /**
  * The lines just above the input box: what did not work, each until the person dismisses it, a stop
  * the Agent does not answer, the queued messages a stop kept from going, a message that waits for its
- * files, and a list of the Agent's own left open in its terminal.
+ * files, and a list of the Agent's own left open.
  */
 export function ComposerNotes({
 	clock,
 	notes,
 	onDismiss,
 	onStopAgain,
-	onTerminal,
 	openList,
 	stoppedQueue,
 	stoppingSince,
@@ -99,12 +89,7 @@ export function ComposerNotes({
 	return (
 		<ul className={styles['root']}>
 			{stoppingSince === null ? null : (
-				<StopUnanswered
-					clock={clock}
-					since={stoppingSince}
-					onStopAgain={onStopAgain}
-					onTerminal={onTerminal}
-				/>
+				<StopUnanswered clock={clock} since={stoppingSince} onStopAgain={onStopAgain} />
 			)}
 			{stoppedQueue === 0 ? null : (
 				<li className={styles['note']} data-tone='info' role='status'>
