@@ -55,7 +55,7 @@ describe('ApplicationLocaleController', () => {
 			preferredLocales: ['en-US'],
 			userSettings: memoryUserSettings(),
 		});
-		expect(controller.select('fr-FR')).toEqual({ kind: 'invalid' });
+		expect(controller.select('it-IT')).toEqual({ kind: 'invalid' });
 
 		controller.dispose();
 		expect(controller.select('zh-CN')).toEqual({ kind: 'disposed' });

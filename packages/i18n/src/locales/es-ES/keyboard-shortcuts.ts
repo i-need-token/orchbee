@@ -1,6 +1,6 @@
-import type { KeyboardShortcutsMessageId } from '../en-US';
+import type { KeyboardShortcutMessageId } from '../en-US';
 
-export const esESKeyboardShortcutsMessages = {
+export const esESKeyboardShortcutMessages = {
 	'keyboard.shortcuts.actions.actionsSearch': 'Buscar acciones',
 	'keyboard.shortcuts.actions.change': 'Cambiar el método abreviado de {action}',
 	'keyboard.shortcuts.actions.clearTerminal': 'Borrar terminal',
@@ -147,4 +147,4 @@ export const esESKeyboardShortcutsMessages = {
 		'{shortcut} ejecuta esto en lugar de {action} mientras el foco está ahí.',
 	'keyboard.shortcuts.title': 'Métodos abreviados de teclado',
 	'keyboard.shortcuts.usedByCustomShortcut': '{shortcut} lo usa {action}, que has configurado tú.',
-} as const satisfies Readonly<Record<KeyboardShortcutsMessageId, string>>;
+} as const satisfies Readonly<Record<KeyboardShortcutMessageId, string>>;

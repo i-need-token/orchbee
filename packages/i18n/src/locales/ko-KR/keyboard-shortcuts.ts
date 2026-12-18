@@ -1,6 +1,6 @@
 import type { KeyboardShortcutMessageId } from '../en-US';
 
-export const koKRKeyboardShortcutsMessages = {
+export const koKRKeyboardShortcutMessages = {
 	'keyboard.shortcuts.actions.actionsSearch': '작업 검색',
 	'keyboard.shortcuts.actions.change': '“{action}”의 바로 가기 키 변경',
 	'keyboard.shortcuts.actions.clearTerminal': '터미널 지우기',
