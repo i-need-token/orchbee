@@ -1,13 +1,17 @@
 import { useMemoizedFn } from '@orchbee/foundation/react';
 import * as React from 'react';
 
-import { type PanelLeaf, type TerminalPresentation } from '../../../../model/panel-workspace-state';
+import type { PanelLeaf, TerminalPresentation } from '../../../../model/panel-workspace-state';
 import type { WorkbenchPanelWorkspaceView } from '../../../../types/panel-workspace-view';
 import type { TerminalTabPresentationLayer } from '../../../../types/terminal-tab-presentation-layer';
 import type { WorkbenchAgentPanelView } from '../../../../../../../workbench-layout-storage';
 import type { WorkbenchTerminalSurface } from '../../../../../../types/workbench-terminal-surface';
 import type { WorkbenchTerminalFocusRequest } from '../../../../../../model/resolveWorkbenchFocusTarget';
 import { subscribeToNothing } from '../../../../../../utils/subscribeToNothing';
+import {
+	terminalPresentationEnded,
+	workbenchStartingAgent,
+} from '../../../../../../utils/workbench-starting-agent';
 import { ContentMoveMenu } from './components/content-move-menu/ContentMoveMenu';
 import { PanelAgentStart } from './components/panel-agent-start/PanelAgentStart';
 import { PanelConversation } from './components/panel-conversation/PanelConversation';
@@ -28,11 +32,6 @@ import styles from './WorkbenchPanel.module.css';
 
 /** The version of what the Panels running Agents show, where nothing can show a conversation. */
 const noViews = (): number => 0;
-
-/** Whether the terminal behind a Presentation ended, or never ran. */
-function ended({ kind }: TerminalPresentation['lifecycle']): boolean {
-	return kind === 'exited' || kind === 'failed' || kind === 'launch-failed';
-}
 
 /** Where the file views draw into a Panel: its body, and the file's own place in its title bar. */
 const FILE_VIEW_SLOTS =
@@ -84,7 +83,7 @@ export function WorkbenchPanel({
 	// the Session reports it, until its terminal ends.
 	const presentation = content?.primaryPresentation ?? null;
 	const startedAgent =
-		presentation === null || ended(presentation.lifecycle)
+		presentation === null || terminalPresentationEnded(presentation.lifecycle)
 			? undefined
 			: starts?.starts.agentOf(presentation.presentationId);
 	const conversationAgent =
@@ -324,6 +323,9 @@ export function WorkbenchPanel({
 					fileTitleActions={shown.kind === 'file' ? setFileTitleActions : undefined}
 					machine={machine}
 					panel={panel}
+					startingAgent={
+						presentation === null ? null : workbenchStartingAgent(presentation, starts?.starts)
+					}
 					view={view}
 				/>
 			)}

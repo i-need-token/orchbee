@@ -646,20 +646,6 @@ export function Workbench({
 			intl.formatMessage(sessionSwitcherMessages.defaultLabel),
 		),
 	);
-	const agentPresentation = useWorkbenchAgentPresentation({
-		confirmations: view.authority.agentConfirmations,
-		floatingWindows,
-		hiddenDockedAreas: view.areaLayout.hiddenDockedAreas,
-		nameSource: agentNameSource,
-		navigateAgent: view.navigateAgent,
-		notificationObserver: agentNotificationObserver,
-		notificationSession,
-		projectWorkspaceRuntime,
-		source: agentObservationSource,
-		root: view.shortcutScopeReference,
-		terminalContext,
-	});
-	const conversationAgents = agentPresentation.presentationConversationAgents;
 	const agentConversationPort = view.authority.agentConversations;
 	const actOnAgentInterface = view.authority.actOnAgentInterface;
 	const agentInterfaces = view.authority.agentInterfaces;
@@ -701,6 +687,21 @@ export function Workbench({
 		],
 	);
 	React.useEffect(() => () => agentStarts?.dispose(), [agentStarts]);
+	const agentPresentation = useWorkbenchAgentPresentation({
+		confirmations: view.authority.agentConfirmations,
+		floatingWindows,
+		hiddenDockedAreas: view.areaLayout.hiddenDockedAreas,
+		nameSource: agentNameSource,
+		navigateAgent: view.navigateAgent,
+		notificationObserver: agentNotificationObserver,
+		notificationSession,
+		projectWorkspaceRuntime,
+		source: agentObservationSource,
+		root: view.shortcutScopeReference,
+		starts: agentStarts,
+		terminalContext,
+	});
+	const conversationAgents = agentPresentation.presentationConversationAgents;
 	const agentCatalog = view.authority.agentCatalog;
 	const panelAgentStarts = React.useMemo(
 		() =>
