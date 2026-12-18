@@ -98,11 +98,14 @@ describe('WorkbenchAgentStarts', () => {
 		expect(refused.starts.takeKeys(TERMINAL)).toBe(true);
 
 		const unsure = startedDraft({ kind: 'started' });
+		// The box wrote the message as the person typed it, and sending it emptied the box.
+		unsure.starts.writeText(TERMINAL, FIRST.text);
 		const unsureEnded = unsure.starts.send(TERMINAL, DRAFT, FIRST, TYPING);
 		await vi.waitFor(() => expect(unsure.starts.view(TERMINAL).starting).toBe(true));
 		unsure.report({ state: 'unsure' });
 		await expect(unsureEnded).resolves.toEqual({ kind: 'running' });
 		expect(unsure.returned).toEqual([{ refusal: null, text: FIRST.text }]);
+		expect(unsure.handed).toEqual([]);
 	});
 
 	it('keeps the first message the Agent took on the page until its conversation holds it', async () => {

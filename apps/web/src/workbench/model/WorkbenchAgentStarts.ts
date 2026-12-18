@@ -343,9 +343,9 @@ export class WorkbenchAgentStarts {
 	}
 
 	/**
-	 * Starts the draft with the person's first message, which the page shows at once; null where a
-	 * start is under way already. `typing` says whether the person types on the page, which the
-	 * conversation that takes over from it then goes on with.
+	 * Starts the draft with the person's first message, which the page shows at once, and which leaves
+	 * the box empty, as sending does; null where a start is under way already. `typing` says whether
+	 * the person types on the page, which the conversation that takes over from it then goes on with.
 	 */
 	send(
 		presentationId: TerminalPresentationId,
@@ -353,7 +353,17 @@ export class WorkbenchAgentStarts {
 		first: WorkbenchAgentFirstMessage,
 		typing: () => boolean,
 	): Promise<WorkbenchAgentStartEnd> | null {
-		return this.#run(presentationId, draft, first, { kind: 'send', text: first.text }, typing);
+		const started = this.#run(
+			presentationId,
+			draft,
+			first,
+			{ kind: 'send', text: first.text },
+			typing,
+		);
+		// What the box wrote as the person typed the message went with it, not into the next box.
+		const place = this.#places.get(presentationId);
+		if (started !== null && place !== undefined) place.text = '';
+		return started;
 	}
 
 	/**
