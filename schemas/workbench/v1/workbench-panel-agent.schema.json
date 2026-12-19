@@ -1,7 +1,7 @@
 {
 	"$schema": "https://json-schema.org/draft/2020-12/schema",
 	"$id": "urn:orchbee:schema:workbench-panel-agent:v1",
-	"$comment": "Bindings additionally enforce normalized Agent labels, view consistency, unique Panel IDs and encoded limits. Title bindings additionally enforce unique presentation IDs and 64 KiB UTF-8 title bytes. Presentation title bindings additionally enforce unique presentation IDs, 1 KiB UTF-8 title bytes, a binding naming its row's Presentation, and an unavailable title for a null binding. Confirmation bindings additionally enforce unique presentation IDs in an outcome, the 512 UTF-8 byte bound of a pressed text and the 64 UTF-8 byte bound of an agent label. Interface bindings additionally enforce the 6 KiB UTF-8 byte bound of an intent's text, the 512 UTF-8 byte bound of its other strings, and a result whose step, typed count and reason agree with its status.",
+	"$comment": "Bindings additionally enforce normalized Agent labels, view consistency, unique Panel IDs and encoded limits. Title bindings additionally enforce unique presentation IDs and 64 KiB UTF-8 title bytes. Presentation title bindings additionally enforce unique presentation IDs, 1 KiB UTF-8 title bytes, a binding naming its row's Presentation, and an unavailable title for a null binding. Confirmation bindings additionally enforce unique presentation IDs in an outcome, the 512 UTF-8 byte bound of a pressed text and the 64 UTF-8 byte bound of an agent label. Interface bindings additionally enforce the 6 KiB UTF-8 byte bound of an intent's text, the 512 UTF-8 byte bound of its other strings, a result whose step, typed count and reason agree with its status, the 6 KiB UTF-8 byte bound of a side question and the 64 KiB UTF-8 byte bound of its answer, which is null while the Agent answers.",
 	"oneOf": [
 		{
 			"$ref": "#/$defs/request"
@@ -2239,6 +2239,39 @@
 				"pattern": "^[\\u0009-\\u000d\\u0020\\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000]*$"
 			}
 		},
+		"interfaceSideAnswer": {
+			"type": "string",
+			"minLength": 1,
+			"maxLength": 65536,
+			"pattern": "^[^\\u0000-\\u0008\\u000b-\\u001f\\u007f-\\u009f]*$",
+			"not": {
+				"pattern": "^[\\u0009-\\u000d\\u0020\\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000]*$"
+			}
+		},
+		"interfaceSideQuestion": {
+			"$comment": "A side question the person asked beside the conversation, which the Agent answers above its prompt box outside the conversation, whose later turns do not take it into account. The question is the one the person wrote, without the command that asked it, as the Agent's own record holds it, else as its screen draws it. The answer is the record's Markdown once the Agent shows it, and null while the Agent answers and wherever the record does not hold it whole.",
+			"type": "object",
+			"additionalProperties": false,
+			"properties": {
+				"question": {
+					"$ref": "#/$defs/interfaceText"
+				},
+				"state": {
+					"enum": ["answering", "answered"]
+				},
+				"answer": {
+					"anyOf": [
+						{
+							"$ref": "#/$defs/interfaceSideAnswer"
+						},
+						{
+							"type": "null"
+						}
+					]
+				}
+			},
+			"required": ["question", "state", "answer"]
+		},
 		"interfaceField": {
 			"type": "string",
 			"minLength": 1,
@@ -2572,6 +2605,17 @@
 					"properties": {
 						"kind": {
 							"const": "close-page"
+						}
+					},
+					"required": ["kind"]
+				},
+				{
+					"$comment": "Sent only to a Server that lists agent-side-question: closes the side question the Agent shows above its prompt box, with the key it names for that, which cancels one it still answers.",
+					"type": "object",
+					"additionalProperties": false,
+					"properties": {
+						"kind": {
+							"const": "close-side-question"
 						}
 					},
 					"required": ["kind"]
@@ -2927,6 +2971,10 @@
 									"type": "null"
 								}
 							]
+						},
+						"sideQuestion": {
+							"$comment": "Sent only to a Client that lists agent-side-question, and absent while the Agent shows no side question. The prompt box still takes messages and the other intents beside it; close-side-question closes it, and a stop closes it first.",
+							"$ref": "#/$defs/interfaceSideQuestion"
 						}
 					},
 					"required": [
@@ -2988,6 +3036,10 @@
 						},
 						"writing": {
 							"type": "boolean"
+						},
+						"sideQuestion": {
+							"$comment": "Sent only to a Client that lists agent-side-question, and absent while the Agent shows no side question above the question. An answer leaves it open; close-side-question closes it, and a skip or a write-in closes it first.",
+							"$ref": "#/$defs/interfaceSideQuestion"
 						}
 					},
 					"required": ["kind", "index", "total", "question", "options", "skippable", "writing"]

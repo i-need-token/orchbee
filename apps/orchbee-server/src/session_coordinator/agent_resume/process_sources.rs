@@ -27,7 +27,7 @@ mod run_tables;
 mod session_stores;
 
 pub(crate) use antigravity::{AntigravityRun, antigravity_run, antigravity_starting};
-pub(crate) use conversations::{TitleReader, earlier as earlier_conversations};
+pub(crate) use conversations::{SideReader, TitleReader, earlier as earlier_conversations};
 pub(crate) use records::{RecordMemory, antigravity_open, locate, locates};
 pub(crate) use session_stores::qoder_program;
 

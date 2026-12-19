@@ -2,9 +2,15 @@
 //! title is the one the Agent gave it, else the first line of the person's first message that is
 //! more than a slash command; a folder's list holds the conversations the Agent's own files place
 //! there, newest first, without a subagent's, an internal one, another folder's or one of agy's
-//! that holds nothing the person said.
+//! that holds nothing the person said; and agy's side question beside a conversation is the one its
+//! title file names.
 use super::super::claude;
-use super::{antigravity::Antigravity, claude_code::ClaudeCode, codex::Codex, earlier_in};
+use super::{
+    antigravity::{Antigravity, SideReader},
+    claude_code::ClaudeCode,
+    codex::Codex,
+    earlier_in,
+};
 use orchbee_workbench_protocol::{
     AgentConversationList, AgentConversationProvider as Provider, PresentationConversationTitle,
 };
@@ -202,6 +208,49 @@ fn antigravity_names_by_its_title_file_over_the_first_request() {
         title(reader.read(&home.0, conversation, &record)),
         Some("Release notes \"beta\" 发布".into())
     );
+}
+
+#[test]
+fn antigravity_reads_the_side_question_its_title_file_names() {
+    let home = Home::new();
+    let conversation = "4f8fad5b-d9cb-469f-a165-70867728950e";
+    let (earlier, side) = (
+        "0c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f",
+        "9b2e7c1d-3a4f-4e8b-9c0d-1e2f3a4b5c6d",
+    );
+    let root = ".gemini/antigravity-cli";
+    let transcript =
+        |id: &str| format!("{root}/brain/{id}/.system_generated/logs/transcript_full.jsonl");
+    let asked = |question: &str| {
+        let request = format!("<USER_REQUEST>\n{question}\n</USER_REQUEST>");
+        json!({"type": "USER_INPUT", "status": "DONE", "content": request}).to_string()
+    };
+    home.append(&transcript(earlier), &[&asked("Which planet is blue?")]);
+    home.append(&transcript(side), &[&asked("Which planet is red?")]);
+    // agy writes the file as one line, the side question last; a title that spells the field names
+    // none.
+    home.append(
+        &format!("{root}/annotations/{conversation}.pbtxt"),
+        &[&format!(
+            r#"title:"Ask side_question_cascade_ids:\"{earlier}\"" last_user_view_time:{{seconds:1766080000 nanos:5}} marked_as_unread:false side_question_cascade_ids:"{side}""#
+        )],
+    );
+    let mut reader = SideReader::default();
+    let read = reader
+        .read(&home.0, conversation)
+        .expect("the side question");
+    assert_eq!(
+        (read.question.as_str(), read.answer),
+        ("Which planet is red?", None)
+    );
+    // The answer is agy's Markdown once it finished it.
+    let answer = "**Mars** is red.\n";
+    let answer = json!({"type": "PLANNER_RESPONSE", "status": "DONE", "content": answer});
+    home.append(&transcript(side), &[&answer.to_string()]);
+    let read = reader
+        .read(&home.0, conversation)
+        .expect("the side question");
+    assert_eq!(read.answer.as_deref(), Some("**Mars** is red."));
 }
 
 #[test]

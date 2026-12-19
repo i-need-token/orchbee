@@ -40,7 +40,9 @@ impl LocalTerminalService {
             request.action,
             orchbee_workbench_protocol::PanelAgentAction::InterfaceAct { .. }
         ) {
-            return self.execute_agent_interface(&request);
+            // A Client connection carries out the intents of a Client that reads side questions
+            // itself.
+            return self.execute_agent_interface(&request, false);
         }
         if matches!(
             request.action,

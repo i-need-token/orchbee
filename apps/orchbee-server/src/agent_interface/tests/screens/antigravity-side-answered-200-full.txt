@@ -1,0 +1,41 @@
+size=200x40 cursor=2,37
+  377
+  378
+  379
+  380
+  381
+  382
+  383
+  384
+  385
+  386
+  387
+  388
+  389
+  390
+  391
+  392
+  393
+  394
+  395
+  396
+  397
+  398
+  399
+  400
+
+────────────────────────────────────────────────────────────
+> Say ok in one word.
+
+  ok
+
+
+ ┃ /btw In one paragraph of about sixty words, how do bees make honey from flower nectar, step by step, from the field back to the hive and the sealed comb?
+ ┃
+ ┃   A worker bee collects nectar with her proboscis and stores it in a special honey stomach, where enzymes begin breaking down its sugars. Back at the hive, she passes it to house bees, which
+ ┃   process it with more enzymes and spread it in comb cells. Bees fan their wings to evaporate water until it thickens, then cap each cell with beeswax.
+ ┃ Tab to expand · ←/→ to navigate · Enter/Esc to dismiss
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+>
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+? for shortcuts                                                                                                                                                                   example/model-flash-01

@@ -30,8 +30,8 @@ use sha2::{Digest, Sha256};
 
 use super::{LocalTerminalService, agent_confirmation::terminal_key, serving_placement};
 use crate::agent_interface::{
-    Capture, DialogKind, Draft, Intent, Mode, Open, Outcome, Recognizers, Script, StepKey, Stop,
-    Terminal, Typed, drive,
+    Capture, DialogKind, Draft, Intent, Mode, Open, Outcome, Recognizers, SIDE_QUESTION_COMMAND,
+    Script, StepKey, Stop, Terminal, Typed, drive,
 };
 use crate::session_coordinator::{
     AntigravityRun, HostAgentRun, ProcessObservationTarget, RunProbe, antigravity_open,
@@ -305,7 +305,10 @@ const fn answers(intent: &AgentInterfaceIntent) -> bool {
     )
 }
 
-fn intent(intent: &AgentInterfaceIntent) -> Intent {
+/// The script's intent for `intent`. With `side_questions`, the Client reads the side questions
+/// agy shows, and agy's own command for one asks it as a side question, which goes in beside a
+/// running turn too.
+fn intent(intent: &AgentInterfaceIntent, side_questions: bool) -> Intent {
     match intent.clone() {
         AgentInterfaceIntent::Send { text } => Intent::Send { text },
         AgentInterfaceIntent::SendNow { text } => Intent::SendNow { text },
@@ -357,11 +360,16 @@ fn intent(intent: &AgentInterfaceIntent) -> Intent {
             conversation: conversation_id,
         },
         AgentInterfaceIntent::Trust { subject, label } => Intent::Trust { subject, label },
+        AgentInterfaceIntent::Command {
+            name,
+            arguments: Some(question),
+        } if side_questions && name == SIDE_QUESTION_COMMAND => Intent::SideQuestion { question },
         AgentInterfaceIntent::Command { name, arguments } => Intent::Command {
             line: orchbee_workbench_protocol::agent_command_line(&name, arguments.as_deref()),
         },
         AgentInterfaceIntent::ClearInput { text } => Intent::ClearInput { text },
         AgentInterfaceIntent::ClosePage {} => Intent::ClosePage,
+        AgentInterfaceIntent::CloseSideQuestion {} => Intent::CloseSideQuestion,
     }
 }
 
@@ -493,16 +501,18 @@ impl LocalTerminalService {
         presentation_id: &TerminalPresentationId,
         expected: &PresentationBinding,
         requested: &AgentInterfaceIntent,
+        side_questions: bool,
     ) -> Result<PanelAgentOutcome, Failure> {
         let began = Instant::now();
         // A start's first message goes in before anything but an answer to what the Agent asks.
         let waits = terminal_key(expected)
             .is_some_and(|terminal| self.agent_interfaces.first_messages.waits(terminal));
         let (result, draft) = if waits && !answers(requested) {
-            let script = Script::new(intent(requested));
+            let script = Script::new(intent(requested, side_questions));
             (result(script.stopped(Stop::Busy), script.steps()), None)
         } else {
-            self.carry_out(session, presentation_id, expected, intent(requested), began)?
+            let intent = intent(requested, side_questions);
+            self.carry_out(session, presentation_id, expected, intent, began)?
         };
         // Only this answer names the draft, which the Server keeps nowhere.
         let refused = result.status == AgentInterfaceStatus::Refused
@@ -577,7 +587,13 @@ impl LocalTerminalService {
         Ok((result(outcome, script.steps()), draft))
     }
 
-    pub(super) fn execute_agent_interface(&self, request: &PanelAgentRequest) -> PanelAgentResult {
+    /// Carries out the intent `request` names, for a Client that reads the side questions agy
+    /// shows where `side_questions` says so.
+    pub(crate) fn execute_agent_interface(
+        &self,
+        request: &PanelAgentRequest,
+        side_questions: bool,
+    ) -> PanelAgentResult {
         let outcome = if let PanelAgentAction::InterfaceAct {
             presentation_id,
             expected_binding,
@@ -589,6 +605,7 @@ impl LocalTerminalService {
                 presentation_id,
                 expected_binding,
                 intent,
+                side_questions,
             )
         } else {
             Err(Failure::InvalidRequest)

@@ -107,7 +107,8 @@ pub enum AgentInterfaceIntent {
     /// `agent-start-message`.
     Trust { subject: Vec<String>, label: String },
     /// Runs the Agent's command `name`, without its slash, with `arguments` or none. Sent only to
-    /// a Server that lists `agent-command-list`.
+    /// a Server that lists `agent-command-list`. Between a Client and a Server that both list
+    /// `agent-side-question`, `btw` with arguments asks a side question, beside a running turn too.
     Command {
         name: String,
         #[serde(deserialize_with = "nullable")]
@@ -121,6 +122,10 @@ pub enum AgentInterfaceIntent {
     /// own pages or its list of earlier conversations, with the key the page names for going back.
     /// Sent only to a Server that lists `agent-close-page`.
     ClosePage {},
+    /// Closes the side question the Agent shows above its prompt box, with the key it names for
+    /// that: one still answered is cancelled. Sent only to a Server that lists
+    /// `agent-side-question`.
+    CloseSideQuestion {},
 }
 
 pub(super) fn text(value: &str) -> bool {
@@ -172,7 +177,8 @@ impl AgentInterfaceIntent {
             | Self::CloseModels {}
             | Self::NewConversation {}
             | Self::OpenConversations {}
-            | Self::ClosePage {} => true,
+            | Self::ClosePage {}
+            | Self::CloseSideQuestion {} => true,
             Self::Resume { conversation_id } => valid_id(conversation_id),
             Self::Trust { subject, label } => {
                 !subject.is_empty()

@@ -108,6 +108,12 @@ pub const AGENT_CLEAR_INPUT: &str = "agent-clear-input";
 /// and offers no such action.
 pub const AGENT_CLOSE_PAGE: &str = "agent-close-page";
 
+/// The `client-server` capability before the Server reads the side question an Agent shows above
+/// its prompt box, with its answer, to a Client as the `interface` stream's `sideQuestion`, and
+/// before a Client may send the `close-side-question` intent, which closes it. Any other Client
+/// reads the prompt box without it and offers no such action.
+pub const AGENT_SIDE_QUESTION: &str = "agent-side-question";
+
 /// The `client-server` capability before a Client may create an Agent draft, a Tab or split whose
 /// Presentation holds an Agent's start until a person starts it, and send
 /// `panel.update-agent-draft` and `panel.start-agent-draft`. A Server lists it only beside
@@ -562,6 +568,7 @@ impl ConnectionKind {
                 AGENT_NEW_CONVERSATION,
                 AGENT_ORCHESTRATION,
                 AGENT_PROVIDER_DOUBAO,
+                AGENT_SIDE_QUESTION,
                 AGENT_START_CHOICES,
                 AGENT_START_MESSAGE,
                 AGENT_STATE_SINCE,
@@ -653,6 +660,7 @@ impl ConnectionKind {
                 AGENT_NEW_CONVERSATION,
                 AGENT_ORCHESTRATION,
                 AGENT_PROVIDER_DOUBAO,
+                AGENT_SIDE_QUESTION,
                 AGENT_START_CHOICES,
                 AGENT_START_MESSAGE,
                 AGENT_STATE_SINCE,

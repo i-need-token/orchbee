@@ -351,6 +351,24 @@ impl LocalTerminalService {
         self.coordinator.lock().ok()?.workbench_revision()
     }
 
+    /// The conversation the Agent in `presentation`'s terminal has open, which may have no record
+    /// yet: the Session lock is held only to name the Agent's run, and its files are read outside
+    /// it. None for an Agent whose open conversation this build does not read, and before one is.
+    pub(crate) fn agent_open_conversation(
+        &self,
+        presentation: &orchbee_workbench_protocol::TerminalPresentationId,
+    ) -> Option<String> {
+        let probe = self
+            .coordinator
+            .lock()
+            .ok()?
+            .conversation_probe(presentation)
+            .ok()?;
+        crate::session_coordinator::antigravity_open(&probe)
+            .ok()
+            .flatten()
+    }
+
     /// The record the Agent in `presentation`'s terminal writes now, or that of the conversation's
     /// subagent `subagent`, located with `memory`: the Session lock is held only to name the
     /// Agent's run, and the record is located outside it.

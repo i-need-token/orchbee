@@ -1658,6 +1658,30 @@ first leaves the list with the Esc it names for going back, then types the Agent
 prompt box is back, so it takes three keys. It presses Esc once only: where the list stays open, the
 intent is refused `no-effect` after that key.
 
+With the capability `agent-side-question`, a `main` surface also carries `sideQuestion` while the
+Agent shows a side question above its prompt box, and a `question` surface while it shows one above
+the question: one the person asked beside the conversation and the Agent answers outside it, so
+that no turn holds it and later turns do not take it into account; it is absent otherwise. It has the `question` the person wrote, without the command that asked it,
+an interface text, as the Agent's own record holds it where that record holds the question the
+screen shows, else as the screen draws it; its `state`, `answering` while the Agent works on the
+answer and `answered` once it shows it; and the `answer` as that record's Markdown, 1 to 65,536
+UTF-8 bytes with no control character but tabs and line breaks, or null: while the Agent answers,
+and wherever the Server does not read the answer whole from the record, as on another machine,
+before the record holds it, past that bound, or for a Client the `conversation` action denies. The
+Server reads that record only for a stream of such a Client while it stays open, keeps nothing of
+it and logs none of it. Beside a side question the prompt box still takes messages and the other
+intents, and a `stop` first closes it with the Esc it would take, so the stop takes two keys. Above
+a question, the side question takes Enter and Esc: an `answer` leaves it open, while a `skip` and a
+`write-in` first close it, so each takes one key more. The capability also admits the intent
+`close-side-question`, which carries nothing: the Server presses Esc, which the side question names
+for closing it and which cancels one the Agent still answers, and the intent is confirmed once the
+side question is gone. It is refused `state-changed` where the screen shows none, `turn-running`
+while a sub-agent's request waits above the box, and `unsupported` where the side question names no
+Esc. For a Client that lists the capability, a `command` intent named `btw` with arguments asks
+those arguments as a side question, which the Agent answers at once beside a running turn: it is
+typed while a turn runs and messages wait for it too, where any other command is refused
+`turn-running`, and refused as any other command otherwise.
+
 ## Workspace Git status reads
 
 [`workbench-workspace-git.schema.json`](v1/workbench-workspace-git.schema.json)

@@ -23,11 +23,12 @@
 //! - Antigravity: `brain/<id>/.system_generated/logs/transcript_full.jsonl`, else the shorter
 //!   `transcript.jsonl` beside it, of the conversation the run holds open. Antigravity creates a
 //!   conversation's presence lock, `presence/<id>.lock`, when the conversation starts, at its first
-//!   message or at once on `/clear` and `/fork`, never removes or writes it, and holds it open and
-//!   locked while it runs that conversation, also after `/resume` returns to an older one. Every
-//!   Antigravity process of the account shares these folders, so the conversation is the one whose
-//!   lock the run's own processes hold open, as session resume reads it: none before the first
-//!   message, and nothing while they hold several. As a subagent starts, Antigravity notes it in its
+//!   message or side question or at once on `/clear` and `/fork`, never removes or writes it, and
+//!   holds it open and locked while it runs that conversation, also after `/resume` returns to an
+//!   older one. Every Antigravity process of the account shares these folders, so the conversation
+//!   is the one whose lock the run's own processes hold open, as session resume reads it: none
+//!   before the first message or side question, and nothing while they hold several; one a side
+//!   question started has no record until the first message. As a subagent starts, Antigravity notes it in its
 //!   conversation's folder as `.system_generated/subagents/<id>.json` and gives it a folder of its
 //!   own beside the conversation's, whose transcript is the subagent's record and which notes the
 //!   subagents it starts itself in the same way.

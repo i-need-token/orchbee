@@ -2,7 +2,7 @@
 //! of a surface's marks, or drawn for another width or agy version, reads as nothing.
 use super::super::{
     AgentPage, Anchor, Choice, Composer, ConversationList, DialogKind, Draft, Efforts, Main,
-    Meaning, Mode, Notice, OptionMeaning, PageRequest, Queued, Reading, Recognizers, Screen,
+    Meaning, Mode, Notice, OptionMeaning, PageRequest, Queued, Reading, Recognizers, Screen, Side,
     SubagentPage, SubagentRequest, Surface, interface,
 };
 use super::{Capture, EARLIER, RECORDED, STOP_LINE, capture, long_answer, recording, tall_message};
@@ -35,6 +35,7 @@ fn idle() -> Main {
         mode: None,
         model: None,
         background: false,
+        side: None,
     }
 }
 
@@ -135,6 +136,25 @@ const EDITED: &str = "C:/Works/demo/Samples/Notes/Plan/harbor/s/summer_trips/lig
     two-better-days/notes.txt";
 
 const SPINNER: [char; 8] = ['⣾', '⣽', '⣻', '⢿', '⡿', '⣟', '⣯', '⣷'];
+
+/// Side questions agy wraps at 48, 80 and 200 columns, and the one asked beside a turn at work.
+const SIDE_QUESTIONS: [(u16, &str); 4] = [
+    (
+        48,
+        "In one sentence of about twenty words, why is the sky blue?",
+    ),
+    (
+        80,
+        "In two short paragraphs, what are clouds made of, and why do some clouds look grey \
+         rather than white?",
+    ),
+    (120, "What is the capital of France? One word."),
+    (
+        200,
+        "In one paragraph of about sixty words, how do bees make honey from flower nectar, step \
+         by step, from the field back to the hive and the sealed comb?",
+    ),
+];
 
 /// What `name`'s surface must read as, with the rows its decisions must and must not rest on.
 fn check(name: &str, capture: &Capture, reading: &Reading) {
@@ -482,6 +502,105 @@ fn check(name: &str, capture: &Capture, reading: &Reading) {
                 ..idle()
             });
         }
+        // A side question right above a question from agy: the key that closes it rests on its
+        // question, and no key decided on the question rests on any of its rows.
+        "side-question" => {
+            let Surface::Question(asked) = &reading.surface else {
+                panic!("{name} reads {:?}", reading.surface)
+            };
+            assert_eq!(asked.text, "Which drink do you prefer?", "{name}");
+            assert_eq!(asked.options, choices(&["Tea", "Coffee", "Write-in..."]));
+            assert_eq!(
+                (asked.marked, asked.skip_key.as_deref(), &asked.answer),
+                (0, Some("esc"), &None),
+                "{name}"
+            );
+            assert!(asked.roomy, "{name}");
+            let side = Side {
+                question: "Name a fish that is orange. One word.".into(),
+                answered: true,
+                close_keys: "Enter/Esc".into(),
+            };
+            assert_eq!(asked.side.as_ref(), Some(&side), "{name}");
+            let framed: Vec<usize> = (0..capture.rows.len())
+                .filter(|at| capture.rows[*at].starts_with(" ┃"))
+                .collect();
+            let asked_row = framed[0];
+            assert!(gated(Anchor::Side).contains(&asked_row), "{name}");
+            let form = gated(Anchor::Block);
+            assert!(framed.iter().all(|at| !form.contains(at)), "{name}");
+            assert!(
+                form.contains(&row(capture, "Question")) && form.contains(&row(capture, "  ↑/↓ ")),
+                "{name}"
+            );
+        }
+        // A side question beside the prompt box: while agy works on its answer and once it shows
+        // it, cut or expanded, beside a turn at work and a message waiting, a draft and the `/`
+        // menu. The key that closes it rests on its question, and no key decided on the prompt box
+        // rests on any of its rows, which change on their own.
+        _ if surface.starts_with("side-") => {
+            let Surface::Main(read) = &reading.surface else {
+                panic!("{name} reads {:?}", reading.surface)
+            };
+            let question = match surface {
+                "side-truncated" | "side-expanded" => {
+                    "List the numbers one to twenty as a Markdown numbered list of words."
+                }
+                "side-slash-menu" => "Name a fruit that is yellow. One word.",
+                "side-draft" => "Name a colour of the rainbow. One word.",
+                "side-generating" => "In two sentences, why do cats purr?",
+                _ => SIDE_QUESTIONS
+                    .iter()
+                    .find(|(columns, _)| *columns == capture.columns)
+                    .map(|(_, question)| *question)
+                    .expect("question"),
+            };
+            let answered = !matches!(
+                surface,
+                "side-answering" | "side-busy-answering" | "side-busy-queued" | "side-generating"
+            );
+            let busy = surface.starts_with("side-busy-");
+            assert_eq!(read.activity.is_some(), busy, "{name}");
+            let menu = (surface == "side-slash-menu")
+                .then(|| read.menu.clone())
+                .flatten();
+            if let Some(menu) = &menu {
+                assert_eq!(menu.commands.len(), 5, "{name}");
+                assert_eq!(menu.marked_command(), Some("/add-dir"), "{name}");
+            }
+            main(Main {
+                composer: match surface {
+                    "side-draft" => draft("made up draft words", capture.columns),
+                    "side-slash-menu" => draft("/", capture.columns),
+                    _ => Composer::Empty,
+                },
+                activity: read.activity.clone(),
+                cancel_key: (surface == "side-busy-answering").then(|| "esc".into()),
+                queued: if surface.ends_with("-queued") {
+                    vec![Queued {
+                        text: "Say ok in one word.".into(),
+                        send_key: Some("alt+m".into()),
+                    }]
+                } else {
+                    Vec::new()
+                },
+                menu,
+                side: Some(Side {
+                    question: question.into(),
+                    answered,
+                    close_keys: "Enter/Esc".into(),
+                }),
+                ..idle()
+            });
+            let framed: Vec<usize> = (0..capture.rows.len())
+                .filter(|at| capture.rows[*at].starts_with(" ┃"))
+                .collect();
+            let (first, last) = (framed[0], framed[framed.len() - 1]);
+            let asked = gated(Anchor::Side);
+            assert!(asked.contains(&first) && !asked.contains(&last), "{name}");
+            let composer = gated(Anchor::Composer);
+            assert!(framed.iter().all(|at| !composer.contains(at)), "{name}");
+        }
         // Flat, grouped by workspace, empty, and cut at either end by a low window, which in
         // full mode cuts off the hint that names the key going back.
         _ if surface.starts_with("conversations") => {
@@ -707,10 +826,12 @@ fn every_recording_reads_as_the_surface_it_shows() {
             let asking = name.starts_with("page-request") || name.starts_with("page-folded");
             assert_eq!(carried, AgentInterfaceSurface::Page { asking }, "{name}");
         }
-        // The version Orchbee read covers the same surfaces: agy's own pages from 1.6.0, where
-        // they were recorded.
+        // The version Orchbee read covers the same surfaces: agy's own pages from 1.6.0 and side
+        // questions from 1.6.1, where they were recorded.
         let version = if name.starts_with("own-") {
             "1.6.0"
+        } else if name.starts_with("side-") {
+            "1.6.1"
         } else {
             "1.5.32"
         };
@@ -864,6 +985,41 @@ fn a_screen_missing_a_mark_or_drawn_otherwise_reads_as_nothing() {
                 "models-low-80-full",
                 &replace("  [5-9 of 11 items]", "  [4-9 of 11 items]"),
             ),
+        ),
+        (
+            "a side question whose hints name no key that dismisses it",
+            edited(
+                "side-answered-80-full",
+                &replace(
+                    " ┃ Tab to expand · ←/→ to navigate · Enter/Esc to dismiss",
+                    " ┃ Tab to expand · ←/→ to navigate",
+                ),
+            ),
+        ),
+        (
+            "a dialog beside a side question",
+            edited("command-80-full", &|rows| {
+                rows[21] = " ┃ /btw Name a fruit that is yellow. One word.".into();
+            }),
+        ),
+        (
+            "a question with its answer field open beside a side question",
+            edited("write-in-80-normal", &|rows| {
+                let at = rows.iter().rposition(|row| row == "Question").expect("row");
+                rows[at - 1] = " ┃ /btw Name a fruit that is yellow. One word.".into();
+            }),
+        ),
+        (
+            "a side question a blank row above a question",
+            edited("side-question-120-full", &|rows| {
+                let at = rows
+                    .iter()
+                    .position(|row| row.starts_with(" ┃ /btw "))
+                    .expect("row");
+                let blank = rows.remove(at - 1);
+                let question = rows.iter().position(|row| row == "Question").expect("row");
+                rows.insert(question, blank);
+            }),
         ),
         (
             "a picker no recognizer knows",

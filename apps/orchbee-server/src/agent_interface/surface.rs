@@ -2,12 +2,13 @@
 use orchbee_workbench_protocol::{
     AgentInterface, AgentInterfaceDialog, AgentInterfaceMeaning, AgentInterfaceMode,
     AgentInterfaceModel, AgentInterfaceModels, AgentInterfaceOption, AgentInterfaceQueued,
-    AgentInterfaceSubagent, AgentInterfaceSurface,
+    AgentInterfaceSideQuestion, AgentInterfaceSideState, AgentInterfaceSubagent,
+    AgentInterfaceSurface, MAXIMUM_AGENT_INTERFACE_TEXT_BYTES,
 };
 
 use super::{
     Choice, Composer, DialogKind, Efforts, Main, Meaning, Mode, ModelList, OptionMeaning, Reading,
-    Recognizers, Screen, Surface,
+    Recognizers, Screen, Side, Surface,
 };
 use crate::agent_screen::Version;
 
@@ -66,7 +67,31 @@ fn main(main: &Main, models: Option<Box<AgentInterfaceModels>>) -> AgentInterfac
         }),
         model: main.model.clone(),
         models,
+        side_question: main.side.as_ref().map(side_question),
     }
+}
+
+/// A side question as the contract carries it, without its answer: only agy's own record of it
+/// holds the answer as written, and the Server adds it there.
+fn side_question(side: &Side) -> AgentInterfaceSideQuestion {
+    AgentInterfaceSideQuestion {
+        question: within(&side.question, MAXIMUM_AGENT_INTERFACE_TEXT_BYTES).to_owned(),
+        state: if side.answered {
+            AgentInterfaceSideState::Answered
+        } else {
+            AgentInterfaceSideState::Answering
+        },
+        answer: None,
+    }
+}
+
+/// `text` as far as `bytes` hold it, cut between two characters.
+fn within(text: &str, bytes: usize) -> &str {
+    let mut end = text.len().min(bytes);
+    while !text.is_char_boundary(end) {
+        end -= 1;
+    }
+    &text[..end]
 }
 
 /// agy's list of models as the contract carries it.
@@ -125,6 +150,7 @@ fn surface(reading: &Reading) -> AgentInterfaceSurface {
             options: options(&question.options, meanings),
             skippable: question.skip_key.is_some(),
             writing: question.answer.is_some(),
+            side_question: question.side.as_ref().map(side_question),
         },
         Surface::Conversations(_) => AgentInterfaceSurface::Conversations {},
         // A sub-agent's page that asks about a call names no key for going back: Esc answers it.

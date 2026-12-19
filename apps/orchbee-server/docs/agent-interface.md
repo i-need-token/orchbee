@@ -83,6 +83,11 @@ writes the Agent's own settings; a Client words the rest by their labels.
 - **Nothing logged.** A surface carries words from the Agent's screen, which is conversation
   content: it stays in memory, reaches only the connection that holds the stream, and no
   diagnostic names it.
+- **A side question's record.** For a Client that lists `agent-side-question` and may follow the
+  Agent's record, a stream that reads a side question also reads the Agent's own record of it:
+  it locates the conversation the Agent has open at most once a second while the record does not
+  hold the question the screen shows, and reads the record again only when its files change. The
+  answer comes from that record alone, never from the screen, and goes no further than the stream.
 - **Unknown hands over.** A screen no surface matches whole, or one with words longer than an
   intent names, reads `unknown`, and the Client shows the person the Agent's own screen. `pending`
   stands until the first reading, and again whenever the sampler has not read the terminal for a
@@ -395,4 +400,30 @@ Measured on agy 1.5.32 under Windows:
 - `command` pastes `/name`, and a space and its arguments where there are any, into an idle, empty
   prompt box, and presses Enter only while that can run nothing else: agy's command menu marks
   exactly that name, or no menu shows. A command agy does not know goes in as typed, and agy
-  answers it. While a turn runs, `command` ends as `turn-running`.
+  answers it. While a turn runs, `command` ends as `turn-running`, except `btw` with arguments for
+  a Client that lists `agent-side-question`, which agy answers at once beside the turn, without
+  queueing it.
+- On agy 1.6.1, `/btw` asks a side question, which agy answers in a conversation of its own beside
+  the open one, while a turn runs too. It draws the question in a frame of `┃` rows above the
+  prompt box and any waiting message, then a spinner with `Enter/Esc to cancel` while it answers,
+  and then the answer with hints that end in `Enter/Esc to dismiss`; an answer longer than twelve
+  rows is cut until Tab expands it, and ←/→ go to earlier side questions. It draws none of it while
+  a page or a list takes the prompt box's place, and draws it right on a question agy asks. A side
+  question anywhere else on the screen, as beside a dialog or a question's open answer field, leaves
+  the screen `unknown`. The spinner is framed, so it shows no turn at work.
+- The prompt box takes messages, Ctrl+U and Shift+Tab beside a side question, which stays. Enter
+  or Esc on an empty box closes it, and so does Esc while the box holds a draft, which stays, or
+  while a turn runs, which goes on. So `close-side-question` presses Esc, gated on the question,
+  and is confirmed once the side question is gone; a sub-agent's request beside it could take the
+  key, so there it ends as `turn-running`. `stop` first closes a side question the same way, and
+  only where its own Esc can follow.
+- Above a question, the side question takes Enter and Esc, and the question the digits and arrow
+  keys. So `answer` leaves it, gated on the question alone, while `skip` and `write-in` first close
+  it, only where their own keys can follow, and `close-side-question` closes it there too.
+- agy marks the side question's conversation internal and names the latest one in the annotation
+  of the open conversation, `side_question_cascade_ids`, until the side question is closed; one
+  asked before the first message starts the open conversation, which has no record until that
+  message. The side question's record holds the question in a `USER_INPUT` step and the answer as
+  Markdown in `PLANNER_RESPONSE` steps marked `DONE`, written as the screen shows the answer; the
+  open conversation's record holds neither, so its later turns do not take them into account. An
+  earlier side question shown with ←/→ has no answer the Server reads.

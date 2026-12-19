@@ -411,6 +411,48 @@ fn with_usage(capture: &Capture) -> Capture {
     capture
 }
 
+/// `capture` with a short side question framed above its prompt box and any message waiting, as
+/// agy draws one it still answers or one it answered; every row above moves up.
+fn with_side(capture: &Capture, question: &str, answered: bool) -> Capture {
+    let top = composer_row(capture) - 1;
+    let at = (0..top)
+        .rev()
+        .take_while(|at| capture.rows[*at].starts_with("▸ "))
+        .last()
+        .unwrap_or(top);
+    side_above(capture, at, question, answered)
+}
+
+/// `capture` with a short side question agy answered framed right on its question.
+fn with_side_on_question(capture: &Capture, question: &str) -> Capture {
+    let at = (capture.rows.iter())
+        .rposition(|row| row == "Question")
+        .expect("question");
+    side_above(capture, at, question, true)
+}
+
+/// `capture` with a short side question framed right above its row `at`, with the blank row agy
+/// keeps above it; every row above moves up.
+fn side_above(capture: &Capture, at: usize, question: &str, answered: bool) -> Capture {
+    let mut capture = capture.clone();
+    let mut side = vec![
+        String::new(),
+        format!(" ┃ /btw {question}"),
+        " ┃".to_owned(),
+    ];
+    if answered {
+        side.push(" ┃   Banana".to_owned());
+        side.push(" ┃ Tab to expand · Enter/Esc to dismiss".to_owned());
+    } else {
+        side.push(" ┃ ⣯  Working... (Enter/Esc to cancel)".to_owned());
+    }
+    let mut rows = capture.rows[side.len()..at].to_vec();
+    rows.extend(side);
+    rows.extend_from_slice(&capture.rows[at..]);
+    capture.rows = rows;
+    capture
+}
+
 /// What the one waiting message reads as: agy shortens it on a narrow screen.
 fn waiting(capture: &Capture) -> String {
     let row = capture
@@ -819,6 +861,153 @@ fn cases(columns: u16, mode: &str, usage: bool) -> Vec<Case> {
         Intent::Stop,
         vec![key(SendRegionKey::Escape)],
     );
+
+    // Close a side question, one agy answered or one it still answers, beside a draft and beside a
+    // turn at work, which goes on. Once it is gone, the Esc that would stop the turn or start a
+    // rewind never goes in.
+    const ASKED: &str = "Name a fruit that is yellow.";
+    let mut sides = vec![
+        ("an answered side question", at("idle").1, true),
+        ("a side question agy answers", at("idle").1, false),
+        (
+            "a side question beside a draft",
+            with_draft(&at("idle").1, DRAFT),
+            true,
+        ),
+    ];
+    if has("working", columns, mode, usage) {
+        sides.push(("a side question beside a turn", at("working").1, false));
+    }
+    for (name, beside, answered) in sides {
+        let mut world = World::new((name.into(), with_side(&beside, ASKED, answered)));
+        let closed = world.screen("closed", beside.clone());
+        world.key(0, key(SendRegionKey::Escape), closed);
+        world.intruder("closed in the terminal", beside.clone());
+        world.intruder("question", at("question").1);
+        add(
+            &format!("close {name}"),
+            world,
+            Intent::CloseSideQuestion,
+            vec![key(SendRegionKey::Escape)],
+        );
+    }
+
+    // Ask a side question beside a turn at work and a message waiting for it: agy answers it at
+    // once, outside the turn, and as well once the turn ended.
+    for beside in ["working", "queued"] {
+        if !has(beside, columns, mode, usage) {
+            continue;
+        }
+        let line = format!("/btw {ASKED}");
+        let shown = at(beside).1;
+        let mut world = World::new(at(beside));
+        let pasted = world.screen("pasted", with_draft(&shown, &line));
+        let asked = world.screen("asked", with_side(&shown, ASKED, false));
+        world.key(0, paste(&line), pasted);
+        world.key(pasted, key(SendRegionKey::Enter), asked);
+        world.intruder("question", at("question").1);
+        add(
+            &format!("ask a side question beside {beside}"),
+            world,
+            Intent::SideQuestion {
+                question: ASKED.into(),
+            },
+            vec![paste(&line), key(SendRegionKey::Enter)],
+        );
+    }
+
+    // Beside a side question above a question, a digit answers the question and leaves the side
+    // question; it takes Esc and Enter, so a skip and an answer in one's own words close it first.
+    let beside = with_side_on_question(&at("question").1, ASKED);
+    let mut world = World::new(("question beside a side question".into(), beside.clone()));
+    let working = world.screen("working", with_side(&at("working").1, ASKED, true));
+    world.key(0, key(SendRegionKey::Digit1), working);
+    world.intruder("answered elsewhere", at("working").1);
+    world.intruder("command", at("command").1);
+    add(
+        "answer beside a side question",
+        world,
+        Intent::Answer {
+            question: question.into(),
+            number: 1,
+            label: label.into(),
+        },
+        vec![key(SendRegionKey::Digit1)],
+    );
+    let mut world = World::new(("question beside a side question".into(), beside.clone()));
+    let closed = world.screen("side question closed", at("question").1);
+    world.key(0, key(SendRegionKey::Escape), closed);
+    world.intruder("answered elsewhere", at("working").1);
+    world.intruder("command", at("command").1);
+    add(
+        "close a side question above a question",
+        world,
+        Intent::CloseSideQuestion,
+        vec![key(SendRegionKey::Escape)],
+    );
+    let mut world = World::new(("question beside a side question".into(), beside.clone()));
+    let closed = world.screen("side question closed", at("question").1);
+    let working = world.screen("working", at("working").1);
+    world.key(0, key(SendRegionKey::Escape), closed);
+    world.key(closed, key(SendRegionKey::Escape), working);
+    world.intruder("answered elsewhere", at("working").1);
+    world.intruder("command", at("command").1);
+    add(
+        "skip beside a side question",
+        world,
+        Intent::Skip {
+            question: question.into(),
+        },
+        vec![key(SendRegionKey::Escape), key(SendRegionKey::Escape)],
+    );
+    if has("write-in", columns, mode, usage) {
+        let mut world = World::new(("question beside a side question".into(), beside));
+        let closed = world.screen("side question closed", at("question").1);
+        let field = world.screen("answer field", at("write-in").1);
+        let typed = world.screen("answer typed", with_answer(&at("write-in").1, ANSWER));
+        let working = world.screen("working", at("working").1);
+        world.key(0, key(SendRegionKey::Escape), closed);
+        world.key(closed, key(SendRegionKey::Digit3), field);
+        world.key(field, paste(ANSWER), typed);
+        world.key(typed, key(SendRegionKey::Enter), working);
+        world.intruder("answered elsewhere", at("working").1);
+        world.intruder("command", at("command").1);
+        add(
+            "write in beside a side question",
+            world,
+            Intent::WriteIn {
+                question: question.into(),
+                text: ANSWER.into(),
+            },
+            vec![
+                key(SendRegionKey::Escape),
+                key(SendRegionKey::Digit3),
+                paste(ANSWER),
+                key(SendRegionKey::Enter),
+            ],
+        );
+    }
+
+    // Stop a turn beside a side question, which would take the stop's Esc: it closes first.
+    if has("working", columns, mode, usage) {
+        let working = at("working").1;
+        let mut world = World::new((
+            "working beside a side question".into(),
+            with_side(&working, ASKED, true),
+        ));
+        let closed = world.screen("side question closed", working);
+        let stopped = world.screen("stopped", at("interrupted").1);
+        world.key(0, key(SendRegionKey::Escape), closed);
+        world.key(closed, key(SendRegionKey::Escape), stopped);
+        world.intruder("turn ended", at("idle").1);
+        world.intruder("question", at("question").1);
+        add(
+            "stop beside a side question",
+            world,
+            Intent::Stop,
+            vec![key(SendRegionKey::Escape), key(SendRegionKey::Escape)],
+        );
+    }
 
     // Answer, skip, or answer in one's own words.
     for (asked, name, question, label) in [
@@ -2097,17 +2286,21 @@ fn an_intent_the_screen_does_not_match_takes_no_key() {
         },
         Stop::StateChanged,
     );
-    // One row fewer than the question needs with its answer field open.
+    // One row fewer than the question needs with its answer field open, where no side question
+    // above it closes for the answer either.
     let mut low = recording("question-low-80-full");
     low.rows.remove(0);
-    refused(
-        low,
-        Intent::WriteIn {
-            question: "Which color do you prefer?".into(),
-            text: ANSWER.into(),
-        },
-        Stop::Unsupported,
-    );
+    let beside = with_side_on_question(&low, "Name a fruit that is yellow.");
+    for low in [low, beside] {
+        refused(
+            low,
+            Intent::WriteIn {
+                question: "Which color do you prefer?".into(),
+                text: ANSWER.into(),
+            },
+            Stop::Unsupported,
+        );
+    }
     refused(
         recording("draft-200-full"),
         Intent::Send {
@@ -2207,6 +2400,21 @@ fn an_intent_the_screen_does_not_match_takes_no_key() {
     // With a message waiting, agy's footer names no key that cancels the turn.
     refused(recording("queued-80-full"), Intent::Stop, Stop::Unsupported);
     refused(recording("idle-80-full"), Intent::Stop, Stop::StateChanged);
+    // A side question closes for a stop only where the stop can follow, and only where no
+    // sub-agent's request could take the key.
+    let side = |name: &str| with_side(&recording(name), "Name a fruit that is yellow.", true);
+    refused(side("queued-80-full"), Intent::Stop, Stop::Unsupported);
+    refused(side("idle-80-full"), Intent::Stop, Stop::StateChanged);
+    refused(
+        recording("idle-80-full"),
+        Intent::CloseSideQuestion,
+        Stop::StateChanged,
+    );
+    refused(
+        side("subagent-80-full"),
+        Intent::CloseSideQuestion,
+        Stop::TurnRunning,
+    );
     refused(
         recording("usage-idle-80-full"),
         Intent::Stop,

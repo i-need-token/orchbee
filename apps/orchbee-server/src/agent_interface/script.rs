@@ -10,7 +10,8 @@ use std::borrow::Cow;
 use orchbee_capability_node_protocol::SendRegionKey;
 
 use super::{
-    Anchor, Answer, Composer, DialogKind, Draft, Main, Mode, PageRequest, SubagentRequest, Surface,
+    Anchor, Answer, Composer, DialogKind, Draft, Main, Mode, PageRequest, Side, SubagentRequest,
+    Surface,
 };
 use walk::Walk;
 
@@ -67,6 +68,9 @@ pub(crate) enum Intent {
     OpenConversations,
     /// Runs `line`, a `/` command with its arguments after a space, through agy's own `/`.
     Command { line: String },
+    /// Asks the side question `question` through agy's own [`SIDE_QUESTION_COMMAND`], which agy
+    /// answers at once beside the conversation, while a turn runs too.
+    SideQuestion { question: String },
     /// Puts `text` in the empty prompt box and sends nothing.
     Draft { text: String },
     /// Answers the prompt that asks whether to trust the folder `subject` names with the option
@@ -79,6 +83,9 @@ pub(crate) enum Intent {
     /// Leaves the page agy shows in the prompt box's place, a sub-agent's, one of agy's own or its
     /// list of earlier conversations, with the key the page names for going back.
     ClosePage,
+    /// Closes the side question agy shows above the prompt box, with the key it names for that,
+    /// which is Esc: one agy still answers is cancelled.
+    CloseSideQuestion,
 }
 
 /// Which conversation agy has open, as the files of its run tell. No screen shows it.
@@ -101,6 +108,9 @@ impl Intent {
             Self::Resume { conversation } => format!("/resume {conversation}").into(),
             Self::OpenConversations => "/resume".into(),
             Self::Command { line } => Cow::Owned(line.clone()),
+            Self::SideQuestion { question } => {
+                format!("/{SIDE_QUESTION_COMMAND} {question}").into()
+            }
             _ => return None,
         })
     }
@@ -275,7 +285,8 @@ pub(crate) struct Script {
     /// The option a trust answer's last arrow key moves the mark to; none once Enter was pressed.
     aim: Option<usize>,
     /// The keys typed before the intent's own: the one that leaves agy's list of earlier
-    /// conversations before a resume.
+    /// conversations before a resume, and the one that closes a side question before a stop, a
+    /// skip or an answer in one's own words, which would take their Esc or Enter.
     lead: usize,
     /// The rows of the draft being cleared that the next key must find, the cursor after them.
     left: Vec<String>,
@@ -398,6 +409,9 @@ fn hint(name: Option<&str>, anchor: Anchor) -> Ready {
 /// The question form's last option, which opens a field for one's own words.
 const WRITE_IN: &str = "Write-in...";
 
+/// agy's command, without its slash, that asks a side question.
+pub(crate) const SIDE_QUESTION_COMMAND: &str = "btw";
+
 /// The most keys a draft is cleared with: one empties a line, and one more joins an emptied line
 /// to the one above, so a box of up to 32 rows.
 const CLEAR_KEYS: usize = 64;
@@ -428,6 +442,31 @@ fn back(name: Option<&str>, anchor: Anchor) -> Ready {
         Some(SendRegionKey::Escape) => Ready::Go(StepKey::Key(SendRegionKey::Escape), anchor),
         _ => Ready::Refuse(Stop::Unsupported),
     }
+}
+
+/// The key that closes the side question `side`, which is Esc among the keys agy names for that,
+/// such as `Enter/Esc`: Enter would send a draft. A sub-agent's request beside it, `subagent`,
+/// could take the key, and on any other key the terminal takes over.
+fn close_side(side: Option<&Side>, subagent: bool) -> Ready {
+    let Some(side) = side else {
+        return Ready::Refuse(Stop::StateChanged);
+    };
+    let esc = side
+        .close_keys
+        .split('/')
+        .any(|name| hinted(&name.to_ascii_lowercase()) == Some(SendRegionKey::Escape));
+    if subagent {
+        Ready::Refuse(Stop::TurnRunning)
+    } else if esc {
+        Ready::Go(StepKey::Key(SendRegionKey::Escape), Anchor::Side)
+    } else {
+        Ready::Refuse(Stop::Unsupported)
+    }
+}
+
+/// The key that closes the side question above the prompt box `main`.
+fn close_main_side(main: &Main) -> Ready {
+    close_side(main.side.as_ref(), main.subagent.is_some())
 }
 
 /// agy's name for its shell tool, whose calls are commands.
@@ -532,17 +571,19 @@ impl Script {
             | Intent::OpenModels
             | Intent::NewConversation
             | Intent::OpenConversations
-            | Intent::Command { .. } => 2,
-            Intent::WriteIn { .. } => 3,
+            | Intent::Command { .. }
+            | Intent::SideQuestion { .. } => 2,
+            Intent::WriteIn { .. } => 3 + self.lead,
             Intent::Draft { .. } => 1,
+            // A stop and a skip close a side question first.
+            Intent::Stop | Intent::Skip { .. } => 1 + self.lead,
             Intent::SendNow { .. }
-            | Intent::Stop
             | Intent::Answer { .. }
-            | Intent::Skip { .. }
             | Intent::Choose { .. }
             | Intent::Approve { .. }
             | Intent::CloseModels
-            | Intent::ClosePage => 1,
+            | Intent::ClosePage
+            | Intent::CloseSideQuestion => 1,
         }
     }
 
@@ -598,6 +639,18 @@ impl Script {
                 }
                 if matches!(self.intent, Intent::Resume { .. }) && self.step == 0 {
                     self.lead = usize::from(matches!(surface, Surface::Conversations(_)));
+                }
+                if self.step == 0
+                    && matches!(
+                        self.intent,
+                        Intent::Stop | Intent::Skip { .. } | Intent::WriteIn { .. }
+                    )
+                {
+                    self.lead = usize::from(match surface {
+                        Surface::Main(main) => main.side.is_some(),
+                        Surface::Question(asked) => asked.side.is_some(),
+                        _ => false,
+                    });
                 }
                 Next::Press { key, anchor }
             }
@@ -708,6 +761,13 @@ impl Script {
                 back(list.back_key.as_deref(), Anchor::Block)
             }
             (Intent::ClearInput { .. }, step, Surface::Main(main)) => self.clear(step, main),
+            // Esc closes the side question while the prompt box holds a draft or its menu too,
+            // and leaves both.
+            (Intent::CloseSideQuestion, 0, Surface::Main(main)) => close_main_side(main),
+            // And above a question, which keeps its digits and arrow keys.
+            (Intent::CloseSideQuestion, 0, Surface::Question(asked)) => {
+                close_side(asked.side.as_ref(), false)
+            }
             (Intent::Draft { text }, 0, Surface::Main(main))
                 if main.menu.is_none() && main.subagent.is_none() =>
             {
@@ -768,9 +828,17 @@ impl Script {
                     Composer::Draft(_) => Refuse(Stop::DraftPresent),
                     // The footer's hint is what says a turn runs: with it out of the gated
                     // rows, a turn ending on its own would leave Esc to arm a rewind. With a
-                    // message waiting, agy names no key for cancelling the turn.
+                    // message waiting, agy names no key for cancelling the turn. A side
+                    // question takes Esc first, so it closes first, once, and only for a stop
+                    // that can follow.
                     Composer::Empty | Composer::Placeholder => {
-                        hint(main.cancel_key.as_deref(), Anchor::ComposerFooter)
+                        match hint(main.cancel_key.as_deref(), Anchor::ComposerFooter) {
+                            Go(..) if main.side.is_some() && self.step == 0 => {
+                                close_main_side(main)
+                            }
+                            Go(..) if main.side.is_some() => Refuse(Stop::StateChanged),
+                            ready => ready,
+                        }
                     }
                 }
             }
@@ -801,7 +869,8 @@ impl Script {
                 }
                 match asked.options.last() {
                     Some(option) if option.label == WRITE_IN => {
-                        option.number.map_or(Refuse(Stop::StateChanged), digit)
+                        let key = option.number.map_or(Refuse(Stop::StateChanged), digit);
+                        self.beside_side(asked, key)
                     }
                     _ => Refuse(Stop::StateChanged),
                 }
@@ -823,7 +892,8 @@ impl Script {
             (Intent::Skip { question }, 0, Surface::Question(asked))
                 if asked.text == *question && asked.answer.is_none() =>
             {
-                hint(asked.skip_key.as_deref(), Anchor::Block)
+                let key = hint(asked.skip_key.as_deref(), Anchor::Block);
+                self.beside_side(asked, key)
             }
             // The trust prompt changes agy's own settings and has no numbers to choose by.
             (Intent::Choose { kind, .. }, 0, _) if *kind == DialogKind::Trust => {
@@ -933,14 +1003,18 @@ impl Script {
 
     /// The key of step `step` for the intent's command on agy's prompt box `main`: pasted, the
     /// command opens the `/` menu with itself marked, and Enter runs the marked one; one with an
-    /// argument shows no menu. Only the list of models opens beside a running turn, and no
-    /// conversation is left while a sub-agent works for it.
+    /// argument shows no menu. Only the list of models opens beside a running turn, and a side
+    /// question goes in there, also before the messages waiting for the turn; no conversation is
+    /// left while a sub-agent works for it.
     fn command(&self, step: usize, main: &Main) -> Ready {
         use Ready::{Go, Refuse};
         let Some(command) = self.intent.command() else {
             return Refuse(Stop::Unsupported);
         };
-        let beside = matches!(self.intent, Intent::OpenModels);
+        let beside = matches!(
+            self.intent,
+            Intent::OpenModels | Intent::SideQuestion { .. }
+        );
         let at_work = if self.intent.leaves() {
             main.working()
         } else {
@@ -986,13 +1060,39 @@ impl Script {
         }
     }
 
+    /// `key`, decided on the question `asked`, or first the one that closes the side question above
+    /// it, which would take the key: Esc or, after the digit, the field's Enter. It closes once,
+    /// only for a key that can follow.
+    fn beside_side(&self, asked: &super::Question, key: Ready) -> Ready {
+        match key {
+            Ready::Go(..) if asked.side.is_some() && self.step == 0 => {
+                close_side(asked.side.as_ref(), false)
+            }
+            Ready::Go(..) if asked.side.is_some() => Ready::Refuse(Stop::StateChanged),
+            key => key,
+        }
+    }
+
     /// Whether the effect of the current step's key shows on `surface`.
     fn effect(&self, surface: &Surface) -> Effect {
         if self.step < self.lead {
-            // The key that leaves agy's list of earlier conversations: the prompt box is back.
-            return match surface {
-                Surface::Main(_) => Effect::Met,
-                Surface::Conversations(_) => Effect::Pending,
+            return match (&self.intent, surface) {
+                // The key that closes a side question: the prompt box or the question shows none.
+                (Intent::Stop, Surface::Main(main)) if main.side.is_some() => Effect::Pending,
+                (Intent::Stop, Surface::Main(_)) => Effect::Met,
+                (
+                    Intent::Skip { question } | Intent::WriteIn { question, .. },
+                    Surface::Question(asked),
+                ) if asked.text == *question && asked.answer.is_none() => {
+                    if asked.side.is_some() {
+                        Effect::Pending
+                    } else {
+                        Effect::Met
+                    }
+                }
+                // The key that leaves agy's list of earlier conversations: the prompt box is back.
+                (Intent::Resume { .. }, Surface::Main(_)) => Effect::Met,
+                (Intent::Resume { .. }, Surface::Conversations(_)) => Effect::Pending,
                 _ => Effect::Broken,
             };
         }
@@ -1063,8 +1163,9 @@ impl Script {
                 },
                 _ => Effect::Broken,
             },
-            (Intent::Command { line }, step) => match surface {
-                Surface::Main(main) => match held(main, line) {
+            (Intent::Command { .. } | Intent::SideQuestion { .. }, step) => match surface {
+                Surface::Main(main) => match held(main, &self.intent.command().unwrap_or_default())
+                {
                     Held::Whole if step == 0 => Effect::Met,
                     Held::Whole => Effect::Pending,
                     Held::Nothing | Held::Part if step == 0 => Effect::Pending,
@@ -1104,6 +1205,12 @@ impl Script {
                 Surface::Conversations(_) | Surface::Page(_) | Surface::AgentPage(_) => {
                     Effect::Broken
                 }
+            },
+            (Intent::CloseSideQuestion, _) => match surface {
+                Surface::Main(main) if main.side.is_some() => Effect::Pending,
+                Surface::Question(asked) if asked.side.is_some() => Effect::Pending,
+                Surface::Main(_) | Surface::Question(_) => Effect::Met,
+                _ => Effect::Broken,
             },
             // The page gave way to the prompt box.
             (Intent::ClosePage, _) => match surface {

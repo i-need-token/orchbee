@@ -41,9 +41,11 @@ pub use start::{
 };
 pub use surface::{
     AgentInterface, AgentInterfaceAbsence, AgentInterfaceMeaning, AgentInterfaceModel,
-    AgentInterfaceModels, AgentInterfaceOption, AgentInterfaceQueued, AgentInterfaceSubagent,
-    AgentInterfaceSurface, MAXIMUM_AGENT_INTERFACE_EFFORTS, MAXIMUM_AGENT_INTERFACE_MODELS,
+    AgentInterfaceModels, AgentInterfaceOption, AgentInterfaceQueued, AgentInterfaceSideQuestion,
+    AgentInterfaceSideState, AgentInterfaceSubagent, AgentInterfaceSurface,
+    MAXIMUM_AGENT_INTERFACE_EFFORTS, MAXIMUM_AGENT_INTERFACE_MODELS,
     MAXIMUM_AGENT_INTERFACE_OPTIONS, MAXIMUM_AGENT_INTERFACE_QUEUED,
+    MAXIMUM_AGENT_SIDE_ANSWER_BYTES, agent_side_answer,
 };
 mod observation;
 pub use explanation::{

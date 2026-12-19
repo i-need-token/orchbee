@@ -6,6 +6,11 @@
 //! names each folder's latest; one that only agy's database places is left out, as is one agy
 //! marks internal, a subagent's, and one with neither a transcript nor a title file, in which the
 //! person only ran commands.
+//!
+//! A side question `/btw` asks is a conversation of its own, which agy forks from the one open,
+//! marks internal and keeps out of that one's record: the same title file names the latest as
+//! `side_question_cascade_ids` until the person closes it, and its transcript holds the person's
+//! question and agy's answer, in Markdown, once agy gave it.
 
 use super::super::{modified, rfc3339_milliseconds, same_directory};
 use super::lines::{self, Line, Lines};
@@ -30,12 +35,15 @@ const MAXIMUM_INDEX_BYTES: u64 = 16 * 1024 * 1024;
 /// The most bytes of a transcript's start a list reads for the person's first message when its
 /// usual start holds none.
 const LONG_HEAD_BYTES: u64 = 1024 * 1024;
+/// The most bytes of a side question's transcript read.
+const MAXIMUM_SIDE_TRANSCRIPT_BYTES: u64 = 1024 * 1024;
 
 #[derive(Deserialize)]
 struct Step {
     #[serde(rename = "type")]
     kind: Option<String>,
     content: Option<String>,
+    status: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -107,6 +115,83 @@ impl Antigravity {
         self.annotation = Some(seen);
         self.title = annotation_title(&text);
     }
+}
+
+/// The side question agy last asked beside a conversation, as its own record holds it.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(crate) struct SideExchange {
+    /// The question as the person wrote it, without the command.
+    pub(crate) question: String,
+    /// agy's answer in Markdown, once the record holds it.
+    pub(crate) answer: Option<String>,
+}
+
+/// Reads the side question agy last asked beside one conversation, again only as its files change.
+#[derive(Debug, Default)]
+pub(crate) struct SideReader {
+    /// The title file as last read: its length and when it changed.
+    annotation: Option<(u64, Option<SystemTime>)>,
+    /// The side question's conversation the title file named.
+    side: Option<String>,
+    /// The transcript as last read: its path, its length and when it changed.
+    transcript: Option<(PathBuf, u64, Option<SystemTime>)>,
+    exchange: Option<SideExchange>,
+}
+
+impl SideReader {
+    /// The side question last asked beside the conversation `conversation`, in the files of the
+    /// home folder `home`; none while those do not hold it, or cannot be read.
+    pub(crate) fn read(&mut self, home: &Path, conversation: &str) -> Option<SideExchange> {
+        let root = root(home);
+        let path = annotation(&root, conversation);
+        let metadata = fs::metadata(&path).ok()?;
+        let seen = (metadata.len(), metadata.modified().ok());
+        if self.annotation != Some(seen) {
+            let text = annotation_text(&path).ok()?;
+            self.annotation = Some(seen);
+            self.side = annotation_side(&text).filter(|side| identity(side));
+        }
+        let side = self.side.as_deref()?;
+        let record = transcript(&root.join("brain").join(side))?;
+        let metadata = fs::metadata(&record).ok()?;
+        let seen = (record, metadata.len(), metadata.modified().ok());
+        if self.transcript.as_ref() != Some(&seen) {
+            self.exchange = (seen.1 <= MAXIMUM_SIDE_TRANSCRIPT_BYTES)
+                .then(|| side_exchange(&fs::read(&seen.0).ok()?))
+                .flatten();
+            self.transcript = Some(seen);
+        }
+        self.exchange.clone()
+    }
+}
+
+/// What a side question's transcript holds: the person's last question, and the answers agy
+/// finished after it, joined as paragraphs.
+fn side_exchange(bytes: &[u8]) -> Option<SideExchange> {
+    let mut question = None;
+    let mut answers: Vec<String> = Vec::new();
+    for line in bytes.split(|byte| *byte == b'\n') {
+        let Ok(step) = serde_json::from_slice::<Step>(line) else {
+            continue;
+        };
+        match step.kind.as_deref() {
+            Some("USER_INPUT") => {
+                question = Some(message_text(&step.content.unwrap_or_default()));
+                answers.clear();
+            }
+            Some("PLANNER_RESPONSE") if step.status.as_deref() == Some("DONE") => {
+                if let Some(content) = step.content.filter(|content| !content.trim().is_empty()) {
+                    answers.push(content.trim().to_owned());
+                }
+            }
+            _ => {}
+        }
+    }
+    let question = question.filter(|question| !question.is_empty())?;
+    Some(SideExchange {
+        question,
+        answer: (!answers.is_empty()).then(|| answers.join("\n\n")),
+    })
 }
 
 /// The conversations agy's own files place in `folder`, as many as a list reads, the most recently
@@ -254,6 +339,52 @@ fn annotation_title(text: &str) -> Option<String> {
         })?;
         Some(unescape(&quoted[..end]))
     })
+}
+
+/// The last side question's conversation a title file names, among its top-level fields; a quoted
+/// value that spells one names none.
+fn annotation_side(text: &str) -> Option<String> {
+    const FIELD: &str = "side_question_cascade_ids:";
+    let mut named = None;
+    let mut quoted = false;
+    let mut escaped = false;
+    // How deep in a message's braces the character stands.
+    let mut depth = 0_usize;
+    // Whether the character before could continue a field's name.
+    let mut joined = false;
+    for (index, character) in text.char_indices() {
+        let after_name = joined;
+        joined = character.is_alphanumeric() || character == '_';
+        if quoted {
+            if escaped {
+                escaped = false;
+            } else if character == '\\' {
+                escaped = true;
+            } else if character == '"' {
+                quoted = false;
+            }
+            continue;
+        }
+        if character == '"' {
+            quoted = true;
+        } else if character == '{' {
+            depth += 1;
+        } else if character == '}' {
+            depth = depth.saturating_sub(1);
+        } else if let Some(value) = text[index..]
+            .strip_prefix(FIELD)
+            .filter(|_| depth == 0 && !after_name)
+        {
+            let id = value.trim_start().strip_prefix('"').and_then(|value| {
+                value
+                    .split_once('"')
+                    .map(|(id, _)| id)
+                    .filter(|id| !id.contains('\\'))
+            });
+            named = id.map(str::to_owned);
+        }
+    }
+    named
 }
 
 /// Decodes a text-format string, whose bytes may be escaped one by one.

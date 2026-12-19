@@ -1,0 +1,41 @@
+size=80x40 cursor=2,37
+  382
+  383
+  384
+  385
+  386
+  387
+  388
+  389
+  390
+  391
+  392
+  393
+  394
+  395
+  396
+  397
+  398
+  399
+  400
+
+────────────────────────────────────────────────────────────
+> Say ok in one word.
+
+  ok
+
+
+ ┃ /btw In two short paragraphs, what are clouds made of, and why do some
+ ┃ clouds look grey rather than white?
+ ┃
+ ┃   Clouds are made of tiny water droplets, ice crystals, or both,
+ ┃   suspended in the air. They form when water vapor cools and condenses.
+ ┃
+ ┃   Clouds look grey when they’re thick or dense enough to block and
+ ┃   scatter sunlight, leaving less light to reach their undersides. White
+ ┃   clouds let more sunlight scatter through them.
+ ┃ Tab to expand · ←/→ to navigate · Enter/Esc to dismiss
+────────────────────────────────────────────────────────────────────────────────
+>
+────────────────────────────────────────────────────────────────────────────────
+? for shortcuts                                           example/model-flash-01

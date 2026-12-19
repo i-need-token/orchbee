@@ -16,7 +16,7 @@ use serde::Deserialize;
 use super::{
     AgentPage, Answer, Choice, Composer, ConversationList, Dialog, DialogKind, Draft, Efforts,
     Main, Menu, Mode, Model, ModelList, Notice, OptionMeaning, PageRequest, Question, Queued,
-    Reading, Screen, SubagentPage, SubagentRequest, Surface,
+    Reading, Screen, Side, SubagentPage, SubagentRequest, Surface,
 };
 use crate::agent_screen::Version;
 
@@ -31,6 +31,10 @@ const CACHED_WIDTHS: usize = 4;
 const REQUEST: &str = "  ⚠ Approval Required";
 /// How the status row of a sub-agent that works starts.
 const SUBAGENT: &str = "  ● Agent(";
+/// How the first row of a side question starts, after the frame.
+const SIDE_QUESTION: &str = "/btw ";
+/// The frame agy draws a side question's rows in.
+const SIDE_FRAME: &str = " ┃ ";
 /// The rows agy's list of models takes from its first model on where the window has room for only
 /// one, and that one offers efforts: the model, a blank row, three rows of efforts, the count of
 /// models, a blank row and the key hints, with two more rows agy keeps above the prompt box or
@@ -460,6 +464,16 @@ impl Recognizers {
             .filter_map(|name| range(name))
             .filter(|range| !range.is_empty())
             .collect();
+        let side = match text("side") {
+            Some(_) => Some(Side {
+                question: side_question(&lines("side_question"), screen.columns)?,
+                answered: text("side_hint").is_some(),
+                close_keys: text("side_dismiss_key")
+                    .or_else(|| text("side_cancel_key"))?
+                    .to_owned(),
+            }),
+            None => None,
+        };
         let surface_read = match surface.kind {
             Kind::Main | Kind::SlashMenu | Kind::Models => {
                 let composer_rows = range("composer")?;
@@ -504,6 +518,7 @@ impl Recognizers {
                         .filter(|mode| hinted.is_none_or(|hinted| hinted == *mode)),
                     model,
                     background: lines("status").iter().any(|row| row.starts_with(SUBAGENT)),
+                    side,
                 };
                 if surface.kind == Kind::Models {
                     let (models, marked) = models(&lines("models"), screen.columns)?;
@@ -577,10 +592,12 @@ impl Recognizers {
                     _ => None,
                 };
                 // agy's full screen keeps the question it repeats above the form, and a blank row.
+                // A side question above the form is closed before its field opens.
                 let field = if answer.is_some() { 0 } else { FIELD_ROWS + 2 };
                 let repeated = lines("question").len() + 1;
+                let form = range("side").map_or(start, |side| side.end);
                 Surface::Question(Question {
-                    roomy: repeated + (block.len() - start) + field <= screen.rows.len(),
+                    roomy: repeated + (block.len() - form) + field <= screen.rows.len(),
                     index: text("index")?.parse().ok()?,
                     total: text("total")?.parse().ok()?,
                     text: unwrapped(&lines("question"), usize::from(screen.columns))?,
@@ -588,6 +605,7 @@ impl Recognizers {
                     marked,
                     skip_key: text("skip_key").map(str::to_owned),
                     answer,
+                    side,
                 })
             }
             Kind::SubagentPage | Kind::SubagentPageEnd => {
@@ -623,6 +641,17 @@ impl Recognizers {
                 back_key: text("back_key")?.to_owned(),
             }),
         };
+        // A side question shows only beside the prompt box or above a question, inside its block.
+        // One above a block, drawn otherwise than the surface reads it or beside anything else,
+        // leaves unseen which of the two a key reaches, so the screen is not read.
+        if (0..start).any(|row| {
+            block
+                .row(row)
+                .strip_prefix(SIDE_FRAME)
+                .is_some_and(|row| row.starts_with(SIDE_QUESTION))
+        }) {
+            return None;
+        }
         let drawn = match &surface_read {
             Surface::Main(_)
             | Surface::Models(_)
@@ -652,6 +681,7 @@ impl Recognizers {
             composer: range("composer"),
             subagent: range("subagent").filter(|range| !range.is_empty()),
             hint: range("hint"),
+            side: range("side_question"),
             volatile,
         })
     }
@@ -883,6 +913,19 @@ fn call(rows: &[String], columns: u16) -> Option<String> {
         room = width;
     }
     (!text.is_empty()).then_some(text)
+}
+
+/// The side question agy frames in `rows` on a screen `columns` wide, without the command that
+/// asked it. agy wraps it five cells short of the screen.
+fn side_question(rows: &[String], columns: u16) -> Option<String> {
+    let rows: Vec<String> = rows
+        .iter()
+        .map(|row| row.strip_prefix(SIDE_FRAME).map(str::to_owned))
+        .collect::<Option<_>>()?;
+    let width = usize::from(columns).checked_sub(5)?;
+    let question = unwrapped(&rows, width)?;
+    let question = question.strip_prefix(SIDE_QUESTION)?.trim();
+    (!question.is_empty()).then(|| question.to_owned())
 }
 
 /// A text agy wrapped over `rows` in `width` cells, as it was: none when the rows hold no text.

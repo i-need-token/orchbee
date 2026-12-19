@@ -9,7 +9,8 @@
 //! recordings show a sub-agent's own page and the `models` ones agy's list of models, which agy
 //! draws the same in both modes. The `own-` recordings show pages of agy 1.6.0's own, each named by
 //! the command that opens it, with their titles and key hints as agy draws them in both modes and
-//! what each page shows made up.
+//! what each page shows made up. The `side-` recordings show a side question agy 1.6.1 answers above
+//! the prompt box in full mode, with made-up questions and agy's own answers to them.
 mod screens;
 mod scripts;
 
@@ -170,6 +171,22 @@ const RECORDED: &[(&str, &str)] = recorded![
     "rewind-armed-120-normal",
     "rewind-armed-200-normal",
     "rewind-armed-80-normal",
+    "side-answered-120-full",
+    "side-answered-200-full",
+    "side-answered-48-full",
+    "side-answered-80-full",
+    "side-answering-200-full",
+    "side-answering-48-full",
+    "side-answering-80-full",
+    "side-busy-answered-queued-120-full",
+    "side-busy-answering-120-full",
+    "side-busy-queued-120-full",
+    "side-draft-80-full",
+    "side-expanded-48-full",
+    "side-generating-80-full",
+    "side-question-120-full",
+    "side-slash-menu-80-full",
+    "side-truncated-48-full",
     "slash-menu-120-full",
     "slash-menu-120-normal",
     "slash-menu-200-full",

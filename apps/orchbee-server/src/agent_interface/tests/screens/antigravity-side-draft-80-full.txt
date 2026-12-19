@@ -1,0 +1,41 @@
+size=80x40 cursor=21,37
+  387
+  388
+  389
+  390
+  391
+  392
+  393
+  394
+  395
+  396
+  397
+  398
+  399
+  400
+
+────────────────────────────────────────────────────────────
+> Say ok in one word.
+
+  ok
+
+────────────────────────────────────────────────────────────
+> //btw Name a colour of the rainbow. One word.
+
+  Violet
+
+> /help
+  ⎿  Exited /help command
+
+> /model
+  ⎿  Exited /model command
+
+
+ ┃ /btw Name a colour of the rainbow. One word.
+ ┃
+ ┃   Indigo
+ ┃ Tab to expand · ←/→ to navigate · Enter/Esc to dismiss
+────────────────────────────────────────────────────────────────────────────────
+> made up draft words
+────────────────────────────────────────────────────────────────────────────────
+                                                          example/model-flash-01

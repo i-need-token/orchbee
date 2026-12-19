@@ -1,0 +1,41 @@
+size=80x40 cursor=2,37
+  387
+  388
+  389
+  390
+  391
+  392
+  393
+  394
+  395
+  396
+  397
+  398
+  399
+  400
+
+────────────────────────────────────────────────────────────
+> Say ok in one word.
+
+  ok
+
+────────────────────────────────────────────────────────────
+> //btw Name a colour of the rainbow. One word.
+
+  Violet
+
+> /help
+  ⎿  Exited /help command
+
+> /model
+  ⎿  Exited /model command
+
+
+ ┃ /btw In two sentences, why do cats purr?
+ ┃
+ ┃   Cats purr to communicate contentment, seek
+ ┃ ⣽  Generating... (Enter/Esc to cancel)
+────────────────────────────────────────────────────────────────────────────────
+>
+────────────────────────────────────────────────────────────────────────────────
+? for shortcuts                                           example/model-flash-01

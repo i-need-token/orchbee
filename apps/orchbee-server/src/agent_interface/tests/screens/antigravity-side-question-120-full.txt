@@ -1,0 +1,41 @@
+size=120x40 cursor=0,38
+  The first errand is to return two library books.
+
+────────────────────────────────────────────────────────────
+> add a fourth errand to buy bread
+
+  I will add the errand to notes.txt.
+
+● Edited 1 file (notes.txt) (ctrl+o to expand)
+
+  Added "buy bread" as the fourth errand in notes.txt.
+
+────────────────────────────────────────────────────────────
+> ask me whether I prefer red or blue
+
+? Which color do you prefer?
+> Red
+
+  You prefer red.
+
+────────────────────────────────────────────────────────────
+> ask me whether I prefer tea or coffee
+
+? Which drink do you prefer?
+
+
+ ┃ /btw Name a fish that is orange. One word.
+ ┃
+ ┃   Goldfish
+ ┃ Tab to expand · ←/→ to navigate · Enter/Esc to dismiss
+Question
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+Question 1/1: Which drink do you prefer?
+
+> 1. Tea
+  2. Coffee
+  3. Write-in...
+
+  ↑/↓ Navigate · enter Select · esc Skip
+esc to cancel                                                      example/model-flash-01 · ⚑ 1 needs you · alt+[ agents

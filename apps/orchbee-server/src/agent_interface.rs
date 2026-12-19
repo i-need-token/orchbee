@@ -12,7 +12,7 @@ mod surface;
 pub(crate) use drive::{Capture, Terminal, Typed, drive};
 pub(crate) use recognizer::Recognizers;
 use script::Next;
-pub(crate) use script::{Intent, Open, Outcome, Script, StepKey, Stop};
+pub(crate) use script::{Intent, Open, Outcome, SIDE_QUESTION_COMMAND, Script, StepKey, Stop};
 use serde::Deserialize;
 pub(crate) use surface::interface;
 
@@ -150,6 +150,20 @@ pub(crate) struct Main {
     pub(crate) model: Option<String>,
     /// A sub-agent works on its own, whether or not the agent itself runs a turn.
     pub(crate) background: bool,
+    /// The side question agy shows above the prompt box.
+    pub(crate) side: Option<Side>,
+}
+
+/// A side question `/btw` asked, which agy answers above the prompt box beside the conversation:
+/// the prompt box still takes messages, and Enter or Esc on an empty one closes it.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(crate) struct Side {
+    /// The question as drawn, its rows joined, without the command.
+    pub(crate) question: String,
+    /// agy shows its answer; else it still works on it.
+    pub(crate) answered: bool,
+    /// The keys agy names for closing it, as drawn, such as `Enter/Esc`.
+    pub(crate) close_keys: String,
 }
 
 /// The prompt box's `/` menu: the commands it offers, and the one Enter runs.
@@ -253,6 +267,8 @@ pub(crate) struct Question {
     /// The window has room for the question with its answer field open. In a window without it agy
     /// draws only part of the two, which nothing reads.
     pub(crate) roomy: bool,
+    /// The side question agy shows above the question, which takes Enter and Esc.
+    pub(crate) side: Option<Side>,
 }
 
 /// The rows an open answer field shows.
@@ -312,6 +328,8 @@ pub(crate) struct Reading {
     subagent: Option<std::ops::Range<usize>>,
     /// The rows of a sub-agent's page that name its keys.
     hint: Option<std::ops::Range<usize>>,
+    /// The rows of the question of the side question above the prompt box or a question.
+    side: Option<std::ops::Range<usize>>,
     /// Rows inside the block that change on their own.
     volatile: Vec<std::ops::Range<usize>>,
 }
@@ -330,6 +348,9 @@ pub(crate) enum Anchor {
     Subagent,
     /// The rows of a sub-agent's page that name its keys.
     Hint,
+    /// The question of the side question above the prompt box or a question, and the rows joined
+    /// to it.
+    Side,
 }
 
 impl Reading {
@@ -341,7 +362,8 @@ impl Reading {
 
     /// The rows a key decided on `anchor` is gated on: the anchor's rows and every row of the
     /// block joined to them without a row that changes on its own. Rows that change on their own
-    /// at the block's foot, such as agy's usage row, are never gated.
+    /// at the block's head or foot, such as a side question above a question and agy's usage
+    /// row, are never gated.
     pub(crate) fn region(&self, anchor: Anchor) -> Option<std::ops::Range<usize>> {
         let still = |row: usize| !self.volatile.iter().any(|range| range.contains(&row));
         let mut foot = self.block.end;
@@ -349,10 +371,17 @@ impl Reading {
             foot -= 1;
         }
         let core = match anchor {
-            Anchor::Block => return Some(self.block.start..foot),
+            Anchor::Block => {
+                let mut head = self.block.start;
+                while head < foot && !still(head) {
+                    head += 1;
+                }
+                return Some(head..foot);
+            }
             Anchor::Composer | Anchor::ComposerFooter => self.composer.clone()?,
             Anchor::Subagent => self.subagent.clone()?,
             Anchor::Hint => self.hint.clone()?,
+            Anchor::Side => self.side.clone()?,
         };
         let mut start = core.start;
         while start > self.block.start && still(start - 1) {

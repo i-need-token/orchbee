@@ -17,6 +17,8 @@ pub const MAXIMUM_AGENT_INTERFACE_QUEUED: usize = 16;
 pub const MAXIMUM_AGENT_INTERFACE_MODELS: usize = 64;
 /// The most efforts a model offers.
 pub const MAXIMUM_AGENT_INTERFACE_EFFORTS: usize = 9;
+/// The most UTF-8 bytes of a side question's answer. Line breaks are `\n`.
+pub const MAXIMUM_AGENT_SIDE_ANSWER_BYTES: usize = 64 * 1024;
 
 /// What choosing an option does, where the Server knows it.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
@@ -74,6 +76,31 @@ pub struct AgentInterfaceSubagent {
     pub tool: String,
     /// The call it asks to make, with its own line breaks, which the intent names too.
     pub call: String,
+}
+
+/// Where the Agent stands with a side question.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum AgentInterfaceSideState {
+    /// The Agent works on the answer.
+    Answering,
+    /// The Agent shows its answer.
+    Answered,
+}
+
+/// A side question the person asked beside the conversation, which the Agent answers above its
+/// prompt box outside the conversation: no turn of it holds the question or the answer, and its
+/// later turns do not take them into account.
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct AgentInterfaceSideQuestion {
+    /// The question as the person wrote it, without the command that asked it.
+    pub question: String,
+    pub state: AgentInterfaceSideState,
+    /// The answer as Markdown, from the Agent's own record of it; null while the Agent answers,
+    /// and where that record does not hold it whole, when only the terminal shows it.
+    #[serde(deserialize_with = "nullable")]
+    pub answer: Option<String>,
 }
 
 /// One model of the Agent's open list.
@@ -170,6 +197,12 @@ pub enum AgentInterfaceSurface {
         /// The Agent's list of models while it is open, which then takes every key, or null.
         #[serde(deserialize_with = "nullable")]
         models: Option<Box<AgentInterfaceModels>>,
+        /// The side question the Agent shows above its prompt box, which `close-side-question`
+        /// closes; absent while it shows none. The prompt box still takes messages and the other
+        /// intents beside it. Sent only to a Client whose handshake answer lists
+        /// `agent-side-question`.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        side_question: Option<AgentInterfaceSideQuestion>,
     },
     /// A confirmation an intent may choose in, about `subject`, the rows the dialog shows it in.
     Dialog {
@@ -187,6 +220,12 @@ pub enum AgentInterfaceSurface {
         skippable: bool,
         /// The field for an answer of one's own is open.
         writing: bool,
+        /// The side question the Agent shows above the question, which `close-side-question`
+        /// closes; absent while it shows none. An `answer` leaves it open, and a `skip` or a
+        /// `write-in` closes it first. Sent only to a Client whose handshake answer lists
+        /// `agent-side-question`.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        side_question: Option<AgentInterfaceSideQuestion>,
     },
     /// The Agent asks whether to trust the folder `subject` names. No intent answers it: the
     /// terminal itself takes over.
@@ -251,6 +290,29 @@ fn options(options: &[AgentInterfaceOption], unnumbered: bool) -> bool {
         })
 }
 
+impl AgentInterfaceSideQuestion {
+    /// A question an intent could have sent, and an answer within its bound exactly once the
+    /// Agent shows it.
+    fn valid(&self) -> bool {
+        text(&self.question)
+            && match (&self.answer, self.state) {
+                (None, _) => true,
+                (Some(_), AgentInterfaceSideState::Answering) => false,
+                (Some(answer), AgentInterfaceSideState::Answered) => agent_side_answer(answer),
+            }
+    }
+}
+
+/// Whether `value` is an answer the contract carries: not blank, within
+/// [`MAXIMUM_AGENT_SIDE_ANSWER_BYTES`], and without control characters but tabs and line breaks.
+pub fn agent_side_answer(value: &str) -> bool {
+    !value.trim().is_empty()
+        && value.len() <= MAXIMUM_AGENT_SIDE_ANSWER_BYTES
+        && value
+            .chars()
+            .all(|c| c == '\t' || c == '\n' || !c.is_control())
+}
+
 fn subject(rows: &[String]) -> bool {
     !rows.is_empty()
         && rows.len() <= super::interface::MAXIMUM_AGENT_INTERFACE_SUBJECT_ROWS
@@ -265,6 +327,7 @@ impl AgentInterfaceSurface {
                 subagent,
                 model,
                 models,
+                side_question,
                 ..
             } => {
                 queued.len() <= MAXIMUM_AGENT_INTERFACE_QUEUED
@@ -274,6 +337,9 @@ impl AgentInterfaceSurface {
                     && subagent.as_ref().is_none_or(|subagent| {
                         field(&subagent.name) && field(&subagent.tool) && call_text(&subagent.call)
                     })
+                    && side_question
+                        .as_ref()
+                        .is_none_or(AgentInterfaceSideQuestion::valid)
             }
             Self::Dialog {
                 subject: rows,
@@ -285,8 +351,16 @@ impl AgentInterfaceSurface {
                 total,
                 question,
                 options: drawn,
+                side_question,
                 ..
-            } => (1..=*total).contains(index) && field(question) && options(drawn, false),
+            } => {
+                (1..=*total).contains(index)
+                    && field(question)
+                    && options(drawn, false)
+                    && side_question
+                        .as_ref()
+                        .is_none_or(AgentInterfaceSideQuestion::valid)
+            }
             Self::Trust {
                 subject: rows,
                 options: drawn,

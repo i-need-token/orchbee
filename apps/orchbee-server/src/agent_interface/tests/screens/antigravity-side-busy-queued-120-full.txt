@@ -1,0 +1,41 @@
+size=120x40 cursor=2,37
+  73
+  74
+  75
+  76
+  77
+  78
+  79
+  80
+  81
+  82
+  83
+  84
+  85
+  86
+  87
+  88
+  89
+  90
+  91
+  92
+  93
+  94
+  95
+  96
+  97
+  98
+  99
+  100
+  101
+⣽  Generating...
+└ Tip: Press ctrl+g to open an external editor for long prompts.
+
+ ┃ /btw What is the capital of France? One word.
+ ┃
+ ┃ ⣟  Working... (Enter/Esc to cancel)
+▸ Say ok in one word. (alt+m to send immediately)
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+>
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  Press up to edit queued messages                                                                example/model-flash-01
