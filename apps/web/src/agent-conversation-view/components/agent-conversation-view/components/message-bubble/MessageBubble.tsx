@@ -169,13 +169,13 @@ function MessageParts({
 /**
  * A message the person sent, as a bubble on the right with its text as they wrote it: a long one
  * folds to its first lines, a pasted block to a line, a command shows as one with what it printed,
- * and the message read partway through a turn says so. Its images show above it, and the files it
- * attached as chips that open them: those its record names and those its last paragraph names alone,
- * which the bubble then leaves out, as the input box adds the files picked for it. A file named among
- * its words is a chip there, and no message shows a file's `@` and path. Its time and a copy button,
- * which copies the message as sent, show on hover, and while the Agent has not confirmed it, that it
- * is being sent. In a subagent's conversation, the task the main Agent gave it shows as that Agent's
- * text.
+ * and a message read partway through a turn, or a question asked on the side, says so. Its images
+ * show above it, and the files it attached as chips that open them: those its record names and those
+ * its last paragraph names alone, which the bubble then leaves out, as the input box adds the files
+ * picked for it. A file named among its words is a chip there, and no message shows a file's `@` and
+ * path. Its time and a copy button, which copies the message as sent, show on hover, and while the
+ * Agent has not confirmed it, that it is being sent. In a subagent's conversation, the task the main
+ * Agent gave it shows as that Agent's text.
  */
 export function MessageBubble({ row }: MessageBubbleProps): ReactNode {
 	const intl = useOrchbeeIntl();
@@ -233,13 +233,12 @@ export function MessageBubble({ row }: MessageBubbleProps): ReactNode {
 			</p>
 		);
 	}
+	let label: string | null = null;
+	if (row.aside) label = intl.formatMessage(agentConversationMessages.sideQuestion);
+	else if (row.midTurn) label = intl.formatMessage(agentConversationMessages.midTurn);
 	return (
 		<div className={styles['root']}>
-			{row.midTurn ? (
-				<span className={styles['label']}>
-					{intl.formatMessage(agentConversationMessages.midTurn)}
-				</span>
-			) : null}
+			{label === null ? null : <span className={styles['label']}>{label}</span>}
 			{message.images.length > 0 ? (
 				<div className={styles['images']}>
 					<ImageThumbnails align='end' images={message.images} />

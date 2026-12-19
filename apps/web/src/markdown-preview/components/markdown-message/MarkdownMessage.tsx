@@ -46,6 +46,11 @@ interface MarkdownMessageProps {
 	 * the rest of the process does, under the answer's weight.
 	 */
 	readonly quiet?: boolean;
+	/**
+	 * Whether the message ranks under the answers but stays as easy to read, as the answer to a
+	 * question asked on the side, which reads a size smaller in the answer's color.
+	 */
+	readonly small?: boolean;
 }
 
 const renderMessage = createMessageMarkdownEngine();
@@ -154,6 +159,7 @@ export function MarkdownMessage({
 	folding,
 	ports,
 	quiet = false,
+	small = false,
 	text,
 	writing,
 }: MarkdownMessageProps): ReactNode {
@@ -185,7 +191,12 @@ export function MarkdownMessage({
 		<MarkdownElementPortsContext value={elementPorts}>
 			<MarkdownMessageFoldingContext value={folding}>
 				<MarkdownMessageFilesContext value={files}>
-					<div className={styles['root']} data-quiet={quiet ? '' : undefined} dir='auto'>
+					<div
+						className={styles['root']}
+						data-quiet={quiet ? '' : undefined}
+						data-small={small ? '' : undefined}
+						dir='auto'
+					>
 						{elements}
 					</div>
 				</MarkdownMessageFilesContext>

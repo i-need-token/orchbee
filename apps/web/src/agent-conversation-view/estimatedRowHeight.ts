@@ -87,6 +87,17 @@ export function estimatedRowHeight(row: ConversationRow, width: number): number 
 			const more = row.files.length > CONVERSATION_LIMITS.changedFiles ? ROW_LINE : 0;
 			return 40 + (row.base === null ? 0 : BODY_LINE) + ROW_LINE * shown + more;
 		}
+		case 'side-answer': {
+			const { answer } = row.question;
+			const limit = row.parts.has('answer')
+				? Number.POSITIVE_INFINITY
+				: CONVERSATION_LIMITS.summaryLines;
+			const lines = answer === null ? 1 : lineCount(answer, perLine, limit);
+			// The answer or the line that says where it stands, and the line of its copy button or of
+			// the quiet note under the newest.
+			const under = answer !== null || row.newest ? ROW_LINE : 0;
+			return BODY_LINE * lines + under + 4;
+		}
 		case 'message': {
 			const text = shownText(row.message.text);
 			const lines = lineCount(text, Math.floor(perLine * 0.8), CONVERSATION_LIMITS.messageLines);

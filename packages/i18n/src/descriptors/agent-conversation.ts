@@ -471,6 +471,38 @@ export const agentConversationMessages = defineMessages({
 		'agentConversation.details.showLess',
 		'Button under content shown in full that folds it again.',
 	),
+	sideAnswering: message(
+		'agentConversation.side.answering',
+		"Line under a question the person asked the Agent on the side while the Agent's answer to it is still to come.",
+	),
+	sideAnswerUnshown: message(
+		'agentConversation.side.answerUnshown',
+		"Line under a question the person asked the Agent on the side that the Agent answered, where the answer shows only on the Agent's own screen; a button to see that screen may follow it.",
+	),
+	sideCancel: message(
+		'agentConversation.side.cancel',
+		'Button beside the line that says a question asked on the side waits for the turn to end or is being answered; it cancels the question.',
+	),
+	sideCancelFailed: message(
+		'agentConversation.side.cancelFailed',
+		"Line under a question asked on the side when the Agent did not take the person's cancel; a reason may follow it.",
+	),
+	sideNotSaved: message(
+		'agentConversation.side.notSaved',
+		"Quiet line under the newest question the person asked the Agent on the side, said once for all of them: the conversation keeps none of these questions or their answers and the Agent does not remember them, so they go once the conversation's view closes. {agent} is the Agent's name.",
+	),
+	sideQuestion: message(
+		'agentConversation.side.question',
+		'Small label above a question the person asked the Agent on the side with /btw, which the Agent answers apart from the conversation.',
+	),
+	sideUnanswered: message(
+		'agentConversation.side.unanswered',
+		'Line under a question the person asked the Agent on the side that went without an answer, as when it was cancelled or the Agent stopped.',
+	),
+	sideWaiting: message(
+		'agentConversation.side.waiting',
+		'Line under a question the person asked the Agent on the side while the Agent works on a turn; the question goes to the Agent once that turn ends.',
+	),
 	statusBackground: message(
 		'agentConversation.status.background',
 		'After a step that kept running in the background.',

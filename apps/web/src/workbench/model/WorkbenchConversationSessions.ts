@@ -318,6 +318,7 @@ const TAKES_NOTHING_MORE: LiveIntentsTaken = {
 	clearInput: false,
 	closePage: false,
 	commands: false,
+	sideQuestions: false,
 	trust: false,
 };
 

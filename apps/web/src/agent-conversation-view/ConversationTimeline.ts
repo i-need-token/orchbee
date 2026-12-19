@@ -3,7 +3,9 @@ import type {
 	ConversationActivity,
 	ConversationEntry,
 	ConversationSeparator,
+	ConversationSideQuestion,
 	ConversationTurn,
+	ConversationUserMessage,
 } from '../agent-conversation-model';
 import {
 	type ConversationPlace,
@@ -11,6 +13,7 @@ import {
 	type DividerRow,
 	itemLocation,
 	measureKeyOf,
+	sideQuestionPlaces,
 	turnRows,
 } from '../agent-conversation-policy';
 import type { ConversationDisclosure } from './ConversationDisclosure';
@@ -26,6 +29,8 @@ export interface ConversationTimelineInput {
 	readonly showInternalSteps: boolean;
 	/** The disclosure's count of changes, which tells when what is open has changed. */
 	readonly changes: number;
+	/** The questions the person asked on the side, in the order asked. */
+	readonly sideQuestions: readonly ConversationSideQuestion[];
 }
 
 /** What a turn's rows show besides the turn and what is open in it. */
@@ -73,6 +78,22 @@ function separatorDivider(separator: ConversationSeparator): DividerRow['divider
 		case 'settings':
 			return { changes: separator.settings, kind: 'settings' };
 	}
+}
+
+/** A side question as the person's message, which shows as their own. */
+function questionMessage(asked: ConversationSideQuestion): ConversationUserMessage {
+	return {
+		files: [],
+		id: `side:${asked.id}`,
+		images: [],
+		kind: 'user-message',
+		output: null,
+		parts: [],
+		sending: null,
+		text: { kind: 'inline', text: asked.question },
+		time: asked.time,
+		via: 'typed',
+	};
 }
 
 function dayOf(time: number): string {
@@ -140,14 +161,16 @@ function sameInput(one: ConversationTimelineInput, other: ConversationTimelineIn
 		one.activity === other.activity &&
 		one.placeholderHeight === other.placeholderHeight &&
 		one.showInternalSteps === other.showInternalSteps &&
-		one.changes === other.changes
+		one.changes === other.changes &&
+		one.sideQuestions === other.sideQuestions
 	);
 }
 
 /**
  * All the rows of one conversation, in order: each turn's rows as the display policy builds them,
- * the date where a turn starts on another day than the turn before, and the lines where the
- * conversation was compacted or rewound.
+ * the date where a turn starts on another day than the turn before, the lines where the
+ * conversation was compacted or rewound, and each question the person asked on the side, with what
+ * the Agent made of it, where the display policy places it.
  *
  * A turn's rows are built once and kept until the turn or what is open in it changes, so opening one
  * process builds only what changed. Another reading of the conversation, as when the rest of the
@@ -171,6 +194,14 @@ export class ConversationTimeline {
 	>();
 	/** The date lines, by the turn they come before, kept so that the rows before a change stay the same. */
 	readonly #dates = new Map<string, ConversationRow>();
+	readonly #sides = new WeakMap<
+		ConversationSideQuestion,
+		{
+			readonly version: number;
+			readonly newest: boolean;
+			readonly rows: readonly ConversationRow[];
+		}
+	>();
 	#placeholder: ConversationRow | null = null;
 	readonly #listeners = new Set<() => void>();
 	#last: {
@@ -320,12 +351,21 @@ export class ConversationTimeline {
 	#build(input: ConversationTimelineInput): ConversationRow[] {
 		const { conversation, placeholderHeight } = input;
 		const ends = subagentEnds(conversation);
+		const sides = sideQuestionPlaces(conversation.entries, input.sideQuestions);
 		const rows: ConversationRow[] = [];
+		const newest = input.sideQuestions.at(-1);
+		const side = (after: string | null): void => {
+			for (const asked of sides.get(after) ?? []) {
+				rows.push(...this.#sideRows(asked, asked === newest));
+			}
+		};
 		if (placeholderHeight !== null) rows.push(this.#placeholderRow(placeholderHeight));
+		side(null);
 		let day: string | null = null;
 		for (const entry of conversation.entries) {
 			if (entry.kind === 'separator') {
 				rows.push(this.#separatorRow(entry));
+				side(entry.id);
 				continue;
 			}
 			// The first turn's day goes unsaid here: its messages' times carry it.
@@ -335,6 +375,7 @@ export class ConversationTimeline {
 				day = entryDay;
 			}
 			for (const row of this.#turnRows(entry, turnShape(input, ends, entry))) rows.push(row);
+			side(entry.id);
 		}
 		return rows;
 	}
@@ -424,6 +465,59 @@ export class ConversationTimeline {
 			kept.activity === shape.activity
 			? kept.rows
 			: null;
+	}
+
+	/**
+	 * A side question's rows: the person's question as their message, marked as asked on the side,
+	 * then what the Agent made of it, both in a scope of their own, which keeps what opens in them.
+	 */
+	#sideRows(asked: ConversationSideQuestion, newest: boolean): readonly ConversationRow[] {
+		const key = `side:${asked.id}`;
+		const version = this.#disclosure.version(key);
+		const kept = this.#sides.get(asked);
+		if (kept?.version === version && kept.newest === newest) return kept.rows;
+		const parts = this.#disclosure.parts(key);
+		const answerKey = `${key}:answer`;
+		const answerParts = this.#disclosure.parts(answerKey);
+		const shows = [
+			asked.state,
+			asked.answer?.length ?? -1,
+			asked.answerOnScreen,
+			asked.canCancel,
+			newest,
+		].join('|');
+		const rows: readonly ConversationRow[] = [
+			{
+				aside: true,
+				autoOpen: NOT_AUTO_OPEN,
+				depth: 0,
+				fold: null,
+				key,
+				kind: 'message',
+				measureKey: measureKeyOf(key, false, parts),
+				message: questionMessage(asked),
+				midTurn: false,
+				open: false,
+				parts,
+				task: false,
+				turn: key,
+			},
+			{
+				autoOpen: NOT_AUTO_OPEN,
+				depth: 0,
+				fold: null,
+				key: answerKey,
+				kind: 'side-answer',
+				measureKey: `${measureKeyOf(answerKey, false, answerParts)}|${shows}`,
+				open: false,
+				newest,
+				parts: answerParts,
+				question: asked,
+				turn: key,
+			},
+		];
+		this.#sides.set(asked, { newest, rows, version });
+		return rows;
 	}
 
 	#separatorRow(separator: ConversationSeparator): ConversationRow {

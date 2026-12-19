@@ -22,14 +22,23 @@ interface FoldedMarkdownProps {
 	 * tables apart from another text's in the same row.
 	 */
 	readonly part: string;
+	/** Whether it ranks under the answers but stays as easy to read, as a side question's answer. */
+	readonly small?: boolean;
 }
 
 /**
  * Markdown an Agent wrote, laid out as an answer is, folded to its first lines until someone shows
- * all of it: a subagent's task or result, a message to another Agent, a summary. One without words is
- * one the Agent keeps encrypted, which it says instead.
+ * all of it: a subagent's task or result, a message to another Agent, a summary, the answer to a
+ * question asked on the side. One without words is one the Agent keeps encrypted, which it says
+ * instead.
  */
-export function FoldedMarkdown({ lines: limit, part, row, text }: FoldedMarkdownProps): ReactNode {
+export function FoldedMarkdown({
+	lines: limit,
+	part,
+	row,
+	small = false,
+	text,
+}: FoldedMarkdownProps): ReactNode {
 	const intl = useOrchbeeIntl();
 	const { markdown: Markdown, messagePorts, togglePart } = useConversationView();
 	const content = useConversationText(text);
@@ -62,7 +71,13 @@ export function FoldedMarkdown({ lines: limit, part, row, text }: FoldedMarkdown
 			{Markdown === null ? (
 				<p className={styles['plain']}>{shown}</p>
 			) : (
-				<Markdown folding={folding} ports={messagePorts} text={shown} writing={false} />
+				<Markdown
+					folding={folding}
+					ports={messagePorts}
+					small={small}
+					text={shown}
+					writing={false}
+				/>
 			)}
 			{foldable ? (
 				<button

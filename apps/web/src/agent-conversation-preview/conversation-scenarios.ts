@@ -5,6 +5,7 @@ import { scenarioDraft, scenarioSend } from './composer-scenario-agent';
 import { CAPABLE, cartConversation, claudeControls } from './composer-scenario-data';
 import type { PreviewScenario, ScenarioStage } from './preview-scenario';
 import { commandStep, scenarioRemark, scenarioStep } from './request-scenario-kit';
+import { sideQuestionScenario } from './side-question-scenario';
 import { stepsScenario } from './steps-scenario';
 import {
 	scenarioActivity,
@@ -79,7 +80,7 @@ function cutShortConversation(id: string, stage: ScenarioStage): AgentConversati
 /**
  * Scenarios of the conversation as a whole: one with nothing in it yet, one whose Agent Orchbee lost
  * touch with or cannot tell the state of in the middle of a turn, one that opened a pull request,
- * and one whose turn plays step by step.
+ * one whose turn plays step by step, and one with questions asked on the side.
  */
 export const conversationScenarios: readonly PreviewScenario[] = [
 	scenario('conversation-new', messages.scenarioConversationNew, () => ({
@@ -102,4 +103,5 @@ export const conversationScenarios: readonly PreviewScenario[] = [
 		},
 	})),
 	stepsScenario,
+	sideQuestionScenario,
 ];

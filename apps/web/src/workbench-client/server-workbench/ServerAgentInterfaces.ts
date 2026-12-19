@@ -44,6 +44,7 @@ function surfaceOf(surface: AgentSurface): LiveInterfaceSurface {
 				mode: surface.mode,
 				model: surface.model,
 				models: surface.models,
+				...(surface.sideQuestion === undefined ? {} : { sideQuestion: surface.sideQuestion }),
 				subagent: surface.subagent,
 			};
 		case 'dialog':

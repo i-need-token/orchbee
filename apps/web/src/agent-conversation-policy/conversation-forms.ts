@@ -430,6 +430,7 @@ function rowForms(row: ConversationRow, add: (form: ConversationForm) => void): 
 			return;
 		case 'divider':
 		case 'placeholder':
+		case 'side-answer':
 			return;
 	}
 }

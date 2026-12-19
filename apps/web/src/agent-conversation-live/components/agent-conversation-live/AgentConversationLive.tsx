@@ -116,6 +116,7 @@ function terminalActions(
 	};
 	const acted = (result: LiveActResult): ConversationActionResult =>
 		result.kind === 'done' ? DONE : refused(result.reason);
+	const { cancelSideQuestion } = terminal;
 	const answered = (result: LiveAnswerResult): AnswerResult =>
 		result.kind === 'unconfirmed' ? UNCONFIRMED : acted(result);
 	/**
@@ -242,6 +243,10 @@ function terminalActions(
 		},
 		...(suggest === undefined ? {} : { suggest }),
 		...(typeInPlace === null ? {} : { typeInPlace }),
+		...(showScreen === null ? {} : { showScreen }),
+		...(cancelSideQuestion === null
+			? {}
+			: { cancelSideQuestion: async (questionId) => acted(await cancelSideQuestion(questionId)) }),
 		writeDraft: (text) => {
 			draft.write(text);
 			return Promise.resolve(DONE);

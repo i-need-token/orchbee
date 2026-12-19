@@ -596,6 +596,7 @@ async function run(
 				bootstrap.negotiatedCapabilities,
 				'list-earlier-conversations',
 			),
+			sideQuestions: serverSessionServes(bootstrap.negotiatedCapabilities, 'ask-side-questions'),
 			startChoices: serverSessionServes(bootstrap.negotiatedCapabilities, 'choose-agent-start'),
 			startMessage: serverSessionServes(
 				bootstrap.negotiatedCapabilities,

@@ -1,0 +1,59 @@
+/* The answer to a side question ranks under the conversation's own answers: a size smaller, and set
+   apart from them by a rule at its start, in the primary color that keeps it easy to read. The line
+   that says it is on its way is in the secondary color of a turn's activity line, with its cancel
+   beside it; the one that says no answer shows is muted, and the line that says neither the
+   conversation nor the Agent keeps them is the quietest, with the copy button after it, which waits
+   until the pointer comes and stays on a screen with no pointer to come. */
+.root {
+	display: flex;
+	flex-direction: column;
+	gap: var(--ob-ref-space-1);
+	min-inline-size: 0;
+	padding-inline-start: var(--ob-ref-space-3);
+	border-inline-start: var(--ob-ref-border-width-strong) solid var(--ob-sys-color-border-default);
+	color: var(--ob-sys-color-text-primary);
+}
+
+.pending,
+.status {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--ob-ref-space-1);
+	min-block-size: var(--ob-ref-size-control-xs);
+	margin: 0;
+	font: var(--ob-sys-typography-body-sm);
+}
+
+.pending {
+	color: var(--ob-sys-color-text-secondary);
+}
+
+.status {
+	color: var(--ob-sys-color-text-muted);
+}
+
+.failure {
+	margin: 0;
+	color: var(--ob-sys-color-status-danger-text);
+	font: var(--ob-sys-typography-label-sm);
+}
+
+.footer {
+	display: flex;
+	align-items: center;
+	gap: var(--ob-ref-space-1);
+	min-block-size: var(--ob-ref-size-control-xs);
+}
+
+.note {
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-label-sm);
+}
+
+/* Shown only under the pointer where there is one; on a screen without hover, always shown. */
+@media (hover: hover) {
+	.root:not(:hover, [data-touch] *) .copy:not(:focus-within) {
+		opacity: 0;
+	}
+}

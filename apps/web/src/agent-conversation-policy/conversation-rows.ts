@@ -12,6 +12,7 @@ import type {
 	ConversationRequestRecord,
 	ConversationSchedule,
 	ConversationSettingChange,
+	ConversationSideQuestion,
 	ConversationSubagent,
 	ConversationSubagentState,
 	ConversationTarget,
@@ -305,6 +306,8 @@ export interface MessageRow extends RowBase {
 	readonly message: ConversationUserMessage;
 	/** Whether the Agent read it partway through its turn. */
 	readonly midTurn: boolean;
+	/** Whether it is a question the person asked on the side, which the Agent's answer follows. */
+	readonly aside: boolean;
 	/** Whether it is the task the Agent that started a subagent gave it, which no person wrote. */
 	readonly task: boolean;
 }
@@ -486,6 +489,20 @@ export interface AskedRow extends RowBase {
 	readonly asked: ConversationAskedQuestions;
 }
 
+/**
+ * What the Agent made of a question the person asked on the side, under the question: its answer, or
+ * where it stands, as waiting for the turn under way to end, being answered, or without an answer.
+ */
+export interface SideAnswerRow extends RowBase {
+	readonly kind: 'side-answer';
+	readonly question: ConversationSideQuestion;
+	/**
+	 * Whether it answers the newest question asked on the side, under which alone a quiet line says
+	 * that neither the conversation nor the Agent keeps them.
+	 */
+	readonly newest: boolean;
+}
+
 /** One row of a conversation's list, the unit it draws and measures. */
 export type ConversationRow =
 	| ActivityRow
@@ -500,6 +517,7 @@ export type ConversationRow =
 	| PlaceholderRow
 	| PlanRow
 	| RequestRow
+	| SideAnswerRow
 	| StepRow
 	| SubagentGroupRow
 	| SubagentRow

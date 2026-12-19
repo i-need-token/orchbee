@@ -22,6 +22,12 @@
 	padding-block: var(--ob-ref-space-12) 0;
 }
 
+/* A question asked on the side stands nearer the turn it was asked in than the next turn does, and
+   its answer follows it under the room the question keeps for its time and copy button. */
+.row[data-kind='message'][data-aside][data-depth='0']:not([data-process]) {
+	padding-block-start: var(--ob-ref-space-8);
+}
+
 .row[data-kind='divider'] {
 	padding-block: var(--ob-ref-space-4) 0;
 }

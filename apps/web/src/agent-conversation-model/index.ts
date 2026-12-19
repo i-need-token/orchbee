@@ -28,6 +28,7 @@ export type {
 	ConversationSending,
 	ConversationSeparator,
 	ConversationSettingChange,
+	ConversationSideQuestion,
 	ConversationSource,
 	ConversationStepFailure,
 	ConversationSubagent,

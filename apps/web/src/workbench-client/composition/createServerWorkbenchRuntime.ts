@@ -155,6 +155,8 @@ interface ServerAgentOffers {
 	/** Holds a new conversation's start until its first message; only beside the two below. */
 	readonly drafts: boolean;
 	readonly earlierConversations: boolean;
+	/** Asks an Agent questions on the side, as `/btw` does, and closes them. */
+	readonly sideQuestions: boolean;
 	readonly startChoices: boolean;
 	readonly startMessage: boolean;
 }
@@ -165,6 +167,7 @@ const NO_AGENT_OFFERS: ServerAgentOffers = {
 	commandList: false,
 	drafts: false,
 	earlierConversations: false,
+	sideQuestions: false,
 	startChoices: false,
 	startMessage: false,
 };
@@ -587,6 +590,7 @@ export function createServerWorkbenchRuntime({
 			clearInput: agentOffers.clearInput,
 			closePage: agentOffers.closePage,
 			commands: agentOffers.commandList,
+			sideQuestions: agentOffers.sideQuestions,
 			trust: agentOffers.startMessage,
 		},
 		agentLookups:

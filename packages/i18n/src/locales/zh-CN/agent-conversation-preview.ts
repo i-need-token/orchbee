@@ -268,6 +268,7 @@ export const zhCNAgentConversationPreviewMessages = {
 	'agentConversationPreview.scenario.conversation.disconnected': '一轮没完就断开了',
 	'agentConversationPreview.scenario.conversation.new': '新对话，还没发过消息',
 	'agentConversationPreview.scenario.conversation.pullRequest': '开了一个 PR',
+	'agentConversationPreview.scenario.conversation.sideQuestions': '顺带的提问',
 	'agentConversationPreview.scenario.conversation.unknown': '一轮没完，状态未知',
 	'agentConversationPreview.scenario.list': '场景',
 	'agentConversationPreview.scenario.request.agentChoice': 'Agent 自己的选择题',

@@ -132,6 +132,11 @@ export interface ConversationCapabilities {
 	 * only the commands the view does itself go from the input box.
 	 */
 	readonly sendsCommands: boolean;
+	/**
+	 * Whether `/btw` and a question asks the Agent on the side, which starts no turn and shows with its
+	 * answer apart from the turns; one asked while the Agent works goes once the turn ends.
+	 */
+	readonly sideQuestions: boolean;
 	/** Whether the person can message a subagent directly. */
 	readonly messagesSubagents: boolean;
 	/** Whether the Agent still takes an answer to a question it asked without waiting once the turn ends. */

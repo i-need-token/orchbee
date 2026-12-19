@@ -29,6 +29,7 @@ export const CAPABLE: ConversationCapabilities = {
 	messagesSubagents: false,
 	readsPaths: false,
 	sendsCommands: true,
+	sideQuestions: false,
 };
 
 /** The step of the turn under way that started the dev server, which a background task names. */

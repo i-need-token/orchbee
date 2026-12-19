@@ -13,7 +13,11 @@ import {
 } from 'react';
 
 import type { ConversationIsland } from '../../../agent-conversation-island';
-import type { AgentConversation, ConversationEntry } from '../../../agent-conversation-model';
+import type {
+	AgentConversation,
+	ConversationEntry,
+	ConversationSideQuestion,
+} from '../../../agent-conversation-model';
 import type { MarkdownMessagePorts } from '../../../markdown-preview';
 import type {
 	AgentConversationViewPorts,
@@ -134,6 +138,8 @@ const TEXT_FIELD = 'input, textarea, select, [contenteditable]:not([contentedita
  * view's shortcuts leave to it.
  */
 const OWNS_KEYS = '[data-conversation-owns-keys]';
+/** Shared, so that a feed that asks no side questions changes nothing between snapshots. */
+const NO_SIDE_QUESTIONS: readonly ConversationSideQuestion[] = [];
 
 /** The last entry of a conversation as it stood when the list stopped following the end. */
 interface LeftAt {
@@ -239,12 +245,14 @@ export function AgentConversationView({
 		() => startingActivity(intl, shown.activity, shown.start, conversation.source),
 		[conversation.source, intl, shown.activity, shown.start],
 	);
+	const sideQuestions = shown.sideQuestions ?? NO_SIDE_QUESTIONS;
 	const rows = useConversationRows(timeline, {
 		activity: rowActivity,
 		changes,
 		conversation,
 		placeholderHeight: shown.placeholderHeight,
 		showInternalSteps,
+		sideQuestions,
 	});
 	const listReference = useRef<HTMLElement>(null);
 	useLayoutEffect(() => {
@@ -502,7 +510,9 @@ export function AgentConversationView({
 		<div className={styles['frame']} data-touch={touch ? '' : undefined} onKeyDown={keyDown}>
 			<div className={styles['body']}>
 				{list}
-				{conversation.entries.length === 0 && shown.placeholderHeight === null ? (
+				{conversation.entries.length === 0 &&
+				shown.placeholderHeight === null &&
+				sideQuestions.length === 0 ? (
 					<EmptyConversation previous={switches.previous} source={conversation.source} />
 				) : null}
 				{find.open ? <FindBar find={find} /> : null}

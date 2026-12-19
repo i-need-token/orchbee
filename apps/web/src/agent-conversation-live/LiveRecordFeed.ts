@@ -30,6 +30,7 @@ import { LiveConversationSwitch } from './LiveConversationSwitch';
 import { LiveModelList } from './LiveModelList';
 import { LiveRequests } from './LiveRequests';
 import { LiveSettingsLines } from './LiveSettingsLines';
+import { LiveSideQuestions } from './LiveSideQuestions';
 import { LiveTerminal } from './LiveTerminal';
 import { LiveUnreadWatch } from './LiveUnreadWatch';
 
@@ -53,11 +54,17 @@ const TERMINAL_CAPABILITIES: ConversationCapabilities = {
 	messagesSubagents: false,
 	readsPaths: true,
 	sendsCommands: false,
+	sideQuestions: false,
 };
 /** The same where the Session runs the Agent's commands for the person. */
 const COMMAND_CAPABILITIES: ConversationCapabilities = {
 	...TERMINAL_CAPABILITIES,
 	sendsCommands: true,
+};
+/** The same where it also asks the Agent questions on the side, as `/btw` does. */
+const SIDE_CAPABILITIES: ConversationCapabilities = {
+	...COMMAND_CAPABILITIES,
+	sideQuestions: true,
 };
 /** How tall the part of a record still being read is guessed to be, for each megabyte of it. */
 const PLACEHOLDER_PIXELS_PER_MEGABYTE = 400;
@@ -208,7 +215,8 @@ function shownConversation(
  * A conversation read from its Agent's record as the record grows, with what the Agent does now. The
  * record takes nothing from the person, so the feed's actions are none; where Orchbee can act on the
  * Agent's screen, `terminal` takes what the person does through the Agent's terminal instead, what
- * the screen asks of the person shows as requests to answer, and the settings it names as controls.
+ * the screen asks of the person shows as requests to answer, the settings it names as controls, and
+ * the questions asked on the side with their answers, which the record never holds.
  */
 export class LiveRecordFeed implements LiveConversationFeed {
 	/**
@@ -239,6 +247,8 @@ export class LiveRecordFeed implements LiveConversationFeed {
 	/** Whether the Agent's own input box holds text, as its screen read last as that box. */
 	#agentDraft = false;
 	readonly #settingsLines = new LiveSettingsLines();
+	/** The questions asked the Agent on the side; null where the Session asks none. */
+	readonly #sides: LiveSideQuestions | null;
 	#snapshot: ConversationSnapshot;
 	#subagentStates = NO_STATES;
 	/** The turns with what is known of their subagents, so that one that stays as it was is the same. */
@@ -265,6 +275,7 @@ export class LiveRecordFeed implements LiveConversationFeed {
 		if (act === null) {
 			this.#controls = null;
 			this.#models = null;
+			this.#sides = null;
 			this.#switch = null;
 			this.#terminal = null;
 			this.#requests = null;
@@ -296,8 +307,19 @@ export class LiveRecordFeed implements LiveConversationFeed {
 				takes.trust,
 			);
 			const conversations = new LiveConversationSwitch(models.act);
+			// A question on the side goes as the Agent's command for it.
+			const sides =
+				takes.sideQuestions && takes.commands
+					? new LiveSideQuestions(
+							models.act,
+							changed,
+							() => this.#conversation.entries.at(-1)?.id ?? null,
+							activity,
+						)
+					: null;
 			this.#controls = controls;
 			this.#models = models;
+			this.#sides = sides;
 			this.#switch = conversations;
 			this.#terminal = terminal;
 			this.#requests = requests;
@@ -313,7 +335,7 @@ export class LiveRecordFeed implements LiveConversationFeed {
 				resume: (conversationId) => conversations.resume(conversationId),
 				send: (message) => {
 					conversations.stay();
-					return terminal.send(message);
+					return sides?.ask(message) ?? terminal.send(message);
 				},
 				sendQueuedNow: (messageId) => terminal.sendQueuedNow(messageId),
 				clearInput: takes.clearInput
@@ -327,6 +349,7 @@ export class LiveRecordFeed implements LiveConversationFeed {
 					: null,
 				setControl: (controlId, optionId) => controls.choose(controlId, optionId),
 				stop: () => terminal.stop(),
+				cancelSideQuestion: sides === null ? null : (questionId) => sides.cancel(questionId),
 			};
 		}
 		this.#snapshot = this.#take();
@@ -419,6 +442,7 @@ export class LiveRecordFeed implements LiveConversationFeed {
 		this.#models?.read(reading);
 		this.#controls?.read(reading);
 		this.#requests?.read(reading);
+		this.#sides?.read(reading);
 		this.#unreadScreen?.read(reading);
 		if (this.#agentListOpen !== listWas || this.#agentDraft !== draftWas) this.#changed();
 	}
@@ -451,6 +475,7 @@ export class LiveRecordFeed implements LiveConversationFeed {
 		this.#ending = null;
 		this.#controls?.dispose();
 		this.#models?.dispose();
+		this.#sides?.dispose();
 		this.#switch?.dispose();
 		this.#terminal?.dispose();
 		this.#requests?.dispose();
@@ -463,6 +488,7 @@ export class LiveRecordFeed implements LiveConversationFeed {
 		if (activity === this.#activity) return;
 		this.#activity = activity;
 		this.#terminal?.setActivity(activity);
+		this.#sides?.setActivity(activity);
 		this.#changed();
 	}
 
@@ -564,9 +590,12 @@ export class LiveRecordFeed implements LiveConversationFeed {
 		};
 		if (terminal === null) return snapshot;
 		const last = conversation.entries.at(-1);
+		let capabilities = TERMINAL_CAPABILITIES;
+		if (this.#sides !== null) capabilities = SIDE_CAPABILITIES;
+		else if (terminal.takesCommands) capabilities = COMMAND_CAPABILITIES;
 		return {
 			...snapshot,
-			capabilities: terminal.takesCommands ? COMMAND_CAPABILITIES : TERMINAL_CAPABILITIES,
+			capabilities,
 			controls:
 				this.#controls?.controls(last?.kind === 'turn' && last.ending === null) ??
 				snapshot.controls,
@@ -578,6 +607,7 @@ export class LiveRecordFeed implements LiveConversationFeed {
 			agentPageOpen: (this.#unreadScreen?.current()?.close ?? null) !== null,
 			agentDraft: this.#agentDraft,
 			agentScreenUnread: (this.#unreadScreen?.current() ?? null) !== null,
+			sideQuestions: this.#sides?.asked(),
 		};
 	}
 

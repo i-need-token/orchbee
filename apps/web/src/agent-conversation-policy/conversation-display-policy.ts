@@ -74,7 +74,7 @@ export const CONVERSATION_LIMITS = {
 	/** A code block in an answer folds past this many lines, and a table past this many rows. */
 	codeBlockLines: 60,
 	tableRows: 30,
-	/** A compaction's summary folds past this many lines. */
+	/** A compaction's summary and a side question's answer fold past this many lines. */
 	summaryLines: 40,
 	/** A step shows how long it took once that is past this. */
 	stepDurationMs: 10_000,
@@ -1074,6 +1074,7 @@ class TurnRowWriter {
 	): void {
 		this.rows.push({
 			...this.base(`p:${message.id}`, fold, fold === null ? 0 : 1),
+			aside: false,
 			kind: 'message',
 			message,
 			midTurn,
@@ -1715,6 +1716,7 @@ function rowItemId(row: ConversationRow): string | null {
 		case 'fold':
 		case 'group':
 		case 'placeholder':
+		case 'side-answer':
 		case 'subagents':
 		case 'thought':
 			return null;

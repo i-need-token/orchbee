@@ -28,6 +28,7 @@ export {
 	recordOpens,
 	type ConversationWaits,
 } from './conversation-request-policy';
+export { sideQuestionIn, sideQuestionPlaces } from './side-questions';
 export type {
 	ActivityPresentation,
 	ActivityRow,
@@ -48,6 +49,7 @@ export type {
 	PlaceholderRow,
 	PlanRow,
 	RequestRow,
+	SideAnswerRow,
 	StepCounts,
 	StepKind,
 	StepPresentation,

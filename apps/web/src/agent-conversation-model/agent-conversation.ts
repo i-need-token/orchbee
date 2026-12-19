@@ -136,6 +136,39 @@ export interface ConversationCompaction {
 	readonly tokensAfter: number | null;
 }
 
+/**
+ * A question the person asked the Agent on the side, as `/btw` asks one, which the Agent answers
+ * apart from its conversation and then forgets: neither its record nor its later turns keep the
+ * question or the answer, so only the view it showed in has them, for as long as that view holds the
+ * conversation.
+ */
+export interface ConversationSideQuestion {
+	/** The view's own id for it. */
+	readonly id: string;
+	readonly question: string;
+	/** When it was asked, or first seen asked, where the person asked it in the Agent's terminal. */
+	readonly time: number;
+	/**
+	 * The entry the Agent's record ended with when it was asked, the turn under way or the last one,
+	 * which it shows after; null where the record held nothing yet.
+	 */
+	readonly after: string | null;
+	/**
+	 * Where it stands: it waits for the turn under way to end, as an Agent at work takes it only
+	 * then; the Agent answers it; it answered; or it is gone without an answer, cancelled or stopped.
+	 */
+	readonly state: 'answered' | 'answering' | 'unanswered' | 'waiting';
+	/**
+	 * The answer's Markdown once it is answered; null before, and where only the Agent's screen showed
+	 * the answer.
+	 */
+	readonly answer: string | null;
+	/** Whether the Agent's screen shows the answer now, which the conversation does not have. */
+	readonly answerOnScreen: boolean;
+	/** Whether it can be cancelled now: while it waits, and while the Agent's screen answers it. */
+	readonly canCancel: boolean;
+}
+
 export type ConversationItem =
 	| ConversationAskedQuestions
 	| ConversationAssistantMessage

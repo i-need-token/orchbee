@@ -35,6 +35,7 @@ import type {
 	ConversationUsage,
 	QueuedMessage,
 } from '../../../../../../../agent-conversation-model';
+import { sideQuestionIn } from '../../../../../../../agent-conversation-policy';
 import type {
 	ConversationActionResult,
 	ConversationActions,
@@ -330,6 +331,8 @@ export const Composer = memo(function Composer({
 	);
 	const command = commandOf(text);
 	const bare = bareCommand(text);
+	// A question asked on the side goes at once, while the Agent works too, and starts no turn.
+	const aside = capabilities.sideQuestions && sideQuestionIn(text) !== null;
 	const own = bare === null ? undefined : ownCommands.find(({ name }) => name === bare);
 	const keptBack = own === undefined && command !== null && withheld.has(command.slice(1));
 	// The Agent takes its other commands only where the person types them to it directly.
@@ -340,11 +343,11 @@ export const Composer = memo(function Composer({
 		own === undefined && bare !== null ? (actions.neededArgument?.(bare) ?? null) : null;
 	// A command that goes to the Agent waits for the turn under way to end, as its result in the
 	// middle of a turn is hard to tell.
-	const sentCommand = !unsendable && own === undefined && command !== null;
+	const sentCommand = !unsendable && own === undefined && command !== null && !aside;
 	let way: ConversationWay | null = null;
 	if (own?.work === 'fresh') way = switches.fresh;
 	else if (own?.work === 'earlier') way = switches.earlier;
-	let goes = !unsendable && (!busy || modes.length > 0);
+	let goes = !unsendable && (!busy || modes.length > 0 || aside);
 	if (sentCommand && busy) goes = modes.includes('after-turn');
 	if (own?.work === 'compact') goes = canCompact;
 	else if (way !== null) goes = way.held === null;
@@ -590,7 +593,9 @@ export const Composer = memo(function Composer({
 			return;
 		}
 		let mode: ConversationSendMode | null = null;
-		if (busy) mode = chosen !== null && modes.includes(chosen) ? chosen : (modes[0] ?? null);
+		if (busy && !aside) {
+			mode = chosen !== null && modes.includes(chosen) ? chosen : (modes[0] ?? null);
+		}
 		if (busy && sentCommand) mode = 'after-turn';
 		if (command !== null) host.recentCommands.used(command.slice(1));
 		dispatch({
@@ -634,7 +639,7 @@ export const Composer = memo(function Composer({
 	/** Sends the other common way than Enter while the Agent is busy, and as Enter does while it is not. */
 	const sendOtherWay = useMemoizedFn((): boolean => {
 		if (!canSend || !filled) return false;
-		if (!busy) {
+		if (!busy || aside) {
 			send(null);
 			return true;
 		}
@@ -1125,7 +1130,7 @@ export const Composer = memo(function Composer({
 		// What follows a command the person chose from the menu shows faint after it in the box.
 		if (hint === null)
 			reason = intl.formatMessage(messages.commandNeeds, { argument: needed, command });
-	} else if (busy && filled && (modes.length === 0 || (sentCommand && !goes))) {
+	} else if (busy && filled && !aside && (modes.length === 0 || (sentCommand && !goes))) {
 		reason = intl.formatMessage(messages.waitForTurn);
 		says = 'turn';
 	}
@@ -1304,7 +1309,7 @@ export const Composer = memo(function Composer({
 							canSend={canSend}
 							canStop={canStop}
 							filled={filled}
-							modes={modes}
+							modes={aside ? [] : modes}
 							otherWayKeys={conversationShortcutKeys('send-other-way', host.ports.shortcutPlatform)}
 							stopKeys={conversationShortcutKeys('stop', host.ports.shortcutPlatform)}
 							stopping={stopping || stopRequest.since !== null}

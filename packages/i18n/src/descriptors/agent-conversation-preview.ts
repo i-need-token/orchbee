@@ -1054,6 +1054,10 @@ export const agentConversationPreviewMessages = defineMessages({
 		'agentConversationPreview.scenario.conversation.pullRequest',
 		"Scenario: the Agent opened a pull request, which the menu of the conversation's Panel opens.",
 	),
+	scenarioConversationSideQuestions: message(
+		'agentConversationPreview.scenario.conversation.sideQuestions',
+		"Scenario: questions the person asked the Agent on the side with /btw: one answered, one whose answer only the Agent's screen shows, one without an answer, and one still being answered.",
+	),
 	scenarioConversationUnknown: message(
 		'agentConversationPreview.scenario.conversation.unknown',
 		"Scenario: Orchbee cannot tell the Agent's state in the middle of a turn.",

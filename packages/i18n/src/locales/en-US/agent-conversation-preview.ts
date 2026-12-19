@@ -270,6 +270,7 @@ export const enUSAgentConversationPreviewMessages = {
 	'agentConversationPreview.scenario.conversation.disconnected': 'Disconnected mid-turn',
 	'agentConversationPreview.scenario.conversation.new': 'New, nothing sent yet',
 	'agentConversationPreview.scenario.conversation.pullRequest': 'Opened a pull request',
+	'agentConversationPreview.scenario.conversation.sideQuestions': 'Questions asked on the side',
 	'agentConversationPreview.scenario.conversation.unknown': 'State unknown mid-turn',
 	'agentConversationPreview.scenario.list': 'Scenarios',
 	'agentConversationPreview.scenario.request.agentChoice': 'The agent’s own choices',

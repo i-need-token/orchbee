@@ -9,6 +9,7 @@
 type ServerSessionAction =
 	| 'acknowledge-agent-completion'
 	| 'act-on-agent-interfaces'
+	| 'ask-side-questions'
 	| 'change-machine'
 	| 'check-for-updates'
 	| 'check-worktree-removals'
@@ -76,6 +77,9 @@ const NEEDED_BY: readonly (readonly [string, readonly ServerSessionAction[]])[] 
 	// Only the CLI tells the Session which Agent started which, and asks for the last answer of one
 	// and for messages that came during a wait.
 	['agent-orchestration', []],
+	// A conversation asks `/btw` questions on the side, each shown with its answer apart from the
+	// turns, only where it is listed; elsewhere `/btw` goes as the Agent's other commands do.
+	['agent-side-question', ['ask-side-questions']],
 	// A new conversation offers the Agent's models and modes before it starts only where it is listed;
 	// elsewhere the Agent starts as its launch settings say.
 	['agent-start-choices', ['choose-agent-start']],

@@ -181,18 +181,13 @@ const AgentLastAnswerSchema = z.discriminatedUnion('kind', [
 /** No Agent starts itself. */
 const startsAnother = (action: { presentationId: string; starterPresentationId: string }) =>
 	action.presentationId !== action.starterPresentationId;
-/**
- * Text an intent sends or writes in: not blank, well formed, and no control character but a tab or
- * a line break.
- */
-const interfaceText = z
-	.string()
-	.refine(
-		(value) =>
-			trim(value).length > 0 &&
-			!/[\p{Cc}\uD800-\uDFFF]/u.test(value.replace(/[\t\n]/gu, '')) &&
-			encodedBytes(value) <= 6 * 1024,
-	);
+/** Not blank, well formed, no control character but a tab or a line break, and `bytes` at most. */
+const isWrittenText = (value: string, bytes: number) =>
+	trim(value).length > 0 &&
+	!/[\p{Cc}\uD800-\uDFFF]/u.test(value.replace(/[\t\n]/gu, '')) &&
+	encodedBytes(value) <= bytes;
+/** Text an intent sends or writes in, 6 KiB at most. */
+const interfaceText = z.string().refine((value) => isWrittenText(value, 6 * 1024));
 const isInterfaceField = (value: string) =>
 	trim(value).length > 0 && !/[\p{Cc}\uD800-\uDFFF]/u.test(value) && encodedBytes(value) <= 512;
 /** A question, label, name or subject row an intent names, as the Agent shows it. */
@@ -287,6 +282,11 @@ const AgentInterfaceIntentSchema = z.discriminatedUnion('kind', [
 	 * where the handshake lists `agent-close-page`.
 	 */
 	z.strictObject({ kind: z.literal('close-page') }).readonly(),
+	/**
+	 * Closes the side question the Agent shows above its prompt box, with the key it names for that,
+	 * which cancels one it still answers; only where the handshake lists `agent-side-question`.
+	 */
+	z.strictObject({ kind: z.literal('close-side-question') }).readonly(),
 ]);
 const interfaceCount = z.number().int().min(0).max(255);
 /** How far an intent got, never what the screen showed; `reason` is null exactly when it was confirmed. */
@@ -376,6 +376,24 @@ const AgentInterfaceModelsSchema = z
 		effort === null ? efforts.length === 0 : efforts.includes(effort),
 	)
 	.readonly();
+/**
+ * A question the person asked beside the conversation, which the Agent answers above its prompt box
+ * and outside the conversation, whose later turns do not take it into account: as the Agent's own
+ * record holds it, else as its screen draws it. The answer is that record's Markdown once the Agent
+ * shows it, 64 KiB at most, and null while the Agent answers and wherever the record does not hold it
+ * whole.
+ */
+const AgentInterfaceSideQuestionSchema = z
+	.strictObject({
+		question: interfaceText,
+		state: z.enum(['answering', 'answered']),
+		answer: z
+			.string()
+			.refine((value) => isWrittenText(value, 64 * 1024))
+			.nullable(),
+	})
+	.refine(({ answer, state }) => state === 'answered' || answer === null)
+	.readonly();
 /** What the Agent's screen shows, read whole. */
 const AgentInterfaceSurfaceSchema = z.discriminatedUnion('kind', [
 	z
@@ -398,6 +416,12 @@ const AgentInterfaceSurfaceSchema = z.discriminatedUnion('kind', [
 			model: interfaceField.nullable(),
 			/** The Agent's list of models while it is open, which then takes every key. */
 			models: AgentInterfaceModelsSchema.nullable(),
+			/**
+			 * The side question the Agent shows above its prompt box, which still takes messages and
+			 * the other intents beside it; absent while it shows none, which a page or the list of
+			 * models hides, and wherever the handshake does not list `agent-side-question`.
+			 */
+			sideQuestion: AgentInterfaceSideQuestionSchema.optional(),
 		})
 		.readonly(),
 	z

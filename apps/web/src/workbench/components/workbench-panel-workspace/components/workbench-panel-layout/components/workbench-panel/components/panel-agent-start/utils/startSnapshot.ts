@@ -23,6 +23,7 @@ const CAPABILITIES: ConversationCapabilities = {
 	messagesSubagents: false,
 	readsPaths: false,
 	sendsCommands: false,
+	sideQuestions: false,
 };
 const NONE: readonly never[] = [];
 

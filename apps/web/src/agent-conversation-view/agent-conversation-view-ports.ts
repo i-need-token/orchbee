@@ -15,6 +15,7 @@ import type {
 	ConversationLink,
 	ConversationQuestionAnswer,
 	ConversationSendMode,
+	ConversationSideQuestion,
 	ConversationSuggestionBatch,
 	ConversationUsage,
 	PendingRequest,
@@ -90,6 +91,11 @@ export interface ConversationSnapshot {
 	 * says once it lasts, a page among them. Absent where nothing reads the Agent's screen.
 	 */
 	readonly agentScreenUnread?: boolean | undefined;
+	/**
+	 * The questions the person asked the Agent on the side while the conversation showed, in the order
+	 * asked, which no record keeps. Absent where none can be asked.
+	 */
+	readonly sideQuestions?: readonly ConversationSideQuestion[] | undefined;
 }
 
 /**
@@ -295,6 +301,16 @@ export interface ConversationActions {
 	 * person to type there what the conversation cannot send yet, as one of the Agent's commands.
 	 */
 	readonly typeInPlace: () => void;
+	/**
+	 * Shows what the Agent draws itself where the conversation shows it, for what shows only there, as
+	 * the answer to a question on the side whose words the conversation does not have.
+	 */
+	readonly showScreen: () => void;
+	/**
+	 * Cancels the question asked on the side with this id: one that waits for the turn under way is
+	 * not asked, and one the Agent answers gets no answer; done once the Agent took the cancel.
+	 */
+	readonly cancelSideQuestion: (questionId: string) => Promise<ConversationActionResult>;
 	/**
 	 * Takes a file the person pasted or dropped for their next message, telling how much of it is read
 	 * as a share from 0 to 1; what it became once read, or why the Agent did not take it.

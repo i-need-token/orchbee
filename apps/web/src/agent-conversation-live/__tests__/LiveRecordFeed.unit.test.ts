@@ -72,6 +72,7 @@ function shown(source: AgentConversationSource, agentStartedAt: number | null): 
 		clearInput: false,
 		closePage: false,
 		commands: false,
+		sideQuestions: false,
 		trust: false,
 	});
 	feed.setAgentStart(agentStartedAt);
@@ -93,7 +94,7 @@ describe('what a live conversation says the Agent does', () => {
 			0,
 			'working',
 			() => Promise.resolve({ kind: 'confirmed' }),
-			{ clearInput: false, closePage: false, commands: false, trust: false },
+			{ clearInput: false, closePage: false, commands: false, sideQuestions: false, trust: false },
 		);
 		const state = () => feed.current().activity?.state;
 		expect(state()).toBe('working');
@@ -123,7 +124,7 @@ describe('a screen of the Agent’s that the Session cannot read', () => {
 				0,
 				'idle',
 				() => Promise.resolve({ kind: 'confirmed' }),
-				{ clearInput: false, closePage: false, commands: true, trust: false },
+				{ clearInput: false, closePage: false, commands: true, sideQuestions: false, trust: false },
 			);
 			feed.setInterface(inputBox(false));
 
@@ -166,7 +167,7 @@ describe('a screen of the Agent’s that the Session cannot read', () => {
 				0,
 				'idle',
 				() => new Promise<LiveInterfaceOutcome>((resolve) => outcomes.push(resolve)),
-				{ clearInput: false, closePage: false, commands: true, trust: false },
+				{ clearInput: false, closePage: false, commands: true, sideQuestions: false, trust: false },
 			);
 			const sent = (text: string) =>
 				feed
@@ -226,7 +227,7 @@ describe('the Agent’s own list of its earlier conversations', () => {
 			0,
 			'idle',
 			() => Promise.resolve({ kind: 'confirmed' }),
-			{ clearInput: false, closePage: false, commands: false, trust: false },
+			{ clearInput: false, closePage: false, commands: false, sideQuestions: false, trust: false },
 		);
 		const open = () => feed.current().agentListOpen;
 		const list: LiveInterfaceReading = { kind: 'read', surface: { kind: 'conversations' } };
@@ -252,7 +253,7 @@ describe('the Agent’s own list of its earlier conversations', () => {
 			0,
 			'idle',
 			() => Promise.resolve({ kind: 'confirmed' }),
-			{ clearInput: false, closePage: false, commands: false, trust: false },
+			{ clearInput: false, closePage: false, commands: false, sideQuestions: false, trust: false },
 		);
 		const state = () => feed.current().activity?.state;
 		feed.setInterface(inputBox(true));
@@ -280,6 +281,7 @@ describe('a page the Agent shows in its input box’s place', () => {
 			clearInput: false,
 			closePage,
 			commands: false,
+			sideQuestions: false,
 			trust: false,
 		});
 		return { act, feed, outcomes };

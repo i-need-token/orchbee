@@ -135,7 +135,12 @@ export type LiveInterfaceIntent =
 	 */
 	| { readonly kind: 'clear-input'; readonly text: string }
 	/** Leaves the page the Agent shows in its input box's place, with the key the page names. */
-	| { readonly kind: 'close-page' };
+	| { readonly kind: 'close-page' }
+	/**
+	 * Closes the question asked on the side that the Agent shows above its input box, which cancels
+	 * one it still answers.
+	 */
+	| { readonly kind: 'close-side-question' };
 
 /** One of Antigravity CLI's modes, which say how much it does without asking. */
 export type LiveInterfaceMode = 'accept-edits' | 'auto' | 'default' | 'plan';
@@ -195,6 +200,18 @@ export interface LiveInterfaceModels {
 	readonly writesSettings: boolean;
 }
 
+/**
+ * A question the person asked the Agent on the side, as `/btw` asks one, which the Agent answers
+ * above its input box and outside the conversation: the question, cut short past 6 KiB, and the
+ * answer's Markdown as the Agent's own record holds it, which is null while the Agent answers, and
+ * where the Session does not read it whole from that record, though the Agent's screen shows it.
+ */
+export interface LiveInterfaceSideQuestion {
+	readonly question: string;
+	readonly state: 'answered' | 'answering';
+	readonly answer: string | null;
+}
+
 /** What the Agent's screen shows, read whole. */
 export type LiveInterfaceSurface =
 	/** The input box, with what the screen shows around it. */
@@ -212,6 +229,11 @@ export type LiveInterfaceSurface =
 			readonly model: string | null;
 			/** The Agent's list of its models while it is open; null while it is not. */
 			readonly models: LiveInterfaceModels | null;
+			/**
+			 * The question asked on the side that the Agent shows above its input box; absent while it
+			 * shows none, or where the Session does not say, and while its list of models hides it.
+			 */
+			readonly sideQuestion?: LiveInterfaceSideQuestion | undefined;
 	  }
 	| {
 			readonly kind: 'dialog';
@@ -334,6 +356,11 @@ export interface LiveIntentsTaken {
 	/** Leaving a page the Agent shows in its input box's place. */
 	readonly closePage: boolean;
 	readonly commands: boolean;
+	/**
+	 * Asking the Agent a question on the side, as `/btw` does, which its screen then shows with the
+	 * answer apart from the conversation, and closing that.
+	 */
+	readonly sideQuestions: boolean;
 	readonly trust: boolean;
 }
 
@@ -403,6 +430,11 @@ export interface LiveTerminalActions {
 	answer(answer: PendingAnswer): Promise<LiveAnswerResult>;
 	/** Takes the way out the Agent's screen offers instead of an answer. */
 	dismiss(requestId: string): Promise<LiveAnswerResult>;
+	/**
+	 * Cancels the question asked on the side with this id: one that waits for the turn under way is
+	 * not asked, and one the Agent answers is closed; null where no question is asked on the side.
+	 */
+	readonly cancelSideQuestion: ((questionId: string) => Promise<LiveActResult>) | null;
 }
 
 /**

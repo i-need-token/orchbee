@@ -5,10 +5,14 @@
 	composes: typography from '../../MarkdownTypography.module.css';
 }
 
-/* A remark among a turn's steps reads a size smaller and muted, as the rest of the process does. */
+/* A remark among a turn's steps reads a size smaller and muted, as the rest of the process does; a
+   side question's answer reads the same size in the answer's color. */
+.root:is([data-quiet], [data-small]) {
+	font: var(--ob-sys-typography-body-sm);
+}
+
 .root[data-quiet] {
 	color: var(--ob-sys-color-text-muted);
-	font: var(--ob-sys-typography-body-sm);
 }
 
 .root > :first-child {

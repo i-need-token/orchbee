@@ -31,7 +31,7 @@ function opened(outcome: LiveInterfaceOutcome = { kind: 'confirmed' }) {
 			await new Promise((resolve) => setTimeout(resolve, 50));
 			return outcome;
 		},
-		{ clearInput: false, closePage: false, commands: false, trust: false },
+		{ clearInput: false, closePage: false, commands: false, sideQuestions: false, trust: false },
 	);
 	feed.setInterface(IDLE);
 	const { terminal } = feed;
