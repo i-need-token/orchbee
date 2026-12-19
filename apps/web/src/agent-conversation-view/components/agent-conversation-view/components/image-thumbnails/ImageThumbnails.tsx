@@ -5,6 +5,7 @@ import { useState, type ReactNode } from 'react';
 import type { ConversationImage } from '../../../../../agent-conversation-model';
 import { withoutDirectionControls } from '../../../../../agent-conversation-policy';
 import { useConversationContent } from '../../hooks/useConversationContent';
+import { fileName } from '../../utils/conversation-format';
 import styles from './ImageThumbnails.module.css';
 
 interface ImageThumbnailsProps {
@@ -60,13 +61,26 @@ function ContentThumbnail({
 	);
 }
 
+/** An image the record names only by its file, which shows the file's name. */
+function FileImage({ path }: { readonly path: string }): ReactNode {
+	const intl = useOrchbeeIntl();
+	const name = fileName(path);
+	return (
+		<span className={styles['file']}>
+			<ProductIcon name='preview' size='menu-leading' />
+			{name === ''
+				? intl.formatMessage(agentConversationMessages.messageImage)
+				: withoutDirectionControls(name)}
+		</span>
+	);
+}
+
 /**
  * The images of a message or a step's result, each a thumbnail at most a set height tall in its own
  * proportions, in room kept for it while it is read so nothing below it moves. One opens at full
- * size; an image the record only names by its file shows that name.
+ * size; an image the record only names by its file shows the file's name.
  */
 export function ImageThumbnails({ align, images }: ImageThumbnailsProps): ReactNode {
-	const intl = useOrchbeeIntl();
 	return (
 		<div className={styles['root']} data-align={align}>
 			{images.map((image, index) =>
@@ -74,12 +88,7 @@ export function ImageThumbnails({ align, images }: ImageThumbnailsProps): ReactN
 					// The images keep their order and have no identity of their own.
 					<ContentThumbnail key={index} image={image} />
 				) : (
-					<span key={index} className={styles['file']}>
-						<ProductIcon name='preview' size='menu-leading' />
-						{image.path === ''
-							? intl.formatMessage(agentConversationMessages.messageImage)
-							: withoutDirectionControls(image.path)}
-					</span>
+					<FileImage key={index} path={image.path} />
 				),
 			)}
 		</div>

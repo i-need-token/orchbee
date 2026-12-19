@@ -39,6 +39,7 @@ import {
 	antigravityOutputText,
 	createdText,
 	encodeContentToken,
+	encodePartToken,
 	replacementText,
 	type AntigravityHandedOn,
 	type TextLimits,
@@ -315,7 +316,32 @@ function toolSubject(args: ToolArguments): string | null {
 	return subject === undefined || subject === '' ? null : subject;
 }
 
-/** An image a record holds as a `data:` address, or names as a file. */
+/**
+ * The folder Antigravity CLI keeps a conversation's files in, each image the person gave it and
+ * each a step took among them, which the Session lets the conversation's view read.
+ */
+const CONVERSATION_FILES = /[\\/]antigravity-cli[\\/]brain[\\/][^\\/]+[\\/]/u;
+
+/** The path a media address names: a bare path as it stands, or a `file:` URL's. */
+function mediaPath(address: string): string {
+	if (!address.startsWith('file:')) return address;
+	const path = address.replace(/^file:\/\//u, '').replace(/^\/(?=[A-Za-z]:)/u, '');
+	try {
+		return decodeURIComponent(path);
+	} catch {
+		return path;
+	}
+}
+
+/** A path as its machine spells it, as the files process takes it: on Windows with `\` alone. */
+function nativePath(path: string): string {
+	return /^[A-Za-z]:[\\/]/u.test(path) ? path.replaceAll('/', '\\') : path;
+}
+
+/**
+ * An image a record holds as a `data:` address, or names as a file: one in the conversation's own
+ * folder reads from there when it shows, any other shows its file's name.
+ */
 function mediaImage(
 	address: string,
 	mediaType: string | undefined,
@@ -332,7 +358,12 @@ function mediaImage(
 			},
 		};
 	}
-	return { kind: 'file', path: address.replace(/^file:\/\/\/?/u, '') };
+	const path = mediaPath(address);
+	if (mediaType?.startsWith('image/') === true && CONVERSATION_FILES.test(path)) {
+		const token = encodePartToken({ mediaType, path: nativePath(path) });
+		return { kind: 'content', mediaType, reference: { token } };
+	}
+	return { kind: 'file', path };
 }
 
 /** A call whose result the record at a later step holds. */

@@ -11,7 +11,7 @@ import { AntigravityTranscript } from '../AntigravityTranscript';
 import { ClaudeCodeTranscript } from '../ClaudeCodeTranscript';
 import { CodexTranscript } from '../CodexTranscript';
 import { readJsonlLines, type JsonlLine } from '../jsonl-lines';
-import { readContent } from '../transcript-content';
+import { contentTokenPart, readContent } from '../transcript-content';
 import type { TranscriptContext, TranscriptReader } from '../transcript-reader';
 
 const CONTEXT: TranscriptContext = { id: null, partial: false, title: null, workspace: null };
@@ -566,6 +566,49 @@ describe('Antigravity transcripts', () => {
 			'/plan later',
 		]);
 		expect(conversation.title).toBe('Draft the notes');
+	});
+
+	it('reads an image from the conversation’s folder by the path its machine takes, never naming it by that path', async () => {
+		const folder = 'C:/Users/me/.gemini/antigravity-cli/brain/c1';
+		const conversation = await read(
+			new AntigravityTranscript(CONTEXT),
+			transcript([
+				record(0, 'USER_INPUT', {
+					content: `<USER_REQUEST>what is this</USER_REQUEST>\n<ADDITIONAL_METADATA>\n- ${folder}/.user_uploaded/uploaded_media_1.png\n</ADDITIONAL_METADATA>`,
+					media: [
+						{ mime_type: 'image/png', uri: `${folder}/.user_uploaded/uploaded_media_1.png` },
+						{ mime_type: 'image/png', uri: 'file:///C:/Pictures/cat.png' },
+					],
+				}),
+				record(1, 'PLANNER_RESPONSE', {
+					tool_calls: [{ args: { Url: 'http://localhost' }, name: 'browser_screenshot' }],
+				}),
+				record(2, 'GENERIC', {
+					content: 'Saved.',
+					media: [
+						{
+							mime_type: 'image/jpeg',
+							uri: 'file:///home/me/.gemini/antigravity-cli/brain/c1/shot%201.jpg',
+						},
+					],
+				}),
+			]),
+		);
+		const [turn] = turnsOf(conversation.entries);
+		const images = [...(turn?.prompt?.images ?? []), ...(stepsOf(turn)[0]?.images ?? [])];
+		expect(
+			images.map((image) =>
+				image.kind === 'file' ? image : contentTokenPart(image.reference.token),
+			),
+		).toEqual([
+			{
+				mediaType: 'image/png',
+				path: 'C:\\Users\\me\\.gemini\\antigravity-cli\\brain\\c1\\.user_uploaded\\uploaded_media_1.png',
+			},
+			{ kind: 'file', path: 'C:/Pictures/cat.png' },
+			{ mediaType: 'image/jpeg', path: '/home/me/.gemini/antigravity-cli/brain/c1/shot 1.jpg' },
+		]);
+		expect(text(turn?.prompt?.text)).toBe('what is this');
 	});
 
 	it('shows a message handed on by who sent it, never as the person’s or with its header', async () => {

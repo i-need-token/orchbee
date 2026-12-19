@@ -45,7 +45,10 @@ export function subagentRecords(agentStartedAt: number | null): {
 	const followed = new Set<string>();
 	const reads: string[] = [];
 	const readings = new Map<string | null, Parameters<LiveTranscriptClient['live']>[2]>();
-	const file = { read: () => Promise.resolve(new Uint8Array(0)) };
+	const file = {
+		read: () => Promise.resolve(new Uint8Array(0)),
+		readPart: () => Promise.resolve(null),
+	};
 	return {
 		followed,
 		reader: {

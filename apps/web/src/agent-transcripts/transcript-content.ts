@@ -121,6 +121,34 @@ export function contentTokenBytes(
 	return { end, start, token: encodeContentToken({ ...location, end: end - start, start: 0 }) };
 }
 
+/** A file an Agent keeps beside its record, such as an image the person gave it. */
+export interface ContentPart {
+	readonly mediaType: string;
+	/** Its path on the record's machine, as that machine spells paths. */
+	readonly path: string;
+}
+
+const PART_TOKEN = 'part:';
+const partFields = z.tuple([z.string().min(1), z.string().min(1)]);
+
+/** What a model carries to name a file an Agent keeps beside its record. */
+export function encodePartToken({ mediaType, path }: ContentPart): string {
+	return `${PART_TOKEN}${JSON.stringify([mediaType, path])}`;
+}
+
+/** The file beside the record a token names; null for a token that names the record's own content. */
+export function contentTokenPart(token: string): ContentPart | null {
+	if (!token.startsWith(PART_TOKEN)) return null;
+	let parsed: unknown;
+	try {
+		parsed = JSON.parse(token.slice(PART_TOKEN.length));
+	} catch {
+		return null;
+	}
+	const fields = partFields.safeParse(parsed);
+	return fields.success ? { mediaType: fields.data[0], path: fields.data[1] } : null;
+}
+
 /**
  * A copy of a text that holds no more than itself. An engine keeps a slice as a view onto the string
  * it was cut from, so the few hundred characters a conversation keeps of each long output would keep

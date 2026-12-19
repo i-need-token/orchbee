@@ -25,30 +25,30 @@ const NO_LIMIT = Number.MAX_SAFE_INTEGER;
 
 /**
  * One file the record's path held, read in place by byte range: each read opens a transfer of its
- * own, which the files process admits only while it follows the record, so reads stop with it.
+ * own, which the files process admits only while it follows the record, so reads stop with it. A
+ * file beside the record is followed of its own while it is read.
  */
 class ServerAgentRecordFile implements LiveRecordFile {
 	readonly #channel: ServerFileChannel;
-	readonly #path: string;
-	readonly #workspaceId: string;
+	readonly #options: ServerAgentRecordOptions;
 
-	constructor(channel: ServerFileChannel, path: string, workspaceId: string) {
+	constructor(channel: ServerFileChannel, options: ServerAgentRecordOptions) {
 		this.#channel = channel;
-		this.#path = path;
-		this.#workspaceId = workspaceId;
+		this.#options = options;
 	}
 
 	async read(start: number, end: number, signal: AbortSignal): Promise<Uint8Array<ArrayBuffer>> {
 		if (end <= start) return new Uint8Array(0);
 		const channel = this.#channel;
+		const workspaceId = this.#options.presentationId;
 		const transfer = channel.nextTransfer();
 		const opening = FILES_OPERATIONS['fs.read'].encode({
 			limit: NO_LIMIT,
 			mode: 'bytes',
 			op: 'fs.read',
-			path: this.#path,
+			path: this.#options.path,
 			transfer: transfer.toString(),
-			workspaceId: this.#workspaceId,
+			workspaceId,
 		});
 		if (opening === null) throw new RecordReadError('invalid-request');
 		const release = await channel.budget.enter('transfer', signal);
@@ -68,7 +68,7 @@ class ServerAgentRecordFile implements LiveRecordFile {
 				laneId,
 				signal: AbortSignal.any([signal, ending.signal]),
 				transfer,
-				workspaceId: this.#workspaceId,
+				workspaceId,
 			};
 			const facts = channel.request(
 				opening,
@@ -106,6 +106,15 @@ class ServerAgentRecordFile implements LiveRecordFile {
 			channel.connection.closeLane(laneId);
 			release();
 		}
+	}
+
+	readPart(
+		path: string,
+		limit: number,
+		signal: AbortSignal,
+	): Promise<Uint8Array<ArrayBuffer> | null> {
+		const { connection, presentationId, remote } = this.#options;
+		return readRecordPart({ connection, path, presentationId, remote }, limit, signal);
 	}
 }
 
@@ -162,12 +171,54 @@ export class ServerAgentRecord {
 		this.#failed = false;
 		if (this.#file === null || state.epoch !== this.#epoch) {
 			this.#epoch = state.epoch;
-			this.#file = new ServerAgentRecordFile(
-				this.#channel,
-				this.#options.path,
-				this.#options.presentationId,
-			);
+			this.#file = new ServerAgentRecordFile(this.#channel, this.#options);
 		}
 		this.#options.changed({ file: this.#file, kind: 'file', size: state.size });
 	}
+}
+
+/**
+ * All of a file beside a record, followed only while it is read: the Session admits a follow of a
+ * file in the folder it names with the conversation, and the files process serves a file's bytes
+ * only while it follows it. Null where the follow is refused or ends first, or the file holds
+ * nothing or more than `limit` bytes.
+ */
+function readRecordPart(
+	options: Omit<ServerAgentRecordOptions, 'changed'>,
+	limit: number,
+	signal: AbortSignal,
+): Promise<Uint8Array<ArrayBuffer> | null> {
+	if (signal.aborted) return Promise.resolve(null);
+	return new Promise((resolve) => {
+		const follow: { record: ServerAgentRecord | null } = { record: null };
+		let reading = false;
+		let settled = false;
+		const settle = (bytes: Uint8Array<ArrayBuffer> | null): void => {
+			if (settled) return;
+			settled = true;
+			signal.removeEventListener('abort', abort);
+			follow.record?.close();
+			resolve(bytes);
+		};
+		const abort = (): void => settle(null);
+		signal.addEventListener('abort', abort, { once: true });
+		follow.record = new ServerAgentRecord({
+			...options,
+			changed: (state) => {
+				if (settled || reading) return;
+				if (state.kind !== 'file' || state.size === 0 || state.size > limit) {
+					settle(null);
+					return;
+				}
+				reading = true;
+				const { size } = state;
+				state.file.read(0, size, signal).then(
+					(bytes) => settle(bytes.length === size ? bytes : null),
+					() => settle(null),
+				);
+			},
+		});
+		// A follow that answered while it opened has nothing left to read.
+		if (settled) follow.record.close();
+	});
 }
