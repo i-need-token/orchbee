@@ -23,6 +23,7 @@ import type {
 } from '../agent-conversation-model';
 import type { ConversationPlace, SubagentSibling } from '../agent-conversation-policy';
 import type { MarkdownMessagePorts } from '../markdown-preview';
+import type { ConversationViewMemory } from './ConversationViewMemory';
 
 /** Where a subagent's conversation was opened from, which the way back to it names. */
 export interface ConversationOrigin {
@@ -474,6 +475,15 @@ export interface ConversationRecentCommands {
 	readonly subscribe: (listener: () => void) => () => void;
 	/** Puts the command first. */
 	readonly used: (name: string) => void;
+}
+
+/**
+ * Where the views of a conversation keep what they remember of where the person reads it, which
+ * their owner keeps for as long as it keeps the conversation.
+ */
+export interface ConversationViewKeep {
+	/** What the conversation's views remember, which `make` makes the first time a view asks. */
+	remembered(make: () => ConversationViewMemory): ConversationViewMemory;
 }
 
 /** The way back from a subagent's conversation to the conversations it was opened from. */

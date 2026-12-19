@@ -38,6 +38,20 @@ export class ConversationDisclosure implements ConversationDisclosureView {
 		return shown === undefined ? own : new Set([...own, ...shown.parts]);
 	};
 
+	/**
+	 * Another disclosure that starts as this one stands, for another view of the same conversation,
+	 * which then goes its own way.
+	 */
+	copy(): ConversationDisclosure {
+		const copy = new ConversationDisclosure();
+		for (const [key, open] of this.#open) copy.#open.set(key, open);
+		for (const [key, parts] of this.#parts) copy.#parts.set(key, parts);
+		for (const [key, scope] of this.#held) copy.#held.set(key, scope);
+		copy.#shown = new Map(this.#shown);
+		copy.#shownParts = new Map(this.#shownParts);
+		return copy;
+	}
+
 	/** Counts the changes in a scope, so that what was built from it knows when it is out of date. */
 	version(scope: string): number {
 		return this.#versions.get(scope) ?? 0;

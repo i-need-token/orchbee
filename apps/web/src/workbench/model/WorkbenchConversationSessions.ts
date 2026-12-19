@@ -14,6 +14,7 @@ import {
 	type LiveReturnedMessage,
 	type LiveSubagentRecords,
 } from '../../agent-conversation-live';
+import type { ConversationViewKeep, ConversationViewMemory } from '../../agent-conversation-view';
 import type {
 	WorkbenchAgentConversationFollow,
 	WorkbenchAgentConversationState,
@@ -50,6 +51,8 @@ export type WorkbenchConversationShown =
 			/** What the person typed in the conversation's input box and has not sent. */
 			readonly draft: LiveConversationDraft;
 			readonly feed: LiveConversationFeed;
+			/** Where the conversation's views keep where the person reads it. */
+			readonly keep: ConversationViewKeep;
 			readonly module: AgentConversationLiveModule;
 			/** The ID of the conversation before this one, to go back to while this one is empty; null for none. */
 			readonly previous: string | null;
@@ -133,7 +136,10 @@ class ConversationChunk {
  * it is there again when one does. It is in memory only: nothing stores it, and it goes with the window.
  */
 interface ConversationMemory {
-	/** What the person typed in each conversation's input box and has not sent, by `draftKey`. */
+	/**
+	 * What the person typed in each conversation's input box and has not sent, by
+	 * `conversationKey`.
+	 */
 	readonly drafts: Map<string, string>;
 	/**
 	 * What the person typed and has not sent on the page each terminal's Agent started from, which
@@ -144,10 +150,18 @@ interface ConversationMemory {
 	readonly last: Map<TerminalPresentationId, string>;
 	/** A message that came back in each terminal before its conversation showed, until one takes it. */
 	readonly returned: Map<TerminalPresentationId, LiveReturnedMessage>;
+	/**
+	 * What the views of the conversations shown last remember of where the person reads each, by
+	 * `conversationKey`, the latest last.
+	 */
+	readonly views: Map<string, ConversationViewMemory>;
 }
 
-/** The key of the draft of the conversation `id` in a terminal, or of its conversation before one. */
-function draftKey(presentationId: TerminalPresentationId, id: string | null): string {
+/** How many conversations' views the window remembers where the person reads them. */
+const VIEWS_KEPT = 64;
+
+/** The key of the conversation `id` in a terminal, or of its conversation before one. */
+function conversationKey(presentationId: TerminalPresentationId, id: string | null): string {
 	return id === null ? `${presentationId}\n` : `${presentationId}\n${id}`;
 }
 
@@ -207,6 +221,41 @@ class ConversationDraft implements LiveConversationDraft {
 	}
 }
 
+/**
+ * Where the views of one conversation keep where the person reads it, which stays with the
+ * conversation that the conversation before the Agent's first message goes on as.
+ */
+class ConversationViewKeeping implements ConversationViewKeep {
+	#key: string;
+	readonly #views: Map<string, ConversationViewMemory>;
+
+	constructor(views: Map<string, ConversationViewMemory>, key: string) {
+		this.#views = views;
+		this.#key = key;
+	}
+
+	remembered(make: () => ConversationViewMemory): ConversationViewMemory {
+		const views = this.#views;
+		const memory = views.get(this.#key) ?? make();
+		views.delete(this.#key);
+		views.set(this.#key, memory);
+		for (const key of views.keys()) {
+			if (views.size <= VIEWS_KEPT) break;
+			views.delete(key);
+		}
+		return memory;
+	}
+
+	/** Goes on as the conversation `key` names. */
+	moveTo(key: string): void {
+		const views = this.#views;
+		const memory = views.get(this.#key);
+		views.delete(this.#key);
+		this.#key = key;
+		if (memory !== undefined) views.set(key, memory);
+	}
+}
+
 const NO_RECORD: LiveRecordState = { kind: 'none' };
 const UNREADABLE_RECORD: LiveRecordState = { kind: 'unreadable' };
 
@@ -251,6 +300,7 @@ interface OpenConversation {
 	readonly arrived: boolean;
 	/** Its draft, which a view gone with the conversation still writes as the view goes. */
 	readonly draft: ConversationDraft;
+	readonly keep: ConversationViewKeeping;
 	readonly live: LiveConversation;
 	readonly stop: () => void;
 }
@@ -473,9 +523,13 @@ class WorkbenchConversationSession {
 				draft: new ConversationDraft(
 					this.#memory,
 					this.#presentationId,
-					draftKey(this.#presentationId, id),
+					conversationKey(this.#presentationId, id),
 				),
 				id,
+				keep: new ConversationViewKeeping(
+					this.#memory.views,
+					conversationKey(this.#presentationId, id),
+				),
 				live,
 				stop: live.subscribe(() => this.#refresh()),
 			};
@@ -510,6 +564,7 @@ class WorkbenchConversationSession {
 					conversation: conversation.live,
 					draft: conversation.draft,
 					feed: reading.feed,
+					keep: conversation.keep,
 					kind: 'shown',
 					module,
 					previous,
@@ -528,9 +583,11 @@ class WorkbenchConversationSession {
 		const arrived = current.live.leaving();
 		// The conversation shown before the first message goes on in the record that message starts.
 		const started = !arrived && current.id === null && this.#acts();
-		if (arrived || started) current.draft.moveTo(draftKey(this.#presentationId, id));
-		if (started) current.id = id;
-		else this.#endConversation();
+		if (arrived || started) current.draft.moveTo(conversationKey(this.#presentationId, id));
+		if (started) {
+			current.keep.moveTo(conversationKey(this.#presentationId, id));
+			current.id = id;
+		} else this.#endConversation();
 		return arrived;
 	}
 
@@ -554,7 +611,8 @@ class WorkbenchConversationSession {
  * The record's bytes come from the Agent's machine each time; what is read stays in memory only while
  * a Panel holds it. What the person typed in a conversation's input box and has not sent stays in the
  * window's memory until they send it, as long as the window lasts, and so does which conversation each
- * terminal's Agent was in last.
+ * terminal's Agent was in last; where the person reads each of the conversations shown last, and
+ * what they opened there, stays too, so that a conversation shows again as they left it.
  */
 export class WorkbenchConversationSessions {
 	readonly #chunk = new ConversationChunk();
@@ -563,6 +621,7 @@ export class WorkbenchConversationSessions {
 		handed: new Map(),
 		last: new Map(),
 		returned: new Map(),
+		views: new Map(),
 	};
 	readonly #ports: ConversationPorts;
 	readonly #sessions = new Map<string, WorkbenchConversationSession>();
@@ -662,5 +721,6 @@ export class WorkbenchConversationSessions {
 		this.#memory.handed.clear();
 		this.#memory.last.clear();
 		this.#memory.returned.clear();
+		this.#memory.views.clear();
 	}
 }

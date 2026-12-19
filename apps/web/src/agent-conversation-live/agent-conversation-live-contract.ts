@@ -16,6 +16,7 @@ import type {
 	ConversationEarlierList,
 	ConversationOutgoingMessage,
 	ConversationRecentCommands,
+	ConversationViewKeep,
 	PendingAnswer,
 } from '../agent-conversation-view';
 import type { LiveRecordFile } from '../agent-transcripts';
@@ -531,6 +532,11 @@ export interface AgentConversationLiveProps {
 	readonly input: ReactNode;
 	/** What the Agent draws itself, shown above what it asks of the person; null for none. */
 	readonly island: ConversationIsland | null;
+	/**
+	 * Where the views of the conversation keep where the person reads it, for the main conversation's
+	 * view that shows it next to start there.
+	 */
+	readonly keep: ConversationViewKeep;
 	readonly ports: LiveConversationPorts;
 	/**
 	 * The ID of the conversation the Agent was in before this one, which has nothing in it yet, to go

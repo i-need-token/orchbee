@@ -18,10 +18,12 @@ export type {
 	ConversationSnapshot,
 	ConversationStart,
 	ConversationTrail,
+	ConversationViewKeep,
 	ConversationWay,
 	PendingAnswer,
 } from './agent-conversation-view-ports';
 export { AgentConversationView } from './components/agent-conversation-view/AgentConversationView';
+export type { ConversationViewMemory } from './ConversationViewMemory';
 export type { AgentConversationViewProps } from './components/agent-conversation-view/AgentConversationView';
 export { recordedSnapshot } from './recordedSnapshot';
 export { useCopyFeedback } from './components/agent-conversation-view/hooks/useCopyFeedback';

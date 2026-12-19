@@ -1,6 +1,14 @@
 import { HeightIndex } from '../list-scrolling';
 import type { ConversationRow } from '../agent-conversation-policy';
 import { estimatedRowHeight } from './estimatedRowHeight';
+import {
+	lineAcross,
+	lineStart,
+	startTop,
+	type FoundRowLine,
+	type RowLine,
+	type RowLineStart,
+} from './row-lines';
 
 /** The rows a view draws, one after another from where the first of them starts. */
 export interface ConversationRowsView {
@@ -26,10 +34,18 @@ interface Anchor {
 	readonly key: string;
 	/** How far its top is below the list's top edge; negative where it starts above it. */
 	readonly offset: number;
+	/**
+	 * Where the list's top edge cuts the row, its line there, which keeps its place as the row wraps
+	 * anew at another width or what comes before the line in the row changes height; null where the
+	 * row keeps its place as a whole.
+	 */
+	readonly line: RowLine | null;
 }
 
 /** Where a list shows: at its end as it grows, or at a row placed below its top edge. */
 export type ConversationListPlace = { readonly kind: 'end' } | ({ readonly kind: 'row' } & Anchor);
+
+const END: ConversationListPlace = { kind: 'end' };
 
 /** Where a row someone jumps to shows, below the top edge, clear of a fold line stuck there. */
 const REVEAL_OFFSET = 48;
@@ -81,6 +97,11 @@ function sameView(one: ConversationRowsView, other: ConversationRowsView): boole
  * the row it goes to, draws less a frame: from that row and what shows above it, down and then up,
  * as far as a third of a screen of rows not drawn yet, until the screens about what shows are.
  *
+ * What shows stays where it is until the person moves it, whatever else changes: where the top edge
+ * cuts a row, the line there keeps its place as the row wraps anew at another width or grows above
+ * that line, as when an image in it loads, and a list given a place, as by a view that takes over
+ * from another, starts there, or at its end once all the rows are read without that place.
+ *
  * Views read it through `subscribe` and `viewOf`, which returns the same object until what it
  * describes changes, give each drawn row `rowRef` and the row's key in `data-row-key`, and call
  * `settle` each time they have drawn it.
@@ -107,6 +128,15 @@ export class ConversationViewport {
 	#paddingEnd = 0;
 	#atEnd = true;
 	#anchor: Anchor | null = null;
+	/** Where the anchor's line starts as drawn now, once found; null until then. */
+	#start: RowLineStart | null = null;
+	/**
+	 * Whether the anchor is the place the list was given to start at, whose row may come only once
+	 * the rest of the record is read.
+	 */
+	#given = false;
+	/** The drawn rows, by key. */
+	readonly #drawn = new Map<string, HTMLElement>();
 	/** Where this viewport last scrolled the list, whose scroll event is not a person's. */
 	#scrolledTo: number | null = null;
 	#view = EMPTY_VIEW;
@@ -131,6 +161,14 @@ export class ConversationViewport {
 	#reaching = false;
 	/** How far the person scrolled the list, whichever the way. */
 	#travelled = 0;
+
+	/** Shows the list at `place` from the start, or at its end where none is given. */
+	constructor(place: ConversationListPlace | null = null) {
+		if (place === null || place.kind === 'end') return;
+		this.#atEnd = false;
+		this.#anchor = { key: place.key, line: place.line, offset: place.offset };
+		this.#given = true;
+	}
 
 	readonly subscribe = (listener: () => void): (() => void) => {
 		this.#listeners.add(listener);
@@ -161,20 +199,24 @@ export class ConversationViewport {
 		return this.#height;
 	}
 
-	/** Where the list shows now, which `restore` brings it back to. */
+	/**
+	 * Where the list shows now, down to the line at its top edge, which `restore` brings it back to
+	 * and another list of the same rows starts at.
+	 */
 	place(): ConversationListPlace {
-		if (this.#atEnd) return { kind: 'end' };
+		if (this.#atEnd) return END;
+		if (this.#anchor !== null) return { kind: 'row', ...this.#anchor };
 		const index = Math.max(0, this.#heights.indexAt(this.#top - this.#padding));
 		const row = this.#rows[index];
-		if (row === undefined) return { kind: 'end' };
+		if (row === undefined) return END;
 		const offset = this.#padding + this.#heights.positionOf(index) - this.#top;
-		return { key: row.key, kind: 'row', offset };
+		return { key: row.key, kind: 'row', line: null, offset };
 	}
 
 	/** Brings the list back to where it showed. */
 	restore(place: ConversationListPlace): void {
 		if (place.kind === 'end') this.followEnd();
-		else this.reveal(place.key, place.offset);
+		else this.reveal(place.key, place.offset, place.line);
 	}
 
 	/** The index of the row at the line where a row someone jumps to shows; -1 for none. */
@@ -194,12 +236,16 @@ export class ConversationViewport {
 		return this.#rows.slice(first, last + 1);
 	}
 
-	/** Follows a drawn row's height until React lets go of the element. */
+	/** Follows a drawn row and its height until React lets go of the element. */
 	readonly rowRef = (element: HTMLElement | null): (() => void) | undefined => {
-		const observer = this.#observer;
-		if (element === null || observer === null) return undefined;
-		observer.observe(element);
-		return () => observer.unobserve(element);
+		if (element === null) return undefined;
+		const key = element.dataset['rowKey'];
+		if (key !== undefined) this.#drawn.set(key, element);
+		this.#observer?.observe(element);
+		return () => {
+			this.#observer?.unobserve(element);
+			if (key !== undefined && this.#drawn.get(key) === element) this.#drawn.delete(key);
+		};
 	};
 
 	/** Follows the list's scroll offset and size until the returned function is called. */
@@ -215,10 +261,20 @@ export class ConversationViewport {
 			const top = list.scrollTop;
 			const scrolledTo = this.#scrolledTo;
 			this.#scrolledTo = null;
+			// What follows is the person's scrolling alone: not this viewport's own, not an event that
+			// leaves the list where it was, and not the browser holding the list at the end of what it
+			// lays out now while this viewport means to go past there, as rows measured anew at another
+			// width are drawn at their new heights only a frame later.
 			if (scrolledTo !== null && Math.abs(top - scrolledTo) < 1) return;
+			if (Math.abs(top - this.#top) < LEEWAY) return;
+			if (top >= list.scrollHeight - list.clientHeight - 1 && this.#intended() >= top) {
+				this.#top = top;
+				return;
+			}
 			this.#travelled += Math.abs(top - this.#top);
 			this.#top = top;
 			this.#atEnd = top >= this.#maxTop() - END_LEEWAY;
+			this.#given = false;
 			this.#endJump();
 			this.#reanchor();
 			this.#stale = true;
@@ -262,16 +318,23 @@ export class ConversationViewport {
 		if (index === undefined) return;
 		const top = this.#list?.scrollTop ?? this.#top;
 		this.#atEnd = false;
-		this.#anchor = { key, offset: this.#padding + this.#heights.positionOf(index) - top };
+		this.#given = false;
+		this.#setAnchor({
+			key,
+			line: null,
+			offset: this.#padding + this.#heights.positionOf(index) - top,
+		});
 	}
 
 	/**
 	 * Scrolls a row into sight once it is among the rows: near the top, as a link to it asks, or at
-	 * `offset` below the top edge, as a fold line folded from the top keeps where it showed.
+	 * `offset` below the top edge, as a fold line folded from the top keeps where it showed, with
+	 * `line` of it there where one is given.
 	 */
-	reveal(key: string, offset = REVEAL_OFFSET): void {
+	reveal(key: string, offset = REVEAL_OFFSET, line: RowLine | null = null): void {
 		this.#atEnd = false;
-		this.#anchor = { key, offset };
+		this.#given = false;
+		this.#setAnchor({ key, line, offset });
 		this.#jumped = true;
 		this.#stale = true;
 		this.#emit();
@@ -281,7 +344,8 @@ export class ConversationViewport {
 	followEnd(): void {
 		this.#endJump();
 		this.#atEnd = true;
-		this.#anchor = null;
+		this.#given = false;
+		this.#setAnchor(null);
 		this.#stale = true;
 		this.#emit();
 	}
@@ -303,6 +367,7 @@ export class ConversationViewport {
 				this.#estimateAgain();
 			}
 			const changed = this.#measure(list);
+			this.#keepLine();
 			const target = this.#clamp(this.#intended());
 			if (Math.abs(list.scrollTop - target) >= LEEWAY) {
 				list.scrollTop = target;
@@ -377,7 +442,16 @@ export class ConversationViewport {
 			this.#heights.splice(same, previous.length - same, heights);
 		}
 		this.#rows = rows;
-		if (survivor !== undefined) this.#anchor = survivor;
+		if (survivor !== undefined) this.#setAnchor(survivor);
+		const given = this.#anchor;
+		if (this.#given && given !== null && this.#indexes.has(given.key)) this.#given = false;
+		else if (this.#given && rows[0]?.kind !== 'placeholder') {
+			// A given place shows once its row comes; rows read whole without it leave the list at
+			// its end.
+			this.#given = false;
+			this.#atEnd = true;
+			this.#setAnchor(null);
+		}
 		this.#stale = true;
 	}
 
@@ -404,7 +478,7 @@ export class ConversationViewport {
 			const row = previous[before];
 			if (row === undefined || (before >= same && !staying.has(row.key))) continue;
 			const distance = position - this.#heights.positionOf(before);
-			return { key: row.key, offset: anchor.offset - distance };
+			return { key: row.key, line: null, offset: anchor.offset - distance };
 		}
 		return null;
 	}
@@ -612,13 +686,61 @@ export class ConversationViewport {
 		return changed;
 	}
 
-	/** Takes the row at the top as the one that keeps its place. */
+	#setAnchor(anchor: Anchor | null, start: RowLineStart | null = null): void {
+		this.#anchor = anchor;
+		this.#start = start;
+	}
+
+	/**
+	 * Takes the row at the top as the one that keeps its place, with its line at the top edge where
+	 * the edge cuts it. A row that keeps its place keeps its line, so that wrapping anew never walks
+	 * it.
+	 */
 	#reanchor(): void {
 		const index = this.#heights.indexAt(this.#top - this.#padding);
 		const row = index < 0 ? undefined : this.#rows[index];
-		this.#anchor =
-			row === undefined
-				? null
-				: { key: row.key, offset: this.#padding + this.#heights.positionOf(index) - this.#top };
+		if (row === undefined) {
+			this.#setAnchor(null);
+			return;
+		}
+		const offset = this.#padding + this.#heights.positionOf(index) - this.#top;
+		const kept = this.#anchor;
+		if (kept?.key === row.key && kept.line !== null && Math.abs(kept.offset - offset) < LEEWAY) {
+			this.#anchor = { ...kept, offset };
+			return;
+		}
+		const found = offset < 0 ? this.#lineAtTop(row.key) : null;
+		this.#setAnchor({ key: row.key, line: found?.line ?? null, offset }, found?.start ?? null);
+	}
+
+	/** The line of the drawn row `key` at the list's top edge; null where none is drawn there. */
+	#lineAtTop(key: string): FoundRowLine | null {
+		const list = this.#list;
+		const row = this.#drawn.get(key);
+		if (list === null || row === undefined) return null;
+		return lineAcross(row, list.getBoundingClientRect().top + list.clientTop);
+	}
+
+	/**
+	 * Keeps the anchor's line where it shows as its row is drawn: where the line moved inside the
+	 * row, as the row wrapped anew or grew above it, the row moves the other way. A row drawn anew,
+	 * as by a view that took over, finds the line again by where it was.
+	 */
+	#keepLine(): void {
+		const anchor = this.#anchor;
+		const line = anchor?.line ?? null;
+		const row = anchor === null ? undefined : this.#drawn.get(anchor.key);
+		if (this.#atEnd || anchor === null || line === null || row === undefined) return;
+		let top = this.#start === null ? null : startTop(row, this.#start);
+		if (top === null) {
+			this.#start = lineStart(row, line);
+			top = this.#start === null ? null : startTop(row, this.#start);
+		}
+		if (top === null || Math.abs(top - line.top) < LEEWAY) return;
+		this.#anchor = {
+			key: anchor.key,
+			line: { ...line, top },
+			offset: anchor.offset + line.top - top,
+		};
 	}
 }

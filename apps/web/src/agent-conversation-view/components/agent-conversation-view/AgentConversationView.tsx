@@ -23,6 +23,7 @@ import type {
 	ConversationRecentCommands,
 	ConversationRevealRequest,
 	ConversationTrail,
+	ConversationViewKeep,
 } from '../../agent-conversation-view-ports';
 import { cachedFileProbe } from '../../cachedFileProbe';
 import { cachedHighlight } from '../../cachedHighlight';
@@ -39,6 +40,7 @@ import { ConversationLinks } from '../../ConversationLinks';
 import { ConversationOutbox } from '../../ConversationOutbox';
 import { ConversationSearch } from '../../ConversationSearch';
 import { ConversationTimeline } from '../../ConversationTimeline';
+import { ConversationViewMemory } from '../../ConversationViewMemory';
 import { ConversationViewport } from '../../ConversationViewport';
 import { RecentCommands } from '../../RecentCommands';
 import { ShownFeed } from '../../ShownFeed';
@@ -113,6 +115,12 @@ export interface AgentConversationViewProps {
 	readonly focusRequest?: ConversationFocusRequest | null | undefined;
 	/** The Agent's terminal shown in the dock, for what the view cannot show or to type in; null for none. */
 	readonly island?: ConversationIsland | null | undefined;
+	/**
+	 * Where the conversation's views keep what they remember of where the person reads it, for a view
+	 * that shows it after this one, as once its Panel is maximized or moved; absent where each view
+	 * starts afresh.
+	 */
+	readonly keep?: ConversationViewKeep | undefined;
 }
 
 /** How many code blocks' highlighting the view keeps, for blocks scrolled back into sight. */
@@ -149,6 +157,8 @@ interface ViewState {
 	readonly disclosure: ConversationDisclosure;
 	readonly feed: ShownFeed;
 	readonly links: ConversationLinks;
+	/** Where the person reads, as the conversation's views remember it; null where none keep it. */
+	readonly memory: ConversationViewMemory | null;
 	readonly outbox: ConversationOutbox;
 	readonly recentCommands: ConversationRecentCommands;
 	readonly search: ConversationSearch;
@@ -163,8 +173,9 @@ interface ViewState {
  * drawn; text the conversation does not hold is read from its source when it shows.
  *
  * A turn under way shows as it happens, and the list follows its end until the person scrolls away;
- * what they then read stays as it is. A view off screen takes nothing from its feed and counts no
- * time, and takes the feed as it stands once back.
+ * what they then read stays where it is until they move it, as the list is resized or content above
+ * it changes, and a view that takes over from another starts where that one shows. A view off
+ * screen takes nothing from its feed and counts no time, and takes the feed as it stands once back.
  *
  * What names the conversation and the ways to another one, to the person's messages and find go to
  * the application, which shows them where it names the view, as a Panel's header does; jumps leave a
@@ -178,6 +189,7 @@ export function AgentConversationView({
 	hoverless,
 	input,
 	island = null,
+	keep,
 	ports,
 	revealRequest,
 	showInternalSteps,
@@ -188,21 +200,29 @@ export function AgentConversationView({
 	const touch = useHoverless() || hoverless;
 	const today = useToday(feed.now);
 	const [state] = useState((): ViewState => {
-		const disclosure = new ConversationDisclosure();
+		const memory = keep?.remembered(() => new ConversationViewMemory()) ?? null;
+		const disclosure = memory?.disclosure() ?? new ConversationDisclosure();
 		return {
 			clock: new ConversationClock(feed.now),
 			contents: new ConversationContents((reference) => ports.readContent(reference)),
 			disclosure,
 			feed: new ShownFeed(feed),
 			links: new ConversationLinks((link, read) => ports.followConversation(link, read)),
+			memory,
 			outbox: new ConversationOutbox(),
 			recentCommands: ports.recentCommands ?? new RecentCommands(),
 			search: new ConversationSearch(),
 			timeline: new ConversationTimeline(disclosure),
-			viewport: new ConversationViewport(),
+			viewport: new ConversationViewport(memory?.place() ?? null),
 		};
 	});
-	const { clock, contents, disclosure, links, outbox, recentCommands, timeline, viewport } = state;
+	const { clock, contents, disclosure, links, memory, outbox, recentCommands, timeline, viewport } =
+		state;
+	// The views after this one start where it shows, even while it still does.
+	useLayoutEffect(
+		() => memory?.show({ disclosure, place: () => viewport.place() }),
+		[disclosure, memory, viewport],
+	);
 	const { onScreen, snapshot } = useSyncExternalStore(state.feed.subscribe, state.feed.state);
 	const changes = useSyncExternalStore(disclosure.subscribe, disclosure.changes);
 	const withdrawn = useSyncExternalStore(outbox.subscribe, outbox.withdrawn);

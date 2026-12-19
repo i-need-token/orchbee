@@ -402,6 +402,7 @@ export function PanelConversation({
 					hoverless={conversations.touch}
 					input={line}
 					island={island}
+					keep={shown.keep}
 					ports={ports}
 					previous={shown.previous}
 					showModels={hasIsland ? showModels : null}

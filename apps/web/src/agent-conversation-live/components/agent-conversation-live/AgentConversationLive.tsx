@@ -268,6 +268,7 @@ export function AgentConversationLive({
 	hoverless,
 	input,
 	island,
+	keep,
 	ports,
 	previous,
 	showModels,
@@ -334,6 +335,7 @@ export function AgentConversationLive({
 			hoverless={hoverless}
 			input={terminal === null ? input : undefined}
 			island={island}
+			keep={keep}
 			ports={viewPorts}
 			revealRequest={returned}
 			showInternalSteps={false}
