@@ -60,6 +60,7 @@ import {
 	subagentStands,
 	subagentWorkedUntil,
 	subagentWorks,
+	taskCommand,
 	TEXT_LIMITS,
 	toolStep,
 	userMessageItem,
@@ -576,11 +577,11 @@ export class AntigravityTranscript implements TranscriptReader {
 				else this.#does([from], 'idle', at);
 			}
 			const task: ConversationTaskReport = {
+				command: null,
 				exitCode: null,
 				result,
 				state: null,
-				stepId: card.id,
-				target: { id: from, kind: 'subagent', name: subagent.name },
+				target: { id: from, kind: 'subagent', name: subagent.name ?? card.subject },
 			};
 			this.#assembler.add(noticeItem(id, time, 'message', text(TEXT_LIMITS.notice), { task }));
 		} else if (TASK_SENDER.test(sender)) {
@@ -597,10 +598,10 @@ export class AntigravityTranscript implements TranscriptReader {
 			const task: ConversationTaskReport | null =
 				sender === this.#parent?.id
 					? {
+							command: null,
 							exitCode: null,
 							result: content === '' ? null : text(TEXT_LIMITS.reply),
 							state: null,
-							stepId: null,
 							target: { id: sender, kind: 'main', name: null },
 						}
 					: null;
@@ -644,11 +645,11 @@ export class AntigravityTranscript implements TranscriptReader {
 			card.failure = { httpStatus: null, reason: null, text: error === '' ? null : error };
 		}
 		const task: ConversationTaskReport = {
+			command: null,
 			exitCode: null,
 			result: null,
 			state,
-			stepId: card.id,
-			target: { id: subagent, kind: 'subagent', name: card.subagent?.name ?? null },
+			target: { id: subagent, kind: 'subagent', name: card.subagent?.name ?? card.subject },
 		};
 		return noticeItem(id, time, 'task', text, { task });
 	}
@@ -695,10 +696,10 @@ export class AntigravityTranscript implements TranscriptReader {
 		if (report === null && step?.action === 'schedule') {
 			this.#fired(taskId);
 			const task: ConversationTaskReport = {
+				command: null,
 				exitCode: null,
 				result: null,
 				state: null,
-				stepId: step.id,
 				target: { id: taskId, kind: 'task', name: step.subject },
 			};
 			return noticeItem(id, time, 'schedule', text(TEXT_LIMITS.notice), { task });
@@ -711,10 +712,10 @@ export class AntigravityTranscript implements TranscriptReader {
 		if (report?.[2] === 'was canceled') state = 'stopped';
 		else if (report !== null) state = exitCode === null || exitCode === 0 ? 'finished' : 'failed';
 		const task: ConversationTaskReport = {
+			command: taskCommand(step),
 			exitCode,
 			result,
 			state,
-			stepId: step?.id ?? null,
 			target: { id: sender, kind: 'task', name: step?.subject ?? null },
 		};
 		return noticeItem(id, time, 'task', result, { task });

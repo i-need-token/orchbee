@@ -57,7 +57,7 @@ export const agentConversationMessages = defineMessages({
 	),
 	backgroundFailed: message(
 		'agentConversation.trigger.backgroundFailed',
-		'Line that starts a turn after a background command failed.',
+		"Line that starts a turn after a background command failed; {task} names it by what the step that started it said it does, in the Agent's words, or else by its command, and {code} is its exit code.",
 	),
 	backgroundFailedUnnamed: message(
 		'agentConversation.trigger.backgroundFailedUnnamed',
@@ -65,7 +65,7 @@ export const agentConversationMessages = defineMessages({
 	),
 	backgroundFinished: message(
 		'agentConversation.trigger.backgroundFinished',
-		'Line that starts a turn the Agent took up when a background command finished.',
+		"Line that starts a turn the Agent took up when a background command finished; {task} names it by what the step that started it said it does, in the Agent's words, or else by its command.",
 	),
 	backgroundFinishedUnnamed: message(
 		'agentConversation.trigger.backgroundFinishedUnnamed',
@@ -73,7 +73,7 @@ export const agentConversationMessages = defineMessages({
 	),
 	backgroundStopped: message(
 		'agentConversation.trigger.backgroundStopped',
-		'Line that starts a turn after a background command was stopped.',
+		"Line that starts a turn after a background command was stopped; {task} names it by what the step that started it said it does, in the Agent's words, or else by its command.",
 	),
 	backgroundStoppedUnnamed: message(
 		'agentConversation.trigger.backgroundStoppedUnnamed',
@@ -1022,10 +1022,6 @@ export const agentConversationMessages = defineMessages({
 	triggerSchedule: message(
 		'agentConversation.trigger.schedule',
 		"Line that starts a turn a scheduled task started; {task} is the task, in the Agent's words.",
-	),
-	triggerSource: message(
-		'agentConversation.trigger.source',
-		'Link on a line that starts a turn, which brings the step that started the task into sight.',
 	),
 	unreadable: message(
 		'agentConversation.details.unreadable',

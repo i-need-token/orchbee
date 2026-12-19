@@ -1,0 +1,40 @@
+/* The command's wrapped lines hang under its first, after the prompt; its copy button waits at its
+   end until the pointer comes, in room kept for it. */
+.root {
+	display: flex;
+	align-items: flex-start;
+	gap: var(--ob-ref-space-2);
+	padding: var(--ob-ref-space-1) var(--ob-ref-space-1) var(--ob-ref-space-1) var(--ob-ref-space-3);
+}
+
+.prompt,
+.text {
+	padding-block: calc((var(--ob-ref-size-control-xs) - 1lh) / 2);
+	font: var(--ob-sys-typography-code-sm);
+}
+
+.prompt {
+	flex: none;
+	color: var(--ob-sys-color-text-muted);
+	user-select: none;
+}
+
+.text {
+	flex: 1;
+	min-inline-size: 0;
+	margin: 0;
+	color: var(--ob-sys-color-text-secondary);
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+
+.copy {
+	flex: none;
+}
+
+/* Shown only under the pointer where there is one; on a screen without hover, always shown. */
+@media (hover: hover) {
+	.root:not(:hover, [data-touch] *) > .copy:not(:focus-within) {
+		opacity: 0;
+	}
+}

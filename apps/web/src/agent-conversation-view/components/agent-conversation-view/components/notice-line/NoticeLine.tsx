@@ -22,6 +22,7 @@ import {
 import { useConversationView } from '../../contexts/conversation-view-context';
 import { useAgentName } from '../../hooks/useAgentName';
 import { firstLine, lineCount } from '../../utils/conversation-format';
+import { CommandLine } from '../command-line/CommandLine';
 import { FoldedMarkdown } from '../folded-markdown/FoldedMarkdown';
 import { FoldedText } from '../folded-text/FoldedText';
 import styles from './NoticeLine.module.css';
@@ -46,32 +47,52 @@ const ICONS: Readonly<Record<ConversationNoticeTopic, ProductIconName>> = {
 
 const messages = agentConversationMessages;
 
+type BackgroundNotice = Extract<TaskNotice, { kind: 'background' }>;
+
+/**
+ * What a background task's line names it by: the words the step that started it said it does, as
+ * that step's line names it, or else its command's first line.
+ */
+function taskName(task: BackgroundNotice, code: (text: string) => ReactNode): ReactNode {
+	if (task.description !== null) return task.description;
+	return task.command === null ? null : code(firstLine(task.command));
+}
+
 function backgroundText(
 	intl: IntlShape,
-	task: Extract<TaskNotice, { kind: 'background' }>,
+	task: BackgroundNotice,
 	code: (text: string) => ReactNode,
 ): ReactNode {
-	const command = task.command === null ? null : code(withoutDirectionControls(task.command));
+	const name = taskName(task, code);
 	switch (task.state) {
 		case 'finished':
-			return command === null
+			return name === null
 				? intl.formatMessage(messages.backgroundFinishedUnnamed)
-				: intl.formatMessage(messages.backgroundFinished, { command });
+				: intl.formatMessage(messages.backgroundFinished, { task: name });
 		case 'stopped':
-			return command === null
+			return name === null
 				? intl.formatMessage(messages.backgroundStoppedUnnamed)
-				: intl.formatMessage(messages.backgroundStopped, { command });
+				: intl.formatMessage(messages.backgroundStopped, { task: name });
 		case 'failed': {
 			const exitCode = task.exitCode ?? '?';
-			return command === null
+			return name === null
 				? intl.formatMessage(messages.backgroundFailedUnnamed, { code: exitCode })
-				: intl.formatMessage(messages.backgroundFailed, { code: exitCode, command });
+				: intl.formatMessage(messages.backgroundFailed, { code: exitCode, task: name });
 		}
 	}
 }
 
+/**
+ * The command of a background task where its line does not show all of it: named by other words,
+ * or longer than the one line it shows.
+ */
+function commandBehind(task: TaskNotice | null): string | null {
+	if (task?.kind !== 'background' || task.command === null) return null;
+	return task.description !== null || lineCount(task.command) > 1 ? task.command : null;
+}
+
 function subagentText(intl: IntlShape, task: Extract<TaskNotice, { kind: 'subagent' }>): string {
-	const name = task.name === null || task.name === '' ? null : withoutDirectionControls(task.name);
+	const { name } = task;
 	switch (task.state) {
 		case 'finished':
 			return name === null
@@ -90,10 +111,9 @@ function subagentText(intl: IntlShape, task: Extract<TaskNotice, { kind: 'subage
 
 function messageText(intl: IntlShape, task: Extract<TaskNotice, { kind: 'message' }>): string {
 	if (task.from === 'main') return intl.formatMessage(messages.triggerMessageMain);
-	const name = task.name === null || task.name === '' ? null : task.name;
-	return name === null
+	return task.name === null
 		? intl.formatMessage(messages.triggerMessage)
-		: intl.formatMessage(messages.triggerMessageNamed, { name });
+		: intl.formatMessage(messages.triggerMessageNamed, { name: task.name });
 }
 
 function goalText(intl: IntlShape, notice: ConversationNotice): string {
@@ -153,7 +173,7 @@ function noticeText(
 
 /** Whether a notice holds more than its line says, which opening it shows. */
 function opens(notice: ConversationNotice, task: TaskNotice | null): boolean {
-	if (task !== null) return (notice.task?.result ?? null) !== null;
+	if (task !== null) return (notice.task?.result ?? null) !== null || commandBehind(task) !== null;
 	switch (notice.topic) {
 		case 'command':
 		case 'hook':
@@ -175,12 +195,14 @@ function opens(notice: ConversationNotice, task: TaskNotice | null): boolean {
 /**
  * A line of gray small text for what neither the person nor the Agent said: what started a turn the
  * person did not start, or a notice among the steps. A background task or subagent ending, a
- * subagent's message, and the topics we know, say so in our words, with a link to the step that
- * started the task; anything else shows in the Agent's own words, its first line until opened.
+ * subagent's message, and the topics we know, say so in our words, naming a task or subagent as the
+ * step that started it does; anything else shows in the Agent's own words, its first line until
+ * opened. Opening a background task's line shows its command, where the line does not, and what it
+ * sent back.
  */
 export function NoticeLine({ row }: NoticeLineProps): ReactNode {
 	const intl = useOrchbeeIntl();
-	const { revealItem, toggle } = useConversationView();
+	const { toggle } = useConversationView();
 	const agent = useAgentName();
 	const notice = row.kind === 'trigger' ? row.trigger.notice : row.notice;
 	const task = row.kind === 'trigger' ? row.trigger.task : row.task;
@@ -195,7 +217,7 @@ export function NoticeLine({ row }: NoticeLineProps): ReactNode {
 	else if (task.kind === 'message') text = messageText(intl, task);
 	else text = subagentText(intl, task);
 	const expandable = opens(notice, task);
-	const source = task?.stepId ?? notice.task?.stepId ?? null;
+	const command = commandBehind(task);
 	const result = notice.task?.result ?? null;
 	const line = (
 		<>
@@ -211,47 +233,51 @@ export function NoticeLine({ row }: NoticeLineProps): ReactNode {
 	);
 	let details: ReactNode = null;
 	if (expandable && row.open) {
+		let said: ReactNode = null;
+		if (task === null) {
+			said = (
+				<FoldedText
+					lines={CONVERSATION_LIMITS.messageLines}
+					part='all'
+					row={row}
+					text={notice.text}
+				/>
+			);
+		} else if (result !== null) {
+			said = (
+				<FoldedMarkdown
+					lines={CONVERSATION_LIMITS.messageLines}
+					part='all'
+					row={row}
+					text={result}
+				/>
+			);
+		}
 		details = (
 			<div className={styles['details']}>
-				{task !== null && result !== null ? (
-					<FoldedMarkdown
-						lines={CONVERSATION_LIMITS.messageLines}
-						part='all'
-						row={row}
-						text={result}
-					/>
-				) : (
-					<FoldedText
-						lines={CONVERSATION_LIMITS.messageLines}
-						part='all'
-						row={row}
-						text={notice.text}
-					/>
+				{command === null ? null : (
+					<div className={styles['command']}>
+						<CommandLine command={command} />
+					</div>
 				)}
+				{said}
 			</div>
 		);
 	}
 	return (
 		<div className={styles['root']}>
-			<div className={styles['head']}>
-				{expandable ? (
-					<button
-						aria-expanded={row.open}
-						className={styles['line']}
-						type='button'
-						onClick={() => toggle(row, !row.open)}
-					>
-						{line}
-					</button>
-				) : (
-					<div className={styles['line']}>{line}</div>
-				)}
-				{source === null ? null : (
-					<button className={styles['source']} type='button' onClick={() => revealItem(source)}>
-						{intl.formatMessage(messages.triggerSource)}
-					</button>
-				)}
-			</div>
+			{expandable ? (
+				<button
+					aria-expanded={row.open}
+					className={styles['line']}
+					type='button'
+					onClick={() => toggle(row, !row.open)}
+				>
+					{line}
+				</button>
+			) : (
+				<div className={styles['line']}>{line}</div>
+			)}
 			{details}
 		</div>
 	);

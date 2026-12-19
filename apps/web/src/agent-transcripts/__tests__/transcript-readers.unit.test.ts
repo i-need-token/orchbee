@@ -583,7 +583,10 @@ describe('Antigravity transcripts', () => {
 				record(1, 'PLANNER_RESPONSE', {
 					tool_calls: [
 						{ args: { Prompt: 'review a.ts', Role: 'reviewer' }, name: 'invoke_subagent' },
-						{ args: { CommandLine: 'npm test' }, name: 'run_command' },
+						{
+							args: { CommandLine: 'npm test', toolSummary: 'Run the tests' },
+							name: 'run_command',
+						},
 						{ args: { DurationSeconds: 60, Prompt: 'Look again.' }, name: 'schedule' },
 					],
 				}),
@@ -609,16 +612,16 @@ describe('Antigravity transcripts', () => {
 			]),
 		);
 		const turns = turnsOf(conversation.entries);
-		const [card, run, look] = stepsOf(turns[0]);
+		const [card] = stepsOf(turns[0]);
 		expect(conversation.parent).toBeNull();
 		expect(card?.subagent?.conversation).toEqual({ id: child });
 		const notices = turns.flatMap(({ items }) => items.filter((item) => item.kind === 'notice'));
-		expect(notices.map(({ task: report, topic }) => [topic, report?.stepId ?? null])).toEqual([
-			['message', card?.id],
-			['message', card?.id],
-			['task', run?.id],
-			['schedule', look?.id],
-		]);
+		expect(notices.map(({ topic }) => topic)).toEqual(['message', 'message', 'task', 'schedule']);
+		// A task's notice names it by the words of the step that started it.
+		expect(notices[2]?.task?.command).toEqual({
+			commandLine: 'npm test',
+			description: 'Run the tests',
+		});
 		expect(text(notices[0]?.task?.result)).toBe('Looks good.\nNo issues.');
 		expect(text(card?.subagent?.result)).toBe('Done.');
 		expect(card?.subagent?.state).toBe('idle');

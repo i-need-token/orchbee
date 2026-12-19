@@ -9,7 +9,7 @@ import {
 import { useConversationView } from '../../../../contexts/conversation-view-context';
 import { useAgentName } from '../../../../hooks/useAgentName';
 import { formatDuration, sameFolder } from '../../../../utils/conversation-format';
-import { CopyButton } from '../../../copy-button/CopyButton';
+import { CommandLine } from '../../../command-line/CommandLine';
 import { OutputCutNote } from '../../../output-cut-note/OutputCutNote';
 import { OutputLines } from '../../../output-lines/OutputLines';
 import styles from './CommandBlock.module.css';
@@ -79,18 +79,7 @@ export function CommandBlock({ row }: CommandBlockProps): ReactNode {
 					<span className={styles['path']}>{withoutDirectionControls(directory)}</span>
 				</p>
 			)}
-			<div className={styles['command']}>
-				<span aria-hidden className={styles['prompt']}>
-					$
-				</span>
-				<pre className={styles['text']}>{withoutDirectionControls(command)}</pre>
-				<span className={styles['copy']}>
-					<CopyButton
-						label={intl.formatMessage(agentConversationMessages.copyCommand)}
-						text={() => command}
-					/>
-				</span>
-			</div>
+			<CommandLine command={command} />
 			{stdin.length === 0 ? null : (
 				<div className={styles['stdin']}>
 					<p className={styles['label']}>

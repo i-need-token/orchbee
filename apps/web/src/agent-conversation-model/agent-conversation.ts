@@ -546,9 +546,14 @@ export type ConversationNoticeTopic =
 
 /** What a notice says of a background task or subagent: which, and how it ended. */
 export interface ConversationTaskReport {
-	/** The step that started it, which the view takes the person to. */
-	readonly stepId: string | null;
+	/** A subagent by the words its card names it by, or a task by its command's first line. */
 	readonly target: ConversationTarget | null;
+	/**
+	 * A background task's command as the step that started it gave it, all of it, with what the
+	 * Agent said there that it does; null for anything else, or where the record does not hold the
+	 * step.
+	 */
+	readonly command: Pick<ConversationCommand, 'commandLine' | 'description'> | null;
 	readonly state: 'failed' | 'finished' | 'stopped' | null;
 	readonly exitCode: number | null;
 	/** What it sent back, Markdown. */

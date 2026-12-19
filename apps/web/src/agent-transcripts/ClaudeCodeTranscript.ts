@@ -72,6 +72,7 @@ import {
 	subagentStands,
 	subagentWorks,
 	taggedText,
+	taskCommand,
 	TEXT_LIMITS,
 	toolStep,
 	userMessageItem,
@@ -749,7 +750,7 @@ function targetOf(step: DraftToolStep): ConversationTarget {
 		return {
 			id: step.subagent.conversation?.id ?? null,
 			kind: 'subagent',
-			name: step.subagent.name,
+			name: step.subagent.name ?? step.subject,
 		};
 	}
 	if (step.target !== null) return step.target;
@@ -1374,10 +1375,10 @@ export class ClaudeCodeTranscript implements TranscriptReader {
 		}
 		const exit = /exit code (\d+)/iu.exec(summary)?.[1];
 		return {
+			command: taskCommand(step),
 			exitCode: exit === undefined ? null : Number(exit),
 			result,
 			state,
-			stepId: step?.id ?? null,
 			target: step === undefined ? null : targetOf(step),
 		};
 	}
@@ -2031,7 +2032,13 @@ export class ClaudeCodeTranscript implements TranscriptReader {
 			const task: ConversationTaskReport | null =
 				step === undefined
 					? null
-					: { exitCode: null, result: null, state: null, stepId: step.id, target: targetOf(step) };
+					: {
+							command: taskCommand(step),
+							exitCode: null,
+							result: null,
+							state: null,
+							target: targetOf(step),
+						};
 			events.push({ item: noticeItem(id, time, topic, text, { task }), kind: 'item' });
 		};
 		const type = `system/${record.subtype ?? ''}`;

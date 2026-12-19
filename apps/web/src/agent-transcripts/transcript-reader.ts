@@ -8,6 +8,7 @@ import type {
 	ConversationNoticeTopic,
 	ConversationSubagent,
 	ConversationSubagentState,
+	ConversationTaskReport,
 	ConversationText,
 	ConversationToolAction,
 	ConversationToolStatus,
@@ -177,6 +178,16 @@ export function stepCommand(
 		stdin: [],
 		workingDirectory,
 	};
+}
+
+/** The command of the background task a step started, as the reports about the task give it. */
+export function taskCommand(
+	step: ConversationToolStep | null | undefined,
+): ConversationTaskReport['command'] {
+	const command = step?.command ?? null;
+	return command === null
+		? null
+		: { commandLine: command.commandLine, description: command.description };
 }
 
 /** A subagent as the step that starts it names it, before any report of how it went. */

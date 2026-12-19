@@ -177,46 +177,57 @@ const TASK_PATTERNS: readonly (readonly [RegExp, (match: RegExpExecArray) => Tas
 	[
 		/^Background command "(.*)" completed \(exit code (\d+)[^)]*\)\s*$/su,
 		(match) => ({
-			command: match[1] ?? '',
+			command: noticeCommand(match[1]),
+			description: null,
 			exitCode: Number(match[2]),
 			kind: 'background',
 			state: 'finished',
-			stepId: null,
 		}),
 	],
 	[
 		/^Background command "(.*)" failed with exit code (\d+)\s*$/su,
 		(match) => ({
-			command: match[1] ?? '',
+			command: noticeCommand(match[1]),
+			description: null,
 			exitCode: Number(match[2]),
 			kind: 'background',
 			state: 'failed',
-			stepId: null,
 		}),
 	],
 	[
 		/^Background command "(.*)" was stopped\b/su,
 		(match) => ({
-			command: match[1] ?? '',
+			command: noticeCommand(match[1]),
+			description: null,
 			exitCode: null,
 			kind: 'background',
 			state: 'stopped',
-			stepId: null,
 		}),
 	],
 	[
 		/^Agent "(.*)" finished\s*$/su,
-		(match) => ({ kind: 'subagent', name: match[1] ?? '', state: 'finished', stepId: null }),
+		(match) => ({ kind: 'subagent', name: lineName(match[1]), state: 'finished' }),
 	],
 	[
 		/^Agent "(.*)" failed\b/su,
-		(match) => ({ kind: 'subagent', name: match[1] ?? '', state: 'failed', stepId: null }),
+		(match) => ({ kind: 'subagent', name: lineName(match[1]), state: 'failed' }),
 	],
 	[
 		/^Agent "(.*)" was stopped\b/su,
-		(match) => ({ kind: 'subagent', name: match[1] ?? '', state: 'stopped', stepId: null }),
+		(match) => ({ kind: 'subagent', name: lineName(match[1]), state: 'stopped' }),
 	],
 ];
+
+/** A name or description as one line names it by, safe to show; null where there is none. */
+function lineName(text: string | null | undefined): string | null {
+	const line = text === null || text === undefined ? '' : firstLineOf(text);
+	return line === '' ? null : withoutDirectionControls(line);
+}
+
+/** A command as a notice shows it, all of it, safe to show; null where there is none. */
+function noticeCommand(text: string | undefined): string | null {
+	return text === undefined || text.trim() === '' ? null : withoutDirectionControls(text);
+}
 
 /**
  * What a notice about a background task or a subagent says: as the Agent reported it, or where it
@@ -227,23 +238,22 @@ function taskNotice(notice: ConversationNotice): TaskNotice | null {
 	const report = notice.task;
 	if (notice.topic === 'message') {
 		const target = report?.target ?? null;
-		if (report === null || (target?.kind !== 'subagent' && target?.kind !== 'main')) return null;
-		const name = target.name === null ? null : withoutDirectionControls(target.name);
-		return { from: target.kind, kind: 'message', name, stepId: report.stepId };
+		if (target?.kind !== 'subagent' && target?.kind !== 'main') return null;
+		return { from: target.kind, kind: 'message', name: lineName(target.name) };
 	}
 	if (notice.topic !== 'task') return null;
 	if (report !== null && report.target !== null && report.state !== null) {
-		const { state, target } = report;
-		const name = target.name === null ? null : withoutDirectionControls(target.name);
+		const { command, state, target } = report;
+		const name = lineName(target.name);
 		return target.kind === 'task'
 			? {
-					command: name,
+					command: noticeCommand(command?.commandLine) ?? name,
+					description: lineName(command?.description),
 					exitCode: report.exitCode,
 					kind: 'background',
 					state,
-					stepId: report.stepId,
 				}
-			: { kind: 'subagent', name, state, stepId: report.stepId };
+			: { kind: 'subagent', name, state };
 	}
 	if (notice.text.kind !== 'inline') return null;
 	for (const [pattern, read] of TASK_PATTERNS) {

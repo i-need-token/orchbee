@@ -205,30 +205,32 @@ export interface ChangedFile {
 
 /**
  * What a notice about a background task or a subagent says, where its words follow the Agent's usual
- * pattern or its report says: how one ended, or that a subagent sent a message; any other notice
- * shows in the Agent's own words.
+ * pattern or its report says: how one ended, or that a subagent sent a message, in words safe to
+ * show; any other notice shows in the Agent's own words.
  */
 export type TaskNotice =
 	| {
 			readonly kind: 'background';
 			readonly state: 'failed' | 'finished' | 'stopped';
+			/**
+			 * What the step that started it said it does, in the Agent's words, which names it as that
+			 * step's line does; null where the step said nothing of it, or is not known.
+			 */
+			readonly description: string | null;
+			/** Its command, all of it where the step that started it is known. */
 			readonly command: string | null;
 			readonly exitCode: number | null;
-			/** The step that started it, which "see where it came from" brings into sight. */
-			readonly stepId: string | null;
 	  }
 	| {
 			readonly kind: 'subagent';
 			readonly state: 'failed' | 'finished' | 'stopped';
 			readonly name: string | null;
-			readonly stepId: string | null;
 	  }
 	| {
 			readonly kind: 'message';
 			/** Who sent it: a subagent, or the main Agent in a subagent's conversation. */
 			readonly from: 'main' | 'subagent';
 			readonly name: string | null;
-			readonly stepId: string | null;
 	  };
 
 /** What started a turn that the person did not start: a notice the Agent took up. */

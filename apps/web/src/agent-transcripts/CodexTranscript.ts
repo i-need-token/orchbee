@@ -1563,10 +1563,10 @@ export class CodexTranscript implements TranscriptReader {
 		const fromParent =
 			parent !== null && `${author ?? ''}/${agentName(recipient) ?? ''}` === recipient;
 		const task: ConversationTaskReport = {
+			command: null,
 			exitCode: null,
 			result,
 			state: null,
-			stepId: card?.id ?? null,
 			target: fromParent
 				? { id: parent.id, kind: 'main', name: null }
 				: {
