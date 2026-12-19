@@ -154,10 +154,10 @@ export interface ConversationSideQuestion {
 	 */
 	readonly after: string | null;
 	/**
-	 * Where it stands: it waits for the turn under way to end, as an Agent at work takes it only
-	 * then; the Agent answers it; it answered; or it is gone without an answer, cancelled or stopped.
+	 * Where it stands: the Agent answers it, while a turn is under way too; it answered; or it is gone
+	 * without an answer, cancelled or stopped.
 	 */
-	readonly state: 'answered' | 'answering' | 'unanswered' | 'waiting';
+	readonly state: 'answered' | 'answering' | 'unanswered';
 	/**
 	 * The answer's Markdown once it is answered; null before, and where only the Agent's screen showed
 	 * the answer.
@@ -165,7 +165,7 @@ export interface ConversationSideQuestion {
 	readonly answer: string | null;
 	/** Whether the Agent's screen shows the answer now, which the conversation does not have. */
 	readonly answerOnScreen: boolean;
-	/** Whether it can be cancelled now: while it waits, and while the Agent's screen answers it. */
+	/** Whether it can be cancelled now, while the Agent's screen answers it. */
 	readonly canCancel: boolean;
 }
 

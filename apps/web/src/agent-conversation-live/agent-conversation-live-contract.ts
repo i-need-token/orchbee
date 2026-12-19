@@ -252,6 +252,11 @@ export type LiveInterfaceSurface =
 			readonly skippable: boolean;
 			/** Whether its box for an answer of the person's own is open. */
 			readonly writing: boolean;
+			/**
+			 * The question asked on the side that the Agent shows above this one, as above its input
+			 * box; an answer by number leaves it, and skipping or writing an answer closes it first.
+			 */
+			readonly sideQuestion?: LiveInterfaceSideQuestion | undefined;
 	  }
 	/** The Agent asks whether to trust its folder, a row each of it as the Agent draws it. */
 	| {
@@ -431,8 +436,8 @@ export interface LiveTerminalActions {
 	/** Takes the way out the Agent's screen offers instead of an answer. */
 	dismiss(requestId: string): Promise<LiveAnswerResult>;
 	/**
-	 * Cancels the question asked on the side with this id: one that waits for the turn under way is
-	 * not asked, and one the Agent answers is closed; null where no question is asked on the side.
+	 * Cancels the question asked on the side with this id, which the Agent answers: its screen closes
+	 * it; null where no question is asked on the side.
 	 */
 	readonly cancelSideQuestion: ((questionId: string) => Promise<LiveActResult>) | null;
 }

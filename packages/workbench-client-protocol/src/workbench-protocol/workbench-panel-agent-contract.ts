@@ -441,6 +441,11 @@ const AgentInterfaceSurfaceSchema = z.discriminatedUnion('kind', [
 			options: interfaceChoices.refine(numbered),
 			skippable: z.boolean(),
 			writing: z.boolean(),
+			/**
+			 * The side question the Agent shows above its question, as on the main surface; an
+			 * `answer` leaves it open, and a `skip` or a `write-in` closes it first.
+			 */
+			sideQuestion: AgentInterfaceSideQuestionSchema.optional(),
 		})
 		.refine(({ index, total }) => index <= total)
 		.readonly(),

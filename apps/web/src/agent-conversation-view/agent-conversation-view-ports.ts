@@ -307,8 +307,8 @@ export interface ConversationActions {
 	 */
 	readonly showScreen: () => void;
 	/**
-	 * Cancels the question asked on the side with this id: one that waits for the turn under way is
-	 * not asked, and one the Agent answers gets no answer; done once the Agent took the cancel.
+	 * Cancels the question asked on the side with this id, which the Agent answers, so that it gets
+	 * no answer; done once the Agent took the cancel.
 	 */
 	readonly cancelSideQuestion: (questionId: string) => Promise<ConversationActionResult>;
 	/**

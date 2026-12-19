@@ -499,10 +499,6 @@ export const agentConversationMessages = defineMessages({
 		'agentConversation.side.unanswered',
 		'Line under a question the person asked the Agent on the side that went without an answer, as when it was cancelled or the Agent stopped.',
 	),
-	sideWaiting: message(
-		'agentConversation.side.waiting',
-		'Line under a question the person asked the Agent on the side while the Agent works on a turn; the question goes to the Agent once that turn ends.',
-	),
 	statusBackground: message(
 		'agentConversation.status.background',
 		'After a step that kept running in the background.',

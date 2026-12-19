@@ -60,6 +60,7 @@ function surfaceOf(surface: AgentSurface): LiveInterfaceSurface {
 				kind: 'question',
 				options: surface.options,
 				question: surface.question,
+				...(surface.sideQuestion === undefined ? {} : { sideQuestion: surface.sideQuestion }),
 				skippable: surface.skippable,
 				total: surface.total,
 				writing: surface.writing,

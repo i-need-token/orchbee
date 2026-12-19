@@ -126,7 +126,6 @@ export const zhCNAgentConversationMessages = {
 	'agentConversation.side.notSaved': '顺带一问不会保存，{agent} 也不会记得',
 	'agentConversation.side.question': '顺带一问',
 	'agentConversation.side.unanswered': '没有得到回答',
-	'agentConversation.side.waiting': '这一轮结束后再问',
 	'agentConversation.status.background': '在后台',
 	'agentConversation.status.blocked': '被拦下了',
 	'agentConversation.status.blockedReason': '被拦下了：{reason}',

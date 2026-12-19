@@ -314,7 +314,6 @@ export class LiveRecordFeed implements LiveConversationFeed {
 							models.act,
 							changed,
 							() => this.#conversation.entries.at(-1)?.id ?? null,
-							activity,
 						)
 					: null;
 			this.#controls = controls;
@@ -488,7 +487,6 @@ export class LiveRecordFeed implements LiveConversationFeed {
 		if (activity === this.#activity) return;
 		this.#activity = activity;
 		this.#terminal?.setActivity(activity);
-		this.#sides?.setActivity(activity);
 		this.#changed();
 	}
 

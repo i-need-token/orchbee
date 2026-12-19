@@ -33,12 +33,12 @@ const messages = agentConversationMessages;
 
 /**
  * What the Agent made of a question the person asked on the side, right under the question, a size
- * smaller than the conversation's answers and set apart from them: while it waits for the turn under
- * way to end, or the Agent answers it, a line that says so, with the way to cancel it while that
- * still can; then its answer in Markdown, folded when long, or where the Agent's screen alone shows
- * the answer, that this view cannot, with the way to see it there; or that it got no answer. Under
- * the newest alone, a quiet line says what is unusual of them all, once: that neither the
- * conversation nor the Agent keeps them. The way to copy an answer comes after it.
+ * smaller than the conversation's answers and set apart from them: while the Agent answers it, a line
+ * that says so, with the way to cancel it while that still can; then its answer in Markdown, folded
+ * when long, or where the Agent's screen alone shows the answer, that this view cannot, with the way
+ * to see it there; or that it got no answer. Under the newest alone, a quiet line says what is
+ * unusual of them all, once: that neither the conversation nor the Agent keeps them. The way to copy
+ * an answer comes after it.
  */
 export function SideAnswer({ row }: SideAnswerProps): ReactNode {
 	const intl = useOrchbeeIntl();
@@ -76,27 +76,18 @@ export function SideAnswer({ row }: SideAnswerProps): ReactNode {
 		[question.answer],
 	);
 	const cancels = question.canCancel && cancelSideQuestion !== undefined;
-	const cancelButton = cancels ? (
-		<Button disabled={cancelling} size='xs' variant='ghost' onClick={cancel}>
-			{intl.formatMessage(messages.sideCancel)}
-		</Button>
-	) : null;
 	let body: ReactNode;
 	switch (question.state) {
-		case 'waiting':
-			body = (
-				<p className={styles['pending']} role='status'>
-					{intl.formatMessage(messages.sideWaiting)}
-					{cancelButton}
-				</p>
-			);
-			break;
 		case 'answering':
 			body = (
 				<p className={styles['pending']} role='status'>
 					<BusyIcon />
 					{intl.formatMessage(messages.sideAnswering)}
-					{cancelButton}
+					{cancels ? (
+						<Button disabled={cancelling} size='xs' variant='ghost' onClick={cancel}>
+							{intl.formatMessage(messages.sideCancel)}
+						</Button>
+					) : null}
 				</p>
 			);
 			break;

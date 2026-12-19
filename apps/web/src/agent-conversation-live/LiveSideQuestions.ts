@@ -3,15 +3,14 @@ import { sideQuestionIn } from '../agent-conversation-policy';
 import type { ConversationOutgoingMessage } from '../agent-conversation-view';
 import type {
 	LiveActResult,
-	LiveConversationActivity,
 	LiveInterfaceAct,
 	LiveInterfaceIntent,
 	LiveInterfaceOutcome,
 	LiveInterfaceReading,
 	LiveInterfaceSideQuestion,
+	LiveInterfaceSurface,
 	LiveSendResult,
 } from './agent-conversation-live-contract';
-import { LiveWaits } from './LiveWaits';
 
 /** The Agent's command that asks it a question on the side, by its name without the slash. */
 const SIDE_COMMAND = 'btw';
@@ -22,8 +21,6 @@ const SHOWS_WITHIN_MS = 5000;
  * them, as the Agent's record holds them a moment after the screen shows them.
  */
 const WORDS_WITHIN_MS = 1500;
-/** The longest one timer waits, as a timer takes no more than 2^31 - 1 milliseconds. */
-const LONGEST_WAIT = 24 * 60 * 60 * 1000;
 
 const DONE: LiveSendResult = { kind: 'done' };
 const CLOSED: LiveActResult = { kind: 'done' };
@@ -31,11 +28,11 @@ const NOT_SHOWN: LiveActResult = { kind: 'refused', reason: 'state-changed' };
 const CLOSE: LiveInterfaceIntent = { kind: 'close-side-question' };
 
 /**
- * Where a question stands here: it waits for the turn under way to end; it goes to the Agent; the
- * Agent answers it; its answer shows without its words, which the Agent's record holds a moment later
- * or never; it is answered; or it is gone without an answer.
+ * Where a question stands here: it goes to the Agent; the Agent answers it; its answer shows without
+ * its words, which the Agent's record holds a moment later or never; it is answered; or it is gone
+ * without an answer.
  */
-type AskedState = 'answered' | 'answering' | 'asking' | 'unanswered' | 'waiting' | 'wordless';
+type AskedState = 'answered' | 'answering' | 'asking' | 'unanswered' | 'wordless';
 
 /** A question asked on the side, as this conversation follows it. */
 interface Asked {
@@ -50,18 +47,12 @@ interface Asked {
 	readonly own: boolean;
 	state: AskedState;
 	answer: string | null;
-	/** Cancelled while it waited, so it never goes. */
-	cancelled: boolean;
 	/** Whether the command that asks it is on its way to the Agent now. */
 	typing: boolean;
 	/** When the Agent took it, while its screen has yet to show it; null otherwise. */
 	takenAt: number | null;
 	/** It as the conversation shows it, the same object until that changes. */
 	shown: ConversationSideQuestion | null;
-}
-
-function busy(activity: LiveConversationActivity): boolean {
-	return activity === 'working' || activity === 'waiting';
 }
 
 function withoutSpace(text: string): string {
@@ -89,7 +80,6 @@ function shownState(state: AskedState): ConversationSideQuestion['state'] {
 			return 'answering';
 		case 'answered':
 		case 'unanswered':
-		case 'waiting':
 			return state;
 	}
 }
@@ -104,6 +94,12 @@ function sameShown(one: ConversationSideQuestion, other: ConversationSideQuestio
 	);
 }
 
+/** The question asked on the side that `surface` shows; null where it hides one, as a page does. */
+function sideOn(surface: LiveInterfaceSurface): LiveInterfaceSideQuestion | undefined | null {
+	if (surface.kind === 'question') return surface.sideQuestion;
+	return surface.kind === 'main' && surface.models === null ? surface.sideQuestion : null;
+}
+
 /**
  * The questions asked the Agent on the side, as `/btw` and a question asks one, which its screen
  * shows with the answer above its input box and apart from the conversation, while no turn holds
@@ -111,19 +107,19 @@ function sameShown(one: ConversationSideQuestion, other: ConversationSideQuestio
  * long as the conversation does here, with the last answer the screen showed for it, since neither
  * the record nor the Agent keeps either.
  *
- * One asked here goes once the turn under way ends, as the Agent's other commands do, and goes only
- * once; one the person asked in the Agent's terminal shows as the screen shows it. The screen shows
- * one at a time: the one it showed last is gone once the input box shows without it, which got no
- * answer if the Agent still answered it then, as after a stop. A page or the Agent's list of models
- * hides it for as long as it shows, which leaves each question as it was.
+ * One asked here goes at once, while a turn is under way too, and goes only once; one the person
+ * asked in the Agent's terminal shows as the screen shows it. The screen shows one at a time, above
+ * the input box or a question the Agent asks: the one it showed last is gone once either shows
+ * without it, which got no answer if the Agent still answered it then, as after a stop. Anything
+ * else the screen shows in their place, such as a page or the Agent's list of models, hides it for
+ * as long as it shows, which leaves each question as it was.
  */
 export class LiveSideQuestions {
 	readonly #act: LiveInterfaceAct;
-	#activity: LiveConversationActivity;
 	#asked: readonly Asked[] = [];
 	readonly #changed: () => void;
 	#disposed = false;
-	/** Whether a page or the Agent's list of models hides the question its screen shows. */
+	/** Whether what the screen shows in place of the input box hides the question it shows. */
 	#hidden = false;
 	/** The entry the Agent's record ends with now; null where it holds none yet. */
 	readonly #lastEntry: () => string | null;
@@ -131,17 +127,9 @@ export class LiveSideQuestions {
 	#onScreen: Asked | null = null;
 	#shown: readonly ConversationSideQuestion[] = [];
 	readonly #timers = new Set<ReturnType<typeof setTimeout>>();
-	/** What waits for the turn under way to end. */
-	readonly #waits = new LiveWaits();
 
-	constructor(
-		act: LiveInterfaceAct,
-		changed: () => void,
-		lastEntry: () => string | null,
-		activity: LiveConversationActivity,
-	) {
+	constructor(act: LiveInterfaceAct, changed: () => void, lastEntry: () => string | null) {
 		this.#act = act;
-		this.#activity = activity;
 		this.#changed = changed;
 		this.#lastEntry = lastEntry;
 	}
@@ -161,18 +149,12 @@ export class LiveSideQuestions {
 	}
 
 	/**
-	 * Cancels the question with this id: one that waits is not asked, and leaves the conversation; one
-	 * the Agent's screen shows it answering closes there, which then shows it got no answer.
+	 * Cancels the question with this id that the Agent's screen shows it answering: it closes there,
+	 * which then shows it got no answer.
 	 */
 	async cancel(questionId: string): Promise<LiveActResult> {
 		const asked = this.#asked.find(({ id }) => id === questionId);
 		if (asked === undefined) return CLOSED;
-		if (asked.state === 'waiting') {
-			asked.cancelled = true;
-			this.#remove(asked);
-			this.#waits.look();
-			return CLOSED;
-		}
 		// Another question the screen shows instead would close in its place.
 		if (this.#onScreen !== asked || this.#hidden) return NOT_SHOWN;
 		const closed = await this.#act(CLOSE);
@@ -184,16 +166,16 @@ export class LiveSideQuestions {
 		if (this.#disposed || reading.kind === 'pending' || reading.kind === 'unknown') return;
 		let side: LiveInterfaceSideQuestion | undefined;
 		if (reading.kind === 'read') {
-			const { surface } = reading;
-			if (surface.kind !== 'main' || surface.models !== null) {
+			const shown = sideOn(reading.surface);
+			if (shown === null) {
 				if (this.#hidden) return;
 				this.#hidden = true;
 				this.#publish();
 				return;
 			}
-			side = surface.sideQuestion;
+			side = shown;
 		}
-		// The input box shows, or no Agent does any more.
+		// The input box or a question shows, or no Agent does any more.
 		this.#hidden = false;
 		if (side === undefined) this.#gone();
 		else this.#show(side);
@@ -201,28 +183,14 @@ export class LiveSideQuestions {
 		this.#publish();
 	}
 
-	setActivity(activity: LiveConversationActivity): void {
-		this.#activity = activity;
-		this.#waits.look();
-	}
-
 	dispose(): void {
 		this.#disposed = true;
 		for (const timer of this.#timers) clearTimeout(timer);
 		this.#timers.clear();
-		this.#waits.end();
 	}
 
-	/** Asks `asked` once the turn under way ends, as the Agent takes its commands only then. */
+	/** Asks `asked` at once, as the Agent takes it while a turn is under way too. */
 	async #send(asked: Asked): Promise<LiveSendResult> {
-		while (!this.#disposed && !asked.cancelled && busy(this.#activity)) {
-			await this.#waits.until(() => asked.cancelled || !busy(this.#activity), LONGEST_WAIT);
-		}
-		if (this.#disposed || asked.cancelled) return DONE;
-		if (asked.state === 'waiting') {
-			asked.state = 'asking';
-			this.#publish();
-		}
 		asked.typing = true;
 		let typed: LiveInterfaceOutcome;
 		try {
@@ -251,14 +219,12 @@ export class LiveSideQuestions {
 		const asked: Asked = {
 			after: this.#lastEntry(),
 			answer: null,
-			cancelled: false,
 			id: id ?? globalThis.crypto.randomUUID(),
 			onScreen: null,
 			own: id !== null,
 			question,
 			shown: null,
-			// One asked here while the Agent works waits for its turn to end, as the Agent takes it then.
-			state: id !== null && busy(this.#activity) ? 'waiting' : 'asking',
+			state: 'asking',
 			takenAt: null,
 			time: Date.now(),
 			typing: false,
@@ -316,7 +282,7 @@ export class LiveSideQuestions {
 		if (expected !== null) return expected;
 		for (let index = this.#asked.length - 1; index >= 0; index -= 1) {
 			const asked = this.#asked[index];
-			if (asked === undefined || asked.state === 'waiting') continue;
+			if (asked === undefined) continue;
 			if (shows(asked)) return asked;
 			if (side.state === 'answering') return null;
 		}
@@ -327,9 +293,7 @@ export class LiveSideQuestions {
 	#expected(): Asked | null {
 		for (let index = this.#asked.length - 1; index >= 0; index -= 1) {
 			const asked = this.#asked[index];
-			if (asked === undefined || !asked.own || (asked.state === 'waiting' && !asked.typing)) {
-				continue;
-			}
+			if (asked === undefined || !asked.own) continue;
 			const going = asked.typing || asked.takenAt !== null;
 			return going && asked.onScreen === null ? asked : null;
 		}
@@ -392,7 +356,7 @@ export class LiveSideQuestions {
 			after: asked.after,
 			answer: state === 'answered' ? asked.answer : null,
 			answerOnScreen: onScreen && state === 'answered' && asked.answer === null,
-			canCancel: asked.state === 'waiting' || (onScreen && state === 'answering'),
+			canCancel: onScreen && state === 'answering',
 			id: asked.id,
 			question: asked.question,
 			state,

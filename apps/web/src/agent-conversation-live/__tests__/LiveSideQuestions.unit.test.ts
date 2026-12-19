@@ -28,6 +28,23 @@ function main(sideQuestion?: LiveInterfaceSideQuestion): LiveInterfaceReading {
 	};
 }
 
+/** A question the Agent asks, `index` of two, with the question asked on the side above it, if any. */
+function asking(sideQuestion?: LiveInterfaceSideQuestion, index = 1): LiveInterfaceReading {
+	return {
+		kind: 'read',
+		surface: {
+			index,
+			kind: 'question',
+			options: [],
+			question: 'Which file?',
+			skippable: true,
+			total: 2,
+			writing: false,
+			...(sideQuestion === undefined ? {} : { sideQuestion }),
+		},
+	};
+}
+
 /** A page of the Agent's, as its help, which hides the question asked on the side. */
 const PAGE: LiveInterfaceReading = { kind: 'read', surface: { asking: false, kind: 'page' } };
 
@@ -48,7 +65,6 @@ function questions(outcomes: LiveInterfaceOutcome[] = [], lastEntry: string | nu
 		},
 		() => undefined,
 		() => lastEntry,
-		'idle',
 	);
 	const shown = (): readonly ConversationSideQuestion[] => sides.asked();
 	return { intents, shown, sides };
@@ -79,15 +95,16 @@ describe('LiveSideQuestions', () => {
 		expect(shown()).toMatchObject([{ answer: 'It is **noon**.', state: 'answered' }]);
 	});
 
-	it('says a question went without an answer once the input box shows without it', async () => {
+	it('says a question went without an answer once the input box or a question shows without it', async () => {
 		const { shown, sides } = questions();
 		await sides.ask(message('/btw first'));
 		sides.read(main({ answer: null, question: 'first', state: 'answering' }));
 		sides.read(PAGE);
 		expect(shown()).toMatchObject([{ canCancel: false, state: 'answering' }]);
-		sides.read(main({ answer: null, question: 'first', state: 'answering' }));
+		sides.read(asking({ answer: null, question: 'first', state: 'answering' }));
 		expect(shown()).toMatchObject([{ canCancel: true, state: 'answering' }]);
-		sides.read(main());
+		// Skipping the Agent's question closed it first.
+		sides.read(asking(undefined, 2));
 		expect(shown()).toMatchObject([{ answer: null, canCancel: false, state: 'unanswered' }]);
 	});
 
@@ -131,28 +148,6 @@ describe('LiveSideQuestions', () => {
 		expect(shown()).toMatchObject([{ state: 'answering' }]);
 		await vi.advanceTimersByTimeAsync(6_000);
 		expect(shown()).toMatchObject([{ state: 'unanswered' }]);
-	});
-
-	it('asks once the turn under way ends, unless it was cancelled meanwhile', async () => {
-		const { intents, shown, sides } = questions();
-		sides.setActivity('working');
-		const first = sides.ask(message('/btw first'));
-		await vi.advanceTimersByTimeAsync(0);
-		expect(intents).toEqual([]);
-		expect(shown()).toMatchObject([{ canCancel: true, state: 'waiting' }]);
-		sides.setActivity('idle');
-		expect(await first).toEqual({ kind: 'done' });
-		expect(intents).toHaveLength(1);
-		expect(shown()).toMatchObject([{ state: 'answering' }]);
-
-		sides.setActivity('working');
-		const second = sides.ask(message('/btw second', 'local-2'));
-		await vi.advanceTimersByTimeAsync(0);
-		expect(await sides.cancel('local-2')).toEqual({ kind: 'done' });
-		sides.setActivity('idle');
-		expect(await second).toEqual({ kind: 'done' });
-		expect(intents).toHaveLength(1);
-		expect(shown().map(({ id }) => id)).toEqual(['local-1']);
 	});
 
 	it('cancels the question the screen answers, and only that one', async () => {

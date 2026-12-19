@@ -134,7 +134,7 @@ export interface ConversationCapabilities {
 	readonly sendsCommands: boolean;
 	/**
 	 * Whether `/btw` and a question asks the Agent on the side, which starts no turn and shows with its
-	 * answer apart from the turns; one asked while the Agent works goes once the turn ends.
+	 * answer apart from the turns; it goes at once, while the Agent works too.
 	 */
 	readonly sideQuestions: boolean;
 	/** Whether the person can message a subagent directly. */

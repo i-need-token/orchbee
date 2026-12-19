@@ -136,7 +136,6 @@ export const enUSAgentConversationMessages = {
 	'agentConversation.side.notSaved': 'Side questions aren’t saved, and {agent} won’t remember them',
 	'agentConversation.side.question': 'Side question',
 	'agentConversation.side.unanswered': 'Got no answer',
-	'agentConversation.side.waiting': 'Will ask once this turn ends',
 	'agentConversation.status.background': 'in the background',
 	'agentConversation.status.blocked': 'blocked',
 	'agentConversation.status.blockedReason': 'blocked: {reason}',
