@@ -705,6 +705,7 @@ fn check(name: &str, capture: &Capture, reading: &Reading) {
             };
             // `/help` and `/plugin` start with their tabs, which agy names the page after or not.
             let (title, tab) = match surface {
+                "own-agents" => ("Create New Agents", None),
                 "own-config" | "own-config-low" => ("Settings", None),
                 "own-context" => ("Context Usage", None),
                 "own-credits" => ("Antigravity CLI", None),
@@ -715,7 +716,11 @@ fn check(name: &str, capture: &Capture, reading: &Reading) {
                 "own-help" => ("Antigravity CLI", Some("general")),
                 "own-mcp" => ("MCP Servers", None),
                 "own-plugin" => ("Plugins", Some("Installed (1)")),
-                "own-projects" => ("Projects", None),
+                "own-plugin-ask" => ("Plugins", Some("Installed (2)")),
+                "own-plugin-path" => ("Plugins", None),
+                "own-project-folder" => ("Projects › New Project", None),
+                "own-project-name" => ("Projects › errands", Some("Name")),
+                "own-projects" | "own-projects-switching" => ("Projects", None),
                 "own-reviews" => ("Action required (1 left)", None),
                 "own-sign-in" => (
                     "Welcome to the Antigravity CLI. You are currently not signed in.",
@@ -748,6 +753,11 @@ fn check(name: &str, capture: &Capture, reading: &Reading) {
                     Some(asks("Switch? Starts a new conversation", "projdemo")),
                     Some("n"),
                 ),
+                "own-plugin-ask" => (
+                    Some(asks("Uninstall plugin \"sample-kit\"?", "sample-kit")),
+                    Some("n"),
+                ),
+                "own-projects-switching" => (None, None),
                 // What was decided there is submitted on the way out, and not forgotten.
                 "own-reviews" => (
                     Some(AgentInterfacePageAsk {
@@ -765,6 +775,33 @@ fn check(name: &str, capture: &Capture, reading: &Reading) {
             assert_eq!(page.view.ask, ask, "{name}");
             assert_eq!(page.back_key.as_deref(), back, "{name}");
             assert_eq!(page.view.closable, back.is_some(), "{name}");
+            // What a field holds, with its name and what agy says beside it.
+            let field = match surface {
+                "own-plugin-path" => Some((
+                    "C:/kits/none",
+                    "Install from local directory",
+                    Some("Error: directory \"C:/kits/none\" does not contain a valid plugin"),
+                )),
+                "own-project-folder" => Some((
+                    "C:/work/none",
+                    "Folders",
+                    Some(
+                        "GetFileAttributesEx C:\\work\\none: The system cannot find the file spe...",
+                    ),
+                )),
+                "own-project-name" => Some(("", "Project Name", None)),
+                _ => None,
+            };
+            if let Some((text, label, note)) = field {
+                let shown = page.view.field.as_ref().expect("field");
+                assert!(shown.fillable && !shown.search, "{name}");
+                assert_eq!(shown.text, text, "{name}");
+                assert_eq!(shown.hint.as_deref(), Some(label), "{name}");
+                assert_eq!(page.view.note.as_deref(), note, "{name}");
+            }
+            let saves = (page.view.actions.iter())
+                .any(|action| action.key == "ctrl+s" && action.label == "Save" && !action.on_row);
+            assert_eq!(saves, surface == "own-project-name", "{name}");
             // It would open an editor that nothing on the screen tells from the list.
             let renames = page.view.actions.iter().any(|action| action.key == "f2");
             assert!(!renames, "{name}");
@@ -779,6 +816,33 @@ fn check(name: &str, capture: &Capture, reading: &Reading) {
                 _ => &[],
             };
             assert_eq!(buttons, expected, "{name}");
+            // A mark that turns is no part of a row, and the choice in use is one of its list.
+            let listed: Option<&[_]> = match surface {
+                "own-agents" => Some(&[
+                    ("default (current)", Some("Default agent")),
+                    ("reviewer", Some("Reads a change and lists what it finds.")),
+                ]),
+                "own-mcp" => Some(&[
+                    ("✓ notes", Some("Tools: add_note")),
+                    ("weather", Some("initializing...")),
+                ]),
+                "own-projects-switching" => Some(&[]),
+                _ => None,
+            };
+            if let Some(listed) = listed {
+                let choices: Vec<_> = (page.view.rows.iter())
+                    .filter(|row| row.kind == AgentInterfaceRowKind::Choice)
+                    .map(|row| (row.text.as_str(), row.value.as_deref()))
+                    .collect();
+                assert_eq!(choices, listed, "{name}");
+            }
+            // agy goes on from there by itself.
+            let busy = surface == "own-projects-switching";
+            assert_eq!(page.takes_none(), busy, "{name}");
+            if busy {
+                let said: Vec<_> = page.view.rows.iter().map(|row| row.text.trim()).collect();
+                assert_eq!(said, ["Switching to errands..."], "{name}");
+            }
             // The list its mark left keeps the choice, and nothing of the example beside it shows.
             if surface == "own-setup-colors" {
                 let states: Vec<_> = (page.view.rows.iter())

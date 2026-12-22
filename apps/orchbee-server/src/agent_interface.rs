@@ -246,6 +246,16 @@ impl AgentPage {
         self.view.rows.iter().position(|row| row.marked)
     }
 
+    /// Whether the page takes no key: it only says what agy is busy with, and goes on by itself.
+    pub(crate) fn takes_none(&self) -> bool {
+        let view = &self.view;
+        self.back_key.is_none()
+            && view.ask.is_none()
+            && view.field.is_none()
+            && view.actions.is_empty()
+            && !view.rows.iter().any(takes_mark)
+    }
+
     /// Whether `other` is this page as far as a key could have changed it: what it only shows, such
     /// as the output of a task, may go on by itself.
     pub(crate) fn stands(&self, other: &Self) -> bool {

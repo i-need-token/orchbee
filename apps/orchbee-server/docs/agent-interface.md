@@ -409,8 +409,9 @@ Measured under Windows on agy 1.5.32, and on agy 1.6.1 or 1.6.2 where a point na
   presses Enter once they stand as asked. agy sends the checked options along with an answer in
   one's own words, so `write-in` unchecks them first.
 - A page that asks before it goes on draws the question after the marked row or its title, as in
-  `name [Delete? (y/n)]`, and goes on naming its other keys in the hints, of which Enter may answer
-  yes. The surface gives such a page no actions, only the `ask` with its two keys, and what leaves
+  `name [Delete? (y/n)]`, or in a row of its own under the marked one, and goes on naming its other
+  keys in the hints, of which Enter may answer yes. Where the edge cuts the question, what the hints
+  say of `y` stands for it. The surface gives such a page no actions, only the `ask` with its two keys, and what leaves
   the page answers no first. An answer names the choice it is about: where agy asks about another
   one by then, it ends as `state-changed`.
 - F2 in the list of earlier conversations turns the marked row into a field that nothing on the
@@ -479,6 +480,13 @@ Measured under Windows on agy 1.5.32, and on agy 1.6.1 or 1.6.2 where a point na
   one offers hold the mark until it closes, so a key on another choice closes it first. A page that
   shows only some of its rows shows the next ones by the keys its hint names or by the mark going past
   its last row; the search field of `/config` takes no paste and filters nothing here.
+- agy draws an example in an empty field, faint, where a text would stand, and Ctrl+U does not take
+  it away: `fill-field` pastes over what two of them left as it was. A list whose last row takes a
+  path keeps its other rows and its tabs around that field, and none of them takes a key meanwhile.
+- agy says how the last act went beside a page's title, as in `Plugins (updating...)`, in another
+  style than the title's own. The words are the page's `note`, so that the page keeps its name.
+- A page that only says what agy is busy with, as `/projects` does while it switches, names no key,
+  and an intent waits for the one after it.
 - The two pages of agy's first run, its colors and its terms, end in a row of buttons, such as
   `[Previous]      [Done]`, and draw the one with the focus as `>  Done `. A button is a row of its
   own kind, which Enter presses whatever the hints say of the row that has the focus. A list above

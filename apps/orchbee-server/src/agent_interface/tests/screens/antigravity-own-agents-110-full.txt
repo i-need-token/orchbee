@@ -1,0 +1,25 @@
+size=110x24 cursor=109,23 bold=0,12,17
+
+
+
+
+────────────────────────────────────────────────────────────
+> list the files in this folder
+
+  The folder holds two files: notes.txt and todo.txt.
+
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+>
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+Create New Agents
+  Workspace: C:/work/errands/.agents/agents/{agent_name}/agent.md
+  Global: C:\Users\user\.gemini\config\agents\{agent_name}\agent.md
+
+
+Available Agents
+  ● default  Default agent
+>   reviewer  Reads a change and lists what it finds.
+
+Keyboard: ↑/↓ Navigate  enter Select / Toggle  k Kill Active Subagent  esc Go Back
+
+                                                                                        example/model-flash-01

@@ -1,0 +1,21 @@
+size=80x20 cursor=79,19 bold=2,11,8 tab=12,12,7
+
+
+
+────────────────────────────────────────────────────────────
+> list the files in this folder
+
+  The folder holds two files: notes.txt and todo.txt.
+
+────────────────────────────────────────────────────────────────────────────────
+>
+────────────────────────────────────────────────────────────────────────────────
+  Projects › New Project
+  ✓ Name    Folders
+      [x] C:\work\errands
+>     + C:/work/none
+        GetFileAttributesEx C:\work\none: The system cannot find the file spe...
+
+Keyboard: enter Add  esc Cancel
+
+                                                          example/model-flash-01

@@ -16,6 +16,8 @@ use super::{Intent, LOST, Move, Seen, StepKey, Stop, hinted};
 const KEYS: usize = 24;
 /// How many reads a key may take that changes nothing to see.
 const QUIET: usize = 10;
+/// How many keys in a row may change nothing on the way before the next one would not either.
+const VAIN: usize = 2;
 
 /// The names of the keys that show the rows before and after those the page shows, and of the one
 /// that closes what was opened last on it, whichever keys the page itself takes for that.
@@ -81,11 +83,14 @@ enum Key {
 pub(super) struct Pages {
     title: String,
     deed: Deed,
+    /// The key that went in last, and the page as that key was decided on it.
     last: Option<Key>,
-    going: Option<Key>,
-    keys: usize,
-    /// The page as the key named last was decided on it.
     before: Option<Box<AgentPage>>,
+    /// The key named last, with its page.
+    going: Option<(Key, Box<AgentPage>)>,
+    keys: usize,
+    /// How many keys in a row before the last one changed nothing.
+    vain: usize,
 }
 
 /// `key`, as often as it takes to pass `steps` rows.
@@ -198,24 +203,38 @@ impl Pages {
             title,
             deed,
             last: None,
+            before: None,
             going: None,
             keys: 0,
-            before: None,
+            vain: 0,
         }
     }
 
     /// The key named last may have gone in.
-    pub(super) const fn typed(&mut self) {
-        self.last = self.going.take();
+    pub(super) fn typed(&mut self) {
+        let Some((key, page)) = self.going.take() else {
+            return;
+        };
+        self.vain = self.in_vain(&page);
+        self.last = Some(key);
+        self.before = Some(page);
         self.keys += 1;
+    }
+
+    /// How many keys in a row, up to the last one, changed nothing on the page, now `page`.
+    fn in_vain(&self, page: &AgentPage) -> usize {
+        let same = (self.before.as_ref()).is_some_and(|before| before.stands(page));
+        if same { self.vain + 1 } else { 0 }
     }
 
     fn go(&mut self, page: &AgentPage, key: StepKey, anchor: Anchor, going: Key) -> Move {
         if self.keys >= KEYS {
             return Move::Refuse(Stop::Unsupported);
         }
-        self.going = Some(going);
-        self.before = Some(Box::new(page.clone()));
+        if going == Key::Way && self.in_vain(page) >= VAIN {
+            return Move::Refuse(Stop::NoEffect);
+        }
+        self.going = Some((going, Box::new(page.clone())));
         Move::Press {
             key,
             anchor,
@@ -261,7 +280,10 @@ impl Pages {
                     Move::Done
                 };
             }
-            if self.last.is_some() && before.stands(page) && seen.reads < LOST {
+            // A key that empties the field does no harm where the one before it still will.
+            let emptying = self.last == Some(Key::Way) && matches!(self.deed, Deed::Fill(_));
+            let patience = if emptying { QUIET } else { LOST };
+            if before.stands(page) && seen.reads < patience {
                 return Move::Wait;
             }
         }
@@ -380,8 +402,12 @@ impl Pages {
         };
         let holds = compact(&field.text) == compact(&text);
         if holds || self.last == Some(Key::Paste) {
+            // What no key took out of the field was its own text and not only an example.
+            let kept = (self.before.iter())
+                .flat_map(|before| &before.view.field)
+                .any(|before| !before.text.is_empty() && field.text.starts_with(&before.text));
             // A field may show a long text in part.
-            return if field.text.is_empty() && !text.is_empty() {
+            return if !holds && (kept || field.text.is_empty()) {
                 Move::Lose(Stop::NoEffect)
             } else if page.submits && seen.surface == &Surface::AgentPage(Box::new(page.clone())) {
                 self.go(
@@ -394,7 +420,9 @@ impl Pages {
                 Move::Done
             };
         }
-        if field.text.is_empty() {
+        // A text that no key takes out of the field is an example agy draws in an empty one.
+        let example = self.in_vain(page) >= VAIN && !text.is_empty();
+        if field.text.is_empty() || example {
             self.go(page, StepKey::Paste(text), Anchor::Hint, Key::Paste)
         } else {
             self.go(

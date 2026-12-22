@@ -599,6 +599,10 @@ impl Script {
         if self.paged && shown.is_some() {
             return Next::Wait;
         }
+        let busy = matches!(&reading.surface, Surface::AgentPage(page) if page.takes_none());
+        if busy && !self.settled && reads < UNREAD {
+            return Next::Wait;
+        }
         let seen = Seen {
             surface: &reading.surface,
             reading,

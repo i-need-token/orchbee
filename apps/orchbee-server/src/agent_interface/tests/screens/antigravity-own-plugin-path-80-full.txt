@@ -1,0 +1,21 @@
+size=80x20 cursor=79,19 bold=2,7,7 tab=19,8,14
+────────────────────────────────────────────────────────────
+> list the files in this folder
+
+  The folder holds two files: notes.txt and todo.txt.
+────────────────────────────────────────────────────────────────────────────────
+>
+────────────────────────────────────────────────────────────────────────────────
+  Plugins (Error: directory "C:/kits/none" does not contain a valid plugin)
+  Installed (1)    Discover (162)   (tab to cycle)
+  Type to search plugins...
+> + Install from local directory: C:/kits/none
+  └─ ✗ Directory not found (press Tab to complete)
+  ── Google Workspace ────────────────────────────────────────────────────────
+  ● gdocs Read, draft, and edit docs.
+  ● gsheets Read, write, and format spreadsheets.
+  [1-2 of 66 items]
+
+Keyboard: enter / ctrl+s Install Plugin  tab Complete Path  esc Cancel
+
+                                                          example/model-flash-01

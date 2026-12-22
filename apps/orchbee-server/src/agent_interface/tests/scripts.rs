@@ -819,6 +819,37 @@ fn crowded() -> Vec<Case> {
     .collect()
 }
 
+/// A name for a field that shows an example nothing tells from a text, and that no key takes away.
+fn filled() -> Vec<Case> {
+    const NAME: &str = "weekend errands";
+    let mut empty = recording("own-project-name-80-full");
+    empty.looks.iter_mut().for_each(Vec::clear);
+    let mut after = empty.clone();
+    let field = (after.rows.iter_mut())
+        .find(|row| row.contains("└─"))
+        .expect("field");
+    *field = format!("    └─ {NAME}");
+    let clear = || key(SendRegionKey::ControlU);
+    let (world, keys) = along(
+        vec![
+            (empty.clone(), clear()),
+            (empty.clone(), clear()),
+            (empty, StepKey::Paste(NAME.into())),
+        ],
+        after,
+    );
+    vec![Case {
+        name: "fill a field that shows an example".to_owned(),
+        world,
+        intent: Intent::FillField {
+            page: "Projects › errands".into(),
+            text: NAME.into(),
+        },
+        settles: keys.len(),
+        keys,
+    }]
+}
+
 /// The buttons under agy's first pages, which Enter presses whatever the hints say of the row the
 /// focus stands on.
 fn buttons() -> Vec<Case> {
@@ -1741,7 +1772,7 @@ fn every_case(run: impl Fn(&Recognizers, &Case)) {
             run(&recognizers, &case);
         }
     }
-    let others = [several(), asked(), buttons(), crowded()];
+    let others = [several(), asked(), buttons(), crowded(), filled()];
     for case in others.into_iter().flatten() {
         run(&recognizers, &case);
     }

@@ -1,0 +1,21 @@
+size=80x20 cursor=79,19 bold=2,9,7 tab=2,10,13 bold=13,12,10
+
+────────────────────────────────────────────────────────────
+> list the files in this folder
+
+  The folder holds two files: notes.txt and todo.txt.
+
+────────────────────────────────────────────────────────────────────────────────
+>
+────────────────────────────────────────────────────────────────────────────────
+  Plugins
+  Installed (2)    Discover (162)   (tab to cycle)
+  Type to search plugins...
+> [enabled]  sample-kit A plugin for tests.
+  └─ Uninstall plugin "sample-kit"? [y/N]:
+  [enabled]  swarm (built-in) Unlock the power of agent swarms.
+      Description: Unlock the power of agent swarms.
+
+Keyboard: y Confirm Uninstall  n / esc Cancel
+
+                                                          example/model-flash-01

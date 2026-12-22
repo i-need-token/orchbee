@@ -130,6 +130,7 @@ const RECORDED: &[(&str, &str)] = recorded![
     "models-low-80-full",
     "models-low-family-80-full",
     "models-queued-80-full",
+    "own-agents-110-full",
     "own-config-120-normal",
     "own-config-low-100-full",
     "own-context-48-normal",
@@ -138,7 +139,12 @@ const RECORDED: &[(&str, &str)] = recorded![
     "own-help-48-full",
     "own-mcp-80-full",
     "own-plugin-80-full",
+    "own-plugin-ask-80-full",
+    "own-plugin-path-80-full",
+    "own-project-folder-80-full",
+    "own-project-name-80-full",
     "own-projects-110-full",
+    "own-projects-switching-80-full",
     "own-reviews-160-full",
     "own-setup-colors-160-full",
     "own-setup-terms-80-full",
@@ -416,6 +422,21 @@ const CURRENT: TerminalTextStyle = TerminalTextStyle {
     underline: 1,
 };
 
+/// How agy draws a page's title and a name with its description beside it.
+const BOLD: TerminalTextStyle = TerminalTextStyle {
+    foreground: 0x0100_0000,
+    background: 0x0200_0000,
+    underline_color: 0x0100_0000,
+    flags: 1,
+    underline: 0,
+};
+
+/// How agy draws the example in an empty field.
+const FAINT: TerminalTextStyle = TerminalTextStyle {
+    flags: 1 << 2,
+    ..BOLD
+};
+
 /// The conversation the `resume-typed` recordings name.
 const EARLIER: &str = "8c1f0a52-3f0e-4a8e-9a53-0d2b7c5e6f10";
 
@@ -424,8 +445,9 @@ fn long_answer() -> String {
     ["a quiet parrot that likes the window seat"; 12].join(", ")
 }
 
-/// A recording's screen: its first line is `size=CxR cursor=X,Y`, with `tab=X,Y,LENGTH` where a page
-/// draws the current one of its tabs, then one line per row.
+/// A recording's screen: its first line is `size=CxR cursor=X,Y`, with `tab=X,Y,LENGTH`, `bold=` and
+/// `faint=` for each run of cells a page draws as the current one of its tabs, bold or faint, then one
+/// line per row.
 fn capture(text: &str) -> Capture {
     let mut lines = text.lines();
     let head = lines.next().unwrap_or_default();
@@ -442,9 +464,13 @@ fn capture(text: &str) -> Capture {
         "rows of {head}"
     );
     let mut looks = vec![Vec::new(); rows.len()];
-    if let Some(column) = told("tab=", 0) {
-        let run = usize::from(column)..usize::from(column + number("tab=", 2));
-        looks[usize::from(number("tab=", 1))].push((run, CURRENT));
+    for (key, style) in [("tab=", CURRENT), ("bold=", BOLD), ("faint=", FAINT)] {
+        for run in head.split(' ').filter_map(|part| part.strip_prefix(key)) {
+            let mut run = (run.split(',')).map(|part| part.parse::<usize>().expect("run of cells"));
+            let mut next = || run.next().expect("run of cells");
+            let (column, row, length) = (next(), next(), next());
+            looks[row].push((column..column + length, style));
+        }
     }
     Capture {
         generation: 1,

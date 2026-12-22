@@ -82,15 +82,20 @@ const CLOSES: [&str; 9] = [
 /// What a page says of a key that lets the person type over its marked row: nothing on the screen
 /// then tells that the page's other keys do something else.
 const TYPES_OVER: [&str; 1] = ["rename"];
-/// The examples agy draws in an empty field as if they were typed there.
+/// The examples agy draws in an empty field as if they were typed there. It draws them faint, which
+/// tells any other one.
 const EXAMPLES: [&str; 2] = ["~/path/to/plugin", "authorization code..."];
+/// The flag of a faint cell's style.
+const FAINT: u16 = 1 << 2;
 /// What the label of the field says that takes the code a page on the web gives who signs in there.
 const CODE: &str = "authorization code";
 /// How the label of a key starts that acts on the page and not on its marked row.
-const WHOLE: [&str; 14] = [
-    "add", "new", "create", "submit", "refresh", "next", "back", "switch", "confirm", "complete",
-    "cancel", "keep", "enter", "retry",
+const WHOLE: [&str; 15] = [
+    "add", "new", "create", "save", "submit", "refresh", "next", "back", "switch", "confirm",
+    "complete", "cancel", "keep", "enter", "retry",
 ];
+/// How a question ends that agy asks in a row of its own.
+const YES_OR_NO: &str = "[y/N]:";
 
 /// The key hints of a page: each part names some keys and what they do.
 struct Hint {
@@ -334,6 +339,8 @@ struct Line<'a> {
     marked: bool,
     /// It is the choice a list keeps, which shows a star once the mark left the list.
     kept: bool,
+    /// It is the one in use of a list that draws a bullet before that one alone.
+    used: bool,
 }
 
 impl<'a> Line<'a> {
@@ -347,6 +354,7 @@ impl<'a> Line<'a> {
             text,
             marked: false,
             kept: false,
+            used: false,
         };
         let Some(rest) = text.strip_prefix(['>', '›']) else {
             return plain;
@@ -379,6 +387,12 @@ impl<'a> Line<'a> {
     /// The spaces before the row, the page's mark counted as text.
     fn indent(&self) -> usize {
         self.drawn.len() - self.drawn.trim_start().len()
+    }
+
+    /// The row as it stands from the column `from` on, without a turning mark.
+    fn shown(&self, from: usize) -> String {
+        let (before, text) = self.drawn.split_at(self.indent());
+        format!("{}{}", &before[from.min(before.len())..], still(text))
     }
 
     /// The row in a list of what the person wrote: the page's mark stands at the edge there, and one
@@ -415,6 +429,15 @@ impl<'a> Line<'a> {
         };
         FACTS.iter().any(named) || self.text == "No hooks configured"
     }
+}
+
+/// `text` without the turning mark agy draws before what it is busy with, which would make each of
+/// its drawings another text.
+fn still(text: &str) -> &str {
+    let behind = text.strip_prefix(|c: char| matches!(c, '\u{2801}'..='\u{28ff}'));
+    behind
+        .filter(|behind| behind.starts_with(' '))
+        .map_or(text, str::trim_start)
 }
 
 /// The stretches of `text` that two spaces or more set apart, each with the column it starts in.
@@ -547,10 +570,16 @@ fn search(text: &str) -> Option<(AgentInterfaceField, bool)> {
     })
 }
 
-/// A field that takes a value, `label` over or beside it.
-fn value(label: &str, text: &str) -> AgentInterfaceField {
+/// A field that takes a value, `label` over or beside it. Its text ends the row `line`.
+fn value(label: &str, text: &str, line: &Line<'_>, looks: &Looks<'_>) -> AgentInterfaceField {
     let label = label.trim_end_matches(['*', ' ', ':']);
-    let text = if EXAMPLES.contains(&text) { "" } else { text };
+    let column = width(line.drawn) - width(text);
+    let faint = (looks.at(line.row, column)).is_some_and(|style| style.flags & FAINT != 0);
+    let text = if faint || EXAMPLES.contains(&text) {
+        ""
+    } else {
+        text
+    };
     AgentInterfaceField {
         text: text.to_owned(),
         hint: Some(label.to_owned()).filter(|label| !label.is_empty()),
@@ -559,44 +588,59 @@ fn value(label: &str, text: &str) -> AgentInterfaceField {
     }
 }
 
-/// Takes the field that takes a value out of `lines`: the text behind the page's mark under a
-/// label, the one a branch leads to from the marked row, the one a rule is typed in, or the one for
-/// the code of a sign-in.
-fn valued(lines: &mut Vec<Line<'_>>, completes: bool) -> Option<AgentInterfaceField> {
+/// Takes the field that takes a value out of `lines`, with what agy says of its text: the text
+/// behind the page's mark under a label, the one a branch leads to from the marked row, the one a
+/// rule is typed in, the one for the code of a sign-in, or, where the marked row of a list takes
+/// text, `adds`, the one behind its plus.
+fn valued(
+    lines: &mut Vec<Line<'_>>,
+    looks: &Looks<'_>,
+    adds: bool,
+) -> Option<(AgentInterfaceField, Option<String>)> {
     let code = |line: &Line<'_>| line.text.contains(CODE) && line.text.ends_with(':');
     let code = lines.iter().position(code);
     let marked = lines.iter().position(|line| line.marked);
     if let Some(at) = marked.filter(|_| code.is_none()) {
         let line = lines[at];
+        // The list stays drawn around the field and takes no key.
+        if adds {
+            let text = line.text.trim_start_matches('+').trim_start();
+            let (label, text) = (text.split_once(": "))
+                .or_else(|| Some((text.strip_suffix(':')?, "")))
+                .filter(|(label, _)| !label.contains(['/', '\\']))
+                .unwrap_or(("", text));
+            let field = value(label, text.trim_start(), &line, looks);
+            let said = (lines.get(at + 1))
+                .filter(|below| below.column > line.column || below.text.starts_with("└─"))
+                .map(|below| below.text.trim_start_matches(['└', '─', ' ', '✗', '✓']));
+            let said = said.map(str::to_owned);
+            lines.clear();
+            return Some((field, said));
+        }
         if at > 0 && lines[at - 1].text.ends_with(':') && !line.numbered() {
             let label = lines[at - 1].text;
             lines.drain(at - 1..=at);
-            return Some(value(label, line.text));
+            return Some((value(label, line.text, &line, looks), None));
         }
-        let branch = (lines.get(at + 1)).and_then(|line| line.text.strip_prefix("└─"));
-        if let Some(text) = branch {
-            lines.drain(at..=at + 1);
-            return Some(value(line.text, text.trim_start()));
-        }
-        // agy completes a path there. Its list stays drawn around the field and takes no key.
-        if completes && let Some((label, text)) = line.text.split_once(':') {
-            let (label, text) = (label.trim_start_matches("+ "), text.trim());
-            lines.clear();
-            return Some(value(label, text));
-        }
-        return None;
+        let below = lines.get(at + 1).copied()?;
+        let text = below.text.strip_prefix("└─")?.trim_start();
+        lines.drain(at..=at + 1);
+        return Some((value(line.text, text, &below, looks), None));
     }
     let at = code.or_else(|| {
         (lines.iter()).position(|line| {
             line.text.starts_with("Enter ") && line.text.ends_with(':') && !line.text.contains("  ")
         })
     })?;
-    let label = lines[at].text;
+    let label = lines[at];
     let next = (at + 1..lines.len()).find(|&line| !lines[line].blank());
     let typed = next.filter(|&line| !lines[line].text.starts_with("Format:"));
-    let text = typed.map_or("", |line| lines[line].text);
+    let field = typed.map_or_else(
+        || value(label.text, "", &label, looks),
+        |line| value(label.text, lines[line].text, &lines[line], looks),
+    );
     lines.drain(at..=typed.unwrap_or(at));
-    Some(value(label, text))
+    Some((field, None))
 }
 
 /// The column of the screen in which most of the choices `lines` that have a value show it.
@@ -646,14 +690,6 @@ fn unframed<'a>(rows: &[&'a str]) -> Vec<&'a str> {
         .collect()
 }
 
-/// `row` without the turning mark agy draws before what it is busy with, which would make each of
-/// its drawings another page.
-fn still(row: &str) -> &str {
-    let turning = |c: char| matches!(c, '\u{2801}'..='\u{28ff}');
-    let text = row.trim_start().strip_prefix(turning);
-    text.map_or(row, str::trim_start)
-}
-
 /// How a page lists its choices.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum List {
@@ -674,7 +710,7 @@ fn choice(line: &Line<'_>, looks: &Looks<'_>, at: Option<usize>) -> AgentInterfa
     {
         (text, checked) = (rest.trim_start(), Some(on));
     }
-    let text = text.trim_start_matches(['●', '*']).trim_start();
+    let text = still(text).trim_start_matches(['●', '*']).trim_start();
     let column = line.column + width(line.text) - width(text);
     let mut apart = stretches(text).into_iter().map(|(_, stretch)| stretch);
     let name = apart.next().unwrap_or(text);
@@ -689,7 +725,11 @@ fn choice(line: &Line<'_>, looks: &Looks<'_>, at: Option<usize>) -> AgentInterfa
     };
     AgentInterfaceRow {
         kind: Kind::Choice,
-        text: name.to_owned(),
+        text: if line.used {
+            format!("{name} (current)")
+        } else {
+            name.to_owned()
+        },
         value: Some(beside).filter(|beside| !beside.is_empty()),
         marked: line.marked,
         checked,
@@ -785,6 +825,28 @@ impl Rows {
     }
 }
 
+/// Puts the choice in use of a list into the column of its others, where agy draws a bullet before
+/// that one alone and leaves the bullet's cell free before the others.
+fn bullet_apart(lines: &mut [Line<'_>]) {
+    for run in lines.chunk_by_mut(|above, below| above.blank() == below.blank()) {
+        let mut bulleted = (0..run.len()).filter(|&at| run[at].text.starts_with("● "));
+        let (Some(at), None) = (bulleted.next(), bulleted.next()) else {
+            continue;
+        };
+        let bullet = run[at].column;
+        let stand = |column: usize| run.iter().filter(move |line| line.column == column);
+        let listed = [bullet, bullet + 2]
+            .iter()
+            .any(|&column| stand(column).any(|line| line.marked));
+        if listed && stand(bullet).count() == 1 && stand(bullet + 2).next().is_some() {
+            let line = &mut run[at];
+            line.text = line.text.trim_start_matches("● ");
+            line.column = bullet + 2;
+            line.used = true;
+        }
+    }
+}
+
 /// The rows `lines` show, one of which may show `buttons`. In a `list` the marked row and those that
 /// start in the same column are choices.
 fn rows(
@@ -865,11 +927,11 @@ fn rows(
             } else if aside && listed && line.column > column && line.text.contains('[') {
                 beside(&mut out, line);
             } else if listed && line.column > column && out.lists() {
-                out.text(line, Kind::Detail, line.text.to_owned());
+                out.text(line, Kind::Detail, still(line.text).to_owned());
             } else if listed && line.column < column && run.get(at + 1).is_some_and(chosen) {
                 out.text(line, Kind::Heading, line.text.to_owned());
             } else {
-                out.text(line, Kind::Text, line.drawn[base..].to_owned());
+                out.text(line, Kind::Text, line.shown(base));
             }
         }
     }
@@ -1026,19 +1088,75 @@ fn ask_about(row: &mut AgentInterfaceRow) -> Option<AgentInterfacePageAsk> {
     })
 }
 
-/// The title of a page and what stands beside it in the same row.
-fn titled(text: &str) -> (String, Option<String>) {
+/// Takes a question out of `lines` that agy asks in a row of its own, under the choice it is about or
+/// under what it tells of it.
+fn asked_apart(lines: &mut Vec<Line<'_>>) -> Option<AgentInterfacePageAsk> {
+    let at = lines
+        .iter()
+        .position(|line| line.text.ends_with(YES_OR_NO))?;
+    let asked = lines.remove(at).text.trim_end_matches(YES_OR_NO);
+    Some(yes_or_no(asked.trim_start_matches("└─").trim()))
+}
+
+/// The question `question`, which the keys y and n answer.
+fn yes_or_no(question: &str) -> AgentInterfacePageAsk {
+    AgentInterfacePageAsk {
+        question: question.to_owned(),
+        about: None,
+        yes: "y".to_owned(),
+        no: "n".to_owned(),
+    }
+}
+
+/// The title of a page and what stands beside it in the same row `text`, whose cells are drawn as
+/// `style` tells.
+fn titled(
+    text: &str,
+    style: impl Fn(usize) -> Option<TerminalTextStyle>,
+) -> (String, Option<String>) {
     let text = text.strip_prefix("└ ").unwrap_or(text);
     if let Some((title, asked)) = (text.strip_suffix(']')).and_then(|text| text.split_once(" [")) {
         return (title.to_owned(), Some(asked.to_owned()));
     }
     let mut apart = stretches(text).into_iter().map(|(_, stretch)| stretch);
-    let title = apart.next().unwrap_or(text).to_owned();
-    let beside: Vec<&str> = apart.map(|part| part.trim_matches(['(', ')'])).collect();
+    let title = apart.next().unwrap_or(text);
+    // A status, as in `Plugins (updating...)`, looks otherwise than the title it stands behind.
+    let status = title.char_indices().find(|&(at, c)| {
+        let otherwise = || style(0).is_some_and(|look| style(width(&title[..at])) != Some(look));
+        matches!(c, '(' | '[') && title[..at].ends_with(' ') && otherwise()
+    });
+    let (title, status) = status.map_or((title, None), |(at, _)| {
+        let (title, status) = title.split_at(at);
+        (title.trim_end(), Some(status))
+    });
+    // Of a question cut at the edge the page's hints tell more.
+    let beside: Vec<&str> = (status.into_iter().chain(apart))
+        .filter(|part| !part.starts_with('['))
+        .map(|part| match part.strip_prefix('(') {
+            Some(part) => part.strip_suffix(')').unwrap_or(part),
+            None => part,
+        })
+        .collect();
     (
-        title,
+        title.to_owned(),
         Some(beside.join(" · ")).filter(|beside| !beside.is_empty()),
     )
+}
+
+/// Where the rows of a page end that only says what agy is busy with, `start` its first one: a
+/// title, a field, and rows with a turning mark.
+fn busy(rows: &[&str], start: usize) -> Option<usize> {
+    let turns = |row: &usize| {
+        let text = rows[*row].trim_start();
+        still(text).len() < text.len()
+    };
+    let mut filled = (start..rows.len())
+        .filter(|&row| !rows[row].is_empty())
+        .peekable();
+    filled.next().filter(|title| !turns(title))?;
+    filled.next_if(|&row| search(rows[row].trim_start()).is_some());
+    let last = std::iter::from_fn(|| filled.next_if(turns)).last()?;
+    (filled.count() <= AFTER).then_some(last + 1)
 }
 
 /// Where the rows of a page end that agy's prompt box stands above, `start` its first one, in a
@@ -1065,19 +1183,19 @@ pub(super) fn read(
     let under = under_box(rows, columns);
     let start = under.unwrap_or(0);
     let logo = || under_logo(rows).filter(|_| under.is_none());
-    let (hint, keys) = hints(rows, start, columns)
-        .or_else(|| {
-            let last = rows.len().checked_sub(1)?;
-            under.or_else(logo)?;
-            Some((last..rows.len(), sentence(rows[last])?))
-        })
-        .or_else(|| {
-            let end = match under {
-                Some(under) => cut_off(rows, under, full)?,
-                None => logo().map(|_| rows.len())?,
-            };
-            Some((end..end, Vec::new()))
-        })?;
+    let named = hints(rows, start, columns).or_else(|| {
+        let last = rows.len().checked_sub(1)?;
+        under.or_else(logo)?;
+        Some((last..rows.len(), sentence(rows[last])?))
+    });
+    let busy = (under.filter(|_| named.is_none())).and_then(|under| busy(rows, under));
+    let (hint, keys) = named.or_else(|| {
+        let end = match under {
+            Some(under) => busy.or_else(|| cut_off(rows, under, full))?,
+            None => logo().map(|_| rows.len())?,
+        };
+        Some((end..end, Vec::new()))
+    })?;
     // A menu that completes the draft in the prompt box.
     if keys
         .iter()
@@ -1099,7 +1217,7 @@ pub(super) fn read(
     let looks = Looks(runs);
     let mut lines: Vec<Line<'_>> = (start..)
         .zip(unframed(&rows[start..hint.start]))
-        .map(|(row, drawn)| Line::new(row, still(drawn)))
+        .map(|(row, drawn)| Line::new(row, drawn))
         .skip_while(Line::blank)
         .collect();
     let mut view = AgentInterfacePage::default();
@@ -1116,11 +1234,14 @@ pub(super) fn read(
     let mut top = None;
     if view.title.is_empty() {
         let row = lines.remove(0);
-        if let Some((title, asked)) = ask(row.text) {
-            view.title = titled(title).0;
+        let text = still(row.text);
+        let from = row.column + width(row.text) - width(text);
+        let style = |column: usize| looks.at(row.row, from + column);
+        if let Some((title, asked)) = ask(text) {
+            view.title = titled(title, style).0;
             view.ask = Some(asked);
         } else {
-            (view.title, view.note) = titled(row.text);
+            (view.title, view.note) = titled(text, style);
         }
         top = Some(row);
         if let Some(found) = lines.first().and_then(|line| tabs(line, &looks, false)) {
@@ -1186,9 +1307,29 @@ pub(super) fn read(
         // The line between two commits.
         line.text != "|"
     });
-    let completes = keys.iter().any(|hint| hint.says(&["complete path"]));
-    if view.field.is_none() || completes {
-        view.field = valued(&mut lines, completes).or(view.field);
+    // While the page asks something its hints name the answers' keys alone.
+    let answers = match keys.as_slice() {
+        [yes, no] if yes.names("y") && no.names("n") => Some(&yes.label),
+        _ => None,
+    };
+    let apart = (view.ask.is_none() && answers.is_some())
+        .then(|| asked_apart(&mut lines))
+        .flatten();
+    let navigates = keys.iter().any(|hint| hint.says(&["navigate"]));
+    let adds = !navigates
+        && keys.iter().any(|hint| hint.names("enter"))
+        && (lines.iter()).any(|line| line.marked && line.text.starts_with('+'));
+    if (view.field.is_none() || adds)
+        && let Some((mut field, said)) = valued(&mut lines, &looks, adds)
+    {
+        if adds {
+            // The tabs take no key either; the current one names a field that says nothing itself.
+            let tab = view.tabs.drain(..).find(|tab| tab.current);
+            field.hint = field.hint.or(tab.map(|tab| tab.label));
+            view.window = None;
+        }
+        view.note = view.note.or(said);
+        view.field = Some(field);
     }
     if let [said, rest @ ..] = lines.as_slice()
         && view.note.is_none()
@@ -1197,7 +1338,7 @@ pub(super) fn read(
         && rest.first().is_none_or(Line::blank)
         && !rest.is_empty()
     {
-        view.note = Some(said.text.to_owned());
+        view.note = Some(still(said.text).to_owned());
         lines.remove(0);
     }
     let aside = keys.iter().any(|hint| hint.says(&["action"]));
@@ -1228,24 +1369,35 @@ pub(super) fn read(
             (line.column, line.text, line.kept) = (line.column + 2, name, true);
         }
     }
-    // While the page asks something its hints name the answers' keys alone.
-    let answers = |line: &Line<'_>| view.ask.is_some() || ask(line.text).is_some();
+    let asks_now = view.ask.is_some() || answers.is_some();
     let lists = keys.is_empty()
-        || keys.iter().any(|hint| hint.says(&["navigate"]))
-        || (lines.iter()).any(|line| line.marked && (line.numbered() || answers(line)));
+        || navigates
+        || (lines.iter()).any(|line| line.marked && (line.numbered() || asks_now));
     let list = lists.then_some(match view.title.as_str() {
         _ if written => List::Written,
         _ if focused => List::Spaced,
         SPACED => List::Spaced,
         _ => List::Close,
     });
+    if lists && !written {
+        bullet_apart(&mut lines);
+    }
     let Rows { mut shown, lines } = self::rows(&lines, &looks, list, aside, pressed.as_ref());
     let mut back_key = back(&keys, under.is_some());
     if submit.is_some() {
         // What was decided is not for the way out to forget.
         back_key = view.ask.as_ref().map(|ask| ask.yes.clone());
     } else if view.ask.is_none() {
-        view.ask = shown.iter_mut().find(|row| row.marked).and_then(ask_about);
+        let marked = shown.iter_mut().find(|row| row.marked);
+        view.ask = match apart {
+            Some(ask) => Some(AgentInterfacePageAsk {
+                about: marked.map(|row| row.text.clone()),
+                ..ask
+            }),
+            // In a narrow window agy cuts its question, and its hints still say what yes does.
+            None => (marked.and_then(ask_about))
+                .or_else(|| answers.map(|label| yes_or_no(&format!("{label}?")))),
+        };
         // What leaves the page answers this first.
         back_key = view.ask.as_ref().map(|ask| ask.no.clone()).or(back_key);
     }
@@ -1285,6 +1437,11 @@ pub(super) fn read(
     // The page names its other keys on, and one of them, such as Enter, may answer too.
     if view.ask.is_some() {
         view.actions.clear();
+    }
+    // agy goes on by itself, and its page takes no key meanwhile.
+    if busy.is_some() {
+        view.field = None;
+        back_key = None;
     }
     view.closable = back_key.is_some();
     let page = AgentPage {
