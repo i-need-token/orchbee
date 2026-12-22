@@ -34,8 +34,8 @@ later phase:
 4. Discover the runtime through the configured base and reject unsafe paths without repairing them.
 5. Admit exactly one session. Ordinary commands perform one read and one effect, repeated only
    by the bounded stale-base retry under the same deadline. Declared observation commands may
-   repeat bounded reads; declared workflows may execute a finite sequence of named effect phases
-   under the same original deadline.
+   repeat bounded reads and admit the same session again after its Server was replaced; declared
+   workflows may execute a finite sequence of named effect phases under the same original deadline.
 6. Prepare the complete output, then write it once.
 
 ## Deadlines and waits

@@ -1,4 +1,5 @@
-//! Physical Agent waits hold one Client Connection and consume contiguous semantic history.
+//! Physical Agent waits hold one Client Connection and consume contiguous semantic history; after
+//! an update, `rejoin` finds the same Agent again within the wait's own deadline.
 //! They never infer canonical outcomes or Client acknowledgements from terminal reports.
 use std::time::{Duration, Instant};
 
@@ -15,6 +16,7 @@ use crate::cli_outcome::WaitDisplay;
 use crate::invocation::{AgentTarget, AgentWaitCondition};
 use crate::local_client::LocalClient;
 
+mod rejoin;
 mod state;
 pub(in crate::cli) use state::admit;
 
@@ -81,7 +83,7 @@ pub(in crate::cli) fn observe(
     signals: &mut impl SignalWatch,
 ) -> Result<Matched, Failure> {
     let prompt = initial.is_some();
-    let effect = options.total.step(Instant::now(), READ_BUDGET)?;
+    let mut effect = options.total.step(Instant::now(), READ_BUDGET)?;
     let mut observations = 0_u64;
     let mut handle = None;
     let first = match initial {
@@ -127,6 +129,8 @@ pub(in crate::cli) fn observe(
         ));
     }
     let mut backoff = Duration::from_millis(50);
+    let mut target = std::borrow::Cow::Borrowed(options.target);
+    let mut answered = Instant::now();
     loop {
         let now = Instant::now();
         let gated = prompt && !state.active;
@@ -149,35 +153,65 @@ pub(in crate::cli) fn observe(
                     client,
                     &snapshot,
                     selected,
-                    options.binding,
+                    &state.binding,
                     deadline,
                     signals,
                 )
             })
             .transpose()
+            // Paired with whether the Agent may still be there: an answer about the selected Client
+            // ends the wait.
+            .map_err(|failure| (client.generation().is_none(), failure))
             .and_then(|attention| {
                 read_pinned(
                     client,
-                    options.target,
-                    options.binding,
+                    &target,
+                    &state.binding,
                     Some(state.sequence),
                     deadline,
                     signals,
                 )
                 .map(|(snapshot, read)| (attention, snapshot, read))
+                .map_err(|failure| (true, failure))
             });
         let (attention, snapshot, read) = match sample {
             Ok(sample) => sample,
             // A change elsewhere in the workbench outran this sample's reads before it observed
             // anything; the next sample reads a fresh view under the same deadlines.
-            Err(failure) if outrun(&failure) => {
+            Err((_, failure)) if outrun(&failure) => {
                 back_off(signals, options.total.backoff(Instant::now(), OUTRUN_PAUSE))?;
                 continue;
             }
-            Err(failure) => {
+            Err((true, failure)) if rejoin::interrupted(client, &failure) => {
+                let found = rejoin::rejoin(
+                    client,
+                    &state.binding,
+                    &state.agent,
+                    failure,
+                    options.total,
+                    answered + rejoin::PATIENCE,
+                    signals,
+                );
+                match found {
+                    Ok(rejoin::Found::Kept(binding)) => state.binding = binding,
+                    Ok(rejoin::Found::StartedOver { read, target: same }) => {
+                        state.start_over(&read);
+                        target = std::borrow::Cow::Owned(same);
+                    }
+                    Err(failure) => {
+                        return Err(read_failure(failure, &options, false, effect, observations));
+                    }
+                }
+                // The effect of a prompt could not be seen while its Agent was away.
+                effect = options.total.step(Instant::now(), READ_BUDGET)?;
+                backoff = Duration::from_millis(50);
+                continue;
+            }
+            Err((_, failure)) => {
                 return Err(read_failure(failure, &options, gated, effect, observations));
             }
         };
+        answered = Instant::now();
         observations = observations.saturating_add(1);
         let client_view = attention.map(|a| a.corroborate(&read));
         let now = Instant::now();

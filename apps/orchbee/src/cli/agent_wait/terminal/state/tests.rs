@@ -368,3 +368,31 @@ fn physical_wait_documents_reject_fabricated_fields_and_incomplete_client_views(
         assert!(!validator.is_valid(&doc));
     }
 }
+// After an update the history counts from another Server's start, and nothing says what happened in
+// between but the state itself.
+#[test]
+fn a_history_that_started_over_shows_only_what_differs_from_the_last_state_seen() {
+    let working = read(40, 90, Status::Working, &[]);
+    let until = [AgentWaitCondition::Idle];
+    let fence = Some(AgentSafeInteger::new(90));
+    for (after, matches) in [(Status::Idle, true), (Status::Working, false)] {
+        let mut state = State::new(&working, &until, fence, false).unwrap();
+        let first = read(2, 3, after, &[]);
+        state.start_over(&first);
+        assert_eq!(state.observe(&first).unwrap().is_some(), matches);
+        let idle = read(3, 4, Status::Idle, &[(3, Status::Idle)]);
+        assert!(state.observe(&idle).unwrap().is_some());
+    }
+
+    // The state the caller's threshold was taken at is not news from the new Server.
+    let idle = read(40, 90, Status::Idle, &[]);
+    let mut state = State::new(&idle, &until, fence, false).unwrap();
+    let first = read(2, 3, Status::Idle, &[]);
+    state.start_over(&first);
+    assert!(state.observe(&first).unwrap().is_none());
+
+    // A prompt whose Agent was not seen at work has not settled.
+    let mut state = State::new(&idle, &until, None, true).unwrap();
+    state.start_over(&first);
+    assert!(state.observe(&first).unwrap().is_none());
+}

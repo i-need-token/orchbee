@@ -8,11 +8,12 @@ use orchbee_workbench_protocol::{
 };
 
 pub(super) struct State {
-    binding: AgentLaunchBinding,
-    agent: String,
+    pub(super) binding: AgentLaunchBinding,
+    pub(super) agent: String,
+    status: Status,
     pub(super) sequence: WorkbenchRevision,
     revision: WorkbenchRevision,
-    fence: Option<AgentSafeInteger>,
+    fence: Option<u64>,
     until: Vec<AgentWaitCondition>,
     prompt: bool,
     pub(super) active: bool,
@@ -78,13 +79,28 @@ impl State {
         Ok(Self {
             binding: initial.observation.binding.clone(),
             agent,
+            status: view.state,
             sequence: initial.observation.sequence,
             revision: initial.report_revision,
-            fence,
+            fence: fence.map(AgentSafeInteger::value),
             until: until.to_vec(),
             prompt,
             active: !prompt || view.state == Status::Working,
         })
+    }
+    /// Goes on at `read` from a Server that started the Agent's history over. Its sequences and
+    /// revisions count from its own start, and only a state unlike the last one seen shows that
+    /// something changed in between.
+    pub(super) fn start_over(&mut self, read: &TerminalAgentRead) {
+        let status = read.observation.view.state;
+        let passed =
+            self.fence.is_none_or(|fence| self.revision.value() > fence) || status != self.status;
+        self.fence = (!passed).then(|| read.report_revision.value());
+        self.active |= matches!(status, Status::Working | Status::Blocked);
+        self.status = status;
+        self.binding = read.observation.binding.clone();
+        self.sequence = read.observation.sequence;
+        self.revision = read.report_revision;
     }
     pub(super) fn initial_match(&self, read: &TerminalAgentRead) -> Option<Match> {
         (!self.prompt).then(|| self.current_match(read)).flatten()
@@ -93,7 +109,7 @@ impl State {
         if !self.active
             || self
                 .fence
-                .is_some_and(|f| read.report_revision.value() <= f.value())
+                .is_some_and(|fence| read.report_revision.value() <= fence)
         {
             return None;
         }
@@ -149,6 +165,7 @@ impl State {
         }
         self.sequence = *sequence;
         self.revision = read.report_revision;
+        self.status = view.state;
         Ok(historical.or_else(|| self.current_match(read)))
     }
 }

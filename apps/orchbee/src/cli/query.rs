@@ -2543,6 +2543,23 @@ pub(super) fn agent_session_until(
     .map_err(AgentAdmissionError::Connect)
 }
 
+/// One connection to the Server that took the Session over, for an observation whose own connection
+/// ended with the Server before. The update that replaced that Server may have replaced this
+/// executable's files too, so the cohort is not checked again.
+pub(super) fn reconnect_until(
+    total: Instant,
+    wake: Option<BorrowedFd<'_>>,
+) -> Result<LocalClient, Failure> {
+    let session = rendezvous()?;
+    LocalClient::connect_before_cancellable(
+        session.client_socket_path(),
+        &crate::local_client::client_offer(None),
+        total,
+        wake,
+    )
+    .map_err(classify_connect)
+}
+
 /// Post-step settlement of the shared absolute budget: at or past the
 /// ceiling the step's outcome is the command's own Agent timeout — never a
 /// late success or a stale transport fault.
