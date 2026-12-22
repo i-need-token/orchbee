@@ -21,6 +21,7 @@ use orchbee_workbench_protocol::{
 
 use super::super::script::hinted;
 use super::super::{AgentPage, Paging, Runs, Turns};
+use super::bare;
 use super::strays::{char_width, width};
 
 /// Whether a character is one of the blocks agy draws its logo in.
@@ -329,7 +330,7 @@ fn under_box(rows: &[&str], columns: u16) -> Option<usize> {
         if !ruled(rows[top], columns) || !rows.get(top + 1)?.starts_with('>') {
             return None;
         }
-        let bottom = (top + 2..rows.len()).find(|&row| ruled(rows[row], columns))?;
+        let bottom = (top + 2..rows.len()).find(|&row| ruled(&bare(rows[row]), columns))?;
         rows[top + 2..bottom]
             .iter()
             .all(|row| row.is_empty() || row.starts_with("  "))

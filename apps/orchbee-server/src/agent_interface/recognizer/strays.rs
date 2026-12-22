@@ -12,6 +12,8 @@
 
 use serde::Deserialize;
 
+use super::bare;
+
 /// One line the runtime may print over the screen, as the recognizer file declares it.
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -101,12 +103,12 @@ fn without_one(
     // The box's rows run to its bottom rule, which the line may have reached.
     let mut bottom = first + 1;
     let tail = loop {
-        let row = rows.get(bottom)?;
-        if *row == rule {
+        let row = bare(rows.get(bottom)?);
+        if row == rule {
             break None;
         }
-        if let Some(tail) = rule_tail(row, columns) {
-            break Some(tail);
+        if let Some(tail) = rule_tail(&row, columns) {
+            break Some(tail.to_owned());
         }
         if !(row.is_empty() || row.starts_with("  ")) {
             return None;
@@ -125,7 +127,7 @@ fn without_one(
         .filter(|(_, y)| *y == row)
         .map(|(x, _)| usize::from(x));
     let allows = |head: &str| column.is_none_or(|x| x <= 2 + width(head));
-    let kept = match tail {
+    let kept = match &tail {
         Some(tail) => {
             // The line went on over the rule from a full row, which its start ends.
             let blank = columns.checked_sub(2 + width(content))?;

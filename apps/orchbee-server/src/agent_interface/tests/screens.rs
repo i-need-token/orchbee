@@ -1,8 +1,8 @@
 //! Each recording reads as the one surface it shows, with what it shows; a screen missing one
 //! of a surface's marks, or drawn for another width or agy version, reads as nothing.
 use super::super::{
-    Anchor, Choice, Composer, DialogKind, Draft, Efforts, Ended, Failure, Intent, Main, Meaning,
-    Mode, Offers, OptionMeaning, PageRequest, Queued, Reading, Recognizers, Retry, Side,
+    Anchor, Choice, Composer, DialogKind, Draft, Editing, Efforts, Ended, Failure, Intent, Main,
+    Meaning, Mode, Offers, OptionMeaning, PageRequest, Queued, Reading, Recognizers, Retry, Side,
     SubagentPage, SubagentRequest, Surface, interface, past_colors, takes_mark,
 };
 use super::{
@@ -40,6 +40,7 @@ fn idle() -> Main {
         background: false,
         side: None,
         armed: false,
+        editing: None,
     }
 }
 
@@ -182,6 +183,7 @@ fn check(name: &str, capture: &Capture, reading: &Reading) {
     let usage = name.starts_with("usage-");
     let surface = name
         .trim_start_matches("usage-")
+        .trim_start_matches("vim-")
         .rsplitn(3, '-')
         .nth(2)
         .unwrap_or_else(|| panic!("recording name {name}"));
@@ -209,11 +211,19 @@ fn check(name: &str, capture: &Capture, reading: &Reading) {
         "plan" | "plan-draft" => Some(Mode::Plan),
         _ => None,
     };
+    let editing = [
+        ("-- INSERT --", Editing::Insert),
+        ("-- VISUAL --", Editing::Visual),
+    ]
+    .into_iter()
+    .find(|(badge, _)| capture.rows[footer].starts_with(badge));
+    assert_eq!(editing.is_some(), name.starts_with("vim-"), "{name}");
     let idle = || Main {
         composer: match hinted {
             Some(_) => Composer::Placeholder,
             None => Composer::Empty,
         },
+        editing: editing.map(|(_, editing)| editing),
         mode: hinted.or(told.then_some(Mode::Default)),
         model: told.then(|| MODEL.to_owned()),
         ..idle()

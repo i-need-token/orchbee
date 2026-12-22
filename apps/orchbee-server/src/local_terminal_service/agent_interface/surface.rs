@@ -44,6 +44,8 @@ struct Watched {
     release: Option<(HostAgentRun, Option<Version>)>,
     /// What the prompt box last held with no intent under way in the terminal.
     draft: Option<AgentInterfaceDraft>,
+    /// Whether the prompt box edits like Vim, as far as the last intent there found.
+    vim: bool,
 }
 
 impl Watched {
@@ -102,6 +104,18 @@ impl Surfaces {
             surfaces: Arc::clone(self),
             terminal,
             physical,
+        }
+    }
+
+    /// Whether the prompt box of `terminal` edits like Vim, as far as the last intent found while a
+    /// stream read the terminal.
+    pub(super) fn edits_like_vim(&self, terminal: [u8; 16]) -> bool {
+        self.watched().get(&terminal).is_some_and(|entry| entry.vim)
+    }
+
+    pub(super) fn note_editing(&self, terminal: [u8; 16], vim: bool) {
+        if let Some(entry) = self.watched().get_mut(&terminal) {
+            entry.vim = vim;
         }
     }
 

@@ -36,7 +36,11 @@
 # many sub-agents and tasks run, which tells agy's mode and model. Under an Agent the person defined
 # the model stands as `name (model[ · effort])  /agents`. agy names no mode while it is the default
 # one. Where the screen has no room it leaves out the counts first, then mode and model together,
-# never one without the other. A part of any other shape tells neither.
+# never one without the other. A person may have agy show there how much of the model's quota is
+# left and when it resets. A part of any other shape tells neither.
+#
+# `badge` is what agy's Vim editing puts before the footer's words while the prompt box is in another
+# of its modes than Normal, for which it draws none.
 
 # Hints agy draws in an empty prompt box, each with the mode it names.
 placeholders = [
@@ -83,8 +87,10 @@ side = '(?:(?P<side>\n?(?P<side_question> ┃ /btw [^\n]*\n(?: ┃ [^\n]+\n)*?) 
 # Messages waiting for the turn to end, each in one row, and those agy is sending into it. The last
 # waiting one names the key that sends them all at once.
 queued = '(?P<queued>(?:(?:▸ [^\n]*\n)*▸ [^\n]* \((?P<send_key>\S+) to send immediately\)\n|(?:▸ [^\n]*\n)+  ⎿  Sending to agent\.\.\.\n)*)'
-# The prompt box, under a row that counts the files the agent wrote for the person to review.
-composer = '(?: +(?P<artifacts>[0-9]+) artifacts? · /artifact to review\n)?{rule}\n(?P<composer>>(?: [^\n]*)?\n(?:(?:  [^\n]*)?\n)*){rule}\n'
+# The prompt box, under a row that counts the files the agent wrote for the person to review. The
+# rule below it may tell how much of the model's context window the conversation takes.
+composer = '(?: +(?P<artifacts>[0-9]+) artifacts? · /artifact to review\n)?{rule}\n(?P<composer>>(?: [^\n]*)?\n(?:(?:  [^\n]*)?\n)*)(?:{rule}|─+ ctx \S+ ──)\n'
+badge = '(?:(?P<badge>-- [A-Z][A-Z-]* --) ?)?'
 footer = '(?:(?:(?P<shortcuts_key>\S+) for shortcuts|(?P<cancel_key>\S+) to cancel|  Press up to edit queued messages|press \S+ again to exit)(?: +(?P<setup>\S[^\n]*))?| +(?P<setup_alone>\S[^\n]*))\n'
 dialog_footer = '(?P<cancel_key>\S+) to cancel(?: +\S[^\n]*)?\n'
 # The rows above a command agy asks to run, and the hints below its options, which also name the key
@@ -119,7 +125,7 @@ rows = [
 	'{composer}',
 	'(?P<status>(?:  [^\n]*\n)*)',
 	'(?:{rule}\n(?:  press \S+ again to [^\n]*\n)?)?',
-	'{footer}',
+	'{badge}(?:{footer}|\n)',
 	'{usage}',
 ]
 
@@ -142,7 +148,7 @@ rows = [
 	'\n',
 	'(?P<hint>{cut:  ↑/↓ Navigate · enter Select · tab Complete}\n)',
 	# Here the footer's key closes the menu rather than cancelling a turn.
-	'(?:\S+ to cancel(?: +(?P<setup>\S[^\n]*))?| +(?P<setup_alone>\S[^\n]*))\n',
+	'{badge}(?:\S+ to cancel(?: +(?P<setup>\S[^\n]*))?| +(?P<setup_alone>\S[^\n]*)|)\n',
 	'{usage}',
 ]
 
@@ -165,7 +171,7 @@ rows = [
 	'(?:(?P<lookup>  [\x{2800}-\x{28FF}] {1,2}[^\n]*\n)\n+(?P<lookup_hint>  \S+ Cancel\n)',
 	'|(?:   ↑ [0-9]+ more\n)?(?:   No matches\n|(?:[> ] [^ \n][^\n]*\n)+)(?:   ↓ [0-9]+ more\n)?',
 	'\n+(?P<hint>{cut:  ↑/↓ Navigate · enter Select · tab Complete}\n))',
-	'(?:\S+ to cancel(?: +(?P<setup>\S[^\n]*))?| +(?P<setup_alone>\S[^\n]*))\n',
+	'{badge}(?:\S+ to cancel(?: +(?P<setup>\S[^\n]*))?| +(?P<setup_alone>\S[^\n]*)|)\n',
 	'{usage}',
 ]
 
@@ -179,7 +185,7 @@ rows = [
 	" How's the CLI experience so far\\? Help us improve:\n",
 	' (?:\[[0-9]\] \S+(?:  )?)+\n',
 	'(?:\n)?',
-	'{footer}',
+	'{badge}{footer}',
 	'{usage}',
 ]
 
@@ -208,7 +214,7 @@ rows = [
 	'(?:  \[(?P<window_first>[0-9]+)-(?P<window_last>[0-9]+) of [0-9]+ items\]\n)?',
 	'\n',
 	'Keyboard: ↑/↓ Navigate(?:(?:{gap})(?P<effort_keys>←/→ Effort))?(?:(?:{gap})[^\s]+(?: [^\s]+)*)*?(?:{gap})enter Select(?:{gap})(?P<close_key>\S+) Go Back\n',
-	'(?:\n{footer})?',
+	'(?:\n{badge}{footer})?',
 	'{usage}',
 ]
 
@@ -229,7 +235,7 @@ rows = [
 	'[> ] 2\. {wrap:Yes, and always allow in this conversation for commands that start with}(?: [^\n]*)?\n(?:[^ >\n][^\n]*\n)*',
 	'[> ] 3\. {wrap:Yes, and always allow for commands that start with}(?: [^\n]*)?\n(?:[^ >\n][^\n]*\n)*',
 	'[> ] 4\. No, cancel\n)',
-	'(?:\n(?:{command_hints}(?:{dialog_footer}{usage})?)?)?',
+	'(?:\n(?:{command_hints}(?:{badge}{dialog_footer}{usage})?)?)?',
 ]
 options = [
 	{ meaning = "allow" },
@@ -250,7 +256,7 @@ rows = [
 	'\n',
 	'(?P<asked>Run this command\?)\n',
 	'(?P<options>[> ] 1\. Yes, run command\n[> ] 2\. No, cancel\n)',
-	'(?:\n(?:{command_hints}(?:{dialog_footer}{usage})?)?)?',
+	'(?:\n(?:{command_hints}(?:{badge}{dialog_footer}{usage})?)?)?',
 ]
 options = [{ meaning = "allow" }, { meaning = "deny" }]
 
@@ -268,7 +274,7 @@ rows = [
 	'(?P<diff>(?:(?:  [^\n]*|…[^\n]*)?\n)*?)',
 	'(?P<asked>Allow creation of this file\?)\n',
 	'(?P<options>[> ] 1\. Yes, allow creation\n[> ] 2\. No, deny creation\n)',
-	'(?:\n(?:  ↑/↓ Navigate(?: · tab Amend)? · f full diff(?: · ctrl\+r Review)?\n(?:{dialog_footer}{usage})?)?)?',
+	'(?:\n(?:  ↑/↓ Navigate(?: · tab Amend)? · f full diff(?: · ctrl\+r Review)?\n(?:{badge}{dialog_footer}{usage})?)?)?',
 ]
 options = [{ meaning = "allow" }, { meaning = "deny" }]
 
@@ -289,7 +295,7 @@ rows = [
 	'(?P<options>(?:[> ] [1-9]\. [^\n]+\n(?:[^ >\n][^\n]*\n)*)+)',
 	'\n',
 	'  ↑/↓ Navigate[^\n]*\n',
-	'(?:(?:Esc disabled [^\n]*\n)?{dialog_footer}{usage})?',
+	'(?:(?:Esc disabled [^\n]*\n)?{badge}{dialog_footer}{usage})?',
 ]
 titles = { "Pending edit" = "file-edit", "File access" = "file-access", "MCP" = "tool" }
 worded = [
@@ -316,7 +322,7 @@ rows = [
 	'{side}',
 	'{question}',
 	'  ↑/↓ Navigate · (?:← Back · )?(?:→ Next · )?(?:(?P<toggles>space Toggle) · )?enter (?:Select|Write-in|Next|Submit|Submit All) · (?P<skip_key>\S+) Skip\n',
-	'(?:{dialog_footer}{usage})?',
+	'(?:{badge}{dialog_footer}{usage})?',
 ]
 last_option = { meaning = "write-in" }
 

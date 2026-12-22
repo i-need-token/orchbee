@@ -369,6 +369,18 @@ pub(crate) struct Main {
     pub(crate) side: Option<Side>,
     /// agy says that Esc, pressed once more, opens the person's messages to go back to.
     pub(crate) armed: bool,
+    /// The mode agy's Vim editing is in; none in Normal mode, which no screen tells from a box that
+    /// takes text as usual.
+    pub(crate) editing: Option<Editing>,
+}
+
+/// A mode of agy's Vim editing in which some of its keys do nothing, or something else.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum Editing {
+    /// It takes text.
+    Insert,
+    /// It selects some of the draft.
+    Visual,
 }
 
 /// agy's transcript mode, which shows the whole conversation above the empty prompt box and takes

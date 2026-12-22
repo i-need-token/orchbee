@@ -21,6 +21,8 @@ const COLUMNS: u16 = 120;
 const ROWS: usize = 40;
 /// How many rows of a draft the prompt box shows at most.
 const SHOWN: usize = 12;
+/// How many reads the Host holds the next key back after one that changed nothing.
+const HELD: u64 = 50;
 const SPINNER: [char; 8] = ['⣾', '⣽', '⣻', '⢿', '⡿', '⣟', '⣯', '⣷'];
 
 const DRAFT: &str = "a short draft about the harbor";
@@ -74,14 +76,21 @@ enum Over {
     Command,
 }
 
+/// agy's Vim editing: whether its box is in Insert mode, and whether every send goes back there.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+struct Vim {
+    inserts: bool,
+    first: bool,
+}
+
 /// A background task: when it started, its command and whether it still runs.
 type Task = (&'static str, &'static str, bool);
 
 #[derive(Clone, Debug)]
 struct Agy {
     text: String,
-    /// The text is one long paste, which agy draws as a mark.
-    folded: bool,
+    /// How much of the text is one long paste, which agy draws as a mark.
+    folded: usize,
     /// The cursor stands after the text, or this many rows further up, where the box shows the rows
     /// from `top` on.
     end: bool,
@@ -107,6 +116,10 @@ struct Agy {
     deleted: bool,
     unsent: usize,
     conversation: String,
+    /// The box edits like Vim.
+    vim: Option<Vim>,
+    /// The text before the letter went into it that begins Vim's Insert mode.
+    spare: Option<String>,
     /// agy ends, and prints how to go on.
     ended: bool,
     /// What agy got: the messages, the commands it ran, and the texts it lost.
@@ -119,7 +132,7 @@ impl Agy {
     fn idle() -> Self {
         Self {
             text: String::new(),
-            folded: false,
+            folded: 0,
             end: true,
             up: 0,
             top: 0,
@@ -138,6 +151,8 @@ impl Agy {
             deleted: false,
             unsent: 0,
             conversation: "the first".to_owned(),
+            vim: None,
+            spare: None,
             ended: false,
             sent: Vec::new(),
             ran: Vec::new(),
@@ -147,7 +162,7 @@ impl Agy {
 
     /// The menu the text asks for.
     fn asks(&self) -> Option<Menu> {
-        if self.folded || self.refused.is_some() {
+        if self.folded > 0 || self.refused.is_some() {
             None
         } else if self.text.starts_with('/') && !self.text.contains([' ', '\n']) {
             Some(Menu::Command)
@@ -164,9 +179,10 @@ impl Agy {
         self.opening = self.asks().map(|_| late);
     }
 
-    /// The person's letter, which a page or a request ignores.
+    /// The person's letter, which a page or a request ignores, and which is none in Normal mode.
     fn letter(&mut self, late: u64) {
-        if self.over.is_none() && self.refused.is_none() {
+        let types = self.vim.is_none_or(|vim| vim.inserts);
+        if self.over.is_none() && self.refused.is_none() && types {
             self.text.push('x');
             self.end = true;
             self.changed(late);
@@ -186,9 +202,9 @@ impl Agy {
 
     /// One press of the key that empties the cursor's line, or joins an empty one to the one above.
     fn clear_line(&mut self) {
-        if self.refused.take().is_some() || self.folded {
+        if self.refused.take().is_some() || self.folded > 0 {
             self.text.clear();
-            self.folded = false;
+            self.folded = 0;
         } else if self.text.ends_with('\n') {
             self.text.pop();
         } else {
@@ -211,14 +227,16 @@ impl Agy {
             !text.is_empty() && self.refused.is_none(),
             "Enter in an empty box"
         );
-        self.folded = false;
+        self.folded = 0;
         let name = text.split(' ').next().unwrap_or_default().to_owned();
         let known = COMMANDS.iter().any(|(command, _)| *command == name);
         if !known && name.starts_with('/') && name == text {
             self.refused = Some(text);
         } else if known {
+            self.insert(false);
             self.run(&name, text);
         } else {
+            self.insert(self.vim.is_some_and(|vim| vim.first));
             self.receive(text);
         }
     }
@@ -338,19 +356,77 @@ impl Agy {
         self.over = None;
     }
 
+    fn inserts(&self) -> bool {
+        self.over.is_none() && self.vim.is_some_and(|vim| vim.inserts)
+    }
+
+    fn insert(&mut self, inserts: bool) {
+        if let Some(vim) = &mut self.vim {
+            vim.inserts = inserts;
+        }
+    }
+
+    /// What the box makes of `key` as it edits like Vim: true where the key does nothing else.
+    fn edits(&mut self, key: SendRegionKey, late: u64) -> bool {
+        let Some(vim) = self.vim.filter(|_| self.over.is_none()) else {
+            return false;
+        };
+        let letter = |letter| SendRegionKey::character(letter) == Some(key);
+        match key {
+            SendRegionKey::Escape if vim.inserts && self.menu.is_none() && self.side.is_none() => {
+                self.insert(false);
+                self.changed(late);
+            }
+            SendRegionKey::ControlS => {
+                assert_ne!(self.menu, Some(Menu::File), "no one recorded the key there");
+                self.insert(false);
+                self.enter();
+            }
+            // It leaves a line break behind, unless every send goes back into Insert mode.
+            SendRegionKey::Enter if vim.inserts && !vim.first => self.text.push('\n'),
+            SendRegionKey::ShiftTab | SendRegionKey::ControlR | SendRegionKey::ControlK => {
+                return vim.inserts;
+            }
+            _ if vim.inserts => return false,
+            SendRegionKey::ControlEnd => {}
+            SendRegionKey::ControlU => {
+                if let Some(command) = self.refused.take() {
+                    self.text = command;
+                    self.changed(late);
+                }
+            }
+            _ if letter('i') => {
+                self.insert(true);
+                if let Some(command) = self.refused.take() {
+                    self.text = command;
+                    self.changed(late);
+                }
+            }
+            _ => return false,
+        }
+        true
+    }
+
     fn take(&mut self, key: &StepKey, late: u64) {
         let (key, times) = match key {
             StepKey::Paste(text) => {
                 assert_eq!(self.over, None, "pasted into {:?}", self.over);
                 assert!(self.refused.is_none(), "pasted over a refused command");
                 self.text.push_str(text);
-                self.folded = text.lines().count() > 9;
+                self.folded = if text.lines().count() > 9 {
+                    self.text.len()
+                } else {
+                    0
+                };
                 self.end = true;
                 return self.changed(late);
             }
             StepKey::Key(key) => (*key, 1),
             StepKey::Times(key, times) => (*key, usize::from(times.get())),
         };
+        if self.edits(key, late) {
+            return;
+        }
         if key == SendRegionKey::Escape {
             return self.escape();
         }
@@ -379,6 +455,23 @@ impl Agy {
             SendRegionKey::Up if self.text.is_empty() => {
                 self.text = std::mem::take(&mut self.queued).join("\n");
             }
+            key if SendRegionKey::character('i') == Some(key) => {
+                self.text.extend(self.refused.take());
+                self.spare = Some(self.text.clone());
+                let lines: Vec<&str> = self.text.split('\n').collect();
+                let above = &lines[..lines.len() - 1 - self.up];
+                let at = if self.end {
+                    self.text.len()
+                } else {
+                    above.iter().map(|line| line.len() + 1).sum()
+                };
+                self.text.insert(at, 'i');
+                (self.menu, self.opening) = (None, self.asks().map(|_| late));
+            }
+            SendRegionKey::Backspace => {
+                self.text = self.spare.take().expect("the letter before it");
+                (self.menu, self.opening) = (None, self.asks().map(|_| late));
+            }
             SendRegionKey::Up => {
                 (self.end, self.up) = (false, self.up + times);
                 assert!(self.menu.is_none(), "the key would move the menu's mark");
@@ -393,11 +486,10 @@ impl Agy {
         if let Some(command) = &self.refused {
             return vec![format!("Unknown command: {command}")];
         }
-        if self.folded {
-            return vec![format!(
-                "[Pasted text #1 +{} lines]",
-                self.text.lines().count()
-            )];
+        if self.folded > 0 {
+            let (pasted, rest) = self.text.split_at(self.folded);
+            let lines = pasted.lines().count();
+            return vec![format!("[Pasted text #1 +{lines} lines]{rest}")];
         }
         let width = usize::from(COLUMNS) - 2;
         let mut rows = Vec::new();
@@ -458,6 +550,8 @@ impl Agy {
         }
         let rule = "─".repeat(COLUMNS.into());
         let right = |left: &str| {
+            let badge = if self.inserts() { "-- INSERT -- " } else { "" };
+            let left = format!("{badge}{left}");
             let room = usize::from(COLUMNS) - left.len();
             format!("{left}{MODEL:>room$}")
         };
@@ -649,7 +743,8 @@ struct Host {
     keys: VecDeque<(Option<StepKey>, u64)>,
     revision: u64,
     drawn: (Vec<String>, Option<(u16, u16)>),
-    typed_at: Option<u64>,
+    /// The revision and the read at which a key went in last.
+    typed_at: Option<(u64, u64)>,
     spin: usize,
     reads: u64,
     waits: u32,
@@ -709,6 +804,8 @@ impl Host {
                     self.agy.receive(next);
                 }
             }
+            // The keys that went in before come first.
+            Trouble::Asks if !self.keys.is_empty() => self.at += 1,
             Trouble::Asks if self.agy.over.is_none() && self.agy.busy => {
                 self.agy.over = Some(Over::Question);
             }
@@ -765,11 +862,13 @@ impl Terminal for Host {
         }
         let now = self.capture();
         if now.rows.get(rows.clone()) != capture.rows.get(rows)
-            || self.typed_at.is_some_and(|typed| typed >= capture.revision)
+            || self.typed_at.is_some_and(|(revision, read)| {
+                revision >= capture.revision && self.reads < read + HELD
+            })
         {
             return Typed::Changed;
         }
-        self.typed_at = Some(self.revision);
+        self.typed_at = Some((self.revision, self.reads));
         self.waits = 0;
         let lost = self.trouble == Trouble::Loses
             && matches!(key, StepKey::Paste(_) | StepKey::Key(SendRegionKey::Enter))
@@ -842,6 +941,10 @@ impl Bench {
     fn run(&self, agy: &Agy, intent: Intent, room: Room, seed: u64, trouble: Trouble) -> End {
         let mut host = Host::new(agy.clone(), seed, trouble);
         let mut script = Script::new(intent, room);
+        // The person may have changed how the box edits since the Server last saw it.
+        if seed % 2 == 1 {
+            script.expect_vim();
+        }
         let outcome = drive(&mut script, &self.0, None, &mut host);
         // agy takes the last keys that went in.
         for _ in 0..8 {
@@ -861,8 +964,21 @@ fn make() -> Room {
     Room::Make { known: Vec::new() }
 }
 
-/// Everything agy may show as a person sends a message, and whether it asks them something.
-fn starts() -> Vec<(&'static str, Agy, bool)> {
+/// Everything agy may show as a person sends a message, and whether it asks them something, with a
+/// prompt box that edits as usual or like Vim.
+fn starts() -> Vec<(String, Agy, bool)> {
+    let vim = |inserts, first| Some(Vim { inserts, first });
+    let edits = [None, vim(false, false), vim(true, false), vim(true, true)];
+    let with = |(name, agy, asks): (&'static str, Agy, bool)| {
+        edits.map(|vim| {
+            let agy = Agy { vim, ..agy.clone() };
+            (format!("{name}, {vim:?}"), agy, asks)
+        })
+    };
+    shown().into_iter().flat_map(with).collect()
+}
+
+fn shown() -> Vec<(&'static str, Agy, bool)> {
     let idle = Agy::idle;
     let busy = || Agy {
         busy: true,
@@ -1004,13 +1120,23 @@ fn messages() -> Vec<String> {
     ]
 }
 
+/// The messages to send at the start `at`: every one into a box that edits as usual, and one of them
+/// in turn where it edits like Vim.
+fn tried(at: usize, agy: &Agy) -> Vec<String> {
+    let mut messages = messages();
+    if agy.vim.is_some() {
+        messages = vec![messages.swap_remove(at % messages.len())];
+    }
+    messages
+}
+
 /// Whatever agy shows, a message reaches it once and whole, and a text that was in its box or
 /// waited there is not lost. Only what agy asks the person holds a message back.
 #[test]
 fn a_message_reaches_agy_once_whatever_it_shows() {
     let bench = Bench::new();
-    for (name, agy, asks) in starts() {
-        for message in messages() {
+    for (start, (name, agy, asks)) in starts().into_iter().enumerate() {
+        for message in tried(start, &agy) {
             for seed in 0..3 {
                 let intent = Intent::Send {
                     text: message.clone(),
@@ -1080,10 +1206,10 @@ fn a_message_never_goes_twice_or_changed_whatever_happens() {
         Trouble::Person,
         Trouble::Loses,
     ];
-    for (name, agy, _) in starts() {
-        for (at, message) in messages().into_iter().enumerate() {
+    for (start, (name, agy, _)) in starts().into_iter().enumerate() {
+        for (at, message) in tried(start, &agy).into_iter().enumerate() {
             for trouble in troubles {
-                let seed = 10 + u64::try_from(at).expect("seed");
+                let seed = 10 + u64::try_from(start / 4 + at).expect("seed");
                 let intent = Intent::Send {
                     text: message.clone(),
                 };
@@ -1117,7 +1243,7 @@ fn a_draft_no_one_can_hand_back_stays_whole() {
     let bench = Bench::new();
     let pasted = Agy {
         text: ["Say only ok."; 20].join("\n"),
-        folded: true,
+        folded: 20 * "Say only ok.\n".len() - 1,
         ..Agy::idle()
     };
     let drafted = Agy {

@@ -14,7 +14,8 @@
 //! mode, with made-up questions and agy's own answers to them. `retrying` and `error-wrapped` show
 //! what agy 1.6.2 says of a model's service that answers with errors, and the ones at 100 and 160
 //! columns how it draws long commands and windows of 16 rows. `subagent-beside`, `subagent-path`,
-//! `subagent-script` and `subagent-stopped` show a sub-agent's request as agy 1.6.2 draws it.
+//! `subagent-script` and `subagent-stopped` show a sub-agent's request as agy 1.6.2 draws it. The
+//! `vim-` recordings show agy 1.6.2 with its Vim editing and its usage indicators on.
 mod back;
 mod prompt;
 mod screens;
@@ -383,6 +384,10 @@ const RECORDED: &[(&str, &str)] = recorded![
     "usage-write-in-typed-48-full",
     "usage-write-in-typed-48-normal",
     "usage-write-in-typed-80-full",
+    "vim-command-120-full",
+    "vim-draft-48-full",
+    "vim-idle-120-full",
+    "vim-slash-menu-120-full",
     "working-120-full",
     "working-120-normal",
     "working-200-full",

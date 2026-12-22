@@ -732,7 +732,13 @@ impl LocalTerminalService {
         let version = files.as_ref().map(|files| &files.version);
         // What a person types shows on the screen before the next key is decided, so a script sees
         // only a changed screen.
-        let seen = |outcome: Outcome| {
+        let surfaces = &self.agent_interfaces.surfaces;
+        let run = |script: &mut Script, terminal: &mut HostTerminal<'_>| {
+            if surfaces.edits_like_vim(terminal_id) {
+                script.expect_vim();
+            }
+            let outcome = drive(script, recognizers, version, terminal);
+            surfaces.note_editing(terminal_id, script.edits_like_vim());
             if claim.inputs() > 0 {
                 outcome.after_input()
             } else {
@@ -744,7 +750,7 @@ impl LocalTerminalService {
             && matches!(terminal.open(), Open::Conversation(id) if antigravity_deleted(&id))
         {
             let mut other = Script::new(Intent::NewConversation, room);
-            let outcome = seen(drive(&mut other, recognizers, version, &mut terminal));
+            let outcome = run(&mut other, &mut terminal);
             displaced.extend_from_slice(other.displaced());
             if let Outcome::Refused { reason, .. } | Outcome::Unknown { reason } = outcome {
                 return Ok(Acted {
@@ -755,7 +761,7 @@ impl LocalTerminalService {
             }
             terminal.deadline = Instant::now() + STEP_TIME;
         }
-        let outcome = seen(drive(&mut script, recognizers, version, &mut terminal));
+        let outcome = run(&mut script, &mut terminal);
         displaced.extend_from_slice(script.displaced());
         Ok(Acted {
             outcome,

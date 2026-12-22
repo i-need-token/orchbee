@@ -375,6 +375,18 @@ Measured under Windows on agy 1.5.32, and on agy 1.6.1 or 1.6.2 where a point na
   follows the one of a command before that answers the page the command opened, or leaves a line
   break in the box. So Enter goes in again only once agy has had the time to show the first, and a
   box with nothing but line breaks is emptied like a draft, of which nothing is handed back.
+- With `editorMode: vim` in agy's settings, measured on agy 1.6.2, the prompt box edits like Vim, and
+  the footer starts with the mode, `-- INSERT --`, `-- VISUAL --` or `-- V-LINE --`. Normal mode has no
+  such badge, so no screen tells it from the usual editing. It takes every key a script types there but
+  Ctrl+End and Ctrl+U: where Ctrl+U changed nothing, `i` goes in first, and Backspace takes the letter
+  out again where it went into the draft. In Insert mode Enter sends only with `vimInsertFirst`, so
+  Ctrl+S goes in instead. Shift+Tab, Ctrl+R, Ctrl+K and Alt+J do nothing there, and Esc, once no menu
+  or side question takes it, only leaves the mode, so Esc goes in before each of them. A script may
+  leave the box in another mode than the person did. As long as a stream reads the terminal, the Server
+  remembers that its box edits like Vim, and presses `i` at once.
+- With `usageIndicators` in agy's settings the lower rule of the prompt box ends in the share of the
+  context in use, as in `─── ctx 8% ──`. No recording shows how the footer gives a signed-in account's
+  quota; a part of it that starts with a bar or with `resets` counts as one.
 - A sub-agent's request for approval names its approve key; Ctrl+K approves it. No key there
   refuses it, so `deny` opens the sub-agent's page with the manage key the request names, Alt+J,
   presses the digit of `No, deny` while the page asks about the same call, and goes back with Esc.

@@ -1,0 +1,25 @@
+size=48x24 cursor=32,21
+
+
+
+> list the files in this folder
+
+  The folder holds two files: notes.txt and
+  todo.txt.
+
+
+> list the files in this folder
+
+  The folder holds two files: notes.txt and
+  todo.txt.
+
+
+> list the files in this folder
+
+  The folder holds two files: notes.txt and
+  todo.txt.
+
+────────────────────────────────────────────────
+> a short draft about the harbor
+────────────────────────────────────── ctx 8% ──
+-- VISUAL --              example/model-flash-01

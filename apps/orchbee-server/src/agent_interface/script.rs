@@ -5,6 +5,7 @@
 //! where the screen shows that agy did not take it.
 mod back;
 mod checks;
+mod editing;
 mod errand;
 mod mode;
 mod pages;
@@ -24,6 +25,7 @@ use super::{Anchor, Composer, DialogKind, Main, Mode, Reading, Side, Surface};
 use back::Back;
 pub(crate) use back::Target;
 use checks::Checks;
+use editing::Vim;
 use errand::{Errand, Errands};
 use mode::Switch;
 pub(crate) use pages::past_colors;
@@ -316,6 +318,37 @@ enum Flow {
     Steps(Box<Steps>),
 }
 
+impl Flow {
+    fn next(&mut self, seen: &Seen) -> Move {
+        match self {
+            Self::Prompt(prompt) => prompt.next(seen),
+            Self::Turn(turn) => turn.next(seen),
+            Self::Mode(switch) => switch.next(seen),
+            Self::Leave(leave) => leave.next(seen),
+            Self::Checks(checks) => checks.next(seen),
+            Self::Pages(pages) => pages.next(seen),
+            Self::Errands(errands) => errands.next(seen),
+            Self::Back(back) => back.next(seen),
+            Self::Steps(steps) => steps.next(seen),
+        }
+    }
+
+    /// The key named last may have gone in, after `inputs` of a person.
+    fn typed(&mut self, inputs: usize) {
+        match self {
+            Self::Prompt(prompt) => prompt.typed(inputs),
+            Self::Turn(turn) => turn.typed(),
+            Self::Mode(switch) => switch.typed(),
+            Self::Leave(leave) => leave.typed(),
+            Self::Checks(checks) => checks.typed(),
+            Self::Pages(pages) => pages.typed(),
+            Self::Errands(errands) => errands.typed(inputs),
+            Self::Back(back) => back.typed(),
+            Self::Steps(steps) => steps.typed(),
+        }
+    }
+}
+
 /// The conversation an intent moves agy to.
 enum Goal {
     /// A new one.
@@ -326,6 +359,7 @@ enum Goal {
 /// One intent's progress.
 pub(crate) struct Script {
     flow: Flow,
+    vim: Vim,
     goal: Option<Goal>,
     /// The inputs that may have gone in.
     typed: usize,
@@ -473,6 +507,7 @@ impl Script {
             // The person sees a page as they close it.
             paged: matches!(flow, Flow::Leave(_)),
             flow,
+            vim: Vim::new(),
             goal,
             typed: 0,
             settles: false,
@@ -486,6 +521,16 @@ impl Script {
             began_in: None,
             open: Open::Untold,
         }
+    }
+
+    /// agy's prompt box was seen to edit like Vim before, as [`Self::edits_like_vim`] told.
+    pub(crate) const fn expect_vim(&mut self) {
+        self.vim.expect();
+    }
+
+    /// Whether the prompt box edits like Vim, as far as anything has shown.
+    pub(crate) const fn edits_like_vim(&self) -> bool {
+        self.vim.on()
     }
 
     /// Whether the script has to know which conversation agy has open.
@@ -623,16 +668,23 @@ impl Script {
             there: self.there(),
             untold: self.open == Open::Untold,
         };
-        let next = match &mut self.flow {
-            Flow::Prompt(prompt) => prompt.next(&seen),
-            Flow::Turn(turn) => turn.next(&seen),
-            Flow::Mode(switch) => switch.next(&seen),
-            Flow::Leave(leave) => leave.next(&seen),
-            Flow::Checks(checks) => checks.next(&seen),
-            Flow::Pages(pages) => pages.next(&seen),
-            Flow::Errands(errands) => errands.next(&seen),
-            Flow::Back(back) => back.next(&seen),
-            Flow::Steps(steps) => steps.next(&seen),
+        let main = match &reading.surface {
+            Surface::Main(main) => Some(main),
+            _ => None,
+        };
+        let next = match main.and_then(|main| self.vim.settle(main, seen.person)) {
+            Some(first) => first,
+            None => {
+                let next = self.flow.next(&seen);
+                let adapted = match main {
+                    Some(main) => self.vim.adapt(main, next),
+                    None => Some(next),
+                };
+                match adapted {
+                    Some(next) => next,
+                    None => return Next::Done(self.stopped(Stop::NoEffect)),
+                }
+            }
         };
         match next {
             Move::Press {
@@ -656,23 +708,17 @@ impl Script {
     /// The key the last `Press` named may have been typed.
     pub(crate) fn typed(&mut self) {
         self.typed += 1;
+        // A key that only brings the prompt box into another mode is none of the flow's.
+        if self.vim.typed() {
+            return;
+        }
         self.settled |= self.settles;
         self.reads = 0;
         self.unread = 0;
         self.shown = None;
         self.still = 0;
         self.inputs_before = self.inputs;
-        match &mut self.flow {
-            Flow::Prompt(prompt) => prompt.typed(self.inputs),
-            Flow::Turn(turn) => turn.typed(),
-            Flow::Mode(switch) => switch.typed(),
-            Flow::Leave(leave) => leave.typed(),
-            Flow::Checks(checks) => checks.typed(),
-            Flow::Pages(pages) => pages.typed(),
-            Flow::Errands(errands) => errands.typed(self.inputs),
-            Flow::Back(back) => back.typed(),
-            Flow::Steps(steps) => steps.typed(),
-        }
+        self.flow.typed(self.inputs);
     }
 
     /// The outcome when the script ends early for `reason`: unknown once the settling key may

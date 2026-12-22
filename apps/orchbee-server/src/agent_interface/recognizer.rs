@@ -9,6 +9,7 @@ mod page;
 mod strays;
 mod transcript;
 
+use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::ops::Range;
 use std::sync::{Arc, Mutex};
@@ -18,9 +19,9 @@ use regex::{Regex, RegexBuilder};
 use serde::Deserialize;
 
 use super::{
-    Answer, Choice, Composer, Dialog, DialogKind, Draft, Efforts, Ended, Failure, Main, Meaning,
-    Menu, Mode, Model, ModelList, Offers, OptionMeaning, PageRequest, Question, Queued, Reading,
-    Retry, Said, Screen, Side, SubagentPage, SubagentRequest, Surface, Transcript,
+    Answer, Choice, Composer, Dialog, DialogKind, Draft, Editing, Efforts, Ended, Failure, Main,
+    Meaning, Menu, Mode, Model, ModelList, Offers, OptionMeaning, PageRequest, Question, Queued,
+    Reading, Retry, Said, Screen, Side, SubagentPage, SubagentRequest, Surface, Transcript,
 };
 use crate::agent_screen::Version;
 
@@ -37,6 +38,8 @@ const REQUEST: &str = "  ⚠ Approval Required";
 const SUBAGENT: &str = "  ● Agent(";
 /// How the first row of a side question starts, after the frame.
 const SIDE_QUESTION: &str = "/btw ";
+/// What agy draws in its footer while its Vim editing takes text.
+const INSERT: &str = "-- INSERT --";
 /// The frame agy draws a side question's rows in.
 const SIDE_FRAME: &str = " ┃ ";
 /// The cells agy keeps free of what it frames there: the frame, and as much on the right.
@@ -411,6 +414,18 @@ fn anchored(pattern: &str, columns: u16) -> String {
     out
 }
 
+/// `row`, the rule below agy's prompt box, without the share of the model's context window it may
+/// tell near its end.
+fn bare(row: &str) -> Cow<'_, str> {
+    let told = (row.strip_suffix(" ──"))
+        .and_then(|row| row.rsplit_once(" ctx "))
+        .filter(|(rule, share)| rule.ends_with('─') && !share.contains(' '));
+    told.map_or(Cow::Borrowed(row), |(rule, _)| {
+        let rest = strays::width(row) - strays::width(rule);
+        Cow::Owned(format!("{rule}{}", "─".repeat(rest)))
+    })
+}
+
 /// `text` as far as it fits `columns` cells. The Agent measures characters such as `·` and `↑` as
 /// one cell or as two, by what it makes of its terminal, so the text is cut once for each.
 fn cut(text: &str, columns: u16) -> [&str; 2] {
@@ -632,6 +647,10 @@ impl Recognizers {
                     side,
                     armed: (lines("status").iter())
                         .any(|row| row.starts_with(ARMED) && row.ends_with(REWINDS)),
+                    editing: text("badge").map(|badge| match badge {
+                        INSERT => Editing::Insert,
+                        _ => Editing::Visual,
+                    }),
                 };
                 if surface.kind == Kind::Models {
                     let (models, marked) = models(&lines("models"), screen.columns)?;
@@ -911,7 +930,13 @@ impl Recognizers {
                 " needs you",
                 " need you",
             ];
+            // How much is left of the model's quota, such as `▇ 82% (3h)`, and when it resets.
+            let quota = part.split(" (").next().is_some_and(|left| {
+                left.ends_with('%') && left.starts_with(|c| matches!(c, '▁'..='█' | '░'..='▓'))
+            });
             matches!(part, "/tasks" | "/agents")
+                || quota
+                || part.starts_with("resets ")
                 || part
                     .strip_suffix(" agents")
                     .is_some_and(|key| key.contains('+'))
@@ -937,10 +962,8 @@ impl Recognizers {
             Some([mode, model.strip_suffix(')')?, counts].concat())
         });
         let drawn = other.as_deref().unwrap_or(drawn);
-        let mut parts: Vec<&str> = drawn.split(" · ").collect();
-        while parts.last().is_some_and(|part| counts(part)) {
-            parts.pop();
-        }
+        let parts = drawn.split(" · ").filter(|part| !counts(part));
+        let parts: Vec<&str> = parts.collect();
         let named = parts.first().copied().and_then(mode);
         let parts = &parts[usize::from(named.is_some())..];
         let model = match parts {
