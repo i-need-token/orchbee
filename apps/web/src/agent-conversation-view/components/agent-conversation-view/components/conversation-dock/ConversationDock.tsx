@@ -1,5 +1,9 @@
 import { useMemoizedFn } from '@orchbee/foundation/react';
-import { agentConversationPageMessages, useOrchbeeIntl } from '@orchbee/i18n';
+import {
+	agentConversationNavigationMessages,
+	agentConversationPageMessages,
+	useOrchbeeIntl,
+} from '@orchbee/i18n';
 import { memo, useImperativeHandle, useMemo, useRef, type ReactNode, type Ref } from 'react';
 
 import type {
@@ -196,7 +200,27 @@ export const ConversationDock = memo(function ConversationDock({
 			})
 			.catch(() => failed(null));
 	});
-	const { showBackground } = actions;
+	const { manageConversations, showBackground } = actions;
+	const manageEarlier = useMemo(
+		() =>
+			manageConversations === undefined
+				? null
+				: () => {
+						askedFrom.current = document.activeElement;
+						const failed = (reason: string | null, cause?: ConversationHindrance): void => {
+							const said = intl.formatMessage(
+								agentConversationNavigationMessages.earlierManageFailed,
+							);
+							noteFailure(said, reason, cause);
+						};
+						manageConversations()
+							.then((result) => {
+								if (result.kind === 'failed') failed(result.reason, result.cause);
+							})
+							.catch(() => failed(null));
+					},
+		[intl, manageConversations, noteFailure],
+	);
 	const showOutput = useMemo(
 		() =>
 			showBackground === undefined
@@ -264,6 +288,7 @@ export const ConversationDock = memo(function ConversationDock({
 					handedBack={snapshot.handedBack ?? NOTHING_BACK}
 					hindrances={hindrances}
 					host={host}
+					manageEarlier={manageEarlier}
 					queue={snapshot.queue}
 					revealItem={revealItem}
 					showOutput={showOutput}

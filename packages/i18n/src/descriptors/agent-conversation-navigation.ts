@@ -55,6 +55,14 @@ export const agentConversationNavigationMessages = defineMessages({
 		'agentConversationNavigation.earlier.loading',
 		"In the list of the Agent's earlier conversations while they are being listed.",
 	),
+	earlierManage: message(
+		'agentConversationNavigation.earlier.manage',
+		"Last row of the list of the Agent's earlier conversations: opens the Agent's list of all its conversations, where the person deletes them.",
+	),
+	earlierManageFailed: message(
+		'agentConversationNavigation.earlier.manageFailed',
+		"Note above the input box when the Agent's list of all its conversations did not open; the reason follows it.",
+	),
 	earlierNoMatch: message(
 		'agentConversationNavigation.earlier.noMatch',
 		"In the list of the Agent's earlier conversations when no title holds what the person searched for.",

@@ -226,6 +226,8 @@ export interface LiveTerminalActions {
 	 * null where the Session runs no commands.
 	 */
 	readonly goBackTo: ((messageId: string, files: RewoundFiles) => Promise<LiveActResult>) | null;
+	/** Has the idle Agent show the page of all its conversations. */
+	manageConversations(): Promise<LiveActResult>;
 	/** Stops the task with this id that runs in the background. */
 	stopBackground(taskId: string): Promise<LiveActResult>;
 	/** Has the Agent show what the task with this id printed, on a page of its own. */

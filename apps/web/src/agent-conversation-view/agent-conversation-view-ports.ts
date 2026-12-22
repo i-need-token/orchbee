@@ -276,10 +276,11 @@ export interface ConversationActions {
 	readonly chooseStart: (choice: ConversationStartChoice) => Promise<ConversationActionResult>;
 	/**
 	 * Lists the Agent's earlier conversations in its folder, the newest first, for the view's own list
-	 * to pick one from; null where they could not be listed now. The view never shows the Agent's own
-	 * list of them.
+	 * to pick one from; null where they could not be listed now.
 	 */
 	readonly earlierConversations: () => Promise<ConversationEarlierList | null>;
+	/** Has an idle Agent show the page of all its conversations, where the person deletes them. */
+	readonly manageConversations: () => Promise<ConversationActionResult>;
 	/** Has an idle Agent go to the earlier conversation the person picked from the view's list. */
 	readonly resumeConversation: (conversationId: string) => Promise<ConversationActionResult>;
 	/**

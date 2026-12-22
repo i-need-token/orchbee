@@ -18,6 +18,8 @@ export const enUSAgentConversationNavigationMessages = {
 	'agentConversationNavigation.earlier.failed': 'Couldn’t list earlier conversations',
 	'agentConversationNavigation.earlier.label': 'Earlier conversations',
 	'agentConversationNavigation.earlier.loading': 'Listing earlier conversations…',
+	'agentConversationNavigation.earlier.manage': 'Manage conversations…',
+	'agentConversationNavigation.earlier.manageFailed': 'Couldn’t open the list of conversations',
 	'agentConversationNavigation.earlier.noMatch': 'No titles match',
 	'agentConversationNavigation.earlier.none': 'No earlier conversations in this folder',
 	'agentConversationNavigation.earlier.older': 'Older conversations aren’t listed',

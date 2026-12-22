@@ -21,6 +21,8 @@ import { useEarlierConversations } from '../../hooks/useEarlierConversations';
 import styles from './EarlierConversations.module.css';
 
 interface EarlierConversationsProps {
+	/** Opens the Agent's page of all its conversations, where the person deletes them; null for none. */
+	readonly manage: (() => void) | null;
 	readonly picker: ConversationEarlierPicker;
 	readonly now: () => number;
 	/** Hands the keys back to the input box once the list closes. */
@@ -65,10 +67,12 @@ function matching(
 /**
  * The Agent's earlier conversations in its folder, above the input box, the newest first, each by its
  * title and how long ago it was active, to search by title and go to one. The search field takes the
- * keys: the arrow keys move the highlight, Enter goes to it, Escape closes the list. While the Agent
- * does something that going would cut short, the list says so and goes nowhere.
+ * keys: the arrow keys move the highlight, Enter goes to it, Escape closes the list. The last row
+ * leads to the Agent's own page of them, where the person deletes one. While the Agent does something
+ * that going would cut short, the list says so and goes nowhere.
  */
 export function EarlierConversations({
+	manage,
 	now,
 	onClosed,
 	picker,
@@ -201,6 +205,26 @@ export function EarlierConversations({
 			{listed?.more === true ? (
 				<p className={styles['status']}>{intl.formatMessage(messages.earlierOlder)}</p>
 			) : null}
+			{manage === null ? null : (
+				<div className={styles['foot']}>
+					<Button
+						aria-disabled={held === null ? undefined : true}
+						className={styles['manage']}
+						size='sm'
+						variant='ghost'
+						onClick={
+							held === null
+								? () => {
+										close();
+										manage();
+									}
+								: undefined
+						}
+					>
+						{intl.formatMessage(messages.earlierManage)}
+					</Button>
+				</div>
+			)}
 		</section>
 	);
 }

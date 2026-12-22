@@ -105,6 +105,8 @@ interface ComposerProps {
 	readonly revealItem: (itemId: string) => void;
 	/** Shows what a background task has printed so far, on a page of the Agent's; null where none can. */
 	readonly showOutput: ConversationActions['showBackground'] | null;
+	/** Opens the Agent's page of all its conversations; null where it has none to show here. */
+	readonly manageEarlier: (() => void) | null;
 	readonly host: ComposerHost;
 	readonly source: AgentConversationSource;
 	/** Whether the conversation is a subagent's, which takes its messages from the main Agent. */
@@ -274,6 +276,7 @@ export const Composer = memo(function Composer({
 	handedBack,
 	hindrances,
 	host,
+	manageEarlier,
 	queue,
 	ref,
 	revealItem,
@@ -1271,6 +1274,7 @@ export const Composer = memo(function Composer({
 				>
 					{switches.picker === null ? null : (
 						<EarlierConversations
+							manage={away ? null : manageEarlier}
 							now={host.now}
 							picker={switches.picker}
 							onClosed={() => (canType ? input : reopenButton).current?.focus()}

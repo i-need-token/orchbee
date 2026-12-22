@@ -73,6 +73,8 @@ export type LiveInterfaceIntent =
 	| { readonly kind: 'new-conversation' }
 	/** Has an idle Agent go back to an earlier conversation, one the Session has named. */
 	| { readonly kind: 'resume'; readonly conversationId: string }
+	/** Has an idle Agent show the page of all its conversations, which the person then works in. */
+	| { readonly kind: 'open-conversations' }
 	/** Goes round the Agent's modes until its screen names this one. */
 	| { readonly kind: 'mode'; readonly mode: LiveInterfaceMode }
 	/** Opens the Agent's own list of its models, whose values the conversation then shows. */

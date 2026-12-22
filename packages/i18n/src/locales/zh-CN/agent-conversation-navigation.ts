@@ -19,6 +19,8 @@ export const zhCNAgentConversationNavigationMessages = {
 	'agentConversationNavigation.earlier.failed': '没能列出以前的对话',
 	'agentConversationNavigation.earlier.label': '以前的对话',
 	'agentConversationNavigation.earlier.loading': '正在列出以前的对话……',
+	'agentConversationNavigation.earlier.manage': '管理对话…',
+	'agentConversationNavigation.earlier.manageFailed': '没能打开对话列表',
 	'agentConversationNavigation.earlier.noMatch': '没有匹配的标题',
 	'agentConversationNavigation.earlier.none': '这个文件夹里没有以前的对话',
 	'agentConversationNavigation.earlier.older': '更早的对话没有列出',

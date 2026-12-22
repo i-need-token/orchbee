@@ -118,7 +118,7 @@ function terminalActions(
 				: refused(result.reason);
 		},
 		dismiss: async (requestId) => answered(await terminal.dismiss(requestId)),
-		// The Agent's earlier conversations are picked from the view's own list of them, never its own.
+		// The Agent's earlier conversations are picked from the view's own list of them, not from its own.
 		...(earlier === null
 			? {}
 			: {
@@ -138,6 +138,7 @@ function terminalActions(
 							: acted(result);
 					},
 				}),
+		manageConversations: async () => acted(await terminal.manageConversations()),
 		newConversation: () => goTo(null, () => terminal.newConversation()),
 		openControl: async (controlId) => acted(await terminal.openControl(controlId)),
 		...(previous === null

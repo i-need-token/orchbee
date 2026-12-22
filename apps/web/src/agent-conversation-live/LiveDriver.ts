@@ -14,6 +14,7 @@ const SHOW_PAGES: ReadonlySet<LiveInterfaceIntent['kind']> = new Set([
 	'close-page',
 	'command',
 	'fill-field',
+	'open-conversations',
 	'open-request',
 	'open-tab',
 	'press-key',

@@ -2,7 +2,8 @@
    the "/" menu stands: a search field with the way to close it on the first line, then a row for each
    earlier conversation, its title with how long ago it was active at the end in muted text, which
    gives way last; it scrolls past ten rows. What holds the person back, and what the list has to say
-   while it has no rows, are small lines in secondary text. */
+   while it has no rows, are small lines in secondary text. The way to the Agent's own page of them
+   stands below a line, apart from the rows that scroll, its words in line with their titles. */
 .root {
 	position: absolute;
 	z-index: var(--ob-ref-layer-dropdown);
@@ -98,4 +99,14 @@
 	padding: var(--ob-ref-space-1) var(--ob-ref-space-2);
 	color: var(--ob-sys-color-text-secondary);
 	font: var(--ob-sys-typography-label-sm);
+}
+
+.foot {
+	display: flex;
+	padding-block-start: var(--ob-ref-space-1);
+	border-block-start: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-subtle);
+}
+
+.foot .manage {
+	padding-inline: var(--ob-ref-space-2);
 }

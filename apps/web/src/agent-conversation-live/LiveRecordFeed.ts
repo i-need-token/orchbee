@@ -32,6 +32,7 @@ import type {
 	LiveSendResult,
 	LiveTerminalActions,
 } from './agent-conversation-live-contract';
+import { actResult } from './actResult';
 import { answerResult } from './answerResult';
 import { stepsAskedAbout, withAwaitedStep } from './awaited-step';
 import { endedInRecord } from './endedInRecord';
@@ -463,6 +464,8 @@ export class LiveRecordFeed implements LiveConversationFeed {
 				dismiss: (requestId) => requests.dismiss(requestId),
 				editQueued: (messageId) => terminal.editQueued(messageId),
 				goBackTo: goingBack === null ? null : (id, files) => this.#goBackTo(goingBack, id, files),
+				manageConversations: async () =>
+					actResult(await driver.act({ kind: 'open-conversations' })),
 				newConversation: () => conversations.start(),
 				openControl: (controlId) => controls.openList(controlId),
 				removeQueued: (messageId) => terminal.removeQueued(messageId),

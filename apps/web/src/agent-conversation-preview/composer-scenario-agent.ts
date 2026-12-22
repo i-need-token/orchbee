@@ -444,13 +444,17 @@ const EARLIER: readonly {
 /**
  * Lists the Agent's earlier conversations once a moment has passed, the first time failing where
  * `failsFirst`, with the one under way among them as a Session lists it, and goes to the one picked
- * once another moment has passed, with nothing in it but its title.
+ * once another moment has passed, with nothing in it but its title. The page to manage them on does
+ * not open.
  */
 export function scenarioEarlier(
 	stage: ScenarioStage,
 	current: AgentConversation,
 	failsFirst: boolean,
-): Pick<ConversationActions, 'earlierConversations' | 'resumeConversation'> {
+): Pick<
+	ConversationActions,
+	'earlierConversations' | 'manageConversations' | 'resumeConversation'
+> {
 	let lists = 0;
 	return {
 		earlierConversations: () => {
@@ -465,6 +469,7 @@ export function scenarioEarlier(
 				more: true,
 			});
 		},
+		manageConversations: () => stage.reply(CONFIRM_MS, DONE),
 		resumeConversation: (conversationId) => {
 			const title = EARLIER.find(({ id }) => id === conversationId)?.title ?? null;
 			stage.after(CONFIRM_MS, () =>

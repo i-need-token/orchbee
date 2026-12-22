@@ -11,8 +11,8 @@ const NO_EFFECT: LiveActResult = { kind: 'refused', reason: 'no-effect' };
 
 /**
  * The person's ways from this conversation to another one of the same Agent: a new one, and an
- * earlier one by its ID, which they pick from the conversation's own list; the Agent's own list never
- * shows. The window ends this conversation once it hears of the other one.
+ * earlier one by its ID, which they pick from the conversation's own list. The window ends this
+ * conversation once it hears of the other one.
  */
 export class LiveConversationSwitch {
 	#disposed = false;
