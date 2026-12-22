@@ -2231,6 +2231,7 @@ export function Workbench({
 					session={fileBarGitSession.session}
 					settings={userSettings}
 					storage={fileBarView.recordStorage}
+					terminalFolders={fileBarView.terminalFolders}
 					textFiles={fileBarView.textFiles}
 				/>
 			)}

@@ -8,6 +8,9 @@ import {
 import {
 	fileNameComparer,
 	filePathChild,
+	filePathKey,
+	filePathParent,
+	isFilePathWithin,
 	type FilePathRules,
 	type FileRecordStorage,
 	type FileRoot,
@@ -31,22 +34,27 @@ import {
 	type SourceControlQuestion,
 } from './source-control-questions-storage';
 
+/** Repositories by the Workspace and the machine they are on, as its terminals may run on several. */
+type ScmRememberedRepositories = Map<string, Set<string>>;
+
 /** What the notices told in the window's run, which outlives each session they follow. */
 interface ScmNoticeMemory {
 	/** The warnings answered Don't Show Again, which the storage may not keep. */
 	readonly answered: Set<SourceControlQuestion>;
-	/** Each Workspace's repositories the run warned had too many changes. */
-	readonly limits: Map<string, Set<string>>;
+	/** The repositories the run warned had too many changes. */
+	readonly limits: ScmRememberedRepositories;
 	/** Machines whose missing Git the run warned about. */
 	readonly missingGit: Set<string>;
 	/** Machines whose old Git the run warned about. */
 	readonly oldGit: Set<string>;
-	/** Each Workspace's parent repositories the run asked about, or opened for Always. */
-	readonly parents: Map<string, Set<string>>;
-	/** Each Workspace's repositories the run warned had too many submodules. */
-	readonly submodules: Map<string, Set<string>>;
-	/** Each Workspace's unsafe repositories the run told of. */
-	readonly unsafe: Map<string, Set<string>>;
+	/** The parent repositories the run asked about, opened for Always or knew were shown. */
+	readonly parents: ScmRememberedRepositories;
+	/** The repositories that a Source Control of the Workspace showed, which the run does not ask about. */
+	readonly shown: ScmRememberedRepositories;
+	/** The repositories the run warned had too many submodules. */
+	readonly submodules: ScmRememberedRepositories;
+	/** The unsafe repositories the run told of. */
+	readonly unsafe: ScmRememberedRepositories;
 }
 
 interface ScmDiscoveryNoticesOptions {
@@ -62,6 +70,8 @@ interface ScmDiscoveryNoticesOptions {
 	readonly settings: UserSettingsControl | undefined;
 	/** Where the old Git warnings' Don't Show Again is kept; without it, only the run remembers it. */
 	readonly storage: FileRecordStorage | undefined;
+	/** The folders where the terminals of the session's Workspace stand on the session's machine. */
+	readonly terminalFolders: (session: FileWorkspaceSession) => Promise<readonly string[]>;
 	/** The overlay's text editors, where the too-many-changes warning adds to `.gitignore`. */
 	readonly textFiles: SourceControlTextFiles;
 }
@@ -84,6 +94,23 @@ interface ScmRootSnapshot {
 	readonly rules: FilePathRules;
 }
 
+/**
+ * Whether the Source Control of a terminal that stands in `folder` shows this repository unasked, at
+ * the folder or right below it, or whether the terminal works in the repository of a file opened
+ * outside the root. Inside a repository above the root, the terminal's own Source Control asks too.
+ */
+function isTerminalRepository(
+	repository: string,
+	folder: string,
+	{ root, rules }: ScmRootSnapshot,
+): boolean {
+	const parent = filePathParent(repository, rules);
+	const shown = [repository, ...(parent === null ? [] : [parent])];
+	if (shown.some((path) => filePathKey(path, rules) === filePathKey(folder, rules))) return true;
+	const aboveRoot = root.state !== 'none' && isFilePathWithin(root.path, repository, rules);
+	return !aboveRoot && isFilePathWithin(folder, repository, rules);
+}
+
 type ScmSettingsSnapshot = UserSettingsState['snapshot'];
 
 /** The folder VS Code's Git knows to grow huge. */
@@ -103,25 +130,18 @@ function oldGitWarning(version: string, os: FilePathRules['os']): ScmOldGitWarni
 	return null;
 }
 
-function remembered(memory: Map<string, Set<string>>, workspaceId: string): Set<string> {
-	let paths = memory.get(workspaceId);
-	if (paths === undefined) {
-		paths = new Set();
-		memory.set(workspaceId, paths);
-	}
-	return paths;
-}
-
 /**
  * What VS Code's Git tells on its own about one session's Workspace: whether to open the Git
- * repositories found above its root, that repositories beside the open ones are unsafe, that a
- * repository has too many changes for a whole status or too many submodules to open each, that the
- * machine has no Git, which VS Code tells only when an open folder is a Git repository, and that its
- * Git is old. Each is told once in the window's run, and only once the settings file arrives, so an
- * answer it holds stands: Never and Always answer the question for good, Always also opening every
- * repository found later, and Don't Show Again ends its warning. Yes and Manage Unsafe Repositories
- * list the repositories to pick from, as the welcome's buttons do. Leaving the Workspace withdraws
- * what was not answered, which its next session tells again.
+ * repositories found above its root or around the files opened outside it, that repositories beside
+ * the open ones are unsafe, that a repository has too many changes for a whole status or too many
+ * submodules to open each, that the machine has no Git, which VS Code tells only when an open folder
+ * is a Git repository, and that its Git is old. Each is told once in the window's run, and only once
+ * the settings file arrives, so an answer it holds stands: Never and Always answer the question for
+ * good, Always also opening every repository found later, and Don't Show Again ends its warning. The
+ * question leaves out the repositories that the Workspace's terminals already show, as no VS Code
+ * window has terminals that each show their own. Yes and Manage Unsafe Repositories list the
+ * repositories to pick from, as the welcome's buttons do. Leaving the Workspace withdraws what was
+ * not answered, which its next session tells again.
  */
 export class ScmDiscoveryNotices {
 	/** A run's memory, which every session's notices in the window share. */
@@ -132,6 +152,7 @@ export class ScmDiscoveryNotices {
 			missingGit: new Set(),
 			oldGit: new Set(),
 			parents: new Map(),
+			shown: new Map(),
 			submodules: new Map(),
 			unsafe: new Map(),
 		};
@@ -152,6 +173,7 @@ export class ScmDiscoveryNotices {
 	readonly #settings: UserSettingsControl | undefined;
 	readonly #storage: FileRecordStorage | undefined;
 	#summary: GitSummary | null = null;
+	readonly #terminalFolders: (session: FileWorkspaceSession) => Promise<readonly string[]>;
 	readonly #textFiles: SourceControlTextFiles;
 	/** The unsafe repositories the open card covers, which a withdrawal leaves untold. */
 	#unsafeCard: Set<string> | null = null;
@@ -168,6 +190,7 @@ export class ScmDiscoveryNotices {
 		session,
 		settings,
 		storage,
+		terminalFolders,
 		textFiles,
 	}: ScmDiscoveryNoticesOptions) {
 		this.#intl = intl;
@@ -178,6 +201,7 @@ export class ScmDiscoveryNotices {
 		this.#session = session;
 		this.#settings = settings;
 		this.#storage = storage;
+		this.#terminalFolders = terminalFolders;
 		this.#textFiles = textFiles;
 		this.#unsubscribe = [
 			session.git.subscribe((event) => {
@@ -290,23 +314,60 @@ export class ScmDiscoveryNotices {
 	}
 
 	#reviewParents(summary: GitSummary, snapshot: ScmSettingsSnapshot): void {
+		const shown = this.#remembered(this.#memory.shown);
+		for (const { repository } of summary.repositories) shown.add(repository);
 		const choice = readSetting(snapshot, 'git.open_repository_in_parent_folders');
 		if (choice === 'never') return;
-		const asked = remembered(this.#memory.parents, this.#session.workspaceId);
+		const asked = this.#remembered(this.#memory.parents);
 		const unseen = summary.candidates.filter((candidate) => !asked.has(candidate));
 		if (unseen.length === 0) return;
 		for (const candidate of unseen) asked.add(candidate);
-		if (choice === 'always') {
-			void this.#open(unseen);
-			return;
-		}
-		// The open question's Yes lists every candidate, these as well.
-		const question = this.#parentQuestion;
-		if (question === null) void this.#askParents(new Set(unseen));
-		else for (const candidate of unseen) question.add(candidate);
+		if (choice === 'always') void this.#open(unseen);
+		else void this.#reviewCandidates(unseen, asked);
 	}
 
-	async #askParents(covered: Set<string>): Promise<void> {
+	/** Asks about those of the repositories found that nothing in the Workspace shows. */
+	async #reviewCandidates(candidates: readonly string[], asked: Set<string>): Promise<void> {
+		await this.#noteShown(candidates);
+		if (this.#abort.signal.aborted) {
+			for (const candidate of candidates) asked.delete(candidate);
+			return;
+		}
+		const unshown = this.#unshown(candidates);
+		if (unshown.length === 0) {
+			// What the question goes before has nothing to wait for.
+			this.#review();
+			return;
+		}
+		// The open question's Yes lists every one of them, these as well.
+		const question = this.#parentQuestion;
+		if (question === null) void this.#askParents(new Set(unshown), asked);
+		else for (const candidate of unshown) question.add(candidate);
+	}
+
+	/** Remembers which of these repositories the Workspace's terminals show. */
+	async #noteShown(candidates: readonly string[]): Promise<void> {
+		const place = await this.#rootSnapshot(this.#abort.signal);
+		if (place === null) return;
+		const folders = await this.#terminalFolders(this.#session);
+		const shown = this.#remembered(this.#memory.shown);
+		const keys = new Set([...shown].map((path) => filePathKey(path, place.rules)));
+		for (const candidate of candidates) {
+			if (
+				keys.has(filePathKey(candidate, place.rules)) ||
+				folders.some((folder) => isTerminalRepository(candidate, folder, place))
+			) {
+				shown.add(candidate);
+			}
+		}
+	}
+
+	#unshown(candidates: readonly string[]): readonly string[] {
+		const shown = this.#remembered(this.#memory.shown);
+		return candidates.filter((candidate) => !shown.has(candidate));
+	}
+
+	async #askParents(covered: Set<string>, asked: Set<string>): Promise<void> {
 		this.#parentQuestion = covered;
 		const signal = this.#abort.signal;
 		const intl = this.#intl();
@@ -317,14 +378,13 @@ export class ScmDiscoveryNotices {
 				intl.formatMessage(sourceControlMessages.noticeParentNever),
 			],
 			message: intl.formatMessage(sourceControlMessages.noticeParentRepositories, {
-				count: this.#summary?.candidates.length ?? covered.size,
+				count: this.#unshown(this.#summary?.candidates ?? [...covered]).length,
 			}),
 			severity: 'info',
 			signal,
 		});
 		this.#parentQuestion = null;
 		if (signal.aborted) {
-			const asked = remembered(this.#memory.parents, this.#session.workspaceId);
 			for (const candidate of covered) asked.delete(candidate);
 			return;
 		}
@@ -332,7 +392,7 @@ export class ScmDiscoveryNotices {
 		const candidates = this.#summary?.candidates ?? [];
 		if (outcome.index === 0) {
 			await this.#open(
-				await this.#pick(candidates, {
+				await this.#pick(this.#unshown(candidates), {
 					placeholder: sourceControlMessages.parentRepositoriesPlaceholder,
 					title: sourceControlMessages.parentRepositoriesTitle,
 				}),
@@ -382,18 +442,18 @@ export class ScmDiscoveryNotices {
 		// Without another repository the welcome says it, and the question about parents goes first.
 		if (summary.repositories.length === 0) return;
 		const choice = readSetting(snapshot, 'git.open_repository_in_parent_folders');
-		if (choice === 'prompt' && summary.candidates.length > 0) return;
-		const told = remembered(this.#memory.unsafe, this.#session.workspaceId);
+		if (choice === 'prompt' && this.#unshown(summary.candidates).length > 0) return;
+		const told = this.#remembered(this.#memory.unsafe);
 		const unseen = summary.unsafe.filter((repository) => !told.has(repository));
 		if (unseen.length === 0) return;
 		for (const repository of unseen) told.add(repository);
 		// The open card's Manage lists every unsafe repository, these as well.
 		const card = this.#unsafeCard;
-		if (card === null) void this.#tellUnsafe(new Set(unseen));
+		if (card === null) void this.#tellUnsafe(new Set(unseen), told);
 		else for (const repository of unseen) card.add(repository);
 	}
 
-	async #tellUnsafe(covered: Set<string>): Promise<void> {
+	async #tellUnsafe(covered: Set<string>, told: Set<string>): Promise<void> {
 		this.#unsafeCard = covered;
 		const signal = this.#abort.signal;
 		const intl = this.#intl();
@@ -411,7 +471,6 @@ export class ScmDiscoveryNotices {
 		});
 		this.#unsafeCard = null;
 		if (signal.aborted) {
-			const told = remembered(this.#memory.unsafe, this.#session.workspaceId);
 			for (const repository of covered) told.delete(repository);
 			return;
 		}
@@ -432,15 +491,15 @@ export class ScmDiscoveryNotices {
 
 	#reviewLimits(summary: GitSummary, snapshot: ScmSettingsSnapshot): void {
 		if (readSetting(snapshot, 'git.ignore_limit_warning')) return;
-		const warned = remembered(this.#memory.limits, this.#session.workspaceId);
+		const warned = this.#remembered(this.#memory.limits);
 		for (const { repository, truncated } of summary.repositories) {
 			if (!truncated || warned.has(repository)) continue;
 			warned.add(repository);
-			void this.#warnLimit(repository);
+			void this.#warnLimit(repository, warned);
 		}
 	}
 
-	async #warnLimit(repository: string): Promise<void> {
+	async #warnLimit(repository: string, warned: Set<string>): Promise<void> {
 		const signal = this.#abort.signal;
 		const folder = await this.#hugeFolder(repository, signal);
 		const intl = this.#intl();
@@ -462,7 +521,7 @@ export class ScmDiscoveryNotices {
 			signal,
 		});
 		if (signal.aborted) {
-			remembered(this.#memory.limits, this.#session.workspaceId).delete(repository);
+			warned.delete(repository);
 			return;
 		}
 		if (outcome.kind !== 'chosen') return;
@@ -474,16 +533,16 @@ export class ScmDiscoveryNotices {
 	}
 
 	#reviewSubmodules(summary: GitSummary): void {
-		const warned = remembered(this.#memory.submodules, this.#session.workspaceId);
+		const warned = this.#remembered(this.#memory.submodules);
 		for (const { repository, submodules } of summary.repositories) {
 			const count = submodules?.count ?? 0;
 			if (count <= OPENED_SUBMODULES || warned.has(repository)) continue;
 			warned.add(repository);
-			void this.#warnSubmodules(repository, count);
+			void this.#warnSubmodules(repository, count, warned);
 		}
 	}
 
-	async #warnSubmodules(repository: string, count: number): Promise<void> {
+	async #warnSubmodules(repository: string, count: number, warned: Set<string>): Promise<void> {
 		const signal = this.#abort.signal;
 		await this.#notifications.notify({
 			message: this.#intl().formatMessage(sourceControlMessages.noticeSubmodules, {
@@ -494,9 +553,7 @@ export class ScmDiscoveryNotices {
 			severity: 'warning',
 			signal,
 		});
-		if (signal.aborted) {
-			remembered(this.#memory.submodules, this.#session.workspaceId).delete(repository);
-		}
+		if (signal.aborted) warned.delete(repository);
 	}
 
 	/** The repository's `node_modules`, where it holds one that it does not ignore. */
@@ -521,6 +578,18 @@ export class ScmDiscoveryNotices {
 		if (written.kind === 'ok') return;
 		const { workspaceId } = this.#session;
 		tellGitFailure(this.#notifications, this.#intl(), workspaceId, written.error);
+	}
+
+	/** What the run remembers of the repositories of the session's Workspace on its machine now. */
+	#remembered(memory: ScmRememberedRepositories): Set<string> {
+		const { machine, workspaceId } = this.#session;
+		const key = JSON.stringify([machine, workspaceId]);
+		let repositories = memory.get(key);
+		if (repositories === undefined) {
+			repositories = new Set();
+			memory.set(key, repositories);
+		}
+		return repositories;
 	}
 
 	/** The root stream's first snapshot, after which the stream ends; null once `signal` aborts. */

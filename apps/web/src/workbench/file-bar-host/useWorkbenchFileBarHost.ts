@@ -10,7 +10,11 @@ import {
 	SearchEditor,
 	type TextSearchSeed,
 } from '../../file-search';
-import { FileSessionRegistry, type FileRecordStorage } from '../../file-session';
+import {
+	FileSessionRegistry,
+	type FileRecordStorage,
+	type FileWorkspaceSession,
+} from '../../file-session';
 import {
 	WorkbenchFileBarMachineDeleted,
 	type WorkbenchFileBarMachineDeletedState,
@@ -60,6 +64,7 @@ import { useWorkbenchUnsavedFiles } from './useWorkbenchUnsavedFiles';
 import { useWorkbenchWatchNotices } from './useWorkbenchWatchNotices';
 import { useWorkbenchWorkspaceFileBarMenu } from './useWorkbenchWorkspaceFileBarMenu';
 import { listUnsavedFiles } from './listUnsavedFiles';
+import { standingTerminals } from './standingTerminals';
 import { WorkbenchFileOperations } from './WorkbenchFileOperations';
 import { workbenchOpenTexts } from './workbenchOpenTexts';
 import type {
@@ -140,6 +145,12 @@ export function useWorkbenchFileBarHost({
 				? undefined
 				: tabMachineOf(id, machineOf(terminal)),
 	);
+	const terminalsOn = useMemoizedFn(async (id: string, machine: string) => {
+		const workspace = view.projectWorkspaceState.workspaces.find((each) => each.id === id);
+		if (workspace === undefined) return [];
+		const place = { machineOf, runtime: projectWorkspaceRuntime, terminalDirectory, workspace };
+		return standingTerminals(place, machine);
+	});
 	// The File Bar shows the files of the terminal this window focuses in the active Workspace, where
 	// the Session can name terminals, and the Workspace's own elsewhere. The Workspace follows its
 	// first terminal on its own machine, so that terminal's files are the Workspace's own, which its
@@ -679,6 +690,12 @@ export function useWorkbenchFileBarHost({
 		view,
 	});
 	const replacePreviews = useMemoizedFn((id: string) => fileOperations.previews(id));
+	const terminalFolders = useMemoizedFn(
+		async ({ machine, workspaceId: id }: FileWorkspaceSession) => {
+			const standing = await terminalsOn(id, machine);
+			return standing.map(({ folder }) => folder);
+		},
+	);
 	const worktrees = useWorkbenchSourceControlWorktrees({
 		notifications: sourceControlNotifications,
 		projectWorkspaceRuntime,
@@ -720,6 +737,7 @@ export function useWorkbenchFileBarHost({
 		searchGoToLine,
 		searchViews,
 		sourceControlNotifications,
+		terminalFolders,
 		terminalPathDrops,
 		terminals,
 		terminalSelections,

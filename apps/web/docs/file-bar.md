@@ -228,6 +228,11 @@ is 4 ms.
 - Git's prompts show only in a window viewing the Workspace. A secret lives in the quick input's
   memory alone and is cleared as the prompt settles; leaving the Workspace closes the question
   unanswered.
+- VS Code's question whether to open the repositories above the root, or around the files opened
+  outside it, leaves out those the Workspace already shows: what a Source Control of the Workspace
+  showed in the window's run, and what one of its terminals stands at the top of, right above or, for
+  a file's repository, inside. Opening a file from a terminal in another repository so asks nothing,
+  while a repository that nothing in the Workspace shows is asked about as VS Code asks.
 - A commit keeps its session and that session's prompts until it ends, so its message tab outlasts a
   hidden overlay and a switch to another Workspace.
 

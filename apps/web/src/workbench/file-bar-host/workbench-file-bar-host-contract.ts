@@ -17,6 +17,7 @@ import type {
 	DesktopLocalFileHost,
 	FileRecordStorage,
 	FileSessionPort,
+	FileWorkspaceSession,
 } from '../../file-session';
 import type { LocalHistoryCommands, TimelineFollowing } from '../../file-timeline';
 import type { OpenEditorsHost } from '../../open-editors';
@@ -189,6 +190,8 @@ export interface WorkbenchFileBarHostView {
 	readonly searchViews: SearchViews | null;
 	/** The cards, with what the buttons of Source Control's show. */
 	readonly sourceControlNotifications: SourceControlNotifications;
+	/** The folders where the terminals of a session's Workspace stand on the session's machine. */
+	readonly terminalFolders: (session: FileWorkspaceSession) => Promise<readonly string[]>;
 	/** Drops of the File Bar's files on terminals. */
 	readonly terminalPathDrops: WorkbenchTerminalPathDrops;
 	/** The terminals' selected text, which Find in Files searches for from a focused one. */

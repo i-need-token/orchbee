@@ -21,6 +21,8 @@ interface SourceControlNoticePorts {
 	readonly settings: UserSettingsControl | undefined;
 	/** Where an answer that ends a warning is kept; without it, only the run remembers it. */
 	readonly storage: FileRecordStorage | undefined;
+	/** The folders where the terminals of the session's Workspace stand on the session's machine. */
+	readonly terminalFolders: (session: FileWorkspaceSession) => Promise<readonly string[]>;
 	/** The overlay's text editors, where the too-many-changes warning adds to `.gitignore`. */
 	readonly textFiles: SourceControlTextFiles;
 }
@@ -38,6 +40,7 @@ export function useSourceControlNotices(
 		quickInput,
 		settings,
 		storage,
+		terminalFolders,
 		textFiles,
 	}: SourceControlNoticePorts,
 ): void {
@@ -57,6 +60,7 @@ export function useSourceControlNotices(
 			session,
 			settings,
 			storage,
+			terminalFolders,
 			textFiles,
 		});
 		return () => notices.dispose();
@@ -69,6 +73,7 @@ export function useSourceControlNotices(
 		session,
 		settings,
 		storage,
+		terminalFolders,
 		textFiles,
 	]);
 }

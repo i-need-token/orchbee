@@ -22,6 +22,7 @@ export function FileBarGitSession({
 	session,
 	settings,
 	storage,
+	terminalFolders,
 	textFiles,
 }: FileBarGitSessionProps): ReactNode {
 	useSourceControlAutofetch(session, settings);
@@ -32,6 +33,7 @@ export function FileBarGitSession({
 		quickInput,
 		settings,
 		storage,
+		terminalFolders,
 		textFiles,
 	});
 	return null;

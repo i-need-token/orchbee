@@ -207,6 +207,8 @@ export interface FileBarGitSessionProps {
 	readonly settings: UserSettingsControl | undefined;
 	/** Where an answer that ends a warning is kept; absent, only the run remembers it. */
 	readonly storage: FileRecordStorage | undefined;
+	/** The folders where the terminals of the session's Workspace stand on the session's machine. */
+	readonly terminalFolders: (session: FileWorkspaceSession) => Promise<readonly string[]>;
 	/** The overlay's text editors, where a warning adds to `.gitignore`. */
 	readonly textFiles: SourceControlTextFiles;
 }

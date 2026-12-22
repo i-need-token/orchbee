@@ -132,11 +132,19 @@ function lateSettings(values: Partial<SettingValues>) {
 
 /**
  * One window over a Workspace at `/work/app`, or `C:\work` on Windows, whose notices each `follow`
- * starts afresh.
+ * starts afresh, and whose terminals stand in `folders`.
  */
 function windowOver(
 	settings: UserSettingsControl = memoryUserSettings(),
-	{ rules, storage }: { readonly rules?: FilePathRules; readonly storage?: FileRecordStorage } = {},
+	{
+		folders = [],
+		rules,
+		storage,
+	}: {
+		readonly folders?: readonly string[];
+		readonly rules?: FilePathRules;
+		readonly storage?: FileRecordStorage;
+	} = {},
 ) {
 	const port = new MemoryFileSessionPort({ rules });
 	const root = rules === WINDOWS ? WINDOWS_ROOT : ROOT;
@@ -161,6 +169,7 @@ function windowOver(
 			session,
 			settings,
 			storage,
+			terminalFolders: () => Promise.resolve(folders),
 			textFiles,
 		});
 	return { ...surfaces, consent, follow, opened, port, session };
@@ -217,6 +226,38 @@ describe('the parent repository question', () => {
 
 		await vi.waitFor(() => expect(consent).toHaveBeenCalledWith('/other', expect.anything()));
 		expect(cards).toEqual([]);
+	});
+
+	it.each([
+		['a file’s, where a terminal stands inside', '/side/repo', '/side/repo/src', false],
+		['a file’s, which a terminal above lists', '/side/repo', '/side', false],
+		['a file’s, far below a terminal', '/side/repo', '/', true],
+		['the parent, where a terminal stands at its top', PARENT, PARENT, false],
+		['the parent, where a terminal stands inside as well', PARENT, '/work/tools', true],
+	])('is asked about %s: %s with a terminal in %s', async (_, candidate, folder, asked) => {
+		const { cards, follow, port } = windowOver(undefined, { folders: [folder] });
+		port.git.setSummary('w', summary({ candidates: [candidate] }));
+		follow();
+		await settled();
+		expect(cards).toHaveLength(asked ? 1 : 0);
+	});
+
+	it('leaves out what another Source Control of the Workspace showed, and holds nothing back for it', async () => {
+		const { cards, follow, picks, port } = windowOver();
+		port.git.setSummary('w', summary({}, { repository: '/other' }));
+		const terminals = follow();
+		await settled();
+		terminals.dispose();
+
+		port.git.setSummary('w', summary({ candidates: ['/other'], unsafe: ['/shared'] }, {}));
+		follow();
+		await vi.waitFor(() => expect(cards.map(({ severity }) => severity)).toEqual(['error']));
+		cards[0]?.answer();
+
+		port.git.setSummary('w', summary({ candidates: ['/other', '/stranger'] }, { revision: 2 }));
+		await vi.waitFor(() => expect(cards).toHaveLength(1));
+		cards[0]?.answer('Yes');
+		await vi.waitFor(() => expect(picks[0]?.labels).toEqual(['stranger']));
 	});
 });
 
