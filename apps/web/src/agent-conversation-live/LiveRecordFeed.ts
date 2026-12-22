@@ -721,24 +721,28 @@ export class LiveRecordFeed implements LiveConversationFeed {
 		return this.#onPage || (this.#screenUnread && this.#pages?.unread() === true);
 	}
 
+	/** Whether the record leaves open that a turn is under way. */
+	#turnOpen(): boolean {
+		const last = this.#conversation.entries.at(-1);
+		return last?.kind === 'turn' && !endedInRecord(last);
+	}
+
 	/**
 	 * What the Session observes, without what is no turn: the Agent waits for the person with its input
 	 * box covered, and may work in the background, after a turn its record has the end of.
 	 */
 	#observedActivity(): LiveConversationActivity {
 		if (!this.#boxCovered() || this.#observed === 'unknown') return this.#observed;
-		const last = this.#conversation.entries.at(-1);
-		return last?.kind !== 'turn' || endedInRecord(last) ? 'idle' : this.#observed;
+		return this.#turnOpen() ? this.#observed : 'idle';
 	}
 
 	/**
 	 * What the Agent's screen said last of a turn; null for nothing. As a page opens over its input
-	 * box, that may read as at work for an instant, which the page then leaves standing: with the last
-	 * turn over by its record, that was no turn.
+	 * box, that may read as at work for an instant, which the page then leaves standing: with no turn
+	 * open by its record, that was none.
 	 */
 	#activityOnScreen(): LiveConversationActivity | null {
-		const last = this.#conversation.entries.at(-1);
-		const over = this.#boxCovered() && last?.kind === 'turn' && endedInRecord(last);
+		const over = this.#boxCovered() && !this.#turnOpen();
 		return over && this.#screenActivity !== null ? 'idle' : this.#screenActivity;
 	}
 

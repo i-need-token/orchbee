@@ -38,6 +38,18 @@ function conversationWith(
 	};
 }
 
+/** `texts` as a record that says of none of its turns how it ended, or an error last in each. */
+function unended(
+	texts: readonly string[],
+	ending: 'failed' | 'unfinished' = 'unfinished',
+): AgentConversation {
+	const whole = record(texts);
+	const entries = whole.entries.map((entry) =>
+		entry.kind === 'turn' ? { ...entry, ending } : entry,
+	);
+	return { ...whole, entries };
+}
+
 function task(id: string, kind: BackgroundTask['kind'], startedAt: number | null): BackgroundTask {
 	return {
 		canStop: false,
@@ -194,7 +206,7 @@ describe('what a live conversation shows in the background', () => {
 
 describe('what a live conversation says the Agent does', () => {
 	it('takes it from the Agent’s screen, and from the Session while that does not say', () => {
-		const { feed } = opened();
+		const { feed } = opened(unended(['one']));
 		const state = () => feed.current().activity?.state;
 		// A command left running in the background has the Session see it at work.
 		feed.setActivity('working');
@@ -218,8 +230,11 @@ describe('what a live conversation says the Agent does', () => {
 		expect(state()).toBe('idle');
 	});
 
-	it('takes an Agent to rest whose screen read as at work for an instant as a page opened', () => {
-		const { feed } = opened(record(['one']));
+	it.each([
+		['after a turn', record(['one'])],
+		['before the first', conversationWith('antigravity', [])],
+	])('takes an Agent to rest that seemed at work as a page opened, %s', (_when, recorded) => {
+		const { feed } = opened(recorded);
 		feed.setInterface(inputBox());
 		feed.setInterface(inputBox({ busy: true }));
 		feed.setInterface(pageTitled('Settings'));
@@ -250,17 +265,6 @@ describe('what a live conversation says the Agent does', () => {
 });
 
 describe('a turn whose record does not say how it ended', () => {
-	/** `texts` as a record that says of none of its turns how it ended, or an error last in each. */
-	function open(
-		texts: readonly string[],
-		ending: 'failed' | 'unfinished' = 'unfinished',
-	): AgentConversation {
-		const whole = record(texts);
-		const entries = whole.entries.map((entry) =>
-			entry.kind === 'turn' ? { ...entry, ending } : entry,
-		);
-		return { ...whole, entries };
-	}
 	const failed = (step: number) =>
 		inputBox({
 			ended: {
@@ -276,7 +280,7 @@ describe('a turn whose record does not say how it ended', () => {
 			...whole,
 			entries: whole.entries.map((entry) => ({ ...entry, durationMs, startedAt: 10_000 })),
 		});
-		const { feed } = opened(started(open(['one']), 0));
+		const { feed } = opened(started(unended(['one']), 0));
 		const durations = () =>
 			feed
 				.current()
@@ -290,7 +294,7 @@ describe('a turn whose record does not say how it ended', () => {
 	});
 
 	it('goes on for a moment after the screen says it is over, unless its record or that screen tells its end', async () => {
-		const { feed } = opened(open(['one']));
+		const { feed } = opened(unended(['one']));
 		const endings = () =>
 			feed
 				.current()
@@ -301,12 +305,12 @@ describe('a turn whose record does not say how it ended', () => {
 		feed.show(record(['one']), 0);
 		expect(endings()).toEqual(['completed']);
 
-		feed.show(open(['one', 'two']), 0);
+		feed.show(unended(['one', 'two']), 0);
 		feed.setInterface(inputBox({ busy: true }));
 		feed.setInterface(inputBox({ ended: { kind: 'interrupted' } }));
 		expect(endings()).toEqual([expect.anything(), 'interrupted']);
 
-		feed.show(open(['one', 'two', 'three'], 'failed'), 0);
+		feed.show(unended(['one', 'two', 'three'], 'failed'), 0);
 		feed.setInterface(inputBox({ busy: true }));
 		feed.setInterface(inputBox());
 		expect(endings()).toEqual([expect.anything(), 'interrupted', null]);
@@ -315,7 +319,7 @@ describe('a turn whose record does not say how it ended', () => {
 	});
 
 	it('ends as the Agent’s screen said of that turn, whichever of the two comes first', () => {
-		const { feed } = opened(open(['one']));
+		const { feed } = opened(unended(['one']));
 		const turns = () =>
 			feed
 				.current()
@@ -325,7 +329,7 @@ describe('a turn whose record does not say how it ended', () => {
 		expect(endings()).toEqual(['interrupted']);
 
 		// The screen still says it of the turn before while the record has the next.
-		feed.show(open(['one', 'two']), 0);
+		feed.show(unended(['one', 'two']), 0);
 		expect(endings()).toEqual(['interrupted', 'unfinished']);
 		feed.setInterface(inputBox({ busy: true }));
 		expect(endings()).toEqual(['interrupted', null]);
@@ -337,7 +341,7 @@ describe('a turn whose record does not say how it ended', () => {
 		feed.setInterface(inputBox({ busy: true }));
 		feed.setInterface(failed(5));
 		expect(endings()).toEqual(['interrupted', 'failed']);
-		feed.show(open(['one', 'two', 'three']), 0);
+		feed.show(unended(['one', 'two', 'three']), 0);
 		expect(endings()).toEqual(['interrupted', 'failed', 'failed']);
 	});
 
@@ -354,16 +358,16 @@ describe('a turn whose record does not say how it ended', () => {
 			await answer(reply(CONFIRMED));
 		};
 		await sends('one');
-		feed.show({ ...open(['one']), lastStep: 0 }, 0);
+		feed.show({ ...unended(['one']), lastStep: 0 }, 0);
 		expect(endings()).toEqual([['0', null]]);
 		feed.setInterface(failed(1));
 		expect(endings()).toEqual([['0', 'failed']]);
 
 		// Of the turn before, nothing else tells how it ended, and the record lacks the one that failed.
-		feed.show({ ...open(['one', 'two']), lastStep: 2 }, 0);
+		feed.show({ ...unended(['one', 'two']), lastStep: 2 }, 0);
 		feed.setInterface(failed(5));
 		expect(endings().at(-1)).toEqual(['1', 'unfinished']);
-		feed.show({ ...open(['one', 'two', 'three']), lastStep: 4 }, 0);
+		feed.show({ ...unended(['one', 'two', 'three']), lastStep: 4 }, 0);
 		expect(endings()).toEqual([
 			['0', 'failed'],
 			['1', 'unfinished'],
