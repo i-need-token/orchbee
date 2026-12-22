@@ -110,6 +110,10 @@ pub mod application {
             pub mod snapshot {
                 pub use crate::agent_runtime::startup::snapshot::{Error, read};
             }
+
+            pub mod typed_command {
+                pub use crate::agent_runtime::startup::typed_command::ended;
+            }
         }
     }
 

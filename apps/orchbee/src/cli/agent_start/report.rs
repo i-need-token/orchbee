@@ -34,6 +34,8 @@ pub(crate) struct Report {
     pub(crate) submission_status: Option<u8>,
     /// The terminal the start ran in, once the workflow found it bound.
     pub(crate) terminal: Option<orchbee_client_server_protocol::TerminalId>,
+    /// The mark of the line the start typed, which its shell echoes when the command ends.
+    pub(crate) run_token: Option<orchbee_agent_observation_protocol::AgentRunToken>,
     pub(crate) elapsed_ms: u64,
     pub(crate) verdict: Verdict,
 }
@@ -61,6 +63,7 @@ impl Report {
             submission: None,
             submission_status: None,
             terminal: None,
+            run_token: None,
             elapsed_ms: elapsed_ms(started),
             verdict: Verdict::Failed {
                 failure,
@@ -86,6 +89,7 @@ impl Report {
             submission: None,
             submission_status: None,
             terminal: None,
+            run_token: None,
             elapsed_ms: elapsed_ms(started),
             verdict: Verdict::Failed {
                 failure,
@@ -237,6 +241,7 @@ impl From<crate::agent_start::Report> for Report {
             submission,
             submission_status,
             terminal: report.terminal,
+            run_token: report.run_token,
             elapsed_ms: report.elapsed_ms,
             verdict,
         }

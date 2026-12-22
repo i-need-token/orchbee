@@ -166,6 +166,9 @@ pub struct Report {
     pub(crate) shell_refused: bool,
     /// The terminal the start ran in, once the Snapshot showed it bound.
     pub terminal: Option<orchbee_client_server_protocol::TerminalId>,
+    /// The mark the typed line carries, which its shell echoes when the command starts and ends;
+    /// `None` when nothing was typed or the shell takes no mark.
+    pub run_token: Option<orchbee_agent_observation_protocol::AgentRunToken>,
     pub elapsed_ms: u64,
     pub verdict: Verdict,
 }
@@ -182,6 +185,7 @@ impl Report {
             delivery: DeliveryDisposition::NotApplied,
             shell_refused: false,
             terminal: None,
+            run_token: None,
             elapsed_ms: elapsed_ms(started),
             verdict: Verdict::Failed {
                 failure,
@@ -336,6 +340,7 @@ impl From<ReportFixture> for Report {
             delivery,
             shell_refused: false,
             terminal: None,
+            run_token: None,
             elapsed_ms,
             verdict,
         }

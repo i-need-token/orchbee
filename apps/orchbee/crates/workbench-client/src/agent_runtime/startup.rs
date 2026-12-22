@@ -9,6 +9,7 @@ pub(crate) mod send;
 pub(crate) mod settings;
 pub(crate) mod snapshot;
 pub(crate) mod state;
+pub(crate) mod typed_command;
 use crate::local_client::{
     LocalClient, LocalClientConnectError, LocalClientOrigin, LocalOperationClock,
 };

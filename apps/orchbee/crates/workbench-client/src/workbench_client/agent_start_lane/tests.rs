@@ -23,6 +23,7 @@ fn report(
         delivery,
         shell_refused: false,
         terminal: None,
+        run_token: None,
         elapsed_ms: 1,
         verdict: Verdict::Failed {
             failure,

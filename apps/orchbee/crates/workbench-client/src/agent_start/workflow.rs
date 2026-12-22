@@ -52,6 +52,8 @@ struct Workflow<'a> {
     shell_refused: bool,
     /// The terminal the start runs in, once the Snapshot shows it bound.
     terminal: Option<orchbee_client_server_protocol::TerminalId>,
+    /// The mark of the line a start without a name typed, where its shell takes one.
+    run_token: Option<AgentRunToken>,
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -143,6 +145,7 @@ pub(super) fn run_admitted(
         last_read_failure: None,
         shell_refused: false,
         terminal: None,
+        run_token: None,
     };
     // Only a Session that types the line at a confirmed prompt may receive it; there is no
     // ungated fallback. The line this platform's shells read must fit before anything is read.
@@ -256,6 +259,7 @@ impl Workflow<'_> {
                 run_token.as_ref(),
                 wake,
             )?;
+            self.run_token = run_token;
             return self.check_early(client, terminal, submitted, wake);
         };
         let before = shell.clone();
@@ -427,8 +431,10 @@ impl Workflow<'_> {
     /// The early check of a start without a name. The command was typed at `submitted`; this reads
     /// only whether the shell came back to its prompt within [`SETTLE`]: after a process of the
     /// requested provider was seen, the Agent exited; without one, the command was not found or
-    /// failed before the Agent appeared. A shell still running something at the end, or a Panel
-    /// this check can no longer read, leaves the start sent.
+    /// failed before the Agent appeared. A shell that runs a function or looks for a program has
+    /// no process of its own to show, so one that marks its commands must also have reported the
+    /// end of this one. A shell still running something at the end, or a Panel this check can no
+    /// longer read, leaves the start sent.
     fn check_early(
         &mut self,
         client: &mut LocalClient,
@@ -449,7 +455,10 @@ impl Workflow<'_> {
                 .iter()
                 .any(|process| process.provider == Some(requested));
             let settled = submitted.elapsed() >= SETTLE;
-            if idle_shell(&process.info).is_ok() && (seen || settled) {
+            if idle_shell(&process.info).is_ok()
+                && (seen || settled)
+                && !self.still_runs(client, terminal, wake)
+            {
                 return Err(Failure::Start(if seen {
                     StartFailure::AgentExited
                 } else {
@@ -465,6 +474,21 @@ impl Workflow<'_> {
                 return Err(Failure::Start(StartFailure::Cancelled));
             }
         }
+    }
+
+    /// Whether the shell of `terminal` marks its commands and has not reported the end of the one
+    /// this start typed.
+    fn still_runs(
+        &self,
+        client: &mut LocalClient,
+        terminal: &StartTerminal,
+        wake: Option<LocalIo<'_>>,
+    ) -> bool {
+        let (Some(token), Ok(step)) = (&self.run_token, self.step()) else {
+            return false;
+        };
+        agent_start_runtime::typed_command::ended(client, &terminal.binding, token, step, wake)
+            == Some(false)
     }
 
     fn observe(
@@ -764,6 +788,7 @@ impl Workflow<'_> {
             delivery: self.delivery,
             shell_refused: self.shell_refused,
             terminal: self.terminal,
+            run_token: self.run_token,
             elapsed_ms: elapsed_ms(self.started),
             verdict,
         }

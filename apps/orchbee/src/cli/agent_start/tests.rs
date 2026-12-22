@@ -33,6 +33,7 @@ fn report(receipt: &Value, verdict: Verdict) -> Report {
         submission: Some(receipt.clone()),
         submission_status: Some(0),
         terminal: None,
+        run_token: None,
         elapsed_ms: 1,
         verdict,
     }
@@ -474,6 +475,7 @@ fn new_panel_outcomes_name_their_place_under_both_locales() {
         submission,
         submission_status: None,
         terminal: None,
+        run_token: None,
         elapsed_ms: 1,
         verdict,
     };

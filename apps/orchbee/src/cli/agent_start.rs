@@ -144,6 +144,7 @@ pub(crate) fn run(command: &AgentStartCommand, format: OutputFormat, locale: Loc
                     provider: report.provider.as_str(),
                     terminal,
                     delivered: report.submission.is_none(),
+                    run_token: report.run_token.as_ref(),
                 },
                 deadline,
                 &mut armed,

@@ -3,15 +3,17 @@
 //! no Agent runs there, the watch also looks for how the start ended without one: the Server's own
 //! finding about a start it delivered, or the shell back at its prompt.
 use super::{Failure, FailureKind, admit, failure, report};
+use crate::agent_runtime::startup::{binding::Binding, typed_command};
 use crate::agent_start::{Failure as StartError, StartFailure, shell_is_idle, step_deadline};
 use crate::cli::agent_wait::{agent_wait_armed, wait_backoff};
 use crate::cli::command_interrupt::ArmedSignals;
 use crate::cli::processes::interpret;
 use crate::cli::query::{self, AgentQueryError};
-use crate::cli::results::Projection;
+use crate::cli::results::{PanelProcessInfoDoc, Projection};
 use crate::cli::stale_retry::stale;
 use crate::invocation::{AgentTarget, AgentWaitCondition, Target};
 use crate::local_client::LocalClient;
+use orchbee_agent_observation_protocol::AgentRunToken;
 use orchbee_client_server_protocol::{SendPromptState, TerminalId};
 use orchbee_workbench_protocol::{AgentStartFailureReason, Panel, Snapshot};
 use serde_json::Value;
@@ -31,6 +33,8 @@ pub(super) struct Start<'a> {
     pub(super) terminal: &'a TerminalId,
     /// The Server gives the new shell its command; otherwise this start typed it.
     pub(super) delivered: bool,
+    /// The mark of the line this start typed, where its shell takes one.
+    pub(super) run_token: Option<&'a AgentRunToken>,
 }
 
 /// What the looks at the start's terminal have shown.
@@ -141,6 +145,18 @@ fn look(
     // The Server may not have given a new shell its command yet, so an idle one that never showed
     // the Agent says nothing; the Server tells when that start did not happen.
     if idle >= PROMPT_HELD && (seen.agent || !start.delivered) {
+        // A shell that runs a function or looks for a program has no process of its own to show.
+        if still_runs(
+            client,
+            snapshot.session_id.as_str(),
+            &processes,
+            start,
+            deadline,
+            wake,
+        )? {
+            seen.idle = None;
+            return Ok(false);
+        }
         return Err(ended(if seen.agent {
             StartFailure::AgentExited
         } else {
@@ -148,6 +164,25 @@ fn look(
         }));
     }
     Ok(false)
+}
+
+/// Whether the shell marks its commands and has not reported the end of the one the start typed.
+fn still_runs(
+    client: &mut LocalClient,
+    session: &str,
+    processes: &PanelProcessInfoDoc,
+    start: &Start<'_>,
+    deadline: Instant,
+    wake: Option<orchbee_local_ipc::LocalIo<'_>>,
+) -> Result<bool, Failure> {
+    let Some(token) = start.run_token else {
+        return Ok(false);
+    };
+    let row = &processes.terminal;
+    let binding = Binding::parse(session, &row.worker_id, &row.terminal_id)
+        .map_err(|_| Failure::new(FailureKind::InternalFailure))?;
+    let step = step_deadline(deadline).map_err(report::domain_failure)?;
+    Ok(typed_command::ended(client, &binding, token, step, wake) == Some(false))
 }
 
 /// Why the start the Server gave the shell of `terminal` did not happen, once the Server found so.

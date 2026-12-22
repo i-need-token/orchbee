@@ -99,8 +99,9 @@ under the same deadline and signal span: it looks every 250 ms while the termina
 recognized Agent, succeeds once the Agent is idle or done with a first turn its arguments asked
 for, refuses a blocked Agent as `agent-blocked`, and reports `start-deadline` when the deadline
 passes first, whichever step that cuts short. While no Agent is shown it also looks for the start's
-end. A shell back at its prompt for 3000 ms is `agent-exited` when a process of the provider ran,
-and `command-not-found` when none did and this start typed the command. When the Server gave the new
+end. A shell without another process for 3000 ms is `agent-exited` when a process of the provider ran,
+and `command-not-found` when none did and this start typed the command, unless the shell
+[reports that command as running](#workflow-and-invariants). When the Server gave the new
 shell its command, an idle shell without the Agent may still be running its profile, so that start
 ends with the Server's own [finding](../../orchbee-server/docs/agent-start-delivery.md) instead. The
 text result of a ready Agent is the ready line, with `agent prompt` as the next step.
@@ -301,9 +302,11 @@ history rule and the typed-run identity work as they do for managed PowerShell.
 2. Submit one literal paste plus Enter as one [prompt-gated](#prompt-gated-input) line;
    PowerShell adds Right before Enter to flush paste handling.
 3. A start without a name ends with its early check, sampling the terminal's processes for up to
-   3000 ms after submission. A shell back at its idle prompt after a process of the requested
-   provider appeared reports `agent-exited`; a shell back at its prompt at 3000 ms without one
-   reports `command-not-found`. Otherwise the shell still runs something, or the sample can no
+   3000 ms after submission. A shell alone in its terminal after a process of the requested
+   provider appeared reports `agent-exited`; one alone there at 3000 ms without one reports
+   `command-not-found`. A shell that runs a function or looks for a program is alone there too, so
+   managed PowerShell, zsh and bash, which mark the line's command when it starts and ends, must
+   also have marked its end. Otherwise the shell still runs something, or the sample can no
    longer be read, and the start is sent: from then on the Server observes the Agent like one
    typed by hand. An Agent that exits before the first sample, about 100 ms after submission,
    reports `command-not-found`; the Panel's output tells the two apart. Steps 4 to 6 apply only
