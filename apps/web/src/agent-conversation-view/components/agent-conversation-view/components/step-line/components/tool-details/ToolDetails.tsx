@@ -1,5 +1,4 @@
 import { agentConversationMessages, useOrchbeeIntl } from '@orchbee/i18n';
-import { ProductIcon } from '@orchbee/ui/components';
 import { useMemo, type ReactNode } from 'react';
 
 import type { StepRow } from '../../../../../../../agent-conversation-policy';
@@ -12,6 +11,7 @@ import { CopyButton } from '../../../copy-button/CopyButton';
 import { ImageThumbnails } from '../../../image-thumbnails/ImageThumbnails';
 import { OutputCutNote } from '../../../output-cut-note/OutputCutNote';
 import { OutputLines } from '../../../output-lines/OutputLines';
+import { PlanSteps } from '../../../plan-steps/PlanSteps';
 import { ValueTree } from '../value-tree/ValueTree';
 import styles from './ToolDetails.module.css';
 
@@ -44,19 +44,7 @@ export function ToolDetails({ row }: ToolDetailsProps): ReactNode {
 	const output = useConversationText(step.output);
 	const inputEntries = useMemo(() => structuredData(input), [input]);
 	const outputEntries = useMemo(() => structuredData(output), [output]);
-	if (step.plan !== null) {
-		return (
-			<ul className={styles['plan']}>
-				{step.plan.map((entry, index) => (
-					// A plan's entries keep their order and have no identity of their own.
-					<li key={index} className={styles['entry']} data-status={entry.status}>
-						<ProductIcon name={entry.status === 'completed' ? 'check' : 'circle-outline'} />
-						<span>{entry.text}</span>
-					</li>
-				))}
-			</ul>
-		);
-	}
+	if (step.plan !== null) return <PlanSteps steps={step.plan} />;
 	const raw = rawData(input, output);
 	return (
 		<div className={styles['root']}>

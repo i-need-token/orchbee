@@ -3,6 +3,7 @@ import type { TerminalPresentationId } from '@orchbee/workbench-client-protocol'
 import {
 	loadAgentConversationLive,
 	type AgentConversationLiveModule,
+	type ConversationEnding,
 	type LiveConversation,
 	type LiveConversationActivity,
 	type LiveConversationDraft,
@@ -144,6 +145,8 @@ class ConversationChunk {
 interface ConversationMemory extends WorkbenchConversationDraftMemory {
 	/** The ID of the last conversation seen in each terminal whose Agent can be sent back to it. */
 	readonly last: Map<TerminalPresentationId, string>;
+	/** How turns of each conversation ended that its record does not say, by `conversationKey`. */
+	readonly endings: Map<string, readonly ConversationEnding[]>;
 	/** Where the person went back to in each conversation, by `conversationKey`, the last one last. */
 	readonly rewinds: Map<string, readonly ConversationRewind[]>;
 	/**
@@ -470,13 +473,19 @@ class WorkbenchConversationSession {
 				this.#presentationId,
 				conversationKey(this.#presentationId, id),
 			);
-			const { rewinds } = this.#memory;
+			const { endings, rewinds } = this.#memory;
 			const live = module.openLiveConversation({
 				act: this.#act,
 				activity: this.#activity,
 				context: { id, workspace: this.#workspace },
+				endings: endings.get(conversationKey(this.#presentationId, id)) ?? [],
 				handBack: (text) => draft.putBefore(text),
 				inAgentBox: this.#memory.inAgentBox.get(this.#presentationId) ?? null,
+				noteEnding: (ending) => {
+					const key = conversationKey(this.#presentationId, conversation?.id ?? id);
+					const others = (endings.get(key) ?? []).filter(({ turn }) => turn !== ending.turn);
+					endings.set(key, [...others, ending]);
+				},
 				noteRewind: (rewind) => {
 					const key = conversationKey(this.#presentationId, conversation?.id ?? id);
 					rewinds.set(key, [...(rewinds.get(key) ?? []), rewind]);
@@ -583,6 +592,7 @@ export class WorkbenchConversationSessions {
 	readonly #chunk = new ConversationChunk();
 	readonly #memory: ConversationMemory = {
 		drafts: new Map(),
+		endings: new Map(),
 		handed: new Map(),
 		inAgentBox: new Map(),
 		last: new Map(),

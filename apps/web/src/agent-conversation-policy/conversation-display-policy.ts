@@ -22,6 +22,7 @@ import type {
 	ChangedFile,
 	ConversationPlace,
 	ConversationRow,
+	ErrorResume,
 	StepRow,
 	FilePlace,
 	FilePlaces,
@@ -859,9 +860,13 @@ function answerMessages(items: readonly ConversationItem[]): ReadonlySet<string>
 		}
 		return answers;
 	}
+	let lastPlan = -1;
 	let lastStep = -1;
 	items.forEach((item, index) => {
+		if (item.kind === 'plan') lastPlan = index;
+		// A plan with more said after it is a step on the way there; one at the end is answered with.
 		if (item.kind === 'tool') lastStep = index;
+		else if (item.kind === 'assistant-message') lastStep = Math.max(lastStep, lastPlan);
 	});
 	for (const item of items.slice(lastStep + 1)) {
 		if (item.kind === 'assistant-message' && item.role !== 'note') answers.add(item.id);
@@ -885,15 +890,49 @@ export function lastAnswer({
 	return [];
 }
 
+/** Whether an error is of a request that failed, which the Agent can make again. */
+function failedRequest(item: ConversationItem | undefined): item is ConversationError {
+	return item?.kind === 'error' && item.cause !== 'cut-off' && item.cause !== 'refused';
+}
+
+/**
+ * The error the items end with, after those of the tries at the same request before it, between which
+ * the Agent did no more than think; none where they do not end with one.
+ */
+function lastErrors(items: readonly ConversationItem[]): readonly ConversationError[] {
+	const last = items.at(-1);
+	if (last?.kind !== 'error') return [];
+	const errors = [last];
+	if (!failedRequest(last)) return errors;
+	for (let index = items.length - 2; index >= 0; index -= 1) {
+		const item = items[index];
+		if (failedRequest(item)) errors.unshift(item);
+		else if (item?.kind !== 'thinking') break;
+	}
+	return errors;
+}
+
+/** Whether the next of the items from `index` on, but for the Agent's thinking, is a request that failed. */
+function failsNext(items: readonly ConversationItem[], index: number): boolean {
+	return failedRequest(items.slice(index).find((item) => item.kind !== 'thinking'));
+}
+
 /**
  * A process as its rows show it: steps that ended one after another summed up in one line, subagents
- * started together as one group, and the rest one by one.
+ * started together as one group, tries at a request until one went through in one line, and the rest
+ * one by one.
  */
 type ProcessEntry =
 	| {
 			readonly kind: 'group';
 			readonly key: string;
 			readonly steps: readonly ConversationToolStep[];
+	  }
+	| {
+			readonly kind: 'retries';
+			readonly key: string;
+			readonly errors: readonly ConversationError[];
+			readonly last: ConversationError;
 	  }
 	| {
 			readonly kind: 'subagents';
@@ -919,10 +958,12 @@ function standsAlone(step: ConversationToolStep, kind: StepKind, live: boolean):
  * The entries of a process in the order they came. Steps that ended one after another sum up in one
  * line, a step alone in a line of its own; a step not done yet stands after the steps that ended
  * around it, so that it joins the line above once it ends. Thinking, text, a notice and a change end
- * the line. Two or more subagents started one after another are a group of their own.
+ * the line. Two or more subagents started one after another are a group of their own. The Agent went
+ * on after every error among them that failed a request, so those in a row stand for its tries.
  */
 function processEntries(items: readonly ConversationItem[], live: boolean): ProcessEntry[] {
 	const entries: ProcessEntry[] = [];
+	let errors: ConversationError[] = [];
 	let ended: ConversationToolStep[] = [];
 	let underWay: ConversationToolStep[] = [];
 	let subagents: ConversationToolStep[] = [];
@@ -950,13 +991,28 @@ function processEntries(items: readonly ConversationItem[], live: boolean): Proc
 		}
 		subagents = [];
 	};
-	for (const item of items) {
+	const flushErrors = (): void => {
+		const [first] = errors;
+		const last = errors.at(-1);
+		if (first !== undefined && last !== undefined) {
+			entries.push({ errors, key: `rt:${first.id}`, kind: 'retries', last });
+		}
+		errors = [];
+	};
+	for (const [index, item] of items.entries()) {
 		if (item.kind !== 'tool') {
 			flushSteps();
 			flushSubagents();
+			if (failedRequest(item)) {
+				errors.push(item);
+				continue;
+			}
+			// What it thought between two tries does not part them.
+			if (item.kind !== 'thinking' || !failsNext(items, index)) flushErrors();
 			entries.push({ item, kind: 'item' });
 			continue;
 		}
+		flushErrors();
 		const kind = stepKind(item);
 		if (kind === 'subagent') {
 			flushSteps();
@@ -972,6 +1028,7 @@ function processEntries(items: readonly ConversationItem[], live: boolean): Proc
 	}
 	flushSteps();
 	flushSubagents();
+	flushErrors();
 	return entries;
 }
 
@@ -1003,6 +1060,8 @@ class TurnRowWriter {
 	readonly #workspace: string | null;
 	/** Whether the turn goes on, whose steps without a result are on their way. */
 	readonly #live: boolean;
+	/** What the person can send to go on after the error this turn ended on; null for nothing. */
+	readonly #resume: ErrorResume | null;
 	/** The error the conversation ends with, where this turn ended on it. */
 	readonly #lastError: ConversationItem | undefined;
 	/** The rows open only by default that the rows written now show in. */
@@ -1015,6 +1074,7 @@ class TurnRowWriter {
 		workspace: string | null,
 		live: boolean,
 		lastError: ConversationItem | undefined,
+		resume: ErrorResume | null,
 	) {
 		this.#turn = turn;
 		this.#disclosure = disclosure;
@@ -1022,6 +1082,7 @@ class TurnRowWriter {
 		this.#workspace = workspace;
 		this.#live = live;
 		this.#lastError = lastError;
+		this.#resume = resume;
 	}
 
 	/** The fields every row has, with its open state as the person left it or as `fallback` says. */
@@ -1108,13 +1169,24 @@ class TurnRowWriter {
 		});
 	}
 
-	error(error: ConversationError, fold: string | null, depth: 0 | 1): void {
+	error(error: ConversationError, fold: string | null, depth: 0 | 1, tries = 1): void {
+		const last = error === this.#lastError;
 		this.rows.push({
 			...this.base(`e:${error.id}`, fold, depth),
 			error,
 			kind: 'error',
-			last: error === this.#lastError,
+			last,
+			resume: last ? this.#resume : null,
+			tries,
 		});
+	}
+
+	retries(
+		{ errors, key, last }: Extract<ProcessEntry, { kind: 'retries' }>,
+		fold: string | null,
+		depth: 0 | 1,
+	): void {
+		this.rows.push({ ...this.base(key, fold, depth), errors, kind: 'retries', last });
 	}
 
 	notice(notice: ConversationNotice, fold: string | null, depth: 0 | 1): void {
@@ -1209,6 +1281,10 @@ class TurnRowWriter {
 				this.#processItem(entry.item, fold, depth);
 				continue;
 			}
+			if (entry.kind === 'retries') {
+				this.retries(entry, fold, depth);
+				continue;
+			}
 			const base = this.base(entry.key, fold, depth);
 			const inside = base.open ? [fold, entry.key] : inFold;
 			if (entry.kind === 'group') {
@@ -1279,13 +1355,18 @@ class TurnRowWriter {
 	 * has worked, then the line that says what the Agent is doing now. The person's words, the notes
 	 * and what the Agent asks stay outside it, as they do once it folds, and cut it into parts, each in
 	 * the place of the fold line that folds it once the turn ends; the first part's fold line is the
-	 * line at the top, which counts the time and becomes that fold line in its place.
+	 * line at the top, which counts the time and becomes that fold line in its place. An error it ends
+	 * with is one the Agent tries again after, as the last line says, unless nothing tells that it goes
+	 * on.
 	 */
 	liveProcess(
-		process: readonly ConversationItem[],
+		items: readonly ConversationItem[],
 		activity: ConversationActivity | null,
 		startedAt: number | null,
 	): void {
+		const errors = lastErrors(items);
+		const process =
+			errors.length === 0 ? items : items.filter((item) => !errors.some((error) => error === item));
 		const last = process.at(-1);
 		// The step under way stands in the last line, in place of a line of its own above it.
 		const current =
@@ -1339,6 +1420,8 @@ class TurnRowWriter {
 			}
 		}
 		writePart();
+		const stoppedOn = this.#live ? undefined : errors.at(-1);
+		if (stoppedOn !== undefined) this.error(stoppedOn, null, 0, errors.length);
 		const key = `act:${this.#turn}`;
 		this.rows.push({
 			...this.base(key, null, 0),
@@ -1417,6 +1500,16 @@ function activityPresentation(
 		: { heading: null, kind: 'thinking' };
 }
 
+/** What the person can send for the Agent to go on after an error ended the turn; null for nothing. */
+function resumeOf({ items, prompt }: ConversationTurn): ErrorResume | null {
+	const begun = items.some(({ kind }) => kind === 'tool' || kind === 'assistant-message');
+	if (begun || prompt === null) return { kind: 'continue' };
+	// A message with images, or one read only in part, would not go again as it was.
+	return prompt.text.kind === 'inline' && prompt.images.length === 0
+		? { kind: 'again', text: prompt.text.text }
+		: null;
+}
+
 /**
  * The rows that show a turn, with what is open in it: the policy's one place for what shows of a
  * turn and what folds away.
@@ -1461,6 +1554,7 @@ export function turnRows({
 		workspace,
 		turn.ending === null && !outOfTouch(activity),
 		lastError ? turn.items.at(-1) : undefined,
+		resumeOf(turn),
 	);
 	if (turn.prompt !== null) writer.message(turn.prompt, false, task, null);
 	else if (trigger !== null) {
@@ -1487,11 +1581,16 @@ export function turnRows({
 			(item.kind === 'assistant-message' && !answers.has(item.id) && !isNote(item)),
 	);
 	// A turn that ran no tool and wrote nothing, as a command of the Agent's own, has no answer to miss.
-	const noAnswer = ending === 'completed' && answers.size === 0 && worked;
-	// A turn that did not end normally keeps its last step in sight, and an error that ended it.
+	const noAnswer =
+		ending === 'completed' &&
+		answers.size === 0 &&
+		worked &&
+		!process.some(({ kind }) => kind === 'plan');
+	// A turn that did not end normally keeps its last step in sight, and an error that ended it, or
+	// that the Agent was trying again after as the person stopped it.
 	const lastStep = abnormal || noAnswer ? steps.at(-1) : undefined;
-	const lastItem = process.at(-1);
-	const endingError = ending === 'failed' && lastItem?.kind === 'error' ? lastItem : undefined;
+	const errors = ending === 'completed' ? [] : lastErrors(process);
+	const endingError = errors.at(-1);
 	let answerLength = 0;
 	for (const item of process) {
 		if (item.kind === 'assistant-message' && answers.has(item.id)) {
@@ -1505,6 +1604,8 @@ export function turnRows({
 		| { readonly kind: 'process'; readonly items: ConversationItem[] };
 	const parts: Part[] = [];
 	for (const item of process) {
+		// The tries before the last one are told with it.
+		if (item !== endingError && errors.some((error) => error === item)) continue;
 		const outside =
 			item.kind === 'user-message' ||
 			(item.kind === 'assistant-message' && answers.has(item.id)) ||
@@ -1607,7 +1708,7 @@ export function turnRows({
 				writeFold(part, part === firstFoldable, last);
 				if (last) wroteLastFold = true;
 			} else {
-				for (const item of part.items) writeLoose(writer, item);
+				for (const entry of processEntries(part.items, false)) writeLoose(writer, entry);
 			}
 			continue;
 		}
@@ -1644,7 +1745,7 @@ export function turnRows({
 				writer.text(item, 'answer', null, 0);
 				break;
 			case 'error':
-				writer.error(item, null, 0);
+				writer.error(item, null, 0, errors.length);
 				break;
 			case 'tool': {
 				if (stepKind(item) === 'subagent') {
@@ -1699,9 +1800,12 @@ export function turnRows({
 
 /**
  * A notice, an error or a request's record outside any fold, as a turn of an Agent's own command
- * shows its output.
+ * shows its output, and the tries at a request before the answer that nothing else came before.
  */
-function writeLoose(writer: TurnRowWriter, item: ConversationItem): void {
+function writeLoose(writer: TurnRowWriter, entry: ProcessEntry): void {
+	if (entry.kind === 'retries') writer.retries(entry, null, 0);
+	if (entry.kind !== 'item') return;
+	const { item } = entry;
 	if (item.kind === 'notice') writer.notice(item, null, 0);
 	else if (item.kind === 'error') writer.error(item, null, 0);
 	else if (item.kind === 'request' || item.kind === 'plan' || item.kind === 'asked') {
@@ -1709,7 +1813,7 @@ function writeLoose(writer: TurnRowWriter, item: ConversationItem): void {
 	}
 }
 
-/** The item a row shows, which a jump to that item looks for; null for a row of none. */
+/** The item a row shows, which a jump to that item looks for; null for a row of none or of several. */
 function rowItemId(row: ConversationRow): string | null {
 	switch (row.kind) {
 		case 'asked':
@@ -1742,11 +1846,18 @@ function rowItemId(row: ConversationRow): string | null {
 		case 'fold':
 		case 'group':
 		case 'placeholder':
+		case 'retries':
 		case 'side-answer':
 		case 'subagents':
 		case 'thought':
 			return null;
 	}
+}
+
+function rowShows(row: ConversationRow, itemId: string): boolean {
+	return row.kind === 'retries'
+		? row.errors.some(({ id }) => id === itemId)
+		: rowItemId(row) === itemId;
 }
 
 /** What a disclosure says where everything is open, which shows every row a turn has. */
@@ -1783,7 +1894,7 @@ export function itemLocation(
 	offset: number | null = null,
 ): ConversationPlace | null {
 	const rows = turnRows({ ...input, disclosure: EVERYTHING_OPEN, lastError: false });
-	const index = rows.findIndex((row) => rowItemId(row) === itemId);
+	const index = rows.findIndex((row) => rowShows(row, itemId));
 	if (index < 0) return null;
 	// A long text shows in pieces of their own: the place at `offset` is in the piece that holds it.
 	const piece =

@@ -89,7 +89,19 @@ export const ConversationDock = memo(function ConversationDock({
 	const pending = useRef<DockCardHandle>(null);
 	const page = useRef<DockCardHandle>(null);
 	const focusInput = useMemoizedFn((): boolean => composer.current?.focus() ?? false);
-	const inputRests = useMemoizedFn((): boolean => composer.current?.rests() ?? false);
+	/** What the person pressed for a page of the Agent's that has yet to open; null for nothing. */
+	const askedFrom = useRef<Element | null>(null);
+	/**
+	 * Whether focus is free to move into a page that opens: in an input box that holds nothing, or
+	 * still where the person pressed for the page, which may have left with what it stood in.
+	 */
+	const pageTakesFocus = useMemoizedFn((): boolean => {
+		const from = askedFrom.current;
+		askedFrom.current = null;
+		if (composer.current?.rests() === true) return true;
+		const active = document.activeElement;
+		return from !== null && (active === from || active === document.body);
+	});
 	const focusComposer = useMemoizedFn(() => {
 		focusInput();
 	});
@@ -151,6 +163,7 @@ export const ConversationDock = memo(function ConversationDock({
 		rewindLoss(snapshot.conversation, shown, row),
 	);
 	const openReviews = useMemoizedFn(() => {
+		askedFrom.current = document.activeElement;
 		const failed = (reason: string | null, cause?: ConversationHindrance): void => {
 			noteFailure(intl.formatMessage(agentConversationPageMessages.reviewsFailed), reason, cause);
 		};
@@ -160,6 +173,17 @@ export const ConversationDock = memo(function ConversationDock({
 			})
 			.catch(() => failed(null));
 	});
+	const { showBackground } = actions;
+	const showOutput = useMemo(
+		() =>
+			showBackground === undefined
+				? null
+				: (taskId: string) => {
+						askedFrom.current = document.activeElement;
+						return showBackground(taskId);
+					},
+		[showBackground],
+	);
 	// A conversation whose Agent has not started has its input box in the middle of the view.
 	const draft = start?.progress === null && snapshot.conversation.entries.length === 0;
 	return (
@@ -180,7 +204,7 @@ export const ConversationDock = memo(function ConversationDock({
 					page={agentPage}
 					rewindLoss={lossAt}
 					source={snapshot.conversation.source}
-					takesFocus={inputRests}
+					takesFocus={pageTakesFocus}
 					unread={agentScreenUnread}
 					onLeave={focusComposer}
 				/>
@@ -217,6 +241,7 @@ export const ConversationDock = memo(function ConversationDock({
 					host={host}
 					queue={snapshot.queue}
 					revealItem={revealItem}
+					showOutput={showOutput}
 					source={snapshot.conversation.source}
 					start={snapshot.start ?? null}
 					stopping={activity?.stopping ?? false}

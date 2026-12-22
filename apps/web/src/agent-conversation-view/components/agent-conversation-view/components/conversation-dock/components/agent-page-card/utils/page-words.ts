@@ -122,6 +122,15 @@ const ASKS: ReadonlyMap<string, AskWords> = new Map([
 		},
 	],
 	[
+		'Submit',
+		{
+			destructive: false,
+			no: messages.askSubmitReviewNo,
+			question: messages.askSubmitReview,
+			yes: messages.askSubmitReviewYes,
+		},
+	],
+	[
 		'Switch? Starts a new conversation',
 		{
 			destructive: false,

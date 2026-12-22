@@ -69,6 +69,7 @@ export function estimatedRowHeight(row: ConversationRow, width: number): number 
 			return ROW_LINE;
 		case 'thought':
 			return row.open ? ROW_LINE + BODY_LINE * CONVERSATION_LIMITS.messageLines : ROW_LINE;
+		case 'retries':
 		case 'thinking':
 			return row.open ? ROW_LINE + BODY_LINE * 3 : ROW_LINE;
 		case 'subagent':

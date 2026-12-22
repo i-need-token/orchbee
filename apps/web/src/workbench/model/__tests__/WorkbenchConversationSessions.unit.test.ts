@@ -51,12 +51,15 @@ const INPUT_BOX: LiveInterfaceReading = {
 	surface: {
 		busy: false,
 		draft: null,
+		ended: null,
 		kind: 'main',
 		mode: null,
 		model: null,
 		models: null,
 		queued: [],
+		retry: null,
 		reviews: 0,
+		sideQuestion: null,
 		subagent: null,
 	},
 };

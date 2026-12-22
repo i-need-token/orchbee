@@ -11,6 +11,8 @@ export interface OutboxReturn {
 interface OutboxComposer {
 	/** Puts a message taken back before what the box holds, a blank line between them. */
 	readonly restore: (message: OutboxReturn) => void;
+	/** Sends a text as a message of its own, which leaves what the box holds as it is. */
+	readonly send: (text: string) => void;
 }
 
 const NONE: ReadonlySet<string> = new Set();
@@ -47,6 +49,11 @@ export class ConversationOutbox {
 	/** Keeps what was sent, to put it back as it was. */
 	sent(message: ConversationOutgoingMessage): void {
 		this.#sent.set(message.localId, { attachments: message.attachments, text: message.text });
+	}
+
+	/** Sends a text the conversation offers the person to send, as the input box sends what it holds. */
+	send(text: string): void {
+		this.#composer?.send(text);
 	}
 
 	/** Takes the message back out of the conversation, without changing the input box. */

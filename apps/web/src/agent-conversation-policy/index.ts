@@ -26,6 +26,7 @@ export {
 	markedInvisibles,
 	outsideFolder,
 	planProgressSummary,
+	planUnderWay,
 	recordOpens,
 	type ConversationWaits,
 } from './conversation-request-policy';
@@ -60,6 +61,7 @@ export type {
 	PlaceholderRow,
 	PlanRow,
 	RequestRow,
+	RetriesRow,
 	SideAnswerRow,
 	StepCounts,
 	StepKind,

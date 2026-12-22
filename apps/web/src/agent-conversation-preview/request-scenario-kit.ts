@@ -199,8 +199,9 @@ export function planReviewRequest(
 	planItemId: string,
 	options: readonly ApprovalOption[],
 	state: RequestState = {},
+	name: string | null = null,
 ): PendingPlanReview {
-	return { ...requestBase(state), id, kind: 'plan-review', review: { options, planItemId } };
+	return { ...requestBase(state), id, kind: 'plan-review', review: { name, options, planItemId } };
 }
 
 /** The made-up conversation with what the Agent writes in `source`'s place. */
@@ -225,7 +226,8 @@ function recordedOf(request: PendingRequest, answer: PendingAnswer | null): Reco
 	const option = options.find(({ id }) => id === answer?.optionId) ?? null;
 	const note = answer?.note ?? null;
 	if (request.kind === 'plan-review') {
-		return { kind: 'plan-review', note, option, planItemId: request.review.planItemId };
+		const { name, planItemId } = request.review;
+		return { kind: 'plan-review', name, note, option, planItemId };
 	}
 	return { kind: 'approval', note, option, subject: request.approval.subject };
 }

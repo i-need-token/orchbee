@@ -95,7 +95,7 @@ export class ConversationAssembler {
 	open(id: string, time: number | null): DraftTurn {
 		const turn = this.#turn;
 		if (turn !== null && !turn.closed) {
-			if (time !== null) turn.lastTime = time;
+			if (time !== null) turn.lastTime = Math.max(turn.lastTime ?? time, time);
 			return turn;
 		}
 		return this.start(id, null, time);
@@ -144,6 +144,8 @@ export class ConversationAssembler {
 				prompt: null,
 				unrecognized: [],
 			});
+			// The person went back into it, to a message they sent while it was under way.
+			turn.ending = 'completed';
 		}
 		for (const entry of this.#entries.splice(mark.entries)) {
 			if (entry.kind === 'turn') rewound.push(entry);

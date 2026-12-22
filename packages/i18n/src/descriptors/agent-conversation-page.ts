@@ -66,6 +66,18 @@ export const agentConversationPageMessages = defineMessages({
 		'agentConversationPage.ask.no',
 		"Answer to a question on a page of the Agent's that shows in the Agent's own words.",
 	),
+	askSubmitReview: message(
+		'agentConversationPage.ask.submitReview',
+		'Question on the list of files to review once the person decided on some and is about to leave it.',
+	),
+	askSubmitReviewNo: message(
+		'agentConversationPage.ask.submitReviewNo',
+		'Answer to askSubmitReview that forgets what was decided.',
+	),
+	askSubmitReviewYes: message(
+		'agentConversationPage.ask.submitReviewYes',
+		'Answer to askSubmitReview that tells the Agent what was decided.',
+	),
 	askSwitch: message(
 		'agentConversationPage.ask.switch',
 		"Question on the Agent's page of projects once the person chooses the one {name} names.",

@@ -89,10 +89,11 @@ function sameShown(one: ConversationSideQuestion, other: ConversationSideQuestio
 	);
 }
 
-/** The question asked on the side that `surface` shows; null where it hides one, as a page does. */
-function sideOn(surface: LiveInterfaceSurface): LiveInterfaceSideQuestion | undefined | null {
-	if (surface.kind === 'question') return surface.sideQuestion;
-	return surface.kind === 'main' && surface.models === null ? surface.sideQuestion : null;
+/** Whether a question asked on the side shows beside `surface`; anything else, such as a page, hides it. */
+function showsSide(
+	surface: LiveInterfaceSurface,
+): surface is Extract<LiveInterfaceSurface, { readonly kind: 'main' | 'question' }> {
+	return surface.kind === 'question' || (surface.kind === 'main' && surface.models === null);
 }
 
 /**
@@ -159,20 +160,19 @@ export class LiveSideQuestions {
 	/** Takes what the Session reads of the Agent's screen now. */
 	read(reading: LiveInterfaceReading): void {
 		if (this.#disposed || reading.kind === 'pending' || reading.kind === 'unknown') return;
-		let side: LiveInterfaceSideQuestion | undefined;
+		let side: LiveInterfaceSideQuestion | null = null;
 		if (reading.kind === 'read') {
-			const shown = sideOn(reading.surface);
-			if (shown === null) {
+			if (!showsSide(reading.surface)) {
 				if (this.#hidden) return;
 				this.#hidden = true;
 				this.#publish();
 				return;
 			}
-			side = shown;
+			side = reading.surface.sideQuestion;
 		}
 		// The input box or a question shows, or no Agent does any more.
 		this.#hidden = false;
-		if (side === undefined) this.#gone();
+		if (side === null) this.#gone();
 		else this.#show(side);
 		this.#late();
 		this.#publish();

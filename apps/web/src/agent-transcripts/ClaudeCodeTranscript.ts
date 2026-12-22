@@ -35,6 +35,7 @@ import {
 	type DraftTurn,
 	type DraftUserMessage,
 } from './ConversationAssembler';
+import { errorCause } from './errorCause';
 import type { JsonlLine } from './jsonl-lines';
 import {
 	approvalSubject,
@@ -56,7 +57,6 @@ import {
 	replacementText,
 } from './transcript-content';
 import {
-	errorCause,
 	errorItem,
 	firstLine,
 	lineCount,

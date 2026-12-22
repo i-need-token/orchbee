@@ -1,0 +1,44 @@
+/* The steps in two columns, how each stands in the small label face as wide as the widest: done steps
+   in the success color, failed ones in the danger color, and skipped ones muted. */
+.root {
+	display: grid;
+	grid-template-columns: max-content minmax(0, 1fr);
+	gap: var(--ob-ref-space-1) var(--ob-ref-space-2);
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.item {
+	display: grid;
+	grid-column: 1 / -1;
+	grid-template-columns: subgrid;
+	align-items: baseline;
+	color: var(--ob-sys-color-text-primary);
+	font: var(--ob-sys-typography-body-sm);
+}
+
+.status {
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-label-sm);
+}
+
+.text {
+	overflow-wrap: anywhere;
+}
+
+.item[data-status='completed'] .status {
+	color: var(--ob-sys-color-status-success-text);
+}
+
+.item[data-status='in-progress'] .status {
+	color: var(--ob-sys-color-text-link);
+}
+
+.item[data-status='failed'] .status {
+	color: var(--ob-sys-color-status-danger-text);
+}
+
+.item[data-status='skipped'] .text {
+	color: var(--ob-sys-color-text-muted);
+}

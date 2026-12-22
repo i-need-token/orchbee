@@ -15,6 +15,7 @@ import { useSeenToEnd } from '../../hooks/useSeenToEnd';
 import type { RequestAnswering, RequestDraft } from '../../types/request-draft';
 import { agentName } from '../../utils/agentName';
 import { focusDigitOption, leavesCard } from '../../../../utils/card-keys';
+import { planTitle } from '../../utils/request-title';
 import { requestContentKey } from '../../utils/requestContentKey';
 import { FeedbackInput } from '../feedback-input/FeedbackInput';
 import { OptionList } from '../option-list/OptionList';
@@ -94,14 +95,18 @@ export function PlanReviewCard({
 	});
 	const wording = useMemoizedFn((option: ApprovalOption) => planOptionWording(option, source));
 	const agent = intl.formatMessage(agentName(source));
-	const title = intl.formatMessage(agentConversationRequestsMessages.planReady, { agent });
-	const { planItemId } = review;
+	const { name, planItemId } = review;
+	const title = planTitle(intl, name, agent);
 	return (
 		<RequestCard
 			actions={
 				draft.feedbackOption === null ? null : (
 					<Button disabled={busy} size='sm' type='submit'>
-						{intl.formatMessage(agentConversationRequestsMessages.planFeedbackSend)}
+						{intl.formatMessage(
+							source === 'antigravity'
+								? agentConversationRequestsMessages.planChangeSend
+								: agentConversationRequestsMessages.planFeedbackSend,
+						)}
 					</Button>
 				)
 			}
@@ -117,7 +122,11 @@ export function PlanReviewCard({
 			top={
 				planItemId === null ? null : (
 					<button className={styles['view']} type='button' onClick={() => revealItem(planItemId)}>
-						{intl.formatMessage(agentConversationRequestsMessages.viewPlan)}
+						{intl.formatMessage(
+							name === null
+								? agentConversationRequestsMessages.viewPlan
+								: agentConversationRequestsMessages.viewPlanNamed,
+						)}
 					</button>
 				)
 			}

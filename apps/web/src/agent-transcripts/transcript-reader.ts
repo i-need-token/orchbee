@@ -298,27 +298,6 @@ export function errorItem(
 	return { cause, id, kind: 'error', resetsAt, text, time };
 }
 
-const ERROR_CAUSES: readonly (readonly [RegExp, ConversationErrorCause])[] = [
-	[/usage limit|rate.?limit|hit your limit|limit reached|quota|too many requests/iu, 'usage-limit'],
-	[/too long|context.(?:length|window)|maximum context|too many tokens/iu, 'too-long'],
-	[/billing|credit balance|payment|subscription|not allowed for (?:this|your) org/iu, 'account'],
-	[
-		/log ?in again|sign.?in|re-?authenticat|unauthori[sz]ed|token (?:has )?expired|\b401\b/iu,
-		'sign-in',
-	],
-	[
-		/overloaded|server error|internal error|service unavailable|stream disconnected|\b5\d\d\b/iu,
-		'server',
-	],
-];
-
-/** What an error an Agent recorded only in its own words was, by the words it uses. */
-export function errorCause(text: string): ConversationErrorCause {
-	const head = text.slice(0, 500);
-	for (const [pattern, cause] of ERROR_CAUSES) if (pattern.test(head)) return cause;
-	return 'other';
-}
-
 /**
  * Whether a turn is only a shell or slash command the person ran, which ends with its output and
  * no word from the model.

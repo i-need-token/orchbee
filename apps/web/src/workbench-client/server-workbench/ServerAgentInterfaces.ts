@@ -51,13 +51,15 @@ function surfaceOf(surface: AgentSurface): LiveInterfaceSurface {
 			return {
 				busy: surface.busy,
 				draft: surface.draft,
+				ended: surface.ended ?? null,
 				kind: 'main',
 				mode: surface.mode,
 				model: surface.model,
 				models: surface.models,
 				queued: surface.queued,
+				retry: surface.retry ?? null,
 				reviews: surface.reviews,
-				...(surface.sideQuestion === undefined ? {} : { sideQuestion: surface.sideQuestion }),
+				sideQuestion: surface.sideQuestion ?? null,
 				subagent: surface.subagent,
 			};
 		case 'dialog':
@@ -77,7 +79,7 @@ function surfaceOf(surface: AgentSurface): LiveInterfaceSurface {
 				multiple: surface.multiple,
 				options: surface.options,
 				question: surface.question,
-				...(surface.sideQuestion === undefined ? {} : { sideQuestion: surface.sideQuestion }),
+				sideQuestion: surface.sideQuestion ?? null,
 				skippable: surface.skippable,
 				total: surface.total,
 				writing: surface.writing,

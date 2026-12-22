@@ -1,5 +1,6 @@
 export type {
 	AgentConversationLiveModule,
+	ConversationEnding,
 	LiveAnswerResult,
 	LiveCommandList,
 	LiveConversation,

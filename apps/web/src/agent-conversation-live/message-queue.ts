@@ -51,6 +51,23 @@ export function joinedQueues(texts: readonly string[]): readonly string[] {
 	return texts.map((_, from) => texts.slice(from).join('\n'));
 }
 
+/**
+ * Which of `sent` stand one after another in `key`, a recorded message's words without white space, as
+ * the Agent joins what waits in its queue, with what was typed elsewhere among it, into one message.
+ */
+export function joinedInto<Sent extends { readonly key: string }>(
+	key: string,
+	sent: readonly Sent[],
+): readonly Sent[] {
+	let from = 0;
+	return sent.filter((one) => {
+		const at = key.indexOf(one.key, from);
+		if (at === -1) return false;
+		from = at + one.key.length;
+		return true;
+	});
+}
+
 /** What came back out of the Agent's input box and queue. */
 export interface CameBack {
 	/** Which of the queue's messages, from this one on; null for none that is told. */

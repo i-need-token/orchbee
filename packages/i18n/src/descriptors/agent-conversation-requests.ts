@@ -182,6 +182,10 @@ export const agentConversationRequestsMessages = defineMessages({
 		'agentConversationRequests.dock.pager',
 		'Above a request when several wait: how many, and which one shows; {index} is its place.',
 	),
+	planApprove: message(
+		'agentConversationRequests.plan.approve',
+		'Option that approves the file the Agent wrote for the person to review.',
+	),
 	planApproveAsk: message(
 		'agentConversationRequests.plan.approveAsk',
 		'Option that approves the plan while the Agent still asks before changing each file.',
@@ -198,9 +202,17 @@ export const agentConversationRequestsMessages = defineMessages({
 		'agentConversationRequests.planCard.awaiting',
 		'State of a plan the Agent waits for the person to approve.',
 	),
+	planChange: message(
+		'agentConversationRequests.plan.change',
+		'Option that turns down the file the Agent wrote for the person to review and opens a box for what to change.',
+	),
+	planChangeSend: message(
+		'agentConversationRequests.plan.changeSend',
+		'Button under the box for what to change in a file to review; the box may stay empty.',
+	),
 	planCopy: message(
 		'agentConversationRequests.planCard.copy',
-		'Button that copies the plan’s text.',
+		'Button that copies the text of a plan, or of another file the Agent wrote for the person.',
 	),
 	planFeedbackPlaceholder: message(
 		'agentConversationRequests.plan.feedbackPlaceholder',
@@ -234,6 +246,10 @@ export const agentConversationRequestsMessages = defineMessages({
 		'agentConversationRequests.plan.ready',
 		"Title of the request to review a plan the Agent wrote; agent is the Agent's name.",
 	),
+	planReadyNamed: message(
+		'agentConversationRequests.plan.readyNamed',
+		'Title of the card that asks the person to review a file the Agent wrote for them; {agent} is a product name and {name} the name of the file.',
+	),
 	planRejected: message(
 		'agentConversationRequests.planCard.rejected',
 		'State of a plan the person did not approve.',
@@ -244,7 +260,7 @@ export const agentConversationRequestsMessages = defineMessages({
 	),
 	planSuperseded: message(
 		'agentConversationRequests.planCard.superseded',
-		'State of a plan a newer plan replaced before the person decided.',
+		'State of a plan or another file the Agent wrote for the person, once a newer version took its place.',
 	),
 	planTitle: message(
 		'agentConversationRequests.planCard.title',
@@ -338,6 +354,10 @@ export const agentConversationRequestsMessages = defineMessages({
 		'agentConversationRequests.record.planApproved',
 		'Record of a plan the person approved.',
 	),
+	recordPlanApprovedNamed: message(
+		'agentConversationRequests.record.planApprovedNamed',
+		'A line in the conversation once the person approved a file the Agent wrote; {name} is the name of the file.',
+	),
 	recordPlanAuto: message(
 		'agentConversationRequests.record.planAuto',
 		'Record of a plan Orchbee’s automatic approval approved.',
@@ -349,6 +369,10 @@ export const agentConversationRequestsMessages = defineMessages({
 	recordPlanRejected: message(
 		'agentConversationRequests.record.planRejected',
 		'Record of a plan the person did not approve.',
+	),
+	recordPlanRejectedNamed: message(
+		'agentConversationRequests.record.planRejectedNamed',
+		'A line in the conversation once the person turned down a file the Agent wrote; {name} is the name of the file.',
 	),
 	recordPlanTimedOut: message(
 		'agentConversationRequests.record.planTimedOut',
@@ -518,6 +542,10 @@ export const agentConversationRequestsMessages = defineMessages({
 	viewPlan: message(
 		'agentConversationRequests.plan.view',
 		'Button that scrolls the conversation to the plan the Agent asks the person to review.',
+	),
+	viewPlanNamed: message(
+		'agentConversationRequests.plan.viewNamed',
+		'Link on the card that asks to review a file the Agent wrote; it brings the file into sight in the conversation.',
 	),
 	workingDirectory: message(
 		'agentConversationRequests.approval.workingDirectory',

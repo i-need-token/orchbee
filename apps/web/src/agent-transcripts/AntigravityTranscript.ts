@@ -7,6 +7,7 @@ import type {
 	ConversationItem,
 	ConversationLink,
 	ConversationNotice,
+	ConversationPlanEntry,
 	ConversationQuestion,
 	ConversationQuestionAnswer,
 	ConversationSubagent,
@@ -17,6 +18,7 @@ import type {
 	ConversationToolAction,
 	ConversationToolStatus,
 } from '../agent-conversation-model';
+import { antigravityError } from './antigravityError';
 import { BackgroundTasks } from './BackgroundTasks';
 import {
 	ConversationAssembler,
@@ -32,6 +34,7 @@ import {
 	type QuestionCall,
 	type QuestionsSettled,
 } from './recorded-requests';
+import { ReviewedPlans, type WrittenDocument } from './ReviewedPlans';
 import {
 	antigravityCommandOutput,
 	antigravityHandedOn,
@@ -40,12 +43,12 @@ import {
 	createdText,
 	encodeContentToken,
 	encodePartToken,
+	inlineText,
 	replacementText,
 	type AntigravityHandedOn,
 	type TextLimits,
 } from './transcript-content';
 import {
-	errorCause,
 	errorItem,
 	firstLine,
 	jsonOf,
@@ -85,6 +88,15 @@ const ACTIONS: ReadonlyMap<string, ConversationToolAction> = new Map([
 	['write_file', 'create'],
 ]);
 
+/** The calls that write a file or change one. */
+const WRITES: ReadonlySet<string> = new Set(['edit_file', 'write_file']);
+
+/**
+ * A document in the conversation's own folder, where Antigravity CLI keeps what the Agent writes for
+ * the person rather than into their project.
+ */
+const OWN_DOCUMENT = /[\\/]\.gemini[\\/]antigravity[^\\/]*[\\/]brain[\\/][^\\/]+[\\/][^\\/]+$/iu;
+
 /** Calls that only look up what the Agent has, which no line shows, by their action. */
 const LOOKUPS: ReadonlySet<string> = new Set([
 	'manage_subagents:list',
@@ -101,10 +113,20 @@ const TOOL_LANDINGS: ReadonlyMap<string, RecordLanding> = new Map([
 ]);
 
 const STATUSES: ReadonlyMap<string, ConversationToolStatus> = new Map([
+	// The person stopped the turn while the step went on.
+	['CANCELED', 'interrupted'],
 	['DONE', 'succeeded'],
 	['ERROR', 'failed'],
 	['INVALID', 'failed'],
 	['RUNNING', 'background'],
+]);
+
+/** How a step of the list the Agent keeps while it works stands, by the word it uses. */
+const PLAN_STATUSES: ReadonlyMap<string, ConversationPlanEntry['status']> = new Map([
+	['done', 'completed'],
+	['failed', 'failed'],
+	['in_progress', 'in-progress'],
+	['skipped', 'skipped'],
 ]);
 
 /** What the list of the Agent's subagents says one does, by the word it uses. */
@@ -149,6 +171,11 @@ const optionalCount = z
 
 const toolArguments = z.object({
 	Action: optionalString,
+	/** What the Agent says of a document it writes for the person, as a plan. */
+	ArtifactMetadata: z
+		.object({ RequestFeedback: z.boolean().optional().catch(undefined) })
+		.optional()
+		.catch(undefined),
 	CommandLine: optionalString,
 	Content: optionalString,
 	ConversationIds: z.unknown().optional(),
@@ -169,6 +196,7 @@ const toolArguments = z.object({
 	TaskId: optionalString,
 	TimerCondition: optionalString,
 	TypeName: optionalString,
+	WaitMsBeforeAsync: optionalCount,
 	domain: optionalString,
 	query: optionalString,
 	questions: z
@@ -181,11 +209,27 @@ const toolArguments = z.object({
 		)
 		.optional()
 		.catch(undefined),
+	steps: z
+		.array(z.object({ status: z.string(), title: z.string() }))
+		.optional()
+		.catch(undefined),
 	/** What a command does in a few words, which Antigravity gives every command it runs. */
 	toolSummary: optionalString,
 });
 
 type ToolArguments = z.infer<typeof toolArguments>;
+
+/**
+ * What a call that writes a file makes of it: a document for the person that waits for their review,
+ * one the Agent says needs no answer, or null for a file of any other kind. Antigravity CLI lists each
+ * document in the conversation's own folder for review, whatever the Agent says of it, or whether it
+ * says anything.
+ */
+function documentIn({ ArtifactMetadata, Path }: ToolArguments): WrittenDocument | null {
+	if (Path === undefined || !/\.md$/iu.test(Path)) return null;
+	if (ArtifactMetadata === undefined && !OWN_DOCUMENT.test(Path)) return null;
+	return ArtifactMetadata?.RequestFeedback === false ? 'informs' : 'asks';
+}
 
 const listedSubagents = z.array(
 	z.object({ conversationId: z.string(), state: z.string(), stateDetail: optionalString }),
@@ -258,10 +302,14 @@ function namedConversations({ ConversationIds: ids }: ToolArguments): readonly s
 
 /** How long a step took, from the times Antigravity writes at the start of its output. */
 function outputDuration(content: string): number | null {
-	const head = content.slice(0, 200);
-	const created = recordTime(CREATED_AT.exec(head)?.[1]?.trim());
-	const completed = recordTime(COMPLETED_AT.exec(head)?.[1]?.trim());
+	const created = recordTime(CREATED_AT.exec(content.slice(0, 200))?.[1]?.trim());
+	const completed = completedAt(content);
 	return created === null || completed === null ? null : Math.max(0, completed - created);
+}
+
+/** When a step was over, as its result says. */
+function completedAt(content: string): number | null {
+	return recordTime(COMPLETED_AT.exec(content.slice(0, 200))?.[1]?.trim());
 }
 
 /** The questions an `ask_question` call puts to the person; null where it names none. */
@@ -394,6 +442,8 @@ export class AntigravityTranscript implements TranscriptReader {
 	readonly #context: TranscriptContext;
 	readonly #assembler = new ConversationAssembler();
 	readonly #pending = new Map<number, PendingCall>();
+	/** The files the Agent wrote for the person to review, which show as plans. */
+	readonly #plans = new ReviewedPlans();
 	readonly #resolved = new Set<ConversationItem>();
 	/** The calls that put questions to the person, which show as the record of what became of them. */
 	readonly #questions = new Map<ConversationItem, QuestionCall>();
@@ -415,6 +465,10 @@ export class AntigravityTranscript implements TranscriptReader {
 	readonly #setToWork = new Map<string, DraftTurn>();
 	/** Each step read, in order, with where reading stood before it, for a rewind back to it. */
 	readonly #steps: { readonly mark: AssemblerMark; readonly step: number }[] = [];
+	/** The error of the last try at a request that Antigravity goes on to make again; null for none. */
+	#tried: ConversationItem | null = null;
+	/** Until when the calls of the last response went on; null where nothing says, or it made none. */
+	#calledUntil: number | null = null;
 	#firstPrompt: string | null = null;
 
 	constructor(context: TranscriptContext) {
@@ -437,12 +491,15 @@ export class AntigravityTranscript implements TranscriptReader {
 		const record = parsed.data;
 		const time = recordTime(record.created_at);
 		const id = String(line.start);
+		const passedOver = this.#passedOver(record.step_index);
 		this.#startStep(record.step_index, line, time);
 		switch (record.type) {
-			case 'USER_INPUT':
-				this.#census.count(record.type, 'message');
-				this.#userInput(record, line, id, time);
+			case 'USER_INPUT': {
+				const joins = !passedOver && this.#joinsTurn(time);
+				if (!joins) this.#endTurn(passedOver);
+				this.#userInput(record, line, id, time, joins);
 				return;
+			}
 			case 'PLANNER_RESPONSE':
 				this.#response(record, line, id, time);
 				return;
@@ -470,8 +527,15 @@ export class AntigravityTranscript implements TranscriptReader {
 				this.#census.count(record.type, 'error');
 				const field = record.error === undefined ? 'content' : 'error';
 				const text = record.error ?? record.content ?? '';
-				const shown = lineText(line, text, [field], 'text', TEXT_LIMITS.notice);
-				this.#assembler.add(errorItem(id, time, shown, errorCause(text)));
+				const { cause, resetsAfter, tried, words } = antigravityError(text);
+				const shown =
+					words.length <= TEXT_LIMITS.notice.inline
+						? inlineText(words)
+						: lineText(line, text, [field], 'text', TEXT_LIMITS.notice);
+				const resetsAt = time === null || resetsAfter === null ? null : time + resetsAfter;
+				const error = errorItem(id, time, shown, cause, resetsAt);
+				this.#tried = tried ? error : null;
+				this.#assembler.add(error);
 				return;
 			}
 			case 'CHECKPOINT': {
@@ -506,7 +570,7 @@ export class AntigravityTranscript implements TranscriptReader {
 	finish(): AgentConversation {
 		const entries = this.#assembler.finish((turn, last) => {
 			const lastItem = turn.items.at(-1);
-			if (lastItem?.kind === 'error') turn.ending = 'failed';
+			if (lastItem?.kind === 'error' && turn.ending !== 'interrupted') turn.ending = 'failed';
 			else if (this.#answered.has(turn)) turn.ending = 'completed';
 			else if (!last && turn.ending === 'unfinished') turn.ending = leftTurnEnding(turn);
 			placeRequests(turn, this.#questions);
@@ -520,7 +584,7 @@ export class AntigravityTranscript implements TranscriptReader {
 						? { ...task, state: 'unknown' }
 						: task,
 				),
-			entries,
+			entries: this.#plans.placed(entries),
 			id: this.#context.id ?? 'antigravity',
 			parent: this.#parent,
 			pullRequest: null,
@@ -533,6 +597,47 @@ export class AntigravityTranscript implements TranscriptReader {
 
 	census(): readonly CensusEntry[] {
 		return this.#census.entries();
+	}
+
+	/**
+	 * Whether Antigravity used the number of a step before `step` that its record leaves out, as it
+	 * does for the error that ends a turn; the step of a call that was cut short is none of these.
+	 */
+	#passedOver(step: number): boolean {
+		const last = this.#steps.at(-1)?.step ?? step;
+		if (step - last - 1 > this.#pending.size) return true;
+		for (let missing = last + 1; missing < step; missing += 1) {
+			if (!this.#pending.has(missing)) return true;
+		}
+		return false;
+	}
+
+	/**
+	 * Whether a message sent at `time` went into the turn under way, which Antigravity records after
+	 * the calls that went on meanwhile. One that starts a turn is sent once they are over.
+	 */
+	#joinsTurn(time: number | null): boolean {
+		const { turn } = this.#assembler;
+		const until = this.#calledUntil;
+		if (turn === null || turn.closed || time === null || until === null) return false;
+		return time <= until && this.#pending.size === 0;
+	}
+
+	/**
+	 * The person's next message is here: `failed` says an error the record leaves out ended the turn
+	 * before it. A call whose result never came, or a request that was to be made again, was cut short
+	 * by the person.
+	 */
+	#endTurn(failed: boolean): void {
+		const turn = this.#assembler.turn;
+		if (turn === null) return;
+		if (failed) turn.ending = 'failed';
+		else if (
+			[...this.#pending.values()].some((call) => call.turn === turn) ||
+			(this.#tried !== null && turn.items.at(-1) === this.#tried)
+		) {
+			turn.ending = 'interrupted';
+		}
 	}
 
 	/**
@@ -752,25 +857,42 @@ export class AntigravityTranscript implements TranscriptReader {
 		return noticeItem(id, time, 'task', result, { task });
 	}
 
-	#userInput(record: AntigravityRecord, line: JsonlLine, id: string, time: number | null): void {
+	/** Takes the person's message, which `joins` the turn under way or starts one. */
+	#userInput(
+		record: AntigravityRecord,
+		line: JsonlLine,
+		id: string,
+		time: number | null,
+		joins: boolean,
+	): void {
 		const text = antigravityMessageText(record.content ?? '');
+		const decided = joins ? [] : this.#plans.decided(id, time, text);
+		this.#census.count(record.type, decided.length === 0 ? 'message' : 'approval');
+		if (decided.length > 0) {
+			this.#pending.clear();
+			this.#calledUntil = null;
+			this.#assembler.start(`t${id}`, null, time);
+			for (const decision of decided) this.#assembler.add(decision);
+			return;
+		}
 		this.#firstPrompt ??= text === '' ? null : firstLine(text).slice(0, 200);
 		const images: ConversationImage[] = (record.media ?? []).map(
 			({ mime_type: mediaType, uri }, index) => mediaImage(uri ?? '', mediaType, line, index),
 		);
-		// A call whose result never came was cut short by the person's next message.
-		const turn = this.#assembler.turn;
-		if (turn !== null && [...this.#pending.values()].some((call) => call.turn === turn)) {
-			turn.ending = 'interrupted';
-		}
 		this.#pending.clear();
 		const shown = lineText(line, text, ['content'], 'agy-message', TEXT_LIMITS.prompt);
+		if (joins) {
+			this.#assembler.add(userMessageItem(id, time, shown, 'queued', images));
+			return;
+		}
+		this.#calledUntil = null;
 		const via = text === COMPACT_COMMAND ? 'command' : 'typed';
 		this.#assembler.start(`t${id}`, userMessageItem(id, time, shown, via, images), time);
 	}
 
 	#response(record: AntigravityRecord, line: JsonlLine, id: string, time: number | null): void {
 		const assembler = this.#assembler;
+		this.#calledUntil = null;
 		const thinking = record.thinking ?? '';
 		if (thinking.trim() !== '') {
 			this.#census.count(`${record.type}/thinking`, 'thinking');
@@ -800,15 +922,14 @@ export class AntigravityTranscript implements TranscriptReader {
 			const parsed = toolArguments.safeParse(unquoted(call.args));
 			const args: ToolArguments = parsed.success ? parsed.data : {};
 			const lookup = LOOKUPS.has(`${call.name}:${args.Action ?? ''}`);
-			this.#census.count(
-				`${record.type}/tool_call/${call.name}`,
-				lookup ? 'internal' : (TOOL_LANDINGS.get(call.name) ?? 'step'),
-			);
+			const document = WRITES.has(call.name) ? documentIn(args) : null;
+			const landing = document === null ? (TOOL_LANDINGS.get(call.name) ?? 'step') : 'plan';
+			this.#census.count(`${record.type}/tool_call/${call.name}`, lookup ? 'internal' : landing);
 			const argsPath = ['tool_calls', index, 'args'];
 			const step = this.#step(call.name, args, `${id}.${String(index)}`, time, line, argsPath);
 			const json = call.args === undefined ? '' : JSON.stringify(call.args, null, 2);
 			step.input = json === '' ? null : lineText(line, json, argsPath, 'json', TEXT_LIMITS.input);
-			this.#change(step, call.name, args, line, argsPath);
+			this.#change(step, call.name, args, line, argsPath, document);
 			const questions = call.name === 'ask_question' ? askedQuestions(args) : null;
 			if (questions !== null) {
 				this.#questions.set(step, { blocking: true, questions, settled: null, step });
@@ -854,7 +975,10 @@ export class AntigravityTranscript implements TranscriptReader {
 				break;
 			}
 			case 'plan':
-				step.plan = [];
+				step.plan = (args.steps ?? []).map(({ status, title }) => ({
+					status: PLAN_STATUSES.get(status) ?? 'pending',
+					text: title,
+				}));
 				break;
 			case 'read': {
 				const { EndLine: end, StartLine: start } = args;
@@ -1052,10 +1176,13 @@ export class AntigravityTranscript implements TranscriptReader {
 		args: ToolArguments,
 		line: JsonlLine,
 		argsPath: readonly (number | string)[],
+		document: WrittenDocument | null,
 	): void {
 		const path = args.Path;
 		if (path === undefined) return;
 		if (name === 'edit_file' && args.Target !== undefined && args.Replacement !== undefined) {
+			const { Replacement: replacement, Target: target } = args;
+			this.#plans.changes(step, { document, kind: 'edit', path, replacement, target });
 			const diff = replacementText({ Replacement: args.Replacement, Target: args.Target });
 			step.changes = [
 				{
@@ -1071,6 +1198,9 @@ export class AntigravityTranscript implements TranscriptReader {
 		}
 		if (name === 'write_file' && args.Content !== undefined) {
 			const overwrite = args.Overwrite === true;
+			const { Content: whole } = args;
+			const text = lineText(line, whole, [...argsPath, 'Content'], 'text', TEXT_LIMITS.reply);
+			this.#plans.changes(step, { document, kind: 'write', path, text, whole });
 			step.changes = [
 				{
 					added: lineCount(args.Content),
@@ -1138,6 +1268,19 @@ export class AntigravityTranscript implements TranscriptReader {
 			}
 		}
 		step.status = status;
+		this.#plans.settled(step, status === 'succeeded');
+		let until = completedAt(content);
+		// The Agent waits for a command so long before it goes on in the background.
+		if (status === 'background' && time !== null) until = time + (args.WaitMsBeforeAsync ?? 0);
+		if (until !== null) this.#calledUntil = Math.max(this.#calledUntil ?? until, until);
+		const { turn } = this.#assembler;
+		if (turn !== null && turn === call.turn) {
+			if (until !== null) turn.lastTime = Math.max(turn.lastTime ?? until, until);
+			if (status === 'interrupted') {
+				turn.ending = 'interrupted';
+				turn.closed = true;
+			}
+		}
 		if (step.subagent !== null) {
 			for (const [, started = ''] of shown.matchAll(STARTED_ID)) {
 				this.#subagents.set(started, step);

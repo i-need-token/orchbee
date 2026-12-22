@@ -37,6 +37,7 @@
 	[data-kind='activity'],
 	[data-kind='fold'],
 	[data-kind='group'],
+	[data-kind='retries'],
 	[data-kind='step'],
 	[data-kind='subagents'],
 	[data-kind='thinking'],

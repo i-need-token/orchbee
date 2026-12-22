@@ -236,9 +236,17 @@ export const agentConversationPreviewMessages = defineMessages({
 		'agentConversationPreview.form.errorCutOff',
 		'In the coverage panel, under the component it belongs to, the name of one form the conversation view shows: an error when an answer was cut off.',
 	),
+	formErrorNetwork: message(
+		'agentConversationPreview.form.errorNetwork',
+		'Form: an error of a request that never got through to the service.',
+	),
 	formErrorOther: message(
 		'agentConversationPreview.form.errorOther',
 		'In the coverage panel, under the component it belongs to, the name of one form the conversation view shows: any other error.',
+	),
+	formErrorRecovered: message(
+		'agentConversationPreview.form.errorRecovered',
+		'Form: errors the Agent recovered from by trying again.',
 	),
 	formErrorRefused: message(
 		'agentConversationPreview.form.errorRefused',
@@ -958,6 +966,10 @@ export const agentConversationPreviewMessages = defineMessages({
 		'agentConversationPreview.scenario.conversation.steps',
 		'Scenario: a turn plays step by step, reading files, running a command, editing a file, thinking, writing between steps, and a command that fails.',
 	),
+	scenarioRequestPlanFiles: message(
+		'agentConversationPreview.scenario.request.planFiles',
+		'Scenario: the person approved a file the Agent wrote for them, and the Agent then wrote two more to review.',
+	),
 	scenarioStartDraft: message(
 		'agentConversationPreview.scenario.start.draft',
 		'Scenario: a new conversation before its Agent starts, with the folder, the Agent, the model and the mode to choose, then the first message as the Agent starts and takes it.',
@@ -1082,6 +1094,10 @@ export const agentConversationPreviewMessages = defineMessages({
 		'agentConversationPreview.scenario.conversation.disconnected',
 		'Scenario: Orchbee lost touch with the Agent in the middle of a turn.',
 	),
+	scenarioConversationErrors: message(
+		'agentConversationPreview.scenario.conversation.errors',
+		"Scenario: turns the errors of a model's service ran into, one of which the Agent recovered from.",
+	),
 	scenarioConversationNew: message(
 		'agentConversationPreview.scenario.conversation.new',
 		'Scenario: a new conversation that holds nothing yet.',
@@ -1089,6 +1105,10 @@ export const agentConversationPreviewMessages = defineMessages({
 	scenarioConversationPullRequest: message(
 		'agentConversationPreview.scenario.conversation.pullRequest',
 		"Scenario: the Agent opened a pull request, which the menu of the conversation's Panel opens.",
+	),
+	scenarioConversationRetrying: message(
+		'agentConversationPreview.scenario.conversation.retrying',
+		'Scenario: a turn whose Agent waits to ask its model again, as its service failed.',
 	),
 	scenarioConversationSideQuestions: message(
 		'agentConversationPreview.scenario.conversation.sideQuestions',

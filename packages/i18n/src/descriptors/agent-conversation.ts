@@ -225,6 +225,14 @@ export const agentConversationMessages = defineMessages({
 		'agentConversation.error.account',
 		'Title of an error card: the account cannot be used, as for billing.',
 	),
+	errorCarryOn: message(
+		'agentConversation.error.carryOn',
+		'Button on the card of an error that stopped the Agent partway through its work: sends it errorCarryOnMessage.',
+	),
+	errorCarryOnMessage: message(
+		'agentConversation.error.carryOnMessage',
+		"The message errorCarryOn sends the Agent, which shows as the person's own.",
+	),
 	errorContinue: message(
 		'agentConversation.error.continue',
 		'On a card for an answer that was cut off: what the person can do.',
@@ -232,6 +240,14 @@ export const agentConversationMessages = defineMessages({
 	errorCutOff: message(
 		'agentConversation.error.cutOff',
 		'Title of an error card: the answer reached the most the model writes at once.',
+	),
+	errorNetwork: message(
+		'agentConversation.error.network',
+		"Title of an error card: the Agent's request never got through to its model's service.",
+	),
+	errorNetworkNext: message(
+		'agentConversation.error.networkNext',
+		'On an errorNetwork card: what the person can do.',
 	),
 	errorOwnWords: message(
 		'agentConversation.error.ownWords',
@@ -241,9 +257,17 @@ export const agentConversationMessages = defineMessages({
 		'agentConversation.error.refused',
 		'Title of an error card: the model declined the request.',
 	),
+	errorResend: message(
+		'agentConversation.error.resend',
+		'Button on the card of an error that kept the Agent from answering: sends the same message again.',
+	),
 	errorResetsAt: message(
 		'agentConversation.error.resetsAt',
 		'On a usage-limit card: when use opens again; {time} is the date and time.',
+	),
+	errorResetSince: message(
+		'agentConversation.error.resetSince',
+		'On a usage-limit card, once the time the limit was to reset at has passed. A button to send again may follow.',
 	),
 	errorSendAgain: message(
 		'agentConversation.error.sendAgain',
@@ -261,6 +285,10 @@ export const agentConversationMessages = defineMessages({
 		'agentConversation.error.signInNext',
 		'On a sign-in error card: what the person can do.',
 	),
+	errorSwitchModel: message(
+		'agentConversation.error.switchModel',
+		'On a usage-limit card of an Agent whose models each have a limit of their own: what the person can do. It may follow errorResetsAt.',
+	),
 	errorTitle: message(
 		'agentConversation.error.title',
 		'Title of a card for an error that stopped the Agent.',
@@ -268,6 +296,10 @@ export const agentConversationMessages = defineMessages({
 	errorTooLong: message(
 		'agentConversation.error.tooLong',
 		'Title of an error card: the conversation no longer fits what the model reads.',
+	),
+	errorTries: message(
+		'agentConversation.error.tries',
+		'On an error card, first: how many times the Agent tried by itself; {count} is 2 or more.',
 	),
 	errorUsageLimit: message(
 		'agentConversation.error.usageLimit',
@@ -458,6 +490,10 @@ export const agentConversationMessages = defineMessages({
 	reasonTextNotFound: message(
 		'agentConversation.reason.textNotFound',
 		'Why an edit failed: the text to replace is not in the file.',
+	),
+	retriesRecovered: message(
+		'agentConversation.retries.recovered',
+		"A line of the Agent's process where its requests failed {count} times in a row and then went through.",
 	),
 	rewind: message(
 		'agentConversation.divider.rewind',

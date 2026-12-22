@@ -1,6 +1,4 @@
-/* The line in the label face, its step under way cut to one line at its end; the steps below it in
-   two columns, how each stands in the small label face as wide as the widest, done steps in the
-   success color, failed ones in the danger color, and skipped ones muted. */
+/* The line in the label face, its step under way cut to one line at its end, over the steps. */
 .root {
 	display: flex;
 	flex-direction: column;
@@ -54,44 +52,5 @@
 }
 
 .items {
-	display: grid;
-	grid-template-columns: max-content minmax(0, 1fr);
-	gap: var(--ob-ref-space-1) var(--ob-ref-space-2);
-	margin: 0;
 	padding: var(--ob-ref-space-1) var(--ob-ref-space-3) var(--ob-ref-space-2);
-	list-style: none;
-}
-
-.item {
-	display: grid;
-	grid-column: 1 / -1;
-	grid-template-columns: subgrid;
-	align-items: baseline;
-	color: var(--ob-sys-color-text-primary);
-	font: var(--ob-sys-typography-body-sm);
-}
-
-.state {
-	color: var(--ob-sys-color-text-muted);
-	font: var(--ob-sys-typography-label-sm);
-}
-
-.text {
-	overflow-wrap: anywhere;
-}
-
-.item[data-state='done'] .state {
-	color: var(--ob-sys-color-status-success-text);
-}
-
-.item[data-state='doing'] .state {
-	color: var(--ob-sys-color-text-link);
-}
-
-.item[data-state='failed'] .state {
-	color: var(--ob-sys-color-status-danger-text);
-}
-
-.item[data-state='skipped'] .text {
-	color: var(--ob-sys-color-text-muted);
 }

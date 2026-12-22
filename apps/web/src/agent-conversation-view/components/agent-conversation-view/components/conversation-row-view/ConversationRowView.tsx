@@ -13,6 +13,7 @@ import { NoticeLine } from '../notice-line/NoticeLine';
 import { PlanCard } from '../plan-card/PlanCard';
 import { ReadingPlaceholder } from '../reading-placeholder/ReadingPlaceholder';
 import { RequestRecordLine } from '../request-record-line/RequestRecordLine';
+import { RetriesLine } from '../retries-line/RetriesLine';
 import { SideAnswer } from '../side-answer/SideAnswer';
 import { StepLine } from '../step-line/StepLine';
 import { SubagentCard } from '../subagent-card/SubagentCard';
@@ -67,6 +68,8 @@ function rowContent(row: ConversationRow, sticky: boolean): ReactNode {
 			return <PlanCard row={row} />;
 		case 'request':
 			return <RequestRecordLine row={row} />;
+		case 'retries':
+			return <RetriesLine row={row} />;
 		case 'side-answer':
 			return <SideAnswer row={row} />;
 		case 'step':

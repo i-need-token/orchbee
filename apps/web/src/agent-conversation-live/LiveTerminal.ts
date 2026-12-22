@@ -17,12 +17,12 @@ import type {
 import type { LiveInterfaceQueued, LiveInterfaceReading } from './live-interface-contract';
 import type { LiveDriver } from './LiveDriver';
 import { LiveWaits } from './LiveWaits';
-import { cameBack, joinedQueues, waitingIn, type Waiting } from './message-queue';
+import { cameBack, joinedInto, joinedQueues, waitingIn, type Waiting } from './message-queue';
 import { withoutSpace } from './withoutSpace';
 
 /**
- * How long a message the Agent took may go without its copy in the record once the Agent is idle,
- * after which it no longer shows: the Agent let it go without a turn.
+ * How long a message the Agent took may go without its copy in the record once the Agent is idle, or
+ * has taken it out of its queue, after which it no longer shows: the Agent let it go without a turn.
  */
 const UNRECORDED_MS = 10_000;
 /** How many of the record's new messages that matched none sent wait for one the Agent takes later. */
@@ -77,6 +77,8 @@ interface Outgoing {
 	sending: boolean;
 	/** When the Agent's screen showed that it took the message; null until it has. */
 	deliveredAt: number | null;
+	/** Whether it waits in the Agent's queue, or since when it no longer does; null before it has. */
+	queue: 'waits' | { readonly leftAt: number } | null;
 	/** Whether the record's copy took its place. */
 	recorded: boolean;
 	/** Whether it is one of the Agent's commands, which goes as one. */
@@ -368,28 +370,35 @@ export class LiveTerminal implements Pick<
 		if (reading.kind === 'none') this.#queue = [];
 		if (reading.kind !== 'read' || reading.surface.kind !== 'main') return;
 		this.#queue = reading.surface.queued;
-		// What went as a prompt of its own waits all the same where a turn was under way by then, and so
-		// does a command that starts a turn.
-		for (const { sent } of this.#waiting()) {
-			if (sent?.place === 'turn' || sent?.command === true) sent.place = 'queue';
+		const waiting = new Set(this.#waiting().map(({ sent }) => sent));
+		for (const sent of this.#messages) {
+			if (waiting.has(sent)) {
+				sent.queue = 'waits';
+				// What went as a prompt of its own waits all the same where a turn was under way by then,
+				// and so does a command that starts a turn.
+				if (sent.place === 'turn' || sent.command) sent.place = 'queue';
+			} else if (sent.queue === 'waits') sent.queue = { leftAt: Date.now() };
 		}
+		this.#schedule();
 	}
 
 	/**
 	 * The Agent's screen settled with `held` in its input box: a message sent from here that lies there
-	 * did not go, so it comes back to the person.
+	 * did not go, so it comes back to the person. One that waited in the queue came there by the
+	 * person's own hand, as they took the queue back in the terminal, and only no longer waits.
 	 */
 	settle(held: string | null): void {
 		if (held === null) return;
 		const key = withoutSpace(held);
-		const waiting = new Set(this.#waiting().map(({ sent }) => sent));
-		const stuck = this.#messages.filter(
-			(sent) => sent.deliveredAt === null && !waiting.has(sent) && key.includes(sent.key),
+		const lying = this.#messages.filter(
+			({ deliveredAt, key: words, queue }) =>
+				queue !== 'waits' && (deliveredAt === null || queue !== null) && key.includes(words),
 		);
-		if (stuck.length === 0) return;
-		this.#messages = this.#messages.filter((sent) => !stuck.includes(sent));
+		if (lying.length === 0) return;
+		this.#messages = this.#messages.filter((sent) => !lying.includes(sent));
 		this.#changed();
-		this.#driver.handBack(stuck.map(({ text }) => text));
+		const stuck = lying.filter(({ queue }) => queue === null);
+		if (stuck.length > 0) this.#driver.handBack(stuck.map(({ text }) => text));
 	}
 
 	/** Takes the record as it now stands: a new message from the person there replaces the one it copies. */
@@ -410,16 +419,11 @@ export class LiveTerminal implements Pick<
 		for (const message of arrived) {
 			this.#recordedCount += 1;
 			const count = this.#recordedCount;
-			const key = message.text.kind === 'inline' ? withoutSpace(message.text.text) : null;
-			const earlier = this.#messages.filter((sent) => sent.answer === null && sent.after < count);
-			const copied =
-				earlier.find((sent) => sent.key === key) ??
-				earlier.find((sent) => sent.deliveredAt !== null);
-			if (copied === undefined) {
+			const copied = this.#copiedBy(message, count);
+			if (copied.length === 0) {
 				this.#unmatched = [...this.#unmatched, { count, id: message.id }].slice(-UNMATCHED_KEPT);
-			} else {
-				this.#record(copied, message.id);
 			}
+			for (const sent of copied) this.#record(sent, message.id);
 		}
 		this.#anchorAnswers();
 	}
@@ -642,6 +646,7 @@ export class LiveTerminal implements Pick<
 		} finally {
 			this.#reworking = null;
 			this.#changed();
+			this.#schedule();
 		}
 	}
 
@@ -649,6 +654,7 @@ export class LiveTerminal implements Pick<
 	async #goesFirst(first: Outgoing, others: readonly Waiting<Outgoing>[]): Promise<LiveActResult> {
 		first.place = 'item';
 		first.sending = true;
+		this.#goesAgain(first);
 		const typed = await this.#driver.act({ kind: 'send', text: first.text });
 		if (typed.kind === 'refused') {
 			this.#remove(first);
@@ -668,12 +674,19 @@ export class LiveTerminal implements Pick<
 	async #wait(messages: readonly Waiting<Outgoing>[]): Promise<void> {
 		for (const { sent, text } of messages) {
 			const one = sent ?? this.#adopt(text, 'queue');
+			this.#goesAgain(one);
 			const typed = await this.#driver.act({ kind: 'send', text });
 			if (typed.kind === 'refused') {
 				this.#remove(one);
 				this.#driver.handBack([text]);
 			} else if (typed.kind === 'confirmed') this.#delivered(one);
 		}
+	}
+
+	/** Forgets what came of `sent` before it came out of the queue, as it goes in again. */
+	#goesAgain(sent: Outgoing): void {
+		sent.deliveredAt = null;
+		sent.queue = null;
 	}
 
 	/** Follows a message that came another way as one sent from here, as it goes in again. */
@@ -747,6 +760,7 @@ export class LiveTerminal implements Pick<
 			key: withoutSpace(text),
 			localId,
 			place,
+			queue: null,
 			recorded: false,
 			sending: true,
 			sentAt: Date.now(),
@@ -783,6 +797,22 @@ export class LiveTerminal implements Pick<
 		}
 		this.#changed();
 		this.#schedule();
+	}
+
+	/** The messages sent here that the record's `count`th new one, `message`, is the copy of. */
+	#copiedBy({ text }: ConversationUserMessage, count: number): readonly Outgoing[] {
+		const earlier = this.#messages.filter((sent) => sent.answer === null && sent.after < count);
+		if (text.kind === 'inline') {
+			const key = withoutSpace(text.text);
+			const same = earlier.find((sent) => sent.key === key);
+			if (same !== undefined) return [same];
+			const joined = joinedInto(
+				key,
+				earlier.filter(({ place }) => place !== 'turn'),
+			);
+			if (joined.length > 0) return joined;
+		}
+		return earlier.filter(({ deliveredAt }) => deliveredAt !== null).slice(0, 1);
 	}
 
 	/** Takes `sent` as copied by the record's message `copy`. */
@@ -823,9 +853,11 @@ export class LiveTerminal implements Pick<
 	}
 
 	/** When a message the Agent took no longer shows for want of a copy; null for one that stays. */
-	#dropsAt(sent: Outgoing): number | null {
-		if (sent.deliveredAt === null || sent.answer !== null || this.#idleSince === null) return null;
-		return Math.max(this.#idleSince, sent.deliveredAt) + UNRECORDED_MS;
+	#dropsAt({ answer, deliveredAt, queue }: Outgoing): number | null {
+		// What waits leaves the queue for a moment while one of its messages is dealt with.
+		if (deliveredAt === null || answer !== null || this.#reworking !== null) return null;
+		if (queue !== null && queue !== 'waits') return queue.leftAt + UNRECORDED_MS;
+		return this.#idleSince === null ? null : Math.max(this.#idleSince, deliveredAt) + UNRECORDED_MS;
 	}
 
 	/** Drops, once their time is up, the messages the Agent took whose copies the record still lacks. */

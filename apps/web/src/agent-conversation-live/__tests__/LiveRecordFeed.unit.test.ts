@@ -4,6 +4,7 @@ import type {
 	AgentConversation,
 	AgentConversationSource,
 	BackgroundTask,
+	ConversationPlan,
 	ConversationSeparator,
 } from '../../agent-conversation-model';
 import type {
@@ -61,6 +62,8 @@ function shown(source: AgentConversationSource, agentStartedAt: number | null): 
 		act: null,
 		handBack: () => undefined,
 		inAgentBox: null,
+		endings: [],
+		noteEnding: () => undefined,
 		noteRewind: () => undefined,
 		rewinds: [],
 		takes: TAKES,
@@ -78,6 +81,8 @@ function opened(recorded = conversationWith('antigravity', [])) {
 		act,
 		handBack: (text) => draft.push(text),
 		inAgentBox: null,
+		endings: [],
+		noteEnding: () => undefined,
 		noteRewind: () => undefined,
 		rewinds: [],
 		takes: TAKES,
@@ -183,6 +188,63 @@ describe('what a live conversation says the Agent does', () => {
 		feed.setInterface(inputBox({ busy: true }));
 		feed.setInterface({ kind: 'none' });
 		expect(state()).toBe('idle');
+	});
+
+	it('takes an Agent that waits for the person on a page of its own to rest once its turn is over', () => {
+		const { feed } = opened();
+		const state = () => feed.current().activity?.state;
+		// As in a window opened while the page shows, with nothing read of the Agent before.
+		feed.setInterface({ kind: 'none' });
+		feed.setActivity('waiting');
+		expect(state()).toBe('waiting');
+		feed.setInterface(pageTitled('Settings'));
+		expect(state()).toBe('idle');
+	});
+});
+
+describe('a turn whose record does not say how it ended', () => {
+	/** `texts` as a record that says of none of its turns how it ended. */
+	function open(texts: readonly string[]): AgentConversation {
+		const whole = record(texts);
+		const entries = whole.entries.map((entry) =>
+			entry.kind === 'turn' ? { ...entry, ending: 'unfinished' as const } : entry,
+		);
+		return { ...whole, entries };
+	}
+	const failed = (step: number) =>
+		inputBox({
+			ended: {
+				kind: 'failed',
+				step,
+				text: 'agent executor error: Error 503, Message: Overloaded., Status: UNAVAILABLE, Details: []',
+			},
+		});
+
+	it('ends as the Agent’s screen said of that turn, whichever of the two comes first', () => {
+		const { feed } = opened(open(['one']));
+		const turns = () =>
+			feed
+				.current()
+				.conversation.entries.flatMap((entry) => (entry.kind === 'turn' ? [entry] : []));
+		const endings = () => turns().map(({ ending }) => ending);
+		feed.setInterface(inputBox({ ended: { kind: 'interrupted' } }));
+		expect(endings()).toEqual(['interrupted']);
+
+		// The screen still says it of the turn before while the record has the next.
+		feed.show(open(['one', 'two']), 0);
+		expect(endings()).toEqual(['interrupted', 'unfinished']);
+		feed.setInterface(inputBox({ busy: true }));
+		expect(endings()).toEqual(['interrupted', null]);
+		feed.setInterface(failed(3));
+		expect(endings()).toEqual(['interrupted', 'failed']);
+		expect(turns()[1]?.items).toMatchObject([{ cause: 'server', kind: 'error' }]);
+
+		// The next turn failed before the record has it.
+		feed.setInterface(inputBox({ busy: true }));
+		feed.setInterface(failed(5));
+		expect(endings()).toEqual(['interrupted', 'failed']);
+		feed.show(open(['one', 'two', 'three']), 0);
+		expect(endings()).toEqual(['interrupted', 'failed', 'failed']);
 	});
 });
 
@@ -303,5 +365,122 @@ describe('a text that comes back out of the Agent’s input box', () => {
 		feed.dispose();
 		await answer(reply(CONFIRMED, ['back too late']));
 		expect(draft).toEqual(['not taken yet', 'back too late']);
+	});
+});
+
+describe('the files the Agent wrote for the person to review', () => {
+	const NAMES = ['a.md', 'b.md'] as const;
+
+	/** An Agent that rests with both files to review, `reviews` of them by its screen's count. */
+	function asked(reviews: number = NAMES.length) {
+		const plans = NAMES.map(
+			(name): ConversationPlan => ({
+				id: name,
+				kind: 'plan',
+				name,
+				path: `/brain/${name}`,
+				review: 'awaiting',
+				text: { kind: 'inline', text: name },
+				time: 1,
+			}),
+		);
+		const conversation = opened({
+			...record(['plan it']),
+			entries: [{ ...turn('0', 'plan it'), items: plans }],
+		});
+		conversation.feed.setInterface(inputBox({ reviews }));
+		const cards = () =>
+			conversation.feed
+				.current()
+				.pending.flatMap((request) =>
+					request.kind === 'plan-review' ? [{ id: request.id, name: request.review.name }] : [],
+				);
+		return {
+			...conversation,
+			cards,
+			decide: (name: string, optionId: 'approve' | 'reject', note: string | null = null) => {
+				const card = cards().find((one) => one.name === name);
+				if (card === undefined) throw new Error(`No card asks about ${name}.`);
+				const { id: requestId } = card;
+				return conversation.terminal.answer({
+					answers: [],
+					command: null,
+					note,
+					optionId,
+					requestId,
+				});
+			},
+			intents: () => conversation.act.mock.calls.map(([intent]) => intent),
+			/** Where the person stands on each, as the conversation says. */
+			stands: () =>
+				conversation.feed
+					.current()
+					.conversation.entries.flatMap((entry) => (entry.kind === 'turn' ? entry.items : []))
+					.map((item) => (item.kind === 'plan' ? item.review : item.kind)),
+		};
+	}
+
+	it('sends what the person decided on them together, as the Agent asks once', async () => {
+		const { act, answer, cards, decide, intents, stands } = asked();
+		await decide('a.md', 'approve');
+		expect(act).not.toHaveBeenCalled();
+		expect(cards().map(({ name }) => name)).toEqual(['b.md']);
+		expect(stands()).toEqual(['approved', 'awaiting']);
+
+		const decided = decide('b.md', 'reject');
+		expect(intents()).toEqual([
+			{
+				decisions: [
+					{ approve: true, name: 'a.md' },
+					{ approve: false, name: 'b.md' },
+				],
+				kind: 'review',
+			},
+		]);
+		await answer(reply(CONFIRMED));
+		expect(await decided).toEqual({ kind: 'done' });
+		expect(cards()).toEqual([]);
+		expect(stands()).toEqual(['approved', 'rejected']);
+	});
+
+	it('sends what is decided ahead of a message, which passes over the rest', async () => {
+		const { answer, decide, intents, send } = asked();
+		await decide('b.md', 'approve');
+		void send('go on');
+		await answer(reply(CONFIRMED));
+		expect(intents()).toEqual([
+			{ decisions: [{ approve: true, name: 'b.md' }], kind: 'review' },
+			{ kind: 'send', text: 'go on' },
+		]);
+	});
+
+	it('says what to change in a message, and asks again where the Agent took no decision', async () => {
+		const { answer, cards, decide, intents } = asked();
+		await decide('a.md', 'approve');
+		const decided = decide('b.md', 'reject', 'Name it c.md.');
+		await answer(reply({ kind: 'refused', reason: 'state-changed' }));
+		expect(await decided).toEqual({ kind: 'refused', reason: 'state-changed' });
+		expect(cards().map(({ name }) => name)).toEqual([...NAMES]);
+
+		await decide('a.md', 'approve');
+		void decide('b.md', 'reject', 'Name it c.md.');
+		await answer(reply(CONFIRMED));
+		expect(intents().slice(1)).toEqual([
+			{ decisions: [{ approve: true, name: 'a.md' }], kind: 'review' },
+			{ kind: 'send', text: 'b.md: Name it c.md.' },
+		]);
+	});
+
+	it('asks nothing while the Agent works, or about files its record does not tell of', () => {
+		const { cards, feed, stands } = asked(3);
+		expect(cards()).toEqual([]);
+		expect(feed.current().reviews).toBe(3);
+
+		feed.setInterface(inputBox({ busy: true, reviews: NAMES.length }));
+		expect(cards()).toEqual([]);
+		expect(feed.current().reviews).toBe(0);
+		expect(stands()).toEqual([null, null]);
+		feed.setInterface(inputBox({ reviews: NAMES.length }));
+		expect(cards().map(({ name }) => name)).toEqual([...NAMES]);
 	});
 });

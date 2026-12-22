@@ -12,12 +12,15 @@ import { LiveSideQuestions } from '../LiveSideQuestions';
 import { CONFIRMED, inputBox, pageTitled, reply } from './live-screen-harness';
 
 /** The Agent's input box, with the question asked on the side it shows above it, if any. */
-function main(sideQuestion?: LiveInterfaceSideQuestion): LiveInterfaceReading {
-	return inputBox(sideQuestion === undefined ? {} : { sideQuestion });
+function main(sideQuestion: LiveInterfaceSideQuestion | null = null): LiveInterfaceReading {
+	return inputBox({ sideQuestion });
 }
 
 /** A question the Agent asks, `index` of two, with the question asked on the side above it, if any. */
-function asking(sideQuestion?: LiveInterfaceSideQuestion, index = 1): LiveInterfaceReading {
+function asking(
+	sideQuestion: LiveInterfaceSideQuestion | null = null,
+	index = 1,
+): LiveInterfaceReading {
 	return {
 		kind: 'read',
 		surface: {
@@ -26,10 +29,10 @@ function asking(sideQuestion?: LiveInterfaceSideQuestion, index = 1): LiveInterf
 			multiple: false,
 			options: [],
 			question: 'Which file?',
+			sideQuestion,
 			skippable: true,
 			total: 2,
 			writing: null,
-			...(sideQuestion === undefined ? {} : { sideQuestion }),
 		},
 	};
 }

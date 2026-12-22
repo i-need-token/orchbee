@@ -1,4 +1,8 @@
-import type { ConversationFileChange, ConversationText } from './agent-conversation';
+import type {
+	ConversationFileChange,
+	ConversationPlanEntry,
+	ConversationText,
+} from './agent-conversation';
 import type {
 	ApprovalOption,
 	ConversationApprovalSubject,
@@ -85,15 +89,12 @@ export interface ConversationQuestionSet {
 interface ConversationPlanReview {
 	/** The plan card's item; null where the plan is not in the conversation. */
 	readonly planItemId: string | null;
+	/** What the Agent calls the plan; null for just a plan. */
+	readonly name: string | null;
 	readonly options: readonly ApprovalOption[];
 }
 
 /** The list of steps the Agent keeps while it works, with how each stands. */
 export interface PlanProgress {
-	readonly items: readonly PlanProgressItem[];
-}
-
-export interface PlanProgressItem {
-	readonly text: string;
-	readonly state: 'doing' | 'done' | 'failed' | 'skipped' | 'todo';
+	readonly items: readonly ConversationPlanEntry[];
 }

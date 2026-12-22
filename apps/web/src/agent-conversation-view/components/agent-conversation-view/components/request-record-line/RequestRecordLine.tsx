@@ -15,6 +15,7 @@ import type {
 	ConversationRequestOrigin,
 	ConversationRequestOutcome,
 	ConversationRequestRecord,
+	RecordedRequest,
 } from '../../../../../agent-conversation-model';
 import {
 	recordOpens,
@@ -77,11 +78,19 @@ function approvalFrame(
 function planText(
 	intl: IntlShape,
 	outcome: ConversationRequestOutcome,
-	option: ApprovalOption | null,
+	{ name, option }: Extract<RecordedRequest, { readonly kind: 'plan-review' }>,
 	agent: string,
 ): string {
 	switch (outcome) {
 		case 'answered':
+			if (name !== null) {
+				return intl.formatMessage(
+					option !== null && declines(option)
+						? messages.recordPlanRejectedNamed
+						: messages.recordPlanApprovedNamed,
+					{ name: withoutDirectionControls(name) },
+				);
+			}
 			if (option?.kind === 'other') {
 				return intl.formatMessage(messages.recordChose, {
 					option: option.original,
@@ -234,7 +243,7 @@ function RecordText({ record }: RecordTextProps): ReactNode {
 			);
 		}
 		case 'plan-review':
-			return planText(intl, record.outcome, request.option, agent);
+			return planText(intl, record.outcome, request, agent);
 		case 'questions': {
 			const outcome = questionsOutcome(intl, record, agent);
 			return (

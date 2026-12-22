@@ -6,6 +6,7 @@ import type {
 	AgentConversationSource,
 	AgentPage,
 	AgentPageStep,
+	ConversationError,
 	ConversationLink,
 	PendingRequest,
 } from '../agent-conversation-model';
@@ -112,6 +113,23 @@ export interface LiveConversationOptions {
 	 */
 	readonly rewinds: readonly ConversationRewind[];
 	readonly noteRewind: (rewind: ConversationRewind) => void;
+	/**
+	 * How turns of the conversation ended by what the Agent's screen said, which the record leaves
+	 * out, one for each turn at most; `noteEnding` takes each new one, for the next time it opens.
+	 */
+	readonly endings: readonly ConversationEnding[];
+	readonly noteEnding: (ending: ConversationEnding) => void;
+}
+
+/** How a turn ended without finishing, by what the Agent's screen said of it. */
+export interface ConversationEnding {
+	/** The last item the record held of the turn then; null for none. More of the turn undoes this. */
+	readonly afterItem: string | null;
+	/** The error that ended it; null where the person stopped it. */
+	readonly error: ConversationError | null;
+	/** The step the Agent says the error came at, which no other error has; null where it says none. */
+	readonly step: number | null;
+	readonly turn: string;
 }
 
 /** What became of what the person asked through the Agent's terminal: done, or refused and why. */

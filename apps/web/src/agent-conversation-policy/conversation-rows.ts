@@ -363,8 +363,28 @@ export interface NoticeRow extends RowBase {
 export interface ErrorRow extends RowBase {
 	readonly kind: 'error';
 	readonly error: ConversationError;
+	/** How many tries in a row failed, this one the last of them. */
+	readonly tries: number;
 	/** Whether the conversation ends with it, so that what the person can do about it is still to do. */
 	readonly last: boolean;
+	/** What the person can send to go on after it, while the conversation ends with it; null for nothing. */
+	readonly resume: ErrorResume | null;
+}
+
+/**
+ * How the person goes on after an error: with the message again that the Agent did nothing for, or
+ * by telling the Agent to carry on with what it had begun.
+ */
+export type ErrorResume =
+	| { readonly kind: 'again'; readonly text: string }
+	| { readonly kind: 'continue' };
+
+/** Errors in a row that did not stop the Agent, which tried again until it went on. */
+export interface RetriesRow extends RowBase {
+	readonly kind: 'retries';
+	readonly errors: readonly ConversationError[];
+	/** The last of them, whose words the row opens to. */
+	readonly last: ConversationError;
 }
 
 export interface ChangesRow extends RowBase {
@@ -519,6 +539,7 @@ export type ConversationRow =
 	| PlaceholderRow
 	| PlanRow
 	| RequestRow
+	| RetriesRow
 	| SideAnswerRow
 	| StepRow
 	| SubagentGroupRow

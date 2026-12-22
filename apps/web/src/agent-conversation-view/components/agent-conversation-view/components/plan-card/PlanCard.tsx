@@ -16,6 +16,7 @@ import type { ConversationPlan } from '../../../../../agent-conversation-model';
 import {
 	CONVERSATION_LIMITS,
 	textAtHand,
+	withoutDirectionControls,
 	type PlanRow,
 } from '../../../../../agent-conversation-policy';
 import { useConversationView } from '../../contexts/conversation-view-context';
@@ -84,8 +85,8 @@ function PlanFileButton({ path }: PlanFileButtonProps): ReactNode {
 }
 
 /**
- * A plan the Agent wrote, in a card of its own: titled "Plan", where the person stands on it at
- * the top right, in the yellow of what waits for them while it does and gray once settled, a way to
+ * A plan the Agent wrote, in a card of its own: titled "Plan" or by the name the Agent has for it,
+ * where the person stands on it at the top right, in the yellow of what waits for them while it does and gray once settled, a way to
  * open the file it is kept in where it is one, and the plan laid out as Markdown, folded to its first
  * lines until someone shows all of it.
  */
@@ -96,7 +97,11 @@ export function PlanCard({ row }: PlanCardProps): ReactNode {
 		<section className={styles['card']} data-review={plan.review ?? undefined}>
 			<header className={styles['header']}>
 				<ProductIcon name='checklist' size='menu-leading' />
-				<h3 className={styles['title']}>{intl.formatMessage(messages.planTitle)}</h3>
+				<h3 className={styles['title']} dir='auto'>
+					{plan.name === null
+						? intl.formatMessage(messages.planTitle)
+						: withoutDirectionControls(plan.name)}
+				</h3>
 				{plan.review === null ? null : (
 					<span className={styles['state']}>{intl.formatMessage(REVIEWS[plan.review])}</span>
 				)}

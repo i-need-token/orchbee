@@ -547,6 +547,188 @@ describe('Antigravity transcripts', () => {
 		]);
 	});
 
+	it('tells a turn an error ended, which agy records only by the number it used up, from one the person stopped', async () => {
+		const tried = (step: number, attempt: number): object =>
+			record(step, 'ERROR_MESSAGE', {
+				error: `API error (attempt ${String(attempt)}): Error 503, Message: Overloaded., Status: UNAVAILABLE, Details: []`,
+				source: 'SYSTEM',
+			});
+		const conversation = await read(
+			new AntigravityTranscript(CONTEXT),
+			transcript([
+				record(0, 'USER_INPUT', { content: '<USER_REQUEST>fails</USER_REQUEST>' }),
+				tried(1, 1),
+				tried(2, 2),
+				// The last try failed at step 3.
+				record(4, 'USER_INPUT', { content: '<USER_REQUEST>stopped while it waits</USER_REQUEST>' }),
+				tried(5, 1),
+				record(6, 'USER_INPUT', { content: '<USER_REQUEST>stopped at once</USER_REQUEST>' }),
+				record(7, 'USER_INPUT', { content: '<USER_REQUEST>goes through</USER_REQUEST>' }),
+				tried(8, 1),
+				record(9, 'PLANNER_RESPONSE', { content: 'Done.' }),
+			]),
+		);
+		const turns = turnsOf(conversation.entries);
+		expect(turns.map(({ ending }) => ending)).toEqual([
+			'failed',
+			'interrupted',
+			'interrupted',
+			'completed',
+		]);
+		const [error] = turns[0]?.items ?? [];
+		expect(error).toMatchObject({
+			cause: 'server',
+			text: { kind: 'inline', text: 'Overloaded. (503 UNAVAILABLE)' },
+		});
+	});
+
+	it('keeps a message sent into the turn under way in it, and ends a turn whose call the person stopped', async () => {
+		const at = (second: number): string => `2026-12-22T08:48:${String(second).padStart(2, '0')}Z`;
+		const call = (step: number, second: number): object =>
+			record(step, 'PLANNER_RESPONSE', {
+				created_at: at(second),
+				tool_calls: [{ args: { CommandLine: 'sleep 9' }, name: 'run_command' }],
+			});
+		const ran = (step: number, status: string, from: number, to: number): object =>
+			record(step, 'GENERIC', {
+				content: `Created At: ${at(from)}\nCompleted At: ${at(to)}\nNo output from the command.`,
+				created_at: at(from),
+				status,
+			});
+		const said = (step: number, second: number, words: string): object =>
+			record(step, 'USER_INPUT', {
+				content: `<USER_REQUEST>${words}</USER_REQUEST>`,
+				created_at: at(second),
+			});
+		const conversation = await read(
+			new AntigravityTranscript(CONTEXT),
+			transcript([
+				said(0, 1, 'wait twice'),
+				call(1, 1),
+				ran(2, 'DONE', 5, 14),
+				said(3, 7, 'and say so'),
+				call(4, 14),
+				ran(5, 'CANCELED', 20, 25),
+				said(6, 30, 'something else'),
+			]),
+		);
+		const [stopped, next] = turnsOf(conversation.entries);
+		expect(stopped).toMatchObject({ durationMs: 24_000, ending: 'interrupted' });
+		expect(stopped?.items).toMatchObject([
+			{ kind: 'tool', status: 'succeeded' },
+			{ kind: 'user-message', text: { text: 'and say so' }, via: 'queued' },
+			{ kind: 'tool', status: 'interrupted' },
+		]);
+		expect(next?.prompt).toMatchObject({ text: { text: 'something else' } });
+	});
+
+	it('reads the steps agy says it goes through, with how each stands', async () => {
+		const steps = [
+			{ status: 'done', title: 'read it' },
+			{ status: 'failed', title: 'move it' },
+			{ status: 'skipped', title: 'name it' },
+			{ status: 'in_progress', title: 'write it' },
+			{ status: 'pending', title: 'test it' },
+		];
+		const conversation = await read(
+			new AntigravityTranscript(CONTEXT),
+			transcript([
+				record(0, 'USER_INPUT', { content: '<USER_REQUEST>\nfix it\n</USER_REQUEST>' }),
+				record(1, 'PLANNER_RESPONSE', { tool_calls: [{ args: { steps }, name: 'update_steps' }] }),
+			]),
+		);
+		const [step] = stepsOf(turnsOf(conversation.entries)[0]);
+		expect(step?.plan).toEqual([
+			{ status: 'completed', text: 'read it' },
+			{ status: 'failed', text: 'move it' },
+			{ status: 'skipped', text: 'name it' },
+			{ status: 'in-progress', text: 'write it' },
+			{ status: 'pending', text: 'test it' },
+		]);
+	});
+
+	it('knows the files agy wrote for the person to review, and what they decided on each', async () => {
+		const folder = 'C:\\Users\\me\\.gemini\\antigravity-cli\\brain\\c1';
+		// The Agent may leave out what it says of a file, which agy asks about all the same.
+		const wrote = (name: string, content: string, feedback?: boolean): object => ({
+			args: {
+				...(feedback === undefined ? {} : { ArtifactMetadata: { RequestFeedback: feedback } }),
+				Content: content,
+				Path: `${folder}\\${name}`,
+			},
+			name: 'write_file',
+		});
+		const said = (step: number, words: string): object =>
+			record(step, 'USER_INPUT', { content: `<USER_REQUEST>\n${words}\n</USER_REQUEST>` });
+		const done = (step: number): object => record(step, 'GENERIC', { content: 'Created file.' });
+		const conversation = await read(
+			new AntigravityTranscript(CONTEXT),
+			transcript([
+				said(0, 'plan both'),
+				record(1, 'PLANNER_RESPONSE', {
+					tool_calls: [wrote('a.md', 'first a', true), wrote('b.md', 'b')],
+				}),
+				done(2),
+				done(3),
+				// Of what one turn wrote again, the person is asked about the last alone.
+				record(4, 'PLANNER_RESPONSE', { tool_calls: [wrote('a.md', 'to rename x', true)] }),
+				done(5),
+				said(6, '[Approved] b.md\n[Rejected] a.md\n'),
+				record(7, 'PLANNER_RESPONSE', { content: 'What should change?' }),
+				said(8, 'name it y'),
+				record(9, 'PLANNER_RESPONSE', {
+					tool_calls: [
+						{
+							args: {
+								Path: `${folder}\\a.md`,
+								Replacement: 'y',
+								Target: 'x',
+							},
+							name: 'edit_file',
+						},
+					],
+				}),
+				done(10),
+				// A message that decides nothing passes over what waits.
+				said(11, 'later'),
+				record(12, 'PLANNER_RESPONSE', {
+					tool_calls: [
+						wrote('a.md', 'anew'),
+						wrote('done.md', 'what I did', false),
+						wrote('scratch\\try.md', 'its own'),
+					],
+				}),
+				done(13),
+				done(14),
+				done(15),
+			]),
+		);
+		const turns = turnsOf(conversation.entries);
+		expect(turns.map(({ prompt }) => text(prompt?.text))).toEqual([
+			'plan both',
+			null,
+			'name it y',
+			'later',
+		]);
+		const plans = turns.flatMap(({ items }) =>
+			items.flatMap((item) =>
+				item.kind === 'plan' ? [[item.name, text(item.text), item.review]] : [],
+			),
+		);
+		expect(plans).toEqual([
+			['b.md', 'b', 'approved'],
+			['a.md', 'to rename x', 'rejected'],
+			['a.md', 'to rename y', 'superseded'],
+			['a.md', 'anew', 'awaiting'],
+			['done.md', 'what I did', null],
+		]);
+		expect(turns[1]?.items).toMatchObject([
+			{ kind: 'request', request: { name: 'b.md', option: { kind: 'allow-once' } } },
+			{ kind: 'request', request: { name: 'a.md', option: { kind: 'reject' } } },
+			{ kind: 'assistant-message' },
+		]);
+	});
+
 	it('shows a request agy took in Plan mode as the person wrote it, in its turn and the title', async () => {
 		const conversation = await read(
 			new AntigravityTranscript(CONTEXT),

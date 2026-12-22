@@ -104,6 +104,8 @@ interface ComposerProps {
 	readonly actions: Partial<ConversationActions>;
 	/** Brings an item of the conversation into sight, as the step that started a background task. */
 	readonly revealItem: (itemId: string) => void;
+	/** Shows what a background task has printed so far, on a page of the Agent's; null where none can. */
+	readonly showOutput: ConversationActions['showBackground'] | null;
 	readonly host: ComposerHost;
 	readonly source: AgentConversationSource;
 	/** Whether the conversation is a subagent's, which takes its messages from the main Agent. */
@@ -276,6 +278,7 @@ export const Composer = memo(function Composer({
 	queue,
 	ref,
 	revealItem,
+	showOutput,
 	source,
 	start,
 	stopping,
@@ -583,23 +586,13 @@ export const Composer = memo(function Composer({
 		}
 	});
 
-	/** Sends `message`, which empties the box, and puts it back in the box where it does not go. */
-	const dispatch = useMemoizedFn((message: ConversationOutgoingMessage): void => {
+	/** Gives the Agent `message`, and puts it into the box where it does not go. */
+	const hand = useMemoizedFn((message: ConversationOutgoingMessage): void => {
 		const deliver = actions.send;
 		if (deliver === undefined) return;
 		host.outbox.sent(message);
-		draft.drop();
-		setText('');
-		setCaret(0);
-		setMentions(NO_MENTIONS);
-		setPasted(NO_PASTED);
-		setOpenPasted(null);
-		setCommandHint(null);
-		setRecall(null);
 		setNotes([]);
 		setStoppedQueue('none');
-		attachments.clear();
-		picks.clear();
 		if (message.mode === 'after-turn') setQueueOpen(true);
 		else host.followEnd();
 		// The box that shows when the answer comes takes the message back, though the person may have
@@ -622,6 +615,21 @@ export const Composer = memo(function Composer({
 				}
 			})
 			.catch(() => failed(UNANSWERED));
+	});
+	/** Sends `message`, which the box holds, and empties the box. */
+	const dispatch = useMemoizedFn((message: ConversationOutgoingMessage): void => {
+		if (actions.send === undefined) return;
+		draft.drop();
+		setText('');
+		setCaret(0);
+		setMentions(NO_MENTIONS);
+		setPasted(NO_PASTED);
+		setOpenPasted(null);
+		setCommandHint(null);
+		setRecall(null);
+		attachments.clear();
+		picks.clear();
+		hand(message);
 	});
 	const send = useMemoizedFn((chosen: ConversationSendMode | null): void => {
 		const deliver = actions.send;
@@ -769,7 +777,19 @@ export const Composer = memo(function Composer({
 		restoreText(message.text);
 		attachments.restore(message.attachments);
 	});
-	useEffect(() => host.outbox.connect({ restore }), [host.outbox, restore]);
+	// What the conversation offers to send goes at once; while nothing can, it waits in the box.
+	const sendText = useMemoizedFn((said: string) => {
+		if (sendable && !busy) {
+			hand({ attachments: [], localId: globalThis.crypto.randomUUID(), mode: null, text: said });
+			return;
+		}
+		restoreText(said);
+		focus();
+	});
+	useEffect(
+		() => host.outbox.connect({ restore, send: sendText }),
+		[host.outbox, restore, sendText],
+	);
 	// What came back before the box showed says so as one sent from it would: why, in the box, or that
 	// it may have gone all the same, with the way to put it back, once, for the person to go on with
 	// in the box.
@@ -1179,7 +1199,7 @@ export const Composer = memo(function Composer({
 				<BackgroundList
 					host={host}
 					revealItem={revealItem}
-					showOutput={actions.showBackground ?? null}
+					showOutput={showOutput}
 					stopTask={actions.stopBackground ?? null}
 					tasks={background}
 					onShowFailed={showOutputFailed}

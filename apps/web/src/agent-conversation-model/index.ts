@@ -87,5 +87,4 @@ export type {
 	PendingQuestions,
 	PendingRequest,
 	PlanProgress,
-	PlanProgressItem,
 } from './conversation-requests';

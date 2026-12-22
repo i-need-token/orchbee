@@ -51,6 +51,13 @@ export function approvalTitle(intl: IntlShape, subject: ConversationApprovalSubj
 	}
 }
 
+/** What a card asks of a plan of the Agent `agent`'s, by the plan's name where it has one. */
+export function planTitle(intl: IntlShape, name: string | null, agent: string): string {
+	return name === null
+		? intl.formatMessage(messages.planReady, { agent })
+		: intl.formatMessage(messages.planReadyNamed, { agent, name: withoutDirectionControls(name) });
+}
+
 /**
  * A request's title in one line, as a screen reader announces its arrival, naming the Agent
  * `agent` where the title names it.
@@ -60,7 +67,7 @@ export function requestTitle(intl: IntlShape, request: PendingRequest, agent: st
 		case 'approval':
 			return firstLine(approvalTitle(intl, request.approval.subject));
 		case 'plan-review':
-			return intl.formatMessage(messages.planReady, { agent });
+			return planTitle(intl, request.review.name, agent);
 		case 'question':
 			return withoutDirectionControls(
 				firstMarkdownLine(request.questions.questions[0]?.title ?? ''),

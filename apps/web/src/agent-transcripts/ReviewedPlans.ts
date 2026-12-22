@@ -1,0 +1,223 @@
+import type {
+	ConversationEntry,
+	ConversationItem,
+	ConversationPlan,
+	ConversationRequestRecord,
+	ConversationText,
+	ConversationTurn,
+} from '../agent-conversation-model';
+import { OWN_AGENT, recordedOption } from './recorded-requests';
+import { TEXT_LIMITS } from './transcript-reader';
+
+/** What the person decided on a file the Agent asked them to review, by the file's name. */
+interface PlanDecision {
+	readonly approved: boolean;
+	readonly name: string;
+}
+
+/** A document the Agent writes for the person: one it asks them to review, or one to read only. */
+export type WrittenDocument = 'asks' | 'informs';
+
+/** A change a call makes to a file, and what document for the person the file is; null for none. */
+type FileChange = {
+	readonly document: WrittenDocument | null;
+	readonly path: string;
+} & (
+	| { readonly kind: 'edit'; readonly replacement: string; readonly target: string }
+	/** `text` is `whole` as the conversation carries it. */
+	| { readonly kind: 'write'; readonly text: ConversationText; readonly whole: string }
+);
+
+/** A document as a call wrote it. */
+interface WrittenPlan {
+	readonly document: WrittenDocument;
+	readonly path: string;
+	readonly text: ConversationText;
+	/** The plan as it showed last, which stays the same while nothing about it changes. */
+	shown: ConversationPlan | null;
+}
+
+type PlanReview = ConversationPlan['review'];
+
+/** A line of the message Antigravity CLI writes for the person as they decided on such files. */
+const DECISION = /^\[(Approved|Rejected)\] (\S.*)$/u;
+
+/** The decisions a message from the person consists of; none where it says anything else. */
+function decisionsIn(text: string): readonly PlanDecision[] {
+	const decisions: PlanDecision[] = [];
+	for (const line of text.split('\n')) {
+		const said = line.trim();
+		if (said === '') continue;
+		const [, decided, name] = DECISION.exec(said) ?? [];
+		if (name === undefined) return [];
+		decisions.push({ approved: decided === 'Approved', name });
+	}
+	return decisions;
+}
+
+function fileName(path: string): string {
+	return path.slice(Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\')) + 1);
+}
+
+/**
+ * The documents Antigravity CLI writes for the person, most of them to review before it goes on, each
+ * of which shows as a plan in the place of the call that wrote it. One to review waits until the
+ * person's next message, which says what they decided or passes over it, after which the Agent asks no
+ * more.
+ */
+export class ReviewedPlans {
+	/** The calls on their way that change such a file, by their steps. */
+	readonly #changes = new Map<ConversationItem, FileChange>();
+	/** What the person decided, by the line that tells it. */
+	readonly #decisions = new Map<ConversationItem, PlanDecision>();
+	/** The files the calls wrote, by their steps. */
+	readonly #plans = new Map<ConversationItem, WrittenPlan>();
+	/** The whole text of each file as it stands, which an edit names only a part of. */
+	readonly #texts = new Map<string, string>();
+
+	/** `step` is a call that is to change a file. */
+	changes(step: ConversationItem, change: FileChange): void {
+		if (change.document !== null || this.#texts.has(change.path)) this.#changes.set(step, change);
+	}
+
+	/** The result of `step` is here: whether it `worked`. */
+	settled(step: ConversationItem, worked: boolean): void {
+		const change = this.#changes.get(step);
+		this.#changes.delete(step);
+		if (change === undefined || !worked) return;
+		const { document, path } = change;
+		const whole = change.kind === 'write' ? change.whole : this.#edited(change);
+		// An edit of a text that is not at hand leaves the file's text unknown, and shows as the step.
+		if (whole === null) this.#texts.delete(path);
+		else this.#texts.set(path, whole);
+		if (whole === null || document === null) return;
+		if (change.kind === 'write') {
+			this.#plans.set(step, { document, path, shown: null, text: change.text });
+		} else if (whole.length <= TEXT_LIMITS.reply.inline) {
+			const text: ConversationText = { kind: 'inline', text: whole };
+			this.#plans.set(step, { document, path, shown: null, text });
+		}
+	}
+
+	/**
+	 * The lines that tell what the person decided, in the place of the message `id` that Antigravity CLI
+	 * wrote for it; none for a message of the person's own.
+	 */
+	decided(id: string, time: number | null, text: string): readonly ConversationRequestRecord[] {
+		const decisions = decisionsIn(text);
+		return decisions.map((decision, index) => {
+			const { approved, name } = decision;
+			const record: ConversationRequestRecord = {
+				blocking: true,
+				id: `${id}.${String(index)}`,
+				kind: 'request',
+				origin: OWN_AGENT,
+				outcome: 'answered',
+				request: {
+					kind: 'plan-review',
+					name,
+					note: null,
+					option: recordedOption(approved ? 'allow-once' : 'reject'),
+					planItemId: null,
+				},
+				time,
+			};
+			this.#decisions.set(record, decision);
+			return record;
+		});
+	}
+
+	/** `entries` with the plans in the place of the calls that wrote them, and where each stands. */
+	placed(entries: readonly ConversationEntry[]): readonly ConversationEntry[] {
+		if (this.#plans.size === 0) return entries;
+		const reviews = new Map<ConversationItem, PlanReview>();
+		this.#stand(
+			entries.filter((entry) => entry.kind === 'turn'),
+			reviews,
+		);
+		for (const entry of entries) if (entry.kind === 'separator') this.#stand(entry.turns, reviews);
+		const placed = (turn: ConversationTurn): ConversationTurn =>
+			turn.items.some((item) => reviews.has(item))
+				? { ...turn, items: turn.items.map((item) => this.#shown(item, reviews)) }
+				: turn;
+		return entries.map((entry) => {
+			if (entry.kind === 'turn') return placed(entry);
+			return entry.turns.length === 0 ? entry : { ...entry, turns: entry.turns.map(placed) };
+		});
+	}
+
+	/** The file's text after `change`; null where the text it changes is not at hand. */
+	#edited({
+		path,
+		replacement,
+		target,
+	}: Extract<FileChange, { readonly kind: 'edit' }>): string | null {
+		const text = this.#texts.get(path);
+		if (text === undefined || target === '') return null;
+		const at = text.indexOf(target);
+		return at < 0 ? null : text.slice(0, at) + replacement + text.slice(at + target.length);
+	}
+
+	/**
+	 * Puts into `reviews` where the person stands on each plan of `turns`. Of a file that one turn wrote
+	 * more than once only the last is a plan, as the Agent was still at it with the others.
+	 */
+	#stand(turns: readonly ConversationTurn[], reviews: Map<ConversationItem, PlanReview>): void {
+		/** The step of each file's last plan. */
+		const last = new Map<string, ConversationItem>();
+		const answered = (decisions: readonly PlanDecision[]): void => {
+			for (const [path, step] of last) {
+				const decision = decisions.find(({ name }) => name === fileName(path));
+				if (decision !== undefined) {
+					reviews.set(step, decision.approved ? 'approved' : 'rejected');
+				} else if (reviews.get(step) === 'awaiting') reviews.set(step, null);
+			}
+		};
+		for (const { items, prompt } of turns) {
+			const decisions = items.flatMap((item) => this.#decisions.get(item) ?? []);
+			if (prompt !== null || decisions.length > 0) answered(decisions);
+			let written = new Set<string>();
+			for (const item of items) {
+				if (item.kind === 'user-message') {
+					answered([]);
+					written = new Set();
+					continue;
+				}
+				const plan = this.#plans.get(item);
+				if (plan === undefined) continue;
+				const { document, path } = plan;
+				const before = last.get(path);
+				if (before !== undefined) {
+					const review = reviews.get(before) ?? null;
+					if (written.has(path)) reviews.delete(before);
+					else if (review === null || review === 'awaiting') reviews.set(before, 'superseded');
+				}
+				last.set(path, item);
+				written.add(path);
+				reviews.set(item, document === 'asks' ? 'awaiting' : null);
+			}
+		}
+	}
+
+	#shown(
+		item: ConversationItem,
+		reviews: ReadonlyMap<ConversationItem, PlanReview>,
+	): ConversationItem {
+		const plan = this.#plans.get(item);
+		const review = reviews.get(item);
+		if (plan === undefined || review === undefined) return item;
+		if (plan.shown === null || plan.shown.review !== review) {
+			const { path, text } = plan;
+			plan.shown = {
+				id: item.id,
+				kind: 'plan',
+				name: fileName(path),
+				path,
+				review,
+				text,
+				time: item.time,
+			};
+		}
+		return plan.shown;
+	}
+}

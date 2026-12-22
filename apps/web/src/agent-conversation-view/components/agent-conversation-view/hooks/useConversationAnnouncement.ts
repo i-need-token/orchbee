@@ -17,7 +17,8 @@ export interface ConversationAnnouncement {
 interface LastTurn {
 	readonly id: string;
 	readonly ended: boolean;
-	readonly errors: readonly string[];
+	/** The words of the error it ended with; null for none, as while the Agent tries again after one. */
+	readonly error: string | null;
 }
 
 function lastTurnOf(conversation: AgentConversation): LastTurn | null {
@@ -27,16 +28,16 @@ function lastTurnOf(conversation: AgentConversation): LastTurn | null {
 		if (entry?.kind === 'turn') turn = entry;
 	}
 	if (turn === undefined) return null;
-	const errors: string[] = [];
-	for (const item of turn.items) {
-		if (item.kind === 'error') errors.push(textAtHand(item.text).trim().slice(0, ERROR_WORDS));
-	}
-	return { ended: turn.ending !== null, errors, id: turn.id };
+	const ended = turn.ending !== null;
+	const last = turn.items.at(-1);
+	const error =
+		ended && last?.kind === 'error' ? textAtHand(last.text).trim().slice(0, ERROR_WORDS) : null;
+	return { ended, error, id: turn.id };
 }
 
 /**
- * What a screen reader announces of the conversation as it goes on: that a turn ended, and an error
- * as it comes, but not the text the Agent writes. What the conversation held when it first showed
+ * What a screen reader announces of the conversation as it goes on: that a turn ended, or the error
+ * that ended it, but not the text the Agent writes. What the conversation held when it first showed
  * is not news. That something new waits for the person is the requests' own to announce.
  */
 export function useConversationAnnouncement(
@@ -54,11 +55,12 @@ export function useConversationAnnouncement(
 		known.current = now;
 		if (last === undefined || now === null) return;
 		// A turn that started since is news from its start.
-		const before = last?.id === now.id ? last : { ended: false, errors: [], id: now.id };
-		const error = now.errors.length > before.errors.length ? now.errors.at(-1) : undefined;
+		const before = last?.id === now.id ? last : { ended: false, error: null, id: now.id };
 		let text: string | null = null;
-		if (error !== undefined) {
-			text = intl.formatMessage(agentConversationNavigationMessages.announceError, { text: error });
+		if (now.error !== null && now.error !== before.error) {
+			text = intl.formatMessage(agentConversationNavigationMessages.announceError, {
+				text: now.error,
+			});
 		} else if (now.ended && !before.ended) {
 			text = intl.formatMessage(agentConversationNavigationMessages.announceTurnEnded);
 		}

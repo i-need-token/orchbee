@@ -3,6 +3,7 @@ import { agentConversationPreviewMessages, type MessageDescriptor } from '@orchb
 import type { AgentConversation, ConversationActivity } from '../agent-conversation-model';
 import { scenarioDraft, scenarioSend } from './composer-scenario-agent';
 import { CAPABLE, cartConversation, claudeControls } from './composer-scenario-data';
+import { errorScenarios } from './error-scenarios';
 import type { PreviewScenario, ScenarioStage } from './preview-scenario';
 import { commandStep, scenarioRemark, scenarioStep } from './request-scenario-kit';
 import { sideQuestionScenario } from './side-question-scenario';
@@ -80,7 +81,8 @@ function cutShortConversation(id: string, stage: ScenarioStage): AgentConversati
 /**
  * Scenarios of the conversation as a whole: one with nothing in it yet, one whose Agent Orchbee lost
  * touch with or cannot tell the state of in the middle of a turn, one that opened a pull request,
- * one whose turn plays step by step, and one with questions asked on the side.
+ * one whose turn plays step by step, those whose model's service fails, and one with questions asked
+ * on the side.
  */
 export const conversationScenarios: readonly PreviewScenario[] = [
 	scenario('conversation-new', messages.scenarioConversationNew, () => ({
@@ -103,5 +105,6 @@ export const conversationScenarios: readonly PreviewScenario[] = [
 		},
 	})),
 	stepsScenario,
+	...errorScenarios,
 	sideQuestionScenario,
 ];

@@ -119,6 +119,8 @@ export type RecordedRequest =
 			readonly kind: 'plan-review';
 			/** The plan reviewed, which the record's line takes the person to. */
 			readonly planItemId: string | null;
+			/** What the Agent calls the plan; null for just a plan. */
+			readonly name: string | null;
 			readonly option: ApprovalOption | null;
 			readonly note: string | null;
 	  }

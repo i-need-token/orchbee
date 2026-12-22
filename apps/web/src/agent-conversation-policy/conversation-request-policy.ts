@@ -1,12 +1,13 @@
 import type {
+	AgentConversation,
 	ConversationApprovalSubject,
 	ConversationAskedQuestions,
 	ConversationItem,
 	ConversationPlan,
+	ConversationPlanEntry,
 	ConversationRequestRecord,
 	PendingRequest,
 	PlanProgress,
-	PlanProgressItem,
 } from '../agent-conversation-model';
 import type { StepPresentation } from './conversation-rows';
 
@@ -114,17 +115,33 @@ export interface PlanProgressSummary {
 	readonly done: number;
 	readonly total: number;
 	/** The step under way, where one is. */
-	readonly current: PlanProgressItem | null;
+	readonly current: ConversationPlanEntry | null;
 }
 
 export function planProgressSummary(progress: PlanProgress): PlanProgressSummary {
 	let done = 0;
-	let current: PlanProgressItem | null = null;
+	let current: ConversationPlanEntry | null = null;
 	for (const item of progress.items) {
-		if (item.state === 'done') done += 1;
-		if (item.state === 'doing' && current === null) current = item;
+		if (item.status === 'completed') done += 1;
+		if (item.status === 'in-progress' && current === null) current = item;
 	}
 	return { current, done, total: progress.items.length };
+}
+
+/**
+ * The steps the Agent goes through in the turn under way, as it last said how each stands; null where
+ * it keeps none in that turn, and once it is through with all of them.
+ */
+export function planUnderWay({ entries }: AgentConversation): PlanProgress | null {
+	const last = entries.at(-1);
+	if (last?.kind !== 'turn' || last.ending !== null) return null;
+	for (let at = last.items.length - 1; at >= 0; at -= 1) {
+		const item = last.items[at];
+		if (item?.kind !== 'tool' || item.plan === null) continue;
+		const goesOn = item.plan.some(({ status }) => status === 'in-progress' || status === 'pending');
+		return goesOn ? { items: item.plan } : null;
+	}
+	return null;
 }
 
 /** Part of a text as a card shows it: as written, or a character no one could see, by its code. */

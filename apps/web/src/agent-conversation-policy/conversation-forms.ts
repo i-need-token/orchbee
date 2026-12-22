@@ -122,12 +122,14 @@ export const CONVERSATION_FORMS = [
 	'notice-system',
 	'error-usage-limit',
 	'error-server',
+	'error-network',
 	'error-sign-in',
 	'error-account',
 	'error-too-long',
 	'error-cut-off',
 	'error-refused',
 	'error-other',
+	'error-recovered',
 	'plan-unreviewed',
 	'plan-awaiting',
 	'plan-reviewed',
@@ -222,6 +224,7 @@ const SEPARATOR_FORMS: Readonly<Record<ConversationSeparator['separator'], Conve
 const ERROR_FORMS: Readonly<Record<ConversationErrorCause, ConversationForm>> = {
 	account: 'error-account',
 	'cut-off': 'error-cut-off',
+	network: 'error-network',
 	other: 'error-other',
 	refused: 'error-refused',
 	server: 'error-server',
@@ -411,6 +414,9 @@ function rowForms(row: ConversationRow, add: (form: ConversationForm) => void): 
 			return;
 		case 'error':
 			add(ERROR_FORMS[row.error.cause]);
+			return;
+		case 'retries':
+			add('error-recovered');
 			return;
 		case 'unrecognized':
 			add('unrecognized');

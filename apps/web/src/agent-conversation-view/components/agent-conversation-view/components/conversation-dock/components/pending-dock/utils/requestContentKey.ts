@@ -19,6 +19,7 @@ export function requestContentKey(request: PendingRequest): string {
 		return JSON.stringify([
 			request.id,
 			request.review.planItemId,
+			request.review.name,
 			request.review.options.map(({ id, original }) => [id, original]),
 		]);
 	}

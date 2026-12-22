@@ -61,6 +61,7 @@ function question(writing: { readonly text: string } | null): LiveInterfaceReadi
 				},
 			],
 			question: 'Which fruit?',
+			sideQuestion: null,
 			skippable: true,
 			total: 1,
 			writing,

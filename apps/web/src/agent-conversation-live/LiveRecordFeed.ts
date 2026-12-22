@@ -4,20 +4,23 @@ import type {
 	ConversationActivity,
 	ConversationCapabilities,
 	ConversationRequestRecord,
+	ConversationRetry,
 	ConversationSubagentState,
 	ConversationTurn,
 	ConversationUserMessage,
 } from '../agent-conversation-model';
-import { COMPACT_COMMAND } from '../agent-conversation-policy';
+import { COMPACT_COMMAND, planUnderWay } from '../agent-conversation-policy';
 import {
 	recordedSnapshot,
 	type ConversationActions,
+	type ConversationOutgoingMessage,
 	type ConversationSnapshot,
 } from '../agent-conversation-view';
 import type {
 	LiveConversationActivity,
 	LiveConversationFeed,
 	LiveConversationOptions,
+	LiveSendResult,
 	LiveTerminalActions,
 } from './agent-conversation-live-contract';
 import { answerResult } from './answerResult';
@@ -27,8 +30,10 @@ import { LiveBackground } from './LiveBackground';
 import { LiveControls } from './LiveControls';
 import { LiveConversationSwitch } from './LiveConversationSwitch';
 import { LiveDriver } from './LiveDriver';
+import { LiveEndings } from './LiveEndings';
 import { LiveModelList } from './LiveModelList';
 import { LivePageWatch } from './LivePageWatch';
+import { LivePlans } from './LivePlans';
 import { LiveRequests } from './LiveRequests';
 import { LiveRewinds } from './LiveRewinds';
 import { LiveSettingsLines } from './LiveSettingsLines';
@@ -70,6 +75,9 @@ const COMMAND_CAPABILITIES: ConversationCapabilities = {
 const PLACEHOLDER_PIXELS_PER_MEGABYTE = 400;
 /** The longest one timer waits, as a timer takes no more than 2^31 - 1 milliseconds. */
 const LONGEST_WAIT = 24 * 60 * 60 * 1000;
+
+/** How far apart two readings may put the same moment, as the screen counts whole seconds. */
+const COUNT_SLACK = 1_500;
 
 /** How the subagents stand whose states the record leaves open, by the step that started each. */
 type SubagentStatesByStep = ReadonlyMap<string, ConversationSubagentState>;
@@ -116,15 +124,35 @@ function compactingSince({ entries }: AgentConversation): number | null {
 function activityOf(
 	state: LiveConversationActivity,
 	conversation: AgentConversation,
+	retry: ConversationRetry | null,
 ): ConversationActivity {
 	return {
 		compactingSince: compactingSince(conversation),
 		label: null,
-		retry: null,
+		retry: state === 'working' ? retry : null,
 		state,
 		stopping: false,
 		turnStartedAt: null,
 	};
+}
+
+/**
+ * The Agent's next try, as its screen read at `now` counts down to it, which stays the moment `known`
+ * names while the screen goes on counting to it; now, where the screen has no room for the count.
+ */
+function nextTry(
+	known: ConversationRetry | null,
+	retry: LiveInterfaceMain['retry'],
+	now: number,
+): ConversationRetry | null {
+	if (retry === null) return null;
+	const { attempts, seconds } = retry;
+	const attempt = retry.attempt + 1;
+	const at = now + (seconds ?? 0) * 1000;
+	if (known?.attempt === attempt && (seconds === null || Math.abs(known.at - at) < COUNT_SLACK)) {
+		return known;
+	}
+	return { at, attempt, attempts };
 }
 
 /**
@@ -182,27 +210,27 @@ function sameSteps(one: ReadonlySet<string>, other: ReadonlySet<string>): boolea
  * an error the Agent tries again after, while the Agent still works on it, so that turn shows as going
  * on while the Agent works or waits for the person, and as the record left it otherwise. A compaction
  * is recorded only once it is done, so one that an idle Agent has not recorded is one the person
- * stopped.
+ * stopped. `shownTurn` puts into a turn what its record leaves out, told which turn goes on.
  */
 function shownConversation(
 	recorded: AgentConversation,
 	activity: LiveConversationActivity,
-	shownTurn: ((turn: ConversationTurn) => ConversationTurn) | null,
+	shownTurn: (turn: ConversationTurn, underWay: ConversationTurn | null) => ConversationTurn,
 ): AgentConversation {
-	const conversation =
-		shownTurn === null
-			? recorded
-			: {
-					...recorded,
-					entries: recorded.entries.map((entry) =>
-						entry.kind === 'turn' ? shownTurn(entry) : entry,
-					),
-				};
+	const busy = activity === 'working' || activity === 'waiting';
+	const lastRecorded = recorded.entries.at(-1);
+	const underWay = busy && lastRecorded?.kind === 'turn' ? lastRecorded : null;
+	const entries = recorded.entries.map((entry) =>
+		entry.kind === 'turn' ? shownTurn(entry, underWay) : entry,
+	);
+	const conversation = entries.every((entry, index) => entry === recorded.entries[index])
+		? recorded
+		: { ...recorded, entries };
 	const last = conversation.entries.at(-1);
 	if (last?.kind !== 'turn') return conversation;
 	const unfinished = last.ending === 'unfinished';
 	let ending: ConversationTurn['ending'];
-	if (activity === 'working' || activity === 'waiting') {
+	if (busy) {
 		if (!unfinished && last.ending !== 'failed') return conversation;
 		ending = null;
 	} else if (activity === 'idle' && unfinished && compacts(last)) {
@@ -243,6 +271,7 @@ export class LiveRecordFeed implements LiveConversationFeed {
 	readonly #driver: LiveDriver | null;
 	/** The steps of the subagents the record leaves at work for an earlier run of the Agent. */
 	#earlier: ReadonlySet<string> = new Set();
+	readonly #endings: LiveEndings;
 	/** When the next background task is over by itself, and the timer that takes it off the list then. */
 	#ending: { readonly at: number; readonly timer: ReturnType<typeof setTimeout> } | null = null;
 	/** The text the window knows the Agent's own input box to hold whole; null for none. */
@@ -254,9 +283,15 @@ export class LiveRecordFeed implements LiveConversationFeed {
 	readonly #models: LiveModelList | null;
 	/** What the Session observes the Agent doing. */
 	#observed: LiveConversationActivity;
+	/** Whether a page of the Agent's stands in its input box's place, which says nothing of a turn. */
+	#onPage = false;
 	/** What stands in the place of the Agent's input box. */
 	readonly #pages: LivePageWatch | null;
+	/** The plans the person is to review. */
+	readonly #plans: LivePlans | null;
 	readonly #requests: LiveRequests | null;
+	/** The Agent's next try at a request its model's service failed; null while it waits for none. */
+	#retry: ConversationRetry | null = null;
 	readonly #rewinds: LiveRewinds;
 	/** What the Agent does by its screen as last read; null where no reading says. */
 	#screenActivity: LiveConversationActivity | null = null;
@@ -279,20 +314,30 @@ export class LiveRecordFeed implements LiveConversationFeed {
 		activity: LiveConversationActivity,
 		{
 			act,
+			endings,
 			handBack,
 			inAgentBox,
+			noteEnding,
 			noteRewind,
 			rewinds: known,
 			takes,
 		}: Pick<
 			LiveConversationOptions,
-			'act' | 'handBack' | 'inAgentBox' | 'noteRewind' | 'rewinds' | 'takes'
+			| 'act'
+			| 'endings'
+			| 'handBack'
+			| 'inAgentBox'
+			| 'noteEnding'
+			| 'noteRewind'
+			| 'rewinds'
+			| 'takes'
 		>,
 	) {
 		const rewinds = new LiveRewinds(recorded, known, noteRewind);
 		const conversation = rewinds.conversation();
 		this.#activity = activity;
 		this.#conversation = conversation;
+		this.#endings = new LiveEndings(endings, noteEnding);
 		this.#rewinds = rewinds;
 		this.#inAgentBox = inAgentBox;
 		this.#observed = activity;
@@ -304,6 +349,7 @@ export class LiveRecordFeed implements LiveConversationFeed {
 			this.#driver = null;
 			this.#models = null;
 			this.#pages = null;
+			this.#plans = null;
 			this.#requests = null;
 			this.#sides = null;
 			this.#switch = null;
@@ -332,6 +378,15 @@ export class LiveRecordFeed implements LiveConversationFeed {
 				(record) => this.#leave(record),
 				takes.trust,
 			);
+			const plans = new LivePlans(driver, pages, changed, (text) =>
+				terminal.send({
+					attachments: [],
+					localId: globalThis.crypto.randomUUID(),
+					mode: null,
+					text,
+				}),
+			);
+			plans.recorded(conversation);
 			const conversations = new LiveConversationSwitch(driver);
 			const background = new LiveBackground(driver, pages);
 			// A question on the side goes as the Agent's command for it.
@@ -342,11 +397,14 @@ export class LiveRecordFeed implements LiveConversationFeed {
 						() => this.#conversation.entries.at(-1)?.id ?? null,
 					)
 				: null;
+			const send = (message: ConversationOutgoingMessage): Promise<LiveSendResult> =>
+				sides?.ask(message) ?? terminal.send(message);
 			this.#background = background;
 			this.#controls = controls;
 			this.#driver = driver;
 			this.#models = models;
 			this.#pages = pages;
+			this.#plans = plans;
 			this.#requests = requests;
 			this.#sides = sides;
 			this.#switch = conversations;
@@ -358,7 +416,8 @@ export class LiveRecordFeed implements LiveConversationFeed {
 					if (outcome.kind === 'confirmed' && message !== null) this.#wentBackTo(message);
 					return answerResult(outcome);
 				},
-				answer: (answer) => requests.answer(answer),
+				answer: (answer) =>
+					plans.asks(answer.requestId) ? plans.answer(answer) : requests.answer(answer),
 				cancelSideQuestion: sides === null ? null : (questionId) => sides.cancel(questionId),
 				clearInput: async () => answerResult(await driver.act({ kind: 'clear-input' })),
 				closeControl: (controlId) => controls.closeList(controlId),
@@ -371,7 +430,7 @@ export class LiveRecordFeed implements LiveConversationFeed {
 				resume: (conversationId) => conversations.resume(conversationId),
 				send: (message) => {
 					conversations.stay();
-					return sides?.ask(message) ?? terminal.send(message);
+					return plans.holds() ? plans.sendHeld().then(() => send(message)) : send(message);
 				},
 				sendQueuedNow: (messageId) => terminal.sendQueuedNow(messageId),
 				setControl: (controlId, optionId) => controls.choose(controlId, optionId),
@@ -415,7 +474,10 @@ export class LiveRecordFeed implements LiveConversationFeed {
 		this.#conversation = this.#rewinds.conversation();
 		this.#unread = unread;
 		this.#terminal?.recorded(this.#conversation);
+		this.#plans?.recorded(this.#conversation);
+		this.#placeEnding();
 		this.#readEarlier();
+		this.#settleActivity();
 		this.#changed();
 	}
 
@@ -434,16 +496,23 @@ export class LiveRecordFeed implements LiveConversationFeed {
 	setInterface(reading: LiveInterfaceReading): void {
 		const said = activityOn(reading);
 		this.#screenSays = said !== null;
+		this.#onPage = reading.kind === 'read' && said === null;
 		// A screen that says nothing of a turn, as a page the Agent shows over one, leaves what it said
 		// last, until the Session observes another.
 		if (reading.kind === 'none') {
 			this.#agentDraft = undefined;
 			this.#main = null;
+			this.#retry = null;
 			this.#screenActivity = null;
+			this.#endings.read(null, false);
 		} else if (said !== null) this.#screenActivity = said;
 		// The Agent's list of its models takes the place of its input box.
 		if (reading.kind === 'read' && reading.surface.kind === 'main') {
-			if (reading.surface.models === null) this.#main = reading.surface;
+			const { busy, ended, models, retry } = reading.surface;
+			if (models === null) this.#main = reading.surface;
+			this.#retry = nextTry(this.#retry, retry, this.now());
+			this.#endings.read(ended, busy);
+			this.#placeEnding();
 		}
 		this.#settleActivity();
 		this.#pages?.read(reading);
@@ -452,6 +521,7 @@ export class LiveRecordFeed implements LiveConversationFeed {
 		this.#controls?.read(reading);
 		this.#terminal?.read(reading);
 		this.#requests?.read(reading);
+		this.#plans?.read(reading);
 		this.#sides?.read(reading);
 		if (this.#driver?.quiet === true) this.#settle();
 		else this.#changed();
@@ -528,8 +598,16 @@ export class LiveRecordFeed implements LiveConversationFeed {
 		this.#rewinds.wentTo(message);
 		this.#conversation = this.#rewinds.conversation();
 		this.#terminal?.recorded(this.#conversation);
+		this.#plans?.recorded(this.#conversation);
 		if (message.text.kind === 'inline') this.#inAgentBox = message.text.text;
 		this.#changed();
+	}
+
+	/** Takes what the screen says of the last turn's ending for the last turn, once the record has it. */
+	#placeEnding(): void {
+		if (this.#terminal?.startedTurn(this.#conversation) === true) return;
+		const last = this.#conversation.entries.at(-1);
+		if (last?.kind === 'turn') this.#endings.place(last);
 	}
 
 	/** The commands the Agent runs in the background now. */
@@ -537,8 +615,20 @@ export class LiveRecordFeed implements LiveConversationFeed {
 		return this.#tasks().filter(({ kind, state }) => kind === 'command' && state === 'running');
 	}
 
+	/**
+	 * What the Session observes, without what is no turn: the Agent waits for the person on a page of
+	 * its own, and may work in the background, after a turn its record has the end of.
+	 */
+	#observedActivity(): LiveConversationActivity {
+		if (!this.#onPage || this.#observed === 'unknown') return this.#observed;
+		const last = this.#conversation.entries.at(-1);
+		const over =
+			last?.kind !== 'turn' || last.ending === 'completed' || last.ending === 'interrupted';
+		return over ? 'idle' : this.#observed;
+	}
+
 	#settleActivity(): void {
-		const activity = this.#screenActivity ?? this.#observed;
+		const activity = this.#screenActivity ?? this.#observedActivity();
 		if (activity === this.#activity) return;
 		this.#activity = activity;
 		this.#terminal?.setActivity(activity);
@@ -572,20 +662,16 @@ export class LiveRecordFeed implements LiveConversationFeed {
 		this.#statedTurns = new WeakMap();
 	}
 
-	/** The turn with what the record leaves out of it, or null where it leaves nothing out of any. */
-	#shownTurn(): ((turn: ConversationTurn) => ConversationTurn) | null {
-		const earlier = this.#earlier;
-		const lines = this.#lines;
-		const states = this.#subagentStates;
-		if (lines.length === 0 && states.size === 0 && earlier.size === 0) return null;
-		return (turn) => {
-			let stated = this.#statedTurns.get(turn);
-			if (stated === undefined) {
-				stated = withSubagentStates(turn, states, earlier);
-				this.#statedTurns.set(turn, stated);
-			}
-			return withLeftLines(stated, lines);
-		};
+	/** The turn with what the record leaves out of it; `underWay` is the one that goes on, if any does. */
+	#shownTurn(turn: ConversationTurn, underWay: ConversationTurn | null): ConversationTurn {
+		const ended = turn === underWay ? turn : this.#endings.shown(turn);
+		let stated = this.#statedTurns.get(ended);
+		if (stated === undefined) {
+			stated = withSubagentStates(ended, this.#subagentStates, this.#earlier);
+			this.#statedTurns.set(ended, stated);
+		}
+		const shown = this.#plans?.shown(stated) ?? stated;
+		return withLeftLines(shown, this.#lines);
 	}
 
 	/**
@@ -631,17 +717,20 @@ export class LiveRecordFeed implements LiveConversationFeed {
 		// A turn a message sent here started is under way before the Agent is seen working on it.
 		const activity =
 			terminal?.startedTurn(this.#conversation) === true ? 'working' : this.#activity;
-		const recorded = shownConversation(this.#conversation, activity, this.#shownTurn());
+		const recorded = shownConversation(this.#conversation, activity, (turn, underWay) =>
+			this.#shownTurn(turn, underWay),
+		);
 		const conversation = terminal === null ? recorded : terminal.placed(recorded);
 		const snapshot: ConversationSnapshot = {
 			...recordedSnapshot(
 				conversation,
-				activityOf(activity, conversation),
+				activityOf(activity, conversation, this.#retry),
 				this.#unread === 0
 					? null
 					: Math.round((this.#unread / MEGABYTE) * PLACEHOLDER_PIXELS_PER_MEGABYTE),
 			),
 			background: this.#tasks(),
+			plan: planUnderWay(conversation),
 		};
 		if (terminal === null) return snapshot;
 		const last = conversation.entries.at(-1);
@@ -656,9 +745,9 @@ export class LiveRecordFeed implements LiveConversationFeed {
 				snapshot.controls,
 			conversation: this.#settingsLines.placed(conversation),
 			handedBack: this.#driver?.handedBack(),
-			pending: this.#requests?.pending() ?? snapshot.pending,
+			pending: [...(this.#requests?.pending() ?? []), ...(this.#plans?.pending() ?? [])],
 			queue: terminal.queued(),
-			reviews: this.#main?.reviews ?? 0,
+			reviews: this.#plans?.untold() ?? 0,
 			sideQuestions: this.#sides?.asked(),
 		};
 	}

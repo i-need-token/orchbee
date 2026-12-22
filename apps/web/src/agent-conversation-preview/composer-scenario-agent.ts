@@ -117,6 +117,7 @@ function idle(snapshot: ConversationSnapshot): ConversationSnapshot {
 				: {
 						...activity,
 						compactingSince: null,
+						retry: null,
 						state: 'idle',
 						stopping: false,
 						turnStartedAt: null,
@@ -131,7 +132,13 @@ function working(snapshot: ConversationSnapshot, startedAt: number): Conversatio
 		activity:
 			activity === null
 				? null
-				: { ...activity, state: 'working', stopping: false, turnStartedAt: startedAt },
+				: {
+						...activity,
+						retry: null,
+						state: 'working',
+						stopping: false,
+						turnStartedAt: startedAt,
+					},
 	};
 }
 

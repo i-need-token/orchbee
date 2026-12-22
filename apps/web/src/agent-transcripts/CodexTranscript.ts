@@ -21,6 +21,7 @@ import type {
 	ConversationUserMessage,
 } from '../agent-conversation-model';
 import { ConversationAssembler, type DraftToolStep, type DraftTurn } from './ConversationAssembler';
+import { errorCause } from './errorCause';
 import type { JsonlLine } from './jsonl-lines';
 import {
 	labelledOptions,
@@ -41,7 +42,6 @@ import {
 } from './transcript-content';
 import {
 	commandText,
-	errorCause,
 	errorItem,
 	firstLine,
 	jsonOf,
@@ -1160,6 +1160,7 @@ export class CodexTranscript implements TranscriptReader {
 				add({
 					id,
 					kind: 'plan',
+					name: null,
 					path: null,
 					review: null,
 					text: lineText(line, parsed.data.text, [...ITEM_PATH, 'text'], 'text', TEXT_LIMITS.reply),

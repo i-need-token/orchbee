@@ -20,6 +20,7 @@ import {
 import {
 	DONE,
 	scenarioActivity,
+	scenarioAnswer,
 	scenarioConversation,
 	scenarioSnapshot,
 	scenarioTurn,
@@ -30,6 +31,12 @@ const PLAN_OPTIONS: readonly ApprovalOption[] = [
 	scenarioOption('auto', 'allow-always', 'Yes, and auto-accept edits'),
 	scenarioOption('manual', 'allow-once', 'Yes, and manually approve edits'),
 	scenarioOption('keep', 'reject-with-feedback', 'No, keep planning'),
+];
+
+/** What Antigravity CLI takes of a file it wrote for the person to review, without words of its own. */
+const FILE_OPTIONS: readonly ApprovalOption[] = [
+	scenarioOption('approve', 'allow-once', ''),
+	scenarioOption('reject', 'reject-with-feedback', ''),
 ];
 
 const CENTS_PLAN = [
@@ -88,14 +95,46 @@ const SECOND_PLAN = [
 	'4. Delete the old checkout and the flag a week after.',
 ].join('\n');
 
+/** Files Antigravity CLI wrote for the person to review, by their names. */
+const PLAN_FILES = {
+	'implementation_plan.md': [
+		'# Export orders as CSV',
+		'',
+		'1. Add `exportOrders()` beside the order list’s query.',
+		'2. Add the button, which downloads what the list shows now.',
+	],
+	'release-notes-for-the-order-export-and-the-new-columns.md': [
+		'# Order export',
+		'',
+		'You can now download the orders you see as a CSV file.',
+	],
+	'rollout.md': [
+		'# Rollout',
+		'',
+		'1. Turn the export on for staff.',
+		'2. Turn it on for everyone a week later.',
+	],
+} as const;
+
+/** `name` as Antigravity CLI wrote it, in its folder for the conversation. */
+function planFile(
+	name: keyof typeof PLAN_FILES,
+	time: number,
+	review: ConversationPlan['review'],
+): ConversationPlan {
+	const path = `/Users/mira/.gemini/antigravity-cli/brain/4b1f/${name}`;
+	return planItem(name, time, PLAN_FILES[name].join('\n'), review, path, name);
+}
+
 function planItem(
 	id: string,
 	time: number,
 	text: string,
 	review: ConversationPlan['review'],
 	path: string | null = null,
+	name: string | null = null,
 ): ConversationPlan {
-	return { id, kind: 'plan', path, review, text: { kind: 'inline', text }, time };
+	return { id, kind: 'plan', name, path, review, text: { kind: 'inline', text }, time };
 }
 
 /** A step that updated the Agent's list of steps, as Codex's `update_plan` records it. */
@@ -117,11 +156,11 @@ function planUpdate(
 
 const PROGRESS: PlanProgress = {
 	items: [
-		{ state: 'done', text: 'Read how the checkout computes totals' },
-		{ state: 'done', text: 'Add the Cents type and conversions' },
-		{ state: 'failed', text: 'Migrate saved carts in place' },
-		{ state: 'skipped', text: 'Convert the wholesale feed' },
-		{ state: 'doing', text: 'Rewrite the totals over cents, rounding once per order' },
+		{ status: 'completed', text: 'Read how the checkout computes totals' },
+		{ status: 'completed', text: 'Add the Cents type and conversions' },
+		{ status: 'failed', text: 'Migrate saved carts in place' },
+		{ status: 'skipped', text: 'Convert the wholesale feed' },
+		{ status: 'in-progress', text: 'Rewrite the totals over cents, rounding once per order' },
 	],
 };
 
@@ -227,6 +266,99 @@ export const planScenarios: readonly PreviewScenario[] = [
 			};
 		},
 		title: agentConversationPreviewMessages.scenarioRequestPlanRejected,
+	},
+	{
+		area: 'plan',
+		id: 'plan-files',
+		start: (stage) => {
+			const startedAt = stage.now() - 900_000;
+			const waiting = [
+				'release-notes-for-the-order-export-and-the-new-columns.md',
+				'rollout.md',
+			] as const;
+			const approved = planReviewRequest(
+				'plan-approved',
+				'implementation_plan.md',
+				FILE_OPTIONS,
+				{},
+				'implementation_plan.md',
+			);
+			const approval = {
+				answers: [],
+				command: null,
+				note: null,
+				optionId: 'approve',
+				requestId: approved.id,
+			};
+			return {
+				actions: {
+					...answeringActions(stage),
+					openFile: () => stage.reply(OPEN_MS, DONE),
+				},
+				snapshot: bySource(
+					scenarioSnapshot(
+						scenarioConversation('plan-files', [
+							scenarioTurn(
+								'turn-1',
+								startedAt,
+								'Plan how to export orders as CSV.',
+								[
+									planFile('implementation_plan.md', startedAt + 90_000, 'approved'),
+									scenarioAnswer(
+										'answer-1',
+										startedAt + 95_000,
+										'The plan is in implementation_plan.md. I’ll start once you approve it.',
+									),
+								],
+								95_000,
+							),
+							{
+								...scenarioTurn(
+									'turn-2',
+									startedAt + 300_000,
+									'',
+									[
+										recordOf(approved, approval, 'answered', startedAt + 300_000),
+										scenarioStep({
+											action: 'edit',
+											id: 'edit-1',
+											status: 'succeeded',
+											subject: 'src/orders/exportOrders.ts',
+											time: startedAt + 360_000,
+											toolName: 'write_file',
+										}),
+										...waiting.map((name, index) =>
+											planFile(name, startedAt + 500_000 + index, 'awaiting'),
+										),
+										scenarioAnswer(
+											'answer-2',
+											startedAt + 510_000,
+											'The export works. Please review the release notes and the rollout before I go on.',
+										),
+									],
+									210_000,
+								),
+								prompt: null,
+							},
+						]),
+						scenarioActivity('idle', startedAt),
+						{
+							pending: waiting.map((name) =>
+								planReviewRequest(
+									`review-${name}`,
+									name,
+									FILE_OPTIONS,
+									{ createdAt: stage.now() },
+									name,
+								),
+							),
+						},
+					),
+					'antigravity',
+				),
+			};
+		},
+		title: agentConversationPreviewMessages.scenarioRequestPlanFiles,
 	},
 	{
 		area: 'plan',

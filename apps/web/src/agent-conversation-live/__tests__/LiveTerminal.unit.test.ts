@@ -297,6 +297,22 @@ describe('LiveTerminal', () => {
 		expect(back()).toEqual(['three']);
 	});
 
+	it('shows none as waiting once the Agent took its queue, joined into one message, or let it go', async () => {
+		vi.useFakeTimers();
+		const taken = await withWaiting(['one', 'two']);
+		taken.shows([]);
+		const joined = record(['earlier', 'typed in the terminal\none\ntwo']);
+		taken.terminal.recorded(joined);
+		expect(taken.waiting()).toEqual([]);
+		expect(shownMessages(taken.terminal.placed(joined))).toEqual(shownMessages(joined));
+
+		const lost = await withWaiting(['one']);
+		lost.shows([]);
+		// The Agent works on all the while.
+		vi.advanceTimersByTime(60_000);
+		expect(lost.waiting()).toEqual([]);
+	});
+
 	it('gives back a message that stayed in the Agent’s input box instead of going', async () => {
 		const { answer, back, driver } = session();
 		const terminal = open(driver, record([]));

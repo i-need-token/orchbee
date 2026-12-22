@@ -40,6 +40,10 @@ export const enUSAgentConversationPageMessages = {
 	'agentConversationPage.ask.cancelProject': 'Stop creating this project?',
 	'agentConversationPage.ask.delete': 'Delete “{name}”?',
 	'agentConversationPage.ask.no': 'No',
+	'agentConversationPage.ask.submitReview':
+		'Send your decisions? You won’t be asked again about the files you left out.',
+	'agentConversationPage.ask.submitReviewNo': 'Don’t send',
+	'agentConversationPage.ask.submitReviewYes': 'Send',
 	'agentConversationPage.ask.switch': 'Switch to “{name}”? A new conversation starts there.',
 	'agentConversationPage.ask.switchTo': 'Switch',
 	'agentConversationPage.ask.yes': 'Yes',

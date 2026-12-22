@@ -1,0 +1,13 @@
+/* A line of the process that opens to what the Agent said under it, quiet, at the line's start. */
+.root {
+	display: flex;
+	flex-direction: column;
+	min-inline-size: 0;
+}
+
+.words {
+	min-inline-size: 0;
+	padding-block: var(--ob-ref-space-0-5) var(--ob-ref-space-1-5);
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-body-sm);
+}

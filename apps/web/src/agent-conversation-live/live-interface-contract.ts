@@ -130,6 +130,14 @@ export type LiveInterfaceIntent =
 	| { readonly kind: 'open-tab'; readonly page: string; readonly tab: string }
 	/** Puts text in the field of the open page in the place of what it holds. */
 	| { readonly kind: 'fill-field'; readonly page: string; readonly text: string }
+	/**
+	 * Gives the person's decisions on files the Agent wrote for them to review, by the files' names,
+	 * which the Agent takes together; it asks no more about any other that waits.
+	 */
+	| {
+			readonly kind: 'review';
+			readonly decisions: readonly { readonly name: string; readonly approve: boolean }[];
+	  }
 	/** Stops the background task that runs `command`, below `above` running ones that run the same. */
 	| { readonly kind: 'stop-task'; readonly command: string; readonly above: number }
 	/**
@@ -204,10 +212,30 @@ export interface LiveInterfaceMain {
 	/** The Agent's list of its models while it is open; null while it is not. */
 	readonly models: LiveInterfaceModels | null;
 	/**
-	 * The question asked on the side that the Agent shows above its input box; absent while it shows
+	 * The question asked on the side that the Agent shows above its input box; null while it shows
 	 * none, and while its list of models hides it.
 	 */
-	readonly sideQuestion?: LiveInterfaceSideQuestion | undefined;
+	readonly sideQuestion: LiveInterfaceSideQuestion | null;
+	/** How the last turn ended; null where it finished, and once something else shows there. */
+	readonly ended: LiveInterfaceEnding | null;
+	/** The try the Agent waits to make again, as the model's service failed; null for none. */
+	readonly retry: LiveInterfaceRetry | null;
+}
+
+/** How the Agent says above its input box that its last turn ended without finishing. */
+export type LiveInterfaceEnding =
+	/** The person stopped it. */
+	| { readonly kind: 'interrupted' }
+	/** An error ended it, at a step that the Agent's record leaves out; null where it names none. */
+	| { readonly kind: 'failed'; readonly step: number | null; readonly text: string };
+
+interface LiveInterfaceRetry {
+	/** The try that failed last, from 1. */
+	readonly attempt: number;
+	/** After how many the Agent gives up. */
+	readonly attempts: number;
+	/** How long until the next, in whole seconds; null where the screen has no room for it. */
+	readonly seconds: number | null;
 }
 
 /** What the Agent's screen shows, read whole. */
@@ -238,7 +266,7 @@ export type LiveInterfaceSurface =
 			/** What its open box for an answer of the person's own holds, likewise; null while it is closed. */
 			readonly writing: { readonly text: string | null } | null;
 			/** The question asked on the side that the Agent shows above this one, as above its input box. */
-			readonly sideQuestion?: LiveInterfaceSideQuestion | undefined;
+			readonly sideQuestion: LiveInterfaceSideQuestion | null;
 	  }
 	/** The Agent asks whether to trust its folder, a row each of it as the Agent draws it. */
 	| {

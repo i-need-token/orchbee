@@ -432,11 +432,13 @@ export interface ConversationPlan extends ConversationItemBase {
 	readonly review: 'approved' | 'awaiting' | 'rejected' | 'superseded' | null;
 	/** The file the plan is, where the Agent keeps it in one. */
 	readonly path: string | null;
+	/** What the Agent calls it, where it has a name for it, such as its file's; null for just a plan. */
+	readonly name: string | null;
 }
 
 export interface ConversationPlanEntry {
 	readonly text: string;
-	readonly status: 'completed' | 'in-progress' | 'pending';
+	readonly status: 'completed' | 'failed' | 'in-progress' | 'pending' | 'skipped';
 }
 
 export interface ConversationSubagent {
@@ -565,13 +567,14 @@ export interface ConversationError extends ConversationItemBase {
 }
 
 /**
- * What an error was: a usage limit, a failure of the model's service, a sign-in that expired, an
- * account or billing problem, a conversation too long for the model, an answer cut off at its
- * length limit, a request the model declined, or anything else.
+ * What an error was: a usage limit, a failure of the model's service, no way through to it, a
+ * sign-in that expired, an account or billing problem, a conversation too long for the model, an
+ * answer cut off at its length limit, a request the model declined, or anything else.
  */
 export type ConversationErrorCause =
 	| 'account'
 	| 'cut-off'
+	| 'network'
 	| 'other'
 	| 'refused'
 	| 'server'

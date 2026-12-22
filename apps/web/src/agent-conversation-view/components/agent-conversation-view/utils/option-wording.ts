@@ -49,12 +49,15 @@ export function approvalOptionWording(option: ApprovalOption): OptionWording | n
 /**
  * How a plan review's option reads in Orchbee's words, as each Agent's options mean: Codex carries
  * the plan out or stays in Plan mode; Claude Code approves with or without asking before each edit,
- * or goes on planning.
+ * or goes on planning; Antigravity CLI has the file it wrote approved, or writes it anew.
  */
 export function planOptionWording(
 	option: ApprovalOption,
 	source: AgentConversationSource,
 ): OptionWording | null {
+	if (source === 'antigravity') {
+		return worded(declines(option) ? messages.planChange : messages.planApprove);
+	}
 	switch (option.kind) {
 		case 'allow-always':
 			return worded(messages.planApproveAuto);
