@@ -176,22 +176,15 @@ struct HostTerminal<'a> {
 }
 
 impl Terminal for HostTerminal<'_> {
-    fn read(&mut self) -> Result<Capture, Stop> {
-        loop {
-            match self.service.request_interface_screen(&self.target) {
-                Some((capture, run)) => {
-                    let agent = *self.agent.get_or_insert(run);
-                    return if run == agent && run.provider == AgentReportProvider::Antigravity {
-                        Ok(capture)
-                    } else {
-                        Err(Stop::AgentGone)
-                    };
-                }
-                // A read fails while the Agent's process changes or the terminal goes away; one
-                // that keeps failing for a whole step leaves nothing to act on.
-                None if self.pause() => {}
-                None => return Err(Stop::AgentGone),
-            }
+    fn read(&mut self) -> Result<Option<Capture>, Stop> {
+        let Some((capture, run)) = self.service.request_interface_screen(&self.target) else {
+            return Ok(None);
+        };
+        let agent = *self.agent.get_or_insert(run);
+        if run == agent && run.provider == AgentReportProvider::Antigravity {
+            Ok(Some(capture))
+        } else {
+            Err(Stop::AgentGone)
         }
     }
 

@@ -38,8 +38,8 @@ pub(crate) enum Typed {
 
 /// The terminal a script acts on.
 pub(crate) trait Terminal {
-    /// A fresh read of the screen, or why there is none.
-    fn read(&mut self) -> Result<Capture, Stop>;
+    /// A fresh read of the screen, none where this one failed, or why there is none any more.
+    fn read(&mut self) -> Result<Option<Capture>, Stop>;
     /// Types `key` only while `rows` of `capture` still hold, the process is the one `capture`
     /// was read from, and no person has typed since the last quiet moment or shortly before it.
     fn press(&mut self, key: &StepKey, capture: &Capture, rows: Range<usize>) -> Typed;
@@ -65,7 +65,12 @@ pub(crate) fn drive(
 ) -> Outcome {
     loop {
         let capture = match terminal.read() {
-            Ok(capture) => capture,
+            Ok(Some(capture)) => capture,
+            _ if script.ended() => return Outcome::Confirmed,
+            // A read fails while the Agent's process changes or the terminal goes away; one that
+            // keeps failing for a whole step leaves nothing to act on.
+            Ok(None) if terminal.pause() => continue,
+            Ok(None) => return script.stopped(Stop::AgentGone),
             Err(reason) => return script.stopped(reason),
         };
         let screen = Screen {

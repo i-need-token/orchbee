@@ -176,8 +176,8 @@ impl Agy {
 }
 
 impl Terminal for Agy {
-    fn read(&mut self) -> Result<Capture, Stop> {
-        Ok(match &mut self.late {
+    fn read(&mut self) -> Result<Option<Capture>, Stop> {
+        Ok(Some(match &mut self.late {
             Some((shown, left)) if *left > 0 => {
                 *left -= 1;
                 shown.clone()
@@ -186,7 +186,7 @@ impl Terminal for Agy {
                 self.late = None;
                 self.draw()
             }
-        })
+        }))
     }
 
     fn press(&mut self, key: &StepKey, capture: &Capture, rows: Range<usize>) -> Typed {

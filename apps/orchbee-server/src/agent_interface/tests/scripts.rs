@@ -185,7 +185,7 @@ impl<'w> Agy<'w> {
 }
 
 impl Terminal for Agy<'_> {
-    fn read(&mut self) -> Result<Capture, Stop> {
+    fn read(&mut self) -> Result<Option<Capture>, Stop> {
         self.reads += 1;
         if self.person_at == Some(self.reads) {
             self.person = true;
@@ -207,7 +207,7 @@ impl Terminal for Agy<'_> {
         }
         self.animate(40, 10);
         self.intrude();
-        Ok(self.shown())
+        Ok(Some(self.shown()))
     }
 
     fn press(&mut self, key: &StepKey, capture: &Capture, rows: Range<usize>) -> Typed {

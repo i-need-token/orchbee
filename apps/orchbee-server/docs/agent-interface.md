@@ -518,7 +518,8 @@ Measured under Windows on agy 1.5.32, and on agy 1.6.1 or 1.6.2 where a point na
   box, closes the menu that opens and presses Enter, which runs exactly the text typed. A name agy
   does not know stays in the box as `Unknown command: /name` in the draft's place, so the script
   empties the box again and ends as `unknown-command`. A command runs beside a turn as agy takes it:
-  most run at once, some are queued as a message is.
+  most run at once, some are queued as a message is. `/exit` leaves no prompt box to show its effect,
+  so it is confirmed once agy's screen is gone.
 - On agy 1.6.1, `/btw` asks a side question, which agy answers in a conversation of its own beside
   the open one, while a turn runs too. It draws the question in a frame of `┃` rows above the
   prompt box and any waiting message, then a spinner with `Enter/Esc to cancel` while it answers,

@@ -533,6 +533,11 @@ impl Script {
         }
     }
 
+    /// Whether the key went in that ends agy, whose screen goes away with it.
+    pub(crate) fn ended(&self) -> bool {
+        matches!(&self.flow, Flow::Prompt(prompt) if prompt.ended())
+    }
+
     /// Decides on a screen with the rows `rows`, which no recognizer reads whole. Only Esc goes in
     /// there, once: for a person who closes what stands there unseen, and for one who stops the
     /// turn, each only as agy's footer says that Esc does.
@@ -545,6 +550,9 @@ impl Script {
             Flow::Turn(turn) if turn.stops() => Some(true),
             _ => None,
         };
+        if self.ended() && self.unread > DRAWN {
+            return Next::Done(Outcome::Confirmed);
+        }
         if let Some(wanted) = wanted.filter(|_| self.unread > DRAWN) {
             if wanted && !cancels && self.typed > 0 {
                 return Next::Done(Outcome::Confirmed);

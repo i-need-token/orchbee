@@ -20,8 +20,9 @@ const REPRINTED: usize = 5;
 const OPENED: usize = 4;
 /// How often the text and Enter go in at most.
 const TRIES: usize = 2;
-/// agy's commands that leave the conversation, or let the person leave it.
+/// agy's commands that leave the conversation, or let the person leave it, and those that end agy.
 const LEAVING: [&str; 4] = ["/clear", "/resume", "/rewind", "/fork"];
+const ENDING: [&str; 2] = ["/exit", "/quit"];
 
 /// What follows once the box holds the text.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -51,6 +52,8 @@ pub(super) struct Prompt {
     then: Then,
     /// agy leaves the conversation with the text, so nothing may work for it.
     leaves: bool,
+    /// agy ends with the text.
+    ends: bool,
     /// Another text in the box stops the way.
     keeps: bool,
     way: Way,
@@ -81,6 +84,7 @@ impl Prompt {
         };
         Self {
             leaves: LEAVING.contains(&name),
+            ends: ENDING.contains(&name),
             text,
             then,
             keeps,
@@ -112,6 +116,11 @@ impl Prompt {
     /// The box let the text go, and nothing else has to follow.
     pub(super) fn went_through(&self) -> bool {
         self.gone && matches!(self.then, Then::Send | Then::Run)
+    }
+
+    /// Enter went in on a command that ends agy.
+    pub(super) fn ended(&self) -> bool {
+        self.ends && self.last == Some(Key::Enter)
     }
 
     /// The key named last may have gone in, after `inputs` of a person.

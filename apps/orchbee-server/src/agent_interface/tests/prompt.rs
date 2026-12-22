@@ -28,7 +28,7 @@ const WAITING: &str = "then say the word done";
 const ASKED: &str = "Name a fruit that is yellow.";
 
 /// The commands the simulated agy knows, and what each says in its menu.
-const COMMANDS: [(&str, &str); 9] = [
+const COMMANDS: [(&str, &str); 10] = [
     (
         "/btw",
         "Ask a side question without interrupting the main conversation",
@@ -38,6 +38,7 @@ const COMMANDS: [(&str, &str); 9] = [
     ("/config", "Open the settings"),
     ("/copy", "Copy the last response to the clipboard"),
     ("/effort", "Set how much the model thinks"),
+    ("/exit", "Exit the CLI"),
     (
         "/model",
         "Set a model, or run a single prompt on another model",
@@ -103,6 +104,8 @@ struct Agy {
     marked: usize,
     said: Option<(String, &'static str)>,
     conversation: String,
+    /// agy ends, and prints how to go on.
+    ended: bool,
     /// What agy got: the messages, the commands it ran, and the texts it lost.
     sent: Vec<String>,
     ran: Vec<String>,
@@ -130,6 +133,7 @@ impl Agy {
             marked: 0,
             said: None,
             conversation: "the first".to_owned(),
+            ended: false,
             sent: Vec::new(),
             ran: Vec::new(),
             lost: Vec::new(),
@@ -231,6 +235,7 @@ impl Agy {
                 self.marked = 0;
             }
             "/btw" => self.side = Some(false),
+            "/exit" => self.ended = true,
             // agy echoes this one without what followed it.
             "/effort" => self.said = Some((name.to_owned(), "Effort set to high.")),
             _ => self.said = Some((line.clone(), "Copied last response to clipboard.")),
@@ -428,6 +433,11 @@ impl Agy {
 
     /// The screen in rows, with the cursor's place where it shows.
     fn draw(&self, spin: usize) -> (Vec<String>, Option<(u16, u16)>) {
+        if self.ended {
+            let resume = format!("agy --conversation={EARLIER}");
+            let said = ["Resume with -c (or command below):".to_owned(), resume];
+            return (filled(said.to_vec()), None);
+        }
         let recorded = |name| {
             let capture = recording(name);
             (capture.rows, capture.cursor)
@@ -632,6 +642,8 @@ struct Host {
     inputs: usize,
     /// How many reads the Host still takes a person to be typing for.
     recent: u32,
+    /// The process has ended.
+    gone: bool,
 }
 
 impl Host {
@@ -652,6 +664,7 @@ impl Host {
             waits: 0,
             inputs: 0,
             recent: 0,
+            gone: false,
         }
     }
 
@@ -696,7 +709,7 @@ impl Host {
 }
 
 impl Terminal for Host {
-    fn read(&mut self) -> Result<Capture, Stop> {
+    fn read(&mut self) -> Result<Option<Capture>, Stop> {
         self.reads += 1;
         self.recent = self.recent.saturating_sub(1);
         if let Some(opening) = &mut self.agy.opening {
@@ -725,7 +738,8 @@ impl Terminal for Host {
         if self.agy.busy && self.rng.chance(50) {
             self.spin += 1;
         }
-        Ok(self.capture())
+        self.gone |= self.agy.ended && self.rng.chance(20);
+        Ok((!self.gone).then(|| self.capture()))
     }
 
     fn press(&mut self, key: &StepKey, capture: &Capture, rows: Range<usize>) -> Typed {
@@ -1138,8 +1152,9 @@ fn the_waiting_messages_go_at_once_or_come_back() {
     }
 }
 
-/// agy's commands run once, whatever agy shows, and what one prints is handed on. One agy does not
-/// know leaves nothing behind that would stand in the way of the next message.
+/// agy's commands run once, whatever agy shows, and what one prints is handed on. The one that ends
+/// agy is done as its screen goes away, and one agy does not know leaves nothing behind that would
+/// stand in the way of the next message.
 #[test]
 fn a_command_runs_once_and_an_unknown_one_leaves_nothing() {
     let bench = Bench::new();
@@ -1160,6 +1175,9 @@ fn a_command_runs_once_and_an_unknown_one_leaves_nothing() {
             Some(Over::Settings { searched: false }),
             "{name}"
         );
+        let end = bench.run(&agy, command("/exit"), make(), 2, Trouble::None);
+        assert_eq!(end.outcome, Outcome::Confirmed, "{name}");
+        assert!(end.agy.ended && end.keeps(&agy.text), "{name}");
         let end = bench.run(&agy, command("/nothing"), make(), 2, Trouble::None);
         assert!(
             matches!(
