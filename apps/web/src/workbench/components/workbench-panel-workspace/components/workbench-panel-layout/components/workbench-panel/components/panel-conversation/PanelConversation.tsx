@@ -140,9 +140,16 @@ export function PanelConversation({
 	const root = React.useRef<HTMLDivElement>(null);
 	const status = React.useRef<HTMLDivElement>(null);
 	const [keysAsked, setKeysAsked] = React.useState<KeysAsked | null>(null);
-	const takeKeys = useMemoizedFn((target: ConversationFocusRequest['target']): void => {
+	// A person comes here to write, as they do to a terminal, so the keys go to the input box, but on a
+	// touch screen, where its keyboard would cover what they came to read.
+	const takeKeys = useMemoizedFn((): void => {
 		if (conversation === null) status.current?.focus({ preventScroll: true });
-		else setKeysAsked({ conversation, request: { target } });
+		else {
+			setKeysAsked({
+				conversation,
+				request: { target: conversations.touch ? 'list' : 'input' },
+			});
+		}
 	});
 	const appliedFocusRequest = React.useRef(0);
 	const starts = conversations.starts?.starts;
@@ -156,8 +163,8 @@ export function PanelConversation({
 		const element = root.current;
 		const held = element?.contains(element.ownerDocument.activeElement) === true;
 		if (!requested && !typing && held) return;
-		takeKeys(typing && !conversations.touch ? 'input' : 'list');
-	}, [autoFocus, conversations.touch, focusRequest, layer.mode, presentationId, starts, takeKeys]);
+		takeKeys();
+	}, [autoFocus, focusRequest, layer.mode, presentationId, starts, takeKeys]);
 
 	const messagePorts = useConversationMessagePorts(
 		conversations,
@@ -179,21 +186,18 @@ export function PanelConversation({
 		[filePicker, folder, messagePorts, presentationId],
 	);
 	const agentStatus = view.presentationAgentStatuses.get(presentationId);
-	const arrived = shown.kind === 'shown' && shown.arrived;
 	// The status and the conversation take each other's place, as one conversation does the other's;
-	// the keys one held go to what stays. They go to the input box where the person went to another
-	// conversation, but on a touch screen, where its keyboard would cover what they came to read.
-	// Only what changes once it shows counts here; the keys it takes as it comes are the ones above.
-	const before = React.useRef<{ conversation: LiveConversation | null } | null>(null);
+	// the keys one held go to what stays. Only what changes once it shows counts here; the keys it
+	// takes as it comes are the ones above.
+	const settled = React.useRef(false);
 	React.useEffect(() => {
-		const last = before.current;
-		before.current = { conversation };
-		if (last === null || !autoFocus || layer.mode !== 'active') return;
+		const first = !settled.current;
+		settled.current = true;
+		if (first || !autoFocus || layer.mode !== 'active') return;
 		const document = root.current?.ownerDocument;
 		if (document === undefined || document.activeElement !== document.body) return;
-		const came = arrived && last.conversation !== conversation;
-		takeKeys(came && !conversations.touch ? 'input' : 'list');
-	}, [arrived, autoFocus, conversation, conversations.touch, layer.mode, shown.kind, takeKeys]);
+		takeKeys();
+	}, [autoFocus, conversation, layer.mode, shown.kind, takeKeys]);
 	const agentName = formatWorkbenchAgentProvider(intl, agent.provider);
 	// The terminal takes the keys as a press on the Panel header's switch gives them.
 	const toTerminal = useMemoizedFn(() => {

@@ -55,8 +55,6 @@ export type WorkbenchConversationShown =
 	| { readonly kind: 'read-failed' }
 	| {
 			readonly kind: 'shown';
-			/** Whether the person went to it from the conversation that showed before. */
-			readonly arrived: boolean;
 			readonly conversation: LiveConversation;
 			/** What the person typed in the conversation's input box and has not sent. */
 			readonly draft: LiveConversationDraft;
@@ -238,8 +236,6 @@ function subagentRecord(follow: WorkbenchAgentConversationFollow): LiveRecordFol
 /** The conversation read now: its ID, null for one before the Agent's first message. */
 interface OpenConversation {
 	id: string | null;
-	/** Whether the person went to it from the conversation that showed before. */
-	readonly arrived: boolean;
 	/** Its draft, which a view gone with the conversation still writes as the view goes. */
 	readonly draft: WorkbenchConversationDraft;
 	readonly keep: ConversationViewKeeping;
@@ -464,7 +460,7 @@ class WorkbenchConversationSession {
 		const id = followed.kind === 'located' ? followed.conversationId : null;
 		const { last } = this.#memory;
 		if (id !== null && this.#acts()) last.set(this.#presentationId, id);
-		const arrived = this.#leaveFor(id);
+		this.#leaveFor(id);
 		const module = this.#chunk.module();
 		if (module === null) return this.#chunk.failed ? LOAD_FAILED : OPENING;
 		let conversation = this.#conversation;
@@ -491,7 +487,6 @@ class WorkbenchConversationSession {
 				takes: this.#takes,
 			});
 			conversation = {
-				arrived,
 				draft,
 				id,
 				keep: new ConversationViewKeeping(
@@ -528,7 +523,6 @@ class WorkbenchConversationSession {
 			shown.previous === previous
 			? shown
 			: {
-					arrived: conversation.arrived,
 					conversation: conversation.live,
 					draft: conversation.draft,
 					feed: reading.feed,
@@ -541,13 +535,13 @@ class WorkbenchConversationSession {
 	}
 
 	/**
-	 * Ends the conversation read now where the Agent is in the conversation `id` instead, and whether
-	 * the person went there from it. What they typed and have not sent goes along with them, and
-	 * stays with its conversation where the Agent went from its terminal.
+	 * Ends the conversation read now where the Agent is in the conversation `id` instead. What the
+	 * person typed and has not sent goes along where they went there from it, and stays with its
+	 * conversation where the Agent went from its terminal.
 	 */
-	#leaveFor(id: string | null): boolean {
+	#leaveFor(id: string | null): void {
 		const current = this.#conversation;
-		if (current === null || current.id === id) return false;
+		if (current === null || current.id === id) return;
 		const arrived = current.live.leaving();
 		// The conversation shown before the first message goes on in the record that message starts.
 		const started = !arrived && current.id === null && this.#acts();
@@ -556,7 +550,6 @@ class WorkbenchConversationSession {
 			current.keep.moveTo(conversationKey(this.#presentationId, id));
 			current.id = id;
 		} else this.#endConversation();
-		return arrived;
 	}
 
 	#endConversation(): void {
