@@ -2,11 +2,13 @@
 //! decide, type at most one gated key, and read again until the script ends.
 use std::ops::Range;
 
-use super::{Anchor, Next, Open, Outcome, Recognizers, Runs, Screen, Script, StepKey, Stop};
+use super::{
+    Anchor, Next, Open, Outcome, Reading, Recognizers, Runs, Screen, Script, StepKey, Stop,
+};
 use crate::agent_screen::Version;
 
 /// One fresh read of the terminal's visible screen.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub(crate) struct Capture {
     pub(crate) generation: u64,
     pub(crate) revision: u64,
@@ -63,6 +65,7 @@ pub(crate) fn drive(
     version: Option<&Version>,
     terminal: &mut impl Terminal,
 ) -> Outcome {
+    let mut last: Option<(Capture, Option<Reading>)> = None;
     loop {
         let capture = match terminal.read() {
             Ok(Some(capture)) => capture,
@@ -73,18 +76,25 @@ pub(crate) fn drive(
             Ok(None) => return script.stopped(Stop::AgentGone),
             Err(reason) => return script.stopped(reason),
         };
-        let screen = Screen {
-            rows: &capture.rows,
-            looks: &capture.looks,
-            columns: capture.columns,
-            cursor: capture.cursor,
+        // A screen that stands still reads as it did.
+        let (capture, reading) = match &mut last {
+            Some(last) if last.0 == capture => last,
+            last => {
+                let screen = Screen {
+                    rows: &capture.rows,
+                    looks: &capture.looks,
+                    columns: capture.columns,
+                    cursor: capture.cursor,
+                };
+                let reading = recognizers.read(&screen, version);
+                last.insert((capture, reading))
+            }
         };
-        let reading = recognizers.read(&screen, version);
         if script.moves() {
             script.opened(terminal.open());
         }
         script.inputs(terminal.inputs());
-        let next = match &reading {
+        let next = match reading {
             Some(reading) => script.next(reading),
             None => script.unread(&capture.rows),
         };
@@ -93,14 +103,14 @@ pub(crate) fn drive(
             Next::Wait if reading.is_some() => Stop::NoEffect,
             Next::Wait => Stop::UnknownScreen,
             Next::Press { key, anchor } => {
-                let rows = match &reading {
+                let rows = match reading {
                     Some(reading) => reading.region(anchor),
                     None => (anchor == Anchor::Screen).then_some(0..capture.rows.len()),
                 };
                 let Some(rows) = rows else {
                     return script.stopped(Stop::StateChanged);
                 };
-                match terminal.press(&key, &capture, rows) {
+                match terminal.press(&key, capture, rows) {
                     Typed::Written | Typed::Uncertain => {
                         script.typed();
                         continue;

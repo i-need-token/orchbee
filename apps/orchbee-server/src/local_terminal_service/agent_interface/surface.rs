@@ -17,7 +17,7 @@ use orchbee_workbench_protocol::{
 };
 
 use super::super::{LocalTerminalService, agent_confirmation::terminal_key};
-use crate::agent_interface::{Screen, interface, looks};
+use crate::agent_interface::{Mode, Reading, Screen, ToldMode, interface, looks};
 use crate::agent_screen::Version;
 use crate::session_coordinator::{HostAgentRun, antigravity_run, antigravity_starting};
 use crate::terminal_coordinator::BindingViewerTarget;
@@ -46,9 +46,19 @@ struct Watched {
     draft: Option<AgentInterfaceDraft>,
     /// Whether the prompt box edits like Vim, as far as the last intent there found.
     vim: bool,
+    /// The run whose screens told its mode, and that mode.
+    told: (Option<HostAgentRun>, ToldMode),
 }
 
 impl Watched {
+    /// Takes the next `reading` of `run`, and tells the mode there where its screen does not.
+    fn follow(&mut self, run: HostAgentRun, reading: Option<&mut Reading>, acting: bool) {
+        if self.told.0 != Some(run) {
+            self.told = (Some(run), ToldMode::default());
+        }
+        self.told.1.follow(reading, acting);
+    }
+
     /// `interface` as the streams give it. What an intent types into the prompt box is not the
     /// person's draft, so while one is under way the box holds what it held before.
     fn given(&mut self, mut interface: AgentInterface, acting: bool) -> AgentInterface {
@@ -116,6 +126,18 @@ impl Surfaces {
     pub(super) fn note_editing(&self, terminal: [u8; 16], vim: bool) {
         if let Some(entry) = self.watched().get_mut(&terminal) {
             entry.vim = vim;
+        }
+    }
+
+    /// The mode agy works in in `terminal`, as far as its screen told while a stream read it.
+    pub(super) fn mode(&self, terminal: [u8; 16]) -> Option<Mode> {
+        self.watched().get(&terminal)?.told.1.last()
+    }
+
+    /// Notes the mode an intent has brought agy into in `terminal`, none where it left that open.
+    pub(super) fn note_mode(&self, terminal: [u8; 16], mode: Option<Mode>) {
+        if let Some(entry) = self.watched().get_mut(&terminal) {
+            entry.told.1.reached(mode);
         }
     }
 
@@ -282,12 +304,16 @@ impl LocalTerminalService {
                     // An Agent that has drawn nothing yet, as one that starts, shows nothing to read.
                     (Some(read), None, AgentInterface::Pending {})
                 } else {
+                    let mut reading = recognizers.read(&screen, release.as_ref());
+                    if let Some(entry) = surfaces.watched().get_mut(&key) {
+                        entry.follow(run, reading.as_mut(), acting);
+                    }
                     (
                         Some(read),
                         cells(frame.geometry.columns)
                             .zip(cells(frame.geometry.rows))
                             .map(|(columns, rows)| AgentInterfaceSize { columns, rows }),
-                        interface(recognizers, &screen, release.as_ref()),
+                        interface(reading.as_ref()),
                     )
                 }
             }

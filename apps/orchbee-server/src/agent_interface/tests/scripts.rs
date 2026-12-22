@@ -1,7 +1,8 @@
 //! The scripts that answer what agy shows, or act in a list it has open, carried out against a
 //! simulated agy that moves between the recorded screens, at 48, 80, 120 and 200 columns in both
-//! render modes, with agy's usage row and, where recorded, without it. On many seeded runs agy
-//! redraws late, its spinners, timers and usage row turn, other screens replace the expected one
+//! render modes, with a status line that tells the usage under agy's footer and, where recorded,
+//! without it. On many seeded runs agy redraws late, its spinners, timers and status line turn, other
+//! screens replace the expected one
 //! between a read and a key, and a person types; the Host's gate is simulated as it compares rows.
 //! No key may reach a screen it was not decided for, so the settling key is typed at most once, and
 //! a run left alone ends confirmed with exactly the planned keys. A script may tidy up after its
@@ -84,7 +85,7 @@ impl World {
 const SPINNER: [char; 8] = ['⣾', '⣽', '⣻', '⢿', '⡿', '⣟', '⣯', '⣷'];
 
 /// agy's own animation: the spinner turns with its counter many times a second, and the counters
-/// of the status rows below the prompt box and of the usage row move once a second.
+/// of the status rows below the prompt box and of the status line move once a second.
 fn animate(capture: &mut Capture, spin: u32, tick: u32) {
     let turn = |text: &str, by: u32| -> String {
         text.chars()
@@ -303,7 +304,7 @@ fn with_answer(capture: &Capture, text: &str) -> Capture {
 
 const USAGE: &str = "Ctx: 3.25% │ Gemini 5h: - Wk: - │ 3P 5h: - Wk: -";
 
-/// `capture` with agy's usage row drawn under its footer; on a full screen every row above
+/// `capture` with a status line that tells the usage under its footer; on a full screen every row above
 /// moves up one, which a sub-agent's page takes from its blank rows.
 fn with_usage(capture: &Capture) -> Capture {
     let mut capture = capture.clone();
@@ -398,7 +399,7 @@ fn dialog(capture: &Capture) -> (DialogKind, String, Vec<String>) {
 /// The call a sub-agent asks to make, as a conversation view is given it.
 fn requested(capture: &Capture) -> String {
     let recognizers = Recognizers::bundled().expect("bundled recognizers");
-    let request = match interface(&recognizers, &screen(capture), None) {
+    let request = match interface(recognizers.read(&screen(capture), None).as_ref()) {
         AgentInterface::Read {
             surface: AgentInterfaceSurface::Main { subagent, .. },
         } => subagent,
@@ -533,8 +534,8 @@ fn has(surface: &str, columns: u16, mode: &str, usage: bool) -> bool {
     recorded(&plain) || (usage && recorded(&format!("usage-{plain}")))
 }
 
-/// The recording of `surface` at this width and mode. With `usage`, the one recorded with agy's
-/// usage row, else the plain one with that row drawn under its footer.
+/// The recording of `surface` at this width and mode. With `usage`, the one recorded with a status
+/// line that tells it, else the plain one with that line drawn under its footer.
 fn named(surface: &str, columns: u16, mode: &str, usage: bool) -> (String, Capture) {
     let plain = format!("{surface}-{columns}-{mode}");
     if !usage {
@@ -1916,7 +1917,7 @@ const WIDTHS: [u16; 4] = [48, 80, 120, 200];
 const MODES: [&str; 2] = ["full", "normal"];
 const SEEDS: u64 = 6;
 
-/// Every width and mode with agy's usage row, and without it where the screens were recorded so.
+/// Every width and mode with a status line, and without one where the screens were recorded so.
 fn screens() -> impl Iterator<Item = (u16, &'static str, bool)> {
     WIDTHS.into_iter().flat_map(|columns| {
         MODES.into_iter().flat_map(move |mode| {
@@ -2225,7 +2226,9 @@ fn a_switch_stopped_in_a_freer_mode_shows_a_view_that_mode() {
         };
         assert_eq!(outcome, expected, "{columns} {mode}");
         let left = agy.shown();
-        let told = |capture: &Capture| match interface(&recognizers, &screen(capture), None) {
+        let told = |capture: &Capture| match interface(
+            recognizers.read(&screen(capture), None).as_ref(),
+        ) {
             AgentInterface::Read {
                 surface: AgentInterfaceSurface::Main { mode, .. },
             } => mode,

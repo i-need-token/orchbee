@@ -28,7 +28,7 @@ use super::strays::{char_width, width};
 const BLOCK: fn(char) -> bool = |c| matches!(c, '\u{2580}'..='\u{259f}');
 /// How the key hints of most pages start.
 const HINTS: &str = "Keyboard: ";
-/// The most rows that follow a page: the footer and agy's usage row.
+/// The most rows that follow a page: the footer and a row of the person's own status line.
 const AFTER: usize = 2;
 /// The page whose rows a blank one sets apart, each of them a choice all the same.
 const SPACED: &str = "Diff (git)";
@@ -273,8 +273,22 @@ fn sentence(text: &str) -> Option<Vec<Hint>> {
         .collect()
 }
 
+/// Whether `row` is one that agy draws at the foot of a page or of a menu: the marked choice, key
+/// hints, a turning mark or a rule.
+pub(super) fn draws(row: &str, columns: u16) -> bool {
+    let line = Line::new(0, row);
+    // A row such as `↑ 12k ↓ 3k` counts something.
+    let names = |hint: &Hint| hint.label.starts_with(char::is_alphabetic);
+    line.marked
+        || row.starts_with(HINTS)
+        || ruled(row, columns)
+        || still(line.text) != line.text
+        || sentence(row).is_some()
+        || parts(row, columns).is_some_and(|hints| hints.iter().any(names))
+}
+
 /// The rows of a page's key hints, from the row `start` on, and what they say. No more than the
-/// footer and agy's usage row may follow.
+/// footer and a row of the person's own status line may follow.
 fn hints(rows: &[&str], start: usize, columns: u16) -> Option<(Range<usize>, Vec<Hint>)> {
     let ends = |end: usize| rows[end..].iter().filter(|row| !row.is_empty()).count() <= AFTER;
     if let Some(first) = (start..rows.len()).rfind(|&row| rows[row].starts_with(HINTS)) {
@@ -1331,6 +1345,9 @@ fn busy(rows: &[&str], start: usize) -> Option<usize> {
 /// window with no room for its key hints: at the count of its rows, or, where that has no room
 /// either, at the last row of the window, whose rows are `full`.
 fn cut_off(rows: &[&str], start: usize, full: bool) -> Option<usize> {
+    if rows[start..].iter().any(|row| row.starts_with(HINTS)) {
+        return None;
+    }
     if let Some(counted) = (start..rows.len()).rfind(|&row| window(rows[row].trim()).is_some()) {
         let after = rows[counted + 1..].iter().filter(|row| !row.is_empty());
         return (after.count() <= AFTER).then_some(counted + 1);
@@ -1362,7 +1379,10 @@ pub(super) fn read(
     let (hint, keys) = named.or_else(|| {
         let end = match under {
             Some(under) => busy.or_else(|| cut_off(rows, under, full))?,
-            None => logo().map(|_| rows.len())?,
+            // Rows under the key hints are none of the page's.
+            None => logo()
+                .filter(|&top| !(rows[top..].iter()).any(|row| parts(row, columns).is_some()))
+                .map(|_| rows.len())?,
         };
         Some((end..end, Vec::new()))
     })?;

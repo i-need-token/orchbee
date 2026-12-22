@@ -25,7 +25,7 @@ use super::{Anchor, Composer, DialogKind, Main, Mode, Reading, Side, Surface};
 use back::Back;
 pub(crate) use back::Target;
 use checks::Checks;
-use editing::Vim;
+use editing::{Vim, Went};
 use errand::{Errand, Errands};
 use mode::Switch;
 pub(crate) use pages::past_colors;
@@ -309,7 +309,7 @@ enum Ready {
 enum Flow {
     Prompt(Box<Prompt>),
     Turn(Box<Turn>),
-    Mode(Switch),
+    Mode(Box<Switch>),
     Leave(Box<Leave>),
     Checks(Box<Checks>),
     Pages(Box<Pages>),
@@ -462,7 +462,7 @@ impl Script {
         };
         let errand = |errand, room| Flow::Errands(Box::new(Errands::new(errand, room)));
         let pages = |page, deed| Flow::Pages(Box::new(Pages::new(page, deed)));
-        let turn = |aim| Flow::Turn(Box::new(Turn::new(aim, known)));
+        let turn = |aim, known| Flow::Turn(Box::new(Turn::new(aim, known)));
         let prompt =
             |text: String, then, room| Flow::Prompt(Box::new(Prompt::new(text, then, room)));
         let flow = match intent {
@@ -486,11 +486,11 @@ impl Script {
             Intent::Resume { conversation } => {
                 prompt(format!("/resume {conversation}"), Then::Move, room)
             }
-            Intent::Stop => turn(Aim::Stop),
-            Intent::SendNow => turn(Aim::SendNow),
-            Intent::TakeBack => turn(Aim::TakeBack),
-            Intent::ClearInput => turn(Aim::Clear),
-            Intent::Mode { mode } => Flow::Mode(Switch::new(mode)),
+            Intent::Stop => turn(Aim::Stop, known),
+            Intent::SendNow => turn(Aim::SendNow, known),
+            Intent::TakeBack => turn(Aim::TakeBack, known),
+            Intent::ClearInput => turn(Aim::Clear, known),
+            Intent::Mode { mode } => Flow::Mode(Box::new(Switch::new(mode, known))),
             Intent::ClosePage | Intent::CloseModels => Flow::Leave(Box::new(Leave::new())),
             Intent::AnswerMany { question, chosen } => {
                 Flow::Checks(Box::new(Checks::new(question, chosen)))
@@ -533,6 +533,13 @@ impl Script {
         self.vim.on()
     }
 
+    /// agy was in `mode` when its screen told it last.
+    pub(crate) fn expect_mode(&mut self, mode: Option<Mode>) {
+        if let Flow::Mode(switch) = &mut self.flow {
+            switch.expect(mode);
+        }
+    }
+
     /// Whether the script has to know which conversation agy has open.
     pub(crate) const fn moves(&self) -> bool {
         self.goal.is_some()
@@ -563,9 +570,8 @@ impl Script {
             Flow::Turn(turn) => turn.displaced(),
             Flow::Errands(errands) => errands.displaced(),
             Flow::Back(back) => back.displaced(),
-            Flow::Mode(_) | Flow::Leave(_) | Flow::Checks(_) | Flow::Pages(_) | Flow::Steps(_) => {
-                &[]
-            }
+            Flow::Mode(switch) => switch.displaced(),
+            Flow::Leave(_) | Flow::Checks(_) | Flow::Pages(_) | Flow::Steps(_) => &[],
         }
     }
 
@@ -708,8 +714,8 @@ impl Script {
     /// The key the last `Press` named may have been typed.
     pub(crate) fn typed(&mut self) {
         self.typed += 1;
-        // A key that only brings the prompt box into another mode is none of the flow's.
-        if self.vim.typed() {
+        let went = self.vim.typed();
+        if matches!(went, Went::Own) {
             return;
         }
         self.settled |= self.settles;
@@ -718,7 +724,9 @@ impl Script {
         self.shown = None;
         self.still = 0;
         self.inputs_before = self.inputs;
-        self.flow.typed(self.inputs);
+        if matches!(went, Went::Flows) {
+            self.flow.typed(self.inputs);
+        }
     }
 
     /// The outcome when the script ends early for `reason`: unknown once the settling key may

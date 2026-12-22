@@ -1,6 +1,6 @@
 //! Recognizer and script checks against Antigravity CLI 1.5.32 screens recorded at 48, 80, 120 and
-//! 200 columns in both render modes; a `usage-` recording also shows the usage row agy draws under
-//! its footer in some sessions. Each recording keeps agy's live block as agy drew it, with names,
+//! 200 columns in both render modes; a `usage-` recording also shows a status line of the person's
+//! own under agy's footer, which tells the usage there. Each recording keeps agy's live block as agy drew it, with names,
 //! paths and answers replaced by made-up ones; every row above the block is made-up history.
 //! `interrupted-120-full` keeps a log line agy's runtime printed into the prompt box after the
 //! message agy put back; `usage-stop-line-120-full` is `usage-interrupted-120-full` with the prompt

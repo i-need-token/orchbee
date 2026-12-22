@@ -3,9 +3,12 @@
 //! describe is a mismatch, and a screen no surface matches whole, or two match, is unknown. A
 //! fallback surface reads only a screen no other surface matches, and a page of the Agent's own,
 //! which [`page`] reads by what all of them share, one that no surface matches at all.
+//! A person's own status line at the screen's foot belongs to no surface: a screen that no surface
+//! matches whole is matched without it.
 //! Recognizers are compiled in and never read from a file a person or a download can change: a
 //! rule a key may follow ships only inside a release.
 mod page;
+mod status_line;
 mod strays;
 mod transcript;
 
@@ -40,6 +43,16 @@ const SUBAGENT: &str = "  ● Agent(";
 const SIDE_QUESTION: &str = "/btw ";
 /// What agy draws in its footer while its Vim editing takes text.
 const INSERT: &str = "-- INSERT --";
+/// How what agy's footer says on its left ends.
+const FOOTERS: [&str; 4] = [
+    " for shortcuts",
+    " to cancel",
+    " to edit queued messages",
+    " again to exit",
+];
+/// The key that cancels a turn, unless a person bound another one: nothing names it while their
+/// status line stands in the footer's place.
+const CANCEL: &str = "esc";
 /// The frame agy draws a side question's rows in.
 const SIDE_FRAME: &str = " ┃ ";
 /// The cells agy keeps free of what it frames there: the frame, and as much on the right.
@@ -80,8 +93,9 @@ const SENDING: &str = "  ⎿  Sending to agent...";
 /// The rows agy's list of models takes from its first model on where the window has room for only
 /// one, and that one offers efforts: the model, a blank row, three rows of efforts, the count of
 /// models, a blank row and the key hints, with two more rows agy keeps above the prompt box or
-/// under the hints.
+/// under the hints: a blank one and its footer.
 const LIST_ROWS: usize = 10;
+const UNDER_LIST: usize = 2;
 /// The rows of the field for an answer of one's own, which opens with its title and a blank row.
 const FIELD_ROWS: usize = 3;
 
@@ -191,6 +205,9 @@ struct SurfaceSpec {
     worded: Vec<(Regex, OptionMeaning)>,
     titles: BTreeMap<String, DialogKind>,
 }
+
+/// More than one surface matches a screen, or one whose parts cannot be read.
+struct Unsure;
 
 /// Every pattern of one width, compiled.
 struct Compiled {
@@ -503,8 +520,61 @@ impl Recognizers {
             None => rows,
         };
         let last = rows.iter().rposition(|row| !row.is_empty())?;
-        let block = Block::new(&rows[..=last]);
         let compiled = self.compiled(screen.columns)?;
+        let own = |row: &str| self.footer(row, screen.columns) || page::draws(row, screen.columns);
+        let (ends, close) = status_line::ends(&rows[..=last], own);
+        let (close, apart) = ends.split_at(close);
+        let surface = |ends: &[usize]| -> Result<Option<Reading>, Unsure> {
+            for &end in ends {
+                let found =
+                    self.surface(&rows[..end], last + 1 - end, screen, version, &compiled)?;
+                if found.is_some() {
+                    return Ok(found);
+                }
+            }
+            Ok(None)
+        };
+        if let Some(found) = surface(close).ok()? {
+            return Some(found);
+        }
+        // Only the prompt box reads without the page agy draws under it.
+        let across = surface(apart);
+        if let Ok(Some(found)) = &across
+            && !matches!(found.surface, Surface::Main(_))
+        {
+            return across.ok()?;
+        }
+        let full = last + 1 == rows.len();
+        // No page begins with agy's footer, whatever a row under it looks like.
+        let page = (close.iter())
+            .find_map(|&end| page::read(&rows[..end], screen.columns, screen.looks, full))
+            .filter(|(_, block, _)| !self.footer(rows[block.start], screen.columns));
+        match page {
+            Some((page, block, hint)) => Some(Reading {
+                surface: Surface::AgentPage(Box::new(page)),
+                meanings: Vec::new(),
+                block,
+                composer: None,
+                subagent: None,
+                hint: Some(hint),
+                side: None,
+                volatile: Vec::new(),
+            }),
+            None => across.ok()?,
+        }
+    }
+
+    /// The one surface `rows` match whole, those of `screen` above the last `foot` ones; none where
+    /// they match none.
+    fn surface(
+        &self,
+        rows: &[&str],
+        foot: usize,
+        screen: &Screen<'_>,
+        version: Option<&Version>,
+        compiled: &Compiled,
+    ) -> Result<Option<Reading>, Unsure> {
+        let block = Block::new(rows);
         let mut found = None;
         let mut fallback = None;
         for (surface, pattern) in self.surfaces.iter().zip(&compiled.patterns) {
@@ -524,31 +594,32 @@ impl Recognizers {
             let Some(start) = block_start(surface, pattern, &block) else {
                 continue;
             };
-            let reading = self.reading(surface, pattern, &block, start, screen)?;
+            let reading = self
+                .reading(surface, pattern, &block, start, foot, screen)
+                .ok_or(Unsure)?;
             let slot = if surface.fallback {
                 &mut fallback
             } else {
                 &mut found
             };
             if slot.replace(reading).is_some() {
-                return None;
+                return Err(Unsure);
             }
         }
-        found.or(fallback).or_else(|| {
-            let full = last + 1 == rows.len();
-            let (page, block, hint) =
-                page::read(&rows[..=last], screen.columns, screen.looks, full)?;
-            Some(Reading {
-                surface: Surface::AgentPage(Box::new(page)),
-                meanings: Vec::new(),
-                block,
-                composer: None,
-                subagent: None,
-                hint: Some(hint),
-                side: None,
-                volatile: Vec::new(),
-            })
-        })
+        Ok(found.or(fallback))
+    }
+
+    /// Whether `row` is agy's own footer: what it says on the left, or on the right the mode and the
+    /// model, which end at the edge of a screen `columns` wide. The rows of its pages start two cells
+    /// from the left.
+    fn footer(&self, row: &str, columns: u16) -> bool {
+        let left = row.trim_start().split("  ").next().unwrap_or_default();
+        let badge = |left: &str| left.starts_with("-- ") && left.ends_with(" --");
+        badge(left)
+            || FOOTERS.iter().any(|said| left.ends_with(said))
+            || !matches!(row.len() - row.trim_start().len(), 0 | 2)
+                && status_line::at_edge(row, columns)
+                && self.setup(row.trim_start()).is_some()
     }
 
     fn reading(
@@ -557,9 +628,11 @@ impl Recognizers {
         pattern: &Regex,
         block: &Block,
         start: usize,
+        foot: usize,
         screen: &Screen<'_>,
     ) -> Option<Reading> {
         let captures = pattern.captures(block.from(start))?;
+        let footed = self.footer(block.row(block.len() - 1), screen.columns);
         let text = |name: &str| captures.name(name).map(|found| found.as_str());
         let lines = |name: &str| text(name).map_or_else(Vec::new, split_rows);
         let range = |name: &str| {
@@ -584,20 +657,21 @@ impl Recognizers {
             None => None,
         };
         // The row that names the keys of the transcript mode.
-        let keys = range("status")
-            .filter(|_| surface.kind == Kind::Main)
-            .and_then(|mut rows| rows.find(|&row| transcript::named(block.row(row))))
-            .map(|row| row..row + 1);
+        let keys = range("keys").filter(|keys| transcript::named(block.row(keys.start)));
         let surface_read = match surface.kind {
             Kind::Main | Kind::SlashMenu | Kind::Completion | Kind::Survey | Kind::Models => {
                 let drawn = match surface.kind {
                     Kind::Survey => Drawn::empty(),
                     _ => self.composer(&lines("composer"), range("composer")?.start, screen)?,
                 };
+                // A status line of the person's may start with spaces too.
                 let (named, model) = text("setup")
                     .or_else(|| text("setup_alone"))
+                    .filter(|_| footed)
                     .and_then(|drawn| self.setup(drawn))
                     .unzip();
+                let works = text("activity").is_some()
+                    || (text("subagent").is_some() && text("stopped").is_none());
                 let main = Main {
                     composer: drawn.composer,
                     refused: drawn.refused,
@@ -613,7 +687,9 @@ impl Recognizers {
                         }),
                         None => None,
                     },
-                    cancel_key: text("cancel_key").map(str::to_owned),
+                    cancel_key: text("cancel_key")
+                        .or_else(|| (works && !footed).then_some(CANCEL))
+                        .map(str::to_owned),
                     queued: queued(&lines("queued"))?,
                     send_key: text("send_key").map(str::to_owned),
                     subagent: match text("subagent") {
@@ -652,12 +728,14 @@ impl Recognizers {
                     model,
                     background: lines("status").iter().any(|row| row.starts_with(SUBAGENT)),
                     side,
-                    armed: (lines("status").iter())
-                        .any(|row| row.starts_with(ARMED) && row.ends_with(REWINDS)),
+                    armed: text("keys").is_some_and(|row| {
+                        row.starts_with(ARMED) && row.trim_end().ends_with(REWINDS)
+                    }),
                     editing: text("badge").map(|badge| match badge {
                         INSERT => Editing::Insert,
                         _ => Editing::Visual,
                     }),
+                    footed,
                 };
                 if surface.kind == Kind::Models {
                     let (models, marked) = models(&lines("models"), screen.columns)?;
@@ -669,12 +747,14 @@ impl Recognizers {
                     }
                     let keyed = text("effort_keys").is_some();
                     let above = range("models")?.start - start;
+                    // The status line stands under the footer, or in its place.
+                    let below = foot.saturating_sub(if footed { 0 } else { UNDER_LIST });
                     Surface::Models(ModelList {
                         main,
                         models,
                         marked,
                         more: window.is_some(),
-                        roomy: above + LIST_ROWS <= screen.rows.len(),
+                        roomy: above + LIST_ROWS + below <= screen.rows.len(),
                         efforts: self.offered(&lines("offered"), keyed),
                         close_key: text("close_key")?.to_owned(),
                     })
@@ -803,7 +883,7 @@ impl Recognizers {
                 let repeated = lines("question").len() + 1;
                 let form = range("side").map_or(start, |side| side.end);
                 Surface::Question(Question {
-                    roomy: repeated + (block.len() - form) + field <= screen.rows.len(),
+                    roomy: repeated + (block.len() - form) + field + foot <= screen.rows.len(),
                     index: text("index")?.parse().ok()?,
                     total: text("total")?.parse().ok()?,
                     text: unwrapped(&lines("question"), usize::from(screen.columns))?,
@@ -1027,14 +1107,31 @@ impl Recognizers {
     fn composer(&self, raw: &[String], row: usize, screen: &Screen<'_>) -> Option<Drawn> {
         let (first, rest) = raw.split_first()?;
         let first = first.strip_prefix('>')?;
+        let width = usize::from(screen.columns).saturating_sub(2);
         if rest.is_empty() && first.is_empty() {
-            return Some(Drawn::empty());
+            let typed = (screen.cursor)
+                .filter(|(_, y)| usize::from(*y) == row)
+                .map_or(0, |(x, _)| usize::from(x).saturating_sub(2));
+            if typed == 0 {
+                return Some(Drawn::empty());
+            }
+            // Only the cursor tells the spaces it stands behind.
+            return Some(Drawn {
+                composer: Composer::Draft(Draft {
+                    above: 0,
+                    rows: vec![" ".repeat(typed)],
+                    below: 0,
+                    width,
+                    end: true,
+                }),
+                refused: false,
+                mode: None,
+            });
         }
         // A draft may start with a line break.
         let first = first
             .strip_prefix(' ')
             .or_else(|| first.is_empty().then_some(first))?;
-        let width = usize::from(screen.columns).saturating_sub(2);
         if screen.cursor.is_none()
             && let Some(command) = first.strip_prefix(UNKNOWN_COMMAND)
         {

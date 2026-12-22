@@ -22,18 +22,17 @@ use orchbee_capability_node_protocol::{
 };
 use orchbee_server::TerminalAgentBinding;
 use orchbee_workbench_protocol::{
-    AgentInterfaceDecision, AgentInterfaceDialog, AgentInterfaceIntent, AgentInterfaceMode,
-    AgentInterfaceResult, AgentInterfaceStatus, AgentInterfaceStop,
-    MAXIMUM_AGENT_INTERFACE_ANSWER_BYTES, PanelAgentAction, PanelAgentFailure as Failure,
-    PanelAgentOutcome, PanelAgentRequest, PanelAgentResult, PresentationBinding, ProtocolVersion,
-    SessionId, TerminalPresentationId,
+    AgentInterfaceDecision, AgentInterfaceDialog, AgentInterfaceIntent, AgentInterfaceResult,
+    AgentInterfaceStatus, AgentInterfaceStop, MAXIMUM_AGENT_INTERFACE_ANSWER_BYTES,
+    PanelAgentAction, PanelAgentFailure as Failure, PanelAgentOutcome, PanelAgentRequest,
+    PanelAgentResult, PresentationBinding, ProtocolVersion, SessionId, TerminalPresentationId,
 };
 use sha2::{Digest, Sha256};
 
 use super::{LocalTerminalService, agent_confirmation::terminal_key, serving_placement};
 use crate::agent_interface::{
-    Capture, DialogKind, Intent, Mode, Open, Outcome, Recognizers, Room, SIDE_QUESTION_COMMAND,
-    Script, StepKey, Stop, Target, Terminal, Typed, drive,
+    Capture, DialogKind, Intent, Open, Outcome, Recognizers, Room, SIDE_QUESTION_COMMAND, Script,
+    StepKey, Stop, Target, Terminal, Typed, drive,
 };
 use crate::session_coordinator::{
     AntigravityRun, HostAgentRun, ProcessObservationTarget, RunProbe, antigravity_deleted,
@@ -409,14 +408,7 @@ fn intent(intent: &AgentInterfaceIntent) -> Option<Intent> {
         AgentInterfaceIntent::Deny { name, call } => Intent::Deny { name, call },
         AgentInterfaceIntent::OpenRequest { name, call } => Intent::OpenRequest { name, call },
         AgentInterfaceIntent::Compact {} => Intent::Compact,
-        AgentInterfaceIntent::Mode { mode } => Intent::Mode {
-            mode: match mode {
-                AgentInterfaceMode::Default => Mode::Default,
-                AgentInterfaceMode::AcceptEdits => Mode::AcceptEdits,
-                AgentInterfaceMode::Auto => Mode::Auto,
-                AgentInterfaceMode::Plan => Mode::Plan,
-            },
-        },
+        AgentInterfaceIntent::Mode { mode } => Intent::Mode { mode: mode.into() },
         AgentInterfaceIntent::OpenModels {} => Intent::OpenModels,
         AgentInterfaceIntent::ChooseModel { label, effort } => {
             Intent::ChooseModel { label, effort }
@@ -699,7 +691,10 @@ impl LocalTerminalService {
             .recognizers()
             .ok_or(Failure::Unavailable)?;
         let (agent, files) = place.files().unzip();
-        let switches_mode = matches!(intent, Intent::Mode { .. });
+        let switches_to = match &intent {
+            Intent::Mode { mode } => Some(*mode),
+            _ => None,
+        };
         let deleted = matches!(&intent, Intent::Resume { conversation }
             if place.here && antigravity_deleted(conversation));
         let mut script = Script::new(intent, room.clone());
@@ -708,7 +703,7 @@ impl LocalTerminalService {
             return Ok(Acted::stopped(script.stopped(Stop::Busy)));
         };
         // agy shows its mode but not the key that goes on to the next one.
-        if switches_mode && !files.as_ref().is_some_and(|files| files.cycles_modes) {
+        if switches_to.is_some() && !files.as_ref().is_some_and(|files| files.cycles_modes) {
             return Ok(Acted::stopped(script.stopped(Stop::Unsupported)));
         }
         if deleted {
@@ -737,6 +732,7 @@ impl LocalTerminalService {
             if surfaces.edits_like_vim(terminal_id) {
                 script.expect_vim();
             }
+            script.expect_mode(surfaces.mode(terminal_id));
             let outcome = drive(script, recognizers, version, terminal);
             surfaces.note_editing(terminal_id, script.edits_like_vim());
             if claim.inputs() > 0 {
@@ -762,6 +758,13 @@ impl LocalTerminalService {
             terminal.deadline = Instant::now() + STEP_TIME;
         }
         let outcome = run(&mut script, &mut terminal);
+        let reached = switches_to.filter(|_| outcome == Outcome::Confirmed);
+        let untouched = matches!(outcome, Outcome::Refused { typed: 0, .. });
+        // The mode key may have gone in where no screen told of it: a switch that stopped on its way
+        // pressed it, or a person did.
+        if claim.inputs() > 0 || (switches_to.is_some() && !untouched) {
+            surfaces.note_mode(terminal_id, reached);
+        }
         displaced.extend_from_slice(script.displaced());
         Ok(Acted {
             outcome,

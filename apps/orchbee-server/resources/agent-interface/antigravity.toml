@@ -37,7 +37,12 @@
 # the model stands as `name (model[ · effort])  /agents`. agy names no mode while it is the default
 # one. Where the screen has no room it leaves out the counts first, then mode and model together,
 # never one without the other. A person may have agy show there how much of the model's quota is
-# left and when it resets. A part of any other shape tells neither.
+# left and when it resets. A part of any other shape tells neither. Two spaces start a row of a page
+# of agy's, never that part.
+#
+# A status line of the person's own may stand under the footer or in its place, in rows nothing
+# marks. A screen is matched with them, and then without its last row, the last two and so on, so
+# every footer may miss.
 #
 # `badge` is what agy's Vim editing puts before the footer's words while the prompt box is in another
 # of its modes than Normal, for which it draws none.
@@ -91,7 +96,7 @@ queued = '(?P<queued>(?:(?:▸ [^\n]*\n)*▸ [^\n]* \((?P<send_key>\S+) to send 
 # rule below it may tell how much of the model's context window the conversation takes.
 composer = '(?: +(?P<artifacts>[0-9]+) artifacts? · /artifact to review\n)?{rule}\n(?P<composer>>(?: [^\n]*)?\n(?:(?:  [^\n]*)?\n)*)(?:{rule}|─+ ctx \S+ ──)\n'
 badge = '(?:(?P<badge>-- [A-Z][A-Z-]* --) ?)?'
-footer = '(?:(?:(?P<shortcuts_key>\S+) for shortcuts|(?P<cancel_key>\S+) to cancel|  Press up to edit queued messages|press \S+ again to exit)(?: +(?P<setup>\S[^\n]*))?| +(?P<setup_alone>\S[^\n]*))\n'
+footer = '(?:(?:(?P<shortcuts_key>\S+) for shortcuts|(?P<cancel_key>\S+) to cancel|  Press up to edit queued messages|press \S+ again to exit)(?: +(?P<setup>\S[^\n]*))?|(?: | {3,})(?P<setup_alone>\S[^\n]*))\n'
 dialog_footer = '(?P<cancel_key>\S+) to cancel(?: +\S[^\n]*)?\n'
 # The rows above a command agy asks to run, and the hints below its options, which also name the key
 # that opens the files waiting for the person's review where there are any.
@@ -101,9 +106,6 @@ command_hints = '(?:{cut:  ↑/↓ Navigate · tab Amend · ctrl+g edit/expand c
 then = '(?: · |\n  )'
 # The same in a list of agy's own, which sets its hints two spaces apart.
 gap = '  |\n  '
-# The usage row agy draws under the footer in some sessions: the context used and the quota
-# windows, which move on their own.
-usage = '(?:(?P<usage>Ctx: [^\n]*)\n)?'
 # A question and its options, the last of which opens a field for an answer of one's own. Long
 # texts wrap with their continuation in the first column, and one that starts with a word longer
 # than its row leaves the first row empty after the number.
@@ -115,7 +117,7 @@ question = 'Question\n{rule}\n\nQuestion (?P<index>[1-9][0-9]?)/(?P<total>[1-9][
 [[surface]]
 name = "main"
 versions = { from = "1.5.32" }
-volatile = ["spinner", "tips", "side", "status", "usage"]
+volatile = ["spinner", "tips", "side", "status", "keys"]
 rows = [
 	'{spinner}',
 	'{tips}',
@@ -123,17 +125,18 @@ rows = [
 	'{subagent}',
 	'{queued}',
 	'{composer}',
-	'(?P<status>(?:  [^\n]*\n)*)',
-	'(?:{rule}\n(?:  press \S+ again to [^\n]*\n)?)?',
-	'{badge}(?:{footer}|\n)',
-	'{usage}',
+	# What runs in the background, over a rule of its own.
+	'(?:(?P<status>(?:  \S[^\n]*\n)+?){rule}\n)?',
+	# What the next Esc or Ctrl+C does, or the keys of the transcript mode.
+	'(?P<keys>  (?:press \S+ again to [^\n]*|transcript(?: [^\n]*)?)\n)?',
+	'(?:{badge}(?:{footer}|\n))?',
 ]
 
 # The prompt box while its `/` menu is open, where Enter chooses the marked command.
 [[surface]]
 name = "slash-menu"
 versions = { from = "1.5.32" }
-volatile = ["spinner", "tips", "side", "usage"]
+volatile = ["spinner", "tips", "side"]
 rows = [
 	'{spinner}',
 	'{tips}',
@@ -148,8 +151,7 @@ rows = [
 	'\n',
 	'(?P<hint>{cut:  ↑/↓ Navigate · enter Select · tab Complete}\n)',
 	# Here the footer's key closes the menu rather than cancelling a turn.
-	'{badge}(?:\S+ to cancel(?: +(?P<setup>\S[^\n]*))?| +(?P<setup_alone>\S[^\n]*)|)\n',
-	'{usage}',
+	'(?:{badge}(?:\S+ to cancel(?: +(?P<setup>\S[^\n]*))?| +(?P<setup_alone>\S[^\n]*)|)\n)?',
 ]
 
 # The prompt box while another menu that completes the draft is open: files after an `@`, folders
@@ -160,7 +162,7 @@ rows = [
 name = "completion"
 versions = { from = "1.6.0" }
 fallback = true
-volatile = ["spinner", "tips", "side", "lookup", "usage"]
+volatile = ["spinner", "tips", "side", "lookup"]
 rows = [
 	'{spinner}',
 	'{tips}',
@@ -171,8 +173,7 @@ rows = [
 	'(?:(?P<lookup>  [\x{2800}-\x{28FF}] {1,2}[^\n]*\n)\n+(?P<lookup_hint>  \S+ Cancel\n)',
 	'|(?:   ↑ [0-9]+ more\n)?(?:   No matches\n|(?:[> ] [^ \n][^\n]*\n)+)(?:   ↓ [0-9]+ more\n)?',
 	'\n+(?P<hint>{cut:  ↑/↓ Navigate · enter Select · tab Complete}\n))',
-	'{badge}(?:\S+ to cancel(?: +(?P<setup>\S[^\n]*))?| +(?P<setup_alone>\S[^\n]*)|)\n',
-	'{usage}',
+	'(?:{badge}(?:\S+ to cancel(?: +(?P<setup>\S[^\n]*))?| +(?P<setup_alone>\S[^\n]*)|)\n)?',
 ]
 
 # A survey agy shows by itself in the prompt box's place after some turns, where a digit rates agy
@@ -180,13 +181,10 @@ rows = [
 [[surface]]
 name = "survey"
 versions = { from = "1.5.32" }
-volatile = ["usage"]
 rows = [
 	" How's the CLI experience so far\\? Help us improve:\n",
 	' (?:\[[0-9]\] \S+(?:  )?)+\n',
-	'(?:\n)?',
-	'{badge}{footer}',
-	'{usage}',
+	'(?:(?:\n)?{badge}{footer})?',
 ]
 
 # agy's list of models, which `/model` opens under the prompt box, while a turn runs too. Under the
@@ -197,7 +195,7 @@ rows = [
 [[surface]]
 name = "models"
 versions = { from = "1.5.32" }
-volatile = ["spinner", "tips", "usage"]
+volatile = ["spinner", "tips"]
 rows = [
 	'{spinner}',
 	'{tips}',
@@ -215,7 +213,6 @@ rows = [
 	'\n',
 	'Keyboard: ↑/↓ Navigate(?:(?:{gap})(?P<effort_keys>←/→ Effort))?(?:(?:{gap})[^\s]+(?: [^\s]+)*)*?(?:{gap})enter Select(?:{gap})(?P<close_key>\S+) Go Back\n',
 	'(?:\n{badge}{footer})?',
-	'{usage}',
 ]
 
 # A command to run, with agy's default permissions. agy indents each line of the command, and draws
@@ -225,7 +222,6 @@ rows = [
 name = "command"
 versions = { from = "1.5.32" }
 top = 'Command'
-volatile = ["usage"]
 rows = [
 	'{command_head}',
 	'(?P<subject>   [^\n]*\n(?:[^\n]*\n)*?)',
@@ -235,7 +231,7 @@ rows = [
 	'[> ] 2\. {wrap:Yes, and always allow in this conversation for commands that start with}(?: [^\n]*)?\n(?:[^ >\n][^\n]*\n)*',
 	'[> ] 3\. {wrap:Yes, and always allow for commands that start with}(?: [^\n]*)?\n(?:[^ >\n][^\n]*\n)*',
 	'[> ] 4\. No, cancel\n)',
-	'(?:\n(?:{command_hints}(?:{badge}{dialog_footer}{usage})?)?)?',
+	'(?:\n(?:{command_hints}(?:{badge}{dialog_footer})?)?)?',
 ]
 options = [
 	{ meaning = "allow" },
@@ -249,14 +245,13 @@ options = [
 name = "command-strict"
 versions = { from = "1.5.32" }
 top = 'Command'
-volatile = ["usage"]
 rows = [
 	'{command_head}',
 	'(?P<subject>   [^\n]*\n(?:[^\n]*\n)*?)',
 	'\n',
 	'(?P<asked>Run this command\?)\n',
 	'(?P<options>[> ] 1\. Yes, run command\n[> ] 2\. No, cancel\n)',
-	'(?:\n(?:{command_hints}(?:{badge}{dialog_footer}{usage})?)?)?',
+	'(?:\n(?:{command_hints}(?:{badge}{dialog_footer})?)?)?',
 ]
 options = [{ meaning = "allow" }, { meaning = "deny" }]
 
@@ -266,7 +261,6 @@ options = [{ meaning = "allow" }, { meaning = "deny" }]
 name = "create-file"
 versions = { from = "1.5.32" }
 top = 'Create file'
-volatile = ["usage"]
 rows = [
 	'(?:Create file\n)?{rule}\n',
 	'\n',
@@ -274,7 +268,7 @@ rows = [
 	'(?P<diff>(?:(?:  [^\n]*|…[^\n]*)?\n)*?)',
 	'(?P<asked>Allow creation of this file\?)\n',
 	'(?P<options>[> ] 1\. Yes, allow creation\n[> ] 2\. No, deny creation\n)',
-	'(?:\n(?:  ↑/↓ Navigate(?: · tab Amend)? · f full diff(?: · ctrl\+r Review)?\n(?:{badge}{dialog_footer}{usage})?)?)?',
+	'(?:\n(?:  ↑/↓ Navigate(?: · tab Amend)? · f full diff(?: · ctrl\+r Review)?\n(?:{badge}{dialog_footer})?)?)?',
 ]
 options = [{ meaning = "allow" }, { meaning = "deny" }]
 
@@ -285,7 +279,6 @@ options = [{ meaning = "allow" }, { meaning = "deny" }]
 name = "edit-file"
 versions = { from = "1.6.0" }
 top = 'Pending edit'
-volatile = ["usage"]
 rows = [
 	'(?:(?:Pending edit\n)?{rule}\n)?',
 	'(?:\n)?',
@@ -293,7 +286,7 @@ rows = [
 	'(?P<diff>(?:(?:  [^\n]*|…[^\n]*)?\n)*?)',
 	'(?P<asked>Accept this file edit\?)\n',
 	'(?P<options>[> ] 1\. Yes, accept this change\n[> ] 2\. No, reject this change\n)',
-	'(?:\n(?:  ↑/↓ Navigate[^\n]*\n(?:(?:Esc disabled [^\n]*\n)?{dialog_footer}{usage})?)?)?',
+	'(?:\n(?:  ↑/↓ Navigate[^\n]*\n(?:(?:Esc disabled [^\n]*\n)?{dialog_footer})?)?)?',
 ]
 options = [{ meaning = "allow" }, { meaning = "deny" }]
 
@@ -304,7 +297,6 @@ options = [{ meaning = "allow" }, { meaning = "deny" }]
 name = "request"
 versions = { from = "1.6.0" }
 fallback = true
-volatile = ["usage"]
 rows = [
 	'(?P<title>[^ >\n][^\n]*)\n',
 	'{rule}\n',
@@ -314,7 +306,7 @@ rows = [
 	'(?P<options>(?:[> ] [1-9]\. [^\n]+\n(?:[^ >\n][^\n]*\n)*)+)',
 	'\n',
 	'  ↑/↓ Navigate[^\n]*\n',
-	'(?:(?:Esc disabled [^\n]*\n)?{badge}{dialog_footer}{usage})?',
+	'(?:(?:Esc disabled [^\n]*\n)?{badge}{dialog_footer})?',
 ]
 titles = { "Pending edit" = "file-edit", "File access" = "file-access", "MCP" = "tool" }
 worded = [
@@ -336,12 +328,12 @@ worded = [
 [[surface]]
 name = "question"
 versions = { from = "1.5.32" }
-volatile = ["side", "usage"]
+volatile = ["side"]
 rows = [
 	'{side}',
 	'{question}',
 	'  ↑/↓ Navigate · (?:← Back · )?(?:→ Next · )?(?:(?P<toggles>space Toggle) · )?enter (?:Select|Write-in|Next|Submit|Submit All) · (?P<skip_key>\S+) Skip\n',
-	'(?:{badge}{dialog_footer}{usage})?',
+	'(?:{badge}{dialog_footer})?',
 ]
 last_option = { meaning = "write-in" }
 
@@ -351,14 +343,12 @@ last_option = { meaning = "write-in" }
 name = "question-write-in"
 versions = { from = "1.5.32" }
 top = 'Question'
-volatile = ["usage"]
 rows = [
 	'{question}',
 	'  Your answer:\n',
 	'(?P<answer>(?:(?:  [^\n]*)?\n)*?)',
 	'  enter Submit(?: All)? · (?P<back_key>\S+) Back\n',
-	'{dialog_footer}',
-	'{usage}',
+	'(?:{dialog_footer})?',
 ]
 last_option = { meaning = "write-in" }
 
@@ -372,7 +362,7 @@ last_option = { meaning = "write-in" }
 name = "subagent-page"
 versions = { from = "1.5.32" }
 top = '  main › [^\n]+'
-volatile = ["state", "history", "usage"]
+volatile = ["state", "history"]
 rows = [
 	'  main › (?:[^\n]+ › )?(?P<page_name>[^\n]+)\n',
 	'(?P<state>  \S [^\n]*\n)',
@@ -398,19 +388,17 @@ rows = [
 	'|(?:(?:  [^\n]*)?\n)*?  \(1–[0-9]+ of [0-9]+ lines\)\n)',
 	'(?P<hint>  ↑/↓ (?:navigate{then}/ select{then}enter confirm{then}(?P<cancel_key>\S+) cancel|scroll(?:{then}(?:(?P<respond_key>\S+) respond|[^\n·]+))*(?:{then}|\n  )(?P<back_key>\S+) back)\n)',
 	'(?:(?:\S+ to cancel(?: +\S[^\n]*)?| +\S[^\n]*)?\n)?',
-	'{usage}',
 ]
 
 # The same page with no request, when it is longer than the screen: agy then shows its last rows.
 [[surface]]
 name = "subagent-page-end"
 versions = { from = "1.5.32" }
-volatile = ["history", "usage"]
+volatile = ["history"]
 rows = [
 	'(?P<history>(?:(?:  [^\n]*)?\n)*?  \([0-9]+–[0-9]+ of [0-9]+ lines\)\n)',
 	'(?P<hint>  ↑/↓ scroll(?:{then}[^\n·]+)*{then}\S+ kill{then}(?P<back_key>\S+) back\n)',
 	'(?:(?:\S+ to cancel(?: +\S[^\n]*)?| +\S[^\n]*)?\n)?',
-	'{usage}',
 ]
 
 # The trust prompt for a new folder, always on the alternate screen. The path wraps.
@@ -418,7 +406,6 @@ rows = [
 name = "trust"
 versions = { from = "1.5.32" }
 top = 'Accessing workspace:'
-volatile = ["usage"]
 rows = [
 	'Accessing workspace:\n',
 	'\n',
@@ -431,8 +418,7 @@ rows = [
 	'(?P<options>[> ] Yes, I trust this folder\n[> ] No, exit\n)',
 	'\n',
 	'  ↑/↓ Navigate · enter Confirm\n',
-	' +\S[^\n]*\n',
-	'{usage}',
+	'(?: +\S[^\n]*\n)?',
 ]
 # Trusting the folder adds it to agy's trusted workspaces in its settings.
 options = [{ meaning = "trust", settings = true }, { meaning = "exit" }]

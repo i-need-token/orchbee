@@ -59,7 +59,7 @@ what the runner read, in the same geometry and frame generation, for the same pr
 typed by a person since the intent began and none in the last moments before it. The rows are the
 surface's block; a key decided on the prompt box or a sub-agent's request leaves out the rows that
 change on their own, such as the spinner and tips, and no key is gated on such rows at the foot of a
-block, such as a usage row, so the Agent's own animation does not refuse it.
+block, so the Agent's own animation does not refuse it.
 
 - A key that went in is given time to show its effect. One whose effect never shows counts as lost,
   and the script decides anew on the screen as it is.
@@ -388,6 +388,9 @@ Measured under Windows on agy 1.5.32, and on agy 1.6.1 or 1.6.2 where a point na
   or side question takes it, only leaves the mode, so Esc goes in before each of them. A script may
   leave the box in another mode than the person did. As long as a stream reads the terminal, the Server
   remembers that its box edits like Vim, and presses `i` at once.
+- Where a status line of the person's hides that badge, a key the Insert mode swallows only shows no
+  effect, and an Esc to be on the safe side could cancel a turn. So an `i` goes in first: one that
+  shows proves the Insert mode, and Backspace takes it out again before Esc and the key itself.
 - With `usageIndicators` in agy's settings the lower rule of the prompt box ends in the share of the
   context in use, as in `─── ctx 8% ──`. No recording shows how the footer gives a signed-in account's
   quota; a part of it that starts with a bar or with `resets` counts as one.
@@ -440,8 +443,16 @@ Measured under Windows on agy 1.5.32, and on agy 1.6.1 or 1.6.2 where a point na
   and takes every key and command as on any idle prompt box, so the surface is not `busy` and no
   intent waits. A sub-agent at work has a row there too, which a mode switch heeds.
 - agy draws every key hint from the person's keybindings.
-- In some sessions agy draws a usage row, `Ctx: …`, under the footer of every surface, and its
-  numbers move on their own.
+- With a `statusLine` command in agy's settings, measured on agy 1.6.2, what the command prints stands
+  at the foot of every screen in the place of agy's footer, or under it with `stack_with_default`, in
+  as many rows as it prints. Nothing marks these rows. So a screen no surface reads with all its rows
+  is read without the last one, the last two and so on, but never without a row such as agy draws
+  itself there. In the footer's place they hide the model, whether a turn runs beside a sub-agent's
+  request, which then counts as if it did, and the mode, but for the hint of the empty prompt box.
+- That hint never names the default mode, and a switch beside a text shows nowhere. So the Server
+  keeps the mode a terminal's screens or an intent told last, for as long as a stream reads the
+  terminal, and the surface tells that one. Where a person may have switched since without a sign, it
+  tells none, and `mode` finds its way by what each press shows, once a draft in the box is taken out.
 - A message that starts with `/` opens the command menu instead of sending text, so `send` runs one
   as `command` does.
 - Shift+Tab goes from the default mode to `accept-edits`, `auto` where the account has it, `plan`

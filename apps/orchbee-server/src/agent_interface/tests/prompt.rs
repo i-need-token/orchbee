@@ -10,12 +10,12 @@ use std::ops::Range;
 use orchbee_capability_node_protocol::SendRegionKey;
 
 use super::super::{
-    Capture, Intent, Open, Outcome, Recognizers, Room, Script, StepKey, Stop, Terminal, Typed,
-    drive,
+    Capture, Intent, Mode, Open, Outcome, Recognizers, Room, Script, StepKey, Stop, Terminal,
+    ToldMode, Typed, drive,
 };
 use super::screens::MODEL;
 use super::scripts::Rng;
-use super::{EARLIER, recording};
+use super::{EARLIER, recording, screen};
 
 const COLUMNS: u16 = 120;
 const ROWS: usize = 40;
@@ -24,6 +24,15 @@ const SHOWN: usize = 12;
 /// How many reads the Host holds the next key back after one that changed nothing.
 const HELD: u64 = 50;
 const SPINNER: [char; 8] = ['⣾', '⣽', '⣻', '⢿', '⡿', '⣟', '⣯', '⣷'];
+
+/// The modes of an agy without a sandbox, in the order its mode key goes round them, and how the
+/// empty box names those it names.
+const MODES: [Mode; 3] = [Mode::Default, Mode::AcceptEdits, Mode::Plan];
+const ACCEPT_EDITS: &str = "Accept-edits mode: file edits auto-approved (shift+tab to cycle)";
+const PLAN: &str = "Plan mode: research & plan only (shift+tab to cycle)";
+
+/// The rows of a status line of the person's own.
+const LINE: &[&str] = &["main, 3 files changed", "  12% used"];
 
 const DRAFT: &str = "a short draft about the harbor";
 const WAITING: &str = "then say the word done";
@@ -120,6 +129,14 @@ struct Agy {
     vim: Option<Vim>,
     /// The text before the letter went into it that begins Vim's Insert mode.
     spare: Option<String>,
+    /// The mode it works in, whether the empty box names it, and the one it told last.
+    mode: Mode,
+    names: bool,
+    told: Option<Mode>,
+    /// Esc at rest has armed a rewind.
+    armed: bool,
+    /// The rows of the person's own status line, which stand in the footer's place.
+    line: &'static [&'static str],
     /// agy ends, and prints how to go on.
     ended: bool,
     /// What agy got: the messages, the commands it ran, and the texts it lost.
@@ -153,6 +170,11 @@ impl Agy {
             conversation: "the first".to_owned(),
             vim: None,
             spare: None,
+            mode: Mode::Default,
+            names: false,
+            told: None,
+            armed: false,
+            line: &[],
             ended: false,
             sent: Vec::new(),
             ran: Vec::new(),
@@ -176,6 +198,7 @@ impl Agy {
     fn changed(&mut self, late: u64) {
         self.up = 0;
         self.menu = None;
+        self.names = false;
         self.opening = self.asks().map(|_| late);
     }
 
@@ -220,7 +243,10 @@ impl Agy {
             self.menu = None;
             return;
         }
+        let command = self.command();
         let text = std::mem::take(&mut self.text);
+        // It keeps no line break after a message.
+        let text = text.trim_end_matches('\n').to_owned();
         self.menu = None;
         self.opening = None;
         assert!(
@@ -228,17 +254,24 @@ impl Agy {
             "Enter in an empty box"
         );
         self.folded = 0;
-        let name = text.split(' ').next().unwrap_or_default().to_owned();
-        let known = COMMANDS.iter().any(|(command, _)| *command == name);
-        if !known && name.starts_with('/') && name == text {
-            self.refused = Some(text);
-        } else if known {
-            self.insert(false);
-            self.run(&name, text);
-        } else {
-            self.insert(self.vim.is_some_and(|vim| vim.first));
-            self.receive(text);
+        match command {
+            Some((_, false)) => self.refused = Some(text),
+            Some((name, true)) => {
+                self.insert(false);
+                self.run(&name, text);
+            }
+            None => {
+                self.insert(self.vim.is_some_and(|vim| vim.first));
+                self.receive(text);
+            }
         }
+    }
+
+    /// The command the text runs, or would with a name agy knows, and whether it knows this one.
+    fn command(&self) -> Option<(String, bool)> {
+        let name = self.text.split([' ', '\n']).next().unwrap_or_default();
+        let known = COMMANDS.iter().any(|(command, _)| *command == name);
+        (known || (name.starts_with('/') && name == self.text)).then(|| (name.to_owned(), known))
     }
 
     fn run(&mut self, name: &str, line: String) {
@@ -303,7 +336,10 @@ impl Agy {
                 self.end = true;
             }
             None if self.busy => self.busy = false,
-            None => panic!("Esc at rest, which would arm a rewind"),
+            None if !self.text.is_empty() => {}
+            // Where no footer names Vim's mode, the script may have to try the key.
+            None if !self.line.is_empty() && !self.armed => self.armed = true,
+            None => panic!("Esc at rest, which would arm a rewind or begin one"),
         }
     }
 
@@ -382,11 +418,16 @@ impl Agy {
                 self.insert(false);
                 self.enter();
             }
-            // It leaves a line break behind, unless every send goes back into Insert mode.
-            SendRegionKey::Enter if vim.inserts && !vim.first => self.text.push('\n'),
-            SendRegionKey::ShiftTab | SendRegionKey::ControlR | SendRegionKey::ControlK => {
-                return vim.inserts;
+            // It leaves a line break behind a message, unless every send goes back into Insert mode.
+            SendRegionKey::Enter
+                if vim.inserts && !vim.first && self.menu.is_none() && self.command().is_none() =>
+            {
+                self.text.push('\n');
             }
+            SendRegionKey::ShiftTab
+            | SendRegionKey::ControlR
+            | SendRegionKey::ControlK
+            | SendRegionKey::AltJ => return vim.inserts,
             _ if vim.inserts => return false,
             SendRegionKey::ControlEnd => {}
             SendRegionKey::ControlU => {
@@ -433,9 +474,16 @@ impl Agy {
         if let Some(over) = self.over {
             return self.pick(over, key, times);
         }
+        self.armed = false;
         match key {
+            SendRegionKey::ShiftTab => {
+                let at = MODES.iter().position(|mode| *mode == self.mode);
+                self.mode = MODES[(at.expect("a mode") + 1) % MODES.len()];
+                self.names = self.text.is_empty();
+            }
             SendRegionKey::Enter => self.enter(),
             SendRegionKey::ControlEnd => (self.end, self.up) = (true, 0),
+            SendRegionKey::ControlU if self.text.is_empty() && self.refused.is_none() => {}
             SendRegionKey::ControlU => {
                 assert!(self.end, "the text after the cursor would stay");
                 (0..times).for_each(|_| self.clear_line());
@@ -489,7 +537,8 @@ impl Agy {
         if self.folded > 0 {
             let (pasted, rest) = self.text.split_at(self.folded);
             let lines = pasted.lines().count();
-            return vec![format!("[Pasted text #1 +{lines} lines]{rest}")];
+            let rows = format!("[Pasted text #1 +{lines} lines]{rest}");
+            return rows.split('\n').map(str::to_owned).collect();
         }
         let width = usize::from(COLUMNS) - 2;
         let mut rows = Vec::new();
@@ -549,11 +598,19 @@ impl Agy {
             _ => {}
         }
         let rule = "─".repeat(COLUMNS.into());
-        let right = |left: &str| {
+        let foot = |left: &str| {
+            if !self.line.is_empty() {
+                return self.line.iter().map(|row| (*row).to_owned()).collect();
+            }
             let badge = if self.inserts() { "-- INSERT -- " } else { "" };
             let left = format!("{badge}{left}");
             let room = usize::from(COLUMNS) - left.len();
-            format!("{left}{MODEL:>room$}")
+            let setup = match self.mode {
+                Mode::AcceptEdits => format!("accept-edits · {MODEL}"),
+                Mode::Plan => format!("plan · {MODEL}"),
+                Mode::Default | Mode::Auto => MODEL.to_owned(),
+            };
+            vec![format!("{left}{setup:>room$}")]
         };
         let mut rows = vec!["  The first errand is to return two library books.".to_owned()];
         if let Some((command, text)) = &self.said {
@@ -578,8 +635,8 @@ impl Agy {
             rows.extend([
                 " How's the CLI experience so far? Help us improve:".to_owned(),
                 " [1] Good  [2] Fine  [3] Bad  [0] Skip".to_owned(),
-                right("? for shortcuts"),
             ]);
+            rows.extend(foot("? for shortcuts"));
             return (filled(rows), None);
         }
         if let Some(answered) = self.side {
@@ -610,7 +667,15 @@ impl Agy {
             rows.push(format!("{count:>room$}"));
         }
         rows.push(rule.clone());
-        let (drawn, at) = self.seen();
+        let (mut drawn, at) = self.seen();
+        let last = drawn.last().map_or(0, |row| row.chars().count());
+        if self.names && self.text.is_empty() {
+            drawn = match self.mode {
+                Mode::AcceptEdits => vec![ACCEPT_EDITS.to_owned()],
+                Mode::Plan => vec![PLAN.to_owned()],
+                Mode::Default | Mode::Auto => drawn,
+            };
+        }
         let below = drawn.len() - at;
         for (at, row) in drawn.iter().enumerate() {
             let mark = if at == 0 { "> " } else { "  " };
@@ -618,10 +683,12 @@ impl Agy {
         }
         rows.push(rule);
         let under = rows.len();
-        self.draw_under(&mut rows, &right);
+        if self.armed {
+            rows.push("  press esc again to browse or rewind".to_owned());
+        }
+        self.draw_under(&mut rows, &foot);
         let under = rows.len() - under + 1;
         let shown = self.over.is_none() && self.refused.is_none();
-        let last = drawn.last().map_or(0, |row| row.chars().count());
         let column = if self.end { 2 + last } else { 2 };
         let cursor = shown.then(|| {
             let row = ROWS - under - below;
@@ -634,7 +701,7 @@ impl Agy {
     }
 
     /// The rows under the prompt box.
-    fn draw_under(&self, rows: &mut Vec<String>, right: &impl Fn(&str) -> String) {
+    fn draw_under(&self, rows: &mut Vec<String>, foot: &impl Fn(&str) -> Vec<String>) {
         let list = |hints: &str| [String::new(), format!("Keyboard: {hints}"), String::new()];
         let mark = |at: usize| if at == self.marked { ">" } else { " " };
         match self.over {
@@ -650,7 +717,7 @@ impl Agy {
                     "  Show Tips                    off".to_owned(),
                 ]);
                 rows.extend(list("↑/↓ Navigate  enter Select  esc Clear Search/Exit"));
-                rows.push(right(""));
+                rows.extend(foot(""));
             }
             Some(Over::Tasks) => {
                 rows.extend(["Tasks".to_owned(), "Agent Backgrounded".to_owned()]);
@@ -663,7 +730,7 @@ impl Agy {
                 rows.extend(list(
                     "↑/↓ Navigate  ←/→ Page  enter View output  k Kill Task  x Remove Task From List",
                 ));
-                rows.push(right(""));
+                rows.extend(foot(""));
             }
             Some(Over::Reviews { submits }) => {
                 let left = self.reviews.iter().filter(|(_, answer)| answer.is_none());
@@ -683,7 +750,7 @@ impl Agy {
                 rows.extend(list(
                     "↑/↓ Navigate  y/n Approve/reject  shift+a Approve all  p Preview  esc Done",
                 ));
-                rows.push(right(""));
+                rows.extend(foot(""));
             }
             _ if self.menu.is_some() => {
                 let known = COMMANDS.iter().find(|(command, _)| *command == self.text);
@@ -697,15 +764,17 @@ impl Agy {
                 rows.extend([
                     String::new(),
                     "  ↑/↓ Navigate · enter Select · tab Complete".to_owned(),
-                    right(if self.busy { "esc to cancel" } else { "" }),
                 ]);
+                rows.extend(foot(if self.busy { "esc to cancel" } else { "" }));
             }
-            _ if !self.queued.is_empty() => rows.push(right("  Press up to edit queued messages")),
-            _ if self.busy => rows.push(right("esc to cancel")),
+            _ if !self.queued.is_empty() => {
+                rows.extend(foot("  Press up to edit queued messages"));
+            }
+            _ if self.busy => rows.extend(foot("esc to cancel")),
             _ if self.text.is_empty() && self.refused.is_none() => {
-                rows.push(right("? for shortcuts"));
+                rows.extend(foot("? for shortcuts"));
             }
-            _ => rows.push(right("")),
+            _ => rows.extend(foot("")),
         }
     }
 }
@@ -962,6 +1031,7 @@ impl Bench {
         if seed % 2 == 1 {
             script.expect_vim();
         }
+        script.expect_mode(agy.told);
         let outcome = drive(&mut script, &self.0, None, &mut host);
         // agy takes the last keys that went in.
         for _ in 0..8 {
@@ -982,14 +1052,20 @@ fn make() -> Room {
 }
 
 /// Everything agy may show as a person sends a message, and whether it asks them something, with a
-/// prompt box that edits as usual or like Vim.
+/// prompt box that edits as usual or like Vim, over agy's footer or the person's own status line.
 fn starts() -> Vec<(String, Agy, bool)> {
     let vim = |inserts, first| Some(Vim { inserts, first });
     let edits = [None, vim(false, false), vim(true, false), vim(true, true)];
     let with = |(name, agy, asks): (&'static str, Agy, bool)| {
-        edits.map(|vim| {
-            let agy = Agy { vim, ..agy.clone() };
-            (format!("{name}, {vim:?}"), agy, asks)
+        [&[], LINE].into_iter().flat_map(move |line| {
+            let agy = Agy {
+                line,
+                ..agy.clone()
+            };
+            edits.map(|vim| {
+                let agy = Agy { vim, ..agy.clone() };
+                (format!("{name}, {vim:?}, over {line:?}"), agy, asks)
+            })
         })
     };
     shown().into_iter().flat_map(with).collect()
@@ -1381,6 +1457,90 @@ fn a_command_runs_once_and_an_unknown_one_leaves_nothing() {
             "{name}"
         );
         assert!(end.keeps(&agy.text) || agy.text == "/nothing", "{name}");
+    }
+}
+
+/// A switch counts as done only in the mode the person chose, wherever agy names that, and passes
+/// none that is freer than both while agy works. What was in the box comes back.
+#[test]
+fn a_switch_ends_in_the_mode_the_person_chose() {
+    let bench = Bench::new();
+    let ways = MODES.map(|from| MODES.map(|to| (from, to)));
+    let ways: Vec<_> = (ways.as_flattened().iter())
+        .filter(|(from, to)| from != to)
+        .collect();
+    for (at, (name, agy, asks)) in starts().into_iter().enumerate() {
+        for (way, &&(from, to)) in ways.iter().enumerate() {
+            let agy = Agy {
+                mode: from,
+                told: [None, Some(from), Some(MODES[at % MODES.len()])][(at / 4 + way) % 3],
+                ..agy.clone()
+            };
+            let seed = u64::try_from(at + way).expect("seed");
+            let intent = Intent::Mode { mode: to };
+            let end = bench.run(&agy, intent, make(), seed, Trouble::None);
+            let named = format!(
+                "{from:?} to {to:?}, told {:?}, at {name}: {:?}",
+                agy.told, end.outcome
+            );
+            let rests = !agy.busy && agy.side.is_none() && !asks;
+            match end.outcome {
+                Outcome::Confirmed => assert_eq!(end.agy.mode, to, "{named}"),
+                outcome => {
+                    assert!(matches!(outcome, Outcome::Refused { .. }), "{named}");
+                    assert!(!rests, "{named}");
+                    assert!([from, to].contains(&end.agy.mode), "{named}");
+                }
+            }
+            assert!(end.keeps(&agy.text), "{named}");
+            assert!(agy.queued.iter().all(|text| end.got(text) == 1), "{named}");
+            assert_eq!(end.agy.busy, agy.busy, "{named}");
+        }
+    }
+}
+
+/// Whatever a person does in the terminal under a status line of their own, the mode told last is
+/// the one agy works in, or none.
+#[test]
+fn the_mode_told_last_is_the_one_agy_works_in() {
+    let recognizers = Recognizers::bundled().expect("bundled recognizers");
+    let press = |agy: &mut Agy, key| agy.take(&StepKey::Key(key), 0);
+    for seed in 0..60 {
+        let mut rng = Rng::new(seed);
+        let agy = Agy {
+            line: LINE,
+            ..Agy::idle()
+        };
+        let mut host = Host::new(agy, seed, Trouble::None);
+        let mut told = ToldMode::default();
+        for _ in 0..60 {
+            let agy = &mut host.agy;
+            let mut switched = false;
+            match rng.below(8) {
+                0..=2 if agy.over.is_none() => {
+                    press(agy, SendRegionKey::ShiftTab);
+                    switched = agy.text.is_empty() && agy.mode != Mode::Default;
+                }
+                3 => agy.letter(0),
+                4 if agy.over.is_none() => press(agy, SendRegionKey::ControlU),
+                5 if agy.over.is_none() && !agy.text.is_empty() => {
+                    press(agy, SendRegionKey::Enter);
+                }
+                6 if agy.queued.is_empty() => agy.busy = false,
+                7 if agy.over.is_some() => {
+                    agy.mode = MODES[usize::try_from(rng.below(3)).expect("a mode")];
+                    (agy.over, agy.names) = (None, agy.text.is_empty());
+                }
+                7 if agy.text.is_empty() => agy.over = Some(Over::Settings { searched: false }),
+                _ => {}
+            }
+            let works = agy.mode;
+            let mut shown = recognizers.read(&screen(&host.capture()), None);
+            told.follow(shown.as_mut(), false);
+            let last = told.last();
+            assert!(last.is_none_or(|last| last == works), "{seed}: {last:?}");
+            assert!(!switched || last.is_some(), "{seed}: {works:?}");
+        }
     }
 }
 

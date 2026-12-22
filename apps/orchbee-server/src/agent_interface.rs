@@ -8,6 +8,7 @@ mod drive;
 mod recognizer;
 mod script;
 mod surface;
+mod told_mode;
 
 pub(crate) use drive::{Capture, Terminal, Typed, drive};
 use orchbee_terminal_protocol::{TerminalTextFrame, TerminalTextStyle};
@@ -19,6 +20,7 @@ pub(crate) use script::{
 };
 use serde::Deserialize;
 pub(crate) use surface::interface;
+pub(crate) use told_mode::ToldMode;
 
 /// The stretches of a row that are drawn otherwise than plain text, by the columns they take.
 pub(crate) type Runs = Vec<(std::ops::Range<usize>, TerminalTextStyle)>;
@@ -363,7 +365,8 @@ pub(crate) struct Main {
     pub(crate) activity: Option<String>,
     /// The next try at the model, which the spinner's text counts down to.
     pub(crate) retry: Option<Retry>,
-    /// The key the footer names for cancelling the running turn.
+    /// The key that cancels the running turn, as the footer names it, or as agy sets it where the
+    /// person's own status line stands in the footer's place.
     pub(crate) cancel_key: Option<String>,
     pub(crate) queued: Vec<Queued>,
     /// The key agy names for sending the waiting messages into the running turn at once.
@@ -393,6 +396,9 @@ pub(crate) struct Main {
     /// The mode agy's Vim editing is in; none in Normal mode, which no screen tells from a box that
     /// takes text as usual.
     pub(crate) editing: Option<Editing>,
+    /// agy's own footer shows, which names the mode and Vim's: a person's own status line may have
+    /// its place.
+    pub(crate) footed: bool,
 }
 
 /// A mode of agy's Vim editing in which some of its keys do nothing, or something else.
@@ -662,8 +668,8 @@ impl Reading {
 
     /// The rows a key decided on `anchor` is gated on: the anchor's rows and every row of the
     /// block joined to them without a row that changes on its own. Rows that change on their own
-    /// at the block's head or foot, such as a side question above a question and agy's usage
-    /// row, are never gated.
+    /// at the block's head or foot, such as a side question above a question, are never gated, and
+    /// the block holds no row of the person's own status line.
     pub(crate) fn region(&self, anchor: Anchor) -> Option<std::ops::Range<usize>> {
         // Any row of a page of agy's own may go on by itself, so a key there rests on its hints, or
         // on its title where a low window leaves them out.

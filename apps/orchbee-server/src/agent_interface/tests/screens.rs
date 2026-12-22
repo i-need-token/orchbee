@@ -41,6 +41,7 @@ fn idle() -> Main {
         side: None,
         armed: false,
         editing: None,
+        footed: true,
     }
 }
 
@@ -191,7 +192,7 @@ fn check(name: &str, capture: &Capture, reading: &Reading) {
     // agy shortens a waiting message and cuts a path at this width.
     let narrow = capture.columns < 80;
     let footer = last_row(capture) - usize::from(usage);
-    // agy's usage row moves on its own, so no decision rests on it.
+    // The person's own status line changes on its own, so no decision rests on it.
     if usage {
         assert!(capture.rows[footer + 1].starts_with("Ctx: "), "{name}");
         for anchor in [
@@ -1264,7 +1265,7 @@ fn every_recording_reads_as_the_surface_it_shows() {
         // A conversation view is given the whole surface, a sub-agent's request as the one above
         // the prompt box reads.
         let AgentInterface::Read { surface: carried } =
-            interface(&recognizers, &screen(&capture), None)
+            interface(recognizers.read(&screen(&capture), None).as_ref())
         else {
             panic!("{name} reads no surface")
         };
@@ -1289,6 +1290,51 @@ fn every_recording_reads_as_the_surface_it_shows() {
             Some(&reading),
             "{name}"
         );
+    }
+}
+
+/// A status line of the person's own hides the mode and the model where it stands in the place of
+/// agy's footer, and whether the turn itself still runs beside a sub-agent's request, which counts as
+/// if it did. Under the footer it hides nothing.
+#[test]
+fn a_status_line_hides_no_more_than_the_mode_and_the_model() {
+    let recognizers = Recognizers::bundled().expect("bundled recognizers");
+    let given = |capture: &Capture| interface(read(&recognizers, capture, None).as_ref());
+    let hidden = |mut given: AgentInterface| {
+        if let AgentInterface::Read {
+            surface:
+                AgentInterfaceSurface::Main {
+                    busy,
+                    subagent,
+                    mode,
+                    model,
+                    ..
+                },
+        } = &mut given
+        {
+            (*mode, *model) = (None, None);
+            *busy |= subagent.is_some();
+        }
+        given
+    };
+    for (name, text) in RECORDED {
+        let shown = capture(text);
+        let foot = last_row(&shown);
+        if !shown.rows[foot].ends_with(MODEL) {
+            continue;
+        }
+        for line in [
+            &["main"][..],
+            &["~/work/demo on main", "", "  12% of 1M used · $0.42"],
+        ] {
+            let line = || line.iter().map(|row| (*row).to_owned());
+            let mut under = shown.clone();
+            under.rows.splice(foot + 1..foot + 1, line());
+            assert_eq!(given(&under), given(&shown), "{name}");
+            let mut instead = shown.clone();
+            instead.rows.splice(foot..=foot, line());
+            assert_eq!(hidden(given(&instead)), hidden(given(&shown)), "{name}");
+        }
     }
 }
 
@@ -1332,10 +1378,10 @@ fn a_screen_missing_a_mark_or_drawn_otherwise_reads_as_nothing() {
             }),
         ),
         (
-            "a usage row worded otherwise",
+            "key hints of agy's where a person's status line may stand",
             edited("usage-idle-120-full", &|rows| {
                 let at = rows.len() - 1;
-                rows[at] = rows[at].replace("Ctx: ", "Context: ");
+                rows[at] = "  ↑/↓ Navigate · enter Select".into();
             }),
         ),
         (
@@ -1526,12 +1572,13 @@ fn a_request_worded_otherwise_reads_in_the_words_of_agy() {
 #[test]
 fn only_a_page_that_asks_for_nothing_but_colors_is_passed() {
     let recognizers = Recognizers::bundled().expect("bundled recognizers");
-    let page = |capture: &Capture| match interface(&recognizers, &screen(capture), None) {
-        AgentInterface::Read {
-            surface: AgentInterfaceSurface::Page { page },
-        } => page,
-        other => panic!("{other:?}"),
-    };
+    let page =
+        |capture: &Capture| match interface(recognizers.read(&screen(capture), None).as_ref()) {
+            AgentInterface::Read {
+                surface: AgentInterfaceSurface::Page { page },
+            } => page,
+            other => panic!("{other:?}"),
+        };
     let mut colors = recording("own-setup-colors-160-full");
     assert!(past_colors(&page(&colors)).is_none());
     assert!(past_colors(&page(&recording("own-setup-terms-80-full"))).is_none());
@@ -1564,7 +1611,7 @@ fn a_sign_in_reads_whether_or_not_it_names_its_keys() {
         rows.extend(said);
         rows.resize(24, "");
         let capture = capture(&format!("size=80x24 cursor=79,23\n{}\n", rows.join("\n")));
-        match interface(&recognizers, &screen(&capture), None) {
+        match interface(recognizers.read(&screen(&capture), None).as_ref()) {
             AgentInterface::Read {
                 surface: AgentInterfaceSurface::Page { page },
             } => page,
@@ -1709,12 +1756,13 @@ fn the_agents_read_alike_wherever_the_mark_stands() {
 #[test]
 fn a_view_is_given_the_open_list_of_models() {
     let recognizers = Recognizers::bundled().expect("bundled recognizers");
-    let given = |name: &str| match interface(&recognizers, &screen(&recording(name)), None) {
-        AgentInterface::Read {
-            surface: AgentInterfaceSurface::Main { busy, models, .. },
-        } => (busy, models.map(|models| *models)),
-        other => panic!("{name}: {other:?}"),
-    };
+    let given =
+        |name: &str| match interface(recognizers.read(&screen(&recording(name)), None).as_ref()) {
+            AgentInterface::Read {
+                surface: AgentInterfaceSurface::Main { busy, models, .. },
+            } => (busy, models.map(|models| *models)),
+            other => panic!("{name}: {other:?}"),
+        };
     assert_eq!(given("idle-80-full"), (false, None));
     let (busy, models) = given("models-low-80-full");
     assert!(!busy);

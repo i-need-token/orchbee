@@ -9,9 +9,30 @@ use orchbee_workbench_protocol::{
 
 use super::{
     Choice, Composer, DialogKind, Efforts, Ended, Main, Meaning, Mode, ModelList, OptionMeaning,
-    Reading, Recognizers, Screen, Side, SubagentPage, Surface,
+    Reading, Side, SubagentPage, Surface,
 };
-use crate::agent_screen::Version;
+
+impl From<Mode> for AgentInterfaceMode {
+    fn from(mode: Mode) -> Self {
+        match mode {
+            Mode::Default => Self::Default,
+            Mode::AcceptEdits => Self::AcceptEdits,
+            Mode::Auto => Self::Auto,
+            Mode::Plan => Self::Plan,
+        }
+    }
+}
+
+impl From<AgentInterfaceMode> for Mode {
+    fn from(mode: AgentInterfaceMode) -> Self {
+        match mode {
+            AgentInterfaceMode::Default => Self::Default,
+            AgentInterfaceMode::AcceptEdits => Self::AcceptEdits,
+            AgentInterfaceMode::Auto => Self::Auto,
+            AgentInterfaceMode::Plan => Self::Plan,
+        }
+    }
+}
 
 /// The options as the contract carries them, each with what the recognizer knows it does.
 fn options(choices: &[Choice], meanings: &[Option<OptionMeaning>]) -> Vec<AgentInterfaceOption> {
@@ -71,12 +92,7 @@ fn main(main: &Main, models: Option<Box<AgentInterfaceModels>>) -> AgentInterfac
                 tool: request.tool.clone(),
                 call: request.call.clone(),
             }),
-        mode: main.mode.map(|mode| match mode {
-            Mode::Default => AgentInterfaceMode::Default,
-            Mode::AcceptEdits => AgentInterfaceMode::AcceptEdits,
-            Mode::Auto => AgentInterfaceMode::Auto,
-            Mode::Plan => AgentInterfaceMode::Plan,
-        }),
+        mode: main.mode.map(Into::into),
         model: main.model.clone(),
         models,
         side_question: main.side.as_ref().map(side_question).map(Box::new),
@@ -221,17 +237,12 @@ fn surface(reading: &Reading) -> AgentInterfaceSurface {
     }
 }
 
-/// What a screen of an agy of `version` reads as: a surface the contract carries whole, else
-/// `unknown`.
-pub(crate) fn interface(
-    recognizers: &Recognizers,
-    screen: &Screen<'_>,
-    version: Option<&Version>,
-) -> AgentInterface {
-    recognizers
-        .read(screen, version)
+/// What the `reading` of a screen is for a conversation view: a surface the contract carries whole,
+/// else `unknown`, as where no recognizer read the screen.
+pub(crate) fn interface(reading: Option<&Reading>) -> AgentInterface {
+    reading
         .map(|reading| AgentInterface::Read {
-            surface: surface(&reading),
+            surface: surface(reading),
         })
         .filter(AgentInterface::valid)
         .unwrap_or(AgentInterface::Unknown {})
