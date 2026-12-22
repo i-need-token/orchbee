@@ -1,7 +1,11 @@
 import { RowPromptClass, SemanticContent } from '@orchbee/terminal-protocol';
 import { describe, expect, it } from 'vitest';
 
-import type { TerminalBufferRenderCell, TerminalBufferRow } from '../buffer-rows';
+import type {
+	TerminalBufferCellMapping,
+	TerminalBufferRenderCell,
+	TerminalBufferRow,
+} from '../buffer-rows';
 import {
 	detectTerminalRowLinks,
 	detectTerminalRowLinksAround,
@@ -281,6 +285,65 @@ describe('source-neutral terminal row links', () => {
 		]);
 	});
 
+	it('reads the line and column that compilers and GitHub write after a path', () => {
+		const linkIn = (text: string) =>
+			detectTerminalRowLinks([row(4n, text)], '/w')
+				.map(({ target, text: linked }) =>
+					target?.kind === 'file' ? [linked, target.line, target.column] : 'unreachable',
+				)
+				.at(0);
+
+		expect(linkIn('src/a.ts(12,5): error TS2554')).toEqual(['src/a.ts(12,5)', 12, 5]);
+		expect(linkIn('Main.cs(17,20-23): warning')).toEqual(['Main.cs(17,20-23)', 17, 20]);
+		expect(linkIn('Main.cs(17, 20, 18, 4).')).toEqual(['Main.cs(17, 20, 18, 4)', 17, 20]);
+		expect(linkIn('> /tmp/x.py(3)main()')).toEqual(['/tmp/x.py(3)', 3, undefined]);
+		expect(linkIn('see src/a.ts#L10C2-L20')).toEqual(['src/a.ts#L10C2-L20', 10, 2]);
+		expect(linkIn(String.raw`C:\My Code\a.ts(12,5): error`)).toEqual([
+			String.raw`C:\My Code\a.ts(12,5)`,
+			12,
+			5,
+		]);
+		expect(linkIn(`"my src/a.ts(12,5)"`)).toEqual([`"my src/a.ts(12,5)"`, 12, 5]);
+		expect(linkIn(`'my src/a.ts'#L10`)).toEqual([`'my src/a.ts'#L10`, 10, undefined]);
+		// A copy's number and a heading's name are no lines.
+		expect(linkIn('src/report(1).txt')).toEqual(['src/report', undefined, undefined]);
+		expect(linkIn('docs/a.md#L10n')).toEqual(['docs/a.md', undefined, undefined]);
+	});
+
+	it('keeps the brackets of an address in pairs and leaves out one around it', () => {
+		const urlsIn = (text: string) =>
+			detectTerminalRowLinks([row(4n, text)]).map((link) => link.text);
+
+		expect(urlsIn('(see https://a.example/path_(foo)).')).toEqual(['https://a.example/path_(foo)']);
+		expect(urlsIn('[a](https://a.example/b), https://a.example/?x[0]=1')).toEqual([
+			'https://a.example/b',
+			'https://a.example/?x[0]=1',
+		]);
+		expect(urlsIn('https://a.example/b(c')).toEqual(['https://a.example/b']);
+	});
+
+	it('takes an address with a host in any script, and no words after an ASCII one', () => {
+		const targetsIn = (text: string) =>
+			detectTerminalRowLinks([row(4n, text)]).map((link) => link.target);
+
+		expect(targetsIn('打开 https://例子.测试/路径，然后')).toEqual([
+			{ kind: 'url', url: 'https://例子.测试/路径' },
+		]);
+		expect(targetsIn('https://bücher.example/straße')).toEqual([
+			{ kind: 'url', url: 'https://bücher.example/straße' },
+		]);
+		expect(targetsIn('https://a.example查看')).toEqual([{ kind: 'url', url: 'https://a.example' }]);
+	});
+
+	it('covers both cells of a wide last character', () => {
+		const rangeOf = (text: string, hyperlink: string | null = null) =>
+			detectTerminalRowLinks([row(4n, text, hyperlink)], '/w').map((link) => link.range);
+		const range = [{ end: { x: 7, y: 4 }, start: { x: 0, y: 4 } }];
+
+		expect(rangeOf('docs/文')).toEqual([{ end: { x: 6, y: 4 }, start: { x: 0, y: 4 } }]);
+		expect(rangeOf('点这里看', 'https://a.example')).toEqual(range);
+	});
+
 	it('classifies an explicit local file URL as a decoded file target', () => {
 		const links = detectTerminalRowLinks([
 			row(5n, 'generated preview', 'file:///tmp/agent%20shots/result.PNG'),
@@ -302,6 +365,12 @@ describe('source-neutral terminal row links', () => {
 			'a'.repeat(length),
 			'/a ' + 'b '.repeat(length / 2),
 			String.raw`a\ `.repeat(length / 3),
+			'a.ts(1'.repeat(length / 6),
+			'a.ts(' + '1'.repeat(length),
+			'https://a('.repeat(length / 10),
+			'https://a(' + '(a)'.repeat(length / 3),
+			'https://' + 'a.'.repeat(length / 2),
+			'https://a' + '文'.repeat(length),
 		];
 		for (const text of shapes) {
 			const started = performance.now();
@@ -364,22 +433,19 @@ function row(
 	wrap = false,
 	wrapContinuation = false,
 ): TerminalBufferRow {
-	const cells: TerminalBufferRenderCell[] = Array.from(text, (grapheme, column) => ({
-		column,
-		grapheme,
-		hyperlink,
-		semanticContent: SemanticContent.output,
-		width: 1,
-	}));
+	const cells: TerminalBufferRenderCell[] = [];
+	const mappings: TerminalBufferCellMapping[] = [];
+	let column = 0;
+	for (const [offset, grapheme] of Array.from(text).entries()) {
+		const width = /\p{Script=Han}/u.test(grapheme) ? 2 : 1;
+		cells.push({ column, grapheme, hyperlink, semanticContent: SemanticContent.output, width });
+		mappings.push({ byteOffset: offset, column, utf16Offset: offset, width });
+		column += width;
+	}
 	return {
 		cells,
 		index,
-		mappings: Array.from(text, (_character, column) => ({
-			byteOffset: column,
-			column,
-			utf16Offset: column,
-			width: 1,
-		})),
+		mappings,
 		promptClass: RowPromptClass.none,
 		text,
 		wrap,

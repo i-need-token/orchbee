@@ -4,6 +4,7 @@ import {
 	buildLogicalTerminalTexts,
 	detectTerminalRowLinks,
 	isPermittedExternalTerminalTarget,
+	logicalTextRange,
 	withoutOverlaps,
 } from './terminal-row-links';
 import type { ILinkRange } from './types';
@@ -55,13 +56,14 @@ export function detectTerminalHints(
 		while (match !== null) {
 			const text = match[1];
 			const prefixLength = match[0].length - (text?.length ?? 0);
-			const startIndex = match.index + prefixLength;
-			const start = logical.positions[startIndex];
-			const end = text === undefined ? undefined : logical.positions[startIndex + text.length - 1];
-			if (text !== undefined && start !== undefined && end !== undefined) {
+			const range =
+				text === undefined
+					? undefined
+					: logicalTextRange(logical, match.index + prefixLength, text.length);
+			if (text !== undefined && range !== undefined) {
 				hashes.push({
 					kind: 'hash',
-					range: { end, start },
+					range,
 					target: { kind: 'unknown', value: text },
 					text,
 				});

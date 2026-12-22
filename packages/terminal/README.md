@@ -678,10 +678,12 @@ than 2,048 characters and paths longer than 1,024 are not links. OSC 8 targets a
 arrive from Host-owned Ghostty state; this package never reparses their escape sequences. An explicit
 link takes precedence over the URLs and paths detected in its text where this package has a target
 for its address: a permitted URL, a `file:` address, or an address without a scheme, which is a path
-as Claude Code writes it for a file that a reply links in Markdown. A file target takes the line that
-the address names in its fragment, as in `src/a.ts#L7`, or after the path, as in `src/a.ts:7:2`.
-Under any other address the text is read as if it had no link. Automatic URL detection admits only
-`http`, `https`, and `mailto`, including bare email addresses mapped to `mailto`.
+as Claude Code writes it for a file that a reply links in Markdown. Under any other address the text
+is read as if it had no link. A file target takes the line and column written after its path, in an
+address or in text, as in `src/a.ts:7:2`, `src/a.ts(7,2)`, or `src/a.ts#L7`. Automatic URL detection
+admits only `http`, `https`, and `mailto`, including bare email addresses mapped to `mailto`. A URL
+holds brackets only in pairs, so a bracket around it stays outside, and its host may be written in
+any script; after an ASCII host, letters of another script are the words that follow the URL.
 `normalizePermittedExternalTerminalUrl(...)` is the public policy
 operation used again by Workbench Action and Browser effect adapters. Filesystem targets may remain
 in the bounded link cache of an attachment that cannot open them. A caller must grant

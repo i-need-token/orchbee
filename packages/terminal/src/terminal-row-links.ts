@@ -18,17 +18,36 @@ const PATH_TOKEN_REGEX = new RegExp(
 	String.raw`~?(?:\\ (?=${NAME_CHARACTER})|${NAME_CHARACTER}|[\\/])+`,
 	'gu',
 );
-const LOCATION_SUFFIX_REGEX = /:(\d+)(?::(\d+))?/y;
+// The line and column after a path: `:12:5`, `(12,5)` as tsc and MSBuild write it, and `#L12C5` as
+// GitHub does. A range's end is read and left out. A name that goes on is none: `report(1).txt`.
+const LOCATION_SUFFIX_REGEX = new RegExp(
+	[
+		String.raw`:(\d+)(?::(\d+))?`,
+		String.raw`\((\d+)(?:(?:, ?|:)(\d+))?(?:-\d+|(?:, ?\d+){1,2})?\)(?![\\/]|\.[\p{L}\p{N}])`,
+		String.raw`#L(\d+)(?:C(\d+))?(?:-L\d+(?:C\d+)?)?(?![\p{L}\p{N}_-])`,
+	].join('|'),
+	'uy',
+);
 // PowerShell's table identifies folders such as .git and prints a path-like date before the name.
 const POWERSHELL_LISTING_PREFIX =
 	/^\s*([d-])[arhsl-]{4,5}\s+\d{1,4}[-./]\d{1,2}[-./]\d{1,4}\s+\d{1,2}:\d{2}\s+/u;
 // A quote opens a path only where no letter or digit precedes it, so an apostrophe does not.
-const QUOTED_PATH_REGEX = /(?<![\p{L}\p{N}])(["'])([^"'\r\n]+)\1(?::(\d+)(?::(\d+))?)?/gu;
+const QUOTED_PATH_REGEX = /(?<![\p{L}\p{N}])(["'])([^"'\r\n]+)\1/gu;
 // Where an unquoted path that contains spaces may end.
 const SPACED_PATH_END_REGEX = /^[\s"'),:;!?\]}，。！？）】]$/u;
-const TRAILING_URL_PUNCTUATION = '.,;!?)]';
-const URL_REGEX =
-	/(?:https?:\/\/|mailto:|ftp:\/\/|ssh:\/\/|git:\/\/|tel:|magnet:|gemini:\/\/|gopher:\/\/|news:)[\w\-.~:/?#@!$&*+,;=%]+/giu;
+const TRAILING_URL_PUNCTUATION = '.,;!?';
+const URL_CHARACTERS = String.raw`\w\-.~:/?#@!$&*+,;=%`;
+const LETTERS = String.raw`\p{L}\p{M}\p{N}`;
+// A host with a label that starts with a letter outside ASCII, `例子.测试`, or holds an accented one,
+// `bücher.example`. Other letters after an ASCII label are words beside it: `https://example.com查看`.
+const INTERNATIONAL_HOST = String.raw`(?:[\w-]+\.)*(?:(?!\p{ASCII})[${LETTERS}]|[\w-]+(?!\p{ASCII})[\p{Script=Latin}\p{M}])`;
+const URL_REGEX = new RegExp(
+	[
+		String.raw`https?:\/\/(?=${INTERNATIONAL_HOST})${urlRun(URL_CHARACTERS + LETTERS)}`,
+		String.raw`(?:https?:\/\/|mailto:|ftp:\/\/|ssh:\/\/|git:\/\/|tel:|magnet:|gemini:\/\/|gopher:\/\/|news:)${urlRun(URL_CHARACTERS)}`,
+	].join('|'),
+	'giu',
+);
 // Keep an address out of paths, SSH remotes, and other URLs. Only try this on rows containing @.
 const EMAIL_REGEX =
 	/(?<![\w.%+@/\\-])[\w%+-][\w.%+-]{0,63}@(?:[a-z\d](?:[a-z\d-]{0,61}[a-z\d])?\.)+[a-z]{2,63}(?![\w@:/\\-]|\.\w)/giu;
@@ -39,8 +58,15 @@ const ADDRESS_SCHEME_REGEX = /^[a-z][a-z\d+.-]+:(?!\d+(?::\d+)?$)/iu;
 // The line a file address's fragment names, as GitHub and VS Code write it: `#L7C2`, `#7,2`.
 const ADDRESS_LINE_REGEX = /^#L?(\d+)(?:[C,](\d+))?(?:-|$)/u;
 
+/** The cell that draws one UTF-16 unit of a text, from its first column to its last. */
+interface TerminalTextPosition {
+	readonly endX: number;
+	readonly x: number;
+	readonly y: number;
+}
+
 export interface LogicalTerminalText {
-	readonly positions: readonly { readonly x: number; readonly y: number }[];
+	readonly positions: readonly TerminalTextPosition[];
 	readonly rows: readonly TerminalBufferRow[];
 	readonly text: string;
 }
@@ -195,21 +221,25 @@ export function buildLogicalTerminalTexts(
 ): readonly LogicalTerminalText[] {
 	const logicalLines: LogicalTerminalText[] = [];
 	let text = '';
-	const positions: Array<{ readonly x: number; readonly y: number }> = [];
+	const positions: TerminalTextPosition[] = [];
 	let logicalRows: TerminalBufferRow[] = [];
 	for (const row of rows) {
 		logicalRows.push(row);
 		text += row.text;
 		if (row.identityAscii) {
 			for (let column = 0; column < row.text.length; column += 1) {
-				positions.push({ x: column, y: Number(row.index) });
+				positions.push({ endX: column, x: column, y: Number(row.index) });
 			}
 		} else {
 			for (const [index, mapping] of row.mappings.entries()) {
 				const next = row.mappings[index + 1];
 				const value = row.text.slice(mapping.utf16Offset, next?.utf16Offset ?? row.text.length);
 				for (let offset = 0; offset < value.length; offset += 1) {
-					positions.push({ x: mapping.column, y: Number(row.index) });
+					positions.push({
+						endX: mapping.column + mapping.width - 1,
+						x: mapping.column,
+						y: Number(row.index),
+					});
 				}
 			}
 		}
@@ -222,6 +252,18 @@ export function buildLogicalTerminalTexts(
 	}
 	if (logicalRows.length > 0) logicalLines.push({ positions, rows: logicalRows, text });
 	return logicalLines;
+}
+
+/** The cells that draw `length` UTF-16 units of the text from `index`; undefined outside it. */
+export function logicalTextRange(
+	{ positions }: LogicalTerminalText,
+	index: number,
+	length: number,
+): ILinkRange | undefined {
+	const start = positions[index];
+	const end = positions[index + length - 1];
+	if (start === undefined || end === undefined) return undefined;
+	return { end: { x: end.endX, y: end.y }, start: { x: start.x, y: start.y } };
 }
 
 function detectExplicitLinks(
@@ -252,17 +294,18 @@ function detectExplicitLinks(
 	for (const row of rows) {
 		for (const cell of row.cells ?? []) {
 			if (cell.width === 0) continue;
-			const point = { x: cell.column, y: Number(row.index) };
 			if (cell.hyperlink === null) {
 				commit();
 				continue;
 			}
-			if (active?.target === cell.hyperlink && positionsTouch(active.end, point, rows)) {
-				active.end = point;
+			const start = { x: cell.column, y: Number(row.index) };
+			const end = { x: cell.column + cell.width - 1, y: start.y };
+			if (active?.target === cell.hyperlink && positionsTouch(active.end, start, rows)) {
+				active.end = end;
 				continue;
 			}
 			commit();
-			active = { end: point, start: point, target: cell.hyperlink };
+			active = { end, start, target: cell.hyperlink };
 		}
 	}
 	commit();
@@ -277,13 +320,12 @@ function collectUrlLinks(logical: LogicalTerminalText, text: string, urls: ILink
 	let pathText = '';
 	for (const match of text.matchAll(pattern)) {
 		const url = trimTrailing(match[0], TRAILING_URL_PUNCTUATION);
-		const start = logical.positions[match.index];
-		const end = logical.positions[match.index + url.length - 1];
-		if (!url || !start || !end) continue;
+		const range = logicalTextRange(logical, match.index, url.length);
+		if (!url || range === undefined) continue;
 		const target = url.includes(':') ? url : 'mailto:' + url;
 		const link: ILink = {
 			activation: 'direct',
-			range: { end, start },
+			range,
 			target: { kind: 'url', url: target },
 			text: url,
 		};
@@ -308,12 +350,11 @@ function detectPathLinks(
 	const rowsByIndex = new Map(logical.rows.map((row) => [Number(row.index), row]));
 	for (const match of detectPathTextMatches(text.slice(offset))) {
 		if (match.original.length > MAXIMUM_PATH_LENGTH || isUncPath(match.pathText)) continue;
-		const start = logical.positions[offset + match.index];
-		const end = logical.positions[offset + match.index + match.original.length - 1];
+		const range = logicalTextRange(logical, offset + match.index, match.original.length);
 		const pathText = decodeDisplayedPath(match.pathText, match.quoted);
-		if (pathText && start !== undefined && end !== undefined) {
-			const row = rowsByIndex.get(start.y);
-			const semantic = row?.cells?.find((cell) => cell.column === start.x)?.semanticContent;
+		if (pathText && range !== undefined) {
+			const row = rowsByIndex.get(range.start.y);
+			const semantic = row?.cells?.find((cell) => cell.column === range.start.x)?.semanticContent;
 			if (
 				semantic !== 'prompt' ||
 				pathText.startsWith('/') ||
@@ -322,7 +363,7 @@ function detectPathLinks(
 			) {
 				links.push({
 					activation: 'direct',
-					range: { end, start },
+					range,
 					target: fileTarget(resolvePath(pathText, currentDirectory), match.line, match.column),
 					text: match.original,
 				});
@@ -361,26 +402,20 @@ function matchEnd(match: PathTextMatch | undefined): number {
 function detectQuotedPathMatches(text: string): PathTextMatch[] {
 	const matches: PathTextMatch[] = [];
 	for (const quoted of text.matchAll(QUOTED_PATH_REGEX)) {
-		const quote = quoted[1];
-		let pathText = quoted[2] ?? '';
-		let line = parseOptionalPositiveInteger(quoted[3]);
-		let column = parseOptionalPositiveInteger(quoted[4]);
-		if (line === undefined) {
-			const location = terminalPathLocation(pathText);
-			if (location !== null) {
-				pathText = location.path;
-				line = location.line;
-				column = location.column;
-			}
-		}
-		if ((quote === '"' || quote === "'") && looksLikeTerminalPath(pathText)) {
+		const inside = quoted[2] ?? '';
+		const end = quoted.index + quoted[0].length;
+		const after = readLocationSuffix(text, end);
+		const located = after === undefined ? terminalPathLocation(inside) : null;
+		const location = after ?? located;
+		const pathText = located?.path ?? inside;
+		if (looksLikeTerminalPath(pathText)) {
 			matches.push({
-				column,
+				column: location?.column,
 				index: quoted.index,
-				line,
-				original: quoted[0],
+				line: location?.line,
+				original: text.slice(quoted.index, after?.end ?? end),
 				pathText,
-				quoted: quote === '"' ? 'double' : 'single',
+				quoted: quoted[1] === '"' ? 'double' : 'single',
 			});
 		}
 	}
@@ -558,10 +593,10 @@ function readLocationSuffix(
 	| undefined {
 	LOCATION_SUFFIX_REGEX.lastIndex = index;
 	const suffix = LOCATION_SUFFIX_REGEX.exec(text);
-	const line = parseOptionalPositiveInteger(suffix?.[1]);
+	const line = parseOptionalPositiveInteger(suffix?.[1] ?? suffix?.[3] ?? suffix?.[5]);
 	if (suffix === null || line === undefined) return undefined;
 	return {
-		column: parseOptionalPositiveInteger(suffix[2]),
+		column: parseOptionalPositiveInteger(suffix[2] ?? suffix[4] ?? suffix[6]),
 		end: index + suffix[0].length,
 		line,
 	};
@@ -578,6 +613,16 @@ function trimmedPathLength(path: string): number {
 	while (end > 0 && (path[end - 1] === '.' || path[end - 1] === ',')) end -= 1;
 	while (end > 0 && isSeparator(path[end - 1])) end -= 1;
 	return end;
+}
+
+/**
+ * One or more of `characters`, with brackets only in pairs, at most one pair inside another, so that
+ * a bracket around an address stays outside it.
+ */
+function urlRun(characters: string): string {
+	const character = `[${characters}]`;
+	const inside = String.raw`(?:${character}|\(${character}*\)|\[${character}*\])*`;
+	return String.raw`(?:${character}|\(${inside}\)|\[${inside}\])+`;
 }
 
 function trimTrailing(text: string, characters: string): string {
@@ -633,14 +678,19 @@ function parseOptionalPositiveInteger(value: string | undefined): number | undef
 	return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : undefined;
 }
 
+/** The path and the location `value` ends with; null for no location. */
 function terminalPathLocation(
 	value: string,
 ): { readonly column: number | undefined; readonly line: number; readonly path: string } | null {
-	const match = value.match(/^(.*?):(\d+)(?::(\d+))?$/u);
-	const path = match?.[1];
-	const line = parseOptionalPositiveInteger(match?.[2]);
-	if (path === undefined || line === undefined || !looksLikeTerminalPath(path)) return null;
-	return { column: parseOptionalPositiveInteger(match?.[3]), line, path };
+	for (const { index } of value.matchAll(/[:(#]/gu)) {
+		const location = readLocationSuffix(value, index);
+		if (location?.end !== value.length) continue;
+		const path = value.slice(0, index);
+		return looksLikeTerminalPath(path)
+			? { column: location.column, line: location.line, path }
+			: null;
+	}
+	return null;
 }
 
 function positionsTouch(
@@ -648,7 +698,7 @@ function positionsTouch(
 	next: { readonly x: number; readonly y: number },
 	rows: readonly TerminalBufferRow[],
 ): boolean {
-	if (previous.y === next.y) return next.x === previous.x + 1 || next.x === previous.x + 2;
+	if (previous.y === next.y) return next.x === previous.x + 1;
 	const previousRow = rows.find((row) => Number(row.index) === previous.y);
 	return next.y === previous.y + 1 && previousRow?.wrap === true;
 }
