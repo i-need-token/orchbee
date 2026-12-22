@@ -47,7 +47,7 @@ const QUESTION: Argument = { needed: false, words: messages.agentCommandArgument
 
 /**
  * Antigravity CLI's own commands, as the release Orchbee follows lists them, but for those the
- * conversation does itself; one it lists that is not here keeps its name alone, among its others.
+ * conversation always does itself; one it lists that is not here keeps its name alone, among its others.
  * What follows each is as its own usage says, since its list names none.
  */
 const ANTIGRAVITY = new Map<string, BuiltIn>([
@@ -92,7 +92,12 @@ const ANTIGRAVITY = new Map<string, BuiltIn>([
 	['skills', builtIn('view', messages.agentCommandSkills)],
 	['swarm', builtIn('skill', messages.agentCommandSwarm, INSTRUCTION)],
 	['tasks', builtIn('view', messages.agentCommandTasks)],
+	// The conversation does this one itself once the Agent told it of its usage.
+	['usage', builtIn('view', messages.commandUsage)],
 ]);
+
+/** Its commands that work on what was said, beside those listed as being about the conversation. */
+const ANTIGRAVITY_TURNS: ReadonlySet<string> = new Set(['clear', 'compact', 'context', 'copy']);
 
 /**
  * The commands Antigravity CLI lists that the menu leaves out, with when each goes for who types it:
@@ -130,14 +135,21 @@ const ANTIGRAVITY_ALIASES: ReadonlyMap<string, string> = new Map([
 interface CommandBook {
 	readonly aliases: ReadonlyMap<string, string>;
 	readonly listed: ReadonlyMap<string, BuiltIn>;
+	readonly turns: ReadonlySet<string>;
 	readonly unlisted: ReadonlyMap<string, ConversationCommandTime>;
 }
 
-const EMPTY: CommandBook = { aliases: new Map(), listed: new Map(), unlisted: new Map() };
+const EMPTY: CommandBook = {
+	aliases: new Map(),
+	listed: new Map(),
+	turns: new Set(),
+	unlisted: new Map(),
+};
 const BOOKS: Readonly<Record<AgentConversationSource, CommandBook>> = {
 	antigravity: {
 		aliases: ANTIGRAVITY_ALIASES,
 		listed: ANTIGRAVITY,
+		turns: ANTIGRAVITY_TURNS,
 		unlisted: ANTIGRAVITY_UNLISTED,
 	},
 	'claude-code': EMPTY,
@@ -187,7 +199,8 @@ export function unlistedCommand(source: AgentConversationSource, name: string): 
 
 /** Whether the Agent's own command by this name works on what was said, so that it needs some of it. */
 export function needsTurns(source: AgentConversationSource, name: string): boolean {
-	return BOOKS[source].listed.get(name)?.time === 'between-turns';
+	const { listed, turns } = BOOKS[source];
+	return turns.has(name) || listed.get(name)?.group === 'conversation';
 }
 
 /** When the Agent takes its own command by this name, or another name of it, from the conversation. */
