@@ -40,7 +40,8 @@ interface AgentDraftBox {
 /**
  * Keeps the view's input box the one place for what the person has yet to send: it takes over what
  * the Agent's own box holds while it is empty itself, and every text that comes back out of the
- * Agent's box or queue, but for one it had before, which the person went on with or dropped.
+ * Agent's box or queue, but for one it had before, which the person went on with or dropped, unless
+ * they asked for it back.
  */
 export function useAgentDraft({
 	agentDraft,
@@ -83,7 +84,7 @@ export function useAgentDraft({
 		}
 		const inBox = draftKey(text);
 		const had = copy.had === null ? null : draftKey(copy.had);
-		const back = fresh.filter((one) => draftKey(one.text) !== had);
+		const back = fresh.filter((one) => one.asked || draftKey(one.text) !== had);
 		const lost = back.filter((one) => draftKey(one.text) !== inBox);
 		if (lost.length > 0) restore(lost.map((one) => one.text).reduce(joinBefore));
 		// One the box shows again already, as a message that never went, is still worth its word, but not

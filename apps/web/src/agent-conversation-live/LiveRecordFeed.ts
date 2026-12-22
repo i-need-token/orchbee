@@ -407,7 +407,10 @@ export class LiveRecordFeed implements LiveConversationFeed {
 				actOnPage: async (step) => {
 					const message = rewinds.target(pages.page(), step);
 					const outcome = await driver.act(pageIntent(step));
-					if (outcome.kind === 'confirmed' && message !== null) this.#wentBackTo(message);
+					if (outcome.kind === 'confirmed' && message !== null) {
+						this.#wentBackTo(message);
+						await goingBack?.words(message);
+					}
 					return answerResult(outcome);
 				},
 				answer: (answer) =>

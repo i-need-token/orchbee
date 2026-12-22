@@ -348,6 +348,8 @@ describe('a conversation the person goes back in', () => {
 		});
 		await answer(reply(CONFIRMED));
 		feed.setInterface(inputBox({ draft: { text: 'two' } }));
+		await vi.advanceTimersByTimeAsync(0);
+		await answer(reply(CONFIRMED));
 		return { answer, feed, messages: () => shownMessages(feed.current().conversation), send };
 	}
 
@@ -383,7 +385,11 @@ describe('a conversation the person goes back in', () => {
 		await answer(reply(CONFIRMED));
 		expect(feed.current().agentPage).toBeNull();
 		await answer(reply(CONFIRMED));
+		feed.setInterface(inputBox({ draft: { text: 'two' } }));
+		await vi.advanceTimersByTimeAsync(0);
+		await answer(reply(CONFIRMED));
 		await expect(gone).resolves.toEqual({ kind: 'done' });
+		expect(feed.current().handedBack?.map(({ text }) => text)).toEqual(['two']);
 		expect(act.mock.calls.map(([intent]) => intent)).toEqual([
 			{ arguments: null, kind: 'command', name: 'rewind' },
 			{ key: 'pgup', kind: 'press-key', page: 'Rewind Conversation', row: null },
@@ -393,6 +399,7 @@ describe('a conversation the person goes back in', () => {
 				page: 'Rewind Conversation',
 				row: { above: 0, text: 'two' },
 			},
+			{ kind: 'clear-input' },
 		]);
 		expect(shownMessages(feed.current().conversation)).toEqual(['one']);
 	});
