@@ -146,13 +146,42 @@ const HOOKS = agentPage('Plugins', {
 	rows: texts(
 		'Review hooks before installing cart-checks',
 		'⚠ Hooks run local commands automatically during agent lifecycle events with access to conversation context.',
-		'{',
-		'  "hooks": {',
-		'    "PreToolUse": [',
-		'      { "matcher": "run_command", "hooks": [{ "type": "command", "command": "npm run lint" }] }',
-		'    ]',
-		'  }',
-		'}',
+		'',
+		'• Before tool execution (PreToolUse)',
+		'  Tools: run_command|write_file',
+		'  node scripts/check.mjs --strict',
+		'',
+		'• Before tool execution (PreToolUse)',
+		'  echo "about to run a tool"',
+		'',
+		'• After tool execution (PostToolUse)',
+		'  Tools: edit_file',
+		'  npx prettier --write "$FILE"',
+		'  npx eslint --fix "$FILE"',
+	),
+});
+
+const SETUP = agentPage('Configure cart-notes', {
+	actions: takes('ctrl+s=Save & Continue'),
+	form: [
+		{
+			about: 'The full address of your notes, with https:// in front.',
+			cut: false,
+			label: 'Notes address',
+			required: true,
+			text: '',
+		},
+		{
+			about: 'Made under Settings, Access tokens.',
+			cut: true,
+			label: 'Notes API token',
+			required: true,
+			text: 'notes_pat_11AB0XT5Q0',
+		},
+	],
+	note: 'MCP server 1 of 2',
+	rows: texts(
+		'The cart-notes_notes MCP server requires configuration parameters before it can be started.',
 	),
 });
 
@@ -511,6 +540,7 @@ export const agentPageScenarios: readonly PreviewScenario[] = [
 	pageScenario('page-plugins', messages.scenarioPagePlugins, PLUGINS),
 	pageScenario('page-folder', messages.scenarioPageFolder, FOLDER),
 	pageScenario('page-hooks', messages.scenarioPageHooks, HOOKS),
+	pageScenario('page-setup', messages.scenarioPageSetup, SETUP),
 	pageScenario('page-busy', messages.scenarioPageBusy, SWITCHING),
 	pageScenario('page-reviews', messages.scenarioPageReviews, REVIEWS),
 	pageScenario('page-form', messages.scenarioPageForm, HOOK),

@@ -1,0 +1,8 @@
+/* The fields of a form below one another, further apart than what belongs to one of them. */
+.root {
+	display: flex;
+	flex: none;
+	flex-direction: column;
+	gap: var(--ob-ref-space-3);
+	min-inline-size: 0;
+}

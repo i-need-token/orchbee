@@ -126,9 +126,17 @@ export const agentConversationPageMessages = defineMessages({
 		'agentConversationPage.builtIn',
 		'Title above the skills, or before what a plugin does, that come with the Agent itself.',
 	),
+	busyEnabling: message(
+		'agentConversationPage.busy.enabling',
+		"On a page of the Agent's while the plugin {name} turns on.",
+	),
 	busyLoading: message(
 		'agentConversationPage.busy.loading',
 		"In place of what a page of the Agent's holds, while the Agent reads that.",
+	),
+	busyRestarting: message(
+		'agentConversationPage.busy.restarting',
+		"On a page of the Agent's while the settings of the plugin {name} are saved.",
 	),
 	busySwitching: message(
 		'agentConversationPage.busy.switching',
@@ -274,6 +282,10 @@ export const agentConversationPageMessages = defineMessages({
 		'agentConversationPage.fact.status',
 		"Name of a fact about a background task on a page of the Agent's: whether it runs.",
 	),
+	factTools: message(
+		'agentConversationPage.fact.tools',
+		"Name of a fact about a hook on a page of the Agent's: the tools it runs for.",
+	),
 	factVersion: message(
 		'agentConversationPage.fact.version',
 		"Name of a fact on the Agent's page of plugins: the version of a plugin.",
@@ -327,6 +339,18 @@ export const agentConversationPageMessages = defineMessages({
 		'agentConversationPage.firstRun.import',
 		'Choice to tick on the page of title.firstRun, where another Agent of the same maker is set up on this computer: takes over what the person installed for it. names lists them.',
 	),
+	formHeld: message(
+		'agentConversationPage.form.held',
+		"Below an empty field of a form of the Agent's which holds something the Agent does not show.",
+	),
+	formHeldPart: message(
+		'agentConversationPage.form.heldPart',
+		"Below an empty field of a form of the Agent's which already holds something, of which the Agent shows {text}: all of it, or only a part.",
+	),
+	formMissing: message(
+		'agentConversationPage.form.missing',
+		"Below a field of a form of the Agent's that the person left empty, once they tried to go on.",
+	),
 	goBackChatOnly: message(
 		'agentConversationPage.goBack.chatOnly',
 		'Button under the question whether to go back to an earlier message: only the conversation goes back, and files stay as they are. Beside goBackWithFiles.',
@@ -351,14 +375,19 @@ export const agentConversationPageMessages = defineMessages({
 	hookAfterTool: message('agentConversationPage.hook.afterTool', 'When one kind of hook runs.'),
 	hookBeforeModel: message('agentConversationPage.hook.beforeModel', 'When one kind of hook runs.'),
 	hookBeforeTool: message('agentConversationPage.hook.beforeTool', 'When one kind of hook runs.'),
+	hookSession: message('agentConversationPage.hook.session', 'When one kind of hook runs.'),
 	hookStop: message('agentConversationPage.hook.stop', 'When one kind of hook runs.'),
 	hooksPermissions: message(
 		'agentConversationPage.hooks.permissions',
 		"On the Agent's page that adds a hook, under its boxes.",
 	),
+	hooksUnread: message(
+		'agentConversationPage.hooks.unread',
+		'In place of the hooks of a plugin, under hooksWarning, where the Agent could not read them.',
+	),
 	hooksWarning: message(
 		'agentConversationPage.hooks.warning',
-		"On the Agent's page that shows what the hooks of a plugin run, under titleHooksReview and above the hooks, before the person installs it.",
+		"On the Agent's page that shows what the hooks of a plugin run, under titleHooksReview and above the hooks, before the person installs, updates or turns on the plugin.",
 	),
 	install: message(
 		'agentConversationPage.action.install',
@@ -444,6 +473,10 @@ export const agentConversationPageMessages = defineMessages({
 		'agentConversationPage.note.hooks',
 		'How many kinds of hooks a page lists, beside its title, which is Hooks.',
 	),
+	noteInUse: message(
+		'agentConversationPage.note.inUse',
+		"On the page of the Agent's plugins where it could not remove, update or install one because another process holds its files.",
+	),
 	noteInstalled: message(
 		'agentConversationPage.note.installed',
 		'Under the box that takes the folder of a plugin: the folder holds one the Agent has already.',
@@ -484,6 +517,10 @@ export const agentConversationPageMessages = defineMessages({
 		'agentConversationPage.note.skills',
 		'How many skills a page lists, beside its title, which is Skills.',
 	),
+	noteStored: message(
+		'agentConversationPage.note.stored',
+		"Beside the title of a page of the Agent's once it saved {name}, as an agent the person defined.",
+	),
 	noteUpdated: message(
 		'agentConversationPage.note.updated',
 		"Beside the title of the Agent's page of plugins, once the one {name} names was installed again from its folder.",
@@ -495,6 +532,10 @@ export const agentConversationPageMessages = defineMessages({
 	openSite: message(
 		'agentConversationPage.link.openSite',
 		'Link to a page on the web that the Agent asks the person to open, such as the one to sign in on; host is its site, such as accounts.google.com.',
+	),
+	pluginsOfOthers: message(
+		'agentConversationPage.pluginsOfOthers',
+		"Google's notice below the plugins of its marketplace, above a link.privacy; the English is Google's own wording.",
 	),
 	preview: message(
 		'agentConversationPage.action.preview',
@@ -579,6 +620,10 @@ export const agentConversationPageMessages = defineMessages({
 	save: message(
 		'agentConversationPage.action.save',
 		"Button on a page of the Agent's: saves the choice.",
+	),
+	saveContinue: message(
+		'agentConversationPage.saveContinue',
+		"Button that saves a form of the Agent's and goes on to the next one.",
 	),
 	scopeGlobal: message(
 		'agentConversationPage.scope.global',
@@ -940,6 +985,10 @@ export const agentConversationPageMessages = defineMessages({
 	unreadWorking: message(
 		'agentConversationPage.unread.working',
 		"Under unread, while the Agent works: what to do about it; agent is the Agent's name.",
+	),
+	update: message(
+		'agentConversationPage.update',
+		"Button that updates a plugin on a page of the Agent's.",
 	),
 	usageAnswers: message(
 		'agentConversationPage.usage.answers',

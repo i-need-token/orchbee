@@ -11,6 +11,7 @@ import {
 	type FileDecision,
 } from '../../../../../../../../agent-conversation-policy';
 import { formatDuration } from '../../../../../utils/conversation-format';
+import { HOOKS_REVIEW } from '../constants/page-titles';
 import { SIGN_IN_TEXTS } from '../constants/sign-in-texts';
 import type { PageAge, PageChoice, PageFact } from '../types/page-layout';
 import { pageAge } from './pageAge';
@@ -37,7 +38,7 @@ const TITLES: readonly (readonly [RegExp, MessageDescriptor])[] = [
 	[/^Projects$/u, messages.titleProjects],
 	[/^Projects › New Project$/u, messages.titleNewProject],
 	[/^Projects › .+$/u, messages.titleEditProject],
-	[/^Review hooks before installing .+$/u, messages.titleHooksReview],
+	[HOOKS_REVIEW, messages.titleHooksReview],
 	[/^Rewind Conversation\b/u, messages.titleRewind],
 	[/^Settings$/u, messages.titleSettings],
 	[/^Skills$/u, messages.titleSkills],
@@ -51,7 +52,7 @@ const TITLES: readonly (readonly [RegExp, MessageDescriptor])[] = [
 ];
 
 /** The project or the plugin a page is about, which its title names. */
-const NAMED = /^(?:Configure|Projects ›|Review hooks before installing) (.+)$/u;
+const NAMED = /^(?:Configure|Projects ›|Review hooks before \w+) (.+)$/u;
 
 /** The pages of permission rules: what they do, where the rules apply and which of them it is. */
 const RULES =
@@ -73,11 +74,16 @@ const TEXTS: readonly (readonly [RegExp, MessageDescriptor])[] = [
 	[/^Choose your color scheme:$/u, messages.firstRunBody],
 	[/^Create New Agents$/u, messages.agentsAdd],
 	[/^Create new skills$/u, messages.skillsAdd],
+	[/^Google does not control the availability\b/u, messages.pluginsOfOthers],
+	[/^Hook commands could not be loaded for preview\.$/u, messages.hooksUnread],
 	[/^No (?:allow|ask|deny)list rules\.$/u, messages.emptyRules],
 	[/^No artifacts$/u, messages.emptyReviews],
 	[/^No background tasks\.$/u, messages.emptyTasks],
 	[/^No conversations available\.$/u, messages.emptyConversations],
-	[/^No (?:conversations matched|installed plugins match your search)\.$/u, messages.noMatch],
+	[
+		/^No (?:conversations matched|(?:installed|marketplace) plugins match your search)\.$/u,
+		messages.noMatch,
+	],
 	[/^No hooks configured$/u, messages.emptyHooks],
 	[/^No MCP servers configured\.$/u, messages.emptyMcp],
 	[/^No plugins (?:connected|installed) yet\./u, messages.emptyPlugins],
@@ -90,9 +96,14 @@ const TEXTS: readonly (readonly [RegExp, MessageDescriptor])[] = [
 	[/^⚠ Hooks run shell commands with your full permissions\.$/u, messages.hooksPermissions],
 ];
 
-/** What Antigravity CLI says on a page it is not done with, in place of what that holds. */
+/**
+ * What Antigravity CLI says on a page it is not done with, in place of what that holds, or above a
+ * form the person handed in.
+ */
 const BUSY: readonly (readonly [RegExp, MessageDescriptor])[] = [
+	[/^Enabling (.+?) and starting its MCP servers\b/u, messages.busyEnabling],
 	[/^Loading [\w ]+\.{3}$/u, messages.busyLoading],
+	[/^Saving and restarting the MCP servers of (.+?)(?:\.{3})?$/u, messages.busyRestarting],
 	[/^Switching to (.+?)\.{3}$/u, messages.busySwitching],
 ];
 
@@ -102,6 +113,7 @@ const MOMENTS: ReadonlyMap<string, MessageDescriptor> = new Map([
 	['After tool execution', messages.hookAfterTool],
 	['Before each LLM invocation', messages.hookBeforeModel],
 	['Before tool execution', messages.hookBeforeTool],
+	['When a session starts', messages.hookSession],
 	['When agent tries to exit', messages.hookStop],
 ]);
 
@@ -138,6 +150,7 @@ const ACTIONS: ReadonlyMap<string, MessageDescriptor> = new Map([
 	['restart', messages.restart],
 	['retry', messages.retry],
 	['save', messages.save],
+	['save & continue', messages.saveContinue],
 	['select', messages.select],
 	['submit', messages.submit],
 	['submit feedback', messages.submit],
@@ -146,6 +159,7 @@ const ACTIONS: ReadonlyMap<string, MessageDescriptor> = new Map([
 	['toggle', messages.toggle],
 	['toggle enable', messages.toggle],
 	['uninstall', messages.uninstall],
+	['update', messages.update],
 	['view', messages.view],
 	['view diff', messages.viewDiff],
 	['view output', messages.viewOutput],
@@ -241,6 +255,7 @@ const FACTS: ReadonlyMap<string, MessageDescriptor> = new Map([
 	['System prompt', messages.usageSystemPrompt],
 	['System tools', messages.usageTools],
 	['Tool calls', messages.usageToolCalls],
+	['Tools', messages.factTools],
 	['User messages', messages.usageMessages],
 	['Version', messages.factVersion],
 	['Workspace', messages.scopeProject],
@@ -368,8 +383,8 @@ export function linkWords(label: string): MessageDescriptor | null {
 /** What the title of some rows says in Orchbee's words; null where it has none. */
 export function headingWords(text: string): MessageDescriptor | null {
 	if (text.endsWith(' · Built-in')) return messages.builtIn;
-	const [name = text] = text.split(' · ', 1);
-	return HEADINGS.get(name) ?? null;
+	const [name = text] = text.split(/ · | {2}\(active: /u, 1);
+	return HEADINGS.get(name) ?? MOMENTS.get(name) ?? null;
 }
 
 /** What the box of a form is for in Orchbee's words; null where it has none. */
@@ -399,9 +414,14 @@ export function lineText(intl: IntlShape, line: string): string | null {
 	return tableText(intl, line, TEXTS);
 }
 
-/** What the Agent is busy with before the page holds anything; null for a line that says no such thing. */
+/** What the Agent is busy with, by a line of its page; null for a line that says no such thing. */
 export function busyText(intl: IntlShape, line: string): string | null {
 	return tableText(intl, line, BUSY);
+}
+
+/** Whether a line of a page says what the Agent is busy with. */
+export function saysBusy(line: string): boolean {
+	return BUSY.some(([said]) => said.test(line.trim()));
 }
 
 /**
@@ -477,6 +497,9 @@ export function factText(intl: IntlShape, { label, value }: PageFact): string {
 				.join(' · ');
 		case 'Status':
 			return stateText(intl, value) ?? value;
+		case 'Tools':
+			// The names of the tools a hook runs for, or else a pattern for them.
+			return /^\w+(?:\|\w+)*$/u.test(value) ? value.split('|').join(' · ') : value;
 		default:
 			break;
 	}

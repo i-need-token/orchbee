@@ -21,7 +21,7 @@ interface AgentPageField {
 }
 
 /** One field of a form, in which a page asks for several values at once. */
-interface AgentPageFormField {
+export interface AgentPageFormField {
 	/** What it is for, in the Agent's words. */
 	readonly label: string;
 	/** What the Agent says of it; null for nothing. */

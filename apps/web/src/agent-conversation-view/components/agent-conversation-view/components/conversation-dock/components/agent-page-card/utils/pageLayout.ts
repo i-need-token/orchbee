@@ -11,7 +11,7 @@ import {
 import { HOOKS_REVIEW, PLUGINS } from '../constants/page-titles';
 import type { PageChoice, PageEntry, PageFact, PageLayout, PageLink } from '../types/page-layout';
 import { messageEntries } from './messageEntries';
-import { saysSignIn } from './page-words';
+import { saysBusy, saysSignIn } from './page-words';
 import { usageEntries } from './usageEntries';
 
 /** A page's text is never taken to be broken to fewer characters a line than this. */
@@ -30,7 +30,8 @@ const AGENTS = 'Create New Agents';
  * The titles that tell nothing where all of a page's choices stand under them, as that of the tasks
  * the Agent sent to the background itself, or of MCP servers, which names plugins for any of them.
  */
-const TITLE_OF_ALL = /^(?:Agent Backgrounded|Available Agents|Plugins \(.+\))$/u;
+const TITLE_OF_ALL =
+	/^(?:Agent Backgrounded|Available Agents(?: {2}\(active: .+\))?|Plugins \(.+\))$/u;
 /** What Antigravity CLI puts before what a task printed once it ended, how long it took first. */
 const TASK_ENDED =
 	/^(?:Duration: (\S+)\s+)?(?:Command exited with code -?\d+\.\s*)?(?:Command output:[^\S\n]*\n+|No output from the command\.$)?/u;
@@ -54,6 +55,9 @@ const FIRST_RUN = 'Welcome to Antigravity CLI!';
 const COLORS = 'Choose your color scheme:';
 /** The title of what that page can bring over from another Agent, which each choice under it says. */
 const BRINGS_OVER = 'Migration options:';
+/** A hook as Antigravity CLI lists it: when it runs, and in the lines below for which tools and what. */
+const HOOK = /^• (.+) \(\w+\)$/u;
+const HOOK_TOOLS = /^ {2}Tools: (.+)$/u;
 /** How a choice begins that goes on under it with all the person agrees to. */
 const AGREES = /^Yes, I agree to /u;
 /** A line that points to a page on the web by its name, and the title of several. */
@@ -64,6 +68,8 @@ const LINKS = 'Links:';
  * what it says before that.
  */
 const LONG_ADDRESS = /^(.*?)\s*(https?:\/\/\S{80,})$/u;
+/** What the marketplace says of the plugins of others, which ends in where to read more on the web. */
+const PLUGINS_OF_OTHERS = /^(Google does not control the availability\b.*): (https?:\/\/\S+)$/u;
 const DRAWN = /[\u2500-\u257F]/u;
 const VERSION = /^\d+\.\d+\.\d+\S*$/u;
 /** What a line of its own starts with: the mark of a list, the name of a fact, or a path. */
@@ -211,6 +217,13 @@ function linksIn(block: readonly string[]): PageLink[] | null {
 
 /** The lines of a paragraph, with the long addresses in them as links of their own. */
 function linkedEntries(lines: readonly string[], key: string, form: boolean): PageEntry[] {
+	const [, others = '', policy = ''] = PLUGINS_OF_OTHERS.exec(lines.join(' ')) ?? [];
+	if (policy !== '') {
+		return [
+			{ key: `${key}:others`, kind: 'text', lines: [others] },
+			{ key: `${key}:policy`, kind: 'links', links: [{ href: policy, label: 'Privacy Policy' }] },
+		];
+	}
 	const at = lines.findIndex((line) => LONG_ADDRESS.test(line));
 	if (at === -1) return lineEntries(lines, key, form);
 	const [, words = '', href = ''] = LONG_ADDRESS.exec(lines[at] ?? '') ?? [];
@@ -270,19 +283,61 @@ function taskEntries(rows: readonly string[], width: number, scrolled: boolean):
 	return withFactsJoined(parts);
 }
 
-/** What the hooks of a plugin run, as its files say it, under what Antigravity CLI says of them. */
-function hookEntries(rows: readonly string[], width: number): PageEntry[] {
-	const at = rows.findIndex((row) => /^\s*[[{]/u.test(row));
-	const code = at === -1 ? rows.length : at;
-	const text = rows.slice(code).join('\n').trimEnd();
+/** What one hook runs and for which tools, from the lines below the one that says when. */
+function hookFacts(lines: readonly string[]): PageFact[] {
+	const tools = HOOK_TOOLS.exec(lines[0] ?? '')?.[1];
+	const command = lines
+		.slice(tools === undefined ? 0 : 1)
+		.map((line) => line.slice(2))
+		.join('\n')
+		.trim();
 	return [
-		...textEntries(
-			rows.slice(0, code).filter((row) => !HOOKS_REVIEW.test(row.trimStart())),
-			'about',
-			width,
-		),
-		...(text === '' ? [] : [{ key: 'output', kind: 'output', text } as const]),
+		...(tools === undefined ? [] : [{ label: 'Tools', value: tools }]),
+		...(command === '' ? [] : [{ label: 'Command', value: command }]),
 	];
+}
+
+/**
+ * The hooks of a plugin, under what Antigravity CLI says of them: what each runs, by when it does,
+ * or their file as it is where the CLI can't tell that.
+ */
+function hookEntries(rows: readonly string[], width: number): PageEntry[] {
+	const warning = rows.findIndex((row) => row.startsWith('⚠'));
+	const end = rows.indexOf('', Math.max(0, warning));
+	const about = end === -1 ? rows : rows.slice(0, end);
+	const hooks = end === -1 ? [] : rows.slice(end + 1);
+	const entries = textEntries(
+		about.filter((row) => !HOOKS_REVIEW.test(row.trimStart())),
+		'about',
+		width,
+	);
+	if (!hooks.some((row) => HOOK.test(row))) {
+		const text = hooks.join('\n').trimEnd();
+		return text === '' ? entries : [...entries, { key: 'output', kind: 'output', text }];
+	}
+	let last: string | null = null;
+	let lines: string[] = [];
+	const endHook = (): void => {
+		const facts = hookFacts(lines);
+		if (facts.length > 0) {
+			entries.push({ facts, key: `hook:${String(entries.length)}`, kind: 'facts' });
+		}
+		lines = [];
+	};
+	for (const row of hooks) {
+		const moment = HOOK.exec(row)?.[1];
+		if (moment === undefined) {
+			lines.push(row);
+			continue;
+		}
+		endHook();
+		if (moment !== last) {
+			entries.push({ key: `moment:${String(entries.length)}`, kind: 'heading', text: moment });
+		}
+		last = moment;
+	}
+	endHook();
+	return entries;
 }
 
 /** A page that holds only text. */
@@ -372,16 +427,18 @@ type PagePart =
 	| { readonly kind: 'text'; readonly lines: string[] };
 
 /**
- * The rows the card shows of a page: not its buttons, which stand in the card's foot, nor what its
- * title says already, nor the colors Antigravity CLI could draw its own screen in, which shows
- * nowhere here. What it says of a sign-in in place of a title is a text like the others.
+ * The rows the card shows of a page: not its buttons nor what becomes of a form, which stand in the
+ * card's foot, nor what its title says already, nor the colors Antigravity CLI could draw its own
+ * screen in, which shows nowhere here. What it says of a sign-in in place of a title is a text like
+ * the others.
  */
-function shownRows({ rows, title }: AgentPage): AgentPageRow[] {
+function shownRows({ form, rows, title }: AgentPage): AgentPageRow[] {
 	let colors = false;
 	const said = saysSignIn(title) ? [title, ''] : [];
 	const shown = rows.filter(({ kind, text }) => {
 		if (kind === 'text' && text !== '') colors = title === FIRST_RUN && text === COLORS;
 		if (colors && kind === 'choice') return false;
+		if (form.length > 0 && saysBusy(text)) return false;
 		return (
 			kind !== 'button' && !LEFT_OUT.test(text) && (title !== FIRST_RUN || text !== BRINGS_OVER)
 		);

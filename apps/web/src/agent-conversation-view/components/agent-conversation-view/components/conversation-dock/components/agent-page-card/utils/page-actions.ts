@@ -87,7 +87,7 @@ function actionsOn(page: AgentPage, choice: PageChoice): readonly AgentPageActio
 }
 
 const FINISHES =
-	/^(?:confirm|continue|create|install(?: plugin)?|save|select|submit(?: feedback)?)$/iu;
+	/^(?:confirm|continue|create|enable|install(?: plugin)?|save(?: & continue)?|select|submit(?: feedback)?|update)$/iu;
 
 /**
  * What the person can do on a page as a whole. A form that shows one of its boxes at a time goes on

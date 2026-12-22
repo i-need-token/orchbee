@@ -46,10 +46,10 @@ const NOTHING_BACK: readonly ConversationHandedBack[] = [];
 const REVIEW_COMMAND = '/artifact';
 
 /** Whether a page of the Agent's only says what the Agent is busy with. */
-function onlyTells({ actions, ask, closable, field, rows, tabs }: AgentPage): boolean {
+function onlyTells({ actions, ask, closable, field, form, rows, tabs }: AgentPage): boolean {
 	const offers =
 		actions.length > 0 || tabs.length > 0 || rows.some(({ kind }) => kind === 'choice');
-	return !closable && !offers && ask === null && field === null;
+	return !closable && !offers && ask === null && field === null && form.length === 0;
 }
 
 /**

@@ -20,8 +20,9 @@ import {
 } from '../../../../../../../../../agent-conversation-policy';
 import type { ConversationActions } from '../../../../../../../../agent-conversation-view-ports';
 import { leavesCard } from '../../../../utils/card-keys';
-import { useFaultFocus } from '../../hooks/useFaultFocus';
+import { useBoxFocus } from '../../hooks/useBoxFocus';
 import { usePageField } from '../../hooks/usePageField';
+import { usePageForm } from '../../hooks/usePageForm';
 import { usePageRewind, type RewindLossOf } from '../../hooks/usePageRewind';
 import { usePageScroll } from '../../hooks/usePageScroll';
 import { usePageSteps, type PageTrouble } from '../../hooks/usePageSteps';
@@ -30,11 +31,20 @@ import { askedChoice, isAt, pageActions, pageButtons } from '../../utils/page-ac
 import { matchingEntries } from '../../utils/matchingEntries';
 import { pageLayout } from '../../utils/pageLayout';
 import { askedName } from '../../utils/page-asks';
-import { actionWords, choiceText, fieldWords, tabWords, titleText } from '../../utils/page-words';
+import {
+	actionWords,
+	busyText,
+	choiceText,
+	fieldWords,
+	saysBusy,
+	tabWords,
+	titleText,
+} from '../../utils/page-words';
 import { pageNotes } from '../../utils/pageNotes';
 import { PageAsk } from '../page-ask/PageAsk';
 import { PageEntries } from '../page-entries/PageEntries';
 import { PageField } from '../page-field/PageField';
+import { PageForm } from '../page-form/PageForm';
 import { PageRewind } from '../page-rewind/PageRewind';
 import styles from './OpenPage.module.css';
 
@@ -82,13 +92,17 @@ function moveFocus(event: KeyboardEvent<HTMLElement>): void {
 
 /** What came of the last step on a page that is not simply done. */
 function PageStatus({
+	busy,
 	slow,
 	trouble,
 }: {
+	/** What the Agent says it is busy with; null for nothing. */
+	readonly busy: string | null;
 	readonly slow: boolean;
 	readonly trouble: PageTrouble | null;
 }): ReactNode {
 	const intl = useOrchbeeIntl();
+	if (busy !== null) return busy;
 	if (slow) return intl.formatMessage(messages.working);
 	if (trouble === null) return null;
 	if (trouble.kind === 'unconfirmed') return intl.formatMessage(messages.unconfirmed);
@@ -124,6 +138,7 @@ export function OpenPage({
 	// The page with its title, also where the Agent shows it scrolled past that.
 	const titled = useMemo(() => ({ ...page, title: shownTitle }), [page, shownTitle]);
 	const typed = usePageField(page, run);
+	const form = usePageForm(page, shownTitle);
 	const { body, turn } = usePageScroll(titled);
 	const rewind = usePageRewind(page, body, rewindLoss, run);
 	const [filter, setFilter] = useState({ text: '', title: page.title });
@@ -133,12 +148,18 @@ export function OpenPage({
 	const notes = pageNotes(intl, page);
 	// It is about the text the Agent has, and makes way for what comes of the next step.
 	const fieldNote = running === null && typed.unsent().length === 0 ? notes.field : null;
-	const card = useFaultFocus(fieldNote?.failed === true);
+	const card = useBoxFocus(
+		fieldNote?.failed === true ? 'fault' : form.name,
+		running === null ? form.asked : -1,
+	);
 	const title =
 		titleText(intl, shownTitle, agent) ??
 		withoutDirectionControls(shownTitle === '' ? agent : shownTitle);
 	const actions = pageActions(page);
 	const buttons = asks ? [] : pageButtons(page);
+	// A form stands until the Agent is done with what the person filled in.
+	const working = page.form.length === 0 ? undefined : page.rows.find(({ text }) => saysBusy(text));
+	const busy = working === undefined ? null : busyText(intl, working.text);
 	// A page with buttons of its own has its way back among them, if any.
 	const goesBack = trail.length > 1 && buttons.length === 0;
 	const word = ({ label }: Pick<AgentPageAction, 'label'>): string => {
@@ -151,9 +172,16 @@ export function OpenPage({
 		page: page.title,
 		row,
 	});
-	/** Takes what the box of a form holds along; a search goes by itself. */
+	/** Takes what the boxes of a form hold along; a search goes by itself. */
 	const take = (step: AgentPageStep): void => {
-		run(...(field?.search === false ? typed.unsent() : []), step);
+		if (busy !== null) return;
+		const filled = form.fill();
+		if (filled !== null) {
+			run(...(field?.search === false ? typed.unsent() : []), ...filled, step);
+			return;
+		}
+		const boxes = body.current?.querySelectorAll<HTMLElement>('[data-page-field]');
+		boxes?.[form.fields.findIndex(({ lacks }) => lacks)]?.focus();
 	};
 	const firstRow = (): HTMLElement | null =>
 		body.current?.querySelector<HTMLElement>('[data-page-row]') ?? null;
@@ -203,9 +231,11 @@ export function OpenPage({
 		else if (field.fillable) change = typed.change;
 		box = (
 			<PageField
+				about={null}
 				label={field.search ? null : (label ?? intl.formatMessage(messages.field))}
 				note={fieldNote}
 				placeholder={placeholder}
+				required={false}
 				text={narrows ? narrowed : typed.text}
 				onChange={change}
 				onEnter={() => {
@@ -246,20 +276,38 @@ export function OpenPage({
 				onAnswer={rewind.answer}
 			/>
 		);
-	} else if (layout.entries.length === 0 && field === null && tabs.length === 0) {
+	} else if (
+		layout.entries.length === 0 &&
+		field === null &&
+		tabs.length === 0 &&
+		page.form.length === 0
+	) {
 		content = <p className={styles['said']}>{intl.formatMessage(messages.subagentBody)}</p>;
 	} else if (narrows && narrowed !== '' && entries.length === 0) {
 		content = <p className={styles['said']}>{intl.formatMessage(messages.noMatch)}</p>;
 	} else {
+		const { main } = actions;
 		content = (
-			<PageEntries
-				described={layout.described}
-				entries={entries}
-				openLink={openLink}
-				page={page}
-				run={rewind.take}
-				running={running}
-			/>
+			<>
+				<PageEntries
+					described={layout.described}
+					entries={entries}
+					openLink={openLink}
+					page={page}
+					run={rewind.take}
+					running={running}
+				/>
+				{form.fields.length === 0 ? null : (
+					<PageForm
+						key={form.name}
+						fields={form.fields}
+						tried={form.tried && running === null}
+						onEnter={() => {
+							if (main !== null) take(press(main.key));
+						}}
+					/>
+				)}
+			</>
 		);
 	}
 	const turnTo = (key: string): void => {
@@ -291,7 +339,10 @@ export function OpenPage({
 				</Button>
 			</span>
 		);
-	const status = slow || trouble !== null ? <PageStatus slow={slow} trouble={trouble} /> : null;
+	const status =
+		busy !== null || slow || trouble !== null ? (
+			<PageStatus busy={busy} slow={slow} trouble={trouble} />
+		) : null;
 	return (
 		<section
 			ref={card}

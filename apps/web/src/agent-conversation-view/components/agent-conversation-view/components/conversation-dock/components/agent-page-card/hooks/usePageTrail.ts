@@ -51,7 +51,10 @@ function trailAfter(
  */
 export function usePageTrail(page: AgentPage, stepped: string | null): readonly PassedPage[] {
 	const [trail, setTrail] = useState(NONE);
-	const passed = { form: page.field?.search === false, title: titleOf(page, trail.at(-1)) };
+	const passed = {
+		form: page.field?.search === false || page.form.length > 0,
+		title: titleOf(page, trail.at(-1)),
+	};
 	const next = trailAfter(trail, passed, stepped);
 	if (next !== trail) setTrail(next);
 	return next;

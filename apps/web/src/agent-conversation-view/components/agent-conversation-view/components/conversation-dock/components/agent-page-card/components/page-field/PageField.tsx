@@ -8,10 +8,14 @@ import styles from './PageField.module.css';
 interface PageFieldProps {
 	/** What it is for, above it; null for a search, whose placeholder says so. */
 	readonly label: string | null;
+	/** More on that, below the label; null for nothing. */
+	readonly about: string | null;
 	readonly placeholder: string | null;
 	readonly text: string;
 	/** What the Agent says of the text; null for nothing. */
 	readonly note: PageNote | null;
+	/** Whether the Agent goes on only once it holds something. */
+	readonly required: boolean;
 	/** Changes what it holds; null where the person can't. */
 	readonly onChange: ((text: string) => void) | null;
 	readonly onEnter: () => void;
@@ -21,17 +25,21 @@ interface PageFieldProps {
 
 /** The box of a page of the Agent's, which searches the page or takes what the page asks for. */
 export function PageField({
+	about,
 	children,
 	label,
 	note,
 	onChange,
 	onEnter,
 	placeholder,
+	required,
 	text,
 }: PageFieldProps): ReactNode {
 	const intl = useOrchbeeIntl();
 	const id = useId();
+	const aboutId = `${id}-about`;
 	const noteId = `${id}-note`;
+	const described = [...(about === null ? [] : [aboutId]), ...(note === null ? [] : [noteId])];
 	const enter = (event: KeyboardEvent<HTMLInputElement>): void => {
 		// Enter that ends an input method's composition belongs to it.
 		if (event.key !== 'Enter' || event.nativeEvent.isComposing) return;
@@ -45,15 +53,21 @@ export function PageField({
 					{label}
 				</label>
 			)}
+			{about === null ? null : (
+				<p className={styles['about']} dir='auto' id={aboutId}>
+					{about}
+				</p>
+			)}
 			<div className={styles['line']}>
 				<Input
-					aria-describedby={note === null ? undefined : noteId}
+					aria-describedby={described.length === 0 ? undefined : described.join(' ')}
 					aria-invalid={note?.failed === true ? true : undefined}
 					aria-label={
 						label === null
 							? (placeholder ?? intl.formatMessage(agentConversationPageMessages.field))
 							: undefined
 					}
+					aria-required={required ? true : undefined}
 					autoComplete='off'
 					className={styles['input']}
 					data-page-field=''

@@ -3,6 +3,7 @@ export type {
 	AgentPageAction,
 	AgentPageAsk,
 	AgentPageChoice,
+	AgentPageFormField,
 	AgentPageRow,
 	AgentPageStep,
 } from './agent-page';

@@ -1026,6 +1026,10 @@ export const agentConversationPreviewMessages = defineMessages({
 		'agentConversationPreview.scenario.page.hooks',
 		'Name of a preview scenario: the page that shows the hooks of a plugin.',
 	),
+	scenarioPageSetup: message(
+		'agentConversationPreview.scenario.page.setup',
+		'Name of a preview scenario: the page that asks for the settings of a plugin.',
+	),
 	scenarioPageBusy: message(
 		'agentConversationPreview.scenario.page.busy',
 		"Name of a preview scenario: a page of the Agent's that is not done yet.",

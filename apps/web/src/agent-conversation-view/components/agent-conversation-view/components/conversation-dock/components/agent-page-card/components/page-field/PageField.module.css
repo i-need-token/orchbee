@@ -1,5 +1,5 @@
-/* What a box is for above it as a small label, the box as wide as the card beside its button, and
-   below it what the Agent says of its text. */
+/* What a box is for above it as a small label with more on it, the box as wide as the card beside its
+   button, and below it what is to be said of its text. */
 .root {
 	display: flex;
 	flex: none;
@@ -9,11 +9,12 @@
 }
 
 .label {
-	color: var(--ob-sys-color-text-secondary);
+	color: var(--ob-sys-color-text-primary);
 	font: var(--ob-sys-typography-label-sm);
 	overflow-wrap: anywhere;
 }
 
+.about,
 .note {
 	margin: 0;
 	color: var(--ob-sys-color-text-muted);
@@ -33,9 +34,11 @@
 	min-inline-size: 0;
 }
 
+/* As focus brings it into view, what stands above and below it comes along. */
 .root .input {
 	flex: 1 1 var(--ob-ref-container-3xs);
 	min-inline-size: 0;
 	block-size: var(--ob-ref-size-control-sm);
+	scroll-margin-block: var(--ob-ref-space-12);
 	font: var(--ob-sys-typography-body-sm);
 }

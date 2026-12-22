@@ -70,6 +70,7 @@
 
 .value[data-code] {
 	font: var(--ob-sys-typography-code-sm);
+	white-space: pre-wrap;
 }
 
 .output {

@@ -260,6 +260,7 @@ export const zhCNAgentConversationPreviewMessages = {
 	'agentConversationPreview.scenario.page.plugins': '插件，分标签，可以搜索',
 	'agentConversationPreview.scenario.page.folder': '选的文件夹里没有插件',
 	'agentConversationPreview.scenario.page.hooks': '插件的 hook 会做什么，安装之前',
+	'agentConversationPreview.scenario.page.setup': '要填的插件设置',
 	'agentConversationPreview.scenario.page.busy': '正在换到别的项目',
 	'agentConversationPreview.scenario.page.reviews': '要批准或打回的文件',
 	'agentConversationPreview.scenario.page.form': '要填的表单',

@@ -263,6 +263,7 @@ export const enUSAgentConversationPreviewMessages = {
 	'agentConversationPreview.scenario.page.folder': 'A folder that holds no plugin',
 	'agentConversationPreview.scenario.page.hooks':
 		'What a plugin’s hooks run, before it is installed',
+	'agentConversationPreview.scenario.page.setup': 'A plugin’s settings to fill in',
 	'agentConversationPreview.scenario.page.busy': 'Switching to another project',
 	'agentConversationPreview.scenario.page.reviews': 'Files to approve or reject',
 	'agentConversationPreview.scenario.page.form': 'A form to fill in',

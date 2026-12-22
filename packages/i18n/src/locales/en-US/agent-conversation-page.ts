@@ -63,7 +63,9 @@ export const enUSAgentConversationPageMessages = {
 	'agentConversationPage.ask.yes': 'Yes',
 	'agentConversationPage.back': 'Back',
 	'agentConversationPage.builtIn': 'Built in',
+	'agentConversationPage.busy.enabling': 'Turning on “{name}” and starting its MCP servers…',
 	'agentConversationPage.busy.loading': 'Loading…',
+	'agentConversationPage.busy.restarting': 'Saving, and restarting the MCP servers of “{name}”…',
 	'agentConversationPage.busy.switching': 'Switching to “{name}”…',
 	'agentConversationPage.close': 'Close',
 	'agentConversationPage.conversationsIn':
@@ -89,6 +91,7 @@ export const enUSAgentConversationPageMessages = {
 	'agentConversationPage.fact.rules': 'Rules',
 	'agentConversationPage.fact.started': 'Started',
 	'agentConversationPage.fact.status': 'Status',
+	'agentConversationPage.fact.tools': 'Tools',
 	'agentConversationPage.fact.version': 'Version',
 	'agentConversationPage.failed': 'That didn’t go through: {reason}',
 	'agentConversationPage.failed.plain': 'That didn’t go through. Try again.',
@@ -104,6 +107,10 @@ export const enUSAgentConversationPageMessages = {
 		'It’s starting here for the first time and has a few things to ask before it begins.',
 	'agentConversationPage.firstRun.import':
 		'Import {count, plural, one {# extension} other {# extensions}} from Gemini CLI: {names}',
+	'agentConversationPage.form.held': 'Filled in already. Leave this empty to keep it.',
+	'agentConversationPage.form.heldPart':
+		'Filled in already. What shows of it is “{text}”. Leave this empty to keep it.',
+	'agentConversationPage.form.missing': 'Fill this in first',
 	'agentConversationPage.goBack.chatOnly': 'Conversation only',
 	'agentConversationPage.goBack.failed': 'Couldn’t go back to that message',
 	'agentConversationPage.goBack.going': 'Going back…',
@@ -112,10 +119,12 @@ export const enUSAgentConversationPageMessages = {
 	'agentConversationPage.hook.afterTool': 'After a tool runs',
 	'agentConversationPage.hook.beforeModel': 'Before each request to the model',
 	'agentConversationPage.hook.beforeTool': 'Before a tool runs',
+	'agentConversationPage.hook.session': 'When a conversation starts',
 	'agentConversationPage.hook.stop': 'When the Agent is about to stop',
 	'agentConversationPage.hooks.permissions': 'Hooks run commands with all of your permissions.',
+	'agentConversationPage.hooks.unread': 'What they run could not be read.',
 	'agentConversationPage.hooks.warning':
-		'Look through them before you install it: hooks run commands on your computer by themselves and can read the conversation.',
+		'Look through them first: hooks run commands on your computer by themselves and can read the conversation.',
 	'agentConversationPage.label': '{agent}: {title}',
 	'agentConversationPage.link.copy': 'Copy link',
 	'agentConversationPage.link.openSite': 'Open {host}',
@@ -134,6 +143,8 @@ export const enUSAgentConversationPageMessages = {
 		'When you close this, the conversation goes on in a copy with the Agent you picked',
 	'agentConversationPage.note.found': 'Found the plugin “{name}”',
 	'agentConversationPage.note.hooks': '{count, plural, one {# kind} other {# kinds}}',
+	'agentConversationPage.note.inUse':
+		'Another conversation or another Antigravity app is using this plugin. Close it, then try again.',
 	'agentConversationPage.note.installed':
 		'“{name}” is installed already. Installing it again updates it.',
 	'agentConversationPage.note.noAccess': 'Can’t open this folder',
@@ -146,8 +157,11 @@ export const enUSAgentConversationPageMessages = {
 	'agentConversationPage.note.saved': 'Saved the settings of “{name}”',
 	'agentConversationPage.note.server': 'MCP server {at} of {total}',
 	'agentConversationPage.note.skills': '{count, plural, one {# skill} other {# skills}}',
+	'agentConversationPage.note.stored': 'Saved “{name}”',
 	'agentConversationPage.note.updated': 'Updated “{name}”',
 	'agentConversationPage.note.updating': 'Updating…',
+	'agentConversationPage.pluginsOfOthers':
+		'Google does not control the availability or functionality of third party developer tools. Your data from third party developer tools connected to your Antigravity instance may be shared with Google. Google will protect any such data in accordance with the Google Privacy Policy.',
 	'agentConversationPage.reviewed': 'Approved',
 	'agentConversationPage.reviews':
 		'{count, plural, one {# file is waiting for your review} other {# files are waiting for your review}}',
@@ -169,6 +183,7 @@ export const enUSAgentConversationPageMessages = {
 	'agentConversationPage.rows': '{first}–{last} of {total}',
 	'agentConversationPage.rows.next': 'Next',
 	'agentConversationPage.rows.previous': 'Previous',
+	'agentConversationPage.saveContinue': 'Save and continue',
 	'agentConversationPage.scope.global': 'All projects',
 	'agentConversationPage.scope.globalAbout':
 		'Rules here apply in every project, and in other apps that share these settings.',
@@ -263,6 +278,7 @@ export const enUSAgentConversationPageMessages = {
 	'agentConversationPage.unread.stop': 'Stop this turn',
 	'agentConversationPage.unread.working':
 		'{agent} may be waiting for an answer that can’t be given here. Stop this turn to go on.',
+	'agentConversationPage.update': 'Update',
 	'agentConversationPage.usage.answers': "The Agent's answers",
 	'agentConversationPage.usage.compact': 'Compacts by itself at {amount} tokens',
 	'agentConversationPage.usage.files': 'Files the Agent wrote',
