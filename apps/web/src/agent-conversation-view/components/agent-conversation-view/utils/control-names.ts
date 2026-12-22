@@ -33,7 +33,7 @@ type ModeGroup = 'collaboration' | 'permissions';
  * The value of a model or a mode an Agent that has not started is given where the person chose
  * none, which leaves it to start with what it is set to itself; no Agent has a value by this name.
  */
-export const AGENT_OWN_SETTING = 'orchbee:agent-own-setting';
+export const AGENT_OWN_SETTING = 'orchbee/agent-own-setting';
 
 const AGENT_OWN_MODEL: KnownValue = {
 	description: agentConversationComposerMessages.controlAgentDefaultModel,
