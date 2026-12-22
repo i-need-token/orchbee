@@ -24,7 +24,7 @@ export interface WorkbenchDockedAreaPlace {
 }
 
 /** The whole layout reaches every edge. */
-export const WORKBENCH_LAYOUT_PLACE: WorkbenchDockedAreaPlace = {
+const WORKBENCH_LAYOUT_PLACE: WorkbenchDockedAreaPlace = {
 	end: true,
 	start: true,
 	top: true,
@@ -98,7 +98,7 @@ export function holdsFileBar(split: WorkbenchDockedSplit): boolean {
 }
 
 /** The edges each part of a split reaches. */
-export function splitPlaces(
+function splitPlaces(
 	place: WorkbenchDockedAreaPlace,
 	orientation: WorkbenchDockedSplit['orientation'],
 ): readonly [WorkbenchDockedAreaPlace, WorkbenchDockedAreaPlace] {
@@ -108,6 +108,46 @@ export function splitPlaces(
 				{ ...place, start: false },
 			]
 		: [place, { ...place, top: false }];
+}
+
+/** Whether a part of a layout shows anything; its neighbor takes its room while it does not. */
+export function showsDockedArea(
+	node: WorkbenchDockedArea,
+	hiddenAreas: ReadonlySet<string>,
+	fileBarShown: boolean,
+): boolean {
+	switch (node.kind) {
+		case 'tabs':
+			return !hiddenAreas.has(node.terminalContextId);
+		case 'file-bar':
+			return fileBarShown;
+		case 'split':
+			return (
+				showsDockedArea(node.first, hiddenAreas, fileBarShown) ||
+				showsDockedArea(node.second, hiddenAreas, fileBarShown)
+			);
+	}
+}
+
+/** The Areas of Tabs of a layout that show, in its order, each with the edges it reaches there. */
+export function listDockedAreaPlaces(
+	layout: WorkbenchDockedArea,
+	hiddenAreas: ReadonlySet<string>,
+	fileBarShown: boolean,
+): readonly { readonly place: WorkbenchDockedAreaPlace; readonly terminalContextId: string }[] {
+	const places: { place: WorkbenchDockedAreaPlace; terminalContextId: string }[] = [];
+	const visit = (node: WorkbenchDockedArea, place: WorkbenchDockedAreaPlace): void => {
+		if (node.kind === 'tabs') {
+			const { terminalContextId } = node;
+			if (!hiddenAreas.has(terminalContextId)) places.push({ place, terminalContextId });
+		} else if (node.kind === 'split') {
+			const [first, second] = splitPlaces(place, node.orientation);
+			visit(node.first, showsDockedArea(node.second, hiddenAreas, fileBarShown) ? first : place);
+			visit(node.second, showsDockedArea(node.first, hiddenAreas, fileBarShown) ? second : place);
+		}
+	};
+	visit(layout, WORKBENCH_LAYOUT_PLACE);
+	return places;
 }
 
 type DockedEdge = 'bottom' | 'left' | 'right' | 'top';

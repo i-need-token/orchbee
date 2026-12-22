@@ -6,6 +6,12 @@
 	min-width: 0;
 }
 
+/* An Area's place and the element that stands in it, which lay out as the Area itself. */
+.areaPlace,
+.areaPlace > * {
+	display: contents;
+}
+
 /* A divider between two Areas, one line across the split as the File Bar's is. */
 .divider {
 	z-index: var(--ob-ref-layer-raised);
