@@ -94,6 +94,8 @@ Inspect each creation receipt: committed layout membership does not prove a proc
 
 A receipt proves accepted input records, not Shell readiness, command completion or exit status. Never replay partial or unknown delivery. Inspect the receipt and terminal before deciding what to send next.
 
+On Windows, a program that reads the console's key events, such as Codex or PowerShell, never gets `shift+enter` or `ctrl+enter` and takes `ctrl+j` and `ctrl+/` for other keys, although the receipt accepts them. To break a line in Codex's input box, send `alt+enter`.
+
 Keep a line you send to Git Bash on Windows short. Git Bash shows nothing of a line until it has read all of it, and the one in Git for Windows 2.55.0(5) can need 15 seconds for 200 characters and minutes for 1000; 2.56 reads 1000 in about a second. Wait for such a line instead of sending it again. Start an Agent with `agent start` and send its task with `agent prompt` rather than typing both as one line, and put other long text in a file that the command reads.
 
 `terminal read` and `agent read` default to recent output. Select `visible`, `recent`, `recent-unwrapped` or `detection` with `--source`; `--plain` emits UTF-8 text and excludes JSON. Use `--lines` for the window and `--source recent-unwrapped` to join soft wraps. Do not mix incompatible output modes; inspect help for limits, wrapping and ANSI.

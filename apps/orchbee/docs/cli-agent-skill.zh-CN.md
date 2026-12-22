@@ -94,6 +94,8 @@ orchbee panel split <panel-id> --direction right
 
 回执证明输入记录被接受，不证明 Shell 就绪、命令完成或退出状态。不要重放部分或结果未知的输入。检查回执与终端后，再决定下一步发送内容。
 
+在 Windows 上，读取控制台按键事件的程序（例如 Codex 和 PowerShell）收不到 `shift+enter` 和 `ctrl+enter`，还会把 `ctrl+j` 和 `ctrl+/` 当成别的键，而回执仍显示已接受。要在 Codex 的输入框里换行，发送 `alt+enter`。
+
 发给 Windows 上 Git Bash 的一行要短。Git Bash 读完整行之前什么都不显示；Git for Windows 2.55.0(5) 自带的 Git Bash 读 200 个字符可能要 15 秒，读 1000 个字符可能要几分钟；2.56 读 1000 个字符约一秒。遇到这样的长行，等它读完，不要再发一次。启动 Agent 用 `agent start`，它的任务用 `agent prompt` 发送，不要把两者敲成一行命令；其他长文本写进文件，让命令去读。
 
 `terminal read` 和 `agent read` 默认读取最近输出。通过 `--source` 选择 `visible`、`recent`、`recent-unwrapped` 或 `detection`；`--plain` 直接输出 UTF-8 文本，排除 JSON。用 `--lines` 控制窗口、`--source recent-unwrapped` 拼接软换行。不要混用不兼容的输出模式；边界、软换行和 ANSI 规则见帮助。
