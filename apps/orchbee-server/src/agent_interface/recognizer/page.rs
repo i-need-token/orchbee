@@ -1452,9 +1452,11 @@ pub(super) fn read(
             (view.title, view.note) = titled(row.text, style);
         }
     }
-    if asks.is_some() && view.field.is_none() {
-        view.field = own_answer(&mut lines);
-    }
+    let own = (asks.is_some() && view.field.is_none())
+        .then(|| own_answer(&mut lines))
+        .flatten();
+    let answering = own.is_some();
+    view.field = view.field.or(own);
     // While the page asks something its hints name the answers' keys alone.
     let answers = match keys.as_slice() {
         [yes, no] if yes.names("y") && no.names("n") => Some(&yes.label),
@@ -1601,6 +1603,14 @@ pub(super) fn read(
             },
         );
         view.actions.truncate(MAXIMUM_AGENT_INTERFACE_PAGE_ACTIONS);
+    }
+    // Its key goes back to the options of the question, which stays.
+    if answering && let Some(key) = back_key.take() {
+        view.actions.push(AgentInterfacePageAction {
+            key,
+            label: "Back".to_owned(),
+            on_row: false,
+        });
     }
     // The page names its other keys on, and one of them, such as Enter, may answer too.
     if view.ask.is_some() {

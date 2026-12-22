@@ -1151,7 +1151,8 @@ fn check(name: &str, capture: &Capture, reading: &Reading) {
             assert!(field.fillable && field.text.ends_with("agree for a week"));
             let does = page.view.actions.iter();
             let does: Vec<_> = does.map(|a| (&*a.key, &*a.label, a.on_row)).collect();
-            assert_eq!(does, [("enter", "Submit", false)], "{name}");
+            let expected = [("enter", "Submit", false), ("esc", "Back", false)];
+            assert!(!page.view.closable && does == expected, "{name}");
         }
         // A command reads by its own lines, and as cut where agy leaves the rest out.
         "command-lines" | "command-low" | "command-review" => {
