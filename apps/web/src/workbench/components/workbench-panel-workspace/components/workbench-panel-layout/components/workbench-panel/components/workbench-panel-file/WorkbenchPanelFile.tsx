@@ -11,6 +11,8 @@ interface WorkbenchPanelFileProps {
 	 */
 	readonly autoFocus: boolean;
 	readonly content: PanelFileContent;
+	/** Takes the rows of the file's More Actions into the menu of the place its title actions are in. */
+	readonly offerTitleMenu: ((rows: ReactNode) => void) | undefined;
 	readonly panelId: string;
 	/** The place for the file's own title actions; null while there is none. */
 	readonly titleActions: HTMLElement | null;
@@ -23,6 +25,7 @@ interface WorkbenchPanelFileProps {
 export function WorkbenchPanelFile({
 	autoFocus,
 	content,
+	offerTitleMenu,
 	panelId,
 	titleActions,
 	titleActionsSize,
@@ -36,8 +39,8 @@ export function WorkbenchPanelFile({
 		() =>
 			element === null || attach === undefined
 				? undefined
-				: attach({ content, element, panelId, titleActions, titleActionsSize }),
-		[attach, content, element, panelId, titleActions, titleActionsSize],
+				: attach({ content, element, offerTitleMenu, panelId, titleActions, titleActionsSize }),
+		[attach, content, element, offerTitleMenu, panelId, titleActions, titleActionsSize],
 	);
 	useEffect(() => {
 		if (!autoFocus || element === null || focusContent === undefined) return;

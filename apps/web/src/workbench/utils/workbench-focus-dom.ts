@@ -47,6 +47,16 @@ export function resolveWorkbenchFloatingAreaFromTarget(target: EventTarget | nul
 	);
 }
 
+/** Whether `target` is in a Tab row, docked or the floating window's. */
+export function isWorkbenchTabRowTarget(target: EventTarget | null): boolean {
+	return (
+		target instanceof Element &&
+		target.closest(
+			'[data-slot="workbench-tab-bar"], [data-slot="workbench-floating-window-row"]',
+		) !== null
+	);
+}
+
 /**
  * The Area of Tabs whose Tab row holds `target`, docked or floating, and the Tab it stands on; null
  * on the row's other controls, such as a group's name or the New Tab button.

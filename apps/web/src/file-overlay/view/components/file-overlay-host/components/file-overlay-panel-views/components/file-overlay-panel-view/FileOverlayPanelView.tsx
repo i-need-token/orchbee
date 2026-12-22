@@ -42,7 +42,15 @@ interface FileOverlayPanelViewProps {
  * one.
  */
 export function FileOverlayPanelView({ active, view }: FileOverlayPanelViewProps): ReactNode {
-	const { actionScopeId, heldElsewhere, label, tabId, titleActions, titleActionsSize } = view;
+	const {
+		actionScopeId,
+		heldElsewhere,
+		label,
+		offerTitleMenu,
+		tabId,
+		titleActions,
+		titleActionsSize,
+	} = view;
 	const intl = useOrchbeeIntl();
 	const dispatch = useFileOverlayHostDispatch();
 	const { actionRuntime, actionScope } = useFileOverlayHostEditor();
@@ -60,6 +68,16 @@ export function FileOverlayPanelView({ active, view }: FileOverlayPanelViewProps
 	);
 	useWorkbenchKeyboardScope(rootReference, keyboardScope);
 	const keysArea = useMemoizedFn(() => rootReference.current);
+	// What of the view last had the keys, which a row of the menu beside it gives them back to.
+	const keysReference = useRef<HTMLElement | null>(null);
+	const focusView = useMemoizedFn(() => {
+		const last = keysReference.current;
+		(last?.isConnected === true ? last : rootReference.current)?.focus({ preventScroll: true });
+	});
+	const hostMenu = useMemo(
+		() => (offerTitleMenu === undefined ? undefined : { focusView, offer: offerTitleMenu }),
+		[focusView, offerTitleMenu],
+	);
 	useLayoutEffect(() => {
 		const root = rootReference.current;
 		if (!active || tabId === null || root === null || focusRequest.count === 0) return;
@@ -72,7 +90,8 @@ export function FileOverlayPanelView({ active, view }: FileOverlayPanelViewProps
 			ref={rootReference}
 			// A press where nothing takes focus keeps the keys in the view, as in the overlay's frame.
 			tabIndex={-1}
-			onFocus={() => {
+			onFocus={({ target }) => {
+				if (target instanceof HTMLElement) keysReference.current = target;
 				if (tabId !== null && !active) dispatch({ id: tabId, type: 'tab-activated' });
 			}}
 		>
@@ -100,6 +119,7 @@ export function FileOverlayPanelView({ active, view }: FileOverlayPanelViewProps
 											? null
 											: createPortal(
 													<FileTabTitleActions
+														hostMenu={hostMenu}
 														keysArea={keysArea}
 														rowGroups={false}
 														size={titleActionsSize}

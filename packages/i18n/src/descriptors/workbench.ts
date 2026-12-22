@@ -2630,7 +2630,7 @@ export const workbenchMessages = defineMessages({
 		id: 'workbench.areas.menu',
 		defaultMessage: enUSWorkbenchMessages['workbench.areas.menu'],
 		description:
-			"Accessible name of the button at the end of an Area's Tab row that opens the Area's menu, which a right-click on the row's empty space opens too.",
+			"Accessible name of the ⋯ at the end of an Area's Tab row: what else can be done with the file its Tab shows, then with the whole Area.",
 	},
 	areasMaximize: {
 		id: 'workbench.areas.maximize',

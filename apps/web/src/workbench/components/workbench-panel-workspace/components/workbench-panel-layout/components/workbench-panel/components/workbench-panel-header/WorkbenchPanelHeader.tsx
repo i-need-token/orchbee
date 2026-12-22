@@ -32,6 +32,8 @@ interface WorkbenchPanelHeaderProps {
 	 * to the Panel menu; absent where the Panel shows no such Agent.
 	 */
 	readonly agentView?: React.ComponentProps<typeof AgentViewSwitch> | undefined;
+	/** The rows of the shown file's More Actions, which start the Panel menu; null without any. */
+	readonly fileMenuRows: React.ReactNode;
 	/**
 	 * Takes the place, before the Panel menu, where the file views draw the shown file's own title
 	 * actions, as the overlay's row shows them; absent while the Panel shows a terminal.
@@ -62,6 +64,7 @@ function contentKindIcon(content: PanelContent): React.ReactNode {
 
 export function WorkbenchPanelHeader({
 	agentView,
+	fileMenuRows,
 	fileTitleActions,
 	machine,
 	panel,
@@ -197,6 +200,7 @@ export function WorkbenchPanelHeader({
 						<WorkbenchActionDropdownMenuContent
 							entries={panelMenuEntries}
 							finalFocus={menuFinalFocus}
+							leading={fileMenuRows}
 						/>
 					</DropdownMenu>
 					<TooltipContent side='bottom'>{view.messages.more}</TooltipContent>

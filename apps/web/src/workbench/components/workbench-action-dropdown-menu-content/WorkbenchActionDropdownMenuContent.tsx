@@ -35,6 +35,8 @@ interface WorkbenchActionDropdownMenuContentProps {
 	 * its trigger does, for a menu a key opens with no trigger to press.
 	 */
 	readonly highlightFirst?: boolean | undefined;
+	/** Rows of another owner, before `entries` and apart from them. */
+	readonly leading?: React.ReactNode;
 	readonly side?: 'bottom' | 'right' | 'top';
 	readonly sideOffset?: number | undefined;
 }
@@ -46,6 +48,7 @@ export function WorkbenchActionDropdownMenuContent({
 	entries,
 	finalFocus,
 	highlightFirst = false,
+	leading = null,
 	side = 'bottom',
 	sideOffset,
 }: WorkbenchActionDropdownMenuContentProps): React.ReactNode {
@@ -110,6 +113,8 @@ export function WorkbenchActionDropdownMenuContent({
 			side={side}
 			sideOffset={sideOffset}
 		>
+			{leading}
+			{leading === null || entries.length === 0 ? null : <DropdownMenuSeparator />}
 			{entries.map((entry) => {
 				switch (entry.kind) {
 					case 'command':

@@ -20,6 +20,7 @@ import {
 	hasWorkbenchCommandSurface,
 	hasWorkbenchExclusiveFocusSurface,
 	isWorkbenchExclusiveFocusTarget,
+	isWorkbenchTabRowTarget,
 	orderWorkbenchLayoutStops,
 	resolveWorkbenchDockedAreaFromTarget,
 	resolveWorkbenchFloatingAreaFromTarget,
@@ -88,6 +89,14 @@ export function useWorkbenchFocusRouting({
 	const interactionSequenceReference = React.useRef(0);
 	/** The focus move made once a closing menu or dialog has given focus back. */
 	const pendingFocusReference = React.useRef<(() => void) | null>(null);
+	/**
+	 * What of the terminal area had the keys as a Tab row was pressed, until the next press or key, and
+	 * whether a menu or dialog has closed since.
+	 */
+	const heldThroughRowReference = React.useRef<{
+		readonly due: boolean;
+		readonly element: HTMLElement;
+	} | null>(null);
 	/** The region of the last focus outside any menu or dialog, where a closing one returns it. */
 	const focusReturnRegionReference = React.useRef<WorkbenchFocusRegion | null>(null);
 	/** Whether that last focus outside any menu or dialog was in the floating window's Area. */
@@ -296,6 +305,7 @@ export function useWorkbenchFocusRouting({
 			resolveWorkbenchFloatingAreaFromTarget(event.target) !== null;
 		focusReturnDockedReference.current = resolveWorkbenchDockedAreaFromTarget(event.target);
 		updateOwner(resolveWorkbenchFocusOwnerFromTarget(event.target));
+		returnThroughRow(event.target);
 	});
 	const onBlurCapture = useMemoizedFn((event: React.FocusEvent<HTMLDivElement>): void => {
 		if (isWorkbenchExclusiveFocusTarget(event.relatedTarget)) {
@@ -335,16 +345,42 @@ export function useWorkbenchFocusRouting({
 				: resolveWorkbenchFocusOwnerFromTarget(document.activeElement),
 		);
 	}, [exclusiveSurfaceMounted, updateOwner]);
+	// A menu that a press in a Tab row opened leaves the keys where they were before the press: closed,
+	// it gives them to what was pressed, before or after it is gone, where nothing typed next would show.
+	const returnThroughRow = useMemoizedFn((focused: Element | null): void => {
+		const held = heldThroughRowReference.current;
+		if (held?.due !== true || !isWorkbenchTabRowTarget(focused)) return;
+		heldThroughRowReference.current = null;
+		if (held.element.isConnected) held.element.focus({ preventScroll: true });
+	});
 	React.useEffect(() => {
+		if (exclusiveSurfaceMounted) return;
 		const pending = pendingFocusReference.current;
-		if (exclusiveSurfaceMounted || pending === null) return;
 		pendingFocusReference.current = null;
-		pending();
-	}, [exclusiveSurfaceMounted]);
+		if (pending !== null) {
+			heldThroughRowReference.current = null;
+			pending();
+			return;
+		}
+		const held = heldThroughRowReference.current;
+		if (held === null) return;
+		heldThroughRowReference.current = { ...held, due: true };
+		returnThroughRow(document.activeElement);
+	}, [exclusiveSurfaceMounted, returnThroughRow]);
 	React.useEffect(() => {
-		const countInteraction = (): void => {
+		const countInteraction = (event: Event): void => {
 			interactionSequenceReference.current += 1;
 			pendingFocusReference.current = null;
+			// What is pressed or typed in a menu or dialog belongs to the press that opened it.
+			if (hasWorkbenchExclusiveFocusSurface(document)) return;
+			const { activeElement } = document;
+			heldThroughRowReference.current =
+				event.type === 'pointerdown' &&
+				isWorkbenchTabRowTarget(event.target) &&
+				activeElement instanceof HTMLElement &&
+				resolveWorkbenchFocusRegionFromTarget(activeElement) === 'terminal'
+					? { due: false, element: activeElement }
+					: null;
 		};
 		// Ahead of every document-level shortcut, so a press never revokes the request it starts.
 		window.addEventListener('keydown', countInteraction, true);

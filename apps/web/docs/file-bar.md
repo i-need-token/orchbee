@@ -335,8 +335,10 @@ Panel that the Session keeps, and the overlay keeps only the views no content ca
   Area's Tab row, docked or floating, as VS Code's editor title shows them. In a Tab of several
   Panels its view draws them in its Panel's title bar, before the Panel menu. They are what the
   content adds, such as Open Preview or the change navigation, the tab's buttons, such as Accept
-  Local Changes, and More Actions with the content's own menu while it holds a row, so a saved
-  file's view has none. The row's groups, such as Close All and Show Opened Editors, act on the
+  Local Changes, and the content's own menu while it holds a row, which a saved file's does not. That
+  menu's rows start the ⋯ the place already has, a docked row's or the Panel menu, so a row shows one
+  ⋯; the floating window's row has none of its own and draws More Actions for them. The row's groups,
+  such as Close All and Show Opened Editors, act on the
   row's tabs and stay in the frame. A press on them leaves the keys in the view, and a press or
   focus in a view makes its Panel the focused one, as one on a terminal does. An open a view's
   content asks for, as Open Preview to the Side, Open Changes or a Markdown link, reads its files

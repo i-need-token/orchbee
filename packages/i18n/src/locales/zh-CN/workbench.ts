@@ -649,7 +649,7 @@ export const zhCNWorkbenchMessages = {
 	'workbench.areas.stale': '布局刚刚变了，没有移动。',
 	'workbench.areas.move.notApplied': '没能移动区域。',
 	'workbench.areas.resize.notApplied': '没能调整区域大小。',
-	'workbench.areas.menu': '区域菜单',
+	'workbench.areas.menu': '更多操作…',
 	'workbench.areas.maximize': '最大化区域',
 	'workbench.areas.restore': '还原区域',
 	'workbench.areas.maximizeToggle': '最大化或还原区域',

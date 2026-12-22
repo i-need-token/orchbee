@@ -136,10 +136,11 @@ export function WorkbenchPanel({
 		conversationAgent !== undefined ||
 		startShown ||
 		(shown.kind === 'file' && rowContentActions === undefined);
-	const rowTitleActions = layer.mode === 'active' ? (rowContentActions ?? null) : null;
+	const rowPlace = layer.mode === 'active' ? (rowContentActions ?? null) : null;
 	const warmChildren = useWarmChildTerminals(content);
 	const [element, setElement] = React.useState<HTMLElement | null>(null);
 	const [fileTitleActions, setFileTitleActions] = React.useState<HTMLDivElement | null>(null);
+	const [fileMenuRows, setFileMenuRows] = React.useState<React.ReactNode>(null);
 	// The file views draw into the body and the title bar from their own tree, through which React
 	// passes their presses and focus instead of through this Panel, so the Panel hears them from the
 	// page: a press or focus there makes it the focused Panel, as anywhere else in it.
@@ -330,6 +331,7 @@ export function WorkbenchPanel({
 			{showHeader && (
 				<WorkbenchPanelHeader
 					agentView={headerAgentView}
+					fileMenuRows={fileMenuRows}
 					fileTitleActions={shown.kind === 'file' ? setFileTitleActions : undefined}
 					machine={machine}
 					panel={panel}
@@ -352,8 +354,9 @@ export function WorkbenchPanel({
 							view.activeTab?.focusedPanelId === panel.id
 						}
 						content={shown}
+						offerTitleMenu={showHeader ? setFileMenuRows : rowPlace?.offerMenu}
 						panelId={panel.id}
-						titleActions={showHeader ? fileTitleActions : rowTitleActions}
+						titleActions={showHeader ? fileTitleActions : (rowPlace?.element ?? null)}
 						titleActionsSize={showHeader ? 'icon-xs' : 'icon-sm'}
 						view={view}
 					/>

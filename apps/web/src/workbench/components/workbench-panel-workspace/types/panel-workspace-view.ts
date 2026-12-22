@@ -12,7 +12,10 @@ import type {
 } from '../../../types/workbench-terminal-surface';
 import type { WorkbenchMachineMarks } from '../../../types/workbench-other-machines';
 import type { WorkbenchPanelAgentConversations } from '../../../types/workbench-panel-agent-conversations';
-import type { WorkbenchPanelFileAttach } from '../../../types/workbench-panel-file';
+import type {
+	WorkbenchPanelFileAttach,
+	WorkbenchRowContentPlace,
+} from '../../../types/workbench-panel-file';
 import type {
 	WorkbenchWebPageHost,
 	WorkbenchWebPageMenu,
@@ -281,7 +284,7 @@ export interface WorkbenchPanelWorkspaceView {
 	 * The place at the end of the Area's Tab row for the title actions of a file alone in its Tab;
 	 * null while they show nowhere, and absent where the row has no such place.
 	 */
-	readonly rowContentActions?: HTMLElement | null | undefined;
+	readonly rowContentActions?: WorkbenchRowContentPlace | null | undefined;
 	/** A web page's own rows of a menu, as its card's buttons and its address bar's menu offer them. */
 	readonly webPageMenu: WorkbenchWebPageMenu;
 	/** Desktop's pages, which show in their Panels; null where a page shows as its card. */

@@ -1,0 +1,4 @@
+/* As wide as every File Bar and file overlay menu, so a two-chord shortcut keeps its row. */
+.submenu {
+	width: var(--ob-ref-size-menu-wide);
+}

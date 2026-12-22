@@ -520,6 +520,11 @@ export interface FileOverlayPanelView {
 	readonly titleActions: HTMLElement | null;
 	/** The size of the controls there. */
 	readonly titleActionsSize: 'icon-sm' | 'icon-xs';
+	/**
+	 * Takes the rows of the content's More Actions into the menu that place has of its own, null while
+	 * there are none, so it shows one menu; absent where it has none, and they get their own.
+	 */
+	readonly offerTitleMenu?: ((rows: ReactNode) => void) | undefined;
 	/** The content's title, which a view this Client cannot read shows. */
 	readonly label: string;
 	/** The tab that shows the content; null for a content whose `editor` text this Client cannot read. */

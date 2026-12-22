@@ -20,6 +20,7 @@ import type {
 	WorkbenchFloatingFrameLayout,
 } from '../../types/workbench-floating-frame';
 import type { WorkbenchFocusRouting } from '../../types/workbench-focus-routing';
+import type { WorkbenchRowContentPlace } from '../../types/workbench-panel-file';
 import type { WorkbenchTerminalLastLines } from '../../types/workbench-terminal-last-lines';
 import type { WorkbenchAgentStatusView } from '../../utils/formatWorkbenchAgentStatus';
 import { WorkbenchFloatDropZone } from '../workbench-float-drop-zone/WorkbenchFloatDropZone';
@@ -68,7 +69,7 @@ interface WorkbenchFloatingWindowProps {
 	 */
 	readonly renderPanels: (
 		context: WorkbenchTerminalContext,
-		rowActions: HTMLElement | null,
+		rowActions: WorkbenchRowContentPlace | null,
 	) => React.ReactNode;
 	/**
 	 * Draws the New Tab button of the window's Area after the own views' tabs while they follow its
@@ -200,6 +201,10 @@ export function WorkbenchFloatingWindow({
 	});
 	const [ownTabs, setOwnTabs] = React.useState<HTMLDivElement | null>(null);
 	const [titleActions, setTitleActions] = React.useState<HTMLDivElement | null>(null);
+	const rowActions = React.useMemo(
+		() => (titleActions === null ? null : { element: titleActions }),
+		[titleActions],
+	);
 	const [ownContent, setOwnContent] = React.useState<HTMLDivElement | null>(null);
 	const [ownPipTitle, setOwnPipTitle] = React.useState<HTMLDivElement | null>(null);
 	const slots = React.useMemo(
@@ -354,7 +359,7 @@ export function WorkbenchFloatingWindow({
 							inert={pip || !areaInFront}
 							ref={setStage}
 						>
-							{renderPanels(context, areaInFront ? titleActions : null)}
+							{renderPanels(context, areaInFront ? rowActions : null)}
 						</div>
 					)}
 					<div

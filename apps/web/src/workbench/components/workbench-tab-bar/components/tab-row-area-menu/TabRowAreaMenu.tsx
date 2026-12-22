@@ -5,12 +5,18 @@ import * as React from 'react';
 import type { WorkbenchActionMenuEntry } from '../../../../types/workbench-action-menu';
 import { WorkbenchActionDropdownMenuContent } from '../../../workbench-action-dropdown-menu-content/WorkbenchActionDropdownMenuContent';
 
-/** The ⋯ at the end of a docked Area's Tab row, which opens the Area's menu with its rows as they are now. */
-export function TabRowAreaMenu({
-	entries,
-}: {
-	readonly entries: () => readonly WorkbenchActionMenuEntry[];
-}): React.ReactNode {
+interface TabRowAreaMenuProps {
+	/** Reads the Area's rows as the menu opens; absent for a Workspace's only docked Area of Tabs. */
+	readonly entries: (() => readonly WorkbenchActionMenuEntry[]) | undefined;
+	/** The rows of the More Actions of the file alone in the shown Tab, which come first. */
+	readonly fileRows: React.ReactNode;
+}
+
+/**
+ * The ⋯ at the end of a docked Area's Tab row, the row's only one: what else can be done with the file
+ * it shows, then with the whole Area.
+ */
+export function TabRowAreaMenu({ entries, fileRows }: TabRowAreaMenuProps): React.ReactNode {
 	const intl = useOrchbeeIntl();
 	const [open, setOpen] = React.useState(false);
 	return (
@@ -26,7 +32,11 @@ export function TabRowAreaMenu({
 			>
 				<ProductIcon name='ellipsis' />
 			</DropdownMenuTrigger>
-			<WorkbenchActionDropdownMenuContent align='end' entries={open ? entries() : []} />
+			<WorkbenchActionDropdownMenuContent
+				align='end'
+				entries={open ? (entries?.() ?? []) : []}
+				leading={fileRows}
+			/>
 		</DropdownMenu>
 	);
 }

@@ -697,7 +697,7 @@ export const enUSWorkbenchMessages = {
 	'workbench.areas.stale': 'The layout just changed, so nothing moved.',
 	'workbench.areas.move.notApplied': "Couldn't move the Area.",
 	'workbench.areas.resize.notApplied': "Couldn't resize the Areas.",
-	'workbench.areas.menu': 'Area menu',
+	'workbench.areas.menu': 'More Actions…',
 	'workbench.areas.maximize': 'Maximize Area',
 	'workbench.areas.restore': 'Restore Area',
 	'workbench.areas.maximizeToggle': 'Maximize or Restore Area',

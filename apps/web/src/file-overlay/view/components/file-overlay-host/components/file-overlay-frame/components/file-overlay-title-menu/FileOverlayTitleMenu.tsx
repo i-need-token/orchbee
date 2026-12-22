@@ -2,14 +2,7 @@ import { useMemoizedFn } from '@orchbee/foundation/react';
 import {
 	Button,
 	DropdownMenu,
-	DropdownMenuCheckboxItem,
 	DropdownMenuContent,
-	DropdownMenuItem,
-	DropdownMenuSeparator,
-	DropdownMenuShortcut,
-	DropdownMenuSub,
-	DropdownMenuSubContent,
-	DropdownMenuSubTrigger,
 	DropdownMenuTrigger,
 	ProductIcon,
 	Tooltip,
@@ -28,6 +21,7 @@ import type {
 	FileOverlayMenuCommand,
 	FileOverlayTitleMenuEntry,
 } from '../../../../../../file-overlay-contract';
+import { FileOverlayTitleMenuRows } from '../file-overlay-title-menu-rows/FileOverlayTitleMenuRows';
 import styles from './FileOverlayTitleMenu.module.css';
 
 interface FileOverlayTitleMenuProps {
@@ -122,7 +116,7 @@ export function FileOverlayTitleMenu({
 					<ProductIcon name={icon} />
 				</DropdownMenuTrigger>
 				<DropdownMenuContent align='end' className={styles['menu']} finalFocus={finalFocus}>
-					<TitleMenuRows entries={menu.entries} onChoose={choose} />
+					<FileOverlayTitleMenuRows entries={menu.entries} onChoose={choose} />
 				</DropdownMenuContent>
 			</DropdownMenu>
 			<TooltipContent align='end' side='bottom'>
@@ -130,53 +124,4 @@ export function FileOverlayTitleMenu({
 			</TooltipContent>
 		</Tooltip>
 	);
-}
-
-interface TitleMenuRowsProps {
-	readonly entries: readonly FileOverlayTitleMenuEntry[];
-	readonly onChoose: (entry: FileOverlayMenuCommand) => void;
-}
-
-function TitleMenuRows({ entries, onChoose }: TitleMenuRowsProps): ReactNode {
-	return entries.map((entry) => {
-		switch (entry.kind) {
-			case 'separator':
-				return <DropdownMenuSeparator key={entry.id} />;
-			case 'submenu':
-				return (
-					<DropdownMenuSub key={entry.id}>
-						<DropdownMenuSubTrigger>{entry.label}</DropdownMenuSubTrigger>
-						<DropdownMenuSubContent className={styles['menu']}>
-							<TitleMenuRows entries={entry.entries} onChoose={onChoose} />
-						</DropdownMenuSubContent>
-					</DropdownMenuSub>
-				);
-			case 'command': {
-				const { checked, disabled, id, label, shortcut } = entry;
-				const row = (
-					<>
-						{label}
-						{shortcut === undefined ? null : (
-							<DropdownMenuShortcut>{shortcut}</DropdownMenuShortcut>
-						)}
-					</>
-				);
-				return checked === undefined ? (
-					<DropdownMenuItem disabled={disabled} key={id} onClick={() => onChoose(entry)}>
-						{row}
-					</DropdownMenuItem>
-				) : (
-					<DropdownMenuCheckboxItem
-						checked={checked}
-						closeOnClick
-						disabled={disabled}
-						key={id}
-						onClick={() => onChoose(entry)}
-					>
-						{row}
-					</DropdownMenuCheckboxItem>
-				);
-			}
-		}
-	});
 }

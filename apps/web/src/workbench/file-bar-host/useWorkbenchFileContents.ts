@@ -1027,7 +1027,7 @@ export function useWorkbenchFileContents({
 		() =>
 			!areas || workspaceMachine === null
 				? undefined
-				: files.flatMap(({ content, element, titleActions, titleActionsSize }) => {
+				: files.flatMap(({ content, element, offerTitleMenu, titleActions, titleActionsSize }) => {
 						// A content this window renamed shows the new file before the Session publishes it.
 						const update = pendingUpdate(content, pendingShown);
 						const shown =
@@ -1045,6 +1045,7 @@ export function useWorkbenchFileContents({
 								heldElsewhere:
 									heldElsewhere.has(content.contentId) && !ownUnsaved.includes(content.contentId),
 								label: shown.label,
+								offerTitleMenu,
 								tabId: fileContentTab(shown, workspaceMachine)?.id ?? null,
 								titleActions,
 								titleActionsSize,

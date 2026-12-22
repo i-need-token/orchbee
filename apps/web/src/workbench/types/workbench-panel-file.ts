@@ -1,3 +1,5 @@
+import type { ReactNode } from 'react';
+
 /** A Panel that shows a file content, with the element of its body that the content's view fills. */
 export interface WorkbenchPanelFile {
 	readonly content: {
@@ -16,6 +18,11 @@ export interface WorkbenchPanelFile {
 	readonly titleActions: HTMLElement | null;
 	/** The size of the controls there. */
 	readonly titleActionsSize: 'icon-sm' | 'icon-xs';
+	/**
+	 * Takes the rows of the file's More Actions into the menu that place has of its own, null while
+	 * there are none; absent where it has none.
+	 */
+	readonly offerTitleMenu?: ((rows: ReactNode) => void) | undefined;
 }
 
 /**
@@ -23,3 +30,10 @@ export interface WorkbenchPanelFile {
  * back as the Panel stops showing it.
  */
 export type WorkbenchPanelFileAttach = (file: WorkbenchPanelFile) => () => void;
+
+/** Where a file alone in its Tab puts its title actions: the end of the Tab's row. */
+export interface WorkbenchRowContentPlace {
+	readonly element: HTMLElement;
+	/** Takes the rows of the file's More Actions into the row's own menu; absent where it has none. */
+	readonly offerMenu?: ((rows: ReactNode) => void) | undefined;
+}

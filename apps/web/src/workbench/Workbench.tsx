@@ -51,6 +51,7 @@ import type {
 	WorkbenchActionMenuEntry,
 } from './types/workbench-action-menu';
 import type { WorkbenchPanelAgentConversations } from './types/workbench-panel-agent-conversations';
+import type { WorkbenchRowContentPlace } from './types/workbench-panel-file';
 import { WorkbenchColumnToggle } from './components/workbench-column-toggle/WorkbenchColumnToggle';
 import { WorkbenchConfirmationDialog } from './components/workbench-confirmation-dialog/WorkbenchConfirmationDialog';
 import { WorkbenchEmptyWorkspace } from './components/workbench-empty-workspace/WorkbenchEmptyWorkspace';
@@ -1283,6 +1284,7 @@ export function Workbench({
 				actionRuntime={actionRuntime}
 				contentActions={rowContentActions.attach(terminalContextId)}
 				contentDrops={tabRowContentDrops}
+				contentMenuRows={rowContentActions.menuOf(terminalContextId)}
 				newTabSections={view.newTabSections}
 				onNewTerminal={view.newTab}
 				onTabDragDetach={carryTabFrom(terminalContextId)}
@@ -1343,7 +1345,7 @@ export function Workbench({
 	const renderPanelWorkspace = (
 		context: WorkbenchTerminalContext,
 		floating: boolean,
-		rowActions: HTMLElement | null | undefined,
+		rowActions: WorkbenchRowContentPlace | null | undefined,
 	): React.ReactNode => (
 		<WorkbenchPanelWorkspace
 			actionRuntime={actionRuntime}

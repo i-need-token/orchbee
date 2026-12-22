@@ -58,7 +58,7 @@ export interface WorkbenchPreviewTab {
 interface WorkbenchTabBarProps {
 	readonly actionRuntime: ActionRuntime;
 	/**
-	 * The Area's menu, which a right-click on the row's blank space opens, and a ⋯ at a docked row's
+	 * The Area's menu, which a right-click on the row's blank space opens, and the ⋯ at a docked row's
 	 * end too; absent for a Workspace's only docked Area of Tabs.
 	 */
 	readonly areaMenu?: (() => readonly WorkbenchActionMenuEntry[]) | undefined;
@@ -67,6 +67,8 @@ interface WorkbenchTabBarProps {
 	 * draws its title actions, as VS Code's editor title does; absent where the row offers none.
 	 */
 	readonly contentActions?: ((element: HTMLElement | null) => void) | undefined;
+	/** The rows that file's More Actions adds to the row's ⋯; null without any. */
+	readonly contentMenuRows?: ReactNode;
 	/**
 	 * Drops of a dragged content or whole Panel, which becomes a new Tab of `terminalContextId`, this
 	 * row's Area; absent where contents do not move.
@@ -161,6 +163,7 @@ export const WorkbenchTabBar = memo(function WorkbenchTabBar({
 	behind = false,
 	contentActions,
 	contentDrops,
+	contentMenuRows = null,
 	fill = false,
 	floating = false,
 	followed = false,
@@ -238,9 +241,9 @@ export const WorkbenchTabBar = memo(function WorkbenchTabBar({
 										ref={contentActions}
 									/>
 								)}
-								{areaMenu === undefined ? null : (
+								{areaMenu === undefined && contentMenuRows === null ? null : (
 									<div className={styles['areaMenu']} data-slot='workbench-tab-bar-area-menu'>
-										<TabRowAreaMenu entries={areaMenu} />
+										<TabRowAreaMenu entries={areaMenu} fileRows={contentMenuRows} />
 									</div>
 								)}
 								{reserveFileBarToggleSpace ? (

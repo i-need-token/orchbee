@@ -1,9 +1,12 @@
 import { useMemoizedFn } from '@orchbee/foundation/react';
 import { fileOverlayMessages, useOrchbeeIntl } from '@orchbee/i18n';
-import { useEffect, useReducer, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useReducer, useState, type ReactNode } from 'react';
 
 import { TitleActionButton, type FrameKeysArea } from '../../../../../../../../floating-frame';
-import type { FileOverlayTitleMenuEntry } from '../../../../../../file-overlay-contract';
+import type {
+	FileOverlayMenuCommand,
+	FileOverlayTitleMenuEntry,
+} from '../../../../../../file-overlay-contract';
 import {
 	useFileOverlayHostCommands,
 	useFileOverlayHostEditor,
@@ -11,8 +14,21 @@ import {
 } from '../../../../contexts/file-overlay-host-store';
 import { useFileOverlayFrameStore } from '../../contexts/file-overlay-frame-store';
 import { FileOverlayTitleMenu } from '../file-overlay-title-menu/FileOverlayTitleMenu';
+import { FileOverlayTitleMenuRows } from '../file-overlay-title-menu-rows/FileOverlayTitleMenuRows';
 
 interface FileTabTitleActionsProps {
+	/**
+	 * The menu of the place the actions stand in, which takes the rows of More Actions; they get a menu
+	 * of their own when absent.
+	 */
+	readonly hostMenu?:
+		| {
+				/** Gives the keys to the view the actions act on, as a chosen row is about to run. */
+				readonly focusView: () => void;
+				/** Hands the rows over; null while there are none. */
+				readonly offer: (rows: ReactNode) => void;
+		  }
+		| undefined;
 	/** Where a press leaves the keys; the overlay's frame the actions are in when absent. */
 	readonly keysArea?: FrameKeysArea | undefined;
 	/**
@@ -30,9 +46,10 @@ interface FileTabTitleActionsProps {
  * A tab's title actions, as VS Code's editor title has them: those VS Code shows as buttons, the
  * ones its content adds first, then More Actions with the rest, while there are any, as the Actions
  * say each time they change. What the content adds comes from the frame store of the view that
- * shows it.
+ * shows it. Where the place they stand in has a menu of its own, More Actions' rows join it.
  */
 export function FileTabTitleActions({
+	hostMenu,
 	keysArea,
 	rowGroups,
 	size,
@@ -99,10 +116,20 @@ export function FileTabTitleActions({
 	// A Panel's file whose content adds no row that stands now, as a saved file's, has no More
 	// Actions.
 	const offersMore = actions !== null && moreActions().length > 0;
+	const offer = hostMenu?.offer;
+	const choose = useMemoizedFn((entry: FileOverlayMenuCommand) => {
+		hostMenu?.focusView();
+		entry.run();
+	});
+	useLayoutEffect(() => {
+		if (offer === undefined || !offersMore) return undefined;
+		offer(<OfferedRows entries={moreActions} onChoose={choose} />);
+		return () => offer(null);
+	}, [choose, moreActions, offer, offersMore]);
 	return (
 		<>
 			{places}
-			{offersMore ? (
+			{offersMore && offer === undefined ? (
 				<FileOverlayTitleMenu
 					entries={moreActions}
 					icon='ellipsis'
@@ -114,6 +141,18 @@ export function FileTabTitleActions({
 			) : null}
 		</>
 	);
+}
+
+/** More Actions' rows in the menu of another place, read as it opens and kept while it closes. */
+function OfferedRows({
+	entries,
+	onChoose,
+}: {
+	readonly entries: () => readonly FileOverlayTitleMenuEntry[];
+	readonly onChoose: (entry: FileOverlayMenuCommand) => void;
+}): ReactNode {
+	const [rows] = useState(entries);
+	return <FileOverlayTitleMenuRows entries={rows} inset onChoose={onChoose} />;
 }
 
 /** Groups of a title menu's rows, with VS Code's line between each two. */
