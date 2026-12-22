@@ -116,7 +116,7 @@ const PLUGINS = agentPage('Plugins', {
 	rows: [
 		choice('+ Install from local directory...'),
 		row('heading', 'Google Workspace'),
-		choice('gdocs', 'Read, draft, and edit docs.'),
+		choice('✓ gdocs', 'Read, draft, and edit docs.'),
 		choice('gsheets', 'Read, write, and format spreadsheets.'),
 		choice('gmail', 'Search, read, draft, and send emails in Gmail.'),
 		row('heading', 'Design, Creative & Media'),
@@ -128,6 +128,37 @@ const PLUGINS = agentPage('Plugins', {
 		{ current: true, label: 'Discover (168)' },
 	],
 	window: { first: 1, last: 22, total: 66 },
+});
+
+const FOLDER = agentPage('Plugins', {
+	actions: takes('enter=Install Plugin', 'tab=Complete Path'),
+	field: {
+		fillable: true,
+		hint: 'Install from local directory',
+		search: false,
+		text: '~/code/cart',
+	},
+	note: 'Error: directory "~/code/cart" does not contain a valid plugin',
+});
+
+const HOOKS = agentPage('Plugins', {
+	actions: takes('enter=Install'),
+	rows: texts(
+		'Review hooks before installing cart-checks',
+		'⚠ Hooks run local commands automatically during agent lifecycle events with access to conversation context.',
+		'{',
+		'  "hooks": {',
+		'    "PreToolUse": [',
+		'      { "matcher": "run_command", "hooks": [{ "type": "command", "command": "npm run lint" }] }',
+		'    ]',
+		'  }',
+		'}',
+	),
+});
+
+const SWITCHING = agentPage('Projects', {
+	closable: false,
+	rows: texts('Switching to cart...'),
 });
 
 const REVIEWS = agentPage('Action required (2 left)', {
@@ -478,6 +509,9 @@ function pageScenario(
 export const agentPageScenarios: readonly PreviewScenario[] = [
 	pageScenario('page-settings', messages.scenarioPageSettings, SETTINGS),
 	pageScenario('page-plugins', messages.scenarioPagePlugins, PLUGINS),
+	pageScenario('page-folder', messages.scenarioPageFolder, FOLDER),
+	pageScenario('page-hooks', messages.scenarioPageHooks, HOOKS),
+	pageScenario('page-busy', messages.scenarioPageBusy, SWITCHING),
 	pageScenario('page-reviews', messages.scenarioPageReviews, REVIEWS),
 	pageScenario('page-form', messages.scenarioPageForm, HOOK),
 	pageScenario('page-task', messages.scenarioPageTask, TASK),

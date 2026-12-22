@@ -23,8 +23,19 @@
 
 .line {
 	display: flex;
-	align-items: center;
+	align-items: flex-start;
 	gap: var(--ob-ref-space-2);
+	min-inline-size: 0;
+}
+
+/* The title with what the page says beside it, which goes below where both do not fit. */
+.said {
+	display: flex;
+	flex: 1 1 auto;
+	flex-wrap: wrap;
+	align-content: center;
+	align-items: baseline;
+	column-gap: var(--ob-ref-space-2);
 	min-inline-size: 0;
 	min-block-size: var(--ob-ref-size-control-xs);
 }
@@ -46,8 +57,8 @@
 	overflow-wrap: anywhere;
 }
 
-.line .close {
-	margin-inline-start: auto;
+.note[data-failed] {
+	color: var(--ob-sys-color-status-danger-text);
 }
 
 .tabs {

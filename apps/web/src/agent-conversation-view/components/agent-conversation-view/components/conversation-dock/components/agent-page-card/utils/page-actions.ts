@@ -5,6 +5,7 @@ import type {
 	AgentPageRow,
 } from '../../../../../../../../agent-conversation-model';
 import { listsMessages } from '../../../../../../../../agent-conversation-policy';
+import { PLUGINS } from '../constants/page-titles';
 import type { PageChoice } from '../types/page-layout';
 
 /** What the person can do on a page as a whole. */
@@ -28,6 +29,11 @@ export interface ChoiceActions {
 	/** What it takes besides, each on a button of its own. */
 	readonly beside: readonly AgentPageAction[];
 }
+
+/** What Antigravity CLI takes on a plugin, by the keys it has at first. */
+const EXPANDS: AgentPageAction = { key: 'enter', label: 'Expand Details', onRow: true };
+const ENABLES: AgentPageAction = { key: 'space', label: 'Toggle Enable', onRow: true };
+const INSTALLS: AgentPageAction = { key: 'ctrl+s', label: 'Install', onRow: true };
 
 /** The actions that open more on a choice, or a page of its own, rather than settle anything. */
 const OPENS =
@@ -63,7 +69,25 @@ function applies(action: AgentPageAction, choice: PageChoice): boolean {
 	}
 }
 
-const FINISHES = /^(?:confirm|continue|create|install plugin|save|select|submit(?: feedback)?)$/iu;
+/**
+ * What a page takes on one of its choices. It names that for the one its mark stands on; a plugin
+ * takes the same wherever that is, with one key that installs it or takes it away again.
+ */
+function actionsOn(page: AgentPage, choice: PageChoice): readonly AgentPageAction[] {
+	const named = page.actions.filter(({ onRow }) => onRow);
+	if (page.title !== PLUGINS || choice.adds || choice.more !== null) return named;
+	const install = named.find(({ label }) => /^(?:un)?install$/iu.test(label)) ?? INSTALLS;
+	const enable = named.find(({ label }) => TOGGLES.test(label)) ?? ENABLES;
+	const installed = choice.checked !== null || choice.state === 'installed';
+	return [
+		EXPANDS,
+		...(choice.checked === null ? [] : [enable]),
+		{ ...install, label: installed ? 'Uninstall' : 'Install' },
+	];
+}
+
+const FINISHES =
+	/^(?:confirm|continue|create|install(?: plugin)?|save|select|submit(?: feedback)?)$/iu;
 
 /**
  * What the person can do on a page as a whole. A form that shows one of its boxes at a time goes on
@@ -119,13 +143,18 @@ export function opensMore(page: AgentPage, action: AgentPageAction): boolean {
 	return page.title === 'Settings' || OPENS.test(action.label);
 }
 
+/** Whether an open choice that offers something closes by the way back rather than by a press on it. */
+export function closesByBack({ title }: AgentPage): boolean {
+	return title !== PLUGINS;
+}
+
 /**
  * What the person can do on a choice. A page names its actions for the choice its mark stands on;
  * they hold for the others too, but for the ones that add something or show more, which are only
  * pressed.
  */
 export function choiceActions(page: AgentPage, choice: PageChoice): ChoiceActions {
-	const actions = page.actions.filter(({ onRow }) => onRow);
+	const actions = actionsOn(page, choice);
 	const enter = actions.find(({ key }) => key === 'enter') ?? null;
 	if (choice.adds || choice.more !== null) return { ...NOTHING, press: enter };
 	const others = actions.filter((action) => action !== enter && applies(action, choice));

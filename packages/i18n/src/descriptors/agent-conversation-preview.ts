@@ -1018,6 +1018,18 @@ export const agentConversationPreviewMessages = defineMessages({
 		'agentConversationPreview.scenario.page.plugins',
 		"Scenario: the Agent's plugins in two views, which can be searched, with more of them than the Agent shows at once.",
 	),
+	scenarioPageFolder: message(
+		'agentConversationPreview.scenario.page.folder',
+		'Name of a preview scenario: the page that installs a plugin from a folder, where that holds none.',
+	),
+	scenarioPageHooks: message(
+		'agentConversationPreview.scenario.page.hooks',
+		'Name of a preview scenario: the page that shows the hooks of a plugin.',
+	),
+	scenarioPageBusy: message(
+		'agentConversationPreview.scenario.page.busy',
+		"Name of a preview scenario: a page of the Agent's that is not done yet.",
+	),
 	scenarioPageReviews: message(
 		'agentConversationPreview.scenario.page.reviews',
 		'Scenario: files the Agent wrote that wait for the person to approve or reject each.',

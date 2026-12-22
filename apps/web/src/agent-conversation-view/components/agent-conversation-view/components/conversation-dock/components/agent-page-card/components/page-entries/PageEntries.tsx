@@ -8,10 +8,18 @@ import type {
 	ConversationFileChange,
 } from '../../../../../../../../../agent-conversation-model';
 import type { EditDiff } from '../../../../../../../../../agent-conversation-policy';
+import { BusyIcon } from '../../../../../busy-icon/BusyIcon';
 import { ChangeDiff } from '../../../../../change-diff/ChangeDiff';
 import { LinkedText } from '../../../../../linked-text/LinkedText';
 import type { PageChoice, PageEntry, PageFact } from '../../types/page-layout';
-import { actionWords, factText, factWords, headingWords, lineText } from '../../utils/page-words';
+import {
+	actionWords,
+	busyText,
+	factText,
+	factWords,
+	headingWords,
+	lineText,
+} from '../../utils/page-words';
 import { PageChoiceRow } from '../page-choice-row/PageChoiceRow';
 import { PageWebLink } from '../page-web-link/PageWebLink';
 import styles from './PageEntries.module.css';
@@ -186,7 +194,18 @@ export function PageEntries({
 					break;
 				case 'text': {
 					const [line = '', ...others] = part.lines;
-					const said = others.length === 0 ? lineText(intl, line) : null;
+					const alone = others.length === 0;
+					const busy = alone ? busyText(intl, line) : null;
+					if (busy !== null) {
+						nodes.push(
+							<p key={part.key} className={styles['busy']} dir='auto' role='status'>
+								<BusyIcon />
+								{busy}
+							</p>,
+						);
+						break;
+					}
+					const said = alone ? lineText(intl, line) : null;
 					nodes.push(
 						<p key={part.key} className={styles['text']}>
 							{said ?? <LinkedText openLink={openLink} text={part.lines.join('\n')} />}

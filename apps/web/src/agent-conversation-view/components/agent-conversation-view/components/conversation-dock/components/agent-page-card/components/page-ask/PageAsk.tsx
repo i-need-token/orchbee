@@ -2,11 +2,13 @@ import { agentConversationPageMessages, useOrchbeeIntl } from '@orchbee/i18n';
 import type { ReactNode } from 'react';
 
 import type { AgentPageAsk } from '../../../../../../../../../agent-conversation-model';
-import { askedName, askWords } from '../../utils/page-words';
+import { askWords } from '../../utils/page-asks';
 import { PageQuestion } from '../page-question/PageQuestion';
 
 interface PageAskProps {
 	readonly ask: AgentPageAsk;
+	/** The name of what it asks about; null where it asks about the page itself. */
+	readonly name: string | null;
 	/** Whether anything the person did on the page is still under way. */
 	readonly busy: boolean;
 	readonly onAnswer: (key: string) => void;
@@ -15,13 +17,12 @@ interface PageAskProps {
 const messages = agentConversationPageMessages;
 
 /** What a page of the Agent's asks before it goes on, in Orchbee's words where it has some. */
-export function PageAsk({ ask, busy, onAnswer }: PageAskProps): ReactNode {
+export function PageAsk({ ask, busy, name, onAnswer }: PageAskProps): ReactNode {
 	const intl = useOrchbeeIntl();
 	const words = askWords(ask.question);
-	const name = askedName(ask) ?? '';
 	let question = ask.question;
-	if (words !== null) question = intl.formatMessage(words.question, { name });
-	else if (name !== '') question = intl.formatMessage(messages.askAbout, { name, question });
+	if (words !== null) question = intl.formatMessage(words.question, { name: name ?? '' });
+	else if (name !== null) question = intl.formatMessage(messages.askAbout, { name, question });
 	return (
 		<PageQuestion
 			busy={busy}

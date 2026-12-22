@@ -260,6 +260,10 @@ export const enUSAgentConversationPreviewMessages = {
 	'agentConversationPreview.scenario.start.trust': 'Start: trust the folder first',
 	'agentConversationPreview.scenario.page.settings': 'Settings, each with its values',
 	'agentConversationPreview.scenario.page.plugins': 'Plugins, in tabs, to search',
+	'agentConversationPreview.scenario.page.folder': 'A folder that holds no plugin',
+	'agentConversationPreview.scenario.page.hooks':
+		'What a plugin’s hooks run, before it is installed',
+	'agentConversationPreview.scenario.page.busy': 'Switching to another project',
 	'agentConversationPreview.scenario.page.reviews': 'Files to approve or reject',
 	'agentConversationPreview.scenario.page.form': 'A form to fill in',
 	'agentConversationPreview.scenario.page.task': 'A background task and its output',

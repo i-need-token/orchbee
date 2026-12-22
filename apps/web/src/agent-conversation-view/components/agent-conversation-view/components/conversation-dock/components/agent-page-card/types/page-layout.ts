@@ -59,8 +59,11 @@ export interface PageChoice {
 	readonly marked: boolean;
 	/** What the page tells of it where it is a message of the person's; null for any other choice. */
 	readonly message: PageMessage | null;
-	/** What became of a file to review, or how a server stands; null for any other choice. */
-	readonly state: 'approved' | 'down' | 'off' | 'rejected' | 'starting' | 'up' | null;
+	/**
+	 * What became of a file to review, how a server stands, or whether a plugin of the marketplace is
+	 * installed; null for any other choice.
+	 */
+	readonly state: 'approved' | 'down' | 'installed' | 'off' | 'rejected' | 'starting' | 'up' | null;
 	/** More on it, once it is open. */
 	readonly details: readonly PageEntry[];
 	/** What it offers, once it is open. */

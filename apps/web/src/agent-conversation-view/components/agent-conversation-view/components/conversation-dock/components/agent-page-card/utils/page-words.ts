@@ -6,12 +6,12 @@ import {
 	type MessageDescriptor,
 } from '@orchbee/i18n';
 
-import type { AgentPage, AgentPageAsk } from '../../../../../../../../agent-conversation-model';
 import {
 	withoutDirectionControls,
 	type FileDecision,
 } from '../../../../../../../../agent-conversation-policy';
 import { formatDuration } from '../../../../../utils/conversation-format';
+import { SIGN_IN_TEXTS } from '../constants/sign-in-texts';
 import type { PageAge, PageChoice, PageFact } from '../types/page-layout';
 import { pageAge } from './pageAge';
 
@@ -25,6 +25,7 @@ const TITLES: readonly (readonly [RegExp, MessageDescriptor])[] = [
 	[/^(?:Artifacts$|Action required\b)/u, messages.titleReviews],
 	[/^Antigravity CLI$/u, messages.titleHelp],
 	[/^Antigravity CLI Changelog$/u, messages.titleChangelog],
+	[/^Configure .+$/u, messages.titleSetup],
 	[/^Context Usage$/u, messages.titleContext],
 	[/^Conversations$/u, messages.titleConversations],
 	[/^Create New Agents$/u, messages.titleAgents],
@@ -32,10 +33,11 @@ const TITLES: readonly (readonly [RegExp, MessageDescriptor])[] = [
 	[/^Hooks$/u, messages.titleHooks],
 	[/^MCP(?: Servers)?$/u, messages.titleMcp],
 	[/^Permission Config Editor$/u, messages.titlePermissions],
-	[/^Plugins(?: \(.+\))?$/u, messages.titlePlugins],
-	[/^Projects(?: \(.+\))?$/u, messages.titleProjects],
+	[/^Plugins$/u, messages.titlePlugins],
+	[/^Projects$/u, messages.titleProjects],
 	[/^Projects › New Project$/u, messages.titleNewProject],
 	[/^Projects › .+$/u, messages.titleEditProject],
+	[/^Review hooks before installing .+$/u, messages.titleHooksReview],
 	[/^Rewind Conversation\b/u, messages.titleRewind],
 	[/^Settings$/u, messages.titleSettings],
 	[/^Skills$/u, messages.titleSkills],
@@ -48,9 +50,8 @@ const TITLES: readonly (readonly [RegExp, MessageDescriptor])[] = [
 	[/\bYou are currently not signed in\.$/u, messages.titleSignIn],
 ];
 
-/** The project a page changes, and how its last step went, which some pages say in their title. */
-const PROJECT = /^Projects › (.+)$/u;
-const TITLE_NOTE = /^(?:Plugins|Projects) \((.+)\)$/u;
+/** The project or the plugin a page is about, which its title names. */
+const NAMED = /^(?:Configure|Projects ›|Review hooks before installing) (.+)$/u;
 
 /** The pages of permission rules: what they do, where the rules apply and which of them it is. */
 const RULES =
@@ -63,17 +64,6 @@ const RULE_TITLES: ReadonlyMap<string, MessageDescriptor> = new Map([
 
 /** Where permission rules apply, by Antigravity CLI's words. */
 const SCOPE = /^(?:Project|Global|Shared with (.+))$/u;
-
-/** What Antigravity CLI says from the moment a person chose how to sign in until they are. */
-const SIGN_IN_TEXTS: readonly (readonly [RegExp, MessageDescriptor])[] = [
-	[/^(?:Invalid authorization code|Invalid callback URL)\./u, messages.signInWrongCode],
-	[/^(?:Open the URL below|Waiting for you to sign in) in your browser\b/u, messages.signInPage],
-	[/^Authorization state mismatch\./u, messages.signInOldCode],
-	[/^Cancelling sign-in\b/u, messages.signInCancelling],
-	[/^Google sign-in was canceled or access was denied\b/u, messages.signInDenied],
-	[/^Please enter the authorization code\.$/u, messages.signInNoCode],
-	[/^Signing in\b/u, messages.signInGoing],
-];
 
 /** What Antigravity CLI's pages say in a line of their own, some of it only where they hold nothing. */
 const TEXTS: readonly (readonly [RegExp, MessageDescriptor])[] = [
@@ -95,6 +85,15 @@ const TEXTS: readonly (readonly [RegExp, MessageDescriptor])[] = [
 	[/^Rules that apply only to this project\b/u, messages.scopeProjectAbout],
 	[/^Rules that apply to all (.+) products$/u, messages.scopeSharedAbout],
 	[/^Rules that apply to all products$/u, messages.scopeGlobalAbout],
+	[/^The (\S+) MCP server requires configuration parameters\b/u, messages.setupServer],
+	[/^⚠ Hooks run local commands automatically\b/u, messages.hooksWarning],
+	[/^⚠ Hooks run shell commands with your full permissions\.$/u, messages.hooksPermissions],
+];
+
+/** What Antigravity CLI says on a page it is not done with, in place of what that holds. */
+const BUSY: readonly (readonly [RegExp, MessageDescriptor])[] = [
+	[/^Loading [\w ]+\.{3}$/u, messages.busyLoading],
+	[/^Switching to (.+?)\.{3}$/u, messages.busySwitching],
 ];
 
 /** When Antigravity CLI runs each kind of hook. */
@@ -106,15 +105,6 @@ const MOMENTS: ReadonlyMap<string, MessageDescriptor> = new Map([
 	['When agent tries to exit', messages.hookStop],
 ]);
 
-/** How much a page holds, which it says beside its title. */
-const COUNTS: ReadonlyMap<string, MessageDescriptor> = new Map([
-	['file(s) changed', messages.noteFiles],
-	['hook type', messages.noteHooks],
-	['hook types', messages.noteHooks],
-	['skill', messages.noteSkills],
-	['skills', messages.noteSkills],
-]);
-
 /** What Antigravity CLI's pages can do, by its words in lower case. */
 const ACTIONS: ReadonlyMap<string, MessageDescriptor> = new Map([
 	['add', messages.add],
@@ -122,6 +112,7 @@ const ACTIONS: ReadonlyMap<string, MessageDescriptor> = new Map([
 	['approve', messages.approve],
 	['approve all', messages.approveAll],
 	['complete path', messages.completePath],
+	['configure mcp servers...', messages.setupOpen],
 	['confirm', messages.confirm],
 	['confirm uninstall', messages.uninstall],
 	['continue', messages.continueOn],
@@ -203,97 +194,44 @@ const LINKS: ReadonlyMap<string, MessageDescriptor> = new Map([
 	['Terms of Service', messages.linkTerms],
 ]);
 
-/** What a page asks, in Orchbee's words, with its answers. */
-interface AskWords {
-	/** The question, which may name what it is about. */
-	readonly question: MessageDescriptor;
-	readonly yes: MessageDescriptor;
-	readonly no: MessageDescriptor;
-	/** Whether a yes takes something away. */
-	readonly destructive: boolean;
+/** What the box of a form is for, and what stands in it while it is empty. */
+interface FieldWords {
+	readonly label: MessageDescriptor;
+	readonly placeholder: MessageDescriptor | null;
 }
 
-/** What Antigravity CLI asks before it uninstalls a plugin, which it names in the question. */
-const UNINSTALL = /^Uninstall plugin "(.+)"\?$/u;
-
-const ASKS: ReadonlyMap<string, AskWords> = new Map([
-	[
-		'Cancel project creation?',
-		{
-			destructive: true,
-			no: messages.keepEditing,
-			question: messages.askCancelProject,
-			yes: messages.discard,
-		},
-	],
-	[
-		'Delete?',
-		{
-			destructive: true,
-			no: messages.askCancel,
-			question: messages.askDelete,
-			yes: messages.delete,
-		},
-	],
-	[
-		'Discard changes?',
-		{
-			destructive: true,
-			no: messages.keepEditing,
-			question: messages.askDiscard,
-			yes: messages.askDiscardYes,
-		},
-	],
-	[
-		'Submit',
-		{
-			destructive: false,
-			no: messages.askSubmitReviewNo,
-			question: messages.askSubmitReview,
-			yes: messages.askSubmitReviewYes,
-		},
-	],
-	[
-		'Switch? Starts a new conversation',
-		{
-			destructive: false,
-			no: messages.askCancel,
-			question: messages.askSwitch,
-			yes: messages.askSwitchTo,
-		},
-	],
-	[
-		'Uninstall plugin',
-		{
-			destructive: true,
-			no: messages.askCancel,
-			question: messages.askUninstall,
-			yes: messages.uninstall,
-		},
-	],
-]);
-
 /** The boxes of Antigravity CLI's forms, by what it calls them. */
-const FIELDS: ReadonlyMap<string, MessageDescriptor> = new Map([
-	['Command', messages.factCommand],
-	['Enter a permission rule', messages.fieldRule],
-	['Install from local directory', messages.fieldFolder],
-	['Name', messages.tabName],
-	['Project Name', messages.fieldProject],
+const FIELDS: ReadonlyMap<string, FieldWords> = new Map([
+	['Command', { label: messages.factCommand, placeholder: null }],
+	['Enter a permission rule', { label: messages.fieldRule, placeholder: null }],
+	['Folders', { label: messages.fieldProjectFolder, placeholder: messages.fieldFolderPath }],
+	[
+		'Install from local directory',
+		{ label: messages.fieldFolder, placeholder: messages.fieldFolderPath },
+	],
+	['Name', { label: messages.tabName, placeholder: null }],
+	['Project Name', { label: messages.fieldProject, placeholder: null }],
 ]);
 /** How each of Antigravity CLI's pages to sign in on calls the box for the code the web page gives. */
 const CODE = /\bauthorization code\b|\bcode displayed in the browser\b/u;
 
 const FACTS: ReadonlyMap<string, MessageDescriptor> = new Map([
 	['Agent responses', messages.usageAnswers],
+	['Agents', messages.factAgents],
 	['Command', messages.factCommand],
+	['Components', messages.factComponents],
 	['Description', messages.factDescription],
 	['Duration', messages.factDuration],
 	['Format', messages.factFormat],
 	['Free space', messages.usageFree],
 	['Global', messages.scopeGlobal],
+	['Hooks', messages.titleHooks],
+	['MCP', messages.titleMcp],
 	['MCP tools', messages.usageMcpTools],
+	['Marketplace', messages.factMarketplace],
+	['Notice', messages.factNotice],
 	['Path', messages.factPath],
+	['Rules', messages.factRules],
 	['Shared', messages.scopeSharedAll],
 	['Skills', messages.usageSkills],
 	['Started', messages.factStarted],
@@ -304,7 +242,17 @@ const FACTS: ReadonlyMap<string, MessageDescriptor> = new Map([
 	['System tools', messages.usageTools],
 	['Tool calls', messages.usageToolCalls],
 	['User messages', messages.usageMessages],
+	['Version', messages.factVersion],
 	['Workspace', messages.scopeProject],
+]);
+
+/** The kinds of things a plugin brings, as the marketplace lists them. */
+const COMPONENTS: ReadonlyMap<string, MessageDescriptor> = new Map([
+	['agents', messages.factAgents],
+	['hooks', messages.titleHooks],
+	['mcp', messages.titleMcp],
+	['rules', messages.factRules],
+	['skills', messages.usageSkills],
 ]);
 
 const STATES: ReadonlyMap<string, MessageDescriptor> = new Map([
@@ -344,7 +292,7 @@ export function titleText(intl: IntlShape, title: string, agent: string): string
 	return intl.formatMessage(words, {
 		agent,
 		list: kind === undefined ? list : intl.formatMessage(kind),
-		name: withoutDirectionControls(PROJECT.exec(title)?.[1] ?? ''),
+		name: withoutDirectionControls(NAMED.exec(title)?.[1] ?? ''),
 		scope: scopeText(intl, scope) ?? scope,
 	});
 }
@@ -424,53 +372,36 @@ export function headingWords(text: string): MessageDescriptor | null {
 	return HEADINGS.get(name) ?? null;
 }
 
-/** What a page asks and its answers in Orchbee's words; null where it has none. */
-export function askWords(question: string): AskWords | null {
-	return ASKS.get(UNINSTALL.test(question) ? 'Uninstall plugin' : question) ?? null;
-}
-
-/** The name of what a page asks about; null where it asks about itself. */
-export function askedName({ about, question }: AgentPageAsk): string | null {
-	const name = UNINSTALL.exec(question)?.[1] ?? about;
-	return name === null ? null : withoutDirectionControls(name.replace(/^\[CURRENT\] /u, ''));
-}
-
 /** What the box of a form is for in Orchbee's words; null where it has none. */
-export function fieldWords(hint: string): MessageDescriptor | null {
-	return FIELDS.get(hint) ?? (CODE.test(hint) ? messages.fieldCode : null);
+export function fieldWords(hint: string): FieldWords | null {
+	const code = CODE.test(hint) ? { label: messages.fieldCode, placeholder: null } : null;
+	return FIELDS.get(hint) ?? code;
 }
 
-/** What a page says beside its title, or in it, of what it holds or how its last step went. */
-export function noteOf({ note, title }: AgentPage): string | null {
-	return note ?? TITLE_NOTE.exec(title)?.[1] ?? null;
-}
-
-/** What a page says beside its title in Orchbee's words; null where it has none. */
-export function noteText(intl: IntlShape, note: string): string | null {
-	if (note === 'Workspace and artifact files are left untouched.') {
-		return intl.formatMessage(messages.noteRewind);
+/** What the first of `table` that fits a line of a page says; null for none. */
+function tableText(
+	intl: IntlShape,
+	line: string,
+	table: readonly (readonly [RegExp, MessageDescriptor])[],
+): string | null {
+	const text = line.trim();
+	for (const [said, words] of table) {
+		const found = said.exec(text);
+		if (found === null) continue;
+		const named = withoutDirectionControls(found[1] ?? '');
+		return intl.formatMessage(words, { amount: named, app: named, name: named });
 	}
-	if (note === 'updating...') return intl.formatMessage(messages.noteUpdating);
-	const [, went, about = ''] = /^(Created |Error: )(.+)$/u.exec(note) ?? [];
-	const said = withoutDirectionControls(about);
-	if (went === 'Created ') return intl.formatMessage(messages.noteCreated, { name: said });
-	if (went === 'Error: ') return intl.formatMessage(messages.noteError, { said });
-	const [, count = '', what = ''] = /^(\d+) (.+)$/u.exec(note) ?? [];
-	const words = COUNTS.get(what);
-	if (words === undefined) return lineText(intl, note);
-	return intl.formatMessage(words, { count: Number(count) });
+	return null;
 }
 
 /** What a line of a page says in Orchbee's words; null where it has none. */
 export function lineText(intl: IntlShape, line: string): string | null {
-	const text = line.trim();
-	for (const [said, words] of TEXTS) {
-		const found = said.exec(text);
-		if (found === null) continue;
-		const [, named = ''] = found;
-		return intl.formatMessage(words, { amount: named, app: named });
-	}
-	return null;
+	return tableText(intl, line, TEXTS);
+}
+
+/** What the Agent is busy with before the page holds anything; null for a line that says no such thing. */
+export function busyText(intl: IntlShape, line: string): string | null {
+	return tableText(intl, line, BUSY);
 }
 
 /**
@@ -497,6 +428,7 @@ export function factWords(label: string): MessageDescriptor | null {
 const MARKS: Readonly<Record<NonNullable<PageChoice['state']>, MessageDescriptor>> = {
 	approved: messages.reviewed,
 	down: messages.stateFailed,
+	installed: messages.tabInstalled,
 	off: messages.stateOff,
 	rejected: messages.turnedDown,
 	starting: messages.stateStarting,
@@ -518,9 +450,36 @@ function stateText(intl: IntlShape, value: string): string | null {
 		: intl.formatMessage(agentConversationMessages.statusExitCode, { code });
 }
 
+/** One of a plugin's MCP servers, and what it still needs before it can start. */
+const PLUGIN_SERVER = /^(\S+)\s+(?:✓ configured|⚠ needs (.+))$/u;
+
+function pluginServerText(intl: IntlShape, said: string): string {
+	const [, server, names] = PLUGIN_SERVER.exec(said) ?? [];
+	if (server === undefined) return said;
+	return names === undefined ? server : intl.formatMessage(messages.setupLacks, { names, server });
+}
+
 /** What a fact says, in Orchbee's words where it has them. */
 export function factText(intl: IntlShape, { label, value }: PageFact): string {
-	if (label === 'Status') return stateText(intl, value) ?? value;
+	switch (label) {
+		case 'Components':
+			return value
+				.split(', ')
+				.map((kind) => {
+					const words = COMPONENTS.get(kind);
+					return words === undefined ? kind : intl.formatMessage(words);
+				})
+				.join(' · ');
+		case 'MCP':
+			return value
+				.split(' · ')
+				.map((server) => pluginServerText(intl, server))
+				.join(' · ');
+		case 'Status':
+			return stateText(intl, value) ?? value;
+		default:
+			break;
+	}
 	const time = label === 'Duration' ? /^(?:(\d+)h)?(?:(\d+)m)?([\d.]+)s$/u.exec(value) : null;
 	if (time === null) return value;
 	const [, hours = '0', minutes = '0', seconds] = time;
@@ -559,12 +518,21 @@ function conversationText(intl: IntlShape, value: string): string | null {
 const VALUES = /^(Tools: |error: |\(built-in\) )(.+)$/u;
 /** What the title above such skills says already. */
 const BUILT_IN = / · built-in$/u;
+/** What a plugin lacks before it can be turned on, which stands before what it does. */
+const LACKS = /^⚠ needs (setup|sign-in)(?: (.+))?$/u;
 
 /** What stands beside a choice in Orchbee's words; null where it has none. */
 export function valueText(intl: IntlShape, value: string): string | null {
 	const moment = MOMENTS.get(value);
 	if (moment !== undefined) return intl.formatMessage(moment);
 	if (value === 'Default agent') return intl.formatMessage(messages.agentDefault);
+	const [, lacked, about] = LACKS.exec(value) ?? [];
+	if (lacked !== undefined) {
+		const words = lacked === 'setup' ? messages.setupNeeded : messages.setupSignIn;
+		return about === undefined
+			? intl.formatMessage(words)
+			: `${intl.formatMessage(words)} · ${withoutDirectionControls(about)}`;
+	}
 	const [, what, rest = ''] = VALUES.exec(value) ?? [];
 	const said = withoutDirectionControls(rest);
 	if (what === 'error: ') return said;

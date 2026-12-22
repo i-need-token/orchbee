@@ -8,6 +8,7 @@ import {
 	listsMessages,
 	type RewindPoint,
 } from '../../../../../../../../agent-conversation-policy';
+import { HOOKS_REVIEW, PLUGINS } from '../constants/page-titles';
 import type { PageChoice, PageEntry, PageFact, PageLayout, PageLink } from '../types/page-layout';
 import { messageEntries } from './messageEntries';
 import { saysSignIn } from './page-words';
@@ -33,8 +34,12 @@ const TITLE_OF_ALL = /^(?:Agent Backgrounded|Available Agents|Plugins \(.+\))$/u
 /** What Antigravity CLI puts before what a task printed once it ended, how long it took first. */
 const TASK_ENDED =
 	/^(?:Duration: (\S+)\s+)?(?:Command exited with code -?\d+\.\s*)?(?:Command output:[^\S\n]*\n+|No output from the command\.$)?/u;
-/** What the title of the page already asks in Orchbee's words, and a key the card does without. */
-const LEFT_OUT = /^\s*(?:Select a config scope to edit:|Press Enter to return\.)$/u;
+/**
+ * What the title of the page already asks in Orchbee's words, a key the card does without, and that
+ * a plugin's servers take what is saved.
+ */
+const LEFT_OUT =
+	/^\s*(?:Select a config scope to edit:|Press Enter to return\.|\S+ is enabled: its MCP servers restart\b.*)$/u;
 /** What a page says beside its title where it shows one file's changes. */
 const FILE_CHANGES = /\bchange \d+\/\d+\b/u;
 /** The number of a line the person can comment on, which stands before each paragraph of a file. */
@@ -66,6 +71,8 @@ const LINE_START =
 	/^\s*(?:[•◦▪◉□⚠*+-]\s|\d+[.)]\s|[A-Z][\w ()-]{0,30}:(?:\s|$)|(?:[A-Za-z]:|~)[\\/])/u;
 const FACT = /^\s*([A-Z][\w ()-]{0,30}):\s+(\S.*)$/u;
 const FACT_NAME = /^([A-Z][\w ()-]{0,30}):$/u;
+/** The first of a plugin's MCP servers; the others stand in lines of their own below it. */
+const SERVERS_FACT = /^MCP:\s/u;
 
 const ADDS = /^\+ /u;
 const MORE = /^⋯ (\d+) more\b/u;
@@ -85,6 +92,7 @@ function stateOf(
 	title: string,
 ): PageChoice['state'] {
 	const reviews = REVIEWS.test(title);
+	if (mark === '✓' && title === PLUGINS) return 'installed';
 	if (mark === '✓') return reviews ? 'approved' : 'up';
 	if (mark === '✗') return reviews ? 'rejected' : 'down';
 	if (!SERVERS.test(title)) return null;
@@ -262,6 +270,21 @@ function taskEntries(rows: readonly string[], width: number, scrolled: boolean):
 	return withFactsJoined(parts);
 }
 
+/** What the hooks of a plugin run, as its files say it, under what Antigravity CLI says of them. */
+function hookEntries(rows: readonly string[], width: number): PageEntry[] {
+	const at = rows.findIndex((row) => /^\s*[[{]/u.test(row));
+	const code = at === -1 ? rows.length : at;
+	const text = rows.slice(code).join('\n').trimEnd();
+	return [
+		...textEntries(
+			rows.slice(0, code).filter((row) => !HOOKS_REVIEW.test(row.trimStart())),
+			'about',
+			width,
+		),
+		...(text === '' ? [] : [{ key: 'output', kind: 'output', text } as const]),
+	];
+}
+
 /** A page that holds only text. */
 function writtenEntries(page: AgentPage, rows: readonly string[], width: number): PageEntry[] {
 	if (page.note !== null && FILE_CHANGES.test(page.note)) {
@@ -274,6 +297,7 @@ function writtenEntries(page: AgentPage, rows: readonly string[], width: number)
 	if (page.title === 'Context Usage') {
 		return usageEntries(rows.map((row) => row.replace(PICTURE, '')));
 	}
+	if (HOOKS_REVIEW.test(page.title)) return hookEntries(rows, width);
 	const filled = rows.filter((row) => row !== '');
 	const numbered =
 		filled.some((row) => /\d/u.test(row.slice(0, GUTTER_WIDTH))) &&
@@ -328,6 +352,14 @@ function choiceOf(
 	};
 }
 
+/** Adds a line of what an open choice tells: another of a plugin's MCP servers joins the first. */
+function addDetail(details: string[], line: string): void {
+	const above = details.at(-1);
+	if (above !== undefined && SERVERS_FACT.test(above) && !FACT.test(line)) {
+		details[details.length - 1] = `${above} · ${line.trim()}`;
+	} else details.push(line);
+}
+
 /** A page's rows, each choice with what it opens to, and the lines of each text together. */
 type PagePart =
 	| {
@@ -370,7 +402,7 @@ function partsOf(rows: readonly AgentPageRow[], title: string): PagePart[] {
 				else parts.push({ kind: 'text', lines: [row.text] });
 				break;
 			case 'detail':
-				if (last?.kind === 'choice') last.details.push(row.text);
+				if (last?.kind === 'choice') addDetail(last.details, row.text);
 				break;
 			case 'heading':
 				heading = row.text;
@@ -443,7 +475,10 @@ export function pageLayout(page: AgentPage, points: readonly (RewindPoint | null
 					value = [choice.at.text, ...part.details].join(' ');
 					described = true;
 				}
-				const details = value === null ? part.details : [];
+				// What a plugin does stands beside its name already.
+				const said = (line: string): boolean =>
+					choice.value !== null && FACT.exec(line)?.[2] === choice.value;
+				const details = value === null ? part.details.filter((line) => !said(line)) : [];
 				const more = about !== null && asked(part) ? about.lines : [];
 				listed.push({
 					choice: {

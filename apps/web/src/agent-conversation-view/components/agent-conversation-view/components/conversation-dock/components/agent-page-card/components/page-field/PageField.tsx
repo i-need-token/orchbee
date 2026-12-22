@@ -2,6 +2,7 @@ import { agentConversationPageMessages, useOrchbeeIntl } from '@orchbee/i18n';
 import { Input } from '@orchbee/ui/components';
 import { useId, type KeyboardEvent, type ReactNode } from 'react';
 
+import type { PageNote } from '../../utils/pageNotes';
 import styles from './PageField.module.css';
 
 interface PageFieldProps {
@@ -9,6 +10,8 @@ interface PageFieldProps {
 	readonly label: string | null;
 	readonly placeholder: string | null;
 	readonly text: string;
+	/** What the Agent says of the text; null for nothing. */
+	readonly note: PageNote | null;
 	/** Changes what it holds; null where the person can't. */
 	readonly onChange: ((text: string) => void) | null;
 	readonly onEnter: () => void;
@@ -20,6 +23,7 @@ interface PageFieldProps {
 export function PageField({
 	children,
 	label,
+	note,
 	onChange,
 	onEnter,
 	placeholder,
@@ -27,6 +31,7 @@ export function PageField({
 }: PageFieldProps): ReactNode {
 	const intl = useOrchbeeIntl();
 	const id = useId();
+	const noteId = `${id}-note`;
 	const enter = (event: KeyboardEvent<HTMLInputElement>): void => {
 		// Enter that ends an input method's composition belongs to it.
 		if (event.key !== 'Enter' || event.nativeEvent.isComposing) return;
@@ -42,6 +47,8 @@ export function PageField({
 			)}
 			<div className={styles['line']}>
 				<Input
+					aria-describedby={note === null ? undefined : noteId}
+					aria-invalid={note?.failed === true ? true : undefined}
 					aria-label={
 						label === null
 							? (placeholder ?? intl.formatMessage(agentConversationPageMessages.field))
@@ -60,6 +67,17 @@ export function PageField({
 				/>
 				{children}
 			</div>
+			{note === null ? null : (
+				<p
+					className={styles['note']}
+					data-failed={note.failed ? '' : undefined}
+					dir='auto'
+					id={noteId}
+					role={note.failed ? 'alert' : 'status'}
+				>
+					{note.text}
+				</p>
+			)}
 		</div>
 	);
 }

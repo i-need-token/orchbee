@@ -20,6 +20,7 @@ import {
 } from '../../../../../../../../../agent-conversation-policy';
 import type { ConversationActions } from '../../../../../../../../agent-conversation-view-ports';
 import { leavesCard } from '../../../../utils/card-keys';
+import { useFaultFocus } from '../../hooks/useFaultFocus';
 import { usePageField } from '../../hooks/usePageField';
 import { usePageRewind, type RewindLossOf } from '../../hooks/usePageRewind';
 import { usePageScroll } from '../../hooks/usePageScroll';
@@ -28,15 +29,9 @@ import { usePageTrail } from '../../hooks/usePageTrail';
 import { askedChoice, isAt, pageActions, pageButtons } from '../../utils/page-actions';
 import { matchingEntries } from '../../utils/matchingEntries';
 import { pageLayout } from '../../utils/pageLayout';
-import {
-	actionWords,
-	choiceText,
-	fieldWords,
-	noteOf,
-	noteText,
-	tabWords,
-	titleText,
-} from '../../utils/page-words';
+import { askedName } from '../../utils/page-asks';
+import { actionWords, choiceText, fieldWords, tabWords, titleText } from '../../utils/page-words';
+import { pageNotes } from '../../utils/pageNotes';
 import { PageAsk } from '../page-ask/PageAsk';
 import { PageEntries } from '../page-entries/PageEntries';
 import { PageField } from '../page-field/PageField';
@@ -135,7 +130,10 @@ export function OpenPage({
 	const layout = useMemo(() => pageLayout(titled, points), [points, titled]);
 	const { ask, closable, field, tabs, window: shown } = page;
 	const asks = ask !== null || rewind.asked !== null;
-	const note = asks ? null : noteOf(page);
+	const notes = pageNotes(intl, page);
+	// It is about the text the Agent has, and makes way for what comes of the next step.
+	const fieldNote = running === null && typed.unsent().length === 0 ? notes.field : null;
+	const card = useFaultFocus(fieldNote?.failed === true);
 	const title =
 		titleText(intl, shownTitle, agent) ??
 		withoutDirectionControls(shownTitle === '' ? agent : shownTitle);
@@ -193,17 +191,21 @@ export function OpenPage({
 		(field.search ? field.fillable || field.text !== '' || narrows : true)
 	) {
 		const { complete, enter } = actions;
-		const hint = field.hint === null ? null : fieldWords(field.hint);
-		const label = hint === null ? field.hint : intl.formatMessage(hint);
+		const words = field.hint === null ? null : fieldWords(field.hint);
+		const label = words === null ? field.hint : intl.formatMessage(words.label);
+		let placeholder: string | null = null;
+		if (field.search) placeholder = intl.formatMessage(narrows ? messages.filter : messages.search);
+		else if (words !== null && words.placeholder !== null) {
+			placeholder = intl.formatMessage(words.placeholder);
+		}
 		let change: ((text: string) => void) | null = null;
 		if (narrows) change = (text) => setFilter({ text, title: page.title });
 		else if (field.fillable) change = typed.change;
 		box = (
 			<PageField
 				label={field.search ? null : (label ?? intl.formatMessage(messages.field))}
-				placeholder={
-					field.search ? intl.formatMessage(narrows ? messages.filter : messages.search) : null
-				}
+				note={fieldNote}
+				placeholder={placeholder}
 				text={narrows ? narrowed : typed.text}
 				onChange={change}
 				onEnter={() => {
@@ -225,7 +227,9 @@ export function OpenPage({
 
 	let content: ReactNode;
 	if (ask !== null) {
-		content = <PageAsk ask={ask} busy={running !== null} onAnswer={answer} />;
+		content = (
+			<PageAsk ask={ask} busy={running !== null} name={askedName(ask, page)} onAnswer={answer} />
+		);
 	} else if (rewind.asked !== null) {
 		const { loss, row } = rewind.asked;
 		const asked = layout.entries.find(
@@ -290,6 +294,7 @@ export function OpenPage({
 	const status = slow || trouble !== null ? <PageStatus slow={slow} trouble={trouble} /> : null;
 	return (
 		<section
+			ref={card}
 			aria-label={intl.formatMessage(messages.label, { agent, title })}
 			className={styles['card']}
 			onKeyDown={keyDown}
@@ -313,21 +318,26 @@ export function OpenPage({
 							<TooltipContent>{intl.formatMessage(messages.back)}</TooltipContent>
 						</Tooltip>
 					) : null}
-					<h3 className={styles['title']} dir='auto'>
-						{title}
-					</h3>
-					{note === null ? null : (
-						<span className={styles['note']} dir='auto'>
-							{noteText(intl, note) ?? note}
-						</span>
-					)}
+					<div className={styles['said']}>
+						<h3 className={styles['title']} dir='auto'>
+							{title}
+						</h3>
+						{notes.title === null || asks ? null : (
+							<span
+								className={styles['note']}
+								data-failed={notes.title.failed ? '' : undefined}
+								dir='auto'
+							>
+								{notes.title.text}
+							</span>
+						)}
+					</div>
 					{closable && !asks ? (
 						<Tooltip>
 							<TooltipTrigger
 								render={
 									<Button
 										aria-label={intl.formatMessage(messages.close)}
-										className={styles['close']}
 										size='icon-xs'
 										variant='ghost'
 									/>

@@ -9,7 +9,7 @@ import type {
 	AgentPageStep,
 } from '../../../../../../../../../agent-conversation-model';
 import { BusyIcon } from '../../../../../busy-icon/BusyIcon';
-import { choiceActions, isAt, opensMore } from '../../utils/page-actions';
+import { choiceActions, closesByBack, isAt, opensMore } from '../../utils/page-actions';
 import type { PageChoice, PageMessage } from '../../types/page-layout';
 import {
 	actionWords,
@@ -51,7 +51,7 @@ function messageWords(intl: IntlShape, { age, changed, kept }: PageMessage): str
 	return words.join(' · ');
 }
 
-/** What became of a file to review, or how a server stands, as an icon before its name. */
+/** What became of a file to review, how a server stands, or a plugin that is installed, as an icon. */
 function ChoiceState({ state }: { readonly state: NonNullable<PageChoice['state']> }): ReactNode {
 	const intl = useOrchbeeIntl();
 	// These two stand in words beside the name as well.
@@ -63,7 +63,7 @@ function ChoiceState({ state }: { readonly state: NonNullable<PageChoice['state'
 			</span>
 		);
 	}
-	const good = state === 'approved' || state === 'up';
+	const good = state === 'approved' || state === 'installed' || state === 'up';
 	return (
 		<span
 			aria-label={intl.formatMessage(markWords(state))}
@@ -176,8 +176,9 @@ export function PageChoiceRow({
 						role={ticks ? 'checkbox' : undefined}
 						type='button'
 						onClick={() => {
-							if (listed) run({ key: 'back', kind: 'press', page: page.title, row: null });
-							else take(press);
+							if (listed && closesByBack(page)) {
+								run({ key: 'back', kind: 'press', page: page.title, row: null });
+							} else take(press);
 						}}
 					>
 						{words}

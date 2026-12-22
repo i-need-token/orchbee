@@ -126,6 +126,14 @@ export const agentConversationPageMessages = defineMessages({
 		'agentConversationPage.builtIn',
 		'Title above the skills, or before what a plugin does, that come with the Agent itself.',
 	),
+	busyLoading: message(
+		'agentConversationPage.busy.loading',
+		"In place of what a page of the Agent's holds, while the Agent reads that.",
+	),
+	busySwitching: message(
+		'agentConversationPage.busy.switching',
+		"In place of the Agent's list of projects, once the person picked the one {name} names and until the Agent works there.",
+	),
 	close: message(
 		'agentConversationPage.close',
 		"Accessible name and tooltip of the button that closes the page of the Agent's that shows above the input box.",
@@ -218,9 +226,17 @@ export const agentConversationPageMessages = defineMessages({
 		'agentConversationPage.action.enable',
 		"Button below an MCP server on a page of the Agent's: turns it on.",
 	),
+	factAgents: message(
+		'agentConversationPage.fact.agents',
+		"Name of a fact on the Agent's page of plugins: the agents a plugin brings.",
+	),
 	factCommand: message(
 		'agentConversationPage.fact.command',
 		"Name of a fact about a background task on a page of the Agent's: the command it runs.",
+	),
+	factComponents: message(
+		'agentConversationPage.fact.components',
+		"Name of a fact on the Agent's page of plugins: what kinds of things a plugin brings, as skills and MCP servers.",
 	),
 	factDescription: message(
 		'agentConversationPage.fact.description',
@@ -234,9 +250,21 @@ export const agentConversationPageMessages = defineMessages({
 		'agentConversationPage.fact.format',
 		'Name before how a permission rule is written, as action(target).',
 	),
+	factMarketplace: message(
+		'agentConversationPage.fact.marketplace',
+		"Name of a fact on the Agent's page of plugins: the marketplace a plugin comes from.",
+	),
+	factNotice: message(
+		'agentConversationPage.fact.notice',
+		"Name of a fact on the Agent's page of plugins: a legal notice about a plugin, in the words of who runs the marketplace.",
+	),
 	factPath: message(
 		'agentConversationPage.fact.path',
 		"Name of a fact about a plugin on a page of the Agent's: the folder it is in.",
+	),
+	factRules: message(
+		'agentConversationPage.fact.rules',
+		"Name of a fact on the Agent's page of plugins: the rules a plugin brings for the Agent.",
 	),
 	factStarted: message(
 		'agentConversationPage.fact.started',
@@ -245,6 +273,10 @@ export const agentConversationPageMessages = defineMessages({
 	factStatus: message(
 		'agentConversationPage.fact.status',
 		"Name of a fact about a background task on a page of the Agent's: whether it runs.",
+	),
+	factVersion: message(
+		'agentConversationPage.fact.version',
+		"Name of a fact on the Agent's page of plugins: the version of a plugin.",
 	),
 	failed: message(
 		'agentConversationPage.failed',
@@ -263,9 +295,17 @@ export const agentConversationPageMessages = defineMessages({
 		'agentConversationPage.field.folder',
 		"Name of a box on a page of the Agent's that takes the folder of a plugin to install.",
 	),
+	fieldFolderPath: message(
+		'agentConversationPage.field.folderPath',
+		"In an empty box on a page of the Agent's that takes a folder: what to type there.",
+	),
 	fieldProject: message(
 		'agentConversationPage.field.project',
 		"Name of a box on a page of the Agent's that takes what a project is called.",
+	),
+	fieldProjectFolder: message(
+		'agentConversationPage.field.projectFolder',
+		"Name of a box on a page of the Agent's that takes another folder for a project.",
 	),
 	fieldRule: message(
 		'agentConversationPage.field.rule',
@@ -312,6 +352,14 @@ export const agentConversationPageMessages = defineMessages({
 	hookBeforeModel: message('agentConversationPage.hook.beforeModel', 'When one kind of hook runs.'),
 	hookBeforeTool: message('agentConversationPage.hook.beforeTool', 'When one kind of hook runs.'),
 	hookStop: message('agentConversationPage.hook.stop', 'When one kind of hook runs.'),
+	hooksPermissions: message(
+		'agentConversationPage.hooks.permissions',
+		"On the Agent's page that adds a hook, under its boxes.",
+	),
+	hooksWarning: message(
+		'agentConversationPage.hooks.warning',
+		"On the Agent's page that shows what the hooks of a plugin run, under titleHooksReview and above the hooks, before the person installs it.",
+	),
 	install: message(
 		'agentConversationPage.action.install',
 		"Button on a plugin on a page of the Agent's: installs it.",
@@ -368,6 +416,10 @@ export const agentConversationPageMessages = defineMessages({
 		'agentConversationPage.noMatch',
 		"In place of the rows of a page of the Agent's once the filter leaves none.",
 	),
+	noteBroken: message(
+		'agentConversationPage.note.broken',
+		"Beside the title of the Agent's page of plugins. {said} is what the Agent says of the error in the file.",
+	),
 	noteCreated: message(
 		'agentConversationPage.note.created',
 		'Beside the title of the list of projects once the one {name} names was made.',
@@ -380,17 +432,61 @@ export const agentConversationPageMessages = defineMessages({
 		'agentConversationPage.note.files',
 		'How many files a page of changes lists, beside its title.',
 	),
+	noteFork: message(
+		'agentConversationPage.note.fork',
+		"Beside the title of the Agent's page of agents, once the person picked another one than the conversation's.",
+	),
+	noteFound: message(
+		'agentConversationPage.note.found',
+		'Under the box that takes the folder of a plugin: the folder holds the one {name} names.',
+	),
 	noteHooks: message(
 		'agentConversationPage.note.hooks',
 		'How many kinds of hooks a page lists, beside its title, which is Hooks.',
+	),
+	noteInstalled: message(
+		'agentConversationPage.note.installed',
+		'Under the box that takes the folder of a plugin: the folder holds one the Agent has already.',
+	),
+	noteNoAccess: message(
+		'agentConversationPage.note.noAccess',
+		"Under a box on a page of the Agent's that takes a folder, where the computer refuses the path.",
+	),
+	noteNoFolder: message(
+		'agentConversationPage.note.noFolder',
+		"Under a box on a page of the Agent's that takes a folder, where nothing has that path.",
+	),
+	noteNoName: message(
+		'agentConversationPage.note.noName',
+		'Under the empty box for the name of a project, once the person tried to go on.',
+	),
+	noteNoPlugin: message(
+		'agentConversationPage.note.noPlugin',
+		'Under the box that takes the folder of a plugin, where that holds none or does not exist.',
+	),
+	noteNotFolder: message(
+		'agentConversationPage.note.notFolder',
+		"Under a box on a page of the Agent's that takes a folder, where the path is that of a file.",
 	),
 	noteRewind: message(
 		'agentConversationPage.note.rewind',
 		"Beside the title of the Agent's page to go back to an earlier message.",
 	),
+	noteSaved: message(
+		'agentConversationPage.note.saved',
+		"Beside the title of the Agent's page of plugins, once the person changed the settings of the one {name} names.",
+	),
+	noteServer: message(
+		'agentConversationPage.note.server',
+		'Beside the title of the page that sets up a plugin with several MCP servers, one after another.',
+	),
 	noteSkills: message(
 		'agentConversationPage.note.skills',
 		'How many skills a page lists, beside its title, which is Skills.',
+	),
+	noteUpdated: message(
+		'agentConversationPage.note.updated',
+		"Beside the title of the Agent's page of plugins, once the one {name} names was installed again from its folder.",
 	),
 	noteUpdating: message(
 		'agentConversationPage.note.updating',
@@ -523,6 +619,26 @@ export const agentConversationPageMessages = defineMessages({
 	serverTools: message(
 		'agentConversationPage.server.tools',
 		'Beside an MCP server that runs: the names of the tools it offers.',
+	),
+	setupLacks: message(
+		'agentConversationPage.setup.lacks',
+		"One of a plugin's MCP servers in the list of them. {names} are the settings it still needs, in the plugin's words.",
+	),
+	setupNeeded: message(
+		'agentConversationPage.setup.needed',
+		'Beside the name of a plugin that is installed but lacks a setting it needs.',
+	),
+	setupOpen: message(
+		'agentConversationPage.setup.open',
+		'Button on an installed plugin: opens the page with the settings its MCP servers need.',
+	),
+	setupServer: message(
+		'agentConversationPage.setup.server',
+		'On the page that sets up a plugin, under its boxes.',
+	),
+	setupSignIn: message(
+		'agentConversationPage.setup.signIn',
+		'Beside the name of a plugin that is installed but whose service the person has not signed in to.',
 	),
 	signInAgain: message(
 		'agentConversationPage.signIn.openAgain',
@@ -725,6 +841,10 @@ export const agentConversationPageMessages = defineMessages({
 		'agentConversationPage.title.hooks',
 		"Title of the page of the Agent's hooks, programs it runs at certain moments.",
 	),
+	titleHooksReview: message(
+		'agentConversationPage.title.hooksReview',
+		"Title of the Agent's page that shows what the hooks of the plugin {name} run, before the person installs it.",
+	),
 	titleMcp: message(
 		'agentConversationPage.title.mcp',
 		"Title of the Agent's page with its MCP servers.",
@@ -760,6 +880,10 @@ export const agentConversationPageMessages = defineMessages({
 	titleSettings: message(
 		'agentConversationPage.title.settings',
 		"Title of the Agent's settings page.",
+	),
+	titleSetup: message(
+		'agentConversationPage.title.setup',
+		'Title of the page that asks for the settings the plugin {name} needs, as a key of its service.',
 	),
 	titleSignIn: message(
 		'agentConversationPage.title.signIn',

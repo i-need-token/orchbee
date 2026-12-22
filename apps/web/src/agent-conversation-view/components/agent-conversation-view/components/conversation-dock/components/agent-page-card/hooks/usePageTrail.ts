@@ -1,6 +1,7 @@
 import { useState } from 'react';
 
 import type { AgentPage } from '../../../../../../../../agent-conversation-model';
+import { HOOKS_REVIEW } from '../constants/page-titles';
 import { samePage } from '../utils/page-words';
 
 /** The list of background tasks, and what one of them printed. */
@@ -15,8 +16,10 @@ interface PassedPage {
 
 const NONE: readonly PassedPage[] = [];
 
-/** The title of a page; the Agent may show it scrolled past its title. */
+/** The title of a page; the Agent may show it scrolled past its title, or under another one's. */
 function titleOf({ rows, title }: AgentPage, last: PassedPage | undefined): string {
+	const said = rows[0]?.text.trim() ?? '';
+	if (HOOKS_REVIEW.test(said)) return said;
 	if (title !== '' || last === undefined) return title;
 	// What a task printed shows from its end on as it opens.
 	const lists = rows.some(({ kind }) => kind === 'choice');
