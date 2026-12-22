@@ -499,7 +499,9 @@ export function pageLayout(page: AgentPage, points: readonly (RewindPoint | null
 	const about = ABOUT_CHOICE.test(title) && end?.kind === 'text' ? end : null;
 	const asked = (part: Extract<PagePart, { readonly kind: 'choice' }>): boolean =>
 		title === 'Settings' ? part.options.length > 0 : part.choice.marked;
-	let described = rows.some(({ value }) => value !== null && value.length >= DESCRIPTION);
+	let described = rows.some(
+		({ nested, value }) => !nested && value !== null && value.length >= DESCRIPTION,
+	);
 	const listed: PageEntry[] = [];
 	const aside: PageEntry[] = [];
 	const [heading, other] = parts.filter(({ kind }) => kind === 'heading');
