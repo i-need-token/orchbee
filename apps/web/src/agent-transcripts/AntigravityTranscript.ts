@@ -77,7 +77,7 @@ import {
 } from './transcript-reader';
 
 const ACTIONS: ReadonlyMap<string, ConversationToolAction> = new Map([
-	['ask_question', 'other'],
+	['ask_question', 'ask'],
 	['edit_file', 'edit'],
 	['invoke_subagent', 'subagent'],
 	['manage_subagents', 'stop'],

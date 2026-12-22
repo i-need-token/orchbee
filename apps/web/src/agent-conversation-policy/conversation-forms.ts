@@ -168,6 +168,8 @@ export interface ConversationFormCount {
 const EXAMPLES = 5;
 
 const STEP_FORMS: Readonly<Record<StepKind, ConversationForm | null>> = {
+	// Questions count by what became of them, and only a call still waiting or failed is a step.
+	ask: 'step-tool',
 	background: 'step-background',
 	change: 'step-change',
 	find: 'step-find',

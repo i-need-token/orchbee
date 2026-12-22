@@ -3,6 +3,7 @@ import type { ProductIconName } from '@orchbee/ui/components';
 import type { StepKind, StepPresentation } from '../../../../agent-conversation-policy';
 
 const ICONS: Readonly<Record<StepKind, ProductIconName>> = {
+	ask: 'question',
 	background: 'play',
 	change: 'edit',
 	find: 'search',

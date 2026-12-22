@@ -595,6 +595,10 @@ export const agentConversationMessages = defineMessages({
 		'agentConversation.status.unknown',
 		'After a step whose record ends before its result.',
 	),
+	stepAsking: message(
+		'agentConversation.step.asking',
+		'Step row under way: the Agent put questions to the person and waits for the answers, which a card below the conversation takes.',
+	),
 	stepBackground: message(
 		'agentConversation.step.background',
 		'Step row: the Agent started a command that kept running in the background.',

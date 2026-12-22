@@ -252,6 +252,8 @@ export interface ConversationThinking extends ConversationItemBase {
 
 /** What a step did, as a person would say it. */
 export type ConversationToolAction =
+	/** Put questions to the person, and waited for their answers. */
+	| 'ask'
 	| 'create'
 	| 'delete'
 	| 'edit'

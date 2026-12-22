@@ -245,6 +245,7 @@ function subjectTitle(intl: IntlShape, presentation: StepPresentation, subject: 
 			return intl.formatMessage(messages.stepMonitor, { subject: named(subject) });
 		case 'subagent':
 			return intl.formatMessage(messages.stepSubagent, { description: named(subject) });
+		case 'ask':
 		case 'generate':
 		case 'message':
 		case 'plan':
@@ -285,6 +286,7 @@ function kindTitle(intl: IntlShape, presentation: StepPresentation): ReactNode {
 			return intl.formatMessage(messages.stepMonitorUnnamed);
 		case 'subagent':
 			return intl.formatMessage(messages.stepSubagentUntitled);
+		case 'ask':
 		case 'background':
 		case 'find':
 		case 'image':
@@ -386,6 +388,8 @@ function runningTitle(intl: IntlShape, presentation: StepPresentation): ReactNod
 		}
 		case 'generate':
 			return intl.formatMessage(messages.stepGenerating);
+		case 'ask':
+			return intl.formatMessage(messages.stepAsking);
 		case 'background':
 		case 'message':
 		case 'monitor':

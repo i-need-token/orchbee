@@ -1730,6 +1730,7 @@ export class CodexTranscript implements TranscriptReader {
 		}
 		if (bare === 'apply_patch') return toolStep(id, time, 'edit', name, null);
 		if (bare === 'update_plan') return toolStep(id, time, 'plan', name, null);
+		if (bare === 'request_user_input') return toolStep(id, time, 'ask', name, null);
 		const action = AGENT_CALLS.get(bare);
 		if (action === undefined) return toolStep(id, time, 'other', name, null);
 		const target = args.target ?? null;

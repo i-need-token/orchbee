@@ -175,6 +175,7 @@ function hasDetails(step: ConversationToolStep, presentation: StepPresentation):
 			return false;
 		case 'plan':
 			return step.plan !== null && step.plan.length > 0;
+		case 'ask':
 		case 'read':
 		case 'stop':
 		case 'wait':
@@ -234,6 +235,7 @@ function StepDetails({ row }: StepLineProps): ReactNode {
 				</>
 			);
 		}
+		case 'ask':
 		case 'read':
 		case 'stop':
 		case 'wait':

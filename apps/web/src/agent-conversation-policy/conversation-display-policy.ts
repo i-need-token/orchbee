@@ -459,6 +459,8 @@ export function stepKind(step: ConversationToolStep): StepKind {
 			return 'stop';
 		case 'wait':
 			return 'wait';
+		case 'ask':
+			return 'ask';
 		case 'mcp':
 		case 'other':
 			return 'tool';
@@ -484,6 +486,7 @@ function foldCategory(kind: StepKind): FoldCategory | null {
 		case 'web-open':
 		case 'web-search':
 			return 'web';
+		case 'ask':
 		case 'tool':
 			return 'tool';
 		case 'message':

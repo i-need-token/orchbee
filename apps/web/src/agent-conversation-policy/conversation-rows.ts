@@ -25,6 +25,7 @@ import type {
 
 /** What a step did, as its row says it: each kind has one verb. */
 export type StepKind =
+	| 'ask'
 	| 'background'
 	| 'change'
 	| 'find'

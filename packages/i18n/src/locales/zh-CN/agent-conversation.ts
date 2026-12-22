@@ -150,6 +150,7 @@ export const zhCNAgentConversationMessages = {
 	'agentConversation.status.pageFailed': '打不开（{status}）',
 	'agentConversation.status.timedOut': '超时',
 	'agentConversation.status.unknown': '结果未知',
+	'agentConversation.step.asking': '正在问你',
 	'agentConversation.step.background': '在后台运行 {command}',
 	'agentConversation.step.backgroundDescribed': '在后台运行 {description}',
 	'agentConversation.step.calling': '正在调用 {server} 的 {tool}',

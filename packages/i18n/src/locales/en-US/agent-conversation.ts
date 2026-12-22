@@ -161,6 +161,7 @@ export const enUSAgentConversationMessages = {
 	'agentConversation.status.pageFailed': 'couldn’t open ({status})',
 	'agentConversation.status.timedOut': 'timed out',
 	'agentConversation.status.unknown': 'outcome unknown',
+	'agentConversation.step.asking': 'Asking you',
 	'agentConversation.step.background': 'Started {command} in the background',
 	'agentConversation.step.backgroundDescribed': 'Started {description} in the background',
 	'agentConversation.step.calling': 'Calling {tool} ({server})',

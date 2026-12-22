@@ -158,6 +158,7 @@ const TOOL_LANDINGS: ReadonlyMap<string, RecordLanding> = new Map([
 
 const ACTIONS: ReadonlyMap<string, ConversationToolAction> = new Map([
 	['Agent', 'subagent'],
+	['AskUserQuestion', 'ask'],
 	['Bash', 'run'],
 	['CronCreate', 'schedule'],
 	['CronDelete', 'schedule'],
