@@ -91,12 +91,13 @@ export function useWorkbenchFocusRouting({
 	const pendingFocusReference = React.useRef<(() => void) | null>(null);
 	/**
 	 * What of the terminal area had the keys as a Tab row was pressed, until the next press or key but
-	 * an Escape, with what covered the terminal then, and whether a menu or dialog has closed since.
+	 * an Escape, with what covered the terminal then, and whether a menu or dialog has closed since. A
+	 * web page has them without an element of the document.
 	 */
 	const heldThroughRowReference = React.useRef<{
 		readonly cover: { readonly takeKeys: () => boolean } | null;
 		readonly due: boolean;
-		readonly element: HTMLElement;
+		readonly holder: HTMLElement | 'page';
 	} | null>(null);
 	/** The region of the last focus outside any menu or dialog, where a closing one returns it. */
 	const focusReturnRegionReference = React.useRef<WorkbenchFocusRegion | null>(null);
@@ -352,11 +353,25 @@ export function useWorkbenchFocusRouting({
 	// New File opens the floating window, takes them instead.
 	const returnThroughRow = useMemoizedFn((focused: Element | null): void => {
 		const held = heldThroughRowReference.current;
-		if (held?.due !== true || !held.element.isConnected || !isWorkbenchTabRowTarget(focused))
-			return;
+		if (held?.due !== true || !isWorkbenchTabRowTarget(focused)) return;
+		if (held.holder !== 'page' && !held.holder.isConnected) return;
 		const cover = coverReference.current;
 		if (cover !== null && cover !== held.cover && cover.takeKeys()) return;
-		held.element.focus({ preventScroll: true });
+		if (held.holder === 'page') returnKeyboard();
+		else held.holder.focus({ preventScroll: true });
+	});
+	/** What has the keys of the terminal area now; null while they are elsewhere. */
+	const terminalAreaHolder = useMemoizedFn((): HTMLElement | 'page' | null => {
+		const { activeElement, body } = document;
+		if (activeElement === null || activeElement === body) {
+			return resolveTerminalTarget() === null && (contentTarget?.resolve() ?? null) !== null
+				? 'page'
+				: null;
+		}
+		return activeElement instanceof HTMLElement &&
+			resolveWorkbenchFocusRegionFromTarget(activeElement) === 'terminal'
+			? activeElement
+			: null;
 	});
 	React.useEffect(() => {
 		if (exclusiveSurfaceMounted) return;
@@ -380,14 +395,12 @@ export function useWorkbenchFocusRouting({
 			// Escape more than its menus took, pressed before the last of them has given the keys back.
 			if (hasWorkbenchExclusiveFocusSurface(document)) return;
 			if (event instanceof KeyboardEvent && event.key === 'Escape') return;
-			const { activeElement } = document;
-			heldThroughRowReference.current =
-				event.type === 'pointerdown' &&
-				isWorkbenchTabRowTarget(event.target) &&
-				activeElement instanceof HTMLElement &&
-				resolveWorkbenchFocusRegionFromTarget(activeElement) === 'terminal'
-					? { cover: coverReference.current, due: false, element: activeElement }
+			const holder =
+				event.type === 'pointerdown' && isWorkbenchTabRowTarget(event.target)
+					? terminalAreaHolder()
 					: null;
+			heldThroughRowReference.current =
+				holder === null ? null : { cover: coverReference.current, due: false, holder };
 		};
 		// Ahead of every document-level shortcut, so a press never revokes the request it starts.
 		window.addEventListener('keydown', countInteraction, true);
@@ -396,7 +409,7 @@ export function useWorkbenchFocusRouting({
 			window.removeEventListener('keydown', countInteraction, true);
 			window.removeEventListener('pointerdown', countInteraction, true);
 		};
-	}, []);
+	}, [terminalAreaHolder]);
 
 	return {
 		beginTerminalHandover,

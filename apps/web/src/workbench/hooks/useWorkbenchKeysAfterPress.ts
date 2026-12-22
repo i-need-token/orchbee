@@ -2,6 +2,8 @@ import * as React from 'react';
 
 import type { WorkbenchProjectWorkspaceRuntime } from '../model/WorkbenchProjectWorkspaceRuntime';
 import {
+	hasWorkbenchExclusiveFocusSurface,
+	isWorkbenchTabRowTarget,
 	resolveWorkbenchFocusRegionFromTarget,
 	resolveWorkbenchTabRowFocus,
 } from '../utils/workbench-focus-dom';
@@ -26,8 +28,9 @@ function keysNowhere(ownerDocument: Document): boolean {
  * them. The browser moves them to a pressed control, or nowhere from a blank part of the window, and
  * what is typed next would be lost. So as the press ends, a Tab its Area shows already and the blank
  * part of a Tab row give them to what that Area shows, and a control of no region, as a column's
- * toggle, and a blank place leave them where they were. A press that selected text keeps its selection,
- * and a finger's press raises no keyboard.
+ * toggle, a button of a Tab row, as the floating window's Expand, and a blank place leave them where
+ * they were, unless the button opened a menu. A press that selected text keeps its selection, and a
+ * finger's press raises no keyboard.
  */
 export function useWorkbenchKeysAfterPress(
 	runtime: WorkbenchProjectWorkspaceRuntime,
@@ -66,11 +69,15 @@ export function useWorkbenchKeysAfterPress(
 				return;
 			}
 			const { activeElement } = ownerDocument;
-			const onFrame =
+			const onButton =
 				activeElement !== null &&
 				activeElement.contains(target) &&
-				activeElement.closest('button') !== null &&
-				resolveWorkbenchFocusRegionFromTarget(activeElement) === null;
+				activeElement.closest('button') !== null;
+			const onFrame =
+				onButton &&
+				(resolveWorkbenchFocusRegionFromTarget(activeElement) === null ||
+					(isWorkbenchTabRowTarget(activeElement) &&
+						!hasWorkbenchExclusiveFocusSurface(ownerDocument)));
 			if (!onFrame && !keysNowhere(ownerDocument)) return;
 			if (ownerDocument.getSelection()?.isCollapsed === false) return;
 			if (before instanceof HTMLElement && before !== activeElement && before.isConnected) {
