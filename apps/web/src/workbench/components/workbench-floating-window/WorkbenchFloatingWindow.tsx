@@ -118,19 +118,27 @@ function usePictureFocusAsks(pip: boolean): {
 } {
 	const [count, setCount] = React.useState(0);
 	const taken = React.useRef(0);
-	const take = useMemoizedFn(() => {
-		if (taken.current === count) return false;
-		taken.current = count;
-		return true;
-	});
+	// Each ask has its own `take`: the picture calls it in a layout effect, which runs before those of
+	// this component, where a memoized function would still know only the ask before.
+	const request = React.useMemo(
+		(): FloatingFrameFocusRequest => ({
+			count,
+			take: () => {
+				if (taken.current === count) return false;
+				taken.current = count;
+				return true;
+			},
+		}),
+		[count],
+	);
 	// One that comes as the window grows lapses, so that it cannot move the keys once it shrinks.
 	React.useLayoutEffect(() => {
-		if (!pip) take();
-	}, [count, pip, take]);
+		if (!pip) request.take();
+	}, [pip, request]);
 	const ask = useMemoizedFn(() => {
 		setCount((asks) => asks + 1);
 	});
-	return { ask, request: React.useMemo(() => ({ count, take }), [count, take]) };
+	return { ask, request };
 }
 
 /**
