@@ -866,7 +866,7 @@
 						"timeoutMs": {
 							"type": ["integer", "null"],
 							"minimum": 1,
-							"maximum": 3600000
+							"maximum": 86400000
 						},
 						"observations": {
 							"$ref": "#/$defs/positiveInteger"
@@ -1157,7 +1157,7 @@
 						"timeoutMs": {
 							"type": ["integer", "null"],
 							"minimum": 1,
-							"maximum": 3600000
+							"maximum": 86400000
 						},
 						"observations": {
 							"$ref": "#/$defs/positiveInteger"
@@ -1176,6 +1176,107 @@
 							"type": "null"
 						}
 					]
+				}
+			}
+		},
+		"waitedAgents": {
+			"type": "array",
+			"minItems": 1,
+			"maxItems": 64,
+			"items": {
+				"type": "object",
+				"required": ["name", "handle", "provider", "terminalId", "state", "matchedConditions"],
+				"additionalProperties": false,
+				"properties": {
+					"name": {
+						"type": ["string", "null"],
+						"maxLength": 512
+					},
+					"handle": {
+						"type": "string",
+						"pattern": "^(?:panel|terminal):0x[1-9a-f][0-9a-f]{0,31}$"
+					},
+					"provider": {
+						"$ref": "#/$defs/providerId"
+					},
+					"terminalId": {
+						"$ref": "#/$defs/hexId"
+					},
+					"state": {
+						"enum": ["idle", "working", "blocked", "done", "error", "unknown", "ended"],
+						"description": "ended where its terminal is gone or no longer runs it; unknown also where nothing showed it for a minute."
+					},
+					"matchedConditions": {
+						"type": "array",
+						"maxItems": 14,
+						"uniqueItems": true,
+						"items": {
+							"$ref": "#/$defs/waitCondition"
+						}
+					}
+				}
+			}
+		},
+		"agentsSettled": {
+			"type": "object",
+			"required": ["kind", "agents", "wait"],
+			"additionalProperties": false,
+			"properties": {
+				"kind": {
+					"const": "agents-settled",
+					"description": "Every Agent matched a condition or ended at the same time, or one that waits for an answer ended the wait."
+				},
+				"agents": {
+					"$ref": "#/$defs/waitedAgents"
+				},
+				"wait": {
+					"type": "object",
+					"required": ["until", "timeoutMs", "observations", "elapsedMs"],
+					"additionalProperties": false,
+					"properties": {
+						"until": {
+							"type": "array",
+							"minItems": 1,
+							"maxItems": 14,
+							"items": {
+								"$ref": "#/$defs/waitCondition"
+							},
+							"uniqueItems": true
+						},
+						"timeoutMs": {
+							"type": ["integer", "null"],
+							"minimum": 1,
+							"maximum": 86400000
+						},
+						"observations": {
+							"$ref": "#/$defs/positiveInteger"
+						},
+						"elapsedMs": {
+							"$ref": "#/$defs/safeInteger"
+						}
+					}
+				}
+			}
+		},
+		"agentProjectionSource": {
+			"type": "object",
+			"required": ["kind", "sessionId", "workbenchRevision", "reportRevision", "canonicalRevision"],
+			"additionalProperties": false,
+			"properties": {
+				"kind": {
+					"const": "agent-projection"
+				},
+				"sessionId": {
+					"$ref": "#/$defs/hexId"
+				},
+				"workbenchRevision": {
+					"$ref": "#/$defs/physical_revision"
+				},
+				"reportRevision": {
+					"$ref": "#/$defs/physical_revision"
+				},
+				"canonicalRevision": {
+					"$ref": "#/$defs/safeInteger"
 				}
 			}
 		},
@@ -1207,6 +1308,9 @@
 				},
 				{
 					"$ref": "#/$defs/terminalSource"
+				},
+				{
+					"$ref": "#/$defs/agentProjectionSource"
 				}
 			]
 		},
@@ -1217,6 +1321,9 @@
 				},
 				{
 					"$ref": "#/$defs/clientTerminalMatch"
+				},
+				{
+					"$ref": "#/$defs/agentsSettled"
 				}
 			]
 		}

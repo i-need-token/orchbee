@@ -560,6 +560,16 @@ impl super::CliText {
                 },
                 hint(*ctx),
             ),
+            UsageReason::OneAgentOnly {
+                context: ctx,
+                option,
+            } => (
+                match self.locale {
+                    Locale::EnUs => format!("Option '{option}' takes one Agent, not several."),
+                    Locale::ZhCn => format!("选项 '{option}' 只能用于一个 Agent，不能用于多个。"),
+                },
+                hint(*ctx),
+            ),
             UsageReason::MissingValue { option } => (
                 match self.locale {
                     Locale::EnUs => format!("Option '{option}' requires a value."),
@@ -576,7 +586,7 @@ impl super::CliText {
                         format!(
                             "'{}' requires {requirement}.{}",
                             context(*ctx),
-                            self.dropped_operand(requirement)
+                            self.missing_operand(requirement)
                         )
                     }
                     Locale::ZhCn => {
@@ -584,7 +594,7 @@ impl super::CliText {
                             "'{}' 需要 {}。{}",
                             context(*ctx),
                             requirement_zh(requirement),
-                            self.dropped_operand(requirement)
+                            self.missing_operand(requirement)
                         )
                     }
                 },
@@ -805,20 +815,28 @@ impl super::CliText {
         }
     }
 
-    /// Why an operand can be missing although it was typed: PowerShell drops an unquoted word that
-    /// starts with `@`, the form handles had in earlier versions.
-    fn dropped_operand(self, requirement: &str) -> &'static str {
-        if !cfg!(windows) || !requirement.starts_with('<') {
-            return "";
+    /// Where a missing operand comes from: the list that shows the Agents to name, and why one can be
+    /// missing although it was typed, since PowerShell drops an unquoted word that starts with `@`,
+    /// the form handles had in earlier versions.
+    fn missing_operand(self, requirement: &str) -> String {
+        let mut hint = String::new();
+        if requirement.starts_with("<agent>") {
+            hint.push_str(match self.locale {
+                Locale::EnUs => " 'orchbee agent list' shows the running Agents and their names.",
+                Locale::ZhCn => "'orchbee agent list' 会列出运行中的 Agent 及其名称。",
+            });
         }
-        match self.locale {
-            Locale::EnUs => {
-                " PowerShell drops a word that starts with '@'; write a handle without it, such as panel:0x9."
-            }
-            Locale::ZhCn => {
-                "PowerShell 会丢掉以 '@' 开头的词；句柄请不带 '@' 书写，例如 panel:0x9。"
-            }
+        if cfg!(windows) && requirement.starts_with('<') {
+            hint.push_str(match self.locale {
+                Locale::EnUs => {
+                    " PowerShell drops a word that starts with '@'; write a handle without it, such as panel:0x9."
+                }
+                Locale::ZhCn => {
+                    "PowerShell 会丢掉以 '@' 开头的词；句柄请不带 '@' 书写，例如 panel:0x9。"
+                }
+            });
         }
+        hint
     }
 }
 

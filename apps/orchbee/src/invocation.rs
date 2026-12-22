@@ -91,7 +91,7 @@ mod workbench_options;
 mod worktree;
 use agent_options::{
     agent_after_revision_option, agent_limit_option, agent_selector, agent_send_text,
-    agent_start_name, agent_start_task, agent_until_option, agent_wait_timeout_option,
+    agent_start_name, agent_start_task, agent_until_option, agent_wait_timeout_option, agents_wait,
 };
 #[cfg(test)]
 pub(crate) use argv::parse_request;
@@ -353,6 +353,13 @@ pub(crate) enum QueryCommand {
         /// A global revision fence, never a turn identity.
         after_revision: Option<AgentSafeInteger>,
         /// None preserves the execution owner's existing total timeout.
+        timeout_ms: Option<AgentWaitTimeout>,
+    },
+    /// `agent wait` for several Agents: until each meets a condition at the same time, or one
+    /// waits for an answer.
+    AgentsWait {
+        agents: Vec<AgentTarget>,
+        until: Option<Vec<AgentWaitCondition>>,
         timeout_ms: Option<AgentWaitTimeout>,
     },
     ProjectList,
@@ -1279,6 +1286,9 @@ pub(crate) const MAXIMUM_SEND_PASTE_BYTES: usize = 256 * 1024;
 /// The wire's sequence bound: an ordered `--key` run submits at most 64
 /// records in one request.
 pub(crate) const MAXIMUM_SEND_RECORDS: usize = 64;
+
+/// The most Agents one `agent wait` takes.
+pub(crate) const MAXIMUM_WAIT_AGENTS: usize = 64;
 
 #[cfg(test)]
 mod grammar_consistency_tests;

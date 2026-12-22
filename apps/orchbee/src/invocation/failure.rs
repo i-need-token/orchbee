@@ -214,6 +214,11 @@ pub(crate) enum UsageReason {
         first: &'static str,
         second: &'static str,
     },
+    /// `option` of a command that takes several Agents tells about one of them alone.
+    OneAgentOnly {
+        context: UsageContext,
+        option: &'static str,
+    },
     MissingValue {
         option: &'static str,
     },

@@ -9,11 +9,11 @@
 orchbee status --format json
 orchbee agent list --format json
 
-# 启动两个 Agent 并各交给一个任务，等待其中一个，再给另一个写信
+# 启动两个 Agent 并各交给一个任务，给其中一个发消息，再等两个都完成
 orchbee agent start claude --name ada --cwd <dir> --task "<task>"
 orchbee agent start codex --name ben --machine <machine> --task "<task>"
-orchbee agent wait ada
 orchbee agent send ben "<text>"
+orchbee agent wait ada ben
 
 # 按名称、面板或子终端发送按键、查看进程信息或可见屏幕输出
 orchbee agent send-keys ada escape
@@ -122,7 +122,9 @@ JSON 中，`place`、`panelId` 以及子终端的 `terminalId` 指明 Agent 在�
 
 `agent send <agent> "<text>"` 给一个 Agent 写信：你启动的、启动你的，或任何其他 Agent。它会读到是谁写的，以及用来回答的命令；回答会作为一条新消息送到你这里，所以写完就结束这一轮，不要轮询。仍在启动的 Agent 会被等待，正在工作的 Agent 会在当前步骤之后读到消息。`agent-blocked` 表示它正在自己的终端里等待回答：查看输出的屏幕内容，再用 `agent send-keys` 回答。较长或带引号的文字用 `--file <path>` 或 `--stdin`。
 
-`agent prompt <target> <text> --wait` 提交字面输入，不写明发送者，并在检查条件前观察活动。以 `-` 开头的文本放在结束选项的 `--` 之后（`agent prompt --panel <panel> --wait -- "-v explain"`），或作为选项值写成 `--text=-v`。`agent wait` 只观察。默认没有总时限，条件为 idle/done/blocked；`idle` 表示停在输入框前，刚完成一轮也算。自动化应指定有限时限。新鲜度、待处理关注和已有工作影响准入。匹配状态不证明某条 prompt 的专属回合已完成。更新 Orchbee 不会中断等待，但更新期间短暂出现过的状态不会报告。取消等待不会撤销已接受的输入，也不会停止 Agent。
+`agent wait <agent>...` 等到列出的每个 Agent 在同一时刻都已完成这一轮，或其中一个提出问题，然后输出每个 Agent 的状态和终端末尾，它的最后回答就在那里。除非设置 `--timeout`，否则没有时限；它只观察，更新 Orchbee 也不会中断它，因此被中断的等待可以重新运行。提出问题的 Agent 停在它自己的终端里：按屏幕提示用 `agent send-keys` 或 `agent send` 回答，然后重新等待。
+
+`agent prompt <target> <text> --wait` 提交字面输入，不写明发送者，并在检查条件前观察活动。以 `-` 开头的文本放在结束选项的 `--` 之后（`agent prompt --panel <panel> --wait -- "-v explain"`），或作为选项值写成 `--text=-v`。它的等待默认没有总时限，到达 idle、done 或 blocked 时结束；`idle` 表示停在输入框前，刚完成一轮也算。新鲜度、待处理关注和已有工作影响准入。匹配状态不证明某条 prompt 的专属回合已完成。取消等待不会撤销已接受的输入，也不会停止 Agent。
 
 保留已观察的 revision；使用 `--after-revision` 等待后续状态前，先查看 `agent wait --help`。
 

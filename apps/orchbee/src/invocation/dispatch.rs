@@ -7,8 +7,8 @@ use super::{
     OutputFormat, OutputTarget, PanelQueryTarget, ParseFailure, QueryCommand, Request, Resource,
     RuntimeStatusScope, Target, TerminalListFilter, UsageContext, UsageReason,
     agent_after_revision_option, agent_limit_option, agent_selector, agent_send_text,
-    agent_start_name, agent_start_task, agent_until_option, agent_wait_timeout_option, browser,
-    business_options, check_scope, client_control, close_wait, configured_commands,
+    agent_start_name, agent_start_task, agent_until_option, agent_wait_timeout_option, agents_wait,
+    browser, business_options, check_scope, client_control, close_wait, configured_commands,
     confirm_option_required, content, creation, diagnostics, events, grammar, label_option,
     layouts, lent, machine_change, machines, missing_command, missing_required, mutation,
     named_sessions, operation, pane_graphics, panel_agent, panel_metadata, panel_move_destination,
@@ -404,6 +404,12 @@ pub(super) fn resolve_words(
         ["agent", "wait", rest @ ..] => {
             let context = UsageContext::Path("agent wait");
             check_scope(options, context, envelope)?;
+            if rest.len() > 1 {
+                return Ok(query(
+                    agents_wait(rest, options, context, envelope)?,
+                    options,
+                ));
+            }
             Ok(query(
                 QueryCommand::AgentWait {
                     session: agent_selector(rest, options, context, envelope)?,

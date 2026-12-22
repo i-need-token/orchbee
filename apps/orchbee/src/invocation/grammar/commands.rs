@@ -50,7 +50,7 @@ commands! {
     AgentSend => ["agent", "send"], 2, Agent, Portable, true, true, false;
     AgentPrompt => ["agent", "prompt"], 2, Agent, Portable, true, true, false;
     AgentSendKeys => ["agent", "send-keys"], super::super::MAXIMUM_SEND_RECORDS + 1, Agent, Portable, true, true, false;
-    AgentWait => ["agent", "wait"], 1, Agent, Portable, true, true, false;
+    AgentWait => ["agent", "wait"], super::super::MAXIMUM_WAIT_AGENTS, Agent, Portable, true, true, false;
     TerminalAttach => ["terminal", "attach"], 1, Operand, Portable, true, false, false;
     AgentAttach => ["agent", "attach"], 1, Operand, Portable, true, false, false;
     TerminalObserve => ["terminal", "session", "observe"], 1, Operand, Portable, true, false, false;

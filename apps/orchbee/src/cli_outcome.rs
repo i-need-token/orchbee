@@ -9,6 +9,7 @@
 // Moving an outcome between owners never changes its token, exit code, or document shape.
 
 use orchbee_agent_observation_protocol::AgentSafeInteger;
+use orchbee_workbench_protocol::PanelAgentState;
 use serde_json::{Map, Value, json};
 
 use crate::invocation::grammar::schemas::{FAILURE_ID, LAUNCH_PROFILE_FAILURE_ID};
@@ -175,6 +176,25 @@ pub(crate) struct AgentDisplay {
     pub(crate) screen: Vec<String>,
 }
 
+/// An Agent `agent wait` was for, as its text shows it.
+#[derive(Clone, Debug)]
+pub(crate) struct WaitedAgent {
+    pub(crate) agent: AgentDisplay,
+    pub(crate) state: WaitedState,
+}
+
+/// What an Agent did as the wait for it ended.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum WaitedState {
+    Is(PanelAgentState),
+    /// It was in this state, and works again.
+    Was(PanelAgentState),
+    /// Its terminal is gone or no longer runs it.
+    Ended,
+    /// Nothing showed it for as long as the wait goes on without it.
+    Unseen,
+}
+
 /// An outcome a CLI wait observes through the local session.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum Awaited {
@@ -190,6 +210,8 @@ pub(crate) enum Awaited {
 pub(crate) struct WaitDisplay {
     pub(crate) until: Vec<crate::invocation::AgentWaitCondition>,
     pub(crate) step_budget_ms: Option<u64>,
+    /// The Agents it was for, as they were last seen; empty where none was.
+    pub(crate) agents: Vec<WaitedAgent>,
 }
 
 /// Artifact identity proven absent by its own open operation.

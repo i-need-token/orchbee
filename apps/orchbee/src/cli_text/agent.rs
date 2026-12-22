@@ -51,18 +51,6 @@ pub(super) const HELP_AGENT_SEND_KEYS_WINDOWS_ZH: crate::cli_text::HelpDetails =
         "向一个运行中的 Agent 发送 1..64 个按键或组合（enter、down、ctrl+c、alt+left、ctrl+shift+a），例如用来回答它的提问。JSON 使用 orchbee.terminal.send。投递结果不确定的输入不会重发。",
     );
 
-pub(super) const HELP_AGENT_WAIT_EN: crate::cli_text::HelpDetails =
-    crate::cli_text::HelpDetails::new(
-        "orchbee agent wait (<agent> | --panel <panel> | --terminal <terminal>) [--client <id>] [--until <condition>]... [--after-revision <n>] [--timeout <ms> | --forever] [--format text|json]",
-        "Wait on one pinned Agent, using current samples and retained change pages.\nDefaults to idle, done, blocked with no total timeout. Matching change-page\nevidence is retained. --timeout\nsets 1-86400000 ms (one day) for the entire operation; --forever is an explicit synonym\nfor no total timeout and conflicts with --timeout. Each read is bounded to\nfive seconds. Ctrl+C ends the wait. An Orchbee update does not: the wait looks for\nthe same Agent for up to a minute and goes on from the state it shows then. A state\nthat came and went meanwhile is not reported.\nConditions: blocked, done, needs-attention, failed, succeeded, canceled,\ninterrupted, working, idle, unknown, ended, fresh, stale, disconnected.\nStatus conditions require fresh observations. blocked means needs-attention;\ndone means succeeded/failed/canceled/interrupted, without Client unseen state;\nidle means at rest at its prompt, after a finished turn too.\n--after-revision is a Session-wide revision threshold, not a turn identity.\nTransient matching changes remain evidence even if the latest state differs.\nJSON v1 separates nullable matchedChange from the current\nsession/revision; --client adds the separate Client projection in v1. Lost\nhistory or a foreign cursor fails explicitly. An ended session without a match\nis rejected. Client unseen state is sampled and never changes canonical status.\nThe Agent is found once, before the wait; the wait then follows that Agent's\nterminal.",
-    );
-
-pub(super) const HELP_AGENT_WAIT_ZH: crate::cli_text::HelpDetails =
-    crate::cli_text::HelpDetails::new(
-        "orchbee agent wait (<agent> | --panel <panel> | --terminal <terminal>) [--client <id>] [--until <条件>]... [--after-revision <n>] [--timeout <毫秒> | --forever] [--format text|json]",
-        "固定一个 Agent，结合当前样本和保留变更页等待。\n默认 idle、done、blocked，无总超时；保留变更页中的命中证据。--timeout 设置整个操作的\n1-86400000 毫秒（一天）期限；--forever 是无总超时的显式同义选项，与 --timeout 互斥。每次读取最多五秒；Ctrl+C 结束等待。更新 Orchbee 不会中断等待：等待最多用一分钟重新寻找同一个 Agent，再从它当时的状态继续；更新期间短暂出现过的状态不会报告。\n条件：blocked、done、needs-attention、failed、succeeded、canceled、\ninterrupted、working、idle、unknown、ended、fresh、stale、disconnected。状态条件要求 fresh；blocked 表示 needs-attention；done 表示\nsucceeded/failed/canceled/interrupted，不合并客户端未看见状态；idle 表示停在输入框前，刚完成一轮也算。\n--after-revision 是全局修订门槛，不代表回合身份。即使最新状态不同，短暂命中的变更仍作为证据返回。JSON v1 将可空 matchedChange 与当前 session/revision 分开；使用 --client 时在 v1 增加独立客户端投影。历史丢失或外部游标明确失败；会话已结束且没有条件命中时拒绝。客户端未看见状态仅为采样，不改变规范状态。Agent 只在等待开始前查找一次，之后一直跟随它的终端。",
-    );
-
 pub(super) const HELP_AGENT_ATTACH_EN: crate::cli_text::HelpDetails =
     crate::cli_text::HelpDetails::new(
         "orchbee agent attach (<agent> | --panel <panel> | --terminal <terminal>) [--takeover] [--timeout ms] [--mouse on|off] [--format text|json]",
@@ -124,31 +112,6 @@ impl super::CliText {
             Locale::ZhCn => format!(
                 "会话 {session_id} 命中 {conditions}（revision {revision}，用时 {elapsed_ms}ms）\n"
             ),
-        }
-    }
-
-    /// Physical matches name the terminal by the handle a person targets it
-    /// with and a semantic sequence, without a canonical session.
-    pub(crate) fn cli_agent_terminal_wait_matched(
-        self,
-        handle: Option<&str>,
-        conditions: &str,
-        sequence: u64,
-        elapsed_ms: u64,
-    ) -> String {
-        match (self.locale, handle) {
-            (Locale::EnUs, Some(handle)) => format!(
-                "{handle} matched {conditions} at state sequence {sequence} after {elapsed_ms}ms\n"
-            ),
-            (Locale::EnUs, None) => format!(
-                "The Agent terminal matched {conditions} at state sequence {sequence} after {elapsed_ms}ms\n"
-            ),
-            (Locale::ZhCn, Some(handle)) => {
-                format!("{handle} 命中 {conditions}（状态序号 {sequence}，用时 {elapsed_ms}ms）\n")
-            }
-            (Locale::ZhCn, None) => {
-                format!("Agent 终端命中 {conditions}（状态序号 {sequence}，用时 {elapsed_ms}ms）\n")
-            }
         }
     }
 
@@ -417,6 +380,9 @@ impl super::CliText {
         use crate::cli_outcome::FailureKind;
         match failure.kind {
             FailureKind::NotFound => {
+                if let Some(refusal) = self.cli_agent_wait_refusal(failure, "") {
+                    return refusal;
+                }
                 let session = failure
                     .details
                     .as_ref()
@@ -448,6 +414,9 @@ impl super::CliText {
                     .and_then(|value| value.as_str())
                     .unwrap_or("");
                 if stage == "agent-terminal" {
+                    if let Some(refusal) = self.cli_agent_wait_refusal(failure, reason) {
+                        return refusal;
+                    }
                     return match (self.locale, reason) {
                         (Locale::EnUs, "history-lost" | "cursor-invalid" | "revision-ahead") => {
                             format!(
@@ -568,12 +537,19 @@ impl super::CliText {
             }
             (None, Some(timeout)) => {
                 let timeout = self.cli_duration(timeout);
-                match self.locale {
-                    Locale::EnUs => format!(
-                        "No awaited state ({until}) appeared within the {timeout} wait deadline set by --timeout.\n"
+                let agents = self.cli_agents_left(wait);
+                match (self.locale, wait.agents.len() > 1) {
+                    (Locale::EnUs, false) => format!(
+                        "No awaited state ({until}) appeared within the {timeout} wait deadline set by --timeout.{agents}\n"
                     ),
-                    Locale::ZhCn => format!(
-                        "在 --timeout 设定的 {timeout} 等待期限内，未出现所等待的状态（{until}）。\n"
+                    (Locale::ZhCn, false) => format!(
+                        "在 --timeout 设定的 {timeout} 等待期限内，未出现所等待的状态（{until}）。{agents}\n"
+                    ),
+                    (Locale::EnUs, true) => format!(
+                        "Not every Agent was in an awaited state ({until}) within the {timeout} wait deadline set by --timeout.{agents}\n"
+                    ),
+                    (Locale::ZhCn, true) => format!(
+                        "在 --timeout 设定的 {timeout} 等待期限内，并非每个 Agent 都到达所等待的状态（{until}）。{agents}\n"
                     ),
                 }
             }

@@ -38,6 +38,7 @@ mod agent_message;
 pub(crate) use agent_message::{MessagePeer, MessageSender, PeerMachine, SentMessage};
 mod agent_prompt;
 mod agent_start;
+mod agent_wait;
 pub(crate) use agent_start::{AfterStart, StartedAt};
 mod command_help;
 mod configuration;

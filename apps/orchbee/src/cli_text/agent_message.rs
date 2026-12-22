@@ -217,7 +217,7 @@ impl super::CliText {
         let rows = agent
             .screen
             .iter()
-            .map(|row| format!("  {}\n", crate::cli_text::escape::escape(row)))
+            .map(|row| format!("  {}\n", crate::cli_text::escape::unquoted(row)))
             .collect::<String>();
         match self.locale {
             Locale::EnUs => format!(" Its screen ends with:\n\n{rows}"),

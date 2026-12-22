@@ -150,8 +150,8 @@ orchbee project create --label demo       # then workspace create / set-director
 orchbee tab create --workspace <ws> --label shell
 orchbee terminal send <terminal-id> --text 'make test' --enter
 orchbee terminal wait-output <terminal-id> --match 'PASS'
-orchbee agent list                        # sessions the running Session observes
-orchbee agent wait <session-id> --until ended
+orchbee agent start codex --name ben --task 'Run the tests'
+orchbee agent wait ben                    # until it has finished or asks something
 ```
 
 macOS and Linux run the same Session-backed Agent commands as Windows: `agent list`, `get`,

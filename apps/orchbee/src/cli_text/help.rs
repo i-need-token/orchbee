@@ -179,8 +179,8 @@ impl super::CliText {
                 ("Send key presses to an Agent.", "向 Agent 发送按键。")
             }
             HelpTopic::Command(CommandPath::AgentWait) => (
-                "Wait for an Agent to match a condition.",
-                "等待 Agent 满足指定条件。",
+                "Wait until Agents have finished, then show what they said.",
+                "等待 Agent 完成，然后显示它们说了什么。",
             ),
             HelpTopic::Family(Family::Project) => (
                 "Group related workspaces into projects.",

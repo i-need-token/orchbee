@@ -18,7 +18,7 @@ use crate::cli_text::CliText;
 use crate::{
     agent_start::Request,
     cli::{
-        agent_message, agent_name, agent_projection, agent_screen,
+        agent_message, agent_name, agent_peer, agent_projection, agent_screen,
         caller_context::{CallerTerminal, PanelTarget},
         command_interrupt::{ArmedSignals, Finish},
         stale_retry::{Ended, StaleRetry},
@@ -438,7 +438,7 @@ fn run_local(
         .and_then(|own| agent_name::machine(&snapshot, &own))
         .unwrap_or(WorkbenchPlacement::Local);
     let runs_on = |machine: WorkbenchPlacement| {
-        let seen = agent_message::machine_seen(&machine, &own);
+        let seen = agent_peer::machine_seen(&machine, &own);
         (machine, seen)
     };
     if placed.place == AgentStartPlace::Here {

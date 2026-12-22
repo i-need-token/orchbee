@@ -3,7 +3,9 @@
 
 use super::{
     Failure, FailureKind, Output,
-    agent_message::{self, Ends, Kind, Peer, Sender, Undelivered},
+    agent_message::{self, Ends, Kind, Undelivered},
+    agent_peer::{Caller, Peer},
+    agent_screen,
     caller_context::CallerTerminal,
     command_interrupt::{ArmedSignals, Finish},
     execution, failure_output, output, send, stage_reason_details,
@@ -147,7 +149,8 @@ fn refusal(kind: FailureKind, reason: &str) -> Failure {
 /// A refusal that names the Agent it is about, and shows the end of its screen where that is what
 /// the sender needs next.
 fn about(kind: FailureKind, reason: &str, receiver: &Peer) -> Failure {
-    let mut failure = refusal(kind, reason).agent_display(receiver.display());
+    let screen = agent_screen::visible(&receiver.terminal);
+    let mut failure = refusal(kind, reason).agent_display(receiver.display(screen));
     failure
         .details
         .get_or_insert_default()
@@ -187,13 +190,13 @@ fn success(sent: &Sent, format: OutputFormat, locale: Locale) -> Output {
                 "kind": "sent",
                 "agent": receiver.document(),
                 "sender": match sender {
-                    Sender::Agent(sender) => {
+                    Caller::Agent(sender) => {
                         let mut document = sender.document();
                         document["kind"] = json!("agent");
                         document
                     }
-                    Sender::NoAgent => json!({"kind": "none"}),
-                    Sender::Unknown => json!({"kind": "unknown"}),
+                    Caller::NoAgent => json!({"kind": "none"}),
+                    Caller::Unknown => json!({"kind": "unknown"}),
                 },
                 "state": state,
                 "submission": receipt,
@@ -203,12 +206,12 @@ fn success(sent: &Sent, format: OutputFormat, locale: Locale) -> Output {
             output::encode_text(&CliText::new(locale).cli_message_sent(SentMessage {
                 address: &receiver.address,
                 product: receiver.product(),
-                before: receiver.status,
+                before: receiver.status(),
                 state,
                 sender: match sender {
-                    Sender::Agent(_) => MessageSender::Agent,
-                    Sender::NoAgent => MessageSender::NoAgent,
-                    Sender::Unknown => MessageSender::Unknown,
+                    Caller::Agent(_) => MessageSender::Agent,
+                    Caller::NoAgent => MessageSender::NoAgent,
+                    Caller::Unknown => MessageSender::Unknown,
                 },
             }))
         }

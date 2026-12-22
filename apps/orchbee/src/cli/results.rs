@@ -44,7 +44,7 @@ pub(crate) fn schema_id(command: &QueryCommand) -> &'static str {
         QueryCommand::Status => "orchbee.status",
         QueryCommand::AgentList { .. } => "orchbee.agent.list",
         QueryCommand::AgentGet(_) | QueryCommand::AgentClientGet { .. } => "orchbee.agent.get",
-        QueryCommand::AgentWait { .. } => "orchbee.agent.wait",
+        QueryCommand::AgentWait { .. } | QueryCommand::AgentsWait { .. } => "orchbee.agent.wait",
         QueryCommand::ProjectList => "orchbee.project.list",
         QueryCommand::ProjectGet(_) => "orchbee.project.get",
         QueryCommand::WorkspaceList { .. } => "orchbee.workspace.list",
@@ -2751,6 +2751,7 @@ pub(crate) fn project(command: &QueryCommand, snapshot: &Snapshot) -> Result<Pro
         | QueryCommand::AgentGet(_)
         | QueryCommand::AgentClientGet { .. }
         | QueryCommand::AgentWait { .. }
+        | QueryCommand::AgentsWait { .. }
         | QueryCommand::TerminalGet(_)
         | QueryCommand::TerminalOutput { .. }
         | QueryCommand::TerminalSourceWait { .. }

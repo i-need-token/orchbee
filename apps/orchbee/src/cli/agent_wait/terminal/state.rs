@@ -3,6 +3,7 @@ use super::{
     AgentLaunchBinding, AgentSafeInteger, AgentWaitCondition, Failure, FailureKind,
     TerminalAgentRead, WorkbenchRevision, error,
 };
+use crate::cli::agent_wait::condition;
 use orchbee_workbench_protocol::{
     PanelAgentState as Status, TerminalAgentChange, TerminalAgentObservation,
 };
@@ -39,29 +40,6 @@ pub(in crate::cli) fn admit(until: &[AgentWaitCondition]) -> Result<(), Failure>
         return Err(error(FailureKind::Rejected, "canonical-condition-required"));
     }
     Ok(())
-}
-fn conditions(until: &[AgentWaitCondition], status: Status) -> Vec<AgentWaitCondition> {
-    until
-        .iter()
-        .copied()
-        .filter(|c| {
-            matches!(
-                (c, status),
-                (
-                    AgentWaitCondition::Idle,
-                    Status::Idle | Status::Done | Status::Error
-                ) | (AgentWaitCondition::Done, Status::Done | Status::Error)
-                    | (AgentWaitCondition::Succeeded, Status::Done)
-                    | (AgentWaitCondition::Failed, Status::Error)
-                    | (AgentWaitCondition::Working, Status::Working)
-                    | (
-                        AgentWaitCondition::Blocked | AgentWaitCondition::NeedsAttention,
-                        Status::Blocked
-                    )
-                    | (AgentWaitCondition::Unknown, Status::Unknown)
-            )
-        })
-        .collect()
 }
 impl State {
     pub(super) fn new(
@@ -115,7 +93,7 @@ impl State {
         {
             return None;
         }
-        let matched = conditions(&self.until, read.observation.view.state);
+        let matched = condition::met(&self.until, read.observation.view.state);
         (!matched.is_empty()).then_some(Match {
             conditions: matched,
             change: None,
@@ -156,7 +134,7 @@ impl State {
             let gate_was_closed = !self.active;
             self.active |= matches!(change.state, Status::Working | Status::Blocked);
             if !self.prompt || gate_was_closed && self.active {
-                let matched = conditions(&self.until, change.state);
+                let matched = condition::met(&self.until, change.state);
                 if !matched.is_empty() {
                     historical = Some(Match {
                         conditions: matched,

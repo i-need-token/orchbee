@@ -789,21 +789,19 @@ pub(crate) fn render(
             }
         }
         Projection::AgentWait(doc) => agent_wait(out, doc, locale),
-        Projection::AgentTerminalWait(doc) => out.push(
-            &CliText::new(locale).cli_agent_terminal_wait_matched(
-                doc.handle.as_deref(),
-                &doc.conditions
-                    .iter()
-                    .map(|c| c.as_str())
-                    .collect::<Vec<_>>()
-                    .join(","),
-                doc.change
-                    .as_ref()
-                    .map_or(doc.read.observation.sequence, |c| c.sequence)
-                    .value(),
-                doc.elapsed_ms,
-            ),
-        ),
+        Projection::AgentTerminalWait(doc) => {
+            let text = CliText::new(locale);
+            out.push(&match &doc.shown {
+                Some(shown) => text.cli_agents_waited(std::slice::from_ref(&shown.agent)),
+                None => text.cli_agent_terminal_wait_matched(
+                    &doc.conditions
+                        .iter()
+                        .map(|c| c.as_str())
+                        .collect::<Vec<_>>()
+                        .join(", "),
+                ),
+            })
+        }
     }
 }
 

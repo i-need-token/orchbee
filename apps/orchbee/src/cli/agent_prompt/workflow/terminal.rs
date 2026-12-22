@@ -103,6 +103,7 @@ pub(super) fn span(
                 terminal_agent_wait::Options {
                     selected: selected.as_ref(),
                     target,
+                    caller: None,
                     binding: &binding,
                     until: &options.until,
                     after_revision: None,

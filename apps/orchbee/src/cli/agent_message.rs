@@ -3,23 +3,21 @@
 //! A message leaves no copy and no record: it is text typed into the Agent's terminal.
 
 use super::{
-    Failure, FailureKind, agent_name,
-    agent_projection::{self, classify},
+    Failure, FailureKind,
+    agent_peer::{Agents, Caller, Peer, machine_seen},
+    agent_projection,
     agent_prompt::{self, Delivery},
-    agent_screen,
     caller_context::CallerTerminal,
     command_interrupt::ArmedSignals,
     query,
     stale_retry::stale,
 };
 use crate::{
-    agent_projection::{Row, read::Error},
-    cli_outcome::AgentDisplay,
-    cli_text::{CliText, MessagePeer, PeerMachine},
-    invocation::{AgentSelector, AgentTarget, MAXIMUM_SEND_PASTE_BYTES, handles},
+    cli_text::{CliText, MessagePeer},
+    invocation::{AgentSelector, AgentTarget, MAXIMUM_SEND_PASTE_BYTES},
     localization::Locale,
 };
-use orchbee_workbench_protocol::{PanelAgentState, Snapshot, WorkbenchPlacement};
+use orchbee_workbench_protocol::PanelAgentState;
 use std::time::{Duration, Instant};
 
 /// How long a message waits for an Agent to run where it goes. The Agent may be starting, and one
@@ -33,39 +31,11 @@ const LOOK_PAUSE: Duration = Duration::from_millis(500);
 /// One look at the Session.
 const LOOK: Duration = Duration::from_secs(5);
 
-/// An Agent in a terminal, as a message and what reports it name it.
-#[derive(Clone, Debug)]
-pub(super) struct Peer {
-    /// What a command names it by: its name where every shell passes it on and no other Agent has
-    /// it, else its handle.
-    pub(super) address: String,
-    pub(super) name: Option<String>,
-    pub(super) handle: String,
-    pub(super) provider: String,
-    pub(super) status: &'static str,
-    pub(super) terminal: String,
-    presentation: String,
-    machine: WorkbenchPlacement,
-    opening: bool,
-}
-
-/// Who a message is from.
-#[derive(Clone, Debug)]
-pub(super) enum Sender {
-    /// The Agent in the terminal the command runs in.
-    Agent(Peer),
-    /// No Agent runs there, or the command runs in no terminal of Orchbee: a person or a script.
-    NoAgent,
-    /// The command runs in a terminal the Session does not show, or in one of several Codex runs
-    /// its commands for, so nothing tells who sends.
-    Unknown,
-}
-
 /// The Agent a message goes to and who sends it, as one read of the Session shows them.
 #[derive(Debug)]
 pub(super) struct Ends {
     pub(super) receiver: Peer,
-    pub(super) sender: Sender,
+    pub(super) sender: Caller,
 }
 
 /// Why a message was not taken.
@@ -110,12 +80,11 @@ pub(super) fn ends(
         let looked = look(target, caller, signals);
         let now = Instant::now();
         match looked {
-            Ok(ends) if ends.receiver.status != "unknown" => return Ok(ends),
             Ok(ends) => {
-                let until = if ends.receiver.opening {
-                    appears
-                } else {
-                    *settles.get_or_insert(now + SETTLES)
+                let until = match ends.receiver.state {
+                    PanelAgentState::Opening => appears,
+                    PanelAgentState::Unknown => *settles.get_or_insert(now + SETTLES),
+                    _ => now,
                 };
                 if now >= until {
                     return Ok(ends);
@@ -151,93 +120,11 @@ fn look(
     let deadline = Instant::now() + LOOK;
     let wake = signals.poll_fd();
     let (mut client, snapshot) = query::stream_snapshot(deadline, wake)?;
-    let named =
-        query::agent_target::resolve_named(&mut client, target, Some(&snapshot), deadline, wake)?;
-    let rows = agent_projection::read(&mut client, &snapshot, false, deadline, wake)?.rows;
-    let receiver = rows
-        .iter()
-        .find(|row| agent_projection::identifies(row, &named.target))
-        .ok_or_else(|| classify(Error::Changed))?;
-    let receiver = peer(&snapshot, &rows, receiver)
-        .ok_or_else(|| agent_projection::failure(FailureKind::NotFound, "target-not-found"))?;
-    let sender = match caller {
-        None => Sender::NoAgent,
-        Some(caller) => match caller.presentation(&snapshot) {
-            None => Sender::Unknown,
-            Some(own) => rows
-                .iter()
-                .find(|row| row.in_presentation(&own))
-                .and_then(|row| peer(&snapshot, &rows, row))
-                .map_or(Sender::NoAgent, Sender::Agent),
-        },
-    };
-    Ok(Ends { receiver, sender })
-}
-
-/// The Agent of `row`, one of the running Agents `rows`; none for one that stands in no terminal.
-fn peer(snapshot: &Snapshot, rows: &[Row], row: &Row) -> Option<Peer> {
-    let placement = row.placement.as_ref()?;
-    let handle = agent_projection::handle(snapshot, row)?;
-    let name = agent_projection::name(snapshot, row);
-    let named = |name: &str| {
-        rows.iter()
-            .filter(|row| agent_projection::name(snapshot, row).as_deref() == Some(name))
-            .count()
-    };
-    let address = name
-        .as_deref()
-        .filter(|name| handles::is_plain_name(name) && named(name) == 1)
-        .unwrap_or(&handle)
-        .to_owned();
-    Some(Peer {
-        address,
-        name,
-        handle,
-        provider: row.provider().to_owned(),
-        status: row.status(),
-        terminal: placement.terminal.clone(),
-        presentation: placement.presentation.clone(),
-        machine: agent_name::machine(snapshot, &placement.presentation)?,
-        opening: row
-            .terminal()
-            .is_some_and(|terminal| terminal.state == PanelAgentState::Opening),
+    let agents = Agents::read(&mut client, snapshot, deadline, wake)?;
+    Ok(Ends {
+        receiver: agents.named(&mut client, target, deadline, wake)?,
+        sender: agents.caller(caller),
     })
-}
-
-/// How text names `machine` to someone on the machine `from`: by the label this computer saved for
-/// it, and not at all where it is the same one.
-pub(super) fn machine_seen(machine: &WorkbenchPlacement, from: &WorkbenchPlacement) -> PeerMachine {
-    if machine == from {
-        return PeerMachine::Same;
-    }
-    machine
-        .machine()
-        .and_then(|id| query::saved_machine_labels().remove(id.as_str()))
-        .map_or(PeerMachine::Other, PeerMachine::Labelled)
-}
-
-impl Peer {
-    pub(super) fn product(&self) -> &str {
-        crate::agent_provider::product_name(&self.provider)
-    }
-
-    /// This Agent for a failure's text, with the end of what its terminal shows.
-    pub(super) fn display(&self) -> AgentDisplay {
-        AgentDisplay {
-            address: self.address.clone(),
-            product: self.product().to_owned(),
-            screen: agent_screen::visible(&self.terminal),
-        }
-    }
-
-    pub(super) fn document(&self) -> serde_json::Value {
-        serde_json::json!({
-            "name": self.name,
-            "handle": self.handle,
-            "provider": self.provider,
-            "terminalId": self.terminal,
-        })
-    }
 }
 
 impl Ends {
@@ -252,15 +139,13 @@ impl Ends {
         signals: &mut ArmedSignals,
     ) -> Result<(super::send::Receipt, &'static str), Undelivered> {
         let message = match &self.sender {
-            Sender::Agent(sender) if sender.presentation == self.receiver.presentation => {
-                return Err(Undelivered::Own);
-            }
-            Sender::Agent(sender) => {
+            Caller::Agent(sender) if sender.is(&self.receiver) => return Err(Undelivered::Own),
+            Caller::Agent(sender) => {
                 format!("{}\n\n{text}", self.header(sender, kind, locale))
             }
-            Sender::NoAgent | Sender::Unknown => text.to_owned(),
+            Caller::NoAgent | Caller::Unknown => text.to_owned(),
         };
-        if self.receiver.status == "blocked" {
+        if self.receiver.state == PanelAgentState::Blocked {
             return Err(Undelivered::Blocked);
         }
         if message.len() > MAXIMUM_SEND_PASTE_BYTES {

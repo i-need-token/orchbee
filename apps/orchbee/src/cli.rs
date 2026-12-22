@@ -11,6 +11,7 @@ mod agent_list;
 pub(crate) mod agent_manifests;
 mod agent_message;
 mod agent_name;
+mod agent_peer;
 mod agent_wait;
 pub(crate) mod browser;
 mod command_interrupt;
@@ -657,15 +658,21 @@ pub(crate) fn query(command: QueryCommand, format: OutputFormat, locale: Locale)
         } => agent_output(
             agent_wait::agent_wait(
                 session,
-                agent_request::wait_conditions(until.as_deref()),
+                until.as_deref(),
                 *after_revision,
-                agent_request::wait_timeout(*timeout_ms),
+                *timeout_ms,
                 client.as_ref(),
+                format,
             ),
             &command,
             format,
             locale,
         ),
+        QueryCommand::AgentsWait {
+            agents,
+            until,
+            timeout_ms,
+        } => agent_wait::several::run(agents, until.as_deref(), *timeout_ms, format, locale),
         // `terminal read` couples the snapshot to one viewer observation on
         // the same session; its answer arrives already projected.
         QueryCommand::TerminalOutput {

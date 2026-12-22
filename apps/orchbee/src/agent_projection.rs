@@ -98,16 +98,40 @@ impl Row {
         provider(raw).unwrap_or(raw)
     }
     pub(crate) fn status(&self) -> &'static str {
-        let canonical = self.canonical();
-        if let Some(c) = canonical
-            && (self.terminal().is_none()
-                || (c.observation.freshness == AgentObservationFreshness::Fresh
-                    && !matches!(c.status, AgentSemanticStatus::Unknown { .. })))
-        {
-            return canonical_state(&c.status);
+        match self.decisive() {
+            Some(c) => canonical_state(&c.status),
+            None => self
+                .terminal()
+                .map_or("unknown", |t| terminal_state(t.state)),
         }
-        self.terminal()
-            .map_or("unknown", |t| terminal_state(t.state))
+    }
+    /// The canonical session, where its status and not its terminal's tells what the Agent does.
+    fn decisive(&self) -> Option<&AgentSessionSummary> {
+        self.canonical().filter(|c| {
+            self.terminal().is_none()
+                || (c.observation.freshness == AgentObservationFreshness::Fresh
+                    && !matches!(c.status, AgentSemanticStatus::Unknown { .. }))
+        })
+    }
+    /// What a live Agent does, in the states of a terminal.
+    pub(crate) fn state(&self) -> PanelAgentState {
+        match self.decisive() {
+            Some(c) => match &c.status {
+                AgentSemanticStatus::NeedsAttention { .. } => PanelAgentState::Blocked,
+                AgentSemanticStatus::Failed {}
+                | AgentSemanticStatus::Canceled {}
+                | AgentSemanticStatus::Interrupted {} => PanelAgentState::Error,
+                AgentSemanticStatus::Succeeded {} => PanelAgentState::Done,
+                AgentSemanticStatus::Working { .. } => PanelAgentState::Working,
+                AgentSemanticStatus::Idle {} => PanelAgentState::Idle,
+                AgentSemanticStatus::Unknown { .. } | AgentSemanticStatus::Ended {} => {
+                    PanelAgentState::Unknown
+                }
+            },
+            None => self
+                .terminal()
+                .map_or(PanelAgentState::Unknown, |t| t.state),
+        }
     }
     /// Prefer the full physical incarnation on a merged row. Existing effect owners
     /// revalidate it; a projection never grants a lease on a later terminal operation.

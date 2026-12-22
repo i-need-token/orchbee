@@ -27,12 +27,13 @@ use super::query::{
     agent_session_until, agent_unavailable_details, classify_agent_read, classify_connect,
     is_deadline_elapsed, obap_request_id,
 };
+use crate::cli::caller_context::CallerTerminal;
 use crate::cli::command_interrupt::{ArmedSignals, Finish};
 use crate::cli::results::{AgentWaitDoc, AgentWaitHistory, Projection, agent_source};
 use crate::cli::wait_deadline::WaitDeadline;
-use crate::cli::{Failure, FailureKind};
-use crate::cli_outcome::WaitDisplay;
-use crate::invocation::AgentWaitCondition;
+use crate::cli::{Failure, FailureKind, agent_request, agent_screen};
+use crate::cli_outcome::{AgentDisplay, WaitDisplay};
+use crate::invocation::{AgentWaitCondition, AgentWaitTimeout, OutputFormat};
 use crate::local_client::{AgentExchangeError, AgentExchangeFailure, AgentReadOperation};
 use crate::local_client::{LocalClient, exchange_wake_fault, exchange_wake_ready};
 
@@ -46,13 +47,15 @@ use super::query::{AgentJournal, JournalError};
 /// `agent wait`: the armed span owns the whole wait — one admitted Client
 /// Session held across every poll, one absolute deadline covering
 /// admission, all Gets, and all backoff. The decisive Get's request
-/// identity is the emitted document's only honest source.
+/// identity is the emitted document's only honest source. In `text` a match
+/// also shows the end of its Agent's terminal.
 pub(crate) fn agent_wait(
     target: &crate::invocation::AgentTarget,
-    until: &[AgentWaitCondition],
+    until: Option<&[AgentWaitCondition]>,
     after_revision: Option<AgentSafeInteger>,
-    timeout_ms: Option<u32>,
+    timeout: Option<AgentWaitTimeout>,
     selected: Option<&orchbee_workbench_protocol::WorkbenchClientId>,
+    format: OutputFormat,
 ) -> Result<(serde_json::Value, Projection), AgentQueryError> {
     crate::cli::execution::admit(crate::cli::execution::Capability::CanonicalAgentRead)
         .map_err(AgentQueryError::Admission)?;
@@ -61,6 +64,9 @@ pub(crate) fn agent_wait(
         crate::cli::execution::admit(crate::cli::execution::Capability::AgentProjection)
             .map_err(AgentQueryError::Admission)?;
     }
+    let caller = own_terminal(until).map_err(AgentQueryError::Admission)?;
+    let until = agent_request::wait_conditions(until);
+    let timeout_ms = agent_request::wait_timeout(timeout);
     let start = Instant::now();
     let total = WaitDeadline::new(start, timeout_ms).map_err(AgentQueryError::Admission)?;
     let armed = ArmedSignals::arm_interrupts()
@@ -70,6 +76,7 @@ pub(crate) fn agent_wait(
         start,
         AGENT_TOTAL_BUDGET,
         target,
+        caller.as_ref(),
         until,
         after_revision,
         timeout_ms,
@@ -77,7 +84,31 @@ pub(crate) fn agent_wait(
         armed,
         agent_session_until,
     )?;
-    classify_wait_attempt(attempt)
+    let mut answer = classify_wait_attempt(attempt)?;
+    if let (OutputFormat::Text, Projection::AgentTerminalWait(matched)) = (format, &mut answer.1)
+        && let Some(shown) = &mut matched.shown
+    {
+        shown.agent.agent.screen = agent_screen::after(shown.agent.state, &shown.terminal);
+    }
+    Ok(answer)
+}
+
+/// The terminal the command runs in, where a wait for its Agent would never end: that Agent works
+/// for as long as the command runs. None where `until` was given, which may name that very state.
+fn own_terminal(until: Option<&[AgentWaitCondition]>) -> Result<Option<CallerTerminal>, Failure> {
+    match until {
+        Some(_) => Ok(None),
+        None => CallerTerminal::read_optional(|name| std::env::var_os(name)),
+    }
+}
+
+/// The refusal to wait for the Agent that runs the command.
+fn own_agent(own: Option<AgentDisplay>) -> Failure {
+    let failure = query::terminal_agent::failure(FailureKind::Rejected, "own-agent");
+    match own {
+        Some(own) => failure.agent_display(own),
+        None => failure,
+    }
 }
 
 /// `agent start --wait-ready`: one wait inside the start's own armed span. The span's owner
@@ -99,6 +130,7 @@ pub(in crate::cli) fn agent_wait_armed(
         start,
         AGENT_TOTAL_BUDGET,
         target,
+        None,
         until,
         None,
         Some(timeout_ms),
@@ -121,6 +153,7 @@ fn agent_wait_finish(
     start: Instant,
     read_budget: Duration,
     target: &crate::invocation::AgentTarget,
+    caller: Option<&CallerTerminal>,
     until: &[AgentWaitCondition],
     after_revision: Option<AgentSafeInteger>,
     timeout_ms: Option<u32>,
@@ -134,6 +167,7 @@ fn agent_wait_finish(
             start,
             read_budget,
             target,
+            caller,
             until,
             after_revision,
             timeout_ms,
@@ -177,7 +211,7 @@ enum WaitAttempt {
     /// A settled outcome: the decisive Get's identity plus the matched
     /// document, or an already-classified wait failure.
     Done(Result<(ObapRequestId, AgentWaitDoc), Failure>),
-    TerminalDone(Result<crate::cli::results::terminal_agent::Matched, Failure>),
+    TerminalDone(Result<Box<crate::cli::results::terminal_agent::Matched>, Failure>),
 }
 
 /// Facts the last completed observation carried, for honest timeout
@@ -216,6 +250,7 @@ fn agent_wait_span(
     start: Instant,
     read_budget: Duration,
     target: &crate::invocation::AgentTarget,
+    caller: Option<&CallerTerminal>,
     until: &[AgentWaitCondition],
     after_revision: Option<AgentSafeInteger>,
     timeout_ms: Option<u32>,
@@ -289,6 +324,7 @@ fn agent_wait_span(
                             terminal::Options {
                                 selected,
                                 target,
+                                caller,
                                 binding: &binding,
                                 until,
                                 after_revision,
@@ -299,6 +335,7 @@ fn agent_wait_span(
                             None,
                             signals,
                         )
+                        .map(Box::new)
                     }));
                 }
             },
@@ -756,12 +793,7 @@ fn classify_wait_attempt(
             .map(|(request_id, doc)| (agent_source(&request_id), Projection::AgentWait(doc)))
             .map_err(AgentQueryError::Read),
         WaitAttempt::TerminalDone(result) => result
-            .map(|doc| {
-                (
-                    doc.read.source.clone(),
-                    Projection::AgentTerminalWait(Box::new(doc)),
-                )
-            })
+            .map(|doc| (doc.read.source.clone(), Projection::AgentTerminalWait(doc)))
             .map_err(AgentQueryError::Read),
     }
 }
@@ -936,9 +968,12 @@ fn wait_timeout(
         .wait_display(WaitDisplay {
             until: until.to_vec(),
             step_budget_ms,
+            agents: Vec::new(),
         })))
 }
 
+mod condition;
+pub(in crate::cli) mod several;
 pub(in crate::cli) mod terminal;
 
 #[cfg(test)]

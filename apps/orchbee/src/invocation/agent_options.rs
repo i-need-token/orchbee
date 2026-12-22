@@ -2,9 +2,9 @@
 
 use super::{
     AgentSelector, AgentTarget, AgentWaitCondition, AgentWaitTimeout, ExpectedValue,
-    FailureEnvelope, MAXIMUM_AGENT_NAME, MAXIMUM_SEND_PASTE_BYTES, Options, ParseFailure, Resource,
-    TextSource, UsageContext, UsageReason, handles, missing_required, target,
-    target_syntax::claimed_resource, usage_with,
+    FailureEnvelope, MAXIMUM_AGENT_NAME, MAXIMUM_SEND_PASTE_BYTES, MAXIMUM_WAIT_AGENTS, Options,
+    ParseFailure, QueryCommand, Resource, TextSource, UsageContext, UsageReason, handles,
+    missing_required, target, target_syntax::claimed_resource, unexpected_argument, usage_with,
 };
 use orchbee_agent_observation_protocol::{
     AgentSafeInteger, AgentSessionId, DEFAULT_LIST_LIMIT, MAXIMUM_LIST_LIMIT, MAXIMUM_SAFE_INTEGER,
@@ -217,6 +217,37 @@ fn message(
         ));
     }
     Ok(TextSource::Argument(text.to_owned()))
+}
+
+/// `agent wait` on the Agents `words`, more than one of them.
+pub(super) fn agents_wait(
+    words: &[&str],
+    options: &Options,
+    context: UsageContext,
+    envelope: FailureEnvelope,
+) -> Result<QueryCommand, ParseFailure> {
+    for (option, given) in [
+        ("--client", options.client.is_some()),
+        ("--after-revision", options.after_revision.is_some()),
+    ] {
+        if given {
+            return Err(usage_with(
+                UsageReason::OneAgentOnly { context, option },
+                envelope,
+            ));
+        }
+    }
+    if let Some(word) = words.get(MAXIMUM_WAIT_AGENTS) {
+        return Err(unexpected_argument(context, word, envelope));
+    }
+    Ok(QueryCommand::AgentsWait {
+        agents: words
+            .iter()
+            .map(|word| agent_selector(&[word], options, context, envelope))
+            .collect::<Result<_, _>>()?,
+        until: agent_until_option(options, context, envelope)?,
+        timeout_ms: agent_wait_timeout_option(options, context, envelope)?,
+    })
 }
 
 pub(super) fn agent_selector(

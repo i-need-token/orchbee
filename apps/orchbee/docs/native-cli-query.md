@@ -101,6 +101,19 @@ The sender is the running Agent the snapshot shows in the caller's terminal, fou
 
 The whole of `agent send` ends within one minute. It keeps no message, no queue and no record of who wrote to whom: the text exists only in the receiver's terminal. An answer reaches the sender the same way, as a new message of its own.
 
+## Waiting for Agents
+
+`agent wait` with one Agent, a Panel or a terminal follows that Agent's terminal from a current sample through its retained state changes. With several Agents it looks at all of them together every 500 ms on one held connection, and ends when each of them shows an awaited state in the same look.
+
+A state an Agent rests in has to last two seconds before it ends the wait: an Agent that finished a turn may be about to begin the next one with a message that waits for it, and one whose question was just answered shows the question for a moment longer. `working` and `unknown` end the wait for one Agent at once, also when they have passed. So does any change after the revision that `--after-revision` names, because its caller asks for what happened.
+
+- **One that asks ends it.** When `blocked` is awaited, an Agent that waits for an answer ends the wait at once, whatever the others do.
+- **One that is gone counts as finished.** Its terminal is gone, or a Worker serves the terminal and shows no such Agent in it. It is reported as `ended`. A wait for one Agent alone fails instead, since nothing it was asked for can happen any more.
+- **One that nothing shows.** An update replaces the Server and later moves terminals to a new Host, and a computer can be out of reach. Such an Agent is looked for again for up to one minute, and is then reported with the state `unknown`.
+- **The caller's own Agent** is refused as `own-agent` while the default conditions apply: it works for as long as its command runs.
+
+The text names each Agent, says what it does, and prints the end of its terminal: the visible screen of one that asks or is gone, else the last 60 lines that are not blank. The terminal's text comes from the terminal at that moment and is kept nowhere; JSON never carries it. A wait that its `--timeout` ends says what each Agent does then.
+
 ## Inputs and trust boundary
 
 - `argv`: bounded hostile input. Total UTF-8 bytes across arguments may not exceed 64 KiB

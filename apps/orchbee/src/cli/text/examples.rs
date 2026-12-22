@@ -48,7 +48,7 @@ pub(super) fn arguments(path: CommandPath) -> &'static [&'static str] {
         CommandPath::AgentSend => &["reviewer", "Which file has the bug?"],
         CommandPath::AgentPrompt => &["review", "Review the current changes"],
         CommandPath::AgentSendKeys => &["review", "enter"],
-        CommandPath::AgentWait => &["review", "--timeout", "30000"],
+        CommandPath::AgentWait => &["ada", "ben"],
         CommandPath::TerminalAttach => &["terminal:0xabcd"],
         CommandPath::AgentAttach => &["review"],
         CommandPath::TerminalObserve => &["terminal:0xabcd"],

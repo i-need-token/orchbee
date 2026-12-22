@@ -4,15 +4,17 @@
 use std::time::{Duration, Instant};
 
 use orchbee_agent_observation_protocol::{AgentLaunchBinding, AgentNameTarget, AgentSafeInteger};
-use orchbee_workbench_protocol::{Snapshot, WorkbenchRevision};
+use orchbee_workbench_protocol::{PanelAgentState, Snapshot, WorkbenchRevision};
 use serde_json::json;
 
+use crate::cli::agent_wait::condition;
+use crate::cli::caller_context::CallerTerminal;
 use crate::cli::console_interrupt::SignalWatch;
 use crate::cli::query::terminal_agent::{self, failure as error};
-use crate::cli::results::terminal_agent::{Matched, TerminalAgentRead};
+use crate::cli::results::terminal_agent::{Matched, Shown, TerminalAgentRead};
 use crate::cli::wait_deadline::WaitDeadline;
-use crate::cli::{Failure, FailureKind};
-use crate::cli_outcome::WaitDisplay;
+use crate::cli::{Failure, FailureKind, agent_peer, agent_screen};
+use crate::cli_outcome::{AgentDisplay, WaitDisplay, WaitedAgent, WaitedState};
 use crate::invocation::{AgentTarget, AgentWaitCondition};
 use crate::local_client::LocalClient;
 
@@ -27,6 +29,8 @@ const OUTRUN_PAUSE: Duration = Duration::from_millis(50);
 pub(in crate::cli) struct Options<'a> {
     pub selected: Option<&'a orchbee_workbench_protocol::WorkbenchClientId>,
     pub target: &'a AgentTarget,
+    /// The terminal the command runs in, whose Agent the wait refuses to wait for.
+    pub caller: Option<&'a CallerTerminal>,
     pub binding: &'a AgentLaunchBinding,
     pub until: &'a [AgentWaitCondition],
     pub after_revision: Option<AgentSafeInteger>,
@@ -85,7 +89,7 @@ pub(in crate::cli) fn observe(
     let prompt = initial.is_some();
     let mut effect = options.total.step(Instant::now(), READ_BUDGET)?;
     let mut observations = 0_u64;
-    let mut handle = None;
+    let mut seen = None;
     let first = match initial {
         Some(read) => read,
         None => loop {
@@ -99,34 +103,50 @@ pub(in crate::cli) fn observe(
             ) {
                 Ok((snapshot, read)) => {
                     observations += 1;
-                    handle = presentation_handle(&snapshot, &read);
+                    seen = shown(&snapshot, &read);
+                    let own = options
+                        .caller
+                        .and_then(|caller| caller.presentation(&snapshot));
+                    if own.as_deref() == Some(options.binding.presentation_id.as_str()) {
+                        return Err(super::own_agent(seen.map(|own| own.agent.agent)));
+                    }
                     break read;
                 }
                 Err(failure) if outrun(&failure) && Instant::now() < effect => {
                     back_off(signals, options.total.backoff(Instant::now(), OUTRUN_PAUSE))?;
                 }
                 Err(failure) => {
-                    return Err(read_failure(failure, &options, false, effect, observations));
+                    return Err(read_failure(
+                        failure,
+                        &options,
+                        false,
+                        effect,
+                        observations,
+                        seen,
+                    ));
                 }
             }
         },
     };
     if options.total.expired(Instant::now()) {
-        return Err(timeout(&options, "wait-deadline", observations));
+        return Err(timeout(&options, "wait-deadline", observations, seen));
     }
     let mut state = state::State::new(&first, options.until, options.after_revision, prompt)?;
+    let mut rest = None;
     // With a selected Client, read its acknowledgement before the next pinned Server sample.
     // The pre-send checkpoint remains exclusively the prompt activity fence.
     if options.selected.is_none()
         && let Some(matched) = state.initial_match(&first)
     {
-        return Ok(matched_result(
-            &options,
-            first,
-            matched,
-            observations,
-            handle,
-        ));
+        let at_once = ends_at_once(&options, prompt, &first, &matched);
+        let result = matched_result(&options, first, matched, observations, seen.clone());
+        if at_once {
+            return Ok(result);
+        }
+        rest = Some(Rest {
+            since: Instant::now(),
+            result,
+        });
     }
     let mut backoff = Duration::from_millis(50);
     let mut target = std::borrow::Cow::Borrowed(options.target);
@@ -135,10 +155,14 @@ pub(in crate::cli) fn observe(
         let now = Instant::now();
         let gated = prompt && !state.active;
         if options.total.expired(now) {
-            return Err(timeout(&options, "wait-deadline", observations));
+            // At its deadline the wait takes the state as it is.
+            return rest.map_or_else(
+                || Err(timeout(&options, "wait-deadline", observations, seen)),
+                |rest| Ok(rest.result),
+            );
         }
         if gated && now >= effect {
-            return Err(timeout(&options, "effect-deadline", observations));
+            return Err(timeout(&options, "effect-deadline", observations, seen));
         }
         let mut deadline = options.total.step(now, READ_BUDGET)?;
         if gated {
@@ -199,33 +223,66 @@ pub(in crate::cli) fn observe(
                         target = std::borrow::Cow::Owned(same);
                     }
                     Err(failure) => {
-                        return Err(read_failure(failure, &options, false, effect, observations));
+                        return Err(read_failure(
+                            failure,
+                            &options,
+                            false,
+                            effect,
+                            observations,
+                            seen,
+                        ));
                     }
                 }
+                rest = None;
                 // The effect of a prompt could not be seen while its Agent was away.
                 effect = options.total.step(Instant::now(), READ_BUDGET)?;
                 backoff = Duration::from_millis(50);
                 continue;
             }
             Err((_, failure)) => {
-                return Err(read_failure(failure, &options, gated, effect, observations));
+                return Err(read_failure(
+                    failure,
+                    &options,
+                    gated,
+                    effect,
+                    observations,
+                    seen,
+                ));
             }
         };
         answered = Instant::now();
         observations = observations.saturating_add(1);
+        // The last sample that shows the Agent names it, also once it has left its terminal.
+        seen = shown(&snapshot, &read).or(seen);
         let client_view = attention.map(|a| a.corroborate(&read));
         let now = Instant::now();
-        if options.total.expired(now) {
-            return Err(timeout(&options, "wait-deadline", observations));
+        if rest.is_none() && options.total.expired(now) {
+            return Err(timeout(&options, "wait-deadline", observations, seen));
         }
         if gated && now >= effect {
-            return Err(timeout(&options, "effect-deadline", observations));
+            return Err(timeout(&options, "effect-deadline", observations, seen));
         }
-        if let Some(matched) = state.observe(&read)? {
-            let handle = presentation_handle(&snapshot, &read);
-            let mut result = matched_result(&options, read, matched, observations, handle);
-            result.client_view = client_view;
-            return Ok(result);
+        match state.observe(&read) {
+            Ok(Some(matched)) => {
+                let at_once = ends_at_once(&options, prompt, &read, &matched);
+                let holds = holds(options.until, &read);
+                let mut result =
+                    matched_result(&options, read, matched, observations, seen.clone());
+                result.client_view = client_view;
+                if at_once {
+                    return Ok(result);
+                }
+                rest = match (holds, rest) {
+                    (Holds::No, _) => None,
+                    (Holds::Still, Some(rest)) => Some(rest.goes_on(result)),
+                    (Holds::Still | Holds::Again, _) => Some(Rest { since: now, result }),
+                };
+            }
+            Ok(None) => rest = None,
+            Err(failure) => return Err(gone(failure, seen)),
+        }
+        if let Some(rest) = rest.take_if(|rest| now >= rest.since + condition::LASTS) {
+            return Ok(rest.result);
         }
         let mut pause = options.total.backoff(now, backoff);
         if prompt && !state.active {
@@ -236,6 +293,65 @@ pub(in crate::cli) fn observe(
         }
         backoff = (backoff * 2).min(Duration::from_millis(500));
     }
+}
+
+/// A state the wait is for, which has yet to last.
+struct Rest {
+    since: Instant,
+    result: Matched,
+}
+
+impl Rest {
+    /// The same rest in a later sample, `result`, with the change that began it.
+    fn goes_on(self, mut result: Matched) -> Self {
+        result.change = self.result.change.or(result.change);
+        Self {
+            since: self.since,
+            result,
+        }
+    }
+}
+
+/// Whether an awaited state lasts at a sample.
+enum Holds {
+    /// The sample shows no awaited state.
+    No,
+    /// It does, and did all the time since the sample before.
+    Still,
+    /// It does, after another state in between.
+    Again,
+}
+
+fn holds(until: &[AgentWaitCondition], read: &TerminalAgentRead) -> Holds {
+    let awaited = |state| !condition::met(until, state).is_empty();
+    if !awaited(read.observation.view.state) {
+        Holds::No
+    } else if read
+        .observation
+        .changes
+        .iter()
+        .all(|change| awaited(change.state))
+    {
+        Holds::Still
+    } else {
+        Holds::Again
+    }
+}
+
+/// Whether `matched` ends the wait without having to last: a state an Agent does not rest in, one
+/// of a prompt's wait, which began with the Agent's work on it, and any change after the revision
+/// the caller had, which may have passed.
+fn ends_at_once(
+    options: &Options<'_>,
+    prompt: bool,
+    read: &TerminalAgentRead,
+    matched: &state::Match,
+) -> bool {
+    let state = matched
+        .change
+        .as_ref()
+        .map_or(read.observation.view.state, |change| change.state);
+    prompt || options.after_revision.is_some() || !condition::rests(state)
 }
 
 /// Whether a sample's reads were outrun by a change that left nothing observed, such as a Tab
@@ -260,11 +376,36 @@ pub(in crate::cli) fn interrupt(signals: &mut impl SignalWatch) -> Result<(), Fa
     }
 }
 
-fn presentation_handle(snapshot: &Snapshot, read: &TerminalAgentRead) -> Option<String> {
-    crate::cli::results::presentation_handle(
-        snapshot,
-        read.observation.binding.presentation_id.as_str(),
-    )
+/// The Agent `read` shows, as a text names it; none where `read` shows no Agent.
+fn shown(snapshot: &Snapshot, read: &TerminalAgentRead) -> Option<Shown> {
+    let binding = &read.observation.binding;
+    let view = &read.observation.view;
+    Some(Shown {
+        terminal: crate::cli::query::named_terminal::terminal_row(snapshot, binding)
+            .ok()?
+            .terminal_id,
+        agent: WaitedAgent {
+            agent: AgentDisplay {
+                address: agent_peer::address(snapshot, binding.presentation_id.as_str())?,
+                product: crate::agent_provider::product_name(view.agent.as_deref()?).to_owned(),
+                screen: Vec::new(),
+            },
+            state: WaitedState::Is(view.state),
+        },
+    })
+}
+
+/// `failure` with the Agent the wait followed, where that Agent is no longer in its terminal, and
+/// what the terminal shows instead.
+fn gone(failure: Failure, seen: Option<Shown>) -> Failure {
+    match seen {
+        Some(Shown { agent, terminal }) if failure.kind == FailureKind::NotFound => failure
+            .agent_display(AgentDisplay {
+                screen: agent_screen::visible(&terminal),
+                ..agent.agent
+            }),
+        _ => failure,
+    }
 }
 
 fn matched_result(
@@ -272,11 +413,18 @@ fn matched_result(
     read: TerminalAgentRead,
     matched: state::Match,
     observations: u64,
-    handle: Option<String>,
+    mut shown: Option<Shown>,
 ) -> Matched {
+    if let Some(shown) = &mut shown
+        && let Some(change) = &matched.change
+        && change.state != PanelAgentState::Working
+        && read.observation.view.state == PanelAgentState::Working
+    {
+        shown.agent.state = WaitedState::Was(change.state);
+    }
     Matched {
         client_view: None,
-        handle,
+        shown,
         read,
         conditions: matched.conditions,
         change: matched.change,
@@ -287,7 +435,12 @@ fn matched_result(
         elapsed_ms: u64::try_from(options.start.elapsed().as_millis()).unwrap_or(u64::MAX),
     }
 }
-fn timeout(options: &Options<'_>, reason: &'static str, observations: u64) -> Failure {
+fn timeout(
+    options: &Options<'_>,
+    reason: &'static str,
+    observations: u64,
+    seen: Option<Shown>,
+) -> Failure {
     let mut failure = error(FailureKind::Timeout, reason);
     let details = failure.details.get_or_insert_default();
     details.insert("timeoutMs".into(), json!(options.timeout_ms));
@@ -302,6 +455,7 @@ fn timeout(options: &Options<'_>, reason: &'static str, observations: u64) -> Fa
     failure.wait_display(WaitDisplay {
         until: options.until.to_vec(),
         step_budget_ms,
+        agents: seen.into_iter().map(|seen| seen.agent).collect(),
     })
 }
 fn read_failure(
@@ -310,9 +464,10 @@ fn read_failure(
     gated: bool,
     effect: Instant,
     observations: u64,
+    seen: Option<Shown>,
 ) -> Failure {
     if failure.kind != FailureKind::Timeout {
-        return failure;
+        return gone(failure, seen);
     }
     let now = Instant::now();
     timeout(
@@ -325,5 +480,6 @@ fn read_failure(
             "read-deadline"
         },
         observations,
+        seen,
     )
 }

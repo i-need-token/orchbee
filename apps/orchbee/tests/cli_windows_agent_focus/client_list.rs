@@ -73,7 +73,7 @@ fn batch(stream: &mut LocalStream, changed: Option<&str>, allowed: bool) {
     }
 }
 /// The fixture's snapshot with a title on the main terminals of Panels 6 and 8.
-fn titled(first: &str, second: &str) -> Snapshot {
+pub(super) fn titled(first: &str, second: &str) -> Snapshot {
     let mut titled = json!(snapshot(12));
     let children = &mut titled["terminalContexts"][0]["tabs"][0]["root"]["children"];
     children[0]["node"]["primaryPresentation"]["customLabel"] = json!(first);

@@ -216,6 +216,30 @@ fn wait_matches_transients_but_prompt_settlement_requires_current_state() {
     assert!(prompt.observe(&latest).unwrap().is_none());
 }
 #[test]
+fn a_rest_goes_on_only_while_no_other_state_came_between_two_looks() {
+    use super::super::{Holds, holds};
+    let until = [AgentWaitCondition::Idle, AgentWaitCondition::Blocked];
+    let looks = [
+        // A message that changes nothing about the state is a change as well.
+        (Status::Idle, &[(2, Status::Idle)][..], "still"),
+        (
+            Status::Idle,
+            &[(2, Status::Working), (3, Status::Done)][..],
+            "again",
+        ),
+        (Status::Working, &[(2, Status::Working)][..], "no"),
+    ];
+    for (state, changes, expected) in looks {
+        let sequence = changes.last().map_or(1, |(sequence, _)| *sequence);
+        let seen = match holds(&until, &read(sequence, 9, state, changes)) {
+            Holds::No => "no",
+            Holds::Still => "still",
+            Holds::Again => "again",
+        };
+        assert_eq!(seen, expected, "{state:?} after {changes:?}");
+    }
+}
+#[test]
 fn prompt_activity_can_match_blocked_and_preserves_condition_order() {
     let initial = read(1, 1, Status::Unknown, &[]);
     let mut s = State::new(
@@ -309,6 +333,7 @@ fn physical_wait_documents_reject_fabricated_fields_and_incomplete_client_views(
     let options = super::super::Options {
         selected: None,
         target: &target,
+        caller: None,
         binding: &initial.observation.binding.clone(),
         until: &[AgentWaitCondition::Idle],
         after_revision: None,

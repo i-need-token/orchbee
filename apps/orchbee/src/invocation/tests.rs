@@ -5222,13 +5222,21 @@ fn agent_wait_usage_failures() {
         usage_reason(&["agent", "wait"]),
         UsageReason::MissingRequired { context, .. } if context == path("agent wait")
     ));
-    assert_eq!(
-        usage_reason(&["agent", "wait", "a", "b"]),
-        UsageReason::UnexpectedArgument {
-            context: path("agent wait"),
-            value: "b".to_owned(),
-        }
-    );
+    // What tells about one Agent alone is refused for several, as is a selector beside them.
+    let client = "1".repeat(32);
+    for (option, value) in [("--after-revision", "1"), ("--client", client.as_str())] {
+        assert_eq!(
+            usage_reason(&["agent", "wait", "a", "b", option, value]),
+            UsageReason::OneAgentOnly {
+                context: path("agent wait"),
+                option,
+            }
+        );
+    }
+    assert!(matches!(
+        usage_reason(&["agent", "wait", "a", "b", "--panel", "panel:0x9"]),
+        UsageReason::ConflictingOptions { .. }
+    ));
     // Out-of-scope options, including the wait-output peers `--timeout`
     // does not bring along.
     for (arguments, option) in [
@@ -5711,28 +5719,37 @@ fn workspace_launch_preserves_launch_values_in_the_platform_workflow() {
 }
 
 #[test]
-fn agent_read_targets_accept_one_positional_target() {
+fn agent_queries_take_one_target_and_a_wait_takes_several() {
     use orchbee_agent_observation_protocol::AgentSessionId;
-    for verb in ["get", "wait"] {
-        let parsed = parse(&["agent", verb, "alpha"]).unwrap();
-        let Request::Query { command, .. } = parsed else {
-            panic!("query");
-        };
-        let target = match command {
-            QueryCommand::AgentGet(target)
-            | QueryCommand::AgentWait {
-                session: target, ..
-            } => target,
-            _ => panic!("target query"),
-        };
-        assert_eq!(
-            target,
-            AgentTarget::Auto {
-                target: AgentSessionId::parse("alpha").unwrap(),
-            }
-        );
-        assert!(parse(&["agent", verb, "alpha", "extra"]).is_err());
-    }
+    let named = |name: &str| AgentTarget::Auto {
+        target: AgentSessionId::parse(name).unwrap(),
+    };
+    let command = |words: &[&str]| match parse(words) {
+        Ok(Request::Query { command, .. }) => command,
+        other => panic!("query: {other:?}"),
+    };
+    assert_eq!(
+        command(&["agent", "get", "alpha"]),
+        QueryCommand::AgentGet(named("alpha"))
+    );
+    assert!(parse(&["agent", "get", "alpha", "extra"]).is_err());
+    assert!(matches!(
+        command(&["agent", "wait", "alpha"]),
+        QueryCommand::AgentWait { session, .. } if session == named("alpha")
+    ));
+    assert_eq!(
+        command(&["agent", "wait", "alpha", "beta", "--until", "idle"]),
+        QueryCommand::AgentsWait {
+            agents: vec![named("alpha"), named("beta")],
+            until: Some(vec![crate::invocation::AgentWaitCondition::Idle]),
+            timeout_ms: None,
+        }
+    );
+    let mut words = vec!["agent", "wait"];
+    words.extend(std::iter::repeat_n("alpha", super::MAXIMUM_WAIT_AGENTS));
+    assert!(parse(&words).is_ok());
+    words.push("alpha");
+    assert!(parse(&words).is_err());
 }
 
 #[cfg(windows)]

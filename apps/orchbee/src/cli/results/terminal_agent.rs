@@ -8,6 +8,7 @@ use orchbee_workbench_protocol::{
 };
 use serde_json::{Value, json};
 
+use crate::cli_outcome::WaitedAgent;
 use crate::invocation::AgentWaitCondition;
 
 /// One exact semantic read of a physical Agent terminal at the report revision it came from.
@@ -27,10 +28,10 @@ impl TerminalAgentRead {
 #[derive(Debug)]
 pub(crate) struct Matched {
     pub(in crate::cli) client_view: Option<ClientAttention>,
-    /// The stable handle a person targets the matched terminal by, resolved
-    /// from the snapshot of the matching read; absent when that read came
-    /// from a caller without one. Text only: JSON keeps the binding.
-    pub(in crate::cli) handle: Option<String>,
+    /// The Agent as a text shows it, resolved from the snapshot of the
+    /// matching read; absent when that read came from a caller without one.
+    /// Text only: JSON keeps the binding.
+    pub(in crate::cli) shown: Option<Shown>,
     pub(in crate::cli) read: TerminalAgentRead,
     pub(in crate::cli) conditions: Vec<AgentWaitCondition>,
     pub(in crate::cli) change: Option<TerminalAgentChange>,
@@ -39,6 +40,12 @@ pub(crate) struct Matched {
     pub(in crate::cli) timeout_ms: Option<u32>,
     pub(in crate::cli) observations: u64,
     pub(in crate::cli) elapsed_ms: u64,
+}
+/// The Agent a wait followed and the terminal it runs in.
+#[derive(Clone, Debug)]
+pub(crate) struct Shown {
+    pub(in crate::cli) agent: WaitedAgent,
+    pub(in crate::cli) terminal: String,
 }
 impl Matched {
     pub(in crate::cli) fn document(&self) -> Value {

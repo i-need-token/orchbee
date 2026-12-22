@@ -677,6 +677,7 @@ fn awaited_after_prompt(failure: Failure, until: &[AgentWaitCondition]) -> Failu
     failure.wait_display(WaitDisplay {
         until: until.to_vec(),
         step_budget_ms,
+        agents: Vec::new(),
     })
 }
 

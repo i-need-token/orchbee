@@ -283,7 +283,7 @@ printf 'make test\n' | orchbee terminal send "$PANEL" --stdin --enter
 orchbee terminal send "$PANEL" --file input.txt --enter
 ```
 
-To write to an Agent, use [`agent send`](#6-observe-agents) instead.
+To write to an Agent, use [`agent send`](#6-work-with-agents) instead.
 
 `send` submits one input sequence from exactly one source family: literal
 `--text`, repeatable `--key`, a regular `--file`, or `--stdin`. Stdin accepts
@@ -310,31 +310,37 @@ listing is read-only: it never creates, moves, locks, or prunes a worktree.
 Branch names keep their full `refs/heads/…` form; an all-zero `head` is an
 unborn repository and `null` marks the bare entry.
 
-## 6. Observe Agents
+## 6. Work with Agents
 
-The commands below observe Agents and send them input; none changes a provider's configuration:
+An Agent that leads others starts them with a name and a task, writes to them, and waits until they
+have finished. None of these commands changes a provider's configuration:
+
+```sh
+orchbee agent start claude --name ada --task "Find where the login fails"
+orchbee agent start codex --name ben --machine <machine> --cwd <dir> --task "Run the tests there"
+orchbee agent send ben "Skip the slow ones"
+orchbee agent wait ada ben                  # until both have finished, or one asks something
+orchbee agent read ada --lines 300          # more than the end that the wait printed
+```
+
+`<agent>` is the Agent's name, which is the title of its terminal; its `panel:` or `terminal:`
+handle; or its program, such as `codex`, where only one Agent runs it. `agent list` shows all
+three. The Agents may run in any Project, Workspace, Tab, Panel or child terminal of the Session,
+and on any of its computers; the commands are the same everywhere, for the Agent that was started
+too. A message says who wrote it and how to answer, so an answer arrives as a message as well.
+
+What one Agent does shows without waiting:
 
 ```sh
 orchbee agent list                          # live sessions only
 orchbee agent list --include-ended --limit 20
 orchbee agent get <agent>
 orchbee agent get <agent> --format json     # adds how status/freshness were derived
-orchbee agent wait <agent>                  # poll until a condition matches
-orchbee agent wait <agent> --until ended --until failed
 ```
 
-`<agent>` is the Agent's name, which is the title of its terminal; its `panel:` or `terminal:`
-handle; or its program, such as `codex`, where only one Agent runs it. `agent list` shows all
-three. A page's `nextCursor` token continues with `--cursor`. These reads submit
-no Workbench mutation and no provider command — nothing is created,
-activated, or mutated — and an ended session stays queryable only while
-the Session retains it. A terminal binding that has closed is not navigable.
-`agent wait` polls one session on a held Client Connection until an `--until`
-condition matches or `--timeout` lands (default 600000 ms): status
-conditions need `fresh` freshness, `fresh`/`stale`/`disconnected` match the
-observation directly, and `--after-revision` fences against the first
-returned global revision. It samples state at each poll — a transition
-that begins and ends between two completed observations is missed.
+A page's `nextCursor` token continues with `--cursor`. These reads submit no Workbench mutation and
+no provider command, and an ended session stays queryable only while the Session retains it. A
+terminal binding that has closed is not navigable.
 
 ## 7. Close cleanly
 

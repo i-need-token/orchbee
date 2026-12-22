@@ -220,7 +220,7 @@
 				"timeoutMs": {
 					"type": ["integer", "null"],
 					"minimum": 1,
-					"maximum": 3600000
+					"maximum": 86400000
 				},
 				"elapsedMs": {
 					"$ref": "#/$defs/safeInteger"
@@ -349,6 +349,45 @@
 				}
 			}
 		},
+		"waitedAgents": {
+			"type": "array",
+			"minItems": 1,
+			"maxItems": 64,
+			"description": "The Agents a wait for several was for, as they were last seen.",
+			"items": {
+				"type": "object",
+				"required": ["name", "handle", "provider", "terminalId", "state", "matchedConditions"],
+				"additionalProperties": false,
+				"properties": {
+					"name": {
+						"type": ["string", "null"],
+						"maxLength": 512
+					},
+					"handle": {
+						"type": "string",
+						"pattern": "^(?:panel|terminal):0x[1-9a-f][0-9a-f]{0,31}$"
+					},
+					"provider": {
+						"type": "string",
+						"pattern": "^[0-9a-z]([0-9a-z.-]{0,62}[0-9a-z])?$"
+					},
+					"terminalId": {
+						"$ref": "#/$defs/hexId"
+					},
+					"state": {
+						"enum": ["idle", "working", "blocked", "done", "error", "unknown", "ended"]
+					},
+					"matchedConditions": {
+						"type": "array",
+						"maxItems": 14,
+						"uniqueItems": true,
+						"items": {
+							"type": "string"
+						}
+					}
+				}
+			}
+		},
 		"terminalFailure": {
 			"type": "object",
 			"required": ["kind", "details"],
@@ -396,13 +435,17 @@
 								"agent-identity-unknown",
 								"agent-provider-mismatch",
 								"agent-provider-unsupported",
-								"output-too-large"
+								"output-too-large",
+								"own-agent"
 							]
+						},
+						"agents": {
+							"$ref": "#/$defs/waitedAgents"
 						},
 						"timeoutMs": {
 							"type": ["integer", "null"],
 							"minimum": 1,
-							"maximum": 3600000
+							"maximum": 86400000
 						},
 						"elapsedMs": {
 							"type": "integer",

@@ -27,6 +27,8 @@ use std::{
     time::{Duration, Instant},
 };
 
+#[path = "cli_windows_agent_focus/agents_wait.rs"]
+mod agents_wait;
 #[path = "cli_windows_agent_focus/client_get.rs"]
 mod client_get;
 #[path = "cli_windows_agent_focus/client_list.rs"]

@@ -9,11 +9,11 @@ This guide describes native CLI workflows across Windows, Linux, and macOS. Synt
 orchbee status --format json
 orchbee agent list --format json
 
-# Start two Agents with a task each, wait for one, and write to the other
+# Start two Agents with a task each, write to one, and wait until both have finished
 orchbee agent start claude --name ada --cwd <dir> --task "<task>"
 orchbee agent start codex --name ben --machine <machine> --task "<task>"
-orchbee agent wait ada
 orchbee agent send ben "<text>"
+orchbee agent wait ada ben
 
 # Send keys, inspect process, or read visible output by name, panel or child terminal
 orchbee agent send-keys ada escape
@@ -122,7 +122,9 @@ Every Agent command takes the Agent by its name, its handle or its program. The 
 
 `agent send <agent> "<text>"` writes to an Agent: one you started, the one that started you, or any other. It reads who wrote and the command that answers, and an answer reaches you as a new message, so end your turn instead of polling for it. An Agent that is still starting is waited for, and one that works reads the message after its current step. `agent-blocked` means it waits for an answer in its own terminal: read the screen that is printed and answer with `agent send-keys`. A long text, or one with quotes, goes through `--file <path>` or `--stdin`.
 
-`agent prompt <target> <text> --wait` submits literal input without naming a sender, and observes activity before checking a condition. Text that starts with `-` goes after `--`, which ends the options (`agent prompt --panel <panel> --wait -- "-v explain"`), or into an option as `--text=-v`. `agent wait` only observes. The default is no total timeout and idle/done/blocked; `idle` means at rest at its prompt, after a finished turn too. Specify a finite timeout for automation. Freshness, attention and existing work affect admission. A matched state does not identify a prompt-specific turn. Cancelling a wait does not undo accepted input or stop the Agent. A wait goes on through an Orchbee update, but does not report a state that came and went during it.
+`agent wait <agent>...` waits until every Agent it names has finished its turn at the same time, or one of them asks something, and prints the state and the end of the terminal of each, which holds its last answer. It has no time limit unless you set `--timeout`, observes only, and goes on through an Orchbee update, so a wait that was cut off can be run again. An Agent that asks something waits in its own terminal: answer it with `agent send-keys` or `agent send` as its screen says, then wait again.
+
+`agent prompt <target> <text> --wait` submits literal input without naming a sender, and observes activity before checking a condition. Text that starts with `-` goes after `--`, which ends the options (`agent prompt --panel <panel> --wait -- "-v explain"`), or into an option as `--text=-v`. Its wait has no total timeout and ends at idle, done or blocked by default; `idle` means at rest at its prompt, after a finished turn too. Freshness, attention and existing work affect admission. A matched state does not identify a prompt-specific turn. Cancelling a wait does not undo accepted input or stop the Agent.
 
 Retain observed revisions and inspect `agent wait --help` before using `--after-revision` for later state.
 
