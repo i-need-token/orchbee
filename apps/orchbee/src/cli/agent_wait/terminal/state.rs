@@ -47,8 +47,10 @@ fn conditions(until: &[AgentWaitCondition], status: Status) -> Vec<AgentWaitCond
         .filter(|c| {
             matches!(
                 (c, status),
-                (AgentWaitCondition::Idle, Status::Idle)
-                    | (AgentWaitCondition::Done, Status::Done | Status::Error)
+                (
+                    AgentWaitCondition::Idle,
+                    Status::Idle | Status::Done | Status::Error
+                ) | (AgentWaitCondition::Done, Status::Done | Status::Error)
                     | (AgentWaitCondition::Succeeded, Status::Done)
                     | (AgentWaitCondition::Failed, Status::Error)
                     | (AgentWaitCondition::Working, Status::Working)

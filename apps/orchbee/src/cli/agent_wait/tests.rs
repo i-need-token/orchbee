@@ -99,14 +99,17 @@ fn condition_matching_is_freshness_gated_in_requested_order() {
     }
 
     for kind in ["succeeded", "failed", "canceled", "interrupted"] {
-        assert!(condition_matches(
-            AgentWaitCondition::Done,
-            &detail("fresh", json!({"kind":kind}))
-        ));
-        assert!(!condition_matches(
-            AgentWaitCondition::Done,
-            &detail("stale", json!({"kind":kind}))
-        ));
+        // A finished turn leaves the Agent resting at its prompt.
+        for condition in [AgentWaitCondition::Done, AgentWaitCondition::Idle] {
+            assert!(condition_matches(
+                condition,
+                &detail("fresh", json!({"kind":kind}))
+            ));
+            assert!(!condition_matches(
+                condition,
+                &detail("stale", json!({"kind":kind}))
+            ));
+        }
     }
     for kind in ["idle", "ended"] {
         assert!(!condition_matches(

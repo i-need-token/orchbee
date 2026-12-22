@@ -41,7 +41,7 @@ pub(super) fn arguments(path: CommandPath) -> &'static [&'static str] {
         CommandPath::AgentStart => &["codex", "--split", "right"],
         CommandPath::AgentPrompt => &["review", "Review the current changes"],
         CommandPath::AgentSendKeys => &["review", "enter"],
-        CommandPath::AgentWait => &["review", "--until", "idle", "--timeout", "30000"],
+        CommandPath::AgentWait => &["review", "--timeout", "30000"],
         CommandPath::TerminalAttach => &["@terminal:0xabcd"],
         CommandPath::AgentAttach => &["review"],
         CommandPath::TerminalObserve => &["@terminal:0xabcd"],

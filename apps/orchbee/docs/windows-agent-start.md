@@ -92,7 +92,7 @@ Agent integrations are not offered in this release, so starting never inspects o
 is one outcome line that names the place and the Panel by the handle `agent list` prints, such as
 `Started Codex in a new Tab (Panel @panel:0x36).`, while JSON keeps the canonical `panelId`; then
 the next step, with the same handle:
-`agent wait --panel <panel> --until idle` before prompting. A start in a child terminal also names
+`agent wait --panel <panel>` before prompting. A start in a child terminal also names
 that terminal by its handle, such as `@terminal:0x2a`, JSON adds its canonical `terminalId`, and
 the next step addresses it with `--terminal`. `--wait-ready` takes that step inside the start,
 under the same deadline and signal span: it looks every 250 ms while the terminal shows no

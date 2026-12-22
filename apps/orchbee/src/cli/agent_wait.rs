@@ -768,8 +768,10 @@ fn classify_wait_attempt(
 
 /// The canonical match predicate over ONE returned session detail:
 /// freshness conditions match the observation's freshness directly;
-/// every status condition requires `fresh` freshness and a status kind
-/// equal to the condition's canonical name.
+/// every status condition requires `fresh` freshness. `idle` asks whether
+/// the Agent rests at its prompt, which it also does after a finished turn;
+/// `done` and `blocked` name their status kinds; any other condition needs a
+/// status kind equal to its canonical name.
 pub(crate) fn condition_matches(
     condition: AgentWaitCondition,
     session: &AgentSessionDetail,
@@ -789,6 +791,11 @@ pub(crate) fn status_matches(
     match condition {
         AgentWaitCondition::Blocked => {
             status_matches(AgentWaitCondition::NeedsAttention, freshness, status)
+        }
+        AgentWaitCondition::Idle => {
+            freshness == AgentObservationFreshness::Fresh
+                && (matches!(status, AgentSemanticStatus::Idle { .. })
+                    || status_matches(AgentWaitCondition::Done, freshness, status))
         }
         AgentWaitCondition::Done => {
             freshness == AgentObservationFreshness::Fresh

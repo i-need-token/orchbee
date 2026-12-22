@@ -22,9 +22,13 @@ fn idle_never_satisfies_completion_and_explicit_outcomes_do_not_require_a_client
             false,
         )
         .unwrap();
-        assert_eq!(
-            state.initial_match(&initial).unwrap().conditions,
-            vec![wanted]
+        // `idle` asks whether the Agent rests at its prompt, which a finished turn also answers.
+        let matched = state.initial_match(&initial).unwrap().conditions;
+        assert!(matched.contains(&wanted) && matched.contains(&AgentWaitCondition::Idle));
+        assert!(
+            matched
+                .iter()
+                .all(|c| [wanted, AgentWaitCondition::Idle].contains(c))
         );
         assert!(admit(&[wanted]).is_ok());
     }

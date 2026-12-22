@@ -78,12 +78,12 @@ impl super::CliText {
     pub(crate) fn cli_agent_sent(self, product: &str, at: StartedAt<'_>) -> String {
         let (phrase, next) = (self.place_phrase(at), at.next());
         match self.locale {
-            Locale::EnUs => format!(
-                "Started {product} {phrase}.\nNext: orchbee agent wait {next} --until idle\n"
-            ),
-            Locale::ZhCn => format!(
-                "已在{phrase}中启动 {product}。\n下一步：orchbee agent wait {next} --until idle\n"
-            ),
+            Locale::EnUs => {
+                format!("Started {product} {phrase}.\nNext: orchbee agent wait {next}\n")
+            }
+            Locale::ZhCn => {
+                format!("已在{phrase}中启动 {product}。\n下一步：orchbee agent wait {next}\n")
+            }
         }
     }
 
