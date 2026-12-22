@@ -293,24 +293,26 @@ fn tab_close(snapshot: &Snapshot, tab: &Tab) -> WorkbenchAction {
 
 fn close_tab(client: &mut UnixStream, snapshot: &Snapshot, tab: &Tab, value: u128) -> TestResult {
     let closed = command(client, snapshot, value, tab_close(snapshot, tab))?;
-    settle_close(client, snapshot, tab, value, closed.outcome)
+    let closed_by = settle_close(client, snapshot, tab, value, closed.outcome)?;
+    assert_eq!(closed_by, workbench_id(value)?);
+    Ok(())
 }
 
-/// Waits until the Close that `outcome` accepted under request `value` has closed `tab`.
+/// Waits until the Close that answered request `value` with `outcome` has closed `tab`, and names
+/// that Close: the request's own, or the one already closing the Tab.
 fn settle_close(
     client: &mut UnixStream,
     snapshot: &Snapshot,
     tab: &Tab,
     value: u128,
     outcome: WorkbenchCommandOutcome,
-) -> TestResult {
+) -> TestResult<WorkbenchRequestId> {
     let WorkbenchCommandOutcome::TabCloseAccepted {
         close_request_id, ..
     } = outcome
     else {
         return Err(format!("Close: {outcome:?}").into());
     };
-    assert_eq!(close_request_id, workbench_id(value)?);
     let deadline = Instant::now() + Duration::from_secs(40);
     loop {
         let request_id = workbench_id(value + 1)?;
@@ -334,7 +336,7 @@ fn settle_close(
             return Err("CloseRead unavailable".into());
         };
         if matches!(status, WorkbenchTabCloseStatus::Closed { .. }) {
-            return Ok(());
+            return Ok(close_request_id);
         }
         assert!(
             Instant::now() < deadline,
@@ -418,13 +420,14 @@ fn real_eight_idle_clients_close_and_reuse_one_session_without_detach_or_drop() 
     let (current, value, closed) = current_command(&mut clients[0], 2100, |current| {
         Ok(tab_close(current, &originals[0]))
     })?;
-    settle_close(
+    let closed_by = settle_close(
         &mut clients[0],
         &current,
         &originals[0],
         value,
         closed.outcome,
     )?;
+    assert_eq!(closed_by, workbench_id(value)?);
     let removed = snapshot(&mut clients[0], 2200)?;
     assert_eq!(tabs(&removed)?.len(), full - 1);
     assert!(
@@ -481,8 +484,8 @@ fn real_eight_idle_clients_close_and_reuse_one_session_without_detach_or_drop() 
         )?;
     }
     // A Panel whose Shell exited with 0 closes once any viewer, a sampling one included, reads
-    // that exit. The Server's own Close may therefore take a Tab first: an outdated revision or a
-    // Tab already inside that Close is read again until no Tab remains.
+    // that exit. The Server's own Close may therefore take a Tab first: a Close that finds it
+    // under way joins it, and an outdated revision or a busy Tab is read again until none remains.
     let deadline = Instant::now() + Duration::from_secs(40);
     for attempt in 0.. {
         let current = snapshot(&mut clients[0], attempt_value(3000, attempt))?;
