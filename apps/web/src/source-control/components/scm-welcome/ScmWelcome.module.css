@@ -18,6 +18,20 @@
 	user-select: text;
 }
 
+/* The view follows the folder the person works in, which mostly answers at once: only a scan that takes
+   a while says so. */
+.scanning {
+	composes: text;
+	animation: scm-welcome-scanning var(--ob-sys-motion-duration-fast)
+		var(--ob-sys-motion-easing-standard) var(--ob-sys-motion-duration-slow) backwards;
+}
+
+@keyframes scm-welcome-scanning {
+	from {
+		opacity: 0;
+	}
+}
+
 .button {
 	width: 100%;
 	max-width: var(--ob-comp-source-control-welcome-button-max-width);

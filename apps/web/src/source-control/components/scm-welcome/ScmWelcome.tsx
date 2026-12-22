@@ -95,7 +95,11 @@ function ScmWelcomeEntry({ item, props }: ScmWelcomeEntryProps): ReactNode {
 				</>
 			);
 		case 'scanning':
-			return text(intl.formatMessage(sourceControlMessages.welcomeScanning));
+			return (
+				<p className={styles['scanning']}>
+					{intl.formatMessage(sourceControlMessages.welcomeScanning)}
+				</p>
+			);
 		case 'unsafe':
 			return (
 				<>
