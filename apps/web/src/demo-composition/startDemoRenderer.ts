@@ -1,10 +1,11 @@
+import { resolveOrchbeeLocale } from '@orchbee/i18n';
 import { normalizePermittedExternalTerminalUrl } from '@orchbee/terminal';
 import type { SettingsPlatform } from '@orchbee/workbench-client-protocol';
 import { createMemoryHistory } from '@tanstack/react-router';
 import { createElement } from 'react';
 import { createRoot } from 'react-dom/client';
 
-import { ApplicationLocaleController } from '../application-locale';
+import { ApplicationLocaleController, loadApplicationCatalog } from '../application-locale';
 import { createWebApplicationRouting } from '../application-routing';
 import {
 	KeyboardShortcutSettingsController,
@@ -111,6 +112,9 @@ async function run(
 	const [fileBarHost, scopedShortcutRules] = await Promise.all([
 		loadWorkbenchFileBarHost(),
 		loadKeyboardShortcutScopedRules(),
+		loadApplicationCatalog(
+			options.language === 'system' ? resolveOrchbeeLocale(navigator.languages) : options.language,
+		),
 	]);
 	const userSettings = createDemoUserSettings(
 		{ 'appearance.mode': options.theme, 'general.language': options.language },

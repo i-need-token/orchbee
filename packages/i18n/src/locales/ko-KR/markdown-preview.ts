@@ -1,0 +1,27 @@
+import type { MarkdownPreviewMessageId } from '../en-US';
+
+export const koKRMarkdownPreviewMessages = {
+	'markdownPreview.actions.category': 'Markdown',
+	'markdownPreview.actions.openAsPreview': '미리 보기로 열기',
+	'markdownPreview.actions.openPreview': '미리 보기 열기',
+	'markdownPreview.actions.openPreviewToSide': '측면에서 미리 보기 열기',
+	'markdownPreview.actions.openSourceFile': '원본 파일 열기',
+	'markdownPreview.actions.refreshPreview': '미리 보기 새로 고침',
+	'markdownPreview.actions.reopenAsSource': '원본 파일로 다시 열기',
+	'markdownPreview.actions.togglePreview': '미리 보기 전환',
+	'markdownPreview.actions.togglePreviewLocking': '미리 보기 잠금 전환',
+	'markdownPreview.content.copyCodeBlock': '코드 블록 복사',
+	'markdownPreview.content.disabled': '이 문서의 일부 콘텐츠가 사용 중지되었습니다.',
+	'markdownPreview.content.frontMatter': '머리말',
+	'markdownPreview.content.label': '{name} 미리 보기',
+	'markdownPreview.content.notFound': '{name}을(를) 찾을 수 없습니다.',
+	'markdownPreview.find.close': '닫기',
+	'markdownPreview.find.label': '찾기',
+	'markdownPreview.find.next': '다음 일치 항목',
+	'markdownPreview.find.previous': '이전 일치 항목',
+	'markdownPreview.menu.copy': '복사',
+	'markdownPreview.menu.copyImage': '이미지 복사',
+	'markdownPreview.menu.openImage': '이미지 열기',
+	'markdownPreview.tab.lockedTitle': '[미리 보기] {name}',
+	'markdownPreview.tab.title': '{name} 미리 보기',
+} as const satisfies Readonly<Partial<Record<MarkdownPreviewMessageId, string>>>;

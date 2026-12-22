@@ -478,11 +478,14 @@ impl ClientView {
         fallback: crate::localization::Locale,
         preview: Option<orchbee_workbench_protocol::SettingsLocale>,
     ) -> crate::localization::Locale {
-        use orchbee_workbench_protocol::SettingsLocale;
-        match preview.or_else(|| self.user_preferences.as_ref().map(|values| values.locale)) {
-            Some(SettingsLocale::EnUs) => crate::localization::Locale::EnUs,
-            Some(SettingsLocale::ZhCn) => crate::localization::Locale::ZhCn,
-            Some(SettingsLocale::System) | None => fallback,
+        use orchbee_workbench_protocol::NativeCopyLocale;
+        match preview
+            .or_else(|| self.user_preferences.as_ref().map(|values| values.locale))
+            .map(orchbee_workbench_protocol::SettingsLocale::native_copy)
+        {
+            Some(NativeCopyLocale::EnUs) => crate::localization::Locale::EnUs,
+            Some(NativeCopyLocale::ZhCn) => crate::localization::Locale::ZhCn,
+            Some(NativeCopyLocale::System) | None => fallback,
         }
     }
 

@@ -2,11 +2,10 @@ import {
 	useOrchbeeIntl,
 	websiteHomeMessages as messages,
 	websiteShellMessages as shellMessages,
-	type OrchbeeLocale,
 } from '@orchbee/i18n';
 import type { ReactElement, ReactNode } from 'react';
 
-import { pagePath } from '../../../../pages';
+import { pagePath, type WebsiteLocale } from '../../../../pages';
 import {
 	BUILD_GUIDE_URL,
 	offeredPlatforms,
@@ -34,7 +33,7 @@ export function Hero({
 	locale,
 	release,
 }: {
-	locale: OrchbeeLocale;
+	locale: WebsiteLocale;
 	release: Release;
 }): ReactElement {
 	const { formatMessage: t } = useOrchbeeIntl();

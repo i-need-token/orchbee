@@ -1,7 +1,7 @@
 import { createIntl, createIntlCache, type IntlShape } from 'react-intl';
 
 import { DEFAULT_ORCHBEE_LOCALE, type OrchbeeLocale } from '../locale';
-import { getOrchbeeMessages } from './getOrchbeeMessages';
+import { getOrchbeeMessages } from './message-catalogs';
 
 const intlCache = createIntlCache();
 

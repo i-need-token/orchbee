@@ -1,0 +1,27 @@
+import type { MarkdownPreviewMessageId } from '../en-US';
+
+export const zhTWMarkdownPreviewMessages = {
+	'markdownPreview.actions.category': 'Markdown',
+	'markdownPreview.actions.openAsPreview': '以預覽方式開啟',
+	'markdownPreview.actions.openPreview': '開啟預覽',
+	'markdownPreview.actions.openPreviewToSide': '在側邊開啟預覽',
+	'markdownPreview.actions.openSourceFile': '開啟來源檔案',
+	'markdownPreview.actions.refreshPreview': '重新整理預覽',
+	'markdownPreview.actions.reopenAsSource': '以來源檔案重新開啟',
+	'markdownPreview.actions.togglePreview': '切換預覽',
+	'markdownPreview.actions.togglePreviewLocking': '切換預覽鎖定',
+	'markdownPreview.content.copyCodeBlock': '複製程式碼區塊',
+	'markdownPreview.content.disabled': '此文件中的部分內容已停用',
+	'markdownPreview.content.frontMatter': '前置資料',
+	'markdownPreview.content.label': '{name} 的預覽',
+	'markdownPreview.content.notFound': '找不到 {name}',
+	'markdownPreview.find.close': '關閉',
+	'markdownPreview.find.label': '尋找',
+	'markdownPreview.find.next': '下一個相符項目',
+	'markdownPreview.find.previous': '上一個相符項目',
+	'markdownPreview.menu.copy': '複製',
+	'markdownPreview.menu.copyImage': '複製影像',
+	'markdownPreview.menu.openImage': '開啟影像',
+	'markdownPreview.tab.lockedTitle': '[預覽] {name}',
+	'markdownPreview.tab.title': '預覽 {name}',
+} as const satisfies Readonly<Partial<Record<MarkdownPreviewMessageId, string>>>;

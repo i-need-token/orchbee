@@ -10,12 +10,26 @@
 | Visual adaptation to translated content                                                    | [`visual-foundations.md`](visual-foundations.md)                                           |
 | Package placement                                                                          | [`package-boundaries.md`](package-boundaries.md)                                           |
 
-| Locale  | Role                         |
-| ------- | ---------------------------- |
-| `en-US` | Source locale and fallback   |
-| `zh-CN` | Required shipped translation |
+| Locale  | Language             | Role                          |
+| ------- | -------------------- | ----------------------------- |
+| `en-US` | English              | Source locale and fallback    |
+| `zh-CN` | Simplified Chinese   | Required in every change      |
+| `zh-TW` | Traditional Chinese  | Translated before the release |
+| `ja-JP` | Japanese             | Translated before the release |
+| `ko-KR` | Korean               | Translated before the release |
+| `de-DE` | German               | Translated before the release |
+| `es-ES` | Spanish              | Translated before the release |
+| `fr-FR` | French               | Translated before the release |
+| `pt-BR` | Brazilian Portuguese | Translated before the release |
+| `pt-PT` | European Portuguese  | Translated before the release |
 
-Use these canonical BCP 47 identifiers exactly. Every product-message addition, change, move, or deletion updates both catalogs in the same change; fallback never permits an incomplete catalog.
+Use these canonical BCP 47 identifiers exactly.
+
+- Every product-message addition or change updates `en-US` and `zh-CN` in the same change. A removed or renamed message leaves every catalog, which the type check enforces.
+- The other locales may lack messages between releases and show those in English. A change that rewords an English message also removes its translations there, so none says something else.
+- No release ships an incomplete catalog: `scripts/check-locale-catalogs.mjs` stops the release workflow, and [Releasing](../RELEASING.md#each-release) translates what it lists first.
+
+These locales cover the GUI clients and their shared catalogs. The TUI, CLI and server authored copy ships in `en-US` and `zh-CN` only; there, every other locale falls back to `en-US`. The website ships its pages in `en-US` and `zh-CN` only.
 
 English remains canonical for identifiers, comments, and engineering documentation. Localized message values are product assets.
 
@@ -27,8 +41,10 @@ Resolve the effective locale in order:
 2. Ordered operating-system or browser language preferences.
 3. `en-US`.
 
-- Normalize English variants to `en-US` and Simplified Chinese variants to `zh-CN`.
-- Fall back to `en-US` for invalid, unsupported, and Traditional Chinese identifiers; never silently map Traditional Chinese to Simplified Chinese.
+- Normalize each language's variants to its one shipped locale, such as `ja` and `ja-JP` to `ja-JP`.
+- Map Chinese by script first: `Hant` selects `zh-TW` and `Hans` selects `zh-CN`. Without a script, the regions `TW`, `HK` and `MO` select `zh-TW`, `CN`, `SG` or no region select `zh-CN`, and any other region is unsupported; never silently map Traditional Chinese to Simplified Chinese.
+- Map Portuguese without a region, or with `BR`, to `pt-BR`, and with any other region to `pt-PT`.
+- Fall back to `en-US` for invalid and unsupported identifiers.
 - Pass the validated locale from the application composition boundary to `@orchbee/i18n`; feature packages never inspect host locale.
 - Update rendered messages and the document `lang` and derived `dir` without a page reload.
 - Do not rewrite externally produced transcripts or historical external content after a locale change.
@@ -44,10 +60,10 @@ Install exactly one localization provider above each product-semantic applicatio
 | ------------------- | -------------------------------------------------------------------------------------------------------------------------- |
 | Locale catalog      | `packages/i18n/src/locales/<canonical-locale>/<product-domain>.ts`; locale directories mirror domain filenames             |
 | English values      | Only under `locales/en-US/`                                                                                                |
-| Simplified Chinese  | Only under `locales/zh-CN/`                                                                                                |
+| Other locales       | Only under `locales/<canonical-locale>/`, one directory per shipped locale                                                 |
 | Descriptor group    | `packages/i18n/src/descriptors/<product-domain>.ts` under `packages/i18n/src/descriptors/`, exported as `<domain>Messages` |
 | Descriptor default  | `defaultMessage` references the matching `en-US` catalog value instead of duplicating English copy                         |
-| Runtime catalog     | One complete catalog per locale with identical stable IDs                                                                  |
+| Runtime catalog     | One catalog per locale; `en-US` and `zh-CN` hold identical stable IDs, and the others a subset until a release             |
 | Public API guidance | Exported names and consumer examples live in the owning package `README.md`                                                |
 
 Stable IDs and English translator descriptions are source metadata. The package build leaves the descriptions out, and the package tests fail when a built descriptor keeps one. Adding a domain never creates another provider or locale contract.
@@ -100,20 +116,20 @@ navigation.emptyState.title
 - Size layouts intrinsically or with `min-height` so translated content can wrap without smaller typography.
 - Do not derive fixed widths from English, put required instructions only in placeholders, encode text in images, or truncate required actions, errors, and instructions.
 - User data may truncate only when the full value remains accessible.
-- Review wrapping, zoom, focus order, keyboard access, and accessible names in both locales.
+- Review wrapping, zoom, focus order, keyboard access, and accessible names in every shipped locale.
 
 ## Verification
 
-| Check             | Required result                                                                                                       |
-| ----------------- | --------------------------------------------------------------------------------------------------------------------- |
-| Catalog parity    | Source descriptors and every shipped catalog contain identical IDs                                                    |
-| ICU compatibility | Every message parses and corresponding locale values use compatible variables                                         |
-| Resolution        | Exact matches, supported variants, invalid input, unsupported languages, and Traditional Chinese fallback are covered |
-| Rendering         | Representative interfaces render under `en-US` and `zh-CN`                                                            |
-| Raw strings       | Changed product code contains no unowned visible or accessibility-only product strings                                |
-| Language review   | Changed copy follows approved terminology and repeated interaction labels                                             |
-| Layout            | Translated text fits under expansion, wrapping, zoom, and narrow layouts                                              |
-| Repository gate   | The [applicable root gate](../VERIFICATION.md#merge-gate) passes                                                      |
+| Check             | Required result                                                                                                    |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------ |
+| Catalog parity    | Source descriptors, `en-US` and `zh-CN` contain identical IDs, and no other catalog holds an unknown one           |
+| ICU compatibility | Every message parses and corresponding locale values use compatible variables                                      |
+| Resolution        | Exact matches, supported variants, invalid input, unsupported languages, and Chinese script and region are covered |
+| Rendering         | Representative interfaces render under every shipped locale                                                        |
+| Raw strings       | Changed product code contains no unowned visible or accessibility-only product strings                             |
+| Language review   | Changed copy follows approved terminology and repeated interaction labels                                          |
+| Layout            | Translated text fits under expansion, wrapping, zoom, and narrow layouts                                           |
+| Repository gate   | The [applicable root gate](../VERIFICATION.md#merge-gate) passes                                                   |
 
 Assert behavior and message identity by default; assert exact translated output only when locale selection, interpolation, or copy is the behavior under test.
 

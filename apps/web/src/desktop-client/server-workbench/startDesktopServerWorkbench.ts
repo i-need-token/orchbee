@@ -33,7 +33,7 @@ import {
 import { createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 
-import { ApplicationLocaleController } from '../../application-locale';
+import { ApplicationLocaleController, loadApplicationCatalog } from '../../application-locale';
 import { createWebApplicationRouting } from '../../application-routing';
 import {
 	KeyboardShortcutSettingsController,
@@ -246,20 +246,22 @@ function showSessionUnavailable(
 	documentElement.dataset['theme'] = targetWindow.matchMedia('(prefers-color-scheme: dark)').matches
 		? 'dark'
 		: 'light';
-	reactRoot.render(
-		createElement(
-			OrchbeeI18nProvider,
-			{ locale },
+	void loadApplicationCatalog(locale).then(() =>
+		reactRoot.render(
 			createElement(
-				TooltipProvider,
-				null,
-				createElement(SessionUnavailable, {
-					olderSessionStop,
-					onTryAgain: () => targetWindow.location.reload(),
-					refusal,
-					sessions,
-					system,
-				}),
+				OrchbeeI18nProvider,
+				{ locale },
+				createElement(
+					TooltipProvider,
+					null,
+					createElement(SessionUnavailable, {
+						olderSessionStop,
+						onTryAgain: () => targetWindow.location.reload(),
+						refusal,
+						sessions,
+						system,
+					}),
+				),
 			),
 		),
 	);
@@ -409,6 +411,7 @@ async function run(
 			loadWorkbenchFileBarHost(),
 			loadKeyboardShortcutScopedRules(),
 			conversationsServed ? loadServerAgentRecords() : undefined,
+			loadApplicationCatalog(resolveOrchbeeLocale(preferredLocales)),
 		],
 	);
 	const environmentMarker =
@@ -523,6 +526,7 @@ async function run(
 	);
 
 	await userSettings.refresh();
+	await applicationLocaleController.applied();
 	const updateThisComputer = (): void => {
 		terminalSettingsController.open('update-this-computer');
 	};

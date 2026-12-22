@@ -1,9 +1,10 @@
-import { useOrchbeeIntl, websiteHomeMessages as messages, type OrchbeeLocale } from '@orchbee/i18n';
+import { useOrchbeeIntl, websiteHomeMessages as messages } from '@orchbee/i18n';
 import type { ReactElement, ReactNode } from 'react';
 
 import { Icon } from '../../../icon/Icon';
 import { StarLink } from '../../../star-link/StarLink';
 import styles from './Story.module.css';
+import type { WebsiteLocale } from '../../../../pages';
 
 // One caption per step of the demo's story, in the story's order.
 const CAPTIONS = [
@@ -30,7 +31,7 @@ const bold = (chunks: readonly ReactNode[]): ReactNode => <strong>{chunks}</stro
 // in both windows, and its caption shows under them beside the dots that lead to each step. Once the
 // story has played to its end, a line beside the dots asks for a star on GitHub. Without script the
 // captions are a list under the stage.
-export function Story({ locale }: { locale: OrchbeeLocale }): ReactElement {
+export function Story({ locale }: { locale: WebsiteLocale }): ReactElement {
 	const { formatMessage: t } = useOrchbeeIntl();
 	return (
 		<section className={styles['story']} aria-label={t(messages.storyLabel)} data-story=''>

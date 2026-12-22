@@ -1,11 +1,7 @@
-import {
-	useOrchbeeIntl,
-	websiteShellMessages as messages,
-	type OrchbeeLocale,
-} from '@orchbee/i18n';
+import { useOrchbeeIntl, websiteShellMessages as messages } from '@orchbee/i18n';
 import type { ReactElement } from 'react';
 
-import type { RenderedPage } from '../../pages';
+import { type RenderedPage, type WebsiteLocale } from '../../pages';
 import { useLanguageLink } from '../../language-link/useLanguageLink';
 import { REPOSITORY_URL } from '../../release';
 import { richText } from '../../rich-text';
@@ -16,7 +12,7 @@ export function SiteFooter({
 	locale,
 	page,
 }: {
-	locale: OrchbeeLocale;
+	locale: WebsiteLocale;
 	page: RenderedPage;
 }): ReactElement {
 	const { formatMessage: t } = useOrchbeeIntl();

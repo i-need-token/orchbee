@@ -1,0 +1,33 @@
+import type { AgentStartMessageId } from '../en-US';
+
+export const jaJPAgentStartMessages = {
+	'agentStart.cancel': 'キャンセル',
+	'agentStart.detail.cantCheck': '確認できません',
+	'agentStart.detail.notFound': '見つかりません',
+	'agentStart.fold.both': 'ほか{count}件は見つからないか未確認です',
+	'agentStart.fold.cantCheck': 'ほか{count}件は確認できませんでした',
+	'agentStart.fold.notFound': 'ほか{count}件はこのコンピューターで見つかりませんでした',
+	'agentStart.group.cantCheck': '未確認',
+	'agentStart.group.installed': 'インストール済み',
+	'agentStart.group.notChecked': 'このマシンでは未確認',
+	'agentStart.group.notFound': '見つかりません',
+	'agentStart.group.notFoundOrCantCheck': '見つからないか未確認',
+	'agentStart.group.recent': '最近使用したもの',
+	'agentStart.list': 'エージェント',
+	'agentStart.opensIn': '開く場所',
+	'agentStart.place.newTab': '新しいタブ',
+	'agentStart.place.newWorktree': '新しいワークツリー…',
+	'agentStart.place.splitDown': '下に分割',
+	'agentStart.place.splitRight': '右に分割',
+	'agentStart.search': '検索',
+	'agentStart.start': '起動',
+	'agentStart.status.couldntCheck': 'インストール済みのエージェントを確認できませんでした',
+	'agentStart.status.looking': 'インストール済みのエージェントを探しています…',
+	'agentStart.status.noMatch': '一致するエージェントはありません。',
+	'agentStart.status.noInstalled': 'インストール済みのエージェントが見つかりません。',
+	'agentStart.status.unsupported':
+		'このプラットフォームではエージェントの起動はサポートされていません。',
+	'agentStart.title': 'エージェントを起動',
+	'agentStart.titleInWorkspace': '{name}でエージェントを起動',
+	'agentStart.unavailable.otherMachine': 'ほかのマシンではまだエージェントを起動できません',
+} as const satisfies Readonly<Partial<Record<AgentStartMessageId, string>>>;

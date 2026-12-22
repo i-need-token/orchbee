@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { ORCHBEE_LOCALES } from '../../locale';
-import { getOrchbeeMessages } from '../getOrchbeeMessages';
+import { enUSMessages, zhCNMessages } from '../../locales';
+import { additionalOrchbeeCatalogs } from '../additional-catalogs';
 
 /**
  * Collects ICU argument names. A plural or select branch body is message text, so the `Close` in
@@ -53,19 +53,19 @@ function collectVariables(message: string): ReadonlySet<string> {
 	return variables;
 }
 
-describe('getOrchbeeMessages', () => {
-	it('keeps locale IDs and variables aligned with the English source catalog', () => {
-		const sourceMessages = getOrchbeeMessages('en-US');
-		const sourceIds = new Set(Object.keys(sourceMessages));
+describe('locale catalogs', () => {
+	it('keep IDs and variables aligned with the English source catalog', () => {
+		const sourceMessages: Readonly<Record<string, string>> = enUSMessages;
+		expect(new Set(Object.keys(zhCNMessages))).toEqual(new Set(Object.keys(sourceMessages)));
 
-		for (const locale of ORCHBEE_LOCALES) {
-			const messages = getOrchbeeMessages(locale);
-			expect(new Set(Object.keys(messages))).toEqual(sourceIds);
-
-			for (const [messageId, sourceMessage] of Object.entries(sourceMessages)) {
-				const message = messages[messageId];
-				if (message === undefined) throw new Error(`Missing ${locale}: ${messageId}`);
-				expect(collectVariables(message)).toEqual(collectVariables(sourceMessage));
+		const catalogs = { ...additionalOrchbeeCatalogs, 'zh-CN': zhCNMessages };
+		for (const [locale, catalog] of Object.entries(catalogs)) {
+			for (const [messageId, message] of Object.entries(catalog)) {
+				const sourceMessage = sourceMessages[messageId];
+				if (sourceMessage === undefined) throw new Error(`Unknown ${locale}: ${messageId}`);
+				expect(collectVariables(message), `${locale}: ${messageId}`).toEqual(
+					collectVariables(sourceMessage),
+				);
 			}
 		}
 	});

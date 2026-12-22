@@ -120,6 +120,90 @@ A notice says one of three things, the same way in both clients:
 
 No notice tells a person to run an `orchbee` command, except a configuration file syntax error, which keeps `orchbee config check`. Troubleshooting detail goes to the existing diagnostic log, never to a new surface.
 
+## Other shipped locales
+
+The tables above give each concept's meaning, its `en-US` source and its `zh-CN` term. The other shipped locales use the terms below; where a concept has no row, follow the established term of the VS Code language pack for that language. Names that are never translated in `zh-CN` (Orchbee, Workbench, Server, Worker, Terminal Host, Git, key names, color theme names) are never translated in these locales either.
+
+### Register and style
+
+| Locale  | Register and style                                                                                                                                                                                                                                                                                                                                                                  |
+| ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ja-JP` | です/ます in sentences; buttons and menu items are plain noun/verb forms (保存, 閉じる). Full-width 。、「」（）in Japanese text; a half-width space between katakana compounds as Microsoft style does (タブ グループ); no space between Japanese and Latin words or numbers.                                                                                                      |
+| `ko-KR` | 합니다/하십시오체 for sentences (…할 수 없습니다, …하세요 is acceptable for instructions); buttons are noun forms (저장, 닫기). Microsoft Korean style.                                                                                                                                                                                                                             |
+| `es-ES` | Spanish of Spain, informal "tú" (puedes, abre). Buttons are infinitives (Guardar, Cerrar). Use "archivo", "carpeta", "pestaña", "Añadir". Opening ¿ ¡.                                                                                                                                                                                                                              |
+| `pt-BR` | Brazilian Portuguese, "você". Buttons are infinitives (Salvar, Fechar). arquivo, tela, aba, baixar, salvar, excluir, usuário, registro.                                                                                                                                                                                                                                             |
+| `pt-PT` | European Portuguese (AO90 spelling), never Brazilian forms. Avoid "você"; use impersonal or third-person phrasing and infinitive imperatives. ficheiro, ecrã, separador, transferir, guardar, eliminar, utilizador, registo, ativar, definições.                                                                                                                                    |
+| `zh-TW` | Traditional Chinese as used in Taiwan, Taiwan IT vocabulary (檔案, 資料夾, 視窗, 設定, 程式, 預設, 搜尋, 儲存, 伺服器, 連線, 剪貼簿, 介面, 資訊, 支援, 執行, 檢視, 選取, 游標, 字型, 網路, 帳號, 登入). Full-width punctuation as zh-CN does. Use 你, not 您. Never Simplified characters or mainland terms (文件→檔案, 文件夹→資料夾, 设置→設定, 程序→程式, 默认→預設, 信息→資訊). |
+| `de-DE` | Formal "Sie". Buttons are infinitives (Speichern, Schließen). German quotation marks „…“. Compound nouns written as German does (Terminalsitzung).                                                                                                                                                                                                                                  |
+| `fr-FR` | Formal "vous". Buttons are infinitives (Enregistrer, Fermer). Guillemets « … » with a no-break space inside (U+00A0). A regular space before : ; ? ! is acceptable. Write every apostrophe as ’ (U+2019), never ', because ' is an ICU escape.                                                                                                                                      |
+
+### Product terms
+
+| Concept               | `ja-JP`                   | `ko-KR`            | `es-ES`                     | `pt-BR`                  | `pt-PT`                   | `zh-TW`        | `de-DE`                       | `fr-FR`                   |
+| --------------------- | ------------------------- | ------------------ | --------------------------- | ------------------------ | ------------------------- | -------------- | ----------------------------- | ------------------------- |
+| Session               | セッション                | 세션               | sesión                      | sessão                   | sessão                    | 工作階段       | Sitzung                       | session                   |
+| Project               | プロジェクト              | 프로젝트           | proyecto                    | projeto                  | projeto                   | 專案           | Projekt                       | projet                    |
+| Workspace             | ワークスペース            | 작업 영역          | espacio de trabajo          | espaço de trabalho       | espaço de trabalho        | 工作區         | Arbeitsbereich                | espace de travail         |
+| Directory             | ディレクトリ              | 디렉터리           | directorio                  | diretório                | diretório                 | 目錄           | Verzeichnis                   | répertoire                |
+| Folder                | フォルダー                | 폴더               | carpeta                     | pasta                    | pasta                     | 資料夾         | Ordner                        | dossier                   |
+| File                  | ファイル                  | 파일               | archivo                     | arquivo                  | ficheiro                  | 檔案           | Datei                         | fichier                   |
+| Worktree              | ワークツリー              | 작업 트리          | árbol de trabajo            | árvore de trabalho       | árvore de trabalho        | 工作樹         | Worktree                      | arbre de travail          |
+| Tab                   | タブ                      | 탭                 | pestaña                     | aba                      | separador                 | 分頁           | Tab                           | onglet                    |
+| Tab group             | タブ グループ             | 탭 그룹            | grupo de pestañas           | grupo de abas            | grupo de separadores      | 分頁群組       | Tabgruppe                     | groupe d’onglets          |
+| Tab strip             | タブ バー                 | 탭 표시줄          | barra de pestañas           | barra de abas            | barra de separadores      | 分頁列         | Tableiste                     | barre d’onglets           |
+| Panel                 | パネル                    | 패널               | panel                       | painel                   | painel                    | 面板           | Panel                         | panneau                   |
+| Window                | ウィンドウ                | 창                 | ventana                     | janela                   | janela                    | 視窗           | Fenster                       | fenêtre                   |
+| Terminal              | ターミナル                | 터미널             | terminal                    | terminal                 | terminal                  | 終端機         | Terminal                      | terminal                  |
+| Terminal session      | ターミナル セッション     | 터미널 세션        | sesión de terminal          | sessão de terminal       | sessão de terminal        | 終端機工作階段 | Terminalsitzung               | session de terminal       |
+| Main terminal         | メイン ターミナル         | 기본 터미널        | terminal principal          | terminal principal       | terminal principal        | 主終端機       | Hauptterminal                 | terminal principal        |
+| Child terminal        | 子ターミナル              | 하위 터미널        | terminal hijo               | terminal filho           | terminal filho            | 子終端機       | Unterterminal                 | terminal enfant           |
+| Machine               | マシン                    | 머신               | máquina                     | máquina                  | máquina                   | 機器           | Maschine                      | machine                   |
+| Agent                 | エージェント              | 에이전트           | agente                      | agente                   | agente                    | 代理程式       | Agent                         | agent                     |
+| Settings              | 設定                      | 설정               | Configuración               | Configurações            | Definições                | 設定           | Einstellungen                 | Paramètres                |
+| Sidebar               | サイドバー                | 사이드바           | barra lateral               | barra lateral            | barra lateral             | 側邊欄         | Seitenleiste                  | barre latérale            |
+| File Bar              | ファイル バー             | 파일 표시줄        | barra de archivos           | barra de arquivos        | barra de ficheiros        | 檔案列         | Dateileiste                   | barre de fichiers         |
+| File overlay          | ファイル オーバーレイ     | 파일 오버레이      | superposición de archivos   | sobreposição de arquivos | sobreposição de ficheiros | 檔案浮窗       | Dateiüberlagerung             | superposition de fichiers |
+| Editor                | エディター                | 편집기             | editor                      | editor                   | editor                    | 編輯器         | Editor                        | éditeur                   |
+| Explorer              | エクスプローラー          | 탐색기             | Explorador                  | Explorador               | Explorador                | 檔案總管       | Explorer                      | Explorateur               |
+| Search (view)         | 検索                      | 검색               | Buscar                      | Pesquisar                | Pesquisar                 | 搜尋           | Suchen                        | Rechercher                |
+| Source Control        | ソース管理                | 소스 제어          | Control de código fuente    | Controle do Código-Fonte | Controlo de Código-Fonte  | 原始檔控制     | Quellcodeverwaltung           | Contrôle de code source   |
+| Changes (Git)         | 変更                      | 변경 내용          | cambios                     | alterações               | alterações                | 變更           | Änderungen                    | modifications             |
+| Commit (noun/verb)    | コミット                  | 커밋               | confirmación / confirmar    | commit / fazer commit    | commit / fazer commit     | 提交           | Commit / committen            | commit / valider          |
+| Keyboard shortcut     | キーボード ショートカット | 바로 가기 키       | método abreviado de teclado | atalho de teclado        | atalho de teclado         | 鍵盤快速鍵     | Tastenkombination             | raccourci clavier         |
+| Personal Access Token | 個人用アクセス トークン   | 개인용 액세스 토큰 | token de acceso personal    | token de acesso pessoal  | token de acesso pessoal   | 個人存取權杖   | Persönliches Zugriffstoken    | jeton d’accès personnel   |
+| Browser access        | ブラウザー アクセス       | 브라우저 액세스    | acceso desde el navegador   | acesso pelo navegador    | acesso pelo browser       | 瀏覽器存取     | Browserzugriff                | accès par navigateur      |
+| Built-in colors       | 組み込みの色              | 기본 제공 색       | colores integrados          | cores integradas         | cores incorporadas        | 內建色彩       | Integrierte Farben            | couleurs intégrées        |
+| Command output        | コマンド出力              | 명령 출력          | salida del comando          | saída do comando         | saída do comando          | 命令輸出       | Befehlsausgabe                | sortie de la commande     |
+| Planned               | 予定                      | 예정               | Previsto                    | Planejado                | Planeado                  | 規劃中         | Geplant                       | Prévu                     |
+| Type here             | ここに入力                | 여기에 입력        | Escribir aquí               | Digitar aqui             | Escrever aqui             | 在這裡輸入     | Hier tippen                   | Saisir ici                |
+| View only             | 表示のみ                  | 보기 전용          | Solo ver                    | Somente visualizar       | Apenas ver                | 僅檢視         | Nur ansehen                   | Affichage seul            |
+| Ungroup               | グループ解除              | 그룹 해제          | Desagrupar                  | Desagrupar               | Desagrupar                | 取消群組       | Gruppierung aufheben          | Dissocier                 |
+| Maximize / Restore    | 最大化 / 元に戻す         | 최대화 / 복원      | Maximizar / Restaurar       | Maximizar / Restaurar    | Maximizar / Restaurar     | 最大化 / 還原  | Maximieren / Wiederherstellen | Agrandir / Restaurer      |
+| Split down            | 下に分割                  | 아래로 분할        | Dividir hacia abajo         | Dividir para baixo       | Dividir para baixo        | 向下分割       | Nach unten teilen             | Diviser vers le bas       |
+| Status unknown        | 状態不明                  | 상태 알 수 없음    | Estado desconocido          | Status desconhecido      | Estado desconhecido       | 狀態不明       | Status unbekannt              | État inconnu              |
+
+### Interaction actions
+
+| Intent  | `ja-JP`    | `ko-KR`   | `es-ES`    | `pt-BR`          | `pt-PT`          | `zh-TW` | `de-DE`     | `fr-FR`     |
+| ------- | ---------- | --------- | ---------- | ---------------- | ---------------- | ------- | ----------- | ----------- |
+| Create  | 作成       | 만들기    | Crear      | Criar            | Criar            | 建立    | Erstellen   | Créer       |
+| Save    | 保存       | 저장      | Guardar    | Salvar           | Guardar          | 儲存    | Speichern   | Enregistrer |
+| Add     | 追加       | 추가      | Añadir     | Adicionar        | Adicionar        | 新增    | Hinzufügen  | Ajouter     |
+| Submit  | 送信       | 제출      | Enviar     | Enviar           | Submeter         | 提交    | Senden      | Envoyer     |
+| Apply   | 適用       | 적용      | Aplicar    | Aplicar          | Aplicar          | 套用    | Übernehmen  | Appliquer   |
+| Confirm | 確認       | 확인      | Confirmar  | Confirmar        | Confirmar        | 確認    | Bestätigen  | Confirmer   |
+| OK      | OK         | 확인      | Aceptar    | OK               | OK               | 確定    | OK          | OK          |
+| Cancel  | キャンセル | 취소      | Cancelar   | Cancelar         | Cancelar         | 取消    | Abbrechen   | Annuler     |
+| Close   | 閉じる     | 닫기      | Cerrar     | Fechar           | Fechar           | 關閉    | Schließen   | Fermer      |
+| Delete  | 削除       | 삭제      | Eliminar   | Excluir          | Eliminar         | 刪除    | Löschen     | Supprimer   |
+| Remove  | 除外       | 제거      | Quitar     | Remover          | Remover          | 移除    | Entfernen   | Retirer     |
+| Retry   | 再試行     | 다시 시도 | Reintentar | Tentar novamente | Tentar novamente | 重試    | Wiederholen | Réessayer   |
+
+Status sentences: a failure is one plain sentence "Couldn't {action} {object}." in natural target
+grammar (ja: {object}を{action}できませんでした。 ko: {object}을(를) {action}할 수 없습니다. es: No se pudo…
+pt-BR: Não foi possível… pt-PT: Não foi possível… zh-TW: 無法…。 de: … konnte nicht … werden. fr: Impossible de…).
+"Not sure it finished. Check, then try again." keeps one fixed translation per locale.
+
 ## Review
 
 For every affected product message:
@@ -127,5 +211,5 @@ For every affected product message:
 - Verify its terms and action meaning against this reference.
 - Check sibling controls and the same workflow for competing synonyms.
 - Supply translator context when placement, object, tone, or consequence is not obvious.
-- Review `en-US` and `zh-CN` together for semantic equivalence rather than literal word substitution.
+- Review `en-US` and every affected locale together for semantic equivalence rather than literal word substitution.
 - Update this reference only for a recurring decision; one complete context-specific sentence remains in its owning catalog.

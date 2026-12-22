@@ -1,10 +1,12 @@
 import {
 	getOrchbeeTextDirection,
+	hasOrchbeeCatalog,
 	ORCHBEE_LOCALES,
 	resolveOrchbeeLocale,
 	type OrchbeeLocale,
 } from '@orchbee/i18n';
 import { readSetting, type UserSettingsControl } from '../../user-settings';
+import { loadApplicationCatalog } from './loadApplicationCatalog';
 
 export interface ApplicationLocaleDocumentElement {
 	dir: string;
@@ -12,6 +14,7 @@ export interface ApplicationLocaleDocumentElement {
 }
 
 export interface ApplicationLocaleSnapshot {
+	/** The language on screen. A newly chosen one takes its place once its catalog has loaded. */
 	readonly effectiveLocale: OrchbeeLocale;
 	readonly preference: OrchbeeLocale | null;
 }
@@ -43,6 +46,7 @@ export class ApplicationLocaleController implements ApplicationLocaleSource {
 	#disposed = false;
 	#emitting = false;
 	#pendingEmission = false;
+	#applied: Promise<void> = Promise.resolve();
 	#snapshot: ApplicationLocaleSnapshot;
 
 	constructor({
@@ -53,7 +57,10 @@ export class ApplicationLocaleController implements ApplicationLocaleSource {
 		this.#documentElement = documentElement;
 		this.#userSettings = userSettings;
 		this.#preferredLocales = preferredLocales;
-		const effectiveLocale = resolveOrchbeeLocale(preferredLocales);
+		const preferredLocale = resolveOrchbeeLocale(preferredLocales);
+		const effectiveLocale = hasOrchbeeCatalog(preferredLocale)
+			? preferredLocale
+			: resolveOrchbeeLocale([]);
 		this.#snapshot = createSnapshot(effectiveLocale, null);
 		this.#applyDocumentMetadata(effectiveLocale);
 		this.#syncUserSettings();
@@ -63,6 +70,9 @@ export class ApplicationLocaleController implements ApplicationLocaleSource {
 	current = (): OrchbeeLocale => this.#snapshot.effectiveLocale;
 
 	getSnapshot = (): ApplicationLocaleSnapshot => this.#snapshot;
+
+	/** Settles once the language that the settings now name is on screen. */
+	applied = (): Promise<void> => this.#applied;
 
 	subscribe = (listener: () => void): (() => void) => {
 		if (this.#disposed) return () => undefined;
@@ -91,6 +101,7 @@ export class ApplicationLocaleController implements ApplicationLocaleSource {
 	}
 
 	#syncUserSettings(): void {
+		if (this.#disposed) return;
 		const locale = readSetting(this.#userSettings.getSnapshot().snapshot, 'general.language');
 		const preference = locale === 'system' ? null : locale;
 		const effectiveLocale = preference ?? resolveOrchbeeLocale(this.#preferredLocales);
@@ -99,6 +110,11 @@ export class ApplicationLocaleController implements ApplicationLocaleSource {
 			this.#snapshot.effectiveLocale === effectiveLocale
 		)
 			return;
+		if (!hasOrchbeeCatalog(effectiveLocale)) {
+			// The settings decide again once it is here, since they may have changed meanwhile.
+			this.#applied = loadApplicationCatalog(effectiveLocale).then(() => this.#syncUserSettings());
+			return;
+		}
 		this.#snapshot = createSnapshot(effectiveLocale, preference);
 		this.#applyDocumentMetadata(effectiveLocale);
 		this.#emit();

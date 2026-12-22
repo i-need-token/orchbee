@@ -8,8 +8,8 @@ import {
 const alternates = new Map<OrchbeeLocale, IntlShape>();
 
 /**
- * The messages of the application language that is not the person's, kept once for each, so a search
- * finds a name in either language.
+ * The messages of a second application language, kept once for each, so a search finds a name in
+ * either language: English for every other locale, and Simplified Chinese for English.
  */
 export function alternateIntl(intl: IntlShape): IntlShape {
 	const locale =

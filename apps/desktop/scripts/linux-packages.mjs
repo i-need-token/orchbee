@@ -25,7 +25,12 @@ import {
 } from 'node:fs/promises';
 import path from 'node:path';
 
-import { createOrchbeeIntl, desktopDiagnosticsMessages } from '@orchbee/i18n';
+import {
+	createOrchbeeIntl,
+	desktopDiagnosticsMessages,
+	registerOrchbeeCatalogs,
+} from '@orchbee/i18n';
+import { additionalOrchbeeCatalogs } from '@orchbee/i18n/additional-locales';
 
 /** The hicolor sizes the brand's icon set provides and the menu entry installs. */
 const ICON_SIZES = [16, 24, 32, 48, 64, 128, 256, 512];
@@ -61,11 +66,13 @@ const SAVE_DIAGNOSTIC_BUNDLE_SWITCH = '--save-diagnostic-bundle';
  * entry's file are named after the environment stem, and on X11 its windows group under the entry by
  * the class Electron gives them, the application's name. Its one action, which the desktop shows in
  * the entry's own menu as Windows shows the Jump List, saves a diagnostic bundle, named in English
- * and, for every Chinese locale, as the window names it in `zh-CN`.
+ * and, for each other language Orchbee ships, as the window names it in the locale that the
+ * language's desktop locales resolve to (the most specific key that matches wins).
  */
 function menuEntry({ applicationName, exec, stem }) {
 	if (/\p{Cc}/u.test(applicationName))
 		throw new Error('The application name holds a control character');
+	registerOrchbeeCatalogs(additionalOrchbeeCatalogs);
 	const saveBundle = (locale) =>
 		createOrchbeeIntl(locale).formatMessage(desktopDiagnosticsMessages.saveBundle);
 	return [
@@ -82,6 +89,16 @@ function menuEntry({ applicationName, exec, stem }) {
 		'[Desktop Action save-diagnostic-bundle]',
 		`Name=${saveBundle('en-US')}`,
 		`Name[zh]=${saveBundle('zh-CN')}`,
+		`Name[zh_TW]=${saveBundle('zh-TW')}`,
+		`Name[zh_HK]=${saveBundle('zh-TW')}`,
+		`Name[zh_MO]=${saveBundle('zh-TW')}`,
+		`Name[ja]=${saveBundle('ja-JP')}`,
+		`Name[ko]=${saveBundle('ko-KR')}`,
+		`Name[de]=${saveBundle('de-DE')}`,
+		`Name[es]=${saveBundle('es-ES')}`,
+		`Name[fr]=${saveBundle('fr-FR')}`,
+		`Name[pt]=${saveBundle('pt-BR')}`,
+		`Name[pt_PT]=${saveBundle('pt-PT')}`,
 		`Exec=${exec} ${SAVE_DIAGNOSTIC_BUNDLE_SWITCH}`,
 		'',
 	].join('\n');

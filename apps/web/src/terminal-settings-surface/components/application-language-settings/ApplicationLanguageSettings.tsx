@@ -19,7 +19,7 @@ interface ApplicationLanguageSettingsProps {
 	readonly userSettings: UserSettingsControl;
 }
 
-/** The language row: follow the system, or pin English or Simplified Chinese. */
+/** The language row: follow the system, or pin one of the shipped locales. */
 export function ApplicationLanguageSettings({
 	controller,
 	query,

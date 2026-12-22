@@ -1,0 +1,1 @@
+export { frFRMessages } from './messages';

@@ -1,0 +1,27 @@
+import type { MarkdownPreviewMessageId } from '../en-US';
+
+export const jaJPMarkdownPreviewMessages = {
+	'markdownPreview.actions.category': 'Markdown',
+	'markdownPreview.actions.openAsPreview': 'プレビューとして開く',
+	'markdownPreview.actions.openPreview': 'プレビューを開く',
+	'markdownPreview.actions.openPreviewToSide': 'プレビューを横に開く',
+	'markdownPreview.actions.openSourceFile': 'ソース ファイルを開く',
+	'markdownPreview.actions.refreshPreview': 'プレビューの更新',
+	'markdownPreview.actions.reopenAsSource': 'ソース ファイルとして開き直す',
+	'markdownPreview.actions.togglePreview': 'プレビューの切り替え',
+	'markdownPreview.actions.togglePreviewLocking': 'プレビュー ロックの切り替え',
+	'markdownPreview.content.copyCodeBlock': 'コード ブロックをコピー',
+	'markdownPreview.content.disabled': 'このドキュメントの一部のコンテンツは無効になっています',
+	'markdownPreview.content.frontMatter': 'フロントマター',
+	'markdownPreview.content.label': '{name}のプレビュー',
+	'markdownPreview.content.notFound': '{name}が見つかりません',
+	'markdownPreview.find.close': '閉じる',
+	'markdownPreview.find.label': '検索',
+	'markdownPreview.find.next': '次の一致項目',
+	'markdownPreview.find.previous': '前の一致項目',
+	'markdownPreview.menu.copy': 'コピー',
+	'markdownPreview.menu.copyImage': '画像をコピー',
+	'markdownPreview.menu.openImage': '画像を開く',
+	'markdownPreview.tab.lockedTitle': '[プレビュー] {name}',
+	'markdownPreview.tab.title': 'プレビュー {name}',
+} as const satisfies Readonly<Partial<Record<MarkdownPreviewMessageId, string>>>;

@@ -402,13 +402,13 @@ fn main() -> ExitCode {
 /// The language the settings file's `general.language` names. `system`, like settings that cannot
 /// be read, keeps the locale `select_locale` chose.
 fn configured_locale(system: Locale) -> Locale {
-    use orchbee_workbench_protocol::SettingsLocale;
+    use orchbee_workbench_protocol::NativeCopyLocale;
     match orchbee_local_runtime::read_user_settings(|name| env::var_os(name))
-        .map(|load| load.settings.values.locale)
+        .map(|load| load.settings.values.locale.native_copy())
     {
-        Ok(SettingsLocale::EnUs) => Locale::EnUs,
-        Ok(SettingsLocale::ZhCn) => Locale::ZhCn,
-        Ok(SettingsLocale::System) | Err(_) => system,
+        Ok(NativeCopyLocale::EnUs) => Locale::EnUs,
+        Ok(NativeCopyLocale::ZhCn) => Locale::ZhCn,
+        Ok(NativeCopyLocale::System) | Err(_) => system,
     }
 }
 

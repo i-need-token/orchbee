@@ -38,5 +38,11 @@ export type { OrchbeeLocale } from './locale';
 export { zhCNMonacoMessageOverrides } from './locales';
 export { OrchbeeI18nProvider } from './orchbee-i18n-provider';
 
-export { createOrchbeeIntl, useOrchbeeIntl } from './runtime';
+export {
+	createOrchbeeIntl,
+	hasOrchbeeCatalog,
+	registerOrchbeeCatalogs,
+	useOrchbeeIntl,
+} from './runtime';
+export type { OrchbeeCatalog } from './runtime';
 export { websiteShellMessages, websiteHomeMessages, websiteDemoMessages } from './descriptors';

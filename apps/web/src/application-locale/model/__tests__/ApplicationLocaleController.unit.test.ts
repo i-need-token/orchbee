@@ -49,13 +49,27 @@ describe('ApplicationLocaleController', () => {
 		expect(listener).toHaveBeenCalled();
 	});
 
+	it('keeps the language on screen until the chosen one has loaded', async () => {
+		const documentElement = { dir: '', lang: '' };
+		const controller = new ApplicationLocaleController({
+			documentElement,
+			preferredLocales: ['en-US'],
+			userSettings: memoryUserSettings({ values: { 'general.language': 'ja-JP' } }),
+		});
+
+		expect(controller.current()).toBe('en-US');
+		await controller.applied();
+		expect(controller.current()).toBe('ja-JP');
+		expect(documentElement.lang).toBe('ja-JP');
+	});
+
 	it('rejects unsupported input and all changes after disposal', () => {
 		const controller = new ApplicationLocaleController({
 			documentElement: { dir: '', lang: '' },
 			preferredLocales: ['en-US'],
 			userSettings: memoryUserSettings(),
 		});
-		expect(controller.select('fr-FR')).toEqual({ kind: 'invalid' });
+		expect(controller.select('it-IT')).toEqual({ kind: 'invalid' });
 
 		controller.dispose();
 		expect(controller.select('zh-CN')).toEqual({ kind: 'disposed' });

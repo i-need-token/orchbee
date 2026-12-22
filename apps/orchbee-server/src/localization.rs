@@ -1,7 +1,7 @@
 //! Every human-facing string the Server writes into terminal content. The Server renders it in
 //! the person's configured language, so every Client shows the same text.
 
-use orchbee_workbench_protocol::SettingsLocale;
+use orchbee_workbench_protocol::{NativeCopyLocale, SettingsLocale};
 use std::ffi::OsString;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -25,10 +25,10 @@ impl Locale {
         mut read_environment: impl FnMut(&str) -> Option<OsString>,
         windows_display_language: impl FnOnce() -> Option<String>,
     ) -> Self {
-        match preference {
-            SettingsLocale::EnUs => Self::EnUs,
-            SettingsLocale::ZhCn => Self::ZhCn,
-            SettingsLocale::System => ["LC_ALL", "LC_MESSAGES", "LANG"]
+        match preference.native_copy() {
+            NativeCopyLocale::EnUs => Self::EnUs,
+            NativeCopyLocale::ZhCn => Self::ZhCn,
+            NativeCopyLocale::System => ["LC_ALL", "LC_MESSAGES", "LANG"]
                 .into_iter()
                 .filter_map(&mut read_environment)
                 .find(|value| !value.is_empty())

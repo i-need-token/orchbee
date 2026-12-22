@@ -1,0 +1,71 @@
+import type { FileTimelineMessageId } from '../en-US';
+
+export const koKRFileTimelineMessages = {
+	'fileTimeline.actions.compareSelected': '선택 항목 비교',
+	'fileTimeline.actions.compareWithFile': '파일과 비교',
+	'fileTimeline.actions.compareWithPrevious': '이전 항목과 비교',
+	'fileTimeline.actions.compareWithSelected': '선택한 항목과 비교',
+	'fileTimeline.actions.deleteEntry': '삭제',
+	'fileTimeline.actions.filter': '타임라인 필터링',
+	'fileTimeline.actions.findEntry': '로컬 기록: 복원할 항목 찾기…',
+	'fileTimeline.actions.findEntryCommand': '복원할 항목 찾기',
+	'fileTimeline.actions.more': '기타 작업…',
+	'fileTimeline.actions.pin': '현재 타임라인 고정',
+	'fileTimeline.actions.pinWorkspace': '작업 영역 타임라인 고정',
+	'fileTimeline.actions.refresh': '새로 고침',
+	'fileTimeline.actions.rename': '이름 바꾸기',
+	'fileTimeline.actions.restore': '콘텐츠 복원',
+	'fileTimeline.actions.reveal':
+		'{system, select, windows {파일 탐색기에 표시} macos {Finder에 표시} other {포함 폴더 열기}}',
+	'fileTimeline.actions.selectForCompare': '비교할 항목 선택',
+	'fileTimeline.actions.showContents': '콘텐츠 표시',
+	'fileTimeline.actions.unpin': '현재 타임라인 고정 해제',
+	'fileTimeline.compare.entries':
+		'{leftName} ({leftLabel} • {leftDate}) ↔ {rightName} ({rightLabel} • {rightDate})',
+	'fileTimeline.compare.file': '{name} ({label} • {date}) ↔ {name}',
+	'fileTimeline.compare.selected': '{leftName} ({left}) ↔ {rightName} ({right})',
+	'fileTimeline.entry.contents': '{name} ({label} • {date})',
+	'fileTimeline.entry.moved': '파일 이동됨',
+	'fileTimeline.entry.renamed': '파일 이름 바뀜',
+	'fileTimeline.entry.restored': '파일 복원됨',
+	'fileTimeline.entry.saved': '파일 저장됨',
+	'fileTimeline.findEntry.entry': '열 로컬 기록 항목 선택',
+	'fileTimeline.findEntry.file': '로컬 기록을 표시할 파일 선택',
+	'fileTimeline.item.renameInput':
+		'타임라인 항목 이름을 입력하세요. 확인하려면 Enter 키를, 취소하려면 Esc 키를 누르세요.',
+	'fileTimeline.message.allFiltered': '모든 타임라인 소스가 필터링되었습니다.',
+	'fileTimeline.message.loading': '{name}의 타임라인을 로드하는 중…',
+	'fileTimeline.message.loadingWorkspace': '작업 영역 타임라인을 로드하는 중…',
+	'fileTimeline.message.noFiltered': '필터링된 타임라인 정보가 제공되지 않았습니다.',
+	'fileTimeline.message.noInformation': '타임라인 정보가 제공되지 않았습니다.',
+	'fileTimeline.message.noLocalHistory':
+		'파일이 제외되었거나 너무 크지 않으면 로컬 기록은 저장할 때마다 최근 변경 내용을 추적합니다.',
+	'fileTimeline.message.noTarget': '활성 편집기에서 타임라인 정보를 제공할 수 없습니다.',
+	'fileTimeline.message.withoutSourceControl': '{message} 소스 제어가 구성되지 않았습니다.',
+	'fileTimeline.more.load': '더 로드',
+	'fileTimeline.more.loading': '로드하는 중…',
+	'fileTimeline.question.cancel': '취소',
+	'fileTimeline.question.delete': '삭제',
+	'fileTimeline.question.deleteDetail': '이 작업은 되돌릴 수 없습니다!',
+	'fileTimeline.question.deleteEntries': '로컬 기록 항목 {count}개를 삭제하시겠습니까?',
+	'fileTimeline.question.deleteEntry':
+		'{date}에 기록된 “{name}”의 로컬 기록 항목을 삭제하시겠습니까?',
+	'fileTimeline.question.restore': '“{name}”의 콘텐츠를 복원하시겠습니까?',
+	'fileTimeline.question.restoreConfirm': '복원',
+	'fileTimeline.question.restoreDetail': '복원하면 저장되지 않은 변경 내용이 모두 삭제됩니다.',
+	'fileTimeline.restore.failed': '“{name}”을(를) 복원할 수 없습니다({reason}).',
+	'fileTimeline.section.label': '{name} 섹션',
+	'fileTimeline.section.pinned': '{name}(고정됨)',
+	'fileTimeline.section.title': '타임라인',
+	'fileTimeline.section.workspace': '작업 영역',
+	'fileTimeline.sources.localHistory': '로컬 기록',
+	'fileTimeline.time.ago':
+		'{unit, select, now {지금} second {{count}초 전} minute {{count}분 전} hour {{count}시간 전} day {{count}일 전} week {{count}주 전} month {{count}개월 전} other {{count}년 전}}',
+	'fileTimeline.time.full':
+		'{unit, select, now {지금} second {{count}초} minute {{count}분} hour {{count}시간} day {{count}일} week {{count}주} month {{count}개월} other {{count}년}}',
+	'fileTimeline.time.fullAgo':
+		'{unit, select, now {지금} second {{count}초 전} minute {{count}분 전} hour {{count}시간 전} day {{count}일 전} week {{count}주 전} month {{count}개월 전} other {{count}년 전}}',
+	'fileTimeline.time.future': '{time} 후',
+	'fileTimeline.time.short':
+		'{unit, select, now {지금} second {{count}초} minute {{count}분} hour {{count}시간} day {{count}일} week {{count}주} month {{count}개월} other {{count}년}}',
+} as const satisfies Readonly<Partial<Record<FileTimelineMessageId, string>>>;

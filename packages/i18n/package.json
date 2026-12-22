@@ -18,6 +18,60 @@
 			"types": "./dist/index.d.ts",
 			"import": "./dist/index.js",
 			"require": "./dist/index.cjs"
+		},
+		"./additional-locales": {
+			"@orchbee/source": "./src/additional-locales/index.ts",
+			"types": "./dist/additional-locales/index.d.ts",
+			"import": "./dist/additional-locales/index.js",
+			"require": "./dist/additional-locales/index.cjs"
+		},
+		"./locales/zh-TW": {
+			"@orchbee/source": "./src/locales/zh-TW/index.ts",
+			"types": "./dist/locales/zh-TW/index.d.ts",
+			"import": "./dist/locales/zh-TW/index.js",
+			"require": "./dist/locales/zh-TW/index.cjs"
+		},
+		"./locales/ja-JP": {
+			"@orchbee/source": "./src/locales/ja-JP/index.ts",
+			"types": "./dist/locales/ja-JP/index.d.ts",
+			"import": "./dist/locales/ja-JP/index.js",
+			"require": "./dist/locales/ja-JP/index.cjs"
+		},
+		"./locales/ko-KR": {
+			"@orchbee/source": "./src/locales/ko-KR/index.ts",
+			"types": "./dist/locales/ko-KR/index.d.ts",
+			"import": "./dist/locales/ko-KR/index.js",
+			"require": "./dist/locales/ko-KR/index.cjs"
+		},
+		"./locales/de-DE": {
+			"@orchbee/source": "./src/locales/de-DE/index.ts",
+			"types": "./dist/locales/de-DE/index.d.ts",
+			"import": "./dist/locales/de-DE/index.js",
+			"require": "./dist/locales/de-DE/index.cjs"
+		},
+		"./locales/es-ES": {
+			"@orchbee/source": "./src/locales/es-ES/index.ts",
+			"types": "./dist/locales/es-ES/index.d.ts",
+			"import": "./dist/locales/es-ES/index.js",
+			"require": "./dist/locales/es-ES/index.cjs"
+		},
+		"./locales/fr-FR": {
+			"@orchbee/source": "./src/locales/fr-FR/index.ts",
+			"types": "./dist/locales/fr-FR/index.d.ts",
+			"import": "./dist/locales/fr-FR/index.js",
+			"require": "./dist/locales/fr-FR/index.cjs"
+		},
+		"./locales/pt-BR": {
+			"@orchbee/source": "./src/locales/pt-BR/index.ts",
+			"types": "./dist/locales/pt-BR/index.d.ts",
+			"import": "./dist/locales/pt-BR/index.js",
+			"require": "./dist/locales/pt-BR/index.cjs"
+		},
+		"./locales/pt-PT": {
+			"@orchbee/source": "./src/locales/pt-PT/index.ts",
+			"types": "./dist/locales/pt-PT/index.d.ts",
+			"import": "./dist/locales/pt-PT/index.js",
+			"require": "./dist/locales/pt-PT/index.cjs"
 		}
 	},
 	"scripts": {

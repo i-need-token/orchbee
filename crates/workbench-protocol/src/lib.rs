@@ -21,7 +21,7 @@ pub use agent_view::{
 };
 pub use user_settings::{
     AgentReminderMode, ApplicationAppearance, CompletionReminderMode, DEFAULT_QUOTA_RESUME_PROMPT,
-    MAXIMUM_QUOTA_RESUME_PROMPT_BYTES, SettingsLocale, TerminalDisplayAppearance,
+    MAXIMUM_QUOTA_RESUME_PROMPT_BYTES, NativeCopyLocale, SettingsLocale, TerminalDisplayAppearance,
     UserLaunchCommand, UserLaunchField, UserLaunchProfile, UserLaunchProfiles, UserSettingsValues,
     valid_quota_resume_prompt,
 };

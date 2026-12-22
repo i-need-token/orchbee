@@ -1,3 +1,3 @@
 export { useApplicationLocale } from './hooks';
-export { ApplicationLocaleController } from './model';
+export { ApplicationLocaleController, loadApplicationCatalog } from './model';
 export type { ApplicationLocaleSource } from './model';

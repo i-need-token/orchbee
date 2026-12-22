@@ -11,10 +11,12 @@ import {
 	desktopDiagnosticsMessages,
 	desktopWindowMessages,
 	type IntlShape,
+	registerOrchbeeCatalogs,
 	resolveOrchbeeLocale,
 	sessionPathRefusalMessages,
 	sessionSwitcherMessages,
 } from '@orchbee/i18n';
+import { additionalOrchbeeCatalogs } from '@orchbee/i18n/additional-locales';
 import type { DesktopRelaunchPlace } from '@orchbee/desktop-client-protocol';
 import { app, dialog, net, powerMonitor, protocol } from 'electron';
 
@@ -122,7 +124,8 @@ const PACKAGED_COHORT_DIRECTORY = 'cohort';
 const PACKAGED_RENDERER_DIRECTORY = 'dist';
 const PACKAGED_TRAY_ICON_DIRECTORY = 'tray';
 
-// First, before anything that can throw: see `failStart`.
+// First, before anything that can throw: see `failStart`, which speaks the system's language.
+registerOrchbeeCatalogs(additionalOrchbeeCatalogs);
 process.on('uncaughtException', failStart);
 const launchedAt = performance.now();
 // Before anything starts a process, so none inherits the launcher protocol variable.

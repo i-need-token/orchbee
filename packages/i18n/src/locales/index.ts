@@ -29,7 +29,17 @@ export {
 	enUSWebPagesMessages,
 	enUSWorkbenchMessages,
 } from './en-US';
+export type { OrchbeeMessageId } from './en-US';
 export { zhCNMessages, zhCNMonacoMessageOverrides } from './zh-CN';
+// The package root leaves these out; their own entries carry them.
+export { deDEMessages } from './de-DE';
+export { esESMessages } from './es-ES';
+export { frFRMessages } from './fr-FR';
+export { jaJPMessages } from './ja-JP';
+export { koKRMessages } from './ko-KR';
+export { ptBRMessages } from './pt-BR';
+export { ptPTMessages } from './pt-PT';
+export { zhTWMessages } from './zh-TW';
 export {
 	enUSWebsiteShellMessages,
 	enUSWebsiteHomeMessages,
