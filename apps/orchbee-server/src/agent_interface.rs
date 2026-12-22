@@ -15,7 +15,7 @@ use orchbee_workbench_protocol::{AgentInterfacePage, AgentInterfaceRow, AgentInt
 pub(crate) use recognizer::Recognizers;
 use script::Next;
 pub(crate) use script::{
-    Intent, Open, Outcome, Room, SIDE_QUESTION_COMMAND, Script, StepKey, Stop, Target,
+    Intent, Open, Outcome, Room, SIDE_QUESTION_COMMAND, Script, StepKey, Stop, Target, past_colors,
 };
 use serde::Deserialize;
 pub(crate) use surface::interface;

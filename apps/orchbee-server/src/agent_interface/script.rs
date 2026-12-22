@@ -26,6 +26,7 @@ pub(crate) use back::Target;
 use checks::Checks;
 use errand::{Errand, Errands};
 use mode::Switch;
+pub(crate) use pages::past_colors;
 use pages::{Deed, Pages};
 use prompt::{Prompt, Then};
 use steps::Steps;

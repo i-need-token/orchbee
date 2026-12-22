@@ -5,12 +5,12 @@ use std::num::NonZeroU8;
 
 use orchbee_capability_node_protocol::SendRegionKey;
 use orchbee_terminal_protocol::MAXIMUM_REGION_GATED_PRESSES;
-use orchbee_workbench_protocol::{AgentInterfaceRow, AgentInterfaceRowKind};
+use orchbee_workbench_protocol::{AgentInterfacePage, AgentInterfaceRow, AgentInterfaceRowKind};
 
 use super::super::{AgentPage, Anchor, Paging, Surface, Turns, takes_mark};
 use super::rewound::{listed, lists_messages, went_back};
 use super::text::compact;
-use super::{LOST, Move, Seen, StepKey, Stop, hinted};
+use super::{Intent, LOST, Move, Seen, StepKey, Stop, hinted};
 
 /// How often the mark, a tab or the field takes a key at most on the way.
 const KEYS: usize = 24;
@@ -25,6 +25,36 @@ const BACK: &str = "back";
 
 /// The key that puts the focus on the button that submits what was decided on a page.
 pub(super) const TO_SUBMIT: SendRegionKey = SendRegionKey::Left;
+
+/// The first page of agy's first run: its title, what it asks about the colors agy draws its own
+/// screen in, what it says of them in a narrow terminal, and the button that goes on from it.
+const FIRST_RUN: &str = "Welcome to Antigravity CLI!";
+const COLORS: &str = "Choose your color scheme:";
+const PREVIEW: &str = "(widen the terminal to see a preview)";
+const NEXT: &str = "Next";
+
+/// What goes on from `page` with the color agy marks, where it asks for nothing but the colors of
+/// agy's own screen; none for a page that asks anything else or shows only a part of itself.
+pub(crate) fn past_colors(page: &AgentInterfacePage) -> Option<Intent> {
+    let says = |kind, text| (page.rows.iter()).any(|row| row.kind == kind && row.text == text);
+    let whole = (page.window.as_ref())
+        .is_none_or(|window| window.first <= 1 && window.last >= window.total);
+    let nothing_else = page.rows.iter().all(|row| match row.kind {
+        AgentInterfaceRowKind::Choice => row.checked.is_none(),
+        _ => matches!(row.text.trim(), "" | COLORS | PREVIEW | NEXT),
+    });
+    let passes = page.title == FIRST_RUN
+        && page.ask.is_none()
+        && whole
+        && nothing_else
+        && says(AgentInterfaceRowKind::Text, COLORS)
+        && says(AgentInterfaceRowKind::Button, NEXT);
+    passes.then(|| Intent::PressKey {
+        page: page.title.clone(),
+        key: "enter".to_owned(),
+        row: Some((NEXT.to_owned(), 0)),
+    })
+}
 
 pub(super) enum Deed {
     /// Presses the key, as the page names it: on the choice or button with these words and as many

@@ -21,6 +21,7 @@ fn held(now: Instant) -> Held {
         unread: None,
         gone: None,
         attempts: 0,
+        passes: 0,
         due: now,
         stream: None,
         draft: None,

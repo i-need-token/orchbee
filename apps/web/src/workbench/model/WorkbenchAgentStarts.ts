@@ -722,14 +722,16 @@ export class WorkbenchAgentStarts {
 	#update(place: Place): void {
 		const { run } = place;
 		const last = place.view;
+		// Until the start waits for a person, the Session goes on from some pages by itself, and what
+		// the Agent draws reads as nothing here for a while.
+		const waits = run?.step === 'asking' || run?.step === 'taken';
 		const view: WorkbenchAgentStartView = {
-			agentPage: run?.cards?.page() ?? null,
+			agentPage: waits ? (run.cards?.page() ?? null) : null,
 			first: firstShown(last.first, run),
 			pending: run?.cards?.pending() ?? NO_REQUESTS,
 			rows: place.rows,
 			starting: run !== null,
-			// What an Agent draws as it starts reads as nothing here for a while, too.
-			unread: (run?.step === 'asking' || run?.step === 'taken') && (run.cards?.unread() ?? false),
+			unread: waits && (run.cards?.unread() ?? false),
 		};
 		if (
 			view.agentPage === last.agentPage &&

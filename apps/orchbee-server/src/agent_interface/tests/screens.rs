@@ -1,9 +1,9 @@
 //! Each recording reads as the one surface it shows, with what it shows; a screen missing one
 //! of a surface's marks, or drawn for another width or agy version, reads as nothing.
 use super::super::{
-    Anchor, Choice, Composer, DialogKind, Draft, Efforts, Ended, Failure, Main, Meaning, Mode,
-    Offers, OptionMeaning, PageRequest, Queued, Reading, Recognizers, Retry, Side, SubagentPage,
-    SubagentRequest, Surface, interface, takes_mark,
+    Anchor, Choice, Composer, DialogKind, Draft, Efforts, Ended, Failure, Intent, Main, Meaning,
+    Mode, Offers, OptionMeaning, PageRequest, Queued, Reading, Recognizers, Retry, Side,
+    SubagentPage, SubagentRequest, Surface, interface, past_colors, takes_mark,
 };
 use super::{
     Capture, EARLIER, RECORDED, STOP_LINE, capture, long_answer, recording, screen, tall_message,
@@ -1230,6 +1230,38 @@ fn a_request_worded_otherwise_reads_in_the_words_of_agy() {
             other => panic!("{name} reads {other:?}"),
         }
     }
+}
+
+/// A first message goes on from agy's colors by itself, but leaves what the page asks besides them,
+/// such as what to import, to the person.
+#[test]
+fn only_a_page_that_asks_for_nothing_but_colors_is_passed() {
+    let recognizers = Recognizers::bundled().expect("bundled recognizers");
+    let page = |capture: &Capture| match interface(&recognizers, &screen(capture), None) {
+        AgentInterface::Read {
+            surface: AgentInterfaceSurface::Page { page },
+        } => page,
+        other => panic!("{other:?}"),
+    };
+    let mut colors = recording("own-setup-colors-160-full");
+    assert!(past_colors(&page(&colors)).is_none());
+    assert!(past_colors(&page(&recording("own-setup-terms-80-full"))).is_none());
+    let row = |capture: &Capture, words: &str| {
+        (capture.rows.iter())
+            .position(|row| row.contains(words))
+            .expect("row")
+    };
+    let (from, to) = (row(&colors, "Migration options:"), row(&colors, "[Next]"));
+    for row in &mut colors.rows[from..to] {
+        row.clear();
+    }
+    let first = row(&colors, "* terminal");
+    colors.rows[first] = colors.rows[first].replace("* terminal", "> terminal");
+    let passed = past_colors(&page(&colors)).expect("goes on");
+    assert!(matches!(
+        passed,
+        Intent::PressKey { key, row: Some((button, 0)), .. } if key == "enter" && button == "Next"
+    ));
 }
 
 #[test]

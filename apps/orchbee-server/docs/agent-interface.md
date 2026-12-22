@@ -131,6 +131,11 @@ typed, once it fails, and when the Agent exits, its Panel closes or the Server s
   no menu or sub-agent, for half a second, and `waiting` while the screen shows a surface that
   waits for a person, such as agy's trust prompt, or for two seconds one the Server does not read,
   such as a sign-in.
+- **Past the colors.** The first page of agy's first run asks for the colors of its own screen,
+  which no conversation view shows. Where it asks for nothing else, the Server presses its `Next` on
+  the color agy marks, and the message stays `starting`. It does so once, or tries twice where no key
+  went in, so that a person who comes back to the page stays on it. Every other page of the first
+  run, such as the terms, waits for a person.
 - **Typed as the Send's keys.** Then `send` runs the script of the `send` intent, and `draft` the
   same script without its Enter. No Client waits for a text to come back, so a draft already in the
   prompt box stays there and fails the message as `draft-present`.

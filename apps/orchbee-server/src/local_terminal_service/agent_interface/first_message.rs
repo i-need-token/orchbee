@@ -1,7 +1,9 @@
 //! The first message of each Agent start that carried one. The Server holds its text in memory
 //! only, from the creation that carried it until the Agent takes a message, then types it with
 //! every check of the `interface-act` intent `send`, counting a person's input from the start: no
-//! key goes in once a person typed into the terminal since. How it stands goes to the terminal's
+//! key goes in once a person typed into the terminal since. On its way there it goes on by itself
+//! from the page of agy's first run that asks only for the colors agy draws its own screen in. How
+//! it stands goes to the terminal's
 //! `interface` streams; the text goes as soon as the message was typed or failed, and with the
 //! Server. A draft's start whose sent message failed before it went in, because its Agent did not
 //! start or exited while nobody typed, goes back to its draft: its terminal ends, and the
@@ -23,12 +25,13 @@ use orchbee_workbench_protocol::{
 
 use super::super::{LocalTerminalService, agent_confirmation::terminal_key, serving_placement};
 use super::InterfaceStream;
-use crate::agent_interface::{Intent, Outcome, Room, Stop};
+use crate::agent_interface::{Intent, Outcome, Room, Stop, past_colors};
 use crate::session_coordinator::{AgentStartLaunch, ResumeTarget};
 
 /// How often a waiting message reads its terminal again.
 const PAUSE: Duration = Duration::from_millis(250);
-/// How long agy's main screen must stand idle with an empty prompt box before the message goes in.
+/// How long agy's main screen must stand idle with an empty prompt box before the message goes in,
+/// and a page the message passes before the key that goes on from it.
 const SETTLE: Duration = Duration::from_millis(500);
 /// How long a screen the Server does not read must stand before the message waits on it.
 const UNREAD: Duration = Duration::from_secs(2);
@@ -39,6 +42,9 @@ const UNREAD: Duration = Duration::from_secs(2);
 const GONE: Duration = Duration::from_millis(1500);
 /// How many times a message that typed nothing tries again.
 const ATTEMPTS: u8 = 8;
+/// How many times a message tries to pass the page that asks for agy's colors, which then waits for
+/// a person.
+const PASSES: u8 = 2;
 /// The most ended messages kept for the streams of their terminals.
 const ENDED: usize = 64;
 
@@ -63,12 +69,13 @@ struct Held {
     ended: Option<Instant>,
     /// The Agent showed itself, so a terminal without it afterwards means it exited.
     seen: bool,
-    /// Since when agy's main screen stands ready, since when a screen the Server does not read
-    /// stands, and since when the terminal runs no Agent after it ran one.
+    /// Since when agy's main screen or a page the message passes stands ready, since when a screen
+    /// the Server does not read stands, and since when the terminal runs no Agent after it ran one.
     ready: Option<Instant>,
     unread: Option<Instant>,
     gone: Option<Instant>,
     attempts: u8,
+    passes: u8,
     due: Instant,
     /// Where the terminal's readings are; while it is held, the sampler reads the screen.
     stream: Option<InterfaceStream>,
@@ -114,6 +121,8 @@ impl Held {
 /// What a reading of the terminal asks of a waiting message.
 enum Next {
     Wait(State),
+    /// Goes on from a page that asks a person nothing.
+    Pass(Intent),
     Type,
     End(Reason),
 }
@@ -173,6 +182,7 @@ impl LocalTerminalService {
             unread: None,
             gone: None,
             attempts: 0,
+            passes: 0,
             due: now,
             stream: None,
             draft: launch
@@ -376,7 +386,7 @@ impl LocalTerminalService {
         };
         let located = self.locate_agent_interface(&session, &presentation, held_stream);
         let now = Instant::now();
-        let (intent, began, binding) = {
+        let (step, began, binding) = {
             let mut guard = messages.held();
             let Some(held) = guard.get_mut(&terminal).filter(|held| held.ended.is_none()) else {
                 return;
@@ -397,7 +407,7 @@ impl LocalTerminalService {
                 held.end(State::Failed, Some(Reason::Exited));
                 return;
             }
-            match next(held, &interface, runs, now) {
+            let step = match next(held, &interface, runs, now) {
                 Next::Wait(state) => {
                     held.state = state;
                     return;
@@ -406,20 +416,27 @@ impl LocalTerminalService {
                     held.end(State::Failed, Some(reason));
                     return;
                 }
-                Next::Type => {}
-            }
-            let Some(text) = held.text.take() else {
-                return;
+                Next::Pass(intent) => {
+                    held.passes += 1;
+                    held.ready = None;
+                    held.state = State::Starting;
+                    (intent, None)
+                }
+                Next::Type => {
+                    let Some(text) = held.text.take() else {
+                        return;
+                    };
+                    let Some(intent) = intent(held.kind, &text) else {
+                        held.end(State::Failed, Some(Reason::Unsupported));
+                        return;
+                    };
+                    held.state = State::Typing;
+                    (intent, Some(text))
+                }
             };
-            held.state = State::Typing;
-            (intent(held.kind, &text), held.began, held.binding.clone())
+            (step, held.began, held.binding.clone())
         };
-        let Some((intent, text)) = intent else {
-            if let Some(held) = messages.held().get_mut(&terminal) {
-                held.end(State::Failed, Some(Reason::Unsupported));
-            }
-            return;
-        };
+        let (intent, text) = step;
         // A text already in the prompt box stays there, and a person's typing ends the message.
         let acted = self.carry_out(
             &session,
@@ -429,6 +446,18 @@ impl LocalTerminalService {
             began,
             None,
         );
+        let Some(text) = text else {
+            let went_in = acted
+                .is_ok_and(|acted| !matches!(acted.outcome, Outcome::Refused { typed: 0, .. }));
+            if let Some(held) = messages.held().get_mut(&terminal) {
+                // Someone who comes back to the page later stays on it.
+                if went_in {
+                    held.passes = PASSES;
+                }
+                held.due = Instant::now() + PAUSE;
+            }
+            return;
+        };
         let (acted, answer) = match acted {
             Ok(acted) => (Ok(acted.outcome), acted.answer),
             Err(failure) => (Err(failure), None),
@@ -593,10 +622,21 @@ fn next(held: &mut Held, interface: &AgentInterface, runs: Option<bool>, now: In
             Next::Wait(State::Starting)
         }
         // A page the person opened takes every key.
+        AgentInterfaceSurface::Page { page } => {
+            let Some(intent) = past_colors(page).filter(|_| held.passes < PASSES) else {
+                held.ready = None;
+                return Next::Wait(State::Waiting);
+            };
+            let since = *held.ready.get_or_insert(now);
+            if now.duration_since(since) >= SETTLE {
+                Next::Pass(intent)
+            } else {
+                Next::Wait(State::Starting)
+            }
+        }
         AgentInterfaceSurface::Trust { .. }
         | AgentInterfaceSurface::Dialog { .. }
         | AgentInterfaceSurface::Question { .. }
-        | AgentInterfaceSurface::Page { .. }
         | AgentInterfaceSurface::Subagent { .. } => {
             held.ready = None;
             Next::Wait(State::Waiting)
@@ -604,29 +644,26 @@ fn next(held: &mut Held, interface: &AgentInterface, runs: Option<bool>, now: In
     }
 }
 
-/// The intent that types `text` as a message of `kind`, and the text kept to try again: a message
-/// starting with `/` runs the Agent's command it names.
-fn intent(kind: AgentMessageKind, text: &str) -> Option<(Intent, String)> {
-    let intent = match kind {
-        AgentMessageKind::Draft => Intent::Draft {
-            text: text.to_owned(),
-        },
-        AgentMessageKind::Send => match text.trim().strip_prefix('/') {
-            None => Intent::Send {
+/// The intent that types `text` as a message of `kind`, if there is one: a message starting with
+/// `/` runs the Agent's command it names.
+fn intent(kind: AgentMessageKind, text: &str) -> Option<Intent> {
+    let line = match (kind, text.trim().strip_prefix('/')) {
+        (AgentMessageKind::Draft, _) => {
+            return Some(Intent::Draft {
                 text: text.to_owned(),
-            },
-            Some(line) => {
-                let name = line.split_whitespace().next().unwrap_or_default();
-                if !agent_command_name(name) {
-                    return None;
-                }
-                Intent::Command {
-                    line: text.trim().to_owned(),
-                }
-            }
-        },
+            });
+        }
+        (AgentMessageKind::Send, None) => {
+            return Some(Intent::Send {
+                text: text.to_owned(),
+            });
+        }
+        (AgentMessageKind::Send, Some(line)) => line,
     };
-    Some((intent, text.to_owned()))
+    let name = line.split_whitespace().next().unwrap_or_default();
+    agent_command_name(name).then(|| Intent::Command {
+        line: text.trim().to_owned(),
+    })
 }
 
 /// The state an attempt leaves the message in, or none when it typed nothing and may try again.
