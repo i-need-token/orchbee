@@ -655,6 +655,7 @@ fn effect_kind(effect: &Effect) -> &'static str {
         Effect::GraphicsDecode(..) => "graphics-decode",
         Effect::DetachRefused(..) => "detach-refused",
         Effect::Lifecycle(..) => "lifecycle",
+        Effect::Stored(..) => "stored",
         Effect::PopupLaunch(..) => "popup-launch",
         Effect::PopupForce(..) => "popup-force",
         Effect::PopupInventory(..) => "popup-inventory",

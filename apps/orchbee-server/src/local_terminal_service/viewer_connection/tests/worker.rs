@@ -1,7 +1,8 @@
 use super::*;
 use orchbee_capability_node_protocol::{
-    LifecycleInventoryCursor, LifecycleInventoryPage, LifecycleTargetObservation,
-    LifecycleTerminalPhase, TerminalControlAction, TerminalControlOutcome, TerminalControlResult,
+    FilePathStyle, LifecycleInventoryCursor, LifecycleInventoryPage, LifecycleTargetObservation,
+    LifecycleTerminalPhase, StoredFilePath, TerminalControlAction, TerminalControlOutcome,
+    TerminalControlResult, TerminalFileStageOutcome, TerminalFileStageResult,
     TerminalLifecycleAction, TerminalLifecycleOutcome, TerminalLifecycleResult,
     TerminalViewerResult, read_message, write_message,
 };
@@ -41,6 +42,8 @@ pub(in crate::local_terminal_service::viewer_connection::tests) enum Effect {
     Paste([u8; 16], [u8; 16], u64),
     Release([u8; 16], [u8; 16]),
     Dispose(usize),
+    /// A file came whole, with this content.
+    Stored(Vec<u8>),
     PopupLaunch([u8; 16]),
     PopupForce(usize),
     PopupInventory(usize, u8),
@@ -53,6 +56,7 @@ pub(super) fn run(
     static_codex: bool,
 ) {
     let mut viewers: BTreeMap<[u8; 16], (usize, u64, bool)> = BTreeMap::new();
+    let mut files: BTreeMap<[u8; 16], Vec<u8>> = BTreeMap::new();
     loop {
         let message = match read_message(&mut peer) {
             Ok(message) => message,
@@ -273,6 +277,29 @@ pub(super) fn run(
                     request_id: request.request_id,
                     viewer_id: request.viewer_id,
                     controller_id: request.controller_id,
+                    outcome,
+                })
+            }
+            CapabilityNodeMessage::TerminalFileStageRequest(request) => {
+                let chunk = &request.chunk;
+                let file = files.entry(chunk.transfer_id().as_bytes()).or_default();
+                let outcome = if chunk.offset() != file.len() as u64 {
+                    TerminalFileStageOutcome::OutOfOrder
+                } else {
+                    file.extend(chunk.content());
+                    if chunk.completes() {
+                        effects.lock().unwrap().push(Effect::Stored(file.clone()));
+                        TerminalFileStageOutcome::Stored {
+                            path: StoredFilePath::new(format!("C:/files/{}", chunk.name()))
+                                .unwrap(),
+                            style: FilePathStyle::Windows,
+                        }
+                    } else {
+                        TerminalFileStageOutcome::Accepted
+                    }
+                };
+                CapabilityNodeMessage::TerminalFileStageResult(TerminalFileStageResult {
+                    request_id: request.request_id,
                     outcome,
                 })
             }

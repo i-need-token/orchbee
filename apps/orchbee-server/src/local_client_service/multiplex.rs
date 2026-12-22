@@ -1,5 +1,6 @@
 //! Three-thread admitted carrier: bounded input, one dispatch/output owner, one owner of reads
-//! that wait on a Worker job, and event wakeups. A stream the connection cannot take now, or a
+//! that wait on a Worker job, and event wakeups. A file's chunk is handed on and answered once its
+//! machine has it, while every other stream is served. A stream the connection cannot take now, or a
 //! request or read that fails, closes only its own stream; only the carrier's own input, output,
 //! and limits end the connection. File Bar streams, on a connection that negotiated `files`, go
 //! to the File Bar's relay, and their records go out only when no other record waits, but at
@@ -298,16 +299,39 @@ struct JobRead {
     request: ApplicationRequest,
     claim: Claim,
 }
-struct FinishedJobRead {
+/// The outcome of a request that ran beside the dispatcher.
+struct Finished {
     stream_id: MultiplexStreamId,
     effect: Effect,
+    /// The stage a failure's record names.
+    stage: &'static str,
     outcome: Result<Vec<u8>, ApplicationConnectionError>,
     _claim: Claim,
+}
+/// Gives the answer to a file's chunk from whichever thread learns it. The dispatcher writes it.
+pub(super) struct ChunkAnswer {
+    stream_id: MultiplexStreamId,
+    effect: Effect,
+    claim: Claim,
+    reads: Arc<JobReads>,
+    signal: Arc<SessionChangeSignal>,
+}
+impl ChunkAnswer {
+    pub(super) fn give(self, outcome: Result<Vec<u8>, ApplicationConnectionError>) {
+        self.reads.state().finished.push_back(Finished {
+            stream_id: self.stream_id,
+            effect: self.effect,
+            stage: "open",
+            outcome,
+            _claim: self.claim,
+        });
+        self.signal.wake();
+    }
 }
 #[derive(Default)]
 struct JobReadState {
     waiting: VecDeque<JobRead>,
-    finished: VecDeque<FinishedJobRead>,
+    finished: VecDeque<Finished>,
     closed: bool,
 }
 #[derive(Default)]
@@ -346,9 +370,10 @@ impl JobReads {
             };
             drop(state);
             let outcome = execute(&read.request);
-            self.state().finished.push_back(FinishedJobRead {
+            self.state().finished.push_back(Finished {
                 stream_id: read.stream_id,
                 effect: read.request.effect(),
+                stage: "job-read",
                 outcome,
                 _claim: read.claim,
             });
@@ -361,7 +386,7 @@ impl JobReads {
     clippy::too_many_arguments,
     reason = "each callback is a distinct Server authority the carrier must not own"
 )]
-pub(super) fn run(
+pub(super) fn run<Permit>(
     stream: &LocalStream,
     first: MultiplexMessage,
     unknown: IntentUnknown,
@@ -372,6 +397,7 @@ pub(super) fn run(
     ) -> Result<Vec<u8>, ApplicationConnectionError>,
     mut viewer_ready: impl FnMut() -> Vec<MultiplexViewerId>,
     execute_job_read: impl Fn(&ApplicationRequest) -> Result<Vec<u8>, ApplicationConnectionError> + Sync,
+    mut store_chunk: impl FnMut(MultiplexLaneId, ApplicationRequest, ChunkAnswer) -> Permit,
     mut close_lane: impl FnMut(MultiplexLaneId),
     mut cancel: impl FnMut(&ApplicationRequest),
     mut maintenance: impl FnMut() -> io::Result<Option<Instant>>,
@@ -390,7 +416,7 @@ pub(super) fn run(
     let first = admit(0, &budget, &streams, first).ok_or(io::ErrorKind::OutOfMemory)?;
     let reader = stream.try_clone()?;
     let mut writer = super::record_stream::ClientRecordStream::new(stream)?;
-    let job_reads = JobReads::default();
+    let job_reads = Arc::new(JobReads::default());
     thread::scope(|scope| {
         let read_inbox = Arc::clone(&inbox);
         let read_signal = Arc::clone(&signal);
@@ -427,6 +453,7 @@ pub(super) fn run(
             &signal,
             &job_reads,
             &mut execute,
+            &mut store_chunk,
             &mut viewer_ready,
             &mut cancel,
             &mut close_lane,
@@ -511,17 +538,18 @@ fn read_loop(
     clippy::too_many_arguments,
     reason = "the dispatcher borrows the connection loop's callbacks and shared state without owning them"
 )]
-fn dispatch(
+fn dispatch<Permit>(
     writer: &mut impl Write,
     first: Queued,
     unknown: IntentUnknown,
     inbox: &Mutex<Inbox>,
-    signal: &SessionChangeSignal,
-    job_reads: &JobReads,
+    signal: &Arc<SessionChangeSignal>,
+    job_reads: &Arc<JobReads>,
     execute: &mut impl FnMut(
         MultiplexLaneId,
         &ApplicationRequest,
     ) -> Result<Vec<u8>, ApplicationConnectionError>,
+    store_chunk: &mut impl FnMut(MultiplexLaneId, ApplicationRequest, ChunkAnswer) -> Permit,
     viewer_ready: &mut impl FnMut() -> Vec<MultiplexViewerId>,
     cancel: &mut impl FnMut(&ApplicationRequest),
     close_lane: &mut impl FnMut(MultiplexLaneId),
@@ -537,8 +565,11 @@ fn dispatch(
     let mut lanes = BTreeSet::from([MultiplexLaneId::ROOT]);
     let mut lane_high_water = 1;
     let mut pending = Some(first);
-    // Closing a stream or lane withdraws interest; its read finishes unobserved.
+    // Job reads and files' chunks. Closing a stream or lane withdraws interest; its request finishes
+    // unobserved.
     let mut open_job_reads: BTreeMap<MultiplexStreamId, MultiplexLaneId> = BTreeMap::new();
+    // What admitted each chunk that is being stored, until its answer is written.
+    let mut chunk_permits: BTreeMap<MultiplexStreamId, Permit> = BTreeMap::new();
     // Closing a stream or lane cancels what it awaits.
     let mut awaiting: BTreeMap<MultiplexStreamId, Awaiting> = BTreeMap::new();
     let mut awaited_pages = signal.pages_revision();
@@ -565,6 +596,7 @@ fn dispatch(
         }
         let finished = std::mem::take(&mut job_reads.state().finished);
         for read in finished {
+            let _permit = chunk_permits.remove(&read.stream_id);
             if open_job_reads.remove(&read.stream_id).is_none() {
                 continue;
             }
@@ -574,7 +606,7 @@ fn dispatch(
                     StreamFailure::execution(read.effect, error, unknown)?.close(
                         writer,
                         read.stream_id,
-                        "job-read",
+                        read.stage,
                     )?;
                     continue;
                 }
@@ -582,7 +614,7 @@ fn dispatch(
             let _frame_claim = match deliverable(read.effect, budget, &record, unknown)? {
                 Ok(claim) => claim,
                 Err(failure) => {
-                    failure.close(writer, read.stream_id, "job-read")?;
+                    failure.close(writer, read.stream_id, read.stage)?;
                     continue;
                 }
             };
@@ -698,6 +730,18 @@ fn dispatch(
                             claim,
                         });
                         job_reads.ready.notify_one();
+                        continue;
+                    }
+                    if mode == StreamMode::Request && parsed.is_file_chunk() {
+                        open_job_reads.insert(stream_id, lane_id);
+                        let answer = ChunkAnswer {
+                            stream_id,
+                            effect: parsed.effect(),
+                            claim,
+                            reads: Arc::clone(job_reads),
+                            signal: Arc::clone(signal),
+                        };
+                        chunk_permits.insert(stream_id, store_chunk(lane_id, parsed, answer));
                         continue;
                     }
                     // Registration precedes capture: publication during capture changes the signal

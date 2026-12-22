@@ -1068,7 +1068,8 @@ complete-write boundary. The [carrier scheduling model](docs/worker-carrier-mode
 lane classification, admission, dispatch bounds, drain and failure settlement. The owner writes each complete OBCN Launch,
 Start, or viewer request and reads exactly one result for it, in the order written; this computer's
 wire holds one written request awaiting its result, and a remote node's wire up to twelve, at
-most four of them from the low and idle lanes, and a pushed viewer's frame feedback beside them
+most four of them from the low and idle lanes, with a pushed viewer's frame feedback and some
+pieces of files beside them
 ([pipelined node wires](docs/worker-carrier-model.md#pipelined-node-wires)). It accepts only the matching result direction and
 kind, operation ID, complete authorization echo, and, for Start, target identity. A whole frame
 with invalid content and a mismatched reply fail only that request, a reply that misses its window
@@ -1658,6 +1659,9 @@ for the dispatcher in arrival order; the dispatcher executes finite requests and
 mailbox and business locks. A request that waits on a Worker job (`WorkspaceGit`, `WorktreeQuery`,
 `WorktreeListRead`) would hold every other stream behind it, so one job-read thread per connection
 runs those in arrival order and hands each finished result back to the dispatcher, the only writer.
+A chunk of a file (`TerminalFile`) takes as long as the link to its terminal's machine does, so the
+dispatcher only hands its pieces to that Worker's [carrier](docs/worker-carrier-model.md) and serves
+on, and the Worker's answer comes back to it the same way.
 There are at most 64 active streams and 64 explicit lanes, plus root lane 1. After a `drain`, a
 request stream carrying an intent closes with `stopping` before the intent takes effect, and the
 Client reports that request as not submitted.

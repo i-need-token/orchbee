@@ -687,6 +687,13 @@ fn handle_candidate_control(
                 .or_insert_with(terminal_connection)
                 .execute(request)
         },
+        |lane, request, answer| {
+            connections
+                .borrow_mut()
+                .entry(lane)
+                .or_insert_with(terminal_connection)
+                .store_file_chunk(request, answer);
+        },
         |lane, request| match request {
             // The lifecycle owner, not the Workbench, records a Session stop.
             orchbee_workbench_protocol::WorkbenchRequest::SessionStop(request) => {

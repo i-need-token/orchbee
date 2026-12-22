@@ -1,10 +1,11 @@
 //! Owns one Worker wire with bounded priority admission, exact response validation, and explicit
 //! queued versus uncertain-delivery failures. The Worker answers in order, so each answer belongs
 //! to the oldest request written and not yet answered: one request at a time on this computer's
-//! wire, and up to eight on a remote node's, so link round trips overlap; the low and idle lanes
-//! hold at most four of them, which leaves room for input behind a terminal's frame feedback. A
-//! late, invalid, or mismatched reply fails only its own request; only lost framing or a failed
-//! transport ends the wire. Nothing is written while the Worker owes a reply that missed its
+//! wire, and up to twelve on a remote node's, so link round trips overlap; the low and idle lanes
+//! hold at most four of them, which leaves room for input behind a terminal's frame feedback. The
+//! pieces of files go when nothing else may, and only so many ahead that they hardly hold input
+//! back. A late, invalid, or mismatched reply fails only its own request; only lost framing or a
+//! failed transport ends the wire. Nothing is written while the Worker owes a reply that missed its
 //! window, so after a timeout the wire waits for the late replies and queued requests fail
 //! unwritten once their window passes. Handles submit work without owning the socket, and the
 //! carrier does not authorize product operations or replay effects.
@@ -38,6 +39,9 @@ use orchbee_workbench_protocol::PresentationLaunchProgram;
 use crate::{terminal_titles::TerminalTitles, viewer_ready::ViewerReadyRoutes};
 
 mod answers;
+mod file_pace;
+pub(crate) use file_pace::FILE_PIECE_BYTES;
+use file_pace::{CHUNK_PIECES, FilePace};
 mod lifecycle;
 pub(crate) use lifecycle::PendingLifecycleResult;
 #[cfg(any(windows, test))]
@@ -53,6 +57,8 @@ const LOW_LANE_CAPACITY: usize = 8;
 /// Worker bounds it: each such viewer has at most `PUSHED_FRAMES_AHEAD` frames ahead and one more
 /// outside. Past this many, feedback is backpressure as well.
 const LOW_LANE_FEEDBACK_CAPACITY: usize = 512;
+/// Eight full chunks of files, each from another Client or window.
+const FILE_LANE_CAPACITY: usize = 8 * CHUNK_PIECES;
 const HIGH_LANE_BURST_LIMIT: usize = 4;
 const OPERATION_IO_TIMEOUT: Duration = Duration::from_secs(2);
 /// How long a Worker has to answer a written request, a terminal's launch or start among them.
@@ -100,7 +106,7 @@ pub(crate) enum WorkerOperationRequest {
     AdoptHost(orchbee_capability_node_protocol::AdoptHostRequest),
     /// One turn of a replacement's moves of terminals from older Hosts into its own.
     MoveTurn(orchbee_capability_node_protocol::TerminalMoveTurnRequest),
-    /// One chunk of a file the Worker stores on its machine for a terminal there.
+    /// One piece of a file the Worker stores on its machine for a terminal there.
     FileStage(orchbee_capability_node_protocol::TerminalFileStageRequest),
 }
 
@@ -186,8 +192,8 @@ impl WorkerOperationRequest {
             Self::TitleChanges(_) => RequestLane::Idle,
             // A move holds every request queued behind it, so it never goes ahead of a person's.
             Self::MoveTurn(_) => RequestLane::Low,
-            // A file's chunks go behind the person's typing, which a long transfer never holds.
-            Self::FileStage(_) => RequestLane::Low,
+            // A long transfer never holds what a terminal takes or shows.
+            Self::FileStage(_) => RequestLane::File,
             Self::Shutdown(_) | Self::AdoptHost(_) => RequestLane::High,
             Self::CwdValidation(_)
             | Self::Lifecycle(_)
@@ -390,6 +396,8 @@ pub(crate) struct WorkerRequestHandle {
     system_shell: Option<PresentationLaunchProgram>,
     /// How long a connection-cleanup caller waits: the wire's response window.
     cleanup_window: Duration,
+    /// Whether a piece of a file takes one of the wire's places.
+    piece_place: WindowPlace,
 }
 
 impl Clone for WorkerRequestHandle {
@@ -402,6 +410,7 @@ impl Clone for WorkerRequestHandle {
             worker_id: self.worker_id,
             system_shell: self.system_shell.clone(),
             cleanup_window: self.cleanup_window,
+            piece_place: self.piece_place,
         }
     }
 }
@@ -481,6 +490,29 @@ impl WorkerRequestHandle {
         }
         self.admit_with(request, Admission::Feedback, Some(effect))
             .map(drop)
+    }
+
+    /// Admits the pieces of one chunk of a file, all of them or none, and returns without waiting,
+    /// as [`request_in_background`](Self::request_in_background) does: the effect beside each sees
+    /// its result. They go in this order once nothing else may be written.
+    pub(crate) fn file_in_background(
+        &self,
+        pieces: impl IntoIterator<
+            Item = (
+                orchbee_capability_node_protocol::TerminalFileStageRequest,
+                CompletionEffect,
+            ),
+        >,
+    ) -> Result<(), WorkerRequestError> {
+        let pieces = pieces
+            .into_iter()
+            .map(|(piece, effect)| {
+                let request = WorkerOperationRequest::FileStage(piece);
+                self.prepare(request, Admission::Try, Some(effect))
+                    .map(|(pending, _exchange)| pending)
+            })
+            .collect::<Result<Vec<_>, _>>()?;
+        self.admitted(self.queue.try_admit_file(pieces))
     }
 
     /// When a connection-cleanup caller starting now stops waiting: one response window, and no
@@ -635,6 +667,33 @@ impl WorkerRequestHandle {
         admission: Admission,
         effect: Option<CompletionEffect>,
     ) -> Result<PendingExchange, WorkerRequestError> {
+        let (pending, exchange) = self.prepare(request, admission, effect)?;
+        let admitted = match (&pending.request, admission) {
+            #[cfg(any(windows, test))]
+            (WorkerOperationRequest::Handoff(_), _) => self.queue.admit_handoff(pending),
+            (WorkerOperationRequest::Shutdown(_), _) => self.queue.admit_shutdown(pending),
+            (request, Admission::Try | Admission::Feedback) => {
+                self.queue.try_admit(request.lane(), pending)
+            }
+            // A payload still waiting at the deadline stays queued; its result is the exchange's.
+            (_, Admission::Cleanup(deadline)) => {
+                match self.queue.block_admit_high(pending, deadline) {
+                    BlockAdmit::Admitted | BlockAdmit::Waiting => AdmitOutcome::Admitted,
+                    BlockAdmit::Closed => AdmitOutcome::Closed,
+                }
+            }
+        };
+        self.admitted(admitted).map(|()| exchange)
+    }
+
+    /// Checks `request` against this handle's Worker and makes it ready for the queue, with the
+    /// exchange that receives its result.
+    fn prepare(
+        &self,
+        request: WorkerOperationRequest,
+        admission: Admission,
+        effect: Option<CompletionEffect>,
+    ) -> Result<(PendingRequest, PendingExchange), WorkerRequestError> {
         if !self.is_active() {
             return Err(WorkerRequestError::Unavailable);
         }
@@ -647,12 +706,12 @@ impl WorkerRequestHandle {
         }
         let encoded =
             encode_message(&request.message()).map_err(WorkerRequestError::InvalidRequest)?;
-        let lane = request.lane();
         let (completion, result) = mpsc::sync_channel(1);
         let complete_write = Arc::new(AtomicBool::new(false));
-        let place = match admission {
-            Admission::Feedback => WindowPlace::Outside,
-            Admission::Try | Admission::Cleanup(_) => WindowPlace::Taken,
+        let place = match (admission, &request) {
+            (Admission::Feedback, _) => WindowPlace::Outside,
+            (_, WorkerOperationRequest::FileStage(_)) => self.piece_place,
+            (Admission::Try | Admission::Cleanup(_), _) => WindowPlace::Taken,
         };
         let pending = match (admission, effect) {
             (Admission::Try | Admission::Feedback, Some(effect)) => PendingRequest {
@@ -684,24 +743,19 @@ impl WorkerRequestHandle {
                 _settled: None,
             },
         };
-        let admitted = match (&pending.request, admission) {
-            #[cfg(any(windows, test))]
-            (WorkerOperationRequest::Handoff(_), _) => self.queue.admit_handoff(pending),
-            (WorkerOperationRequest::Shutdown(_), _) => self.queue.admit_shutdown(pending),
-            (_, Admission::Try | Admission::Feedback) => self.queue.try_admit(lane, pending),
-            // A payload still waiting at the deadline stays queued; its result is the exchange's.
-            (_, Admission::Cleanup(deadline)) => {
-                match self.queue.block_admit_high(pending, deadline) {
-                    BlockAdmit::Admitted | BlockAdmit::Waiting => AdmitOutcome::Admitted,
-                    BlockAdmit::Closed => AdmitOutcome::Closed,
-                }
-            }
-        };
-        match admitted {
-            AdmitOutcome::Admitted => Ok(PendingExchange {
+        Ok((
+            pending,
+            PendingExchange {
                 result,
                 complete_write,
-            }),
+            },
+        ))
+    }
+
+    /// What the queue's answer to an admission means for its requester.
+    fn admitted(&self, outcome: AdmitOutcome) -> Result<(), WorkerRequestError> {
+        match outcome {
+            AdmitOutcome::Admitted => Ok(()),
             AdmitOutcome::Full if self.is_active() => Err(WorkerRequestError::Backpressure),
             AdmitOutcome::Full | AdmitOutcome::Closed => Err(WorkerRequestError::Unavailable),
         }
@@ -889,8 +943,9 @@ struct PendingRequest {
 enum WindowPlace {
     /// It does, and from the low or idle lane one of their share as well.
     Taken,
-    /// A pushed viewer's frame feedback does not: the frames its Worker sends ahead bound it, and
-    /// its few bytes wait in the link's buffers beside the window's.
+    /// It does not, and its few bytes wait in the link's buffers beside the window's: a pushed
+    /// viewer's frame feedback, which the frames its Worker sends ahead bound, and on a node's wire
+    /// a piece of a file, which [`FilePace`] bounds.
     Outside,
 }
 
@@ -1013,6 +1068,24 @@ enum RequestLane {
     /// Holds the one title change read its single reader keeps outstanding, dispatched only when
     /// the high and low lanes are empty.
     Idle,
+    /// Holds the pieces of files, dispatched only when no other lane's request may be.
+    File,
+}
+
+/// What the wire has room for beside its places.
+#[derive(Clone, Copy, Debug)]
+struct Room {
+    /// The low and idle lanes' requests have not filled their share of the window.
+    low: bool,
+    /// Fewer pieces of files are written and unanswered than may be.
+    file: bool,
+}
+
+impl Room {
+    const ANY: Self = Self {
+        low: true,
+        file: true,
+    };
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -1049,6 +1122,7 @@ struct QueueState {
     high_waiters: VecDeque<HighWaiter>,
     low: VecDeque<PendingRequest>,
     idle: Option<PendingRequest>,
+    files: VecDeque<PendingRequest>,
     open_handles: usize,
     /// When the Worker began to owe a reply that missed its window; `None` while it owes none.
     held_since: Option<Instant>,
@@ -1056,38 +1130,44 @@ struct QueueState {
 
 impl QueueState {
     /// The lane the next dispatch takes and its request. Waiters only queue behind a full high lane,
-    /// so with both lanes empty the idle lane is next. Without `low_room` the low and idle lanes
-    /// wait for the wire to answer one of theirs, unless a pushed viewer's feedback, which takes no
-    /// room, is next in the low lane, and the high lane, which takes none of their room, goes past
-    /// its burst limit.
-    fn next_lane(&self, low_room: bool) -> Option<(RequestLane, &PendingRequest)> {
+    /// so with both lanes empty the idle lane is next, and the files' lane once that is empty too.
+    /// Without low `room` the low and idle lanes wait for the wire to answer one of theirs, unless a
+    /// pushed viewer's feedback, which takes no room, is next in the low lane; the high lane, which
+    /// takes none of their room, then goes past its burst limit, and a piece of a file, which has
+    /// room of its own, goes past them.
+    fn next_lane(&self, room: Room) -> Option<(RequestLane, &PendingRequest)> {
         if self.consecutive_high < HIGH_LANE_BURST_LIMIT
             && let Some(next) = self.high.front()
         {
             return Some((RequestLane::High, next));
         }
         if let Some(next) = self.low.front()
-            && (low_room || next.place == WindowPlace::Outside)
+            && (room.low || next.place == WindowPlace::Outside)
         {
             return Some((RequestLane::Low, next));
         }
         if let Some(next) = self.high.front() {
             return Some((RequestLane::High, next));
         }
-        self.idle
-            .as_ref()
-            .filter(|_next| low_room)
-            .map(|next| (RequestLane::Idle, next))
+        if let Some(next) = &self.idle
+            && room.low
+        {
+            return Some((RequestLane::Idle, next));
+        }
+        self.files
+            .front()
+            .filter(|_next| room.file)
+            .map(|next| (RequestLane::File, next))
     }
 
     /// Takes the next request in dispatch order, with its lane, if `writable` admits it. One held
     /// back keeps its place, and nothing queued behind it goes ahead.
     fn dispatch_if(
         &mut self,
-        low_room: bool,
+        room: Room,
         writable: impl FnOnce(&PendingRequest) -> bool,
     ) -> Option<(RequestLane, PendingRequest)> {
-        let (lane, next) = self.next_lane(low_room)?;
+        let (lane, next) = self.next_lane(room)?;
         if !writable(next) {
             return None;
         }
@@ -1108,8 +1188,18 @@ impl QueueState {
                 self.low.pop_front()?
             }
             RequestLane::Idle => self.idle.take()?,
+            RequestLane::File => self.files.pop_front()?,
         };
         Some((lane, pending))
+    }
+
+    /// Whether the queue takes new requests: no handoff fences it, and it neither stops nor closed.
+    fn admits(&self) -> bool {
+        #[cfg(any(windows, test))]
+        if self.handoff.is_some() {
+            return false;
+        }
+        !self.closed && !self.stopping
     }
 
     /// Takes every queued request and admission waiter.
@@ -1118,12 +1208,14 @@ impl QueueState {
             self.high.len()
                 + self.low.len()
                 + self.high_waiters.len()
-                + usize::from(self.idle.is_some()),
+                + usize::from(self.idle.is_some())
+                + self.files.len(),
         );
         drained.extend(self.high.drain(..));
         drained.extend(self.low.drain(..));
         drained.extend(self.high_waiters.drain(..).map(|waiter| waiter.request));
         drained.extend(self.idle.take());
+        drained.extend(self.files.drain(..));
         drained
     }
 }
@@ -1185,6 +1277,7 @@ impl CarrierQueue {
                 high_waiters: VecDeque::new(),
                 low: VecDeque::new(),
                 idle: None,
+                files: VecDeque::new(),
                 open_handles: 1,
                 held_since: None,
             }),
@@ -1255,11 +1348,7 @@ impl CarrierQueue {
 
     fn try_admit(&self, lane: RequestLane, request: PendingRequest) -> AdmitOutcome {
         let mut state = self.lock();
-        #[cfg(any(windows, test))]
-        if state.handoff.is_some() {
-            return AdmitOutcome::Closed;
-        }
-        if state.closed || state.stopping {
+        if !state.admits() {
             return AdmitOutcome::Closed;
         }
         let full = match lane {
@@ -1280,6 +1369,7 @@ impl CarrierQueue {
                 }
             }
             RequestLane::Idle => state.idle.is_some(),
+            RequestLane::File => state.files.len() >= FILE_LANE_CAPACITY,
         };
         if full {
             return AdmitOutcome::Full;
@@ -1288,7 +1378,23 @@ impl CarrierQueue {
             RequestLane::High => state.high.push_back(request),
             RequestLane::Low => state.low.push_back(request),
             RequestLane::Idle => state.idle = Some(request),
+            RequestLane::File => state.files.push_back(request),
         }
+        self.publish_change();
+        AdmitOutcome::Admitted
+    }
+
+    /// Admits every piece of a chunk, or none when the lane has no room for them all: a chunk its
+    /// machine holds a part of cannot be sent again.
+    fn try_admit_file(&self, pieces: Vec<PendingRequest>) -> AdmitOutcome {
+        let mut state = self.lock();
+        if !state.admits() {
+            return AdmitOutcome::Closed;
+        }
+        if state.files.len() + pieces.len() > FILE_LANE_CAPACITY {
+            return AdmitOutcome::Full;
+        }
+        state.files.extend(pieces);
         self.publish_change();
         AdmitOutcome::Admitted
     }
@@ -1297,11 +1403,7 @@ impl CarrierQueue {
     /// with a deadline stops waiting there and leaves its payload queued as a waiter.
     fn block_admit_high(&self, request: PendingRequest, deadline: Option<Instant>) -> BlockAdmit {
         let mut state = self.lock();
-        #[cfg(any(windows, test))]
-        if state.handoff.is_some() {
-            return BlockAdmit::Closed;
-        }
-        if state.closed || state.stopping {
+        if !state.admits() {
             return BlockAdmit::Closed;
         }
         if state.high_waiters.is_empty() && state.high.len() < HIGH_LANE_CAPACITY {
@@ -1318,11 +1420,7 @@ impl CarrierQueue {
             if admitted.load(Ordering::Acquire) {
                 return BlockAdmit::Admitted;
             }
-            #[cfg(any(windows, test))]
-            if state.handoff.is_some() {
-                return BlockAdmit::Closed;
-            }
-            if state.closed || state.stopping {
+            if !state.admits() {
                 return BlockAdmit::Closed;
             }
             state = match deadline {
@@ -1346,24 +1444,24 @@ impl CarrierQueue {
         }
     }
 
-    /// Dispatches the next request if `writable` admits it, the low and idle lanes only with
-    /// `low_room`. Closed only once nothing is queued.
+    /// Dispatches the next request if `writable` admits it, from the lanes the wire has `room` for.
+    /// Closed only once nothing is queued.
     fn take_next(
         &self,
         timeout: Duration,
-        low_room: bool,
+        room: Room,
         writable: impl Fn(&PendingRequest) -> bool,
         dispatched: &mut Option<PendingRequest>,
     ) -> TakeNext {
         let deadline = Instant::now().checked_add(timeout);
         let mut state = self.lock();
         loop {
-            if let Some((lane, pending)) = state.dispatch_if(low_room, &writable) {
+            if let Some((lane, pending)) = state.dispatch_if(room, &writable) {
                 self.publish_change();
                 *dispatched = Some(pending);
                 return TakeNext::Dispatched(lane);
             }
-            if (state.closed || state.open_handles == 0) && state.next_lane(true).is_none() {
+            if (state.closed || state.open_handles == 0) && state.next_lane(Room::ANY).is_none() {
                 return TakeNext::Closed;
             }
             let Some(remaining) = deadline
@@ -1444,6 +1542,7 @@ impl CarrierQueue {
             && state.high.is_empty()
             && state.low.is_empty()
             && state.idle.is_none()
+            && state.files.is_empty()
             && state.high_waiters.is_empty()
     }
 
@@ -1458,7 +1557,7 @@ impl CarrierQueue {
         let state = &mut *guard;
         let expired_at = |pending: &PendingRequest| deadline(pending).is_some_and(|at| at <= now);
         let mut expired = Vec::new();
-        for lane in [&mut state.high, &mut state.low] {
+        for lane in [&mut state.high, &mut state.low, &mut state.files] {
             let mut kept = VecDeque::with_capacity(lane.len());
             for pending in lane.drain(..) {
                 if expired_at(&pending) {
@@ -1485,6 +1584,7 @@ impl CarrierQueue {
             .iter()
             .chain(&state.low)
             .chain(&state.idle)
+            .chain(&state.files)
             .filter_map(&deadline)
             .min();
         if changed {
@@ -1505,7 +1605,7 @@ impl CarrierQueue {
     fn dispatch_next(&self) -> Option<PendingRequest> {
         let dispatched = self
             .lock()
-            .dispatch_if(true, |_next| true)
+            .dispatch_if(Room::ANY, |_next| true)
             .map(|(_lane, pending)| pending);
         if dispatched.is_some() {
             self.publish_change();
@@ -1568,6 +1668,8 @@ pub(crate) struct WorkerWireOwner {
     /// When the oldest written request's answer is due; `None` while none waits.
     head_due: Option<Instant>,
     limits: WorkerCarrierLimits,
+    /// How many pieces of files may be written and unanswered.
+    pace: FilePace,
     queue: Arc<CarrierQueue>,
     viewer_ready: Option<Arc<ViewerReadyRoutes>>,
     titles: Option<TitleNotes>,
@@ -1612,6 +1714,8 @@ struct WorkerCarrierLimits {
 struct WireWindow {
     requests: usize,
     low_share: usize,
+    /// Whether a piece of a file takes one of the places.
+    pieces: WindowPlace,
 }
 
 impl WireWindow {
@@ -1619,14 +1723,16 @@ impl WireWindow {
     const LOCAL: Self = Self {
         requests: 1,
         low_share: 1,
+        pieces: WindowPlace::Taken,
     };
     /// A remote node's Worker still serves requests one at a time, in order; only the link's round
     /// trips overlap. Viewer observation that fills a slow link's share leaves the rest free for
     /// the high lane, where a key's Input goes: as many places as one controller may have Inputs
-    /// answered ahead.
+    /// answered ahead. The pieces of a file would hold those places for a whole transfer.
     const NODE: Self = Self {
         requests: 12,
         low_share: 4,
+        pieces: WindowPlace::Outside,
     };
 }
 
@@ -1695,6 +1801,7 @@ fn create_worker_carrier_with_limits(
             window: VecDeque::new(),
             head_due: None,
             limits,
+            pace: FilePace::new(),
             queue: Arc::clone(&queue),
             viewer_ready: None,
             titles: None,
@@ -1715,6 +1822,7 @@ fn create_worker_carrier_with_limits(
             worker_id,
             system_shell: None,
             cleanup_window: limits.response_timeout,
+            piece_place: limits.window.pieces,
         },
     }
 }
@@ -1819,8 +1927,9 @@ impl WorkerWireOwner {
     /// and behind requests not yet answered only one that [pipelines](PendingRequest::pipelines),
     /// never behind a request written alone, while the window has a place for it, and from the low
     /// and idle lanes only while their share of the window has room. A pushed viewer's feedback
-    /// needs neither a place nor room. A request held back keeps its place in the queue; only the
-    /// high lane goes past low and idle requests that wait for their share.
+    /// needs neither a place nor room, and a piece of a file on a node's wire needs only that fewer
+    /// than its pace allows are ahead. A request held back keeps its place in the queue; only the
+    /// high lane and the files' go past low and idle requests that wait for their share.
     fn write_next<Stream>(&mut self, stream: &mut Stream) -> Result<Wrote, WorkerWireExit>
     where
         Stream: AsLocalIo + Read + Write,
@@ -1836,12 +1945,20 @@ impl WorkerWireOwner {
             .filter(|written| written.takes_place())
             .count()
             < self.limits.window.requests;
-        let low_room = self
+        let low = self
             .window
             .iter()
             .filter(|written| written.takes_low_share())
-            .count()
-            < self.limits.window.low_share;
+            .count();
+        let pieces = self
+            .window
+            .iter()
+            .filter(|written| written.is_piece())
+            .count();
+        let room = Room {
+            low: low < self.limits.window.low_share,
+            file: pieces < self.pace.ahead(),
+        };
         let writable = |next: &PendingRequest| {
             empty
                 || (after_last
@@ -1850,7 +1967,7 @@ impl WorkerWireOwner {
         };
         let taken = self
             .queue
-            .take_next(Duration::ZERO, low_room, writable, &mut self.in_flight);
+            .take_next(Duration::ZERO, room, writable, &mut self.in_flight);
         let lane = match taken {
             TakeNext::Dispatched(lane) => lane,
             TakeNext::Idle => return Ok(Wrote::Nothing),
@@ -1875,7 +1992,8 @@ impl WorkerWireOwner {
             .take()
             .unwrap_or_else(|| unreachable!("a written request was in flight"));
         pending.complete_write.store(true, Ordering::Release);
-        let written = answers::Written::new(pending, self.dispatched.take(), lane);
+        let piece = self.pace.written(pieces);
+        let written = answers::Written::new(pending, self.dispatched.take(), lane, piece);
         self.window.push_back(written);
         if self.window.len() == 1 {
             self.time_head(Instant::now());

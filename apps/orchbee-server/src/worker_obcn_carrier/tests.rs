@@ -1504,6 +1504,140 @@ fn a_node_wire_writes_high_lane_requests_while_low_lane_requests_wait_for_their_
     Ok(())
 }
 
+/// The first `count` pieces of a file of `size` one-byte pieces.
+fn file_pieces(
+    count: u8,
+    size: u64,
+) -> TestResult<Vec<orchbee_capability_node_protocol::TerminalFileStageRequest>> {
+    use orchbee_capability_node_protocol::{
+        FileStageChunk, FileTransferId, TerminalFileStageRequest,
+    };
+    (0..count)
+        .map(|offset| {
+            Ok(TerminalFileStageRequest {
+                request_id: OperationId::from_bytes([offset + 1; 16])?,
+                worker_id: CapabilityWorkerId::from_bytes(LOCAL_WORKER_ID.as_bytes())?,
+                worker_generation: WorkerGeneration::new(GENERATION),
+                chunk: FileStageChunk::new(
+                    FileTransferId::from_bytes([9; 16])?,
+                    u64::from(offset),
+                    size,
+                    String::new(),
+                    String::new(),
+                    vec![offset],
+                )?,
+            })
+        })
+        .collect()
+}
+
+#[test]
+fn a_node_wire_writes_a_files_pieces_behind_everything_else_and_only_some_ahead() -> TestResult {
+    use super::CompletionEffect;
+    use orchbee_capability_node_protocol::{
+        TerminalFileStageOutcome, TerminalFileStageResult, TerminalViewerOutcome,
+        TerminalViewerResult,
+    };
+    const AHEAD: usize = 4;
+    let (handle, owner, _shutdown, server, mut worker) =
+        test_carrier_with(WireWindow::NODE, TEST_COMPLETION_TIMEOUT)?;
+    // The file goes on after these pieces, so each is only accepted.
+    let pieces = file_pieces(8, 9)?;
+    let (answered, answers) = mpsc::channel();
+    handle.file_in_background(pieces.iter().cloned().map(|piece| {
+        let (answered, id) = (answered.clone(), piece.request_id);
+        let effect = CompletionEffect::new(move |result| {
+            let _test_over = answered.send((id, result.is_ok()));
+        });
+        (piece, effect)
+    }))?;
+    let (exit_sender, exit_receiver) = mpsc::channel();
+    let owner_thread = spawn_owner(owner, server, exit_sender);
+    let piece =
+        |index: usize| CapabilityNodeMessage::TerminalFileStageRequest(pieces[index].clone());
+    let accepted = |index: usize| {
+        CapabilityNodeMessage::TerminalFileStageResult(TerminalFileStageResult {
+            request_id: pieces[index].request_id,
+            outcome: TerminalFileStageOutcome::Accepted,
+        })
+    };
+    for index in 0..AHEAD {
+        assert_eq!(read_message(&mut worker)?, piece(index));
+    }
+    // The other pieces wait for answers. What a terminal asks for meanwhile does not.
+    assert_nothing_written(&mut worker)?;
+    let poll = viewer_request(40)?;
+    let poll_done = enqueue_request(&handle, WorkerOperationRequest::Viewer(poll))?;
+    assert_eq!(
+        read_message(&mut worker)?,
+        CapabilityNodeMessage::TerminalViewerRequest(poll)
+    );
+    let launch = launch_request(authorization(41, 41, GENERATION.get(), LOCAL_WORKER_ID)?)?;
+    let launch_done = enqueue_request(&handle, WorkerOperationRequest::Launch(launch.clone()))?;
+    assert_eq!(
+        read_message(&mut worker)?,
+        CapabilityNodeMessage::AuthorizedTerminalLaunch(launch.clone())
+    );
+    // Their answers make room for the others.
+    for index in 0..AHEAD {
+        write_message(&mut worker, &accepted(index))?;
+    }
+    write_message(
+        &mut worker,
+        &CapabilityNodeMessage::TerminalViewerResult(TerminalViewerResult {
+            request_id: poll.request_id,
+            attachment_id: poll.attachment_id,
+            outcome: TerminalViewerOutcome::Empty,
+        }),
+    )?;
+    write_message(
+        &mut worker,
+        &CapabilityNodeMessage::TerminalLaunchResult(launch_result(&launch)),
+    )?;
+    for index in AHEAD..pieces.len() {
+        assert_eq!(read_message(&mut worker)?, piece(index));
+        write_message(&mut worker, &accepted(index))?;
+    }
+    assert!(poll_done.recv_timeout(TEST_COMPLETION_TIMEOUT)?.is_ok());
+    assert!(launch_done.recv_timeout(TEST_COMPLETION_TIMEOUT)?.is_ok());
+    for piece in &pieces {
+        assert_eq!(
+            answers.recv_timeout(TEST_COMPLETION_TIMEOUT)?,
+            (piece.request_id, true)
+        );
+    }
+    drop(worker);
+    assert_eq!(
+        exit_receiver.recv_timeout(TEST_COMPLETION_TIMEOUT)?,
+        WorkerWireExit::PeerClosed
+    );
+    owner_thread
+        .join()
+        .map_err(|_panic| "wire owner panicked")?;
+    Ok(())
+}
+
+#[test]
+fn a_chunk_the_files_lane_has_no_room_for_leaves_none_of_its_pieces_there() -> TestResult {
+    use super::{CompletionEffect, FILE_LANE_CAPACITY};
+    let (handle, _owner, _shutdown, _server, _worker) =
+        test_carrier_with(WireWindow::NODE, TEST_COMPLETION_TIMEOUT)?;
+    let admit = |count: usize| -> TestResult<Result<(), WorkerRequestError>> {
+        let pieces = file_pieces(u8::try_from(count)?, 256)?;
+        Ok(handle.file_in_background(
+            pieces
+                .into_iter()
+                .map(|piece| (piece, CompletionEffect::new(|_result| {}))),
+        ))
+    };
+    let half = FILE_LANE_CAPACITY / 2;
+    assert_eq!(admit(half)?, Ok(()));
+    assert_eq!(admit(1)?, Ok(()));
+    assert_eq!(admit(half)?, Err(WorkerRequestError::Backpressure));
+    assert_eq!(admit(half - 1)?, Ok(()));
+    Ok(())
+}
+
 #[test]
 fn a_pushed_viewers_feedback_passes_a_full_window_and_a_full_low_lane() -> TestResult {
     use super::{CompletionEffect, LOW_LANE_CAPACITY};
@@ -3288,7 +3422,7 @@ fn dropping_the_last_handle_closes_the_queue_like_all_senders_gone() -> TestResu
     assert!(matches!(
         owner.queue.take_next(
             Duration::from_millis(5),
-            true,
+            super::Room::ANY,
             |_next| true,
             &mut dispatched
         ),
@@ -3298,7 +3432,7 @@ fn dropping_the_last_handle_closes_the_queue_like_all_senders_gone() -> TestResu
     assert!(matches!(
         owner.queue.take_next(
             Duration::from_millis(5),
-            true,
+            super::Room::ANY,
             |_next| true,
             &mut dispatched
         ),

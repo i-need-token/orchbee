@@ -13,7 +13,8 @@ use orchbee_capability_node_protocol::{CapabilityNodeMessage, ProtocolError};
 use super::{
     ABANDONED_REQUEST_LIMIT, AbandonedRequest, PendingRequest, ReplyKey, RequestLane, WindowPlace,
     WorkerRequestError, WorkerResponseFailure, WorkerWireExit, WorkerWireOwner, deliver_hint,
-    deliver_note, deliver_push, response_window, unknown, validate_response, wire_end,
+    deliver_note, deliver_push, file_pace::WrittenPiece, response_window, unknown,
+    validate_response, wire_end,
 };
 use crate::fault_records::{DroppedReply, worker_reply_dropped};
 
@@ -23,8 +24,17 @@ pub(super) struct Written {
     key: ReplyKey,
     /// When it left the queue.
     dispatched: Option<Instant>,
-    /// Whether it holds a place in the low and idle lanes' share of the window.
-    low_share: bool,
+    share: Share,
+}
+
+/// What a written request counts toward beside the window's places.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum Share {
+    None,
+    /// The low and idle lanes' share of the window.
+    Low,
+    /// The pieces of files ahead.
+    File(WrittenPiece),
 }
 
 impl Written {
@@ -32,10 +42,16 @@ impl Written {
         pending: PendingRequest,
         dispatched: Option<Instant>,
         lane: RequestLane,
+        piece: WrittenPiece,
     ) -> Self {
+        let share = match (lane, pending.place) {
+            (RequestLane::File, _) => Share::File(piece),
+            (RequestLane::Low | RequestLane::Idle, WindowPlace::Taken) => Share::Low,
+            (RequestLane::High, _) | (_, WindowPlace::Outside) => Share::None,
+        };
         Self {
             key: ReplyKey::of(&pending.request),
-            low_share: lane != RequestLane::High && pending.place == WindowPlace::Taken,
+            share,
             pending,
             dispatched,
         }
@@ -46,7 +62,11 @@ impl Written {
     }
 
     pub(super) const fn takes_low_share(&self) -> bool {
-        self.low_share
+        matches!(self.share, Share::Low)
+    }
+
+    pub(super) const fn is_piece(&self) -> bool {
+        matches!(self.share, Share::File(_))
     }
 
     pub(super) fn into_parts(self) -> (PendingRequest, Option<Instant>) {
@@ -198,8 +218,11 @@ impl WorkerWireOwner {
             pending,
             key,
             dispatched,
-            ..
+            share,
         } = written;
+        if let (Share::File(piece), Some(dispatched)) = (share, dispatched) {
+            self.pace.answered(piece, dispatched.elapsed());
+        }
         let (response, consumed) = match frame {
             Ok(message) => {
                 // A Worker that could not decode this request answers it by position.

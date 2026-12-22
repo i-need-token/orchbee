@@ -11,9 +11,10 @@ counts under continuously enabled conditions, not wall-time guarantees.
 One Worker generation owns one carrier. A single wire-owner thread writes every request and reads
 every frame; at most one request is being written at a time (the single-writer invariant). The
 wire of a Worker on this computer holds one written request awaiting its answer, and a remote
-node's wire up to twelve, at most four of them from the low and idle lanes, and a pushed viewer's
-frame feedback beside them, as [pipelined node wires](#pipelined-node-wires) describes. None is written while the Worker still owes
-a reply, as [failure scope](#failure-scope) describes. Producers are Client Connection
+node's wire up to twelve, at most four of them from the low and idle lanes, and beside them a pushed
+viewer's frame feedback and some pieces of files, as [pipelined node wires](#pipelined-node-wires)
+describes. None is written while the Worker still owes a reply, as
+[failure scope](#failure-scope) describes. Producers are Client Connection
 handler threads; each session has at most one outstanding request, so the producer count is
 bounded by the active-session bound (32).
 
@@ -21,14 +22,16 @@ The carrier queue is one `Mutex`+`Condvar` cell holding:
 
 - `high`: bounded FIFO, capacity 8.
 - `low`: bounded FIFO, capacity 8.
+- `idle`: one slot.
+- `files`: bounded FIFO of the pieces of files, capacity 256.
 - `high_waiters`: FIFO of blocked cleanup producers holding their deposited payloads.
 - `consecutive_high`: dispatch burst counter.
 - `open_handles`: live request-handle count, mirroring the previous sender liveness.
 - `closed`: tombstone set only by owner teardown.
 
 A request lives in exactly one place at a time: its producer thread (before admission),
-`high_waiters`, `high`, `low`, the owner's in-flight slot while it is written, the written window
-while its answer is awaited, or settled (one completion send, or a
+`high_waiters`, `high`, `low`, `idle`, `files`, the owner's in-flight slot while it is written, the
+written window while its answer is awaited, or settled (one completion send, or a
 fire-forget drop for completion-less cleanup detaches, or a consumed-and-discarded reply for an
 abandoned drain exchange). There is no hidden or unbounded queue behind the lanes.
 
@@ -45,6 +48,7 @@ The lane follows producer semantics, not the wire variant alone:
 | `enqueue_detach()`                                                                        | Viewer Detach                                                        | high | FIFO wait; priority over try-admit                 |
 | `admit_agent_drain()`                                                                     | AgentDrain                                                           | low  | try-admit; full → `Backpressure`                   |
 | `admit_title_changes()`                                                                   | TitleChanges                                                         | idle | try-admit; one slot, full → `Backpressure`         |
+| `file_in_background()`                                                                    | The pieces of one chunk of a file (FileStage)                        | file | try-admit, all or none; full → `Backpressure`      |
 
 The identical Viewer Detach variant is high when produced by session-drop cleanup and low when
 produced by ordinary observation. A pushed viewer's frame feedback, which the Server answers
@@ -69,6 +73,8 @@ Agent catalog's probe pump with its one outstanding Agent probe exchange in the 
   it appends and notifies the owner. `Full`
   maps to `Backpressure` while the carrier is active, else `Unavailable`; `Closed` maps to
   `Unavailable`.
+- The pieces of one chunk of a file are admitted together or not at all: a Client sends a refused
+  chunk again, so its machine must hold no part of it.
 - Block-admit (high only) deposits the payload into `high_waiters` when the lane cannot accept
   it, then waits until the entry is transferred into `high` (admitted) or the queue closes. A
   connection-cleanup producer stops waiting at its deadline, as [failure scope](#failure-scope)
@@ -83,18 +89,23 @@ The wire owner picks under the same lock:
 ```
 if consecutive_high < 4 and high non-empty → pop high; consecutive_high += 1
 elif low non-empty                          → pop low;  consecutive_high = 0
-else (low empty, high non-empty)            → pop high; consecutive_high += 1
-else (both empty)                           → take idle
+elif high non-empty (low empty)             → pop high; consecutive_high += 1
+elif idle non-empty (both empty)            → take idle
+else                                        → pop files
 ```
 
 On a remote node's wire a low or idle request other than a pushed viewer's frame feedback also
-waits while those lanes' share of the window is full, and the high lane goes past it meanwhile, as
-[pipelined node wires](#pipelined-node-wires) describes.
+waits while those lanes' share of the window is full, and the high lane and the pieces of files go
+past it meanwhile, as [pipelined node wires](#pipelined-node-wires) describes.
 
 The idle lane holds at most one title change read and is taken only when both lanes and the
 high waiters are empty, so a title read never goes ahead of input, a viewer poll or an Agent
 drain, and leaves their bounds unchanged. Once taken it occupies the wire for one bounded
 exchange: the Worker answers it from memory, at most 256 rows and 1 MiB of titles.
+
+A piece of a file goes last, so the bounds of the other lanes stay as they are too. A person waits
+for a file as a whole, and for each key at once: nothing a terminal takes or shows may wait for a
+file, however long its transfer, and a transfer takes what the wire has left.
 
 Popping `high` frees its lane slot immediately (in-flight is counted separately) and transfers
 the oldest `high_waiters` entry into the freed tail slot atomically, waking that producer.
@@ -197,15 +208,28 @@ share full keeps its place until one of the share's answers comes; only the high
 meanwhile, as far as the window allows, and its burst counter keeps counting, so the request at the
 head of the low lane still waits for at most four high-lane requests.
 
+A chunk of a file is up to 256 KiB, which a link of 200 KB a second carries in 1.3 seconds, and a
+key typed after it was written waits that long, since nothing overtakes in the link. The Server
+therefore hands a chunk on in pieces of 8 KiB, each a `TerminalFileStageRequest` of its own, and
+writes only as many of them ahead of their answers as the link carries in one round trip and a tenth
+of a second more. It learns both from the answers: the shortest round trip since a piece was last
+written with none ahead, and the least time the link took for a piece over the last one or two
+chunks; the first four pieces go before it knows. On a slow link a key then waits behind a few pieces
+instead of a whole chunk. At most sixteen pieces are ahead on any link, half a chunk: with more, the
+[credit of the machine hub's channel](../../../schemas/machine/README.md#flow-control) could run out,
+and a key would wait one more round trip for it. These pieces take no place in the window, which they
+would hold for a whole transfer. The wire of a Worker on this computer writes a piece as it writes
+any request, one at a time.
+
 The window admits any request when it is empty. Behind requests not yet answered it admits only a
 request of at most 64 KiB, and never a `Handoff` or `Shutdown`, which fence or end the generation,
 so each is written alone and nothing is written behind it until it is answered. A request the
 window does not admit keeps its place, and nothing queued behind it goes first. The requests behind
 the oldest wait in the link's buffers while the Worker serves it, and the bound keeps the eleven
-that may wait there, 704 KiB at most, and the frame feedback beside them, 512 requests of under a
-hundred bytes, well below what an SSH channel alone buffers, so their writes
-never wait for the Worker to read; a larger request waits for an empty window, when the Worker
-reads as it is written.
+that may wait there, 704 KiB at most, the frame feedback beside them, 512 requests of under a
+hundred bytes, and sixteen pieces of files, 150 KiB with a long file name in each, well below what an
+SSH channel alone buffers, so their writes never wait for the Worker to read; a larger request waits
+for an empty window, when the Worker reads as it is written.
 
 The Worker turns to a request only once it has answered the one before, so the oldest request's
 response window starts at its write into an empty window or at the answer before it. When that
@@ -285,10 +309,11 @@ bounded-deque operations; completion sends happen outside it on the drain path.
 
 ## Ownership accounting
 
-Resident payloads: `high` ≤ 8, `low` ≤ 8 and 512 pushed viewers' frame feedback, `high_waiters` ≤
+Resident payloads: `high` ≤ 8, `low` ≤ 8 and 512 pushed viewers' frame feedback, `idle` ≤ 1,
+`files` ≤ 256 pieces of 8 KiB, `high_waiters` ≤
 one per attachment or grant the Worker admitted (see [admission](#admission)), in-flight 1, the
-written window ≤ 12 and the frame feedback written beside it on a remote node's wire and 1 on this
-computer's —
+written window ≤ 12 with the frame feedback and at most 16 pieces of files beside it on a remote
+node's wire and 1 on this computer's —
 each a `PendingRequest` (encoded frame bytes + typed request + one completion endpoint under
 the `Required`/`Discardable`/`Detached` ownership policy). Per-request result receivers
 live on their producer threads. No whole-process memory bound is claimed here; this enumerates

@@ -12,7 +12,8 @@ use orchbee_agent_observation_protocol::{
 };
 use orchbee_client_server_protocol::{
     ClientMessage, FILE_RECORD_MAGIC, FRAME_MAGIC, PASTE_RECORD_MAGIC, ReadMessageError,
-    SEND_RECORD_MAGIC, ServerMessage, WriteMessageError, read_client_message, write_server_message,
+    SEND_RECORD_MAGIC, ServerMessage, TerminalFileRequest, WriteMessageError, read_client_message,
+    write_server_message,
 };
 use orchbee_workbench_protocol::{
     MultiplexLaneId, WORKBENCH_MAGIC, WorkbenchRequest, WorkbenchWireError, read_workbench_request,
@@ -24,6 +25,9 @@ use crate::workbench_service::WorkbenchExecution;
 
 mod effect;
 pub(super) use effect::Effect;
+
+/// Takes the one answer to a file's chunk, from whichever thread learns it.
+pub(super) type FileAnswer = Box<dyn FnOnce(ServerMessage) + Send>;
 
 /// Why the lifecycle owner admitted no record.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -155,6 +159,13 @@ impl ApplicationRequest {
     /// Waiting belongs to a subscription, never the sole connection dispatcher.
     pub(super) fn multiplex_safe(&self) -> bool {
         !matches!(self.workbench(), Some(WorkbenchRequest::Events(request)) if matches!(request.action, orchbee_workbench_protocol::SemanticEventsAction::Wait { .. }))
+    }
+    /// A chunk of a file, which takes as long as the link to its terminal's machine does.
+    pub(super) fn is_file_chunk(&self) -> bool {
+        matches!(
+            self.kind,
+            ApplicationRequestKind::Terminal(ClientMessage::TerminalFile(_))
+        )
     }
     /// A read that waits on a Worker job or a terminal sample, whose duration belongs to an external
     /// process.
@@ -390,6 +401,7 @@ pub(super) fn run_network<Permit>(
     intent_unknown: super::multiplex::IntentUnknown,
     files: Option<crate::file_bar::Relay>,
     mut execute: impl FnMut(MultiplexLaneId, ClientMessage) -> ServerMessage,
+    mut store_file_chunk: impl FnMut(MultiplexLaneId, TerminalFileRequest, FileAnswer),
     mut execute_workbench: impl FnMut(MultiplexLaneId, WorkbenchRequest) -> WorkbenchExecution,
     execute_job_read: impl Fn(WorkbenchRequest) -> WorkbenchExecution + Sync,
     mut execute_agent: impl FnMut(AgentRequest) -> Result<AgentResult, AgentReadFault>,
@@ -517,6 +529,30 @@ pub(super) fn run_network<Permit>(
             write_workbench_response(&mut bytes, &response)
                 .map_err(ApplicationConnectionError::Workbench)?;
             Ok(bytes)
+        },
+        |lane, request, answer| {
+            let permit = match admitted(admit(request.admission())) {
+                Ok(permit) => permit,
+                Err(error) => {
+                    answer.give(Err(error));
+                    return None;
+                }
+            };
+            match request.kind {
+                ApplicationRequestKind::Terminal(ClientMessage::TerminalFile(chunk)) => {
+                    let write = move |message: ServerMessage| {
+                        let mut bytes = Vec::new();
+                        answer.give(
+                            write_server_message(&mut bytes, &message)
+                                .map(|()| bytes)
+                                .map_err(ApplicationConnectionError::Write),
+                        );
+                    };
+                    store_file_chunk(lane, chunk, Box::new(write));
+                }
+                _ => answer.give(Err(ApplicationConnectionError::UnknownProtocol)),
+            }
+            Some(permit)
         },
         close_lane,
         |request| {

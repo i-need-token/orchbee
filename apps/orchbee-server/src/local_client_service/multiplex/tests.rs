@@ -25,6 +25,9 @@ fn open(id: u64, lane: u64, mode: StreamMode) -> MultiplexMessage {
 fn no_job_read(_: &ApplicationRequest) -> Result<Vec<u8>, ApplicationConnectionError> {
     panic!("these requests stay on the dispatcher")
 }
+fn no_file_chunk(_: MultiplexLaneId, _: ApplicationRequest, _: ChunkAnswer) {
+    panic!("no request here is a file's chunk")
+}
 fn bounded_pair() -> (LocalStream, LocalStream) {
     let (peer, server) = LocalStream::pair().unwrap();
     peer.set_read_timeout(Some(Duration::from_secs(2))).unwrap();
@@ -53,6 +56,7 @@ fn a_drain_refuses_one_intent_stream_while_the_connection_keeps_serving() {
             },
             Vec::new,
             no_job_read,
+            no_file_chunk,
             |_| {},
             |_| {},
             || Ok(None),
@@ -106,6 +110,7 @@ fn a_failed_stream_closes_alone_while_the_connection_keeps_serving() {
                 },
                 Vec::new,
                 no_job_read,
+                no_file_chunk,
                 |_| {},
                 move |_| {
                     cancels.fetch_add(1, Ordering::AcqRel);
@@ -200,6 +205,7 @@ fn a_record_whose_reservation_exceeds_the_budget_closes_alone() {
                 },
                 Vec::new,
                 no_job_read,
+                no_file_chunk,
                 |_| {},
                 |_| {},
                 || Ok(None),
@@ -263,6 +269,7 @@ fn a_stream_the_input_cannot_take_is_refused_alone() {
                 },
                 Vec::new,
                 no_job_read,
+                no_file_chunk,
                 |_| {},
                 |_| {},
                 || Ok(None),
@@ -406,6 +413,7 @@ fn an_intent_with_an_unknown_outcome_closes_alone_only_when_the_client_reads_tha
                     },
                     Vec::new,
                     no_job_read,
+                    no_file_chunk,
                     |_| {},
                     |_| {},
                     || Ok(None),
@@ -492,6 +500,7 @@ fn a_waiting_job_read_never_delays_another_request_on_the_connection() {
                 released.lock().unwrap().recv().unwrap();
                 Ok(vec![1])
             },
+            no_file_chunk,
             |_| {},
             |_| {},
             || Ok(None),
@@ -515,6 +524,80 @@ fn a_waiting_job_read_never_delays_another_request_on_the_connection() {
     } = read_multiplex_message(&mut peer).unwrap()
     else {
         panic!("job result frame");
+    };
+    assert_eq!(
+        (stream_id.value(), kind, record),
+        (1, StreamFrameKind::Result, vec![1])
+    );
+    drop(peer);
+    let _closed = task.join().unwrap();
+}
+
+#[test]
+fn a_files_chunk_never_delays_another_request_on_the_connection() {
+    use orchbee_client_server_protocol::{
+        ClientMessage, FileTransferId, RequestId, TerminalFileRequest, ViewerId,
+        write_client_message,
+    };
+    let (mut peer, server) = bounded_pair();
+    let id = format!("{:032x}", 1);
+    let mut chunk = Vec::new();
+    write_client_message(
+        &mut chunk,
+        &ClientMessage::TerminalFile(
+            TerminalFileRequest::new(
+                RequestId::parse(&id).unwrap(),
+                ViewerId::parse(&id).unwrap(),
+                FileTransferId::parse(&id).unwrap(),
+                0,
+                1,
+                String::new(),
+                String::new(),
+                vec![7],
+            )
+            .unwrap(),
+        ),
+    )
+    .unwrap();
+    let (hand_on, handed_on) = mpsc::channel();
+    let task = thread::spawn(move || {
+        run(
+            &server,
+            MultiplexMessage::StreamOpen {
+                stream_id: MultiplexStreamId::new(1).unwrap(),
+                lane_id: MultiplexLaneId::ROOT,
+                mode: StreamMode::Request,
+                request: chunk,
+            },
+            IntentUnknown::ClosesStream,
+            Arc::default(),
+            |_, _| Ok(vec![2]),
+            Vec::new,
+            no_job_read,
+            |_, _, answer| hand_on.send(answer).unwrap(),
+            |_| {},
+            |_| {},
+            || Ok(None),
+            None,
+        )
+    });
+    write_multiplex_message(&mut peer, &open(2, 1, StreamMode::Request)).unwrap();
+    let MultiplexMessage::StreamFrame {
+        stream_id, record, ..
+    } = read_multiplex_message(&mut peer).unwrap()
+    else {
+        panic!("result frame");
+    };
+    assert_eq!((stream_id.value(), record), (2, vec![2]));
+    handed_on.recv().unwrap().give(Ok(vec![1]));
+    let MultiplexMessage::StreamFrame {
+        stream_id,
+        kind,
+        record,
+        ..
+    } = read_multiplex_message(&mut peer).unwrap()
+    else {
+        panic!("chunk result frame");
     };
     assert_eq!(
         (stream_id.value(), kind, record),
@@ -612,6 +695,7 @@ fn idle_metadata_expiry_rearms_after_a_same_value_report_without_client_polling(
             },
             Vec::new,
             no_job_read,
+            no_file_chunk,
             |_| {},
             |_| {},
             || connection.maintain_subscription_deadline(),
@@ -683,6 +767,7 @@ fn maintenance_failure_closes_instead_of_retrying_a_past_deadline() {
             |_, _| Ok(vec![1]),
             Vec::new,
             no_job_read,
+            no_file_chunk,
             |_| {},
             |_| {},
             || {
@@ -739,6 +824,7 @@ fn late_scope_completion_is_reclaimed_without_releasing_a_sibling_owner() {
             },
             Vec::new,
             no_job_read,
+            no_file_chunk,
             move |lane| {
                 release.lock().unwrap().remove(&lane);
                 closed.send(lane).unwrap();
@@ -826,6 +912,7 @@ fn a_slow_writer_cannot_hide_a_commit_during_another_clients_snapshot_capture() 
             },
             Vec::new,
             no_job_read,
+            no_file_chunk,
             |_| {},
             |_| {},
             || Ok(None),
@@ -851,6 +938,7 @@ fn a_slow_writer_cannot_hide_a_commit_during_another_clients_snapshot_capture() 
             },
             Vec::new,
             no_job_read,
+            no_file_chunk,
             |_| {},
             |_| {},
             || Ok(None),
@@ -888,6 +976,7 @@ fn terminal_output_wakes_value_streams_without_an_invalidation_hint() {
             },
             Vec::new,
             no_job_read,
+            no_file_chunk,
             |_| {},
             |_| {},
             || Ok(None),
@@ -950,6 +1039,7 @@ fn title_changes_wake_only_the_published_title_read() {
             },
             Vec::new,
             no_job_read,
+            no_file_chunk,
             |_| {},
             |_| {},
             // A change is published as a pass begins, before any stream is evaluated, so one
@@ -1031,6 +1121,7 @@ fn sustained_event_overrun_disconnects_only_its_carrier_with_a_typed_reason() {
             |_, _| Ok(vec![1]),
             Vec::new,
             no_job_read,
+            no_file_chunk,
             |_| {},
             |_| {},
             || Ok(None),
@@ -1120,6 +1211,7 @@ fn an_active_event_cursor_rejects_competing_streams_and_one_shot_reads() {
             },
             Vec::new,
             no_job_read,
+            no_file_chunk,
             |_| {},
             |_| {},
             || Ok(None),
@@ -1209,6 +1301,7 @@ fn an_awaited_page_operation_answers_after_the_pages_change_and_a_close_withdraw
             },
             Vec::new,
             no_job_read,
+            no_file_chunk,
             |_| {},
             move |request: &ApplicationRequest| {
                 if let Some(WorkbenchRequest::PageOperation(operation)) = request.workbench() {

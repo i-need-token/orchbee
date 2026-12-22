@@ -18,12 +18,12 @@ use orchbee_capability_node_protocol::{
 };
 use orchbee_client_server_protocol::{
     ClientMessage, HostEpoch, RequestId, ServerMessage, SessionId as ObcsSessionId,
-    TerminalId as ClientTerminalId, TerminalViewerAction as Action,
+    TerminalFileRequest, TerminalId as ClientTerminalId, TerminalViewerAction as Action,
     TerminalViewerOutcome as Outcome, TerminalViewerRequest, TerminalViewerResult, ViewerId,
     ViewerRejectedReason as Rejected, ViewerUnavailableReason as Unavailable,
     WorkerId as ClientWorkerId,
 };
-use std::sync::Arc;
+use std::sync::{Arc, mpsc};
 use std::time::{Duration, Instant};
 
 pub(in crate::local_terminal_service) mod process_sampling;
@@ -129,22 +129,15 @@ impl<'service> LocalTerminalConnection<'service> {
                     ),
                 );
             }
+            // A connection without streams takes its next request only after this one's answer.
             ClientMessage::TerminalFile(request) => {
-                let request_id = request.request_id().clone();
-                let outcome = super::file_transfer::execute(
-                    self.service,
-                    self.viewers
-                        .iter()
-                        .flatten()
-                        .find(|viewer| &viewer.attachment_id == request.attachment_id())
-                        .map(|viewer| super::file_transfer::ChunkViewer {
-                            handle: &viewer.handle,
-                            target: viewer.target,
-                            cleanup: viewer.cleanup,
-                        }),
-                    request,
+                let unanswered = super::file_transfer::result(
+                    request.request_id(),
+                    orchbee_client_server_protocol::TerminalFileOutcome::OutcomeUnknown {},
                 );
-                return super::file_transfer::result(&request_id, outcome);
+                let (answer, answered) = mpsc::sync_channel(1);
+                self.store_file_chunk(request, move |message| drop(answer.send(message)));
+                return answered.recv().unwrap_or(unanswered);
             }
             request => request,
         };
@@ -156,6 +149,30 @@ impl<'service> LocalTerminalConnection<'service> {
             request.request_id().clone(),
             outcome,
         ))
+    }
+
+    /// Has the Worker of the viewer `request` names store its chunk of a file, and returns without
+    /// waiting. `answer` gets the one answer, maybe before this returns; it runs on the thread that
+    /// reads the Worker's answers otherwise, and must not hold it up.
+    pub(crate) fn store_file_chunk(
+        &self,
+        request: TerminalFileRequest,
+        answer: impl FnOnce(ServerMessage) + Send + 'static,
+    ) {
+        let request_id = request.request_id().clone();
+        let viewer = self
+            .viewers
+            .iter()
+            .flatten()
+            .find(|viewer| &viewer.attachment_id == request.attachment_id())
+            .map(|viewer| super::file_transfer::ChunkViewer {
+                handle: &viewer.handle,
+                target: viewer.target,
+                cleanup: viewer.cleanup,
+            });
+        super::file_transfer::store(self.service, viewer, request, move |outcome| {
+            answer(super::file_transfer::result(&request_id, outcome));
+        });
     }
 
     fn admit_viewer_slot(&mut self) -> bool {
