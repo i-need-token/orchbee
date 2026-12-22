@@ -447,12 +447,16 @@ Measured under Windows on agy 1.5.32, and on agy 1.6.1 or 1.6.2 where a point na
   at the foot of every screen in the place of agy's footer, or under it with `stack_with_default`, in
   as many rows as it prints. Nothing marks these rows. So a screen no surface reads with all its rows
   is read without the last one, the last two and so on, but never without a row such as agy draws
-  itself there. In the footer's place they hide the model, whether a turn runs beside a sub-agent's
-  request, which then counts as if it did, and the mode, but for the hint of the empty prompt box.
+  itself there. In the footer's place they hide whether a turn runs beside a sub-agent's request,
+  which then counts as if it did, the mode, but for the hint of the empty prompt box, and the model,
+  but for the lines agy opens a conversation with, which follow every change as long as they show,
+  and its answer to `/model`.
 - That hint never names the default mode, and a switch beside a text shows nowhere. So the Server
   keeps the mode a terminal's screens or an intent told last, for as long as a stream reads the
   terminal, and the surface tells that one. Where a person may have switched since without a sign, it
   tells none, and `mode` finds its way by what each press shows, once a draft in the box is taken out.
+  The Server keeps the model too, which agy names at every change: also in its answer to `/effort` and
+  as the current one of its list. Opening another conversation leaves agy at its model.
 - A message that starts with `/` opens the command menu instead of sending text, so `send` runs one
   as `command` does.
 - Shift+Tab goes from the default mode to `accept-edits`, `auto` where the account has it, `plan`
@@ -485,7 +489,8 @@ Measured under Windows on agy 1.5.32, and on agy 1.6.1 or 1.6.2 where a point na
   key.
 - `choose-model` moves the mark one row at a time to the model and, where an effort is asked for,
   along its efforts, each key only once the list shows what the last one did. It presses Enter
-  only on the model and the effort asked for, and is confirmed once agy's footer names them.
+  only on the model and the effort asked for, and is confirmed once the list closed and agy names
+  them, where the screen names a model at all.
 - agy saves every model chosen in its list as the one it starts with, in its own `settings.json`
   and also when it was started with another settings file, so the list is marked as writing the
   Agent's settings.

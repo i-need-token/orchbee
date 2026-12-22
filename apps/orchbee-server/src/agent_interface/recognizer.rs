@@ -7,6 +7,7 @@
 //! matches whole is matched without it.
 //! Recognizers are compiled in and never read from a file a person or a download can change: a
 //! rule a key may follow ships only inside a release.
+mod introduction;
 mod page;
 mod status_line;
 mod strays;
@@ -672,6 +673,12 @@ impl Recognizers {
                     .unzip();
                 let works = text("activity").is_some()
                     || (text("subagent").is_some() && text("stopped").is_none());
+                // What stands above the box in the transcript mode is any part of the conversation.
+                let said = said(block, start, screen.columns).filter(|_| keys.is_none());
+                let model = model.or_else(|| {
+                    let above: Vec<&str> = (0..start).map(|row| block.row(row)).collect();
+                    introduction::model(&above, said.as_ref(), screen.columns, &self.efforts)
+                });
                 let main = Main {
                     composer: drawn.composer,
                     refused: drawn.refused,
@@ -720,7 +727,7 @@ impl Recognizers {
                         range("stopped").map_or(start, |rows| rows.end),
                         screen.columns,
                     ),
-                    said: said(block, start, screen.columns),
+                    said,
                     // The footer and the hint agree, unless agy is between two drawings.
                     mode: named
                         .or(drawn.mode)
@@ -765,10 +772,8 @@ impl Recognizers {
                     let marked = transcript::marked(&shown, screen.looks);
                     shown.push(block.row(keys.start));
                     Surface::Transcript(Box::new(Transcript {
-                        // What stands above the box is any part of the conversation.
                         main: Main {
                             ended: None,
-                            said: None,
                             ..main
                         },
                         marked,
@@ -1053,6 +1058,8 @@ impl Recognizers {
             Some([mode, model.strip_suffix(')')?, counts].concat())
         });
         let drawn = other.as_deref().unwrap_or(drawn);
+        // While agy goes over to an Agent of the person's own, it draws `model -> name...`.
+        let drawn = drawn.split_once(" -> ").map_or(drawn, |(now, _)| now);
         let parts = drawn.split(" · ").filter(|part| !counts(part));
         let parts: Vec<&str> = parts.collect();
         let named = parts.first().copied().and_then(mode);

@@ -479,8 +479,8 @@ impl Steps {
             },
             (Intent::ChooseModel { label, effort }, step) => match surface {
                 Surface::Models(list) => self.walk.effect(step, list),
-                // The list closed on the key that chooses, and the footer, where it names a model
-                // at all, shows the new one a moment later.
+                // The list closed on the key that chooses, and agy, where the screen names its
+                // model at all, shows the new one a moment later.
                 Surface::Main(main) if step + 1 == self.walk.keys() => match &main.model {
                     Some(shown) if !walk::names(shown, label, effort.as_deref()) => Effect::Pending,
                     _ => Effect::Met,

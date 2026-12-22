@@ -130,8 +130,8 @@ impl Walk {
     }
 }
 
-/// Whether `shown`, the model agy's footer names, is `label`, at `effort` where one was asked for.
-pub(super) fn names(shown: &str, label: &str, effort: Option<&str>) -> bool {
+/// Whether `shown`, the model agy names on its screen, is `label`, at `effort` where one was asked for.
+pub(in crate::agent_interface) fn names(shown: &str, label: &str, effort: Option<&str>) -> bool {
     match shown.strip_prefix(label) {
         Some("") => effort.is_none(),
         Some(rest) => (rest.strip_prefix(" · "))

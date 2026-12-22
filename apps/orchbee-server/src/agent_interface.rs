@@ -8,7 +8,7 @@ mod drive;
 mod recognizer;
 mod script;
 mod surface;
-mod told_mode;
+mod told_settings;
 
 pub(crate) use drive::{Capture, Terminal, Typed, drive};
 use orchbee_terminal_protocol::{TerminalTextFrame, TerminalTextStyle};
@@ -20,7 +20,7 @@ pub(crate) use script::{
 };
 use serde::Deserialize;
 pub(crate) use surface::interface;
-pub(crate) use told_mode::ToldMode;
+pub(crate) use told_settings::ToldSettings;
 
 /// The stretches of a row that are drawn otherwise than plain text, by the columns they take.
 pub(crate) type Runs = Vec<(std::ops::Range<usize>, TerminalTextStyle)>;

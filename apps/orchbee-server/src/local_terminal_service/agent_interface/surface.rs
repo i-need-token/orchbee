@@ -17,7 +17,7 @@ use orchbee_workbench_protocol::{
 };
 
 use super::super::{LocalTerminalService, agent_confirmation::terminal_key};
-use crate::agent_interface::{Mode, Reading, Screen, ToldMode, interface, looks};
+use crate::agent_interface::{Mode, Reading, Screen, ToldSettings, interface, looks};
 use crate::agent_screen::Version;
 use crate::session_coordinator::{HostAgentRun, antigravity_run, antigravity_starting};
 use crate::terminal_coordinator::BindingViewerTarget;
@@ -46,15 +46,16 @@ struct Watched {
     draft: Option<AgentInterfaceDraft>,
     /// Whether the prompt box edits like Vim, as far as the last intent there found.
     vim: bool,
-    /// The run whose screens told its mode, and that mode.
-    told: (Option<HostAgentRun>, ToldMode),
+    /// The run whose screens told its mode and its model, and what they told.
+    told: (Option<HostAgentRun>, ToldSettings),
 }
 
 impl Watched {
-    /// Takes the next `reading` of `run`, and tells the mode there where its screen does not.
+    /// Takes the next `reading` of `run`, and tells the mode and the model there where its screen does
+    /// not.
     fn follow(&mut self, run: HostAgentRun, reading: Option<&mut Reading>, acting: bool) {
         if self.told.0 != Some(run) {
-            self.told = (Some(run), ToldMode::default());
+            self.told = (Some(run), ToldSettings::default());
         }
         self.told.1.follow(reading, acting);
     }
@@ -131,7 +132,7 @@ impl Surfaces {
 
     /// The mode agy works in in `terminal`, as far as its screen told while a stream read it.
     pub(super) fn mode(&self, terminal: [u8; 16]) -> Option<Mode> {
-        self.watched().get(&terminal)?.told.1.last()
+        self.watched().get(&terminal)?.told.1.mode()
     }
 
     /// Notes the mode an intent has brought agy into in `terminal`, none where it left that open.

@@ -25,7 +25,7 @@ use super::bare;
 use super::strays::{char_width, width};
 
 /// Whether a character is one of the blocks agy draws its logo in.
-const BLOCK: fn(char) -> bool = |c| matches!(c, '\u{2580}'..='\u{259f}');
+pub(super) const BLOCK: fn(char) -> bool = |c| matches!(c, '\u{2580}'..='\u{259f}');
 /// How the key hints of most pages start.
 const HINTS: &str = "Keyboard: ";
 /// The most rows that follow a page: the footer and a row of the person's own status line.
@@ -487,7 +487,7 @@ fn still(text: &str) -> &str {
 }
 
 /// The stretches of `text` that two spaces or more set apart, each with the column it starts in.
-fn stretches(text: &str) -> Vec<(usize, &str)> {
+pub(super) fn stretches(text: &str) -> Vec<(usize, &str)> {
     let mut found = Vec::new();
     let (mut rest, mut column) = (text, 0);
     while !rest.is_empty() {

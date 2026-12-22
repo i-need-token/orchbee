@@ -1,10 +1,15 @@
-//! The mode agy works in as its screens told it last. agy's footer names it wherever it has room,
-//! but a status line of the person's may stand in its place: then only the empty prompt box does,
-//! from a switch until something is typed, and it never names the default one.
-use super::{Composer, Mode, Reading, Surface};
+//! The mode agy works in and the model it answers with, as its screens told them last. agy's footer
+//! names both wherever it has room, but a status line of the person's may stand in its place. Then
+//! only the empty prompt box names the mode, from a switch until something is typed, and never the
+//! default one; the model stands in the lines that open a conversation, until they scroll away, in
+//! what agy answers once it changed, and in the list of models.
+use super::script::names;
+use super::{Composer, Efforts, Main, Mode, ModelList, Reading, Surface};
 
 /// How the title of agy's settings begins, the one page that changes the mode.
 const SETTINGS: &str = "Settings";
+/// How agy answers that the model's effort changed.
+const EFFORT: &str = "Effort set to ";
 
 /// The last reading named the mode beside an empty prompt box, with no intent under way.
 #[derive(Clone, Copy)]
@@ -16,13 +21,14 @@ struct Named {
 }
 
 #[derive(Default)]
-pub(crate) struct ToldMode {
+pub(crate) struct ToldSettings {
     mode: Option<Mode>,
     named: Option<Named>,
+    model: Option<String>,
 }
 
-impl ToldMode {
-    pub(crate) const fn last(&self) -> Option<Mode> {
+impl ToldSettings {
+    pub(crate) const fn mode(&self) -> Option<Mode> {
         self.mode
     }
 
@@ -32,8 +38,8 @@ impl ToldMode {
     }
 
     /// Takes the next `reading` of one agy, none where no recognizer read its screen, and tells its
-    /// mode there where the screen does not. `acting` says that an intent is under way, whose own
-    /// end tells what became of the mode.
+    /// mode and its model there where the screen does not. `acting` says that an intent is under
+    /// way, whose own end tells what became of the mode.
     pub(crate) fn follow(&mut self, reading: Option<&mut Reading>, acting: bool) {
         let named = self.named.take().filter(|_| !acting);
         let (main, named) = match reading.map(|reading| &mut reading.surface) {
@@ -45,7 +51,11 @@ impl ToldMode {
                 return;
             }
             Some(Surface::Main(main)) => (main, named),
-            Some(Surface::Models(list)) => (&mut list.main, None),
+            Some(Surface::Models(list)) => {
+                list.main.model =
+                    (list.main.model.take()).or_else(|| current(list, self.model.as_deref()));
+                (&mut list.main, None)
+            }
             Some(Surface::Survey(main)) => (main, None),
             Some(Surface::Transcript(transcript)) => (&mut transcript.main, None),
             Some(Surface::AgentPage(page)) => {
@@ -57,6 +67,7 @@ impl ToldMode {
             }
             Some(Surface::Dialog(_) | Surface::Question(_) | Surface::Page(_)) => return,
         };
+        self.follow_model(main);
         let busy = main.busy();
         if main.mode.is_some() {
             self.mode = main.mode;
@@ -78,4 +89,32 @@ impl ToldMode {
         }
         main.mode = self.mode;
     }
+
+    fn follow_model(&mut self, main: &mut Main) {
+        let effort = (main.said.as_ref()).and_then(|said| said.text.strip_prefix(EFFORT));
+        if main.model.is_some() {
+            self.model.clone_from(&main.model);
+            return;
+        }
+        if let (Some(model), Some(effort)) = (&mut self.model, effort) {
+            let name = model.rsplit_once(" · ").map_or(&**model, |(name, _)| name);
+            *model = format!("{name} · {effort}");
+        }
+        main.model.clone_from(&self.model);
+    }
+}
+
+/// The model `list` says agy answers with: `told`, the one known before, where it is the same, whose
+/// effort the list shows only while its mark stands there.
+fn current(list: &ModelList, told: Option<&str>) -> Option<String> {
+    let (at, model) = (list.models.iter().enumerate()).find(|(_, model)| model.current)?;
+    if let Some(told) = told.filter(|told| names(told, &model.label, None)) {
+        return Some(told.to_owned());
+    }
+    Some(match &list.efforts {
+        Efforts::Levels { names, chosen } if at == list.marked => {
+            format!("{} · {}", model.label, names[*chosen])
+        }
+        _ => model.label.clone(),
+    })
 }

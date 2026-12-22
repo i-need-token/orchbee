@@ -33,6 +33,7 @@ use pages::{Deed, Pages};
 use prompt::{Prompt, Then};
 use steps::Steps;
 use turn::{Aim, Turn};
+pub(super) use walk::names;
 use way::Leave;
 
 /// How many reads a key's effect may take before the key counts as lost.

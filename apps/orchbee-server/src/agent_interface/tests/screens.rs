@@ -3,7 +3,7 @@
 use super::super::{
     Anchor, Choice, Composer, DialogKind, Draft, Editing, Efforts, Ended, Failure, Intent, Main,
     Meaning, Mode, Offers, OptionMeaning, PageRequest, Queued, Reading, Recognizers, Retry, Side,
-    SubagentPage, SubagentRequest, Surface, interface, past_colors, takes_mark,
+    SubagentPage, SubagentRequest, Surface, ToldSettings, interface, past_colors, takes_mark,
 };
 use super::{
     Capture, EARLIER, RECORDED, STOP_LINE, capture, long_answer, recording, screen, tall_message,
@@ -1338,6 +1338,84 @@ fn a_status_line_hides_no_more_than_the_mode_and_the_model() {
     }
 }
 
+/// Where a status line of the person's has the place of agy's footer, agy answers with the model
+/// its other rows told last: those that open a conversation, until they scroll away, what it says of
+/// a change, and its list of models.
+#[test]
+fn without_a_footer_the_model_told_last_stands() {
+    let recognizers = Recognizers::bundled().expect("bundled recognizers");
+    let mut told = ToldSettings::default();
+    let mut model = |mut shown: Capture| {
+        let foot = last_row(&shown);
+        shown.rows[foot] = "main".into();
+        let mut reading = read(&recognizers, &shown, None);
+        told.follow(reading.as_mut(), false);
+        match interface(reading.as_ref()) {
+            AgentInterface::Read {
+                surface: AgentInterfaceSurface::Main { model, .. },
+            } => model,
+            other => panic!("reads {other:?}"),
+        }
+    };
+    let under = |rows: &[&str]| {
+        let mut shown = recording("idle-80-full");
+        let boxed = row(&shown, ">") - 1;
+        shown.rows[..boxed].fill(String::new());
+        for (drawn, row) in shown.rows.iter_mut().zip(rows) {
+            (*row).clone_into(drawn);
+        }
+        shown
+    };
+    let opening = |model: &str, folder: &str| {
+        let model = format!("    ▀▀▀▀▀▀▀▀      {model}");
+        let folder = format!("   ▄▀▀    ▀▀▄     {folder}");
+        under(&[
+            "      ▄▀▀▄        Antigravity CLI 1.6.2",
+            "     ▀▀▀▀▀▀       Gemini API key",
+            &model,
+            &folder,
+            "  ▄▀▀      ▀▀▄",
+        ])
+    };
+    let answered = |command: &str, said: &str| under(&["> Hello.", "", command, said]);
+    let scrolled = || under(&["> Hello.", "", "  Hello."]);
+    let list = || recording("models-current-family-80-full");
+    for (shown, expected) in [
+        (scrolled(), None),
+        // Another row where the folder stood.
+        (opening("Sample 4 Argon (High)", "2 plugins"), None),
+        (
+            opening("Sample 4 Argon (High)", "~/demo"),
+            Some("Sample 4 Argon · high"),
+        ),
+        (scrolled(), Some("Sample 4 Argon · high")),
+        (
+            answered("> /effort", "  ⎿  Effort set to low"),
+            Some("Sample 4 Argon · low"),
+        ),
+        (scrolled(), Some("Sample 4 Argon · low")),
+        (list(), Some("Sample 4 Carbon · medium")),
+        (scrolled(), Some("Sample 4 Carbon · medium")),
+        (
+            answered(
+                "> /model",
+                "  ⎿  Model set to Sample 4 Carbon (High) with a 512K context window",
+            ),
+            Some("Sample 4 Carbon · high"),
+        ),
+        // The list's mark shows an effort that is not chosen yet.
+        (list(), Some("Sample 4 Carbon · high")),
+        (
+            answered("> /model", &format!("  ⎿  Model set to {MODEL}")),
+            Some(MODEL),
+        ),
+        (scrolled(), Some(MODEL)),
+    ] {
+        let rows = shown.rows.join("\n");
+        assert_eq!(model(shown).as_deref(), expected, "{rows}");
+    }
+}
+
 #[test]
 fn a_screen_missing_a_mark_or_drawn_otherwise_reads_as_nothing() {
     let recognizers = Recognizers::bundled().expect("bundled recognizers");
@@ -1857,6 +1935,12 @@ fn a_mode_and_a_model_are_told_only_where_the_screen_is_sure_of_them() {
         // The model of an Agent the person defined.
         (
             "plan · reviewer (Example · xhigh)  /agents · 1 task(s) · /tasks",
+            mode(Mode::Plan, "Example · xhigh"),
+            mode(Mode::Plan, "Example · xhigh"),
+        ),
+        // While agy goes over to such an Agent.
+        (
+            "plan · Example · xhigh -> reviewer...",
             mode(Mode::Plan, "Example · xhigh"),
             mode(Mode::Plan, "Example · xhigh"),
         ),

@@ -11,7 +11,7 @@ use orchbee_capability_node_protocol::SendRegionKey;
 
 use super::super::{
     Capture, Intent, Mode, Open, Outcome, Recognizers, Room, Script, StepKey, Stop, Terminal,
-    ToldMode, Typed, drive,
+    ToldSettings, Typed, drive,
 };
 use super::screens::MODEL;
 use super::scripts::Rng;
@@ -1512,7 +1512,7 @@ fn the_mode_told_last_is_the_one_agy_works_in() {
             ..Agy::idle()
         };
         let mut host = Host::new(agy, seed, Trouble::None);
-        let mut told = ToldMode::default();
+        let mut told = ToldSettings::default();
         for _ in 0..60 {
             let agy = &mut host.agy;
             let mut switched = false;
@@ -1537,7 +1537,7 @@ fn the_mode_told_last_is_the_one_agy_works_in() {
             let works = agy.mode;
             let mut shown = recognizers.read(&screen(&host.capture()), None);
             told.follow(shown.as_mut(), false);
-            let last = told.last();
+            let last = told.mode();
             assert!(last.is_none_or(|last| last == works), "{seed}: {last:?}");
             assert!(!switched || last.is_some(), "{seed}: {works:?}");
         }
