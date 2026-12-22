@@ -1,6 +1,6 @@
 import { agentConversationPageMessages, type MessageDescriptor } from '@orchbee/i18n';
 
-import type { PageChoice } from './page-layout';
+import type { PageChoice } from './pageLayout';
 
 const messages = agentConversationPageMessages;
 
@@ -23,6 +23,7 @@ const TITLES: readonly (readonly [RegExp, MessageDescriptor])[] = [
 	[/^(?:Submit Feedback|Review Submission Data)$/u, messages.titleFeedback],
 	[/^Task Details$/u, messages.titleTask],
 	[/^Tasks$/u, messages.titleTasks],
+	[/^Welcome to the Antigravity CLI\./u, messages.titleSignIn],
 ];
 
 /** What Antigravity CLI's pages can do, by its words in lower case. */
@@ -47,7 +48,6 @@ const ACTIONS: ReadonlyMap<string, MessageDescriptor> = new Map([
 	['preview', messages.preview],
 	['reject', messages.reject],
 	['remove task from list', messages.removeTask],
-	['rename', messages.rename],
 	['rewind', messages.goBackHere],
 	['restart', messages.restart],
 	['save', messages.save],
@@ -84,6 +84,52 @@ const ADDING: ReadonlyMap<string, MessageDescriptor> = new Map([
 	['Install from local directory…', messages.addPlugin],
 	['Match all (no filter)', messages.addAll],
 	['New project…', messages.addProject],
+]);
+
+/** The ways to sign in, by Antigravity CLI's words. */
+const WAYS: ReadonlyMap<string, MessageDescriptor> = new Map([
+	['1. Continue with Google', messages.signInGoogle],
+	['2. Use enterprise SSO', messages.signInSso],
+]);
+
+/** What a page asks, in Orchbee's words, with its answers. */
+interface AskWords {
+	/** The question, which may name what it is about. */
+	readonly question: MessageDescriptor;
+	readonly yes: MessageDescriptor;
+	readonly no: MessageDescriptor;
+	/** Whether a yes takes something away. */
+	readonly destructive: boolean;
+}
+
+const ASKS: ReadonlyMap<string, AskWords> = new Map([
+	[
+		'Cancel project creation?',
+		{
+			destructive: true,
+			no: messages.keepEditing,
+			question: messages.askCancelProject,
+			yes: messages.discard,
+		},
+	],
+	[
+		'Delete?',
+		{
+			destructive: true,
+			no: messages.askCancel,
+			question: messages.askDelete,
+			yes: messages.delete,
+		},
+	],
+	[
+		'Switch? Starts a new conversation',
+		{
+			destructive: false,
+			no: messages.askCancel,
+			question: messages.askSwitch,
+			yes: messages.askSwitchTo,
+		},
+	],
 ]);
 
 /** The boxes of Antigravity CLI's forms, by what it calls them. */
@@ -130,6 +176,21 @@ export function actionWords(label: string): MessageDescriptor | null {
 /** What a row that adds something says in Orchbee's words; null where it has none. */
 export function addingWords(text: string): MessageDescriptor | null {
 	return ADDING.get(text) ?? null;
+}
+
+/** What a choice says in Orchbee's words; null where it has none. */
+export function choiceWords(text: string): MessageDescriptor | null {
+	return WAYS.get(text) ?? null;
+}
+
+/** What the title of some rows says in Orchbee's words; null where it has none. */
+export function headingWords(text: string): MessageDescriptor | null {
+	return text === 'Select login method:' ? messages.signInWays : null;
+}
+
+/** What a page asks and its answers in Orchbee's words; null where it has none. */
+export function askWords(question: string): AskWords | null {
+	return ASKS.get(question) ?? null;
 }
 
 /** What the box of a form is for in Orchbee's words; null where it has none. */

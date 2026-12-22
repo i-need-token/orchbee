@@ -28,7 +28,7 @@ function asking(sideQuestion?: LiveInterfaceSideQuestion, index = 1): LiveInterf
 			question: 'Which file?',
 			skippable: true,
 			total: 2,
-			writing: false,
+			writing: null,
 			...(sideQuestion === undefined ? {} : { sideQuestion }),
 		},
 	};

@@ -11,6 +11,7 @@ import { useMemo, useState, type KeyboardEvent, type ReactNode } from 'react';
 import type {
 	AgentPage,
 	AgentPageAction,
+	AgentPageChoice,
 	AgentPageStep,
 } from '../../../../../../../../../agent-conversation-model';
 import { withoutDirectionControls } from '../../../../../../../../../agent-conversation-policy';
@@ -20,10 +21,11 @@ import { usePageField } from '../../hooks/usePageField';
 import { usePageScroll } from '../../hooks/usePageScroll';
 import { usePageSteps, type PageTrouble } from '../../hooks/usePageSteps';
 import { usePageTrail } from '../../hooks/usePageTrail';
-import { pageActions } from '../../utils/page-actions';
+import { askedChoice, pageActions } from '../../utils/page-actions';
 import { matchingEntries } from '../../utils/matchingEntries';
-import { asksToLeave, pageLayout } from '../../utils/page-layout';
+import { pageLayout } from '../../utils/pageLayout';
 import { actionWords, fieldWords, noteWords, tabWords, titleWords } from '../../utils/page-words';
+import { PageAsk } from '../page-ask/PageAsk';
 import { PageEntries } from '../page-entries/PageEntries';
 import { PageField } from '../page-field/PageField';
 import styles from './OpenPage.module.css';
@@ -98,7 +100,9 @@ export function OpenPage({ act, agent, onLeave, openLink, page }: OpenPageProps)
 	const { body, turn } = usePageScroll(page);
 	const [filter, setFilter] = useState({ text: '', title: page.title });
 	const layout = useMemo(() => pageLayout(page), [page]);
-	const { closable, field, note, tabs, window: shown } = page;
+	const { ask, closable, field, tabs, window: shown } = page;
+	const asks = ask !== null;
+	const note = asks ? null : page.note;
 	const shownTitle = trail.at(-1)?.title ?? page.title;
 	const titled = titleWords(shownTitle);
 	const title =
@@ -111,17 +115,18 @@ export function OpenPage({ act, agent, onLeave, openLink, page }: OpenPageProps)
 		const words = actionWords(label);
 		return words === null ? label : intl.formatMessage(words);
 	};
-	const press = (key: string): AgentPageStep => ({
+	const press = (key: string, row: AgentPageChoice | null = null): AgentPageStep => ({
 		key,
 		kind: 'press',
 		page: page.title,
-		row: null,
+		row,
 	});
 	/** Takes what the box of a form holds along; a search goes by itself. */
 	const take = (step: AgentPageStep): void => {
 		run(...(field?.search === false ? typed.unsent() : []), step);
 	};
 	const goBack = (): void => run(press('back'));
+	const answer = (key: string): void => run(press(key, askedChoice(page)));
 	const close = (): void => run({ kind: 'close' });
 	const keyDown = (event: KeyboardEvent<HTMLElement>): void => {
 		if (!leavesCard(event.nativeEvent)) {
@@ -129,7 +134,8 @@ export function OpenPage({ act, agent, onLeave, openLink, page }: OpenPageProps)
 			return;
 		}
 		event.preventDefault();
-		if (goesBack) goBack();
+		if (ask !== null) answer(ask.no);
+		else if (goesBack) goBack();
 		else if (closable) close();
 		else onLeave();
 	};
@@ -144,7 +150,11 @@ export function OpenPage({ act, agent, onLeave, openLink, page }: OpenPageProps)
 	const narrowed = filter.title === page.title ? filter.text : '';
 	const entries = narrows ? matchingEntries(layout.entries, narrowed) : layout.entries;
 	let box: ReactNode = null;
-	if (field !== null && (field.search ? field.fillable || field.text !== '' || narrows : true)) {
+	if (
+		field !== null &&
+		!asks &&
+		(field.search ? field.fillable || field.text !== '' || narrows : true)
+	) {
 		const { complete, enter } = actions;
 		const hint = field.hint === null ? null : fieldWords(field.hint);
 		const label = hint === null ? field.hint : intl.formatMessage(hint);
@@ -175,11 +185,8 @@ export function OpenPage({ act, agent, onLeave, openLink, page }: OpenPageProps)
 	}
 
 	let content: ReactNode;
-	let buttons = actions.buttons;
-	if (asksToLeave(page)) {
-		// Its own answers: one goes on with the page, and what leaves it is the way back.
-		content = <p className={styles['ask']}>{intl.formatMessage(messages.askCancelProject)}</p>;
-		box = null;
+	if (ask !== null) {
+		content = <PageAsk ask={ask} busy={running !== null} onAnswer={answer} />;
 	} else if (page.rows.length === 0 && field === null && tabs.length === 0) {
 		content = <p className={styles['said']}>{intl.formatMessage(messages.subagentBody)}</p>;
 	} else if (narrows && narrowed !== '' && entries.length === 0) {
@@ -196,14 +203,13 @@ export function OpenPage({ act, agent, onLeave, openLink, page }: OpenPageProps)
 			/>
 		);
 	}
-	const asks = asksToLeave(page);
-	if (asks) buttons = buttons.filter(({ label }) => actionWords(label) === messages.keepEditing);
-	const said = note === null || asks ? null : noteWords(note);
+	const said = note === null ? null : noteWords(note);
 	const turnTo = (key: string): void => {
 		turn();
 		run(press(key));
 	};
 	const pages =
+		asks ||
 		shown === null ||
 		page.rows.length === 0 ||
 		(shown.first <= 1 && shown.last >= shown.total) ? null : (
@@ -256,12 +262,12 @@ export function OpenPage({ act, agent, onLeave, openLink, page }: OpenPageProps)
 					<h3 className={styles['title']} dir='auto'>
 						{title}
 					</h3>
-					{note === null || asks ? null : (
+					{note === null ? null : (
 						<span className={styles['note']} dir='auto'>
 							{said === null ? note : intl.formatMessage(said)}
 						</span>
 					)}
-					{closable ? (
+					{closable && !asks ? (
 						<Tooltip>
 							<TooltipTrigger
 								render={
@@ -304,16 +310,16 @@ export function OpenPage({ act, agent, onLeave, openLink, page }: OpenPageProps)
 				)}
 				{box}
 			</div>
-			<div ref={body} className={styles['body']} data-page-body=''>
+			<div ref={body} className={styles['body']} data-page-body='' tabIndex={-1}>
 				{content}
 			</div>
-			{status === null && pages === null && buttons.length === 0 && !asks ? null : (
+			{status === null && pages === null && actions.buttons.length === 0 ? null : (
 				<div className={styles['foot']}>
 					<div aria-live='polite' className={styles['status']}>
 						{status}
 					</div>
 					{pages}
-					{buttons.map((action) => (
+					{actions.buttons.map((action) => (
 						<Button
 							key={action.key}
 							size='sm'
@@ -323,11 +329,6 @@ export function OpenPage({ act, agent, onLeave, openLink, page }: OpenPageProps)
 							{word(action)}
 						</Button>
 					))}
-					{asks ? (
-						<Button size='sm' variant='destructive' onClick={goBack}>
-							{intl.formatMessage(messages.discard)}
-						</Button>
-					) : null}
 				</div>
 			)}
 		</section>

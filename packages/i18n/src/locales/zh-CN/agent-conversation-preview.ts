@@ -253,6 +253,8 @@ export const zhCNAgentConversationPreviewMessages = {
 	'agentConversationPreview.scenario.page.form': '要填的表单',
 	'agentConversationPreview.scenario.page.task': '后台任务和它的输出',
 	'agentConversationPreview.scenario.page.changes': '一个文件的改动',
+	'agentConversationPreview.scenario.page.ask': '以前的对话，可以删掉一个',
+	'agentConversationPreview.scenario.page.signIn': '还没登录',
 	'agentConversationPreview.scenario.page.unread': '读不出来的画面',
 	'agentConversationPreview.scenario.composer.earlierList': '这里列出的以前的对话',
 	'agentConversationPreview.scenario.composer.newConversation': '新对话，和之前的那个',

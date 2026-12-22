@@ -32,6 +32,7 @@ export function inputBox(about: Partial<LiveInterfaceMain> = {}): LiveInterfaceR
 export function pageTitled(title: string): LiveInterfaceReading {
 	const page: AgentPage = {
 		actions: [],
+		ask: null,
 		closable: true,
 		field: null,
 		note: null,

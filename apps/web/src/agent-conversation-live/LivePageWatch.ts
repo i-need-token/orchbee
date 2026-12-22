@@ -21,6 +21,7 @@ function pageOn(reading: LiveInterfaceReading): AgentPage | null {
 	if (surface.kind !== 'subagent' || surface.request !== null) return null;
 	return {
 		actions: [],
+		ask: null,
 		closable: true,
 		field: null,
 		note: null,

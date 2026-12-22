@@ -18,7 +18,7 @@ import type {
 } from '../../../../../../../../../agent-conversation-model';
 import { landingOption } from '../../../../../../../../../agent-conversation-policy';
 import { firstMarkdownLine } from '../../../../../../utils/conversation-format';
-import { useArmed } from '../../hooks/useArmed';
+import { useArmed } from '../../../../hooks/useArmed';
 import { useSeenToEnd } from '../../hooks/useSeenToEnd';
 import type { QuestionDraft, RequestAnswering, RequestDraft } from '../../types/request-draft';
 import { digitOption, leavesCard, submitsChoice } from '../../../../utils/card-keys';

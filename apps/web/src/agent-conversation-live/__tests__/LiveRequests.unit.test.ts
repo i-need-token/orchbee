@@ -43,7 +43,7 @@ function confirmation(command: string): LiveInterfaceReading {
 }
 
 /** A question asked alone, whose last option opens a box for an answer of one's own. */
-function question(writing: boolean): LiveInterfaceReading {
+function question(writing: { readonly text: string } | null): LiveInterfaceReading {
 	return {
 		kind: 'read',
 		surface: {
@@ -70,7 +70,7 @@ function question(writing: boolean): LiveInterfaceReading {
 
 /** The question at `index` of the three an Agent asks in one form, one at a time. */
 function formQuestion(index: number): LiveInterfaceReading {
-	const asked = question(false);
+	const asked = question(null);
 	if (asked.kind !== 'read' || asked.surface.kind !== 'question') return asked;
 	const surface = { ...asked.surface, index, question: `Question ${String(index)}?`, total: 3 };
 	return { kind: 'read', surface };
@@ -209,7 +209,7 @@ describe('LiveRequests', () => {
 
 	it('is over once answered, though the screen read last still shows the question', async () => {
 		const { live, read, shownId } = requests(CONFIRMED);
-		read(question(false));
+		read(question(null));
 		const other = { note: null, optionIds: [], other: 'pear', questionId: 'question' };
 		const answered = live.answer({
 			answers: [other],
@@ -219,7 +219,7 @@ describe('LiveRequests', () => {
 			requestId: shownId() ?? '',
 		});
 		// The open box the answer is typed into, read before its outcome arrives.
-		read(question(true));
+		read(question({ text: '' }));
 		await answered;
 		expect(shownId()).toBeNull();
 

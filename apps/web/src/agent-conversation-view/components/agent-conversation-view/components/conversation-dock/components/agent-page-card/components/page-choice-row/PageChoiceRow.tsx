@@ -10,8 +10,14 @@ import type {
 } from '../../../../../../../../../agent-conversation-model';
 import { withoutDirectionControls } from '../../../../../../../../../agent-conversation-policy';
 import { choiceActions, opensMore } from '../../utils/page-actions';
-import type { PageChoice } from '../../utils/page-layout';
-import { actionWords, addingWords, markWords, stateWords } from '../../utils/page-words';
+import type { PageChoice } from '../../utils/pageLayout';
+import {
+	actionWords,
+	addingWords,
+	choiceWords,
+	markWords,
+	stateWords,
+} from '../../utils/page-words';
 import styles from './PageChoiceRow.module.css';
 
 interface PageChoiceRowProps {
@@ -82,10 +88,10 @@ export function PageChoiceRow({
 	const stepped = isAt(steppedOn(running), at);
 	const listed = options.length > 0;
 	const open = listed || choice.details.length > 0;
-	const adding = choice.adds ? addingWords(choice.text) : null;
+	const worded = (choice.adds ? addingWords : choiceWords)(choice.text);
 	let text = withoutDirectionControls(choice.text);
 	if (choice.more !== null) text = intl.formatMessage(messages.more, { count: choice.more });
-	else if (adding !== null) text = intl.formatMessage(adding);
+	else if (worded !== null) text = intl.formatMessage(worded);
 	else if (text === '' && choice.current) text = intl.formatMessage(messages.current);
 	const state = value === null ? null : stateWords(value);
 	const shownValue = state === null ? value : intl.formatMessage(state);

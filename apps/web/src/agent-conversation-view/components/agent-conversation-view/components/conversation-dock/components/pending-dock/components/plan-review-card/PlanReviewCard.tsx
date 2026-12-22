@@ -10,7 +10,7 @@ import type {
 } from '../../../../../../../../../agent-conversation-model';
 import { landingOption } from '../../../../../../../../../agent-conversation-policy';
 import { planOptionWording } from '../../../../../../utils/option-wording';
-import { useArmed } from '../../hooks/useArmed';
+import { useArmed } from '../../../../hooks/useArmed';
 import { useSeenToEnd } from '../../hooks/useSeenToEnd';
 import type { RequestAnswering, RequestDraft } from '../../types/request-draft';
 import { agentName } from '../../utils/agentName';

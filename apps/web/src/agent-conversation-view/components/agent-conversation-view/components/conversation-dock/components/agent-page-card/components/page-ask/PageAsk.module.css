@@ -1,0 +1,20 @@
+.ask {
+	display: flex;
+	flex-direction: column;
+	gap: var(--ob-ref-space-3);
+	min-inline-size: 0;
+}
+
+.question {
+	margin: 0;
+	color: var(--ob-sys-color-text-primary);
+	font: var(--ob-sys-typography-body-sm);
+	overflow-wrap: anywhere;
+}
+
+.answers {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: flex-end;
+	gap: var(--ob-ref-space-2);
+}

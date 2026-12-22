@@ -46,6 +46,17 @@ export interface AgentPageAction {
 	readonly onRow: boolean;
 }
 
+/** What a page asks before it goes on, which takes nothing but an answer then. */
+export interface AgentPageAsk {
+	/** The question, in the Agent's words. */
+	readonly question: string;
+	/** The words of the choice it asks about; null where it asks about the page itself. */
+	readonly about: string | null;
+	/** What the Agent takes a yes and a no by; the person never sees them. */
+	readonly yes: string;
+	readonly no: string;
+}
+
 /** A page of the Agent's own, as far as the Agent shows it. */
 export interface AgentPage {
 	/** Empty where the Agent scrolled past it. */
@@ -62,7 +73,9 @@ export interface AgentPage {
 		readonly total: number;
 	} | null;
 	readonly actions: readonly AgentPageAction[];
-	/** Whether it can be closed; else it asks something, and only an answer leaves it. */
+	/** What it asks now; null for nothing. */
+	readonly ask: AgentPageAsk | null;
+	/** Whether it can be closed; else only one of its choices leaves it. */
 	readonly closable: boolean;
 }
 

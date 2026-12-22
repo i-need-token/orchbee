@@ -46,9 +46,37 @@ export const agentConversationPageMessages = defineMessages({
 		'agentConversationPage.action.approveAll',
 		"Button on the Agent's list of files that wait for review: approves all of them.",
 	),
+	askAbout: message(
+		'agentConversationPage.ask.about',
+		"A question of the Agent's, in its own words, about what {name} names, on a page of the Agent's.",
+	),
+	askCancel: message(
+		'agentConversationPage.ask.cancel',
+		"Answer to a question on a page of the Agent's that leaves everything as it is.",
+	),
 	askCancelProject: message(
 		'agentConversationPage.ask.cancelProject',
 		"Question on the Agent's page for a new project once the person leaves it before the project is made.",
+	),
+	askDelete: message(
+		'agentConversationPage.ask.delete',
+		"Question on a page of the Agent's once the person asks to delete what {name} names, as an earlier conversation.",
+	),
+	askNo: message(
+		'agentConversationPage.ask.no',
+		"Answer to a question on a page of the Agent's that shows in the Agent's own words.",
+	),
+	askSwitch: message(
+		'agentConversationPage.ask.switch',
+		"Question on the Agent's page of projects once the person chooses the one {name} names.",
+	),
+	askSwitchTo: message(
+		'agentConversationPage.ask.switchTo',
+		'Answer to askSwitch that goes to the project.',
+	),
+	askYes: message(
+		'agentConversationPage.ask.yes',
+		"Answer to a question on a page of the Agent's that shows in the Agent's own words.",
 	),
 	back: message(
 		'agentConversationPage.back',
@@ -207,10 +235,6 @@ export const agentConversationPageMessages = defineMessages({
 		'agentConversationPage.action.removeTask',
 		"Button on a background command on the Agent's list of them: takes it off the list.",
 	),
-	rename: message(
-		'agentConversationPage.action.rename',
-		"Button on a row of a page of the Agent's: renames what the row names.",
-	),
 	restart: message(
 		'agentConversationPage.action.restart',
 		"Button below an MCP server on a page of the Agent's: restarts it.",
@@ -246,6 +270,18 @@ export const agentConversationPageMessages = defineMessages({
 	select: message(
 		'agentConversationPage.action.select',
 		"Button on a page of the Agent's: takes the marked row.",
+	),
+	signInGoogle: message(
+		'agentConversationPage.signIn.google',
+		'Choice on the page where the person signs in to the Agent.',
+	),
+	signInSso: message(
+		'agentConversationPage.signIn.sso',
+		'Choice on the page where the person signs in to the Agent.',
+	),
+	signInWays: message(
+		'agentConversationPage.signIn.ways',
+		'Title of the choices on the page where the person signs in to the Agent.',
 	),
 	stateFailed: message(
 		'agentConversationPage.state.failed',
@@ -363,6 +399,10 @@ export const agentConversationPageMessages = defineMessages({
 	titleSettings: message(
 		'agentConversationPage.title.settings',
 		"Title of the Agent's settings page.",
+	),
+	titleSignIn: message(
+		'agentConversationPage.title.signIn',
+		'Title of the page the Agent opens while the person is not signed in.',
 	),
 	titleSkills: message(
 		'agentConversationPage.title.skills',

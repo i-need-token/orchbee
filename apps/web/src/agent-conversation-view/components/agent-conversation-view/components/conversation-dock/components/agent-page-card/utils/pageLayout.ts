@@ -63,8 +63,6 @@ const SENTENCE = 60;
 /** What stands beside a choice describes it from this many characters on. */
 const DESCRIPTION = 33;
 
-/** What a page says beside its title where it asks whether to go on. */
-const ASKS = /\(y\/n\)$/u;
 const REVIEWS = /^(?:Artifacts$|Action required\b)/u;
 /** The pages whose last text is about the choice their mark stands on. */
 const ABOUT_CHOICE = /^(?:Settings|Permission Config Editor)$/u;
@@ -335,15 +333,9 @@ function partsOf(rows: readonly AgentPageRow[], reviews: boolean): PagePart[] {
 	return parts;
 }
 
-/** Whether the page asks to confirm that the person leaves it, over what it showed before. */
-export function asksToLeave({ note }: AgentPage): boolean {
-	return note !== null && ASKS.test(note);
-}
-
 /** A page's rows as the card draws them, by how Antigravity CLI writes its pages. */
 export function pageLayout(page: AgentPage): PageLayout {
 	const { rows, title } = page;
-	if (asksToLeave(page)) return { described: false, entries: [] };
 	const texts = rows.flatMap(({ kind, text }) => (kind === 'text' ? [text] : []));
 	const width = Math.max(NARROWEST, ...texts.map(({ length }) => length));
 	if (texts.length === rows.length) {

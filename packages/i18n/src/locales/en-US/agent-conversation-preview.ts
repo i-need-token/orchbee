@@ -253,6 +253,9 @@ export const enUSAgentConversationPreviewMessages = {
 	'agentConversationPreview.scenario.page.form': 'A form to fill in',
 	'agentConversationPreview.scenario.page.task': 'A background task and its output',
 	'agentConversationPreview.scenario.page.changes': 'One file’s changes',
+	'agentConversationPreview.scenario.page.ask':
+		'Earlier conversations, one of which can be deleted',
+	'agentConversationPreview.scenario.page.signIn': 'Not signed in yet',
 	'agentConversationPreview.scenario.page.unread': 'A screen the conversation can’t read',
 	'agentConversationPreview.scenario.composer.earlierList': 'Earlier conversations listed here',
 	'agentConversationPreview.scenario.composer.newConversation':

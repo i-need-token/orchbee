@@ -998,6 +998,14 @@ export const agentConversationPreviewMessages = defineMessages({
 		'agentConversationPreview.scenario.page.changes',
 		'Scenario: the changes the Agent made to one file.',
 	),
+	scenarioPageAsk: message(
+		'agentConversationPreview.scenario.page.ask',
+		"Scenario: the Agent's list of earlier conversations, which asks before it deletes one.",
+	),
+	scenarioPageSignIn: message(
+		'agentConversationPreview.scenario.page.signIn',
+		'Scenario: the Agent asks the person to sign in and how.',
+	),
 	scenarioPageUnread: message(
 		'agentConversationPreview.scenario.page.unread',
 		"Scenario: the Agent shows a screen in its input box's place that the conversation cannot read.",

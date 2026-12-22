@@ -51,6 +51,7 @@ function agentPage(title: string, page: Partial<AgentPage>): AgentPage {
 	const first = rows.findIndex(({ kind }) => kind === 'choice');
 	return {
 		actions: [],
+		ask: null,
 		closable: true,
 		field: null,
 		note: null,
@@ -155,6 +156,30 @@ const TASK = agentPage('Task Details', {
 	),
 });
 
+const CONVERSATIONS = agentPage('Conversations', {
+	actions: takes('enter=Select*', 'f4=Delete*'),
+	field: { fillable: true, hint: null, search: true, text: '' },
+	rows: [
+		choice('Round the cart total after tax', '12 steps · 5m ago'),
+		choice('Explain the coupon rules', '4 steps · 2h ago'),
+		choice('Plan the checkout tests', '31 steps · yesterday'),
+	],
+	tabs: [
+		{ current: true, label: 'CLI' },
+		{ current: false, label: 'Other' },
+	],
+});
+
+const SIGN_IN = agentPage('Welcome to the Antigravity CLI. You are currently not signed in.', {
+	actions: takes('enter=Select*'),
+	closable: false,
+	rows: [
+		row('heading', 'Select login method:'),
+		choice('1. Continue with Google'),
+		choice('2. Use enterprise SSO'),
+	],
+});
+
 const FILE_CHANGES = agentPage('cart/totals.ts', {
 	note: '+2 -1 · change 1/1 · file 1/2',
 	rows: texts(
@@ -171,6 +196,21 @@ function isAt(rows: readonly AgentPageRow[], index: number, at: AgentPageChoice)
 	const same = (one: AgentPageRow | undefined): boolean =>
 		one?.kind === 'choice' && one.text === at.text;
 	return same(rows[index]) && rows.slice(0, index).filter(same).length === at.above;
+}
+
+/** `page` with its mark on the choice `at`, asking whether to delete it. */
+function deleting(page: AgentPage, at: AgentPageChoice): AgentPage {
+	return {
+		...page,
+		ask: { about: at.text, no: 'n', question: 'Delete?', yes: 'y' },
+		rows: page.rows.map((one, index) => ({ ...one, marked: isAt(page.rows, index, at) })),
+	};
+}
+
+/** `page` once its question is answered. */
+function answered(page: AgentPage, key: string): AgentPage {
+	const rows = key === page.ask?.yes ? page.rows.filter(({ marked }) => !marked) : page.rows;
+	return { ...page, ask: null, rows };
 }
 
 /** `page` once a choice of it was pressed: a setting opens to its values, and takes the one pressed. */
@@ -211,6 +251,8 @@ function stepped(page: AgentPage, step: AgentPageStep): AgentPage | null {
 				tabs: page.tabs.map(({ label }) => ({ current: label === step.tab, label })),
 			};
 		case 'press':
+			if (page.ask !== null) return answered(page, step.key);
+			if (step.row !== null && step.key === 'f4') return deleting(page, step.row);
 			if (step.row !== null) return pressed(page, step.row);
 			return step.key === 'back'
 				? { ...page, rows: page.rows.filter(({ nested }) => !nested) }
@@ -268,5 +310,7 @@ export const agentPageScenarios: readonly PreviewScenario[] = [
 	pageScenario('page-form', messages.scenarioPageForm, HOOK),
 	pageScenario('page-task', messages.scenarioPageTask, TASK),
 	pageScenario('page-changes', messages.scenarioPageChanges, FILE_CHANGES),
+	pageScenario('page-ask', messages.scenarioPageAsk, CONVERSATIONS),
+	pageScenario('page-sign-in', messages.scenarioPageSignIn, SIGN_IN),
 	pageScenario('page-unread', messages.scenarioPageUnread, null),
 ];

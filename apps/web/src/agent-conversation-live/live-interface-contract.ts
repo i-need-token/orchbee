@@ -113,6 +113,8 @@ export type LiveInterfaceIntent =
 	| { readonly kind: 'trust'; readonly subject: readonly string[]; readonly label: string }
 	/** Runs one of the Agent's commands, by its name without the slash, with what follows the name. */
 	| { readonly kind: 'command'; readonly name: string; readonly arguments: string | null }
+	/** Puts text into the Agent's own input box in the place of what it holds, and sends nothing. */
+	| { readonly kind: 'draft'; readonly text: string }
 	/** Empties the Agent's own input box, whatever it holds. */
 	| { readonly kind: 'clear-input' }
 	/** Leaves every page the Agent shows in its input box's place. */
@@ -233,8 +235,8 @@ export type LiveInterfaceSurface =
 			readonly multiple: boolean;
 			readonly options: readonly LiveInterfaceOption[];
 			readonly skippable: boolean;
-			/** Whether its box for an answer of the person's own is open. */
-			readonly writing: boolean;
+			/** What its open box for an answer of the person's own holds, likewise; null while it is closed. */
+			readonly writing: { readonly text: string | null } | null;
 			/** The question asked on the side that the Agent shows above this one, as above its input box. */
 			readonly sideQuestion?: LiveInterfaceSideQuestion | undefined;
 	  }

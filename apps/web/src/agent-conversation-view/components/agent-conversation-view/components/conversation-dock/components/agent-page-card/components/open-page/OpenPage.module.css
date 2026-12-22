@@ -108,14 +108,15 @@
 	flex: none;
 }
 
-.ask,
-.said {
-	margin: 0;
-	font: var(--ob-sys-typography-body-sm);
+.body:focus-visible {
+	outline: var(--ob-sys-focus-ring-width) solid var(--ob-sys-color-border-focus);
+	outline-offset: calc(var(--ob-sys-focus-ring-width) * -1);
 }
 
 .said {
+	margin: 0;
 	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-body-sm);
 }
 
 .foot {

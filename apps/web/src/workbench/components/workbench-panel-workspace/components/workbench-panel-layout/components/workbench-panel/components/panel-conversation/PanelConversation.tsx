@@ -193,15 +193,7 @@ export function PanelConversation({
 		if (document === undefined || document.activeElement !== document.body) return;
 		const came = arrived && last.conversation !== conversation;
 		takeKeys(came && !conversations.touch ? 'input' : 'list');
-	}, [
-		arrived,
-		autoFocus,
-		conversation,
-		conversations.touch,
-		layer.mode,
-		shown.kind,
-		takeKeys,
-	]);
+	}, [arrived, autoFocus, conversation, conversations.touch, layer.mode, shown.kind, takeKeys]);
 	const agentName = formatWorkbenchAgentProvider(intl, agent.provider);
 	// The terminal takes the keys as a press on the Panel header's switch gives them.
 	const toTerminal = useMemoizedFn(() => {

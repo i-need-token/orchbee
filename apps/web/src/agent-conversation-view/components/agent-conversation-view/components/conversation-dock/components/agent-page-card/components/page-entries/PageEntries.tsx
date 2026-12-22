@@ -10,8 +10,8 @@ import type {
 import type { EditDiff } from '../../../../../../../../../agent-conversation-policy';
 import { ChangeDiff } from '../../../../../change-diff/ChangeDiff';
 import { LinkedText } from '../../../../../linked-text/LinkedText';
-import type { PageChoice, PageEntry, PageFact } from '../../utils/page-layout';
-import { actionWords, factWords, stateWords } from '../../utils/page-words';
+import type { PageChoice, PageEntry, PageFact } from '../../utils/pageLayout';
+import { actionWords, factWords, headingWords, stateWords } from '../../utils/page-words';
 import { PageChoiceRow } from '../page-choice-row/PageChoiceRow';
 import styles from './PageEntries.module.css';
 
@@ -158,13 +158,15 @@ export function PageEntries({
 				case 'facts':
 					nodes.push(<PageFacts key={part.key} facts={part.facts} />);
 					break;
-				case 'heading':
+				case 'heading': {
+					const words = headingWords(part.text);
 					nodes.push(
 						<h4 key={part.key} className={styles['heading']}>
-							{part.text}
+							{words === null ? part.text : intl.formatMessage(words)}
 						</h4>,
 					);
 					break;
+				}
 				case 'output':
 					nodes.push(
 						<pre key={part.key} className={styles['output']}>

@@ -319,7 +319,17 @@ export function PanelAgentStart({
 			takeReturned,
 			writeDraft,
 		}),
-		[actOnPage, answer, chooseStart, dismiss, readDraft, send, setControl, takeReturned, writeDraft],
+		[
+			actOnPage,
+			answer,
+			chooseStart,
+			dismiss,
+			readDraft,
+			send,
+			setControl,
+			takeReturned,
+			writeDraft,
+		],
 	);
 
 	// Starting the Agent in its terminal waits for the input box to go, which writes what it holds.

@@ -38,11 +38,16 @@ interface AgentPageCardProps {
 	readonly onLeave: () => void;
 }
 
-/** Where focus lands in a page: its box, the row its mark stands on, its first row, or its text. */
+/**
+ * Where focus lands in a page: the answer to its question that changes nothing, its box, the row its
+ * mark stands on, its first row, or else its text, which the arrow keys then scroll.
+ */
 const LANDINGS = [
+	'[data-page-ask]',
 	'[data-page-field]:not(:disabled)',
 	'[data-page-marked] [data-page-row]',
 	'[data-page-row]',
+	'[data-page-body]',
 	'button:not(:disabled)',
 ];
 

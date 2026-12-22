@@ -1,5 +1,9 @@
-import type { AgentPage, AgentPageAction } from '../../../../../../../../agent-conversation-model';
-import type { PageChoice } from './page-layout';
+import type {
+	AgentPage,
+	AgentPageAction,
+	AgentPageChoice,
+} from '../../../../../../../../agent-conversation-model';
+import type { PageChoice } from './pageLayout';
 
 /** What the person can do on a page as a whole. */
 export interface PageActions {
@@ -58,8 +62,12 @@ const FINISHES = /^(?:confirm|continue|create|install plugin|save|select|submit(
  * What the person can do on a page as a whole. A form that shows one of its boxes at a time goes on
  * to the next with Enter, as the person fills one after the other; any other is finished by it.
  */
-export function pageActions({ actions }: AgentPage): PageActions {
-	const whole = actions.filter(({ onRow }) => !onRow);
+export function pageActions({ actions, field }: AgentPage): PageActions {
+	// Antigravity CLI calls it a selection too where Enter saves what the person wrote in a form.
+	const form = field?.search === false;
+	const whole = actions
+		.filter(({ onRow }) => !onRow)
+		.map((action) => (form && action.label === 'Select' ? { ...action, label: 'Save' } : action));
 	const complete = whole.find(({ label }) => label === 'Complete Path') ?? null;
 	const buttons = whole.filter((action) => action !== complete);
 	const main = buttons.find(({ label }) => FINISHES.test(label)) ?? null;
@@ -69,6 +77,15 @@ export function pageActions({ actions }: AgentPage): PageActions {
 		enter: buttons.find(({ label }) => label === 'Switch field') ?? main,
 		main,
 	};
+}
+
+/** The choice a page asks about, as a step names it; null where it asks about itself, or nothing. */
+export function askedChoice({ ask, rows }: AgentPage): AgentPageChoice | null {
+	const at = rows.findIndex(({ marked }) => marked);
+	const row = rows[at];
+	if (row === undefined || ask === null || ask.about === null) return null;
+	const same = rows.slice(0, at).filter(({ kind, text }) => kind === 'choice' && text === row.text);
+	return { above: same.length, text: row.text };
 }
 
 /** Whether pressing a choice opens more on it, as a setting's values, rather than settles anything. */

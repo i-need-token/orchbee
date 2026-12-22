@@ -1,6 +1,7 @@
 export type {
 	AgentPage,
 	AgentPageAction,
+	AgentPageAsk,
 	AgentPageChoice,
 	AgentPageRow,
 	AgentPageStep,
