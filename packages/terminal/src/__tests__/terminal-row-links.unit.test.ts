@@ -57,15 +57,18 @@ describe('source-neutral terminal row links', () => {
 		).toBe(true);
 	});
 
-	it('retains unsupported explicit metadata without making it activatable', () => {
-		const links = detectTerminalRowLinks([row(11n, 'explicit ftp', 'ftp://ftp.example/path')]);
+	it('reads the text under a hyperlink whose address it does not open', () => {
+		const links = detectTerminalRowLinks(
+			[row(11n, 'src/a.ts:7', 'vscode://file/w/src/a.ts:7')],
+			'/w',
+		);
 
 		expect(links).toEqual([
 			expect.objectContaining({
-				target: { kind: 'url', url: 'ftp://ftp.example/path' },
+				target: { kind: 'file', line: 7, path: '/w/src/a.ts' },
+				text: 'src/a.ts:7',
 			}),
 		]);
-		expect(isPermittedExternalTerminalTarget(links[0] ?? unreachableLink())).toBe(false);
 	});
 
 	it('keeps detected paths inactive under the external-navigation policy', () => {
@@ -136,6 +139,28 @@ describe('source-neutral terminal row links', () => {
 		expect(targetOf('file://build-host/home/me/notes.txt')).toEqual([
 			{ kind: 'file', path: '/home/me/notes.txt' },
 		]);
+	});
+
+	// Claude Code links a file its reply names in Markdown by the path the reply wrote.
+	it('opens the file a hyperlink names by its path, at the line the address names', () => {
+		const targetOf = (hyperlink: string) =>
+			detectTerminalRowLinks([row(6n, 'the rounding', hyperlink)], 'C:/w').map(
+				(link) => link.target,
+			);
+
+		expect(targetOf('src/lib/a.js#L27')).toEqual([
+			{ kind: 'file', line: 27, path: 'C:/w/src/lib/a.js' },
+		]);
+		expect(targetOf('a.js:27:3')).toEqual([
+			{ column: 3, kind: 'file', line: 27, path: 'C:/w/a.js' },
+		]);
+		expect(targetOf('C:/demo/my%20src/a.js')).toEqual([
+			{ kind: 'file', path: 'C:/demo/my src/a.js' },
+		]);
+		expect(targetOf('file:///C:/demo/a.js#L27')).toEqual([
+			{ kind: 'file', line: 27, path: 'C:/demo/a.js' },
+		]);
+		expect(targetOf('//example.com/a.js')).toEqual([]);
 	});
 
 	it('keeps adjacent bare and nested file paths as separate targets', () => {

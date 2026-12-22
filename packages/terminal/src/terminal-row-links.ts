@@ -34,6 +34,10 @@ const EMAIL_REGEX =
 	/(?<![\w.%+@/\\-])[\w%+-][\w.%+-]{0,63}@(?:[a-z\d](?:[a-z\d-]{0,61}[a-z\d])?\.)+[a-z]{2,63}(?![\w@:/\\-]|\.\w)/giu;
 
 const URL_OR_EMAIL_REGEX = new RegExp(URL_REGEX.source + '|' + EMAIL_REGEX.source, 'giu');
+// A hyperlink address's scheme. One letter is a drive, and digits after the colon are a line.
+const ADDRESS_SCHEME_REGEX = /^[a-z][a-z\d+.-]+:(?!\d+(?::\d+)?$)/iu;
+// The line a file address's fragment names, as GitHub and VS Code write it: `#L7C2`, `#7,2`.
+const ADDRESS_LINE_REGEX = /^#L?(\d+)(?:[C,](\d+))?(?:-|$)/u;
 
 export interface LogicalTerminalText {
 	readonly positions: readonly { readonly x: number; readonly y: number }[];
@@ -234,12 +238,15 @@ function detectExplicitLinks(
 		| undefined;
 	const commit = (): void => {
 		if (active === undefined) return;
-		links.push({
-			activation: 'direct',
-			range: { end: active.end, start: active.start },
-			target: explicitTerminalTarget(active.target, currentDirectory),
-			text: active.target,
-		});
+		const target = explicitTerminalTarget(active.target, currentDirectory);
+		if (target !== null) {
+			links.push({
+				activation: 'direct',
+				range: { end: active.end, start: active.start },
+				target,
+				text: active.target,
+			});
+		}
 		active = undefined;
 	};
 	for (const row of rows) {
@@ -316,12 +323,7 @@ function detectPathLinks(
 				links.push({
 					activation: 'direct',
 					range: { end, start },
-					target: {
-						kind: 'file',
-						path: resolvePath(pathText, currentDirectory),
-						...(match.line === undefined ? {} : { line: match.line }),
-						...(match.column === undefined ? {} : { column: match.column }),
-					},
+					target: fileTarget(resolvePath(pathText, currentDirectory), match.line, match.column),
 					text: match.original,
 				});
 			}
@@ -735,12 +737,60 @@ function normalizeFileUrlPath(path: string): string {
 	return /^\/[A-Za-z]:\//u.test(path) ? path.slice(1) : path;
 }
 
-function explicitTerminalTarget(target: string, currentDirectory: string): TerminalOpenTarget {
-	if (!target.startsWith('file:')) return { kind: 'url', url: target };
-	const path = fileUrlPath(target);
-	return path === null
-		? { kind: 'unknown', value: target }
-		: { kind: 'file', path: resolvePath(path, currentDirectory) };
+/**
+ * What a hyperlink's address opens; null where Orchbee opens nothing for it, which leaves the text
+ * under the link to be read as any other text. An address without a scheme is a path, as Claude Code
+ * links a file its reply names in Markdown: `[a.ts:7](src/a.ts#L7)`.
+ */
+function explicitTerminalTarget(
+	address: string,
+	currentDirectory: string,
+): TerminalOpenTarget | null {
+	if (normalizePermittedExternalTerminalUrl(address) !== null) return { kind: 'url', url: address };
+	const named = address.replace(/#[^#\\/]*$/u, '');
+	const fragment = ADDRESS_LINE_REGEX.exec(address.slice(named.length));
+	const line = parseOptionalPositiveInteger(fragment?.[1]);
+	const column = parseOptionalPositiveInteger(fragment?.[2]);
+	if (named.startsWith('file:')) {
+		const path = fileUrlPath(named);
+		return path === null ? null : fileTarget(resolvePath(path, currentDirectory), line, column);
+	}
+	const location = terminalPathLocation(named);
+	const path = decodePercentEscapes(location?.path ?? named);
+	if (
+		path === '' ||
+		path.length > MAXIMUM_PATH_LENGTH ||
+		ADDRESS_SCHEME_REGEX.test(named) ||
+		/^(?:\\\\|\/\/)/u.test(path)
+	) {
+		return null;
+	}
+	return fileTarget(
+		resolvePath(path, currentDirectory),
+		line ?? location?.line,
+		column ?? location?.column,
+	);
+}
+
+function fileTarget(
+	path: string,
+	line: number | undefined,
+	column: number | undefined,
+): TerminalOpenTarget {
+	return {
+		kind: 'file',
+		path,
+		...(line === undefined ? {} : { line }),
+		...(column === undefined ? {} : { column }),
+	};
+}
+
+function decodePercentEscapes(path: string): string {
+	try {
+		return decodeURIComponent(path);
+	} catch {
+		return path;
+	}
 }
 
 /**

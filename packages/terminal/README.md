@@ -160,11 +160,12 @@ button ledger, and release outside the canvas normally. A buttonless move, point
 lost capture queues one semantic release for every admitted or Host-published application button
 before clearing capture, so later lifecycle repair cannot duplicate the release. While any mouse
 tracking mode is projected, links are still looked up under the pointer while its motion reaches the
-application, but plain presses stay the application's. A primary press on a shown link with the link
-modifier, Command on Apple platforms and Control elsewhere, stays with the product: the application
-receives neither its press nor its release, and its click opens the link. Shift returns every press
-to the product as before. Activation rechecks that gate at click time, and a completed
-application-owned primary press cannot activate a stale link.
+application. A primary press on a shown link stays with the product as long as it stays a click: the
+application receives neither its press nor its release, and the click opens the link with the link
+modifier, Command on Apple platforms and Control elsewhere, and offers the link action without it.
+Every other press is the application's, and Shift returns each of them to the product as before.
+Activation rechecks that gate at click time, and a completed application-owned primary press cannot
+activate a stale link.
 Buttonless hover in a non-pixel mouse format is published at most once for the same clamped terminal
 cell, applying Ghostty's terminal-cell coalescing rule before the Host queues input. SGR pixel hover preserves
 every finite position; drag, press, release, and wheel input remain ordered and uncoalesced.
@@ -668,12 +669,16 @@ recognition then scans only the rows within 2,048 characters, the longest URL VS
 the rows the hover cache covers, so its cost does not grow with the line; a word cut short at either
 end of the scanned rows yields no link. Recognition time is linear in the scanned text. URLs longer
 than 2,048 characters and paths longer than 1,024 are not links. OSC 8 targets and OSC 133 cell/row semantics
-arrive from Host-owned Ghostty state; this package never reparses their escape sequences. Explicit
-links take precedence over detected URL and path text. Automatic URL detection admits only
+arrive from Host-owned Ghostty state; this package never reparses their escape sequences. An explicit
+link takes precedence over the URLs and paths detected in its text where this package has a target
+for its address: a permitted URL, a `file:` address, or an address without a scheme, which is a path
+as Claude Code writes it for a file that a reply links in Markdown. A file target takes the line that
+the address names in its fragment, as in `src/a.ts#L7`, or after the path, as in `src/a.ts:7:2`.
+Under any other address the text is read as if it had no link. Automatic URL detection admits only
 `http`, `https`, and `mailto`, including bare email addresses mapped to `mailto`.
 `normalizePermittedExternalTerminalUrl(...)` is the public policy
-operation used again by Workbench Action and Browser effect adapters. Unsupported explicit OSC 8
-metadata and detected filesystem targets may remain in the bounded link cache. A caller must grant
+operation used again by Workbench Action and Browser effect adapters. Filesystem targets may remain
+in the bounded link cache of an attachment that cannot open them. A caller must grant
 one attachment explicit local-filesystem-link capability before a filesystem target receives active
 pointer styling, product context, or activation. The `localFileEffects` option grants it. The Web
 Workbench sets it only for terminals in a window that offers the File Bar, whose file overlay opens
