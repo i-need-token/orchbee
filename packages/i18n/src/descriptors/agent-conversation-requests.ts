@@ -142,6 +142,14 @@ export const agentConversationRequestsMessages = defineMessages({
 		'agentConversationRequests.option.declineFeedback',
 		'Option that declines what the Agent asks and opens a box to say what it should do instead.',
 	),
+	optionTrust: message(
+		'agentConversationRequests.option.trust',
+		'Option that trusts the folder the Agent is to work in, so that it starts there.',
+	),
+	optionTrustNot: message(
+		'agentConversationRequests.option.trustNot',
+		'Option that does not trust the folder the Agent is to work in, so that the Agent does not start.',
+	),
 	originSubagent: message(
 		'agentConversationRequests.origin.subagent',
 		'On a request or its record from a subagent; {name} is what the main Agent calls it.',

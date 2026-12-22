@@ -31,6 +31,8 @@ export const zhCNAgentConversationRequestsMessages = {
 	'agentConversationRequests.option.inspect': '看看它要做什么',
 	'agentConversationRequests.option.declineFeedback': '拒绝，并告诉它怎么改',
 	'agentConversationRequests.option.recommended': '推荐',
+	'agentConversationRequests.option.trust': '信任',
+	'agentConversationRequests.option.trustNot': '不信任，不启动',
 	'agentConversationRequests.option.writesSettings': '会写进 {agent} 的设置',
 	'agentConversationRequests.origin.subagent': '来自子 Agent“{name}”',
 	'agentConversationRequests.origin.subagentUnnamed': '来自子 Agent',

@@ -58,7 +58,11 @@ export interface ApprovalOption {
 		| 'reject'
 		| 'reject-always'
 		| 'reject-session'
-		| 'reject-with-feedback';
+		| 'reject-with-feedback'
+		/** Trusts the folder the Agent is to work in, which it starts in then. */
+		| 'trust'
+		/** Does not trust it, and the Agent ends. */
+		| 'trust-not';
 	/** The option's words in the Agent's terminal; empty where a record names it only by what it does. */
 	readonly original: string;
 	/** What allowing or declining from then on covers, such as a command prefix; null where it does not say. */

@@ -32,6 +32,8 @@ export const enUSAgentConversationRequestsMessages = {
 	'agentConversationRequests.option.inspect': 'See what it wants to do',
 	'agentConversationRequests.option.declineFeedback': 'Decline and say what to change',
 	'agentConversationRequests.option.recommended': 'Recommended',
+	'agentConversationRequests.option.trust': 'Trust it',
+	'agentConversationRequests.option.trustNot': 'Don’t trust it, and don’t start',
 	'agentConversationRequests.option.writesSettings': 'Saved to {agent}’s settings',
 	'agentConversationRequests.origin.subagent': 'From subagent “{name}”',
 	'agentConversationRequests.origin.subagentUnnamed': 'From a subagent',

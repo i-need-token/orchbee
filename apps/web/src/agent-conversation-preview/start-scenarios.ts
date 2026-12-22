@@ -213,10 +213,10 @@ function startSend(
 								'start-trust',
 								{
 									options: [
-										scenarioOption('trust', 'other', 'Yes, I trust this folder', {
+										scenarioOption('trust', 'trust', 'Yes, I trust this folder', {
 											writesAgentConfig: true,
 										}),
-										scenarioOption('exit', 'other', 'No, exit'),
+										scenarioOption('exit', 'trust-not', 'No, exit'),
 									],
 									subject: { kind: 'trust', path: FOLDER },
 								},

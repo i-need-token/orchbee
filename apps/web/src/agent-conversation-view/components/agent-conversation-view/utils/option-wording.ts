@@ -41,6 +41,10 @@ export function approvalOptionWording(option: ApprovalOption): OptionWording | n
 			return worded(messages.optionDeclineSession);
 		case 'reject-with-feedback':
 			return worded(messages.optionDeclineFeedback);
+		case 'trust':
+			return worded(messages.optionTrust);
+		case 'trust-not':
+			return worded(messages.optionTrustNot);
 		case 'other':
 			return null;
 	}
@@ -72,6 +76,8 @@ export function planOptionWording(
 		case 'inspect':
 		case 'reject-always':
 		case 'reject-session':
+		case 'trust':
+		case 'trust-not':
 		case 'other':
 			return null;
 	}

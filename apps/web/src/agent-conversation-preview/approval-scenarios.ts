@@ -458,8 +458,8 @@ export const approvalScenarios: readonly PreviewScenario[] = [
 									'This folder’s .claude/settings.json lets some commands run without asking.',
 								].join('\n'),
 								options: [
-									scenarioOption('trust', 'other', 'Yes, proceed'),
-									scenarioOption('exit', 'other', 'No, exit'),
+									scenarioOption('trust', 'trust', 'Yes, proceed'),
+									scenarioOption('exit', 'trust-not', 'No, exit'),
 								],
 								subject: { kind: 'trust', path: WORKSPACE },
 							},

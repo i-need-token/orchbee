@@ -49,8 +49,8 @@ const APPROVAL_KINDS: Readonly<
 	deny: 'reject',
 	'deny-always': 'reject-always',
 	'deny-in-conversation': 'reject-session',
-	exit: 'other',
-	trust: 'other',
+	exit: 'trust-not',
+	trust: 'trust',
 	'write-in': 'other',
 };
 
@@ -385,8 +385,7 @@ function subagentAsked(
 
 /**
  * The Agent's question whether to trust its folder, which it asks before it starts and an option of
- * its own answers, chosen by its label: the folder shows in Orchbee's words, the options in the
- * Agent's, as only it knows what each does beyond trusting the folder or not.
+ * its own answers, chosen by its label.
  */
 function trustAsked(surface: Extract<LiveInterfaceSurface, { kind: 'trust' }>): Asked {
 	const { subject } = surface;
