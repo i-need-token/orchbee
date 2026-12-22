@@ -1088,6 +1088,25 @@ fn ask_about(row: &mut AgentInterfaceRow) -> Option<AgentInterfacePageAsk> {
     })
 }
 
+/// Joins the options of a question whose words agy wraps to the edge of the screen, in `shown` and in
+/// the `lines` of the screen its rows stand in.
+fn joined(shown: &mut Vec<AgentInterfaceRow>, lines: &mut Vec<usize>) {
+    let mut at = 1;
+    while at < shown.len() {
+        let wraps = shown[at - 1].kind == Kind::Choice
+            && shown[at].kind != Kind::Choice
+            && !shown[at].text.trim().is_empty();
+        if wraps {
+            let rest = shown.remove(at).text;
+            lines.remove(at);
+            shown[at - 1].text.push(' ');
+            shown[at - 1].text.push_str(rest.trim());
+        } else {
+            at += 1;
+        }
+    }
+}
+
 /// Takes a question out of `lines` that agy asks in a row of its own, under the choice it is about or
 /// under what it tells of it.
 fn asked_apart(lines: &mut Vec<Line<'_>>) -> Option<AgentInterfacePageAsk> {
@@ -1382,7 +1401,13 @@ pub(super) fn read(
     if lists && !written {
         bullet_apart(&mut lines);
     }
-    let Rows { mut shown, lines } = self::rows(&lines, &looks, list, aside, pressed.as_ref());
+    let Rows {
+        mut shown,
+        mut lines,
+    } = self::rows(&lines, &looks, list, aside, pressed.as_ref());
+    if asks.is_some() {
+        joined(&mut shown, &mut lines);
+    }
     let mut back_key = back(&keys, under.is_some());
     if submit.is_some() {
         // What was decided is not for the way out to forget.

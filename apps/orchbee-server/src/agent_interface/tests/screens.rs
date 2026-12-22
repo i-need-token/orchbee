@@ -1035,11 +1035,16 @@ fn check(name: &str, capture: &Capture, reading: &Reading) {
             assert_eq!(page.view.title, "Question", "{name}");
             let shown = page.view.window.map(|w| (w.first, w.last, w.total));
             assert_eq!(shown, Some((1, 3, 6)), "{name}");
-            let options = (page.view.rows.iter())
+            let options: Vec<_> = (page.view.rows.iter())
                 .filter(|row| row.kind == AgentInterfaceRowKind::Choice)
-                .map(|row| (&row.text[..3], row.marked));
+                .collect();
+            let marks = options.iter().map(|row| (&row.text[..3], row.marked));
             let expected = [("1. ", true), ("2. ", false), ("3. ", false)];
-            assert_eq!(options.collect::<Vec<_>>(), expected, "{name}");
+            assert_eq!(marks.collect::<Vec<_>>(), expected, "{name}");
+            assert!(
+                options[2].text.ends_with("differ for the same cart"),
+                "{name}"
+            );
         }
         // A command reads by its own lines, and as cut where agy leaves the rest out.
         "command-lines" | "command-low" | "command-review" => {

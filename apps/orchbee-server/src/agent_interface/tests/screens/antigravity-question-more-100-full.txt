@@ -1,5 +1,4 @@
 size=100x16 cursor=99,15
-them?
 
 Question
 ────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -10,7 +9,8 @@ any of them?
 
 > 1. Rewrite all of it in one go, with tests first for every rule we know about
   2. Move one rule at a time behind the present functions and delete the old code as it empties
-  3. Leave it as it is and only write the tests
+  3. Leave it as it is and only write the tests which show where the totals of two places differ for
+the same cart
   ↓ 3 more
 
   ↑/↓ Navigate · enter Select · esc Skip
