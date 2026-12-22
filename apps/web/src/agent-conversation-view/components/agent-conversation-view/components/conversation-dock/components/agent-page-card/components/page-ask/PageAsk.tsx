@@ -8,7 +8,7 @@ import { PageQuestion } from '../page-question/PageQuestion';
 
 interface PageAskProps {
 	readonly ask: AgentPageAsk;
-	/** Whether an answer is on its way already. */
+	/** Whether anything the person did on the page is still under way. */
 	readonly busy: boolean;
 	readonly onAnswer: (key: string) => void;
 }

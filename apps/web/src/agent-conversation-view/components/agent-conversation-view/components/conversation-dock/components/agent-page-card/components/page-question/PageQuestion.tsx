@@ -1,5 +1,5 @@
 import { Button } from '@orchbee/ui/components';
-import type { ReactNode } from 'react';
+import { useLayoutEffect, useRef, type ReactNode } from 'react';
 
 import { useArmed } from '../../../../hooks/useArmed';
 import styles from './PageQuestion.module.css';
@@ -15,7 +15,7 @@ interface PageQuestionProps {
 	readonly less?: { readonly label: string; readonly onPick: () => void } | undefined;
 	/** Whether a yes takes something away. */
 	readonly destructive: boolean;
-	/** Whether an answer is on its way already, which another one never overtakes. */
+	/** Whether anything the person did on the page is still under way, an answer among it. */
 	readonly busy: boolean;
 	readonly onAnswer: (yes: boolean) => void;
 	/** What the person should know before they answer. */
@@ -24,7 +24,8 @@ interface PageQuestionProps {
 
 /**
  * A question in the place of what a page of the Agent's holds, with its answers, the one that changes
- * nothing first, where focus lands.
+ * nothing first, where focus lands. An answer waits its turn behind the press that led to the
+ * question, and another one never overtakes it.
  */
 export function PageQuestion({
 	busy,
@@ -38,8 +39,15 @@ export function PageQuestion({
 	yes,
 }: PageQuestionProps): ReactNode {
 	const armed = useArmed(id);
+	/** The question answered last, until nothing is under way any more; null for none. */
+	const answered = useRef<string | null>(null);
+	useLayoutEffect(() => {
+		if (!busy) answered.current = null;
+	}, [busy]);
 	const pick = (then: () => void): void => {
-		if (armed() && !busy) then();
+		if (!armed() || answered.current === id) return;
+		answered.current = id;
+		then();
 	};
 	return (
 		<div className={styles['root']}>

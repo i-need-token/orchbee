@@ -15,7 +15,7 @@ interface PageRewindProps {
 	/** The message the conversation goes back to, as the page shows it. */
 	readonly message: string;
 	readonly loss: RewindLoss;
-	/** Whether something is on its way to the Agent already. */
+	/** Whether anything the person did on the page is still under way. */
 	readonly busy: boolean;
 	/** Takes how to go back, or null for not at all. */
 	readonly onAnswer: (files: RewoundFiles | null) => void;
