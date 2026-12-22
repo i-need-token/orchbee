@@ -613,7 +613,7 @@ export interface WorkbenchTerminalCreateInput {
 	readonly index?: number | undefined;
 	/** A saved launch profile to start with once, as the authority's Tab creation describes. */
 	readonly profile?: UserLaunchProfile | undefined;
-	/** The Area of Tabs the Tab joins at its end, such as the floating window's; absent, the active one. */
+	/** The Area of Tabs the Tab joins; absent, the one the keys act on. */
 	readonly terminalContextId?: string | undefined;
 }
 

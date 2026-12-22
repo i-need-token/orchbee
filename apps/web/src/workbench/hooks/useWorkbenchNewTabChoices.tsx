@@ -30,21 +30,18 @@ interface WorkbenchNewTabChoices {
 	 * offers no menu.
 	 */
 	readonly childTerminalCreation: (panelId: string) => WorkbenchChildTerminalCreation | undefined;
-	/**
-	 * The New Tab menu of a row whose Tabs start in the Area the keys act on, as every docked row's do,
-	 * then New File where `newFile` opens one, which names the floating window as the place it opens in.
-	 */
+	/** The New Tab menu of an Area of Tabs, whose choices start their Tab there. */
 	readonly newTabSections: (
-		newFile: (() => void) | undefined,
-	) => readonly TabStripNewTabSection[] | undefined;
-	/**
-	 * The New Tab menu of an Area of Tabs other than the one the keys act on, such as the floating
-	 * window's, whose choices start their Tab there, then New File where `newFile` opens one.
-	 */
-	readonly newTabSectionsIn: (
 		terminalContextId: string,
-		newFile: (() => void) | undefined,
+		newFile: WorkbenchNewFileChoice | undefined,
 	) => readonly TabStripNewTabSection[] | undefined;
+}
+
+/** New File in a New Tab menu. */
+interface WorkbenchNewFileChoice {
+	/** Whether the menu stands in the layout, so it names the floating window the file opens in. */
+	readonly elsewhere: boolean;
+	readonly open: () => void;
 }
 
 /**
@@ -74,20 +71,13 @@ interface UseWorkbenchNewTabChoicesOptions {
 			| null,
 		source: WorkbenchChildTerminalCreationSource,
 	) => void;
-	/** Creates a Tab with the default launch profile, as the New Tab button does. */
-	readonly createDefaultTab: () => void;
-	readonly createTab: (profile: UserLaunchProfile) => void;
 	/** Starts a Tab at the end of the Area of Tabs, with the profile or else the default one. */
 	readonly createTabIn: (terminalContextId: string, profile: UserLaunchProfile | null) => void;
-	/** Opens New Web Page in a new Tab; absent where this window opens no pages. */
-	readonly createWebPage: (() => void) | undefined;
 	/** Opens New Web Page in a new Tab at the end of the Area of Tabs, where this window opens pages. */
 	readonly createWebPageIn: ((terminalContextId: string) => void) | undefined;
 	readonly elsewhere: WorkbenchNewTerminalsElsewhere;
 	readonly inWorkspace: boolean;
 	readonly launchProfiles: WorkbenchLaunchProfiles | undefined;
-	/** Runs `workbench.agent.start-provider` with the new-Tab place. */
-	readonly startAgentInNewTab: (providerId: WorkbenchAgentStartProvider) => void;
 	/** Runs `workbench.agent.start-provider` with the new-Tab place in the Area of Tabs. */
 	readonly startAgentIn: (
 		terminalContextId: string,
@@ -109,16 +99,12 @@ export function useWorkbenchNewTabChoices({
 	agentCatalog,
 	childTerminalActions,
 	createChildTerminal,
-	createDefaultTab,
-	createTab,
 	createTabIn,
-	createWebPage,
 	createWebPageIn,
 	elsewhere,
 	inWorkspace,
 	launchProfiles,
 	startAgentIn,
-	startAgentInNewTab,
 }: UseWorkbenchNewTabChoicesOptions): WorkbenchNewTabChoices {
 	const intl = useOrchbeeIntl();
 	const markPrefix = React.useId();
@@ -134,53 +120,23 @@ export function useWorkbenchNewTabChoices({
 		readAgents,
 		readAgents,
 	);
-	const newTabSections = React.useMemo(() => {
-		const sections = buildNewTabSections(
-			{ agents, elsewhere: elsewhere.tab, inWorkspace, intl, markPrefix, profileCatalog },
-			{
-				chooseAgent: startAgentInNewTab,
-				chooseDefault: createDefaultTab,
-				chooseProfile: createTab,
-			},
-		);
-		const pages = createWebPage === undefined ? [] : [webPageChoice(intl, createWebPage)];
-		const place = intl.formatMessage(workbenchMessages.floatingWindowLabel);
-		const known = new Map<(() => void) | undefined, readonly TabStripNewTabSection[] | undefined>();
-		return (newFile: (() => void) | undefined) => {
-			if (!known.has(newFile)) {
-				const files = newFile === undefined ? [] : [newFileChoice(intl, newFile, place)];
-				known.set(newFile, withOtherChoices(sections, [...pages, ...files]));
-			}
-			return known.get(newFile);
-		};
-	}, [
-		agents,
-		createDefaultTab,
-		createTab,
-		createWebPage,
-		elsewhere.tab,
-		inWorkspace,
-		intl,
-		markPrefix,
-		profileCatalog,
-		startAgentInNewTab,
-	]);
 	const createIn = useMemoizedFn(createTabIn);
 	const startIn = useMemoizedFn(startAgentIn);
 	const openPageIn = useMemoizedFn((terminalContextId: string) =>
 		createWebPageIn?.(terminalContextId),
 	);
 	const pagesOpen = createWebPageIn !== undefined;
-	// A new identity whenever the Agents or launch profiles change, as the docked rows' menu has.
-	const newTabSectionsIn = React.useMemo(() => {
+	// A new identity whenever the Agents or launch profiles change, so the rows draw their menu again.
+	const newTabSections = React.useMemo(() => {
+		const place = intl.formatMessage(workbenchMessages.floatingWindowLabel);
 		const known = new Map<
 			string,
 			{
-				readonly newFile: (() => void) | undefined;
+				readonly newFile: WorkbenchNewFileChoice | undefined;
 				readonly sections: readonly TabStripNewTabSection[] | undefined;
 			}
 		>();
-		return (terminalContextId: string, newFile: (() => void) | undefined) => {
+		return (terminalContextId: string, newFile: WorkbenchNewFileChoice | undefined) => {
 			const kept = known.get(terminalContextId);
 			if (kept !== undefined && kept.newFile === newFile) return kept.sections;
 			const sections = buildNewTabSections(
@@ -193,7 +149,9 @@ export function useWorkbenchNewTabChoices({
 			);
 			const all = withOtherChoices(sections, [
 				...(pagesOpen ? [webPageChoice(intl, () => openPageIn(terminalContextId))] : []),
-				...(newFile === undefined ? [] : [newFileChoice(intl, newFile)]),
+				...(newFile === undefined
+					? []
+					: [newFileChoice(intl, newFile.open, newFile.elsewhere ? place : undefined)]),
 			]);
 			known.set(terminalContextId, { newFile, sections: all });
 			return all;
@@ -252,8 +210,8 @@ export function useWorkbenchNewTabChoices({
 		],
 	);
 	return React.useMemo(
-		() => ({ childTerminalCreation, newTabSections, newTabSectionsIn }),
-		[childTerminalCreation, newTabSections, newTabSectionsIn],
+		() => ({ childTerminalCreation, newTabSections }),
+		[childTerminalCreation, newTabSections],
 	);
 }
 
@@ -273,7 +231,7 @@ function webPageChoice(
 function newFileChoice(
 	intl: ReturnType<typeof useOrchbeeIntl>,
 	select: () => void,
-	place?: string,
+	place: string | undefined,
 ): TabStripNewTabChoice {
 	return {
 		icon: 'new-file',

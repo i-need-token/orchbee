@@ -71,11 +71,12 @@ function getSharedTabDuplicationAvailability(
 export function getSharedTabCreationAvailability(
 	runtime: WorkbenchProjectWorkspaceRuntime,
 	intent: TabStripTabCreationIntent,
+	terminalContextId?: string,
 ): ActionAvailability {
 	if (intent.kind === 'duplicate') {
 		return getSharedTabDuplicationAvailability(runtime, intent.tabIds);
 	}
-	const terminalContext = runtime.getFocusedTerminalContext();
+	const terminalContext = tabCreationArea(runtime, terminalContextId);
 	if (terminalContext === null) {
 		return intent.kind === 'new-tab' && intent.groupId === null && intent.index === undefined
 			? { kind: 'enabled' }
@@ -97,11 +98,25 @@ export function getSharedTerminalCreationAvailability(
 	if (input.profile !== undefined && runtime.getFocusedTerminalContext() === null) {
 		return WORKSPACE_REQUIRED;
 	}
-	return getSharedTabCreationAvailability(runtime, {
-		groupId: input.groupId,
-		kind: 'new-tab',
-		...(input.index === undefined ? {} : { index: input.index }),
-	});
+	return getSharedTabCreationAvailability(
+		runtime,
+		{
+			groupId: input.groupId,
+			kind: 'new-tab',
+			...(input.index === undefined ? {} : { index: input.index }),
+		},
+		input.terminalContextId,
+	);
+}
+
+/** The Area of Tabs a new Tab joins: the one named, else the one the keys act on. */
+function tabCreationArea(
+	runtime: WorkbenchProjectWorkspaceRuntime,
+	terminalContextId: string | undefined,
+): WorkbenchTerminalContext | null {
+	return terminalContextId === undefined
+		? runtime.getFocusedTerminalContext()
+		: runtime.getTerminalContext(terminalContextId);
 }
 
 function withoutReceipt<Receipt>(result: ActionResult<Receipt>): ActionResult<void> {
@@ -123,7 +138,7 @@ export async function createSharedTab(
 		beginTerminalHandover,
 		navigation,
 		runtime,
-		terminalContextId: floatingTerminalContextId,
+		terminalContextId: namedTerminalContextId,
 		workspaceId,
 	}: SharedTabCreationOptions,
 ): Promise<ActionResult<void>> {
@@ -132,14 +147,11 @@ export async function createSharedTab(
 	const workspace =
 		workspaceId === undefined ? undefined : findWorkbenchWorkspace(state, workspaceId);
 	if (workspaceId !== undefined && workspace === undefined) return ACTIVE_TAB_UNAVAILABLE;
-	let target: WorkbenchTerminalContext | null;
-	if (floatingTerminalContextId !== undefined) {
-		target = runtime.getTerminalContext(floatingTerminalContextId);
-	} else if (workspace === undefined) {
-		target = runtime.getFocusedTerminalContext();
-	} else {
-		target = runtime.getTerminalContext(runtime.getCurrentDockedArea(workspace));
-	}
+	const target = tabCreationArea(
+		runtime,
+		namedTerminalContextId ??
+			(workspace === undefined ? undefined : runtime.getCurrentDockedArea(workspace)),
+	);
 	if (target === null) return ACTIVE_TAB_UNAVAILABLE;
 	const handover = beginTerminalHandover();
 	const created = await authority.createTab(context, {
@@ -197,23 +209,18 @@ export function createSharedTerminal(
 			? createSharedTab(context, { cwd: directory.cwd, placement: null, ...launch }, options)
 			: { code: directory.reason, kind: 'blocked' };
 	}
-	if (input.terminalContextId !== undefined) {
-		return createSharedTab(
-			context,
-			{ placement: null, ...launch },
-			{
-				...options,
-				terminalContextId: input.terminalContextId,
-			},
-		);
-	}
-	const tabs = options.runtime.getFocusedTerminalContext()?.tabModel.getSnapshot().tabs ?? [];
-	const previous = input.index === undefined ? undefined : tabs[input.index - 1];
+	const area = tabCreationArea(options.runtime, input.terminalContextId);
+	const place =
+		input.terminalContextId === undefined
+			? options
+			: { ...options, terminalContextId: input.terminalContextId };
+	const previous =
+		input.index === undefined ? undefined : area?.tabModel.getSnapshot().tabs[input.index - 1];
 	if (previous !== undefined) {
 		return createSharedTab(
 			context,
 			{ placement: { kind: 'after-tab', tabId: previous.id }, ...launch },
-			options,
+			place,
 		);
 	}
 	return createSharedTab(
@@ -222,7 +229,7 @@ export function createSharedTerminal(
 			placement: input.groupId === null ? null : { groupId: input.groupId, kind: 'in-group' },
 			...launch,
 		},
-		options,
+		place,
 	);
 }
 

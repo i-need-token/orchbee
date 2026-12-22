@@ -14,7 +14,6 @@ import type { ResizablePanelHandle } from '@orchbee/ui/components';
 import {
 	type TabStripChangeCallback,
 	type TabStripCloseCallback,
-	type TabStripNewTabSection,
 	type TabStripNewTabRequest,
 	TabStripOrientation,
 	type TabStripSelectCallback,
@@ -424,18 +423,10 @@ export interface WorkbenchView {
 	 * render to render, as a new default registers the panel again.
 	 */
 	readonly leftPanelSize: string;
-	readonly newTab: ((request: TabStripNewTabRequest) => ActionExecution) | undefined;
-	/** The docked rows' New Tab menu, then New File where `newFile` opens one. */
-	readonly newTabSections: (
-		newFile: (() => void) | undefined,
-	) => readonly TabStripNewTabSection[] | undefined;
-	/** Starts a terminal Tab at the end of an Area of Tabs other than the one the keys act on. */
-	readonly newTabIn: (terminalContextId: string, request: TabStripNewTabRequest) => ActionExecution;
-	/** That Area's New Tab menu, then New File where `newFile` opens one. */
-	readonly newTabSectionsIn: (
-		terminalContextId: string,
-		newFile: (() => void) | undefined,
-	) => readonly TabStripNewTabSection[] | undefined;
+	/** Starts a terminal Tab in the Area of Tabs whose row asks, wherever the keys are. */
+	readonly newTab: (terminalContextId: string, request: TabStripNewTabRequest) => ActionExecution;
+	/** The New Tab menu of an Area of Tabs, whose choices start their Tab there. */
+	readonly newTabSections: ReturnType<typeof useWorkbenchNewTabChoices>['newTabSections'];
 	/** How a new child terminal of a Panel starts, with the New Tab menu's choices. */
 	readonly childTerminalCreation: (panelId: string) => WorkbenchChildTerminalCreation | undefined;
 	/**
@@ -474,7 +465,10 @@ export interface WorkbenchView {
 	 * shows it, under the conditions a request from another Client gives a file the keys.
 	 */
 	readonly focusFileContent: (contentId: string) => void;
-	readonly getTabCreationAvailability: (intent: TabStripTabCreationIntent) => ActionAvailability;
+	readonly getTabCreationAvailability: (
+		terminalContextId: string,
+		intent: TabStripTabCreationIntent,
+	) => ActionAvailability;
 	readonly onLayoutChanged: (
 		layout: Readonly<Record<string, number>>,
 		meta: ResizableLayoutChangedMeta,
@@ -1071,8 +1065,9 @@ export function useWorkbench({
 		(input: WorkbenchTerminalCreateInput): ActionAvailability =>
 			getSharedTerminalCreationAvailability(projectWorkspaceRuntime, input),
 	);
-	const getTabCreationAvailability = useMemoizedFn((intent: TabStripTabCreationIntent) =>
-		getSharedTabCreationAvailability(projectWorkspaceRuntime, intent),
+	const getTabCreationAvailability = useMemoizedFn(
+		(terminalContextId: string, intent: TabStripTabCreationIntent) =>
+			getSharedTabCreationAvailability(projectWorkspaceRuntime, intent, terminalContextId),
 	);
 	const createTerminal = useMemoizedFn<
 		void,
@@ -1505,12 +1500,6 @@ export function useWorkbench({
 			}
 		};
 	}, [intl, newFolderAvailable, projectWorkspaceRuntime, worktrees]);
-	const createTabWithProfile = useMemoizedFn((profile: UserLaunchProfile) => {
-		actions.invoke(WORKBENCH_ACTION_IDS.createTerminal, { groupId: null, profile }, 'context-menu');
-	});
-	const createDefaultTab = useMemoizedFn(() => {
-		actions.invoke(WORKBENCH_ACTION_IDS.createTerminal, { groupId: null }, 'context-menu');
-	});
 	const createTabIn = useMemoizedFn(
 		(terminalContextId: string, profile: UserLaunchProfile | null) => {
 			actions.invoke(
@@ -1522,15 +1511,6 @@ export function useWorkbench({
 	);
 	// The Action that opens a page is registered by the opening itself, whose typed runtime the one
 	// behind `actions.invoke` does not match.
-	const createWebPage = useMemoizedFn(() => {
-		const actionId = WORKBENCH_ACTION_IDS.createWebPage;
-		const invocation = { scope: actions.scope, source: 'context-menu' } as const;
-		authorityNotice.reportActionOutcome(
-			invocation.source,
-			() => actionRuntime.execute(actionId, undefined, invocation),
-			workbenchActionNotAppliedDescriptor(actionId),
-		);
-	});
 	const createWebPageIn = useMemoizedFn((terminalContextId: string) => {
 		const actionId = WORKBENCH_ACTION_IDS.createWebPage;
 		const invocation = { scope: actions.scope, source: 'context-menu' } as const;
@@ -1582,13 +1562,6 @@ export function useWorkbench({
 		}),
 		[activeWorkspaceElsewhere, machineLevels, projectWorkspaceRuntime],
 	);
-	const startAgentInNewTab = useMemoizedFn((providerId: WorkbenchAgentStartProvider) => {
-		actions.invoke(
-			WORKBENCH_ACTION_IDS.startAgent,
-			{ place: 'new-tab', providerId },
-			'context-menu',
-		);
-	});
 	const startAgentIn = useMemoizedFn(
 		(terminalContextId: string, providerId: WorkbenchAgentStartProvider) => {
 			actions.invoke(
@@ -1611,20 +1584,16 @@ export function useWorkbench({
 		},
 	);
 	const pagesOpen = webPagesShown && authorityNotice.authority.webContents !== undefined;
-	const { childTerminalCreation, newTabSections, newTabSectionsIn } = useWorkbenchNewTabChoices({
+	const { childTerminalCreation, newTabSections } = useWorkbenchNewTabChoices({
 		childTerminalActions: authorityNotice.authority.childTerminalActions === true,
 		agentCatalog: authorityNotice.authority.agentCatalog,
 		createChildTerminal: createChildTerminalWith,
-		createDefaultTab,
-		createTab: createTabWithProfile,
 		createTabIn,
-		createWebPage: pagesOpen ? createWebPage : undefined,
 		createWebPageIn: pagesOpen ? createWebPageIn : undefined,
 		elsewhere: newTerminalsElsewhere,
 		inWorkspace: projectWorkspaceState.activeLocation.kind === 'workspace',
 		launchProfiles: authorityNotice.authority.launchProfiles,
 		startAgentIn,
-		startAgentInNewTab,
 	});
 	const invokeLocationActivation = useMemoizedFn(
 		(targetLocation: WorkbenchActiveLocation, source: 'button' | 'keyboard' | 'pointer') => {
@@ -2011,20 +1980,14 @@ export function useWorkbench({
 	const deleteWorkspace = useMemoizedFn((workspaceId: string) => {
 		actions.invoke(WORKBENCH_ACTION_IDS.deleteWorkspace, { workspaceId }, 'menu');
 	});
-	const newTab = useMemoizedFn((request: TabStripNewTabRequest) =>
+	const newTab = useMemoizedFn((terminalContextId: string, request: TabStripNewTabRequest) =>
 		actions.invoke(
 			WORKBENCH_ACTION_IDS.createTerminal,
 			{
 				groupId: request.groupId,
 				...(request.index === undefined ? {} : { index: request.index }),
+				terminalContextId,
 			},
-			request.source,
-		),
-	);
-	const newTabIn = useMemoizedFn((terminalContextId: string, request: TabStripNewTabRequest) =>
-		actions.invoke(
-			WORKBENCH_ACTION_IDS.createTerminal,
-			{ groupId: null, terminalContextId },
 			request.source,
 		),
 	);
@@ -2205,8 +2168,6 @@ export function useWorkbench({
 		leftPanelSize: `${defaultLeftPanelWidth}px`,
 		newTab,
 		newTabSections,
-		newTabSectionsIn,
-		newTabIn,
 		childTerminalCreation,
 		childTerminalDrawerStart,
 		resizeChildTerminalDrawer,

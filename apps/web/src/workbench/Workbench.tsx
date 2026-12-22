@@ -561,7 +561,18 @@ export function Workbench({
 	const fileOverlay = fileBarView?.fileOverlay;
 	const newUntitledFile = useMemoizedFn(() => fileOverlay?.newUntitledFile('pointer'));
 	// New File, which opens in the floating window, as a double click on its row's blank space does.
-	const newFloatingFile = fileOverlay === undefined ? undefined : newUntitledFile;
+	const filesOpen = fileOverlay !== undefined;
+	const newFloatingFile = filesOpen ? newUntitledFile : undefined;
+	const [newFileInWindow, newFileFromLayout] = React.useMemo(
+		() =>
+			filesOpen
+				? [
+						{ elsewhere: false, open: newUntitledFile },
+						{ elsewhere: true, open: newUntitledFile },
+					]
+				: [undefined, undefined],
+		[filesOpen, newUntitledFile],
+	);
 	// An Area's Tab row takes a dragged content or Panel as a new Tab where the authority moves them,
 	// and hands a Tab dragged out of it to the window, which carries it to the other Areas.
 	const movesContents = view.authority.changeAreas !== undefined;
@@ -1359,8 +1370,8 @@ export function Workbench({
 				contentActions={rowContentActions.giver(terminalContextId)}
 				contentDrops={tabRowContentDrops}
 				contentMenuRows={rowContentActions.menuOf(terminalContextId)}
-				newTabSections={view.newTabSections(newFloatingFile)}
-				onNewTerminal={view.newTab}
+				newTabSections={view.newTabSections(terminalContextId, newFileFromLayout)}
+				onNewTerminal={(request) => view.newTab(terminalContextId, request)}
 				onTabDragDetach={carryTabFrom(terminalContextId)}
 				onBlankPointerDown={
 					areaDrags === undefined || dockedTreeAreas.length < 2
@@ -1371,7 +1382,9 @@ export function Workbench({
 				}
 				onCloseTabs={tabCallbacks.onCloseTabs}
 				focusRequest={tabRowFocusArea === terminalContextId ? view.tabStripFocusRequest : 0}
-				getTabCreationAvailability={view.getTabCreationAvailability}
+				getTabCreationAvailability={(intent) =>
+					view.getTabCreationAvailability(terminalContextId, intent)
+				}
 				marked={markedArea === terminalContextId}
 				onSelectTab={tabCallbacks.onSelectTab}
 				onSetTabTitle={tabCallbacks.onSetTabTitle}
@@ -1464,8 +1477,8 @@ export function Workbench({
 				floating
 				focusRequest={0}
 				followed={followed}
-				newTabSections={view.newTabSectionsIn(terminalContextId, newFloatingFile)}
-				onNewTerminal={(request) => view.newTabIn(terminalContextId, request)}
+				newTabSections={view.newTabSections(terminalContextId, newFileInWindow)}
+				onNewTerminal={(request) => view.newTab(terminalContextId, request)}
 				onTabDragDetach={carryTabFrom(terminalContextId)}
 				onCloseTabs={tabCallbacks.onCloseTabs}
 				onSelectTab={tabCallbacks.onSelectTab}
@@ -1940,9 +1953,9 @@ export function Workbench({
 				renderNewTab={({ terminalContextId }) => (
 					<TabStripNewTabButtons
 						messages={tabStripMessages}
-						sections={view.newTabSectionsIn(terminalContextId, newFloatingFile)}
+						sections={view.newTabSections(terminalContextId, newFileInWindow)}
 						onNewTab={() => {
-							void view.newTabIn(terminalContextId, { groupId: null, source: 'button' });
+							void view.newTab(terminalContextId, { groupId: null, source: 'button' });
 						}}
 					/>
 				)}
@@ -2036,15 +2049,17 @@ export function Workbench({
 				<WorkbenchTabList
 					actionRuntime={actionRuntime}
 					focusRequest={view.tabStripFocusRequest}
-					getTabCreationAvailability={view.getTabCreationAvailability}
+					getTabCreationAvailability={(intent) =>
+						view.getTabCreationAvailability(mobileContext.terminalContextId, intent)
+					}
 					identityIcons={agentPresentation.tabIdentityIcons}
 					panelWorkspaceStore={mobileContext.panelWorkspaceStore}
-					newTabSections={view.newTabSections(undefined)}
+					newTabSections={view.newTabSections(mobileContext.terminalContextId, undefined)}
 					newTabShortcutLabel={shortcutLabelForAction(WORKBENCH_ACTION_IDS.createTerminal)}
 					onClose={view.dismissTabList}
 					onCloseTabs={mobileTabCallbacks.onCloseTabs}
 					onKeyDown={view.onTabListKeyDown}
-					onNewTab={view.newTab}
+					onNewTab={(request) => view.newTab(mobileContext.terminalContextId, request)}
 					onSelectTab={mobileTabCallbacks.onSelectTab}
 					onSetTabTitle={mobileTabCallbacks.onSetTabTitle}
 					onTabsChange={mobileTabCallbacks.onTabsChange}
