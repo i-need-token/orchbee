@@ -202,6 +202,9 @@ export const enUSAgentConversationPageMessages = {
 	'agentConversationPage.unread': '{agent} is showing something that can’t be shown here',
 	'agentConversationPage.unread.body': '{agent} takes no messages until it closes.',
 	'agentConversationPage.unread.close': 'Close it',
+	'agentConversationPage.unread.stop': 'Stop this turn',
+	'agentConversationPage.unread.working':
+		'{agent} may be waiting for an answer that can’t be given here. Stop this turn to go on.',
 	'agentConversationPage.usage.answers': "The Agent's answers",
 	'agentConversationPage.usage.compact': 'Compacts by itself at {amount} tokens',
 	'agentConversationPage.usage.free': 'Free',

@@ -153,7 +153,8 @@ export const ConversationDock = memo(function ConversationDock({
 	);
 	const agentState = starting ?? activity?.state ?? null;
 	const { agentPage = null, agentScreenUnread = false, reviews = 0 } = snapshot;
-	const { actOnPage, send } = actions;
+	const { actOnPage, send, stop = null } = actions;
+	const working = agentState === 'working' || agentState === 'waiting';
 	// The words of a draft that shows only in part cannot come over, so they stay in the way.
 	const draftUnread = snapshot.agentDraft?.text === null;
 	const hindrances = useMemo((): ReadonlySet<ConversationHindrance> => {
@@ -161,9 +162,9 @@ export const ConversationDock = memo(function ConversationDock({
 		if (draftUnread) standing.add('agent-draft');
 		if (agentState === 'ended') standing.add('agent-gone');
 		if (agentScreenUnread) standing.add('agent-screen');
-		if (agentState === 'working' || agentState === 'waiting') standing.add('turn');
+		if (working) standing.add('turn');
 		return standing;
-	}, [agentScreenUnread, agentState, draftUnread]);
+	}, [agentScreenUnread, agentState, draftUnread, working]);
 	const lossAt = useMemoizedFn((shown: AgentPage, row: AgentPageChoice) =>
 		rewindLoss(snapshot.conversation, shown, row),
 	);
@@ -227,6 +228,7 @@ export const ConversationDock = memo(function ConversationDock({
 					points={points}
 					rewindLoss={lossAt}
 					source={snapshot.conversation.source}
+					stop={working ? stop : null}
 					takesFocus={pageTakesFocus}
 					unread={agentScreenUnread}
 					onLeave={focusComposer}

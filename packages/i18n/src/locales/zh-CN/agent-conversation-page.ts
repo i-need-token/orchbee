@@ -193,6 +193,9 @@ export const zhCNAgentConversationPageMessages = {
 	'agentConversationPage.unread': '{agent} 开了一个这里显示不了的画面',
 	'agentConversationPage.unread.body': '关掉它之前，{agent} 收不了消息。',
 	'agentConversationPage.unread.close': '关掉它',
+	'agentConversationPage.unread.stop': '停止这一轮',
+	'agentConversationPage.unread.working':
+		'{agent} 可能在等你回答，但这里回答不了。停止这一轮，才能接着用。',
 	'agentConversationPage.usage.answers': 'Agent 的回答',
 	'agentConversationPage.usage.compact': '到 {amount} tokens 时自动压缩',
 	'agentConversationPage.usage.free': '剩余',

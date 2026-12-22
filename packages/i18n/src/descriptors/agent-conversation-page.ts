@@ -721,6 +721,14 @@ export const agentConversationPageMessages = defineMessages({
 		'agentConversationPage.unread.close',
 		'Button under unread: closes that screen.',
 	),
+	unreadStop: message(
+		'agentConversationPage.unread.stop',
+		'Button under unreadWorking: stops the turn that screen holds up.',
+	),
+	unreadWorking: message(
+		'agentConversationPage.unread.working',
+		"Under unread, while the Agent works: what to do about it; agent is the Agent's name.",
+	),
 	usageAnswers: message(
 		'agentConversationPage.usage.answers',
 		'Part of what fills the context of a conversation, before how much of it that is.',

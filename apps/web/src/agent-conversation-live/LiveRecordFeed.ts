@@ -305,6 +305,8 @@ export class LiveRecordFeed implements LiveConversationFeed {
 	#screenActivity: LiveConversationActivity | null = null;
 	/** Whether the last reading said what the Agent does. */
 	#screenSays = false;
+	/** Whether the last reading was of a screen nothing here can read. */
+	#screenUnread = false;
 	readonly #settingsLines = new LiveSettingsLines();
 	/** The questions asked the Agent on the side; null where the Session runs no commands. */
 	readonly #sides: LiveSideQuestions | null;
@@ -377,7 +379,10 @@ export class LiveRecordFeed implements LiveConversationFeed {
 			const controls = new LiveControls(driver, models, changed, (setting, before, value) => {
 				this.#settingsLines.changed(this.#conversation, setting, before, value);
 			});
-			const pages = new LivePageWatch(driver, changed);
+			const pages = new LivePageWatch(driver, () => {
+				this.#settleActivity();
+				changed();
+			});
 			const terminal = new LiveTerminal(
 				driver,
 				conversation,
@@ -539,6 +544,7 @@ export class LiveRecordFeed implements LiveConversationFeed {
 		const said = activityOn(reading);
 		this.#screenSays = said !== null;
 		this.#onPage = reading.kind === 'read' && said === null;
+		this.#screenUnread = reading.kind === 'unknown';
 		// A screen that says nothing of a turn, as a page the Agent shows over one, leaves what it said
 		// last, until the Session observes another.
 		if (reading.kind === 'none') {
@@ -681,11 +687,19 @@ export class LiveRecordFeed implements LiveConversationFeed {
 	}
 
 	/**
-	 * What the Session observes, without what is no turn: the Agent waits for the person on a page of
-	 * its own, and may work in the background, after a turn its record has the end of.
+	 * Whether what stands in the place of the Agent's input box says nothing of a turn: a page of its
+	 * own, or a screen that stays one nothing here can read.
+	 */
+	#boxCovered(): boolean {
+		return this.#onPage || (this.#screenUnread && this.#pages?.unread() === true);
+	}
+
+	/**
+	 * What the Session observes, without what is no turn: the Agent waits for the person with its input
+	 * box covered, and may work in the background, after a turn its record has the end of.
 	 */
 	#observedActivity(): LiveConversationActivity {
-		if (!this.#onPage || this.#observed === 'unknown') return this.#observed;
+		if (!this.#boxCovered() || this.#observed === 'unknown') return this.#observed;
 		const last = this.#conversation.entries.at(-1);
 		return last?.kind !== 'turn' || endedInRecord(last) ? 'idle' : this.#observed;
 	}
@@ -697,7 +711,7 @@ export class LiveRecordFeed implements LiveConversationFeed {
 	 */
 	#activityOnScreen(): LiveConversationActivity | null {
 		const last = this.#conversation.entries.at(-1);
-		const over = this.#onPage && last?.kind === 'turn' && endedInRecord(last);
+		const over = this.#boxCovered() && last?.kind === 'turn' && endedInRecord(last);
 		return over && this.#screenActivity !== null ? 'idle' : this.#screenActivity;
 	}
 

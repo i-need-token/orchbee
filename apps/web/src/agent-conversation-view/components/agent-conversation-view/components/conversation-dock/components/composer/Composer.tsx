@@ -381,8 +381,7 @@ export const Composer = memo(function Composer({
 	// Whether anything can go now, whatever the box holds.
 	const sendable = canType && actions.send !== undefined && waitsOn === null && !switches.underWay;
 	const canSend = sendable && goes;
-	// The Agent stops whatever it shows, but for a screen nothing here can read.
-	const canStop = busy && actions.stop !== undefined && waitsOn !== 'screen';
+	const canStop = busy && actions.stop !== undefined;
 
 	const note = useMemoizedFn(
 		(

@@ -36,6 +36,8 @@ interface AgentPageCardProps {
 	readonly source: AgentConversationSource;
 	/** Does on the page what the person does in the card. */
 	readonly act: ConversationActions['actOnPage'];
+	/** Stops the Agent's turn; null while none is under way. */
+	readonly stop: ConversationActions['stop'] | null;
 	/** What going back to a message of the person's takes with it besides the conversation. */
 	readonly rewindLoss: RewindLossOf;
 	/** Whether focus is free to move into a page as it opens: in an input box that holds nothing. */
@@ -72,6 +74,7 @@ export const AgentPageCard = memo(function AgentPageCard({
 	ref,
 	rewindLoss,
 	source,
+	stop,
 	takesFocus,
 	unread,
 }: AgentPageCardProps): ReactNode {
@@ -88,7 +91,7 @@ export const AgentPageCard = memo(function AgentPageCard({
 		return false;
 	});
 	useImperativeHandle(ref, () => ({ focus }), [focus]);
-	useFocusKept(root, page, focus, onLeave);
+	useFocusKept(root, page ?? unread, focus, onLeave);
 	const shows = capabilities !== null && (page !== null || unread);
 	useEffect(() => {
 		if (shows && takesFocus()) focus();
@@ -107,7 +110,7 @@ export const AgentPageCard = memo(function AgentPageCard({
 				onLeave={onLeave}
 			/>
 		);
-	} else if (shows) card = <UnreadPage act={act} agent={agent} />;
+	} else if (shows) card = <UnreadPage act={act} agent={agent} stop={stop} />;
 	return (
 		<div ref={root} className={styles['root']} data-shows={shows ? '' : undefined}>
 			{card}

@@ -235,6 +235,17 @@ describe('what a live conversation says the Agent does', () => {
 		feed.setInterface(pageTitled('Settings'));
 		expect(state()).toBe('idle');
 	});
+
+	it('takes an Agent to rest behind a screen nothing can read once its turn is over', async () => {
+		const { feed } = opened(record(['one']));
+		feed.setInterface(inputBox({ busy: true }));
+		feed.setInterface({ kind: 'unknown' });
+		feed.setActivity('waiting');
+		expect(feed.current().activity?.state).toBe('waiting');
+		await vi.advanceTimersByTimeAsync(5000);
+		expect(feed.current().agentScreenUnread).toBe(true);
+		expect(feed.current().activity?.state).toBe('idle');
+	});
 });
 
 describe('a turn whose record does not say how it ended', () => {
