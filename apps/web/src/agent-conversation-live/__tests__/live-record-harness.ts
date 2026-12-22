@@ -12,6 +12,7 @@ function userMessage(id: string, text: string): ConversationUserMessage {
 		kind: 'user-message',
 		output: null,
 		parts: [],
+		planned: false,
 		sending: null,
 		text: { kind: 'inline', text },
 		time: null,

@@ -9,6 +9,7 @@ export {
 	CONVERSATION_LIMITS,
 	filePlaces,
 	itemLocation,
+	keptWords,
 	lastAnswer,
 	latestSteps,
 	measureKeyOf,
@@ -34,16 +35,17 @@ export { editDiff, type EditDiff } from './editDiff';
 export {
 	changedSince,
 	keepsMessage,
-	listedMessage,
+	keptAfter,
+	listedPoint,
 	listsMessages,
-	messageIn,
 	messageRow,
-	messagesAfter,
+	pointAt,
 	rewindLoss,
 	rewindTo,
 	rewound,
 	type ConversationRewind,
 	type RewindLoss,
+	type RewindPoint,
 	type RewoundFiles,
 } from './rewinds';
 export { sideQuestionIn, sideQuestionPlaces } from './side-questions';

@@ -4,11 +4,12 @@ import type {
 	AgentPageChoice,
 	AgentPageRow,
 	ConversationEntry,
+	ConversationItem,
 	ConversationSeparator,
 	ConversationTurn,
 	ConversationUserMessage,
 } from '../agent-conversation-model';
-import { changedFiles, stepKind, stepOutcome, textAtHand } from './conversation-display-policy';
+import { changedFiles, keptWords, stepKind, stepOutcome } from './conversation-display-policy';
 import type { ChangedFile } from './conversation-rows';
 
 /** How Antigravity CLI titles its list of the person's messages that the conversation can go back to. */
@@ -22,11 +23,25 @@ const CHANGED = /\bfiles? changed\b/u;
 /** What it says under a message whose steps it no longer keeps. */
 const CLEARED = /\bcan't rewind here\b/u;
 
+/**
+ * Something Antigravity CLI keeps as a message of the person's, before which the conversation can go
+ * back: one they sent, a command among them, or what they decided about files it wrote, which goes to
+ * it as a message too.
+ */
+export interface RewindPoint {
+	readonly id: string;
+	/** What the Agent keeps of it, or where not `whole` the beginning of that. */
+	readonly kept: string;
+	readonly whole: boolean;
+	/** The message the person sent; null for what they decided about files. */
+	readonly message: ConversationUserMessage | null;
+}
+
 /** Where the person went back to in a conversation. */
 export interface ConversationRewind {
-	/** The message, which went with all that came after it. */
+	/** The point's id, which went with all that came after it. */
 	readonly to: string;
-	/** The last of their messages the conversation held then. */
+	/** The last such point the conversation held then. */
 	readonly last: string;
 	readonly time: number;
 }
@@ -55,38 +70,67 @@ export function listsMessages({ title }: AgentPage): boolean {
 	return MESSAGE_LIST.test(title);
 }
 
-function messagesIn(turn: ConversationTurn): ConversationUserMessage[] {
-	const sent = turn.items.filter((item) => item.kind === 'user-message');
-	return turn.prompt === null ? sent : [turn.prompt, ...sent];
+function sentPoint(message: ConversationUserMessage): RewindPoint {
+	return {
+		id: message.id,
+		kept: keptWords(message),
+		message,
+		whole: message.text.kind === 'inline',
+	};
 }
 
-/** The person's messages that the conversation goes on from, the oldest first. */
-function messagesOf({ entries }: AgentConversation): ConversationUserMessage[] {
-	return entries.flatMap((entry) => (entry.kind === 'turn' ? messagesIn(entry) : []));
+/** What the Agent keeps of a decision about a file it wrote; null for any other item. */
+function decisionWords(item: ConversationItem): string | null {
+	if (item.kind !== 'request' || item.request.kind !== 'plan-review') return null;
+	const { name, option } = item.request;
+	return `[${option?.kind === 'allow-once' ? 'Approved' : 'Rejected'}] ${name}`;
 }
 
-/** The person's message with this id that the conversation goes on from; null where it holds none. */
-export function messageIn(
-	conversation: AgentConversation,
-	messageId: string,
-): ConversationUserMessage | null {
-	return messagesOf(conversation).find(({ id }) => id === messageId) ?? null;
+/** The decisions a turn starts with, which went together; null for a turn that starts otherwise. */
+function decidedPoint({ items, prompt }: ConversationTurn): RewindPoint | null {
+	const [first] = items;
+	if (prompt !== null || first === undefined || decisionWords(first) === null) return null;
+	const words: string[] = [];
+	for (const item of items) {
+		const decision = decisionWords(item);
+		if (decision === null) break;
+		words.push(decision);
+	}
+	return { id: first.id, kept: words.join('\n'), message: null, whole: true };
+}
+
+function pointsIn(turn: ConversationTurn): RewindPoint[] {
+	const sent = turn.items.flatMap((item) =>
+		item.kind === 'user-message' ? [sentPoint(item)] : [],
+	);
+	const start = turn.prompt === null ? decidedPoint(turn) : sentPoint(turn.prompt);
+	return start === null ? sent : [start, ...sent];
+}
+
+/** The points the conversation goes on from, the oldest first. */
+function pointsOf({ entries }: AgentConversation): RewindPoint[] {
+	return entries.flatMap((entry) => (entry.kind === 'turn' ? pointsIn(entry) : []));
+}
+
+/** The point before the person's message with this id; null where the conversation holds none. */
+export function pointAt(conversation: AgentConversation, messageId: string): RewindPoint | null {
+	return pointsOf(conversation).find(({ id }) => id === messageId) ?? null;
 }
 
 /**
- * How many of the person's messages come after one that the conversation goes on from, and how many of
- * those have the same text, whatever its spaces and line breaks.
+ * How many of the messages Antigravity CLI keeps as the person's come after the one at a point, and
+ * how many of those have the same text, whatever its spaces and line breaks.
  */
-export function messagesAfter(
+export function keptAfter(
 	conversation: AgentConversation,
-	{ id, text }: ConversationUserMessage,
+	{ id, kept }: RewindPoint,
 ): { readonly later: number; readonly same: number } {
-	const messages = messagesOf(conversation);
-	const after = messages.slice(messages.findIndex((message) => message.id === id) + 1);
-	const words = withoutSpace(textAtHand(text));
+	const points = pointsOf(conversation);
+	const after = points.slice(points.findIndex((point) => point.id === id) + 1);
+	const words = withoutSpace(kept);
 	return {
 		later: after.length,
-		same: after.filter((message) => withoutSpace(textAtHand(message.text)) === words).length,
+		same: after.filter((point) => withoutSpace(point.kept) === words).length,
 	};
 }
 
@@ -95,8 +139,8 @@ function withoutSpace(text: string): string {
 }
 
 /** Whether a row of the list, which shows a message on one line and cuts it short, shows this one. */
-function shows(row: string, { text }: ConversationUserMessage): boolean {
-	const whole = withoutSpace(textAtHand(text));
+function shows(row: string, { kept }: RewindPoint): boolean {
+	const whole = withoutSpace(kept);
 	const shown = withoutSpace(row);
 	return (
 		whole === shown ||
@@ -119,24 +163,25 @@ function goesOn({ window }: AgentPage): boolean {
 }
 
 /**
- * The message that a choice of the page that lists them stands for; null where the conversation does
- * not tell. The page ends with where the conversation is now, and may show only a part of its rows.
+ * The point that a choice of the page that lists the messages stands for; null where the conversation
+ * does not tell. The page ends with where the conversation is now, and may show only a part of its
+ * rows.
  */
-export function listedMessage(
+export function listedPoint(
 	conversation: AgentConversation,
 	page: AgentPage,
 	at: AgentPageChoice,
-): ConversationUserMessage | null {
+): RewindPoint | null {
 	const [chosen, ...further] = rowsFrom(page, at).filter(({ kind }) => kind === 'choice');
 	if (chosen === undefined) return null;
-	const messages = messagesOf(conversation);
-	const same = messages.filter((message) => shows(at.text, message));
+	const points = pointsOf(conversation);
+	const same = points.filter((point) => shows(at.text, point));
 	const { window } = page;
 	if (window === null || !goesOn(page)) {
 		return same.at(-1 - further.filter(({ text }) => text === at.text).length) ?? null;
 	}
 	// What stands further down may say the same, so it counts from the end.
-	const counted = messages.at(window.last - further.length - window.total);
+	const counted = points.at(window.last - further.length - window.total);
 	if (counted !== undefined && same.includes(counted)) return counted;
 	return same.length === 1 ? (same[0] ?? null) : null;
 }
@@ -160,7 +205,7 @@ export function messageRow(
 		if (kind !== 'choice') continue;
 		const row = { above: above.get(text) ?? 0, text };
 		above.set(text, row.above + 1);
-		if (listedMessage(conversation, page, row)?.id !== messageId) continue;
+		if (listedPoint(conversation, page, row)?.id !== messageId) continue;
 		const said = rowsFrom(page, row)[1];
 		return said?.kind === 'detail' && !keepsMessage(said.text) ? null : row;
 	}
@@ -174,17 +219,17 @@ interface PartedConversation {
 	readonly pastFork: boolean;
 }
 
-/** A conversation in two where a message starts: what comes before it, and its turns from there on. */
+/** A conversation in two at a point: what comes before it, and its turns from there on. */
 function partedAt({ entries }: AgentConversation, messageId: string): PartedConversation | null {
 	const at = entries.findIndex(
-		(entry) => entry.kind === 'turn' && messagesIn(entry).some(({ id }) => id === messageId),
+		(entry) => entry.kind === 'turn' && pointsIn(entry).some(({ id }) => id === messageId),
 	);
 	const turn = entries[at];
 	if (turn?.kind !== 'turn') return null;
 	const before = entries.slice(0, at);
 	const after: ConversationTurn[] = [];
 	const item = turn.items.findIndex(({ id }) => id === messageId);
-	if (item === -1) after.push(turn);
+	if (item === -1 || (item === 0 && turn.prompt === null)) after.push(turn);
 	else {
 		// It went into a turn under way, which keeps what came before it.
 		before.push({
@@ -222,7 +267,7 @@ function separatorId({ to }: ConversationRewind): string {
 function tookBack(entry: ConversationEntry, to: string): entry is ConversationSeparator {
 	return (
 		entry.kind === 'separator' &&
-		entry.turns.some((turn) => messagesIn(turn).some(({ id }) => id === to))
+		entry.turns.some((turn) => pointsIn(turn).some(({ id }) => id === to))
 	);
 }
 
@@ -236,7 +281,7 @@ export function rewound(
 	recorded: AgentConversation,
 	rewinds: readonly ConversationRewind[],
 ): AgentConversation {
-	const last = messagesOf(recorded).at(-1)?.id;
+	const last = pointsOf(recorded).at(-1)?.id;
 	let conversation = recorded;
 	for (const rewind of rewinds) {
 		const id = separatorId(rewind);
@@ -265,14 +310,14 @@ export function rewound(
 	return conversation;
 }
 
-/** The person going back to a message now; null where the conversation holds none of theirs. */
+/** The person going back to a point now; null where the conversation holds none. */
 export function rewindTo(
 	recorded: AgentConversation,
-	message: ConversationUserMessage,
+	point: RewindPoint,
 	time: number,
 ): ConversationRewind | null {
-	const last = messagesOf(recorded).at(-1);
-	return last === undefined ? null : { last: last.id, time, to: message.id };
+	const last = pointsOf(recorded).at(-1);
+	return last === undefined ? null : { last: last.id, time, to: point.id };
 }
 
 /**
@@ -311,8 +356,8 @@ export function rewindLoss(
 	at: AgentPageChoice,
 ): RewindLoss | null {
 	if (!listsMessages(page) || FILES_STAY.test(page.title)) return null;
-	const message = listedMessage(conversation, page, at);
-	const since = message === null ? null : changedSince(conversation, message.id);
+	const point = listedPoint(conversation, page, at);
+	const since = point === null ? null : changedSince(conversation, point.id);
 	const listed = rowsFrom(page, at).some(
 		({ kind, text }) => kind === 'detail' && CHANGED.test(text),
 	);

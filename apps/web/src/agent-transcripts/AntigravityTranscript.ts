@@ -42,6 +42,7 @@ import {
 	antigravityCommandOutput,
 	antigravityHandedOn,
 	antigravityMessageText,
+	antigravityPlanned,
 	antigravityOutputText,
 	createdText,
 	encodeContentToken,
@@ -531,7 +532,8 @@ export class AntigravityTranscript implements TranscriptReader {
 				this.#census.count(record.type, 'notice');
 				const said = antigravityMessageText(content);
 				const text = lineText(line, said, ['content'], 'agy-message', TEXT_LIMITS.notice);
-				this.#assembler.add(this.#systemNotice(said, text, id, time));
+				const notice = this.#systemNotice(said, text, id, time);
+				if (notice !== null) this.#assembler.add(notice);
 				return;
 			}
 			case 'ERROR_MESSAGE': {
@@ -781,7 +783,8 @@ export class AntigravityTranscript implements TranscriptReader {
 			this.#assembler.add(noticeItem(id, time, 'message', text(TEXT_LIMITS.notice), { task }));
 		} else if (sender === 'system') {
 			this.#census.count('SYSTEM_MESSAGE/system', 'notice');
-			this.#assembler.add(this.#systemNotice(content, text(TEXT_LIMITS.notice), id, time));
+			const notice = this.#systemNotice(content, text(TEXT_LIMITS.notice), id, time);
+			if (notice !== null) this.#assembler.add(notice);
 		} else {
 			this.#unrecognized(line, 'SYSTEM_MESSAGE', time, 'record');
 		}
@@ -795,18 +798,24 @@ export class AntigravityTranscript implements TranscriptReader {
 	/**
 	 * What the system says to the conversation: that it started again, which ended all that ran, that a
 	 * hook had the Agent go on, as its goal has it do until it is reached, or that a subagent was
-	 * stopped or failed, which its card then shows; anything else in its words.
+	 * stopped or failed, which its card then shows; anything else in its words. Null for a start that
+	 * ended nothing, which it says each time the conversation is opened again.
 	 */
 	#systemNotice(
 		said: string,
 		text: ConversationText,
 		id: string,
 		time: number | null,
-	): ConversationNotice {
+	): ConversationNotice | null {
 		if (RESTARTED.test(said)) {
+			const ended =
+				this.#background.list().length > 0 ||
+				[...this.#subagents.values()].some(
+					({ subagent }) => subagent !== null && subagentOnItsWay(subagent),
+				);
 			this.#background.endWhere(({ kind }) => kind !== 'subagent');
 			this.#does(this.#subagents.keys(), 'stopped', time, true);
-			return noticeItem(id, time, 'restarted', text);
+			return ended ? noticeItem(id, time, 'restarted', text) : null;
 		}
 		const kept = KEPT_GOING.exec(said);
 		if (kept !== null) {
@@ -925,14 +934,16 @@ export class AntigravityTranscript implements TranscriptReader {
 		);
 		this.#pending.clear();
 		const shown = lineText(line, text, ['content'], 'agy-message', TEXT_LIMITS.prompt);
+		const planned = antigravityPlanned(record.content ?? '');
 		if (joins) {
-			this.#assembler.add(userMessageItem(id, time, shown, 'queued', images));
+			this.#assembler.add({ ...userMessageItem(id, time, shown, 'queued', images), planned });
 			return;
 		}
 		this.#calledUntil = null;
 		const command = text === COMPACT_COMMAND || antigravityCommand(record.content ?? '', text);
 		const via = command ? 'command' : 'typed';
-		this.#assembler.start(`t${id}`, userMessageItem(id, time, shown, via, images), time);
+		const prompt = { ...userMessageItem(id, time, shown, via, images), planned };
+		this.#assembler.start(`t${id}`, prompt, time);
 	}
 
 	#response(record: AntigravityRecord, line: JsonlLine, id: string, time: number | null): void {

@@ -202,6 +202,8 @@ export interface ConversationUserMessage extends ConversationItemBase {
 	 * shell command the person ran through the Agent.
 	 */
 	readonly via: 'command' | 'queued' | 'shell' | 'typed';
+	/** Whether the Agent took it in its Plan mode, in which it only plans what the message asks for. */
+	readonly planned: boolean;
 	/** What a shell command the person ran printed, or a command of the Agent's answered at once. */
 	readonly output: ConversationText | null;
 	/** For a message sent from the view that the Agent has not taken yet, how it was sent; null once taken. */

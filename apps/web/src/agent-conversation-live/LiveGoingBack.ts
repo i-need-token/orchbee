@@ -1,30 +1,32 @@
-import type {
-	AgentConversation,
-	AgentPage,
-	AgentPageChoice,
-	ConversationUserMessage,
-} from '../agent-conversation-model';
+import type { AgentConversation, AgentPage, AgentPageChoice } from '../agent-conversation-model';
 import {
+	keptAfter,
 	listsMessages,
 	messageRow,
-	messagesAfter,
 	rewindLoss,
 	textAtHand,
+	type RewindPoint,
 	type RewoundFiles,
 } from '../agent-conversation-policy';
 import { actResult } from './actResult';
 import type { LiveActResult } from './agent-conversation-live-contract';
-import type { LiveInterfaceReading } from './live-interface-contract';
+import type { LiveInterfaceMain, LiveInterfaceReading } from './live-interface-contract';
 import type { LiveDriver } from './LiveDriver';
 import { LiveWaits } from './LiveWaits';
 import { withoutSpace } from './withoutSpace';
 
 /** How long the Session's reading may lag behind the list as it opens, or shows other rows. */
 const LIST_MS = 3_000;
-/** How long the message's words may take to show in the Agent's input box once it went back. */
+/** How long the words the Agent kept may take to show in the Agent's input box once it went back. */
 const WORDS_MS = 1_000;
 /** How many times the list shows rows further up at most, on the way to a message. */
 const TURNS = 60;
+
+/** What the Agent's input box holds, as far as its screen tells, and the mode it is in. */
+interface AgentBox {
+	readonly held: string | null;
+	readonly mode: LiveInterfaceMain['mode'];
+}
 
 const DONE: LiveActResult = { kind: 'done' };
 const NO_EFFECT: LiveActResult = { kind: 'refused', reason: 'no-effect' };
@@ -36,11 +38,17 @@ function listOn(reading: LiveInterfaceReading): AgentPage | null {
 	return listsMessages(page) ? page : null;
 }
 
-/** The whole of what the Agent's box holds of `message`, `held` as it reads there; null where neither tells. */
-function wordsOf({ text }: ConversationUserMessage, held: string | null): string | null {
-	const said = text.kind === 'inline' ? text.text : null;
-	if (held === null) return said;
-	return said !== null && withoutSpace(said) === withoutSpace(held) ? said : held;
+/**
+ * What the person is to have back of what the Agent put into its input box for `point`, by how that
+ * reads now: a message as they sent it, with the command for Plan mode where the Agent is in another
+ * mode now, and nothing of a decision about files, which they make anew. Undefined where nothing tells.
+ */
+function wordsOf({ kept, message, whole }: RewindPoint, box: AgentBox): string | null | undefined {
+	if (message === null) return null;
+	if (!whole || (box.held !== null && withoutSpace(box.held) !== withoutSpace(kept))) {
+		return box.held ?? undefined;
+	}
+	return message.planned && box.mode === 'plan' ? textAtHand(message.text) : kept;
 }
 
 /**
@@ -54,10 +62,10 @@ export class LiveGoingBack {
 	readonly #driver: LiveDriver;
 	#reading: LiveInterfaceReading = { kind: 'pending' };
 	readonly #waits = new LiveWaits();
-	readonly #went: (message: ConversationUserMessage) => void;
+	readonly #went: (point: RewindPoint) => void;
 
-	/** `went` hears of the message the Agent went back to. */
-	constructor(driver: LiveDriver, went: (message: ConversationUserMessage) => void) {
+	/** `went` hears of the point the Agent went back to. */
+	constructor(driver: LiveDriver, went: (point: RewindPoint) => void) {
 		this.#driver = driver;
 		this.#went = went;
 	}
@@ -68,34 +76,35 @@ export class LiveGoingBack {
 		this.#waits.look();
 	}
 
-	/** Goes back to before `message` of `conversation`; done too where the Agent's list stays instead. */
+	/** Goes back to `point` of `conversation`; done too where the Agent's list stays instead. */
 	to(
-		message: ConversationUserMessage,
+		point: RewindPoint,
 		conversation: AgentConversation,
 		files: RewoundFiles,
 	): Promise<LiveActResult> {
 		return this.#driver.through(() =>
-			files === 'stay' ? this.#goAlone(message, conversation) : this.#go(message, conversation),
+			files === 'stay' ? this.#goAlone(point, conversation) : this.#go(point, conversation),
 		);
 	}
 
 	/**
-	 * Hands the person the words of `message`, which going back to it put into the Agent's input box:
-	 * they come out of there, so that they are the person's to go on with beside any others they
-	 * typed. They stay in the Agent's box where it does not let go of them.
+	 * Hands the person the words that going back to `point` put into the Agent's input box: they come
+	 * out of there, so that they are the person's to go on with beside any others they typed. They
+	 * stay in the Agent's box where it does not let go of them.
 	 */
-	words(message: ConversationUserMessage): Promise<void> {
+	words(point: RewindPoint): Promise<void> {
 		return this.#driver.through(async () => {
-			const box = (): { readonly text: string | null } | null =>
-				this.#reading.kind === 'read' && this.#reading.surface.kind === 'main'
-					? this.#reading.surface.draft
-					: null;
+			const box = (): AgentBox | null => {
+				if (this.#reading.kind !== 'read' || this.#reading.surface.kind !== 'main') return null;
+				const { draft, mode } = this.#reading.surface;
+				return draft === null ? null : { held: draft.text, mode };
+			};
 			await this.#waits.until(() => box() !== null, WORDS_MS);
-			const held = box();
-			const words = held === null ? null : wordsOf(message, held.text);
-			if (words === null) return;
+			const now = box();
+			const words = now === null ? undefined : wordsOf(point, now);
+			if (words === undefined) return;
 			const cleared = await this.#driver.act({ kind: 'clear-input' });
-			if (cleared.kind === 'confirmed') this.#driver.handBack([words], true);
+			if (cleared.kind === 'confirmed' && words !== null) this.#driver.handBack([words], true);
 		});
 	}
 
@@ -104,30 +113,23 @@ export class LiveGoingBack {
 	}
 
 	/** Goes back with the conversation alone. */
-	async #goAlone(
-		message: ConversationUserMessage,
-		conversation: AgentConversation,
-	): Promise<LiveActResult> {
-		const { text } = message;
+	async #goAlone(point: RewindPoint, conversation: AgentConversation): Promise<LiveActResult> {
 		const went = await this.#driver.act({
-			...messagesAfter(conversation, message),
+			...keptAfter(conversation, point),
 			kind: 'go-back',
-			message: textAtHand(text),
-			whole: text.kind === 'inline',
+			message: point.kept,
+			whole: point.whole,
 		});
-		if (went.kind === 'confirmed') await this.#arrived(message);
+		if (went.kind === 'confirmed') await this.#arrived(point);
 		return actResult(went);
 	}
 
-	async #arrived(message: ConversationUserMessage): Promise<void> {
-		this.#went(message);
-		await this.words(message);
+	async #arrived(point: RewindPoint): Promise<void> {
+		this.#went(point);
+		await this.words(point);
 	}
 
-	async #go(
-		message: ConversationUserMessage,
-		conversation: AgentConversation,
-	): Promise<LiveActResult> {
+	async #go(point: RewindPoint, conversation: AgentConversation): Promise<LiveActResult> {
 		const opened = await this.#driver.act({ arguments: null, kind: 'command', name: 'rewind' });
 		if (opened.kind !== 'confirmed') return actResult(opened);
 		/** The first row of the list as it showed before it was to show those further up. */
@@ -135,8 +137,8 @@ export class LiveGoingBack {
 		for (let turns = 0; turns < TURNS; turns += 1) {
 			const page = await this.#listed(turnedFrom);
 			if (page === null) return NO_EFFECT;
-			const row = messageRow(conversation, page, message.id);
-			if (row !== null) return this.#pick(message, conversation, page, row);
+			const row = messageRow(conversation, page, point.id);
+			if (row !== null) return this.#pick(point, conversation, page, row);
 			const first = page.window?.first ?? 1;
 			if (first <= 1) return DONE;
 			const turned = await this.#driver.act({
@@ -162,7 +164,7 @@ export class LiveGoingBack {
 	}
 
 	async #pick(
-		message: ConversationUserMessage,
+		point: RewindPoint,
 		conversation: AgentConversation,
 		page: AgentPage,
 		row: AgentPageChoice,
@@ -175,7 +177,7 @@ export class LiveGoingBack {
 			page: page.title,
 			row,
 		});
-		if (picked.kind === 'confirmed') await this.#arrived(message);
+		if (picked.kind === 'confirmed') await this.#arrived(point);
 		return actResult(picked);
 	}
 }

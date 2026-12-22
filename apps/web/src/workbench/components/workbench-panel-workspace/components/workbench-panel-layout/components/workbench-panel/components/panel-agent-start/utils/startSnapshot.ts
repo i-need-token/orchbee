@@ -79,6 +79,7 @@ export function startSnapshot({
 					kind: 'user-message',
 					output: null,
 					parts: NONE,
+					planned: false,
 					// It shows as sent while the line under it says how the start goes.
 					sending: null,
 					text: { kind: 'inline', text },

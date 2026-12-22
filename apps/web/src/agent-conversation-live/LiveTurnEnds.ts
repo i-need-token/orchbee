@@ -1,5 +1,16 @@
 import type { ConversationTurn } from '../agent-conversation-model';
 
+/** How long a turn was at rest before the Agent's work is no more taken for the turn going on. */
+const RESTED_MS = 1_000;
+
+/** What the Agent does, by its screen or what the Session observes of it. */
+interface AgentWork {
+	/** It works, or waits for the person in a turn. */
+	readonly busy: boolean;
+	/** Its screen says that it does nothing. */
+	readonly rests: boolean;
+}
+
 /** Whether the record itself says that a turn is over; an error in it may be tried again after. */
 function endedInRecord({ ending }: ConversationTurn): boolean {
 	return ending === 'completed' || ending === 'interrupted';
@@ -9,13 +20,17 @@ function endedInRecord({ ending }: ConversationTurn): boolean {
  * When turns were over, by what the window saw of them. Antigravity CLI records an answer by when it
  * was begun, so its record alone makes a turn end before its last answer was written, and one that
  * was stopped or failed end with the last step before that. The time that counted while the turn went
- * on is the time it took, so the window keeps it for the turn.
+ * on is the time it took, so the window keeps it for the turn. A turn once at rest goes on only with
+ * something new in its record, since the Agent also works to open another conversation.
  */
 export class LiveTurnEnds {
 	readonly #ends: Map<string, number>;
 	readonly #note: (turn: string, at: number) => void;
 	/** The turns as they took their time, so that one that stays as it was is the same. */
 	readonly #shown = new WeakMap<ConversationTurn, ConversationTurn>();
+	/** The last turn at rest: its last item then, and since when; null while it is not. */
+	#rested: { readonly item: string | null; readonly since: number; readonly turn: string } | null =
+		null;
 	/** The turn seen under way; null where none was since the last one ended. */
 	#underWay: string | null = null;
 
@@ -25,12 +40,23 @@ export class LiveTurnEnds {
 		this.#note = note;
 	}
 
-	/** Takes how the last turn the record holds stands at `now`, and whether the Agent is at work. */
-	read(last: ConversationTurn, busy: boolean, now: number): void {
+	/** Whether the last turn the record holds, as read last, is the one the Agent is at work on. */
+	goesOn(last: ConversationTurn): boolean {
+		return this.#underWay === last.id && !endedInRecord(last);
+	}
+
+	/** Takes how the last turn the record holds stands at `now`, and what the Agent does. */
+	read(last: ConversationTurn, { busy, rests }: AgentWork, now: number): void {
+		const item = last.items.at(-1)?.id ?? null;
+		const rested = this.#rested;
+		const same = rested?.turn === last.id && rested.item === item;
 		if (busy && !endedInRecord(last)) {
+			if (same && now - rested.since >= RESTED_MS) return;
+			this.#rested = null;
 			this.#underWay = last.id;
 			return;
 		}
+		if (rests && !same) this.#rested = { item, since: now, turn: last.id };
 		if (this.#underWay !== last.id) return;
 		this.#underWay = null;
 		this.#ends.set(last.id, now);

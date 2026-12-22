@@ -164,6 +164,17 @@ export function textAtHand(text: ConversationText): string {
 	return text.kind === 'inline' ? text.text : text.preview;
 }
 
+/**
+ * What Antigravity CLI keeps for a message, by which its lists name it: one it took in Plan mode as
+ * its command for that and the text, which means the same whenever it is sent.
+ */
+export function keptWords({
+	planned,
+	text,
+}: Pick<ConversationUserMessage, 'planned' | 'text'>): string {
+	return planned ? `/plan ${textAtHand(text)}` : textAtHand(text);
+}
+
 function textLength(text: ConversationText): number {
 	return text.kind === 'inline' ? text.text.length : text.length;
 }
@@ -1527,7 +1538,7 @@ function resumeOf({ items, prompt }: ConversationTurn): ErrorResume | null {
 	if (begun || prompt === null) return { kind: 'continue' };
 	// A message with images, or one read only in part, would not go again as it was.
 	return prompt.text.kind === 'inline' && prompt.images.length === 0
-		? { kind: 'again', text: prompt.text.text }
+		? { kind: 'again', text: keptWords(prompt) }
 		: null;
 }
 

@@ -34,8 +34,13 @@ import { OutputLines } from '../output-lines/OutputLines';
 import { SendingNote } from '../sending-note/SendingNote';
 import styles from './MessageBubble.module.css';
 
-/** How a message came that the Agent's list of the person's messages holds, unlike a command's. */
-const SAID: ReadonlySet<ConversationUserMessage['via']> = new Set(['queued', 'typed']);
+/**
+ * Whether the Agent keeps a message among the person's, which it can go back to: any but a shell
+ * command, and a command of its own that it only answered.
+ */
+function kept({ output, via }: ConversationUserMessage): boolean {
+	return via === 'command' ? output === null : via !== 'shell';
+}
 
 interface MessageBubbleProps {
 	readonly row: MessageRow;
@@ -260,7 +265,7 @@ export function MessageBubble({ row }: MessageBubbleProps): ReactNode {
 						label={intl.formatMessage(agentConversationMessages.copyMessage)}
 						text={() => text}
 					/>
-					{actions.goBackTo === undefined || row.aside || !SAID.has(message.via) ? null : (
+					{actions.goBackTo === undefined || row.aside || !kept(message) ? null : (
 						<GoBackButton goBackTo={actions.goBackTo} messageId={message.id} />
 					)}
 				</div>

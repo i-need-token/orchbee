@@ -6,13 +6,13 @@ import type {
 	ConversationRetry,
 	ConversationSubagentState,
 	ConversationTurn,
-	ConversationUserMessage,
 } from '../agent-conversation-model';
 import {
 	changedSince,
 	COMPACT_COMMAND,
-	messageIn,
+	pointAt,
 	planUnderWay,
+	type RewindPoint,
 	type RewoundFiles,
 } from '../agent-conversation-policy';
 import {
@@ -195,18 +195,16 @@ function sameSteps(one: ReadonlySet<string>, other: ReadonlySet<string>): boolea
 /**
  * The conversation as the view takes it. A record ends with a turn it does not say has ended, or with
  * an error the Agent tries again after, while the Agent still works on it, so that turn shows as going
- * on while the Agent works or waits for the person, and as the record left it otherwise. A compaction
- * is recorded only once it is done, so one that an idle Agent has not recorded is one the person
- * stopped. `shownTurn` puts into a turn what its record leaves out, told which turn goes on.
+ * on while it is the one `underWay`, and as the record left it otherwise. A compaction is recorded only
+ * once it is done, so one that an idle Agent has not recorded is one the person stopped. `shownTurn`
+ * puts into a turn what its record leaves out, told which turn goes on.
  */
 function shownConversation(
 	recorded: AgentConversation,
 	activity: LiveConversationActivity,
+	underWay: ConversationTurn | null,
 	shownTurn: (turn: ConversationTurn, underWay: ConversationTurn | null) => ConversationTurn,
 ): AgentConversation {
-	const busy = activity === 'working' || activity === 'waiting';
-	const lastRecorded = recorded.entries.at(-1);
-	const underWay = busy && lastRecorded?.kind === 'turn' ? lastRecorded : null;
 	const entries = recorded.entries.map((entry) =>
 		entry.kind === 'turn' ? shownTurn(entry, underWay) : entry,
 	);
@@ -217,7 +215,7 @@ function shownConversation(
 	if (last?.kind !== 'turn') return conversation;
 	const unfinished = last.ending === 'unfinished';
 	let ending: ConversationTurn['ending'];
-	if (busy) {
+	if (underWay !== null) {
 		if (!unfinished && last.ending !== 'failed') return conversation;
 		ending = null;
 	} else if (activity === 'idle' && unfinished && compacts(last)) {
@@ -386,7 +384,7 @@ export class LiveRecordFeed implements LiveConversationFeed {
 			const conversations = new LiveConversationSwitch(driver);
 			const background = new LiveBackground(driver, pages);
 			const goingBack = takes.commands
-				? new LiveGoingBack(driver, (message) => this.#wentBackTo(message))
+				? new LiveGoingBack(driver, (point) => this.#wentBackTo(point))
 				: null;
 			// A question on the side goes as the Agent's command for it.
 			const sides = takes.commands
@@ -411,19 +409,19 @@ export class LiveRecordFeed implements LiveConversationFeed {
 			this.#terminal = terminal;
 			this.terminal = {
 				actOnPage: async (step) => {
-					const message = rewinds.target(pages.page(), step);
+					const point = rewinds.target(pages.page(), step);
 					// The Agent's own list refuses a message from before the conversation was copied.
 					const alone =
 						step.kind === 'go-back' ||
-						(message !== null && changedSince(this.#conversation, message.id)?.pastFork === true);
-					if (goingBack !== null && message !== null && alone) {
-						return goingBack.to(message, this.#conversation, 'stay');
+						(point !== null && changedSince(this.#conversation, point.id)?.pastFork === true);
+					if (goingBack !== null && point !== null && alone) {
+						return goingBack.to(point, this.#conversation, 'stay');
 					}
 					if (step.kind === 'go-back') return { kind: 'refused', reason: 'state-changed' };
 					const outcome = await driver.act(pageIntent(step));
-					if (outcome.kind === 'confirmed' && message !== null) {
-						this.#wentBackTo(message);
-						await goingBack?.words(message);
+					if (outcome.kind === 'confirmed' && point !== null) {
+						this.#wentBackTo(point);
+						await goingBack?.words(point);
 					}
 					return answerResult(outcome);
 				},
@@ -452,6 +450,7 @@ export class LiveRecordFeed implements LiveConversationFeed {
 				takeHandedBack: (id) => driver.take(id),
 			};
 		}
+		this.#settleTurn(activity);
 		this.#snapshot = this.#take();
 	}
 
@@ -623,20 +622,20 @@ export class LiveRecordFeed implements LiveConversationFeed {
 		if (this.#activity === 'working' || this.#activity === 'waiting') {
 			return refused('turn-running');
 		}
-		const message = messageIn(this.#conversation, messageId);
-		return message === null
+		const point = pointAt(this.#conversation, messageId);
+		return point === null
 			? refused('state-changed')
-			: goingBack.to(message, this.#conversation, files);
+			: goingBack.to(point, this.#conversation, files);
 	}
 
-	/** The Agent went back to `message`, whose text it put into its input box. */
-	#wentBackTo(message: ConversationUserMessage): void {
+	/** The Agent went back to `point`, and put what it kept of it into its input box. */
+	#wentBackTo(point: RewindPoint): void {
 		if (this.#disposed) return;
-		this.#rewinds.wentTo(message);
+		this.#rewinds.wentTo(point);
 		this.#conversation = this.#rewinds.conversation();
 		this.#terminal?.recorded(this.#conversation);
 		this.#plans?.recorded(this.#conversation);
-		if (message.text.kind === 'inline') this.#inAgentBox = message.text.text;
+		if (point.whole) this.#inAgentBox = point.kept;
 		this.#changed();
 	}
 
@@ -666,14 +665,25 @@ export class LiveRecordFeed implements LiveConversationFeed {
 
 	#settleActivity(): void {
 		const activity = this.#screenActivity ?? this.#observedActivity();
-		const last = this.#conversation.entries.at(-1);
-		if (last?.kind === 'turn') {
-			this.#turnEnds.read(last, activity === 'working' || activity === 'waiting', this.now());
-		}
+		this.#settleTurn(activity);
 		if (activity === this.#activity) return;
 		this.#activity = activity;
 		this.#terminal?.setActivity(activity);
 		this.#changed();
+	}
+
+	/** Takes how the last turn stands where the Agent does `activity`, which may be no work of its. */
+	#settleTurn(activity: LiveConversationActivity): void {
+		const last = this.#conversation.entries.at(-1);
+		// One a message sent here started is under way, whatever was read before.
+		if (last?.kind !== 'turn' || this.#terminal?.startedTurn(this.#conversation) === true) return;
+		const busy = !this.#leaves() && (activity === 'working' || activity === 'waiting');
+		this.#turnEnds.read(last, { busy, rests: this.#screenActivity === 'idle' }, this.now());
+	}
+
+	/** Whether the person goes to another conversation, which the Agent now opens. */
+	#leaves(): boolean {
+		return this.#switch?.leaving() === true;
 	}
 
 	/** Leaves `record` in the conversation after what it holds now; a conversation without a turn has nowhere. */
@@ -756,10 +766,17 @@ export class LiveRecordFeed implements LiveConversationFeed {
 	#take(): ConversationSnapshot {
 		const terminal = this.#terminal;
 		// A turn a message sent here started is under way before the Agent is seen working on it.
-		const activity =
-			terminal?.startedTurn(this.#conversation) === true ? 'working' : this.#activity;
-		const recorded = shownConversation(this.#conversation, activity, (turn, underWay) =>
-			this.#shownTurn(turn, underWay),
+		const started = terminal?.startedTurn(this.#conversation) === true;
+		let activity = this.#activity;
+		if (started) activity = 'working';
+		else if (this.#leaves()) activity = 'idle';
+		const lastTurn = this.#conversation.entries.at(-1);
+		const goesOn = lastTurn?.kind === 'turn' && (started || this.#turnEnds.goesOn(lastTurn));
+		const recorded = shownConversation(
+			this.#conversation,
+			activity,
+			goesOn ? lastTurn : null,
+			(turn, underWay) => this.#shownTurn(turn, underWay),
 		);
 		const conversation = terminal === null ? recorded : terminal.placed(recorded);
 		const snapshot: ConversationSnapshot = {

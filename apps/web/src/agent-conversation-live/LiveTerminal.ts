@@ -5,7 +5,7 @@ import type {
 	ConversationUserMessage,
 	QueuedMessage,
 } from '../agent-conversation-model';
-import { COMPACT_COMMAND } from '../agent-conversation-policy';
+import { COMPACT_COMMAND, keptWords } from '../agent-conversation-policy';
 import type { ConversationOutgoingMessage } from '../agent-conversation-view';
 import type {
 	LiveActResult,
@@ -193,6 +193,7 @@ function shownMessage(sent: Outgoing): ConversationUserMessage {
 		kind: 'user-message',
 		output: sent.answer === null ? null : { kind: 'inline', text: sent.answer },
 		parts: [],
+		planned: false,
 		sending: sent.sending ? { localId: sent.localId, sentAt: sent.sentAt } : null,
 		text: { kind: 'inline', text: sent.text },
 		time: sent.sentAt,
@@ -813,11 +814,14 @@ export class LiveTerminal implements Pick<
 	}
 
 	/** The messages sent here that the record's `count`th new one, `message`, is the copy of. */
-	#copiedBy({ text }: ConversationUserMessage, count: number): readonly Outgoing[] {
+	#copiedBy(message: ConversationUserMessage, count: number): readonly Outgoing[] {
+		const { text } = message;
 		const earlier = this.#messages.filter((sent) => sent.answer === null && sent.after < count);
 		if (text.kind === 'inline') {
 			const key = withoutSpace(text.text);
-			const same = earlier.find((sent) => sent.key === key);
+			// The person may have typed the command for Plan mode, which the record's copy leaves out.
+			const kept = withoutSpace(keptWords(message));
+			const same = earlier.find((sent) => sent.key === key || sent.key === kept);
 			if (same !== undefined) return [same];
 			const joined = joinedInto(
 				key,

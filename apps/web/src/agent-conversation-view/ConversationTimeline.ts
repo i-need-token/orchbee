@@ -104,6 +104,7 @@ function questionMessage(asked: ConversationSideQuestion): ConversationUserMessa
 		kind: 'user-message',
 		output: null,
 		parts: [],
+		planned: false,
 		sending: null,
 		text: { kind: 'inline', text: asked.question },
 		time: asked.time,

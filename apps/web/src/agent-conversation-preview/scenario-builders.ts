@@ -50,6 +50,7 @@ export function scenarioUserMessage(
 		kind: 'user-message',
 		output: null,
 		parts: [],
+		planned: false,
 		sending: null,
 		text: { kind: 'inline', text },
 		time,

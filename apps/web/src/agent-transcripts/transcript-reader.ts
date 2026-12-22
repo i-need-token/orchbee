@@ -261,6 +261,7 @@ export function userMessageItem(
 		kind: 'user-message',
 		output: null,
 		parts: [],
+		planned: false,
 		sending: null,
 		text,
 		time,

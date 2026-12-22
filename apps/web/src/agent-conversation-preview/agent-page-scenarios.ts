@@ -12,14 +12,13 @@ import type {
 	AgentPageStep,
 	ConversationFileChange,
 	ConversationToolStep,
-	ConversationUserMessage,
 } from '../agent-conversation-model';
 import {
-	listedMessage,
-	messageIn,
+	listedPoint,
+	pointAt,
 	rewindTo,
 	rewound,
-	textAtHand,
+	type RewindPoint,
 } from '../agent-conversation-policy';
 import type {
 	ConversationActionResult,
@@ -317,17 +316,17 @@ function stepped(page: AgentPage, step: AgentPageStep): AgentPage | null {
 	}
 }
 
-/** The conversation gone back to before `message`, whose words are in the Agent's input box. */
+/** The conversation gone back to `point`, whose words are in the Agent's input box. */
 function wentBack(
 	snapshot: ConversationSnapshot,
-	message: ConversationUserMessage,
+	point: RewindPoint,
 	stage: ScenarioStage,
 ): ConversationSnapshot {
-	const rewind = rewindTo(snapshot.conversation, message, stage.now());
+	const rewind = rewindTo(snapshot.conversation, point, stage.now());
 	if (rewind === null) return snapshot;
 	return {
 		...snapshot,
-		agentDraft: { text: textAtHand(message.text) },
+		agentDraft: point.message === null ? null : { text: point.kept },
 		agentPage: null,
 		conversation: rewound(snapshot.conversation, [rewind]),
 	};
@@ -338,8 +337,8 @@ function goBackTo(stage: ScenarioStage): ConversationActions['goBackTo'] {
 	return (messageId): Promise<ConversationActionResult> =>
 		stage.reply(STEP_MS, DONE).then((result) => {
 			stage.update((snapshot) => {
-				const message = messageIn(snapshot.conversation, messageId);
-				return message === null ? snapshot : wentBack(snapshot, message, stage);
+				const point = pointAt(snapshot.conversation, messageId);
+				return point === null ? snapshot : wentBack(snapshot, point, stage);
 			});
 			return result;
 		});
@@ -353,11 +352,11 @@ function onPage(stage: ScenarioStage): ConversationActions['actOnPage'] {
 				const { agentPage: page, conversation } = snapshot;
 				const picks = step.kind === 'go-back' || (step.kind === 'press' && step.key === 'enter');
 				const chosen = picks ? step.row : null;
-				const message =
+				const point =
 					page?.title === REWIND.title && chosen !== null
-						? listedMessage(conversation, page, chosen)
+						? listedPoint(conversation, page, chosen)
 						: null;
-				if (message !== null) return wentBack(snapshot, message, stage);
+				if (point !== null) return wentBack(snapshot, point, stage);
 				return {
 					...snapshot,
 					agentPage: page ? stepped(page, step) : null,

@@ -359,15 +359,26 @@ export function antigravityHandedOn(content: string): AntigravityHandedOn | null
 const PLAN_COMMAND = /^\/plan\s+/u;
 
 /**
- * The request a person's Antigravity message wraps, as they wrote it: agy records a request it took
- * in Plan mode as `/plan` and the text, with a PLAN element after the request, while one typed with
- * `/plan` and no such element stays as typed.
+ * Whether a person's Antigravity message was taken in Plan mode: agy records it as `/plan` and the
+ * text, with a PLAN element after the request.
+ */
+export function antigravityPlanned(content: string): boolean {
+	const request = lastElementText(content, 'USER_REQUEST');
+	return (
+		request !== null &&
+		PLAN_COMMAND.test(request) &&
+		/<PLAN[\s>]/u.test(content.slice(content.lastIndexOf('</USER_REQUEST>')))
+	);
+}
+
+/**
+ * The request a person's Antigravity message wraps, as they wrote it: without the `/plan` agy puts
+ * before one it took in Plan mode, while one typed with `/plan` and not taken so stays as typed.
  */
 function antigravityRequestText(content: string): string | null {
 	const request = lastElementText(content, 'USER_REQUEST');
 	if (request === null) return null;
-	const planned = /<PLAN[\s>]/u.test(content.slice(content.lastIndexOf('</USER_REQUEST>')));
-	return planned ? request.replace(PLAN_COMMAND, '') : request;
+	return antigravityPlanned(content) ? request.replace(PLAN_COMMAND, '') : request;
 }
 
 /** How Antigravity tells its model that a message is a command of its own, after the message itself. */

@@ -1,15 +1,11 @@
-import type {
-	AgentConversation,
-	AgentPage,
-	AgentPageStep,
-	ConversationUserMessage,
-} from '../agent-conversation-model';
+import type { AgentConversation, AgentPage, AgentPageStep } from '../agent-conversation-model';
 import {
-	listedMessage,
+	listedPoint,
 	listsMessages,
 	rewindTo,
 	rewound,
 	type ConversationRewind,
+	type RewindPoint,
 } from '../agent-conversation-policy';
 
 /**
@@ -43,17 +39,17 @@ export class LiveRewinds {
 		this.#recorded = recorded;
 	}
 
-	/** The message a step on `page` goes back to; null for any other step, or where nothing tells which. */
-	target(page: AgentPage | null, step: AgentPageStep): ConversationUserMessage | null {
+	/** The point a step on `page` goes back to; null for any other step, or where nothing tells which. */
+	target(page: AgentPage | null, step: AgentPageStep): RewindPoint | null {
 		if (page === null || !listsMessages(page)) return null;
 		const picks = step.kind === 'go-back' || (step.kind === 'press' && step.key === 'enter');
 		if (!picks || step.row === null) return null;
-		return listedMessage(this.conversation(), page, step.row);
+		return listedPoint(this.conversation(), page, step.row);
 	}
 
-	/** The Agent went back to `message`. */
-	wentTo(message: ConversationUserMessage): void {
-		const rewind = rewindTo(this.#recorded, message, Date.now());
+	/** The Agent went back to `point`. */
+	wentTo(point: RewindPoint): void {
+		const rewind = rewindTo(this.#recorded, point, Date.now());
 		if (rewind === null) return;
 		this.#rewinds = [...this.#rewinds, rewind];
 		this.#note(rewind);
