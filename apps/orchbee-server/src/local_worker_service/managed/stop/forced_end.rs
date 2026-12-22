@@ -93,7 +93,7 @@ fn end_processes(
     hosts
         .and(keeper)
         .map_err(|error| failure(StopPhase::HostExit, error))?;
-    // A Host or Keeper that could not be observed, or one still being started, is not proven gone.
+    // A Host or Keeper that could not be observed is not proven gone.
     if !host_absent(owners) || !keeper_absent(owners) {
         return Err(Failure {
             phase: StopPhase::HostExit,

@@ -2,8 +2,8 @@
 //! acceptance): the CLI, Server, Worker and Zig Host under test, and a terminal that counts once a
 //! second. A Host ended by its process ID, or whose dispatch thread stops, is replaced by a recovery
 //! Host that takes the terminal back from the Session's Keeper with its program still running.
-//! Past the cap the Server gives up and the program runs on in the Keeper; the confirmed stop then
-//! ends it. A configured `shell` command the Host runs keeps running through a Server and Worker
+//! A loss past the cap only waits longer for its replacement; the confirmed stop then ends the
+//! program. A configured `shell` command the Host runs keeps running through a Server and Worker
 //! restart and through its Host's end, and completes. A restart from a second installation
 //! (`proposals/platform/versioning-and-upgrade.md`, P1c acceptance) starts new terminals and new
 //! programs on that installation's own Host while the old terminal goes on, and the old Host ends
@@ -51,13 +51,11 @@ const RECOVERED: Duration = Duration::from_secs(45);
 const HANG_RECOVERED: Duration = Duration::from_secs(70);
 /// Bounds the count's return in the recovered terminal.
 const RETURNED: Duration = Duration::from_secs(20);
-/// How long a Session past the cap is watched for a Worker it must not start.
-const GIVEN_UP: Duration = Duration::from_secs(10);
 /// Bounds the confirmed stop's end of the program the Keeper kept.
 const STOPPED: Duration = Duration::from_secs(60);
 const POLL: Duration = Duration::from_millis(250);
-/// Replacement attempts allowed in ten minutes.
-const CAP: usize = 3;
+/// One loss more than the replacements the Server makes at once in ten minutes.
+const LOSSES: usize = 4;
 /// Bounds the configured command's start in the Host, and its end once released.
 const COMMAND: Duration = Duration::from_secs(20);
 /// The folder of the third installation a second rollover restarts into.
@@ -75,14 +73,14 @@ const WORKER_ENDED: Duration = Duration::from_secs(15);
 
 #[test]
 #[ignore = "needs the product's ConPTY in ORCHBEE_TEST_CONPTY_DIR and four recoveries; run explicitly"]
-fn a_killed_host_is_recovered_until_the_cap_and_a_confirmed_stop_ends_the_program() {
+fn a_killed_host_is_recovered_past_the_cap_too_and_a_confirmed_stop_ends_the_program() {
     require_product_conpty();
     let fixture = Fixture::new("orchbee-host-recovery-", &[]);
     let (terminal, mut shown) = ticker(&fixture);
     let host = host_of(worker(&fixture).expect("a Worker serves"));
     let program = program_of(&host);
 
-    for kill in 1..=CAP {
+    for kill in 1..=LOSSES {
         let lost = worker(&fixture).unwrap_or_else(|| panic!("kill {kill}: no Worker serves"));
         let host = host_of(lost);
         let killed = Instant::now();
@@ -105,28 +103,6 @@ fn a_killed_host_is_recovered_until_the_cap_and_a_confirmed_stop_ends_the_progra
         });
         eprintln!("kill {kill}: recovered in {:?}", killed.elapsed());
     }
-
-    // A fourth loss inside ten minutes: the Server gives up, and the program runs on in the Keeper.
-    let lost = worker(&fixture).expect("the last recovery serves");
-    let host = host_of(lost);
-    host.TerminateProcess(1).unwrap();
-    assert!(
-        signaled(&host, Duration::from_secs(10)),
-        "the last Host did not end"
-    );
-    let watched = Instant::now();
-    while watched.elapsed() < GIVEN_UP {
-        assert_eq!(
-            worker(&fixture).filter(|serving| *serving != lost),
-            None,
-            "a Worker was started past the cap"
-        );
-        thread::sleep(POLL);
-    }
-    assert!(
-        !signaled(&program, Duration::ZERO),
-        "the program ended when the Server gave up"
-    );
 
     // The confirmed stop ends the Keeper, and the program with it.
     let stopped = fixture.run(&["server", "stop", "--confirm", "--session", "default"]);

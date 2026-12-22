@@ -1,11 +1,12 @@
 //! The Session's Keeper as the Worker owns it: started once the Worker's first Host is ready, or
 //! adopted from the Session record by a replacement Worker; each Host it starts registered with it
-//! and told to attach it; replaced when it ended or stopped answering; and ended at a stop once the
-//! Host is gone. It is also updated when it runs another installation's program: on Windows a new
-//! Keeper replaces it, and a Keeper an update replaced or rolled back is retired (`retiring`); on
-//! macOS and Linux it executes the new program in its own process. A failed Keeper step leaves the
-//! terminals running unheld and the Worker serving, so nothing here ends a program or the Worker
-//! (`proposals/platform/host-handover.md`, The Keeper's life from H2, and the H4 design).
+//! and told to attach it, again when its link failed; replaced once its process ended, never while
+//! it runs; and ended at a stop once the Host is gone. It is also updated when it runs another
+//! installation's program: on Windows a new Keeper replaces it, and a Keeper an update replaced or
+//! rolled back is retired (`retiring`); on macOS and Linux it executes the new program in its own
+//! process. A failed Keeper step leaves the terminals running unheld and the Worker serving, so
+//! nothing here ends a program or the Worker (`proposals/platform/host-handover.md`, The Keeper's
+//! life from H2, and the H4 design).
 //!
 //! A Host exchange runs either inside the Server request it serves, which watches that request's
 //! Server stream, or between requests, where the Server's next request waits for it.
@@ -40,6 +41,8 @@ pub(crate) use retiring::RetiringKeeper;
 
 /// How long a Keeper start or adoption may take, from its creation until it answered the Worker.
 const CONNECT_BUDGET: Duration = Duration::from_secs(5);
+/// How long the Worker waits to be served again by a Keeper that left it unanswered.
+const REDIAL_BUDGET: Duration = Duration::from_secs(1);
 /// How long ending a Keeper waits for it to exit.
 const END_BOUND: Duration = Duration::from_secs(2);
 /// How long a write of the Session record's Keeper slots may take.
@@ -71,7 +74,8 @@ pub(crate) struct SessionKeeper {
     process: KeeperProcess,
     slot: KeeperSlot,
     endpoint_id: [u8; 16],
-    client: KeeperClient,
+    /// None after a request that failed: a late reply or a cut frame may be left on its connection.
+    client: Option<KeeperClient>,
     /// A live Keeper an adoption found in the other slot, which this Worker retires.
     #[cfg(windows)]
     other: Option<RetiringKeeper>,
@@ -136,7 +140,7 @@ impl SessionKeeper {
                 process: KeeperProcess { pid, created },
                 slot,
                 endpoint_id: endpoint_id(runtime, slot)?,
-                client,
+                client: Some(client),
                 #[cfg(windows)]
                 other: None,
             }),
@@ -162,6 +166,24 @@ impl SessionKeeper {
         runtime: &Path,
         expected: Option<(u32, u64)>,
     ) -> Result<Option<Self>, Box<dyn Error>> {
+        Self::adopt_within(runtime, expected, CONNECT_BUDGET)
+    }
+
+    /// Adopts a live Keeper as [`SessionKeeper::adopt`] does without a name, but between Server
+    /// requests, so one that is still slow keeps the next request waiting only briefly.
+    ///
+    /// # Errors
+    ///
+    /// As for [`SessionKeeper::adopt`].
+    pub(crate) fn adopt_again(runtime: &Path) -> Result<Option<Self>, Box<dyn Error>> {
+        Self::adopt_within(runtime, None, REDIAL_BUDGET)
+    }
+
+    fn adopt_within(
+        runtime: &Path,
+        expected: Option<(u32, u64)>,
+        budget: Duration,
+    ) -> Result<Option<Self>, Box<dyn Error>> {
         let root = data_root()?;
         let recorded = orchbee_local_runtime::recorded_keepers(&root, runtime)?;
         let mut live = recorded.live;
@@ -186,7 +208,7 @@ impl SessionKeeper {
         let (slot, process) = live.swap_remove(index);
         let (pid, created) = process.identity();
         let process = process.endable()?;
-        let client = connect(runtime, slot, Instant::now() + CONNECT_BUDGET)?;
+        let client = connect(runtime, slot, Instant::now() + budget)?;
         if slot != recorded.current {
             orchbee_local_runtime::make_session_keeper_current(
                 &root,
@@ -206,7 +228,7 @@ impl SessionKeeper {
             process: KeeperProcess { pid, created },
             slot,
             endpoint_id: endpoint_id(runtime, slot)?,
-            client,
+            client: Some(client),
             #[cfg(windows)]
             other,
         }))
@@ -262,13 +284,9 @@ impl SessionKeeper {
         process: (u32, u64),
     ) -> Result<(), Box<dyn Error>> {
         let (pid, created) = process;
-        self.client
-            .register_host(KeeperProcess { pid, created })?
+        self.ask(|client| client.register_host(KeeperProcess { pid, created }))?
             .map_err(refusal)?;
-        let keeper = HandoverProcess {
-            pid: NonZeroU32::new(self.process.pid).ok_or_else(unexpected)?,
-            creation_time: self.process.created,
-        };
+        let keeper = self.named()?;
         let attach = HandoverControl::AttachKeeper(AttachKeeper {
             keeper,
             endpoint_id: self.endpoint_id,
@@ -279,13 +297,81 @@ impl SessionKeeper {
         }
     }
 
+    /// Has the Host `process`, whose link to this Keeper failed, detach it and attach it anew
+    /// between Server requests. A Host fails its link for good at the first answer it misses, while
+    /// the Keeper goes on holding everything of that Host, which holds it again under the same ids.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the Host refuses the detach, as while a terminal of it moves, or the
+    /// attachment fails.
+    pub(crate) fn attach_again(
+        &mut self,
+        host: &HostBrokerConnection,
+        process: (u32, u64),
+    ) -> Result<(), Box<dyn Error>> {
+        detach(host, self.named()?)?;
+        self.attach(host, Serving::BetweenRequests, process)
+    }
+
+    /// The Keeper's process as a handover request names it.
+    pub(crate) fn named(&self) -> io::Result<HandoverProcess> {
+        Ok(HandoverProcess {
+            pid: NonZeroU32::new(self.process.pid).ok_or_else(unexpected)?,
+            creation_time: self.process.created,
+        })
+    }
+
+    /// Makes one request on the Worker's connection, which a failed one leaves unusable.
+    fn ask<T>(
+        &mut self,
+        request: impl FnOnce(&mut KeeperClient) -> io::Result<T>,
+    ) -> io::Result<T> {
+        let client = self
+            .client
+            .as_mut()
+            .ok_or_else(|| io::Error::from(io::ErrorKind::NotConnected))?;
+        let answered = request(client);
+        if answered.is_err() {
+            self.client = None;
+        }
+        answered
+    }
+
+    /// Whether the Worker's connection to the Keeper serves requests.
+    pub(crate) const fn connected(&self) -> bool {
+        self.client.is_some()
+    }
+
+    /// Has the Keeper of the Session at `runtime` answer this Worker now, which connects to it again
+    /// first when an earlier request failed.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the Keeper does not answer.
+    pub(crate) fn answer(&mut self, runtime: &Path) -> Result<(), Box<dyn Error>> {
+        if self.client.is_none() {
+            self.client = Some(connect(runtime, self.slot, Instant::now() + REDIAL_BUDGET)?);
+        }
+        self.status()?;
+        Ok(())
+    }
+
+    /// Whether the Keeper's process ended; one that cannot be observed counts as running.
+    pub(crate) fn exited(&mut self) -> bool {
+        match &mut self.owner {
+            Owner::Started(child) => matches!(child.try_wait(), Ok(Some(_))),
+            Owner::Adopted(process) => matches!(process.exited(), Ok(true)),
+        }
+    }
+
     /// Every holding and registered Host the Keeper reports.
     ///
     /// # Errors
     ///
     /// Returns an error when the Keeper does not answer within its reply bound.
     pub(crate) fn status(&mut self) -> io::Result<KeeperStatus> {
-        self.client.status()
+        self.ask(KeeperClient::status)
     }
 
     /// Assigns the orphaned `holding` to the registered Host `target` under `mark`.
@@ -299,8 +385,7 @@ impl SessionKeeper {
         target: KeeperProcess,
         mark: [u8; 16],
     ) -> Result<(), Box<dyn Error>> {
-        self.client
-            .assign(holding, target, mark)?
+        self.ask(|client| client.assign(holding, target, mark))?
             .map_err(refusal)
             .map_err(Into::into)
     }
@@ -311,8 +396,7 @@ impl SessionKeeper {
     ///
     /// Returns an error when the Keeper refuses or does not answer.
     pub(crate) fn discard(&mut self, holding: [u8; 16]) -> Result<(), Box<dyn Error>> {
-        self.client
-            .discard(holding)?
+        self.ask(|client| client.discard(holding))?
             .map_err(refusal)
             .map_err(Into::into)
     }
@@ -345,8 +429,8 @@ impl SessionKeeper {
 #[cfg(unix)]
 impl SessionKeeper {
     /// Whether the Keeper can execute another program in its own process.
-    pub(crate) const fn reexecs(&self) -> bool {
-        self.client.reexecs()
+    pub(crate) fn reexecs(&self) -> bool {
+        self.client.as_ref().is_some_and(KeeperClient::reexecs)
     }
 
     /// Has the Keeper execute `executable` in its own process, which keeps its process, its
@@ -357,7 +441,9 @@ impl SessionKeeper {
     /// Returns the outer error when the Keeper does not answer within the update's bound, and
     /// the inner one when it refuses and keeps its program.
     pub(crate) fn reexec(&mut self, executable: &Path) -> io::Result<Result<(), io::Error>> {
-        Ok(self.client.reexec(executable)?.map_err(refusal))
+        Ok(self
+            .ask(|client| client.reexec(executable))?
+            .map_err(refusal))
     }
 }
 
@@ -370,6 +456,18 @@ impl Owner {
         if let Err(error) = ended {
             crate::diagnostic_events::keeper_failed("end", &error);
         }
+    }
+}
+
+/// Has `host` detach `keeper` between Server requests.
+fn detach(host: &HostBrokerConnection, keeper: HandoverProcess) -> Result<(), Box<dyn Error>> {
+    match request(
+        host,
+        Serving::BetweenRequests,
+        &HandoverControl::DetachKeeper(keeper),
+    )? {
+        HandoverControl::KeeperDetached => Ok(()),
+        _ => Err(unexpected().into()),
     }
 }
 

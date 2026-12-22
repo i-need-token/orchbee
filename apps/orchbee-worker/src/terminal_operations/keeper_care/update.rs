@@ -1,10 +1,11 @@
 //! The Keeper update (`proposals/platform/host-handover.md`, the H4 design and H5's M7). A Worker
 //! that answers for a Keeper running another installation's program updates it to its own once
-//! every Host holding terminals attached it and nothing it holds is moving or orphaned. On Windows
-//! a new Keeper takes every holding over and the old one retires (`replacement`); on macOS and
-//! Linux the Keeper executes the Worker's program in its own process, keeping every holding and
-//! connection. A failed update leaves the old Keeper in charge and is tried again later; an update
-//! that cannot begin for [`BLOCKED`] counts as a failed one. Moves wait while an update is due.
+//! nothing it holds is moving or orphaned. On Windows, where every Host holding terminals must have
+//! attached it too, a new Keeper takes every holding over and the old one retires (`replacement`);
+//! on macOS and Linux the Keeper executes the Worker's program in its own process, keeping every
+//! holding and connection. A failed update leaves the old Keeper in charge and is tried again
+//! later; an update that cannot begin for [`BLOCKED`] counts as a failed one. Moves wait while an
+//! update is due, but no longer once [`PATIENCE`] of them failed.
 
 use std::{
     error::Error,
@@ -15,7 +16,10 @@ use std::{
 
 use orchbee_local_runtime::{HoldingState, KeeperStatus};
 
-use super::{Cared, Keepers};
+use super::{
+    super::backoff::{Backoff, Waits},
+    Cared, Keepers,
+};
 use crate::{diagnostic_events, session_keeper::SessionKeeper};
 
 #[cfg(windows)]
@@ -27,21 +31,20 @@ mod tests;
 pub(super) use replacement::retire;
 
 /// How long after a failed update the next may begin.
-const RETRY_SPACING: Duration = Duration::from_secs(30);
-/// Failed updates after which this Worker tries none: moves then run under the old Keeper.
-const ATTEMPTS: u32 = 3;
-/// How long a due update may stay unable to begin before it counts as a failed one: a Host that
-/// holds terminals there did not attach the Keeper, the Keeper holds something that is not held for
-/// a running Host or does not answer, or on Windows a Keeper still retires or may not start yet.
+const RETRY_WAITS: Waits = (Duration::from_secs(30), Duration::from_secs(10 * 60));
+/// Failed updates after which moves run under the old Keeper instead of waiting for the next one.
+const PATIENCE: u32 = 3;
+/// How long a due update may stay unable to begin before it counts as a failed one: the Keeper holds
+/// something that is not held for a running Host or does not answer, or on Windows a Host that holds
+/// terminals there did not attach it, or a Keeper still retires or may not start yet.
 const BLOCKED: Duration = Duration::from_secs(60);
 
 /// Whether the Session's Keeper is updated, judged once for each Keeper the Worker answers for.
 pub(super) struct KeeperUpdate {
     /// The Keeper last judged, and whether it needs an update.
     judged: Option<((u32, u64), bool)>,
-    /// Failed updates so far, and when the next may begin.
-    failed: u32,
-    next: Instant,
+    /// The updates that failed in a row, and when the next may begin.
+    attempts: Backoff,
     /// Since when a due update could not begin.
     blocked: Option<Instant>,
 }
@@ -50,8 +53,7 @@ impl KeeperUpdate {
     pub(super) const fn new(now: Instant) -> Self {
         Self {
             judged: None,
-            failed: 0,
-            next: now,
+            attempts: Backoff::new(now),
             blocked: None,
         }
     }
@@ -62,17 +64,18 @@ impl KeeperUpdate {
             return false;
         };
         match self.judged {
-            Some((judged, due)) if judged == keeper.identity() => due && self.failed < ATTEMPTS,
+            Some((judged, due)) if judged == keeper.identity() => {
+                due && self.attempts.failures() < PATIENCE
+            }
             _ => true,
         }
     }
 
     /// Updates the Keeper when it runs another program than the Worker's own Host and nothing it
-    /// holds is moving, orphaned, or unheld by a Host. Returns whether the Keeper stopped
-    /// answering during the update, so it is replaced.
-    pub(super) fn run(&mut self, hosts: &[Cared<'_>], keepers: &mut Keepers<'_>) -> bool {
+    /// holds is moving, orphaned, or unheld by a Host.
+    pub(super) fn run(&mut self, hosts: &[Cared<'_>], keepers: &mut Keepers<'_>) {
         let Some(old) = keepers.keeper.as_mut() else {
-            return false;
+            return;
         };
         let due = match self.judged {
             Some((judged, due)) if judged == old.identity() => due,
@@ -88,19 +91,21 @@ impl KeeperUpdate {
             }
         };
         let Some((runtime, executable)) = keepers.program else {
-            return false;
+            return;
         };
         let now = Instant::now();
-        if !due || self.failed >= ATTEMPTS || now < self.next {
-            return false;
+        if !due || !self.attempts.is_due(now) {
+            return;
         }
         #[cfg(windows)]
-        if keepers.retiring.is_some() {
-            return self.blocked("wait-retiring", now);
-        }
-        let mut holding = hosts.iter().filter(|host| host.connection.keeper());
-        if holding.any(|host| !host.watch.attached) {
-            return self.blocked("wait-attach", now);
+        {
+            if keepers.retiring.is_some() {
+                return self.blocked("wait-retiring", now);
+            }
+            let mut holding = hosts.iter().filter(|host| host.connection.keeper());
+            if holding.any(|host| !host.watch.attached()) {
+                return self.blocked("wait-attach", now);
+            }
         }
         let status = match old.status() {
             Ok(status) if settled(&status) => status,
@@ -115,8 +120,7 @@ impl KeeperUpdate {
             return self.blocked("wait-start", now);
         }
         self.blocked = None;
-        let attempt = self.failed + 1;
-        self.apply(hosts, keepers, (runtime, executable), &status, attempt, now)
+        self.apply(hosts, keepers, (runtime, executable), &status, now);
     }
 
     /// Replaces the Keeper with a new one started from the Worker's program.
@@ -127,15 +131,13 @@ impl KeeperUpdate {
         keepers: &mut Keepers<'_>,
         program: (&Path, &Path),
         _status: &KeeperStatus,
-        attempt: u32,
         began: Instant,
-    ) -> bool {
-        replacement::update(self, hosts, keepers, program, attempt, began);
-        false
+    ) {
+        replacement::update(self, hosts, keepers, program, began);
     }
 
-    /// Has the Keeper execute the Worker's program in its own process; one that does not answer
-    /// within the update's bound is replaced.
+    /// Has the Keeper execute the Worker's program in its own process. One that does not answer
+    /// within the update's bound may still do so, so its program is read again before the next try.
     #[cfg(unix)]
     fn apply(
         &mut self,
@@ -143,11 +145,10 @@ impl KeeperUpdate {
         keepers: &mut Keepers<'_>,
         (_, executable): (&Path, &Path),
         status: &KeeperStatus,
-        attempt: u32,
         began: Instant,
-    ) -> bool {
+    ) {
         let Some(keeper) = keepers.keeper.as_mut() else {
-            return false;
+            return;
         };
         match keeper.reexec(executable) {
             Ok(Ok(())) => {
@@ -157,36 +158,29 @@ impl KeeperUpdate {
                     status.programs.len(),
                     began.elapsed(),
                 );
-                false
             }
-            Ok(Err(refusal)) => {
-                self.failed("reexec", attempt, &refusal);
-                false
-            }
+            Ok(Err(refusal)) => self.failed("reexec", &refusal),
             Err(error) => {
-                self.failed("reexec", attempt, &error);
-                true
+                self.judged = None;
+                self.failed("reexec", &error);
             }
         }
     }
 
     /// Notes at `now` that a due update cannot begin, waiting at `step`; once it could not for
-    /// [`BLOCKED`] in a row, that counts as a failed update. Answers that the Keeper keeps answering.
-    fn blocked(&mut self, step: &'static str, now: Instant) -> bool {
+    /// [`BLOCKED`] in a row, that counts as a failed update.
+    fn blocked(&mut self, step: &'static str, now: Instant) {
         let since = *self.blocked.get_or_insert(now);
         if now.saturating_duration_since(since) >= BLOCKED {
             self.blocked = None;
-            let attempt = self.failed + 1;
-            self.failed(step, attempt, &io::Error::from(io::ErrorKind::TimedOut));
+            self.failed(step, &io::Error::from(io::ErrorKind::TimedOut));
         }
-        false
     }
 
-    /// Records a failed update; the next may begin after the retry spacing.
-    fn failed(&mut self, step: &'static str, attempt: u32, error: &(dyn Error + 'static)) {
-        diagnostic_events::keeper_update_failed(step, attempt, error);
-        self.failed = attempt;
-        self.next = Instant::now() + RETRY_SPACING;
+    /// Records a failed update; the next may begin after a wait.
+    fn failed(&mut self, step: &'static str, error: &(dyn Error + 'static)) {
+        self.attempts.failed(Instant::now(), RETRY_WAITS);
+        diagnostic_events::keeper_update_failed(step, self.attempts.failures(), error);
     }
 }
 
@@ -198,7 +192,7 @@ const fn updatable(_keeper: &SessionKeeper) -> bool {
 
 /// Whether `keeper` can be updated at all: a macOS or Linux Keeper must offer the update in place.
 #[cfg(unix)]
-const fn updatable(keeper: &SessionKeeper) -> bool {
+fn updatable(keeper: &SessionKeeper) -> bool {
     keeper.reexecs()
 }
 

@@ -856,7 +856,8 @@ mod process_samples {
         }
         assert_eq!(read(&mut first).1.agent.as_deref(), Some("claude"));
         let capture = first.binding_capture(target.worker.worker_id, Vec::new());
-        let record = BindingRecord::assemble([7; 16], capture, &[], serde_json::Map::new()).0;
+        let record =
+            BindingRecord::assemble([7; 16], capture, &[], false, serde_json::Map::new()).0;
         let record = decode(&encode(&record).unwrap()).unwrap();
         let adopted = |change: fn(&mut TerminalProcess)| {
             let (mut second, target, mut sample) = fixture();

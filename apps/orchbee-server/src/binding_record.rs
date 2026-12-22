@@ -33,7 +33,7 @@ use orchbee_workbench_protocol::{
 use serde::{Deserialize, Serialize};
 
 const VERSION: u8 = 1;
-/// The most Hosts one record names; today a Session has one.
+/// The most Hosts one record names: a Session's four slots, and as many that ended.
 const MAXIMUM_HOSTS: usize = 8;
 const MAXIMUM_TERMINALS: usize = crate::terminal_coordinator::MAXIMUM_TERMINAL_BINDINGS;
 /// How far past the recorded next identity an adopting Server starts allocating: the writer may have
@@ -251,15 +251,18 @@ impl Capture {
 
 impl BindingRecord {
     /// The record a generation writes from `capture` while `hosts` run. A terminal is recorded
-    /// only with a running Host that serves its epoch: the epoch the Host recorded, or for the one
-    /// Host that recorded none, the epoch every terminal no recorded epoch names shares. When they
-    /// share none, or several Hosts recorded none, those terminals are left out and `true` comes
-    /// back so the writer can report it. A remote node's terminals run in no Host of this computer
-    /// and are recorded as captured.
+    /// only with a Host that serves its epoch: the epoch the Host recorded, or for the one Host that
+    /// recorded none, the epoch every terminal no recorded epoch names shares. When they share none,
+    /// or several Hosts recorded none, those terminals are left out and `true` comes back so the
+    /// writer can report it. With `keeper`, the Session's Keeper may keep the programs of a Host that
+    /// ended, so once every running Host's epoch is known each other one is recorded as a Host
+    /// without a process, which the next generation recovers. A remote node's terminals run in no
+    /// Host of this computer and are recorded as captured.
     pub(crate) fn assemble(
         activation_id: [u8; 16],
         capture: Capture,
         hosts: &[RunningHost],
+        keeper: bool,
         extensions: serde_json::Map<String, serde_json::Value>,
     ) -> (Self, bool) {
         let Capture {
@@ -278,19 +281,30 @@ impl BindingRecord {
         let shared = others.all(|epoch| Some(epoch) == other);
         let unrecorded = hosts.iter().filter(|host| host.epoch.is_none()).count();
         let (lone, mixed) = match other {
-            // Terminals of a Host that no longer runs cannot be adopted.
+            // The Host of these no longer runs.
             Some(_) if unrecorded == 0 => (None, false),
             Some(epoch) if unrecorded == 1 && shared => (Some(epoch), false),
             Some(_) => (None, true),
             None => (None, false),
         };
-        let hosts: Vec<RecordedHost> = hosts
+        let mut hosts: Vec<RecordedHost> = hosts
             .iter()
             .map(|host| RecordedHost {
                 process: host.process,
                 epoch: host.epoch.or(lone),
             })
             .collect();
+        if keeper && unrecorded == 0 {
+            for terminal in &terminals {
+                let epoch = Some(terminal.binding.identity.host_epoch());
+                if hosts.len() < MAXIMUM_HOSTS && hosts.iter().all(|host| host.epoch != epoch) {
+                    hosts.push(RecordedHost {
+                        process: None,
+                        epoch,
+                    });
+                }
+            }
+        }
         terminals.retain(|terminal| {
             hosts
                 .iter()

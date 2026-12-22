@@ -701,7 +701,9 @@ the activation identifier that `RetainedSessionRecord::record_exit` writes for a
 Server `exit` once its Worker is gone; `successor`, a restart's
 [successor entry](docs/windows-crash-recovery.md#successor-entry); and `moved_to`, the store's
 active version that `RetainedSessionRecord::complete_moving` writes with `Stopped` for a stop the
-idle move began, which `session_moved_to` reads without a lock for a Client that lost its Server. A
+idle move began, which `session_moved_to` reads without a lock for a Client that lost its Server.
+`session_interrupted` tells such a Client the other case a start answers: the record is still
+`Active`, its Server and Worker are gone, and a Host or the Keeper runs on. A
 fresh generation starts with none of them but `id`. A record migrates only in a
 process that writes it: the plugin registry when a writer changes it, the plugins a Session enables
 when it enables or disables one, and `session.json` when it is published, which outside the Server happens only after proving no Server of the Session runs.

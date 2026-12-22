@@ -781,7 +781,7 @@ impl Nodes {
                         }
                         true
                     }
-                    (Class::GiveUp, _) => false,
+                    (Class::Wait, _) => false,
                     _ => true,
                 };
                 return failed(NotStarted { failure, again });

@@ -777,10 +777,9 @@ pub struct RetainedSessionRecord {
     scope: String,
     active: Record,
 }
-/// The store's active version the Session whose runtime folder is `runtime` moved to, while its
-/// record says the idle move stopped it; a later activation's record names none. Reading takes no
-/// lock: a Client that lost its Server asks this while it waits to come back.
-pub fn session_moved_to(root: &DataRoot, runtime: &Path) -> io::Result<Option<String>> {
+/// The record of the Session whose runtime folder is `runtime`, when it names that folder. Reading
+/// takes no lock.
+fn record_at(root: &DataRoot, runtime: &Path) -> io::Result<Option<Record>> {
     let scope = runtime
         .file_name()
         .and_then(|value| value.to_str())
@@ -788,17 +787,39 @@ pub fn session_moved_to(root: &DataRoot, runtime: &Path) -> io::Result<Option<St
     let Some(directory) = Directory::open(root)? else {
         return Ok(None);
     };
-    let Some(record) = directory.read(scope)? else {
-        return Ok(None);
+    Ok(directory
+        .read(scope)?
+        .filter(|record| record.uses_runtime(runtime)))
+}
+
+/// The store's active version the Session whose runtime folder is `runtime` moved to, while its
+/// record says the idle move stopped it; a later activation's record names none. Reading takes no
+/// lock: a Client that lost its Server asks this while it waits to come back.
+pub fn session_moved_to(root: &DataRoot, runtime: &Path) -> io::Result<Option<String>> {
+    Ok(record_at(root, runtime)?
+        .filter(|record| matches!(record.lifecycle, Lifecycle::Stopped { .. }))
+        .and_then(|record| record.extensions.get(MOVED_TO)?.as_str().map(str::to_owned)))
+}
+
+/// Whether the Server of the Session whose runtime folder is `runtime` ended without a stop while
+/// the Session's programs run on, so that only a start, which adopts them, serves them again: its
+/// record is still Active, the Server it names is gone, no Worker of that Server runs any more, and
+/// a Terminal Host or the Keeper does. Reading takes no lock, as for [`session_moved_to`].
+pub fn session_interrupted(root: &DataRoot, runtime: &Path) -> io::Result<bool> {
+    use crate::HostPresence::{Gone, NotStarted, Running, Spawning};
+    use crate::process_registration::{HOST_ROLES, KEEPER_ROLES, ProcessRole};
+    let Some(record) =
+        record_at(root, runtime)?.filter(|record| record.lifecycle == Lifecycle::Active)
+    else {
+        return Ok(false);
     };
-    if !matches!(record.lifecycle, Lifecycle::Stopped { .. }) || !record.uses_runtime(runtime) {
-        return Ok(None);
-    }
-    Ok(record
-        .extensions
-        .get(MOVED_TO)
-        .and_then(|value| value.as_str())
-        .map(str::to_owned))
+    let presence = |role| crate::process_observation::presence(&record.processes, role);
+    Ok(presence(ProcessRole::Server) == Gone
+        && matches!(presence(ProcessRole::Worker), NotStarted | Spawning | Gone)
+        && HOST_ROLES
+            .into_iter()
+            .chain(KEEPER_ROLES)
+            .any(|role| matches!(presence(role), Running(_))))
 }
 
 /// What [`RetainedSessionRecord::hosts`] observed of one Host slot.
@@ -857,21 +878,6 @@ impl RetainedSessionRecord {
             scope: scope.to_owned(),
             active,
         })
-    }
-    /// Whether this generation's Terminal Host was never started or its exact process is gone.
-    /// A reserved spawn or an unknown observation answers false. Observation grants no termination
-    /// authority.
-    pub fn host_absent(&self) -> io::Result<bool> {
-        let current = self
-            .directory
-            .read(&self.scope)?
-            .ok_or(io::ErrorKind::NotFound)?;
-        if !current.same_active_generation(&self.active) {
-            return Err(io::ErrorKind::InvalidData.into());
-        }
-        Ok(crate::process_registration::HOST_ROLES
-            .into_iter()
-            .all(|role| crate::process_observation::role_absent(&current.processes, role)))
     }
     /// What each of this generation's Terminal Host slots holds now. A Spawning Host never ran,
     /// since a child runs only once identified. A running Host carries its registered process; a

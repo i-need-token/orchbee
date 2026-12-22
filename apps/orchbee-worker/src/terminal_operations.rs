@@ -37,6 +37,7 @@ mod adopt;
 #[cfg(any(target_os = "linux", target_os = "macos", windows))]
 pub(crate) use adopt::run as run_adopt;
 mod background_jobs;
+mod backoff;
 mod exit_cause;
 mod host_query;
 mod host_set;
@@ -148,7 +149,7 @@ pub(crate) fn run_admitted(
 }
 
 /// Serves the admitted connection and attaches the classified cause to the error that ends it,
-/// named for the Host whose failure ended it. On Windows a Host that left an exchange unanswered
+/// named for the Host whose failure ended it. A Host that left an exchange unanswered
 /// for its whole bound is checked for a hang before the Worker exits, so a hang a request met first
 /// is recovered as one the care found.
 fn run_admitted_with_handoff(
@@ -156,7 +157,7 @@ fn run_admitted_with_handoff(
     mut hosts: host_set::HostSet<'_>,
     worker_id: WorkerId,
     generation: NonZeroU64,
-    kernel: AuthorizedHostOperationKernel,
+    mut kernel: AuthorizedHostOperationKernel,
     aux: AdmittedAux<'_>,
     #[cfg(windows)] handoff: handoff::Handoff,
 ) -> Result<(), Box<dyn Error>> {
@@ -165,7 +166,7 @@ fn run_admitted_with_handoff(
         &mut hosts,
         worker_id,
         generation,
-        kernel,
+        &mut kernel,
         aux,
         #[cfg(windows)]
         handoff,
@@ -174,7 +175,7 @@ fn run_admitted_with_handoff(
     if let Err(error) = &outcome
         && exit_cause::host_unanswered(error.as_ref(), hosts.connection(failed))
     {
-        hosts.after_unanswered(failed);
+        hosts.after_unanswered(failed, &kernel);
     }
     outcome.map_err(|error| exit_cause::attach(error, hosts.connection(failed)))
 }
@@ -195,7 +196,7 @@ fn serve(
     hosts: &mut host_set::HostSet<'_>,
     worker_id: WorkerId,
     generation: NonZeroU64,
-    mut kernel: AuthorizedHostOperationKernel,
+    kernel: &mut AuthorizedHostOperationKernel,
     aux: AdmittedAux<'_>,
     #[cfg(windows)] mut handoff: handoff::Handoff,
 ) -> Result<(), Box<dyn Error>> {
@@ -216,7 +217,7 @@ fn serve(
                 (handoff.deadline(), None, server_transport::Hints::Hold)
             } else if hosts.is_managed() {
                 hosts.settle_programs(aux.plugin_jobs);
-                let cared = hosts.care(&server);
+                let cared = hosts.care(&server, kernel);
                 (
                     Some(hosts.care_due()),
                     cared,
@@ -229,7 +230,7 @@ fn serve(
             #[cfg(unix)]
             let (wake, cared, hints) = if hosts.is_managed() {
                 hosts.settle_programs(aux.plugin_jobs);
-                let cared: Option<Instant> = hosts.care(&server);
+                let cared: Option<Instant> = hosts.care(&server, kernel);
                 (
                     Some(hosts.care_due()),
                     cared,
@@ -297,7 +298,7 @@ fn serve(
             }
             let outcome = {
                 hosts.set_site(Site::Move);
-                moving.turn(hosts, &mut kernel, &server, readable)?
+                moving.turn(hosts, kernel, &server, readable)?
             };
             let result = TerminalMoveTurnResult {
                 request: turn,
@@ -507,7 +508,7 @@ fn serve(
                         dispatch, host,
                     ) {
                         Ok(prepared) => prepared.execute(
-                            &mut kernel,
+                            kernel,
                             host,
                             &server,
                             unix_milliseconds,
@@ -682,7 +683,7 @@ fn serve(
                         host.pacing.set_site(site);
                         let bound = host.pacing.exchange_bound();
                         match prepare_or_fail(
-                            &mut kernel,
+                            kernel,
                             &dispatch,
                             site,
                             aux.session_runtime,
@@ -691,13 +692,9 @@ fn serve(
                         )?
                         .map(|prepared| prepared.with_output_seed(output_seed))
                         {
-                            Some(prepared) => prepared.execute(
-                                &mut kernel,
-                                host,
-                                &server,
-                                unix_milliseconds,
-                                bound,
-                            )?,
+                            Some(prepared) => {
+                                prepared.execute(kernel, host, &server, unix_milliseconds, bound)?
+                            }
                             None => HostOperationDisposition::ResultReady,
                         }
                     }
@@ -718,7 +715,7 @@ fn serve(
         if disposition == HostOperationDisposition::ServerClosed {
             return Err(peer_closed().into());
         }
-        let result = take_result(&mut kernel)?;
+        let result = take_result(kernel)?;
         // No next admission occurs while this exact result is being delivered. A
         // failed write abandons the process; it never causes a Host retry.
         if disposition == HostOperationDisposition::ResultReady {

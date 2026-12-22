@@ -329,7 +329,7 @@ fn spawn_reserved_with<T>(
     // under the same lock as an attempt that ended without an identity, so releasing it before the
     // identity write and resume, or the failure cleanup, would let recovery start a new generation
     // beside a child this attempt may still resume.
-    let (_writer, mut record) = (|| -> io::Result<_> {
+    let (_writer, mut record, before) = (|| -> io::Result<_> {
         let initial = directory.read(scope)?.ok_or(io::ErrorKind::NotFound)?;
         if initial.lifecycle != Lifecycle::Active {
             return Err(io::ErrorKind::InvalidData.into());
@@ -362,6 +362,7 @@ fn spawn_reserved_with<T>(
                 Creator::Process(process_observation::current_identity()?)
             }
         };
+        let before = record.processes.registration(role);
         match reservation {
             Reservation::Fresh(role) | Reservation::FreshIn(role, _) => {
                 record.processes.reserve(role, creator)
@@ -386,14 +387,33 @@ fn spawn_reserved_with<T>(
         }
         .map_err(|_| io::ErrorKind::InvalidData)?;
         directory.publish(scope, &record)?;
-        if Instant::now() >= deadline {
-            return Err(io::ErrorKind::TimedOut.into());
-        }
-        Ok((writer, record))
+        Ok((writer, record, before))
     })()
     .map_err(|error| at_step(SessionChildStep::Registration, error))?;
-    let (mut child, created) = create(executable, arguments)
-        .map_err(|error| at_step(SessionChildStep::Creation, error))?;
+    // An attempt that left no process gives a Host or a Keeper slot back, so a later one may take
+    // it and a recovery still finds the Host it recovers. A failed write leaves the slot spawning,
+    // which the next Worker's reservation frees.
+    let unreserve = |mut record: crate::durable_sessions::Record| {
+        if matches!(role, ProcessRole::Host(_) | ProcessRole::Keeper(_)) {
+            record.processes.unreserve(role, before);
+            let _ = directory.publish(scope, &record);
+        }
+    };
+    if Instant::now() >= deadline {
+        unreserve(record);
+        return Err(at_step(
+            SessionChildStep::Registration,
+            io::ErrorKind::TimedOut.into(),
+        ));
+    }
+    let (mut child, created) = match create(executable, arguments) {
+        Ok(created) => created,
+        Err(error) => {
+            unreserve(record);
+            return Err(at_step(SessionChildStep::Creation, error));
+        }
+    };
+    let reserved = record.clone();
     let released = (|| -> io::Result<()> {
         let identity = child.identity()?;
         record
@@ -411,7 +431,10 @@ fn spawn_reserved_with<T>(
         return Err(at_step(
             SessionChildStep::Release,
             match child.terminate_before(Instant::now() + Duration::from_secs(5)) {
-                Ok(_) => error,
+                Ok(_) => {
+                    unreserve(reserved);
+                    error
+                }
                 Err(cleanup) => io::Error::other(format!(
                     "{error}; suspended child cleanup unconfirmed: {cleanup}"
                 )),

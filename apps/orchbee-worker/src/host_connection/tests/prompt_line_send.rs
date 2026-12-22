@@ -61,6 +61,7 @@ fn host(prompt_gated_input: bool) -> TestResult<(HostBrokerConnection, UnixStrea
             retired_targets: RefCell::new(target_cleanup::RetiredTargets::default()),
             left_copies: RefCell::default(),
             titles: std::rc::Rc::default(),
+            ended: std::cell::RefCell::default(),
             programs: std::cell::RefCell::default(),
             host_colors: RefCell::new(crate::host_connection::HostColors::default()),
             drain: Rc::new(RefCell::new(crate::agent_drain::AgentDrain::new())),

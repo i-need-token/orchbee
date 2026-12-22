@@ -168,7 +168,7 @@ impl NodeGeneration {
             });
         let kept = previous.as_ref().map_or_else(
             || Ok(Vec::new()),
-            |record| kept_hosts(&record.processes, keepers.slots.iter().any(Option::is_some)),
+            |record| kept_hosts(&record.processes, keepers.any()),
         )?;
         // A socket outlives the Host that bound it, and with no Server here to remove it, a Host
         // that ended unstopped would refuse every later start in its slot. The earlier Worker has

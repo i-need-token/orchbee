@@ -1,7 +1,7 @@
 //! The Keeper update and the retirement of a Keeper on Windows (`proposals/platform/host-handover.md`,
 //! H4 design). The Worker starts a new Keeper from its own program in the other slot, has every Host
-//! attach it, and commits once the new Keeper holds every holding the old one does; the old Keeper
-//! is then retired. A failure before the commit retires the new Keeper instead, so the old one stays
+//! attach it, and commits once the new Keeper holds every program the old one does that still runs;
+//! the old Keeper is then retired. A failure before the commit retires the new Keeper instead, so the old one stays
 //! in charge. Moves wait while a Keeper retires.
 //!
 //! Retiring a Keeper has each Host detach it before it ends: a Host whose Keeper link ends without a
@@ -18,7 +18,7 @@ use std::{
 use orchbee_local_runtime::{Holding, HoldingState, ProgramHolding};
 
 use super::{
-    super::{Cared, Keepers},
+    super::{Cared, Keepers, stale::ended},
     KeeperUpdate, settled,
 };
 use crate::{
@@ -33,13 +33,12 @@ const COMPARE_BUDGET: Duration = Duration::from_secs(2);
 const COMPARE_GAP: Duration = Duration::from_millis(20);
 
 /// Replaces the current Keeper with a new one started from `program`, the Session runtime folder
-/// and the Worker's Terminal Host, on its `attempt`.
+/// and the Worker's Terminal Host.
 pub(super) fn update(
     update: &mut KeeperUpdate,
     hosts: &[Cared<'_>],
     keepers: &mut Keepers<'_>,
     (runtime, executable): (&Path, &Path),
-    attempt: u32,
     began: Instant,
 ) {
     let Some(old) = keepers.keeper.as_mut() else {
@@ -48,7 +47,7 @@ pub(super) fn update(
     let slot = old.slot().other();
     let mut new = match SessionKeeper::start(runtime, slot, executable) {
         Ok(new) => new,
-        Err(error) => return failed(update, "start", attempt, error.as_ref(), None, keepers),
+        Err(error) => return failed(update, "start", error.as_ref(), None, keepers),
     };
     for host in hosts.iter().filter(|host| host.connection.keeper()) {
         let attached = host
@@ -57,31 +56,15 @@ pub(super) fn update(
             .map_err(Into::into)
             .and_then(|process| new.attach(host.connection, Serving::BetweenRequests, process));
         if let Err(error) = attached {
-            return failed(
-                update,
-                "attach",
-                attempt,
-                error.as_ref(),
-                Some(new),
-                keepers,
-            );
+            return failed(update, "attach", error.as_ref(), Some(new), keepers);
         }
     }
     let counts = match covered(old, &mut new) {
         Ok(counts) => counts,
-        Err(error) => {
-            return failed(
-                update,
-                "compare",
-                attempt,
-                error.as_ref(),
-                Some(new),
-                keepers,
-            );
-        }
+        Err(error) => return failed(update, "compare", error.as_ref(), Some(new), keepers),
     };
     if let Err(error) = new.make_current(runtime) {
-        return failed(update, "commit", attempt, &error, Some(new), keepers);
+        return failed(update, "commit", &error, Some(new), keepers);
     }
     update.judged = Some((new.identity(), false));
     if let Some(old) = keepers.keeper.replace(new) {
@@ -94,12 +77,11 @@ pub(super) fn update(
 fn failed(
     update: &mut KeeperUpdate,
     step: &'static str,
-    attempt: u32,
     error: &(dyn Error + 'static),
     new: Option<SessionKeeper>,
     keepers: &mut Keepers<'_>,
 ) {
-    update.failed(step, attempt, error);
+    update.failed(step, error);
     if let Some(new) = new {
         *keepers.retiring = Some(new.retire());
     }
@@ -123,9 +105,10 @@ pub(in super::super) fn retire(hosts: &[Cared<'_>], keepers: &mut Keepers<'_>) {
     }
 }
 
-/// Waits until `new` holds every holding `old` does, the same terminal or program under the same
-/// holding id for the same Host with the same processes, and answers how many terminal and program
-/// holdings that is.
+/// Waits until `new` holds every holding `old` does whose program runs, the same terminal or program
+/// under the same holding id for the same Host with the same processes, and answers how many
+/// terminal and program holdings `old` has. A Host holds nothing anew that ended: what a failed link
+/// left of it goes with the old Keeper.
 fn covered(
     old: &mut SessionKeeper,
     new: &mut SessionKeeper,
@@ -136,14 +119,12 @@ fn covered(
         if !settled(&before) {
             return Err(io::Error::other("a holding began to move during the update").into());
         }
-        let terminals = before
-            .holdings
-            .iter()
-            .all(|held| after.holdings.iter().any(|copy| same_holding(held, copy)));
-        let programs = before
-            .programs
-            .iter()
-            .all(|held| after.programs.iter().any(|copy| same_program(held, copy)));
+        let terminals = before.holdings.iter().all(|held| {
+            after.holdings.iter().any(|copy| same_holding(held, copy)) || ended(held.program)
+        });
+        let programs = before.programs.iter().all(|held| {
+            after.programs.iter().any(|copy| same_program(held, copy)) || ended(held.process)
+        });
         if terminals && programs {
             return Ok((before.holdings.len(), before.programs.len()));
         }

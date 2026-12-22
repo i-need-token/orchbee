@@ -16,7 +16,7 @@
 					}
 				},
 				"state": {
-					"$comment": "serving: a Worker serves the terminals. reconnecting: the Server is replacing a lost Worker. given-up: it stopped trying until the Session stops.",
+					"$comment": "serving: a Worker serves the terminals. reconnecting: the Server is replacing a lost Worker. given-up: its attempts failed, until a later one succeeds.",
 					"enum": ["serving", "reconnecting", "given-up"]
 				},
 				"machines": {

@@ -2,24 +2,31 @@
 //! (`proposals/platform/host-handover.md`, H3 design). While a replacement serves, the Server sends
 //! a move turn every 2 seconds; the Worker picks the terminal, runs the move inside the turn in
 //! its serialized request loop, so every request the Server writes meanwhile waits for it, rebinds
-//! the kernel and the attachments, and answers what moved. A failed move leaves only its terminal
-//! where it runs for the rest of the Worker's life, and the others keep moving; the
-//! [`SAME_FAILURES`]th failure in a row for the same step and reason stops moves for the rest of
-//! the Worker's life, and every later turn answers the step and reason it failed for; an older Host
-//! left without a terminal drains as P1c's do.
+//! the kernel and the attachments, and answers what moved. An older Host left without a terminal
+//! drains as P1c's do.
+//!
+//! No refusal is final. A refused move leaves only its terminal where it runs, to be tried again
+//! after a growing wait (`held`), while the others keep moving; a program that stopped inside an
+//! escape sequence, which an older Host cannot move, has that sequence cancelled (`cancel`); and
+//! once nothing on an older Host moves for [`PATIENCE`], or a copy keeps it from moving anything,
+//! the Host is ended and its programs are recovered from the Keeper without their screens
+//! (`take_over`). Only a terminal the Keeper does not hold, or whose program leaves its input
+//! unread, stays there meanwhile, and a turn then answers `Stopped`, so a person learns of it.
 //!
 //! What a move leaves in its old Host, the copy of a terminal that moved or a terminal whose move
 //! could not be undone, stays noted on that Host's connection, where an adoption notes what the
 //! Worker before it left. Every turn first tries to settle each. A Host exports one terminal at a
-//! time, so while it keeps such a copy its other terminals wait, and once no turn can settle the
-//! copy they stay, like the terminals no move can take.
+//! time, so while it keeps such a copy its other terminals wait.
 
 mod attachments;
+mod cancel;
+mod held;
 mod steps;
+mod take_over;
 mod translate;
 
 use std::{
-    collections::{BTreeMap, BTreeSet},
+    collections::BTreeMap,
     error::Error,
     num::NonZeroU32,
     time::{Duration, Instant},
@@ -41,19 +48,16 @@ use crate::{
     session_keeper::Refused,
     terminal_authorization::AuthorizedHostOperationKernel,
 };
+use held::{Common, Held, Hold};
 use steps::{Ended, KEEPER_BUDGET, Move, moved_to};
 pub(super) use translate::{lifecycle_answer, viewer_answer};
 
 /// A terminal is due this long after the Worker last relayed input, a paste, a resize, or a send
 /// to it.
 const QUIET: Duration = Duration::from_secs(2);
-/// A terminal that keeps getting input is due this long after a turn first found it waiting.
+/// A terminal that keeps getting input is due this long after a turn first found it waiting, and
+/// one that keeps being refused counts as unable to move this long after its first refusal.
 const PATIENCE: Duration = Duration::from_secs(600);
-/// The failures in a row, at the same step for the same reason, that stop moves: that many
-/// different terminals failing alike points at a cause every terminal meets, such as the new
-/// Host's restore, so further moves would only pause more terminals for nothing. Each failure
-/// pauses one terminal for at most its move's budget and leaves it running where it ran.
-const SAME_FAILURES: u32 = 3;
 
 /// A Host terminal as a map key: its Host's epoch and its id there.
 type IdentityKey = [u8; 32];
@@ -81,20 +85,30 @@ struct Commit {
     settled: bool,
 }
 
+/// A terminal an older Host runs that may move: that Host's index in the set, the product terminal,
+/// and the Host terminal it is.
+#[derive(Clone, Copy)]
+struct Candidate {
+    host: usize,
+    terminal: TerminalId,
+    from: HostTerminalIdentity,
+}
+
 /// What the Worker keeps of its moves for its whole life.
 #[derive(Default)]
 pub(super) struct Moves {
-    /// The step a move failed at and its reason, after which no other runs.
-    stopped: Option<(&'static str, &'static str)>,
     /// The turns ended: the Server sends no other to this Worker.
     finished: bool,
-    /// Host terminals an old Host refused as ineligible, or whose move failed, which stay where they
-    /// run.
-    skipped: BTreeSet<IdentityKey>,
-    /// The step and reason of the last failures in a row, and how many there were.
-    failures: Option<(&'static str, &'static str, u32)>,
+    /// The terminals whose last move was refused, and when each is tried again.
+    held: Held,
+    /// The same failure on one terminal after another, which holds back every move.
+    common: Option<Common>,
+    /// What no terminal causes that keeps every move waiting, and since when.
+    blocked: Option<(&'static str, Instant)>,
     /// When the Worker last relayed input, a paste, a resize, or a send to a Host terminal.
     relayed: BTreeMap<[u8; 16], Instant>,
+    /// When it last relayed one to any terminal.
+    last_relayed: Option<Instant>,
     /// When a turn first found a Host terminal waiting.
     waiting: BTreeMap<[u8; 16], Instant>,
     /// Each Host terminal that moved and the identity it runs as now, which a request the Server
@@ -106,7 +120,9 @@ impl Moves {
     /// Notes that the Worker relayed input, a paste, a resize, or a send to `terminal`.
     fn note_relayed(&mut self, terminal: HostTerminalId) {
         if !self.finished {
-            self.relayed.insert(terminal.as_bytes(), Instant::now());
+            let now = Instant::now();
+            self.relayed.insert(terminal.as_bytes(), now);
+            self.last_relayed = Some(now);
         }
     }
 
@@ -135,10 +151,10 @@ impl Moves {
             Some(moved) => moved,
             None => self.next(hosts, kernel, server, readable)?,
         };
-        // The Server sends no turn after `Done` or `Stopped`, so what earlier moves left keeps them
-        // coming while a turn may still settle it.
+        // The Server sends no turn after `Done`, so what earlier moves left keeps them coming while a
+        // turn may still settle it.
         Ok(match outcome {
-            TerminalMoveTurnOutcome::Done | TerminalMoveTurnOutcome::Stopped { .. }
+            TerminalMoveTurnOutcome::Done
                 if hosts
                     .serving()
                     .into_iter()
@@ -146,7 +162,7 @@ impl Moves {
             {
                 waiting("old-copy")
             }
-            TerminalMoveTurnOutcome::Done | TerminalMoveTurnOutcome::Stopped { .. } => {
+            TerminalMoveTurnOutcome::Done => {
                 self.finished = true;
                 self.relayed.clear();
                 self.waiting.clear();
@@ -161,15 +177,14 @@ impl Moves {
     /// proves committed only now.
     fn settle_left(
         &mut self,
-        hosts: &HostSet<'_>,
+        hosts: &mut HostSet<'_>,
         kernel: &mut AuthorizedHostOperationKernel,
         server: &UnixStream,
     ) -> Result<Option<TerminalMoveTurnOutcome>, Box<dyn Error>> {
         // A change of the Session's Keeper may settle a copy, so no turn counts against one then.
         let counts = hosts.keeper_change().is_none();
         for index in hosts.serving_indexes() {
-            let host = hosts.connection(index);
-            for copy in host.left_copies() {
+            for copy in hosts.connection(index).left_copies() {
                 if let Standing::Stopped { imported } = copy.standing {
                     if let Some(late) =
                         settle_stopped(hosts, kernel, server, (index, copy, imported), counts)?
@@ -178,7 +193,10 @@ impl Moves {
                         crate::diagnostic_events::terminal_moved(from, to, 0, false, 0);
                         return self.commit(hosts, kernel, server, late).map(Some);
                     }
-                } else if let Some(ended) = attachments::end_old_copy(host, server, copy)? {
+                    continue;
+                }
+                let host = hosts.connection(index);
+                if let Some(ended) = attachments::end_old_copy(host, server, copy)? {
                     note_old_copy(host, copy, ended, counts)?;
                 } else {
                     let _ = host.note_unsettled(copy.identity, copy.standing, None, counts);
@@ -195,73 +213,50 @@ impl Moves {
         server: &UnixStream,
         readable: Instant,
     ) -> Result<TerminalMoveTurnOutcome, Box<dyn Error>> {
-        if let Some((step, reason)) = self.stopped {
-            return Ok(stopped(step, reason));
-        }
         if !orchbee_local_runtime::moves_live() {
             return Ok(TerminalMoveTurnOutcome::Done);
         }
-        let mut candidates = Vec::new();
-        for index in hosts.older() {
-            let host = hosts.connection(index);
-            if !host.handover() {
-                continue;
-            }
-            let epoch = HostEpoch::from_bytes(*host.host_epoch().as_bytes())?;
-            candidates.extend(
-                kernel
-                    .movable_on(epoch)
-                    .into_iter()
-                    .filter(|(_, identity)| !self.skipped.contains(&key(*identity)))
-                    .map(|(terminal, identity)| (index, terminal, identity)),
-            );
-        }
-        // A Host that keeps the copy of an earlier move exports no other terminal.
-        let exports = |index: usize| !hosts.connection(index).holds_export();
-        if !candidates.iter().any(|(index, _, _)| exports(*index)) {
+        let candidates = candidates(hosts, kernel)?;
+        if candidates.is_empty() {
             return Ok(TerminalMoveTurnOutcome::Done);
         }
         let now = Instant::now();
-        let listed = |terminal: &[u8; 16]| {
-            candidates
-                .iter()
-                .any(|(_, _, identity)| identity.terminal_id().as_bytes() == *terminal)
-        };
-        self.relayed.retain(|terminal, _| listed(terminal));
-        self.waiting.retain(|terminal, _| listed(terminal));
-        let due = candidates
-            .iter()
-            .copied()
-            .find(|(index, _, identity)| exports(*index) && self.due(identity.terminal_id(), now));
-        for (_, _, identity) in &candidates {
-            self.waiting
-                .entry(identity.terminal_id().as_bytes())
-                .or_insert(now);
+        self.follow(hosts, &candidates, now);
+        if take_over::run(self, hosts, kernel, &candidates, now) {
+            // The Host's end closes its connection, which ends this Worker as a crash of that Host
+            // would; its replacement recovers the programs.
+            return Ok(waiting("take-over"));
         }
-        let Some((old, terminal, from)) = due else {
-            return Ok(waiting("input"));
-        };
         // Both Hosts hold their terminals in the Session's Keeper, which no replacement or update
         // is due or under way for.
         if let Some(change) = hosts.keeper_change() {
-            return Ok(waiting(change));
+            return Ok(self.blocked(change, now));
         }
+        if let Some(hold) = self.common.as_ref().and_then(|common| common.held(now)) {
+            return Ok(unmoved(hold, now));
+        }
+        let Some(Candidate {
+            host: old,
+            terminal,
+            from,
+        }) = self.pick(hosts, &candidates, now)
+        else {
+            return Ok(self.none_due(&candidates, now));
+        };
         if let Some(reason) = keeper_wait(hosts, old) {
-            return Ok(waiting(reason));
+            return Ok(self.blocked(reason, now));
         }
-        let new = match hosts.own() {
-            Some(index) => index,
-            None => match hosts.own_or_start(readable) {
-                // The Keeper's care has a new Host attach the Keeper between requests.
-                Ok(_) => return Ok(waiting("host-start")),
-                Err(_) => return Ok(self.stop("host-start", Refused::Failed("other"))),
-            },
+        let Some(new) = hosts.own() else {
+            // The Keeper's care has a Host that starts here attach the Keeper between requests; one
+            // that does not start is tried again after a wait.
+            let _ = hosts.own_or_start(readable);
+            return Ok(self.blocked("host-start", now));
         };
         if !hosts.connection(new).handover() {
-            return Ok(self.stop("import", Refused::Failed("other")));
+            return Ok(stopped("import", "other"));
         }
         if let Some(reason) = keeper_wait(hosts, new) {
-            return Ok(waiting(reason));
+            return Ok(self.blocked(reason, now));
         }
         let Some(target) = hosts.host_process(new).and_then(|(pid, created)| {
             Some(HandoverProcess {
@@ -269,8 +264,12 @@ impl Moves {
                 creation_time: created,
             })
         }) else {
-            return Ok(waiting("host-start"));
+            return Ok(self.blocked("host-start", now));
         };
+        self.blocked = None;
+        if self.held.get(&key(from)).is_some_and(cancel::due) {
+            hosts.cancel_output(from);
+        }
         let began = Instant::now();
         let ended = Move {
             server,
@@ -282,7 +281,12 @@ impl Moves {
         .run()?;
         let moved = match ended {
             Ended::Moved(moved) => moved,
-            Ended::Refused { step, refused } => return Ok(self.refused(from, step, refused)),
+            Ended::Refused { step, refused } => {
+                if refused == Refused::NO_KEEPER {
+                    hosts.keeper_link_failed(if step == "quiesce" { old } else { new });
+                }
+                return Ok(self.refused(&candidates, from, step, refused));
+            }
             Ended::Unsettled {
                 step,
                 refused,
@@ -293,7 +297,7 @@ impl Moves {
                 hosts
                     .connection(old)
                     .leave_copy(LeftCopy::new(from, Standing::Stopped { imported }));
-                return Ok(self.refused(from, step, refused));
+                return Ok(self.refused(&candidates, from, step, refused));
             }
         };
         let milliseconds = u64::try_from(began.elapsed().as_millis()).unwrap_or(u64::MAX);
@@ -345,7 +349,8 @@ impl Moves {
             )?;
         }
         kernel.rebind(terminal, from, to);
-        self.failures = None;
+        self.common = None;
+        self.held.settle(&key(from));
         self.aliases.insert(key(from), to);
         self.relayed.remove(&from.terminal_id().as_bytes());
         self.waiting.remove(&from.terminal_id().as_bytes());
@@ -363,6 +368,68 @@ impl Moves {
         })
     }
 
+    /// Keeps what the last turns learned of the terminals in `candidates` alone, and notes since when
+    /// each waits and which of them wait behind what a move left in their Host.
+    fn follow(&mut self, hosts: &HostSet<'_>, candidates: &[Candidate], now: Instant) {
+        let listed = |terminal: &[u8; 16]| {
+            candidates
+                .iter()
+                .any(|candidate| candidate.from.terminal_id().as_bytes() == *terminal)
+        };
+        self.relayed.retain(|terminal, _| listed(terminal));
+        self.waiting.retain(|terminal, _| listed(terminal));
+        self.held.retain(|terminal| {
+            candidates
+                .iter()
+                .any(|candidate| key(candidate.from) == *terminal)
+        });
+        for candidate in candidates {
+            self.waiting
+                .entry(candidate.from.terminal_id().as_bytes())
+                .or_insert(now);
+            if hosts.connection(candidate.host).holds_export() {
+                self.held.note_behind(key(candidate.from), now);
+            }
+        }
+    }
+
+    /// The terminal this turn moves: the first due one no move was refused for, or the refused one
+    /// whose next try has been due longest. A Host that keeps the copy of an earlier move exports no
+    /// other terminal, and one that does not hold its terminals in the Keeper lets the others pass.
+    fn pick(
+        &self,
+        hosts: &HostSet<'_>,
+        candidates: &[Candidate],
+        now: Instant,
+    ) -> Option<Candidate> {
+        let mut ready: Vec<_> = candidates
+            .iter()
+            .copied()
+            .filter(|candidate| {
+                !hosts.connection(candidate.host).holds_export()
+                    && self.due(candidate.from.terminal_id(), now)
+            })
+            .collect();
+        ready.sort_by_key(|candidate| keeper_wait(hosts, candidate.host).is_some());
+        let refused = |candidate: &Candidate| {
+            self.held
+                .get(&key(candidate.from))
+                .filter(|hold| hold.refusals > 0)
+        };
+        ready
+            .iter()
+            .copied()
+            .find(|candidate| refused(candidate).is_none())
+            .or_else(|| {
+                ready
+                    .into_iter()
+                    .filter_map(|candidate| Some((refused(&candidate)?.next, candidate)))
+                    .filter(|(next, _)| self.due_again(*next, now))
+                    .min_by_key(|(next, _)| *next)
+                    .map(|(_, candidate)| candidate)
+            })
+    }
+
     fn due(&self, terminal: HostTerminalId, now: Instant) -> bool {
         let terminal = terminal.as_bytes();
         self.relayed
@@ -374,58 +441,103 @@ impl Moves {
                 .is_some_and(|first| now.duration_since(*first) >= PATIENCE)
     }
 
-    /// The answer of a turn whose move of the Host terminal `from` `step` refused: one that may
-    /// pass later waits; an ineligible terminal, or one whose move failed, stays where it runs
-    /// while the others keep moving, unless it is the [`SAME_FAILURES`]th failure in a row at the
-    /// same step for the same reason.
+    /// Whether a refused move whose next try is due at `next` is tried now: such a try makes every
+    /// terminal's requests wait for the Worker, so it also waits while a person types in any of
+    /// them, though not for long.
+    fn due_again(&self, next: Instant, now: Instant) -> bool {
+        now >= next
+            && (self
+                .last_relayed
+                .is_none_or(|last| now.duration_since(last) >= QUIET)
+                || now.duration_since(next) >= PATIENCE)
+    }
+
+    /// The answer of a turn for which none of `candidates` is due: one is in use, or the one whose
+    /// refusals began last waits for its next try.
+    fn none_due(&self, candidates: &[Candidate], now: Instant) -> TerminalMoveTurnOutcome {
+        let mut last: Option<&Hold> = None;
+        for candidate in candidates {
+            let Some(hold) = self.held.get(&key(candidate.from)) else {
+                return waiting("input");
+            };
+            if last.is_none_or(|last| hold.since > last.since) {
+                last = Some(hold);
+            }
+        }
+        last.map_or(TerminalMoveTurnOutcome::Done, |hold| unmoved(hold, now))
+    }
+
+    /// The answer of a turn that moves nothing for `reason`, which no terminal causes: once it has
+    /// lasted for [`PATIENCE`], a person learns of it. Later turns go on.
+    fn blocked(&mut self, reason: &'static str, now: Instant) -> TerminalMoveTurnOutcome {
+        let since = match self.blocked {
+            Some((same, since)) if same == reason => since,
+            _ => now,
+        };
+        self.blocked = Some((reason, since));
+        if now.duration_since(since) >= PATIENCE {
+            stopped(reason, "other")
+        } else {
+            waiting(reason)
+        }
+    }
+
+    /// The answer of a turn whose move of the Host terminal `from`, one of `candidates`, `step`
+    /// refused, which holds back that terminal until its next try.
     fn refused(
         &mut self,
+        candidates: &[Candidate],
         from: HostTerminalIdentity,
         step: &'static str,
         refused: Refused,
     ) -> TerminalMoveTurnOutcome {
-        let reason = refused.reason();
-        match refused {
-            Refused::Passing(_) => return waiting("passing"),
-            Refused::Ineligible(_) => {}
-            Refused::Failed(_) => {
-                let count = match self.failures {
-                    Some((last_step, last_reason, count))
-                        if last_step == step && last_reason == reason =>
-                    {
-                        count + 1
-                    }
-                    _ => 1,
-                };
-                if count >= SAME_FAILURES {
-                    return self.stop(step, refused);
-                }
-                self.failures = Some((step, reason, count));
-            }
+        let now = Instant::now();
+        if self.held.note(key(from), step, refused, now) {
+            crate::diagnostic_events::terminal_move_failed(step, refused.class(), refused.reason());
         }
-        self.skipped.insert(key(from));
-        crate::diagnostic_events::terminal_move_failed(step, refused.class(), reason, false);
-        waiting("skipped")
-    }
-
-    /// Stops moves for the rest of the Worker's life after `step` failed.
-    fn stop(&mut self, step: &'static str, refused: Refused) -> TerminalMoveTurnOutcome {
-        self.stopped = Some((step, refused.reason()));
-        crate::diagnostic_events::terminal_move_failed(
-            step,
-            refused.class(),
-            refused.reason(),
-            true,
-        );
-        stopped(step, refused.reason())
+        if matches!(refused, Refused::Failed(_)) {
+            Common::note(&mut self.common, key(from), step, refused, now);
+        }
+        // Another try that failed changes nothing for a person who learned of the last ones.
+        match self.none_due(candidates, now) {
+            stopped @ TerminalMoveTurnOutcome::Stopped { .. } => stopped,
+            _ => waiting(refused.reason()),
+        }
     }
 }
 
-/// Undoes again a move that neither committed nor was undone, whose copy the Host numbered `index`
-/// keeps stopped while the new Host, unless it ended, may hold `imported` of it. Returns the commit
-/// when the new Host proves to have claimed the terminal after all.
-fn settle_stopped(
+/// The terminals the older Hosts run that may move.
+fn candidates(
     hosts: &HostSet<'_>,
+    kernel: &AuthorizedHostOperationKernel,
+) -> Result<Vec<Candidate>, Box<dyn Error>> {
+    let mut candidates = Vec::new();
+    for host in hosts.older() {
+        let connection = hosts.connection(host);
+        if !connection.handover() {
+            continue;
+        }
+        let epoch = HostEpoch::from_bytes(*connection.host_epoch().as_bytes())?;
+        candidates.extend(
+            kernel
+                .movable_on(epoch)
+                .into_iter()
+                .map(|(terminal, from)| Candidate {
+                    host,
+                    terminal,
+                    from,
+                }),
+        );
+    }
+    Ok(candidates)
+}
+
+/// Undoes again a move that neither committed nor was undone, whose copy the Host numbered `index`
+/// keeps stopped while the new Host, unless it ended, may hold `imported` of it, and has that Host
+/// take back a terminal that both gave up. Returns the commit when the new Host proves to have
+/// claimed the terminal after all.
+fn settle_stopped(
+    hosts: &mut HostSet<'_>,
     kernel: &AuthorizedHostOperationKernel,
     server: &UnixStream,
     (index, copy, imported): (usize, LeftCopy, Option<Import>),
@@ -433,9 +545,11 @@ fn settle_stopped(
 ) -> Result<Option<Commit>, Box<dyn Error>> {
     let old = hosts.connection(index);
     let from = copy.identity;
+    let terminal =
+        orchbee_terminal_protocol::TerminalId::from_bytes(from.terminal_id().as_bytes())?;
     let new = imported.and_then(|import| hosts.serving_epoch(import.host));
     let undone = old_copies::undo(
-        orchbee_terminal_protocol::TerminalId::from_bytes(from.terminal_id().as_bytes())?,
+        terminal,
         imported
             .filter(|_| new.is_some())
             .map(|import| import.target),
@@ -465,6 +579,31 @@ fn settle_stopped(
             (Some(_), _, _) => return Err(contradiction()),
             (None, _, _) => old.leave_copy(LeftCopy::new(from, Standing::Moved { settled: false })),
         },
+        Undone::Unclaimed if kernel.bound_to(from).is_none() => {
+            old.leave_copy(LeftCopy::new(from, Standing::Moved { settled: false }));
+        }
+        Undone::Unclaimed => {
+            let taken = match hosts.keeper_process() {
+                Some(keeper) => {
+                    hosts.keeper_detached(index);
+                    let old = hosts.connection(index);
+                    old_copies::take_back(terminal, keeper, &mut |control| {
+                        old_copies::ask(old, server, KEEPER_BUDGET, control)
+                    })?
+                }
+                None => Err(("detach", Refused::CLAIMED_LATE)),
+            };
+            let old = hosts.connection(index);
+            // Nothing is left on the new Host, whatever this came to.
+            let standing = Standing::Stopped { imported: None };
+            match taken {
+                Ok(()) => {
+                    old.settle_copy(from);
+                    crate::diagnostic_events::terminal_taken_back(hosts.slot_index(index));
+                }
+                Err(refused) => note_refused(old, copy, standing, refused, counts),
+            }
+        }
         Undone::Refused {
             step: "resume",
             refused: Refused::Failed("missing-resource"),
@@ -519,12 +658,7 @@ fn note_refused(
 ) {
     let refusal = Some((step, refused.reason()));
     if host.note_unsettled(copy.identity, standing, refusal, counts) {
-        crate::diagnostic_events::terminal_move_failed(
-            step,
-            refused.class(),
-            refused.reason(),
-            false,
-        );
+        crate::diagnostic_events::terminal_move_failed(step, refused.class(), refused.reason());
     }
 }
 
@@ -549,8 +683,19 @@ fn waiting(reason: &'static str) -> TerminalMoveTurnOutcome {
     }
 }
 
-/// The answer of a turn after a move failed at `step` for `reason`; a token outside the wire's
-/// grammar reads `other`.
+/// The answer of a turn that `hold` keeps from moving a terminal: it waits, and once the refusals
+/// have lasted for [`PATIENCE`], it answers their step and reason, so a person learns of it. Later
+/// turns go on.
+fn unmoved(hold: &Hold, now: Instant) -> TerminalMoveTurnOutcome {
+    if now.duration_since(hold.since) >= PATIENCE {
+        stopped(hold.step, hold.refused.reason())
+    } else {
+        waiting(hold.refused.reason())
+    }
+}
+
+/// The answer of a turn that can move no terminal left, since `step` refused one for `reason`; a
+/// token outside the wire's grammar reads `other`.
 fn stopped(step: &'static str, reason: &'static str) -> TerminalMoveTurnOutcome {
     let token = |value| TerminalMoveToken::new(value).or_else(|_| TerminalMoveToken::new("other"));
     match (token(step), token(reason)) {

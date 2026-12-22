@@ -1,8 +1,8 @@
-//! The two rules that settle a terminal two Hosts may hold after a move: ending the old copy once
-//! another Host runs the terminal, and undoing a move that did not commit
-//! (`proposals/platform/host-handover.md`, The steps of a move). The move turns, an adoption and a
-//! stop ask their Hosts through them, each within its own budget and with its own account of a lost
-//! exchange. Neither rule starts a move, rebinds a terminal or ends a program.
+//! The rules that settle a terminal two Hosts may hold after a move: ending the old copy once
+//! another Host runs the terminal, undoing a move that did not commit, and taking back a terminal
+//! that both Hosts gave up (`proposals/platform/host-handover.md`, The steps of a move). The move
+//! turns, an adoption and a stop ask their Hosts through them, each within its own budget and with
+//! its own account of a lost exchange. No rule starts a move, rebinds a terminal or ends a program.
 //!
 //! Every step may be asked again: a Host answers a drop, a discard or a resume of what it no longer
 //! holds or already reads without changing anything.
@@ -11,7 +11,7 @@ use std::{error::Error, time::Duration};
 
 use orchbee_local_ipc::LocalStream;
 use orchbee_terminal_protocol::{
-    DiscardOutcome, DiscardTarget, HandoverControl, ResumeOutcome, TerminalId,
+    DiscardOutcome, DiscardTarget, HandoverControl, HandoverProcess, ResumeOutcome, TerminalId,
 };
 
 use crate::{
@@ -48,6 +48,10 @@ pub(super) enum Undone {
     /// Another Host claimed the terminal: the new Host, as the terminal named when it had restored
     /// one and still holds it.
     Claimed(Option<TerminalId>),
+    /// The Keeper gave the terminal to the new Host, which holds nothing of it: the claim reached
+    /// the Keeper, but its answer came too late for that Host. No Host reads the terminal until the
+    /// old one is told to [`take_back`] it.
+    Unclaimed,
     /// `step` was refused, which leaves the terminal stopped in the old Host.
     Refused {
         step: &'static str,
@@ -141,8 +145,8 @@ pub(super) fn discard<E>(
 
 /// Undoes a move of `terminal` that did not commit: the new Host discards what it may hold of it,
 /// `imported`, and only then does the old Host resume it, since an old Host whose Keeper is gone
-/// reads the terminal again without asking anyone. A claim either answer shows is the move's
-/// commit instead.
+/// reads the terminal again without asking anyone. A claim the new Host's answer shows is the
+/// move's commit instead.
 pub(super) fn undo<E>(
     terminal: TerminalId,
     imported: Option<DiscardTarget>,
@@ -174,7 +178,7 @@ pub(super) fn undo<E>(
             Ok(HandoverControl::TerminalResumed(resumed)) if resumed.terminal_id == terminal => {
                 match resumed.outcome {
                     ResumeOutcome::Resumed => Undone::Whole,
-                    ResumeOutcome::ClaimedElsewhere => Undone::Claimed(None),
+                    ResumeOutcome::ClaimedElsewhere => Undone::Unclaimed,
                 }
             }
             Ok(_) => refused(Refused::UNEXPECTED),
@@ -182,6 +186,31 @@ pub(super) fn undo<E>(
             Err(reason) => refused(reason),
         },
     )
+}
+
+/// Has the old Host read `terminal` again, which the Keeper counts as claimed while no Host runs it.
+/// Without `keeper` that Host resumes any terminal it stopped, so it detaches it first, which ends
+/// every hold it has there: the caller has it attach `keeper` again, whatever came of this, and the
+/// Keeper then gives it this terminal back too. The error is the refused step.
+pub(super) fn take_back<E>(
+    terminal: TerminalId,
+    keeper: HandoverProcess,
+    ask: &mut impl FnMut(&HandoverControl) -> Result<Answer, E>,
+) -> Result<Result<(), (&'static str, Refused)>, E> {
+    match ask(&HandoverControl::DetachKeeper(keeper))? {
+        Ok(HandoverControl::KeeperDetached) => {}
+        Ok(_) => return Ok(Err(("detach", Refused::UNEXPECTED))),
+        Err(refused) => return Ok(Err(("detach", refused))),
+    }
+    Ok(match ask(&HandoverControl::ResumeTerminal(terminal))? {
+        Ok(HandoverControl::TerminalResumed(resumed))
+            if resumed.terminal_id == terminal && resumed.outcome == ResumeOutcome::Resumed =>
+        {
+            Ok(())
+        }
+        Ok(_) => Err(("resume", Refused::UNEXPECTED)),
+        Err(refused) => Err(("resume", refused)),
+    })
 }
 
 /// Asks `host` one request of these rules inside the Server request read from `server`, within

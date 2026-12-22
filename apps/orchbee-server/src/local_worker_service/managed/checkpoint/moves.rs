@@ -4,9 +4,10 @@
 //! each terminal it moved; a Server that ends between turns then leaves no running Host the record
 //! lacks, which would block the Session's recovery, and the next turn, which tells the Worker to
 //! drop a moved terminal's old copy, finds the record naming the new one. The turns end at `Done`,
-//! at `Stopped`, at a turn the Worker declines or cannot answer, each of which the Session's
-//! `query` then reports, as it reports what the last turn waited for, and when the Session stops,
-//! after which they never write the record.
+//! at a turn the Worker cannot answer, and when the Session stops, after which they never write the
+//! record. No terminal that stays behind ends them: a turn that answers `Stopped`, or that a Worker
+//! holding the Session for a restart declines, is followed by another, further apart. The Session's
+//! `query` reports how the last turn ended and what it waited for.
 
 use std::{
     collections::BTreeMap,
@@ -35,6 +36,9 @@ use crate::{
 
 /// The pause between two turns, and between two attempts to write the record before one.
 const SPACING: Duration = Duration::from_secs(2);
+/// The pause after a turn that found every terminal left refused for long, each of which the Worker
+/// tries again after minutes.
+const STOPPED_SPACING: Duration = Duration::from_secs(30);
 
 /// The thread that sends one Worker generation its move turns.
 pub(in crate::local_worker_service::managed) struct Turns {
@@ -101,11 +105,13 @@ struct Turn {
 
 impl Turn {
     fn run(&self, wait: &mpsc::Receiver<()>) {
+        let mut spacing = SPACING;
         loop {
-            match wait.recv_timeout(SPACING) {
+            match wait.recv_timeout(spacing) {
                 Ok(()) | Err(mpsc::RecvTimeoutError::Disconnected) => return,
                 Err(mpsc::RecvTimeoutError::Timeout) => {}
             }
+            spacing = SPACING;
             if self.stopped.load(Ordering::SeqCst) {
                 return;
             }
@@ -117,7 +123,7 @@ impl Turn {
                 None => return,
             }
             let Ok(request) = self.request() else {
-                return self.ended(MovesEnd::Settled);
+                continue;
             };
             match self
                 .handle
@@ -129,7 +135,7 @@ impl Turn {
                         from,
                         to,
                     } => {
-                        self.waited(None);
+                        self.answered(None, None);
                         // A binding closed meanwhile keeps nothing to rebind; the turn still
                         // counts, and the Worker drops the old copy at the next.
                         if self
@@ -140,15 +146,22 @@ impl Turn {
                             return;
                         }
                     }
-                    TerminalMoveTurnOutcome::Waiting { reason } => self.waited(Some(reason)),
-                    TerminalMoveTurnOutcome::Done => return self.ended(MovesEnd::Settled),
+                    TerminalMoveTurnOutcome::Waiting { reason } => {
+                        self.answered(Some(reason), None);
+                    }
+                    TerminalMoveTurnOutcome::Done => {
+                        return self.answered(None, Some(MovesEnd::Settled));
+                    }
                     TerminalMoveTurnOutcome::Stopped { step, reason } => {
-                        return self.ended(MovesEnd::Stopped { step, reason });
+                        self.answered(None, Some(MovesEnd::Stopped { step, reason }));
+                        spacing = STOPPED_SPACING;
                     }
                 },
-                Err(WorkerRequestError::Backpressure) => {}
-                // A decline, a lost wire, a replaced generation or an answer of another kind.
-                Ok(_) | Err(_) => return self.ended(MovesEnd::Settled),
+                // A Worker that holds the Session for a restart declines turns until that restart
+                // either ends it or is taken back.
+                Err(WorkerRequestError::Backpressure | WorkerRequestError::Declined) => {}
+                // A lost wire, a replaced generation or an answer of another kind.
+                Ok(_) | Err(_) => return self.answered(None, Some(MovesEnd::Settled)),
             }
             // At once, so a Server that ends before the next turn leaves a record naming the Host
             // this turn started and the copy it moved; one that waits now is written before the
@@ -159,16 +172,10 @@ impl Turn {
         }
     }
 
-    /// Records what this turn waited for, or `None` when it did not wait.
-    fn waited(&self, reason: Option<TerminalMoveToken>) {
+    /// Records what this turn waited for, when it did, and how it left the moves, unless they go on.
+    fn answered(&self, waiting: Option<TerminalMoveToken>, end: Option<MovesEnd>) {
         if self.reports {
-            self.terminals.record_moves_waiting(self.placement, reason);
-        }
-    }
-
-    /// Records that no later turn moves a terminal of this generation.
-    fn ended(&self, end: MovesEnd) {
-        if self.reports {
+            self.terminals.record_moves_waiting(self.placement, waiting);
             self.terminals.record_moves_end(self.placement, end);
         }
     }
@@ -276,7 +283,7 @@ impl NodeTurns {
         }
     }
 
-    /// Starts again the turns [`Self::stop`] ended. A generation that no longer serves declines
+    /// Starts again the turns [`Self::stop`] ended. A generation that no longer serves cannot answer
     /// the first turn, which ends them.
     pub(super) fn resume(&self) {
         if let Ok(mut state) = self.state.lock()

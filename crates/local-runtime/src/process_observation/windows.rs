@@ -40,6 +40,21 @@ pub fn live_process(pid: u32) -> Option<(u32, u64)> {
     Some((identity.pid(), identity.creation_time()))
 }
 
+/// Whether `process`, an ID and creation time, ended, also while a handle still keeps its ID: its ID
+/// names no process, an ended one, or a later one. A process this account may not ask counts as
+/// running.
+#[must_use]
+pub fn process_ended(process: (u32, u64)) -> bool {
+    let open = |rights| HPROCESS::OpenProcess(rights, false, process.0);
+    let query = co::PROCESS::QUERY_LIMITED_INFORMATION;
+    let handle = match open(query | co::PROCESS::SYNCHRONIZE).or_else(|_| open(query)) {
+        Ok(handle) => handle,
+        Err(error) => return error == co::ERROR::INVALID_PARAMETER,
+    };
+    identity(&handle).is_ok_and(|identity| identity.creation_time() != process.1)
+        || matches!(handle.WaitForSingleObject(Some(0)), Ok(co::WAIT::OBJECT_0))
+}
+
 /// The full path of the program `process`, an ID and creation time, runs: none once it ended, when
 /// its ID names a later process, or when its program cannot be read. The open handle keeps the ID
 /// from naming another process between the creation time's read and the path's.

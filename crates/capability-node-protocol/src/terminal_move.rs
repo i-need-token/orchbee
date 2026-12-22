@@ -31,8 +31,9 @@ pub enum TerminalMoveTurnOutcome {
     Waiting { reason: TerminalMoveToken },
     /// No terminal is left that can move.
     Done,
-    /// A move failed at `step` for `reason`, which stops moves for the rest of the Worker's life:
-    /// no later turn moves any, and the terminals left keep running on their Hosts.
+    /// No turn could move a terminal that is left for long, the last refusal being the one of
+    /// `step` for `reason`, so a person should learn of it. The terminals keep running on their
+    /// Hosts, and later turns try them again.
     Stopped {
         step: TerminalMoveToken,
         reason: TerminalMoveToken,

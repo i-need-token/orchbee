@@ -1,8 +1,11 @@
-use super::{Moves, SAME_FAILURES, key};
-use crate::session_keeper::Refused;
+use std::time::{Duration, Instant};
+
 use orchbee_capability_node_protocol::{
-    HostCreationId, HostEpoch, HostTerminalId, HostTerminalIdentity, TerminalMoveTurnOutcome,
+    HostCreationId, HostEpoch, HostTerminalId, HostTerminalIdentity,
 };
+
+use super::{Moves, PATIENCE, key};
+use crate::session_keeper::Refused;
 
 fn terminal(index: u8) -> HostTerminalIdentity {
     HostTerminalIdentity::new(
@@ -12,40 +15,46 @@ fn terminal(index: u8) -> HostTerminalIdentity {
     )
 }
 
-fn stopped(outcome: TerminalMoveTurnOutcome) -> Option<(String, String)> {
-    match outcome {
-        TerminalMoveTurnOutcome::Stopped { step, reason } => {
-            Some((step.as_str().to_owned(), reason.as_str().to_owned()))
-        }
-        _ => None,
-    }
-}
-
-/// Production: a quiesce that failed `unrepresentable` stopped every later move, and so did a resume
-/// the Keeper left unanswered.
+/// Production: a terminal whose program had stopped inside an escape sequence was never moved, and
+/// every terminal behind it stayed on the old version too.
 #[test]
-fn a_failure_leaves_only_its_terminal_behind() {
-    for (step, reason) in [("quiesce", "unrepresentable"), ("resume", "unanswered")] {
+fn a_refused_terminal_is_tried_again_for_as_long_as_it_waits_and_holds_back_no_other() {
+    for refused in [
+        Refused::Passing("mid-sequence"),
+        Refused::Ineligible("system-console"),
+        Refused::Failed("unanswered"),
+    ] {
         let mut moves = Moves::default();
-        let outcome = moves.refused(terminal(1), step, Refused::Failed(reason));
-        assert_eq!(stopped(outcome), None);
-        assert_eq!(moves.stopped, None);
-        assert!(moves.skipped.contains(&key(terminal(1))));
-        assert!(!moves.skipped.contains(&key(terminal(2))));
+        for _ in 0..100 {
+            moves.refused(&[], terminal(1), "quiesce", refused);
+        }
+        let hold = moves.held.get(&key(terminal(1))).unwrap();
+        assert!(hold.next > Instant::now());
+        assert!(hold.next <= Instant::now() + Duration::from_secs(60 * 60));
+        assert!(moves.held.get(&key(terminal(2))).is_none());
+        assert!(
+            moves
+                .common
+                .as_ref()
+                .is_none_or(|common| common.held(Instant::now()).is_none())
+        );
     }
 }
 
+/// A cause every terminal meets, such as a restore the new Host fails, must not pause them all over
+/// and over.
 #[test]
-fn the_same_failure_in_a_row_stops_moves_at_the_bound() {
+fn a_failure_every_terminal_meets_makes_every_move_wait_but_not_for_good() {
     let mut moves = Moves::default();
-    let failed = Refused::Failed("invalid-record");
-    for index in 1..SAME_FAILURES {
-        let outcome = moves.refused(terminal(index as u8), "restore", failed);
-        assert_eq!(stopped(outcome), None);
+    for index in 1..=3 {
+        moves.refused(
+            &[],
+            terminal(index),
+            "restore",
+            Refused::Failed("no-memory"),
+        );
     }
-    let outcome = moves.refused(terminal(SAME_FAILURES as u8), "restore", failed);
-    assert_eq!(
-        stopped(outcome),
-        Some(("restore".to_owned(), "invalid-record".to_owned()))
-    );
+    let common = moves.common.as_ref().unwrap();
+    assert!(common.held(Instant::now()).is_some());
+    assert!(common.held(Instant::now() + PATIENCE * 6).is_none());
 }

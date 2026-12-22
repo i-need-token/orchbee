@@ -4,14 +4,25 @@
 //! its own Worker on the Worker endpoint the restart's ticket names, and asks the running Server to
 //! `prepare`. From `prepared` it has 25 seconds to take the Session store and the exact capture,
 //! let its Worker adopt the Hosts, or adopt nothing when none runs, write the binding record and
-//! commit under the record's writer lock. After the commit it ends the replaced Server and opens the Session as any start does.
-//! Until `prepared` a refusal ends its Worker and names the reason in its exit code; afterwards a
-//! failure ends its Worker and asks the replaced Server to take the Session back. A macOS or Linux
-//! successor first catches stop signals and leaves the requester's session, as a start there does,
-//! and removes the socket files the replaced Server left before it opens the Session. It records
-//! `handover-successor`.
+//! commit under the record's writer lock. After the commit it ends the replaced Server and opens the
+//! Session as any start does. Until `prepared` a refusal ends its Worker and names the reason in its
+//! exit code; afterwards a failure ends its Worker and asks the replaced Server to take the Session
+//! back.
+//!
+//! A running Server that lost its Worker and does not get one back holds no terminal to hand over and
+//! refuses to `prepare`. This Server ends it instead and takes over what it last saved, as a start
+//! after a crash does; should it fail then, no Server serves, and the next start recovers the
+//! Session.
+//!
+//! A macOS or Linux successor first catches stop signals and leaves the requester's session, as a
+//! start there does, and removes the socket files the replaced Server left before it opens the
+//! Session. It records `handover-successor`.
 
-use super::{Admitting, admit_worker, adoption, checkpoint, gone_host, stop};
+use super::{
+    Admitting, admit_worker, adoption, checkpoint,
+    gone_host::{self, KeeperSeen},
+    stop,
+};
 use crate::{
     agent_service::{AgentPolicy, AgentService},
     session_shutdown::SessionShutdown,
@@ -19,7 +30,8 @@ use crate::{
 };
 use orchbee_connection_handshake::{
     CapabilitySet, ConnectionKind, EnvironmentName, Extensions, GenerationRange, HandoverOutcome,
-    HandoverRefusal, HandoverStep, HandoverTicket, ProcessRole, ProcessState, RECONNECT,
+    HandoverRefusal, HandoverStep, HandoverTicket, ProcessRole, ProcessState, QueryResult,
+    RECONNECT,
 };
 use orchbee_local_client_protocol::{
     HandoverReply, exchange_handover_before, exchange_query_before,
@@ -60,8 +72,13 @@ const LEAVE: Duration = Duration::from_secs(30);
 const LIFETIME: Duration = Duration::from_secs(10);
 /// What the opened Session's restored launches get, as at any start.
 const OPEN: Duration = Duration::from_secs(20);
-/// How long a Worker this Server ends may take to exit.
+/// How long a Worker this Server ends may take to exit, or a replaced Server without one.
 const END: Duration = Duration::from_secs(5);
+/// How long the running Server may be without a Worker before it counts as getting none back: longer
+/// than the replacement of a lost Worker takes, whose adoption of the Hosts may last 18 seconds.
+const WORKER_BACK: Duration = Duration::from_secs(20);
+/// How often it is asked meanwhile.
+const WORKER_LOOK: Duration = Duration::from_millis(500);
 
 /// The `query` extension that lists what each connected Client offered.
 const CLIENTS: &str = "clients";
@@ -120,7 +137,10 @@ pub(in crate::local_worker_service) fn run(
         _ => return Err(refused(RestartRefusal::NotServing, started)),
     };
     let host_program = cohort.executable(CohortArtifact::TerminalHost);
-    let worker_id = check(
+    let Checked {
+        worker_id,
+        worker_serves,
+    } = check(
         &root,
         &session,
         &record,
@@ -197,14 +217,25 @@ pub(in crate::local_worker_service) fn run(
         ));
     };
 
-    let prepared = exchange_handover_before(
-        session.client_socket_path(),
-        environment.clone(),
-        HandoverStep::Prepare,
-        ticket,
-        Instant::now() + PREPARE,
-        None,
-    );
+    let prepared = if worker_serves {
+        exchange_handover_before(
+            session.client_socket_path(),
+            environment.clone(),
+            HandoverStep::Prepare,
+            ticket,
+            Instant::now() + PREPARE,
+            None,
+        )
+    } else {
+        if record
+            .end_replaced(&replaced, Instant::now() + END)
+            .is_err()
+        {
+            end_worker(worker);
+            return Err(refused(RestartRefusal::WorkerUnavailable, started));
+        }
+        Ok(HandoverReply::Result(HandoverOutcome::Prepared))
+    };
     match prepared {
         Ok(HandoverReply::Result(HandoverOutcome::Prepared)) => {}
         Ok(HandoverReply::Result(HandoverOutcome::Refused(reason))) => {
@@ -333,10 +364,20 @@ pub(in crate::local_worker_service) fn run(
     )
 }
 
-/// Checks that the running Server and its Terminal Hosts can hand the Session over, and answers the
-/// Session Worker id the binding record names, which this Server's Worker keeps. A Session with no
-/// running Host hands over with nothing to adopt. `host_program` is this build's Terminal Host,
+/// What the checks found of the running Server.
+struct Checked {
+    /// The Session Worker id the binding record names, which this Server's Worker keeps.
+    worker_id: WorkerId,
+    /// Whether that Server's Worker serves, so it can prepare.
+    worker_serves: bool,
+}
+
+/// Checks that the running Server and its Terminal Hosts can hand the Session over. A Session with
+/// no running Host hands over with nothing to adopt. `host_program` is this build's Terminal Host,
 /// which this Server's Worker keeps as its own Host wherever one runs it.
+///
+/// A Server that lost its Worker may have lost it to a Host that ended or hangs, which this Server's
+/// Worker recovers from the Session's Keeper, so beside one that runs neither refuses.
 fn check(
     root: &DataRoot,
     session: &Rendezvous,
@@ -344,7 +385,120 @@ fn check(
     environment: &EnvironmentName,
     host_program: &Path,
     deadline: Instant,
-) -> Result<WorkerId, RestartRefusal> {
+) -> Result<Checked, RestartRefusal> {
+    let until = deadline.min(Instant::now() + WORKER_BACK);
+    let (answered, worker_serves) = loop {
+        let answered = running_server(session, record, environment, deadline)?;
+        let worker_serves = answered
+            .processes()
+            .iter()
+            .any(|entry| entry.role == ProcessRole::Worker);
+        if worker_serves || Instant::now() >= until {
+            break (answered, worker_serves);
+        }
+        thread::sleep(WORKER_LOOK);
+    };
+    // A count the running Worker did not give in time reads as not idle.
+    let programs = answered
+        .extensions()
+        .get(BACKGROUND_PROGRAMS)
+        .and_then(serde_json::Value::as_u64);
+    match programs {
+        Some(0) => {}
+        Some(_) => return Err(RestartRefusal::BackgroundPrograms),
+        None if worker_serves => return Err(RestartRefusal::WorkerUnavailable),
+        None => {}
+    }
+    if !clients_rejoin(answered.extensions()) {
+        return Err(RestartRefusal::Clients);
+    }
+    let retained =
+        RetainedSessionRecord::retain(root, session).map_err(|_| RestartRefusal::Records)?;
+    let slots = retained.hosts().map_err(|_| RestartRefusal::Records)?;
+    let keeper = gone_host::session_keeper(&retained) != KeeperSeen::None;
+    let mut hosts = Vec::new();
+    let mut gone = Vec::new();
+    for slot in slots {
+        match slot.presence {
+            HostPresence::NotStarted => {}
+            HostPresence::Running(Some(host)) => hosts.push((slot.slot, host)),
+            HostPresence::Gone => gone.push(slot.epoch),
+            // A Worker that ended while it started a Host left the slot so.
+            HostPresence::Spawning if !worker_serves => {}
+            _ => return Err(RestartRefusal::Host),
+        }
+    }
+    // This Server's Worker starts a Host of its own unless one already runs its program. With a Host
+    // in every slot it first takes one over whose programs the Session's Keeper holds, so only
+    // without a Keeper is there no room.
+    if !keeper
+        && hosts.len() == orchbee_local_runtime::MAXIMUM_HOSTS
+        && !hosts
+            .iter()
+            .any(|(_, host)| runs_program(*host, host_program))
+    {
+        return Err(RestartRefusal::HostsFull);
+    }
+    let bindings = orchbee_local_runtime::read_session_bindings(root, session)
+        .ok()
+        .flatten()
+        .and_then(|bytes| crate::binding_record::decode(&bytes))
+        .ok_or(RestartRefusal::Records)?;
+    let recovers = keeper && !worker_serves;
+    // A Host that ended while no recorded terminal ran in it, as an empty Host ends with its
+    // Worker, is freed by the adoption; one that ended with terminals is not handed over.
+    let lost = gone.into_iter().any(|epoch| {
+        gone_host::bound_in(
+            epoch,
+            bindings
+                .terminals
+                .iter()
+                .map(|terminal| terminal.binding.identity.host_epoch()),
+        )
+    });
+    if lost && !recovers {
+        return Err(RestartRefusal::Host);
+    }
+    let named = hosts.iter().all(|(_, host)| {
+        bindings.hosts.iter().any(|named| {
+            named.process.is_some_and(|process| {
+                (process.process_id.get(), process.creation_time.get()) == *host
+            })
+        })
+    });
+    if !named {
+        return Err(RestartRefusal::Records);
+    }
+    for (slot, host) in hosts {
+        let endpoint = Rendezvous::slot_endpoint_path(session.runtime_directory(), slot);
+        let answered = exchange_query_before(
+            &endpoint,
+            environment.clone(),
+            (Instant::now() + QUERY).min(deadline),
+            None,
+        );
+        match answered {
+            Ok(answered) if serves(&answered, host) => {}
+            Ok(_) => return Err(RestartRefusal::Host),
+            Err(_) if recovers => {}
+            // A Host that runs but does not answer in time may at the next try.
+            Err(_) => return Err(RestartRefusal::Busy),
+        }
+    }
+    Ok(Checked {
+        worker_id: WorkerId::from_bytes(bindings.worker_id.as_bytes()),
+        worker_serves,
+    })
+}
+
+/// What the Server this restart replaces answers, once it is ready and says its restart keeps
+/// terminals.
+fn running_server(
+    session: &Rendezvous,
+    record: &SuccessorRecord,
+    environment: &EnvironmentName,
+    deadline: Instant,
+) -> Result<QueryResult, RestartRefusal> {
     let answered = exchange_query_before(
         session.client_socket_path(),
         environment.clone(),
@@ -360,107 +514,29 @@ fn check(
             if server.role == ProcessRole::Server
                 && server.pid.get() == record.replaced_process_id() =>
         {
-            if server.state != ProcessState::Ready {
-                return Err(RestartRefusal::Busy);
+            if server.state == ProcessState::Ready {
+                Ok(answered)
+            } else {
+                Err(RestartRefusal::Busy)
             }
         }
-        _ => return Err(RestartRefusal::NotServing),
+        _ => Err(RestartRefusal::NotServing),
     }
-    if !answered
-        .processes()
-        .iter()
-        .any(|entry| entry.role == ProcessRole::Worker)
-    {
-        return Err(RestartRefusal::WorkerUnavailable);
-    }
-    // A count the running Worker did not give in time reads as not idle.
-    match answered
-        .extensions()
-        .get(BACKGROUND_PROGRAMS)
-        .and_then(serde_json::Value::as_u64)
-    {
-        Some(0) => {}
-        Some(_) => return Err(RestartRefusal::BackgroundPrograms),
-        None => return Err(RestartRefusal::WorkerUnavailable),
-    }
-    if !clients_rejoin(answered.extensions()) {
-        return Err(RestartRefusal::Clients);
-    }
-    let slots = RetainedSessionRecord::retain(root, session)
-        .and_then(|record| record.hosts())
-        .map_err(|_| RestartRefusal::Records)?;
-    let mut hosts = Vec::new();
-    let mut gone = Vec::new();
-    for slot in slots {
-        match slot.presence {
-            HostPresence::NotStarted => {}
-            HostPresence::Running(Some(host)) => hosts.push((slot.slot, host)),
-            HostPresence::Gone => gone.push(slot.epoch),
-            _ => return Err(RestartRefusal::Host),
-        }
-    }
-    // This Server's Worker starts a Host of its own unless one already runs its program, and a
-    // Session whose every slot holds a Host leaves no room for one.
-    if hosts.len() == orchbee_local_runtime::MAXIMUM_HOSTS
-        && !hosts
-            .iter()
-            .any(|(_, host)| runs_program(*host, host_program))
-    {
-        return Err(RestartRefusal::HostsFull);
-    }
-    let bindings = orchbee_local_runtime::read_session_bindings(root, session)
-        .ok()
-        .flatten()
-        .and_then(|bytes| crate::binding_record::decode(&bytes))
-        .ok_or(RestartRefusal::Records)?;
-    // A Host that ended while no recorded terminal ran in it, as an empty Host ends with its
-    // Worker, is freed by the adoption; one that ended with terminals is not handed over.
-    let lost = gone.into_iter().any(|epoch| {
-        gone_host::bound_in(
-            epoch,
-            bindings
-                .terminals
-                .iter()
-                .map(|terminal| terminal.binding.identity.host_epoch()),
-        )
-    });
-    if lost {
-        return Err(RestartRefusal::Host);
-    }
-    let named = hosts.iter().all(|(_, host)| {
-        bindings.hosts.iter().any(|named| {
-            named.process.is_some_and(|process| {
-                (process.process_id.get(), process.creation_time.get()) == *host
-            })
-        })
-    });
-    if !named {
-        return Err(RestartRefusal::Records);
-    }
+}
+
+/// Whether the Host `host`, a process ID and start or creation time, is what `answered`, is ready
+/// and shares a `worker-host` generation with this build.
+fn serves(answered: &QueryResult, host: (u32, u64)) -> bool {
     let ours = ConnectionKind::WorkerHost.supported_generations();
-    for (slot, host) in hosts {
-        let endpoint = Rendezvous::slot_endpoint_path(session.runtime_directory(), slot);
-        let answered = exchange_query_before(
-            &endpoint,
-            environment.clone(),
-            (Instant::now() + QUERY).min(deadline),
-            None,
-        )
-        .map_err(|_| RestartRefusal::Host)?;
-        let ready = answered.processes().first().is_some_and(|entry| {
-            entry.role == ProcessRole::TerminalHost
-                && entry.pid.get() == host.0
-                && entry.state == ProcessState::Ready
-                && entry.connections.iter().any(|connection| {
-                    connection.kind.as_str() == ConnectionKind::WorkerHost.name()
-                        && connection.generations.highest_common(ours).is_some()
-                })
-        });
-        if !ready {
-            return Err(RestartRefusal::Host);
-        }
-    }
-    Ok(WorkerId::from_bytes(bindings.worker_id.as_bytes()))
+    answered.processes().first().is_some_and(|entry| {
+        entry.role == ProcessRole::TerminalHost
+            && entry.pid.get() == host.0
+            && entry.state == ProcessState::Ready
+            && entry.connections.iter().any(|connection| {
+                connection.kind.as_str() == ConnectionKind::WorkerHost.name()
+                    && connection.generations.highest_common(ours).is_some()
+            })
+    })
 }
 
 /// Whether the Host `host`, a process ID and start or creation time, runs `program`, as the Worker

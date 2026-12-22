@@ -5,10 +5,11 @@
 //! dropped, an import never claimed is discarded. A binding that names another copy than the owner
 //! is rebound to it, which the Server does as for a move turn.
 //!
-//! A terminal another Host took over while no copy of it is left there ended there, or that Host
-//! did: its old copy owns nothing, so a binding of it is missing, as for any terminal that ended
-//! while no Worker watched. What the adoption cannot settle is noted on its Host's connection for
-//! the move turns.
+//! A terminal that another Host took over by its old copy's account, while no adopted Host runs it,
+//! has only that copy left: the claim came too late for the Host that made it, that Host ended, or
+//! the program did. A binding of it keeps the copy, whose Host takes the terminal back and then runs
+//! it, or reports its end. Without a binding nobody can reach the terminal, so the copy goes. What
+//! the adoption cannot settle is noted on its Host's connection for the move turns.
 
 use std::{
     collections::BTreeMap,
@@ -22,7 +23,7 @@ use orchbee_capability_node_protocol::{
 };
 use orchbee_local_ipc::LocalStream as UnixStream;
 use orchbee_terminal_protocol::{
-    DiscardOutcome, DiscardTarget, HandoverControl, HandoverState, TerminalId,
+    DiscardOutcome, DiscardTarget, HandoverControl, HandoverProcess, HandoverState, TerminalId,
 };
 
 use super::Found;
@@ -53,15 +54,19 @@ pub(super) struct Paired {
     ended: Vec<HostTerminalIdentity>,
     /// What the move turns have yet to settle, each with the index of its Host.
     left: Vec<(usize, LeftCopy)>,
+    /// The Hosts told to detach the Session's Keeper, which are to attach it again.
+    detached: Vec<usize>,
 }
 
 /// Pairs the copies the inventories of `found` hold of each terminal, ends every copy but the
 /// owner, and takes out of those inventories each copy that ended or whose terminal another Host
-/// took over. A lost Host exchange fails the adoption, and so does an answer that shows a claim the
-/// inventory did not: the next attempt reads the settled states.
+/// took over. `keeper` is the Session's Keeper, when this Worker adopted it. A lost Host exchange
+/// fails the adoption, and so does an answer that shows a claim the inventory did not: the next
+/// attempt reads the settled states.
 pub(super) fn pair(
     found: &mut [Found],
     bindings: &[AdoptBinding],
+    keeper: Option<HandoverProcess>,
     server: &UnixStream,
     deadline: Instant,
 ) -> Result<Paired, host::Failed> {
@@ -69,7 +74,7 @@ pub(super) fn pair(
         .iter()
         .map(|found| found.inventory.as_slice())
         .collect();
-    let paired = settle(&inventories, bindings, &mut |index, control| {
+    let paired = settle(&inventories, bindings, keeper, &mut |index, control| {
         if deadline.saturating_duration_since(Instant::now()) < STEP_BUDGET {
             return Ok(Err(Refused::Passing("no-room")));
         }
@@ -84,6 +89,9 @@ pub(super) fn pair(
     for (index, copy) in &paired.left {
         found[*index].host.leave_copy(*copy);
     }
+    for index in &paired.detached {
+        found[*index].attached = false;
+    }
     let gone: Vec<_> = paired.ended.iter().copied().chain(paired.left()).collect();
     for found in found {
         found
@@ -96,6 +104,7 @@ pub(super) fn pair(
 fn settle(
     inventories: &[&[InventoryTerminal]],
     bindings: &[AdoptBinding],
+    keeper: Option<HandoverProcess>,
     ask: &mut Ask<'_>,
 ) -> Result<Paired, host::Failed> {
     let mut copies: BTreeMap<[u8; 16], Vec<HostCopy>> = BTreeMap::new();
@@ -119,6 +128,7 @@ fn settle(
         moved: Vec::new(),
         ended: Vec::new(),
         left: Vec::new(),
+        detached: Vec::new(),
     };
     for (creation, group) in &copies {
         let binding = match named.get(creation).map(Vec::as_slice) {
@@ -127,14 +137,15 @@ fn settle(
             // Two bindings of one creation leave the import to refuse them.
             Some(_) => continue,
         };
-        let owner = owner(group);
+        let bound = binding.map(|binding| paired.bindings[binding].identity);
+        let owner = owner(group, bound);
         let rebinds = binding
             .zip(owner)
             .filter(|(binding, (_, owner))| paired.bindings[*binding].identity != owner.identity);
         if rebinds.is_some() && paired.moved.len() >= MAXIMUM_ADOPT_HOST_MOVED {
             continue;
         }
-        let owned = paired.settle(group, owner, ask)?;
+        let owned = paired.settle(group, owner, bound.is_some(), keeper, ask)?;
         if let Some((binding, (_, owner))) = rebinds.filter(|_| owned) {
             let binding = &mut paired.bindings[binding];
             binding.identity = owner.identity;
@@ -147,9 +158,12 @@ fn settle(
     Ok(paired)
 }
 
-/// The copy that owns the terminal: the one that runs, or, when none does, the one quiesced copy.
-/// Two that run, or none that runs and no single quiesced one, leave the terminal without one.
-fn owner(group: &[HostCopy]) -> Option<HostCopy> {
+/// The copy that owns the terminal: the one that runs, or, when none does, the one quiesced copy,
+/// or, when none is and a binding names the terminal, the copy that its Host gave up as claimed:
+/// the one `bound` names, or the only one. Two that run, or no single other one, leave the terminal
+/// without an owner.
+fn owner(group: &[HostCopy], bound: Option<HostTerminalIdentity>) -> Option<HostCopy> {
+    let any = |state| group.iter().any(|(_, copy)| copy.handover == state);
     let one = |state: Option<HandoverState>| {
         let mut matching = group.iter().filter(|(_, copy)| copy.handover == state);
         match (matching.next(), matching.next()) {
@@ -157,11 +171,27 @@ fn owner(group: &[HostCopy]) -> Option<HostCopy> {
             _ => None,
         }
     };
-    if group.iter().any(|(_, copy)| copy.handover.is_none()) {
+    let (quiesced, moved) = (Some(HandoverState::Quiesced), Some(HandoverState::Moved));
+    if any(None) {
         one(None)
+    } else if any(quiesced) {
+        one(quiesced)
     } else {
-        one(Some(HandoverState::Quiesced))
+        let bound = bound?;
+        group
+            .iter()
+            .find(|(_, copy)| copy.identity == bound && copy.handover == moved)
+            .copied()
+            .or_else(|| one(moved))
     }
+}
+
+/// What undoing its move made of the copy that owned a terminal.
+enum Owner {
+    /// Whether it still owns the terminal.
+    Settled(bool),
+    /// The Keeper counts the terminal as another Host's, though none runs it.
+    Unclaimed,
 }
 
 impl Paired {
@@ -174,18 +204,30 @@ impl Paired {
             .map(|(_, copy)| copy.identity)
     }
 
-    /// Ends every copy in `group` but `owner`, whose own move is undone when it is quiesced.
+    /// Ends every copy in `group` but `owner`, whose own move is undone when it does not run.
     /// Returns whether `owner` still owns the terminal then.
     fn settle(
         &mut self,
         group: &[HostCopy],
         owner: Option<HostCopy>,
+        bound: bool,
+        keeper: Option<HandoverProcess>,
         ask: &mut Ask<'_>,
     ) -> Result<bool, host::Failed> {
         let restored = |(_, copy): &&HostCopy| copy.handover == Some(HandoverState::Restored);
         let owned = match owner {
-            Some(owner) if owner.1.handover == Some(HandoverState::Quiesced) => {
-                self.undo(owner, group.iter().find(restored), ask)?
+            Some(owner) if owner.1.handover.is_some() => {
+                match self.undo(owner, group.iter().find(restored), ask)? {
+                    Owner::Settled(owns) => owns,
+                    Owner::Unclaimed if bound => {
+                        self.take_back(owner, keeper, ask)?;
+                        true
+                    }
+                    Owner::Unclaimed => {
+                        self.leave(owner, Standing::Moved { settled: false });
+                        false
+                    }
+                }
             }
             Some(_) => {
                 for (index, import) in group.iter().filter(restored) {
@@ -193,8 +235,8 @@ impl Paired {
                 }
                 true
             }
-            // Copies that all moved away tell that no adopted Host runs the terminal; any others
-            // are left to the import.
+            // Nobody can reach a terminal whose copies all moved away and that no binding names; any
+            // others are left to the import.
             None if group
                 .iter()
                 .all(|(_, copy)| copy.handover == Some(HandoverState::Moved)) =>
@@ -215,14 +257,45 @@ impl Paired {
         Ok(owned)
     }
 
-    /// Undoes the move that left `owner` quiesced and may have left `import`. One that cannot be
-    /// undone yet stays the owner, for the move turns to undo. Returns whether it is the owner.
+    fn leave(&mut self, (index, copy): HostCopy, standing: Standing) {
+        self.left
+            .push((index, LeftCopy::new(copy.identity, standing)));
+    }
+
+    /// Has the Host of `owner` take back its terminal, which no Host runs though the Keeper counts
+    /// it as claimed. What that Host refuses, or cannot do before this Worker answers for `keeper`,
+    /// is left to the move turns.
+    fn take_back(
+        &mut self,
+        owner: HostCopy,
+        keeper: Option<HandoverProcess>,
+        ask: &mut Ask<'_>,
+    ) -> Result<(), host::Failed> {
+        let index = owner.0;
+        let taken = match keeper {
+            Some(keeper) => {
+                self.detached.push(index);
+                old_copies::take_back(terminal(owner.1.identity)?, keeper, &mut |control| {
+                    ask(index, control)
+                })?
+                .is_ok()
+            }
+            None => false,
+        };
+        if !taken {
+            self.leave(owner, Standing::Stopped { imported: None });
+        }
+        Ok(())
+    }
+
+    /// Undoes the move that left `owner` stopped and may have left `import`. One that cannot be
+    /// undone yet stays the owner, for the move turns to undo.
     fn undo(
         &mut self,
         (index, owner): HostCopy,
         import: Option<&HostCopy>,
         ask: &mut Ask<'_>,
-    ) -> Result<bool, host::Failed> {
+    ) -> Result<Owner, host::Failed> {
         let target = import
             .map(|(_, import)| terminal(import.identity).map(DiscardTarget::Terminal))
             .transpose()?;
@@ -233,18 +306,15 @@ impl Paired {
             };
             ask(host, control)
         })?;
-        let mut leave = |standing| {
-            self.left
-                .push((index, LeftCopy::new(owner.identity, standing)));
-        };
+        let mut leave = |standing| self.leave((index, owner), standing);
         match (undone, import.zip(target)) {
-            // No adopted Host holds the terminal that was claimed.
+            // The Host that claimed the terminal has released it since, so it ended there.
             (Undone::Claimed(_), None) => {
                 leave(Standing::Moved { settled: false });
-                return Ok(false);
+                return Ok(Owner::Settled(false));
             }
             (Undone::Claimed(_), Some(_)) => {
-                return Err(unsettled("a quiesced terminal was claimed elsewhere"));
+                return Err(unsettled("a stopped terminal was claimed elsewhere"));
             }
             (
                 Undone::Refused {
@@ -256,13 +326,17 @@ impl Paired {
                 leave(Standing::Stopped {
                     imported: Some(Import { host, target }),
                 });
-                return Ok(true);
+                return Ok(Owner::Settled(true));
             }
             (Undone::Refused { .. }, _) => leave(Standing::Stopped { imported: None }),
-            (Undone::Whole, _) => {}
+            (Undone::Whole | Undone::Unclaimed, _) => {}
         }
         self.ended.extend(import.map(|(_, import)| import.identity));
-        Ok(true)
+        Ok(if undone == Undone::Unclaimed {
+            Owner::Unclaimed
+        } else {
+            Owner::Settled(true)
+        })
     }
 
     /// Ends the copy in the Host at `index` of a terminal another Host took over.

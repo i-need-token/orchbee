@@ -195,6 +195,8 @@
 				"SnResumesWorker",
 				"SnAsks",
 				"SnLearnsPrepared",
+				"SnEndsReplaced",
+				"SnEndsReplacedWorker",
 				"SnTakesStore",
 				"SnAdopts",
 				"SnCommits",
@@ -339,7 +341,9 @@
 				"End",
 				"StartSecondKeeper",
 				"KeeperEnds",
-				"WorkerEndsKeeper",
+				"ReadLate",
+				"Attach",
+				"TakeBack",
 				"Release",
 				"Drop",
 				"ResumeWithoutKeeper",
@@ -347,7 +351,23 @@
 				"OldCrash",
 				"NewCrash"
 			],
-			"workers": 2
+			"variants": [
+				{
+					"name": "two-moves",
+					"constants": {
+						"MaxQuiesces": 2,
+						"SecondKeeper": false
+					}
+				},
+				{
+					"name": "two-keepers",
+					"constants": {
+						"MaxQuiesces": 1,
+						"SecondKeeper": true
+					}
+				}
+			],
+			"workers": 4
 		},
 		{
 			"id": "terminal-host-process-identity",
@@ -473,6 +493,7 @@
 				"AbandonChild",
 				"ReserveSuccessor",
 				"PrepareHandover",
+				"EndReplaced",
 				"CommitSuccessor",
 				"ClearSuccessor",
 				"RetiredExit",
@@ -504,7 +525,8 @@
 						"Handover": true
 					}
 				}
-			]
+			],
+			"workers": 2
 		},
 		{
 			"id": "windows-checkpoint-storage",

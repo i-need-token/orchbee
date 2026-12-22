@@ -18,7 +18,7 @@ use orchbee_capability_node_protocol::{
 use orchbee_local_runtime::{Cohort, ModeCheckedLocalSessionRendezvous};
 use orchbee_local_worker_protocol::WorkerId;
 
-use super::run;
+use super::{HOST_START_ATTEMPTS, run};
 
 const ARTIFACTS: [&str; 4] = [
     "orchbee",
@@ -533,32 +533,13 @@ fn require_worker_ended(server: &mut UnixStream) -> TestResult {
     Ok(())
 }
 
-/// A start registers its Host first, and neither a failed registration nor a registered Host that
-/// exited leaves a further start: the fixture keeps no Session record, so its first start fails at
-/// the registration, which is recorded with its stage, its Launch is answered, and the Worker ends,
-/// so the Server stops the Session.
+/// Production: the socket of a Host that was ended by force outlives it, and while it was there no
+/// other Host of that Session could start. A start removes it. The fixture keeps no Session record, so
+/// each start then fails at its registration, which leaves no Host behind: every Launch is answered,
+/// and the Worker ends with the last of its starts, so the Server stops a Session that can open no
+/// terminal.
 #[test]
-fn a_host_start_that_fails_its_registration_ends_the_worker_after_its_answer() -> TestResult {
-    use orchbee_local_runtime::LogValue;
-    let (mut server, _fixture, _runtime, worker_thread) = lazy_worker_over_fixture()?;
-    launch_fails_before_handoff(&mut server, 1)?;
-    require_worker_ended(&mut server)?;
-    let (ended, noted) = worker_thread
-        .join()
-        .map_err(|_panic| io::Error::other("lazy Worker test thread panicked"))?;
-    assert!(ended);
-    assert_eq!(
-        failed_start_stages(&noted),
-        [LogValue::Token("registration")],
-        "{noted:?}"
-    );
-    Ok(())
-}
-
-/// An endpoint already at the Host's address, such as one a Host left when it ended, would fail
-/// every later start too: the Launch is answered, then the Worker ends at once.
-#[test]
-fn an_endpoint_present_before_the_start_ends_the_worker_after_its_answer() -> TestResult {
+fn a_dead_hosts_socket_stops_no_start_and_the_worker_ends_with_the_last_failed_one() -> TestResult {
     use orchbee_local_runtime::LogValue;
     let (mut server, _fixture, session_runtime, worker_thread) = lazy_worker_over_fixture()?;
     let endpoint = ModeCheckedLocalSessionRendezvous::host_endpoint_path(&session_runtime);
@@ -570,9 +551,11 @@ fn an_endpoint_present_before_the_start_ends_the_worker_after_its_answer() -> Te
     // A listener dropped without removing its path leaves the socket a Host that died leaves.
     drop(std::os::unix::net::UnixListener::bind(&endpoint)?);
     let outcome = (|| -> TestResult {
-        launch_fails_before_handoff(&mut server, 1)?;
-        require_worker_ended(&mut server)?;
-        Ok(())
+        for start in 1..=u8::try_from(HOST_START_ATTEMPTS)? {
+            launch_fails_before_handoff(&mut server, start)?;
+            assert!(fs::symlink_metadata(&endpoint).is_err(), "start {start}");
+        }
+        require_worker_ended(&mut server)
     })();
     let _ = fs::remove_file(&endpoint);
     outcome?;
@@ -582,7 +565,7 @@ fn an_endpoint_present_before_the_start_ends_the_worker_after_its_answer() -> Te
     assert!(ended);
     assert_eq!(
         failed_start_stages(&noted),
-        [LogValue::Token("endpoint")],
+        [LogValue::Token("registration"); HOST_START_ATTEMPTS as usize],
         "{noted:?}"
     );
     Ok(())

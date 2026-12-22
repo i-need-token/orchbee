@@ -48,12 +48,13 @@ pub enum RestartRefusal {
     BackgroundPrograms,
     /// A connected Client cannot reconnect to the successor by itself, or cannot join it.
     Clients,
-    /// The running Server has no serving Worker.
+    /// The running Server's Worker does not answer, or that Server has none and could not be ended.
     WorkerUnavailable,
     /// A Terminal Host cannot be adopted.
     Host,
     /// Every Terminal Host slot holds a Host, none of which runs the successor's own Host program,
-    /// so its Worker would find no slot for a Host of its own.
+    /// and the Session has no Keeper from which its Worker could recover one's terminals, so it would
+    /// find no slot for a Host of its own.
     HostsFull,
     /// The Session's records cannot be used for the restart.
     Records,
@@ -264,6 +265,26 @@ impl SuccessorRecord {
         ExactProcess::open(self.replaced, BlockerRole::Server)?
             .map(ExactProcess::endable)
             .transpose()
+    }
+
+    /// Ends the replaced Server `server`, which serves with no Worker, and then the Worker the record
+    /// names for it by now: one it had just started would leave by itself, but holds the Session's
+    /// Terminal Hosts until then. Fails when one of them does not end before `deadline`.
+    pub fn end_replaced(&self, server: &ExactProcess, deadline: Instant) -> io::Result<()> {
+        server.end_before(deadline)?;
+        // Nothing else writes the Worker's slot once that Server ended.
+        let (_writer, record) =
+            writer_and_record(&self.directory, &self.scope, Some(&self.runtime), deadline)?;
+        let worker = record
+            .processes
+            .registration(ProcessRole::Worker)
+            .identity();
+        match worker.map_or(Ok(None), |worker| {
+            ExactProcess::open(worker, BlockerRole::Worker)
+        })? {
+            Some(worker) => worker.end_before(deadline),
+            None => Ok(()),
+        }
     }
 
     /// Creates this successor's Worker suspended, names it in the entry, and only then resumes it.

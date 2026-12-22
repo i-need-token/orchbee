@@ -71,10 +71,8 @@ pub(super) struct HostStartFailure {
     elapsed: Duration,
     host_exit: Option<u32>,
     error: Box<dyn Error>,
-    /// No Host process was registered or created, so a later start cannot meet it, and the failure
-    /// is not one every later start would repeat, such as an endpoint present before the start. A
-    /// Host's registration outlives its process, so only a failure before registration leaves a
-    /// retry.
+    /// The failure left no Host behind that a later start would meet, and is not one every later
+    /// start would repeat, such as an address too long for a socket.
     retryable: bool,
 }
 
@@ -123,9 +121,12 @@ impl HostStartFailure {
 /// Host that ended the connection by ending itself.
 const HOST_EXIT_GRACE: Duration = Duration::from_millis(250);
 
-/// Host starts a Worker makes. A start that fails in a way a later one could pass leaves a retry,
-/// but only this many in a row: the last failure ends the Worker after its answer, as a permanent
-/// one does.
+/// How long ending a Host that never got ready waits for it to exit.
+const FAILED_HOST_END: Duration = Duration::from_secs(2);
+
+/// Host starts in a row that may fail in a way a later one could pass before the Worker counts them
+/// as a permanent failure: one that holds no Host then ends after its answer, and one that holds
+/// others waits before it starts its own again.
 pub(super) const HOST_START_ATTEMPTS: u32 = 3;
 
 /// Which Host a start makes: a Host in a slot no Host holds, or a recovery Host in the slot of a
@@ -184,18 +185,17 @@ pub(super) fn start_host(
                 .map_err(Box::<dyn Error>::from)
         })
         .map_err(|error| failed(HostStartStage::Directory, error))?;
-    // An endpoint already present belongs to a Host this Worker did not start, live or dead, and
-    // stays until the Session cleans up: every later start would meet it too.
+    // An endpoint already present belongs to a Host this Worker did not start: while that Host
+    // lives, every later start would meet it too.
     let recovery_required = || -> Box<dyn Error> {
         io::Error::new(io::ErrorKind::AlreadyExists, "Host recovery is required").into()
     };
     #[cfg(unix)]
     match std::fs::symlink_metadata(&endpoint) {
         Err(error) if error.kind() == io::ErrorKind::NotFound => {}
-        // The lost Host's socket outlives it. Once no Host holds the slot's lock the socket names
-        // no listener, so it goes before the recovery Host starts, which a dial would meet first.
-        #[cfg(unix)]
-        Ok(_) if matches!(start, HostStart::Recovery(..)) => {
+        // The socket of a Host that was ended or crashed outlives it. Once no Host holds the slot's
+        // lock it names no listener, so it goes before the new Host starts: a dial would meet it.
+        Ok(_) => {
             match orchbee_local_runtime::host_lock_held(runtime, start.slot()) {
                 Ok(false) => {}
                 Ok(true) => return Err(permanent(HostStartStage::Endpoint, recovery_required())),
@@ -208,7 +208,6 @@ pub(super) fn start_host(
                 _ => {}
             }
         }
-        Ok(_) => return Err(permanent(HostStartStage::Endpoint, recovery_required())),
         Err(error) => return Err(failed(HostStartStage::Endpoint, error.into())),
     }
     #[cfg(windows)]
@@ -279,10 +278,7 @@ pub(super) fn start_host(
                 Some(SessionChildStep::Release) => HostStartStage::Release,
                 Some(SessionChildStep::Registration) | None => HostStartStage::Registration,
             };
-            HostStartFailure {
-                retryable: false,
-                ..failed(stage, error.into())
-            }
+            failed(stage, error.into())
         })?;
     let dialed = |child: &mut orchbee_local_runtime::RetainedChild,
                   dial: Result<HostBrokerConnection, DialFailure>| {
@@ -380,12 +376,20 @@ pub(super) fn start_host(
             }
             Ok((host, child))
         }
-        // The created Host's registration outlives its process, so it leaves this Worker no
-        // further start.
-        Err(failure) => Err(HostStartFailure {
-            retryable: false,
-            ..failure
-        }),
+        // It never served, so nothing runs in it: it ends, and its slot is free for a later start.
+        Err(failure) => {
+            let process = child.exact_identity();
+            let ended = child
+                .terminate_before(Instant::now() + FAILED_HOST_END)
+                .is_ok();
+            Err(HostStartFailure {
+                retryable: ended
+                    && process.is_ok_and(|process| {
+                        crate::host_adoption::release_slot(runtime, start.slot(), process)
+                    }),
+                ..failure
+            })
+        }
     }
 }
 

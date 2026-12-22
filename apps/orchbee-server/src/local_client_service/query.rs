@@ -32,11 +32,12 @@ const HOSTS_DUE: Duration = Duration::from_secs(1);
 const CLIENTS: &str = "clients";
 /// The extension that counts the background programs the Worker runs.
 const BACKGROUND_PROGRAMS: &str = "background-programs";
-/// The extension that names the step and reason of the failed move that stopped the Worker's moves.
+/// The extension that names the step and reason of the refusal that has held the Worker's moves up
+/// for long.
 const MOVES_STOPPED: &str = "moves-stopped";
 /// The extension that lists the product terminals still running on Hosts older than the Worker,
-/// each with its Host's version, whether the Worker's moves still run, and what the last move turn
-/// waited for while they do.
+/// each with its Host's version, how the Worker's moves stand, and what the last move turn waited
+/// for while they run.
 const MOVES_LEFT: &str = "moves-left";
 /// The extension that lists the Session's Agents, and how many it lists at most.
 const AGENTS: &str = "agents";
@@ -130,7 +131,7 @@ pub(super) fn respond(
 struct Facts<'facts> {
     /// The count of background programs the Worker runs, when it gave one.
     programs: Option<u32>,
-    /// How the Worker's move turns ended, when they did.
+    /// How the last move turn left the Worker's moves, unless they run.
     end: Option<MovesEnd>,
     /// What the Worker's last move turn waited for, when it did.
     waiting: Option<orchbee_capability_node_protocol::TerminalMoveToken>,
@@ -148,12 +149,12 @@ struct Facts<'facts> {
 
 /// The reply's `extensions`: each connected Client's offer as `clients`, the count of background
 /// programs the Worker runs as `background-programs` when it gave one, the step and reason of the
-/// failed move that stopped its moves as `moves-stopped` when one did, the product terminals still
-/// running on Hosts older than the Worker as `moves-left` while any does, with what the last move
-/// turn waited for while the moves run, the Session's Agents as
-/// `agents` when the coordinator listed them, its terminals on each remote machine as
-/// `machines`, and how far its managed machines are in installing the version it follows as
-/// `machine-updates` while any has not installed it.
+/// refusal that has held its moves up for long as `moves-stopped` when one has, the product
+/// terminals still running on Hosts older than the Worker as `moves-left` while any does, with what
+/// the last move turn waited for while the moves run, the Session's Agents as `agents` when the
+/// coordinator listed them, its terminals on each remote machine as `machines`, and how far its
+/// managed machines are in installing the version it follows as `machine-updates` while any has not
+/// installed it.
 fn extensions(clients: &[ClientOffer], facts: &Facts<'_>) -> Result<Extensions, InvalidValue> {
     let Facts {
         programs,

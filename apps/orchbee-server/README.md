@@ -37,8 +37,8 @@ error's text.
 | `worker-reply-dropped`    | The Worker connection dropped a whole frame that answered no request and kept serving: a late reply to a request that already failed, an unmatched reply, or invalid content                                                                                                                  | `cause` (`late`, `unmatched`, `invalid`), `request` (`none` when unknown), `error`, `lateMs` for a late reply, `suppressed`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | `client-stream-failed`    | The Server closed one Client stream while that Client's connection kept serving: the reader refused it before it ran, its request did not decode, its read or intent failed, or its record could not be delivered                                                                             | `stage` (`admit`, `open`, `job-read`, `update`, `resnapshot`), `failure` (`backlog`, `streams`, the connection stage, `invalid-request`, `record-size`, `budget`), `close` (`invalid-request`, `capacity`, `outcome-unknown`), `suppressed`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | `worker-connection-ended` | The Worker connection ends, or its thread cannot start                                                                                                                                                                                                                                        | `exit`, `failure`, `error`, `request` with `elapsedMs` since it was sent, `afterShutdown`, `workerProcess` (`not-held`, `running`, `exited`, `unknown`), `workerExitCode`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| `worker-lost`             | The managed Server lost its Worker and decided what follows, once per lost generation                                                                                                                                                                                                         | `generation`, `cause` (`exited`, or `disconnected` when the Server ended a process still running), `exitCode` or `exitSignal` when known, `attempts` in the cap's window, `action` (`replace`, `stop`, `give-up`), and for the last two `reason` (`stop-admitted`, `worker-not-gone`, `host-gone`, `host-spawning`, `host-unverified`, `cap-reached`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
-| `worker-replaced`         | One replacement attempt adopted the Host or failed                                                                                                                                                                                                                                            | `generation` once admitted, `outcome` (`adopted`, `failed`); when adopted the `imported`, `quarantined` and `missing` counts; when failed the `stage` (`create`, `admit`, `adopt`), the `failure` (an `AdoptHost` failure, `timed-out`, `declined`, `exited`, `protocol`, `unavailable`, or an I/O error kind) and `next` (`retry`, `stop`, `give-up`); `elapsedMs`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| `worker-lost`             | The managed Server lost its Worker and decided what follows, once per lost generation                                                                                                                                                                                                         | `generation`, `cause` (`exited`, or `disconnected` when the Server ended a process still running), `exitCode` or `exitSignal` when known, `attempts` in the cap's window, `action` (`replace`, `stop`, `wait`), and for the last two `reason` (`stop-admitted`, `worker-not-gone`, `host-gone`, `host-unverified`, `cap-reached`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| `worker-replaced`         | One replacement attempt adopted the Host or failed                                                                                                                                                                                                                                            | `generation` once admitted, `outcome` (`adopted`, `failed`); when adopted the `imported`, `quarantined` and `missing` counts; when failed the `stage` (`create`, `admit`, `adopt`), the `failure` (an `AdoptHost` failure, `timed-out`, `declined`, `exited`, `protocol`, `unavailable`, or an I/O error kind) and `next` (`retry`, `wait`); `elapsedMs`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | `host-adopted`            | A Server started for a generation that kept its predecessor's running Host adopted that Host or failed to, once per start                                                                                                                                                                     | `outcome` (`adopted`, `failed`); when adopted the `imported`, `quarantined` and `missing` counts; when failed the `failure` (`host`, `record`, an `AdoptHost` failure, `timed-out`, `declined`, `protocol`, `unavailable`); `elapsedMs`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | `session-stop-forced`     | A macOS or Linux Session stop attempt failed and the Server ended the Session's processes by force                                                                                                                                                                                            | `phase` and `failure`, the failed attempt's tokens as the `server stop` document names them; `outcome` (`ended`, or `failed` when the Server could not prove each of them gone in time and leaves without the Stopped record)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | `panicked`                | Any Server thread panics; the panic still ends only that thread                                                                                                                                                                                                                               | `thread` (the program's own thread names, else `other` or `unnamed`), `file` stem, `line`, `suppressed`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
@@ -98,7 +98,8 @@ counts the records left out since the last one. The Agent state writes `agent-ch
 (`warning`) and `agent-state-recovered` (`error`) at most once a minute each, and their
 `suppressed` counts the refusals or rebuilds left out; the
 [fault recovery rule](docs/agent-canonical-model.md#fault-recovery) says what is kept. `worker-lost` is `error`, and `worker-replaced` is
-`info` when adopted and `error` otherwise; neither is rate-limited, since the cap bounds them.
+`info` when adopted and `error` otherwise; neither is rate-limited, since past the cap an attempt
+that fails as the one before did is not recorded again.
 `host-adopted` follows the same levels and comes at most once per start. `session-stop-forced` is
 `warning` when every process ended and `error` otherwise, and comes at most once per Server.
 `file-bar-start-failed` is `warning` and `file-bar-unavailable` is `error`; the File Bar's restart
@@ -136,14 +137,14 @@ reply. Each Host's entry is the one it reports for itself, listed without capabi
 256 of them. A Host that has not answered, and every Host when the Worker is absent, late, or between
 generations, is left out rather than listed with guessed facts; a Server that did not start its
 Worker lists neither. Its `extensions` carry `clients`, on Windows while a Worker is listed
-`background-programs`, which a restart's check reads, and while a Worker is listed whose moves a
-failed move stopped, `moves-stopped`, and, while a product terminal of the serving Worker runs on a
-Host older than the Server, `moves-left` with whether that Worker's moves still run, what its last
+`background-programs`, which a restart's check reads, and while a Worker is listed whose moves have
+been refused for long, `moves-stopped`, and, while a product terminal of the serving Worker runs on a
+Host older than the Server, `moves-left` with how that Worker's moves stand, what its last
 move turn waited for, and each such terminal
 ([messages](../../schemas/connection/README.md#messages)), which `status server` reads.
 The Server learns each terminal's Host from the Hosts the Worker lists, by epoch, and the Worker's
-move turns: Done, a declined turn or a failed request leaves the moves `settled`, Stopped leaves
-them `stopped`. The same Host list lets `panel.set-machine` to `local` restart such a terminal in
+move turns: Done or a failed request leaves the moves `settled`, and Stopped leaves them `stopped`
+until a later turn answers otherwise. The same Host list lets `panel.set-machine` to `local` restart such a terminal in
 place ([Workbench authority](docs/workbench-authority.md)). While managed machines have not all
 installed the version the Session follows, the query carries `machine-updates`, which
 `status server` and `server restart` read. The query also carries the Session's Agents as
@@ -430,35 +431,42 @@ action that applies follows:
 | Condition                                                  | Action                            |
 | ---------------------------------------------------------- | --------------------------------- |
 | A stop is admitted                                         | The stop goes on without a Worker |
-| The Worker cannot be proven gone, or the Host not observed | Give up                           |
-| The Host is still spawning, or gone with no Keeper running | The Server stops itself           |
-| The cap allows no attempt                                  | Give up                           |
+| The Worker cannot be proven gone, or a Host not observed   | Give up for now                   |
+| Every Host is gone, and no Keeper runs that kept a program | The Server stops itself           |
+| The cap allows no attempt at once                          | Give up for now                   |
 | Otherwise                                                  | Replace the Worker                |
 
 The retained record observes each Host slot by its registered process ID and creation or start
 time, and `AdoptHost` names each running Host in its slot, with the epoch its Worker recorded; a
-Session that never started a Host is adopted as no Host. On macOS and Linux a gone Host in any slot that no binding the lost Worker settled names by its epoch, or, with no epoch recorded, a
-gone Host while no binding settled, leaves nothing to keep: the Server frees that Host's registered
-slot, removes the socket a killed Host left, and replaces the Worker without it. A Host still spawning never ran. A stop whose Worker is lost sends `exit` to each Host the record
+Session that never started a Host is adopted as no Host. A slot still spawning holds none, since the
+Worker that was starting it is gone. A stop whose Worker is lost sends `exit` to each Host the record
 names running.
 
 A Host gone while the record names a running Keeper, which kept that Host's
-programs, is replaced rather than stopped: `AdoptHost` names a Recovery slot with the Keeper's recorded process,
+programs, is recovered: `AdoptHost` names a Recovery slot with the Keeper's recorded process,
 and the replacement [recovers those programs](../orchbee-worker/README.md#replacement-adoption) into
-a recovery Host in that slot. An attempt after a failed one adopts the Hosts the record names
-running, the recovery Host a failed recovery left among them, and recovers again each one gone while
-the Keeper runs; with no Host left, or one gone and no Keeper, the Server stops itself. A lone Host
-whose Worker recorded no epoch is named with the epoch its bindings share, and once every slot names
-an epoch, a binding of an epoch no slot serves is not sent.
+a recovery Host in that slot. So is, in a free slot, each epoch that a settled binding names and no
+slot does, which a Worker lost while it started a recovery Host leaves. A gone Host with nothing to
+recover gives its slot back, with the socket a killed Host left on macOS and Linux: one that no
+binding the lost Worker settled names by its epoch, or, with no epoch recorded, one while no binding
+settled; on Windows a Keeper may keep its background programs, so there the adopting Worker, which
+reads the Keeper, tells such a Host empty. A Host gone with terminals while no Keeper runs takes
+them with it: their bindings read unavailable, and the Session goes on with its other Hosts. Only
+with no Host left to adopt or recover, and none of the Session's terminals on another machine, does
+the Server stop itself. An attempt after a failed one decides again, so it adopts the recovery Host a
+failed recovery left. A lone Host whose Worker recorded no epoch is named with the epoch its bindings
+share, and once every slot names an epoch, a binding of an epoch no slot serves is not sent.
 
-The cap allows 3 attempts in any trailing 10 minutes of one Server process, and an attempt counts
-when it starts. Attempts run one at a time, the first at once and each later one a second after the
-previous failure. A replacement starts with `--worker-id` and the Session's Worker id, on Windows
-through the Session record's replacement transition, which keeps the Host's registration. The
-Worker listener stays open after the first admission; while a replacement is being started it
-admits only a Worker naming that id, within 20 seconds of its creation. The registry holds an
-admitted replacement out of every job until it adopts, so `AdoptHost`, sent in pages of at most 256
-bindings under a fresh adoption id, is its first request. Each binding of the lost generation that
+The cap allows 3 attempts at once in any trailing 10 minutes of one Server process, and an attempt
+counts when it starts. Attempts run one at a time, the first at once and each later one a second after
+the previous failure; past the cap, or after a failure no attempt at once would pass, the next waits
+5 seconds, doubling up to a minute, for as long as the Session's programs run. A replacement starts
+with `--worker-id` and the Session's Worker id, on Windows through the Session record's replacement
+transition, which keeps the Host's registration. The Worker listener stays open after the first
+admission; while a replacement is being started it admits only a Worker naming that id, within
+20 seconds of its creation. The registry holds an admitted replacement out of every job until it
+adopts, so `AdoptHost`, sent in pages of at most 256 bindings under a fresh adoption id, is its first
+request. Each binding of the lost generation that
 awaits its start or started goes with the Close that issued a step to it; a binding whose launch or
 start is unsettled stays behind, settles as stale and
 [closes without its terminal](docs/terminal-tab-close.md#unreachable-terminal).
@@ -470,14 +478,15 @@ unavailable, and lets the jobs use the replacement. Title reads and the Agent dr
 serving carrier, process observation drops cleanup owed to the lost generation, and the checkpoint
 saver keeps the same Worker id. `query` lists no Worker from the loss until the replacement serves.
 The [terminal-runtime state](#terminal-runtime) reads `Reconnecting` from the loss itself, before
-the Worker is proven gone, unless a stop is admitted; `Serving` once a replacement serves, and
-`GivenUp` on giving up.
+the Worker is proven gone, unless a stop is admitted; `GivenUp` while the attempts wait after a
+failed one; and `Serving` once a replacement serves.
 
 A replacement that serves, and a Server that [adopted](#cold-adoption) its predecessor's Hosts, sends its Worker a move turn every 2 seconds from its own thread, on the lane
 behind every person's request ([H3 design](../../proposals/platform/host-handover.md#h3-design)); a
-Worker that moves nothing answers the first turn `Done`. A `Stopped` answer ends the turns as
-`Done` does, and the Server's `query` answer then names its step and reason until another Worker
-generation serves. A `Moved` answer rebinds the binding that still names the old Host terminal to the new one,
+Worker that moves nothing answers the first turn `Done`. After a `Stopped` answer, which says that
+every terminal left has been refused for long, the turns go on every 30 seconds, and the Server's
+`query` answer names its step and reason until a turn answers otherwise or another Worker generation
+serves. A `Moved` answer rebinds the binding that still names the old Host terminal to the new one,
 keeping its operation, fence and lease, so titles and every fact read through it follow; a binding
 closed meanwhile changes nothing. The binding record is written before and right after every turn,
 so it names each Host a turn started and each terminal it moved: a Server that ends between turns
@@ -485,18 +494,20 @@ leaves no running Host it lacks, which would block [cold recovery](#cold-adoptio
 turn, which ends the old copy, finds it naming the new one. Unchanged bytes are not written again,
 and a write before a turn that waits for a Host holds that turn. A binding the adoption answers as
 moved is rebound the same way once the replacement serves. The turns end at `Done`, at a turn
-declined or left unanswered, and when the Session stops, before its final capture; a restart the
+left unanswered, and when the Session stops, before its final capture; a turn the Worker declines, as
+it does while it holds the Session for a restart, is followed by the next, and a restart the
 Server takes back starts them again. A Close begun before a rebinding still names the old Host
 terminal and retires the binding that moved from it.
 
-`host-gone` makes the Server stop itself; `host-unverified`, `host-mismatch` and `host-refused`
-give up at once; every other failure, `recovery-failed` among them, a timeout, a decline, and a
-creation or admission failure count against the cap. A replacement that cannot be proven gone after
-its failure gives up. A stop admitted, or an `exit` received, during a replacement ends it at the
+After a failed attempt the Server decides again as above. `host-unverified`, `host-mismatch` and
+`host-refused`, which no attempt at once would pass, give up for now; every other failure, `host-gone`
+and `recovery-failed` among them, a timeout, a decline, and a creation or admission failure is tried
+again within the cap. No replacement starts beside one that cannot be proven gone after its failure.
+A stop admitted, or an `exit` received, during a replacement ends it at the
 next step boundary through the Server's handle, and the stop goes on without a Worker. Giving up
-lasts until the Session stops; a Host that ends meanwhile makes the Server stop itself once no Keeper
-runs either, so the programs a Keeper keeps after a give-up run on under `GivenUp` until a stop ends
-them. The supervision never ends a Host or a Keeper.
+is never for good: the programs run on under `GivenUp` until a later attempt serves them, a stop ends
+them, or the last Host and the Keeper end, after which the Server stops itself. The supervision never
+ends a Host or a Keeper.
 
 ### Remote node loss
 
@@ -632,10 +643,13 @@ Server or Worker
 ([cold recovery](../../crates/local-runtime/docs/windows-crash-recovery.md#cold-recovery-transitions)),
 so the adopting Worker adopts that Keeper instead of starting a second one.
 The Server learns it at startup from that record: each registered Host it observes running is
-adopted, and one gone, still spawning or not observable fails the start, so the next activation
-decides again.
+adopted, and one that is gone is recovered from the Keeper or gives its slot back as at a
+[Worker replacement](#managed-worker-replacement), over the terminals the binding record names. So is
+a generation whose every Host ended while its Keeper runs. A Host still spawning or not observable
+fails the start, and so does a record that names terminals when no Host is left to adopt or recover,
+so the next activation decides again.
 
-The Server decodes the whole binding record and requires an entry naming each registered Host's
+The Server decodes the whole binding record and requires an entry naming each running Host's
 process. It starts its Worker with the record's Session Worker id, admits it as a replacement, and
 before any job sends `AdoptHost` for the recorded Hosts, each in its slot with its recorded epoch,
 in the pages
@@ -699,7 +713,7 @@ The decisions the code does not state:
   successor makes the owner leave; otherwise it ends the successor's Worker and then its Server,
   removes the entry and takes the Session back with a
   [replacement Worker](#managed-worker-replacement), lifting the hold first, since the replacement
-  adopts the Host over later ticks and may give up as P1a does: an intent admitted before it serves
+  adopts the Host over later ticks and may take several attempts: an intent admitted before it serves
   fails as during a Worker loss. An `exit` while held is judged first and, kept, goes on without a
   Worker. Leaving publishes no Stopped record, receipt or `exited`, since the record belongs to the
   successor. While the record stays unreadable or unwritable, the owner does not guess: after a
@@ -772,14 +786,18 @@ for the [move after an activation](#move-after-an-activation), the version it mo
 1. Checks what `prepare` would refuse, and what only it can judge, such as a connected Client whose
    `client-server` range this build does not meet and a Host whose `worker-host` range it does not
    meet, so a refusal ends the restart before anything is held. A Session whose every Host slot
-   holds a Host refuses `hosts-full` unless one of them runs this build's Host program, which its
-   Worker keeps as its own.
+   holds a Host refuses `hosts-full` only when none of them runs this build's Host program, which its
+   Worker keeps as its own, and no Keeper runs, from which that Worker could recover one's terminals.
+   A Server whose Worker does not serve gets 20 seconds to have one again; one that still has none
+   cannot prepare, so step 3 ends that Server, once the entry names its successor's Worker, and any
+   Worker the record names for it by then, in place of sending `prepare`; the Host whose loss may
+   have ended its Worker is recovered from the Keeper.
 2. Creates its Worker suspended, records it in the entry, then resumes it, so the replaced Server
    and any later start can end it by its identity. The Worker gets `--ticket <ticket>` and connects
    to the Worker endpoint that ticket names, since the replaced Server still serves the Session's
    own; it keeps that endpoint for the Session's life, and a later Worker replacement passes the
    same `--ticket`.
-3. Sends `prepare`. From `prepared` it has 25 seconds, inside the replaced Server's lease: it takes
+3. Sends `prepare`, or ends a Server without a Worker. From there it has 25 seconds, inside the replaced Server's lease: it takes
    the store, requiring the newest readable checkpoint to be the capture the replaced Server
    published; adopts the Hosts as cold adoption does, or, when the Session runs no Host, adopts
    nothing, so its Worker starts its own Host at the next launch and the remote nodes come back from
@@ -805,11 +823,13 @@ the check that refused (`ending`, `not-ready`, `other-restart`, `other-ticket`,
 `checkpoint`, `publish` or `store`), and `error`, an I/O error kind, when a read or open failed.
 The successor's check and adoption tolerate a Host slot shown gone whose epoch no settled binding
 names: the adoption frees it, or on Windows while the Keeper runs sends it to the Worker as a
-recovery slot.
+recovery slot. One whose epoch a binding names is tolerated only when the replaced Server's Worker is
+gone and a Keeper runs.
 
 `SessionRestartHandover.tla/.cfg` claims that within one restart only the recorded Server serves and
 holds the store while its Worker holds the Host, the old Server exits only after the record names
-the successor, every live successor process stays named by the entry or as the recorded pair, no
+the successor or a successor that found it without a Worker ends it, every live successor process
+stays named by the entry or as the recorded pair, no
 start adopts the Host beside one, and every run with no step left ends with one pair serving, the
 next start's pair, or a failure the restart did not add. Tests cannot reach the orders of crashes,
 hangs and lost messages across the four processes those claims depend on. Its actions follow
@@ -2087,7 +2107,8 @@ its capability, `agent-provider-doubao`; for any other Client the connection lea
 
 `terminal_runtime::TerminalRuntime`, owned by `LocalTerminalService` and reached through
 `terminal_runtime()`, holds whether the Session's terminals are `Serving`, `Reconnecting` while the
-Server replaces a lost Worker, or `GivenUp` once it stops trying until the Session stops. It starts
+Server replaces a lost Worker, or `GivenUp` while the attempts to replace it that failed are spaced
+out. It starts
 `Serving` at revision 1; `set` advances the revision by one only when the state changes and then
 wakes its watchers, held weakly and woken after its lock is released, so a change never waits on a
 Client connection. The Worker replacement is its writer, and a restart's `prepare` sets

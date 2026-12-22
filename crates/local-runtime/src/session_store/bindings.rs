@@ -58,10 +58,10 @@ impl SessionStore {
 }
 
 /// Whether the binding record in the Session folder `folder` names each of `hosts`: version 1 with
-/// a Host entry whose process is each one's. Recovery reads only this much to decide whether the
-/// next generation may adopt those Hosts; the adopting Server reads the whole record and checks it
-/// again. A missing, unreadable or larger record names no Host. It reads like
-/// [`read_session_bindings`], without the store.
+/// a Host entry whose process is each one's; with no `hosts`, whether there is one. Recovery reads
+/// only this much to decide whether the next generation may adopt those Hosts; the adopting Server
+/// reads the whole record and checks it again. A missing, unreadable or larger record counts as
+/// none. It reads like [`read_session_bindings`], without the store.
 pub(crate) fn names_hosts(
     folder: &std::path::Path,
     hosts: &[crate::process_registration::KeptHost],

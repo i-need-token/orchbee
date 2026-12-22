@@ -257,8 +257,10 @@ fn only_the_recorded_server_returns_a_gone_worker_to_spawning_and_the_host_keeps
     );
 }
 
+/// A Worker that ends while it starts a Host leaves that slot to a process that never ran. Were it
+/// kept, no Worker could follow, and the Session would stop with every other Host's programs.
 #[test]
-fn a_replacement_needs_a_worker_and_a_settled_host() {
+fn a_replacement_needs_a_worker_and_frees_the_host_slot_that_one_was_starting() {
     let server = Creator::Process(identity(1, 10));
     let mut processes = SessionProcesses::default();
     processes
@@ -281,12 +283,16 @@ fn a_replacement_needs_a_worker_and_a_settled_host() {
             Creator::Process(identity(2, 20)),
         )
         .unwrap();
-    let before = processes.clone();
-    assert_eq!(
-        processes.reserve_replacement_worker(server),
-        Err(RegistrationError::HostSpawning)
-    );
-    assert_eq!(processes, before);
+    processes.reserve_replacement_worker(server).unwrap();
+    processes
+        .identify(ProcessRole::Worker, identity(4, 40))
+        .unwrap();
+    processes
+        .reserve(
+            ProcessRole::Host(crate::HostSlot::FIRST),
+            Creator::Process(identity(4, 40)),
+        )
+        .unwrap();
 }
 
 #[test]

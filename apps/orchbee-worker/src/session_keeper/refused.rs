@@ -20,8 +20,12 @@ pub(crate) enum Refused {
 impl Refused {
     /// The terminal still moves: the Host waits for its Keeper to settle the mark.
     pub(crate) const MOVING: Self = Self::Passing("moving");
+    /// The Host's link to its Keeper failed earlier, so nothing of the step reached the Keeper.
+    pub(crate) const NO_KEEPER: Self = Self::Failed("no-keeper");
     /// An answer arrived whole but out of contract.
     pub(crate) const UNEXPECTED: Self = Self::Failed("unexpected");
+    /// The Keeper applied a claim only after the Host that made it had given the terminal up.
+    pub(crate) const CLAIMED_LATE: Self = Self::Failed("claimed-late");
 
     pub(crate) const fn class(self) -> &'static str {
         match self {

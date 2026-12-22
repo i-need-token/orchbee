@@ -1,14 +1,15 @@
-//! Both rules against one terminal in two Hosts, which answer as `export.zig` and `import.zig` of
+//! The rules against one terminal in two Hosts, which answer as `export.zig` and `import.zig` of
 //! the Terminal Host do. Whatever the rules ask and whenever the Keeper is lost, a terminal the new
 //! Host runs is never read by the old one too, since two readers would split its output.
 
-use std::convert::Infallible;
+use std::{convert::Infallible, num::NonZeroU32};
 
 use orchbee_terminal_protocol::{
-    DiscardOutcome, DiscardTarget, HandoverControl, ResumeOutcome, TerminalId, TerminalResumed,
+    DiscardOutcome, DiscardTarget, HandoverControl, HandoverProcess, ResumeOutcome, TerminalId,
+    TerminalResumed,
 };
 
-use super::{Answer, OldCopy, Side, Undone, end, undo};
+use super::{Answer, OldCopy, Side, Undone, end, take_back, undo};
 use crate::session_keeper::Refused;
 
 /// What the old Host holds of the terminal.
@@ -61,6 +62,13 @@ impl OldHost {
                         ResumeOutcome::Resumed
                     },
                 }))
+            }
+            HandoverControl::DetachKeeper(_) => {
+                if self.keeper && self.copy == Copy::Stopped {
+                    return Err(Refused::MOVING);
+                }
+                self.keeper = false;
+                Ok(HandoverControl::KeeperDetached)
             }
             other => panic!("the old Host was asked {other:?}"),
         }
@@ -150,5 +158,41 @@ fn a_move_is_undone_only_once_the_new_host_gave_the_terminal_up() {
             assert_eq!(came, undone);
             assert_eq!(old.copy, copy);
         }
+    }
+}
+
+/// Production: a Keeper that answered seconds late had applied a claim whose Host had given the
+/// terminal up by then, so neither Host read the terminal and its program stood still.
+#[test]
+fn a_terminal_both_hosts_gave_up_is_read_again() {
+    let keeper = HandoverProcess {
+        pid: NonZeroU32::MIN,
+        creation_time: 1,
+    };
+    for copy in [Copy::Stopped, Copy::Moved] {
+        let mut old = OldHost {
+            copy,
+            keeper: true,
+            claimed: true,
+            forgotten: false,
+            older: false,
+        };
+        let came = undo(
+            terminal(5),
+            Some(DiscardTarget::Terminal(terminal(6))),
+            &mut |side, control| {
+                Ok::<_, Infallible>(match side {
+                    Side::Old => old.answer(control),
+                    Side::New => Ok(HandoverControl::ImportDiscarded(DiscardOutcome::Discarded)),
+                })
+            },
+        )
+        .unwrap();
+        assert_eq!((came, old.copy), (Undone::Unclaimed, Copy::Moved));
+        let taken = take_back(terminal(5), keeper, &mut |control| {
+            Ok::<_, Infallible>(old.answer(control))
+        })
+        .unwrap();
+        assert_eq!((taken, old.copy), (Ok(()), Copy::Reads));
     }
 }

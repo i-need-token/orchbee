@@ -1,7 +1,9 @@
 //! What moves left in this Host: the old copies of terminals another Host runs, and a terminal
 //! whose move neither committed nor was undone. The move turns settle each, a Keeper's retirement
-//! and the drain of an older Host ask which of them this Host can no longer settle, and all of them
-//! go with the connection. It asks the Host nothing itself.
+//! asks which of them this Host can no longer settle, and all of them go with the connection. It
+//! asks the Host nothing itself.
+
+use std::time::{Duration, Instant};
 
 use orchbee_capability_node_protocol::{HostEpoch, HostTerminalIdentity};
 use orchbee_terminal_protocol::DiscardTarget;
@@ -22,6 +24,8 @@ pub(crate) struct LeftCopy {
     turns: u32,
     /// The refusal last recorded for it, so one that repeats is recorded once.
     refused: Option<(&'static str, &'static str)>,
+    /// When it was left.
+    since: Instant,
 }
 
 /// Whose terminal a left copy is.
@@ -47,12 +51,13 @@ pub(crate) struct Import {
 }
 
 impl LeftCopy {
-    pub(crate) const fn new(identity: HostTerminalIdentity, standing: Standing) -> Self {
+    pub(crate) fn new(identity: HostTerminalIdentity, standing: Standing) -> Self {
         Self {
             identity,
             standing,
             turns: 0,
             refused: None,
+            since: Instant::now(),
         }
     }
 
@@ -124,6 +129,23 @@ impl HostBrokerConnection {
         self.left_copies.borrow().iter().any(LeftCopy::holds_export)
     }
 
+    /// Whether what a move left here keeps this Host from quiescing another terminal for good: no
+    /// later turn is expected to settle it.
+    pub(crate) fn abandons_export(&self) -> bool {
+        self.left_copies
+            .borrow()
+            .iter()
+            .any(|copy| copy.holds_export() && !copy.may_settle())
+    }
+
+    /// Whether a move that could not be undone has kept a terminal of this Host stopped for `bound`.
+    pub(crate) fn stopped_for(&self, bound: Duration) -> bool {
+        self.left_copies
+            .borrow()
+            .iter()
+            .any(|copy| !copy.moved() && copy.since.elapsed() >= bound)
+    }
+
     /// Whether this Host keeps a copy whose claim the Keeper that holds its mark forgot, so it
     /// never detaches that Keeper. Only a Windows update ends the Keeper before it.
     #[cfg(windows)]
@@ -132,15 +154,5 @@ impl HostBrokerConnection {
             .borrow()
             .iter()
             .any(|copy| copy.standing == Standing::Stranded)
-    }
-
-    /// The copies of terminals another Host runs that no later turn ends, so they go only with this
-    /// Host's process.
-    pub(crate) fn abandoned_copies(&self) -> usize {
-        self.left_copies
-            .borrow()
-            .iter()
-            .filter(|copy| copy.moved() && !copy.may_settle())
-            .count()
     }
 }

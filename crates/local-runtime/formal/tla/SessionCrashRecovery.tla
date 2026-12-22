@@ -1,9 +1,11 @@
 -------------------- MODULE SessionCrashRecovery --------------------
 EXTENDS Naturals, FiniteSets, TLC
 CONSTANTS Clients, Nobody, MaxGeneration, MaxIncarnation, Handover
-\* The Keeper roles are left out. In the implementation a registered Keeper
-\* whose exact process runs blocks recovery as any other live role does, and cold adoption keeps
-\* the live Keepers only beside the Hosts it keeps (`kept_keepers` in the catalog).
+\* The Keeper roles are left out. In the implementation a registered Keeper whose exact process
+\* runs blocks recovery as any other live role does, and cold adoption keeps it: beside the Hosts it
+\* keeps, or alone where the Session left the binding record its programs are recovered from
+\* (`adoptable` in the catalog). Alone, it starts a fresh generation in which no role of this model
+\* runs, as BeginGeneration does.
 Roles == {"server", "worker", "host"}
 Generations == 1..MaxGeneration
 Incarnations == 1..MaxIncarnation
@@ -75,27 +77,30 @@ CommitMarker ==
   /\ action' = "CommitMarker"
 ParentAlive(r) == IF r = "server" THEN owner # Nobody
                   ELSE State(Parent(r)) = "running"
+\* A generation starts at most one Host here, so a slot freed after an attempt that left a process
+\* stays free.
 ReserveChild(r) ==
   /\ lifecycle = "active" /\ marker = "active" /\ markerGeneration = generation
   /\ pending = NoRole /\ registration[r] = "not-started" /\ ParentAlive(r) /\ ~exited
-  /\ ~Holding
+  /\ ~Holding /\ State(r) = "none"
   /\ registration' = [registration EXCEPT ![r] = "spawning"] /\ pending' = r
   /\ UNCHANGED <<generation, lifecycle, physical, workers, incarnation, stop, owner, marker,
                   markerGeneration, unknown, obstructed, phase>>
   /\ UNCHANGED handoverVars
   /\ action' = "ReserveChild"
 \* The recorded Server returns the Worker slot to spawning once its own handle proved the
-\* current incarnation gone, or a failed replacement left no process. The Host keeps its
-\* registration, and a Host still spawning blocks it. No replacement starts once a stop is
-\* admitted.
+\* current incarnation gone, or a failed replacement left no process. An identified Host keeps its
+\* registration. A spawning one names an attempt that ended with the Worker that made it, so its
+\* slot is free again. No replacement starts once a stop is admitted.
 ReplaceWorker ==
   /\ lifecycle = "active" /\ marker = "active" /\ markerGeneration = generation
   /\ stop = "none" /\ pending = NoRole /\ ~exited /\ ~Holding
   /\ physical[generation]["server"] = "running"
-  /\ registration["worker"] # "not-started" /\ registration["host"] # "spawning"
+  /\ registration["worker"] # "not-started"
   /\ workers[generation][incarnation] \in {"none", "dead"}
   /\ incarnation < MaxIncarnation
-  /\ registration' = [registration EXCEPT !["worker"] = "spawning"]
+  /\ registration' = [registration EXCEPT !["worker"] = "spawning",
+                        !["host"] = IF @ = "spawning" THEN "not-started" ELSE @]
   /\ incarnation' = incarnation + 1 /\ pending' = "worker"
   /\ UNCHANGED <<generation, lifecycle, physical, workers, stop, owner, marker,
                   markerGeneration, unknown, obstructed, phase>>
@@ -282,10 +287,9 @@ ReserveSuccessor(c) ==
   /\ Handover /\ owner = c /\ phase[c] = "held"
   /\ lifecycle = "active" /\ marker = "active" /\ markerGeneration = generation
   /\ stop = "none" /\ ~exited /\ pending = NoRole
-  \* A restart is asked of a Session whose Server, Worker and Host run.
+  \* A restart is asked of a Session whose Server and Host run, with its Worker or without one.
   /\ \A r \in Roles: registration[r] = "identified"
   /\ physical[generation]["server"] = "running" /\ physical[generation]["host"] = "running"
-  /\ State("worker") = "running"
   /\ successor = "none" /\ heir = "none" /\ ~Holding
   /\ \A g \in Generations: g # generation => physical[g]["server"] \notin Live
   /\ generation < MaxGeneration
@@ -306,6 +310,18 @@ PrepareHandover ==
                   owner, marker, markerGeneration, unknown, obstructed, phase, successor,
                   oldGeneration, exited>>
   /\ action' = "PrepareHandover"
+\* A recorded Server without a Worker refuses `prepare`. The successor ends that Server instead,
+\* and then the Worker the record names for it by now. It may have started one since the successor
+\* found none, or admitted a stop, which ends with it, so this step asks nothing of either.
+EndReplaced ==
+  /\ successor = "reserved" /\ heir = "running" /\ oldMode = "serving"
+  /\ oldGeneration = generation /\ lifecycle = "active" /\ pending = NoRole
+  /\ oldMode' = "released" /\ heir' = "prepared" /\ stop' = "none"
+  /\ physical' = [physical EXCEPT ![generation]["server"] = "dead"]
+  /\ workers' = [workers EXCEPT ![generation][incarnation] = IF @ \in Live THEN "dead" ELSE @]
+  /\ UNCHANGED <<generation, lifecycle, registration, incarnation, pending, owner, marker,
+                  markerGeneration, unknown, obstructed, phase, successor, oldGeneration, exited>>
+  /\ action' = "EndReplaced"
 \* The commit point: one publish names the successor, its Worker and the kept Host under a fresh
 \* generation, only while the record still names this successor and the recorded Server.
 CommitSuccessor ==
@@ -384,7 +400,7 @@ Next ==
   \/ CleanupChild \/ ClearPreviousMarker \/ PublishCrashMarker \/ BeginGeneration
   \/ ReplaceWorker \/ AdmitStop \/ StopEndsHost \/ CompleteStop \/ AbandonChild
   \/ \E c \in Activators: ReserveSuccessor(c) \/ AdoptCold(c)
-  \/ PrepareHandover \/ CommitSuccessor \/ ClearSuccessor \/ RetiredExit
+  \/ PrepareHandover \/ EndReplaced \/ CommitSuccessor \/ ClearSuccessor \/ RetiredExit
   \/ ExitRecorded
 Spec == Init /\ [][Next]_vars /\ \A c \in Clients: WF_vars(Abort(c))
 ProcessStates == {"none", "suspended", "running", "dead", "orphan"}
@@ -430,7 +446,8 @@ ServingIsRecorded ==
 \* A recorded exit never hides a running Worker from the next activation.
 ExitedRunsNoWorker == exited => \A i \in Incarnations: workers[generation][i] \notin Live
 ReplacementKeepsHost ==
-  [][action' = "ReplaceWorker" => registration'["host"] = registration["host"]]_vars
+  [][action' = "ReplaceWorker" /\ registration["host"] = "identified" =>
+       registration'["host"] = "identified"]_vars
 AttemptTerminates == \A c \in Clients: phase[c] = "held" ~> phase[c] = "finished"
 \* The verdict never admits a generation that may still run a process: each process it does not
 \* read is never started, gone, or an orphan.

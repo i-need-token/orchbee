@@ -6,7 +6,7 @@
 
 use std::{
     io::{self, Read, Write},
-    path::Path,
+    path::{Path, PathBuf},
     time::{Duration, Instant},
 };
 
@@ -51,8 +51,9 @@ pub enum HoldingState {
 }
 
 /// One terminal holding the Keeper reported, with the program and OpenConsole processes it holds;
-/// a macOS PTY holding names its leader as the program and has no console.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+/// a macOS or Linux PTY holding names its leader as the program, has no console, and names the
+/// device its program writes to.
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Holding {
     pub holding: [u8; 16],
     pub owner: KeeperProcess,
@@ -60,6 +61,7 @@ pub struct Holding {
     pub terminal: HeldTerminal,
     pub program: KeeperProcess,
     pub console: Option<KeeperProcess>,
+    pub device: Option<PathBuf>,
 }
 
 /// One background program a Host holds in the Keeper, under `programs`: the program's process and
@@ -424,7 +426,7 @@ fn program_holding(entry: &Value) -> io::Result<ProgramHolding> {
     })
 }
 
-/// A terminal holding; a PTY holding's facts name its `leader` and no console.
+/// A terminal holding; a PTY holding's facts name its `leader`, its `slave` device and no console.
 fn holding(entry: &Value, pty: bool) -> io::Result<Holding> {
     let state = holding_state(entry)?;
     let facts = entry
@@ -448,6 +450,10 @@ fn holding(entry: &Value, pty: bool) -> io::Result<Holding> {
         } else {
             Some(process(facts.get("console"))?)
         },
+        device: facts
+            .get("slave")
+            .and_then(Value::as_str)
+            .map(PathBuf::from),
     })
 }
 

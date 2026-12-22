@@ -149,18 +149,13 @@ impl AdoptedHost {
         if self.exited()? {
             return Ok(());
         }
-        self.process.TerminateProcess(1).or_else(|error| {
-            if self.exited()? {
-                Ok(())
-            } else {
-                Err(io::Error::other(error))
-            }
-        })?;
+        // One that is already ending refuses, and exits by itself.
+        let refused = self.process.TerminateProcess(1).err();
         let wait = deadline.saturating_duration_since(Instant::now());
         let milliseconds = u32::try_from(wait.as_millis()).unwrap_or(u32::MAX);
         match self.process.WaitForSingleObject(Some(milliseconds)) {
             Ok(co::WAIT::OBJECT_0) => Ok(()),
-            Ok(_) => Err(io::Error::from(io::ErrorKind::TimedOut)),
+            Ok(_) => Err(refused.map_or_else(|| io::ErrorKind::TimedOut.into(), io::Error::other)),
             Err(error) => Err(io::Error::other(error)),
         }
     }
@@ -270,8 +265,8 @@ pub(crate) fn release_slot(
 }
 
 /// Frees `slot` in the Session record while the Host it registers is gone, for a Host this Worker
-/// knows no identity of that ended holding nothing; `false` when the record could not be written,
-/// which leaves the slot to the next activation.
+/// knows no identity of that ended holding nothing. Answers whether no Host holds the slot now;
+/// `false` too when the record could not be written, which leaves the slot to the next activation.
 pub(crate) fn release_gone_slot(runtime: &Path, slot: orchbee_local_runtime::HostSlot) -> bool {
     orchbee_local_runtime::DataRoot::resolve(|name| std::env::var_os(name))
         .map_err(|_| io::Error::from(io::ErrorKind::NotFound))
@@ -284,6 +279,26 @@ pub(crate) fn release_gone_slot(runtime: &Path, slot: orchbee_local_runtime::Hos
             )
         })
         .is_ok()
+}
+
+/// Whether the dispatch of the Host in `slot`, which left an adoption unanswered, still turns.
+pub(crate) fn turns(runtime: &Path, slot: orchbee_local_runtime::HostSlot) -> bool {
+    crate::host_connection::dispatch_turns(&ModeCheckedLocalSessionRendezvous::slot_endpoint_path(
+        runtime, slot,
+    ))
+}
+
+/// Ends the Host `process` in `slot`, verified as an adoption verifies it; whether it ended by
+/// `deadline`.
+pub(crate) fn end(
+    runtime: &Path,
+    slot: orchbee_local_runtime::HostSlot,
+    process: AdoptHostProcess,
+    deadline: Instant,
+) -> bool {
+    let endpoint = ModeCheckedLocalSessionRendezvous::slot_endpoint_path(runtime, slot);
+    verify(runtime, slot, Some(process), &endpoint)
+        .is_ok_and(|owner| owner.end_before(deadline).is_ok())
 }
 
 /// Whether the Host in `slot` ended, or ends before `deadline`: on macOS and Linux once no Host
@@ -462,12 +477,18 @@ fn verify(
         process.process_id.get(),
     ) {
         Ok(handle) => handle,
-        Err(error) if error == co::ERROR::INVALID_PARAMETER => {
-            return Err(failed(AdoptHostFailure::HostGone, io::Error::other(error)));
-        }
         Err(error) => {
+            // A Host that ended leaves its ID to any process, one this account may not open too.
+            let gone = orchbee_local_runtime::process_ended((
+                process.process_id.get(),
+                process.creation_time.get(),
+            ));
             return Err(failed(
-                AdoptHostFailure::HostUnverified,
+                if gone {
+                    AdoptHostFailure::HostGone
+                } else {
+                    AdoptHostFailure::HostUnverified
+                },
                 io::Error::other(error),
             ));
         }
@@ -486,8 +507,9 @@ fn verify(
         .GetProcessTimes()
         .map_err(|error| failed(AdoptHostFailure::HostUnverified, io::Error::other(error)))?;
     if u64::from(creation) != process.creation_time.get() {
-        return Err(unverified(
-            "the process with the recorded ID was created at another time",
+        return Err(failed(
+            AdoptHostFailure::HostGone,
+            io::Error::other("the process with the recorded ID was created at another time"),
         ));
     }
     Ok(AdoptedHost { process: handle })
@@ -655,13 +677,14 @@ fn inventory_terminal(
     host: &HostBrokerConnection,
     summary: TerminalSummary,
 ) -> Result<InventoryTerminal, Box<dyn Error>> {
-    let (core, started) = match summary {
-        TerminalSummary::AwaitingStart { core } => (core, false),
+    let (core, started, ended) = match summary {
+        TerminalSummary::AwaitingStart { core } => (core, false, false),
         TerminalSummary::Running { core, .. }
         | TerminalSummary::Finishing { core, .. }
-        | TerminalSummary::ContainingFailure { core, .. }
-        | TerminalSummary::Exited { core, .. }
-        | TerminalSummary::Failed { core, .. } => (core, true),
+        | TerminalSummary::ContainingFailure { core, .. } => (core, true, false),
+        TerminalSummary::Exited { core, .. } | TerminalSummary::Failed { core, .. } => {
+            (core, true, true)
+        }
     };
     let identity = core.identity;
     let handover = core.handover;
@@ -672,11 +695,15 @@ fn inventory_terminal(
         )
         .into());
     }
+    let terminal = HostTerminalId::from_bytes(*identity.terminal_id.as_bytes())?;
+    if ended {
+        host.note_ended(terminal);
+    }
     Ok(InventoryTerminal {
         identity: HostTerminalIdentity::new(
             HostCreationId::from_bytes(*identity.creation_id.as_bytes())?,
             HostEpoch::from_bytes(*identity.host_epoch.as_bytes())?,
-            HostTerminalId::from_bytes(*identity.terminal_id.as_bytes())?,
+            terminal,
         ),
         started,
         handover,

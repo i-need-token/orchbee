@@ -25,6 +25,7 @@ mod host_connection;
 mod host_programs;
 #[cfg(any(unix, windows))]
 mod login_path;
+mod output_cancel;
 #[cfg(any(unix, windows))]
 mod plugin_job_operation;
 #[cfg(any(unix, windows))]
@@ -75,6 +76,10 @@ use std::env;
 use std::process::ExitCode;
 
 fn main() -> ExitCode {
+    #[cfg(windows)]
+    if let Some(ended) = output_cancel::helper(env::args_os().skip(1)) {
+        return ended;
+    }
     // A root whose layout this build cannot read is refused before anything in it is read, the
     // log included; the Client that started this process names the refusal to the person.
     if orchbee_local_runtime::DataRoot::resolve(|name| std::env::var_os(name))

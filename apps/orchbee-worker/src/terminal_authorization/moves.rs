@@ -27,6 +27,15 @@ impl AuthorizedHostOperationKernel {
         })
     }
 
+    /// Every terminal a binding names in the Host that serves `epoch`, a Close in flight included.
+    pub(crate) fn bound_on(&self, epoch: HostEpoch) -> Vec<HostTerminalIdentity> {
+        self.bindings
+            .values()
+            .filter_map(|binding| binding.lifecycle_identity())
+            .filter(|identity| identity.host_epoch() == epoch)
+            .collect()
+    }
+
     /// The product terminal whose binding names the Host terminal `identity`.
     pub(crate) fn bound_to(&self, identity: HostTerminalIdentity) -> Option<TerminalId> {
         self.bindings

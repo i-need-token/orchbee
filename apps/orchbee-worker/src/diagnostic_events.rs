@@ -367,14 +367,9 @@ pub(crate) fn terminal_moved(
     );
 }
 
-/// A move's `step` failed: the refusal's `class` and `reason`, and whether moves stopped for the
-/// rest of the Worker's life.
-pub(crate) fn terminal_move_failed(
-    step: &'static str,
-    class: &'static str,
-    reason: &'static str,
-    stopped: bool,
-) {
+/// A move's `step` was refused, with the refusal's `class` and `reason`: recorded when they differ
+/// from the same terminal's last ones, since a refused move is tried again.
+pub(crate) fn terminal_move_failed(step: &'static str, class: &'static str, reason: &'static str) {
     log_event(
         LogLevel::Warning,
         "terminal-move-failed",
@@ -382,14 +377,49 @@ pub(crate) fn terminal_move_failed(
             ("step", LogValue::Token(step)),
             ("class", LogValue::Token(class)),
             ("reason", LogValue::Token(reason)),
-            ("stopped", LogValue::Flag(stopped)),
         ],
     );
 }
 
-/// The Session's Keeper ended or stopped answering, and another took its place.
+/// The Worker cancelled the escape sequence a terminal had stopped in, so that its Host can move it,
+/// or could not, for `error`.
+pub(crate) fn output_cancelled(error: Option<&std::io::Error>) {
+    let mut fields = vec![("cancelled", LogValue::Flag(error.is_none()))];
+    fields.extend(error.map(|error| error_kind(error)));
+    log_event(LogLevel::Info, "terminal-output-cancelled", &fields);
+}
+
+/// The Worker ended the Host in `slot`, whose terminals no move could take for `reason`, while the
+/// Keeper held every program it ran, which the Worker's replacement recovers.
+pub(crate) fn host_taken_over(slot: u8, reason: &'static str) {
+    log_event(
+        LogLevel::Warning,
+        "host-taken-over",
+        &[
+            ("slot", LogValue::Count(u64::from(slot))),
+            ("reason", LogValue::Token(reason)),
+        ],
+    );
+}
+
+/// The Host in `slot` reads a terminal again that it had given up as claimed, though the Host that
+/// claimed it never learned of that and holds nothing of it.
+pub(crate) fn terminal_taken_back(slot: u8) {
+    log_event(
+        LogLevel::Warning,
+        "terminal-taken-back",
+        &[("slot", LogValue::Count(u64::from(slot)))],
+    );
+}
+
+/// The Session's Keeper ended, and another took its place.
 pub(crate) fn keeper_replaced() {
     log_event(LogLevel::Info, "keeper-replaced", &[]);
+}
+
+/// Records that a Host whose link to the Session's Keeper failed attached it again.
+pub(crate) fn keeper_reattached() {
+    log_event(LogLevel::Info, "keeper-reattached", &[]);
 }
 
 /// The Worker updated the Session's Keeper to its own program: on Windows a new Keeper held

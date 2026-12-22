@@ -563,7 +563,7 @@ the picks named at the end of this section.
 **Loss.** The Server sees a loss when its Worker connection ends. A Worker that misses a reply's
 response window but keeps its connection is not lost: the existing unbounded hold stays. Load slows
 a live Worker, it answers late rather than never, and ending it would turn a slow moment into
-replacements that the same load can make fail until the Server gives up. Whether a connected Worker
+replacements that the same load can make fail. Whether a connected Worker
 that stays silent should ever count as lost waits for evidence of how late a live Worker answers
 under load. The Server then proves the Worker gone through its own handle: it waits up to 2
 seconds for the exit status, ends a process still running through that handle, and waits up to 5
@@ -630,7 +630,10 @@ Built: the Worker side is
 [Replacement adoption](../../apps/orchbee-worker/README.md#replacement-adoption).
 
 `host-gone` makes the Server stop itself, as above. `host-unverified`, `host-mismatch`, and
-`host-refused` give up at once; the other failures count against the cap.
+`host-refused` give up at once; the other failures count against the cap. Since the
+[review of 2026-12-22](host-handover.md#decision-record) giving up only spaces the attempts: they go
+on while the programs run, as the Server's
+[Managed Worker replacement](../../apps/orchbee-server/README.md#managed-worker-replacement) says.
 
 **In flight at the loss.**
 
@@ -702,7 +705,7 @@ counts, and flags only, never terminal content, a path, or an error's text:
 - `worker-lost`: the generation; the cause, `exited`, or `disconnected` when the connection ended
   while the process still ran; the exit status when known;
   the attempts in the cap's window; the action, `replace`, `stop`, or `give-up`; and for the last
-  two the reason, `stop-admitted`, `worker-not-gone`, `host-gone`, `host-spawning`, or
+  two the reason, `stop-admitted`, `worker-not-gone`, `host-gone`, or
   `cap-reached`.
 - `worker-replaced`: the generation; the outcome, `adopted` or `failed`; for a failure the stage,
   `create`, `admit`, or `adopt`, the `AdoptHost` failure or `timed-out`, and the action that
@@ -721,8 +724,7 @@ that leaves the Host and its dispatch alone and never acts on a dispatch made to
 generation's import, never an unknown one. Each change carries one mutant that drops its guard.
 
 The owner may veto these picks: the cap of 3 attempts in 10 minutes; keeping the Worker id; the
-unbounded hold for a Worker that misses a reply but stays connected; no retry once given up, with
-Quit All… in its place; no notice on return; quarantined terminals left uncounted; a stop that never
+unbounded hold for a Worker that misses a reply but stays connected; no notice on return; quarantined terminals left uncounted; a stop that never
 ends a Host by force; and the count in the CLI prompt.
 
 P1b reuses the adopt mode, `AdoptHost` and the kernel import, quarantine, rebinding, the

@@ -12,6 +12,8 @@ use crate::{
 };
 use orchbee_capability_node_protocol::HostEpoch;
 use orchbee_local_runtime::{HostPresence, RetainedSessionRecord, SessionStore};
+
+use super::super::gone_host::{self, KeeperSeen};
 use orchbee_workbench_protocol::WorkerId;
 use std::{
     io,
@@ -162,7 +164,7 @@ impl Writer {
             }
         };
         let (record, _) =
-            BindingRecord::assemble(activation_id, capture, &[], self.extensions.clone());
+            BindingRecord::assemble(activation_id, capture, &[], false, self.extensions.clone());
         let _ = self.publish(&record);
     }
 
@@ -212,8 +214,14 @@ impl Writer {
             Err(error) => return self.unwritable("capture", &error),
         };
         self.observed = Some(observation);
-        let (record, mixed) =
-            BindingRecord::assemble(activation_id, capture, &hosts, self.extensions.clone());
+        let keeper = gone_host::session_keeper(&self.session) != KeeperSeen::None;
+        let (record, mixed) = BindingRecord::assemble(
+            activation_id,
+            capture,
+            &hosts,
+            keeper,
+            self.extensions.clone(),
+        );
         if mixed {
             // A Host whose Worker recorded no epoch is paired with its terminals only when they share
             // one; the record leaves those terminals out.

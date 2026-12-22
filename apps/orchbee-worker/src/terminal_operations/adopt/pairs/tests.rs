@@ -1,14 +1,15 @@
 //! Which copy a terminal that moves left in more than one Host is bound to. A wrong answer binds a
 //! person's terminal to a copy nothing reads, or has two Hosts read one terminal.
 
-use std::num::NonZeroU64;
+use std::num::{NonZeroU32, NonZeroU64};
 
 use orchbee_capability_node_protocol::{
     AdoptBinding, AdoptBindingState, HostCreationId, HostEpoch, HostTerminalId,
     HostTerminalIdentity, TerminalFence, TerminalId as ProductTerminalId,
 };
 use orchbee_terminal_protocol::{
-    HandoverControl, HandoverState, ResumeOutcome, TerminalId, TerminalResumed,
+    DiscardOutcome, HandoverControl, HandoverProcess, HandoverState, ResumeOutcome, TerminalId,
+    TerminalResumed,
 };
 
 use super::{Paired, settle};
@@ -58,54 +59,97 @@ fn old_terminal() -> TerminalId {
     TerminalId::from_bytes([OLD; 16]).unwrap()
 }
 
-/// Pairs what the old and the new Host list, where the old one answers a resume with `resume` and
-/// its drops with `drops` in turn.
+fn keeper() -> HandoverProcess {
+    HandoverProcess {
+        pid: NonZeroU32::MIN,
+        creation_time: 1,
+    }
+}
+
+/// Pairs what the old and the new Host list, where the old one answers a resume with `resume` until
+/// it is told to detach the Keeper and its drops with `drops` in turn, and the new one discards
+/// what it imported.
 fn paired(
     old: InventoryTerminal,
     new: Option<InventoryTerminal>,
     bindings: &[AdoptBinding],
+    keeper: Option<HandoverProcess>,
     resume: &Answer,
     drops: &[Answer],
 ) -> Result<Paired, Failed> {
     let mut drops = drops.iter().cloned();
+    let mut attached = true;
     let new = new.map_or_else(Vec::new, |new| vec![new]);
-    settle(&[&[old], &new], bindings, &mut |index, control| {
-        assert_eq!(index, 0, "only the old Host is asked: {control:?}");
-        Ok(match control {
-            HandoverControl::ResumeTerminal(_) => resume.clone(),
-            HandoverControl::DropTerminal(_) => drops.next().expect("a drop too many"),
-            other => panic!("the old Host was asked {other:?}"),
+    settle(&[&[old], &new], bindings, keeper, &mut |index, control| {
+        Ok(match (index, control) {
+            (0, HandoverControl::ResumeTerminal(_)) if attached => resume.clone(),
+            (0, HandoverControl::ResumeTerminal(_)) => resumed(ResumeOutcome::Resumed),
+            (0, HandoverControl::DropTerminal(_)) => drops.next().expect("a drop too many"),
+            (0, HandoverControl::DetachKeeper(_)) => {
+                attached = false;
+                Ok(HandoverControl::KeeperDetached)
+            }
+            (1, HandoverControl::DiscardImport(_)) => {
+                Ok(HandoverControl::ImportDiscarded(DiscardOutcome::Discarded))
+            }
+            other => panic!("a Host was asked {other:?}"),
         })
     })
 }
 
 /// Production: a terminal that ended right after its move was bound, at the next adoption, to the
-/// copy its old Host had stopped, which nothing reads.
+/// copy its old Host had stopped, which nothing reads. A Keeper that applied a claim seconds late
+/// leaves such a copy of a terminal that still runs.
 #[test]
-fn a_stopped_copy_owns_its_terminal_only_while_no_host_claimed_it() {
-    let old = copy(OLD, Some(HandoverState::Quiesced));
-    let moved = Some(Standing::Moved { settled: false });
-    for (resume, owns, left) in [
-        (resumed(ResumeOutcome::Resumed), true, None),
-        (
-            Err(Refused::Failed("unanswered")),
-            true,
-            Some(Standing::Stopped { imported: None }),
-        ),
-        (resumed(ResumeOutcome::ClaimedElsewhere), false, moved),
-        (Err(Refused::Failed("unknown-holding")), false, moved),
-    ] {
-        for bindings in [vec![binding(old)], Vec::new()] {
-            let paired = paired(old, None, &bindings, &resume, &[])
-                .map_err(|_| ())
-                .unwrap();
-            assert_eq!(paired.bindings, bindings);
-            assert!(paired.moved.is_empty());
-            assert!(paired.ended.is_empty());
-            // The import finds a binding's copy only while the inventory lists it.
-            assert_eq!(paired.left().next().is_none(), owns, "{resume:?}");
-            assert_eq!(paired.left.first().map(|(_, left)| left.standing), left);
+fn a_bound_terminal_no_host_runs_is_read_again_by_its_old_host() {
+    let stopped = Some(Standing::Stopped { imported: None });
+    let claimed = resumed(ResumeOutcome::ClaimedElsewhere);
+    for state in [HandoverState::Quiesced, HandoverState::Moved] {
+        let old = copy(OLD, Some(state));
+        for new in [None, Some(copy(NEW, Some(HandoverState::Restored)))] {
+            for bound in std::iter::once(old).chain(new) {
+                for (resume, keeper, left, detached) in [
+                    (resumed(ResumeOutcome::Resumed), Some(keeper()), None, false),
+                    (
+                        Err(Refused::Failed("unanswered")),
+                        Some(keeper()),
+                        stopped,
+                        false,
+                    ),
+                    (claimed.clone(), Some(keeper()), None, true),
+                    (claimed.clone(), None, stopped, false),
+                ] {
+                    let paired = paired(old, new, &[binding(bound)], keeper, &resume, &[])
+                        .map_err(|_| ())
+                        .unwrap();
+                    assert_eq!(paired.bindings, [binding(old)]);
+                    assert_eq!(paired.moved.len(), usize::from(bound != old));
+                    assert_eq!(paired.ended.len(), usize::from(new.is_some()));
+                    // The import finds a binding's copy only while the inventory lists it.
+                    assert!(paired.left().next().is_none());
+                    assert_eq!(paired.left.first().map(|(_, left)| left.standing), left);
+                    assert_eq!(!paired.detached.is_empty(), detached);
+                }
+            }
         }
+    }
+}
+
+/// A copy that nobody can reach goes, and so does one whose terminal ended in the Host that claimed
+/// it, which released it at the Keeper.
+#[test]
+fn a_claimed_terminal_without_a_binding_or_that_ended_leaves_only_its_old_copy() {
+    let old = copy(OLD, Some(HandoverState::Quiesced));
+    for (bindings, resume) in [
+        (Vec::new(), resumed(ResumeOutcome::ClaimedElsewhere)),
+        (Vec::new(), Err(Refused::Failed("unknown-holding"))),
+        (vec![binding(old)], Err(Refused::Failed("unknown-holding"))),
+    ] {
+        let paired = paired(old, None, &bindings, Some(keeper()), &resume, &[])
+            .map_err(|_| ())
+            .unwrap();
+        assert_eq!(paired.left().next(), Some(old.identity));
+        assert!(paired.detached.is_empty());
     }
 }
 
@@ -140,7 +184,7 @@ fn beside_the_running_copy_the_old_one_ends_or_is_left_to_the_turns() {
     ] {
         let old = copy(OLD, Some(state));
         for bindings in [vec![binding(old)], vec![binding(new)], Vec::new()] {
-            let paired = paired(old, Some(new), &bindings, &resume, &drops)
+            let paired = paired(old, Some(new), &bindings, Some(keeper()), &resume, &drops)
                 .map_err(|_| ())
                 .unwrap();
             assert!(
@@ -161,6 +205,7 @@ fn beside_the_running_copy_the_old_one_ends_or_is_left_to_the_turns() {
         copy(OLD, Some(HandoverState::Quiesced)),
         Some(new),
         &[],
+        Some(keeper()),
         &resumed(ResumeOutcome::Resumed),
         &[moving()],
     );

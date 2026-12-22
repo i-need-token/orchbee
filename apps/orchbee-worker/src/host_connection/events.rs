@@ -9,11 +9,12 @@ use std::{
     time::{Duration, Instant},
 };
 
+use orchbee_capability_node_protocol::HostTerminalId;
 use orchbee_terminal_protocol::{
-    CURRENT_PROTOCOL_VERSION, HostEpoch, LifecycleControl, MAXIMUM_TERMINAL_FRAME_BYTES,
-    MessageRole, PayloadEncoding, ProtocolErrorCode, TRANSPORT_ENVELOPE_HEADER_BYTES,
-    TerminalEffectEvent, decode_lifecycle_control, decode_terminal_effect_event,
-    decode_transport_envelope,
+    CURRENT_PROTOCOL_VERSION, DecodedEnvelope, HostEpoch, LifecycleControl,
+    MAXIMUM_TERMINAL_FRAME_BYTES, MessageRole, PayloadEncoding, ProtocolErrorCode,
+    TRANSPORT_ENVELOPE_HEADER_BYTES, TerminalEffectEvent, decode_lifecycle_control,
+    decode_terminal_effect_event, decode_transport_envelope,
 };
 
 use super::{PeerFailure, pacing::HostFailure};
@@ -47,6 +48,19 @@ pub(crate) fn validate_event(record: &[u8], epoch: HostEpoch) -> io::Result<()> 
     // drains notifications without turning them into operation acknowledgements
     // or adopting retained terminals. Viewer frames are routed separately.
     Ok(())
+}
+
+/// The terminal whose program an intact event says ended.
+pub(super) fn ended_terminal(envelope: &DecodedEnvelope<'_>) -> Option<HostTerminalId> {
+    if envelope.payload_encoding != PayloadEncoding::ControlJson {
+        return None;
+    }
+    let identity = match decode_lifecycle_control(envelope.kind, envelope.role, envelope.payload) {
+        Ok(LifecycleControl::TerminalExited(event)) => event.identity,
+        Ok(LifecycleControl::TerminalFailed(event)) => event.identity,
+        _ => return None,
+    };
+    HostTerminalId::from_bytes(*identity.terminal_id.as_bytes()).ok()
 }
 
 /// The Host record being read. Every reader of the Host stream continues it, so a record is

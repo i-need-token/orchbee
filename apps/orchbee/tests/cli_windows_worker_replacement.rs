@@ -1,10 +1,10 @@
 //! Worker replacement across a real managed Session: the CLI, Server, Worker and Zig Host under
 //! test, a terminal that counts once a second, and a TUI Client of that Session running in a
 //! terminal of a second Session. A Worker killed by its process ID is replaced, the Host and its
-//! program keep running, and the Client shows the count again by itself without repeating a line.
-//! Past the cap the Server gives up and leaves the Host running; the confirmed stop then ends it,
-//! and the next start restores the layout. The oracle is what the CLI reads and lists; nothing
-//! imports Server internals.
+//! program keep running, and the Client shows the count again by itself without repeating a line,
+//! also once more losses follow each other than are replaced at once. The confirmed stop then ends
+//! the Host, and the next start restores the layout. The oracle is what the CLI reads and lists;
+//! nothing imports Server internals.
 #![cfg(windows)]
 
 #[allow(dead_code)]
@@ -22,20 +22,19 @@ const COLUMNS: u16 = 100;
 const ROWS: u16 = 30;
 const LABEL: &str = "ticker";
 /// Bounds a replacement from the kill until a new Worker serves: up to 7 s proving the lost one
-/// gone, 20 s admission and one 20 s response window, though a healthy one takes a few seconds.
-const REPLACED: Duration = Duration::from_secs(45);
+/// gone, the pause before an attempt that does not follow at once, 20 s admission and one 20 s
+/// response window, though a healthy one takes a few seconds.
+const REPLACED: Duration = Duration::from_secs(55);
 /// Bounds the Client's return to a count after the replacement serves.
 const RETURNED: Duration = Duration::from_secs(20);
-/// How long a Session past the cap is watched for a Worker it must not start.
-const GIVEN_UP: Duration = Duration::from_secs(10);
 /// Bounds the confirmed stop's end of the Host and the next start's restore.
 const STOPPED: Duration = Duration::from_secs(60);
 const POLL: Duration = Duration::from_millis(250);
-/// Replacement attempts allowed in ten minutes.
-const CAP: usize = 3;
+/// One more loss than the Server replaces at once within ten minutes.
+const LOSSES: usize = 4;
 
 #[test]
-fn a_killed_worker_is_replaced_until_the_cap_and_a_confirmed_stop_ends_the_host() {
+fn a_killed_worker_is_replaced_every_time_and_a_confirmed_stop_ends_the_host() {
     let fixture = Fixture::new("orchbee-worker-replacement-", &[]);
     let ticker = root_file(
         &fixture,
@@ -51,7 +50,7 @@ fn a_killed_worker_is_replaced_until_the_cap_and_a_confirmed_stop_ends_the_host(
     let first = worker(&fixture).expect("a Worker serves");
     let host_handle = host_of(first);
 
-    for kill in 1..=CAP {
+    for kill in 1..=LOSSES {
         let lost = worker(&fixture).unwrap_or_else(|| panic!("kill {kill}: no Worker serves"));
         let killed = Instant::now();
         terminate_listed_worker(&fixture, lost);
@@ -83,24 +82,6 @@ fn a_killed_worker_is_replaced_until_the_cap_and_a_confirmed_stop_ends_the_host(
         );
         shown = returned;
     }
-
-    // Past the cap the Server gives up: no Worker is started, and the Host keeps its program.
-    let lost = worker(&fixture).expect("the last replacement serves");
-    terminate_listed_worker(&fixture, lost);
-    // The listing may name the ended Worker until the Server sees its connection close.
-    let watched = Instant::now();
-    while watched.elapsed() < GIVEN_UP {
-        assert_eq!(
-            worker(&fixture).filter(|serving| *serving != lost),
-            None,
-            "a Worker was started past the cap"
-        );
-        thread::sleep(POLL);
-    }
-    assert!(
-        !signaled(&host_handle, Duration::ZERO),
-        "the Host ended when the Server gave up"
-    );
 
     // The confirmed stop ends the Host, and the next start restores the layout.
     let stopped = fixture.run(&["server", "stop", "--confirm", "--session", "default"]);

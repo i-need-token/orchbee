@@ -1,5 +1,5 @@
 //! The Session's terminal-runtime state: whether a Worker serves its terminals, the Server is
-//! replacing a lost one, or it gave up, and each machine whose remote node serves none of its
+//! replacing a lost one, or that keeps failing, and each machine whose remote node serves none of its
 //! terminals there now. The Worker replacement sets the state and the remote nodes the machines;
 //! the `workbench.terminal-runtime` read answers from both, and from the Presentations the
 //! Workbench keeps whose terminal a machine stopped for good, and its State streams follow them.
@@ -27,8 +27,8 @@ pub(crate) enum TerminalRuntimeState {
     Serving,
     /// The Worker was lost and the Server is replacing it; the programs keep running in the Host.
     Reconnecting,
-    /// The Server gave up replacing the Worker until the Session stops; the programs keep running
-    /// but no Client can reach them.
+    /// The attempts to replace the Worker failed, and later ones follow further apart; the programs
+    /// keep running but no Client can reach them until one succeeds.
     GivenUp,
 }
 

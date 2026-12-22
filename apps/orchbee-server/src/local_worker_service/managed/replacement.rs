@@ -1,8 +1,11 @@
 //! Supervises the managed Session's Worker. At a loss it proves the Worker gone through the handle
-//! it started that Worker with, then lets an admitted stop go on, gives up, has the Server stop
-//! itself, or replaces the Worker with one that adopts the running Terminal Host, under a cap of
-//! [`CAP_ATTEMPTS`] replacement attempts in any trailing [`CAP_WINDOW`]. It records `worker-lost`
-//! and `worker-replaced` and states the terminal runtime to Clients. It never ends a Host.
+//! it started that Worker with, then lets an admitted stop go on, has the Server stop itself once
+//! nothing of the Session's terminals is left, or replaces the Worker with one that adopts the
+//! running Terminal Hosts and recovers the ended ones. The first [`CAP_ATTEMPTS`] attempts in any
+//! trailing [`CAP_WINDOW`] follow each other at once; later ones wait, longer each time, but never
+//! end while the programs run, since only a replacement gives them back to the person. It records
+//! `worker-lost` and `worker-replaced` and states the terminal runtime to Clients. It never ends a
+//! Host.
 
 use std::{
     collections::VecDeque,
@@ -14,12 +17,11 @@ use std::{
 };
 
 use orchbee_capability_node_protocol::{
-    AdoptBinding, AdoptHostFailure, AdoptHostKind, AdoptHostOutcome, AdoptHostPage,
-    AdoptHostPageKey, AdoptHostProcess, AdoptHostRequest, AdoptHostSlot, AdoptHostTarget,
-    HostEpoch, HostTerminalIdentity, MAXIMUM_ADOPT_HOST_PAGE_BINDINGS, OperationId, TerminalId,
-    WorkerGeneration, WorkerId,
+    AdoptBinding, AdoptHostFailure, AdoptHostOutcome, AdoptHostPage, AdoptHostPageKey,
+    AdoptHostRequest, AdoptHostSlot, AdoptHostTarget, HostEpoch, HostTerminalIdentity,
+    MAXIMUM_ADOPT_HOST_PAGE_BINDINGS, OperationId, TerminalId, WorkerGeneration, WorkerId,
 };
-use orchbee_local_runtime::{HostPresence, LogField, LogLevel, LogValue, RetainedChild};
+use orchbee_local_runtime::{LogField, LogLevel, LogValue, RetainedChild};
 
 use super::stop::Owners;
 use crate::{
@@ -36,11 +38,15 @@ use crate::{
 const LOSS_EXIT_WAIT: Duration = Duration::from_secs(2);
 /// How long a Worker the Server ended has to exit, and its connection's thread to finish.
 const END_WAIT: Duration = Duration::from_secs(5);
-/// Replacement attempts allowed in any trailing [`CAP_WINDOW`] of one Server process.
+/// Replacement attempts in any trailing [`CAP_WINDOW`] of one Server process that wait for nothing
+/// but [`RETRY_SPACING`].
 const CAP_ATTEMPTS: usize = 3;
 const CAP_WINDOW: Duration = Duration::from_secs(10 * 60);
 /// The pause after a failed attempt before the next one.
 const RETRY_SPACING: Duration = Duration::from_secs(1);
+/// The first pause before an attempt past the cap, or after a failure no attempt at once would
+/// pass, and the longest. Each one in a row doubles it.
+const PAUSE: (Duration, Duration) = (Duration::from_secs(5), Duration::from_secs(60));
 /// The admission deadline of one replacement, from its creation.
 const ADMISSION_BUDGET: Duration = Duration::from_secs(20);
 const POLL: Duration = Duration::from_millis(10);
@@ -49,20 +55,38 @@ const WORKER_LOST: &str = "worker-lost";
 const WORKER_REPLACED: &str = "worker-replaced";
 const HANDOVER_TAKE_BACK: &str = "handover-take-back";
 
-/// Why the serving Worker is gone: it was lost, or a restart that did not commit released it.
+/// Why the serving Worker is replaced: it was lost, a restart that did not commit released it, or
+/// the attempts before did not replace it.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum Cause {
     Loss,
     TakeBack,
+    Again,
 }
+
+/// The generation whose loss left no serving replacement so far.
+#[derive(Clone, Copy)]
+struct Unreplaced {
+    generation: std::num::NonZeroU64,
+    /// When the next attempt begins.
+    due: Instant,
+}
+
+/// A replacement that will not serve and could not be proven gone, with its connection's thread.
+type Leftover = (RetainedChild, Option<thread::JoinHandle<()>>);
 
 /// Supervises the Worker the stop loop serves with, across its replacements.
 pub(super) struct Supervision {
     cohort: String,
     /// When each replacement attempt in the cap's window started, oldest first.
     attempts: VecDeque<Instant>,
-    /// The generation whose loss left no serving replacement.
-    unreplaced: Option<std::num::NonZeroU64>,
+    unreplaced: Option<Unreplaced>,
+    /// How many pauses followed each other without a replacement that serves, and the last failure
+    /// recorded of them.
+    pauses: u32,
+    recorded: Option<&'static str>,
+    /// No replacement starts beside one of these.
+    leftover: Vec<Leftover>,
 }
 
 impl Supervision {
@@ -71,22 +95,37 @@ impl Supervision {
             cohort: cohort.to_owned(),
             attempts: VecDeque::new(),
             unreplaced: None,
+            pauses: 0,
+            recorded: None,
+            leftover: Vec::new(),
         }
     }
 
     /// One look of the stop loop. A loss of the serving Worker is handled here, which may block
     /// for one replacement's attempts; a stop or an `exit` ends a replacement at its next step
     /// boundary. Returns whether the Server should begin its own stop: a Worker lost without a
-    /// serving replacement whose Host is gone, with no Keeper left that keeps its programs.
+    /// serving replacement whose Host is gone, with no Keeper left that keeps its programs and none
+    /// of the Session's terminals on another machine.
     pub(super) fn look(&mut self, owners: &mut Owners, shutdown: &SessionShutdown) -> bool {
         let generation = owners.handle.generation();
-        if self.unreplaced == Some(generation) {
-            return super::stop::host_absent(owners) && super::stop::keeper_absent(owners);
+        if let Some(unreplaced) = self
+            .unreplaced
+            .filter(|unreplaced| unreplaced.generation == generation)
+        {
+            if super::stop::host_absent(owners)
+                && super::stop::keeper_absent(owners)
+                && owners.terminals.machine_terminals().is_empty()
+            {
+                return true;
+            }
+            if shutdown.stopping() || Instant::now() < unreplaced.due {
+                return false;
+            }
+            return self.lost(owners, shutdown, Cause::Again);
         }
         if owners.handle.is_active() && !owners.carrier.is_finished() {
             return false;
         }
-        self.unreplaced = Some(generation);
         self.lost(owners, shutdown, Cause::Loss)
     }
 
@@ -95,95 +134,70 @@ impl Supervision {
     /// loss. The first attempt counts against no cap, and it is recorded as `handover-take-back`,
     /// not as a loss. Returns whether the Server should begin its own stop.
     pub(super) fn take_back(&mut self, owners: &mut Owners, shutdown: &SessionShutdown) -> bool {
-        self.unreplaced = Some(owners.handle.generation());
         self.lost(owners, shutdown, Cause::TakeBack)
     }
 
     fn lost(&mut self, owners: &mut Owners, shutdown: &SessionShutdown, cause: Cause) -> bool {
+        self.unreplaced = Some(Unreplaced {
+            generation: owners.handle.generation(),
+            due: Instant::now(),
+        });
         owners.serving.set(None);
         // Clients show Reconnecting from the loss itself, not after the seconds that proving the
-        // Worker gone may take; giving up then turns it to GivenUp, and a stop ends the Session.
-        if !shutdown.stopping() {
+        // Worker gone may take; failed attempts then turn it to GivenUp until one serves, and a
+        // stop ends the Session.
+        if cause != Cause::Again && !shutdown.stopping() {
             owners
                 .terminals
                 .terminal_runtime()
                 .set(TerminalRuntimeState::Reconnecting);
         }
-        let proof = prove_gone(&mut owners.worker, &owners.carrier);
+        let mut proof = prove_gone(&mut owners.worker, &owners.carrier);
+        if !self.leftover_gone() {
+            proof = Proof::NotGone;
+        }
         self.prune(Instant::now());
         let lost = WorkerPlacement::of(&owners.handle);
         let decision = match (shutdown.stopping(), proof, lost) {
             (true, ..) => Decision::Stop(Reason::StopAdmitted),
-            (false, Proof::NotGone, _) | (false, _, None) => {
-                Decision::GiveUp(Reason::WorkerNotGone)
-            }
-            (false, Proof::Gone { .. }, Some(lost)) => self.decide(owners, lost, cause),
+            (false, Proof::NotGone, _) | (false, _, None) => Decision::Wait(Reason::WorkerNotGone),
+            (false, Proof::Gone { .. }, Some(lost)) => match host_target(owners, lost) {
+                Err(decision) => decision,
+                Ok(_) if cause == Cause::Loss && self.attempts.len() >= CAP_ATTEMPTS => {
+                    Decision::Wait(Reason::CapReached)
+                }
+                Ok(target) => Decision::Replace(lost, target),
+            },
         };
-        lost_record(
-            owners.handle.generation(),
-            proof,
-            self.attempts.len(),
-            &decision,
-            cause,
-        );
+        if cause != Cause::Again {
+            lost_record(
+                owners.handle.generation(),
+                proof,
+                self.attempts.len(),
+                &decision,
+                cause,
+            );
+        }
         match decision {
             // The admitted stop goes on without a Worker.
             Decision::Stop(Reason::StopAdmitted) => false,
             Decision::Stop(_) => true,
-            Decision::GiveUp(_) => {
-                give_up(owners);
+            Decision::Wait(reason) => {
+                // No attempt has failed yet when only the cap holds the next one back.
+                if !matches!(reason, Reason::CapReached) {
+                    state_given_up(owners);
+                }
+                self.pause();
                 false
             }
-            Decision::Replace(target) => {
-                // `decide` replaces only a Worker it can place.
-                let Some(lost) = lost else {
-                    give_up(owners);
-                    return false;
-                };
-                self.replace(owners, shutdown, lost, target, cause)
-            }
+            Decision::Replace(lost, target) => self.replace(owners, shutdown, lost, target, cause),
         }
-    }
-
-    /// The action for a Worker proven gone while no stop is admitted.
-    fn decide(&self, owners: &Owners, lost: WorkerPlacement, cause: Cause) -> Decision {
-        // A Host that ended while no binding the lost Worker settled names its epoch, as an empty
-        // Host ends with its Worker, still holds its registered slot, and on macOS and Linux one
-        // killed before its stop leaves its socket too; both are freed, as `gone_host` allows, so
-        // the replacement starts a Host there as after one that never ran. A Host whose epoch is
-        // unrecorded counts so only while no binding settled at all.
-        let never_ran = |slot: orchbee_local_runtime::HostSlot, epoch: Option<[u8; 16]>| {
-            let bound = owners
-                .terminals
-                .adoption_bindings(lost)
-                .map_or(true, |bindings| {
-                    super::gone_host::bound_in(
-                        epoch,
-                        bindings.iter().map(|binding| binding.identity.host_epoch()),
-                    )
-                });
-            super::gone_host::gone_host(bound, running_keeper(owners).is_some())
-                == super::gone_host::GoneHost::Free
-                && owners
-                    .session_record
-                    .release_gone_host(slot, Instant::now() + super::gone_host::RECORD_WAIT)
-                    .unwrap_or(false)
-                && endpoint_removed(owners, slot)
-        };
-        let target = match host_target(owners, never_ran) {
-            Ok(target) => target,
-            Err(decision) => return decision,
-        };
-        if cause == Cause::Loss && self.attempts.len() >= CAP_ATTEMPTS {
-            return Decision::GiveUp(Reason::CapReached);
-        }
-        Decision::Replace(target)
     }
 
     /// Runs replacement attempts one at a time, the first at once and each later one
-    /// [`RETRY_SPACING`] after the previous failure, until one serves, the cap or a failure gives
-    /// up, the Host is gone, or a stop or an `exit` ends the replacement. Returns whether the
-    /// Server should begin its own stop.
+    /// [`RETRY_SPACING`] after the previous failure, until one serves, the cap or a failure leaves
+    /// the next to a later look, no terminal is left, or a stop or an `exit` ends the replacement.
+    /// Returns whether the Server should begin its own stop.
     fn replace(
         &mut self,
         owners: &mut Owners,
@@ -193,7 +207,7 @@ impl Supervision {
         cause: Cause,
     ) -> bool {
         // A take-back's first attempt counts against no cap; every later one does.
-        let mut counted = cause == Cause::Loss;
+        let mut counted = cause != Cause::TakeBack;
         let mut target = target;
         loop {
             if shutdown.ending() {
@@ -206,33 +220,34 @@ impl Supervision {
             let failure = match self.attempt(owners, shutdown, lost, target.clone()) {
                 Attempt::Adopted => {
                     self.unreplaced = None;
+                    self.pauses = 0;
+                    self.recorded = None;
                     return false;
                 }
                 Attempt::Ended => return false,
                 Attempt::Failed(failure) => failure,
             };
             self.prune(Instant::now());
-            let next = match failure.class {
-                Class::HostGone => Next::Stop,
-                Class::GiveUp => Next::GiveUp,
-                Class::Retry if self.attempts.len() >= CAP_ATTEMPTS => Next::GiveUp,
-                Class::Retry => Next::Retry,
-            };
-            replaced_failed_record(&failure, next);
-            match next {
-                Next::Stop => return true,
-                Next::GiveUp => {
-                    give_up(owners);
-                    return false;
-                }
-                Next::Retry => {}
+            let next =
+                if matches!(failure.class, Class::Wait) || self.attempts.len() >= CAP_ATTEMPTS {
+                    Next::Wait
+                } else {
+                    Next::Retry
+                };
+            // The same failure again and again is recorded once.
+            if cause != Cause::Again || self.recorded != Some(failure.failure) {
+                replaced_failed_record(&failure, next);
+                self.recorded = Some(failure.failure);
             }
             // A failed recovery leaves its recovery Host running, which the next attempt adopts
-            // with the orphans still in the Keeper; a Host gone again is recovered afresh.
-            if !target.is_none() {
-                match retarget(owners) {
-                    Some(next) => target = next,
-                    None => return true,
+            // with the orphans still in the Keeper; a Host gone since is recovered, or freed.
+            match (next, host_target(owners, lost)) {
+                (_, Err(Decision::Stop(_))) => return true,
+                (Next::Retry, Ok(again)) => target = again,
+                (Next::Wait, _) | (Next::Retry, Err(_)) => {
+                    state_given_up(owners);
+                    self.pause();
+                    return false;
                 }
             }
             let resume = Instant::now() + RETRY_SPACING;
@@ -245,10 +260,44 @@ impl Supervision {
         }
     }
 
+    /// Leaves the next attempt to a later look: [`PAUSE`] says when, longer with every attempt past
+    /// the cap and every pause in a row.
+    fn pause(&mut self) {
+        let past = u32::try_from(self.attempts.len().saturating_sub(CAP_ATTEMPTS)).unwrap_or(16);
+        let doublings = past.max(self.pauses).min(16);
+        self.pauses = self.pauses.saturating_add(1);
+        if let Some(unreplaced) = &mut self.unreplaced {
+            unreplaced.due = Instant::now() + PAUSE.0.saturating_mul(1 << doublings).min(PAUSE.1);
+        }
+    }
+
+    /// Ends a replacement that will not serve through the Server's handle, and waits for its
+    /// connection's thread. Returns whether it is proven gone; one that is not is kept, so that no
+    /// other starts beside it.
+    fn end_replacement(
+        &mut self,
+        child: RetainedChild,
+        carrier: Option<thread::JoinHandle<()>>,
+    ) -> bool {
+        let gone = ended(child, carrier);
+        let proven = gone.is_ok();
+        self.leftover.extend(gone.err());
+        proven
+    }
+
+    /// Whether every replacement [`Self::end_replacement`] kept is gone by now.
+    fn leftover_gone(&mut self) -> bool {
+        self.leftover = std::mem::take(&mut self.leftover)
+            .into_iter()
+            .filter_map(|(child, carrier)| ended(child, carrier).err())
+            .collect();
+        self.leftover.is_empty()
+    }
+
     /// One replacement attempt: creation, admission and adoption. Once it adopts, the Session's
     /// bindings move to it, the jobs use it and it takes the lost Worker's place in `owners`.
     fn attempt(
-        &self,
+        &mut self,
         owners: &mut Owners,
         shutdown: &SessionShutdown,
         lost: WorkerPlacement,
@@ -273,14 +322,14 @@ impl Supervision {
         let (carrier, handle) = match self.admit(owners, shutdown, &mut child, started) {
             Admission::Admitted(carrier, handle) => (carrier, handle),
             Admission::Ended => {
-                end_replacement(&mut child, None);
+                self.end_replacement(child, None);
                 return Attempt::Ended;
             }
             Admission::Failed(failure) => {
-                let class = if end_replacement(&mut child, None) {
+                let class = if self.end_replacement(child, None) {
                     Class::Retry
                 } else {
-                    Class::GiveUp
+                    Class::Wait
                 };
                 return failed(Stage::Admit, failure, class, None);
             }
@@ -289,14 +338,14 @@ impl Supervision {
         let adopted = adopt(owners, shutdown, &handle, lost, target);
         let (sent, outcome) = match adopted {
             Adoption::Ended => {
-                end_replacement(&mut child, Some(carrier));
+                self.end_replacement(child, Some(carrier));
                 return Attempt::Ended;
             }
             Adoption::Failed(failure, class) => {
-                let class = if end_replacement(&mut child, Some(carrier)) {
+                let class = if self.end_replacement(child, Some(carrier)) {
                     class
                 } else {
-                    Class::GiveUp
+                    Class::Wait
                 };
                 return failed(Stage::Adopt, failure, class, Some(generation));
             }
@@ -304,17 +353,17 @@ impl Supervision {
         };
         // A stop or `exit` admitted while the answer was owed ends the replacement here.
         if shutdown.ending() {
-            end_replacement(&mut child, Some(carrier));
+            self.end_replacement(child, Some(carrier));
             return Attempt::Ended;
         }
         let served = owners
             .terminals
             .serve_replacement(lost, generation, &sent, &outcome.missing);
         if !matches!(served, Ok(Some(_))) {
-            let class = if end_replacement(&mut child, Some(carrier)) {
+            let class = if self.end_replacement(child, Some(carrier)) {
                 Class::Retry
             } else {
-                Class::GiveUp
+                Class::Wait
             };
             return failed(Stage::Adopt, "unavailable", class, Some(generation));
         }
@@ -466,64 +515,52 @@ fn endpoint_removed(owners: &Owners, slot: orchbee_local_runtime::HostSlot) -> b
     }
 }
 
-/// The Keeper the Session record names running.
-fn running_keeper(owners: &Owners) -> Option<AdoptHostProcess> {
-    match owners.session_record.keeper_presence() {
-        Ok(HostPresence::Running(Some(process))) => {
-            crate::binding_record::registered_process(process)
+/// What the next Worker takes over of the Hosts the Session record names now, once the Worker
+/// `lost` is gone, as [`super::gone_host::found`] decides over the bindings that Worker settled. The
+/// slots of Hosts that ended and leave nothing to recover are freed, with their sockets on macOS and
+/// Linux, so a Host may start there again, and the terminals such a Host took with it become
+/// unavailable. Without any Host left to adopt or recover, such an end stops the Session, whose next
+/// start restores its layout, unless it runs terminals on other machines.
+fn host_target(owners: &Owners, lost: WorkerPlacement) -> Result<AdoptHostTarget, Decision> {
+    use super::gone_host::{self, RECORD_WAIT};
+    let unverified = || Decision::Wait(Reason::HostUnverified);
+    let hosts = owners.session_record.hosts().map_err(|_| unverified())?;
+    let bindings = owners
+        .terminals
+        .adoption_bindings(lost)
+        .map_err(|_| unverified())?;
+    let bound: Vec<HostEpoch> = bindings
+        .iter()
+        .map(|binding| binding.identity.host_epoch())
+        .collect();
+    let keeper = gone_host::session_keeper(&owners.session_record);
+    let found = gone_host::found(&hosts, &bound, keeper).ok_or_else(unverified)?;
+    if found.slots.is_empty() && found.lost && owners.terminals.machine_terminals().is_empty() {
+        return Err(Decision::Stop(Reason::HostGone));
+    }
+    for slot in &found.ended {
+        let freed = owners
+            .session_record
+            .release_gone_host(*slot, Instant::now() + RECORD_WAIT)
+            .unwrap_or(false);
+        if !freed || !endpoint_removed(owners, *slot) {
+            return Err(unverified());
         }
-        _ => None,
     }
-}
-
-/// The Hosts the Session record names now, as one adoption target: each running Host in its slot,
-/// and a recovery for each registered Host that is gone while a Keeper kept its programs, each with
-/// the epoch its Worker recorded. A Host still spawning stops, as a gone Host with no Keeper does,
-/// and one that cannot be observed gives up. `never_ran` answers whether a gone Host in a slot,
-/// with its recorded epoch, leaves nothing to keep, as [`super::gone_host::gone_host`] decides, and
-/// frees its slot.
-fn host_target(
-    owners: &Owners,
-    never_ran: impl Fn(orchbee_local_runtime::HostSlot, Option<[u8; 16]>) -> bool,
-) -> Result<AdoptHostTarget, Decision> {
-    let Ok(hosts) = owners.session_record.hosts() else {
-        return Err(Decision::GiveUp(Reason::HostUnverified));
-    };
-    let mut slots = Vec::new();
-    let mut keeper = None;
-    for host in hosts {
-        let kind = match host.presence {
-            HostPresence::NotStarted => continue,
-            HostPresence::Spawning => return Err(Decision::Stop(Reason::HostSpawning)),
-            HostPresence::Unknown => return Err(Decision::GiveUp(Reason::HostUnverified)),
-            HostPresence::Running(process) => AdoptHostKind::Host {
-                process: process.and_then(crate::binding_record::registered_process),
-            },
-            HostPresence::Gone if never_ran(host.slot, host.epoch) => continue,
-            // A running Keeper kept the lost Host's programs: the replacement recovers them.
-            HostPresence::Gone => {
-                keeper = Some(running_keeper(owners).ok_or(Decision::Stop(Reason::HostGone))?);
-                AdoptHostKind::Recovery
-            }
-        };
-        slots.push(AdoptHostSlot {
-            slot: host.slot.index(),
-            kind,
-            epoch: host
-                .epoch
-                .and_then(|epoch| HostEpoch::from_bytes(epoch).ok()),
-        });
+    // A slot without an epoch may be the one of any binding, whose terminal the Host's inventory
+    // then shows or lacks.
+    if found.lost && found.slots.iter().all(|slot| slot.epoch.is_some()) {
+        let gone: Vec<TerminalId> = bindings
+            .iter()
+            .filter(|binding| {
+                let epoch = Some(binding.identity.host_epoch());
+                found.slots.iter().all(|slot| slot.epoch != epoch)
+            })
+            .map(|binding| binding.terminal_id)
+            .collect();
+        let _ = owners.terminals.lose_unadopted(lost, &gone);
     }
-    AdoptHostTarget::new(slots, keeper).map_err(|_| Decision::GiveUp(Reason::HostUnverified))
-}
-
-/// The target for the next attempt after a failed one: the running Hosts and a recovery for each
-/// gone one while a Keeper runs, or `None` when no Host is left, one is gone with nothing to
-/// recover from, or one cannot be observed, which stops as a gone Host does.
-fn retarget(owners: &Owners) -> Option<AdoptHostTarget> {
-    host_target(owners, |_, _| false)
-        .ok()
-        .filter(|target| !target.is_none())
+    AdoptHostTarget::new(found.slots, found.keeper).map_err(|_| unverified())
 }
 
 /// Sends the replacement its `AdoptHost` pages, its first requests, and reads the last page's
@@ -661,7 +698,7 @@ pub(super) fn send_pages(
                     AdoptHostFailure::HostGone => Class::HostGone,
                     AdoptHostFailure::HostUnverified
                     | AdoptHostFailure::HostMismatch
-                    | AdoptHostFailure::HostRefused => Class::GiveUp,
+                    | AdoptHostFailure::HostRefused => Class::Wait,
                     AdoptHostFailure::HostUnreachable
                     | AdoptHostFailure::InventoryFailed
                     | AdoptHostFailure::RecoveryFailed => Class::Retry,
@@ -712,26 +749,33 @@ fn prove_gone(worker: &mut RetainedChild, carrier: &thread::JoinHandle<()>) -> P
     proof
 }
 
-/// Ends a replacement that will not serve through the Server's handle, and waits for its
-/// connection's thread. Returns whether it is proven gone.
-fn end_replacement(child: &mut RetainedChild, carrier: Option<thread::JoinHandle<()>>) -> bool {
+/// Ends a replacement through the Server's handle and waits for its connection's thread, or gives
+/// both back when it cannot be proven gone.
+fn ended(
+    mut child: RetainedChild,
+    carrier: Option<thread::JoinHandle<()>>,
+) -> Result<(), Leftover> {
     if child.terminate_before(Instant::now() + END_WAIT).is_err() {
-        return false;
+        return Err((child, carrier));
     }
     let Some(carrier) = carrier else {
-        return true;
+        return Ok(());
     };
     let finished = Instant::now() + END_WAIT;
     while !carrier.is_finished() {
         if Instant::now() >= finished {
-            return false;
+            return Err((child, Some(carrier)));
         }
         thread::sleep(POLL);
     }
-    carrier.join().is_ok()
+    // A thread that panicked ended too, and its connection with it.
+    let _ = carrier.join();
+    Ok(())
 }
 
-fn give_up(owners: &Owners) {
+/// Tells Clients that no replacement served so far. Attempts go on, so a later one may still turn it
+/// back to Serving.
+fn state_given_up(owners: &Owners) {
     owners
         .terminals
         .terminal_runtime()
@@ -769,16 +813,16 @@ enum Reason {
     StopAdmitted,
     WorkerNotGone,
     HostGone,
-    HostSpawning,
     HostUnverified,
     CapReached,
 }
 
 #[derive(Clone, Debug)]
 enum Decision {
-    Replace(AdoptHostTarget),
+    Replace(WorkerPlacement, AdoptHostTarget),
     Stop(Reason),
-    GiveUp(Reason),
+    /// No attempt now: a later look makes the next one.
+    Wait(Reason),
 }
 
 enum Attempt {
@@ -830,15 +874,16 @@ enum Stage {
 #[derive(Clone, Copy, Debug)]
 pub(super) enum Class {
     Retry,
+    /// A Host the target named ended since; the next target leaves it out or recovers it.
     HostGone,
-    GiveUp,
+    /// Another attempt at once would fail alike.
+    Wait,
 }
 
 #[derive(Clone, Copy, Debug)]
 enum Next {
     Retry,
-    Stop,
-    GiveUp,
+    Wait,
 }
 
 struct Failure {
@@ -903,16 +948,18 @@ fn lost_record(
     }
     fields.push(("attempts", LogValue::Count(attempts as u64)));
     let (action, reason) = match decision {
-        Decision::Replace(_) => ("replace", None),
+        Decision::Replace(..) => ("replace", None),
         Decision::Stop(reason) => ("stop", Some(*reason)),
-        Decision::GiveUp(reason) => ("give-up", Some(*reason)),
+        Decision::Wait(reason) => ("wait", Some(*reason)),
     };
     fields.push(("action", LogValue::Token(action)));
     if let Some(reason) = reason {
         fields.push(("reason", LogValue::Token(reason_token(reason))));
     }
     match cause {
-        Cause::Loss => orchbee_local_runtime::log_event(LogLevel::Error, WORKER_LOST, &fields),
+        Cause::Loss | Cause::Again => {
+            orchbee_local_runtime::log_event(LogLevel::Error, WORKER_LOST, &fields);
+        }
         Cause::TakeBack => {
             orchbee_local_runtime::log_event(LogLevel::Warning, HANDOVER_TAKE_BACK, &fields);
         }
@@ -953,8 +1000,7 @@ fn replaced_failed_record(failure: &Failure, next: Next) {
         "next",
         LogValue::Token(match next {
             Next::Retry => "retry",
-            Next::Stop => "stop",
-            Next::GiveUp => "give-up",
+            Next::Wait => "wait",
         }),
     ));
     fields.push(("elapsedMs", LogValue::Count(milliseconds(failure.elapsed))));
@@ -966,7 +1012,6 @@ fn reason_token(reason: Reason) -> &'static str {
         Reason::StopAdmitted => "stop-admitted",
         Reason::WorkerNotGone => "worker-not-gone",
         Reason::HostGone => "host-gone",
-        Reason::HostSpawning => "host-spawning",
         Reason::HostUnverified => "host-unverified",
         Reason::CapReached => "cap-reached",
     }

@@ -7,8 +7,11 @@
 //! its own epoch the same way, which completes a recovery an earlier attempt left part done.
 //!
 //! Every step before a terminal's claim is undoable and leaves its program running in the Keeper.
-//! A step that fails fails the replacement, which the Server retries under its cap; a terminal
-//! already recovered stays recovered.
+//! A lost exchange fails the replacement, which the Server tries again; a terminal already
+//! recovered stays recovered. A refusal holds back only what it names: it is tried again for a
+//! while, and one that lasts leaves out that terminal or program alone, so that no single one keeps
+//! every other terminal of the Session unreachable. Only when no bound terminal can be recovered
+//! does the replacement fail for it.
 
 use std::{
     error::Error,
@@ -18,11 +21,13 @@ use std::{
     time::{Duration, Instant},
 };
 
-use orchbee_capability_node_protocol::{AdoptBinding, AdoptHostFailure, HostEpoch};
+use orchbee_capability_node_protocol::{
+    AdoptBinding, AdoptHostFailure, HostEpoch, HostTerminalIdentity,
+};
 use orchbee_local_runtime::{Cohort, HoldingState, KeeperProcess, KeeperStatus, RetainedChild};
 use orchbee_terminal_protocol::{
     CreationId, HandoverControl, ProgramAnswer, ProgramRequest, RecoverTerminal, TerminalId,
-    TerminalPixelGeometry,
+    TerminalPixelGeometry, TerminalProfile,
 };
 
 use super::host_start::{HostStart, start_host};
@@ -31,7 +36,7 @@ use crate::{
     host_connection::HostBrokerConnection,
     host_programs::HostPrograms,
     plugin_jobs::{ProgramHost, ProgramReply},
-    session_keeper::{self, Serving, SessionKeeper},
+    session_keeper::{self, Refused, Serving, SessionKeeper},
     terminal_authorization::InventoryTerminal,
 };
 
@@ -47,6 +52,11 @@ const RECOVERY_GEOMETRY: TerminalPixelGeometry = TerminalPixelGeometry {
 const RECOVERY_DEADLINE_SECONDS: u8 = 10;
 /// How long a recovery waits for the Keeper to see the lost Host's end, which orphans its holdings.
 const ORPHAN_WAIT: Duration = Duration::from_secs(2);
+/// How long a refused recovery is tried again, and how far apart the tries lie.
+const REFUSED_PATIENCE: Duration = Duration::from_secs(5);
+const REFUSED_GAP: Duration = Duration::from_millis(500);
+/// What the tries leave of the adoption's deadline, for the inventory and the import.
+const REFUSED_RESERVE: Duration = Duration::from_secs(4);
 
 /// A recovery Host with its terminals recovered and its inventory read.
 pub(super) struct Recovered {
@@ -101,8 +111,12 @@ pub(super) fn recover(
         keeper.attach(&host, Serving::Request(channel.server), process)?;
         Ok(process)
     })();
-    let process = attached.map_err(failed)?;
-    recover_orphans(keeper, &host, channel.server, process, bindings).map_err(failed)?;
+    let into = Into {
+        host: &host,
+        process: attached.map_err(failed)?,
+        serves: false,
+    };
+    recover_orphans(keeper, into, channel.server, bindings, channel.deadline).map_err(failed)?;
     let (inventory, restarts) =
         host::read_inventory(&host, channel.server, channel.correlation, channel.deadline)?;
     Ok(Recovered {
@@ -113,94 +127,214 @@ pub(super) fn recover(
     })
 }
 
-/// Recovers into `host`, the Host process `target`, each orphaned holding of that Host's epoch
-/// that a binding names, then every orphaned program holding, and answers how many terminals it
-/// recovered.
+/// The Host a recovery fills: its connection, its process, and whether it already `serves` a
+/// terminal.
+pub(super) struct Into<'a> {
+    pub(super) host: &'a HostBrokerConnection,
+    pub(super) process: (u32, u64),
+    pub(super) serves: bool,
+}
+
+/// Why one terminal or program was not recovered, while the Host and the Keeper still answer.
+struct NotRecovered {
+    refused: Refused,
+    error: Box<dyn Error>,
+}
+
+/// What one try to recover a terminal or program came to; a lost exchange is the error.
+type Tried = Result<Result<(), NotRecovered>, Box<dyn Error>>;
+
+/// Recovers into the Host of `into` each orphaned holding of its epoch that a binding names, then
+/// every orphaned program holding, and answers how many terminals it recovered.
+///
+/// # Errors
+///
+/// Returns an error when an exchange was lost, a refusal that passes by itself outlasted the tries,
+/// or every bound orphan was refused while the Host serves no other terminal.
 pub(super) fn recover_orphans(
     keeper: &mut SessionKeeper,
-    host: &HostBrokerConnection,
+    into: Into<'_>,
     server: &orchbee_local_ipc::LocalStream,
-    target: (u32, u64),
     bindings: &[AdoptBinding],
+    deadline: Instant,
 ) -> Result<u32, Box<dyn Error>> {
-    let epoch = *host.host_epoch().as_bytes();
+    let epoch = *into.host.host_epoch().as_bytes();
     let target = KeeperProcess {
-        pid: target.0,
-        created: target.1,
+        pid: into.process.0,
+        created: into.process.1,
     };
     let status = settled_status(keeper, target, epoch)?;
     let profile = super::launch_facts::recovery_profile();
-    let mut recovered = 0;
-    for binding in bindings {
-        let identity = binding.identity;
-        let Some(holding) = status.holdings.iter().find(|holding| {
-            holding.state == HoldingState::Orphaned
-                && holding.terminal.host_epoch == epoch
-                && holding.terminal.creation_id == identity.creation_id().as_bytes()
-                && holding.terminal.terminal_id == identity.terminal_id().as_bytes()
-        }) else {
-            continue;
-        };
-        let mark = derived_mark(holding.holding, target);
-        keeper.assign(holding.holding, target, mark)?;
-        let creation_id = CreationId::from_bytes(identity.creation_id().as_bytes())?;
-        let terminal_id = TerminalId::from_bytes(identity.terminal_id().as_bytes())?;
-        let recover = RecoverTerminal {
-            creation_id,
-            terminal_id,
-            holding: holding.holding,
-            mark,
-            geometry: RECOVERY_GEOMETRY,
-            terminal_profile: profile.clone(),
-            configuration: None,
-            deadline_seconds: RECOVERY_DEADLINE_SECONDS,
-        };
-        match session_keeper::request(
-            host,
-            Serving::Request(server),
-            &HandoverControl::RecoverTerminal(Box::new(recover)),
-        )? {
-            HandoverControl::TerminalRecovered(restored)
-                if restored.creation_id == creation_id && restored.terminal_id == terminal_id => {}
-            _ => return Err(refused("the recovery Host restored another terminal")),
-        }
-        match session_keeper::request(
-            host,
-            Serving::Request(server),
-            &HandoverControl::ClaimTerminal(terminal_id),
-        )? {
-            HandoverControl::TerminalClaimed(claimed) if claimed == terminal_id => {}
-            _ => return Err(refused("the recovery Host claimed another terminal")),
-        }
-        recovered += 1;
+    let orphans: Vec<_> = bindings
+        .iter()
+        .filter_map(|binding| {
+            let identity = binding.identity;
+            let holding = status.holdings.iter().find(|holding| {
+                holding.state == HoldingState::Orphaned
+                    && holding.terminal.host_epoch == epoch
+                    && holding.terminal.creation_id == identity.creation_id().as_bytes()
+                    && holding.terminal.terminal_id == identity.terminal_id().as_bytes()
+            })?;
+            Some((identity, holding.holding))
+        })
+        .collect();
+    let until = deadline
+        .checked_sub(REFUSED_RESERVE)
+        .map_or(deadline, |last| last.min(Instant::now() + REFUSED_PATIENCE));
+    let mut left = 0;
+    let mut last = None;
+    persist(&orphans, until, |&(identity, holding)| {
+        recover_terminal(
+            keeper,
+            into.host,
+            server,
+            target,
+            (identity, holding),
+            &profile,
+        )
+    })?
+    .into_iter()
+    .for_each(|not| {
+        left += 1;
+        last = Some(not.error);
+    });
+    let recovered = orphans.len() - left;
+    if let Some(error) = last
+        && recovered == 0
+        && !into.serves
+    {
+        return Err(error);
     }
-    recover_programs(keeper, &status, host, server, target)?;
-    Ok(recovered)
+    recover_programs(keeper, &status, into.host, server, target, until)?;
+    Ok(u32::try_from(recovered)?)
+}
+
+/// Recovers each of `orphans` with `recover`, the refused ones again until `until`, and answers those
+/// that stayed refused, each recorded. A refusal that passes by itself, as while the Host still
+/// builds what an earlier recovery left, leaves nothing out.
+fn persist<T>(
+    orphans: &[T],
+    until: Instant,
+    mut recover: impl FnMut(&T) -> Tried,
+) -> Result<Vec<NotRecovered>, Box<dyn Error>> {
+    let mut left: Vec<&T> = orphans.iter().collect();
+    loop {
+        let mut refused = Vec::new();
+        for orphan in std::mem::take(&mut left) {
+            if let Err(not) = recover(orphan)? {
+                refused.push(not);
+                left.push(orphan);
+            }
+        }
+        if left.is_empty() {
+            return Ok(Vec::new());
+        }
+        if Instant::now() >= until {
+            if let Some(passing) = refused
+                .iter()
+                .position(|not| matches!(not.refused, Refused::Passing(_)))
+            {
+                return Err(refused.swap_remove(passing).error);
+            }
+            for not in &refused {
+                crate::diagnostic_events::terminal_move_failed(
+                    "recover",
+                    not.refused.class(),
+                    not.refused.reason(),
+                );
+            }
+            return Ok(refused);
+        }
+        thread::sleep(REFUSED_GAP);
+    }
+}
+
+/// Recovers the orphaned `holding` as the terminal `identity` into `host`, the process `target`.
+fn recover_terminal(
+    keeper: &mut SessionKeeper,
+    host: &HostBrokerConnection,
+    server: &orchbee_local_ipc::LocalStream,
+    target: KeeperProcess,
+    (identity, holding): (HostTerminalIdentity, [u8; 16]),
+    profile: &TerminalProfile,
+) -> Tried {
+    let mark = derived_mark(holding, target);
+    if let Err(error) = keeper.assign(holding, target, mark) {
+        return by_keeper(keeper, error);
+    }
+    let creation_id = CreationId::from_bytes(identity.creation_id().as_bytes())?;
+    let terminal_id = TerminalId::from_bytes(identity.terminal_id().as_bytes())?;
+    let recover = HandoverControl::RecoverTerminal(Box::new(RecoverTerminal {
+        creation_id,
+        terminal_id,
+        holding,
+        mark,
+        geometry: RECOVERY_GEOMETRY,
+        terminal_profile: profile.clone(),
+        configuration: None,
+        deadline_seconds: RECOVERY_DEADLINE_SECONDS,
+    }));
+    match session_keeper::request(host, Serving::Request(server), &recover) {
+        Ok(HandoverControl::TerminalRecovered(restored))
+            if restored.creation_id == creation_id && restored.terminal_id == terminal_id => {}
+        Ok(_) => return Err(refused("the recovery Host restored another terminal")),
+        Err(error) => return by_host(error),
+    }
+    let claim = HandoverControl::ClaimTerminal(terminal_id);
+    match session_keeper::request(host, Serving::Request(server), &claim) {
+        Ok(HandoverControl::TerminalClaimed(claimed)) if claimed == terminal_id => Ok(Ok(())),
+        Ok(_) => Err(refused("the recovery Host claimed another terminal")),
+        Err(error) => by_host(error),
+    }
+}
+
+/// A Host's refusal of one recovery, or the error when the exchange was lost.
+fn by_host(error: Box<dyn Error>) -> Tried {
+    let text = error.to_string();
+    let refused = session_keeper::classify(error)?;
+    Ok(Err(NotRecovered {
+        refused,
+        error: self::refused(&text),
+    }))
+}
+
+/// The Keeper's refusal of one recovery, or the error when the Keeper did not answer.
+fn by_keeper(keeper: &SessionKeeper, error: Box<dyn Error>) -> Tried {
+    if !keeper.connected() {
+        return Err(error);
+    }
+    Ok(Err(NotRecovered {
+        refused: Refused::Failed("keeper-refused"),
+        error,
+    }))
 }
 
 /// Recovers into `host` each orphaned program holding. Only this Session's Hosts hold programs
-/// in its Keeper, so every orphan is a lost Host's. A program whose recovery fails keeps running
-/// in the Keeper and fails the replacement.
+/// in its Keeper, so every orphan is a lost Host's. A program that stays refused keeps running in
+/// the Keeper.
 fn recover_programs(
     keeper: &mut SessionKeeper,
     status: &KeeperStatus,
     host: &HostBrokerConnection,
     server: &orchbee_local_ipc::LocalStream,
     target: KeeperProcess,
+    until: Instant,
 ) -> Result<(), Box<dyn Error>> {
-    let mut orphans = status
+    let orphans: Vec<_> = status
         .programs
         .iter()
         .filter(|program| program.state == HoldingState::Orphaned)
-        .peekable();
-    if orphans.peek().is_none() {
+        .collect();
+    if orphans.is_empty() {
         return Ok(());
     }
     let programs = HostPrograms::serving(host, server)
         .ok_or_else(|| refused("the recovery Host runs no background programs"))?;
-    for program in orphans {
+    persist(&orphans, until, |program| {
         let mark = derived_mark(program.holding, target);
-        keeper.assign(program.holding, target, mark)?;
+        if let Err(error) = keeper.assign(program.holding, target, mark) {
+            return by_keeper(keeper, error);
+        }
         let request = ProgramRequest::Recover {
             program_id: program.program_id,
             holding: program.holding,
@@ -209,24 +343,28 @@ fn recover_programs(
         };
         match programs.request(&request) {
             Ok(ProgramReply::Answer(ProgramAnswer::Recovered { program_id, .. }))
-                if program_id == program.program_id => {}
+                if program_id == program.program_id =>
+            {
+                Ok(Ok(()))
+            }
             Ok(ProgramReply::Refused { code, reason }) => {
-                return Err(io::Error::new(
-                    io::ErrorKind::InvalidData,
-                    format!(
-                        "the recovery Host refused a program: {code} {}",
-                        reason.unwrap_or_default()
-                    ),
-                )
-                .into());
+                let reason = session_keeper::token(reason.as_deref().unwrap_or(&code));
+                Ok(Err(NotRecovered {
+                    refused: if code == "move-passing" {
+                        Refused::Passing(reason)
+                    } else {
+                        Refused::Failed(reason)
+                    },
+                    error: refused("the recovery Host refused a program"),
+                }))
             }
             Ok(ProgramReply::Answer(_)) => {
-                return Err(refused("the recovery Host recovered another program"));
+                Err(refused("the recovery Host recovered another program"))
             }
-            Err(()) => return Err(refused("a program recovery got no answer")),
+            Err(()) => Err(refused("a program recovery got no answer")),
         }
-    }
-    Ok(())
+    })
+    .map(drop)
 }
 
 /// Discards each orphan of `epoch` that no binding names, which ends its program: no person can

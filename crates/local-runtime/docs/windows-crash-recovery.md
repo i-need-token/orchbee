@@ -26,14 +26,15 @@ except the endpoint of a Host the next generation adopts.
 
 ## Registration transitions
 
-| Transition             | Guard                                                                                       | Publication and effect                                                                                          |
-| ---------------------- | ------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| Reserve child          | Active generation; slot NotStarted; exact registered parent, or activation owner for Server | Flush Spawning before CreateProcess                                                                             |
-| Reserve replacement    | Active generation; exact registered Server; Worker slot registered; Host not Spawning       | Flush Worker Spawning before CreateProcess; Host registration kept                                              |
-| Create child           | Same reserved generation and writer guard                                                   | Create suspended, detached child without inherited handles                                                      |
-| Identify child         | Exact retained child handle                                                                 | Flush PID and creation FILETIME before execution                                                                |
-| Release child          | Identity publication succeeded                                                              | Resume its retained initial thread; release writer guard                                                        |
-| Failure or parent loss | Any incomplete phase                                                                        | Keep the record as last written; the writer guard ends with the attempt; never infer absence from a missing PID |
+| Transition                         | Guard                                                                                       | Publication and effect                                                                                          |
+| ---------------------------------- | ------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| Reserve child                      | Active generation; slot NotStarted; exact registered parent, or activation owner for Server | Flush Spawning before CreateProcess                                                                             |
+| Reserve replacement                | Active generation; exact registered Server; Worker slot registered                          | Flush Worker Spawning before CreateProcess; Host and Keeper registrations kept, a slot still Spawning freed     |
+| Create child                       | Same reserved generation and writer guard                                                   | Create suspended, detached child without inherited handles                                                      |
+| Identify child                     | Exact retained child handle                                                                 | Flush PID and creation FILETIME before execution                                                                |
+| Release child                      | Identity publication succeeded                                                              | Resume its retained initial thread; release writer guard                                                        |
+| Failure                            | Any incomplete phase; the attempt left no process                                           | Give a Host or Keeper slot back what it named before; keep a Server or Worker slot as last written              |
+| Unconfirmed cleanup or parent loss | Any incomplete phase                                                                        | Keep the record as last written; the writer guard ends with the attempt; never infer absence from a missing PID |
 
 A successfully created child is never released when identity publication fails. Its creator tries
 to terminate and confirm exit through the exact owned handle. This startup cleanup authority does
@@ -64,7 +65,9 @@ files.
 A replacement Worker reuses the generation's Worker slot. Only the recorded Server reserves it, and
 only after it has proved the recorded Worker gone through the handle it created that Worker with,
 or knows a failed replacement left no process; the record holds no such proof, so the Server
-carries it. The adopted Host keeps its identity, and a Host still Spawning refuses the reservation.
+carries it. The adopted Host keeps its identity. A Host or Keeper slot still Spawning is freed: the
+lost Worker alone starts them, and the reservation holds the writer lock that attempt held, so it
+ended and left at most an orphan that never runs. A restart's commit frees one for the same reason.
 The record therefore admits a Spawning Host only under an identified Worker, and an identified Host
 under any Worker registration: a registered one during a replacement, and none in a generation that
 adopts its predecessor's Host ([cold adoption](#cold-adoption)). Cold recovery reads a replacement still Spawning like any other
@@ -76,7 +79,8 @@ admitted stop starts no replacement, and a stopped Session runs no Worker or Hos
 
 Its `handover` configuration checks the record rules of a restart that keeps terminals, with one
 activator and every observation known. A requester reserves a successor Server in the record; the
-recorded Server releases the Session to it and ends its Worker while the Host keeps running; the
+recorded Server releases the Session to it and ends its Worker while the Host keeps running, or the
+successor ends a recorded Server that has no Worker, and then one that Server had just started; the
 successor commits by one publish that names itself, its Worker and the kept Host under a fresh
 generation, and only while the record still names that successor and the recorded Server. Until
 then the recorded Server may take the Session back, and only while the record still names it. Cold
@@ -91,15 +95,15 @@ proposal.
 
 ## Cold recovery transitions
 
-| Catalog and observed facts                                                                                                     | Result                                                                                                                                                               |
-| ------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Active; all identified identities gone, a Spawning slot counting as not started; all guards and endpoint/storage checks pass   | Publish Crashed for the old activation; reconcile its marker; begin a fresh generation; the old activation counts as a crash unless the record names it `exited`     |
-| Crashed with matching old marker, or marker absent after runtime loss                                                          | Resume the same guarded reconciliation before a fresh generation                                                                                                     |
-| Active or Crashed; Server and Worker proven gone, the registered Host alive and named by the binding record; other checks pass | As the first row, but the fresh generation keeps the Host's registration, and the Keeper's while it runs, with Server and Worker NotStarted, for its Server to adopt |
-| Any state; the record carries a readable [successor entry](#successor-entry)                                                   | First end every live process the entry names, the Worker first; then the row that applies. One not proven gone or ended refuses this attempt, named, unless Stopped  |
-| Any other exact identity alive, identity query unknown, unsafe storage, conflicting receipt after creation or endpoint present | Refuse and retain data                                                                                                                                               |
-| Malformed or unsupported record                                                                                                | Refuse as InvalidData; retain bytes                                                                                                                                  |
-| Valid Stopped with current checkpoint evidence                                                                                 | Existing clean-stop restart path; next activation writes version 1                                                                                                   |
+| Catalog and observed facts                                                                                                                   | Result                                                                                                                                                                                                          |
+| -------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Active; all identified identities gone, a Spawning slot counting as not started; all guards and endpoint/storage checks pass                 | Publish Crashed for the old activation; reconcile its marker; begin a fresh generation; the old activation counts as a crash unless the record names it `exited`                                                |
+| Crashed with matching old marker, or marker absent after runtime loss                                                                        | Resume the same guarded reconciliation before a fresh generation                                                                                                                                                |
+| Active or Crashed; Server and Worker proven gone, a Host or Keeper alive, and a binding record that names each Host alive; other checks pass | As the first row, but the fresh generation keeps the registrations of the live Hosts and Keepers, and beside a Keeper those of the Hosts that ended, with Server and Worker NotStarted, for its Server to adopt |
+| Any state; the record carries a readable [successor entry](#successor-entry)                                                                 | First end every live process the entry names, the Worker first; then the row that applies. One not proven gone or ended refuses this attempt, named, unless Stopped                                             |
+| Any other exact identity alive, identity query unknown, unsafe storage, conflicting receipt after creation or endpoint present               | Refuse and retain data                                                                                                                                                                                          |
+| Malformed or unsupported record                                                                                                              | Refuse as InvalidData; retain bytes                                                                                                                                                                             |
+| Valid Stopped with current checkpoint evidence                                                                                               | Existing clean-stop restart path; next activation writes version 1                                                                                                                                              |
 
 A Spawning slot counts as not started only under the [writer-lock rule](#the-writer-lock-rule).
 
@@ -133,6 +137,9 @@ writer lock:
   commits (`SuccessorRecord::commit`) only while the entry still names its ticket, itself and its
   Worker and the record still names the Server it replaces: one publish names it, its Worker and the
   kept Host under the entry's activation identifier and removes the entry and `exited`.
+- A successor that finds the recorded Server without a Worker has nothing to ask it for: it ends that
+  Server through the handle it opened on it, and then, under the writer lock, the Worker the record
+  names for it by now (`SuccessorRecord::end_replaced`), before it takes the Session.
 - After the successor exits, the requester clears what is left for its ticket
   (`clear_restart`). An entry that still names the successor's Worker tells it that the replaced
   Server may have held the Session.
@@ -156,23 +163,28 @@ generation's record starts without the entry, so no successor can commit onto it
 
 A generation whose Server and Worker are proven gone while registered Hosts still run is recovered
 only when the Session's binding record names each of them: `bindings.json` reads as version 1 with
-a Host entry whose process ID and creation time equal each running Host's registration. Recovery
+a Host entry whose process ID and creation time equal each running Host's registration. One of
+which only a Keeper runs, which holds the programs of the Hosts that ended, needs a record that
+reads as version 1. Recovery
 reads only those members, under the storage guard, and leaves the rest of the record to the
 Server. The fresh generation then keeps each running Host's Identified registration in its slot,
 with the epoch its Worker recorded, and Server and Worker NotStarted; those Hosts' endpoints need
 not be absent, and its Server adopts them from the record
 ([cold adoption](../../../apps/orchbee-server/README.md#cold-adoption)), which checks each epoch
-again. Without such a record the live Hosts block recovery as before, and the refusal names them.
-`begin_activation` keeps only the Hosts of a Crashed predecessor it observes running: a slot whose
-Host is gone, NotStarted or Spawning starts the generation without it, and an unknown observation
-refuses. An adopting generation keeps its predecessor's receipt
+again. Without such a record the live Hosts or Keeper block recovery as before, and the refusal
+names them.
+`begin_activation` keeps the Keepers of a Crashed predecessor it observes running, and its running
+Hosts; beside a Keeper it also keeps the registration of a Host that ended, whose epoch tells the
+Server which terminals to recover from that Keeper. Any other slot starts the generation empty. An
+unknown observation of a Host refuses; a Keeper that cannot be observed is left out. An adopting
+generation keeps its predecessor's receipt
 across an interrupted activation as an unstarted one does, since it created no process. A reader
 that predates the rule refuses the adopting record as malformed.
 
 Recovery never terminates a registered process, fabricates a clean-stop receipt, deletes checkpoint
 data, or resumes an Agent into a still-owned terminal; it ends only what a
-[successor entry](#successor-entry) names. A live Host is never ended: a binding record that
-names it lets the next generation adopt it, and otherwise it blocks recovery. Refusal offers read-only diagnosis: a refusal whose
+[successor entry](#successor-entry) names. A live Host or Keeper is never ended: such a binding
+record lets the next generation adopt it, and otherwise it blocks recovery. Refusal offers read-only diagnosis: a refusal whose
 verdict observed a registered identity alive or unknown carries a `RecoveryBlocker` with that role
 and PID, so the surface that reports the refusal can name the process whose end, or a restart,
 clears it. An unknown one is a process running the role's program that holds the registered ID;
@@ -181,11 +193,12 @@ termination authority. A retained record
 refuses only the Session it names or whose location it occupies, so an alternate named Session
 remains available; this grants no unknown-owner cleanup capability.
 
-A running Server may read its own retained generation's Host registration to learn whether that
-Host is absent: NotStarted, or an Identified identity observed gone. Spawning and an unknown
-observation are not absence, and the answer grants no termination authority. The Server's
-[managed stop](../../../apps/orchbee-server/README.md#managed-windows-session-shutdown) uses it
-after Worker loss.
+A running Server reads its own retained generation's Host and Keeper registrations once its Worker
+ended: NotStarted, an Identified identity observed gone, and Spawning, whose creator was that
+Worker, are absence; an unknown observation is not, and the answer grants no termination authority.
+Its replacement of the Worker and its
+[managed stop](../../../apps/orchbee-server/README.md#managed-windows-session-shutdown) decide by
+it.
 
 Crashed publication precedes runtime reconciliation. A failure after durable publication is a
 partial committed result, retried for the same activation identity under the same guards. New
@@ -214,8 +227,8 @@ and observe its identities while holding it, and `ProcessSnapshot::verdict` take
 an argument. A verdict therefore sees a
 Spawning slot only once its attempt has ended without an identity, whose child, if one was created,
 was never resumed and never runs; the identified roles, among them the slot's creator, decide alone.
-A reader without the lock, such as the running Server's Host presence above, cannot tell an attempt
-in progress from an ended one and never reads Spawning as absent. A change that releases the lock
+A reader without the lock cannot tell an attempt in progress from an ended one, and reads Spawning as
+absent only where it knows that the slot's creator ended, as the running Server above does. A change that releases the lock
 anywhere inside that window makes reading Spawning as not started unsound.
 
 ## Format and durability
@@ -246,18 +259,18 @@ or migrates; identity replacement belongs to a recovery workflow that owns the o
 
 ## Correctness evidence
 
-| Claim                                                                                | Evidence                                                                                            |
-| ------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------- |
-| Child execution follows identity publication                                         | Windows suspended-child trace and registration transition tests                                     |
-| Live or unknown identity never authorizes recovery                                   | Parser/policy tests and SessionCrashRecovery `ProofIsSound`                                         |
-| An attempt that ended without an identity never refuses recovery                     | Policy tests, the native failed-start regression and SessionCrashRecovery `RecoveryNeverStuck`      |
-| Old live owner cannot coexist with a newly recovered owner                           | TLA+ bounded two-Client/two-generation model and contended Windows activation traces                |
-| PID reuse does not grant termination authority                                       | Pure identity comparison and native identity observation; recovery exposes no termination operation |
-| Recovery interruption preserves generation and checkpoint                            | Publication-boundary tests and isolated process-loss restart traces                                 |
-| Default and named Sessions share policy                                              | Native Windows integration cases for both routes                                                    |
-| A record refuses only the Session it names                                           | Windows catalog regression cases for unreadable and other-runtime records; letter-case is untested  |
-| A live Host is recovered only by adoption, and only when the binding record names it | The catalog cold-adoption test                                                                      |
-| A recorded `exit` counts no crash and hides no running Worker                        | The `durable_sessions` exit-recovery test and SessionCrashRecovery `ExitedRunsNoWorker`             |
+| Claim                                                                               | Evidence                                                                                            |
+| ----------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| Child execution follows identity publication                                        | Windows suspended-child trace and registration transition tests                                     |
+| Live or unknown identity never authorizes recovery                                  | Parser/policy tests and SessionCrashRecovery `ProofIsSound`                                         |
+| An attempt that ended without an identity never refuses recovery                    | Policy tests, the native failed-start regression and SessionCrashRecovery `RecoveryNeverStuck`      |
+| Old live owner cannot coexist with a newly recovered owner                          | TLA+ bounded two-Client/two-generation model and contended Windows activation traces                |
+| PID reuse does not grant termination authority                                      | Pure identity comparison and native identity observation; recovery exposes no termination operation |
+| Recovery interruption preserves generation and checkpoint                           | Publication-boundary tests and isolated process-loss restart traces                                 |
+| Default and named Sessions share policy                                             | Native Windows integration cases for both routes                                                    |
+| A record refuses only the Session it names                                          | Windows catalog regression cases for unreadable and other-runtime records; letter-case is untested  |
+| A live Host or Keeper is recovered only by adoption, and only from a binding record | The `crash_recovery` adoption tests                                                                 |
+| A recorded `exit` counts no crash and hides no running Worker                       | The `durable_sessions` exit-recovery test and SessionCrashRecovery `ExitedRunsNoWorker`             |
 
 The abstract model retains physical processes across generation changes instead of forgetting old
 owners. Suspended creation, identity publication and resume are separate actions; parent loss can

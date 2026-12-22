@@ -1,16 +1,20 @@
 //! The Terminal Hosts one Worker holds (`proposals/platform/versioning-and-upgrade.md`, Host
 //! lifetime): its own Host, from its own cohort, which takes every new terminal and program, and
-//! the older Hosts a replacement adopted from another installation, which keep
-//! serving their terminals. It routes a request to the Host that serves what the request names, starts the
-//! Worker's own Host when a launch needs one, and, while the Worker holds its own Host, drains an
-//! older Host that runs neither a terminal nor a program, then frees its slot once it ends. An
-//! older Host whose only terminals are ones no binding names is asked to dispose of those that
-//! ended, and one that keeps only copies of terminals that moved, which no move turn could end, is
-//! ended, so nothing a person can reach keeps it. It serves no request itself.
+//! the older Hosts, which keep serving their terminals until moves empty them: those a replacement
+//! adopted from another installation, and a second one of its own cohort, as a recovery leaves in
+//! the slot of the Host that ended. It routes a request to the Host that serves what the request
+//! names, starts the Worker's own Host when a launch needs one, and, while the Worker holds its own
+//! Host, drains an older Host that runs neither a terminal nor a program, then frees its slot once
+//! it ends. An older Host whose only terminals are ones no binding names is asked to dispose of
+//! those that ended, and one in which nothing runs any more is ended when it cannot drain, as while it
+//! keeps copies of terminals that moved, so nothing but a program that runs keeps it. It serves no
+//! request itself.
 
 use std::{cell::RefCell, error::Error, path::Path, rc::Rc, time::Instant};
 
-use orchbee_capability_node_protocol::{HostEpoch, HostTerminalId, OperationId};
+use orchbee_capability_node_protocol::{
+    HostEpoch, HostTerminalId, HostTerminalIdentity, OperationId,
+};
 use orchbee_local_ipc::LocalStream as UnixStream;
 use orchbee_local_runtime::{Cohort, HostSlot};
 use orchbee_terminal_protocol::{
@@ -19,6 +23,7 @@ use orchbee_terminal_protocol::{
 };
 
 use super::{
+    backoff::{Waits, wait_after},
     host_start::{HOST_START_ATTEMPTS, HostStart, start_host},
     shutdown::{ManagedHost, StopHosts},
 };
@@ -27,6 +32,7 @@ use crate::{
     diagnostic_events::Site,
     host_connection::{HostBrokerConnection, exchange_between_requests},
     host_programs::HeldPrograms,
+    terminal_authorization::AuthorizedHostOperationKernel,
     worker_identity::fresh_identity,
 };
 
@@ -34,8 +40,20 @@ use crate::{
 const DRAIN_CHECK_PERIOD: std::time::Duration = std::time::Duration::from_secs(2);
 /// How long one emptiness check, disposal or `drain` request may take.
 const DRAIN_BOUND: std::time::Duration = std::time::Duration::from_millis(500);
-/// How long a drained Host that closed its connection may take to exit.
+/// How long a Host that closed its connection may take to exit by itself, while the Worker serves
+/// nothing else.
+const EXIT_BOUND: std::time::Duration = std::time::Duration::from_millis(500);
+/// How long a Host that is ended may take to exit.
 const END_BOUND: std::time::Duration = std::time::Duration::from_secs(2);
+/// How long nothing may run in an older Host that still counts terminals before it is ended: the
+/// move turns and the Host itself settle what they can meanwhile. Also how long a drained Host, which
+/// ends at once, may still be there.
+const SPENT_BOUND: std::time::Duration = std::time::Duration::from_secs(60);
+/// The first wait before another own Host start after those that failed, and the longest.
+const START_WAITS: Waits = (
+    std::time::Duration::from_secs(10),
+    std::time::Duration::from_secs(5 * 60),
+);
 
 /// One Host the Worker holds.
 struct HeldHost {
@@ -43,7 +61,9 @@ struct HeldHost {
     connection: HostBrokerConnection,
     /// Its owner in a managed Session; an unmanaged Worker owns no Host.
     managed: Option<ManagedHost>,
-    /// It runs this Worker's own cohort Terminal Host, so new terminals and programs go there.
+    /// It runs this Worker's own cohort Terminal Host.
+    current: bool,
+    /// It is the first held that does, so new terminals and programs go there.
     own: bool,
     watch: super::keeper_care::HostWatch,
     drain: Drain,
@@ -52,15 +72,19 @@ struct HeldHost {
 /// Where draining an older Host stands.
 #[derive(Clone, Copy)]
 enum Drain {
-    /// It serves, and is next checked for emptiness at this instant.
-    Serving(Instant),
-    /// It was told to drain, so it ends once it holds no terminal, and that end is normal.
-    Drained,
+    /// It serves, and is next checked for emptiness at `due`; since `spent` it counts terminals
+    /// though nothing runs in it.
+    Serving {
+        due: Instant,
+        spent: Option<Instant>,
+    },
+    /// It was told to drain at `since`, so it ends once it holds no terminal, and that end is normal.
+    Drained { since: Instant },
 }
 
 impl HeldHost {
     const fn drained(&self) -> bool {
-        matches!(self.drain, Drain::Drained)
+        matches!(self.drain, Drain::Drained { .. })
     }
 
     fn serves(&self, epoch: HostEpoch) -> bool {
@@ -83,6 +107,13 @@ impl HeldHost {
             }
         }
     }
+
+    /// Ends its process. Returns whether it exited.
+    fn end(&mut self) -> bool {
+        self.managed
+            .as_mut()
+            .is_some_and(|managed| managed.end_host(Instant::now() + END_BOUND).is_ok())
+    }
 }
 
 /// How a managed Worker starts its own Host: its cohort, the Session runtime folder, and the Agent
@@ -100,9 +131,9 @@ pub(super) struct HostSet<'a> {
     starter: Option<Starter<'a>>,
     /// The cohort's Terminal Host program, which an own Host runs and a Keeper starts from.
     host_program: Option<std::path::PathBuf>,
-    /// Own Host starts that failed in a row, and whether another may begin.
+    /// Own Host starts that failed in a row, and when another may begin.
     failed_starts: u32,
-    may_start: bool,
+    next_start: Instant,
     /// The Session's Keeper this Worker answers for, which a stop ends once every Host is gone.
     keeper: Option<crate::session_keeper::SessionKeeper>,
     /// A Keeper an update replaced or rolled back, or an adoption found beside the current one,
@@ -137,7 +168,7 @@ impl<'a> HostSet<'a> {
             starter,
             hosts: Vec::new(),
             failed_starts: 0,
-            may_start: true,
+            next_start: Instant::now(),
             keeper: None,
             #[cfg(windows)]
             retiring: None,
@@ -148,21 +179,21 @@ impl<'a> HostSet<'a> {
     }
 
     /// Adds the Host in `slot` this Worker started or adopted, whose owner is `managed`. An adopted
-    /// Host is the Worker's own only when its image is the cohort's Terminal
-    /// Host, and on Windows `offered` says whether the Session's Keeper this Worker answers for was
-    /// attached to it.
+    /// Host is the Worker's own only when its image is the cohort's Terminal Host and the Worker
+    /// holds no other such Host, and `attached` says whether it attached the Session's Keeper this
+    /// Worker answers for.
     pub(super) fn add(
         &mut self,
         slot: HostSlot,
         connection: HostBrokerConnection,
         managed: ManagedHost,
-        offered: bool,
+        attached: bool,
     ) {
-        let own = self
+        let current = self
             .host_program
             .as_deref()
             .is_none_or(|program| managed.runs(program));
-        self.push(slot, connection, Some(managed), own, offered);
+        self.push(slot, connection, Some(managed), current, attached);
     }
 
     fn push(
@@ -170,19 +201,24 @@ impl<'a> HostSet<'a> {
         slot: HostSlot,
         mut connection: HostBrokerConnection,
         managed: Option<ManagedHost>,
-        own: bool,
-        offered: bool,
+        current: bool,
+        attached: bool,
     ) {
         if let Some(first) = self.hosts.first() {
             connection.share_titles(&first.connection);
         }
+        let own = current && self.own().is_none();
         self.hosts.push(HeldHost {
             slot,
             connection,
             managed,
+            current,
             own,
-            watch: super::keeper_care::HostWatch::new(Instant::now(), offered),
-            drain: Drain::Serving(Instant::now()),
+            watch: super::keeper_care::HostWatch::new(Instant::now(), attached),
+            drain: Drain::Serving {
+                due: Instant::now(),
+                spent: None,
+            },
         });
     }
 
@@ -294,9 +330,10 @@ impl<'a> HostSet<'a> {
     /// Waits for the Server's next request while taking every Host's events, until `idle` passes,
     /// writing readiness hints as `hints` says. A drained Host that ends meanwhile is dropped, and
     /// its slot freed; so is an older Host that ends on its own while the Worker holds its own Host,
-    /// once its process exited, when it runs no program and `bound` says no binding names a terminal
-    /// of its epoch: the terminals it held were quarantined, so no person could reach them. Any
-    /// other Host that ends fails the receive.
+    /// when it runs no program and `bound` says no binding names a terminal of its epoch: it drained
+    /// though its answer came too late, or the terminals it held were quarantined, so no person
+    /// could reach them. Its process exits, or is ended when nothing runs in it. Any other Host that
+    /// ends fails the receive.
     pub(super) fn receive(
         &mut self,
         server: &UnixStream,
@@ -325,7 +362,11 @@ impl<'a> HostSet<'a> {
             .collect();
         let among = super::server_transport::receive_among(server, &watched, idle, hints)?;
         for index in among.ended.into_iter().rev() {
-            if !self.hosts[index].drained() && !self.hosts[index].exited_within(END_BOUND) {
+            let held = &mut self.hosts[index];
+            if !held.exited_within(EXIT_BOUND)
+                && !held.drained()
+                && !keeper_holds_none(held, &mut self.keeper)
+            {
                 return Err(super::peer_closed().into());
             }
             let held = self.hosts.remove(index);
@@ -357,9 +398,11 @@ impl<'a> HostSet<'a> {
             .unwrap_or_else(|| self.primary_index())
     }
 
-    /// The Worker's own Host, started in the lowest free slot when it holds none, with the bound of
-    /// the request read at `readable`. A failed start is recorded and fails only the request that
-    /// needed it; after one no later start could pass, or the last of its attempts, none begins.
+    /// The Worker's own Host, started when it holds none in the lowest slot whose Host is gone, with
+    /// the bound of the request read at `readable`. A failed start is recorded and fails only the
+    /// request that needed it. After one that left a Host behind, or [`HOST_START_ATTEMPTS`] in a
+    /// row, the next waits, longer each time, so a cause that lasts costs a request no more than its
+    /// answer.
     pub(super) fn own_or_start(&mut self, readable: Instant) -> Result<usize, Box<dyn Error>> {
         if let Some(index) = self.own() {
             return Ok(index);
@@ -367,12 +410,15 @@ impl<'a> HostSet<'a> {
         let Some(starter) = self.starter.as_ref() else {
             return Err("an unmanaged Worker starts no Host".into());
         };
-        if !self.may_start {
-            return Err("this Worker starts no further Host".into());
+        if Instant::now() < self.next_start {
+            return Err("the last Host starts failed, and the next one waits".into());
         }
-        let slot = HostSlot::ALL
-            .into_iter()
-            .find(|slot| self.hosts.iter().all(|held| held.slot != *slot))
+        // A slot this Worker holds no Host in may still name one: an adoption could not free it, or
+        // a failed start left it. Where no slot is free the start fails at the record, as it says.
+        let slot = self
+            .free_slots()
+            .find(|slot| crate::host_adoption::release_gone_slot(starter.runtime, *slot))
+            .or_else(|| self.free_slots().next())
             .ok_or("every Host slot holds a Host")?;
         match start_host(
             starter.cohort,
@@ -397,10 +443,25 @@ impl<'a> HostSet<'a> {
             Err(failure) => {
                 failure.record();
                 self.failed_starts += 1;
-                self.may_start = failure.retryable() && self.failed_starts < HOST_START_ATTEMPTS;
+                if !failure.retryable() || self.failed_starts >= HOST_START_ATTEMPTS {
+                    let in_a_row = self.failed_starts.saturating_sub(HOST_START_ATTEMPTS) + 1;
+                    self.next_start = Instant::now() + wait_after(in_a_row, START_WAITS);
+                }
                 Err(failure.into_error())
             }
         }
+    }
+
+    /// The slots this Worker holds no Host in.
+    fn free_slots(&self) -> impl Iterator<Item = HostSlot> {
+        HostSlot::ALL
+            .into_iter()
+            .filter(|slot| self.hosts.iter().all(|held| held.slot != *slot))
+    }
+
+    /// Whether a slot is free for another Host.
+    pub(super) fn has_free_slot(&self) -> bool {
+        self.free_slots().next().is_some()
     }
 
     /// What a managed stop ends: every Host that still serves, with the epoch its outcome names,
@@ -436,12 +497,19 @@ impl<'a> HostSet<'a> {
 }
 
 impl HostSet<'_> {
-    /// The care between requests: the Session's Keeper and, on Windows, each Host's dispatch, then
-    /// draining older Hosts. Returns when it began if a Server request became readable while it ran.
-    pub(super) fn care(&mut self, server: &UnixStream) -> Option<Instant> {
+    /// The care between requests: the Session's Keeper and each Host's dispatch, with the terminals
+    /// `kernel` binds, then draining older Hosts. Returns when it began if a Server request became
+    /// readable while it ran.
+    pub(super) fn care(
+        &mut self,
+        server: &UnixStream,
+        kernel: &AuthorizedHostOperationKernel,
+    ) -> Option<Instant> {
         let began = Instant::now();
-        let cared_began = self.with_care(|care, cared, keepers| care.run(cared, keepers, server));
-        let checked = self.drain_empty();
+        let cared_began = self.with_care(Some(kernel), |care, cared, keepers| {
+            care.run(cared, keepers, server)
+        });
+        let checked = self.drain_empty(kernel);
         cared_began
             .or_else(|| (checked && super::server_transport::readable_now(server)).then_some(began))
     }
@@ -450,12 +518,14 @@ impl HostSet<'_> {
     /// care: for a macOS or Linux Host this Worker just started for a request.
     #[cfg(unix)]
     pub(super) fn attach_keeper(&mut self) {
-        self.with_care(|care, cared, keepers| care.attach_now(cared, keepers));
+        self.with_care(None, |care, cared, keepers| care.attach_now(cared, keepers));
     }
 
-    /// Runs `turn` with the Keeper's care, each Host that still serves, and the Session's Keepers.
+    /// Runs `turn` with the Keeper's care, each Host that still serves, with the terminals `kernel`
+    /// binds to it, and the Session's Keepers.
     fn with_care<R>(
         &mut self,
+        kernel: Option<&AuthorizedHostOperationKernel>,
         turn: impl FnOnce(
             &mut super::keeper_care::KeeperCare,
             &mut [super::keeper_care::Cared<'_>],
@@ -474,6 +544,7 @@ impl HostSet<'_> {
             .filter(|held| !held.drained())
             .filter_map(|held| {
                 Some(Cared {
+                    bound: kernel.and_then(|kernel| bound(kernel, &held.connection)),
                     connection: &held.connection,
                     managed: held.managed.as_mut()?,
                     watch: &mut held.watch,
@@ -527,6 +598,11 @@ impl HostSet<'_> {
             .collect()
     }
 
+    /// Whether the Host at `index` runs this Worker's own cohort Terminal Host.
+    pub(super) fn runs_current(&self, index: usize) -> bool {
+        self.hosts[index].current
+    }
+
     /// The older Hosts that still serve, which a move empties into the own Host.
     pub(super) fn older(&self) -> Vec<usize> {
         self.hosts
@@ -541,6 +617,24 @@ impl HostSet<'_> {
     /// which a move needs of both Hosts.
     pub(super) fn keeper_attached(&self, index: usize) -> bool {
         self.keeper.is_some() && self.hosts[index].watch.attached()
+    }
+
+    /// Notes that the Host at `index` said that its link to the Session's current Keeper failed, so
+    /// the care has it attach that Keeper anew.
+    pub(super) fn keeper_link_failed(&mut self, index: usize) {
+        self.hosts[index].watch.link_failed();
+    }
+
+    /// Notes that the Host at `index` is told to detach the Session's current Keeper, so the care has
+    /// it attach that Keeper again as soon as no request is served.
+    pub(super) fn keeper_detached(&mut self, index: usize) {
+        self.hosts[index].watch.detached();
+        self.care.hasten();
+    }
+
+    /// The Session's current Keeper, as a request names it.
+    pub(super) fn keeper_process(&self) -> Option<orchbee_terminal_protocol::HandoverProcess> {
+        self.keeper.as_ref()?.named().ok()
     }
 
     /// Whether the Host at `index` reported the Session's current Keeper lost or unresponsive.
@@ -564,42 +658,107 @@ impl HostSet<'_> {
 }
 
 impl HostSet<'_> {
-    /// Checks the Host left one of its exchanges unanswered once more as the Worker exits, as the
-    /// Keeper's care does.
-    pub(super) fn after_unanswered(&mut self, index: usize) {
-        let held = &mut self.hosts[index];
-        let Some(managed) = held.managed.as_mut() else {
+    /// Checks the Host that left one of its exchanges unanswered once more as the Worker exits, as
+    /// the Keeper's care does.
+    pub(super) fn after_unanswered(
+        &mut self,
+        index: usize,
+        kernel: &AuthorizedHostOperationKernel,
+    ) {
+        self.with_held(index, kernel, |cared, keeper| {
+            super::keeper_care::after_unanswered(cared, keeper);
+        });
+    }
+
+    /// Ends the Host at `index` for `reason`, if the Keeper holds every program it runs, so the
+    /// Worker's replacement recovers them into a Host of its own version. Returns whether it ended.
+    pub(super) fn take_over(
+        &mut self,
+        index: usize,
+        kernel: &AuthorizedHostOperationKernel,
+        reason: &'static str,
+    ) -> bool {
+        let ended = self
+            .with_held(index, kernel, super::keeper_care::end_held)
+            .unwrap_or(false);
+        if ended {
+            crate::diagnostic_events::host_taken_over(self.hosts[index].slot.index(), reason);
+        }
+        ended
+    }
+
+    /// Cancels the escape sequence the terminal `from` is in, as its program could. A failure is
+    /// recorded and leaves the terminal as it was.
+    pub(super) fn cancel_output(&mut self, from: HostTerminalIdentity) {
+        let Some(keeper) = self.keeper.as_mut() else {
             return;
         };
+        let cancelled = keeper.status().and_then(|status| {
+            let holding = status
+                .holdings
+                .iter()
+                .find(|holding| {
+                    holding.state == orchbee_local_runtime::HoldingState::Held
+                        && holding.terminal.host_epoch == from.host_epoch().as_bytes()
+                        && holding.terminal.terminal_id == from.terminal_id().as_bytes()
+                })
+                .ok_or(std::io::ErrorKind::NotFound)?;
+            crate::output_cancel::cancel(holding)
+        });
+        crate::diagnostic_events::output_cancelled(cancelled.err().as_ref());
+    }
+
+    fn with_held<R>(
+        &mut self,
+        index: usize,
+        kernel: &AuthorizedHostOperationKernel,
+        act: impl FnOnce(
+            &mut super::keeper_care::Cared<'_>,
+            &mut Option<crate::session_keeper::SessionKeeper>,
+        ) -> R,
+    ) -> Option<R> {
+        let held = &mut self.hosts[index];
         let mut cared = super::keeper_care::Cared {
+            bound: bound(kernel, &held.connection),
             connection: &held.connection,
-            managed,
+            managed: held.managed.as_mut()?,
             watch: &mut held.watch,
         };
-        super::keeper_care::after_unanswered(&mut cared, &mut self.keeper);
+        Some(act(&mut cared, &mut self.keeper))
     }
 
     /// Drains each older Host that holds no terminal and runs no program, while the Worker holds its
     /// own Host: such a Host takes nothing new, so one check between requests at most every
     /// [`DRAIN_CHECK_PERIOD`] finds it empty for good. A Host whose only terminals are ones its
     /// adoption quarantined is first asked to dispose of them, which it does for each that settled or
-    /// never started. A Host left with nothing but the copies no move turn could end is ended.
-    /// Returns whether any Host was checked.
-    fn drain_empty(&mut self) -> bool {
+    /// never started. A Host that counts terminals for [`SPENT_BOUND`] though nothing runs in it is
+    /// ended: it refuses to drop a moved copy, or waits for a console the Keeper keeps open, for as
+    /// long as it runs. So is a drained one that has not ended by itself for as long. Returns whether
+    /// any Host was checked.
+    fn drain_empty(&mut self, kernel: &AuthorizedHostOperationKernel) -> bool {
         if self.own().is_none() {
             return false;
         }
         let now = Instant::now();
         let mut checked = false;
         for held in self.hosts.iter_mut().filter(|held| !held.own) {
-            let Drain::Serving(due) = held.drain else {
-                continue;
+            let (due, spent) = match held.drain {
+                Drain::Serving { due, spent } => (due, spent),
+                Drain::Drained { since } => {
+                    if now.saturating_duration_since(since) >= SPENT_BOUND {
+                        checked = true;
+                        held.drain = Drain::Drained { since: now };
+                        if runs_nothing(held, &mut self.keeper, kernel) {
+                            held.end();
+                        }
+                    }
+                    continue;
+                }
             };
             if now < due || held.connection.runs_programs() {
                 continue;
             }
             checked = true;
-            held.drain = Drain::Serving(now + DRAIN_CHECK_PERIOD);
             let terminals = |held: &HeldHost| {
                 held.connection
                     .query_process(Instant::now() + DRAIN_BOUND)
@@ -609,34 +768,37 @@ impl HostSet<'_> {
             if holding.is_some_and(|count| count > 0) && dispose_unreachable(held, holding) {
                 holding = terminals(held);
             }
-            let ends = match holding {
-                Some(0) => held.connection.drain_host(Instant::now() + DRAIN_BOUND),
-                // Such a Host refuses to drop them for as long as it runs, and never drains.
-                Some(count) => {
-                    usize::try_from(count)
-                        .is_ok_and(|count| count <= held.connection.abandoned_copies())
-                        && held.managed.as_mut().is_some_and(|managed| {
-                            managed.end_host(Instant::now() + END_BOUND).is_ok()
-                        })
+            let spent = (holding.is_some_and(|count| count > 0)
+                && runs_nothing(held, &mut self.keeper, kernel))
+            .then(|| spent.unwrap_or(now));
+            let ends = match (holding, spent) {
+                (Some(0), _) => held.connection.drain_host(Instant::now() + DRAIN_BOUND),
+                (_, Some(since)) if now.saturating_duration_since(since) >= SPENT_BOUND => {
+                    held.end()
                 }
-                None => false,
+                _ => false,
             };
             if ends {
-                held.drain = Drain::Drained;
+                held.drain = Drain::Drained { since: now };
                 crate::diagnostic_events::host_draining(held.slot.index());
+            } else {
+                held.drain = Drain::Serving {
+                    due: now + DRAIN_CHECK_PERIOD,
+                    spent,
+                };
             }
         }
         checked
     }
 
     /// Frees the slot of `held`, a Host whose connection ended as a drained one's does, in the
-    /// Session record once its process exited.
+    /// Session record once its process exited. One that has not is ended: it runs nothing, and
+    /// nothing would look at it again.
     fn end_drained(&self, mut held: HeldHost) {
         if held.managed.is_none() {
             return;
         }
-        let exited = held.exited_within(END_BOUND);
-        let released = exited
+        let released = held.end()
             && self.starter.as_ref().is_some_and(|starter| {
                 held.managed
                     .as_ref()
@@ -647,6 +809,41 @@ impl HostSet<'_> {
             });
         crate::diagnostic_events::host_drained(held.slot.index(), released);
     }
+}
+
+/// Whether nothing runs in the older Host of `held` any more: no terminal is bound to it, and
+/// `keeper` holds nothing that runs for it. `false` while that cannot be told.
+fn runs_nothing(
+    held: &HeldHost,
+    keeper: &mut Option<crate::session_keeper::SessionKeeper>,
+    kernel: &AuthorizedHostOperationKernel,
+) -> bool {
+    bound(kernel, &held.connection).is_some_and(|bound| bound.is_empty())
+        && keeper_holds_none(held, keeper)
+}
+
+/// Whether `keeper` holds nothing that runs for the Host of `held`. `false` while that cannot be
+/// told.
+fn keeper_holds_none(
+    held: &HeldHost,
+    keeper: &mut Option<crate::session_keeper::SessionKeeper>,
+) -> bool {
+    let Some(Ok(process)) = held.managed.as_ref().map(ManagedHost::host_identity) else {
+        return false;
+    };
+    keeper
+        .as_mut()
+        .map_or_else(|| Ok(Default::default()), |keeper| keeper.status())
+        .is_ok_and(|status| super::keeper_care::runs_nothing(process, &status))
+}
+
+/// The terminals `kernel` binds to `host`.
+fn bound(
+    kernel: &AuthorizedHostOperationKernel,
+    host: &HostBrokerConnection,
+) -> Option<Vec<HostTerminalIdentity>> {
+    let epoch = HostEpoch::from_bytes(*host.host_epoch().as_bytes()).ok()?;
+    Some(kernel.bound_on(epoch))
 }
 
 /// Asks the older Host of `held`, while it holds no more than `holding` terminals, each of them one

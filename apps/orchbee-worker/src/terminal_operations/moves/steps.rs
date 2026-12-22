@@ -246,6 +246,19 @@ impl Move<'_> {
             Undone::Whole => Ok(Ended::Refused { step, refused }),
             Undone::Claimed(Some(restored)) => self.moved(restored, false, record_bytes),
             Undone::Claimed(None) => Err(contradiction()),
+            // The next turn has the old Host take the terminal back.
+            Undone::Unclaimed => {
+                crate::diagnostic_events::terminal_move_failed(
+                    step,
+                    refused.class(),
+                    refused.reason(),
+                );
+                Ok(Ended::Unsettled {
+                    step: "resume",
+                    refused: Refused::CLAIMED_LATE,
+                    imported: None,
+                })
+            }
             // The move's own refusal is recorded first, then the caller records the abort's.
             Undone::Refused {
                 step: undo,
@@ -255,7 +268,6 @@ impl Move<'_> {
                     step,
                     refused.class(),
                     refused.reason(),
-                    false,
                 );
                 Ok(Ended::Unsettled {
                     step: undo,

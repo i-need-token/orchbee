@@ -26,6 +26,7 @@ nix = { workspace = true, features = ["fs", "poll", "signal", "socket", "user"] 
 
 [target.'cfg(windows)'.dependencies]
 process-wrap.workspace = true
+winapi-util.workspace = true
 windows.workspace = true
 winsafe = { workspace = true, features = ["advapi", "kernel", "shell"] }
 [dev-dependencies]

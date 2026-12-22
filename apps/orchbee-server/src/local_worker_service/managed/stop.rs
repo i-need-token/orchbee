@@ -978,19 +978,21 @@ fn end_worker(
     Ok(())
 }
 
-/// Only an exact observation that the Host is gone, or that it never started, counts.
+/// Only an exact observation that every Host is gone, or that none ran, counts. It is asked once the
+/// Worker ended, so a slot still spawning names a Host that never ran.
 pub(super) fn host_absent(owners: &Owners) -> bool {
-    matches!(owners.session_record.host_absent(), Ok(true))
+    use orchbee_local_runtime::HostPresence::{Gone, NotStarted, Spawning};
+    owners.session_record.hosts().is_ok_and(|hosts| {
+        hosts
+            .iter()
+            .all(|host| matches!(host.presence, NotStarted | Spawning | Gone))
+    })
 }
 
 /// Only an exact observation that the Keeper is gone, or that none started, counts; a running
 /// Keeper keeps the programs of a Host that ended.
 pub(super) fn keeper_absent(owners: &Owners) -> bool {
-    matches!(
-        owners.session_record.keeper_presence(),
-        Ok(orchbee_local_runtime::HostPresence::Gone
-            | orchbee_local_runtime::HostPresence::NotStarted)
-    )
+    super::gone_host::session_keeper(&owners.session_record) == super::gone_host::KeeperSeen::None
 }
 
 #[cfg(windows)]

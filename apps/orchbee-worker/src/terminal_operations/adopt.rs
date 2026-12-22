@@ -1,10 +1,11 @@
 //! A replacement Worker's first phase. Until the Server's AdoptHost pages are complete it serves
 //! only those pages and a stop, declining every other request; it then adopts the Hosts of the
 //! Worker it replaces, or none, and continues in the loop of that state: the admitted loop with
-//! the kernel imported from every Host's inventory, or the lazy pre-Host loop. On Windows that is
-//! up to one Host per slot, each adopted, or recovered into a recovery Host when it ended, with
-//! the Session's Keeper adopted once for all of them. A failed adoption is answered, then ends the
-//! Worker. It starts no Host but a recovery Host and never ends itself before an adoption fails.
+//! the kernel imported from every Host's inventory, or the lazy pre-Host loop. That is up to one
+//! Host per slot, each adopted, or recovered into a recovery Host when it ended, with the Session's
+//! Keeper adopted once for all of them. A Host that hangs is ended first once the Keeper holds
+//! everything it runs. A failed adoption is answered, then ends the Worker, and the Server tries
+//! another. It starts no Host but a recovery Host and never ends itself before an adoption fails.
 
 use std::{
     cell::RefCell,
@@ -119,8 +120,7 @@ pub(crate) fn run(
                 {
                     plugin_jobs.adopt(&programs);
                 }
-                let offered = found.offered;
-                hosts.add(found.slot, found.host, found.managed, offered);
+                hosts.add(found.slot, found.host, found.managed, found.attached);
             }
             hosts.keep(adopted.keeper);
             super::run_admitted_with_handoff(
@@ -266,11 +266,10 @@ enum Taken {
     Unregistered,
 }
 
-/// Adopts the Host in one slot of the target, or recovers the terminals of one
-/// that ended into a recovery Host this Worker starts in that slot: for a recovery target, or for a
-/// target that names no Host process, as a remote node's Server, which cannot read the node's
-/// record, sends for every slot, when this Worker's record shows the Host gone while the Session's
-/// Keeper runs.
+/// Adopts the Host in one slot of the target, or recovers the terminals of one that ended into a
+/// recovery Host this Worker starts in that slot: for a recovery target, and for a Host that ended
+/// since the Server named it, or that a remote node's Server, which cannot read the node's record,
+/// could not know had ended, while the Session's Keeper runs. One that hangs is ended for that.
 fn adopt_slot(
     slot: &orchbee_capability_node_protocol::AdoptHostSlot,
     cohort: &Cohort,
@@ -291,11 +290,11 @@ fn adopt_slot(
     let deadline = channel.deadline;
     let found = match slot.kind {
         AdoptHostKind::Host { process } => {
-            let recovery = host::Channel {
+            let until = |deadline| host::Channel {
                 server: channel.server,
                 correlation: channel.correlation,
                 drain: Rc::clone(&channel.drain),
-                deadline: channel.deadline,
+                deadline,
             };
             // A slot that names no process takes the Host this Worker's record registers there,
             // with the epoch that Host recorded.
@@ -310,8 +309,25 @@ fn adopt_slot(
                 process: recorded.as_ref().ok().copied().flatten(),
                 gone: recorded.is_err(),
             };
-            let adopted = recorded
-                .and_then(|process| adopt_host(runtime, host_slot, process, epoch, channel));
+            // One that hangs leaves the first try unanswered for its bound, which still leaves the
+            // time to end and recover it, or to adopt it after all.
+            let first = deadline
+                .checked_sub(ADOPTION_BUDGET.saturating_sub(super::keeper_care::HANG_BOUND))
+                .map_or(deadline, |hung| {
+                    hung.max(Instant::now() + FIRST_TRY).min(deadline)
+                });
+            let mut adopted = recorded
+                .and_then(|process| adopt_host(runtime, host_slot, process, epoch, until(first)));
+            if let Err(silent) = &adopted
+                && left_unanswered(silent)
+                && let Some(process) = named.process
+            {
+                if host::turns(runtime, host_slot) {
+                    adopted = adopt_host(runtime, host_slot, Some(process), epoch, until(deadline));
+                } else if end_hung(runtime, host_slot, process, epoch, keeper, bindings) {
+                    adopted = Err(no_host_runs());
+                }
+            }
             match adopted {
                 Err(lost)
                     if named
@@ -327,13 +343,19 @@ fn adopt_slot(
                 {
                     return Ok(Taken::Freed);
                 }
-                Err(gone) if process.is_none() && gone.failure == AdoptHostFailure::HostGone => {
+                Err(gone) if gone.failure == AdoptHostFailure::HostGone => {
                     // The Keeper kept the lost Host's programs; one that runs but cannot be adopted
                     // fails the adoption so that the Server tries again, and never starts the
                     // terminals afresh beside it.
                     if let Some(held) = keeper.adopted() {
                         return super::recovery::recover(
-                            cohort, runtime, host_slot, held, epoch, bindings, recovery,
+                            cohort,
+                            runtime,
+                            host_slot,
+                            held,
+                            epoch,
+                            bindings,
+                            until(deadline),
                         )
                         .map(|recovered| {
                             Taken::Host(Box::new(Found::recovered(host_slot, recovered)))
@@ -388,6 +410,50 @@ fn adopt_slot(
             .map(|found| Taken::Host(Box::new(found)));
     }
     Ok(Taken::Host(Box::new(found)))
+}
+
+/// How long the first try to adopt a Host may take at least, whatever the Hosts before it took.
+const FIRST_TRY: Duration = Duration::from_secs(2);
+
+/// Whether the adoption failed because its Host runs but did not answer in time, or not whole.
+fn left_unanswered(failed: &host::Failed) -> bool {
+    matches!(
+        failed.failure,
+        AdoptHostFailure::HostUnreachable | AdoptHostFailure::InventoryFailed
+    )
+}
+
+/// Ends the Host `process` in `slot`, whose dispatch does not turn, once the Session's Keeper holds
+/// every program it runs, so that they are recovered in its place; whether it ended. A bound
+/// terminal the Keeper does not hold may have ended or may run unheld, which only that Host could
+/// tell, so it stays and the Server tries again.
+fn end_hung(
+    runtime: &Path,
+    slot: HostSlot,
+    process: orchbee_capability_node_protocol::AdoptHostProcess,
+    epoch: Option<orchbee_capability_node_protocol::HostEpoch>,
+    keeper: &mut KeeperAdoption<'_>,
+    bindings: &[orchbee_capability_node_protocol::AdoptBinding],
+) -> bool {
+    use orchbee_capability_node_protocol::AdoptBindingState;
+    let Some(Ok(status)) = keeper
+        .adopted()
+        .map(crate::session_keeper::SessionKeeper::status)
+    else {
+        return false;
+    };
+    let running = bindings
+        .iter()
+        .filter(|binding| {
+            binding.state == AdoptBindingState::Started
+                && epoch.is_none_or(|epoch| binding.identity.host_epoch() == epoch)
+        })
+        .map(|binding| &binding.identity);
+    let identity = (process.process_id.get(), process.creation_time.get());
+    let ended = super::keeper_care::holds_every_program(identity, running, &status)
+        && host::end(runtime, slot, process, Instant::now() + ENDED_BOUND);
+    crate::diagnostic_events::host_hung(ended, super::keeper_care::HANG_BOUND);
+    ended
 }
 
 /// Adopts the Host in `slot`, the process `named`: the one the target names, or the one this
@@ -617,8 +683,8 @@ struct Found {
     slot: HostSlot,
     host: HostBrokerConnection,
     managed: shutdown::ManagedHost,
-    /// Whether the Session's Keeper was offered to the Host during the adoption.
-    offered: bool,
+    /// Whether the Host attached the Session's Keeper during the adoption.
+    attached: bool,
     inventory: Vec<crate::terminal_authorization::InventoryTerminal>,
     restarts: u32,
 }
@@ -630,7 +696,7 @@ impl Found {
             slot,
             host: found.host,
             managed: shutdown::ManagedHost::adopted(found.owner),
-            offered: false,
+            attached: false,
             inventory: found.inventory,
             restarts: found.restarts,
         }
@@ -642,7 +708,7 @@ impl Found {
             slot,
             host: recovered.host,
             managed: shutdown::ManagedHost::new(recovered.child),
-            offered: true,
+            attached: true,
             inventory: recovered.inventory,
             restarts: recovered.restarts,
         }
@@ -680,9 +746,10 @@ impl KeeperAdoption<'_> {
 }
 
 /// An adopted Host with the Session's Keeper, where the record names a live one: the Host holds in
-/// it, and the orphans of the Host's epoch a binding names are recovered into it before
-/// its inventory is read again. A Keeper that cannot be adopted leaves the terminals unheld and the
-/// adoption going on; a recovery that fails fails it.
+/// it, and the orphans of the Host's epoch a binding names are recovered into it before its
+/// inventory is read again. A Keeper that does not answer leaves the adoption going on without it,
+/// for the care to have the Host attach it later, unless the Host lacks a bound terminal, which
+/// that Keeper may hold: then the adoption fails, as when a recovery fails.
 fn with_keeper(
     mut adopted: Found,
     keeper: &mut KeeperAdoption<'_>,
@@ -693,16 +760,25 @@ fn with_keeper(
     if !adopted.host.keeper() {
         return Ok(adopted);
     }
-    let Some(keeper) = keeper.adopted() else {
+    let restarts = adopted.restarts;
+    let failed = |error: Box<dyn Error>| host::Failed {
+        failure: AdoptHostFailure::RecoveryFailed,
+        restarts,
+        error,
+    };
+    let lacks_bound = lacks_bound(&adopted, bindings);
+    let Some(held) = keeper.adopted() else {
+        if lacks_bound && keeper.failed {
+            return Err(failed("the Session's Keeper could not be adopted".into()));
+        }
         return Ok(adopted);
     };
-    adopted.offered = true;
     let attached = adopted
         .managed
         .host_identity()
         .map_err(Box::<dyn Error>::from)
         .and_then(|process| {
-            keeper.attach(
+            held.attach(
                 &adopted.host,
                 crate::session_keeper::Serving::Request(server),
                 process,
@@ -713,26 +789,42 @@ fn with_keeper(
         Ok(process) => process,
         Err(error) => {
             crate::diagnostic_events::keeper_failed("attach", error.as_ref());
+            if lacks_bound {
+                return Err(failed(error));
+            }
             return Ok(adopted);
         }
     };
-    {
-        let restarts = adopted.restarts;
-        let recovered =
-            super::recovery::recover_orphans(keeper, &adopted.host, server, process, bindings)
-                .map_err(|error| host::Failed {
-                    failure: AdoptHostFailure::RecoveryFailed,
-                    restarts,
-                    error,
-                })?;
-        if recovered > 0 {
-            let (inventory, more) =
-                host::read_inventory(&adopted.host, server, correlation, deadline)?;
-            adopted.inventory = inventory;
-            adopted.restarts += more;
-        }
+    adopted.attached = true;
+    let into = super::recovery::Into {
+        host: &adopted.host,
+        process,
+        serves: !adopted.inventory.is_empty(),
+    };
+    let recovered =
+        super::recovery::recover_orphans(held, into, server, bindings, deadline).map_err(failed)?;
+    if recovered > 0 {
+        let (inventory, more) = host::read_inventory(&adopted.host, server, correlation, deadline)?;
+        adopted.inventory = inventory;
+        adopted.restarts += more;
     }
     Ok(adopted)
+}
+
+/// Whether a binding names a terminal of the epoch `adopted` serves that its inventory lacks, as an
+/// orphan of a recovery that was cut short is.
+fn lacks_bound(
+    adopted: &Found,
+    bindings: &[orchbee_capability_node_protocol::AdoptBinding],
+) -> bool {
+    let epoch = *adopted.host.host_epoch().as_bytes();
+    bindings.iter().any(|binding| {
+        binding.identity.host_epoch().as_bytes() == epoch
+            && adopted
+                .inventory
+                .iter()
+                .all(|terminal| terminal.identity != binding.identity)
+    })
 }
 
 /// The completed pages of one adoption, answered once.
@@ -786,6 +878,7 @@ impl Adoption<'_> {
         let paired = match pairs::pair(
             &mut found,
             bindings,
+            keeper.as_ref().and_then(|keeper| keeper.named().ok()),
             self.server,
             self.arrived + ADOPTION_BUDGET,
         ) {

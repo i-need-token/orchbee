@@ -61,17 +61,15 @@ impl RetainedChild {
         if Instant::now() >= deadline {
             return Err(io::ErrorKind::TimedOut.into());
         }
-        if let Err(error) = self.0.hProcess.TerminateProcess(1) {
-            // The child can exit between the initial wait and termination.
-            return self.try_wait()?.ok_or_else(|| system(error));
-        }
+        // A child that is already ending refuses, and exits by itself.
+        let refused = self.0.hProcess.TerminateProcess(1).err().map(system);
         loop {
             if let Some(status) = self.try_wait()? {
                 return Ok(status);
             }
             let remaining = deadline.saturating_duration_since(Instant::now());
             if remaining.is_zero() {
-                return Err(io::ErrorKind::TimedOut.into());
+                return Err(refused.unwrap_or_else(|| io::ErrorKind::TimedOut.into()));
             }
             self.0
                 .hProcess

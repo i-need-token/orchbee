@@ -201,11 +201,9 @@ mod process_observation;
 pub use process_observation::HostPresence;
 #[cfg(windows)]
 pub use process_observation::file_holders;
-pub use process_observation::{live_process, running_program};
+pub use process_observation::{live_process, process_ended, running_program};
 #[cfg(unix)]
-pub use process_observation::{
-    open_files_beneath, open_files_in, process_ended, program_file, running_children,
-};
+pub use process_observation::{open_files_beneath, open_files_in, program_file, running_children};
 mod process_registration;
 mod recovery_blocker;
 pub use recovery_blocker::{BlockerRole, RecoveryBlocker};
@@ -218,7 +216,8 @@ pub use registered_child::{
 };
 mod durable_sessions;
 pub use durable_sessions::{
-    Fenced, HostSlotPresence, RetainedSessionRecord, Successor, recorded_host, session_moved_to,
+    Fenced, HostSlotPresence, RetainedSessionRecord, Successor, recorded_host, session_interrupted,
+    session_moved_to,
 };
 mod exact_process;
 pub use exact_process::ExactProcess;

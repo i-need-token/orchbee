@@ -25,8 +25,8 @@ pub enum TerminalRuntimeState {
     Serving,
     /// The Server is replacing a lost Worker; programs keep running and input is refused.
     Reconnecting,
-    /// The Server stopped replacing the Worker until the Session stops; programs keep running but
-    /// no Client can reach them.
+    /// The Server's attempts to replace the Worker failed, and later ones follow further apart;
+    /// programs keep running but no Client can reach them until one succeeds.
     GivenUp,
 }
 

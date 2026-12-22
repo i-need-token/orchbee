@@ -199,8 +199,9 @@ impl Exchange<'_> {
     }
 
     /// Settles the copy a move left in this Host as `terminal`. A quiesced one reads again unless
-    /// another Host claimed the terminal, so the stop ends its program here; the copy of a claimed
-    /// one is dropped, which ends no program: the Host that runs it ends it.
+    /// the Keeper counts the terminal as claimed, so the stop ends its program here; the copy of a
+    /// claimed one is dropped, which ends no program: the Host that runs it ends it, or, when none
+    /// does, the Keeper's end.
     fn settle_copy(&self, terminal: TerminalId, state: HandoverState) -> Result<Settled, Failure> {
         let stage = ShutdownStage::Force;
         let mut ask = |control: &HandoverControl| {
@@ -222,7 +223,7 @@ impl Exchange<'_> {
         if state == HandoverState::Quiesced {
             match old_copies::undo(terminal, None, &mut |_, control| ask(control))? {
                 Undone::Whole => return Ok(Settled::Yes),
-                Undone::Claimed(_) => {}
+                Undone::Claimed(_) | Undone::Unclaimed => {}
                 Undone::Refused { refused, .. } => return Ok(Settled::Refused(refused.reason())),
             }
         }

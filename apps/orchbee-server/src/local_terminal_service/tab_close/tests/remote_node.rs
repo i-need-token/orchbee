@@ -922,6 +922,7 @@ fn kept(
         [1; 16],
         capture,
         &[],
+        false,
         serde_json::Map::new(),
     );
     let record =

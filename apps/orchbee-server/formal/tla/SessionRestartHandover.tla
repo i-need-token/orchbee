@@ -47,18 +47,19 @@ NoEntry == [record EXCEPT !.successor = FALSE, !.worker = FALSE]
 
 \* Check: Sn creates Wn suspended and, under the record writer lock, adds Wn's identity to the
 \* successor entry while the entry still names this ticket and So is the recorded Server; only
-\* then does Wn run.
+\* then does Wn run. An Sn that found So without a Worker goes on in the steps named `Alone`,
+\* though So may replace that Worker after all.
 SnCreatesWorker ==
   /\ sn = "checking" /\ proc["Sn"] = "run" /\ proc["Wn"] = "none"
   /\ record.successor /\ record.server = "So"
   /\ proc' = [proc EXCEPT !["Wn"] = "suspended"]
   /\ record' = [record EXCEPT !.worker = TRUE]
-  /\ sn' = "created"
+  /\ sn' = IF served THEN "created" ELSE "createdAlone"
   /\ UNCHANGED <<lock, session, so, served, msgs, replacements, faults, exited, committed, cold>>
 SnResumesWorker ==
-  /\ sn = "created" /\ proc["Sn"] = "run"
+  /\ sn \in {"created", "createdAlone"} /\ proc["Sn"] = "run"
   /\ proc' = [proc EXCEPT !["Wn"] = IF @ = "suspended" THEN "run" ELSE @]
-  /\ sn' = "ready"
+  /\ sn' = IF sn = "created" THEN "ready" ELSE "readyAlone"
   /\ UNCHANGED <<record, lock, session, so, served, msgs, replacements, faults, exited,
                   committed, cold>>
 SnAsks ==
@@ -71,6 +72,17 @@ SnLearnsPrepared ==
   /\ msgs' = msgs \ {"prepared"} /\ sn' = "prepared"
   /\ UNCHANGED <<proc, record, lock, session, so, served, replacements, faults, exited,
                   committed, cold>>
+\* A So without a Worker holds no terminal to hand over and refuses `prepare`. Sn ends it instead,
+\* through the handle it opened at Check, and then the Worker the record names for it by now, which
+\* it may just have started and which holds the Host session. Sn then takes over what So last saved.
+SnEndsReplaced ==
+  /\ sn = "readyAlone" /\ proc["Sn"] = "run"
+  /\ Ends({"So"}) /\ sn' = "endedOld"
+  /\ UNCHANGED <<record, so, served, msgs, replacements, faults, exited, committed, cold>>
+SnEndsReplacedWorker ==
+  /\ sn = "endedOld" /\ proc["Sn"] = "run"
+  /\ Ends({"Ow"}) /\ served' = FALSE /\ sn' = "prepared"
+  /\ UNCHANGED <<record, so, msgs, replacements, faults, exited, committed, cold>>
 SnTakesStore ==
   /\ sn = "prepared" /\ proc["Sn"] = "run" /\ lock = "none"
   /\ lock' = "Sn" /\ sn' = "stored"
@@ -107,11 +119,13 @@ SnOpens ==
   /\ UNCHANGED <<proc, record, lock, session, so, served, msgs, replacements, faults, exited,
                   committed, cold>>
 \* Any failure before the commit (a refused or lost `prepare`, a store or Host taken back, its
-\* budget): Sn sends `abort` once it has asked, ends Wn through its own handle and exits.
+\* budget): Sn sends `abort` once it has asked, ends Wn through its own handle and exits. Once Sn
+\* ended So, nobody serves until the next start, which recovers the pair the record names.
+Unasked == {"checking", "created", "ready", "createdAlone", "readyAlone", "endedOld"}
 SnGivesUp ==
   /\ proc["Sn"] = "run"
-  /\ sn \in {"checking", "created", "ready", "asked", "prepared", "stored", "adopted"}
-  /\ msgs' = IF sn \in {"checking", "created", "ready"} THEN msgs ELSE msgs \cup {"abort"}
+  /\ sn \in Unasked \cup {"asked", "prepared", "stored", "adopted"}
+  /\ msgs' = IF sn \in Unasked THEN msgs ELSE msgs \cup {"abort"}
   /\ Ends({"Wn", "Sn"})
   /\ sn' = "gone"
   /\ UNCHANGED <<record, so, served, replacements, faults, exited, committed, cold>>
@@ -192,13 +206,13 @@ SoRetakesStore ==
   /\ lock' = "So" /\ so' = "replacing"
   /\ UNCHANGED <<proc, record, session, sn, served, msgs, replacements, faults, exited,
                   committed, cold>>
-\* The take-back: a P1a replacement adopts the Host, outside P1a's cap.
+\* The take-back: a P1a replacement adopts the Host.
 SoReplaces ==
   /\ so = "replacing" /\ proc["So"] = "run" /\ session = "none"
   /\ proc' = [proc EXCEPT !["Ow"] = "run"] /\ session' = "Ow" /\ served' = TRUE
   /\ so' = "serving"
   /\ UNCHANGED <<record, lock, sn, msgs, replacements, faults, exited, committed, cold>>
-\* P1a: a lost Worker is replaced under the cap.
+\* P1a: a lost Worker is replaced, as often as it takes; MaxReplacements only bounds this model.
 SoReplacesLost ==
   /\ so = "serving" /\ proc["So"] = "run" /\ ~served /\ proc["Ow"] \notin Alive
   /\ replacements < MaxReplacements /\ session = "none"
@@ -267,7 +281,8 @@ Stray(m) ==
                   cold>>
 
 Progress ==
-  \/ SnCreatesWorker \/ SnResumesWorker \/ SnAsks \/ SnLearnsPrepared \/ SnTakesStore
+  \/ SnCreatesWorker \/ SnResumesWorker \/ SnAsks \/ SnLearnsPrepared \/ SnEndsReplaced
+  \/ SnEndsReplacedWorker \/ SnTakesStore
   \/ SnAdopts \/ SnCommits \/ SnReleasesOld \/ SnEndsOld \/ SnOpens \/ SnGivesUp
   \/ SoPrepares \/ SoRefuses \/ SoReleasesStore \/ SoUndoes \/ SoReleasesWorker \/ SoCommitted
   \/ SoFences \/ SoRetakesStore \/ SoReplaces \/ SoReplacesLost \/ SoClearsAbandoned
@@ -287,8 +302,8 @@ TypeOK ==
   /\ record \in [server: {"So", "Sn", "Cold"}, successor: BOOLEAN, worker: BOOLEAN]
   /\ lock \in {"none", "So", "Sn", "Cold"} /\ session \in {"none", "Ow", "Wn", "Cold"}
   /\ so \in {"serving", "held", "released", "prepared", "retaking", "replacing", "exited", "left"}
-  /\ sn \in {"checking", "created", "ready", "asked", "prepared", "stored", "adopted",
-             "committed", "released", "open", "gone"}
+  /\ sn \in Unasked \cup {"asked", "prepared", "stored", "adopted", "committed", "released",
+                          "open", "gone"}
   /\ served \in BOOLEAN /\ msgs \subseteq Messages
   /\ replacements \in 0..MaxReplacements /\ faults \in 0..MaxFaults
   /\ exited \in BOOLEAN /\ committed \in BOOLEAN /\ cold \in {"none", "serving"}
@@ -317,20 +332,21 @@ AdoptionAlone == cold = "serving" => proc["Sn"] \notin Alive /\ proc["Wn"] \noti
 \* How a behavior may end: the old pair serving, the new pair serving, or the pair the next
 \* activation started. Besides these, only failures the restart does not add: a hung process the
 \* record names as its Server or Worker, which an activation refuses as an uncertain owner and the
-\* person's stop ends as for any hung Session process today; a Server that gave up at P1a's cap;
-\* and a new Worker lost after the commit, which the new Server replaces through P1a. A process
-\* only the successor entry names is never such a failure: someone must end it.
+\* person's stop ends as for any hung Session process today; a Server whose next replacement lies
+\* past this model's bound; and a new Worker lost after the commit, which the new Server replaces
+\* through P1a. A process only the successor entry names is never such a failure: someone must end
+\* it.
 OldServing == SoAdmits /\ proc["Sn"] \notin Alive /\ proc["Wn"] \notin Alive
 NewServing == SnAdmits /\ proc["So"] \notin Alive
 RecordedPair == IF record.server = "So" THEN {"So", "Ow"}
                 ELSE IF record.server = "Sn" THEN {"Sn", "Wn"} ELSE {}
 Unresolved == \E p \in RecordedPair: proc[p] = "hung"
-GivenUp ==
+PastBound ==
   /\ so = "serving" /\ proc["So"] = "run" /\ ~served /\ replacements = MaxReplacements
   /\ proc["Sn"] \notin Alive /\ proc["Wn"] \notin Alive
 LostNewWorker == sn = "open" /\ proc["Sn"] = "run" /\ proc["Wn"] = "dead"
 GoodEnd ==
-  OldServing \/ NewServing \/ cold = "serving" \/ Unresolved \/ GivenUp \/ LostNewWorker
+  OldServing \/ NewServing \/ cold = "serving" \/ Unresolved \/ PastBound \/ LostNewWorker
 \* Every behavior ends well: wherever no protocol step can follow, whatever faults remain.
 EndsWell == ~ENABLED Progress => GoodEnd
 =============================================================================

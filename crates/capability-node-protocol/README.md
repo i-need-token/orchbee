@@ -716,9 +716,10 @@ capability name. A request's body after its kind is the request ID (16), Worker 
 Worker generation (`u64`, big-endian). A result echoes them, then an outcome tag: 1 Moved, with the
 product Terminal ID (16), and the Host creation, epoch and terminal IDs (16 each) it ran as and runs
 as now, which name one creation under two epochs; 2 Waiting, when a later turn may move one, with
-what the turn waits for; 3 Done, after which no turn moves any; or 4 Stopped, after a failed move
-stopped moves (the Worker's rule decides which failures do), with the step that failed and its
-reason, after which no turn moves any either. Each of these tokens is a length (`u8`) and 1 to 32
+what the turn waits for; 3 Done, when no terminal is left that can move; or 4 Stopped, when no turn
+could move a terminal that is left for so long that a person should learn of it (the Worker's rule
+decides when), with the step that last refused one and its reason. Later turns still move what they
+can. Each of these tokens is a length (`u8`) and 1 to 32
 bytes of lowercase ASCII letters, digits and `-`. A result is at most 154 payload bytes. The Worker owns the
 move ([several Hosts](../../apps/orchbee-worker/README.md#several-hosts)) and the Server its turns
 and the rebinding, as the [H3 design](../../proposals/platform/host-handover.md#h3-design) decides.

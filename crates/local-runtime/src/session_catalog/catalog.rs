@@ -8,7 +8,7 @@ use crate::{
     durable_sessions::{self as durable, CatalogRecord, Directory, Lifecycle, Record},
     private_filesystem as permissions,
     process_observation::ProcessSnapshot,
-    process_registration::{KeptHost, RecoveryVerdict},
+    process_registration::{KeptHost, ProcessRole, RecoveryVerdict},
 };
 use std::{
     collections::BTreeMap,
@@ -329,9 +329,11 @@ impl SessionCatalog {
     /// Answers the activation identifier of the generation it proved dead, which counts as a crash,
     /// or `None` when the Session has no record, stopped, or recorded the `exit` that ended it.
     ///
-    /// On Windows a generation whose Server and Worker are proven gone while its Host runs is
-    /// recovered too when the binding record names that Host: the next generation adopts it, and
-    /// [`Self::begin_activation`] keeps its registration. Without such a record it is refused.
+    /// A generation whose Server and Worker are proven gone while its Hosts run is recovered too when
+    /// the binding record names each: the next generation adopts them, and
+    /// [`Self::begin_activation`] keeps their registrations. So is one of which only a Keeper runs,
+    /// which keeps the programs of the Hosts that ended, when it left a binding record. Without such a
+    /// record it is refused.
     ///
     /// A restart's successor entry the record still carries names a Server and Worker that never
     /// committed, and whose old Server is gone, since this caller holds the lifetime lock. Every
@@ -383,7 +385,7 @@ impl SessionCatalog {
         let folder = self.durable.folder(scope);
         let _storage = storage_guard(&folder)?;
         // A running Host the binding record does not name blocks recovery as before.
-        if !names_kept_hosts(&folder, &kept) {
+        if !names_kept(&folder, verdict, &kept) {
             return Err(RecoveryBlocker::refusal(processes, verdict));
         }
         let retry = record.lifecycle == Lifecycle::Crashed;
@@ -409,9 +411,10 @@ impl SessionCatalog {
     }
 
     /// One new generation is published before its runtime marker or Server can exist. After a
-    /// crashed generation whose Host still runs, the new one keeps that Host's registration, so no
-    /// record forgets a live Host and the new Server adopts it; a Host that cannot be observed
-    /// refuses the activation.
+    /// crashed generation whose Hosts or Keeper still run, the new one keeps their registrations, so
+    /// no record forgets a live process and the new Server adopts them; beside a Keeper it also keeps
+    /// those of the Hosts that ended, whose programs that Keeper may hold. A Host that cannot be
+    /// observed refuses the activation.
     pub fn begin_activation(
         &self,
         session: &Rendezvous,
@@ -439,8 +442,8 @@ impl SessionCatalog {
         {
             return Err(io::ErrorKind::InvalidData.into());
         }
-        let kept = kept_hosts(previous.as_ref())?;
-        let keepers = kept_keepers(previous.as_ref(), &kept);
+        let keepers = kept_keepers(previous.as_ref());
+        let kept = kept_hosts(previous.as_ref(), keepers.any())?;
         free_endpoints(runtime, &kept)?;
         let checkpoint = self.durable.folder(scope);
         idle_storage(&checkpoint)?;
@@ -1033,7 +1036,7 @@ impl NamedSessionEntry {
             };
             free_endpoints(&self.runtime, &kept)?;
             let _storage = storage_guard(&self.checkpoint)?;
-            if !names_kept_hosts(&self.checkpoint, &kept) {
+            if !names_kept(&self.checkpoint, verdict, &kept) {
                 return Ok(blocked());
             }
             // Only an entirely unstarted fresh generation may retain its predecessor receipt.
@@ -1220,8 +1223,9 @@ fn free_endpoints(runtime: &Path, kept: &[KeptHost]) -> io::Result<()> {
 }
 
 /// Whether recovery may go on after `verdict`, the process verdict `snapshot` gave on
-/// `processes`, and the Hosts it keeps: none when every registered process is gone, and each
-/// registered Host the snapshot found running when the Server and Worker are proven gone.
+/// `processes`, and the running Hosts it keeps: none when every registered process is gone, and
+/// each registered Host the snapshot found running when the Server and Worker are proven gone, which
+/// is none when only a Keeper runs.
 fn adoptable(
     processes: &crate::process_registration::SessionProcesses,
     verdict: RecoveryVerdict,
@@ -1229,50 +1233,44 @@ fn adoptable(
 ) -> Option<Vec<KeptHost>> {
     match verdict {
         RecoveryVerdict::Gone => Some(Vec::new()),
-        RecoveryVerdict::Live(crate::process_registration::ProcessRole::Host(_)) => {
+        RecoveryVerdict::Live(ProcessRole::Host(_) | ProcessRole::Keeper(_)) => {
             Some(snapshot.present_hosts(processes))
         }
-        _ => {
-            let _ = (processes, snapshot);
-            None
-        }
+        RecoveryVerdict::Live(ProcessRole::Server | ProcessRole::Worker)
+        | RecoveryVerdict::Uncertain(_) => None,
     }
 }
 
-/// Whether the Session folder `folder` holds a binding record naming each of the Hosts `kept`,
-/// which the next generation adopts; keeping no Host needs no record.
-fn names_kept_hosts(folder: &Path, kept: &[KeptHost]) -> bool {
-    if kept.is_empty() {
-        return true;
-    }
-    crate::session_store::bindings::names_hosts(folder, kept)
+/// Whether the Session folder `folder` holds the binding record the next generation adopts from
+/// after `verdict`: one naming each of the Hosts `kept`, and any when only a Keeper runs. A
+/// generation of which nothing runs leaves nothing to adopt and needs none.
+fn names_kept(folder: &Path, verdict: RecoveryVerdict, kept: &[KeptHost]) -> bool {
+    verdict == RecoveryVerdict::Gone || crate::session_store::bindings::names_hosts(folder, kept)
 }
 
-/// The Hosts the crashed generation `previous` left running, which the next generation keeps
-/// registered: none after a stop, and none of a slot without a Host or whose Host is gone; a Host
-/// still spawning names an ended attempt, as recovery reads it. An unknown observation refuses.
-fn kept_hosts(previous: Option<&Record>) -> io::Result<Vec<KeptHost>> {
+/// The Hosts the crashed generation `previous` leaves registered in the next one: none after a
+/// stop, each that runs, and with `gone_too` each that is gone as well; a Host still spawning names
+/// an ended attempt, as recovery reads it. An unknown observation refuses.
+fn kept_hosts(previous: Option<&Record>, gone_too: bool) -> io::Result<Vec<KeptHost>> {
     previous
         .filter(|record| record.lifecycle == Lifecycle::Crashed)
         .map_or_else(
             || Ok(Vec::new()),
-            |record| crate::process_observation::running_hosts(&record.processes),
+            |record| crate::process_observation::kept_hosts(&record.processes, gone_too),
         )
 }
 
-/// The Keepers the crashed generation `previous` left running beside `kept`, the Hosts the next
-/// generation keeps, each in its slot, which keeps them registered too: its Worker then adopts the
-/// current one with the Hosts, which stay attached to it, instead of starting another, and a stop
-/// ends the Keepers that hold their programs. None without a kept Host, whose Worker would adopt no
-/// Keeper, and none that cannot be observed, which leaves it unrecorded as before.
-fn kept_keepers(
-    previous: Option<&Record>,
-    kept: &[KeptHost],
-) -> crate::process_registration::KeptKeepers {
-    previous.filter(|_| !kept.is_empty()).map_or_else(
-        crate::process_registration::KeptKeepers::default,
-        |record| crate::process_observation::running_keepers(&record.processes),
-    )
+/// The Keepers the crashed generation `previous` left running, each in its slot, which the next
+/// generation keeps registered: its Worker then adopts the current one instead of starting another,
+/// recovers from it what the Hosts that ended ran, and a stop ends it. One that cannot be observed
+/// is left unrecorded.
+fn kept_keepers(previous: Option<&Record>) -> crate::process_registration::KeptKeepers {
+    previous
+        .filter(|record| record.lifecycle == Lifecycle::Crashed)
+        .map_or_else(
+            crate::process_registration::KeptKeepers::default,
+            |record| crate::process_observation::running_keepers(&record.processes),
+        )
 }
 
 /// The evidence a clean stop leaves beside its matching receipt. A Windows Server publishes its

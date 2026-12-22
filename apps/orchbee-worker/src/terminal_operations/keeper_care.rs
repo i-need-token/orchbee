@@ -1,13 +1,20 @@
 //! The Worker's care of the Session's Keeper, and on Windows of its Hosts' dispatch
 //! (`proposals/platform/host-handover.md`, the hang check and the Keeper's life from H2). It runs
 //! between Server requests: it starts the Session's Keeper when none runs and a Host holds
-//! terminals there, has each Host the Worker holds attach that Keeper, and replaces a Keeper a Host
-//! reports lost, or reports unresponsive and that does not answer the Worker either. It updates an
-//! adopted Keeper that runs another installation's program, on Windows by a new Keeper and the
-//! retirement of the old one and on macOS and Linux in place (`update`), and ends a Host whose
-//! dispatch has stopped turning once the Keeper holds every terminal it runs, so recovery follows
-//! as for a crash (`hang`). A hang check never ends a Host that runs a terminal the Keeper does not
-//! hold, and no step here ends the Worker.
+//! terminals there, has each Host the Worker holds attach that Keeper, and starts another once the
+//! Keeper's process ended. It updates an adopted Keeper that runs another installation's program,
+//! on Windows by a new Keeper and the retirement of the old one and on macOS and Linux in place
+//! (`update`), discards what the Keeper holds of programs that ended with no Host to release them
+//! (`stale`), and ends a Host whose dispatch has stopped turning once the Keeper holds every
+//! terminal it runs, so recovery follows as for a crash (`hang`). A hang check never ends a Host
+//! that runs a terminal the Keeper does not hold, and no step here ends the Worker.
+//!
+//! A Keeper that lives is never ended for its silence, since it alone may hold a program whose Host
+//! ended, and parents the programs of a macOS or Linux Session. A slow one is waited for: a Host
+//! fails its link to the Keeper for good at the first answer it misses, so once the Keeper answers
+//! this Worker again, each such Host attaches it anew. Until then no terminal of that Host moves.
+//!
+//! Whatever fails here is tried again, after waits that grow, for as long as the Worker runs.
 //!
 //! A Server request that arrives while the care runs waits for it, so the care answers when it
 //! began, and that request's bound runs from then. A request that meets a hung Host first keeps the
@@ -15,14 +22,19 @@
 //! that Host once more before it exits.
 
 use std::{
+    error::Error,
     io,
     path::Path,
     time::{Duration, Instant},
 };
 
+use orchbee_capability_node_protocol::HostTerminalIdentity;
 use orchbee_local_ipc::LocalStream;
 
-use super::shutdown::ManagedHost;
+use super::{
+    backoff::{Backoff, Waits},
+    shutdown::ManagedHost,
+};
 #[cfg(windows)]
 use crate::session_keeper::RetiringKeeper;
 use crate::{
@@ -32,52 +44,67 @@ use crate::{
 };
 
 mod hang;
+mod stale;
 mod update;
 
-pub(super) use hang::after_unanswered;
+pub(super) use hang::{HANG_BOUND, after_unanswered, end_held, holds_every_program};
+pub(super) use stale::runs_nothing;
 
 /// How often the Worker cares for the Keeper and, on Windows, reads each Host's `dispatch-progress`.
 const PERIOD: Duration = Duration::from_secs(2);
-/// How long ending a hung Host or a replaced Keeper waits for it to exit.
+/// How long ending a hung Host or an ended Keeper waits for it to exit.
 const END_BOUND: Duration = Duration::from_secs(2);
 /// How long after one Keeper start the next may begin, so a Keeper that keeps ending is not
-/// started in a loop.
-const START_SPACING: Duration = Duration::from_secs(30);
-/// Failed Keeper starts after which this Worker starts none: its terminals then run unheld.
-const START_ATTEMPTS: u32 = 3;
+/// started in a loop, and the longest wait after starts that failed.
+const START_WAITS: Waits = (Duration::from_secs(30), Duration::from_secs(10 * 60));
+/// The waits before a Keeper that left the Worker unanswered is asked again, and before a Host that
+/// did not attach the Keeper tries again: such a try may keep the Server's next request waiting for
+/// seconds.
+const LINK_WAITS: Waits = (Duration::from_secs(2), Duration::from_secs(60));
+/// How often the Keeper is looked through for what ended programs left.
+const SWEEP_PERIOD: Duration = Duration::from_secs(60);
 
 /// The care's schedule and the Keeper starts it made.
 pub(super) struct KeeperCare {
     due: Instant,
-    /// When the next Keeper start may begin, and how many failed.
-    next_start: Instant,
-    failed_starts: u32,
-    /// Whether the Keeper ended or stopped answering and waits for its replacement.
+    /// The Keeper starts that failed in a row, and when the next may begin.
+    starts: Backoff,
+    /// Whether the Keeper's process ended and another waits to be started.
     replacing: bool,
+    /// Since the Keeper left the Worker unanswered: when it is asked again.
+    silent: Option<Backoff>,
     /// Whether the Keeper runs another installation's program and is updated.
     update: update::KeeperUpdate,
+    /// When the Keeper is next looked through for what ended programs left.
+    sweep: Instant,
+}
+
+/// Whether a Host holds its running terminals in the Session's current Keeper.
+enum Link {
+    Attached,
+    /// It attached none yet, or its link failed: the failures in a row, and when it tries next.
+    Missing(Backoff),
 }
 
 /// What the care saw of one Host.
 pub(super) struct HostWatch {
-    /// Whether the Session's current Keeper was offered to this Host.
-    offered: bool,
-    /// Whether this Host attached the Session's current Keeper.
-    attached: bool,
-    /// The last `dispatch-progress` the Host answered, and when it last changed.
+    link: Link,
+    /// The last `dispatch-progress` the Host answered, when it last changed, and when the care last
+    /// read it.
     progress: Option<u64>,
     turned: Instant,
-    /// The terminals the Host's last answer counted.
-    terminals: Option<u32>,
+    looked: Instant,
     /// Whether the current stall was recorded; a Host left running is recorded once per stall.
     recorded: bool,
 }
 
-/// One Host the care looks after: its connection, its owner, and what the care saw of it.
+/// One Host the care looks after: its connection, its owner, what the care saw of it, and the
+/// terminals bound to it, without which no step ends it.
 pub(super) struct Cared<'a> {
     pub(super) connection: &'a HostBrokerConnection,
     pub(super) managed: &'a mut ManagedHost,
     pub(super) watch: &'a mut HostWatch,
+    pub(super) bound: Option<Vec<HostTerminalIdentity>>,
 }
 
 /// The Session's Keeper this Worker answers for, the Keeper it retires, and the Session runtime
@@ -90,14 +117,17 @@ pub(super) struct Keepers<'a> {
 }
 
 impl HostWatch {
-    /// A Host the Session's current Keeper was already `offered` to, or not yet.
-    pub(super) const fn new(now: Instant, offered: bool) -> Self {
+    /// A Host that `attached` the Session's current Keeper, or not yet.
+    pub(super) const fn new(now: Instant, attached: bool) -> Self {
         Self {
-            offered,
-            attached: offered,
+            link: if attached {
+                Link::Attached
+            } else {
+                Link::Missing(Backoff::new(now))
+            },
             progress: None,
             turned: now,
-            terminals: None,
+            looked: now,
             recorded: false,
         }
     }
@@ -106,7 +136,25 @@ impl HostWatch {
 impl HostWatch {
     /// Whether this Host holds its running terminals in the Session's current Keeper.
     pub(super) const fn attached(&self) -> bool {
-        self.attached
+        matches!(self.link, Link::Attached)
+    }
+
+    /// Notes that this Host's link to the current Keeper failed, so it attaches that Keeper anew.
+    pub(super) fn link_failed(&mut self) {
+        if self.attached() {
+            self.link = Link::Missing(Backoff::after_failure(Instant::now()));
+            diagnostic_events::keeper_failed("link", &io::Error::from(io::ErrorKind::TimedOut));
+        }
+    }
+
+    /// Notes that this Host detaches the current Keeper, which it is to attach again at once.
+    pub(super) fn detached(&mut self) {
+        self.link = Link::Missing(Backoff::new(Instant::now()));
+    }
+
+    /// Whether this Host is to attach the current Keeper at `now`.
+    fn due(&self, now: Instant) -> bool {
+        matches!(&self.link, Link::Missing(missing) if missing.is_due(now))
     }
 }
 
@@ -116,16 +164,17 @@ impl KeeperCare {
     pub(super) fn new(now: Instant) -> Self {
         Self {
             due: now,
-            next_start: now,
-            failed_starts: 0,
+            starts: Backoff::new(now),
             replacing: false,
+            silent: None,
             update: update::KeeperUpdate::new(now),
+            sweep: now,
         }
     }
 
-    /// What moves wait for while the Session's Keeper `keeper` changes: its replacement, another
-    /// Keeper still `retiring`, or an update of it that is due or not yet judged. `None` while it
-    /// does not change.
+    /// What moves wait for while the Session's Keeper `keeper` changes or cannot serve one: its
+    /// replacement, its next answer, another Keeper still `retiring`, or an update of it that is due
+    /// or not yet judged. `None` while it serves and does not change.
     pub(super) fn keeper_change(
         &self,
         keeper: Option<&SessionKeeper>,
@@ -133,6 +182,8 @@ impl KeeperCare {
     ) -> Option<&'static str> {
         if self.replacing {
             Some("keeper-replacement")
+        } else if self.silent.is_some() {
+            Some("keeper-silent")
         } else if retiring {
             Some("keeper-retiring")
         } else if self.update.pending(keeper) {
@@ -147,19 +198,23 @@ impl KeeperCare {
         self.due
     }
 
+    /// Makes the next care due at once.
+    pub(super) fn hasten(&mut self) {
+        self.due = Instant::now();
+    }
+
     /// Has each Host attach the Session's Keeper at once, starting it when none runs, as the care
     /// does but outside its schedule: for a macOS or Linux Host the Worker just started for a
-    /// request, so the Keeper parents that request's terminal. A Keeper that waits for its
-    /// replacement, or a start not yet allowed, stays with the care.
+    /// request, so the Keeper parents that request's terminal. A Keeper that ended or left the
+    /// Worker unanswered, or a start not yet allowed, stays with the care.
     #[cfg(unix)]
     pub(super) fn attach_now(&mut self, hosts: &mut [Cared<'_>], mut keepers: Keepers<'_>) {
-        if self.replacing {
+        if self.replacing || self.silent.is_some() {
             return;
         }
-        if keepers.keeper.is_none() {
-            self.start(hosts, &mut keepers);
-        } else {
-            offer(hosts, keepers.keeper);
+        match keepers.keeper.as_mut() {
+            None => self.start(hosts, &mut keepers),
+            Some(keeper) => attach(hosts, keeper),
         }
     }
 
@@ -181,11 +236,10 @@ impl KeeperCare {
     }
 
     fn care(&mut self, hosts: &mut [Cared<'_>], mut keepers: Keepers<'_>) {
-        // Only a report about the current Keeper counts: a Host also reports the Keeper this Worker
-        // ended when it replaced it, after the new one started.
+        // Only a report about the current Keeper counts: a Host also reports one that this Worker
+        // retires or that ended, after the new one started.
         let current = keepers.keeper.as_ref().map(SessionKeeper::identity);
-        let (mut lost, mut unresponsive) = (false, false);
-        for host in hosts.iter() {
+        for host in hosts.iter_mut() {
             let events = host.connection.take_keeper_events();
             if events.unheld {
                 diagnostic_events::keeper_failed(
@@ -193,25 +247,29 @@ impl KeeperCare {
                     &io::Error::other("the Host runs a terminal its Keeper does not hold"),
                 );
             }
-            if let Some(current) = current {
-                lost |= events.lost(current);
-                unresponsive |= events.unresponsive(current);
+            if current.is_some_and(|current| events.unresponsive(current)) {
+                host.watch.link_failed();
             }
         }
-        // A Keeper a Host reports unresponsive is replaced only when it does not answer the Worker
-        // either within its reply bound.
-        if let Some(current) = keepers.keeper.as_mut()
-            && (lost || (unresponsive && current.status().is_err()))
-        {
+        if keepers.keeper.as_mut().is_some_and(SessionKeeper::exited) {
             self.replacing = true;
         }
         if self.replacing || keepers.keeper.is_none() {
             self.start(hosts, &mut keepers);
         } else {
-            offer(hosts, keepers.keeper);
-            // A Keeper that stops answering during its update is replaced at the next care.
-            if self.update.run(hosts, &mut keepers) {
-                self.replacing = true;
+            if self.reached(hosts, &mut keepers) {
+                if let Some(keeper) = keepers.keeper.as_mut()
+                    && Instant::now() >= self.sweep
+                {
+                    self.sweep = Instant::now() + SWEEP_PERIOD;
+                    stale::sweep(hosts, keeper);
+                }
+                // An update in place keeps every connection, and one that starts a new Keeper waits
+                // until every Host attached this one, so a Host that lost its link attaches after it.
+                self.update.run(hosts, &mut keepers);
+                if let Some(keeper) = keepers.keeper.as_mut() {
+                    attach(hosts, keeper);
+                }
             }
             for host in hosts.iter_mut() {
                 hang::probe(host, keepers.keeper);
@@ -221,8 +279,45 @@ impl KeeperCare {
         update::retire(hosts, &mut keepers);
     }
 
-    /// Starts the Session's Keeper for a Host that holds terminals there, ending first the Keeper it
-    /// replaces, and has every Host attach it. A failed start leaves the terminals running unheld.
+    /// Whether the Keeper serves the Worker. It is asked only after it left the Worker or a Host
+    /// unanswered, and then again after waits that grow.
+    fn reached(&mut self, hosts: &[Cared<'_>], keepers: &mut Keepers<'_>) -> bool {
+        let now = Instant::now();
+        let (Some(keeper), Some((runtime, _))) = (keepers.keeper.as_mut(), keepers.program) else {
+            return false;
+        };
+        if keeper.connected() && !hosts.iter().any(|host| host.watch.due(now)) {
+            return true;
+        }
+        if self.silent.is_some_and(|silent| !silent.is_due(now)) {
+            return false;
+        }
+        match keeper.answer(runtime) {
+            Ok(()) => {
+                self.silent = None;
+                true
+            }
+            Err(error) => {
+                self.unanswered("answer", error.as_ref());
+                false
+            }
+        }
+    }
+
+    /// Notes that a living Keeper left the Worker unanswered at `step`, which is recorded once until
+    /// it answers.
+    fn unanswered(&mut self, step: &'static str, error: &(dyn Error + 'static)) {
+        let now = Instant::now();
+        let silent = self.silent.get_or_insert_with(|| {
+            diagnostic_events::keeper_failed(step, error);
+            Backoff::new(now)
+        });
+        silent.failed(now, LINK_WAITS);
+    }
+
+    /// Answers for a Keeper again when none does: a living one the Session record names, which this
+    /// Worker could not adopt while it was slow, or else a new one for a Host that holds terminals
+    /// there. Every Host then attaches it. A failed start leaves the terminals running unheld.
     fn start(&mut self, hosts: &mut [Cared<'_>], keepers: &mut Keepers<'_>) {
         let now = Instant::now();
         // Only a Host that can take a kept program back gets a Keeper.
@@ -232,31 +327,40 @@ impl KeeperCare {
         else {
             return;
         };
-        if self.failed_starts >= START_ATTEMPTS || now < self.next_start {
-            return;
-        }
         let Some((runtime, executable)) = keepers.program else {
             return;
         };
-        self.next_start = now + START_SPACING;
+        if keepers.keeper.is_none() {
+            if self.silent.is_some_and(|silent| !silent.is_due(now)) {
+                return;
+            }
+            match adopt(keepers, runtime) {
+                Ok(true) => {
+                    self.silent = None;
+                    return begin(hosts, keepers);
+                }
+                Ok(false) => self.silent = None,
+                Err(error) => return self.unanswered("adopt", error.as_ref()),
+            }
+        }
+        if !self.starts.is_due(now) {
+            return;
+        }
         let replaced = std::mem::take(&mut self.replacing);
-        // A replacement takes the lost Keeper's slot, and a first Keeper the record's current one.
-        let slot = match keepers.keeper.as_ref() {
-            Some(lost) => Ok(lost.slot()),
+        // A new Keeper takes the slot of the one that ended, and a first one the record's current.
+        let slot = match keepers.keeper.take() {
+            Some(mut ended) => {
+                ended.end(now + END_BOUND);
+                Ok(ended.slot())
+            }
             None => SessionKeeper::current_slot(runtime),
         };
-        if let Some(mut lost) = keepers.keeper.take() {
-            lost.end(now + END_BOUND);
-        }
-        for host in hosts.iter_mut() {
-            host.watch.offered = false;
-            host.watch.attached = false;
-        }
         let host = &mut hosts[first];
         let started = slot.and_then(|slot| {
             let process = host.managed.host_identity()?;
             SessionKeeper::start_attached(runtime, slot, executable, host.connection, process)
         });
+        let failures = self.starts.failures();
         match started {
             Ok(started) => {
                 if replaced {
@@ -264,39 +368,90 @@ impl KeeperCare {
                 } else {
                     diagnostic_events::keeper_started();
                 }
-                host.watch.offered = true;
-                host.watch.attached = true;
+                self.starts = Backoff::new(now + START_WAITS.0);
+                self.silent = None;
                 *keepers.keeper = Some(started);
-                offer(hosts, keepers.keeper);
+                begin(hosts, keepers);
             }
             Err(error) => {
-                self.failed_starts += 1;
-                let step = if replaced { "replace" } else { "start" };
-                diagnostic_events::keeper_failed(step, error.as_ref());
+                self.starts.failed(Instant::now(), START_WAITS);
+                if failures == 0 {
+                    let step = if replaced { "replace" } else { "start" };
+                    diagnostic_events::keeper_failed(step, error.as_ref());
+                }
             }
         }
     }
 }
 
-/// Has each Host the current Keeper was not yet offered to attach it, once: a Host this Worker
-/// started after the Keeper, or one whose attachment failed and stays unheld.
-fn offer(hosts: &mut [Cared<'_>], keeper: &mut Option<SessionKeeper>) {
-    let Some(keeper) = keeper.as_mut() else {
-        return;
+/// Adopts the living Keeper the Session record names, if it names one; whether it did. A Keeper that
+/// lives but does not answer is the error, and stays the Session's.
+fn adopt(keepers: &mut Keepers<'_>, runtime: &Path) -> Result<bool, Box<dyn Error>> {
+    // A Keeper this Worker retires is not adopted again.
+    #[cfg(windows)]
+    if keepers.retiring.is_some() {
+        return Ok(false);
+    }
+    let Some(adopted) = SessionKeeper::adopt_again(runtime)? else {
+        return Ok(false);
     };
-    for host in hosts
-        .iter_mut()
-        .filter(|host| !host.watch.offered && host.connection.keeper())
+    #[cfg(windows)]
+    let mut adopted = adopted;
+    #[cfg(windows)]
     {
-        host.watch.offered = true;
+        *keepers.retiring = adopted.take_other();
+    }
+    *keepers.keeper = Some(adopted);
+    Ok(true)
+}
+
+/// Has every Host attach the Keeper the Worker answers for from now on.
+fn begin(hosts: &mut [Cared<'_>], keepers: &mut Keepers<'_>) {
+    let now = Instant::now();
+    for host in hosts.iter_mut() {
+        host.watch.link = Link::Missing(Backoff::new(now));
+    }
+    if let Some(keeper) = keepers.keeper.as_mut() {
+        attach(hosts, keeper);
+    }
+}
+
+/// Has each Host that is due attach the current Keeper: one this Worker started after the Keeper,
+/// or one whose link or last attachment failed, which first detaches what is left of it.
+fn attach(hosts: &mut [Cared<'_>], keeper: &mut SessionKeeper) {
+    let now = Instant::now();
+    for host in hosts.iter_mut().filter(|host| host.connection.keeper()) {
+        let Link::Missing(missing) = &mut host.watch.link else {
+            continue;
+        };
+        if !missing.is_due(now) {
+            continue;
+        }
+        let failures = missing.failures();
         let attached = host
             .managed
             .host_identity()
             .map_err(Into::into)
-            .and_then(|process| keeper.attach(host.connection, Serving::BetweenRequests, process));
+            .and_then(|process| {
+                if failures == 0 {
+                    keeper.attach(host.connection, Serving::BetweenRequests, process)
+                } else {
+                    keeper.attach_again(host.connection, process)
+                }
+            });
         match attached {
-            Ok(()) => host.watch.attached = true,
-            Err(error) => diagnostic_events::keeper_failed("attach", error.as_ref()),
+            Ok(()) => {
+                host.watch.link = Link::Attached;
+                if failures > 0 {
+                    diagnostic_events::keeper_reattached();
+                }
+            }
+            Err(error) => {
+                missing.failed(Instant::now(), LINK_WAITS);
+                if failures == 0 {
+                    diagnostic_events::keeper_failed("attach", error.as_ref());
+                }
+            }
         }
     }
 }

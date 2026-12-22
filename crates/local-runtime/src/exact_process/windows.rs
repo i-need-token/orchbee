@@ -96,20 +96,15 @@ impl ExactProcess {
                 Err(error) => return Err(error),
             },
         };
-        if let Err(error) = end.TerminateProcess(1) {
-            return if self.exited()? {
-                Ok(())
-            } else {
-                Err(system(error))
-            };
-        }
+        // A process that is already ending refuses, and exits by itself.
+        let refused = end.TerminateProcess(1).err().map(system);
         loop {
             if self.exited()? {
                 return Ok(());
             }
             let remaining = deadline.saturating_duration_since(Instant::now());
             if remaining.is_zero() {
-                return Err(io::ErrorKind::TimedOut.into());
+                return Err(refused.unwrap_or_else(|| io::ErrorKind::TimedOut.into()));
             }
             self.handle
                 .WaitForSingleObject(Some(remaining.as_millis().clamp(1, 100) as u32))

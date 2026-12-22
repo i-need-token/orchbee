@@ -3,15 +3,12 @@
 //! before it ends, so no Host reports it lost, and its slot in the Session record is then freed.
 //! Only a Host that keeps a copy whose claim this Keeper forgot, which never detaches it, loses it.
 
-use std::{error::Error, io, num::NonZeroU32, path::Path, time::Instant};
+use std::{io, num::NonZeroU32, path::Path, time::Instant};
 
 use orchbee_local_runtime::{ExactProcess, KeeperProcess, KeeperSlot};
-use orchbee_terminal_protocol::{HandoverControl, HandoverProcess};
+use orchbee_terminal_protocol::HandoverProcess;
 
-use super::{
-    END_BOUND, HostRefusal, Owner, RECORD_BUDGET, Serving, SessionKeeper, data_root, request,
-    unexpected,
-};
+use super::{END_BOUND, HostRefusal, Owner, RECORD_BUDGET, SessionKeeper, data_root, detach};
 use crate::host_connection::HostBrokerConnection;
 
 /// A Keeper this Worker retires: one an update replaced or rolled back, or one an adoption found
@@ -137,17 +134,5 @@ impl RetiringKeeper {
     /// Ends the Keeper without touching the Session record, for a stop that ends every Host.
     pub(crate) fn end_with_session(&mut self, deadline: Instant) {
         self.owner.end(deadline);
-    }
-}
-
-/// Has `host` detach `keeper` between Server requests.
-fn detach(host: &HostBrokerConnection, keeper: HandoverProcess) -> Result<(), Box<dyn Error>> {
-    match request(
-        host,
-        Serving::BetweenRequests,
-        &HandoverControl::DetachKeeper(keeper),
-    )? {
-        HandoverControl::KeeperDetached => Ok(()),
-        _ => Err(unexpected().into()),
     }
 }

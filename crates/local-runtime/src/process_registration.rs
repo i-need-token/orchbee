@@ -207,10 +207,6 @@ pub(crate) enum RegistrationError {
     DuplicateIdentity,
     /// A replacement needs a Worker to replace.
     NoWorker,
-    /// A Host or a Keeper still spawning blocks a replacement Worker.
-    HostSpawning,
-    /// A recovery Host takes the place only of a registered Host.
-    NoHost,
     /// An epoch is written only for the identified Host it names.
     NotThatHost,
 }
@@ -273,18 +269,16 @@ impl SessionProcesses {
             .collect()
     }
 
-    /// Whether any Host slot is still spawning.
-    fn host_spawning(&self) -> bool {
-        HOST_ROLES
-            .into_iter()
-            .any(|role| self.registration(role) == Registration::Spawning)
-    }
-
-    /// Whether either Keeper slot is still spawning.
-    fn keeper_spawning(&self) -> bool {
-        KEEPER_ROLES
-            .into_iter()
-            .any(|role| self.registration(role) == Registration::Spawning)
+    /// Frees each Host and Keeper slot still spawning, once the Worker that reserved it no longer
+    /// owns the Session: a creator holds the record's writer lock, which the caller has now, across
+    /// its whole attempt, so such a slot names an attempt that ended without a process.
+    fn free_abandoned(&mut self) {
+        for role in HOST_ROLES.into_iter().chain(KEEPER_ROLES) {
+            let registration = self.registration_mut(role);
+            if *registration == Registration::Spawning {
+                *registration = Registration::NotStarted;
+            }
+        }
     }
 
     /// Whether this generation created no process. Without a Server no Worker started and no Host
@@ -345,8 +339,8 @@ impl SessionProcesses {
     /// Returns the Worker slot to spawning for a replacement Worker. Only the recorded Server takes
     /// it, and only once the recorded Worker is proven gone through the Server's own handle, or a
     /// failed replacement is known to have left no process: the caller holds that proof. The Host
-    /// and the Keeper keep their registrations, identified or not started; either still spawning
-    /// blocks it.
+    /// and the Keeper keep their registrations, identified or not started, and one that Worker was
+    /// still starting is freed.
     pub(crate) fn reserve_replacement_worker(
         &mut self,
         creator: Creator,
@@ -357,16 +351,21 @@ impl SessionProcesses {
         if self.worker == Registration::NotStarted {
             return Err(RegistrationError::NoWorker);
         }
-        if self.host_spawning() || self.keeper_spawning() {
-            return Err(RegistrationError::HostSpawning);
-        }
+        self.free_abandoned();
         self.worker = Registration::Spawning;
         Ok(())
     }
+    /// Gives `role` back `registration`, what it named before a reservation whose creation left no
+    /// process: the caller has held the record's writer lock since that reservation.
+    pub(crate) fn unreserve(&mut self, role: ProcessRole, registration: Registration) {
+        if self.registration(role) == Registration::Spawning {
+            *self.registration_mut(role) = registration;
+        }
+    }
     /// Returns `slot` to spawning for a recovery Host, which takes the place of the Host there that
-    /// ended while the Keeper kept its programs. Only the recorded Worker takes it, and only once
-    /// the recorded Host is proven gone: the caller observed its exact identity gone under the
-    /// record's writer lock.
+    /// ended while the Keeper kept its programs, or a free slot when the record no longer names
+    /// that Host. Only the recorded Worker takes it, and only once any recorded Host is proven
+    /// gone: the caller observed its exact identity gone under the record's writer lock.
     pub(crate) fn reserve_recovery_host(
         &mut self,
         slot: HostSlot,
@@ -376,8 +375,8 @@ impl SessionProcesses {
             return Err(RegistrationError::WrongCreator);
         }
         let registration = self.registration_mut(ProcessRole::Host(slot));
-        if registration.identity().is_none() {
-            return Err(RegistrationError::NoHost);
+        if *registration == Registration::Spawning {
+            return Err(RegistrationError::AlreadyStarted);
         }
         *registration = Registration::Spawning;
         Ok(())
@@ -463,16 +462,13 @@ impl SessionProcesses {
         Ok(())
     }
     /// The registrations once a restart committed: `server` and `worker`, the successor pair, take
-    /// the Server and Worker slots, and the Host and the Keeper keep their registrations. A Host or
-    /// a Keeper still spawning, or an identity that would own two roles, refuses.
+    /// the Server and Worker slots, and the Host and the Keeper keep their registrations; one the
+    /// replaced Worker was still starting is freed. An identity that would own two roles refuses.
     pub(crate) fn hand_over(
         &mut self,
         server: ProcessIdentity,
         worker: ProcessIdentity,
     ) -> Result<(), RegistrationError> {
-        if self.host_spawning() || self.keeper_spawning() {
-            return Err(RegistrationError::HostSpawning);
-        }
         let kept: Vec<_> = HOST_ROLES
             .into_iter()
             .chain(KEEPER_ROLES)
@@ -481,6 +477,7 @@ impl SessionProcesses {
         if server == worker || kept.contains(&server) || kept.contains(&worker) {
             return Err(RegistrationError::DuplicateIdentity);
         }
+        self.free_abandoned();
         self.server = Registration::identified(server);
         self.worker = Registration::identified(worker);
         Ok(())
@@ -536,6 +533,13 @@ impl SessionProcesses {
 pub(crate) struct KeptKeepers {
     pub(crate) slots: [Option<ProcessIdentity>; 2],
     pub(crate) current: KeeperSlot,
+}
+
+impl KeptKeepers {
+    /// Whether one is kept.
+    pub(crate) fn any(self) -> bool {
+        self.slots.iter().any(Option::is_some)
+    }
 }
 
 /// A Host a generation keeps from its predecessor: its slot, process and recorded epoch.

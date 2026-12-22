@@ -3,7 +3,12 @@
 //! Host answers on a control lane, leaving the broker connection untouched. A queried entry is
 //! relayed without capabilities, which only the answering process states.
 
-use std::{error::Error, io::Write, path::Path, time::Instant};
+use std::{
+    error::Error,
+    io::Write,
+    path::Path,
+    time::{Duration, Instant},
+};
 
 use orchbee_connection_handshake::{
     ControlRequest, EnvironmentName, Extensions, InitiatorMessage, ProcessEntry, ProcessRole,
@@ -81,6 +86,29 @@ pub(super) fn drain(endpoint: &Path, deadline: Instant) -> Result<(), Box<dyn Er
     match conclude_request(RequestKind::Drain, reply) {
         Ok(RequestReply::Drain(_)) => Ok(()),
         _ => Err("Terminal Host did not answer the drain".into()),
+    }
+}
+
+/// How long one `dispatch-progress` read may take.
+pub(crate) const PROBE_BOUND: Duration = Duration::from_secs(1);
+/// How far apart the two reads lie that check a Host which left an exchange unanswered: a dispatch
+/// loop that still turns does so every 20 milliseconds while idle.
+const RECHECK_GAP: Duration = Duration::from_secs(1);
+
+/// Whether the dispatch of the Host at `endpoint`, which left an exchange unanswered for its whole
+/// bound, still turns: two `dispatch-progress` reads [`RECHECK_GAP`] apart differ. A Host that
+/// leaves the first unanswered too shows nothing turning, so it gets no second one: the Server ends
+/// a lost Worker that has not exited within two seconds. One that answers without a count is not
+/// known to hang.
+pub(crate) fn dispatch_turns(endpoint: &Path) -> bool {
+    let read = || query_with_progress(endpoint, Instant::now() + PROBE_BOUND);
+    match read() {
+        Err(_) => false,
+        Ok((_, None)) => true,
+        Ok((_, Some(before))) => {
+            std::thread::sleep(RECHECK_GAP);
+            read().is_ok_and(|(_, after)| after != Some(before))
+        }
     }
 }
 

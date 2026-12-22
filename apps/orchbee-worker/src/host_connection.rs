@@ -14,6 +14,7 @@ use std::{
     time::{Duration, Instant},
 };
 
+use orchbee_capability_node_protocol::HostTerminalId;
 use orchbee_connection_handshake::{CANDIDATE_DEADLINE, ProcessEntry};
 
 use orchbee_local_peer_credentials::require_same_effective_user;
@@ -47,6 +48,7 @@ pub(crate) use offer::source_commit;
 mod pacing;
 #[cfg(any(target_os = "linux", target_os = "macos", windows))]
 mod process_query;
+pub(crate) use process_query::{PROBE_BOUND, dispatch_turns};
 mod target_cleanup;
 mod titles;
 mod viewers;
@@ -127,6 +129,8 @@ pub(crate) struct HostBrokerConnection {
     /// The title projection every Host connection of this Worker shares, so one change sequence
     /// covers all of them.
     titles: Rc<RefCell<titles::Titles>>,
+    /// The terminals whose program ended.
+    ended: RefCell<std::collections::BTreeSet<[u8; 16]>>,
     /// The background programs this Host runs for the Worker, as its program answers showed: each
     /// it started or listed, until it disposed of it.
     programs: RefCell<std::collections::BTreeSet<orchbee_terminal_protocol::ProgramId>>,
@@ -268,6 +272,7 @@ impl HostBrokerConnection {
             retired_targets: RefCell::new(target_cleanup::RetiredTargets::default()),
             left_copies: RefCell::default(),
             titles: Rc::default(),
+            ended: RefCell::default(),
             programs: RefCell::default(),
             host_colors: RefCell::new(HostColors::default()),
             drain,
@@ -326,6 +331,7 @@ impl HostBrokerConnection {
             retired_targets: RefCell::new(target_cleanup::RetiredTargets::default()),
             left_copies: RefCell::default(),
             titles: Rc::default(),
+            ended: RefCell::default(),
             programs: RefCell::default(),
             host_colors: RefCell::new(HostColors::default()),
             drain,
@@ -346,13 +352,29 @@ impl HostBrokerConnection {
         return None;
     }
 
-    /// The Host's `dispatch-progress` and terminal count, from one `query` control request as
-    /// [`Self::query_process`] sends it; `None` when the Host has not answered by `deadline` or its
-    /// answer carries no progress.
-    pub(crate) fn query_progress(&self, deadline: Instant) -> Option<(u64, u32)> {
-        let (entry, progress) =
-            process_query::query_with_progress(&self.endpoint, deadline).ok()?;
-        Some((progress?, entry.terminals))
+    /// The Host's `dispatch-progress`, from one `query` control request as [`Self::query_process`]
+    /// sends it; `None` when the Host has not answered by `deadline` or its answer carries no
+    /// progress.
+    pub(crate) fn query_progress(&self, deadline: Instant) -> Option<u64> {
+        process_query::query_with_progress(&self.endpoint, deadline)
+            .ok()?
+            .1
+    }
+
+    /// Whether this Host's dispatch still turns, as [`dispatch_turns`] tells.
+    pub(crate) fn turns(&self) -> bool {
+        dispatch_turns(&self.endpoint)
+    }
+
+    /// Notes that the program of `terminal` ended, or never ran and cannot start any more, which
+    /// this Host's inventory or one of its events showed: no Keeper holds it.
+    pub(crate) fn note_ended(&self, terminal: HostTerminalId) {
+        self.ended.borrow_mut().insert(terminal.as_bytes());
+    }
+
+    /// Whether the Host showed that the program of `terminal` ended.
+    pub(crate) fn has_ended(&self, terminal: HostTerminalId) -> bool {
+        self.ended.borrow().contains(&terminal.as_bytes())
     }
 
     pub(crate) const fn negotiated_limits(&self) -> NegotiatedHostLimits {
@@ -582,6 +604,9 @@ impl HostBrokerConnection {
                 contract(crate::diagnostic_events::Site::Titles, envelope.kind);
             }
             return;
+        }
+        if let Some(terminal) = events::ended_terminal(&envelope) {
+            self.note_ended(terminal);
         }
         self.viewers.borrow_mut().receive(record, self.host_epoch);
     }

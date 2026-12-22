@@ -1,4 +1,4 @@
-use super::super::*;
+use super::super::{host_start::HOST_START_ATTEMPTS, *};
 use orchbee_capability_node_protocol::{self as node, *};
 use orchbee_local_ipc::{LocalListener, LocalStream};
 use orchbee_local_runtime::Cohort;
@@ -518,16 +518,20 @@ fn lazy_exit_after_disconnect_or_host_start_failure_settles_running_plugin_proce
             let fault = Instant::now();
             if host_start_failure {
                 // A valid Launch passes preparation; the fixture cohort's Host executable is
-                // not runnable, so startup fails. On Windows the Host registration outlives a
-                // failed start, so the failure is not retryable: the Worker answers the Launch,
-                // then exits through the fallback path.
-                send(&mut peer, &launch(91, "C:/Windows/System32/cmd.exe"));
-                assert_eq!(
-                    outcome(&mut peer),
-                    TerminalLaunchOutcome::Failed(
-                        TerminalLaunchFailure::HostUnavailableBeforeHandoff
-                    )
-                );
+                // not runnable, so every start fails: the Worker answers each Launch, and after
+                // the last of its starts exits through the fallback path.
+                for operation in 0..u8::try_from(HOST_START_ATTEMPTS).unwrap() {
+                    send(
+                        &mut peer,
+                        &launch(91 + operation, "C:/Windows/System32/cmd.exe"),
+                    );
+                    assert_eq!(
+                        outcome(&mut peer),
+                        TerminalLaunchOutcome::Failed(
+                            TerminalLaunchFailure::HostUnavailableBeforeHandoff
+                        )
+                    );
+                }
             }
             drop(peer);
             fault
