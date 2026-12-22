@@ -189,6 +189,23 @@ describe('LiveRequests', () => {
 		expect(shownId()).toBe(shown);
 	});
 
+	it('goes on with a confirmation first read before the Agent had drawn all of it', () => {
+		const { lines, live, read, shownId } = requests();
+		const whole = confirmation('npm test');
+		if (whole.kind !== 'read' || whole.surface.kind !== 'dialog') {
+			throw new Error('A confirmation is a dialog.');
+		}
+		read({ kind: 'read', surface: { ...whole.surface, dialog: 'other', subject: [], title: '' } });
+		const first = shownId();
+		read(whole);
+
+		expect(shownId()).toBe(first);
+		expect(live.pending()).toMatchObject([
+			{ approval: { subject: { command: 'npm test', kind: 'command' } } },
+		]);
+		expect(lines).toEqual([]);
+	});
+
 	it('hides a request under a page of the Agent’s, and has it back as it was', () => {
 		const { lines, read, shownId } = requests();
 		read(confirmation('npm test'));

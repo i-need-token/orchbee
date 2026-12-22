@@ -76,6 +76,11 @@ interface Asked {
 	readonly answer: (answer: PendingAnswer) => Deed | null;
 	/** The intent that takes the way out instead of an answer; null where the screen offers none. */
 	readonly dismiss: LiveInterfaceIntent | null;
+	/**
+	 * What a confirmation asks and offers, in the Agent's own words, and whether the screen says what
+	 * kind of one it is, which it does not before the Agent has drawn all of it; null for anything else.
+	 */
+	readonly confirmation: { readonly known: boolean; readonly words: string } | null;
 	/** Whether an answer or the way out brings the next of several questions to the screen. */
 	readonly leadsOn: boolean;
 	/**
@@ -215,7 +220,7 @@ function dialogAsked(
 	surface: Extract<LiveInterfaceSurface, { kind: 'dialog' }>,
 	open: readonly string[],
 ): Asked | null {
-	const { dialog, subject, title } = surface;
+	const { dialog, question, subject, title } = surface;
 	// A choice is made by its number, which every option of a confirmation has.
 	if (surface.options.some((option) => option.number === null)) return null;
 	const options = surface.options.map(approvalOption);
@@ -225,6 +230,10 @@ function dialogAsked(
 			if (option?.number === null || option === undefined) return null;
 			const { label, number } = option;
 			return { intent: { dialog, kind: 'choose', label, option: number, subject, title } };
+		},
+		confirmation: {
+			known: dialog !== 'other',
+			words: JSON.stringify([question, surface.options.map(({ label }) => label)]),
 		},
 		dismiss: null,
 		key: JSON.stringify(['dialog', dialog, title, subject, surface.detail, surface.options]),
@@ -293,6 +302,7 @@ function questionAsked(surface: Extract<LiveInterfaceSurface, { kind: 'question'
 					: { kind: 'answer', question: asked, ...first },
 			};
 		},
+		confirmation: null,
 		dismiss: surface.skippable ? { kind: 'skip', question: asked } : null,
 		key: JSON.stringify([
 			'question',
@@ -366,6 +376,7 @@ function subagentAsked(
 					return null;
 			}
 		},
+		confirmation: null,
 		dismiss: null,
 		key: JSON.stringify(['subagent', name, tool, withoutSpace(call), known]),
 		leadsOn: false,
@@ -397,6 +408,7 @@ function trustAsked(surface: Extract<LiveInterfaceSurface, { kind: 'trust' }>): 
 				? null
 				: { intent: { kind: 'trust', label: option.label, subject } };
 		},
+		confirmation: null,
 		dismiss: null,
 		key: JSON.stringify(['trust', subject, surface.options]),
 		leadsOn: false,
@@ -409,6 +421,16 @@ function trustAsked(surface: Extract<LiveInterfaceSurface, { kind: 'trust' }>): 
 function subagentOn(surface: LiveInterfaceSurface): LiveInterfaceSubagentRequest | null {
 	if (surface.kind === 'main') return surface.subagent;
 	return surface.kind === 'subagent' ? surface.request : null;
+}
+
+/**
+ * Whether `now` is the request that was `before`: the same on its card, or a confirmation read then
+ * before the Agent had drawn all of it.
+ */
+function asksTheSame(before: Asked, now: Asked): boolean {
+	if (before.key === now.key) return true;
+	const { confirmation } = before;
+	return confirmation?.known === false && confirmation.words === now.confirmation?.words;
 }
 
 /** A request the Agent's screen shows, as its card shows it. */
@@ -586,7 +608,7 @@ export class LiveRequests {
 				asked === null ? reading.surface.kind !== 'main' : asked.key === current.asked.key;
 			if (passing) return;
 		}
-		if (current !== null && current.answeredWith === null && current.asked.key === asked?.key) {
+		if (current?.answeredWith === null && asked !== null && asksTheSame(current.asked, asked)) {
 			current.asked = asked;
 			return;
 		}
