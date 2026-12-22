@@ -28,6 +28,8 @@ const CONFIRM_MS = 600;
 const ANSWER_MS = 2_500;
 /** How long it takes to compact what came before. */
 const COMPACT_MS = 12_000;
+/** How long it takes to start again once it exited. */
+const REOPEN_MS = 4_000;
 /** How long it takes to change a setting. */
 const SWITCH_MS = 900;
 /** How long each quarter of a file takes to read. */
@@ -330,6 +332,21 @@ export function scenarioStop(stage: ScenarioStage, answers: boolean): Conversati
 			stage.update((snapshot) =>
 				idle(withLastTurn(snapshot, (turn) => ended(turn, 'interrupted', stage.now()))),
 			);
+			return result;
+		});
+	};
+}
+
+/** Starts the made-up Agent that exited again, in the same conversation. */
+export function scenarioReopen(stage: ScenarioStage): ConversationActions['reopen'] {
+	return () => {
+		stage.update((snapshot) =>
+			snapshot.activity === null
+				? snapshot
+				: { ...snapshot, activity: { ...snapshot.activity, state: 'opening' } },
+		);
+		return stage.reply(REOPEN_MS, DONE).then((result) => {
+			stage.update(idle);
 			return result;
 		});
 	};

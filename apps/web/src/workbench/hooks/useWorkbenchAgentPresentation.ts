@@ -13,6 +13,7 @@ import {
 	panelTerminalPresentations,
 	type TabPanelWorkspace,
 } from '../components/workbench-panel-workspace/model/panel-workspace-state';
+import type { WorkbenchAgentPanelViews } from '../model/WorkbenchAgentPanelViews';
 import type { WorkbenchAgentStarts } from '../model/WorkbenchAgentStarts';
 import type { WorkbenchProjectWorkspaceRuntime } from '../model/WorkbenchProjectWorkspaceRuntime';
 import type { WorkbenchFloatingWindows } from '../model/WorkbenchFloatingWindows';
@@ -62,7 +63,7 @@ import { resolveActiveTerminalPresentationId } from '../utils/resolveActiveTermi
 import { resolveWorkbenchAgentDisplayState } from '../utils/resolveWorkbenchAgentDisplayState';
 import { subscribeToNothing } from '../utils/subscribeToNothing';
 import { workbenchConversationProvider } from '../utils/workbenchConversationProvider';
-import { workbenchStartingAgent } from '../utils/workbench-starting-agent';
+import { workbenchUnreportedAgent } from '../utils/workbench-unreported-agent';
 import { useAgentSnapshot } from './useAgentSnapshot';
 import { useWorkbenchAgentNotifications } from './useWorkbenchAgentNotifications';
 import { useWorkbenchAgentPaintWitness } from './useWorkbenchAgentPaintWitness';
@@ -80,6 +81,8 @@ interface UseWorkbenchAgentPresentationOptions {
 	readonly notificationObserver: WorkbenchAgentNotificationObserver | undefined;
 	/** The label a notification names its Session by, read as it is raised; null names none. */
 	readonly notificationSession: () => string | null;
+	/** What the Panels of Agents show, whose Tabs keep the mark of one that exited while its conversation shows. */
+	readonly panelViews: WorkbenchAgentPanelViews;
 	readonly projectWorkspaceRuntime: WorkbenchProjectWorkspaceRuntime;
 	readonly root: React.RefObject<HTMLElement | null>;
 	readonly source: WorkbenchAgentSource | undefined;
@@ -233,6 +236,7 @@ export function useWorkbenchAgentPresentation({
 	navigateAgent,
 	notificationObserver,
 	notificationSession,
+	panelViews,
 	projectWorkspaceRuntime,
 	root,
 	source,
@@ -315,6 +319,11 @@ export function useWorkbenchAgentPresentation({
 		readStarts,
 		readStarts,
 	);
+	const viewsVersion = React.useSyncExternalStore(
+		panelViews.subscribe,
+		panelViews.getSnapshot,
+		panelViews.getSnapshot,
+	);
 	// The layout and the Agents in it as this render reads them; null once the layout changed since,
 	// which the render React makes for that change draws.
 	const panelLayout = React.useMemo(() => {
@@ -332,9 +341,10 @@ export function useWorkbenchAgentPresentation({
 	const lastTabPresentation = React.useRef(NO_TAB_AGENT_PRESENTATIONS);
 	const tabPresentation = React.useMemo(() => {
 		const previous = lastTabPresentation.current;
-		// Starts that changed after this render read them are drawn by the render React makes for
-		// them, so marks never mix two moments of the starts.
+		// Starts and views that changed after this render read them are drawn by the render React makes
+		// for them, so marks never mix two moments of either.
 		if (starts !== undefined && starts.getSnapshot() !== startsVersion) return previous;
+		if (panelViews.getSnapshot() !== viewsVersion) return previous;
 		if (panelLayout === null) return previous;
 		const reusable = previous.intl === intl ? previous.byTab : NO_TAB_AGENT_PRESENTATIONS.byTab;
 		const byTab = new Map<string, TabAgentPresentation>();
@@ -349,13 +359,14 @@ export function useWorkbenchAgentPresentation({
 			const state = mostUrgentWorkbenchAgentState(
 				observations.map((observation) => observation.state),
 			);
-			// Until the Session reports an Agent in the Tab, a new conversation's draft there, and the
-			// Agent that starts from it, show that Agent, which has no state yet.
+			// While the Session reports no Agent in the Tab, a new conversation's draft there, the Agent
+			// that starts from it, and one that exited while its conversation shows, show that Agent,
+			// which has no state.
 			const agents = [
 				...new Set(
 					state === null
 						? presentations.flatMap((presentation) => {
-								const agent = workbenchStartingAgent(presentation, starts);
+								const agent = workbenchUnreportedAgent(presentation, starts, panelViews);
 								return agent === null ? [] : [agent];
 							})
 						: observations.map((observation) => observation.agent),
@@ -403,7 +414,16 @@ export function useWorkbenchAgentPresentation({
 					};
 		lastTabPresentation.current = next;
 		return next;
-	}, [agentIconGradientPrefix, intl, panelLayout, snapshot, starts, startsVersion]);
+	}, [
+		agentIconGradientPrefix,
+		intl,
+		panelLayout,
+		panelViews,
+		snapshot,
+		starts,
+		startsVersion,
+		viewsVersion,
+	]);
 	const presentationAgentStatuses = React.useMemo(() => {
 		const statuses = new Map<string, WorkbenchAgentStatusView>();
 		for (const [presentationId, observation] of snapshot.presentations) {

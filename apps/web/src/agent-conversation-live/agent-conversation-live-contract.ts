@@ -35,8 +35,17 @@ import type {
 	LiveRefused,
 } from './live-interface-contract';
 
-/** What the Agent does now, which says whether the turn its record ends with still goes on. */
-export type LiveConversationActivity = 'idle' | 'unknown' | 'waiting' | 'working';
+/**
+ * What the Agent does now, which says whether the turn its record ends with still goes on: it may
+ * also have exited, or start again in its terminal after it did.
+ */
+export type LiveConversationActivity =
+	| 'ended'
+	| 'idle'
+	| 'opening'
+	| 'unknown'
+	| 'waiting'
+	| 'working';
 
 /**
  * How far the conversation is read: its first view is still being read, it shows, or its record
@@ -228,6 +237,17 @@ export interface LiveTerminalActions {
 	readonly cancelSideQuestion: ((questionId: string) => Promise<LiveActResult>) | null;
 }
 
+/**
+ * Opens an Agent that exited again, in the shell it ran in, done once it can be talked to there: the
+ * conversation goes on where it is, or the window shows the other one.
+ */
+export interface LiveReopening {
+	/** Goes on in the conversation that shows, or starts one where that had nothing in it. */
+	here(): Promise<LiveActResult>;
+	/** Goes to another conversation by its ID, or to a new one for null. */
+	elsewhere(conversationId: string | null): Promise<LiveActResult>;
+}
+
 /** The feed of a live conversation, with what the person can do through the Agent's terminal. */
 export interface LiveConversationFeed extends ConversationFeed {
 	/** Null where the conversation is only read. */
@@ -332,6 +352,8 @@ export interface AgentConversationLiveProps {
 	 * back to; null for none.
 	 */
 	readonly previous: string | null;
+	/** Opens the Agent again once it exited; null where nothing can. */
+	readonly reopening: LiveReopening | null;
 	/** The records of the conversation's subagents, whose conversations open from their cards. */
 	readonly subagents: LiveSubagentRecords;
 	/**
@@ -443,6 +465,12 @@ export interface AgentConversationLiveModule {
 	) => LiveRequestCards;
 	/** Why Orchbee did not do what the person asked, in their words, which name the Agent `agent`. */
 	readonly refusalText: (intl: IntlShape, reason: LiveInterfaceRefusal, agent: string) => string;
+	/** The same for an Agent that exited and did not open again. */
+	readonly reopenRefusalText: (
+		intl: IntlShape,
+		reason: LiveInterfaceRefusal,
+		agent: string,
+	) => string;
 	/**
 	 * What the input box takes for Antigravity CLI, where the Session runs its commands and where it
 	 * does not.

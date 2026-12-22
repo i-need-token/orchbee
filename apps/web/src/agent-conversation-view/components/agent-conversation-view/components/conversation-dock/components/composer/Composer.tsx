@@ -6,6 +6,7 @@ import {
 	type IntlShape,
 	type MessageDescriptor,
 } from '@orchbee/i18n';
+import { Button } from '@orchbee/ui/components';
 import {
 	memo,
 	useEffect,
@@ -34,6 +35,7 @@ import type {
 	ConversationUsage,
 	QueuedMessage,
 } from '../../../../../../../agent-conversation-model';
+import { agentAway } from '../../../../../../../agent-conversation-policy';
 import type {
 	ConversationActionResult,
 	ConversationActions,
@@ -52,6 +54,7 @@ import { conversationShortcutKeys } from '../../../../../../agent-conversation-s
 import type { OutboxReturn } from '../../../../../../ConversationOutbox';
 import type { ConversationSwitches } from '../../../../types/conversation-switches';
 import { controlValueName } from '../../../../utils/control-names';
+import { BusyIcon } from '../../../busy-icon/BusyIcon';
 import type { ComposerHandle, ComposerHost, ComposerWait } from '../../types/dock-parts';
 import { BackgroundList } from '../background-list/BackgroundList';
 import styles from './Composer.module.css';
@@ -315,10 +318,10 @@ export const Composer = memo(function Composer({
 	);
 
 	const busy = agentState === 'working' || agentState === 'waiting';
-	const ended = agentState === 'ended';
+	const away = agentAway(agentState);
 	const disconnected = agentState === 'disconnected';
 	const canType =
-		!ended && !disconnected && (actions.send !== undefined || actions.writeDraft !== undefined);
+		!away && !disconnected && (actions.send !== undefined || actions.writeDraft !== undefined);
 	const modes = busy ? capabilities.busySendModes : [];
 	const canCompact = canType && actions.compact !== undefined && waitsOn === null;
 	const hasModel = controls.some(({ category }) => category === 'model');
@@ -491,8 +494,9 @@ export const Composer = memo(function Composer({
 			else note(intl.formatMessage(messages.handedBack), 'info');
 		},
 		empty: text === '' && !withPieces,
+		gone: away,
 		handedBack,
-		kept: canType ? draft.kept : null,
+		kept: canType || away ? draft.kept : null,
 		own: () => change(text, caretNow()),
 		restore: restoreText,
 		show: (held) => {
@@ -1166,12 +1170,21 @@ export const Composer = memo(function Composer({
 		[appendToDraft, focus, noteFailure, requestStop, rests, sendOtherWay],
 	);
 
+	const reopenButton = useRef<HTMLButtonElement>(null);
+	const { reopen } = switches;
+	const openAgain = useMemoizedFn(() => {
+		setNotes([]);
+		reopen?.take();
+	});
 	let reason: string | null = null;
 	// What stands in the way that the reason says, which a note that says the same leaves to it.
 	let says: ComposerNoteCause | null = null;
-	if (ended) {
-		reason = intl.formatMessage(messages.disabledEnded, { agent });
-		says = 'agent-gone';
+	if (away) {
+		const opens = agentState === 'opening';
+		reason = intl.formatMessage(opens ? messages.startStarting : messages.disabledEnded, {
+			agent,
+		});
+		if (!opens) says = 'agent-gone';
 	} else if (disconnected) reason = intl.formatMessage(messages.disabledDisconnected, { agent });
 	else if (actions.send === undefined && subagent) {
 		reason = intl.formatMessage(messages.disabledSubagent);
@@ -1253,7 +1266,7 @@ export const Composer = memo(function Composer({
 						<EarlierConversations
 							now={host.now}
 							picker={switches.picker}
-							onClosed={() => input.current?.focus()}
+							onClosed={() => (canType ? input : reopenButton).current?.focus()}
 						/>
 					)}
 					{suggestions.trigger === null ? null : (
@@ -1276,6 +1289,20 @@ export const Composer = memo(function Composer({
 					{reason === null ? null : (
 						<p className={styles['reason']}>
 							<span id={reasonId}>{reason}</span>
+							{reopen === null ? null : (
+								// It keeps the keys while the Agent starts, which the input box takes over from it.
+								<Button
+									ref={reopenButton}
+									aria-disabled={reopen.held === null ? undefined : true}
+									size='xs'
+									type='button'
+									variant='outline'
+									onClick={reopen.held === null ? openAgain : undefined}
+								>
+									{reopen.underWay ? <BusyIcon /> : null}
+									{reopen.label}
+								</Button>
+							)}
 						</p>
 					)}
 					{withPieces ? (

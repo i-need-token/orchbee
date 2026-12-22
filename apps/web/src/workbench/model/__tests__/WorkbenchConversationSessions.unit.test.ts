@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type {
 	AgentConversationLiveModule,
 	LiveConversation,
+	LiveConversationActivity,
 	LiveConversationFeed,
 	LiveInterfaceReading,
 } from '../../../agent-conversation-live';
@@ -46,6 +47,7 @@ vi.mock('../../../agent-conversation-live', () => ({
 
 const TERMINAL = 'terminal' as TerminalPresentationId;
 const EMPTY: WorkbenchAgentConversationState = { kind: 'absent', reason: 'not-started' };
+const EXITED: WorkbenchAgentConversationState = { kind: 'absent', reason: 'no-agent' };
 /** The Agent's screen with its input box, whose text the conversation reads. */
 const INPUT_BOX: LiveInterfaceReading = {
 	kind: 'read',
@@ -108,8 +110,8 @@ async function shownIn(start: WorkbenchAgentConversationState) {
 			subscribe: () => () => undefined,
 		}),
 	});
-	const hold = () =>
-		sessions.hold(TERMINAL, { activity: 'idle', provider: 'antigravity', workspace: null });
+	const hold = (activity: LiveConversationActivity = 'idle') =>
+		sessions.hold(TERMINAL, { activity, provider: 'antigravity', workspace: null });
 	let held = hold();
 	await vi.waitFor(() => {
 		if (held.getSnapshot().kind !== 'shown') throw new Error('The conversation does not show yet.');
@@ -142,10 +144,12 @@ async function shownIn(start: WorkbenchAgentConversationState) {
 			await Promise.resolve();
 			held = hold();
 		},
-		show: () => {
-			held = hold();
+		show: (activity?: LiveConversationActivity) => {
+			held = hold(activity);
 		},
 		shown,
+		/** What the Panel shows, where it shows no conversation too. */
+		snapshot: () => held.getSnapshot(),
 		/** Another view takes the conversation over from the Panel's in the same moment. */
 		takeOver: () => {
 			held.release();
@@ -273,5 +277,49 @@ describe('a conversation one view takes over from another', () => {
 		release('as its Tab closes');
 		await Promise.resolve();
 		expect(peek()).toBeNull();
+	});
+});
+
+describe('the conversation of an Agent that exited', () => {
+	it('stays with what the person typed, and goes on once the Agent is in it again', async () => {
+		const { act, goTo, shown } = await shownIn(located('first'));
+		const before = shown();
+		goTo(EXITED, 'in the terminal');
+		expect(shown()).toBe(before);
+		before.draft.write(typed('mine'));
+
+		const opened = before.reopening?.here();
+		expect(act.mock.calls.map(([, given]) => given)).toEqual([
+			{ conversationId: 'first', kind: 'reopen' },
+		]);
+		// It is up before it is in the conversation, which is no other conversation to show meanwhile.
+		goTo(EMPTY, 'in the terminal');
+		expect(shown()).toBe(before);
+		goTo(located('first'), 'in the terminal');
+
+		await expect(opened).resolves.toEqual({ kind: 'done' });
+		expect(shown()).toBe(before);
+		expect(shown().draft.read().text).toBe('mine');
+	});
+
+	it('is named by the way on where the Panel comes to the terminal later', async () => {
+		const { act, goTo, release, show, snapshot } = await shownIn(located('first'));
+		release('as its Tab closes');
+		await Promise.resolve();
+		goTo(EXITED, 'in the terminal');
+		show('ended');
+		const left = snapshot();
+		if (left.kind !== 'exited') throw new Error(`The Panel shows ${left.kind}.`);
+		expect(left).toMatchObject({ conversationId: 'first', opening: false });
+
+		act.mockResolvedValue({
+			displaced: [],
+			outcome: { kind: 'refused', reason: 'state-changed' },
+		});
+		const opened = left.reopening.here();
+		expect(snapshot()).toMatchObject({ kind: 'exited', opening: true });
+
+		await expect(opened).resolves.toEqual({ kind: 'refused', reason: 'state-changed' });
+		expect(snapshot()).toMatchObject({ kind: 'exited', opening: false });
 	});
 });

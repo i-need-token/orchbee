@@ -3,9 +3,13 @@ export const enUSAgentConversationNavigationMessages = {
 	'agentConversationNavigation.announce.error': 'Error: {text}',
 	'agentConversationNavigation.announce.turnEnded': 'The turn ended',
 	'agentConversationNavigation.backToPlace': 'Back to where you were',
+	'agentConversationNavigation.conversation.continue': 'Continue this conversation',
+	'agentConversationNavigation.conversation.continueFailed': 'This conversation didn’t continue',
 	'agentConversationNavigation.conversation.earlier': 'Open an earlier conversation',
 	'agentConversationNavigation.conversation.new': 'New conversation',
 	'agentConversationNavigation.conversation.newFailed': 'No new conversation started',
+	'agentConversationNavigation.conversation.openAgain': 'Open {agent} again',
+	'agentConversationNavigation.conversation.openAgainFailed': '{agent} didn’t open',
 	'agentConversationNavigation.conversation.previous': 'Go back to the previous conversation',
 	'agentConversationNavigation.conversation.previousFailed':
 		'Couldn’t go back to the previous conversation',

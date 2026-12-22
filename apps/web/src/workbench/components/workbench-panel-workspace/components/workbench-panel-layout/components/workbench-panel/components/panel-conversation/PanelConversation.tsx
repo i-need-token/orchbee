@@ -16,7 +16,6 @@ import type {
 	WorkbenchConversationShown,
 } from '../../../../../../../../model/WorkbenchConversationSessions';
 import type { WorkbenchConversationAgent } from '../../../../../../../../types/workbench-agent-conversations';
-import type { WorkbenchAgentState } from '../../../../../../../../types/workbench-agent-observation';
 import type { WorkbenchPanelAgentConversations } from '../../../../../../../../types/workbench-panel-agent-conversations';
 import { subscribeToNothing } from '../../../../../../../../utils/subscribeToNothing';
 import { formatWorkbenchAgentProvider } from '../../../../../../../../utils/workbench-agent-names';
@@ -24,6 +23,7 @@ import type { TerminalPresentation } from '../../../../../../model/panel-workspa
 import type { WorkbenchPanelWorkspaceView } from '../../../../../../types/panel-workspace-view';
 import type { TerminalTabPresentationLayer } from '../../../../../../types/terminal-tab-presentation-layer';
 import { ReadOnlyLine } from './components/read-only-line/ReadOnlyLine';
+import { ReopenAgent } from './components/reopen-agent/ReopenAgent';
 import { useConversationMessagePorts } from '../../hooks/useConversationMessagePorts';
 import { useConversationSources } from '../../hooks/useConversationSources';
 import { conversationStatusText } from '../../utils/conversationStatusText';
@@ -48,15 +48,17 @@ interface PanelConversationProps {
 }
 
 /** What the conversation shows the Agent doing, by the state the Session observes in its terminal. */
-const ACTIVITIES: Readonly<Record<WorkbenchAgentState, LiveConversationActivity>> = {
-	blocked: 'waiting',
-	done: 'idle',
-	error: 'idle',
-	idle: 'idle',
-	opening: 'idle',
-	unknown: 'unknown',
-	working: 'working',
-};
+const ACTIVITIES: Readonly<Record<WorkbenchConversationAgent['state'], LiveConversationActivity>> =
+	{
+		blocked: 'waiting',
+		done: 'idle',
+		ended: 'ended',
+		error: 'idle',
+		idle: 'idle',
+		opening: 'idle',
+		unknown: 'unknown',
+		working: 'working',
+	};
 
 /** Which of the conversations that show is which: another one is another view. */
 interface ShownConversation {
@@ -75,10 +77,11 @@ const LOCATING: WorkbenchConversationShown = { kind: 'locating' };
 /**
  * The conversation of the Agent in a Panel's main terminal, in the terminal's place: read from the
  * Agent's own record while it shows. Where the Session acts on the Agent's screen, the person does
- * everything from it and never meets that screen; otherwise the conversation is only read, and the
- * line below it says so, with the way to the terminal. Until there is a conversation to show it says
- * why, in the Agent's name. It takes the keys as the terminal would, and counts as ready for a Tab to
- * show at once, so a Tab switch never waits on the Agent's machine.
+ * everything from it and never meets that screen, and once the Agent exited it stays, with the way to
+ * open the Agent again; otherwise the conversation is only read, and the line below it says so, with
+ * the way to the terminal. Until there is a conversation to show it says why, in the Agent's name. It
+ * takes the keys as the terminal would, and counts as ready for a Tab to show at once, so a Tab switch
+ * never waits on the Agent's machine.
  */
 export function PanelConversation({
 	agent,
@@ -164,6 +167,12 @@ export function PanelConversation({
 		takeKeys();
 	}, [autoFocus, focusRequest, layer.mode, presentationId, starts, takeKeys]);
 
+	// The conversation's title names the Panel's Tab until the Session sends it; a subagent's names
+	// only what shows.
+	const showTitled = useMemoizedFn((heading: ConversationHeading | null) => {
+		if (heading?.trail === null) conversations.views.setTitle(presentationId, heading.title);
+		showHeading(heading);
+	});
 	const ports = useConversationMessagePorts(
 		conversations,
 		panelId,
@@ -171,7 +180,7 @@ export function PanelConversation({
 		view,
 		presentation.currentCwd,
 		conversations.recentCommands.of(agent.provider),
-		showHeading,
+		showTitled,
 	);
 	const agentStatus = view.presentationAgentStatuses.get(presentationId);
 	// The status and the conversation take each other's place, as one conversation does the other's;
@@ -231,6 +240,7 @@ export function PanelConversation({
 					keep={shown.keep}
 					ports={ports}
 					previous={shown.previous}
+					reopening={shown.reopening}
 					storeFile={input.storeFile}
 					subagents={shown.subagents}
 				/>
@@ -238,6 +248,7 @@ export function PanelConversation({
 		);
 	}
 	const retry = shown.kind === 'load-failed' || shown.kind === 'read-failed' ? hold : null;
+	const comes = shown.kind === 'locating' || shown.kind === 'opening';
 	return (
 		<div
 			className={styles['root']}
@@ -255,8 +266,9 @@ export function PanelConversation({
 						{intl.formatMessage(workbenchMessages.panelConversationRetry)}
 					</Button>
 				)}
+				{shown.kind === 'exited' ? <ReopenAgent agent={agentName} shown={shown} /> : null}
 			</div>
-			{shown.kind === 'locating' || shown.kind === 'opening' ? null : line}
+			{comes || shown.kind === 'exited' ? null : line}
 		</div>
 	);
 }

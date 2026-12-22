@@ -27,6 +27,14 @@ export const agentConversationNavigationMessages = defineMessages({
 		'agentConversationNavigation.backToPlace',
 		'Button beside the one back to the latest, after a jump: scrolls back to what the person was reading before it.',
 	),
+	continueConversation: message(
+		'agentConversationNavigation.conversation.continue',
+		'Button beside the words that the Agent has exited, in the input box and in a Panel that shows only those words: opens the Agent again in this conversation.',
+	),
+	continueConversationFailed: message(
+		'agentConversationNavigation.conversation.continueFailed',
+		'Note above the input box, and in a Panel that shows only that the Agent has exited, when the Agent did not open again in the conversation; the reason follows it.',
+	),
 	earlierClose: message(
 		'agentConversationNavigation.earlier.close',
 		"Accessible name and tooltip of the button that closes the list of the Agent's earlier conversations above the input box.",
@@ -122,6 +130,14 @@ export const agentConversationNavigationMessages = defineMessages({
 	nextMessage: message(
 		'agentConversationNavigation.message.next',
 		'Item in a Panel’s menu and shortcut name: scrolls to the person’s next message in the conversation.',
+	),
+	openAgentAgain: message(
+		'agentConversationNavigation.conversation.openAgain',
+		"The button of conversation.continue where nothing was said in the conversation yet: opens the Agent again with a new one; agent is the Agent's name.",
+	),
+	openAgentAgainFailed: message(
+		'agentConversationNavigation.conversation.openAgainFailed',
+		"The note of conversation.continueFailed where nothing was said in the conversation yet; agent is the Agent's name.",
 	),
 	previousMessage: message(
 		'agentConversationNavigation.message.previous',

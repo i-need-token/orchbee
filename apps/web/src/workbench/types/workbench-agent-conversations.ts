@@ -11,10 +11,13 @@ import type { WorkbenchAgentState } from './workbench-agent-observation';
 /** The Agents whose conversations a Panel shows from their own records. */
 export type WorkbenchConversationProvider = 'antigravity' | 'claude-code' | 'codex';
 
-/** The Agent in a terminal whose conversation its Panel can show, and what it does now. */
+/**
+ * The Agent in a terminal whose conversation its Panel can show, and what it does now, or that it
+ * exited there and its conversation goes on showing.
+ */
 export interface WorkbenchConversationAgent {
 	readonly provider: WorkbenchConversationProvider;
-	readonly state: WorkbenchAgentState;
+	readonly state: WorkbenchAgentState | 'ended';
 }
 
 /**

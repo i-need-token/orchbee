@@ -1,3 +1,4 @@
+export { agentAway } from './agentAway';
 export {
 	CONVERSATION_FORMS,
 	conversationForms,

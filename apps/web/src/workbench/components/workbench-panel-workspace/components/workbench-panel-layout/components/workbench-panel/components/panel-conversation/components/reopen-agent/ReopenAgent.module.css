@@ -1,0 +1,7 @@
+.failure {
+	max-inline-size: var(--ob-ref-container-sm);
+	margin: 0;
+	color: var(--ob-sys-color-status-danger-text);
+	font: var(--ob-sys-typography-body-md);
+	text-align: center;
+}

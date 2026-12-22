@@ -9,7 +9,7 @@ import { inputActions } from './inputActions';
 import { inputCapabilities } from './inputCapabilities';
 import { openRequestCards } from './openRequestCards';
 import { RecordConversation } from './RecordConversation';
-import { refusalText } from './refusalText';
+import { refusalText, reopenRefusalText } from './refusal-text';
 
 /** The root of the chunk: nothing outside this module reaches its parts statically. */
 export const agentConversationLiveModule: AgentConversationLiveModule = {
@@ -22,4 +22,5 @@ export const agentConversationLiveModule: AgentConversationLiveModule = {
 		new RecordConversation(options),
 	openRequestCards,
 	refusalText,
+	reopenRefusalText,
 };

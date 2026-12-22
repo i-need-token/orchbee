@@ -1,11 +1,13 @@
 import { useMemoizedFn } from '@orchbee/foundation/react';
 import {
+	agentConversationComposerMessages,
 	agentConversationNavigationMessages,
 	useOrchbeeIntl,
 	type MessageDescriptor,
 } from '@orchbee/i18n';
 import { useMemo, useState } from 'react';
 
+import { agentAway } from '../../../../agent-conversation-policy';
 import type {
 	ConversationActionResult,
 	ConversationActions,
@@ -14,20 +16,36 @@ import type {
 	ConversationWay,
 } from '../../../agent-conversation-view-ports';
 import type { ConversationSwitches } from '../types/conversation-switches';
+import { agentName } from '../utils/agentName';
 
-type Way = 'fresh' | 'previous' | 'resume';
+type Way = 'fresh' | 'previous' | 'reopen' | 'resume';
 
 const messages = agentConversationNavigationMessages;
 const FAILURES: Readonly<Record<Way, MessageDescriptor>> = {
 	fresh: messages.newConversationFailed,
 	previous: messages.previousConversationFailed,
+	reopen: messages.continueConversationFailed,
 	resume: messages.resumeConversationFailed,
 };
 
-/** What the Agent still does here that leaving would take from it; null where it is free to go. */
+/**
+ * What the Agent still does here that leaving would take from it, or that it only starts again; null
+ * where it is free to go, as one that exited is.
+ */
 function heldBy({ activity, background, queue }: ConversationSnapshot): MessageDescriptor | null {
-	if (activity?.state === 'working' || activity?.state === 'waiting') {
-		return messages.switchAfterTurn;
+	switch (activity?.state) {
+		case 'ended':
+			return null;
+		case 'opening':
+			return agentConversationComposerMessages.startStarting;
+		case 'waiting':
+		case 'working':
+			return messages.switchAfterTurn;
+		case 'disconnected':
+		case 'idle':
+		case 'unknown':
+		case undefined:
+			break;
 	}
 	if (queue.length > 0) return messages.switchAfterQueue;
 	const subagents = background.some(
@@ -38,9 +56,9 @@ function heldBy({ activity, background, queue }: ConversationSnapshot): MessageD
 
 /**
  * The ways to another conversation of the same Agent, one at a time, each held while the Agent still
- * does something here. The view goes with the conversation once the Agent is in another, and `failed`
- * says what did not work. An earlier conversation is picked from the view's own list of them, where
- * they can be listed.
+ * does something here, and the way on with this one once the Agent exited. The view goes with the
+ * conversation once the Agent is in another, and `failed` says what did not work. An earlier
+ * conversation is picked from the view's own list of them, where they can be listed.
  */
 export function useConversationSwitches(
 	actions: Partial<ConversationActions>,
@@ -48,8 +66,16 @@ export function useConversationSwitches(
 	failed: (said: string, reason: string | null, cause?: ConversationHindrance) => void,
 ): ConversationSwitches {
 	const intl = useOrchbeeIntl();
+	const { activity, conversation } = snapshot;
+	const agent = agentName(intl, conversation.source);
+	const empty = conversation.entries.length === 0 && snapshot.placeholderHeight === null;
 	const [going, setGoing] = useState<Way | null>(null);
 	const [listing, setListing] = useState(false);
+	const failure = useMemoizedFn((way: Way): string =>
+		intl.formatMessage(way === 'reopen' && empty ? messages.openAgentAgainFailed : FAILURES[way], {
+			agent,
+		}),
+	);
 	const take = useMemoizedFn(
 		(way: Way, act: () => Promise<ConversationActionResult>, refused?: () => void) => {
 			if (going !== null) return;
@@ -58,20 +84,21 @@ export function useConversationSwitches(
 				setGoing(null);
 				if (result.kind === 'done') return;
 				refused?.();
-				failed(intl.formatMessage(FAILURES[way]), result.reason, result.cause);
+				failed(failure(way), result.reason, result.cause);
 			};
 			act()
 				.then(settle)
 				.catch(() => settle({ kind: 'failed', reason: null }));
 		},
 	);
+	const away = agentAway(activity?.state ?? null);
+	const opens = activity?.state === 'opening';
 	const holding = heldBy(snapshot);
-	const held = holding === null ? null : intl.formatMessage(holding);
-	const empty = snapshot.conversation.entries.length === 0 && snapshot.placeholderHeight === null;
-	const current = snapshot.conversation.id;
+	const held = holding === null ? null : intl.formatMessage(holding, { agent });
+	const current = conversation.id;
 	return useMemo(() => {
-		const switching = going === null ? null : intl.formatMessage(messages.switching);
-		const { earlierConversations, resumeConversation } = actions;
+		const switching = going === null || opens ? null : intl.formatMessage(messages.switching);
+		const { earlierConversations, reopen, resumeConversation } = actions;
 		const lists = earlierConversations !== undefined && resumeConversation !== undefined;
 		const wayBy = (
 			way: Way,
@@ -115,10 +142,36 @@ export function useConversationSwitches(
 				if (resumeConversation === undefined) return;
 				const holds = switching ?? held;
 				if (holds === null) take('previous', () => resumeConversation(conversationId));
-				else failed(intl.formatMessage(FAILURES.previous), holds);
+				else failed(failure('previous'), holds);
 			},
 			previous: wayBy('previous', actions.previousConversation, null),
+			reopen:
+				away && reopen !== undefined
+					? {
+							held: switching ?? held,
+							label: intl.formatMessage(
+								empty ? messages.openAgentAgain : messages.continueConversation,
+								{ agent },
+							),
+							take: (refused) => take('reopen', reopen, refused),
+							underWay: opens && (going === null || going === 'reopen'),
+						}
+					: null,
 			underWay: going !== null,
 		};
-	}, [actions, current, empty, failed, going, held, intl, listing, take]);
+	}, [
+		actions,
+		agent,
+		away,
+		current,
+		empty,
+		failed,
+		failure,
+		going,
+		held,
+		intl,
+		listing,
+		opens,
+		take,
+	]);
 }

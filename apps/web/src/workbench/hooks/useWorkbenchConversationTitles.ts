@@ -1,7 +1,9 @@
 import { useOrchbeeIntl, workbenchTabMessages } from '@orchbee/i18n';
 import * as React from 'react';
 
+import type { ShownConversationName } from '../components/workbench-panel-workspace/model/panel-workspace-state';
 import type { WorkbenchProjectWorkspaceRuntime } from '../model/WorkbenchProjectWorkspaceRuntime';
+import type { WorkbenchConversationAgent } from '../types/workbench-agent-conversations';
 import type { WorkbenchPanelAgentConversations } from '../types/workbench-panel-agent-conversations';
 import { subscribeToNothing } from '../utils/subscribeToNothing';
 import { formatWorkbenchAgentProvider } from '../utils/workbench-agent-names';
@@ -11,10 +13,13 @@ function noViews(): number {
 	return 0;
 }
 
+const NO_AGENTS: ReadonlyMap<string, WorkbenchConversationAgent> = new Map();
+
 /**
- * Names a terminal by its Agent's new conversation while its Panel shows the conversation and
- * nothing names that yet, as the conversation's draft does: a Tab that shows a conversation never
- * goes by the shell its Agent runs in.
+ * Names a terminal by its Agent's conversation while its Panel shows that, also once the Agent exited
+ * there: by the title this window reads of it until the Session sends one, and before there is a title
+ * as a new conversation, as its draft does. A Tab that shows a conversation never goes by the shell
+ * its Agent runs in.
  */
 export function useWorkbenchConversationTitles(
 	runtime: WorkbenchProjectWorkspaceRuntime,
@@ -22,7 +27,7 @@ export function useWorkbenchConversationTitles(
 ): void {
 	const intl = useOrchbeeIntl();
 	const views = conversations?.views;
-	const agents = conversations?.agents;
+	const agents = conversations?.agents ?? NO_AGENTS;
 	const readViews = views?.getSnapshot ?? noViews;
 	const viewsVersion = React.useSyncExternalStore(
 		views?.subscribe ?? subscribeToNothing,
@@ -30,16 +35,16 @@ export function useWorkbenchConversationTitles(
 		readViews,
 	);
 	React.useLayoutEffect(() => {
-		const titles = new Map<string, string>();
-		for (const [presentationId, { provider }] of agents ?? []) {
+		const names = new Map<string, ShownConversationName>();
+		for (const [presentationId, { provider }] of [...agents, ...(views?.left(agents) ?? [])]) {
 			if (views?.peek(presentationId) !== 'conversation') continue;
-			titles.set(
-				presentationId,
-				intl.formatMessage(workbenchTabMessages.newConversationTitle, {
+			names.set(presentationId, {
+				untitled: intl.formatMessage(workbenchTabMessages.newConversationTitle, {
 					agent: formatWorkbenchAgentProvider(intl, provider),
 				}),
-			);
+				title: views.titleOf(presentationId),
+			});
 		}
-		runtime.titleShownConversations(titles);
+		runtime.nameShownConversations(names);
 	}, [agents, intl, runtime, views, viewsVersion]);
 }

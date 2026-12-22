@@ -195,6 +195,22 @@ export const agentConversationComposerMessages = defineMessages({
 		'agentConversationComposer.agentCommand.tasks',
 		"What Antigravity CLI's /tasks command does, in its row of the command menu; agent is the Agent's name where the words name it.",
 	),
+	reopenNoEffect: message(
+		'agentConversationComposer.reopen.noEffect',
+		"Why an Agent that exited did not open again in its conversation, after a colon: its command ran and no Agent came up; agent is the Agent's name.",
+	),
+	reopenNotReady: message(
+		'agentConversationComposer.reopen.notReady',
+		'Why an Agent that exited did not open again in its conversation, after a colon: the shell it ran in does not wait for a command yet, or Orchbee is still doing something there.',
+	),
+	reopenOccupied: message(
+		'agentConversationComposer.reopen.occupied',
+		'Why an Agent that exited did not open again in its conversation, after a colon: the person started another program in the shell it ran in.',
+	),
+	reopenUnsupported: message(
+		'agentConversationComposer.reopen.unsupported',
+		'Why an Agent that exited did not open again in its conversation, after a colon, and the way that works: Orchbee cannot tell when the shell it ran in waits for a command. The quoted name is that of agentConversationNavigation.conversation.earlier.',
+	),
 	startAgent: message(
 		'agentConversationComposer.start.agent',
 		'The name of the menu that chooses which Agent a new conversation starts, beside the input box before it starts.',

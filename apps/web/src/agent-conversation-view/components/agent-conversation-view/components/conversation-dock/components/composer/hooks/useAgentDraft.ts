@@ -18,9 +18,11 @@ import { joinBefore } from '../utils/composer-text';
 interface AgentDraftBox {
 	/** What the Agent's own input box holds, as the conversation has it. */
 	readonly agentDraft: ConversationSnapshot['agentDraft'];
+	/** Whether the Agent exited, and its own input box with it. */
+	readonly gone: boolean;
 	/** The texts that came out of the Agent's box and queue, which the box takes. */
 	readonly handedBack: readonly ConversationHandedBack[];
-	/** What the conversation kept for the box, once it holds that and takes text; null before. */
+	/** What the conversation kept for the box, once it holds that and shows text; null before. */
 	readonly kept: ConversationUnsentDraft | null;
 	readonly text: string;
 	/** Whether the box holds nothing at all: no text, no piece pasted, and no file. */
@@ -44,13 +46,15 @@ interface AgentDraftBox {
  * the Agent's own box holds while it is empty itself, and every text that comes back out of the
  * Agent's box or queue, but for one it had before, which the person went on with or dropped, unless
  * they asked for it back. A text that attaches files is theirs from the start, as the box shows its
- * files by name and not as the text names them.
+ * files by name and not as the text names them, and so is one whose Agent exited, as only the box has
+ * it then.
  */
 export function useAgentDraft({
 	agentDraft,
 	attaches,
 	cameBack,
 	empty,
+	gone,
 	handedBack,
 	kept,
 	own,
@@ -66,9 +70,12 @@ export function useAgentDraft({
 } {
 	const [followed, setFollowed] = useState<AgentDraftCopy | null>(null);
 	const [attached, setAttached] = useState<string | null>(null);
+	const [left, setLeft] = useState(false);
 	const copy = followed ?? keptCopy(kept?.over ?? null);
+	const copied = copy.copied !== null && copy.copied === text;
 	const ready = kept !== null;
 	if (ready) {
+		if (gone && copied) setLeft(true);
 		const next = followAgentDraft(copy, agentDraft, { empty, text });
 		if (empty && next.text !== null && attaches(next.text)) {
 			setFollowed({ ...next.copy, copied: null });
@@ -85,6 +92,13 @@ export function useAgentDraft({
 	useEffect(() => {
 		if (attached !== null) attach(attached);
 	}, [attach, attached]);
+	const keepLeft = useMemoizedFn(() => {
+		setLeft(false);
+		own();
+	});
+	useEffect(() => {
+		if (left) keepLeft();
+	}, [keepLeft, left]);
 	const seen = useRef<ReadonlySet<string>>(new Set());
 	const take = useMemoizedFn(() => {
 		const fresh = handedBack.filter(({ id }) => !seen.current.has(id));
@@ -94,7 +108,7 @@ export function useAgentDraft({
 			copy,
 			fresh.map((one) => one.text),
 		);
-		const untouched = copy.copied === text;
+		const untouched = copied;
 		if (after !== copy) {
 			setFollowed(after);
 			if (untouched) own();
@@ -115,5 +129,5 @@ export function useAgentDraft({
 	useEffect(() => {
 		if (ready && handedBack.length > 0) take();
 	}, [handedBack, ready, take]);
-	return { copied: copy.copied !== null && copy.copied === text, over: copy.had };
+	return { copied, over: copy.had };
 }

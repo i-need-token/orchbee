@@ -156,7 +156,12 @@ export type LiveInterfaceIntent =
 	 * Closes the question asked on the side that the Agent shows above its input box, which cancels
 	 * one it still answers.
 	 */
-	| { readonly kind: 'close-side-question' };
+	| { readonly kind: 'close-side-question' }
+	/**
+	 * Opens the Agent that exited again in the shell it ran in, as its last run there was started: in
+	 * the conversation with this ID, or in a new one for null.
+	 */
+	| { readonly kind: 'reopen'; readonly conversationId: string | null };
 
 /** One model in the Agent's list of them. */
 interface LiveInterfaceModel {

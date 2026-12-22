@@ -106,6 +106,7 @@ function lateText(
 		case 'unavailable':
 		case 'unreadable':
 			return conversationStatusText(intl, shown, agent);
+		case 'exited':
 		case 'locating':
 		case 'opening':
 		case 'shown':

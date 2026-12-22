@@ -20,6 +20,7 @@ import type {
 import type { MarkdownMessagePorts } from '../../../markdown-preview';
 import type {
 	AgentConversationViewPorts,
+	ConversationActions,
 	ConversationFeed,
 	ConversationFocusRequest,
 	ConversationHindrance,
@@ -31,6 +32,7 @@ import type {
 import { cachedFileProbe } from '../../cachedFileProbe';
 import { cachedHighlight } from '../../cachedHighlight';
 import {
+	agentAway,
 	changedSince,
 	conversationWaits,
 	type ConversationPlace,
@@ -81,6 +83,7 @@ import { useConversationSwitches } from './hooks/useConversationSwitches';
 import { useConversationViewport } from './hooks/useConversationViewport';
 import { useFileMenu } from './hooks/useFileMenu';
 import { useHoverless } from './hooks/useHoverless';
+import { useKeysAcrossExit } from './hooks/useKeysAcrossExit';
 import { useMarkdownMessage } from './hooks/useMarkdownMessage';
 import { useRowKeyboard } from './hooks/useRowKeyboard';
 import { useStickyLineOffset } from './hooks/useStickyLineOffset';
@@ -336,7 +339,11 @@ export function AgentConversationView({
 	const rowKeyDown = useRowKeyboard(listReference, rows, viewport);
 	const fileMenu = useFileMenu(touch);
 	const titleTooltip = useTitleTooltip();
-	const announcement = useConversationAnnouncement(snapshot.conversation);
+	const agentState = snapshot.activity?.state ?? null;
+	const away = agentAway(agentState);
+	const announcement = useConversationAnnouncement(snapshot.conversation, agentState);
+	const focusInput = useMemoizedFn(() => dock.current?.focusInput() ?? false);
+	useKeysAcrossExit(away, touch, listReference, focusInput);
 	// A request to bring something into sight waits until what it names is read, then is done once.
 	const revealed = useRef<number | null>(null);
 	useEffect(() => {
@@ -378,12 +385,24 @@ export function AgentConversationView({
 	);
 	const switches = useConversationSwitches(feed.actions, snapshot, noteFailure);
 	const goToConversation = useMemoizedFn((id: string) => switches.goTo(id));
+	// The rows leave out what only an Agent that runs does.
+	const rowActions = useMemo((): Partial<ConversationActions> => {
+		if (!away) return feed.actions;
+		const {
+			cancelSideQuestion: _cancelSideQuestion,
+			compact: _compact,
+			goBackTo: _goBackTo,
+			send: _send,
+			...kept
+		} = feed.actions;
+		return kept;
+	}, [away, feed.actions]);
 	const capabilities = useMemo(
 		(): ConversationViewCapabilities | null =>
 			markdown.kind === 'loading'
 				? null
 				: {
-						actions: feed.actions,
+						actions: rowActions,
 						clock,
 						contents,
 						foldFromTop,
@@ -411,7 +430,6 @@ export function AgentConversationView({
 			contents,
 			conversation.source,
 			conversation.workspace,
-			feed.actions,
 			foldFromTop,
 			goToConversation,
 			hold,
@@ -424,6 +442,7 @@ export function AgentConversationView({
 			ports,
 			reveal,
 			revealItem,
+			rowActions,
 			today,
 			toggle,
 			togglePart,
@@ -538,7 +557,11 @@ export function AgentConversationView({
 				{conversation.entries.length === 0 &&
 				shown.placeholderHeight === null &&
 				sideQuestions.length === 0 ? (
-					<EmptyConversation previous={switches.previous} source={conversation.source} />
+					<EmptyConversation
+						away={away}
+						previous={switches.previous}
+						source={conversation.source}
+					/>
 				) : null}
 				{find.open ? <FindBar find={find} /> : null}
 				{jumps.canGoBack ? (

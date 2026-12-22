@@ -9,6 +9,8 @@ import { BusyIcon } from '../busy-icon/BusyIcon';
 import styles from './EmptyConversation.module.css';
 
 interface EmptyConversationProps {
+	/** Whether the Agent takes no first message, as once it exited, which the input box says. */
+	readonly away: boolean;
 	/** The way back to the conversation before this one; null for none. */
 	readonly previous: ConversationWay | null;
 	readonly source: AgentConversationSource;
@@ -18,16 +20,18 @@ interface EmptyConversationProps {
  * What a conversation with nothing in it yet shows: the Agent's mark, a word to send it the first
  * message, and the way back to the conversation the Agent was in before, where there is one.
  */
-export function EmptyConversation({ previous, source }: EmptyConversationProps): ReactNode {
+export function EmptyConversation({ away, previous, source }: EmptyConversationProps): ReactNode {
 	const intl = useOrchbeeIntl();
 	return (
 		<div className={styles['root']}>
 			<span className={styles['mark']}>
 				<AgentProviderIcon agents={[source]} gradientPrefix='conversation-empty' />
 			</span>
-			<p className={styles['words']}>
-				{intl.formatMessage(agentConversationNavigationMessages.empty)}
-			</p>
+			{away ? null : (
+				<p className={styles['words']}>
+					{intl.formatMessage(agentConversationNavigationMessages.empty)}
+				</p>
+			)}
 			{previous === null ? null : (
 				<Button
 					aria-disabled={previous.held === null ? undefined : true}

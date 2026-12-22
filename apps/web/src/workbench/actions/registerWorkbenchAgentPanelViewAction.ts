@@ -44,7 +44,7 @@ function focusedMainTerminal(runtime: WorkbenchProjectWorkspaceRuntime): string 
 /**
  * Switch Between Conversation and Terminal: the focused Panel shows the conversation of the Agent in
  * its main terminal in place of the terminal, or the terminal again, as the switch in its header
- * does. The terminal keeps running either way; only what this window shows changes, and the keys
+ * does, also once the Agent exited and its conversation stays. The terminal keeps running either way; only what this window shows changes, and the keys
  * go to what the Panel shows now once the surface that asked has closed.
  */
 export function registerWorkbenchAgentPanelViewAction({
@@ -56,14 +56,16 @@ export function registerWorkbenchAgentPanelViewAction({
 	typedRuntime,
 	views,
 }: RegisterWorkbenchAgentPanelViewActionOptions): ActionDisposable {
-	/** The focused Panel's main terminal, where an Agent runs whose conversation it can show. */
+	/** The focused Panel's main terminal, where it can show the conversation of an Agent. */
 	const target = (): string | null => {
 		const presentationId = focusedMainTerminal(projectWorkspaceRuntime);
 		if (presentationId === null) return null;
 		const agent = source?.getSnapshot().presentations.get(presentationId)?.agent;
-		return agent !== undefined && workbenchConversationProvider(agent) !== null
-			? presentationId
-			: null;
+		const shows =
+			agent === undefined
+				? views.leftOf(presentationId) !== undefined
+				: workbenchConversationProvider(agent) !== null;
+		return shows ? presentationId : null;
 	};
 	return typedRuntime.register(
 		scope,

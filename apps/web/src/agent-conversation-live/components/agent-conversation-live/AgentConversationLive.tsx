@@ -1,6 +1,7 @@
 import { agentConversationComposerMessages, useOrchbeeIntl, type IntlShape } from '@orchbee/i18n';
 import { useMemo, type ReactNode } from 'react';
 
+import { agentAway } from '../../../agent-conversation-policy';
 import {
 	AgentConversationView,
 	agentName,
@@ -17,11 +18,12 @@ import type {
 	LiveConversationFeed,
 	LiveEarlierConversations,
 	LiveInputSources,
+	LiveReopening,
 	LiveTerminalActions,
 } from '../../agent-conversation-live-contract';
 import type { LiveInterfaceRefusal } from '../../live-interface-contract';
 import { inputActions } from '../../inputActions';
-import { refusalText } from '../../refusalText';
+import { refusalText, reopenRefusalText } from '../../refusal-text';
 import { SubagentConversation } from './components/subagent-conversation/SubagentConversation';
 import { useConversationPorts } from './hooks/useConversationPorts';
 import { useOpenedSubagent } from './hooks/useOpenedSubagent';
@@ -45,15 +47,20 @@ const LASTING: ReadonlyMap<LiveInterfaceRefusal, ConversationHindrance> = new Ma
 	['unknown-screen', 'agent-screen'],
 ]);
 
-/** What the input box takes from where the Agent runs, and the Agent's earlier conversations there. */
+/**
+ * What the input box takes from where the Agent runs, the Agent's earlier conversations there, and
+ * the way to open the Agent again once it exited.
+ */
 interface Sources extends LiveInputSources {
 	readonly earlier: LiveEarlierConversations | null;
+	readonly reopening: LiveReopening | null;
 }
 
 /**
  * The view's actions for a conversation whose Agent takes them through its terminal, each refusal in
  * plain words. An answer whose effect never showed stays unconfirmed, never tried again. The input
- * box's draft stays with the conversation while it does not show, until it is sent.
+ * box's draft stays with the conversation while it does not show, until it is sent. An Agent that
+ * exited goes to another conversation by opening again in it.
  */
 function terminalActions(
 	intl: IntlShape,
@@ -61,7 +68,7 @@ function terminalActions(
 	terminal: LiveTerminalActions,
 	draft: LiveConversationDraft,
 	previous: string | null,
-	{ earlier, ...sources }: Sources,
+	{ earlier, reopening, ...sources }: Sources,
 ): Partial<ConversationActions> {
 	// The Agent's name, which the words of what it did not do name it by.
 	const agent = (): string => agentName(intl, feed.current().conversation.source);
@@ -73,6 +80,19 @@ function terminalActions(
 	});
 	const acted = (result: LiveActResult): ConversationActionResult =>
 		result.kind === 'done' ? DONE : refused(result.reason);
+	const reopened = (result: LiveActResult): ConversationActionResult => {
+		if (result.kind === 'done') return DONE;
+		const reason = reopenRefusalText(intl, result.reason, agent());
+		return { cause: LASTING.get(result.reason), kind: 'failed', reason };
+	};
+	/** Goes to the conversation with this ID, or to a new one for null, as `go` does while the Agent runs. */
+	const goTo = async (
+		conversationId: string | null,
+		go: () => Promise<LiveActResult>,
+	): Promise<ConversationActionResult> =>
+		reopening !== null && agentAway(feed.current().activity?.state ?? null)
+			? reopened(await reopening.elsewhere(conversationId))
+			: acted(await go());
 	const { cancelSideQuestion, goBackTo } = terminal;
 	const answered = (result: LiveAnswerResult): AnswerResult =>
 		result.kind === 'unconfirmed' ? UNCONFIRMED : acted(result);
@@ -103,8 +123,8 @@ function terminalActions(
 			? {}
 			: {
 					earlierConversations: earlier,
-					resumeConversation: async (conversationId) =>
-						acted(await terminal.resume(conversationId)),
+					resumeConversation: (conversationId) =>
+						goTo(conversationId, () => terminal.resume(conversationId)),
 				}),
 		editQueued: async (messageId) => acted(await terminal.editQueued(messageId)),
 		...(goBackTo === null
@@ -118,11 +138,11 @@ function terminalActions(
 							: acted(result);
 					},
 				}),
-		newConversation: async () => acted(await terminal.newConversation()),
+		newConversation: () => goTo(null, () => terminal.newConversation()),
 		openControl: async (controlId) => acted(await terminal.openControl(controlId)),
 		...(previous === null
 			? {}
-			: { previousConversation: async () => acted(await terminal.resume(previous)) }),
+			: { previousConversation: () => goTo(previous, () => terminal.resume(previous)) }),
 		readDraft: () => Promise.resolve(draft.read()),
 		takeReturned: () => {
 			const back = draft.takeReturned();
@@ -133,6 +153,7 @@ function terminalActions(
 			return { cause, reason: said, text, unsure: false };
 		},
 		removeQueued: async (messageId) => acted(await terminal.removeQueued(messageId)),
+		...(reopening === null ? {} : { reopen: async () => reopened(await reopening.here()) }),
 		send: async (message) => {
 			// The input box puts a message that is not sent back into the draft.
 			draft.write({ over: null, text: '' });
@@ -194,6 +215,7 @@ export function AgentConversationLive({
 	keep,
 	ports,
 	previous,
+	reopening,
 	storeFile,
 	subagents,
 }: AgentConversationLiveProps): ReactNode {
@@ -211,13 +233,14 @@ export function AgentConversationLive({
 							commands,
 							earlier,
 							findFiles,
+							reopening,
 							storeFile,
 						}),
 						current: feed.current,
 						now: feed.now,
 						subscribe: feed.subscribe,
 					},
-		[commands, draft, earlier, feed, findFiles, intl, previous, storeFile, terminal],
+		[commands, draft, earlier, feed, findFiles, intl, previous, reopening, storeFile, terminal],
 	);
 	if (opened !== null) {
 		return (

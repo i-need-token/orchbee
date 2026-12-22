@@ -1,13 +1,19 @@
-import { agentConversationNavigationMessages, useOrchbeeIntl } from '@orchbee/i18n';
+import {
+	agentConversationComposerMessages,
+	agentConversationNavigationMessages,
+	useOrchbeeIntl,
+} from '@orchbee/i18n';
 import { useEffect, useRef, useState } from 'react';
 
 import type {
 	AgentConversation,
+	ConversationActivity,
 	ConversationError,
 	ConversationText,
 	ConversationTurn,
 } from '../../../../agent-conversation-model';
 import { textAtHand } from '../../../../agent-conversation-policy';
+import { agentName } from '../utils/agentName';
 import { errorSummary, toldByWords } from '../utils/error-summary';
 
 /** How long the words of an error or a command's answer run in what a screen reader announces. */
@@ -47,14 +53,16 @@ function standingOf({ ending, items, prompt }: ConversationTurn): TurnStanding {
 /**
  * What a screen reader announces of the conversation as it goes on: that a turn ended, the error
  * that ended it, or what the Agent answered a command of its own with, but not the text the Agent
- * writes. What the conversation held when it first showed is not news, nor is a turn that is the last
- * one again as the person went back. That something new waits for them is the requests' own to
- * announce.
+ * writes; and that the Agent exited or starts again, as `state` says. What the conversation held when
+ * it first showed is not news, nor is a turn that is the last one again as the person went back. That
+ * something new waits for them is the requests' own to announce.
  */
 export function useConversationAnnouncement(
 	conversation: AgentConversation,
+	state: ConversationActivity['state'] | null,
 ): ConversationAnnouncement {
 	const intl = useOrchbeeIntl();
+	const agent = agentName(intl, conversation.source);
 	/** The turns the conversation first showed with and each last one since, as they stood then. */
 	const known = useRef<Map<string, TurnStanding> | null>(null);
 	const [announcement, setAnnouncement] = useState<ConversationAnnouncement>({
@@ -90,5 +98,15 @@ export function useConversationAnnouncement(
 			setAnnouncement((previous) => ({ serial: previous.serial + 1, text: said }));
 		}
 	}, [conversation, intl]);
+	const stood = useRef(state);
+	// After the end of the turn the Agent exited in, which says less.
+	useEffect(() => {
+		if (stood.current === state) return;
+		stood.current = state;
+		if (state !== 'ended' && state !== 'opening') return;
+		const { disabledEnded, startStarting } = agentConversationComposerMessages;
+		const text = intl.formatMessage(state === 'ended' ? disabledEnded : startStarting, { agent });
+		setAnnouncement((previous) => ({ serial: previous.serial + 1, text }));
+	}, [agent, intl, state]);
 	return announcement;
 }

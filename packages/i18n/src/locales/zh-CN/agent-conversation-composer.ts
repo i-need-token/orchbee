@@ -49,6 +49,11 @@ export const zhCNAgentConversationComposerMessages = {
 	'agentConversationComposer.agentCommand.skills': '查看 {agent} 能用的技能',
 	'agentConversationComposer.agentCommand.swarm': '让好几个 Agent 同时做一件事，很费额度',
 	'agentConversationComposer.agentCommand.tasks': '查看 {agent} 的后台任务',
+	'agentConversationComposer.reopen.noEffect': '{agent} 没有启动',
+	'agentConversationComposer.reopen.notReady': '它原来的位置还没准备好，过一会儿再试',
+	'agentConversationComposer.reopen.occupied': '它原来的位置正在运行别的程序，结束后再试',
+	'agentConversationComposer.reopen.unsupported':
+		'这里没法重新打开它。在新标签页里开始一个对话，再用“打开以前的对话”继续',
 	'agentConversationComposer.start.agent': 'Agent',
 	'agentConversationComposer.start.folder': '文件夹',
 	'agentConversationComposer.start.lastShown': '{agent} 停下前显示的内容',

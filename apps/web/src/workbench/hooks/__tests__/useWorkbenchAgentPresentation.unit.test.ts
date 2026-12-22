@@ -16,6 +16,7 @@ import {
 } from '../../../__tests__/server-workbench-snapshot';
 import type { WorkbenchAgentSnapshot } from '../../types/workbench-agent-observation';
 import type { WorkbenchProjectWorkspaceRuntime } from '../../model/WorkbenchProjectWorkspaceRuntime';
+import { WorkbenchAgentPanelViews } from '../../model/WorkbenchAgentPanelViews';
 import { WorkbenchFloatingWindows } from '../../model/WorkbenchFloatingWindows';
 import { WorkbenchHiddenDockedAreas } from '../../model/WorkbenchHiddenDockedAreas';
 import { useWorkbenchAgentPresentation } from '../useWorkbenchAgentPresentation';
@@ -79,6 +80,7 @@ describe('useWorkbenchAgentPresentation', () => {
 					navigateAgent: () => undefined,
 					notificationObserver: undefined,
 					notificationSession: () => null,
+					panelViews: new WorkbenchAgentPanelViews(undefined, () => false),
 					projectWorkspaceRuntime,
 					root: { current: null },
 					source,
@@ -128,6 +130,7 @@ describe('useWorkbenchAgentPresentation', () => {
 						navigateAgent: () => undefined,
 						notificationObserver: undefined,
 						notificationSession: () => null,
+						panelViews: new WorkbenchAgentPanelViews(undefined, () => false),
 						projectWorkspaceRuntime,
 						root: { current: null },
 						source,

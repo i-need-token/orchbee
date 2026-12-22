@@ -40,6 +40,7 @@ import type {
 	TextPiece,
 	TurnTrigger,
 } from './conversation-rows';
+import { agentAway } from './agentAway';
 import { staysOutsideFold, withoutReplacedPlanUpdates } from './conversation-request-policy';
 
 /** The command that has an Agent compact what came before in its conversation, as a person types it. */
@@ -1481,8 +1482,8 @@ function outsideLiveProcess(item: ConversationItem): boolean {
 function outOfTouch(activity: ConversationActivity | null): boolean {
 	return (
 		activity !== null &&
-		(activity.state === 'disconnected' ||
-			activity.state === 'ended' ||
+		(agentAway(activity.state) ||
+			activity.state === 'disconnected' ||
 			activity.state === 'unknown')
 	);
 }

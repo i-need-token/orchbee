@@ -79,11 +79,11 @@ type ConversationTurnEnding = 'completed' | 'failed' | 'interrupted' | 'unfinish
 
 /**
  * What the Agent is doing now, as a source that follows it as it works reports: working on a turn,
- * waiting for the person, idle between turns, exited, out of reach, or in a state its reports no
- * longer tell.
+ * waiting for the person, idle between turns, exited, starting again after it exited, out of reach,
+ * or in a state its reports no longer tell.
  */
 export interface ConversationActivity {
-	readonly state: 'disconnected' | 'ended' | 'idle' | 'unknown' | 'waiting' | 'working';
+	readonly state: 'disconnected' | 'ended' | 'idle' | 'opening' | 'unknown' | 'waiting' | 'working';
 	/** What the Agent says it is doing, in its own words; null where it says nothing. */
 	readonly label: string | null;
 	/** When the turn under way started; null between turns. */

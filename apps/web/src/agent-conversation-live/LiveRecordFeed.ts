@@ -8,6 +8,7 @@ import type {
 	ConversationTurn,
 } from '../agent-conversation-model';
 import {
+	agentAway,
 	changedSince,
 	COMPACT_COMMAND,
 	pointAt,
@@ -196,8 +197,9 @@ function sameSteps(one: ReadonlySet<string>, other: ReadonlySet<string>): boolea
  * The conversation as the view takes it. A record ends with a turn it does not say has ended, or with
  * an error the Agent tries again after, while the Agent still works on it, so that turn shows as going
  * on while it is the one `underWay`, and as the record left it otherwise. A compaction is recorded only
- * once it is done, so one that an idle Agent has not recorded is one the person stopped. `shownTurn`
- * puts into a turn what its record leaves out, told which turn goes on.
+ * once it is done, so one that an idle Agent has not recorded is one the person stopped, and one that
+ * an Agent that exited has not is cut short with it. `shownTurn` puts into a turn what its record
+ * leaves out, told which turn goes on.
  */
 function shownConversation(
 	recorded: AgentConversation,
@@ -218,7 +220,7 @@ function shownConversation(
 	if (underWay !== null) {
 		if (!unfinished && last.ending !== 'failed') return conversation;
 		ending = null;
-	} else if (activity === 'idle' && unfinished && compacts(last)) {
+	} else if ((activity === 'idle' || agentAway(activity)) && unfinished && compacts(last)) {
 		ending = 'interrupted';
 	} else {
 		return conversation;
@@ -545,12 +547,16 @@ export class LiveRecordFeed implements LiveConversationFeed {
 		else this.#changed();
 	}
 
-	/** What the Session observes the Agent doing, which counts where the Agent's screen does not say. */
+	/**
+	 * What the Session observes the Agent doing, which counts where the Agent's screen does not say, or
+	 * that it runs no more, with which all it did in the background is over.
+	 */
 	setActivity(activity: LiveConversationActivity): void {
 		if (activity === this.#observed) return;
 		this.#observed = activity;
 		// Seen after the screen was last read, it is newer than what that said.
 		if (!this.#screenSays) this.#screenActivity = null;
+		this.#readEarlier();
 		this.#settleActivity();
 	}
 
@@ -664,7 +670,9 @@ export class LiveRecordFeed implements LiveConversationFeed {
 	}
 
 	#settleActivity(): void {
-		const activity = this.#screenActivity ?? this.#observedActivity();
+		const activity = agentAway(this.#observed)
+			? this.#observed
+			: (this.#screenActivity ?? this.#observedActivity());
 		this.#settleTurn(activity);
 		if (activity === this.#activity) return;
 		this.#activity = activity;
@@ -698,7 +706,10 @@ export class LiveRecordFeed implements LiveConversationFeed {
 	}
 
 	#endedEarlier(task: BackgroundTask): boolean {
-		return endedWithEarlierRun(task, this.#conversation.source, this.#agentStartedAt);
+		return (
+			agentAway(this.#observed) ||
+			endedWithEarlierRun(task, this.#conversation.source, this.#agentStartedAt)
+		);
 	}
 
 	#readEarlier(): void {
@@ -769,7 +780,7 @@ export class LiveRecordFeed implements LiveConversationFeed {
 		const started = terminal?.startedTurn(this.#conversation) === true;
 		let activity = this.#activity;
 		if (started) activity = 'working';
-		else if (this.#leaves()) activity = 'idle';
+		else if (this.#leaves() && !agentAway(activity)) activity = 'idle';
 		const lastTurn = this.#conversation.entries.at(-1);
 		const goesOn = lastTurn?.kind === 'turn' && (started || this.#turnEnds.goesOn(lastTurn));
 		const recorded = shownConversation(
@@ -792,20 +803,24 @@ export class LiveRecordFeed implements LiveConversationFeed {
 		};
 		if (terminal === null) return snapshot;
 		const last = conversation.entries.at(-1);
+		// An Agent that does not run asks and shows nothing.
+		const runs = !agentAway(activity);
 		return {
 			...snapshot,
-			agentDraft: this.#agentDraft,
-			agentPage: this.#pages?.page() ?? null,
-			agentScreenUnread: this.#pages?.unread() ?? false,
+			agentDraft: runs ? this.#agentDraft : undefined,
+			agentPage: runs ? (this.#pages?.page() ?? null) : null,
+			agentScreenUnread: runs && this.#pages?.unread() === true,
 			capabilities: inputCapabilities(terminal.takesCommands),
 			controls:
 				this.#controls?.controls(last?.kind === 'turn' && last.ending === null) ??
 				snapshot.controls,
 			conversation: this.#settingsLines.placed(conversation),
 			handedBack: this.#driver?.handedBack(),
-			pending: [...(this.#requests?.pending() ?? []), ...(this.#plans?.pending() ?? [])],
+			pending: runs
+				? [...(this.#requests?.pending() ?? []), ...(this.#plans?.pending() ?? [])]
+				: [],
 			queue: terminal.queued(),
-			reviews: this.#plans?.untold() ?? 0,
+			reviews: runs ? (this.#plans?.untold() ?? 0) : 0,
 			sideQuestions: this.#sides?.asked(),
 		};
 	}

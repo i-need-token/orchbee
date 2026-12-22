@@ -8,6 +8,7 @@ import type {
 	PanelSplitDirection,
 	PanelSplitOrientation,
 	PanelTerminalContent,
+	ShownConversationName,
 	TerminalPresentation,
 } from './panel-layout-types';
 
@@ -22,6 +23,7 @@ export type {
 	PanelTerminalContent,
 	PanelWebContent,
 	PanelWebProfile,
+	ShownConversationName,
 	TerminalPresentation,
 } from './panel-layout-types';
 
@@ -91,10 +93,10 @@ export type PanelWorkspaceEvent =
 			readonly tabId: string;
 			readonly type: 'terminal-metadata-changed';
 	  }
-	/** Names each main Presentation in `titles` by its Agent's conversation there, and no other. */
+	/** Names each main Presentation in `names` by its Agent's conversation there, and no other. */
 	| {
-			readonly titles: ReadonlyMap<string, string>;
-			readonly type: 'shown-conversations-titled';
+			readonly names: ReadonlyMap<string, ShownConversationName>;
+			readonly type: 'shown-conversations-named';
 	  }
 	/** Follows the Tab strip; a Tab arrives only with the Panels a publication gave it. */
 	| {
@@ -250,19 +252,25 @@ function mapTerminalMetadata(
 	});
 }
 
-function mapShownConversationTitles(
+function mapShownConversationNames(
 	root: PanelLayoutNode,
-	titles: ReadonlyMap<string, string>,
+	names: ReadonlyMap<string, ShownConversationName>,
 ): PanelLayoutNode {
 	let node = root;
 	for (const panel of collectPanelLeaves(root)) {
 		const terminal = panelTerminal(panel)?.primaryPresentation;
 		if (terminal === undefined) continue;
-		const shownConversationTitle = titles.get(terminal.presentationId);
-		if (terminal.shownConversationTitle === shownConversationTitle) continue;
-		node = mapTerminal(node, terminal.presentationId, (named) => ({
-			...named,
-			shownConversationTitle,
+		const shownConversation = names.get(terminal.presentationId);
+		const { shownConversation: named } = terminal;
+		if (
+			named?.title === shownConversation?.title &&
+			named?.untitled === shownConversation?.untitled
+		) {
+			continue;
+		}
+		node = mapTerminal(node, terminal.presentationId, (shown) => ({
+			...shown,
+			shownConversation,
 		})).node;
 	}
 	return node;
@@ -541,12 +549,16 @@ export function getTerminalDisplayTitle(terminal: TerminalPresentation): string 
 }
 
 /**
- * The title of the conversation the terminal's Agent holds, then the name of one without a title, a
- * new one's or the one its Panel shows, then the program-set title, then the projected
- * launch-program or positional fallback.
+ * The title of the conversation the terminal's Agent holds, as the Session sends it or this window
+ * read it, then the name of one without a title, a new one's or the one its Panel shows, then the
+ * program-set title, then the projected launch-program or positional fallback.
  */
 export function getTerminalAutomaticTitle(terminal: TerminalPresentation): string {
-	return terminal.conversationTitle ?? untitledAutomaticTitle(terminal);
+	return (
+		terminal.conversationTitle ??
+		terminal.shownConversation?.title ??
+		untitledAutomaticTitle(terminal)
+	);
 }
 
 /**
@@ -560,7 +572,7 @@ function getTerminalNoticeTitle(terminal: TerminalPresentation): string {
 function untitledAutomaticTitle(terminal: TerminalPresentation): string {
 	return (
 		terminal.newConversationTitle ??
-		terminal.shownConversationTitle ??
+		terminal.shownConversation?.untitled ??
 		terminal.naturalTitle ??
 		terminal.title
 	);
@@ -627,9 +639,9 @@ export function transitionPanelWorkspace(
 			tabs.length === state.tabs.length && tabs.every((tab, index) => tab === state.tabs[index]);
 		return isUnchanged ? unchanged(state) : applied({ ...state, tabs });
 	}
-	if (event.type === 'shown-conversations-titled') {
+	if (event.type === 'shown-conversations-named') {
 		const tabs = state.tabs.map((tab) => {
-			const root = mapShownConversationTitles(tab.root, event.titles);
+			const root = mapShownConversationNames(tab.root, event.names);
 			return root === tab.root ? tab : { ...tab, root };
 		});
 		return tabs.every((tab, index) => tab === state.tabs[index])

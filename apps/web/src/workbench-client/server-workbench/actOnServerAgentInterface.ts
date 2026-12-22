@@ -14,8 +14,13 @@ import type { ServerWorkbenchSession } from './ServerWorkbenchSession';
 
 /** The Server waits a few seconds at most for each key of an intent to show on the Agent's screen. */
 const REPLY_MILLISECONDS = 30_000;
-/** The same where the Agent goes back through the person's messages, one after another. */
-const GO_BACK_MILLISECONDS = 120_000;
+/** How long it takes at most for the intents that take longer than that. */
+const LONGER_REPLIES: ReadonlyMap<LiveInterfaceIntent['kind'], number> = new Map([
+	// The Agent goes back through the person's messages, one after another.
+	['go-back', 120_000],
+	// The shell comes to wait for a line, and then the Agent starts in it.
+	['reopen', 45_000],
+]);
 /** The most text one intent types, in UTF-8 bytes, which bounds the texts it names together, too. */
 const TEXT_BYTES = 128 * 1024;
 /** The most text the field of a page takes, in UTF-8 bytes. */
@@ -118,7 +123,7 @@ export async function actOnServerAgentInterface(
 				requestId,
 				sessionId: session.snapshot.sessionId,
 			},
-			intent.kind === 'go-back' ? GO_BACK_MILLISECONDS : REPLY_MILLISECONDS,
+			LONGER_REPLIES.get(intent.kind) ?? REPLY_MILLISECONDS,
 		);
 	} catch {
 		return UNKNOWN;

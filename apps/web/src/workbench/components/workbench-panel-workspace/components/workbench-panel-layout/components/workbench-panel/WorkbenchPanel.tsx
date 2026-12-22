@@ -15,8 +15,8 @@ import type { WorkbenchTerminalFocusRequest } from '../../../../../../model/reso
 import { subscribeToNothing } from '../../../../../../utils/subscribeToNothing';
 import {
 	terminalPresentationEnded,
-	workbenchStartingAgent,
-} from '../../../../../../utils/workbench-starting-agent';
+	workbenchUnreportedAgent,
+} from '../../../../../../utils/workbench-unreported-agent';
 import { ContentMoveMenu } from './components/content-move-menu/ContentMoveMenu';
 import { PanelAgentStart } from './components/panel-agent-start/PanelAgentStart';
 import { PanelConversation } from './components/panel-conversation/PanelConversation';
@@ -70,7 +70,8 @@ export function WorkbenchPanel({
 			? undefined
 			: view.machineMarks?.shown[content.primaryPresentation.presentationId];
 	// The Agent in the main terminal whose conversation the Panel can show in the terminal's place,
-	// and which of the two it shows; a Panel whose Agent leaves shows its terminal again.
+	// and which of the two it shows; a Panel whose Agent leaves shows its terminal again, unless it
+	// showed a conversation that outlives its Agent.
 	const conversations = view.agentConversations;
 	const viewsVersion = conversations?.views.getSnapshot ?? noViews;
 	React.useSyncExternalStore(
@@ -88,14 +89,15 @@ export function WorkbenchPanel({
 	// An Agent that starts from its conversation's page is that conversation's from the start, before
 	// the Session reports it, until its terminal ends.
 	const presentation = content?.primaryPresentation ?? null;
-	const startedAgent =
+	const unreportedAgent =
 		presentation === null || terminalPresentationEnded(presentation.lifecycle)
 			? undefined
-			: starts?.starts.agentOf(presentation.presentationId);
+			: (starts?.starts.agentOf(presentation.presentationId) ??
+				conversations?.views.leftOf(presentation.presentationId));
 	const conversationAgent =
 		presentation === null || conversations === undefined
 			? undefined
-			: (conversations.agents.get(presentation.presentationId) ?? startedAgent);
+			: (conversations.agents.get(presentation.presentationId) ?? unreportedAgent);
 	const agentView: WorkbenchAgentPanelView =
 		content === null || conversations === undefined || conversationAgent === undefined
 			? 'terminal'
@@ -309,8 +311,10 @@ export function WorkbenchPanel({
 					fileTitleActions={shown.kind === 'file' ? setFileTitleActions : undefined}
 					machine={machine}
 					panel={panel}
-					startingAgent={
-						presentation === null ? null : workbenchStartingAgent(presentation, starts?.starts)
+					unreportedAgent={
+						presentation === null
+							? null
+							: workbenchUnreportedAgent(presentation, starts?.starts, conversations?.views)
 					}
 					view={view}
 				/>

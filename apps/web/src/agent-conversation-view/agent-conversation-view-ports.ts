@@ -291,6 +291,11 @@ export interface ConversationActions {
 	readonly goBackTo: (messageId: string, files: RewoundFiles) => Promise<ConversationActionResult>;
 	/** Has an idle Agent go back to the conversation it was in before this one; absent where it was in none. */
 	readonly previousConversation: () => Promise<ConversationActionResult>;
+	/**
+	 * Opens an Agent that exited again, in this conversation; done once it takes messages there. The
+	 * other ways to a conversation open it again too, each in its own.
+	 */
+	readonly reopen: () => Promise<ConversationActionResult>;
 	/** Answers the request with this id; an id that is no longer asked makes the answer void. */
 	readonly answer: (answer: PendingAnswer) => Promise<ConversationAnswerResult>;
 	/** Takes the way out of a question that the Agent offers instead of an answer. */

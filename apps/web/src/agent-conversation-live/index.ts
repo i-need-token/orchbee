@@ -1,6 +1,7 @@
 export type {
 	AgentConversationLiveModule,
 	ConversationEnding,
+	LiveActResult,
 	LiveAnsweredCommand,
 	LiveAnswerResult,
 	LiveCommandList,
@@ -15,6 +16,7 @@ export type {
 	LiveRecentCommands,
 	LiveRecordFollow,
 	LiveRecordState,
+	LiveReopening,
 	LiveRequestCards,
 	LiveReturnedMessage,
 	LiveStoredFile,

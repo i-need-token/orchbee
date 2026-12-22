@@ -26,10 +26,28 @@ const REFUSALS: Readonly<Record<LiveInterfaceRefusal, MessageDescriptor>> = {
 	unsupported: messages.refusedUnsupported,
 };
 
+/** The reasons that mean something else where an Agent that exited did not open again. */
+const REOPEN_REFUSALS: Partial<Record<LiveInterfaceRefusal, MessageDescriptor>> = {
+	busy: messages.reopenNotReady,
+	'no-effect': messages.reopenNoEffect,
+	'not-delivered': messages.reopenNotReady,
+	'state-changed': messages.reopenOccupied,
+	unsupported: messages.reopenUnsupported,
+};
+
 /**
  * Why Orchbee did not do what the person asked of the Agent's screen, in their words, which name the
  * Agent as `agent`, the name the product gives it.
  */
 export function refusalText(intl: IntlShape, reason: LiveInterfaceRefusal, agent: string): string {
 	return intl.formatMessage(REFUSALS[reason], { agent });
+}
+
+/** The same for an Agent that exited and did not open again in its terminal. */
+export function reopenRefusalText(
+	intl: IntlShape,
+	reason: LiveInterfaceRefusal,
+	agent: string,
+): string {
+	return intl.formatMessage(REOPEN_REFUSALS[reason] ?? REFUSALS[reason], { agent });
 }

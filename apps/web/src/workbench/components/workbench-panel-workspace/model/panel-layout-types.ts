@@ -44,11 +44,22 @@ export interface TerminalPresentation {
 	readonly naturalTitle: string | null;
 	readonly presentationId: TerminalPresentationId;
 	/**
-	 * What names the Presentation in this window while its Panel shows its Agent's conversation, which
-	 * has no title yet, so that nothing of the terminal names it; absent otherwise.
+	 * What names the Presentation in this window while its Panel shows its Agent's conversation, so
+	 * that nothing of the terminal names it; absent otherwise.
 	 */
-	readonly shownConversationTitle?: string | undefined;
+	readonly shownConversation?: ShownConversationName | undefined;
 	readonly title: string;
+}
+
+/** What names a conversation in the window whose Panel shows it. */
+export interface ShownConversationName {
+	/**
+	 * The title this window read of it, which stands in where the Session sends none and, as that
+	 * one, is never in a notification; null for a conversation without one.
+	 */
+	readonly title: string | null;
+	/** Its name without a title, which says only whose conversation it is. */
+	readonly untitled: string;
 }
 
 /** A main terminal with its child terminals, a Panel's content its main Presentation names. */

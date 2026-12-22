@@ -54,6 +54,13 @@ export const enUSAgentConversationComposerMessages = {
 	'agentConversationComposer.agentCommand.swarm':
 		'Have several agents work on one task at once; uses a lot of quota',
 	'agentConversationComposer.agentCommand.tasks': 'See {agent}’s background tasks',
+	'agentConversationComposer.reopen.noEffect': '{agent} didn’t start',
+	'agentConversationComposer.reopen.notReady':
+		'The place it ran in isn’t ready yet. Try again in a moment.',
+	'agentConversationComposer.reopen.occupied':
+		'Another program is running where it ran. Try again once that has ended.',
+	'agentConversationComposer.reopen.unsupported':
+		'It can’t be opened again here. Start a conversation in a new tab, then choose “Open an earlier conversation” there.',
 	'agentConversationComposer.start.agent': 'Agent',
 	'agentConversationComposer.start.folder': 'Folder',
 	'agentConversationComposer.start.lastShown': 'What {agent} showed before it stopped',

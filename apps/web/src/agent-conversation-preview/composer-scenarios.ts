@@ -17,6 +17,7 @@ import {
 	scenarioHeldDraft,
 	scenarioModelList,
 	scenarioQueueActions,
+	scenarioReopen,
 	scenarioSend,
 	scenarioSetAutoAllow,
 	scenarioSetControl,
@@ -453,6 +454,7 @@ export const composerScenarios: readonly PreviewScenario[] = [
 		snapshot: { background: backgroundTasks(stage) },
 	})),
 	scenario('composer', 'composer-ended', messages.scenarioComposerEnded, (stage) => ({
+		actions: { reopen: scenarioReopen(stage) },
 		activity: scenarioActivity('ended', null),
 		conversation: cartConversation('composer-ended', stage),
 		draft: 'Check the coupon path.',

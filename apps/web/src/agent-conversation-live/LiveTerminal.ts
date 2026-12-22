@@ -5,7 +5,7 @@ import type {
 	ConversationUserMessage,
 	QueuedMessage,
 } from '../agent-conversation-model';
-import { COMPACT_COMMAND, keptWords } from '../agent-conversation-policy';
+import { agentAway, COMPACT_COMMAND, keptWords } from '../agent-conversation-policy';
 import type { ConversationOutgoingMessage } from '../agent-conversation-view';
 import type {
 	LiveActResult,
@@ -15,7 +15,11 @@ import type {
 	LiveSendResult,
 	LiveTerminalActions,
 } from './agent-conversation-live-contract';
-import type { LiveInterfaceQueued, LiveInterfaceReading } from './live-interface-contract';
+import type {
+	LiveInterfaceOutcome,
+	LiveInterfaceQueued,
+	LiveInterfaceReading,
+} from './live-interface-contract';
 import type { LiveDriver } from './LiveDriver';
 import { LiveWaits } from './LiveWaits';
 import { cameBack, joinedInto, joinedQueues, waitingIn, type Waiting } from './message-queue';
@@ -76,6 +80,8 @@ interface Outgoing {
 	place: Place;
 	/** Shows as being sent: until the Agent took it, and for the turn under way until it went in. */
 	sending: boolean;
+	/** Whether it is being typed for the Agent now, which says itself what became of that. */
+	typing: boolean;
 	/** When the Agent's screen showed that it took the message; null until it has. */
 	deliveredAt: number | null;
 	/** Whether it waits in the Agent's queue, or since when it no longer does; null before it has. */
@@ -311,7 +317,7 @@ export class LiveTerminal implements Pick<
 		const waits = this.#waiting().length > 0;
 		const sent = this.#show(localId, text, mode === null ? 'turn' : PLACES[mode]);
 		if (sent.place === 'item' && waits) return this.#sendPast(sent);
-		const typed = await this.#driver.act({ kind: 'send', text });
+		const typed = await this.#type(sent);
 		if (typed.kind === 'refused') {
 			this.#remove(sent);
 			return typed;
@@ -448,6 +454,7 @@ export class LiveTerminal implements Pick<
 		if (!busy(activity)) this.#answerStops();
 		this.#starts.look();
 		this.#schedule();
+		this.#comeBack();
 	}
 
 	/**
@@ -564,11 +571,40 @@ export class LiveTerminal implements Pick<
 		return [...new Set([...queue, ...own.map(({ text }) => text)])];
 	}
 
+	/**
+	 * Types `sent` for the Agent as a message of its own. One the Agent is gone with by then, without
+	 * a word on what became of it, comes back to the person.
+	 */
+	async #type(sent: Outgoing): Promise<LiveInterfaceOutcome> {
+		sent.typing = true;
+		const typed = await this.#driver.act({ kind: 'send', text: sent.text });
+		sent.typing = false;
+		if (typed.kind !== 'refused') this.#comeBack();
+		return typed;
+	}
+
+	/**
+	 * Gives back to the person what an Agent that runs no more left of what was sent here: the messages
+	 * its record holds no copy of. Of one of its commands there is nothing left to do.
+	 */
+	#comeBack(): void {
+		if (!agentAway(this.#activity) || this.#reworking !== null) return;
+		const left = this.#messages.filter(
+			({ answer, recorded, typing }) => answer === null && !recorded && !typing,
+		);
+		if (left.length === 0) return;
+		this.#messages = this.#messages.filter((sent) => !left.includes(sent));
+		this.#changed();
+		this.#driver.handBack(
+			left.filter((sent) => viaOf(sent) !== 'command').map(({ text }) => text),
+		);
+	}
+
 	/** Has the Agent take `sent` from its queue into the turn under way, where nothing else waits. */
 	async #intoTurn(sent: Outgoing): Promise<LiveSendResult> {
-		if (sent.recorded) return DONE;
+		if (this.#over(sent)) return DONE;
 		const now = await this.#driver.act({ kind: 'send-now' });
-		if (sent.recorded) return DONE;
+		if (this.#over(sent)) return DONE;
 		sent.sending = false;
 		if (now.kind !== 'confirmed') sent.place = 'queue';
 		this.#changed();
@@ -582,7 +618,7 @@ export class LiveTerminal implements Pick<
 		if (!waiting.every(({ whole }) => whole)) {
 			sent.place = 'queue';
 			this.#changed();
-			const typed = await this.#driver.act({ kind: 'send', text: sent.text });
+			const typed = await this.#type(sent);
 			if (typed.kind === 'refused') {
 				this.#remove(sent);
 				return typed;
@@ -660,6 +696,7 @@ export class LiveTerminal implements Pick<
 			this.#reworking = null;
 			this.#changed();
 			this.#schedule();
+			this.#comeBack();
 		}
 	}
 
@@ -668,7 +705,7 @@ export class LiveTerminal implements Pick<
 		first.place = 'item';
 		first.sending = true;
 		this.#goesAgain(first);
-		const typed = await this.#driver.act({ kind: 'send', text: first.text });
+		const typed = await this.#type(first);
 		if (typed.kind === 'refused') {
 			this.#remove(first);
 			this.#driver.handBack([first.text]);
@@ -688,7 +725,7 @@ export class LiveTerminal implements Pick<
 		for (const { sent, text } of messages) {
 			const one = sent ?? this.#adopt(text, 'queue');
 			this.#goesAgain(one);
-			const typed = await this.#driver.act({ kind: 'send', text });
+			const typed = await this.#type(one);
 			if (typed.kind === 'refused') {
 				this.#remove(one);
 				this.#driver.handBack([text]);
@@ -780,6 +817,7 @@ export class LiveTerminal implements Pick<
 			sentAt,
 			shows: command === null || command.arguments !== null,
 			text,
+			typing: false,
 		};
 		this.#messages = [...this.#messages, sent];
 		this.#changed();
@@ -856,6 +894,11 @@ export class LiveTerminal implements Pick<
 					? { item: last.items.at(-1)?.id ?? null, kind: 'item', turn: last.id }
 					: { entry: last?.id ?? null, kind: 'entry' };
 		}
+	}
+
+	/** Whether nothing is left to do for `sent`: the record has it, or it no longer shows. */
+	#over(sent: Outgoing): boolean {
+		return sent.recorded || !this.#messages.includes(sent);
 	}
 
 	#remove(sent: Outgoing): void {

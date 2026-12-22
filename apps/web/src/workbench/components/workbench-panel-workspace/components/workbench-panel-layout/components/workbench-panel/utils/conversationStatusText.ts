@@ -1,4 +1,8 @@
-import { workbenchMessages, type IntlShape } from '@orchbee/i18n';
+import {
+	agentConversationComposerMessages,
+	workbenchMessages,
+	type IntlShape,
+} from '@orchbee/i18n';
 
 import type { WorkbenchConversationShown } from '../../../../../../../model/WorkbenchConversationSessions';
 
@@ -24,6 +28,13 @@ export function conversationStatusText(
 			return intl.formatMessage(workbenchMessages.panelConversationLoadFailed);
 		case 'read-failed':
 			return intl.formatMessage(workbenchMessages.panelConversationShowFailed);
+		case 'exited':
+			return intl.formatMessage(
+				shown.opening
+					? agentConversationComposerMessages.startStarting
+					: agentConversationComposerMessages.disabledEnded,
+				{ agent },
+			);
 		case 'absent':
 			switch (shown.reason) {
 				case 'no-agent':

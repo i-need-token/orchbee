@@ -32,6 +32,7 @@ import {
 	validatePanelWorkspaceState,
 	type PanelLayoutNode,
 	type PanelWorkspaceState,
+	type ShownConversationName,
 	type TerminalPresentation,
 } from '../components/workbench-panel-workspace/model/panel-workspace-state';
 import { terminalCloseImpact, type TerminalCloseImpact } from './terminal-close-impact';
@@ -149,8 +150,8 @@ export class WorkbenchProjectWorkspaceRuntime {
 	private unsavedContents: readonly string[] = [];
 	/** The file contents other Clients hold unsaved, as the Session last listed them. */
 	private heldElsewhere: ReadonlySet<string> = new Set();
-	/** What names each main Presentation whose Panel shows a conversation without a title. */
-	private shownConversationTitles: ReadonlyMap<string, string> = new Map();
+	/** What names each main Presentation whose Panel shows a conversation the Session sends no title of. */
+	private shownConversations: ReadonlyMap<string, ShownConversationName> = new Map();
 	private state = createProjectWorkspaceState();
 	private withheldTabViews: WithheldTabViews = new Map();
 	/** Where the keys are in each Workspace; one that is not here has them in its first docked Area. */
@@ -484,7 +485,7 @@ export class WorkbenchProjectWorkspaceRuntime {
 				withheldTabIds: new Set(published.withheldTabIds),
 			});
 		}
-		this.titleShownConversations(this.shownConversationTitles);
+		this.nameShownConversations(this.shownConversations);
 	}
 
 	/**
@@ -795,15 +796,20 @@ export class WorkbenchProjectWorkspaceRuntime {
 		return this.presentationWorkspace(presentationId)?.id ?? null;
 	}
 
+	/** Whether a Panel of any Area holds `presentationId`. */
+	public holdsPresentation(presentationId: string): boolean {
+		return collectRuntimeTerminals(this.contexts).has(presentationId);
+	}
+
 	/**
 	 * Names the terminals whose Panels show their Agents' conversations, by the Panels' main
-	 * Presentations, until the conversations have titles of their own. Every other terminal goes by
-	 * its own names again.
+	 * Presentations, where the Session sends no title of theirs. Every other terminal goes by its own
+	 * names again.
 	 */
-	public titleShownConversations(titles: ReadonlyMap<string, string>): void {
-		this.shownConversationTitles = titles;
+	public nameShownConversations(names: ReadonlyMap<string, ShownConversationName>): void {
+		this.shownConversations = names;
 		for (const context of this.contexts.values()) {
-			context.panelWorkspaceStore.transition({ titles, type: 'shown-conversations-titled' });
+			context.panelWorkspaceStore.transition({ names, type: 'shown-conversations-named' });
 		}
 	}
 

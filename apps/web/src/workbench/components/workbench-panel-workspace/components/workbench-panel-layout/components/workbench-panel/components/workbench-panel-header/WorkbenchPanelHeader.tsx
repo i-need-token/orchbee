@@ -59,9 +59,10 @@ interface WorkbenchPanelHeaderProps {
 	readonly panel: PanelLeaf;
 	/**
 	 * The Agent the main terminal is for while the Session reports none there, as for a new
-	 * conversation's draft and the Agent that starts from it; null for any other terminal.
+	 * conversation's draft, the Agent that starts from it, and one that exited while its conversation
+	 * shows; null for any other terminal.
 	 */
-	readonly startingAgent: string | null;
+	readonly unreportedAgent: string | null;
 	readonly view: WorkbenchPanelWorkspaceView;
 }
 
@@ -91,7 +92,7 @@ export function WorkbenchPanelHeader({
 	fileTitleActions,
 	machine,
 	panel,
-	startingAgent,
+	unreportedAgent,
 	view,
 }: WorkbenchPanelHeaderProps): React.ReactNode {
 	// The header names the main terminal, or the file the Panel shows; the child terminal drawer names
@@ -118,10 +119,10 @@ export function WorkbenchPanelHeader({
 				<AgentStateGlyph status={agentStatus} />
 			</span>
 		);
-	} else if (startingAgent !== null) {
+	} else if (unreportedAgent !== null) {
 		glyph = (
 			<span className={styles['agentGlyph']}>
-				<AgentProviderIcon agents={[startingAgent]} gradientPrefix={iconPrefix} />
+				<AgentProviderIcon agents={[unreportedAgent]} gradientPrefix={iconPrefix} />
 			</span>
 		);
 	} else {
