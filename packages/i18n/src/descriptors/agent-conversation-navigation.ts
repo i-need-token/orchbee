@@ -17,7 +17,7 @@ export const agentConversationNavigationMessages = defineMessages({
 	),
 	announceError: message(
 		'agentConversationNavigation.announce.error',
-		'What a screen reader announces when the Agent reports an error; {text} is the error in its words.',
+		'What a screen reader announces when the Agent reports an error that only its own words tell of; {text} is those.',
 	),
 	announceTurnEnded: message(
 		'agentConversationNavigation.announce.turnEnded',

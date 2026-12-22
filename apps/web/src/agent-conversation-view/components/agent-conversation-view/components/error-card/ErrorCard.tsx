@@ -4,19 +4,16 @@ import {
 	agentConversationMessages,
 	useOrchbeeIntl,
 	type IntlShape,
-	type MessageDescriptor,
 } from '@orchbee/i18n';
 import { Button, ProductIcon } from '@orchbee/ui/components';
 import { useState, type ReactNode } from 'react';
 
-import type {
-	ConversationError,
-	ConversationErrorCause,
-} from '../../../../../agent-conversation-model';
+import type { ConversationError } from '../../../../../agent-conversation-model';
 import { CONVERSATION_LIMITS, type ErrorRow } from '../../../../../agent-conversation-policy';
 import { useConversationView } from '../../contexts/conversation-view-context';
 import { useHasPassed } from '../../hooks/useHasPassed';
 import { agentName } from '../../utils/agentName';
+import { errorSummary, toldByWords } from '../../utils/error-summary';
 import { resetTime } from '../../utils/resetTime';
 import { FoldedText } from '../folded-text/FoldedText';
 import styles from './ErrorCard.module.css';
@@ -26,18 +23,6 @@ interface ErrorCardProps {
 }
 
 const messages = agentConversationMessages;
-
-const TITLES: Readonly<Record<ConversationErrorCause, MessageDescriptor>> = {
-	account: messages.errorAccount,
-	'cut-off': messages.errorCutOff,
-	network: messages.errorNetwork,
-	other: messages.errorTitle,
-	refused: messages.errorRefused,
-	server: messages.errorServer,
-	'sign-in': messages.errorSignIn,
-	'too-long': messages.errorTooLong,
-	'usage-limit': messages.errorUsageLimit,
-};
 
 interface NextSteps {
 	/** Whether each of the Agent's models has a limit of its own, so that another may still go. */
@@ -132,8 +117,7 @@ export function ErrorCard({ row }: ErrorCardProps): ReactNode {
 	const limitPerModel = source === 'antigravity';
 	const said = row.last ? nextSteps(intl, error, { limitPerModel, reset, sends, today }) : [];
 	if (tries > 1) said.unshift(intl.formatMessage(messages.errorTries, { count: tries }));
-	// An error of no kind we know, or of an account, says what happened only in the Agent's words.
-	const wordsShown = error.cause === 'other' || error.cause === 'account';
+	const wordsShown = toldByWords(error.cause);
 	const words = (
 		<FoldedText lines={CONVERSATION_LIMITS.messageLines} part='all' row={row} text={error.text} />
 	);
@@ -141,7 +125,7 @@ export function ErrorCard({ row }: ErrorCardProps): ReactNode {
 		<div className={styles['root']}>
 			<p className={styles['title']}>
 				<ProductIcon name='error' size='menu-leading' />
-				{intl.formatMessage(TITLES[error.cause])}
+				{errorSummary(intl, error.cause)}
 			</p>
 			{said.map((sentence) => (
 				<p key={sentence} className={styles['next']}>

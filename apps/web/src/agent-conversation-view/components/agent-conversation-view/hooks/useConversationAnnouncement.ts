@@ -3,10 +3,12 @@ import { useEffect, useRef, useState } from 'react';
 
 import type {
 	AgentConversation,
+	ConversationError,
 	ConversationText,
 	ConversationTurn,
 } from '../../../../agent-conversation-model';
 import { textAtHand } from '../../../../agent-conversation-policy';
+import { errorSummary, toldByWords } from '../utils/error-summary';
 
 /** How long the words of an error or a command's answer run in what a screen reader announces. */
 const SPOKEN_WORDS = 200;
@@ -21,8 +23,8 @@ export interface ConversationAnnouncement {
 interface LastTurn {
 	readonly id: string;
 	readonly ended: boolean;
-	/** The words of the error it ended with; null for none, as while the Agent tries again after one. */
-	readonly error: string | null;
+	/** The error it ended with; null for none, as while the Agent tries again after one. */
+	readonly error: ConversationError | null;
 	/** What the Agent answered with at once, for a turn that was a command of its own. */
 	readonly answer: string | null;
 }
@@ -41,15 +43,16 @@ function lastTurnOf(conversation: AgentConversation): LastTurn | null {
 	if (turn === undefined) return null;
 	const ended = turn.ending !== null;
 	const last = turn.items.at(-1);
-	const error = ended && last?.kind === 'error' ? spoken(last.text) : null;
+	const error = ended && last?.kind === 'error' ? last : null;
 	const output = turn.prompt?.via === 'command' ? turn.prompt.output : null;
 	return { answer: output === null ? null : spoken(output), ended, error, id: turn.id };
 }
 
 /**
  * What a screen reader announces of the conversation as it goes on: that a turn ended, the error
- * that ended it, or what the Agent answered a command of its own with, but not the text the Agent writes. What the conversation held when it first showed
- * is not news. That something new waits for the person is the requests' own to announce.
+ * that ended it, or what the Agent answered a command of its own with, but not the text the Agent
+ * writes. What the conversation held when it first showed is not news. That something new waits for
+ * the person is the requests' own to announce.
  */
 export function useConversationAnnouncement(
 	conversation: AgentConversation,
@@ -69,10 +72,13 @@ export function useConversationAnnouncement(
 		const before =
 			last?.id === now.id ? last : { answer: null, ended: false, error: null, id: now.id };
 		let text: string | null = null;
-		if (now.error !== null && now.error !== before.error) {
-			text = intl.formatMessage(agentConversationNavigationMessages.announceError, {
-				text: now.error,
-			});
+		if (now.error !== null && now.error.id !== before.error?.id) {
+			const { cause, text: words } = now.error;
+			text = toldByWords(cause)
+				? intl.formatMessage(agentConversationNavigationMessages.announceError, {
+						text: spoken(words),
+					})
+				: errorSummary(intl, cause);
 		} else if (now.ended && !before.ended) {
 			text =
 				now.answer ?? intl.formatMessage(agentConversationNavigationMessages.announceTurnEnded);
