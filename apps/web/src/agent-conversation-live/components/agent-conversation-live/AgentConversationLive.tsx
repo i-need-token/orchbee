@@ -1,4 +1,9 @@
-import { agentConversationComposerMessages, useOrchbeeIntl, type IntlShape } from '@orchbee/i18n';
+import {
+	agentConversationComposerMessages,
+	agentConversationNavigationMessages,
+	useOrchbeeIntl,
+	type IntlShape,
+} from '@orchbee/i18n';
 import { useMemo, type ReactNode } from 'react';
 
 import { agentAway } from '../../../agent-conversation-policy';
@@ -80,6 +85,12 @@ function terminalActions(
 	});
 	const acted = (result: LiveActResult): ConversationActionResult =>
 		result.kind === 'done' ? DONE : refused(result.reason);
+	/** Where the Agent stayed though asked to go to an earlier conversation, it has none such. */
+	const resumed = (result: LiveActResult): ConversationActionResult => {
+		if (result.kind === 'done' || result.reason !== 'no-effect') return acted(result);
+		const { conversationGone } = agentConversationNavigationMessages;
+		return { kind: 'failed', reason: intl.formatMessage(conversationGone) };
+	};
 	const reopened = (result: LiveActResult): ConversationActionResult => {
 		if (result.kind === 'done') return DONE;
 		const reason = reopenRefusalText(intl, result.reason, agent());
@@ -92,7 +103,7 @@ function terminalActions(
 	): Promise<ConversationActionResult> =>
 		reopening !== null && agentAway(feed.current().activity?.state ?? null)
 			? reopened(await reopening.elsewhere(conversationId))
-			: acted(await go());
+			: (conversationId === null ? acted : resumed)(await go());
 	const { cancelSideQuestion, goBackTo } = terminal;
 	const answered = (result: LiveAnswerResult): AnswerResult =>
 		result.kind === 'unconfirmed' ? UNCONFIRMED : acted(result);

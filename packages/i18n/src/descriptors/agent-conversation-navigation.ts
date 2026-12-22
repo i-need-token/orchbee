@@ -35,6 +35,10 @@ export const agentConversationNavigationMessages = defineMessages({
 		'agentConversationNavigation.conversation.continueFailed',
 		'Note above the input box, and in a Panel that shows only that the Agent has exited, when the Agent did not open again in the conversation; the reason follows it.',
 	),
+	conversationGone: message(
+		'agentConversationNavigation.conversation.gone',
+		'Why the Agent did not go to an earlier conversation, behind previousConversationFailed or resumeConversationFailed and a colon.',
+	),
 	earlierClose: message(
 		'agentConversationNavigation.earlier.close',
 		"Accessible name and tooltip of the button that closes the list of the Agent's earlier conversations above the input box.",

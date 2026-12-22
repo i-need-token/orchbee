@@ -6,6 +6,7 @@ export const enUSAgentConversationNavigationMessages = {
 	'agentConversationNavigation.conversation.continue': 'Continue this conversation',
 	'agentConversationNavigation.conversation.continueFailed': 'This conversation didn’t continue',
 	'agentConversationNavigation.conversation.earlier': 'Open an earlier conversation',
+	'agentConversationNavigation.conversation.gone': 'it may have been deleted',
 	'agentConversationNavigation.conversation.new': 'New conversation',
 	'agentConversationNavigation.conversation.newFailed': 'No new conversation started',
 	'agentConversationNavigation.conversation.openAgain': 'Open {agent} again',

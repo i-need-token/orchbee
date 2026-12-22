@@ -8,6 +8,7 @@ export const zhCNAgentConversationNavigationMessages = {
 	'agentConversationNavigation.conversation.continue': '继续这个对话',
 	'agentConversationNavigation.conversation.continueFailed': '没能继续这个对话',
 	'agentConversationNavigation.conversation.earlier': '打开以前的对话',
+	'agentConversationNavigation.conversation.gone': '它可能已经被删了',
 	'agentConversationNavigation.conversation.new': '新对话',
 	'agentConversationNavigation.conversation.newFailed': '没能开始新对话',
 	'agentConversationNavigation.conversation.openAgain': '重新打开 {agent}',
