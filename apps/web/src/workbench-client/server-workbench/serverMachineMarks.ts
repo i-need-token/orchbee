@@ -37,10 +37,11 @@ const HUB_ELEVATED = 'hub-elevated';
  * same Snapshot: a Workspace on another machine than this computer names its primary Directory's
  * machine and says whether that machine is disconnected, and whether an Orchbee running as
  * administrator keeps it so, while this computer's Workspaces name none; a Tab names its machine
- * where it differs from its Workspace's, this computer as `here`; a main terminal where its machine
- * differs from its Tab's, and a child terminal where its machine differs from its main terminal's;
- * an Agent row measures a main terminal against its Workspace instead; a web page, and a Tab that is
- * one page, name the page's machine unless both it and its Workspace are this computer. A machine
+ * where it differs from its Workspace's, this computer as `here`, and a Tab that is one web page
+ * stands on the page's; a main terminal where its machine differs from its Tab's, and a child
+ * terminal where its machine differs from its main terminal's; an Agent row measures a main terminal
+ * against its Workspace instead; a web page names its machine, whose localhost it loads, unless both
+ * it and its Workspace are this computer. A machine
  * `machines` no longer holds is named by the start of its identity, and counts as disconnected only
  * once `catalogRead` says the saved machines were read. Each saved machine, and this computer, also
  * has a mark of its own.
@@ -125,14 +126,8 @@ export function serverMachineMarks(
 		for (const tab of context.tabs) {
 			const machine = tab.machine ?? workspace;
 			terminalsIn(tab.root, workspace, machine);
-			// A Tab that is one page names the page's machine, by the page's rule.
 			const page = tab.root.kind === 'panel' ? panelContent(tab.root) : null;
-			if (page?.kind === 'web') {
-				const pageMark = marks.pages[page.contentId];
-				if (pageMark !== undefined) marks.tabs[tab.tabId] = pageMark;
-			} else {
-				mark(marks.tabs, tab.tabId, machine, workspace);
-			}
+			mark(marks.tabs, tab.tabId, page?.kind === 'web' ? page.machine : machine, workspace);
 		}
 	}
 	const known: Record<string, WorkbenchMachineMark> = { [LOCAL]: markOf(LOCAL) };

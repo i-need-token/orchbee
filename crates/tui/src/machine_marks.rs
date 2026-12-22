@@ -188,15 +188,13 @@ impl Placements {
         })
     }
 
-    /// The mark after a Tab's title: its machine where it differs from its Workspace's, or for a
-    /// Tab that is one web page, the page's machine unless both it and the Workspace are this
-    /// computer, as the page's card names it.
+    /// The mark after a Tab's title: its machine where it differs from its Workspace's. A Tab that
+    /// is one web page stands on the page's machine.
     pub(crate) fn tab_mark(&self, tab: &WorkbenchTabId) -> Option<&WorkbenchPlacement> {
-        if let Some(page) = self.pages.get(tab) {
-            let local = WorkbenchPlacement::Local;
-            return (*page != local || self.workspace != local).then_some(page);
-        }
-        self.tab(tab).filter(|machine| **machine != self.workspace)
+        self.pages
+            .get(tab)
+            .or_else(|| self.tab(tab))
+            .filter(|machine| **machine != self.workspace)
     }
 
     /// The mark of one terminal among its Panel's: a main terminal's machine where it differs from
