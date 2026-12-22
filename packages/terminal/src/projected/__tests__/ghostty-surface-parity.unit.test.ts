@@ -1264,7 +1264,7 @@ describe('Ghostty surface parity', () => {
 		]);
 		expect(detectTerminalRowLinks(rows.slice(0, 3))).toEqual([
 			expect.objectContaining({
-				range: { end: { x: 0, y: 1 }, start: { x: 0, y: 0 } },
+				range: { end: { x: 1, y: 1 }, start: { x: 0, y: 0 } },
 				target: { kind: 'url', url: 'https://example.com' },
 			}),
 		]);
@@ -1530,7 +1530,7 @@ describe('Ghostty surface parity', () => {
 
 		expect(detectTerminalRowLinks(rows)).toEqual([
 			expect.objectContaining({
-				range: { end: { x: 0, y: 1 }, start: { x: 0, y: 0 } },
+				range: { end: { x: 1, y: 1 }, start: { x: 0, y: 0 } },
 				target: { kind: 'url', url: 'https://example.com' },
 			}),
 		]);
