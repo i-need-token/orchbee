@@ -6,7 +6,7 @@
 use super::{
     CarrierFailure, ClientExecutor, ControlAction, Instant, ReadyFlowError, ReadyResult,
     SessionCarrier, SubmissionError, Tagged, TerminalControlAction, TerminalControlOutcome,
-    VIEWER_BUSY_RETRY_PAUSES, WorkerEvent, closed,
+    VIEWER_BUSY_RETRY_PAUSES, WorkerEvent, closed, submission,
 };
 use crate::workbench_client::image_transfer::{ImagePasteFailure, ImageTransfer, typed_path};
 use crate::workbench_client::mailbox::{AdmissionError, CommandLease};
@@ -105,7 +105,11 @@ impl<C: SessionCarrier> ClientExecutor<C> {
                 {
                     return Ok(None);
                 }
-                Err(error) => return Err(self.ready_submission_error(lease, key, deadline, error)),
+                Err(error) => {
+                    return Err(
+                        self.ready_submission_error(lease, key, deadline, error, submission)
+                    );
+                }
             };
             if !matches!(
                 outcome,

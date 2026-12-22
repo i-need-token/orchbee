@@ -29,7 +29,7 @@ use crate::workbench_state::{
     OperationDeadlines, PaneFault, PaneKey, PaneRef, PendingCloseResult, PendingCreateCommit,
     ReadyDecision, ReconcileStep, ReconcileTarget, RefreshDecision, SetupEventDisposition,
 };
-use orchbee_client_exchange::terminal::SubmissionError;
+use orchbee_client_exchange::terminal::{OutcomeUnknownReason, SubmissionError};
 use orchbee_client_exchange::time::Instant;
 use orchbee_client_exchange::workbench::{
     PublicationReadError, PublicationReadFailure, SnapshotReadError, SnapshotReadFailure,
@@ -2737,9 +2737,11 @@ impl<C: SessionCarrier> ClientExecutor<C> {
                     {
                         return Ok(InitialAttachResult::EntryExpired);
                     }
-                    return Err(submission(SubmissionError::RequestNotSubmitted(error)));
+                    return Err(viewer_submission(SubmissionError::RequestNotSubmitted(
+                        error,
+                    )));
                 }
-                Err(error) => return Err(submission(error)),
+                Err(error) => return Err(viewer_submission(error)),
             };
             attempted = true;
             if !matches!(
@@ -3076,7 +3078,9 @@ impl<C: SessionCarrier> ClientExecutor<C> {
             Err(SubmissionError::RequestNotSubmitted(_)) if !self.pane_admitted(lease, key)? => {
                 Ok(None)
             }
-            Err(error) => Err(self.ready_submission_error(lease, key, deadline, error)),
+            Err(error) => {
+                Err(self.ready_submission_error(lease, key, deadline, error, viewer_submission))
+            }
         }
     }
 
@@ -3092,12 +3096,13 @@ impl<C: SessionCarrier> ClientExecutor<C> {
             return Err(CarrierFailure::Protocol.into());
         }
         let request_id = self.mailbox.allocate_obcs_request_id().map_err(closed)?;
+        let settle = control_submission(&action);
         let result = self.carrier.exchanges().submit_terminal_control_before(
             TerminalControlRequest::new(request_id, action),
             cutoff,
         );
         self.request_scoped_control(result)
-            .map_err(|error| self.ready_submission_error(lease, key, deadline, error))
+            .map_err(|error| self.ready_submission_error(lease, key, deadline, error, settle))
     }
 
     fn ensure_ready_before(
@@ -3120,6 +3125,7 @@ impl<C: SessionCarrier> ClientExecutor<C> {
         key: &PaneRef,
         deadline: Instant,
         error: SubmissionError,
+        settle: fn(SubmissionError) -> CarrierFailure,
     ) -> ReadyFlowError {
         match error {
             SubmissionError::RequestNotSubmitted(error)
@@ -3127,7 +3133,7 @@ impl<C: SessionCarrier> ClientExecutor<C> {
             {
                 self.ready_deadline_error(lease, key, deadline)
             }
-            error => ReadyFlowError::Carrier(submission(error)),
+            error => ReadyFlowError::Carrier(settle(error)),
         }
     }
 
@@ -3197,7 +3203,7 @@ impl<C: SessionCarrier> ClientExecutor<C> {
             .exchanges()
             .submit_terminal_viewer_before(TerminalViewerRequest::new(request_id, action), cutoff)
             .map(orchbee_client_server_protocol::TerminalViewerResult::into_outcome)
-            .map_err(submission)
+            .map_err(viewer_submission)
     }
 
     fn control_once(
@@ -3207,11 +3213,12 @@ impl<C: SessionCarrier> ClientExecutor<C> {
     ) -> Result<TerminalControlOutcome> {
         self.ensure_attachment_id(action.attachment_id())?;
         let request_id = self.mailbox.allocate_obcs_request_id().map_err(closed)?;
+        let settle = control_submission(&action);
         let result = self.carrier.exchanges().submit_terminal_control_before(
             TerminalControlRequest::new(request_id, action),
             cutoff,
         );
-        self.request_scoped_control(result).map_err(submission)
+        self.request_scoped_control(result).map_err(settle)
     }
 
     /// A control request the Server closed alone as run with an unknown outcome reads as the
@@ -4312,12 +4319,52 @@ fn attach_binding(
     })
 }
 
+/// How a request a person sent fails: one cut off in flight may have taken effect.
 fn submission(error: SubmissionError) -> CarrierFailure {
     match error {
         SubmissionError::ConnectionUnavailable => CarrierFailure::Transport,
         SubmissionError::RequestEncoding(_) => CarrierFailure::Protocol,
         SubmissionError::RequestNotSubmitted(error) => io_failure(&error),
         SubmissionError::OutcomeUnknown { .. } => CarrierFailure::OutcomeUnknown,
+    }
+}
+
+/// How a viewer request fails. It reads the terminal or keeps this viewer's own place, which ends
+/// with the connection, so one cut off in flight leaves nothing in doubt: it fails as the
+/// connection did.
+fn viewer_submission(error: SubmissionError) -> CarrierFailure {
+    match error {
+        SubmissionError::OutcomeUnknown { reason, .. } => match reason {
+            OutcomeUnknownReason::Write(error) | OutcomeUnknownReason::Read(error) => {
+                io_failure(&error)
+            }
+            OutcomeUnknownReason::InvalidResult(_)
+            | OutcomeUnknownReason::UnexpectedResult { .. }
+            | OutcomeUnknownReason::CorrelationMismatch { .. } => CarrierFailure::Protocol,
+        },
+        error => submission(error),
+    }
+}
+
+/// How `action` fails: as a viewer request where it only reads the controller or keeps this
+/// viewer's grant, size and colors, and in doubt where a person sent it.
+const fn control_submission(
+    action: &TerminalControlAction,
+) -> fn(SubmissionError) -> CarrierFailure {
+    match action {
+        TerminalControlAction::Observe { .. }
+        | TerminalControlAction::Acquire { .. }
+        | TerminalControlAction::Resize { .. }
+        | TerminalControlAction::HostColors { .. } => viewer_submission,
+        // An activation opens a takeover, which settles its doubt itself.
+        TerminalControlAction::Activate { .. }
+        | TerminalControlAction::Takeover { .. }
+        | TerminalControlAction::Clear { .. }
+        | TerminalControlAction::Reset { .. }
+        | TerminalControlAction::Input { .. }
+        | TerminalControlAction::SemanticInput { .. }
+        | TerminalControlAction::Paste { .. }
+        | TerminalControlAction::PasteFile { .. } => submission,
     }
 }
 

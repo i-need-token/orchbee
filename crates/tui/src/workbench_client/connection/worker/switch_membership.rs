@@ -2,7 +2,7 @@
 //! returning correlated decisions before continuing attachment changes. It does not choose
 //! Client selection or bypass a stale switch handoff.
 
-use super::{ClientExecutor, Result, SessionCarrier, closed, event, submission};
+use super::{ClientExecutor, Result, SessionCarrier, closed, event, viewer_submission};
 use crate::workbench_client::mailbox::{CommandLease, EventDeadline, UiReply, WorkerEvent};
 use crate::workbench_state::{AttachTarget, CarrierFailure, MembershipCleanup, RefreshDecision};
 use orchbee_client_exchange::terminal::SubmissionError;
@@ -146,9 +146,9 @@ impl<C: SessionCarrier> ClientExecutor<C> {
                         if self.mailbox.answer_switch_cleanup(permit, false)? {
                             return self.settle_switch_cleanup_skipped(lease, cleanup).await;
                         }
-                        return Err(submission(error));
+                        return Err(viewer_submission(error));
                     }
-                    Err(error) => return Err(submission(error)),
+                    Err(error) => return Err(viewer_submission(error)),
                 };
                 match outcome {
                     TerminalViewerOutcome::Detached {} => {

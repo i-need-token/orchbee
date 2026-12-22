@@ -359,8 +359,8 @@ fn attached_refresh_membership_runs_real_detach_before_empty_or_successor_ready(
             .respond_obcs(ServerMessage::TerminalViewerResult(detached))?;
         if wrong_response {
             assert_eq!(harness.ui.state().cache(), &baseline);
-            // The carrier rejects an action-incompatible reply after submission as ambiguous.
-            harness.finish_after_worker_failure(CarrierFailure::OutcomeUnknown)?;
+            // An answer to another action breaks the protocol, and a Detach leaves nothing in doubt.
+            harness.finish_after_worker_failure(CarrierFailure::Protocol)?;
             continue;
         }
         let taken = harness.ui.take_next()?;
@@ -4476,4 +4476,29 @@ fn busy_focus_poll_is_asked_again_on_the_same_viewer() -> TestResult {
     ));
     assert_eq!(harness.mailbox.is_closed(), None);
     harness.finish()
+}
+
+/// A connection that ends while only a screen Poll is in flight leaves nothing a person sent in
+/// doubt, so the Client retires as at any lost connection.
+#[test]
+fn a_disconnect_during_a_poll_retires_as_a_lost_connection() -> TestResult {
+    let geometry = fixture_geometry()?;
+    let mut kinds = vec![WireKind::Workbench];
+    kinds.extend([WireKind::Obcs; 6]);
+    let mut harness = Harness::start(kinds, geometry)?;
+    let (active, _controller) = drive_controlling_ready(&mut harness, geometry)?;
+    harness
+        .mailbox
+        .try_enqueue(QueuedCommand::Poll(Tagged::new(
+            harness.ui.pane_ref(&active)?,
+            (),
+        )))
+        .map_err(|error| test_error(&format!("focus Poll admission: {error:?}")))?;
+    let ClientMessage::TerminalViewer(poll) = harness.carrier.take_obcs()? else {
+        return Err(test_error("the focus Poll must reach the carrier"));
+    };
+    assert!(matches!(poll.action(), TerminalViewerAction::Poll { .. }));
+    harness.carrier.disconnect()?;
+    assert!(harness.ui.take_next().is_err());
+    harness.finish_after_worker_failure(CarrierFailure::Transport)
 }
