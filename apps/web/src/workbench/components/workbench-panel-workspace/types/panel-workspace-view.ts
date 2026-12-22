@@ -22,6 +22,7 @@ import type {
 } from '../../../types/workbench-web-pages';
 import type {
 	WorkbenchActionMenuChoice,
+	WorkbenchActionMenuCommand,
 	WorkbenchActionMenuEntry,
 } from '../../../types/workbench-action-menu';
 import type {
@@ -88,8 +89,6 @@ export interface PanelWorkspaceMessages {
 	readonly overflowLabel: (count: number) => string;
 	readonly splitBelow: string;
 	readonly splitRight: string;
-	/** The Panel menu's Move to. */
-	readonly moveTo: string;
 	readonly visualSelectionFocusLabel: string;
 	readonly visualSelectionFocusTarget: (label: string) => string;
 	readonly visualSelectionSwapLabel: string;
@@ -158,10 +157,17 @@ export interface WorkbenchContentMoves {
 	readonly placeInRow: (terminalContextId: string) => number;
 	/** A content's Move to list, read as its menu opens; absent without the Area commands. */
 	readonly entries:
+		| ((content: WorkbenchContentMoveMenuTarget) => readonly WorkbenchActionMenuEntry[])
+		| undefined;
+	/**
+	 * The row of a Panel's menus that moves its content to the floating window, or out of it; absent
+	 * without the Area commands.
+	 */
+	readonly floatRow:
 		| ((
 				content: WorkbenchContentMoveMenuTarget,
 				source: Extract<ActionInvocationSource, 'context-menu' | 'menu'>,
-		  ) => readonly WorkbenchActionMenuEntry[])
+		  ) => WorkbenchActionMenuCommand | null)
 		| undefined;
 }
 
@@ -236,16 +242,17 @@ export interface WorkbenchPanelWorkspaceView {
 	/** Closes one child terminal of a Panel of the active Tab, as its bottom bar item's close button. */
 	readonly closeChildTerminal: (panelId: string, presentationId: TerminalPresentationId) => void;
 	/**
-	 * A content's Move to list in the active Tab, for its Panel's menus and the keyboard's; absent
-	 * where the authority moves no content.
+	 * A content's Move to list in the active Tab, for the keyboard's menu; absent where the authority
+	 * moves no content.
 	 */
 	readonly contentMoveEntries:
-		| ((
-				panelId: string,
-				contentId: string,
-				source: Extract<ActionInvocationSource, 'context-menu' | 'menu'>,
-		  ) => readonly WorkbenchActionMenuEntry[])
+		| ((panelId: string, contentId: string) => readonly WorkbenchActionMenuEntry[])
 		| undefined;
+	/** The row of a Panel's menus that moves its content to the floating window, or out of it. */
+	readonly contentFloatRow: (
+		panelId: string,
+		source: Extract<ActionInvocationSource, 'context-menu' | 'menu'>,
+	) => WorkbenchActionMenuCommand | null;
 	/** The content of this Area whose Move to menu the keyboard opened, until the menu closes. */
 	readonly contentMoveTarget: WorkbenchContentMoveMenuTarget | null;
 	/** Drops of whole Panels on Panels in the active Tab; absent where the authority moves none. */

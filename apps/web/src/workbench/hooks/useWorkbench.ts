@@ -118,6 +118,7 @@ import { guardFileContentCloses } from '../model/guardFileContentCloses';
 import type { WorkbenchFloatingWindows } from '../model/WorkbenchFloatingWindows';
 import { WorkbenchHiddenDockedAreas } from '../model/WorkbenchHiddenDockedAreas';
 import { WorkbenchAgentPanelViews } from '../model/WorkbenchAgentPanelViews';
+import type { WorkbenchDockedAreaReturn } from '../model/workbench-docked-layout';
 import { WorkbenchMaximizedAreas } from '../model/WorkbenchMaximizedAreas';
 import { useWorkbenchAreaFocus } from './useWorkbenchAreaFocus';
 import { useWorkbenchFloatingWindowFrame } from './useWorkbenchFloatingWindowFrame';
@@ -1228,6 +1229,7 @@ export function useWorkbench({
 	);
 	const [tabMoveMenu] = React.useState(() => new WorkbenchMoveMenu<WorkbenchTabMoveMenuTarget>());
 	const [maximizedAreas] = React.useState(() => new WorkbenchMaximizedAreas());
+	const [floatedAreas] = React.useState(() => new Map<string, WorkbenchDockedAreaReturn>());
 	// The mobile layout at the moment a Panel first shows its Agent, which then keeps its view.
 	const mobileLayout = React.useRef(sidebar.mobile);
 	mobileLayout.current = sidebar.mobile;
@@ -1302,6 +1304,7 @@ export function useWorkbench({
 		agentStartElsewhere,
 		authority: authorityNotice.authority,
 		contentMoveMenu,
+		floatedAreas,
 		floatingWindows,
 		hiddenDockedAreas,
 		maximizedAreas,
@@ -1358,9 +1361,11 @@ export function useWorkbench({
 		tabMenu: tabMoveMenu,
 	});
 	const contentMoveEntries = moves?.contentEntries;
+	const contentFloatRow = moves?.contentFloatRow;
 	const contentMoves = React.useMemo<WorkbenchContentMoves>(
 		() => ({
 			entries: contentMoveEntries,
+			floatRow: contentFloatRow,
 			float: floatDrop,
 			hover: dragHover,
 			rowDrag: tabRowDrag,
@@ -1371,6 +1376,7 @@ export function useWorkbench({
 			},
 		}),
 		[
+			contentFloatRow,
 			contentMoveEntries,
 			contentMoveMenu,
 			dragHover,
@@ -1381,6 +1387,7 @@ export function useWorkbench({
 	);
 	const areaLayout = useWorkbenchAreaLayout({
 		authority: authorityNotice.authority,
+		floatedAreas,
 		hiddenDockedAreas,
 		invoke: actions.invoke,
 		invokeSelfReporting: actions.invokeSelfReporting,

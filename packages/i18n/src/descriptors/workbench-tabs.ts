@@ -302,13 +302,7 @@ export const workbenchTabMessages = defineMessages({
 		id: 'workbench.tabs.move.menu',
 		defaultMessage: enUSWorkbenchMessages['workbench.tabs.move.menu'],
 		description:
-			"Label of the submenu in a Tab's menu, and title of the command, that lists where the whole Tab can move; the rows below name each destination.",
-	},
-	tabMoveGroupMenu: {
-		id: 'workbench.tabs.move.groupMenu',
-		defaultMessage: enUSWorkbenchMessages['workbench.tabs.move.groupMenu'],
-		description:
-			"Label of the submenu in a Tab Group's menu that lists where the whole group can move, keeping its name and color; the rows below name each destination.",
+			'Title of the command that moves a whole Tab to one place of its Move to list, whose rows name each destination.',
 	},
 	tabMoveAction: {
 		id: 'workbench.tabs.move.action',

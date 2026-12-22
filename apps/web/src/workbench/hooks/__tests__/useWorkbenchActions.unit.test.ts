@@ -111,6 +111,7 @@ function WorkbenchActionsHarness({
 	);
 	const [tabMoveMenu] = React.useState(() => new WorkbenchMoveMenu<WorkbenchTabMoveMenuTarget>());
 	const [maximizedAreas] = React.useState(() => new WorkbenchMaximizedAreas());
+	const [floatedAreas] = React.useState(() => new Map());
 	const [hiddenDockedAreas] = React.useState(() => new WorkbenchHiddenDockedAreas());
 	const [floatingWindows] = React.useState(() => new WorkbenchFloatingWindows());
 	const [agentPanelViews] = React.useState(
@@ -122,6 +123,7 @@ function WorkbenchActionsHarness({
 		authority,
 		configuredCommandCatalog: [],
 		contentMoveMenu,
+		floatedAreas,
 		maximizedAreas,
 		hiddenDockedAreas,
 		floatingWindows,

@@ -22,7 +22,7 @@ export function ContentMoveMenu({
 	panelId,
 	view,
 }: ContentMoveMenuProps): React.ReactNode {
-	const entries = view.contentMoveEntries?.(panelId, contentId, 'menu') ?? [];
+	const entries = view.contentMoveEntries?.(panelId, contentId) ?? [];
 	return (
 		<DropdownMenu
 			open

@@ -1439,6 +1439,8 @@ function parseAreaDestination(value: unknown): WorkbenchAreaDestination | null {
 	if (!isRecord(value)) return null;
 	const { direction, target } = value;
 	switch (value['kind']) {
+		case 'float':
+			return { kind: 'float' };
 		case 'layout':
 			return { kind: 'layout' };
 		case 'edge': {

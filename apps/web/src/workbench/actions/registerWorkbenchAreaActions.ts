@@ -18,6 +18,11 @@ import {
 	type PanelLeaf,
 } from '../components/workbench-panel-workspace/model/panel-workspace-state';
 import { resolveWorkbenchFloatingDock } from '../model/resolveWorkbenchFloatingDock';
+import {
+	findDockedAreaSplit,
+	readWorkbenchDockedLayout,
+	type WorkbenchDockedAreaReturn,
+} from '../model/workbench-docked-layout';
 import { showWorkbenchClientTarget } from '../model/workbench-client-selection';
 import { workbenchActiveLocationsEqual } from '../model/workbench-terminal-location-activation';
 import type { WorkbenchContentMoveMenu, WorkbenchTabMoveMenu } from '../model/WorkbenchMoveMenu';
@@ -50,6 +55,8 @@ interface RegisterWorkbenchAreaActionsOptions {
 	readonly authority: WorkbenchAuthority;
 	readonly beginTerminalHandover: () => WorkbenchTerminalHandover;
 	readonly contentMoveMenu: WorkbenchContentMoveMenu;
+	/** Where the docked Areas this window floats whole stood, which docking them reads. */
+	readonly floatedAreas: Map<string, WorkbenchDockedAreaReturn>;
 	readonly floatingWindows: WorkbenchFloatingWindows;
 	readonly maximizedAreas: WorkbenchMaximizedAreas;
 	readonly projectWorkspaceRuntime: WorkbenchProjectWorkspaceRuntime;
@@ -67,6 +74,7 @@ function entersFloatingWindow(
 ): boolean {
 	switch (change.type) {
 		case 'area-relocate':
+			return change.destination.kind === 'float';
 		case 'area-split-ratio':
 			return false;
 		case 'panel-float':
@@ -101,6 +109,7 @@ export function registerWorkbenchAreaActions({
 	authority,
 	beginTerminalHandover,
 	contentMoveMenu,
+	floatedAreas,
 	floatingWindows,
 	maximizedAreas,
 	projectWorkspaceRuntime,
@@ -197,11 +206,12 @@ export function registerWorkbenchAreaActions({
 		const origin = projectWorkspaceRuntime.getSnapshot().activeLocation;
 		const handover = beginTerminalHandover();
 		// What is dropped on the small window stays in it; anything else that goes there shows large.
-		const from = 'workspaceId' in areaChange ? null : areaOf(areaChange.terminalContextId);
+		const from =
+			'workspaceId' in areaChange
+				? areaChange.workspaceId
+				: areaOf(areaChange.terminalContextId)?.workspace.id;
 		const small =
-			context.source === 'pointer' &&
-			from !== null &&
-			floatingWindows.takesDropSmall(from.workspace.id);
+			context.source === 'pointer' && from !== undefined && floatingWindows.takesDropSmall(from);
 		const release =
 			!small && entersFloatingWindow(areaChange, floatingWindows.holdsArea)
 				? floatingWindows.expect()
@@ -417,7 +427,7 @@ export function registerWorkbenchAreaActions({
 				},
 				id: WORKBENCH_ACTION_IDS.floatPanel,
 				input: workbenchPanelTargetInput,
-				title: workbenchMessages.panelFloat,
+				title: workbenchMessages.floatingWindowMoveInto,
 			}),
 		),
 		typedRuntime.register(
@@ -475,40 +485,64 @@ export function registerWorkbenchAreaActions({
 				execution,
 				getAvailability: (_context, input) => floatingAvailability(input),
 				handler: {
-					execute: (context, input) => {
+					execute: async (context, input) => {
 						const { terminalContextId } = input;
 						const area = areaOf(terminalContextId);
 						if (area?.floating !== true) return { code: 'area-unavailable', kind: 'blocked' };
 						const { workspace } = area;
-						const dock = resolveWorkbenchFloatingDock(
-							projectWorkspaceRuntime,
-							workspace,
-							showsOneArea(),
-						);
+						const dock = resolveWorkbenchFloatingDock(projectWorkspaceRuntime, workspace, {
+							floatedAreas,
+							showsOneArea: showsOneArea(),
+						});
 						// The Tab the window showed shows in the Area it joins or becomes.
 						const tabId =
 							projectWorkspaceRuntime.getTerminalContext(terminalContextId)?.tabModel.getSnapshot()
 								.activeTabId ?? null;
-						return dock.kind === 'join'
-							? change(
-									context,
-									{
-										targetTerminalContextId: dock.terminalContextId,
+						if (dock.kind === 'join') {
+							return change(
+								context,
+								{
+									targetTerminalContextId: dock.terminalContextId,
+									terminalContextId,
+									type: 'area-merge',
+								},
+								{ place: (receipt) => (tabId === null ? receipt : { ...receipt, tabId }) },
+							);
+						}
+						const workspaceId = workspace.id;
+						const result = await change(
+							context,
+							{
+								area: { kind: 'tabs', terminalContextId },
+								destination: dock.destination,
+								type: 'area-relocate',
+								workspaceId,
+							},
+							{ shows: () => (tabId === null ? null : { tabId, terminalContextId }) },
+						);
+						if (result.kind !== 'completed') return result;
+						floatedAreas.delete(terminalContextId);
+						// Back where it stood it has the room it had there; the half it came back with will do
+						// where that is refused.
+						const { ratio } = dock;
+						const docked = areaOf(terminalContextId);
+						const split =
+							docked === null
+								? null
+								: findDockedAreaSplit(
+										readWorkbenchDockedLayout(docked.workspace),
 										terminalContextId,
-										type: 'area-merge',
-									},
-									{ place: (receipt) => (tabId === null ? receipt : { ...receipt, tabId }) },
-								)
-							: change(
-									context,
-									{
-										area: { kind: 'tabs', terminalContextId },
-										destination: dock.destination,
-										type: 'area-relocate',
-										workspaceId: workspace.id,
-									},
-									{ shows: () => (tabId === null ? null : { tabId, terminalContextId }) },
-								);
+									);
+						if (ratio !== null && split !== null && split.ratio !== ratio) {
+							await authority.changeAreas?.(context, {
+								previousRatio: split.ratio,
+								ratio,
+								splitId: split.splitId,
+								type: 'area-split-ratio',
+								workspaceId,
+							});
+						}
+						return result;
 					},
 				},
 				id: WORKBENCH_ACTION_IDS.mergeFloatingArea,
@@ -552,6 +586,7 @@ export function registerWorkbenchAreaActions({
 		...registerWorkbenchAreaLayoutActions({
 			authority,
 			change,
+			floatedAreas,
 			maximizedAreas,
 			projectWorkspaceRuntime,
 			scope,

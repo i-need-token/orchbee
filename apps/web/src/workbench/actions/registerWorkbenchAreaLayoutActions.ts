@@ -15,6 +15,11 @@ import {
 	type WorkbenchWorkspace,
 } from '../../project-workspace';
 import { listWorkbenchAreaMergeTargets } from '../model/listWorkbenchAreaMergeTargets';
+import {
+	findDockedAreaReturn,
+	readWorkbenchDockedLayout,
+	type WorkbenchDockedAreaReturn,
+} from '../model/workbench-docked-layout';
 import type { WorkbenchMaximizedAreas } from '../model/WorkbenchMaximizedAreas';
 import type { WorkbenchProjectWorkspaceRuntime } from '../model/WorkbenchProjectWorkspaceRuntime';
 import type {
@@ -51,6 +56,8 @@ interface RegisterWorkbenchAreaLayoutActionsOptions {
 		change: WorkbenchAreaChange,
 		options?: WorkbenchAreaChangeOptions,
 	) => Promise<ActionResult<void>>;
+	/** Where the docked Areas this window floats whole stood, which docking them reads. */
+	readonly floatedAreas: Map<string, WorkbenchDockedAreaReturn>;
 	readonly maximizedAreas: WorkbenchMaximizedAreas;
 	readonly projectWorkspaceRuntime: WorkbenchProjectWorkspaceRuntime;
 	readonly scope: ActionScope;
@@ -66,6 +73,7 @@ interface RegisterWorkbenchAreaLayoutActionsOptions {
 export function registerWorkbenchAreaLayoutActions({
 	authority,
 	change,
+	floatedAreas,
 	maximizedAreas,
 	projectWorkspaceRuntime,
 	scope,
@@ -225,31 +233,51 @@ export function registerWorkbenchAreaLayoutActions({
 			defineAction({
 				category,
 				execution: foreground('area-relocate'),
-				getAvailability: (_context, { area, workspaceId }) => {
+				getAvailability: (_context, { area, destination, workspaceId }) => {
 					const workspace = workspaceOf(workspaceId);
+					const holds =
+						workspace !== undefined &&
+						(area.kind === 'file-bar' || workspaceHoldsArea(workspace, area.terminalContextId));
 					return (
 						hiddenWithoutAreas() ??
 						enabledWhen(
-							workspace !== undefined &&
-								(area.kind === 'file-bar' || workspaceHoldsArea(workspace, area.terminalContextId)),
+							holds &&
+								(destination.kind !== 'float' ||
+									(area.kind === 'tabs' && dockedArea(area) !== null)),
 						)
 					);
 				},
 				handler: {
-					// An Area of Tabs this window moves shows where it went, with the keys.
-					execute: (context, input) =>
-						change(
+					// An Area of Tabs this window moves shows where it went, with the keys: one that floats
+					// becomes the floating window, or joins the one there, which then holds its Tabs.
+					execute: (context, input) => {
+						const { area, destination, workspaceId } = input;
+						if (area.kind !== 'tabs') return change(context, { ...input, type: 'area-relocate' });
+						const { terminalContextId } = area;
+						const floats = destination.kind === 'float';
+						const workspace = workspaceOf(workspaceId);
+						const stood =
+							floats && workspace !== undefined
+								? findDockedAreaReturn(readWorkbenchDockedLayout(workspace), terminalContextId)
+								: null;
+						if (stood === null) floatedAreas.delete(terminalContextId);
+						else floatedAreas.set(terminalContextId, stood);
+						const tabId = activeTabOf(terminalContextId);
+						return change(
 							context,
 							{ ...input, type: 'area-relocate' },
 							{
 								shows: () => {
-									if (input.area.kind !== 'tabs') return null;
-									const { terminalContextId } = input.area;
-									const tabId = activeTabOf(terminalContextId);
-									return tabId === null ? null : { tabId, terminalContextId };
+									const shown = floats
+										? workspaceOf(workspaceId)?.floatingTerminalContextId
+										: terminalContextId;
+									return tabId === null || shown === undefined || shown === null
+										? null
+										: { tabId, terminalContextId: shown };
 								},
 							},
-						),
+						);
+					},
 				},
 				id: WORKBENCH_ACTION_IDS.relocateArea,
 				input: workbenchAreaRelocateInput,

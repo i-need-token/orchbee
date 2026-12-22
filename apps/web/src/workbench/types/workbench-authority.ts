@@ -509,6 +509,8 @@ export type WorkbenchAreaDestination =
 			readonly kind: 'edge';
 			readonly target?: WorkbenchAreaReference | undefined;
 	  }
+	/** An Area of Tabs into the floating window, whose Tabs it joins where the Workspace has one. */
+	| { readonly kind: 'float' }
 	/** The floating window's Area back into the layout. */
 	| { readonly kind: 'layout' };
 

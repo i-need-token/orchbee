@@ -2697,7 +2697,7 @@ export const workbenchMessages = defineMessages({
 		id: 'workbench.contents.move.menu',
 		defaultMessage: enUSWorkbenchMessages['workbench.contents.move.menu'],
 		description:
-			"Name of the action that moves a Panel's content to one place of its Move to list, and label of that list's menu in a Panel's menu; its rows name each destination.",
+			"Name of the action that moves a Panel's content to one place of its Move to list, whose rows name each destination.",
 	},
 	contentMoveAction: {
 		id: 'workbench.contents.move.action',
@@ -2770,17 +2770,29 @@ export const workbenchMessages = defineMessages({
 		description:
 			'Name of the action that moves a whole Panel beside a Panel of another Tab, as a drop on the edge of that Panel does.',
 	},
-	panelFloat: {
-		id: 'workbench.panels.actions.float',
-		defaultMessage: enUSWorkbenchMessages['workbench.panels.actions.float'],
+	floatingWindowMoveInto: {
+		id: 'workbench.floating.moveInto',
+		defaultMessage: enUSWorkbenchMessages['workbench.floating.moveInto'],
 		description:
-			"Panel menu row that moves the whole Panel into its Workspace's floating window as a Tab, which opens for it where the Workspace has none.",
+			"Row of the menus of a Tab, a Tab Group, a Panel and a docked Area, and title of the Action, that moves the whole of it into its Workspace's floating window, which opens for it where the Workspace has none.",
+	},
+	floatingWindowMoveOut: {
+		id: 'workbench.floating.moveOut',
+		defaultMessage: enUSWorkbenchMessages['workbench.floating.moveOut'],
+		description:
+			'The same row for a Tab, a Tab Group or a Panel of the floating window, which goes back into the layout under it.',
+	},
+	floatingWindowDockBack: {
+		id: 'workbench.floating.dock.back',
+		defaultMessage: enUSWorkbenchMessages['workbench.floating.dock.back'],
+		description:
+			'Button of the floating window and row of its menu that move all its Tabs back to the place in the layout where the Area they make up stood before it was moved to the window.',
 	},
 	floatingWindowDockRight: {
 		id: 'workbench.floating.dock.right',
 		defaultMessage: enUSWorkbenchMessages['workbench.floating.dock.right'],
 		description:
-			"Button of the floating window and row of its menu that move all its Tabs to the layout's right, into the Area there or a new one, beside what the person works in.",
+			"The same button and row for a window whose Tabs have no such place: they become an Area of their own on the layout's right, beside what the person works in.",
 	},
 	floatingWindowDockLayout: {
 		id: 'workbench.floating.dock.layout',

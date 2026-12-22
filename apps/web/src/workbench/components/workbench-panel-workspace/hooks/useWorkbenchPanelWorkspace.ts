@@ -321,7 +321,6 @@ export function useWorkbenchPanelWorkspace({
 			newWebPage: intl.formatMessage(webPageMessages.newWebPage),
 			splitBelow: intl.formatMessage(workbenchMessages.panelSplitBelow),
 			splitRight: intl.formatMessage(workbenchMessages.panelSplitRight),
-			moveTo: intl.formatMessage(workbenchMessages.contentMoveMenu),
 			visualSelectionFocusLabel: intl.formatMessage(
 				workbenchMessages.panelVisualSelectionFocusLabel,
 			),
@@ -1253,8 +1252,17 @@ export function useWorkbenchPanelWorkspace({
 		contentMoveEntries:
 			moveEntries === undefined || activeTab === null
 				? undefined
-				: (panelId, contentId, source) =>
-						moveEntries({ contentId, panelId, tabId: activeTab.tabId, terminalContextId }, source),
+				: (panelId, contentId) =>
+						moveEntries({ contentId, panelId, tabId: activeTab.tabId, terminalContextId }),
+		contentFloatRow: (panelId, source) => {
+			const panel = activeTab === null ? null : findPanel(activeTab.root, panelId);
+			if (activeTab === null || panel === null) return null;
+			const { tabId } = activeTab;
+			const contentId = panelContentId(panel.content);
+			return (
+				contentMoves?.floatRow?.({ contentId, panelId, tabId, terminalContextId }, source) ?? null
+			);
+		},
 		contentMoveTarget: openedMove?.terminalContextId === terminalContextId ? openedMove : null,
 		contentDrags:
 			authority.changeAreas === undefined || contentMoves === undefined

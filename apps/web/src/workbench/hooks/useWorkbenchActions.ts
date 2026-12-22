@@ -30,6 +30,7 @@ import { registerWorkbenchActiveTabActions } from '../actions/registerWorkbenchA
 import { registerWorkbenchTabCloseConfirmedAction } from '../actions/registerWorkbenchTabCloseConfirmedAction';
 import { registerWorkbenchAreaActions } from '../actions/registerWorkbenchAreaActions';
 import type { WorkbenchAgentPanelViews } from '../model/WorkbenchAgentPanelViews';
+import type { WorkbenchDockedAreaReturn } from '../model/workbench-docked-layout';
 import type { WorkbenchContentMoveMenu, WorkbenchTabMoveMenu } from '../model/WorkbenchMoveMenu';
 import type { WorkbenchFloatingWindows } from '../model/WorkbenchFloatingWindows';
 import type { WorkbenchMaximizedAreas } from '../model/WorkbenchMaximizedAreas';
@@ -102,6 +103,8 @@ interface UseWorkbenchActionsOptions {
 	readonly authority: WorkbenchAuthority;
 	/** Which content's Move to menu the keyboard opened. */
 	readonly contentMoveMenu: WorkbenchContentMoveMenu;
+	/** Where the docked Areas this window floated whole stood. */
+	readonly floatedAreas: Map<string, WorkbenchDockedAreaReturn>;
 	/** Which Tab's Move to menu the keyboard opened. */
 	readonly tabMoveMenu: WorkbenchTabMoveMenu;
 	/** Whether this window shows a layout's first Area of Tabs alone; keep it stable across renders. */
@@ -189,6 +192,7 @@ export function useWorkbenchActions({
 	agentStartElsewhere,
 	authority,
 	contentMoveMenu,
+	floatedAreas,
 	floatingWindows,
 	hiddenDockedAreas,
 	maximizedAreas,
@@ -373,6 +377,7 @@ export function useWorkbenchActions({
 				authority,
 				beginTerminalHandover: focusRouting.beginTerminalHandover,
 				contentMoveMenu,
+				floatedAreas,
 				floatingWindows,
 				maximizedAreas,
 				projectWorkspaceRuntime,
@@ -650,6 +655,7 @@ export function useWorkbenchActions({
 		agentStartElsewhere,
 		authority,
 		contentMoveMenu,
+		floatedAreas,
 		floatingWindows,
 		hiddenDockedAreas,
 		maximizedAreas,

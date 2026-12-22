@@ -9,14 +9,15 @@ import {
 	type WorkbenchWorkspace,
 } from '../../project-workspace';
 import { WORKBENCH_ACTION_IDS } from '../actions/workbench-action-ids';
-import { listWorkbenchAreaMergeTargets } from '../model/listWorkbenchAreaMergeTargets';
-import { resolveWorkbenchFloatingDock } from '../model/resolveWorkbenchFloatingDock';
+import {
+	resolveWorkbenchFloatingDock,
+	type WorkbenchFloatedAreas,
+} from '../model/resolveWorkbenchFloatingDock';
 import type { WorkbenchHiddenDockedAreas } from '../model/WorkbenchHiddenDockedAreas';
 import type { WorkbenchMaximizedAreas } from '../model/WorkbenchMaximizedAreas';
 import type { WorkbenchProjectWorkspaceRuntime } from '../model/WorkbenchProjectWorkspaceRuntime';
 import type { WorkbenchActionMenuEntry } from '../types/workbench-action-menu';
 import type { WorkbenchAuthority } from '../types/workbench-authority';
-import { WORKBENCH_AREA_SIDE_ICONS } from '../utils/workbench-area-sides';
 import type { useWorkbenchActions } from './useWorkbenchActions';
 
 /** The floating window's move into the layout, as its button and its menu run it. */
@@ -28,12 +29,13 @@ export interface WorkbenchFloatingDockCommand {
 /** What a window does with the whole Areas of the Workspace it shows. */
 export interface WorkbenchAreaLayout {
 	/**
-	 * A docked Area of Tabs' menu: Maximize or Restore, Merge into each Area of Tabs beside it, and
-	 * Close; empty while it is the Workspace's only docked Area of Tabs.
+	 * A docked Area of Tabs' menu: its move to the floating window with all its Tabs, Maximize or
+	 * Restore, and Close; empty while it is the Workspace's only docked Area of Tabs.
 	 */
 	readonly dockedMenu: (terminalContextId: string) => readonly WorkbenchActionMenuEntry[];
 	/**
-	 * How the floating window's Tabs all move into the layout, on its right, with the words for it;
+	 * How the floating window's Tabs all move into the layout, back where this window floated them
+	 * from or on its right, with the words for it;
 	 * null without the Area commands.
 	 */
 	readonly floatingDock: (terminalContextId: string) => WorkbenchFloatingDockCommand | null;
@@ -56,6 +58,8 @@ export interface WorkbenchAreaLayout {
 
 interface UseWorkbenchAreaLayoutOptions {
 	readonly authority: WorkbenchAuthority;
+	/** Where the docked Areas this window floated whole stood. */
+	readonly floatedAreas: WorkbenchFloatedAreas;
 	readonly invoke: ReturnType<typeof useWorkbenchActions>['invoke'];
 	/** Runs an Action whose caller tells its outcome, as the File Bar's own move Actions do. */
 	readonly invokeSelfReporting: ReturnType<typeof useWorkbenchActions>['invokeSelfReporting'];
@@ -66,11 +70,18 @@ interface UseWorkbenchAreaLayoutOptions {
 	readonly showsOneArea: () => boolean;
 }
 
+const FLOATING_DOCK_LABELS = {
+	back: workbenchMessages.floatingWindowDockBack,
+	layout: workbenchMessages.floatingWindowDockLayout,
+	right: workbenchMessages.floatingWindowDockRight,
+} as const;
+
 type MenuSource = Extract<ActionInvocationSource, 'menu'>;
 
 /** The menus and moves of whole Areas in this window, all through the Area commands' Actions. */
 export function useWorkbenchAreaLayout({
 	authority,
+	floatedAreas,
 	hiddenDockedAreas,
 	invoke,
 	invokeSelfReporting,
@@ -85,23 +96,6 @@ export function useWorkbenchAreaLayout({
 		projectWorkspaceRuntime
 			.getSnapshot()
 			.workspaces.find((workspace) => workspaceHoldsArea(workspace, terminalContextId));
-	/** A Merge into row for each docked Area of Tabs beside the Area, by its side, as Move to's rows. */
-	const mergeRows = (terminalContextId: string): WorkbenchActionMenuEntry[] =>
-		listWorkbenchAreaMergeTargets(projectWorkspaceRuntime, terminalContextId).map(
-			({ side, terminalContextId: target, title }) => ({
-				detail: title,
-				icon: side === 'layout' ? 'layout' : WORKBENCH_AREA_SIDE_ICONS[side],
-				id: `merge-area-${side}`,
-				kind: 'command',
-				label: intl.formatMessage(workbenchMessages.areasMergeInto, { side }),
-				onSelect: () =>
-					invoke(
-						WORKBENCH_ACTION_IDS.mergeArea,
-						{ targetTerminalContextId: target, terminalContextId },
-						source,
-					),
-			}),
-		);
 	const dockedMenu = useMemoizedFn(
 		(terminalContextId: string): readonly WorkbenchActionMenuEntry[] => {
 			const workspace = holderOf(terminalContextId);
@@ -110,6 +104,22 @@ export function useWorkbenchAreaLayout({
 			if (docked.length < 2 || !docked.includes(terminalContextId)) return [];
 			const maximized = maximizedAreas.of(workspace.id) === terminalContextId;
 			return [
+				{
+					icon: 'open-in-window',
+					id: 'float-area',
+					kind: 'command',
+					label: intl.formatMessage(workbenchMessages.floatingWindowMoveInto),
+					onSelect: () =>
+						invoke(
+							WORKBENCH_ACTION_IDS.relocateArea,
+							{
+								area: { kind: 'tabs', terminalContextId },
+								destination: { kind: 'float' },
+								workspaceId: workspace.id,
+							},
+							source,
+						),
+				},
 				{
 					icon: maximized ? 'screen-normal' : 'screen-full',
 					id: 'maximize-area',
@@ -120,7 +130,6 @@ export function useWorkbenchAreaLayout({
 					onSelect: () =>
 						invoke(WORKBENCH_ACTION_IDS.toggleMaximizeArea, { terminalContextId }, source),
 				},
-				...mergeRows(terminalContextId),
 				{ id: 'close-area-separator', kind: 'separator' },
 				{
 					icon: 'close',
@@ -136,17 +145,12 @@ export function useWorkbenchAreaLayout({
 		(terminalContextId: string): WorkbenchFloatingDockCommand | null => {
 			const workspace = holderOf(terminalContextId);
 			if (!serves || workspace === undefined) return null;
-			const { place } = resolveWorkbenchFloatingDock(
-				projectWorkspaceRuntime,
-				workspace,
-				showsOneArea(),
-			);
+			const { place } = resolveWorkbenchFloatingDock(projectWorkspaceRuntime, workspace, {
+				floatedAreas,
+				showsOneArea: showsOneArea(),
+			});
 			return {
-				label: intl.formatMessage(
-					place === 'right'
-						? workbenchMessages.floatingWindowDockRight
-						: workbenchMessages.floatingWindowDockLayout,
-				),
+				label: intl.formatMessage(FLOATING_DOCK_LABELS[place]),
 				run: (from) => invoke(WORKBENCH_ACTION_IDS.mergeFloatingArea, { terminalContextId }, from),
 			};
 		},

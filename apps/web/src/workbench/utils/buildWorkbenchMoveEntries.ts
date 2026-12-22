@@ -33,14 +33,14 @@ interface WorkbenchMoves {
 
 interface WorkbenchMoveEntriesOptions {
 	readonly messages: WorkbenchMoveMessages;
-	/** The Tabs that move, or the one that holds what moves. */
-	readonly moved: ReadonlySet<string>;
+	/** The Tab that moves, or the one that holds what moves. */
+	readonly moved: string;
 	readonly moves: WorkbenchMoves;
 	readonly scene: WorkbenchMoveScene;
 }
 
 /**
- * The one Move to list, for a Tab, a Tab Group and a Panel's content alike. Each row says where, and
+ * The keyboard's Move to list, for a Tab and a Panel's content alike. Each row says where, and
  * its detail only who is there: a side joins the docked Area of Tabs that stands there, named by the
  * Tab it shows, and makes a new one where none stands, so four rows reach what a list of Areas would.
  * From the floating window the layout itself comes first. Into Tab and Other Workspace are menus of
@@ -68,7 +68,7 @@ export function buildWorkbenchMoveEntries({
 	});
 	const { beside, floating, neighbors, workspaces } = scene;
 	const { toArea, toFloatingWindow, toNewArea, toNewTab, toTab } = moves;
-	const otherTabs = scene.tabs.filter((tab) => !moved.has(tab.tabId));
+	const otherTabs = scene.tabs.filter((tab) => tab.tabId !== moved);
 	const places: readonly WorkbenchActionMenuEntry[] = [
 		...(toNewTab === undefined ? [] : [command('new-tab', 'add', messages.newTab, toNewTab)]),
 		...(floating

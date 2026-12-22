@@ -1,7 +1,7 @@
 import type { ActionInvocationSource } from '@orchbee/actions';
 
 import { WORKBENCH_ACTION_IDS } from '../../../../../../../actions/workbench-action-ids';
-import { findPanel, panelContentId } from '../../../../../model/panel-workspace-state';
+import { findPanel } from '../../../../../model/panel-workspace-state';
 import type {
 	WorkbenchActionMenuCommand,
 	WorkbenchActionMenuEntry,
@@ -60,7 +60,7 @@ export function buildWorkbenchPanelMenuEntries({
 	const isMaximized = view.maximizedPanelId === panelId;
 	const machine = afterPageRows ? undefined : view.panelMachineMenu(panelId);
 	const panel = view.activeTab === null ? null : findPanel(view.activeTab.root, panelId);
-	const { contentMoveEntries } = view;
+	const floatRow = view.contentFloatRow(panelId, source);
 	const newWebPage = afterPageRows ? null : view.newWebPage(panelId, source);
 	const newEntries: readonly WorkbenchActionMenuEntry[] = [
 		...childTerminalEntries(panelId, source, view),
@@ -91,17 +91,7 @@ export function buildWorkbenchPanelMenuEntries({
 						),
 					} satisfies WorkbenchActionMenuCommand,
 				]),
-		...(contentMoveEntries === undefined || panel === null
-			? []
-			: [
-					{
-						entries: () => contentMoveEntries(panelId, panelContentId(panel.content), source),
-						icon: 'arrow-swap',
-						id: 'move-panel',
-						kind: 'menu',
-						label: view.messages.moveTo,
-					} as const,
-				]),
+		...(floatRow === null ? [] : [floatRow]),
 		...(takeControl === undefined ? [] : [takeControl]),
 		...(machine === undefined ? [] : [machine]),
 	];

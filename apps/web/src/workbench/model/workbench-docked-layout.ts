@@ -1,5 +1,10 @@
-import type { WorkbenchDockedArea, WorkbenchWorkspace } from '../../project-workspace';
+import {
+	listDockedAreaContexts,
+	type WorkbenchDockedArea,
+	type WorkbenchWorkspace,
+} from '../../project-workspace';
 import type { PanelFocusDirection } from '../components/workbench-panel-workspace/model/resolveDirectionalPanelFocus';
+import type { WorkbenchAreaDestination } from '../types/workbench-authority';
 import type { WorkbenchLayoutStop } from './resolveWorkbenchAreaFocusTarget';
 
 type WorkbenchDockedSplit = Extract<WorkbenchDockedArea, { readonly kind: 'split' }>;
@@ -9,6 +14,8 @@ type WorkbenchDockedLeaf = Exclude<WorkbenchDockedArea, { readonly kind: 'split'
 
 /** A side of a docked Area, where another one moves beside it. */
 type WorkbenchDockedSide = 'above' | 'below' | 'left' | 'right';
+
+const DOCKED_SIDES: readonly WorkbenchDockedSide[] = ['right', 'below', 'left', 'above'];
 
 /** Names the split of a Workspace the authority lays out in no Areas, which no command reaches. */
 const IMPLICIT_SPLIT_ID = 'implicit';
@@ -174,15 +181,6 @@ function edgeAreas(node: WorkbenchDockedArea, edge: DockedEdge): readonly string
 }
 
 /**
- * The Areas of Tabs on a layout's right, in its order: the ones that reach its right edge past others
- * on their left, the File Bar left out. None in a layout of one column.
- */
-export function rightDockedAreas(layout: WorkbenchDockedArea): readonly string[] {
-	const left = new Set(edgeAreas(layout, 'left'));
-	return edgeAreas(layout, 'right').filter((terminalContextId) => !left.has(terminalContextId));
-}
-
-/**
  * The Areas of Tabs that share an edge with one Area of the layout, on any side: for each side, the
  * nearest split that has the Area on its other side holds them, at the edge they face.
  */
@@ -242,6 +240,23 @@ function withoutLeaf(
 	return second === null ? null : { ...node, second };
 }
 
+/** `leaf` on `side` of `node`, which gives it half its place. */
+function leafBeside(
+	node: WorkbenchDockedArea,
+	leaf: WorkbenchDockedLeaf,
+	side: WorkbenchDockedSide,
+): WorkbenchDockedSplit {
+	const before = side === 'left' || side === 'above';
+	return {
+		first: before ? leaf : node,
+		kind: 'split',
+		orientation: side === 'left' || side === 'right' ? 'horizontal' : 'vertical',
+		ratio: 0.5,
+		second: before ? node : leaf,
+		splitId: '',
+	};
+}
+
 /** `node` with `leaf` on `side` of the Area `beside`, which gives it half its place. */
 function withLeafBeside(
 	node: WorkbenchDockedArea,
@@ -249,17 +264,7 @@ function withLeafBeside(
 	leaf: WorkbenchDockedLeaf,
 	side: WorkbenchDockedSide,
 ): WorkbenchDockedArea | null {
-	if (isLeaf(node, beside)) {
-		const before = side === 'left' || side === 'above';
-		return {
-			first: before ? leaf : node,
-			kind: 'split',
-			orientation: side === 'left' || side === 'right' ? 'horizontal' : 'vertical',
-			ratio: 0.5,
-			second: before ? node : leaf,
-			splitId: '',
-		};
-	}
+	if (isLeaf(node, beside)) return leafBeside(node, leaf, side);
 	if (node.kind !== 'split') return null;
 	const first = withLeafBeside(node.first, beside, leaf, side);
 	if (first !== null) return { ...node, first };
@@ -294,6 +299,76 @@ export function movesDockedArea(
 	const rest = withoutLeaf(layout, moved);
 	const after = rest === null ? null : withLeafBeside(rest, target, moved, side);
 	return after !== null && !arrangedAs(after, layout);
+}
+
+/** A layout as a person sees it: splits along one axis, one in the other, read as one row or column. */
+function describeArrangement(node: WorkbenchDockedArea): string {
+	if (node.kind === 'file-bar') return 'file-bar';
+	if (node.kind === 'tabs') return node.terminalContextId;
+	const parts = (part: WorkbenchDockedArea): readonly string[] =>
+		part.kind === 'split' && part.orientation === node.orientation
+			? [...parts(part.first), ...parts(part.second)]
+			: [describeArrangement(part)];
+	return `${node.orientation}(${parts(node).join()})`;
+}
+
+/** The split that holds the Area of Tabs `terminalContextId` as one of its two parts. */
+export function findDockedAreaSplit(
+	node: WorkbenchDockedArea,
+	terminalContextId: string,
+): WorkbenchDockedSplit | null {
+	if (node.kind !== 'split') return null;
+	const holds = [node.first, node.second].some(
+		(part) => part.kind === 'tabs' && part.terminalContextId === terminalContextId,
+	);
+	return holds
+		? node
+		: (findDockedAreaSplit(node.first, terminalContextId) ??
+				findDockedAreaSplit(node.second, terminalContextId));
+}
+
+/** Where a docked Area stood, for its way back. */
+export interface WorkbenchDockedAreaReturn {
+	readonly destination: Extract<WorkbenchAreaDestination, { readonly kind: 'edge' }>;
+	/** The share its split gave its first part; null where the way back makes another split. */
+	readonly ratio: number | null;
+}
+
+/**
+ * The move that puts the docked Area of Tabs `terminalContextId` back where it stands now once it has
+ * left `layout`: beside another Area, the ones its room goes to first, or along an edge of the whole.
+ * Null where no single move does.
+ */
+export function findDockedAreaReturn(
+	layout: WorkbenchDockedArea,
+	terminalContextId: string,
+): WorkbenchDockedAreaReturn | null {
+	const leaf = { kind: 'tabs', terminalContextId } as const;
+	const rest = withoutLeaf(layout, leaf);
+	const split = findDockedAreaSplit(layout, terminalContextId);
+	if (rest === null || split === null) return null;
+	const stands = describeArrangement(layout);
+	const sibling = isLeaf(split.first, leaf) ? split.second : split.first;
+	const targets = new Set([...listDockedAreaContexts(sibling), ...listDockedAreaContexts(rest)]);
+	for (const id of targets) {
+		const target = { kind: 'tabs', terminalContextId: id } as const;
+		for (const direction of DOCKED_SIDES) {
+			const back = withLeafBeside(rest, target, leaf, direction);
+			if (back === null || describeArrangement(back) !== stands) continue;
+			return {
+				destination: { direction, kind: 'edge', target },
+				ratio: isLeaf(sibling, target) ? split.ratio : null,
+			};
+		}
+	}
+	for (const direction of DOCKED_SIDES) {
+		if (describeArrangement(leafBeside(rest, leaf, direction)) !== stands) continue;
+		return {
+			destination: { direction, kind: 'edge' },
+			ratio: split === layout ? split.ratio : null,
+		};
+	}
+	return null;
 }
 
 /**
