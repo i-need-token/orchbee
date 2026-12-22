@@ -1,7 +1,7 @@
 //! Only the declared terminal input/output commands admit Panel-to-primary targeting.
 use super::{
-    FailureEnvelope, Options, ParseFailure, Resource, Target, UsageContext, UsageReason,
-    missing_required, target, unexpected_argument, usage_with,
+    FailureEnvelope, Options, ParseFailure, Resource, Target, UsageContext, UsageReason, handles,
+    missing_required, target, target_syntax::claimed_resource, unexpected_argument, usage_with,
 };
 
 pub(super) fn parse(
@@ -30,7 +30,7 @@ pub(super) fn parse(
             unexpected_argument(context, operands[1], envelope)
         });
     };
-    if value.starts_with("@panel:") {
+    if claimed_resource(value) == Some(Resource::Panel) {
         return target((*value).to_owned(), Resource::Panel, envelope);
     }
     Ok(
@@ -43,7 +43,7 @@ pub(super) fn parse(
 
 fn panel_target(value: &str, envelope: FailureEnvelope) -> Result<Target, ParseFailure> {
     Ok(match target(value.to_owned(), Resource::Panel, envelope)? {
-        Target::Id(id) => Target::Selector(format!("@panel:0x{}", id.trim_start_matches('0'))),
+        Target::Id(id) => Target::Selector(handles::panel(&id)),
         other => other,
     })
 }
@@ -62,8 +62,8 @@ mod tests {
             ("run", vec!["echo hello"]),
         ] {
             for selector in [
-                vec!["@panel:0x1"],
-                vec!["--panel", "@panel:0x1"],
+                vec!["panel:0x1"],
+                vec!["--panel", "panel:0x1"],
                 vec!["--panel", "00000000000000000000000000000001"],
             ] {
                 let mut words = vec!["terminal", verb];
@@ -74,7 +74,7 @@ mod tests {
                     "{words:?}"
                 );
             }
-            let mut words = vec!["terminal", verb, "@terminal:0x1", "--panel", "@panel:0x2"];
+            let mut words = vec!["terminal", verb, "terminal:0x1", "--panel", "panel:0x2"];
             words.extend(payload.clone());
             assert!(
                 parse_request(words.iter().map(OsString::from)).is_err(),

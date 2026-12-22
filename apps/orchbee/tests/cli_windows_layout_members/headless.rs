@@ -45,9 +45,9 @@ fn headless_layout_and_export_only_read_canonical_snapshots() {
             assert_closed(&mut stream);
         });
         let args = if export {
-            vec!["layout", "export", "--tab", "@tab:0x5", "--format=json"]
+            vec!["layout", "export", "--tab", "tab:0x5", "--format=json"]
         } else {
-            vec!["panel", "layout", "@panel:0x6", "--format=json"]
+            vec!["panel", "layout", "panel:0x6", "--format=json"]
         };
         let output = fixture.run(&args);
         handler.join().unwrap();
@@ -130,9 +130,9 @@ fn headless_ratio_and_pair_swap_submit_once_without_client_discovery() {
             vec![
                 "panel",
                 "swap",
-                "@panel:0x6",
+                "panel:0x6",
                 "--with",
-                "@panel:0x8",
+                "panel:0x8",
                 "--format=json",
             ]
         } else {
@@ -140,7 +140,7 @@ fn headless_ratio_and_pair_swap_submit_once_without_client_discovery() {
                 "layout",
                 "set-split-ratio",
                 "--tab",
-                "@tab:0x5",
+                "tab:0x5",
                 "--path",
                 "root",
                 "--ratio",
@@ -231,11 +231,11 @@ fn same_tab_move_uses_one_placement_and_preserves_unchanged_receipts() {
         let output = fixture.run(&[
             "panel",
             "move",
-            "@panel:0x6",
+            "panel:0x6",
             "--into-tab",
-            "@tab:0x5",
+            "tab:0x5",
             "--target-panel",
-            "@panel:0x8",
+            "panel:0x8",
             "--direction",
             "right",
             "--no-focus",

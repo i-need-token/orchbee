@@ -1,5 +1,5 @@
 //! The terminal a Panel stands for wherever a command names a Panel to reach a terminal: a
-//! `--panel` option, a `@panel:` handle or bare Panel ID, or a Panel command that acts on its main
+//! `--panel` option, a `panel:` handle or bare Panel ID, or a Panel command that acts on its main
 //! terminal. A Panel holding a terminal stands for it, and one holding a file fails on its own; a
 //! child terminal is always named by its own ID.
 

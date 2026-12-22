@@ -3,13 +3,13 @@
 pub(super) const HELP_PANEL_RENAME_EN: crate::cli_text::HelpDetails =
     crate::cli_text::HelpDetails::new(
         "orchbee panel rename <panel> (--label <text> | --clear) [--format text|json]",
-        "Set a shared custom Panel title by exact ID or @panel:0x<hex>. Empty or\nwhitespace-only text clears the title and restores its creation label. Input\nis limited to 512 Unicode characters before trimming. No focus change.\nrenamed reports a committed revision; unchanged means the override matched.",
+        "Set a shared custom Panel title by exact ID or panel:0x<hex>. Empty or\nwhitespace-only text clears the title and restores its creation label. Input\nis limited to 512 Unicode characters before trimming. No focus change.\nrenamed reports a committed revision; unchanged means the override matched.",
     );
 
 pub(super) const HELP_PANEL_RENAME_ZH: crate::cli_text::HelpDetails =
     crate::cli_text::HelpDetails::new(
         "orchbee panel rename <panel> (--label <text> | --clear) [--format text|json]",
-        "用精确 ID 或 @panel:0x<hex> 设置共享的面板自定义标题。空文本或纯空白文本会清除标题，恢复创建时的标签。裁剪前最多 512 个 Unicode 字符。不会切换焦点。\nrenamed 表示已提交新修订；unchanged 表示自定义标题未变。",
+        "用精确 ID 或 panel:0x<hex> 设置共享的面板自定义标题。空文本或纯空白文本会清除标题，恢复创建时的标签。裁剪前最多 512 个 Unicode 字符。不会切换焦点。\nrenamed 表示已提交新修订；unchanged 表示自定义标题未变。",
     );
 
 pub(super) const HELP_PANEL_LIST_EN: crate::cli_text::HelpDetails =
@@ -27,13 +27,13 @@ pub(super) const HELP_PANEL_LIST_ZH: crate::cli_text::HelpDetails =
 pub(super) const HELP_PANEL_GET_EN: crate::cli_text::HelpDetails =
     crate::cli_text::HelpDetails::new(
         "orchbee panel get <panel> [--client <id>] [--format text|json]",
-        "Show one Panel by complete typed ID or @panel:0x<hex>: owning tab,\ncontext, slot path, and its primary and child Presentations. A Presentation a restore held without a terminal says why: its directory was unavailable, or its terminal had ended before the restart, and how.\n\n--client <id> adds that exact Client's selection and focused flags; Workspace results include remembered active Tab. No Client is guessed, and the query never navigates. Total read timeout: 5000 ms.\nEach result's agentStatus is the most urgent state among the Agents in its terminals, as orchbee agent list reports them; results also include matched live Agent sessions.\nUse --client to distinguish seen idle from unseen done; unavailable read state is null.\nPrimary terminal title, directory and process facts are observed too.\nUnavailable observations are explicit; the query never controls or resizes terminals.",
+        "Show one Panel by complete typed ID or panel:0x<hex>: owning tab,\ncontext, slot path, and its primary and child Presentations. A Presentation a restore held without a terminal says why: its directory was unavailable, or its terminal had ended before the restart, and how.\n\n--client <id> adds that exact Client's selection and focused flags; Workspace results include remembered active Tab. No Client is guessed, and the query never navigates. Total read timeout: 5000 ms.\nEach result's agentStatus is the most urgent state among the Agents in its terminals, as orchbee agent list reports them; results also include matched live Agent sessions.\nUse --client to distinguish seen idle from unseen done; unavailable read state is null.\nPrimary terminal title, directory and process facts are observed too.\nUnavailable observations are explicit; the query never controls or resizes terminals.",
     );
 
 pub(super) const HELP_PANEL_GET_ZH: crate::cli_text::HelpDetails =
     crate::cli_text::HelpDetails::new(
         "orchbee panel get <panel> [--client <id>] [--format text|json]",
-        "按完整类型化 ID 或 @panel:0x<hex> 显示一个面板：所属标签页、上下文、slot 路径及其主与子 Presentation。恢复时未启动终端的 Presentation 会说明原因：目录不可用，或终端在重启前已结束及其结束方式。\n\n--client <id> 附加指定客户端的选择与焦点；工作区结果包含记忆的活动标签页。不猜测客户端，查询不导航。读取总超时为 5000 毫秒。\n每个结果的 agentStatus 是其终端中各 Agent 最紧急的状态，与 orchbee agent list 报告的一致；结果还包含关联的存活 Agent 会话。使用 --client 区分空闲已读和完成待查看；无法确认已读状态时返回 null。\n还观察主终端标题、目录和进程事实。不可用观察会明确标记；查询不控制或调整终端大小。",
+        "按完整类型化 ID 或 panel:0x<hex> 显示一个面板：所属标签页、上下文、slot 路径及其主与子 Presentation。恢复时未启动终端的 Presentation 会说明原因：目录不可用，或终端在重启前已结束及其结束方式。\n\n--client <id> 附加指定客户端的选择与焦点；工作区结果包含记忆的活动标签页。不猜测客户端，查询不导航。读取总超时为 5000 毫秒。\n每个结果的 agentStatus 是其终端中各 Agent 最紧急的状态，与 orchbee agent list 报告的一致；结果还包含关联的存活 Agent 会话。使用 --client 区分空闲已读和完成待查看；无法确认已读状态时返回 null。\n还观察主终端标题、目录和进程事实。不可用观察会明确标记；查询不控制或调整终端大小。",
     );
 
 pub(super) const HELP_PANEL_SPLIT_EN: crate::cli_text::HelpDetails =
@@ -51,49 +51,49 @@ pub(super) const HELP_PANEL_SPLIT_ZH: crate::cli_text::HelpDetails =
 pub(super) const HELP_PANEL_CLOSE_EN: crate::cli_text::HelpDetails =
     crate::cli_text::HelpDetails::new(
         "orchbee panel close <panel> --confirm [--format text|json]",
-        "Close one Panel selected by complete typed ID or @panel:0x<hex>.\n'--confirm' is required.\nAn accepted result carries the accepted revision and the close request\nid; the session finishes the close asynchronously.",
+        "Close one Panel selected by complete typed ID or panel:0x<hex>.\n'--confirm' is required.\nAn accepted result carries the accepted revision and the close request\nid; the session finishes the close asynchronously.",
     );
 
 pub(super) const HELP_PANEL_CLOSE_ZH: crate::cli_text::HelpDetails =
     crate::cli_text::HelpDetails::new(
         "orchbee panel close <panel> --confirm [--format text|json]",
-        "关闭一个由完整类型化 ID 或 @panel:0x<hex> 选择的面板。'--confirm' 为必填。accepted\n结果携带已接受修订与关闭请求 ID；会话异步完成关闭。",
+        "关闭一个由完整类型化 ID 或 panel:0x<hex> 选择的面板。'--confirm' 为必填。accepted\n结果携带已接受修订与关闭请求 ID；会话异步完成关闭。",
     );
 
 pub(super) const HELP_PANEL_CURRENT_EN: crate::cli_text::HelpDetails =
     crate::cli_text::HelpDetails::new(
         "orchbee panel current [<panel>] [--current|--client <client-id>] [--format text|json]",
-        "Read a Panel, Tab and Workspace from a running session.\nAn explicit Panel ID or @panel:0x<hex> ignores caller environment and needs no Client.\nOtherwise use validated ORCHBEE_TERMINAL_ID and ORCHBEE_WORKER_ID, or in a command\nCodex runs the terminal that shows its conversation. If both are absent,\nuse the only current Client; multiple Clients require --client. --client ignores\ncaller environment and cannot combine with --panel. Partial, invalid or stale caller\nmetadata never falls back. The Client must be ready or busy with a valid selected Panel.\nA selected Panel that holds a file or page reports it, with no current terminal.\nIncludes primary Agent status, terminal title/cwd and process observation.\nA selected Client supplies focus and scroll; changes during the read are rejected.\nFive-second total deadline; Ctrl+C cancels. No focus changes or session activation.",
+        "Read a Panel, Tab and Workspace from a running session.\nAn explicit Panel ID or panel:0x<hex> ignores caller environment and needs no Client.\nOtherwise use validated ORCHBEE_TERMINAL_ID and ORCHBEE_WORKER_ID, or in a command\nCodex runs the terminal that shows its conversation. If both are absent,\nuse the only current Client; multiple Clients require --client. --client ignores\ncaller environment and cannot combine with --panel. Partial, invalid or stale caller\nmetadata never falls back. The Client must be ready or busy with a valid selected Panel.\nA selected Panel that holds a file or page reports it, with no current terminal.\nIncludes primary Agent status, terminal title/cwd and process observation.\nA selected Client supplies focus and scroll; changes during the read are rejected.\nFive-second total deadline; Ctrl+C cancels. No focus changes or session activation.",
     );
 
 pub(super) const HELP_PANEL_CURRENT_ZH: crate::cli_text::HelpDetails =
     crate::cli_text::HelpDetails::new(
         "orchbee panel current [<panel>] [--current|--client <client-id>] [--format text|json]",
-        "从运行中的会话读取面板、标签页和工作区。显式面板 ID 或 @panel:0x<hex> 忽略调用者环境，无需客户端。否则校验 ORCHBEE_TERMINAL_ID 与 ORCHBEE_WORKER_ID，Codex 运行的命令则取显示其对话的终端；两个变量均缺失时，使用唯一当前有效客户端，多个客户端必须用 --client 指定。--client 忽略调用者环境，不能与 --panel 同用。部分缺失、无效或过期的调用者信息绝不回退。\nClient 必须处于就绪或忙碌状态，且所选面板仍有效；所选面板放的是文件或网页时，报告它，没有当前终端。补齐主 Agent 状态、终端标题/cwd 和进程观察。选定客户端时包含焦点和滚动信息；读取中途变化则拒绝。总期限五秒；Ctrl+C 取消。不改变焦点，不激活会话。",
+        "从运行中的会话读取面板、标签页和工作区。显式面板 ID 或 panel:0x<hex> 忽略调用者环境，无需客户端。否则校验 ORCHBEE_TERMINAL_ID 与 ORCHBEE_WORKER_ID，Codex 运行的命令则取显示其对话的终端；两个变量均缺失时，使用唯一当前有效客户端，多个客户端必须用 --client 指定。--client 忽略调用者环境，不能与 --panel 同用。部分缺失、无效或过期的调用者信息绝不回退。\nClient 必须处于就绪或忙碌状态，且所选面板仍有效；所选面板放的是文件或网页时，报告它，没有当前终端。补齐主 Agent 状态、终端标题/cwd 和进程观察。选定客户端时包含焦点和滚动信息；读取中途变化则拒绝。总期限五秒；Ctrl+C 取消。不改变焦点，不激活会话。",
     );
 
 pub(super) const HELP_PANEL_PROCESS_INFO_EN: crate::cli_text::HelpDetails =
     crate::cli_text::HelpDetails::new(
         "orchbee panel process-info [<panel> | --current] [--client <id>] [--format text|json]",
-        "Read the processes the primary Terminal owns: its Windows Job, or its own\nprocess session on macOS and Linux. Complete Panel IDs\nand @panel:0x<hex> are accepted. Explicit Panel selectors are exclusive and conflict\nwith --client. Otherwise use validated caller context; only when both caller variables\nare absent, select the only current Client. --client selects a Client and ignores\ncaller environment. Partial, invalid or stale caller metadata never falls back.\nThe Client must be ready or busy with a valid selected Panel. Each sample reports owned\nprocesses with PID, creation time, image, command line and cwd; unavailable optional\nfields are null. Five-second total deadline; Ctrl+C cancels. No focus or input changes.",
+        "Read the processes the primary Terminal owns: its Windows Job, or its own\nprocess session on macOS and Linux. Complete Panel IDs\nand panel:0x<hex> are accepted. Explicit Panel selectors are exclusive and conflict\nwith --client. Otherwise use validated caller context; only when both caller variables\nare absent, select the only current Client. --client selects a Client and ignores\ncaller environment. Partial, invalid or stale caller metadata never falls back.\nThe Client must be ready or busy with a valid selected Panel. Each sample reports owned\nprocesses with PID, creation time, image, command line and cwd; unavailable optional\nfields are null. Five-second total deadline; Ctrl+C cancels. No focus or input changes.",
     );
 
 pub(super) const HELP_PANEL_PROCESS_INFO_ZH: crate::cli_text::HelpDetails =
     crate::cli_text::HelpDetails::new(
         "orchbee panel process-info [<panel> | --current] [--client <id>] [--format text|json]",
-        "读取主 Terminal 拥有的进程：Windows 上为其 Windows Job，macOS 与 Linux 上为其独立进程会话。接受完整面板 ID 或 @panel:0x<hex>。显式面板选择器互斥，也不能与 --client 同用。否则使用经校验的调用者上下文；仅当两个调用者变量均缺失时，选择唯一当前有效客户端。--client 指定客户端\n并忽略调用者环境。部分缺失、无效或过期的调用者信息绝不回退。客户端必须已就绪且所选面板仍有效。样本列出归属进程的 PID、创建时间、映像、命令行和 cwd；不可用的可选字段为 null。总期限五秒；Ctrl+C 取消。不改变焦点或输入。",
+        "读取主 Terminal 拥有的进程：Windows 上为其 Windows Job，macOS 与 Linux 上为其独立进程会话。接受完整面板 ID 或 panel:0x<hex>。显式面板选择器互斥，也不能与 --client 同用。否则使用经校验的调用者上下文；仅当两个调用者变量均缺失时，选择唯一当前有效客户端。--client 指定客户端\n并忽略调用者环境。部分缺失、无效或过期的调用者信息绝不回退。客户端必须已就绪且所选面板仍有效。样本列出归属进程的 PID、创建时间、映像、命令行和 cwd；不可用的可选字段为 null。总期限五秒；Ctrl+C 取消。不改变焦点或输入。",
     );
 
 pub(super) const HELP_PANEL_SWAP_EN: crate::cli_text::HelpDetails =
     crate::cli_text::HelpDetails::new(
         "orchbee panel swap [<panel>] (--with <target> | --direction left|right|up|down) [--current] [--client <id>] [--timeout <ms>] [--format text|json]",
-        "Explicit source and --with without --client perform a shared, headless exchange with no focus phase (orchbee.panel.swap v1). Other modes require one Ready Client and preserve the existing focus workflow. Exchange two complete Panel positions in one Tab, then focus the source in the selected Client. Source selectors are exclusive; omitted source uses valid caller context or the selected Client. Targets are exact IDs or @panel:0x<hex>. Multiple Clients require an explicit selection.\n\nSame Panel, cross-Tab pair and no neighbor leave layout and focus unchanged. Positions commit before focus acknowledgment: a later failure preserves the committed receipt; never automatically retry a swap. One total timeout defaults to 30000 ms (1..3600000). No --detach or --request-id.",
+        "Explicit source and --with without --client perform a shared, headless exchange with no focus phase (orchbee.panel.swap v1). Other modes require one Ready Client and preserve the existing focus workflow. Exchange two complete Panel positions in one Tab, then focus the source in the selected Client. Source selectors are exclusive; omitted source uses valid caller context or the selected Client. Targets are exact IDs or panel:0x<hex>. Multiple Clients require an explicit selection.\n\nSame Panel, cross-Tab pair and no neighbor leave layout and focus unchanged. Positions commit before focus acknowledgment: a later failure preserves the committed receipt; never automatically retry a swap. One total timeout defaults to 30000 ms (1..3600000). No --detach or --request-id.",
     );
 
 pub(super) const HELP_PANEL_SWAP_ZH: crate::cli_text::HelpDetails =
     crate::cli_text::HelpDetails::new(
         "orchbee panel swap [<panel>] (--with <target> | --direction left|right|up|down) [--current] [--client <id>] [--timeout <ms>] [--format text|json]",
-        "显式来源及 --with 且省略 --client 时，无头交换共享位置，不执行聚焦阶段（orchbee.panel.swap v1）。其他模式需要 Ready 客户端，并保留既有聚焦流程。 交换同一标签页中两个完整面板的位置，再在所选客户端聚焦来源。来源选择器互斥；省略时使用有效调用者上下文或所选客户端。目标为精确 ID 或 @panel:0x<hex>。多个客户端时须明确选择。\n\n同一面板、跨标签页或没有邻居不改变布局和焦点。位置提交先于聚焦确认；后续失败保留提交回执，绝不自动重试交换。总超时默认 30000 ms（1..3600000）。不支持 --detach 或 --request-id。",
+        "显式来源及 --with 且省略 --client 时，无头交换共享位置，不执行聚焦阶段（orchbee.panel.swap v1）。其他模式需要 Ready 客户端，并保留既有聚焦流程。 交换同一标签页中两个完整面板的位置，再在所选客户端聚焦来源。来源选择器互斥；省略时使用有效调用者上下文或所选客户端。目标为精确 ID 或 panel:0x<hex>。多个客户端时须明确选择。\n\n同一面板、跨标签页或没有邻居不改变布局和焦点。位置提交先于聚焦确认；后续失败保留提交回执，绝不自动重试交换。总超时默认 30000 ms（1..3600000）。不支持 --detach 或 --request-id。",
     );
 
 pub(super) const HELP_PANEL_MOVE_EN: crate::cli_text::HelpDetails =

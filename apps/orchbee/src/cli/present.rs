@@ -1378,7 +1378,9 @@ pub(crate) fn send_result(
     let terminal_id = result["terminalId"]
         .as_str()
         .expect("typed send terminal identity");
-    out.push(&CliText::new(locale).cli_send_success(terminal_id))
+    out.push(
+        &CliText::new(locale).cli_send_success(&crate::invocation::handles::terminal(terminal_id)),
+    )
 }
 
 /// One `name  value` block over a JSON object's own fields; nested values go

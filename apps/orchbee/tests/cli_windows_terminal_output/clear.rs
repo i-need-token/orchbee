@@ -8,7 +8,7 @@ fn clear_cli_submits_once_for_primary_child_or_compact_identity_and_retains_know
     for (mode, target) in [
         ("cleared", ID),
         ("cleared", "55555555555555555555555555555555"),
-        ("cleared", "@terminal:0x55555555555555555555555555555555"),
+        ("cleared", "terminal:0x55555555555555555555555555555555"),
         ("cleanup-lost", ID),
         ("alternate", ID),
         ("unavailable", ID),

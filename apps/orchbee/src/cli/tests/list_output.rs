@@ -112,7 +112,7 @@ fn workspace_and_tab_lists_show_localized_names_exact_handles_and_owners() {
             .and_then(|line| line.split_whitespace().next())
             .unwrap();
         assert_eq!(workspace_handle, workspace_id);
-        assert!(!workspace_text.contains("@workspace:"));
+        assert!(!workspace_text.contains("workspace:0x"));
         assert!(
             crate::invocation::parse_request(
                 ["workspace", "get", workspace_handle]
@@ -163,7 +163,7 @@ fn workspace_and_tab_lists_show_localized_names_exact_handles_and_owners() {
             .and_then(|line| line.split_whitespace().next())
             .unwrap();
         assert_eq!(tab_handle, tab_id);
-        assert!(!tab_text.contains("@tab:"));
+        assert!(!tab_text.contains("tab:0x"));
         assert!(
             crate::invocation::parse_request(
                 ["tab", "get", tab_handle]

@@ -84,7 +84,7 @@ mod tests {
         let id = "00000000000000000000000000000001";
         assert!(parses(&["operation", "status", id]));
         assert!(!parses(&["operation", "status"]));
-        assert!(!parses(&["operation", "status", "@workspace:0x1"]));
+        assert!(!parses(&["operation", "status", "workspace:0x1"]));
         assert!(!parses(&["operation", "status", id, "--workspace", id]));
     }
 

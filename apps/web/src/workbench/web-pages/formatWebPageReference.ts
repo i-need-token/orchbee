@@ -25,7 +25,7 @@ function shortAddress(address: string): string {
  * A reference to an element picked in a page, as an Agent's input takes it, on one line: the page
  * by its handle, its address with the machine and profile its address bar names, and the element's
  * number for that Agent where it has one, then the element by its role, name and place, as in
- * `[@content:0x6 · localhost:5173/login @devbox · Admin · @e12] button “Log in” (main > form > button)`.
+ * `[content:0x6 · localhost:5173/login @devbox · Admin · e12] button “Log in” (main > form > button)`.
  */
 export function formatWebPageReference(
 	intl: IntlShape,
@@ -35,10 +35,10 @@ export function formatWebPageReference(
 ): string {
 	const address = shortAddress(picked.address);
 	const head = [
-		`@content:0x${page.contentId.replace(/^0+/u, '')}`,
+		`content:0x${page.contentId.replace(/^0+/u, '')}`,
 		page.machine === undefined ? address : `${address} @${page.machine}`,
 		...(page.profile === null ? [] : [page.profile]),
-		...(element === null ? [] : [`@e${element}`]),
+		...(element === null ? [] : [`e${element}`]),
 	].join(' · ');
 	const described = intl.formatMessage(webPageMessages.referenceElement, {
 		name: picked.name,

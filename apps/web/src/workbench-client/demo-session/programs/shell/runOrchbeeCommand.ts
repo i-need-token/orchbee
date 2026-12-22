@@ -41,7 +41,7 @@ const KIND_NAMES: Readonly<Record<DemoAgentLabel, readonly string[]>> = {
 	codex: ['codex'],
 	opencode: ['opencode', 'opencode2', 'open-code'],
 };
-/** The highest row number an `@agent:` target takes. */
+/** The highest row number an `agent:` target takes. */
 const MAXIMUM_ORDINAL = 4_096;
 /** The exit statuses of a usage error, and of a target the Session refused. */
 const USAGE = 2;
@@ -219,7 +219,7 @@ function readAgent(io: DemoShellIo, words: readonly string[]): number {
 	const lines = readLineCount(words);
 	const panel = optionValue(words, '--panel');
 	const terminal = optionValue(words, '--terminal');
-	const word = positionalWord(words);
+	const word = positionalWord(words)?.replace(/^@(?=[a-z]+:)/u, '');
 	if (panel !== undefined || terminal !== undefined) {
 		const handle = panel ?? terminal ?? '';
 		const resource = panel === undefined ? 'terminal' : 'panel';
@@ -228,15 +228,15 @@ function readAgent(io: DemoShellIo, words: readonly string[]): number {
 	if (word === undefined) {
 		return fail(io, websiteDemoMessages.cliReadNoTarget, { requirement: READ_REQUIREMENT }, USAGE);
 	}
-	if (word.startsWith('@panel:') || word.startsWith('@terminal:')) {
-		const resource = word.startsWith('@panel:') ? 'panel' : 'terminal';
+	if (word.startsWith('panel:') || word.startsWith('terminal:')) {
+		const resource = word.startsWith('panel:') ? 'panel' : 'terminal';
 		return printRead(io, io.environment.readAgent(word, lines), resource, word);
 	}
-	// What the list names: `@agent:` and a row's number or an Agent kind, or a bare word, which the
+	// What the list names: `agent:` and a row's number or an Agent kind, or a bare word, which the
 	// Session takes for a kind once no session or name matches it.
-	const selector = word.startsWith('@agent:') ? word.slice('@agent:'.length) : word;
+	const selector = word.startsWith('agent:') ? word.slice('agent:'.length) : word;
 	const ordinal =
-		word.startsWith('@agent:') && /^[1-9]\d*$/u.test(selector) ? Number(selector) : null;
+		word.startsWith('agent:') && /^[1-9]\d*$/u.test(selector) ? Number(selector) : null;
 	const kind = selector.trim().toLowerCase();
 	const { agents } = io.environment.listAgents();
 	const matches = agents.flatMap((agent, index) =>
@@ -257,7 +257,7 @@ function readAgent(io: DemoShellIo, words: readonly string[]): number {
 		(intl) => [span(intl.formatMessage(websiteDemoMessages.cliAgentsAmbiguous))],
 		...matches
 			.slice(0, CANDIDATES)
-			.map(({ agent, index }): DemoLine => [span(`  @agent:${index + 1}  panel=${agent.handle}`)]),
+			.map(({ agent, index }): DemoLine => [span(`  agent:${index + 1}  panel=${agent.handle}`)]),
 	);
 	return REFUSED;
 }

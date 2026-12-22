@@ -9,7 +9,7 @@
 		},
 		"handle": {
 			"type": "string",
-			"pattern": "^@content:0x[0-9a-f]+$"
+			"pattern": "^content:0x[0-9a-f]+$"
 		},
 		"loadId": {
 			"description": "The load the page gave the answer in; a reload or a new address starts another.",

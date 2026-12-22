@@ -15,13 +15,13 @@ pub(super) const HELP_PROJECT_LIST_ZH: crate::cli_text::HelpDetails =
 pub(super) const HELP_PROJECT_GET_EN: crate::cli_text::HelpDetails =
     crate::cli_text::HelpDetails::new(
         "orchbee project get <target> [--format text|json]",
-        "Show one Project: its directories (with worker ids and paths) and its\nworkspaces. The target is an exact 32-hex ID, an @project:0x<hex>\nselector, or an exact case-sensitive label; ambiguous labels\nreport candidates instead of guessing.",
+        "Show one Project: its directories (with worker ids and paths) and its\nworkspaces. The target is an exact 32-hex ID, an project:0x<hex>\nselector, or an exact case-sensitive label; ambiguous labels\nreport candidates instead of guessing.",
     );
 
 pub(super) const HELP_PROJECT_GET_ZH: crate::cli_text::HelpDetails =
     crate::cli_text::HelpDetails::new(
         "orchbee project get <target> [--format text|json]",
-        "显示一个项目：其目录（含 worker id 与路径）与工作区。target 为精确\n32 位十六进制 ID、@project:0x<hex> 选择器或精确区分大小写的 label；歧义 label 报告候选而非猜测。",
+        "显示一个项目：其目录（含 worker id 与路径）与工作区。target 为精确\n32 位十六进制 ID、project:0x<hex> 选择器或精确区分大小写的 label；歧义 label 报告候选而非猜测。",
     );
 
 pub(super) const HELP_PROJECT_CREATE_EN: crate::cli_text::HelpDetails =
@@ -39,11 +39,11 @@ pub(super) const HELP_PROJECT_CREATE_ZH: crate::cli_text::HelpDetails =
 pub(super) const HELP_PROJECT_RENAME_EN: crate::cli_text::HelpDetails =
     crate::cli_text::HelpDetails::new(
         "orchbee project rename <target> --label <label> [--format text|json]",
-        "Rename one Project selected by exact ID, @project:0x<hex>, or exact\nlabel. The command\nreads one snapshot, then submits exactly one command. A committed result\ncarries the new revision; an unchanged one means the label already\nmatched.",
+        "Rename one Project selected by exact ID, project:0x<hex>, or exact\nlabel. The command\nreads one snapshot, then submits exactly one command. A committed result\ncarries the new revision; an unchanged one means the label already\nmatched.",
     );
 
 pub(super) const HELP_PROJECT_RENAME_ZH: crate::cli_text::HelpDetails =
     crate::cli_text::HelpDetails::new(
         "orchbee project rename <target> --label <label> [--format text|json]",
-        "重命名一个由精确 ID、@project:0x<hex> 或精确 label 选择的项目。命令先读取一次快照，然后只提交一个命令。committed 结果携带新修订；unchanged 表示\nlabel 本已相同。",
+        "重命名一个由精确 ID、project:0x<hex> 或精确 label 选择的项目。命令先读取一次快照，然后只提交一个命令。committed 结果携带新修订；unchanged 表示\nlabel 本已相同。",
     );

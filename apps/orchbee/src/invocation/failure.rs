@@ -163,7 +163,7 @@ pub(crate) enum ExpectedValue {
     CloseGeneration,
     /// The `--timeout` of a page operation: 1 to 600000 ms.
     PageTimeout,
-    /// An element reference a page snapshot lists, such as `@e5`.
+    /// An element reference a page snapshot lists, such as `e5`.
     PageElement,
     /// A key as browsers name it, such as `Enter` or `Control+a`.
     PageKey,

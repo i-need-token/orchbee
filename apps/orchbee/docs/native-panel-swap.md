@@ -7,7 +7,7 @@
 tree, laid out unmaximized in a nominal square, so every Client that shows the Tab gives the same
 one. `--with` and `--direction` are exclusive; one is required. `--panel` and `--current` are
 alternate source selectors and conflict with a positional source and each other. Panel operands use
-exact IDs or `@panel:0x<hex>`, never labels. Explicit source and `--with` without `--client` use the headless shared path. An omitted source uses
+exact IDs or `panel:0x<hex>`, never labels. Explicit source and `--with` without `--client` use the headless shared path. An omitted source uses
 validated caller context, then the selected Client's current Panel. Explicit `--client` or the
 existing unique-Client resolver selects the Client, a TUI or a Desktop window; ambiguous Clients are
 refused before mutation.

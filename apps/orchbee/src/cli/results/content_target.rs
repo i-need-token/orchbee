@@ -1,4 +1,4 @@
-//! The Panel content and the Area a command names by `@content:` or `@area:` handle or by ID. A
+//! The Panel content and the Area a command names by `content:` or `area:` handle or by ID. A
 //! terminal content goes by its main terminal's Presentation and a file or page by its own
 //! identity; an Area of Tabs goes by its Terminal Context and the File Bar by its own identity. A
 //! Server allocates all of them from one counter, so they never meet.

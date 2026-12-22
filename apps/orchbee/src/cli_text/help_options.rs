@@ -251,8 +251,8 @@ impl super::CliText {
             ),
             (CommandPath::BrowserOpen, "--area") => (
                 "<area>",
-                "Area of Tabs whose end takes the page's new Tab: Area ID or @area:0x<hex>; only with tab.",
-                "在其末尾放网页新标签页的标签页区域：区域 ID 或 @area:0x<hex>；只能与 tab 一起用。",
+                "Area of Tabs whose end takes the page's new Tab: Area ID or area:0x<hex>; only with tab.",
+                "在其末尾放网页新标签页的标签页区域：区域 ID 或 area:0x<hex>；只能与 tab 一起用。",
             ),
             (CommandPath::BrowserOpen, "--workspace") => (
                 "<target>",
@@ -303,8 +303,8 @@ impl super::CliText {
             ),
             (CommandPath::BrowserSend, "--click") => (
                 "<ref>",
-                "Click the element, a reference such as @e3.",
-                "点击这个元素，即 @e3 这样的引用。",
+                "Click the element, a reference such as e3.",
+                "点击这个元素，即 e3 这样的引用。",
             ),
             (CommandPath::BrowserSend, "--fill") => (
                 "<ref>",
@@ -384,8 +384,8 @@ impl super::CliText {
             ),
             (CommandPath::ContentMove, "--area") => (
                 "<area>",
-                "Area of Tabs that takes the new Tab: Area ID or @area:0x<hex>.",
-                "接收新标签页的标签页区域：区域 ID 或 @area:0x<hex>。",
+                "Area of Tabs that takes the new Tab: Area ID or area:0x<hex>.",
+                "接收新标签页的标签页区域：区域 ID 或 area:0x<hex>。",
             ),
             (CommandPath::ContentMove, "--workspace") => (
                 "<target>",

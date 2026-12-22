@@ -9,7 +9,7 @@
 		},
 		"handle": {
 			"type": "string",
-			"pattern": "^@content:0x[0-9a-f]+$"
+			"pattern": "^content:0x[0-9a-f]+$"
 		},
 		"source": {
 			"description": "The page operation that answered.",

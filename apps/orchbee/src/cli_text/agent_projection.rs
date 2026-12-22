@@ -97,6 +97,8 @@ impl super::CliText {
             for candidate in candidates {
                 if let Some(selector) = candidate["selector"].as_str() {
                     text.push_str("  ");
+                    // PowerShell drops an unquoted `@name`; the machine document keeps its form.
+                    let selector = selector.strip_prefix('@').unwrap_or(selector);
                     text.push_str(&crate::cli_text::escape::unquoted(selector));
                     if let Some(id) = candidate["panelId"].as_str() {
                         text.push_str("  panel=");

@@ -93,23 +93,23 @@ impl super::CliText {
         let panel = at.panel;
         let terminal = at.terminal.unwrap_or_default();
         match (self.locale, at.place) {
-            (Locale::EnUs, AgentStartPlace::NewTab) => format!("in a new Tab (Panel {panel})"),
+            (Locale::EnUs, AgentStartPlace::NewTab) => format!("in a new Tab ({panel})"),
             (Locale::EnUs, AgentStartPlace::SplitRight) => {
-                format!("in a new Panel on the right (Panel {panel})")
+                format!("in a new Panel on the right ({panel})")
             }
             (Locale::EnUs, AgentStartPlace::SplitDown) => {
-                format!("in a new Panel below (Panel {panel})")
+                format!("in a new Panel below ({panel})")
             }
-            (Locale::EnUs, AgentStartPlace::Here) => format!("in Panel {panel}"),
+            (Locale::EnUs, AgentStartPlace::Here) => format!("in {panel}"),
             (Locale::EnUs, AgentStartPlace::Child) => {
-                format!("in a new child terminal of Panel {panel} (terminal {terminal})")
+                format!("in a new child terminal of {panel} ({terminal})")
             }
-            (Locale::ZhCn, AgentStartPlace::NewTab) => format!("新标签页（面板 {panel}）"),
-            (Locale::ZhCn, AgentStartPlace::SplitRight) => format!("右侧新面板（面板 {panel}）"),
-            (Locale::ZhCn, AgentStartPlace::SplitDown) => format!("下方新面板（面板 {panel}）"),
-            (Locale::ZhCn, AgentStartPlace::Here) => format!("面板 {panel} "),
+            (Locale::ZhCn, AgentStartPlace::NewTab) => format!("新标签页（{panel}）"),
+            (Locale::ZhCn, AgentStartPlace::SplitRight) => format!("右侧新面板（{panel}）"),
+            (Locale::ZhCn, AgentStartPlace::SplitDown) => format!("下方新面板（{panel}）"),
+            (Locale::ZhCn, AgentStartPlace::Here) => format!(" {panel} "),
             (Locale::ZhCn, AgentStartPlace::Child) => {
-                format!("面板 {panel} 的新子终端（终端 {terminal}）")
+                format!(" {panel} 的新子终端（{terminal}）")
             }
         }
     }
@@ -181,18 +181,18 @@ impl super::CliText {
     /// The Panel this invocation created stays when a later step fails.
     fn cli_agent_created_panel(self, place: &str, panel: &str) -> String {
         match (self.locale, place == "new-tab") {
-            (Locale::EnUs, true) => format!(" The new Tab stays open as Panel {panel}."),
-            (Locale::EnUs, false) => format!(" The new Panel stays open as Panel {panel}."),
-            (Locale::ZhCn, true) => format!(" 新标签页保留为面板 {panel}。"),
-            (Locale::ZhCn, false) => format!(" 新面板保留为面板 {panel}。"),
+            (Locale::EnUs, true) => format!(" The new Tab stays open as {panel}."),
+            (Locale::EnUs, false) => format!(" The new Panel stays open as {panel}."),
+            (Locale::ZhCn, true) => format!(" 新标签页保留为 {panel}。"),
+            (Locale::ZhCn, false) => format!(" 新面板保留为 {panel}。"),
         }
     }
 
     /// The child terminal this invocation created in `panel` stays when a later step fails.
     fn cli_agent_created_child(self, panel: &str) -> String {
         match self.locale {
-            Locale::EnUs => format!(" The new child terminal stays open in Panel {panel}."),
-            Locale::ZhCn => format!(" 新子终端保留在面板 {panel} 中。"),
+            Locale::EnUs => format!(" The new child terminal stays open in {panel}."),
+            Locale::ZhCn => format!(" 新子终端保留在 {panel} 中。"),
         }
     }
 

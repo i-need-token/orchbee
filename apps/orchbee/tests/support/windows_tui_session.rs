@@ -739,7 +739,7 @@ pub fn is_sidebar_row(line: &str, label: &str) -> bool {
 /// Terminal input and output commands also take Panel IDs, and terminals and Panels are numbered
 /// separately, so a bare terminal ID that a Panel with another main terminal shares is ambiguous.
 pub fn terminal_handle(terminal: &str) -> String {
-    format!("@terminal:0x{}", terminal.trim_start_matches('0'))
+    format!("terminal:0x{}", terminal.trim_start_matches('0'))
 }
 
 /// A program in the Windows system directory.

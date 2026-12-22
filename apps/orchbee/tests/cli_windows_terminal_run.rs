@@ -87,7 +87,7 @@ fn windows_run_sends_one_opaque_paste_then_enter_and_preserves_partial_receipts(
             } else {
                 assert_eq!(
                     String::from_utf8(output.stdout).unwrap(),
-                    "Sent to terminal 33333333333333333333333333333333.\n"
+                    "Sent to terminal:0x33333333333333333333333333333333.\n"
                 );
                 assert!(output.stderr.is_empty());
             }

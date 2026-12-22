@@ -716,7 +716,7 @@ export function buildDemoStory(
 		};
 		const reportText = intl().formatMessage(websiteDemoMessages.storyLeadReport, values);
 		await worker.run(
-			`orchbee agent prompt @agent:claude ${shellWord(reportText)}`,
+			`orchbee agent prompt agent:claude ${shellWord(reportText)}`,
 			() => {
 				answerReport(part, { message: websiteDemoMessages.storyLeadReport, values });
 				return intl().formatMessage(websiteDemoMessages.cliPromptSubmitted, {
@@ -747,7 +747,7 @@ export function buildDemoStory(
 		return intl().formatMessage(websiteDemoMessages.storyLeadPrompt, {
 			count: demoPartModules(part).length,
 			file: `port/${part}.txt`,
-			report: `orchbee agent prompt @agent:claude ${shellWord(shape)}`,
+			report: `orchbee agent prompt agent:claude ${shellWord(shape)}`,
 			start,
 		});
 	};

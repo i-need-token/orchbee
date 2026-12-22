@@ -1078,7 +1078,7 @@ fn read_terminal_history(
     outcome.map(|(frame, window)| (row, frame, window))
 }
 
-/// Resolve the binding from the snapshot — typed ID or `@terminal:` selector
+/// Resolve the binding from the snapshot — typed ID or `terminal:0x…` selector
 /// — and attach a read-only viewer to it inside the shared deadline.
 fn attach_viewer(
     client: &mut LocalClient,
@@ -1138,7 +1138,7 @@ pub(super) fn attach_viewer_cancellable_with_host(
     ),
     Failure,
 > {
-    // Typed IDs and `@terminal:` selectors resolve against the snapshot's
+    // Typed IDs and `terminal:0x…` selectors resolve against the snapshot's
     // complete bound set; the attach request carries the resolved full id.
     let row = super::results::terminal_select(snapshot, target)?;
     let binding = crate::agent_runtime::startup::binding::Binding::parse(

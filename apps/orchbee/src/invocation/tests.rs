@@ -1415,7 +1415,7 @@ fn target_rules_follow_each_resource() {
 
 #[test]
 fn selector_targets_reject_malformed_and_foreign_forms() {
-    // A recognized `@<kind>:` prefix with an empty, uppercase, non-hex, or
+    // A token that claims selector syntax with an empty, uppercase, non-hex, or
     // unprefixed hexadecimal payload is an invalid identifier before any runtime
     // access — and so is a selector whose kind is not the operand's
     // resource. Panel and terminal additionally reject every label.
@@ -1445,20 +1445,12 @@ fn selector_targets_reject_malformed_and_foreign_forms() {
             "@project:0123456789abcdef0123456789abcdef",
         ),
         (
-            &["project", "get", "@workspace:0xa"][..],
+            &["project", "get", "workspace:0xa"][..],
             Resource::Project,
-            "@workspace:0xa",
+            "workspace:0xa",
         ),
-        (
-            &["tab", "get", "@panel:0xa"][..],
-            Resource::Tab,
-            "@panel:0xa",
-        ),
-        (
-            &["panel", "get", "@tab:0xa"][..],
-            Resource::Panel,
-            "@tab:0xa",
-        ),
+        (&["tab", "get", "panel:0xa"][..], Resource::Tab, "panel:0xa"),
+        (&["panel", "get", "tab:0xa"][..], Resource::Panel, "tab:0xa"),
         (
             &["terminal", "get", "@terminal:"][..],
             Resource::Terminal,
@@ -1507,9 +1499,9 @@ fn selector_targets_reject_malformed_and_foreign_forms() {
             "{arguments:?}"
         );
     }
-    // Bare hex-looking words stay labels; only the explicit prefixes claim
-    // selector syntax. `face`, `a`, and `1` are still exact labels.
-    for value in ["face", "a", "1"] {
+    // Bare hex-looking words stay labels, and so does a kind's word before a colon: without the
+    // `@` only a `0x` payload claims selector syntax.
+    for value in ["face", "a", "1", "project:main", "workspace:0a", "tab:"] {
         assert_eq!(
             parse(&["project", "get", value]),
             Ok(query(
@@ -5362,8 +5354,8 @@ fn workspace_close_parses_targets_and_requires_confirm() {
         (ID, Target::Id(ID.into())),
         ("main", Target::Label("main".to_owned())),
         (
-            "@workspace:0xab",
-            Target::Selector("@workspace:0xab".to_owned()),
+            "workspace:0xab",
+            Target::Selector("workspace:0xab".to_owned()),
         ),
     ] {
         assert_eq!(
@@ -5541,39 +5533,39 @@ fn current_panel_grammar_has_explicit_or_caller_modes() {
         );
     }
     for words in [
-        vec!["panel", "current", "@panel:0xabc"],
-        vec!["panel", "current", "--", "@panel:0xabc"],
+        vec!["panel", "current", "panel:0xabc"],
+        vec!["panel", "current", "--", "panel:0xabc"],
     ] {
         assert_eq!(
             parse(&words),
             Ok(Request::Query {
                 command: QueryCommand::PanelCurrent(PanelQueryTarget::Panel(Target::Selector(
-                    "@panel:0xabc".into()
+                    "panel:0xabc".into()
                 ))),
                 format: OutputFormat::Text
             })
         );
     }
     for words in [
-        vec!["panel", "current", "--panel", "@panel:0xabc", "--current"],
+        vec!["panel", "current", "--panel", "panel:0xabc", "--current"],
         vec!["panel", "current", "--current", "--current"],
         vec![
             "panel",
             "current",
             "--panel",
-            "@panel:0xabc",
+            "panel:0xabc",
             "--panel",
-            "@panel:0xabc",
+            "panel:0xabc",
         ],
         vec!["panel", "current", "--panel"],
         vec!["panel", "current", "--panel", "label"],
         vec!["panel", "current", "--panel", "--"],
         vec!["panel", "current", "--current=true"],
         vec!["panel", "current", "--workspace", "ws"],
-        vec!["panel", "current", "@panel:0xabc", "@panel:0xdef"],
+        vec!["panel", "current", "panel:0xabc", "panel:0xdef"],
         vec!["panel", "current", "--", "--current"],
         vec!["panel", "list", "--current"],
-        vec!["status", "--panel", "@panel:0xabc"],
+        vec!["status", "--panel", "panel:0xabc"],
     ] {
         assert!(parse(&words).is_err(), "{words:?}");
     }
@@ -5604,38 +5596,38 @@ fn panel_process_info_grammar_rejects_conflicting_targets_before_effects() {
         );
     }
     for words in [
-        vec!["panel", "process-info", "@panel:0xabc"],
-        vec!["panel", "process-info", "--", "@panel:0xabc"],
+        vec!["panel", "process-info", "panel:0xabc"],
+        vec!["panel", "process-info", "--", "panel:0xabc"],
     ] {
         assert_eq!(
             parse(&words),
             Ok(Request::Query {
                 command: QueryCommand::PanelProcessInfo(PanelQueryTarget::Panel(Target::Selector(
-                    "@panel:0xabc".into()
+                    "panel:0xabc".into()
                 ))),
                 format: OutputFormat::Text
             })
         );
     }
     for words in [
-        vec!["panel", "process-info", "@panel:0xabc", "--current"],
+        vec!["panel", "process-info", "panel:0xabc", "--current"],
         vec![
             "panel",
             "process-info",
-            "@panel:0xabc",
+            "panel:0xabc",
             "--panel",
-            "@panel:0xabc",
+            "panel:0xabc",
         ],
         vec![
             "panel",
             "process-info",
             "--current",
             "--panel",
-            "@panel:0xabc",
+            "panel:0xabc",
         ],
         vec!["panel", "process-info", "--current", "--current"],
         vec!["panel", "process-info", "--current=true"],
-        vec!["panel", "process-info", "@panel:0xabc", "@panel:0xdef"],
+        vec!["panel", "process-info", "panel:0xabc", "panel:0xdef"],
         vec!["panel", "process-info", "--panel"],
         vec!["panel", "process-info", "--panel", "label"],
     ] {
@@ -5732,13 +5724,10 @@ fn projection_selectors_share_one_grammar_across_agent_operations() {
         client_control::{ClientCommand, ClientNavigationTarget},
     };
     for (token, expected) in [
-        ("@agent:codex", AgentSelector::Kind("codex".into())),
-        (
-            "@agent:grok-build",
-            AgentSelector::Kind("grok-build".into()),
-        ),
-        ("@agent:1", AgentSelector::Ordinal(1)),
-        ("@agent:4096", AgentSelector::Ordinal(4096)),
+        ("agent:codex", AgentSelector::Kind("codex".into())),
+        ("agent:grok-build", AgentSelector::Kind("grok-build".into())),
+        ("agent:1", AgentSelector::Ordinal(1)),
+        ("agent:4096", AgentSelector::Ordinal(4096)),
     ] {
         for (verb, tail) in [
             ("get", None),
@@ -5790,16 +5779,16 @@ fn projection_selectors_share_one_grammar_across_agent_operations() {
         }
     }
     for token in [
-        "@agent:",
-        "@agent:0",
-        "@agent:01",
-        "@agent:4097",
-        "@agent:Codex",
-        "@agent:bad/name",
+        "agent:",
+        "agent:0",
+        "agent:01",
+        "agent:4097",
+        "agent:Codex",
+        "agent:bad/name",
     ] {
         assert!(parse(&["agent", "get", token]).is_err(), "{token}");
     }
-    assert!(parse(&["agent", "prompt", "@agent:1", "text", "--name", "alias"]).is_err());
+    assert!(parse(&["agent", "prompt", "agent:1", "text", "--name", "alias"]).is_err());
 }
 
 #[test]
@@ -5964,7 +5953,7 @@ fn agent_panel_selectors_are_exclusive_and_preserve_following_operands() {
         );
         assert!(
             parse_request(
-                ["agent", verb, "@panel:0x222"]
+                ["agent", verb, "panel:0x222"]
                     .into_iter()
                     .map(OsString::from)
             )
@@ -5977,7 +5966,7 @@ fn agent_panel_selectors_are_exclusive_and_preserve_following_operands() {
             "agent",
             "prompt",
             "--terminal",
-            "@terminal:0x33333333333333333333333333333333",
+            "terminal:0x33333333333333333333333333333333",
             "literal",
         ],
         vec!["agent", "send-keys", "--panel", panel, "enter"],
@@ -5985,7 +5974,7 @@ fn agent_panel_selectors_are_exclusive_and_preserve_following_operands() {
             "agent",
             "send-keys",
             "--terminal",
-            "@terminal:0x33333333333333333333333333333333",
+            "terminal:0x33333333333333333333333333333333",
             "enter",
         ],
     ] {
@@ -5996,7 +5985,7 @@ fn agent_panel_selectors_are_exclusive_and_preserve_following_operands() {
             "agent",
             "prompt",
             "--terminal",
-            "@terminal:0x33333333333333333333333333333333",
+            "terminal:0x33333333333333333333333333333333",
             "--panel",
             panel,
             "literal",
@@ -6005,7 +5994,7 @@ fn agent_panel_selectors_are_exclusive_and_preserve_following_operands() {
             "agent",
             "send-keys",
             "--terminal",
-            "@terminal:0x33333333333333333333333333333333",
+            "terminal:0x33333333333333333333333333333333",
             "--name",
             "alpha",
             "enter",
@@ -6026,7 +6015,7 @@ fn panel_rename_admits_exact_targets_and_normalizes_only_its_label() {
         (vec!["--label="], None),
         (vec!["--clear"], None),
     ] {
-        let mut words = vec!["panel", "rename", "@panel:0x1234"];
+        let mut words = vec!["panel", "rename", "panel:0x1234"];
         words.extend(flags);
         let Request::Mutation {
             command: MutationCommand::PanelRename { target, label },
@@ -6039,12 +6028,12 @@ fn panel_rename_admits_exact_targets_and_normalizes_only_its_label() {
         assert_eq!(label.custom_label().map(|value| value.as_str()), expected);
     }
     for words in [
-        vec!["panel", "rename", "@panel:0x1234"],
+        vec!["panel", "rename", "panel:0x1234"],
         vec!["panel", "rename", "label", "--clear"],
         vec!["panel", "rename", "--clear"],
-        vec!["panel", "rename", "@panel:0x1234", "--clear", "--label=x"],
-        vec!["panel", "rename", "@panel:0x1234", "--current", "--clear"],
-        vec!["panel", "rename", "@panel:0x1234", "extra", "--clear"],
+        vec!["panel", "rename", "panel:0x1234", "--clear", "--label=x"],
+        vec!["panel", "rename", "panel:0x1234", "--current", "--clear"],
+        vec!["panel", "rename", "panel:0x1234", "extra", "--clear"],
     ] {
         assert!(parse(&words).is_err(), "{words:?}");
     }
@@ -6052,7 +6041,7 @@ fn panel_rename_admits_exact_targets_and_normalizes_only_its_label() {
         parse(&[
             "panel",
             "rename",
-            "@panel:0x1234",
+            "panel:0x1234",
             "--label",
             &"🐝".repeat(513)
         ])
@@ -6242,7 +6231,7 @@ fn current_panel_queries_accept_explicit_clients_and_refuse_ignored_selectors() 
             );
         }
         for words in [
-            vec!["panel", verb, "--panel", "@panel:0xabc", "--client", client],
+            vec!["panel", verb, "--panel", "panel:0xabc", "--client", client],
             vec!["panel", verb, "--client", client, "--client", client],
             vec!["panel", verb, "--client", "bad"],
             vec!["panel", verb, "--client"],
@@ -6252,7 +6241,7 @@ fn current_panel_queries_accept_explicit_clients_and_refuse_ignored_selectors() 
             assert!(parse(&words).is_err(), "{words:?}");
         }
     }
-    assert!(parse(&["panel", "process-info", "@panel:0xabc", "--client", client]).is_err());
+    assert!(parse(&["panel", "process-info", "panel:0xabc", "--client", client]).is_err());
     for topic in [CommandPath::PanelCurrent, CommandPath::PanelProcessInfo] {
         for locale in [
             crate::localization::Locale::EnUs,
@@ -6458,7 +6447,7 @@ fn reusable_layout_export_has_closed_targets_options_and_total_deadline() {
             "layout",
             "export",
             "--panel",
-            "@panel:0xabcd",
+            "panel:0xabcd",
             "--client",
             "11111111111111111111111111111111",
         ],
@@ -6470,9 +6459,9 @@ fn reusable_layout_export_has_closed_targets_options_and_total_deadline() {
     }
     for suffix in [
         vec!["extra"],
-        vec!["--tab", "a", "--panel", "@panel:0xabcd"],
+        vec!["--tab", "a", "--panel", "panel:0xabcd"],
         vec!["--tab", "a", "--current"],
-        vec!["--panel", "@panel:0xabcd", "--current"],
+        vec!["--panel", "panel:0xabcd", "--current"],
         vec!["--workspace", "a", "--tab", "b"],
         vec!["--workspace", "a", "--current"],
         vec![
@@ -6734,15 +6723,18 @@ fn layout_reads_reject_mutation_and_detached_options() {
 fn stable_compact_selectors_are_exact_nonzero_identities() {
     for kind in ["project", "workspace", "tab", "panel", "terminal"] {
         for hex in ["1", "91", "ffffffffffffffffffffffffffffffff"] {
-            let handle = format!("@{kind}:0x{hex}");
+            let handle = format!("{kind}:0x{hex}");
             let target = Target::Selector(handle.clone());
             assert_eq!(target.text(), handle);
             assert_eq!(target.selector_identity(), Some(format!("{hex:0>32}")));
-            assert!(parse(&[kind, "get", &handle]).is_ok());
+            let bare = parse(&[kind, "get", &handle]);
+            assert!(bare.is_ok());
+            // Earlier versions printed a leading `@`; it still names the same target.
+            assert_eq!(parse(&[kind, "get", &format!("@{handle}")]), bare);
         }
         for hex in ["", "0", "01", "A", "g", "fffffffffffffffffffffffffffffffff"] {
-            assert!(parse(&[kind, "get", &format!("@{kind}:0x{hex}")]).is_err());
+            assert!(parse(&[kind, "get", &format!("{kind}:0x{hex}")]).is_err());
         }
     }
-    assert!(parse(&["panel", "get", "@terminal:0x1"]).is_err());
+    assert!(parse(&["panel", "get", "terminal:0x1"]).is_err());
 }

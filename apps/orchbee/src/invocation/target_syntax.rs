@@ -19,11 +19,23 @@ pub(super) fn valid_typed_id(value: &str) -> bool {
 
 /// Display labels remain literal, but these spellings claim target syntax.
 pub(crate) fn label_requires_id(value: &str) -> bool {
-    valid_typed_id(value)
-        || value
-            .strip_prefix('@')
-            .and_then(|rest| rest.split_once(':'))
-            .is_some_and(|(kind, _)| Resource::selector_token(kind).is_some())
+    valid_typed_id(value) || claim(value).is_some()
+}
+
+/// The resource whose selector syntax `value` claims, whether or not the rest of it is valid.
+pub(super) fn claimed_resource(value: &str) -> Option<Resource> {
+    claim(value).map(|(resource, _)| resource)
+}
+
+/// The resource a token claims by its `<kind>:` and whether a compact identity follows. A leading
+/// `@`, which earlier versions printed, always claims. Without it only a `0x` payload does, so a
+/// label such as `workspace:main` stays a label.
+fn claim(value: &str) -> Option<(Resource, bool)> {
+    let marked = value.strip_prefix('@');
+    let (kind, payload) = marked.unwrap_or(value).split_once(':')?;
+    let resource = Resource::selector_token(kind)?;
+    (marked.is_some() || payload.starts_with("0x"))
+        .then(|| (resource, valid_selector_identity(payload)))
 }
 
 /// Compact identities have a distinct `0x` marker and all significant digits.
@@ -48,22 +60,15 @@ pub(super) fn target(
         envelope,
         usage: None,
     };
-    // A recognized `@<kind>:` prefix claims selector syntax wherever it
-    // appears: the kind must equal the operand's resource and the payload must
-    // be an exact compact identity. Both failures are parse-time `invalid-identifier`.
-    // An `@` token without a recognized prefix falls through to the
-    // label rule unchanged.
-    let selector = value
-        .strip_prefix('@')
-        .and_then(|rest| rest.split_once(':'))
-        .and_then(|(kind, payload)| {
-            Resource::selector_token(kind).map(|kind| (kind, valid_selector_identity(payload)))
-        });
-    if let Some((kind, admitted)) = selector {
+    // A token that claims selector syntax does so wherever it appears: the kind must equal the
+    // operand's resource and the payload must be an exact compact identity. Both failures are
+    // parse-time `invalid-identifier`. Any other token falls through to the label rule unchanged.
+    if let Some((kind, admitted)) = claim(&value) {
         if !admitted || kind != resource {
             return Err(identifier(value));
         }
-        return Ok(Target::Selector(value));
+        let printed = value.strip_prefix('@').map(str::to_owned);
+        return Ok(Target::Selector(printed.unwrap_or(value)));
     }
     if valid_typed_id(&value) {
         if value == ZERO_IDENTITY {

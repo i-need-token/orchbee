@@ -269,24 +269,18 @@ fn a_direction_reaches_a_window_as_an_exact_target() {
     let ratio = json!({"kind":"set-split-ratio","terminalContextId":id(4),"tabId":id(5),"path":[],
         "ratio":0.35,"expectedSplit":{"splitId":id(50),"firstSlotId":id(51),"secondSlotId":id(52)}});
     for (verb, source, direction, silent, expected) in [
-        ("focus", "@panel:0x6", "right", None, Ok(focused(4, 5, 8))),
+        ("focus", "panel:0x6", "right", None, Ok(focused(4, 5, 8))),
+        ("focus", "panel:0x8", "right", None, Ok(focused(10, 11, 14))),
         (
             "focus",
-            "@panel:0x8",
-            "right",
-            None,
-            Ok(focused(10, 11, 14)),
-        ),
-        (
-            "focus",
-            "@panel:0x8",
+            "panel:0x8",
             "right",
             Some("unsupported"),
             Err("no-neighbor"),
         ),
-        ("focus", "@panel:0x6", "left", None, Err("no-neighbor")),
-        ("resize", "@panel:0x6", "right", None, Ok(ratio)),
-        ("resize", "@panel:0x6", "up", None, Err("no-split")),
+        ("focus", "panel:0x6", "left", None, Err("no-neighbor")),
+        ("resize", "panel:0x6", "right", None, Ok(ratio)),
+        ("resize", "panel:0x6", "up", None, Err("no-split")),
     ] {
         let args = ["panel", verb, source, "--direction", direction];
         let (code, document, effects) = run(silent, &args);
@@ -325,9 +319,9 @@ fn a_move_follows_the_focus_of_a_window_that_gives_no_layout() {
 const MOVE: [&str; 7] = [
     "panel",
     "move",
-    "@panel:0x8",
+    "panel:0x8",
     "--into-tab",
-    "@tab:0xb",
+    "tab:0xb",
     "--direction",
     "right",
 ];
@@ -340,7 +334,7 @@ fn a_command_names_why_the_window_refused_its_read() {
     let moved = include_str!("../../src/cli/schemas/orchbee.cli.failure.panel-move.json");
     let applied = include_str!("../../src/cli/schemas/orchbee.cli.failure.layout-apply.json");
     let busy = Some("modal-open");
-    let focus = ["panel", "focus", "@panel:0x8", "--direction", "right"];
+    let focus = ["panel", "focus", "panel:0x8", "--direction", "right"];
     let client = id(7);
     let apply = [
         "layout",
@@ -348,7 +342,7 @@ fn a_command_names_why_the_window_refused_its_read() {
         "--file",
         LAYOUT,
         "--tab",
-        "@tab:0x5",
+        "tab:0x5",
         "--confirm",
         "--client",
         &client,
@@ -408,7 +402,7 @@ fn a_replaced_tab_passes_on_the_directory_of_the_panel_the_window_has_focused() 
         "--file",
         &layout_file(&fixture),
         "--tab",
-        "@tab:0x5",
+        "tab:0x5",
         "--confirm",
         "--client",
         &id(7),

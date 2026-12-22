@@ -326,12 +326,12 @@ These rules ship with [slice 3](#slices).
   presses do not reach the page; `Tab` / `Shift+Tab` move among interactive elements, Enter picks,
   `Esc` leaves. A pick offers "Send to…" listing the Workspace's Agents, most recent first, and Copy
   Reference. Sending inserts a reference into the Agent's input without Enter, such as
-  `[@content:0x6 · localhost:5173/login @devbox · admin · @e12] button "Sign in" (main > form > button)`,
+  `[content:0x6 · localhost:5173/login @devbox · admin · e12] button "Sign in" (main > form > button)`,
   after checking the Agent is still at its input; otherwise it offers Copy Reference and never types
   into a shell. Element text is one line of at most 80 characters with control characters,
   newlines and escapes removed, without sensitive input values, and URLs lose their query and
   fragment. A page in a preview first moves beside that Agent; focus then goes to the Agent's
-  terminal. `@e12` is valid for that page and load; after a reload it asks to read again.
+  terminal. `e12` is valid for that page and load; after a reload it asks to read again.
 - **Terminal URLs** keep today's link action: hover underlines, a plain click shows an action bar
   (Open Link, Open in System Browser, Copy Link), and `Ctrl+click` (Apple `Cmd+click`) opens the URL
   in the preview, on the terminal's machine. Open in System Browser is unavailable for a remote
@@ -382,10 +382,10 @@ until the grammar table holds them.
 close` still closes child terminals. Tab and Area moves have no commands yet; `tab` commands act on
   the caller's Area, else the first Area of Tabs.
 - **`--panel` as a terminal** keeps naming a Panel's terminal while it has exactly one; with several
-  it reports ambiguity listing each `@terminal:` identity, and with none it reports that the Panel
+  it reports ambiguity listing each `terminal:` identity, and with none it reports that the Panel
   has no terminal. Child terminals stay addressable by their own identity.
 - **Page operations:** `browser list`, `browser get`, `browser read [--source snapshot|text|console]`
-  (a snapshot numbers interactive elements `@e1`…), `browser screenshot --output <file>` (written on
+  (a snapshot numbers interactive elements `e1`…), `browser screenshot --output <file>` (written on
   the caller's machine), `browser send` (one action: click, fill, type, key, hover, select, scroll),
   `browser navigate`, `browser wait`, `browser set-machine`, `browser set-profile` and `browser
 profile list`. Element references bind to a page, a load and a read, and report "read again" when

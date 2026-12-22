@@ -32,7 +32,7 @@ unlisted option while it does nothing. The terminal geometry group `--cols`, `--
 the Client sizes new terminals, and a test harness may still pin the grid. `--cols` and `--rows`
 stay listed on `terminal session observe|control`.
 
-Completion never queries runtime state or invents ordinal suggestions. In PowerShell, start an `@agent:<kind>` alias or a compact handle with a quote (for example, `'@agent:c` or `panel get '@panel:0x1'`); completion inserts the full target as a safely single-quoted handle because an unquoted `@agent` token is parsed as splatting syntax.
+Completion never queries runtime state or invents ordinal suggestions.
 
 ## Clear terminal output
 
@@ -295,7 +295,7 @@ never manufactures liveness or termination witnesses.
 
 ## Canonical data and results
 
-- A creation receipt whose terminal started or is starting ends with a `terminal list --panel @panel:0x<hex>` hint for the new Panel, because the spawn outcome does not carry the terminal ID.
+- A creation receipt whose terminal started or is starting ends with a `terminal list --panel panel:0x<hex>` hint for the new Panel, because the spawn outcome does not carry the terminal ID.
 - `orchbee.server.start` lists `negotiatedCapabilities`: the capability names both sides listed in this invocation's `client-server` handshake. The window's Update reads it to prove that the active window version joins this Session; it is optional in the schema because Clients before the window self-update release omit it.
 - `orchbee.server.start` also lists `sessionVersion`: the product version the Session's Server named in that handshake, or null without one. Desktop reads it to tell that a Session runs an older version than its own window and moves the Session to its version, as [Desktop's Session update](../../desktop/README.md#session-update) describes; it is optional in the schema because Clients before it omit it.
 
@@ -557,7 +557,7 @@ A process crash may leave a recognizable unpublished sibling temporary; publicat
 
 Windows cursors use `u1.<base64url>` and are at most 1024 characters. The payload is canonical JSON encoded as base64url. Cursors bind to Session, source revisions, `includeEnded`/Client filters, page offset and fingerprint; they require no retained files. Malformed cursors are rejected as invalid input before live source reads. The CLI must read current sources to determine whether a `u1` cursor is stale, so it can reject a stale `u1` cursor only after those reads; the caller must restart at the first page.
 
-Windows Get, Read, Prompt, Send Keys, Wait and Focus share one resolver. `@agent:<kind>` selects a provider only when the complete current projection proves it unique. `@agent:<n>` selects a one-based ordinal in the complete list order, never a page-relative position; the resolver accepts live rows only, and no selector reaches an ended session in this release. Bare names preserve Server alias precedence before provider fallback. Partial reads cannot establish provider uniqueness. Mutating effects retain the complete physical binding and revalidate it immediately before the write.
+Windows Get, Read, Prompt, Send Keys, Wait and Focus share one resolver. `agent:<kind>` selects a provider only when the complete current projection proves it unique. `agent:<n>` selects a one-based ordinal in the complete list order, never a page-relative position; the resolver accepts live rows only, and no selector reaches an ended session in this release. Bare names preserve Server alias precedence before provider fallback. Partial reads cannot establish provider uniqueness. Mutating effects retain the complete physical binding and revalidate it immediately before the write.
 
 The native provider registry now has 20 entries, including Windows Cursor, Qoder and Antigravity JSON hook onboarding and offline diagnosis. The Agent projection documents are registered in API catalog version 1.
 

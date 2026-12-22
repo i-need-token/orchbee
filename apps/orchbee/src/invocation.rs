@@ -154,7 +154,7 @@ pub(crate) enum OutputFormat {
 
 /// A `get`/filter target validated at parse time. `Id` carries the canonical
 /// 32-lowercase-hex text; `Label` carries an exact case-sensitive label;
-/// `Selector` carries an exact compact `@<kind>:0x<hex>` identity.
+/// `Selector` carries an exact compact `<kind>:0x<hex>` identity, as lists print it.
 /// The parser checks its resource kind before effects.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) enum Target {

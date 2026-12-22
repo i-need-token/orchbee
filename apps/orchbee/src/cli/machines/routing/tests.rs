@@ -132,7 +132,7 @@ fn wire_rejects_extra_authority_and_preserves_binary_input() {
         arguments: vec![
             "terminal".into(),
             "send".into(),
-            "@terminal:0x22".into(),
+            "terminal:0x22".into(),
             "--stdin".into(),
         ],
         input: Some(STANDARD.encode([0, 255, 13, 10])),
@@ -147,7 +147,7 @@ fn wire_rejects_extra_authority_and_preserves_binary_input() {
         vec!["--machine-link"],
         vec!["--session=x", "workspace", "list"],
         vec!["machine", "list"],
-        vec!["terminal", "send", "@terminal:0x22", "--file=local-secret"],
+        vec!["terminal", "send", "terminal:0x22", "--file=local-secret"],
     ] {
         let mut value = serde_json::to_value(&packet).unwrap();
         value["arguments"] = serde_json::json!(args);

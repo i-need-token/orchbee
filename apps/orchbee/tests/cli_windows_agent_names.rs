@@ -629,7 +629,7 @@ fn panel_get_and_wait_share_admission_and_pin_the_primary_presentations_session(
             "agent",
             if wait { "wait" } else { "get" },
             "--panel",
-            "@panel:0x22222222222222222222222222222222",
+            "panel:0x22222222222222222222222222222222",
             "--format",
             "json",
         ];
@@ -695,7 +695,7 @@ fn panel_send_keeps_primary_presentation_when_the_agent_also_owns_a_child() {
         "agent",
         "send-keys",
         "--panel",
-        "@panel:0x22222222222222222222222222222222",
+        "panel:0x22222222222222222222222222222222",
         "enter",
         "--format",
         "json",
@@ -886,7 +886,7 @@ fn a_panel_get_refuses_a_reply_for_another_session() {
         "agent",
         "get",
         "--panel",
-        "@panel:0x22222222222222222222222222222222",
+        "panel:0x22222222222222222222222222222222",
         "--format",
         "json",
     ]);

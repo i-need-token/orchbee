@@ -327,7 +327,7 @@ fn run(
     };
     if !implicit {
         if split {
-            args.push("@panel:0x6");
+            args.push("panel:0x6");
         } else {
             args.extend(["--workspace", "Workspace"]);
         }
@@ -613,7 +613,7 @@ fn a_stale_creation_is_submitted_again_with_the_next_default_label() {
                 assert_closed(&mut stream);
             });
             let args: &[&str] = if split {
-                &["panel", "split", "--direction=right", "@panel:0x6"]
+                &["panel", "split", "--direction=right", "panel:0x6"]
             } else {
                 &["tab", "create", "--workspace", "Workspace"]
             };

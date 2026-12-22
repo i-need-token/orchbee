@@ -340,7 +340,7 @@ fn operate(
 
 /// An input as the receipt names it: never the text it typed.
 fn input_json(input: &PageInput) -> Value {
-    let reference = |element: &PageElement| json!(format!("@e{}", element.value()));
+    let reference = |element: &PageElement| json!(format!("e{}", element.value()));
     let (kind, element, key, direction) = match input {
         PageInput::Click { element } => ("click", Some(element), None, None),
         PageInput::Fill { element, .. } => ("fill", Some(element), None, None),

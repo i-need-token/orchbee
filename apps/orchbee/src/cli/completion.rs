@@ -61,7 +61,7 @@ fn offered_commands() -> impl Iterator<Item = &'static authority::CommandSpec> {
 fn agent_target_values() -> Vec<String> {
     AgentReportProvider::ALL
         .into_iter()
-        .map(|provider| format!("@agent:{}", provider.native_provider_id()))
+        .map(|provider| format!("agent:{}", provider.native_provider_id()))
         .collect()
 }
 

@@ -461,8 +461,8 @@ another conversation than any bound id.
   switches conversation inside the Agent (`/resume`, `/new`, `/clear` and the like) and no hook
   session reports the switch, the next restart reopens the conversation the process started in,
   which still exists: stale, never a prompt. Orchbee does not detect the switch.
-- **Platform.** The Hosts sample command lines; the macOS and Linux Hosts split each by POSIX
-  quoting rules before identity reads it.
+- **Platform.** The Hosts report command lines as their system keeps them, and identity splits each
+  by the rules of the Host that wrote it, whichever computer reads it.
 
 ### Conversation records
 

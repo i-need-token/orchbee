@@ -1,5 +1,6 @@
-//! Lossless compact identities, the form `target_syntax` accepts as a selector. Membership changes
-//! never alter printed handles.
+//! Lossless compact identities, the form `target_syntax` accepts as a selector. They start with no
+//! `@`: PowerShell reads an unquoted `@name` as splatting and drops it, so a printed handle would
+//! not survive being typed back. Membership changes never alter printed handles.
 pub(crate) fn stable(kind: &str, ids: &[&str]) -> Vec<String> {
     ids.iter().map(|id| compact(kind, id)).collect()
 }
@@ -42,7 +43,7 @@ pub(crate) fn content(id: &str) -> String {
 }
 
 fn compact(kind: &str, id: &str) -> String {
-    format!("@{kind}:0x{}", id.trim_start_matches('0'))
+    format!("{kind}:0x{}", id.trim_start_matches('0'))
 }
 
 #[cfg(test)]
@@ -69,9 +70,9 @@ mod tests {
             for (index, id) in ids.iter().enumerate() {
                 assert_eq!(together[index], stable(kind, &[id])[0]);
             }
-            assert_eq!(together[0], format!("@{kind}:0x1"));
-            assert_eq!(together[1], format!("@{kind}:0x91"));
-            assert_eq!(together[2], format!("@{kind}:0x{}", "f".repeat(32)));
+            assert_eq!(together[0], format!("{kind}:0x1"));
+            assert_eq!(together[1], format!("{kind}:0x91"));
+            assert_eq!(together[2], format!("{kind}:0x{}", "f".repeat(32)));
         }
     }
 }

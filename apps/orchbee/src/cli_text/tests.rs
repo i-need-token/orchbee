@@ -79,7 +79,7 @@ fn display_name_hints_follow_target_syntax_in_both_locales() {
     for locale in [Locale::EnUs, Locale::ZhCn] {
         for label in [
             "00000000000000000000000000000002",
-            "@workspace:0xabcd",
+            "workspace:0xabcd",
             "@tab:invalid",
             "@project:",
         ] {
@@ -398,20 +398,20 @@ fn mutation_receipts_share_one_localized_shape() {
         CliText::new(Locale::EnUs).cli_receipt(&workspace),
         "Created workspace \"proj-a\".\n\
          Project    Ungrouped\n\
-         Workspace  @workspace:0xa\n\
-         Tab        @tab:0xd\n\
-         Panel      @panel:0xe\n\
+         Workspace  workspace:0xa\n\
+         Tab        tab:0xd\n\
+         Panel      panel:0xe\n\
          Label      \"proj-a\"\n\
          Directory  C:\\work\n\
          Terminal   started (80x24)\n\
-         Next: orchbee terminal list --panel @panel:0xe\n"
+         Next: orchbee terminal list --panel panel:0xe\n"
             .replace("Ungrouped", CliText::new(Locale::EnUs).cli_ungrouped())
     );
     let zh = CliText::new(Locale::ZhCn).cli_receipt(&workspace);
     assert!(zh.starts_with("已创建工作区 \"proj-a\"。\n"), "{zh}");
-    assert!(zh.contains("面板    @panel:0xe\n"), "{zh}");
+    assert!(zh.contains("面板    panel:0xe\n"), "{zh}");
     assert!(zh.contains("终端    已启动 (80x24)\n"), "{zh}");
-    assert!(zh.ends_with("下一步：orchbee terminal list --panel @panel:0xe\n"));
+    assert!(zh.ends_with("下一步：orchbee terminal list --panel panel:0xe\n"));
 
     let split = serde_json::json!({
         "action": "panel.split",
@@ -426,12 +426,12 @@ fn mutation_receipts_share_one_localized_shape() {
     for locale in [Locale::EnUs, Locale::ZhCn] {
         let text = CliText::new(locale).cli_receipt(&split);
         assert!(!text.contains(&id(3)), "split IDs stay in JSON: {text}");
-        assert!(text.ends_with("--panel @panel:0x2\n"), "{text}");
+        assert!(text.ends_with("--panel panel:0x2\n"), "{text}");
     }
     assert!(
         CliText::new(Locale::EnUs)
             .cli_receipt(&split)
-            .starts_with("Split the panel.\nNew panel  @panel:0x2\n")
+            .starts_with("Split the panel.\nNew panel  panel:0x2\n")
     );
 
     let close = serde_json::json!({
@@ -444,11 +444,11 @@ fn mutation_receipts_share_one_localized_shape() {
     });
     assert_eq!(
         CliText::new(Locale::EnUs).cli_receipt(&close),
-        "Closing tab; the session finishes the close in the background.\nTab  @tab:0x6\n"
+        "Closing tab; the session finishes the close in the background.\nTab  tab:0x6\n"
     );
     assert_eq!(
         CliText::new(Locale::ZhCn).cli_receipt(&close),
-        "正在关闭标签页；会话会在后台完成关闭。\n标签页  @tab:0x6\n"
+        "正在关闭标签页；会话会在后台完成关闭。\n标签页  tab:0x6\n"
     );
     for locale in [Locale::EnUs, Locale::ZhCn] {
         for receipt in [&workspace, &split, &close] {

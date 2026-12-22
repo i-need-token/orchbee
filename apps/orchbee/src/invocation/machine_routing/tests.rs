@@ -51,13 +51,13 @@ fn the_prefix_places_a_creation_and_forwards_nothing() {
     };
     assert_eq!(machine, "work");
     for args in [
-        ["--machine=work", "workspace", "get", "@workspace:0x22"].as_slice(),
+        ["--machine=work", "workspace", "get", "workspace:0x22"].as_slice(),
         ["--machine=work", "server", "stop", "--confirm"].as_slice(),
         [
             "--machine=work",
             "workspace",
             "set-machine",
-            "@workspace:0x22",
+            "workspace:0x22",
             "--to=local",
         ]
         .as_slice(),
@@ -65,7 +65,7 @@ fn the_prefix_places_a_creation_and_forwards_nothing() {
             "--machine=work",
             "terminal",
             "send",
-            "@terminal:0x22",
+            "terminal:0x22",
             "--file=x",
         ]
         .as_slice(),

@@ -306,10 +306,10 @@ impl super::CliText {
             (Locale::EnUs, ExpectedValue::PageTimeout) => "a decimal integer from 1 to 600000",
             (Locale::ZhCn, ExpectedValue::PageTimeout) => "1–600000 的十进制整数",
             (Locale::EnUs, ExpectedValue::PageElement) => {
-                "an element reference from 'orchbee browser read', such as @e5"
+                "an element reference from 'orchbee browser read', such as e5"
             }
             (Locale::ZhCn, ExpectedValue::PageElement) => {
-                "'orchbee browser read' 给出的元素引用，例如 @e5"
+                "'orchbee browser read' 给出的元素引用，例如 e5"
             }
             (Locale::EnUs, ExpectedValue::PageKey) => {
                 "a key name of 1–64 ASCII characters without spaces, such as Enter or Control+a"
@@ -417,10 +417,10 @@ impl super::CliText {
             (Locale::EnUs, ExpectedValue::AgentName) => "a name matching [a-z][a-z0-9_-]{0,31}",
             (Locale::ZhCn, ExpectedValue::AgentName) => "符合 [a-z][a-z0-9_-]{0,31} 的名称",
             (Locale::EnUs, ExpectedValue::AgentTarget) => {
-                "an Agent session ID or name, a Panel ID, or @panel:0x<hex>; for a terminal, pass the Panel that shows it"
+                "an Agent session ID or name, a Panel ID, or panel:0x<hex>; for a terminal, pass the Panel that shows it"
             }
             (Locale::ZhCn, ExpectedValue::AgentTarget) => {
-                "Agent 会话 ID 或名称、面板 ID 或 @panel:0x<hex>；如要指定终端，请传入显示它的面板"
+                "Agent 会话 ID 或名称、面板 ID 或 panel:0x<hex>；如要指定终端，请传入显示它的面板"
             }
             (Locale::EnUs, ExpectedValue::AgentListLimit) => "a decimal integer from 1 to 100",
             (Locale::ZhCn, ExpectedValue::AgentListLimit) => "1–100 的十进制整数",
@@ -561,9 +561,20 @@ impl super::CliText {
                 requirement,
             } => (
                 match self.locale {
-                    Locale::EnUs => format!("'{}' requires {requirement}.", context(*ctx)),
+                    Locale::EnUs => {
+                        format!(
+                            "'{}' requires {requirement}.{}",
+                            context(*ctx),
+                            self.dropped_operand(requirement)
+                        )
+                    }
                     Locale::ZhCn => {
-                        format!("'{}' 需要 {}。", context(*ctx), requirement_zh(requirement))
+                        format!(
+                            "'{}' 需要 {}。{}",
+                            context(*ctx),
+                            requirement_zh(requirement),
+                            self.dropped_operand(requirement)
+                        )
                     }
                 },
                 hint(*ctx),
@@ -748,6 +759,22 @@ impl super::CliText {
             }
         }
         diagnostic
+    }
+
+    /// Why an operand can be missing although it was typed: PowerShell drops an unquoted word that
+    /// starts with `@`, the form handles had in earlier versions.
+    fn dropped_operand(self, requirement: &str) -> &'static str {
+        if !cfg!(windows) || !requirement.starts_with('<') {
+            return "";
+        }
+        match self.locale {
+            Locale::EnUs => {
+                " PowerShell drops a word that starts with '@'; write a handle without it, such as panel:0x9."
+            }
+            Locale::ZhCn => {
+                "PowerShell 会丢掉以 '@' 开头的词；句柄请不带 '@' 书写，例如 panel:0x9。"
+            }
+        }
     }
 }
 

@@ -90,10 +90,10 @@ the Panel created before them, which stays open.
 
 Agent integrations are not offered in this release, so starting never inspects one and never refuses because one is missing: neither the CLI nor the TUI runs a provider command or reads provider configuration before it types. A start reserves nothing. A start that no canonical Session reports is confirmed by [observation](#workflow-and-invariants) and binds no name. On success the text result
 is one outcome line that names the place and the Panel by the handle `agent list` prints, such as
-`Started Codex in a new Tab (Panel @panel:0x36).`, while JSON keeps the canonical `panelId`; then
+`Started Codex in a new Tab (panel:0x36).`, while JSON keeps the canonical `panelId`; then
 the next step, with the same handle:
 `agent wait --panel <panel>` before prompting. A start in a child terminal also names
-that terminal by its handle, such as `@terminal:0x2a`, JSON adds its canonical `terminalId`, and
+that terminal by its handle, such as `terminal:0x2a`, JSON adds its canonical `terminalId`, and
 the next step addresses it with `--terminal`. `--wait-ready` takes that step inside the start,
 under the same deadline and signal span: it looks every 250 ms while the terminal shows no
 recognized Agent, succeeds once the Agent is idle or done with a first turn its arguments asked

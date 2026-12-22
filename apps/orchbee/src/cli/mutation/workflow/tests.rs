@@ -267,7 +267,7 @@ fn panel_move_scopes_target_panel_to_the_source_tab() {
     });
     let snapshot = parse_snapshot(&serde_json::to_vec(&document).unwrap()).unwrap();
     let move_command = |into: &str| MutationCommand::PanelMove {
-        target: Target::Selector("@panel:0xf2".into()),
+        target: Target::Selector("panel:0xf2".into()),
         destination: PanelMoveDestination::Tab {
             tab: Target::Id(tid(0, 0xe1)),
             panel: Some(Target::Selector(into.into())),
@@ -276,7 +276,7 @@ fn panel_move_scopes_target_panel_to_the_source_tab() {
     };
 
     // Exact in-scope identity: the action carries the resolved full id.
-    let resolved = action(&move_command("@panel:0x100000000000001f2"), &snapshot)
+    let resolved = action(&move_command("panel:0x100000000000001f2"), &snapshot)
         .expect("in-scope selector resolves");
     let WorkbenchAction::PanelMove {
         panel_id,
@@ -291,7 +291,7 @@ fn panel_move_scopes_target_panel_to_the_source_tab() {
 
     // `ff` exists globally (the initial_workspace tab) but not inside the
     // source tab — no global fallback.
-    let failure = action(&move_command("@panel:0xff"), &snapshot)
+    let failure = action(&move_command("panel:0xff"), &snapshot)
         .expect_err("out-of-scope identity must miss");
     assert_eq!(failure.kind, FailureKind::NotFound);
 }

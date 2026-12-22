@@ -12,13 +12,13 @@ fn panel(id: &Value) -> String {
 
 pub(super) const HELP_AGENT_FOCUS_EN: crate::cli_text::HelpDetails =
     crate::cli_text::HelpDetails::new(
-        "orchbee agent focus [<target> | --panel <id|@panel:0x<hex>> | --terminal <id|@terminal:0x<hex>>] [--client <id>] [--timeout <ms>] [--format text|json]",
-        "Focus the live Agent's unique primary panel in an existing terminal client. Choose exactly one target: a positional name/session/panel or --panel. '@agent:<kind>' selects a unique provider; '@agent:<n>' selects a one-based ordinal in the complete Agent list, not a page. Bare names preserve Server alias precedence before provider matching. Get, read, prompt, send-keys, wait and focus share this resolver; partial projections cannot establish uniqueness. Child-only and ambiguous bindings are refused.\n\n--client selects explicitly; otherwise use the caller or the single current client. Default timeout: 30000 ms; range: 1..3600000.\n\nTimeout or Ctrl+C stops waiting without undoing accepted focus. This command does not start an Agent or activate an OS window. Successful visible paint acknowledges this client's observed Agent state unless the window is known to be unfocused.",
+        "orchbee agent focus [<target> | --panel <id|panel:0x<hex>> | --terminal <id|terminal:0x<hex>>] [--client <id>] [--timeout <ms>] [--format text|json]",
+        "Focus the live Agent's unique primary panel in an existing terminal client. Choose exactly one target: a positional name/session/panel or --panel. 'agent:<kind>' selects a unique provider; 'agent:<n>' selects a one-based ordinal in the complete Agent list, not a page. Bare names preserve Server alias precedence before provider matching. Get, read, prompt, send-keys, wait and focus share this resolver; partial projections cannot establish uniqueness. Child-only and ambiguous bindings are refused.\n\n--client selects explicitly; otherwise use the caller or the single current client. Default timeout: 30000 ms; range: 1..3600000.\n\nTimeout or Ctrl+C stops waiting without undoing accepted focus. This command does not start an Agent or activate an OS window. Successful visible paint acknowledges this client's observed Agent state unless the window is known to be unfocused.",
     );
 pub(super) const HELP_AGENT_FOCUS_ZH: crate::cli_text::HelpDetails =
     crate::cli_text::HelpDetails::new(
-        "orchbee agent focus [<target> | --panel <id|@panel:0x<hex>> | --terminal <id|@terminal:0x<hex>>] [--client <id>] [--timeout <ms>] [--format text|json]",
-        "在已有终端客户端中聚焦存活 Agent 唯一对应的主面板。必须选择一个目标：位置参数名称／会话／面板，或 --panel。'@agent:<kind>' 选择唯一提供方；'@agent:<n>' 选择完整 Agent 列表中的一基序号（不是页内序号）。裸名称仍优先匹配 Server 别名，然后回退到提供方匹配。get、read、prompt、send-keys、wait 和 focus 共用此解析器；部分投影不能证明匹配唯一。拒绝仅有子终端或存在歧义的绑定。\n\n--client 显式选择客户端，否则使用调用者或唯一当前客户端。默认时限 30000 毫秒，范围 1..3600000。\n\n超时或 Ctrl+C 只停止等待，不撤销已接受的聚焦。不启动 Agent，也不激活操作系统窗口。成功绘制会确认该客户端观察到的 Agent 状态，已知窗口未聚焦时除外。",
+        "orchbee agent focus [<target> | --panel <id|panel:0x<hex>> | --terminal <id|terminal:0x<hex>>] [--client <id>] [--timeout <ms>] [--format text|json]",
+        "在已有终端客户端中聚焦存活 Agent 唯一对应的主面板。必须选择一个目标：位置参数名称／会话／面板，或 --panel。'agent:<kind>' 选择唯一提供方；'agent:<n>' 选择完整 Agent 列表中的一基序号（不是页内序号）。裸名称仍优先匹配 Server 别名，然后回退到提供方匹配。get、read、prompt、send-keys、wait 和 focus 共用此解析器；部分投影不能证明匹配唯一。拒绝仅有子终端或存在歧义的绑定。\n\n--client 显式选择客户端，否则使用调用者或唯一当前客户端。默认时限 30000 毫秒，范围 1..3600000。\n\n超时或 Ctrl+C 只停止等待，不撤销已接受的聚焦。不启动 Agent，也不激活操作系统窗口。成功绘制会确认该客户端观察到的 Agent 状态，已知窗口未聚焦时除外。",
     );
 
 impl super::CliText {
@@ -37,10 +37,10 @@ impl super::CliText {
         };
         Some(match (self.locale, reason) {
             (Locale::EnUs, "client-not-found") => {
-                "No current Client matches the selection, so there is no current Panel or Tab to use. Without a Desktop window or TUI, pass an explicit target such as a Panel from `orchbee panel list` (`@panel:0x<hex>`).\n".to_owned()
+                "No current Client matches the selection, so there is no current Panel or Tab to use. Without a Desktop window or TUI, pass an explicit target such as a Panel from `orchbee panel list` (`panel:0x<hex>`).\n".to_owned()
             }
             (Locale::ZhCn, "client-not-found") => {
-                "没有与选择匹配的当前客户端，因此没有可用的当前面板或标签页。没有桌面端窗口或 TUI 时，请传入显式目标，例如 `orchbee panel list` 中的面板（`@panel:0x<hex>`）。\n".to_owned()
+                "没有与选择匹配的当前客户端，因此没有可用的当前面板或标签页。没有桌面端窗口或 TUI 时，请传入显式目标，例如 `orchbee panel list` 中的面板（`panel:0x<hex>`）。\n".to_owned()
             }
             (Locale::EnUs, "client-ambiguous") => match self.client_kind_counts(kinds) {
                 Some(counts) => format!(
@@ -63,12 +63,12 @@ impl super::CliText {
                 self.client_kind_inline(one)
             ),
             (Locale::EnUs, "client-terminal-unavailable") => format!(
-                "The selected {} shows no terminal in Panel {}. Show one of its terminals there or pass an explicit Panel target.\n",
+                "The selected {} shows no terminal in {}. Show one of its terminals there or pass an explicit Panel target.\n",
                 self.client_kind_inline(one),
                 crate::invocation::handles::panel(panel?)
             ),
             (Locale::ZhCn, "client-terminal-unavailable") => format!(
-                "所选{}在面板 {} 中没有显示终端。请在其中显示一个终端，或传入显式面板目标。\n",
+                "所选{}在 {} 中没有显示终端。请在其中显示一个终端，或传入显式面板目标。\n",
                 self.client_kind_inline(one),
                 crate::invocation::handles::panel(panel?)
             ),
@@ -685,13 +685,13 @@ pub(super) const HELP_PANEL_FOCUS_ZH: crate::cli_text::HelpDetails =
 pub(super) const HELP_TERMINAL_FOCUS_EN: crate::cli_text::HelpDetails =
     crate::cli_text::HelpDetails::new(
         "orchbee terminal focus <terminal> [--client <client-id>] [--timeout <ms>] [--format text|json]",
-        "Show one exact terminal in one Client and give it the keyboard, selecting its Panel, Tab and Workspace first: a Panel's main terminal, or a child terminal, which the Panel's drawer then shows. Select the terminal by complete typed ID or @terminal:0x<hex>; @panel:0x<hex> names that Panel's main terminal.\n\nWithout --client, validated metadata of the calling terminal selects the unique Client focused on it, else the unique one showing its Tab in an Area; outside a caller, exactly one current Client is required. Explicit --client ignores caller metadata. Default timeout: 30000ms (1..3600000). Success requires the observed selection and a successful draw. Interruption ends waiting only; query operation status with the reported operation ID.",
+        "Show one exact terminal in one Client and give it the keyboard, selecting its Panel, Tab and Workspace first: a Panel's main terminal, or a child terminal, which the Panel's drawer then shows. Select the terminal by complete typed ID or terminal:0x<hex>; panel:0x<hex> names that Panel's main terminal.\n\nWithout --client, validated metadata of the calling terminal selects the unique Client focused on it, else the unique one showing its Tab in an Area; outside a caller, exactly one current Client is required. Explicit --client ignores caller metadata. Default timeout: 30000ms (1..3600000). Success requires the observed selection and a successful draw. Interruption ends waiting only; query operation status with the reported operation ID.",
     );
 
 pub(super) const HELP_TERMINAL_FOCUS_ZH: crate::cli_text::HelpDetails =
     crate::cli_text::HelpDetails::new(
         "orchbee terminal focus <terminal> [--client <client-id>] [--timeout <ms>] [--format text|json]",
-        "在一个客户端中显示指定的终端并把键盘交给它，先选中它所在的面板、标签页和工作区：面板的主终端，或一个子终端，面板的抽屉随后显示该子终端。按完整类型化 ID 或 @terminal:0x<hex> 选择终端；@panel:0x<hex> 表示该面板的主终端。\n\n省略 --client 时，经校验的调用者终端信息选择聚焦于它的唯一客户端，否则选择在某个区域显示其标签页的唯一客户端；外部调用要求恰好一个当前有效客户端。显式 --client 忽略调用者信息。默认超时 30000ms（1..3600000）。成功要求观测到目标选择且成功绘制。中断仅结束等待；使用输出中的操作标识查询 operation status。",
+        "在一个客户端中显示指定的终端并把键盘交给它，先选中它所在的面板、标签页和工作区：面板的主终端，或一个子终端，面板的抽屉随后显示该子终端。按完整类型化 ID 或 terminal:0x<hex> 选择终端；panel:0x<hex> 表示该面板的主终端。\n\n省略 --client 时，经校验的调用者终端信息选择聚焦于它的唯一客户端，否则选择在某个区域显示其标签页的唯一客户端；外部调用要求恰好一个当前有效客户端。显式 --client 忽略调用者信息。默认超时 30000ms（1..3600000）。成功要求观测到目标选择且成功绘制。中断仅结束等待；使用输出中的操作标识查询 operation status。",
     );
 
 pub(super) const HELP_PANEL_MAXIMIZE_EN: crate::cli_text::HelpDetails =

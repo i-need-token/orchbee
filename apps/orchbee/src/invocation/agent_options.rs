@@ -3,7 +3,7 @@
 use super::{
     AgentSelector, AgentTarget, AgentWaitCondition, AgentWaitTimeout, ExpectedValue,
     FailureEnvelope, Options, ParseFailure, Resource, UsageContext, UsageReason, target,
-    usage_with,
+    target_syntax::claimed_resource, usage_with,
 };
 use orchbee_agent_observation_protocol::{
     AgentSafeInteger, AgentSessionId, DEFAULT_LIST_LIMIT, MAXIMUM_LIST_LIMIT, MAXIMUM_SAFE_INTEGER,
@@ -176,7 +176,11 @@ pub(super) fn agent_selector(
         });
     }
     if let Some(value) = words.first() {
-        if let Some(value) = value.strip_prefix("@agent:") {
+        if let Some(value) = value
+            .strip_prefix('@')
+            .unwrap_or(value)
+            .strip_prefix("agent:")
+        {
             let selector = if value.bytes().all(|b| b.is_ascii_digit()) {
                 value
                     .parse::<usize>()
@@ -193,7 +197,7 @@ pub(super) fn agent_selector(
                     UsageReason::InvalidValue {
                         context,
                         option: "<target>",
-                        value: format!("@agent:{value}"),
+                        value: format!("agent:{value}"),
                         expected: ExpectedValue::AgentName,
                     },
                     envelope,
@@ -201,15 +205,18 @@ pub(super) fn agent_selector(
             })?;
             return Ok(AgentTarget::Projection { selector });
         }
-        if value.starts_with("@terminal:") {
-            return Ok(AgentTarget::Terminal {
-                target: target((*value).to_owned(), Resource::Terminal, envelope)?,
-            });
-        }
-        if value.starts_with("@panel:") {
-            return Ok(AgentTarget::Panel {
-                target: target((*value).to_owned(), Resource::Panel, envelope)?,
-            });
+        match claimed_resource(value) {
+            Some(Resource::Terminal) => {
+                return Ok(AgentTarget::Terminal {
+                    target: target((*value).to_owned(), Resource::Terminal, envelope)?,
+                });
+            }
+            Some(_) => {
+                return Ok(AgentTarget::Panel {
+                    target: target((*value).to_owned(), Resource::Panel, envelope)?,
+                });
+            }
+            None => {}
         }
         return Ok(AgentTarget::Auto {
             target: AgentSessionId::parse(value).map_err(|_| {

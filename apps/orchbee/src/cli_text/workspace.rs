@@ -3,13 +3,13 @@
 pub(super) const HELP_WORKSPACE_LIST_EN: crate::cli_text::HelpDetails =
     crate::cli_text::HelpDetails::new(
         "orchbee workspace list [--project <t>] [--worktrees] [--client <id>] [--format text|json]",
-        "List all Workspaces, including ungrouped ones, or filter by the Project selected by\n--project (exact ID, @project:0x<hex>, or exact label). Fields: ids,\nlabel, primary directory\n(null means none), and terminal context.\n\n--client <id> adds that exact Client's selection and focused flags; Workspace results include remembered active Tab. No Client is guessed, and the query never navigates. Total read timeout: 5000 ms.\nEach result's agentStatus is the most urgent state among the Agents in its terminals, as orchbee agent list reports them; results also include matched live Agent sessions.\nUse --client to distinguish seen idle from unseen done; unavailable read state is null.\n--worktrees adds each Workspace's live Git worktree observation: one query per Workspace with a directory, within the same 5000 ms total. Without it, JSON rows report worktreeObservation not-requested.",
+        "List all Workspaces, including ungrouped ones, or filter by the Project selected by\n--project (exact ID, project:0x<hex>, or exact label). Fields: ids,\nlabel, primary directory\n(null means none), and terminal context.\n\n--client <id> adds that exact Client's selection and focused flags; Workspace results include remembered active Tab. No Client is guessed, and the query never navigates. Total read timeout: 5000 ms.\nEach result's agentStatus is the most urgent state among the Agents in its terminals, as orchbee agent list reports them; results also include matched live Agent sessions.\nUse --client to distinguish seen idle from unseen done; unavailable read state is null.\n--worktrees adds each Workspace's live Git worktree observation: one query per Workspace with a directory, within the same 5000 ms total. Without it, JSON rows report worktreeObservation not-requested.",
     );
 
 pub(super) const HELP_WORKSPACE_LIST_ZH: crate::cli_text::HelpDetails =
     crate::cli_text::HelpDetails::new(
         "orchbee workspace list [--project <t>] [--worktrees] [--client <id>] [--format text|json]",
-        "列出所有工作区（包括未分组），或仅列 --project（精确 ID、@project:0x<hex> 或精确 label）所选\nProject 内的。字段：各 ID、label、主目录（null 表示无）与终端上下文。\n\n--client <id> 附加指定客户端的选择与焦点；工作区结果包含记忆的活动标签页。不猜测客户端，查询不导航。读取总超时为 5000 毫秒。\n每个结果的 agentStatus 是其终端中各 Agent 最紧急的状态，与 orchbee agent list 报告的一致；结果还包含关联的存活 Agent 会话。使用 --client 区分空闲已读和完成待查看；无法确认已读状态时返回 null。\n--worktrees 附加每个工作区的实时 Git 工作树观察结果：每个有目录的工作区一次查询，共用同一个 5000 毫秒总时限。未指定时，JSON 行的 worktreeObservation 为 not-requested。",
+        "列出所有工作区（包括未分组），或仅列 --project（精确 ID、project:0x<hex> 或精确 label）所选\nProject 内的。字段：各 ID、label、主目录（null 表示无）与终端上下文。\n\n--client <id> 附加指定客户端的选择与焦点；工作区结果包含记忆的活动标签页。不猜测客户端，查询不导航。读取总超时为 5000 毫秒。\n每个结果的 agentStatus 是其终端中各 Agent 最紧急的状态，与 orchbee agent list 报告的一致；结果还包含关联的存活 Agent 会话。使用 --client 区分空闲已读和完成待查看；无法确认已读状态时返回 null。\n--worktrees 附加每个工作区的实时 Git 工作树观察结果：每个有目录的工作区一次查询，共用同一个 5000 毫秒总时限。未指定时，JSON 行的 worktreeObservation 为 not-requested。",
     );
 
 pub(super) const HELP_WORKSPACE_GET_EN: crate::cli_text::HelpDetails =
@@ -49,37 +49,37 @@ pub(super) const HELP_WORKSPACE_CREATE_ZH: crate::cli_text::HelpDetails =
 pub(super) const HELP_WORKSPACE_RENAME_EN: crate::cli_text::HelpDetails =
     crate::cli_text::HelpDetails::new(
         "orchbee workspace rename <target> --label <label> [--format text|json]",
-        "Rename one Workspace selected by exact ID, @workspace:0x<hex>, or exact\nlabel. The command\nreads one snapshot, then submits exactly one command. A committed result\ncarries the new revision; an unchanged one means the label already\nmatched.",
+        "Rename one Workspace selected by exact ID, workspace:0x<hex>, or exact\nlabel. The command\nreads one snapshot, then submits exactly one command. A committed result\ncarries the new revision; an unchanged one means the label already\nmatched.",
     );
 
 pub(super) const HELP_WORKSPACE_RENAME_ZH: crate::cli_text::HelpDetails =
     crate::cli_text::HelpDetails::new(
         "orchbee workspace rename <target> --label <label> [--format text|json]",
-        "重命名一个由精确 ID、@workspace:0x<hex> 或精确 label 选择的工作区。命令先读取一次快照，然后只提交一个命令。committed 结果携带新修订；unchanged 表示\nlabel 本已相同。",
+        "重命名一个由精确 ID、workspace:0x<hex> 或精确 label 选择的工作区。命令先读取一次快照，然后只提交一个命令。committed 结果携带新修订；unchanged 表示\nlabel 本已相同。",
     );
 
 pub(super) const HELP_WORKSPACE_SET_DIRECTORY_EN: crate::cli_text::HelpDetails =
     crate::cli_text::HelpDetails::new(
         "orchbee workspace set-directory <target> --path <path> [--format text|json]",
-        "Set a literal absolute local-platform path as the primary directory of the\nWorkspace selected by exact ID, @workspace:0x<hex>, or exact label.\n'--path' is required: a\nliteral absolute path of at most 4,096 UTF-8 bytes without NUL — never\nexpanded ('~', '$'), created, or probed by the CLI. The command reads one\nsnapshot, resolves the target and its owning Project, then submits\nexactly one command under a fresh request id; the Server authoritatively\nprobes the path and rejects a Workspace that already has a directory.\nA committed result carries the new revision, the Server-allocated\ndirectory and worker ids, the resolved project and workspace ids, and the\nrequest's literal path.",
+        "Set a literal absolute local-platform path as the primary directory of the\nWorkspace selected by exact ID, workspace:0x<hex>, or exact label.\n'--path' is required: a\nliteral absolute path of at most 4,096 UTF-8 bytes without NUL — never\nexpanded ('~', '$'), created, or probed by the CLI. The command reads one\nsnapshot, resolves the target and its owning Project, then submits\nexactly one command under a fresh request id; the Server authoritatively\nprobes the path and rejects a Workspace that already has a directory.\nA committed result carries the new revision, the Server-allocated\ndirectory and worker ids, the resolved project and workspace ids, and the\nrequest's literal path.",
     );
 
 pub(super) const HELP_WORKSPACE_SET_DIRECTORY_ZH: crate::cli_text::HelpDetails =
     crate::cli_text::HelpDetails::new(
         "orchbee workspace set-directory <target> --path <path> [--format text|json]",
-        "将一个字面本机绝对路径设为由精确 ID、@workspace:0x<hex> 或精确 label 选择的\nWorkspace 的主目录。'--path' 为必填：字面绝对路径，至多 4,096 个\nUTF-8 字节且不含 NUL——CLI 不展开（'~'、'$'）、不创建、不探测。命令先读取一次快照、解析目标及其所属项目，然后以全新请求 ID 只提交一个命令；由 Server 权威探测该路径，并拒绝已有目录的\nWorkspace。committed 结果携带新修订、Server 分配的 directory 与\nworker ID、已解析的 project 与 workspace ID，以及请求的字面路径。",
+        "将一个字面本机绝对路径设为由精确 ID、workspace:0x<hex> 或精确 label 选择的\nWorkspace 的主目录。'--path' 为必填：字面绝对路径，至多 4,096 个\nUTF-8 字节且不含 NUL——CLI 不展开（'~'、'$'）、不创建、不探测。命令先读取一次快照、解析目标及其所属项目，然后以全新请求 ID 只提交一个命令；由 Server 权威探测该路径，并拒绝已有目录的\nWorkspace。committed 结果携带新修订、Server 分配的 directory 与\nworker ID、已解析的 project 与 workspace ID，以及请求的字面路径。",
     );
 
 pub(super) const HELP_WORKSPACE_CLOSE_EN: crate::cli_text::HelpDetails =
     crate::cli_text::HelpDetails::new(
         "orchbee workspace close <target> (--confirm [--detach | --timeout <ms>] | --dry-run) [--format text|json]",
-        "Close only the selected Workspace and all its terminals for every Client.\nTargets resolve globally by exact ID, @workspace:0x<hex>, or exact label.\n--confirm is required. Checkout directories and branches remain; other Workspaces\nsharing its repository or Project remain open. By default the command waits until\nthe Workspace is gone (--timeout, default 30000 ms; timeout exits 7 and the close\ncontinues). --detach returns the accepted receipt with the close request ID and\nstable Workspace/context IDs. --dry-run lists the terminals, titles and Agents that\nwould end and which of them may be running a program, without --confirm. Observe with operation status <request-id>;\nonly an explicit operation resume resumes an eligible retained attempt.\nFor all members of a Project use project close-all --confirm.",
+        "Close only the selected Workspace and all its terminals for every Client.\nTargets resolve globally by exact ID, workspace:0x<hex>, or exact label.\n--confirm is required. Checkout directories and branches remain; other Workspaces\nsharing its repository or Project remain open. By default the command waits until\nthe Workspace is gone (--timeout, default 30000 ms; timeout exits 7 and the close\ncontinues). --detach returns the accepted receipt with the close request ID and\nstable Workspace/context IDs. --dry-run lists the terminals, titles and Agents that\nwould end and which of them may be running a program, without --confirm. Observe with operation status <request-id>;\nonly an explicit operation resume resumes an eligible retained attempt.\nFor all members of a Project use project close-all --confirm.",
     );
 
 pub(super) const HELP_WORKSPACE_CLOSE_ZH: crate::cli_text::HelpDetails =
     crate::cli_text::HelpDetails::new(
         "orchbee workspace close <target> (--confirm [--detach | --timeout <ms>] | --dry-run) [--format text|json]",
-        "仅为所有客户端关闭选定工作区及其所有终端。目标按精确 ID、@workspace:0x<hex> 或精确名称全局解析。必须指定 --confirm。checkout 目录与分支保留；同仓库或项目的其他工作区\n继续运行。默认等待工作区消失（--timeout，默认 30000 毫秒；超时以 7 退出，关闭继续进行）。--detach 返回已接纳回执，包含关闭请求 ID 与稳定的工作区/context ID。--dry-run 无需 --confirm，列出将结束的终端、标题与 Agent，以及其中哪些可能正在运行程序。用 operation status <request-id> 观测；只有显式 operation resume 才恢复符合条件的保留尝试。关闭项目全部成员使用 project close-all --confirm。",
+        "仅为所有客户端关闭选定工作区及其所有终端。目标按精确 ID、workspace:0x<hex> 或精确名称全局解析。必须指定 --confirm。checkout 目录与分支保留；同仓库或项目的其他工作区\n继续运行。默认等待工作区消失（--timeout，默认 30000 毫秒；超时以 7 退出，关闭继续进行）。--detach 返回已接纳回执，包含关闭请求 ID 与稳定的工作区/context ID。--dry-run 无需 --confirm，列出将结束的终端、标题与 Agent，以及其中哪些可能正在运行程序。用 operation status <request-id> 观测；只有显式 operation resume 才恢复符合条件的保留尝试。关闭项目全部成员使用 project close-all --confirm。",
     );
 
 pub(super) const HELP_WORKSPACE_MOVE_EN: crate::cli_text::HelpDetails =

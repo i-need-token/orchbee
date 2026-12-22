@@ -30,7 +30,7 @@ impl Help {
                 ),
                 Self::WorkspaceSetProject => crate::cli_text::HelpDetails::new(
                     "orchbee workspace set-project <target> --project <target> [--format text|json]",
-                    "Move one globally resolved Workspace into an existing Project with one metadata command.\nTargets are exact IDs, @workspace:0x<hex>/@project:0x<hex> selectors, or exact labels.\nAll scope IDs, terminals, cwd and filesystem data remain unchanged.\nUse workspace move for navigation reordering.",
+                    "Move one globally resolved Workspace into an existing Project with one metadata command.\nTargets are exact IDs, workspace:0x<hex>/project:0x<hex> selectors, or exact labels.\nAll scope IDs, terminals, cwd and filesystem data remain unchanged.\nUse workspace move for navigation reordering.",
                 ),
             },
             Locale::ZhCn => match self {
@@ -44,7 +44,7 @@ impl Help {
                 ),
                 Self::WorkspaceSetProject => crate::cli_text::HelpDetails::new(
                     "orchbee workspace set-project <target> --project <target> [--format text|json]",
-                    "通过一次元数据命令，将全局解析的工作区移入现有项目。目标接受精确 ID、@workspace:0x<hex>/@project:0x<hex> 选择器或精确名称。所有作用域 ID、终端、cwd 与文件系统数据保持不变。导航排序使用 workspace move。",
+                    "通过一次元数据命令，将全局解析的工作区移入现有项目。目标接受精确 ID、workspace:0x<hex>/project:0x<hex> 选择器或精确名称。所有作用域 ID、终端、cwd 与文件系统数据保持不变。导航排序使用 workspace move。",
                 ),
             },
         }

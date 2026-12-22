@@ -635,14 +635,14 @@ export class DemoSession {
 		this.#records.get(presentationId)?.presentation.terminal.input(input);
 	}
 
-	/** The handle `orchbee` commands name a Panel by, such as `@panel:0x9`. */
+	/** The handle `orchbee` commands name a Panel by, such as `panel:0x9`. */
 	public panelHandle(panel: DemoWorldPanel): string {
-		return `@panel:0x${trimmedHex(panel.panelId)}`;
+		return `panel:0x${trimmedHex(panel.panelId)}`;
 	}
 
-	/** The handle `orchbee` commands name a child terminal by, such as `@terminal:0x1f`. */
+	/** The handle `orchbee` commands name a child terminal by, such as `terminal:0x1f`. */
 	public terminalHandle(presentationId: string): string {
-		return `@terminal:0x${trimmedHex(presentationId)}`;
+		return `terminal:0x${trimmedHex(presentationId)}`;
 	}
 
 	/** Whether the program in a terminal's foreground is busy, so a close would end something. */
@@ -1187,7 +1187,7 @@ export class DemoSession {
 		for (const workspace of this.#sidebarOrder()) {
 			for (const tab of workspace.tabs) {
 				for (const panel of demoPanelsOf(tab.root)) {
-					const handle = `@panel:0x${trimmedHex(panel.panelId)}`;
+					const handle = `panel:0x${trimmedHex(panel.panelId)}`;
 					for (const presentation of [panel.primary, ...panel.children]) {
 						const agent = this.agentIn(presentation.presentationId);
 						if (agent === null) continue;
@@ -1202,7 +1202,7 @@ export class DemoSession {
 							target:
 								presentation === panel.primary
 									? handle
-									: `@terminal:0x${trimmedHex(presentation.presentationId)}`,
+									: `terminal:0x${trimmedHex(presentation.presentationId)}`,
 						});
 					}
 				}
@@ -1218,16 +1218,20 @@ export class DemoSession {
 		};
 	}
 
-	/** The terminal a `@panel:0x…` or `@terminal:0x…` handle names, with where it stands. */
+	/**
+	 * The terminal a `panel:0x…` or `terminal:0x…` handle names, with where it stands. A leading `@`,
+	 * which earlier versions printed, is accepted too.
+	 */
 	#presentationByHandle(
-		handle: string,
+		target: string,
 	): { readonly located: DemoLocated; readonly presentationId: string } | null {
+		const handle = target.replace(/^@/u, '');
 		for (const [presentationId, located] of this.#index) {
 			const { panel } = located;
 			const matches =
 				presentationId === panel.primary.presentationId
-					? handle === `@panel:0x${trimmedHex(panel.panelId)}`
-					: handle === `@terminal:0x${trimmedHex(presentationId)}`;
+					? handle === `panel:0x${trimmedHex(panel.panelId)}`
+					: handle === `terminal:0x${trimmedHex(presentationId)}`;
 			if (matches) return { located, presentationId };
 		}
 		return null;
@@ -1251,7 +1255,7 @@ export class DemoSession {
 		}
 		if (located === undefined) return { kind: 'no-panel' };
 		const { panel, tab, workspace } = located;
-		const panelHandle = `@panel:0x${trimmedHex(panel.panelId)}`;
+		const panelHandle = `panel:0x${trimmedHex(panel.panelId)}`;
 		const directory = this.directoryOf(panel.primary);
 		if (request.place === 'here') {
 			if (callerPanel?.panel === panel) return { kind: 'own-panel' };
@@ -1282,14 +1286,14 @@ export class DemoSession {
 				kind: 'started',
 				panel: panelHandle,
 				presentationId: started.presentationId,
-				terminal: `@terminal:0x${trimmedHex(started.presentationId)}`,
+				terminal: `terminal:0x${trimmedHex(started.presentationId)}`,
 			};
 		} else if (request.place === 'new-tab') {
 			// The Server adds the Tab after the Workspace's last one, whichever Panel the start names.
 			const added = this.addTab(workspace, this.panel(started));
 			outcome = {
 				kind: 'started',
-				panel: `@panel:0x${trimmedHex(demoPanelsOf(added.root)[0]?.panelId ?? '')}`,
+				panel: `panel:0x${trimmedHex(demoPanelsOf(added.root)[0]?.panelId ?? '')}`,
 				presentationId: started.presentationId,
 				terminal: null,
 			};
@@ -1302,7 +1306,7 @@ export class DemoSession {
 			);
 			outcome = {
 				kind: 'started',
-				panel: `@panel:0x${trimmedHex(created.panelId)}`,
+				panel: `panel:0x${trimmedHex(created.panelId)}`,
 				presentationId: started.presentationId,
 				terminal: null,
 			};

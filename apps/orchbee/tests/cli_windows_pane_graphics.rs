@@ -105,7 +105,7 @@ fn graphics_upload_clear_info_and_unknown_submission_keep_closed_receipts_withou
             "panel",
             "graphics",
             verb,
-            "@panel:0x22222222222222222222222222222222",
+            "panel:0x22222222222222222222222222222222",
             "--format=json",
         ];
         let spec = json!({"zIndex":-1,"image":{"format":"bgra","width":1,"height":1,"dataBase64":"AP//gA==","placement":{"viewportColumn":-1,"viewportRow":0,"gridColumns":1,"gridRows":1}}});
@@ -308,7 +308,7 @@ fn actual_graphics_raw_pipe_frames_keep_owner_sequence_and_cleanup_on_eof_bad_fr
                 "panel",
                 "graphics",
                 "stream",
-                "@panel:0x22222222222222222222222222222222",
+                "panel:0x22222222222222222222222222222222",
                 "--format=json",
             ],
             None,
@@ -364,7 +364,7 @@ fn malformed_input_stays_before_session_discovery() {
             "panel",
             "graphics",
             "set",
-            "@panel:0x22222222222222222222222222222222",
+            "panel:0x22222222222222222222222222222222",
             "--spec=-",
             "--format=json",
         ],

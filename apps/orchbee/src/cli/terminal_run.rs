@@ -142,7 +142,11 @@ pub(in crate::cli) fn run(
         }
     });
     let text = CliText::new(locale);
-    let terminal = attempt.terminal_id.as_deref().unwrap_or("");
+    let terminal = attempt
+        .terminal_id
+        .as_deref()
+        .map_or_else(String::new, crate::invocation::handles::terminal);
+    let terminal = terminal.as_str();
     // A capture that saw its end marker reports the command's output whatever its status was.
     let captured = attempt
         .captured

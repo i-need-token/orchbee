@@ -198,9 +198,9 @@ fn every_exchange_fault_retains_prior_effects_and_never_replays() {
         let output = fixture.run(&[
             "panel",
             "swap",
-            "@panel:0x6",
+            "panel:0x6",
             "--with",
-            "@panel:0x8",
+            "panel:0x8",
             "--client",
             &id(7),
             if matches!(cut, Cut::WaitTimedOut) {
@@ -255,7 +255,7 @@ fn every_exchange_fault_retains_prior_effects_and_never_replays() {
 
 #[test]
 fn same_panel_and_cross_tab_are_effect_free_receipts() {
-    for (target, reason) in [("@panel:0x6", "same-panel"), ("@panel:0xa", "cross-tab")] {
+    for (target, reason) in [("panel:0x6", "same-panel"), ("panel:0xa", "cross-tab")] {
         let fixture = Fixture::new();
         let rendezvous = fixture.rendezvous();
         let listener = LocalListener::bind(rendezvous.client_socket_path()).unwrap();
@@ -266,7 +266,7 @@ fn same_panel_and_cross_tab_are_effect_free_receipts() {
         let output = fixture.run(&[
             "panel",
             "swap",
-            "@panel:0x6",
+            "panel:0x6",
             "--with",
             target,
             "--client",
@@ -313,7 +313,7 @@ fn a_direction_names_the_neighbor_without_asking_the_client_for_its_layout() {
         let output = fixture.run(&[
             "panel",
             "swap",
-            "@panel:0x6",
+            "panel:0x6",
             "--direction",
             direction,
             "--client",

@@ -262,8 +262,8 @@ fn terminal_lists_use_localized_headers_and_copyable_stable_handles() {
             text.lines()
                 .all(|line| crate::cli_text::escape::display_width(line) <= 80)
         );
-        assert!(text.contains("@terminal:0x1"), "{text}");
-        assert!(text.contains("@terminal:0x2"), "{text}");
+        assert!(text.contains("terminal:0x1"), "{text}");
+        assert!(text.contains("terminal:0x2"), "{text}");
         assert!(!text.contains(ID), "full identities belong to JSON: {text}");
         assert!(text.starts_with(CliText::new(locale).cli_labels().terminal_list_headers[0]));
     }
@@ -288,8 +288,8 @@ fn terminal_handles_keep_all_significant_digits_without_truncation() {
         Locale::EnUs,
     );
     let text = String::from_utf8(output.stdout).unwrap();
-    assert!(text.contains(&format!("@terminal:0x1b{suffix}")), "{text}");
-    assert!(text.contains(&format!("@terminal:0x2c{suffix}")), "{text}");
+    assert!(text.contains(&format!("terminal:0x1b{suffix}")), "{text}");
+    assert!(text.contains(&format!("terminal:0x2c{suffix}")), "{text}");
 }
 
 #[test]
@@ -382,7 +382,7 @@ fn terminal_list_keeps_full_paths_and_escapes_terminal_controls() {
         2,
         "controls must not add lines: {text:?}"
     );
-    assert!(text.contains(&format!("@terminal:0x{}", ID.trim_start_matches('0'))));
+    assert!(text.contains(&format!("terminal:0x{}", ID.trim_start_matches('0'))));
     assert!(text.contains("pwsh"));
     assert!(text.contains("grok"));
     // A path is copyable as a whole: never clipped, controls still escaped.
@@ -404,12 +404,12 @@ fn terminal_list_shows_location_handles_and_program_names() {
     };
     let placement = |workspace: &str| TerminalListDetails {
         placement: Some(super::results::TerminalPlacement {
-            handle: "@terminal:0xf".into(),
+            handle: "terminal:0xf".into(),
             workspace: workspace.to_owned(),
-            tab: "@tab:0x4".into(),
+            tab: "tab:0x4".into(),
             tab_label: "1".into(),
             position: Vec::new(),
-            panel: "@panel:0x3".into(),
+            panel: "panel:0x3".into(),
             program: None,
             custom_label: None,
         }),
@@ -417,8 +417,8 @@ fn terminal_list_shows_location_handles_and_program_names() {
         ..TerminalListDetails::default()
     };
     for (locale, workspace) in [
-        (Locale::EnUs, "@workspace:0x9"),
-        (Locale::ZhCn, "@workspace:0x9"),
+        (Locale::EnUs, "workspace:0x9"),
+        (Locale::ZhCn, "workspace:0x9"),
     ] {
         let output = super::success_output(
             Projection::TerminalList(TerminalListDocument {
@@ -433,8 +433,8 @@ fn terminal_list_shows_location_handles_and_program_names() {
         let text = String::from_utf8(output.stdout).unwrap();
         let line = text.lines().nth(1).unwrap();
         let cells: Vec<_> = line.split_whitespace().collect();
-        assert_eq!(cells[0], "@terminal:0xf", "{text}");
-        assert!(line.contains("@panel:0x3"), "{text}");
+        assert_eq!(cells[0], "terminal:0xf", "{text}");
+        assert!(line.contains("panel:0x3"), "{text}");
         assert!(line.contains(workspace), "{text}");
     }
 }
@@ -487,12 +487,12 @@ fn console_launch_path_names_one_program_in_terminal_and_panel_lists() {
                 details: vec![TerminalListDetails {
                     // A short title stays inside its declared width, so TITLE is compared untruncated.
                     placement: Some(super::results::TerminalPlacement {
-                        handle: "@terminal:0xf".into(),
-                        workspace: "@workspace:0x9".into(),
-                        tab: "@tab:0x4".into(),
+                        handle: "terminal:0xf".into(),
+                        workspace: "workspace:0x9".into(),
+                        tab: "tab:0x4".into(),
                         tab_label: "1".into(),
                         position: Vec::new(),
-                        panel: "@panel:0x3".into(),
+                        panel: "panel:0x3".into(),
                         program: program.map(Into::into),
                         custom_label: None,
                     }),

@@ -5,7 +5,7 @@
 `panel rename <panel> --label <text>` sets the exact leaf Panel's primary Presentation title
 override; `--clear` removes that override. An empty or Unicode whitespace-only label also clears
 it. The two flags are exclusive and one is required. Targets keep the existing Panel ID or
-`@panel:0x<hex>` grammar; labels, implicit selection and current-Panel routing are not targets
+`panel:0x<hex>` grammar; labels, implicit selection and current-Panel routing are not targets
 of this operation. Windows is the runtime acceptance platform.
 
 `panel split --label <label>` names the new Panel the same way inside its creation commit. The

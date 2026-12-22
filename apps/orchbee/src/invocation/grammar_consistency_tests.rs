@@ -8,7 +8,7 @@ fn parse(words: &[&str]) -> Result<Request, ParseFailure> {
 
 #[test]
 fn output_waits_are_finite_without_an_explicit_forever() {
-    let id = "@terminal:0x1";
+    let id = "terminal:0x1";
     for (extra, expected) in [(vec![], Some(30_000)), (vec!["--forever"], None)] {
         let mut words = vec!["terminal", "wait-output", id, "--match", "ready"];
         words.extend(extra);
@@ -21,8 +21,8 @@ fn output_waits_are_finite_without_an_explicit_forever() {
 #[test]
 fn terminal_agent_targets_are_explicit_and_exclusive() {
     for words in [
-        vec!["agent", "get", "@terminal:0x1"],
-        vec!["agent", "get", "--terminal", "@terminal:0x1"],
+        vec!["agent", "get", "terminal:0x1"],
+        vec!["agent", "get", "--terminal", "terminal:0x1"],
     ] {
         assert!(
             matches!(
@@ -40,9 +40,9 @@ fn terminal_agent_targets_are_explicit_and_exclusive() {
             "agent",
             "get",
             "--terminal",
-            "@terminal:0x1",
+            "terminal:0x1",
             "--panel",
-            "@panel:0x1"
+            "panel:0x1"
         ])
         .is_err()
     );
@@ -51,16 +51,16 @@ fn terminal_agent_targets_are_explicit_and_exclusive() {
 #[test]
 fn panel_targets_and_direction_domains_have_one_spelling() {
     for verb in ["layout", "current", "focus", "edges"] {
-        assert!(parse(&["panel", verb, "@panel:0x1"]).is_ok(), "{verb}");
+        assert!(parse(&["panel", verb, "panel:0x1"]).is_ok(), "{verb}");
     }
     for direction in ["left", "right", "up", "down"] {
-        assert!(parse(&["panel", "split", "@panel:0x1", "--direction", direction]).is_ok());
+        assert!(parse(&["panel", "split", "panel:0x1", "--direction", direction]).is_ok());
     }
     for direction in ["above", "below"] {
-        assert!(parse(&["panel", "split", "@panel:0x1", "--direction", direction]).is_err());
+        assert!(parse(&["panel", "split", "panel:0x1", "--direction", direction]).is_err());
     }
-    assert!(parse(&["tab", "move", "@tab:0x1", "--order", "next"]).is_ok());
-    assert!(parse(&["tab", "move", "@tab:0x1", "--direction", "next"]).is_err());
+    assert!(parse(&["tab", "move", "tab:0x1", "--order", "next"]).is_ok());
+    assert!(parse(&["tab", "move", "tab:0x1", "--direction", "next"]).is_err());
 }
 
 #[test]

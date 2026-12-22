@@ -8,7 +8,7 @@ snapshot; `--lines` accepts an unsigned 32-bit count, clamps to 1000 and permits
 commands use `--rows` for dimensions.
 `--plain` exports UTF-8 directly and conflicts with JSON. `--ansi` exports styled text and
 conflicts with `--plain`. All grammar resolves before effects. Agent targets can explicitly
-select `--terminal` / `@terminal:` including child terminals, or `--panel` / `@panel:` for a primary.
+select `--terminal` / `terminal:` including child terminals, or `--panel` / `panel:` for a primary.
 
 Plain and styled JSON reads both emit `orchbee.terminal.output` version 1 with the same members. `result.encoding` is `text` or `ansi`; `result.cursor` is always present and nullable. The source model owns current CLI syntax; internal read/history content projections also have one current version.
 
@@ -214,4 +214,4 @@ Plain and ANSI output envelopes both use v1, with nullable `result.cursor`. A cu
 
 ## Panel targets for terminal I/O
 
-`terminal run/read/send/wait-output` accept a terminal ID or `@terminal:`, a Panel ID or `@panel:`, or `--panel <panel>`. A Panel stands for its terminal: Panel targeting selects that terminal's primary presentation in one admitted snapshot; it never selects a child or changes focus. A Panel holding a file is `not-found` with `reason: "panel-without-terminal"`. Use a terminal ID for a child. Missing and unbound Panels fail before input. Bare IDs that name different Panel and Terminal resources refuse; use typed handles to disambiguate. The response retains the actual terminal and placement identities. Example: `terminal run --panel @panel:0x1 "git status"`. The ordinary target and `--panel` are exclusive.
+`terminal run/read/send/wait-output` accept a terminal ID or `terminal:`, a Panel ID or `panel:`, or `--panel <panel>`. A Panel stands for its terminal: Panel targeting selects that terminal's primary presentation in one admitted snapshot; it never selects a child or changes focus. A Panel holding a file is `not-found` with `reason: "panel-without-terminal"`. Use a terminal ID for a child. Missing and unbound Panels fail before input. Bare IDs that name different Panel and Terminal resources refuse; use typed handles to disambiguate. The response retains the actual terminal and placement identities. Example: `terminal run --panel panel:0x1 "git status"`. The ordinary target and `--panel` are exclusive.

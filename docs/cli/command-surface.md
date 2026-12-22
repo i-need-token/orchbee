@@ -106,16 +106,20 @@ Key modifiers use `ctrl+`, `alt+`,
 ## Targets and filters
 
 - A `<target>` accepts a complete typed identifier or a stable compact identity
-  `@<kind>:0x<hex>`. The kind is `project`, `workspace`, `tab`, `panel`, `terminal`, `area` or
+  `<kind>:0x<hex>`. The kind is `project`, `workspace`, `tab`, `panel`, `terminal`, `area` or
   `content`. An `area` is an Area of Tabs by its Terminal Context ID or the File Bar by its Area
   ID, and a `content` is a terminal content by its main terminal's ID or a file or page by its
   content ID; a Server allocates all of them from one counter, so they never meet. The hex
   contains every significant digit of that nonzero 128-bit ID, lowercase, without leading
   zeros (1–32 digits). Resolution pads with leading zeros and compares the exact identity.
   Human lists and candidate diagnostics print this stable form; JSON retains canonical IDs.
-- Recognized selector kinds must match the operand's resource. Empty, uppercase, malformed,
-  oversized or zero compact identities fail before runtime access. Other `@` tokens keep
-  their label interpretation. Labels are exact and case-sensitive where admitted; no prefix,
+- Whatever text output prints for reuse as an argument survives being typed unquoted in every shell
+  a command runs in. PowerShell reads an unquoted `@name` as splatting and passes nothing, so handles and other
+  references carry no `@`. A target still accepts the leading `@` that earlier versions printed.
+- `<kind>:0x` claims selector syntax for a recognized kind, and so does `@<kind>:` whatever follows;
+  the kind must then match the operand's resource. Empty, uppercase, malformed, oversized or zero
+  compact identities fail before runtime access. Any other token, such as `workspace:main`, keeps
+  its label interpretation. Labels are exact and case-sensitive where admitted; no prefix,
   fuzzy or case-insensitive matching occurs. ID-shaped labels require their real identity.
 - Zero matches is not-found. Multiple label matches are ambiguous, reporting
   a bounded candidate list and true total. A command never picks one or falls back to a label.
@@ -134,13 +138,13 @@ Key modifiers use `ctrl+`, `alt+`,
   opaque `--cursor <cursor>` returned by the previous page.
 
 Terminal input/output commands may declare a Terminal-or-Panel target: `terminal run`,
-`terminal read`, `terminal send` and `terminal wait-output` accept Panel IDs, `@panel:` and
+`terminal read`, `terminal send` and `terminal wait-output` accept Panel IDs, `panel:` and
 `--panel`. A Panel resolves only to the primary terminal of the one terminal it holds: a Panel
-that holds several terminals is ambiguous and lists each one's `@terminal:` handle, and one that
+that holds several terminals is ambiguous and lists each one's `terminal:` handle, and one that
 holds none is not-found with its own reason, so the CLI never picks a terminal. Every command that
 names a Panel for a terminal applies the same rule. Child terminals require their own terminal
 identity. A bare ID that selects different resources across both kinds is ambiguous;
-`@terminal:` or `@panel:` disambiguates. Other commands retain their declared target kind.
+`terminal:` or `panel:` disambiguates. Other commands retain their declared target kind.
 
 ## Help, version, and completion
 

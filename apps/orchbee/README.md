@@ -156,7 +156,7 @@ orchbee agent wait <session-id> --until ended
 
 macOS and Linux run the same Session-backed Agent commands as Windows: `agent list`, `get`,
 `read` and `wait`, `agent prompt` and `agent start`, read through the unified Agent projection, so
-physical terminal Agents, `@agent:` selectors, the per-Client projection (`--client`) and `agent
+physical terminal Agents, `agent:` selectors, the per-Client projection (`--client`) and `agent
 focus` work there. `SIGINT` and `SIGTERM` cancel these commands with the typed cancellation
 document at exit 130, and `terminal send --file` and `--stdin` read their declared source.
 

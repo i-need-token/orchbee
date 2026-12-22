@@ -367,8 +367,8 @@ fn human_panel_list_uses_stable_handles_and_the_unified_agent_projection() {
         let lines = text.lines().collect::<Vec<_>>();
         assert_eq!(lines.len(), 3, "{text}");
         assert!(lines[0].contains(headers), "{text}");
-        assert!(text.contains("@panel:0x6"), "{text}");
-        assert!(text.contains("@panel:0x8"), "{text}");
+        assert!(text.contains("panel:0x6"), "{text}");
+        assert!(text.contains("panel:0x8"), "{text}");
         assert!(text.contains("codex"), "{text}");
         assert!(text.contains(state), "{text}");
         assert!(

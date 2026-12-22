@@ -278,11 +278,11 @@ fn unified_agent_selectors_complete_before_resolving_or_submitting_focus() {
         });
         let client = id(7);
         let selector = match case {
-            "physical-only" => "@agent:pi",
-            "matched-alias" => "@agent:grok",
-            "matched-ordinal" => "@agent:1",
-            "ambiguous" => "@agent:codex",
-            _ => "@agent:qwen",
+            "physical-only" => "agent:pi",
+            "matched-alias" => "agent:grok",
+            "matched-ordinal" => "agent:1",
+            "ambiguous" => "agent:codex",
+            _ => "agent:qwen",
         };
         let output = fixture.run(&[
             "agent",
@@ -317,7 +317,7 @@ fn unified_agent_selectors_complete_before_resolving_or_submitting_focus() {
 
 #[test]
 fn sessions_and_explicit_panels_select_one_primary_without_touching_other_clients() {
-    for selector in [vec!["sess-alpha"], vec!["--panel", "@panel:0x8"]] {
+    for selector in [vec!["sess-alpha"], vec!["--panel", "panel:0x8"]] {
         let fixture = FocusFixture::new();
         let rendezvous = fixture.rendezvous();
         let listener = LocalListener::bind(rendezvous.client_socket_path()).unwrap();

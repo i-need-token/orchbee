@@ -505,9 +505,9 @@ fn new_panel_outcomes_name_their_place_under_both_locales() {
             None,
         );
         // Text names the Panel by the handle a person types next, never by its canonical ID.
-        let handle = format!("@panel:0x{panel}");
+        let handle = format!("panel:0x{panel}");
         let text = String::from_utf8(text.stdout).unwrap();
-        assert!(text.contains(&format!("--panel {handle} ")), "{text}");
+        assert!(text.contains(&format!("--panel {handle}\n")), "{text}");
         assert!(!text.replace(&handle, "").contains(&panel), "{text}");
 
         // Arguments were typed at the split's first prompt.
@@ -649,7 +649,7 @@ fn new_panel_outcomes_name_their_place_under_both_locales() {
         let text = project(in_child(), &child, OutputFormat::Text, locale, None);
         let text = String::from_utf8(text.stdout).unwrap();
         assert!(
-            text.contains(&format!("--terminal @terminal:0x{terminal} ")),
+            text.contains(&format!("--terminal terminal:0x{terminal}\n")),
             "{text}"
         );
         // One whose terminal is unknown confirms nothing, and keeps the child terminal it created

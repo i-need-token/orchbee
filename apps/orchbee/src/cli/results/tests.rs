@@ -579,16 +579,16 @@ fn selectors_match_inside_their_own_kind_only() {
     let snapshot = selector_snapshot();
     // Identity `aa` exists on a project but no workspace; resource kinds stay separate.
     let failure = project(
-        &QueryCommand::WorkspaceGet(Target::Selector("@workspace:0xaa".into())),
+        &QueryCommand::WorkspaceGet(Target::Selector("workspace:0xaa".into())),
         &snapshot,
     )
     .expect_err("cross-kind identity must not resolve");
     assert_eq!(failure.kind, FailureKind::NotFound);
     assert_eq!(details(&failure)["resource"], json!("workspace"));
-    assert_eq!(details(&failure)["target"], json!("@workspace:0xaa"));
+    assert_eq!(details(&failure)["target"], json!("workspace:0xaa"));
     // Terminal identity `210` is not a panel identity.
     let failure = project(
-        &QueryCommand::PanelGet(Target::Selector("@panel:0x210".into())),
+        &QueryCommand::PanelGet(Target::Selector("panel:0x210".into())),
         &snapshot,
     )
     .expect_err("terminal identities are not panel candidates");
@@ -605,7 +605,7 @@ fn selectors_match_inside_their_own_kind_only() {
     };
     assert_eq!(document.row.project_id, tid(0, 0xbb));
     let failure = project(
-        &QueryCommand::ProjectGet(Target::Selector("@project:0xface".into())),
+        &QueryCommand::ProjectGet(Target::Selector("project:0xface".into())),
         &snapshot,
     )
     .expect_err("no project has identity `face`");
@@ -621,7 +621,7 @@ fn terminal_io_panel_targets_resolve_primary_and_preserve_missing_results() {
     }).unwrap();
     for target in [
         Target::Selector(format!(
-            "@panel:0x{}",
+            "panel:0x{}",
             primary.panel_id.trim_start_matches('0')
         )),
         Target::TerminalOrPanelId(primary.panel_id.clone()),
@@ -632,8 +632,8 @@ fn terminal_io_panel_targets_resolve_primary_and_preserve_missing_results() {
         );
     }
     for (target, kind) in [
-        ("@panel:0xf1", FailureKind::NotFound),
-        ("@panel:0xfedc", FailureKind::NotFound),
+        ("panel:0xf1", FailureKind::NotFound),
+        ("panel:0xfedc", FailureKind::NotFound),
     ] {
         assert_eq!(
             terminal_select(&snapshot, &Target::Selector(target.into()))
@@ -682,7 +682,7 @@ fn bound_children_do_not_replace_the_panel_primary_and_id_collisions_refuse() {
     bind_child(&mut value, &primary.panel_id, &primary.panel_id);
     let snapshot: Snapshot = serde_json::from_value(value).unwrap();
     let panel = Target::Selector(format!(
-        "@panel:0x{}",
+        "panel:0x{}",
         primary.panel_id.trim_start_matches('0')
     ));
     assert_eq!(
@@ -690,7 +690,7 @@ fn bound_children_do_not_replace_the_panel_primary_and_id_collisions_refuse() {
         primary.terminal_id
     );
     let child = Target::Selector(format!(
-        "@terminal:0x{}",
+        "terminal:0x{}",
         primary.panel_id.trim_start_matches('0')
     ));
     assert_eq!(
@@ -722,14 +722,14 @@ fn selector_misses_are_not_found_without_candidates() {
     let snapshot = selector_snapshot();
     for (command, resource, target) in [
         (
-            QueryCommand::TabGet(Target::Selector("@tab:0x999".into())),
+            QueryCommand::TabGet(Target::Selector("tab:0x999".into())),
             "tab",
-            "@tab:0x999",
+            "tab:0x999",
         ),
         (
-            QueryCommand::PanelGet(Target::Selector("@panel:0x999".into())),
+            QueryCommand::PanelGet(Target::Selector("panel:0x999".into())),
             "panel",
-            "@panel:0x999",
+            "panel:0x999",
         ),
     ] {
         let failure = project(&command, &snapshot).expect_err("selector miss");
@@ -738,7 +738,7 @@ fn selector_misses_are_not_found_without_candidates() {
         assert_eq!(details(&failure)["target"], json!(target));
         assert!(details(&failure).get("candidates").is_none());
     }
-    let failure = terminal_select(&snapshot, &Target::Selector("@terminal:0x999".into()))
+    let failure = terminal_select(&snapshot, &Target::Selector("terminal:0x999".into()))
         .expect_err("terminal selector miss");
     assert_eq!(failure.kind, FailureKind::NotFound);
     // A full 32-hex id is still an exact identity lookup, unchanged.
@@ -756,7 +756,7 @@ fn selector_filters_share_operand_semantics() {
     // `--project` on `workspace list` resolves the same compact identity grammar.
     let projection = project(
         &QueryCommand::WorkspaceList {
-            project: Some(Target::Selector("@project:0xbb".into())),
+            project: Some(Target::Selector("project:0xbb".into())),
             worktrees: false,
         },
         &snapshot,
@@ -774,7 +774,7 @@ fn selector_filters_share_operand_semantics() {
     // `--workspace` on `tab list` and `--tab` on `panel list` likewise.
     let projection = project(
         &QueryCommand::TabList {
-            workspace: Some(Target::Selector("@workspace:0xdd".into())),
+            workspace: Some(Target::Selector("workspace:0xdd".into())),
         },
         &snapshot,
     )
@@ -790,7 +790,7 @@ fn selector_filters_share_operand_semantics() {
     );
     let projection = project(
         &QueryCommand::PanelList {
-            tab: Some(Target::Selector("@tab:0xe1".into())),
+            tab: Some(Target::Selector("tab:0xe1".into())),
             workspace: None,
         },
         &snapshot,
@@ -1870,7 +1870,7 @@ mod terminal_wait {
 fn list_handles_round_trip_through_get() {
     let snapshot = selector_snapshot();
     let target = |handle: &str| {
-        if handle.starts_with('@') {
+        if handle.contains(':') {
             Target::Selector(handle.to_owned())
         } else {
             Target::Id(handle.to_owned())
@@ -1890,7 +1890,7 @@ fn list_handles_round_trip_through_get() {
     };
     for row in &projects {
         assert!(
-            row.handle.len() <= 32 + "@project:0x".len(),
+            row.handle.len() <= 32 + "project:0x".len(),
             "{}",
             row.handle
         );
@@ -1915,7 +1915,7 @@ fn list_handles_round_trip_through_get() {
     };
     assert_eq!(workspaces.len(), 1);
     for row in &workspaces {
-        assert_eq!(row.handle, "@workspace:0xcc");
+        assert_eq!(row.handle, "workspace:0xcc");
         assert!(parses(["workspace", "get"], &row.handle), "{}", row.handle);
         let Projection::WorkspaceGet(doc) =
             project(&QueryCommand::WorkspaceGet(target(&row.handle)), &snapshot).unwrap()
@@ -1956,11 +1956,11 @@ fn ambiguity_text_lists_candidate_handles_with_labels() {
     let english = CliText::new(crate::localization::Locale::EnUs).cli_failure(&failure);
     assert_eq!(
         english,
-        "2 workspace candidates match \"w\": @workspace:0xcc (\"w\"), @workspace:0x100000000000000cc (\"w\"). Use one of these handles or the full ID.\n"
+        "2 workspace candidates match \"w\": workspace:0xcc (\"w\"), workspace:0x100000000000000cc (\"w\"). Use one of these handles or the full ID.\n"
     );
     let chinese = CliText::new(crate::localization::Locale::ZhCn).cli_failure(&failure);
     assert!(
-        chinese.contains("@workspace:0x100000000000000cc (\"w\")"),
+        chinese.contains("workspace:0x100000000000000cc (\"w\")"),
         "{chinese}"
     );
     assert!(chinese.contains("共有 2 个"), "{chinese}");
@@ -1992,9 +1992,9 @@ fn terminal_list_filters_by_workspace_tab_and_panel() {
     );
     for details in &initial_workspace_tab.details {
         let placement = details.placement.as_ref().unwrap();
-        assert_eq!(placement.workspace, "@workspace:0x1");
-        assert!(placement.handle.starts_with("@terminal:"));
-        assert!(placement.panel.starts_with("@panel:"));
+        assert_eq!(placement.workspace, "workspace:0x1");
+        assert!(placement.handle.starts_with("terminal:0x"));
+        assert!(placement.panel.starts_with("panel:0x"));
     }
     let panel = list(Some(TerminalListFilter::Panel(Target::Id(tid(1, 0xff))))).unwrap();
     assert_eq!(panel.rows.len(), 1);
@@ -2151,7 +2151,7 @@ fn terminal_list_rows_place_their_panel_in_its_tab() {
 #[test]
 fn workspace_get_text_leads_with_the_workspace_and_its_directory_path() {
     let snapshot = selector_snapshot();
-    let command = QueryCommand::WorkspaceGet(Target::Selector("@workspace:0xdd".into()));
+    let command = QueryCommand::WorkspaceGet(Target::Selector("workspace:0xdd".into()));
     for locale in [
         crate::localization::Locale::EnUs,
         crate::localization::Locale::ZhCn,

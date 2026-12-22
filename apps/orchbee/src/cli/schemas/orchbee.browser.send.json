@@ -9,11 +9,11 @@
 		},
 		"handle": {
 			"type": "string",
-			"pattern": "^@content:0x[0-9a-f]+$"
+			"pattern": "^content:0x[0-9a-f]+$"
 		},
 		"reference": {
 			"type": "string",
-			"pattern": "^@e[1-9][0-9]*$"
+			"pattern": "^e[1-9][0-9]*$"
 		},
 		"source": {
 			"description": "The page operation that answered.",

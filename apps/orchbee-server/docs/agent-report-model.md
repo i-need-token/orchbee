@@ -140,7 +140,7 @@ independent report revision and terminal-local semantic sequence. Names do not p
 Once the Server accepts a Close of a Panel, Tab, Tab set, Workspace or Workspace group, every
 terminal it removes has no Agent: `states` answers it with no snapshot and `observe` with
 not-found, although the terminal stays a member until the Close's publication lands. The CLI
-`agent list`, `@agent:<n>` numbering and the TUI and Desktop Agent lists all read `states`, so the
+`agent list`, `agent:<n>` numbering and the TUI and Desktop Agent lists all read `states`, so the
 Agent leaves each of them at acceptance rather than after the Windows terminate grace. A set or
 group counts every member it froze, including members it has not reached. A Close that stops, whose
 outcome is unknown or that may resume gives its terminals back, as the Clients' own close display

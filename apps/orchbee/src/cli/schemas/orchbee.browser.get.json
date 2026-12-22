@@ -13,7 +13,7 @@
 		},
 		"handle": {
 			"type": "string",
-			"pattern": "^@content:0x[0-9a-f]+$"
+			"pattern": "^content:0x[0-9a-f]+$"
 		},
 		"machine": {
 			"description": "Where the page runs, whose localhost it loads and whose network its requests leave from: local for the Session's computer, else the machine's ID.",

@@ -105,7 +105,7 @@ mod tests {
             items: vec![Item {
                 ordinal: 51,
                 row,
-                handle: Some("@panel:0xb".into()),
+                handle: Some("panel:0xb".into()),
                 name: Some("reviewer".into()),
                 cwd: Some("C:\\项目\\very-long-directory-which-is-clipped".into()),
                 client: None,
@@ -125,7 +125,7 @@ mod tests {
                 crate::cli::output::render_text(|out| render_list(out, &list, locale)).unwrap(),
             )
             .unwrap();
-            assert!(text.contains("@panel:0xb"));
+            assert!(text.contains("panel:0xb"));
             assert!(text.contains("grok"));
             assert!(text.contains("reviewer"));
             assert!(text.contains(CliText::new(locale).cli_projection_status("idle")));
@@ -179,7 +179,7 @@ mod tests {
             let handle = item.handle.clone().expect("a placed Agent has a handle");
             // Select as an Agent target does: a Panel by its main terminal, a terminal by itself.
             let target = Target::Selector(handle.clone());
-            let presentation = if handle.starts_with("@panel:") {
+            let presentation = if handle.starts_with("panel:0x") {
                 let Ok(Projection::PanelGet(panel)) =
                     results::project(&QueryCommand::PanelGet(target), &snapshot)
                 else {

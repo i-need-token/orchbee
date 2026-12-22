@@ -355,7 +355,8 @@ fn navigation(
     Ok(destination)
 }
 
-/// An element reference as a snapshot lists it: `@e5`, or `e5` as its `[ref=e5]` reads.
+/// An element reference as a snapshot's `[ref=e5]` reads, `e5`, or with a leading `@`, which
+/// PowerShell drops unless it is quoted.
 fn element(value: &str) -> Option<PageElement> {
     let digits = value.strip_prefix('@').unwrap_or(value).strip_prefix('e')?;
     if digits.starts_with('0') || !digits.bytes().all(|byte| byte.is_ascii_digit()) {

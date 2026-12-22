@@ -195,7 +195,7 @@ function drive(agent, spec) {
 			30_000,
 		),
 	);
-	const panel = `@panel:0x${BigInt(`0x${created.workspace.result.panelId}`).toString(16)}`;
+	const panel = `panel:0x${BigInt(`0x${created.workspace.result.panelId}`).toString(16)}`;
 	watch(panel, 15, () => /\S>\s*$/u.test(sample(panel).screen));
 	if (values['path-prepend'].length > 0) {
 		send(panel, ['--text', `set "PATH=${values['path-prepend'].join(';')};%PATH%"`, '--enter']);

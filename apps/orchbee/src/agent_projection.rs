@@ -305,7 +305,7 @@ pub(crate) fn project(
             .unwrap_or(usize::MAX)
             .cmp(&b.placement.as_ref().map(|p| p.order).unwrap_or(usize::MAX))
             // Optional historical rows must never renumber the live targets used
-            // by @agent:<n>. Ended sessions have no current placement or effects.
+            // by agent:<n>. Ended sessions have no current placement or effects.
             .then_with(|| {
                 a.canonical()
                     .is_some_and(|c| c.lifecycle == AgentLifecycle::Ended)

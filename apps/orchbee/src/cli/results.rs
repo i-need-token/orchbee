@@ -1189,7 +1189,7 @@ pub(crate) fn panel_entries(
     entries
 }
 
-/// One bound terminal row resolved by typed identity or `@terminal:0x<hex>`
+/// One bound terminal row resolved by typed identity or `terminal:0x<hex>`
 /// over the snapshot's complete bound set. Panels and terminals admit no
 /// labels, so a `Label` target is parser-impossible and stays a defensive
 /// internal failure rather than a silent empty match.
@@ -1231,7 +1231,7 @@ pub(crate) fn terminal_select(
             }
         };
     }
-    if target.text().starts_with("@panel:") {
+    if matches!(target, Target::Selector(handle) if handle.starts_with("panel:")) {
         return primary_terminal(snapshot, target);
     }
     if let Target::Label(_) = target {
@@ -2683,7 +2683,7 @@ pub(crate) fn project(command: &QueryCommand, snapshot: &Snapshot) -> Result<Pro
         }
         QueryCommand::PanelGet(target)
         | QueryCommand::PanelCurrent(PanelQueryTarget::Panel(target)) => {
-            // The grammar admits only typed IDs and `@panel:` selectors for
+            // The grammar admits only typed IDs and `panel:0x…` selectors for
             // panel targets; a label cannot arrive here.
             if let Target::Label(_) = target {
                 return Err(Failure::new(FailureKind::InternalFailure));
