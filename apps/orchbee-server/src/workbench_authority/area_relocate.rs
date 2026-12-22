@@ -5,8 +5,8 @@
 use orchbee_workbench_protocol::{
     AreaNode, FloatingArea, MAXIMUM_AREA_NODE_DEPTH, PanelOrientation, Snapshot,
     WorkbenchAreaReference, WorkbenchAreaRelocateDestination, WorkbenchAreaSlotId,
-    WorkbenchAreaSplitId, WorkbenchRejectionReason as Reason, WorkbenchSplitRatio,
-    WorkbenchWorkspaceId, Workspace, WorkspaceLayout,
+    WorkbenchAreaSplitId, WorkbenchPanelSplitDirection, WorkbenchRejectionReason as Reason,
+    WorkbenchSplitRatio, WorkbenchWorkspaceId, Workspace, WorkspaceLayout,
 };
 
 use super::docked_area::{self, Beside, parse};
@@ -47,7 +47,8 @@ impl WorkbenchAuthority {
             }
         }
         let count = match destination {
-            WorkbenchAreaRelocateDestination::Edge { .. } => {
+            WorkbenchAreaRelocateDestination::Edge { .. }
+            | WorkbenchAreaRelocateDestination::SplitEdge { .. } => {
                 docked_area::explicit_identity_count(workspace) + 3
             }
             WorkbenchAreaRelocateDestination::Float {} => {
@@ -108,23 +109,14 @@ fn relocated(
     match destination {
         WorkbenchAreaRelocateDestination::Edge { target, direction } => {
             let beside = Beside::resolve(snapshot, workspace, target.as_ref())?;
-            let layout = docked_area::explicit(&mut moved, top - 3)?;
-            let leaf = leaf(layout, area)?;
-            if let Some(index) = floating_index(layout, &leaf) {
-                layout.floating.remove(index);
-                docked_area::dock(layout, &beside, leaf, *direction, top)?;
-            } else {
-                // An Area onto its own edge, or the whole tree along its own, stays where it is.
-                if beside.names(&leaf) || layout.root == leaf {
-                    return Err(PlanFailure::Rejected(Reason::AreaUnavailable));
-                }
-                let before = layout.root.clone();
-                layout.root.take(&leaf).ok_or(PlanFailure::Internal)?;
-                docked_area::dock(layout, &beside, leaf, *direction, top)?;
-                if layout.root.arranged_as(&before) {
-                    return Err(PlanFailure::Rejected(Reason::AreaUnavailable));
-                }
-            }
+            dock_beside(&mut moved, area, &beside, *direction, top)?;
+        }
+        WorkbenchAreaRelocateDestination::SplitEdge {
+            split_id,
+            direction,
+        } => {
+            let beside = Beside::Split(split_id.clone());
+            dock_beside(&mut moved, area, &beside, *direction, top)?;
         }
         WorkbenchAreaRelocateDestination::Float {} => {
             let WorkbenchAreaReference::Tabs {
@@ -159,6 +151,34 @@ fn relocated(
     Ok(moved)
 }
 
+/// Docks the Area `area` of `workspace` on the `direction` side of `beside`, a docked one leaving its
+/// place first, from the identities that end at `top`.
+fn dock_beside(
+    workspace: &mut Workspace,
+    area: &WorkbenchAreaReference,
+    beside: &Beside,
+    direction: WorkbenchPanelSplitDirection,
+    top: u128,
+) -> Result<(), PlanFailure> {
+    let layout = docked_area::explicit(workspace, top - 3)?;
+    let leaf = leaf(layout, area)?;
+    if let Some(index) = floating_index(layout, &leaf) {
+        layout.floating.remove(index);
+        return docked_area::dock(layout, beside, leaf, direction, top);
+    }
+    // An Area onto its own edge, or the whole tree along its own, stays where it is.
+    if beside.names(&leaf) || layout.root == leaf {
+        return Err(PlanFailure::Rejected(Reason::AreaUnavailable));
+    }
+    let before = layout.root.clone();
+    layout.root.take(&leaf).ok_or(PlanFailure::Internal)?;
+    docked_area::dock(layout, beside, leaf, direction, top)?;
+    if layout.root.arranged_as(&before) {
+        return Err(PlanFailure::Rejected(Reason::AreaUnavailable));
+    }
+    Ok(())
+}
+
 /// Docks the floating window, the leaf `leaf`, in `layout` from the three identities that end at
 /// `top`: as the rightmost docked Area at a third of the width, left of a File Bar at the right
 /// edge.
@@ -182,7 +202,6 @@ fn put_back(layout: &mut WorkspaceLayout, leaf: AreaNode, top: u128) -> Result<(
         root => root,
     };
     docked.dock(
-        None,
         leaf,
         PanelOrientation::Horizontal,
         false,

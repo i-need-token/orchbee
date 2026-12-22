@@ -53,7 +53,6 @@ pub(super) fn gather(
                 FloatingArea::FileBar { area_id, side } => {
                     let top = allocate(*last_identity, 3)?;
                     layout.root.dock(
-                        None,
                         AreaNode::FileBar { area_id },
                         PanelOrientation::Horizontal,
                         side == FileBarSide::Left,

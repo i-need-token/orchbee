@@ -127,7 +127,7 @@ impl WorkbenchAuthority {
                                 terminal_context_id: source.clone(),
                             }
                     }),
-                    Beside::FileBar => false,
+                    Beside::FileBar | Beside::Split(_) => false,
                 };
                 if whole && !floats && stands {
                     return Err(PlanFailure::Rejected(

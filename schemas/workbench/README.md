@@ -886,12 +886,14 @@ explicit null is invalid.
   and the Tab, for a group its first Tab, where it now is.
 - `area.relocate` moves the Area `area` of `workspaceId`. Its `destination` is `edge`, docked on the
   `direction` side of the docked Area `target`, taking half its space, or along the layout's edge
-  without one, a docked Area leaving its place first; `float`, for an Area of Tabs alone; or
-  `layout`, which docks the floating window as the rightmost Area of Tabs, at about a third of the
-  layout's width and left of a File Bar at the right edge. The File Bar moves to the other side as
+  without one, a docked Area leaving its place first; `split-edge`, docked in the same way beside
+  all that the layout's split `splitId` holds; `float`, for an Area of Tabs alone; or `layout`,
+  which docks the floating window as the rightmost Area of Tabs, at about a third of the layout's
+  width and left of a File Bar at the right edge. The File Bar moves to the other side as
   `edge` along the layout's edge on that side. An Area onto its own edge, a move that leaves the
   split tree arranged as it was, `float` of the floating window or the File Bar and `layout` of a
-  docked Area are `area-unavailable`. `area-relocated` carries the new revision; an Area of Tabs
+  docked Area are `area-unavailable`; a split the layout does not hold, or no longer once the Area
+  has left it, is `split-unavailable`. `area-relocated` carries the new revision; an Area of Tabs
   keeps its Terminal Context.
 - `area.set-split-ratio` sets the `ratio` of the split `splitId` of the layout of `workspaceId`,
   the first of its two Areas' share, when it still is `previousRatio`, else it is rejected

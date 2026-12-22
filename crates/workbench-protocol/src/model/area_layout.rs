@@ -204,32 +204,24 @@ impl AreaNode {
         None
     }
 
-    /// Splits the leaf `beside` of this tree, or the whole tree without one, at even shares
-    /// between `area` and what stood there, `area` taking the first side, left or above, when
-    /// `first`. Returns whether the tree holds `beside`.
+    /// Splits the place of this node at even shares between `area` and what stood there, `area`
+    /// taking the first side, left or above, when `first`.
     pub fn dock(
         &mut self,
-        beside: Option<&Self>,
         area: Self,
         orientation: PanelOrientation,
         first: bool,
         split_id: WorkbenchAreaSplitId,
         slot_ids: [WorkbenchAreaSlotId; 2],
-    ) -> bool {
-        let Some(target) = (match beside {
-            Some(beside) => self.leaf_mut(beside),
-            None => Some(self),
-        }) else {
-            return false;
-        };
-        let standing = target.clone();
+    ) {
+        let standing = self.clone();
         let (first_node, second_node) = if first {
             (area, standing)
         } else {
             (standing, area)
         };
         let [first_slot_id, second_slot_id] = slot_ids;
-        *target = Self::Split {
+        *self = Self::Split {
             children: Box::new([
                 AreaSlot {
                     node: first_node,
@@ -244,7 +236,19 @@ impl AreaNode {
             split_id,
             ratio: crate::WorkbenchSplitRatio::default(),
         };
-        true
+    }
+
+    /// The split `split_id` of this tree with all it holds.
+    pub fn split_mut(&mut self, split_id: &WorkbenchAreaSplitId) -> Option<&mut Self> {
+        if matches!(self, Self::Split { split_id: identity, .. } if identity == split_id) {
+            return Some(self);
+        }
+        let Self::Split { children, .. } = self else {
+            return None;
+        };
+        children
+            .iter_mut()
+            .find_map(|child| child.node.split_mut(split_id))
     }
 
     /// The levels of this tree: one for an Area, one more than its deeper side for a split.
@@ -267,21 +271,10 @@ impl AreaNode {
         &mut self,
         split_id: &WorkbenchAreaSplitId,
     ) -> Option<&mut crate::WorkbenchSplitRatio> {
-        let Self::Split {
-            children,
-            split_id: identity,
-            ratio,
-            ..
-        } = self
-        else {
-            return None;
-        };
-        if identity == split_id {
-            return Some(ratio);
+        match self.split_mut(split_id)? {
+            Self::Split { ratio, .. } => Some(ratio),
+            Self::Tabs { .. } | Self::FileBar { .. } => None,
         }
-        children
-            .iter_mut()
-            .find_map(|child| child.node.split_ratio_mut(split_id))
     }
 
     /// The side of the layout the leaf `area` stands on: the side the outermost split that sets
@@ -351,7 +344,8 @@ impl AreaNode {
         }
     }
 
-    fn leaf_mut(&mut self, area: &Self) -> Option<&mut Self> {
+    /// The leaf `area` of this tree, in its place.
+    pub fn leaf_mut(&mut self, area: &Self) -> Option<&mut Self> {
         match self {
             Self::Split { children, .. } => children
                 .iter_mut()

@@ -509,6 +509,12 @@ export type WorkbenchAreaDestination =
 			readonly kind: 'edge';
 			readonly target?: WorkbenchAreaReference | undefined;
 	  }
+	/** Docked on that side of all that a split of the layout holds. */
+	| {
+			readonly direction: WorkbenchAuthorityPanelDirection;
+			readonly kind: 'split-edge';
+			readonly splitId: string;
+	  }
 	/** An Area of Tabs into the floating window, whose Tabs it joins where the Workspace has one. */
 	| { readonly kind: 'float' }
 	/** The floating window's Area back into the layout. */

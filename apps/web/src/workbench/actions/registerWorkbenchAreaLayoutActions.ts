@@ -16,7 +16,7 @@ import {
 } from '../../project-workspace';
 import { listWorkbenchAreaMergeTargets } from '../model/listWorkbenchAreaMergeTargets';
 import {
-	findDockedAreaReturn,
+	readDockedAreaReturn,
 	readWorkbenchDockedLayout,
 	type WorkbenchDockedAreaReturn,
 } from '../model/workbench-docked-layout';
@@ -258,7 +258,7 @@ export function registerWorkbenchAreaLayoutActions({
 						const workspace = workspaceOf(workspaceId);
 						const stood =
 							floats && workspace !== undefined
-								? findDockedAreaReturn(readWorkbenchDockedLayout(workspace), terminalContextId)
+								? readDockedAreaReturn(readWorkbenchDockedLayout(workspace), terminalContextId)
 								: null;
 						if (stood === null) floatedAreas.delete(terminalContextId);
 						else floatedAreas.set(terminalContextId, stood);

@@ -5003,7 +5003,7 @@
 			]
 		},
 		"areaRelocateDestination": {
-			"$comment": "Where area.relocate puts an Area: docked beside a docked target or along the layout's edge, an Area of Tabs into the floating window, or that window back into the layout.",
+			"$comment": "Where area.relocate puts an Area: docked beside a docked target or along the layout's edge, docked beside all that a split of the layout holds, an Area of Tabs into the floating window, or that window back into the layout.",
 			"oneOf": [
 				{
 					"type": "object",
@@ -5019,6 +5019,22 @@
 						}
 					},
 					"required": ["kind", "direction"],
+					"additionalProperties": false
+				},
+				{
+					"type": "object",
+					"properties": {
+						"kind": {
+							"const": "split-edge"
+						},
+						"splitId": {
+							"$ref": "urn:orchbee:schema:workbench:v1#/$defs/areaSplitId"
+						},
+						"direction": {
+							"enum": ["above", "below", "left", "right"]
+						}
+					},
+					"required": ["kind", "splitId", "direction"],
 					"additionalProperties": false
 				},
 				{

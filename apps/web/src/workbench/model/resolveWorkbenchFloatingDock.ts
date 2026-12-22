@@ -1,6 +1,10 @@
 import { listWorkspaceDockedContexts, type WorkbenchWorkspace } from '../../project-workspace';
 import type { WorkbenchAreaDestination } from '../types/workbench-authority';
-import type { WorkbenchDockedAreaReturn } from './workbench-docked-layout';
+import {
+	readWorkbenchDockedLayout,
+	returnDockedArea,
+	type WorkbenchDockedAreaReturn,
+} from './workbench-docked-layout';
 import { nameWorkbenchArea } from './workbench-neighbor-areas';
 import type { WorkbenchProjectWorkspaceRuntime } from './WorkbenchProjectWorkspaceRuntime';
 
@@ -22,7 +26,7 @@ type WorkbenchFloatingDock =
 
 /**
  * Where a Workspace's floating window docks. It stays an Area of its own, so that floating it again
- * gives the same Tabs back: where it stood before this window floated it, while the Area it stood
+ * gives the same Tabs back: where it stood before this window floated it, while an Area it stood
  * beside is still docked, else on the right, beside what the person works in, with half the room of a
  * layout's only Area. A layout without a Tab, or one this window shows a single Area of, takes the
  * Tabs as it is.
@@ -42,12 +46,10 @@ export function resolveWorkbenchFloatingDock(
 		return { kind: 'join', place: 'layout', terminalContextId: first };
 	}
 	const stood = floatedAreas.get(workspace.floatingTerminalContextId ?? '');
-	const target = stood?.destination.target;
-	if (
-		stood !== undefined &&
-		(target?.kind !== 'tabs' || docked.includes(target.terminalContextId))
-	) {
-		return { ...stood, kind: 'own-area', place: 'back' };
+	const back =
+		stood === undefined ? null : returnDockedArea(readWorkbenchDockedLayout(workspace), stood);
+	if (stood !== undefined && back !== null) {
+		return { destination: back, kind: 'own-area', place: 'back', ratio: stood.ratio };
 	}
 	return {
 		destination: alone

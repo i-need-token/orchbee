@@ -4,7 +4,7 @@
 use serde::{Deserialize, Serialize};
 
 use super::{WorkbenchPanelSplitDirection, WorkbenchTabInsertIndex, deserialize_present};
-use crate::WorkbenchTerminalContextId;
+use crate::{WorkbenchAreaSplitId, WorkbenchTerminalContextId};
 
 /// One Area of a Workspace: an Area of Tabs by its Terminal Context, or the Workspace's one File
 /// Bar, which a Workspace without a layout also has.
@@ -76,6 +76,12 @@ pub enum WorkbenchAreaRelocateDestination {
             deserialize_with = "deserialize_present"
         )]
         target: Option<WorkbenchAreaReference>,
+        direction: WorkbenchPanelSplitDirection,
+    },
+    /// Docked on the `direction` side of all that the layout's split `split_id` holds, whose space
+    /// it halves; a docked Area leaves its place first, which must leave that split.
+    SplitEdge {
+        split_id: WorkbenchAreaSplitId,
         direction: WorkbenchPanelSplitDirection,
     },
     /// An Area of Tabs as the Workspace's floating window, or its Tabs at the end of the one there

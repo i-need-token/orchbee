@@ -343,13 +343,20 @@ const WorkbenchTabRelocateDestinationSchema = z.discriminatedUnion('kind', [
 
 /**
  * Where `area.relocate` puts an Area: docked beside a docked target or along the layout's edge,
- * floating, or back into the layout.
+ * docked beside all that a split of the layout holds, floating, or back into the layout.
  */
 const WorkbenchAreaRelocateDestinationSchema = z.discriminatedUnion('kind', [
 	z
 		.strictObject({
 			kind: z.literal('edge'),
 			target: WorkbenchAreaReferenceSchema.optional(),
+			direction: WorkbenchPanelSplitDirectionSchema,
+		})
+		.readonly(),
+	z
+		.strictObject({
+			kind: z.literal('split-edge'),
+			splitId: WorkbenchAreaSplitIdSchema,
 			direction: WorkbenchPanelSplitDirectionSchema,
 		})
 		.readonly(),

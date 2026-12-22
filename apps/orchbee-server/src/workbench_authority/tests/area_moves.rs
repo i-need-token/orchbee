@@ -77,6 +77,7 @@ fn generated_area_moves_keep_every_tab_and_settle_every_area() {
         "tab-new-area",
         "tab-float",
         "area-edge",
+        "area-split-edge",
         "area-float",
         "area-layout",
         "area-merge",
@@ -217,7 +218,7 @@ fn relocate_area(snapshot: &Snapshot, step: Step) -> Option<WorkbenchAction> {
             terminal_context_id: pick(&contexts, step.tab / 4)?,
         },
     };
-    let destination = match step.destination % 3 {
+    let destination = match step.destination % 4 {
         0 => WorkbenchAreaRelocateDestination::Edge {
             target: match step.target % 3 {
                 0 => None,
@@ -229,7 +230,15 @@ fn relocate_area(snapshot: &Snapshot, step: Step) -> Option<WorkbenchAction> {
             direction: DIRECTIONS[usize::from(step.direction % 4)],
         },
         1 => WorkbenchAreaRelocateDestination::Float {},
-        _ => WorkbenchAreaRelocateDestination::Layout {},
+        2 => WorkbenchAreaRelocateDestination::Layout {},
+        _ => {
+            let mut found = Vec::new();
+            splits(&workspace.layout.as_ref()?.root, &mut found);
+            WorkbenchAreaRelocateDestination::SplitEdge {
+                split_id: pick(&found, step.target)?.0,
+                direction: DIRECTIONS[usize::from(step.direction % 4)],
+            }
+        }
     };
     Some(WorkbenchAction::AreaRelocate {
         workspace_id: workspace.workspace_id.clone(),
@@ -471,6 +480,104 @@ fn last_docked(snapshot: &Snapshot, context: &WorkbenchTerminalContextId) -> boo
         })
 }
 
+/// The Areas `node` holds, in order.
+fn leaves(node: &AreaNode) -> Vec<&AreaNode> {
+    match node {
+        AreaNode::Split { children, .. } => children
+            .iter()
+            .flat_map(|child| leaves(&child.node))
+            .collect(),
+        leaf => vec![leaf],
+    }
+}
+
+/// The parts of the split `split_id` of the tree `node`.
+fn split_parts<'node>(
+    node: &'node AreaNode,
+    split_id: &WorkbenchAreaSplitId,
+) -> Option<[&'node AreaNode; 2]> {
+    let AreaNode::Split {
+        children,
+        split_id: identity,
+        ..
+    } = node
+    else {
+        return None;
+    };
+    if identity == split_id {
+        return Some([&children[0].node, &children[1].node]);
+    }
+    children
+        .iter()
+        .find_map(|child| split_parts(&child.node, split_id))
+}
+
+/// Whether `node` is the Area `area`.
+fn is_area(node: &AreaNode, area: &WorkbenchAreaReference) -> bool {
+    match (area, node) {
+        (WorkbenchAreaReference::FileBar {}, AreaNode::FileBar { .. }) => true,
+        (
+            WorkbenchAreaReference::Tabs {
+                terminal_context_id: area,
+            },
+            AreaNode::Tabs {
+                terminal_context_id,
+            },
+        ) => area == terminal_context_id,
+        _ => false,
+    }
+}
+
+/// Whether `action` moves an Area beside a split that has it as one of its two parts, and so goes
+/// with it.
+fn leaves_split(before: &Snapshot, action: &WorkbenchAction) -> bool {
+    let WorkbenchAction::AreaRelocate {
+        workspace_id,
+        area,
+        destination: WorkbenchAreaRelocateDestination::SplitEdge { split_id, .. },
+    } = action
+    else {
+        return false;
+    };
+    before
+        .navigation
+        .workspace(workspace_id)
+        .and_then(|workspace| split_parts(&workspace.layout.as_ref()?.root, split_id))
+        .is_some_and(|parts| parts.into_iter().any(|part| is_area(part, area)))
+}
+
+/// Whether `area` stands alone beside all else that the split `split_id` held, whatever the splits
+/// among that are now.
+fn beside_split(
+    before: &Workspace,
+    after: &Workspace,
+    area: &WorkbenchAreaReference,
+    split_id: &WorkbenchAreaSplitId,
+) -> bool {
+    let moved = |leaf: &AreaNode| is_area(leaf, area);
+    let Some(stood) = &before.layout else {
+        return false;
+    };
+    // The layout a Workspace shows without one: its Area of Tabs and the File Bar, side by side.
+    let Some(stands) = &after.layout else {
+        return true;
+    };
+    let Some(parts) = split_parts(&stood.root, split_id) else {
+        return false;
+    };
+    let mut held: Vec<_> = parts.into_iter().flat_map(leaves).collect();
+    // An Area without a Tab goes as another joins it.
+    let standing = leaves(&stands.root);
+    held.retain(|leaf| !moved(leaf) && standing.contains(leaf));
+    let mut found = Vec::new();
+    splits(&stands.root, &mut found);
+    found.iter().any(|(split, _)| {
+        split_parts(&stands.root, split).is_some_and(|[first, second]| {
+            (moved(first) && leaves(second) == held) || (moved(second) && leaves(first) == held)
+        })
+    })
+}
+
 /// Whether a committed `area.relocate` left its Area where its destination says.
 fn relocated(
     before: &Snapshot,
@@ -489,6 +596,17 @@ fn relocated(
         .navigation
         .workspace(workspace_id)
         .ok_or("the Workspace went")?;
+    if let WorkbenchAreaRelocateDestination::SplitEdge { split_id, .. } = destination {
+        let stood = before
+            .navigation
+            .workspace(workspace_id)
+            .ok_or("the Workspace came")?;
+        require(
+            beside_split(stood, workspace, area, split_id),
+            "an Area moved beside a split does not stand beside all it held",
+        )?;
+        return Ok("area-split-edge");
+    }
     let WorkbenchAreaReference::Tabs {
         terminal_context_id,
     } = area
@@ -501,7 +619,8 @@ fn relocated(
     };
     let floats = workspace.floats(terminal_context_id);
     match destination {
-        WorkbenchAreaRelocateDestination::Edge { .. } => {
+        WorkbenchAreaRelocateDestination::Edge { .. }
+        | WorkbenchAreaRelocateDestination::SplitEdge { .. } => {
             require(!floats, "an Area moved to an edge floats")?;
             Ok("area-edge")
         }
@@ -703,6 +822,13 @@ fn run(steps: &[Step], file_bar: FileBarSide) -> Result<BTreeMap<&'static str, u
                             "a current command was refused as stale",
                         )?;
                         "stale-share"
+                    }
+                    WorkbenchRejectionReason::SplitUnavailable => {
+                        require(
+                            leaves_split(&before, &action),
+                            "a split that stays without the Area was refused as gone",
+                        )?;
+                        "split-left"
                     }
                     WorkbenchRejectionReason::AreaUnavailable
                     | WorkbenchRejectionReason::TabUnavailable

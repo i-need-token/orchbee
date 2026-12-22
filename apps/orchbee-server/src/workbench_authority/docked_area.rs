@@ -12,12 +12,14 @@ use orchbee_workbench_protocol::{
 use super::terminal_panel_relocate::{move_inserts_before, move_orientation};
 use super::{PlanFailure, identity};
 
-/// The docked Area a move goes beside: an Area of Tabs or the File Bar the split tree holds, or
-/// the whole tree.
+/// What a move goes beside in the split tree: an Area of Tabs or the File Bar that it holds, all
+/// that one of its splits holds, or the whole tree.
 pub(super) enum Beside {
     Layout,
     Tabs(WorkbenchTerminalContextId),
     FileBar,
+    /// All that a split holds.
+    Split(WorkbenchAreaSplitId),
 }
 
 impl Beside {
@@ -77,20 +79,29 @@ impl Beside {
         }
     }
 
-    /// The leaf of `layout` it names; none for the whole tree.
-    fn leaf(&self, layout: &WorkspaceLayout) -> Result<Option<AreaNode>, PlanFailure> {
-        Ok(match self {
-            Self::Layout => None,
-            Self::Tabs(terminal_context_id) => Some(AreaNode::Tabs {
+    /// The part of `layout` it names. A split the layout does not hold is `split-unavailable`.
+    fn part<'layout>(
+        &self,
+        layout: &'layout mut WorkspaceLayout,
+    ) -> Result<&'layout mut AreaNode, PlanFailure> {
+        let leaf = match self {
+            Self::Layout => return Ok(&mut layout.root),
+            Self::Split(split_id) => {
+                return layout.root.split_mut(split_id).ok_or(PlanFailure::Rejected(
+                    WorkbenchRejectionReason::SplitUnavailable,
+                ));
+            }
+            Self::Tabs(terminal_context_id) => AreaNode::Tabs {
                 terminal_context_id: terminal_context_id.clone(),
-            }),
-            Self::FileBar => Some(AreaNode::FileBar {
+            },
+            Self::FileBar => AreaNode::FileBar {
                 area_id: layout
                     .docked_file_bar()
                     .ok_or(PlanFailure::Internal)?
                     .clone(),
-            }),
-        })
+            },
+        };
+        layout.root.leaf_mut(&leaf).ok_or(PlanFailure::Internal)
     }
 }
 
@@ -144,9 +155,7 @@ pub(super) fn dock(
     direction: WorkbenchPanelSplitDirection,
     last_identity: u128,
 ) -> Result<(), PlanFailure> {
-    let leaf = beside.leaf(layout)?;
-    if !layout.root.dock(
-        leaf.as_ref(),
+    beside.part(layout)?.dock(
         area,
         move_orientation(direction),
         move_inserts_before(direction),
@@ -155,9 +164,7 @@ pub(super) fn dock(
             parse(WorkbenchAreaSlotId::parse, last_identity - 1)?,
             parse(WorkbenchAreaSlotId::parse, last_identity)?,
         ],
-    ) {
-        return Err(PlanFailure::Internal);
-    }
+    );
     if layout.root.depth() > MAXIMUM_AREA_NODE_DEPTH {
         return Err(PlanFailure::Rejected(
             WorkbenchRejectionReason::ResourceLimit,
