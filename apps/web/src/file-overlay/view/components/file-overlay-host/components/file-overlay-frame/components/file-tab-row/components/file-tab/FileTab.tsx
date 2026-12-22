@@ -10,6 +10,7 @@ import { useFileGitDecoration } from '../../../../../../../../useFileGitDecorati
 import {
 	useFileOverlayHostCommands,
 	useFileOverlayHostGitDecorations,
+	useFileOverlayHostIsHandingContentFocus,
 	useFileOverlayHostPlatform,
 } from '../../../../../../contexts/file-overlay-host-store';
 import { FileTabIcon } from '../../../file-tab-icon/FileTabIcon';
@@ -92,7 +93,8 @@ function pointerSelection(
  * reaches the button. Its name and a letter after it take the color of its file's change in Git, as
  * the Explorer's row does, and a lock marks a version that cannot be edited. A file gone from disk
  * shows as VS Code decorates an orphaned file: struck through, in the error color unless Git has one.
- * The tooltip says each after the path.
+ * The tooltip says each after the path, for a pointer that rests on the tab and for focus the person
+ * moves to it.
  */
 export function FileTab({
 	active,
@@ -123,6 +125,11 @@ export function FileTab({
 	const pointerType = useRef('mouse');
 	const git = useFileGitDecoration(useFileOverlayHostGitDecorations(), gitPath);
 	const closesOthers = useAltOverFileTab(tabReference) && !sticky;
+	const isHandingContentFocus = useFileOverlayHostIsHandingContentFocus();
+	// The tooltip would flash while the tab holds the keys that its content is about to take.
+	const onTooltipOpenChange = useMemoizedFn((open: boolean, details: { cancel: () => void }) => {
+		if (open && isHandingContentFocus(tabReference.current)) details.cancel();
+	});
 	useLayoutEffect(() => {
 		const tab = tabReference.current;
 		// A leaving tab is still in the document while its layout Effects clean up.
@@ -173,7 +180,7 @@ export function FileTab({
 	return (
 		// It stands over the content below the tab, so it gives way to the pointer as VS Code's hover
 		// does: a press there reaches the content, not the tooltip.
-		<Tooltip disableHoverablePopup>
+		<Tooltip disableHoverablePopup onOpenChange={onTooltipOpenChange}>
 			{/* The tab's id goes to the trigger, which Base UI tracks by its id: given only to the element it
 			    renders, the id would replace the trigger's own and the tooltip would never open. */}
 			<TooltipTrigger

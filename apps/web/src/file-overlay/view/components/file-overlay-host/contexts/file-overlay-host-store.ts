@@ -189,6 +189,8 @@ interface FileTabContentFocus {
 	 * the condition of the ask that handed them, still holds.
 	 */
 	readonly hand: (tabId: string, holder: HTMLElement, stands?: () => boolean) => void;
+	/** Whether `holder` is taking the focus from an ask right now, not from the person. */
+	readonly isHanding: (holder: HTMLElement | null) => boolean;
 	/** The content shown for `tabId` takes the keys by `take`, until the returned call withdraws it. */
 	readonly offer: (tabId: string, take: (options: FocusOptions) => void) => () => void;
 	/** Tells by the presses in `target` how the person asks for the keys, until the returned call. */
@@ -204,6 +206,7 @@ function createFileTabContentFocus(): FileTabContentFocus {
 		readonly stands: (() => boolean) | undefined;
 		readonly tabId: string;
 	} | null = null;
+	let handing: HTMLElement | null = null;
 	const offered = new Map<string, { readonly take: (options: FocusOptions) => void }>();
 	const settle = (): void => {
 		const offer = handed === null ? undefined : offered.get(handed.tabId);
@@ -221,10 +224,13 @@ function createFileTabContentFocus(): FileTabContentFocus {
 	return {
 		hand: (tabId, holder, stands) => {
 			const options: FocusOptions = keyed === null ? {} : { focusVisible: keyed };
+			handing = holder;
 			holder.focus({ ...options, preventScroll: true });
+			handing = null;
 			handed = { holder, options, stands, tabId };
 			settle();
 		},
+		isHanding: (holder) => holder !== null && holder === handing,
 		offer: (tabId, take) => {
 			const offer = { take };
 			offered.set(tabId, offer);
@@ -619,6 +625,11 @@ export function useFileOverlayHostAskRow(): () => void {
 /** Hands the keys an ask gave the active tab on to its content once that can take them. */
 export function useFileOverlayHostHandContentFocus(): FileTabContentFocus['hand'] {
 	return useFileOverlayHostValue().contentFocus.hand;
+}
+
+/** Tells the focus an ask gives a tab, on its way to the tab's content, from the person's own. */
+export function useFileOverlayHostIsHandingContentFocus(): FileTabContentFocus['isHanding'] {
+	return useFileOverlayHostValue().contentFocus.isHanding;
 }
 
 /**

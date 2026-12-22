@@ -2,7 +2,7 @@
 
 import { ActionRuntime } from '@orchbee/actions';
 import { OrchbeeI18nProvider } from '@orchbee/i18n';
-import { act, cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { createRef, type ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -178,6 +178,20 @@ describe('the file overlay focus request', () => {
 		});
 		expect(document.activeElement).toBe(elsewhere);
 		elsewhere.remove();
+	});
+
+	it('opens the tooltip of a tab a key moves to, not of one that holds the keys for its content', () => {
+		const { reference } = renderOverlay(['/a.ts', '/b.ts']);
+		const tooltip = (): string | null | undefined =>
+			document.querySelector('[data-slot="tooltip-content"]')?.textContent;
+		act(() => {
+			reference.current?.focus();
+		});
+		expect(document.activeElement).toBe(screen.getByRole('tab', { name: 'b.ts' }));
+		expect(tooltip()).toBeUndefined();
+		fireEvent.keyDown(screen.getByRole('tab', { name: 'b.ts' }), { key: 'ArrowLeft' });
+		expect(document.activeElement).toBe(screen.getByRole('tab', { name: 'a.ts' }));
+		expect(tooltip()).toBe('/a.ts');
 	});
 
 	it('gives the keys to the view of the Panel whose tab is active once it shows, the overlay closed', () => {
