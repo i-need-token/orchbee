@@ -64,4 +64,17 @@ fn a_panel_in_another_drawn_area_takes_the_focus_and_applies() {
     let state = ui.state.as_ref().unwrap();
     assert_eq!(state.cache().terminal_context_id(), Some(&context_id(30)));
     assert_eq!(state.focus_panel_id(), Some(&panel_id));
+
+    // A window too small for both draws that Area alone, with nothing of the first beneath it.
+    let small = crate::host_graphics::WindowDimensions {
+        columns: 58,
+        rows: 24,
+        pixel_width: 464,
+        pixel_height: 384,
+    };
+    assert!(
+        ui.view()
+            .companion_geometries(small, &crate::client_view::ClientView::new(58))
+            .is_empty()
+    );
 }

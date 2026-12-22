@@ -119,7 +119,8 @@ impl WorkbenchClientView<'_> {
     }
 
     /// The Areas of Tabs of the current Workspace's layout that stand in their place in `areas`,
-    /// with their Tab row and Panel: its one Area alone takes the whole layout.
+    /// with their Tab row and Panel: its one Area alone takes the whole layout, and so does the
+    /// focused one of several in a smaller window.
     pub(crate) fn docked_places(
         &self,
         areas: &ShellAreas,
@@ -140,8 +141,14 @@ impl WorkbenchClientView<'_> {
         }
         self.state
             .as_ref()
-            .and_then(|state| state.docked_location().terminal_context_id())
-            .map(|first| vec![(first.clone(), areas.tabs, areas.panel)])
+            .and_then(|state| {
+                if state.shows_floating_area() {
+                    state.docked_location().terminal_context_id()
+                } else {
+                    state.shown_area_id()
+                }
+            })
+            .map(|shown| vec![(shown.clone(), areas.tabs, areas.panel)])
             .unwrap_or_default()
     }
 
