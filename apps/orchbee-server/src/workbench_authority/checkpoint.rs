@@ -64,7 +64,6 @@ const VERSION: u32 = 5;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum WorkbenchCheckpointError {
-    RetiredAuthority,
     ForeignWorker,
     EncodedTooLarge { actual: usize, maximum: usize },
     InvalidDocument,
@@ -84,7 +83,6 @@ pub enum WorkbenchCheckpointError {
 impl fmt::Display for WorkbenchCheckpointError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::RetiredAuthority => formatter.write_str("Workbench authority is retired"),
             Self::ForeignWorker => formatter.write_str("checkpoint contains a foreign Worker"),
             Self::EncodedTooLarge { actual, maximum } => write!(
                 formatter,
@@ -314,7 +312,8 @@ impl WorkbenchAuthority {
     }
 
     /// As [`Self::checkpoint_with_recent_agents`], also naming what `terminals` knows of the bound
-    /// ones. A checkpoint too large with the programs they were created with leaves those out.
+    /// ones. A checkpoint too large with the programs they were created with leaves those out. A
+    /// retired authority still gives its last committed state, so its Session's next start has it.
     pub fn checkpoint_with_terminal_facts(
         &self,
         local_worker: &WorkerId,
@@ -324,9 +323,6 @@ impl WorkbenchAuthority {
         recent_agents: &[AgentStartSelector],
         terminals: &TerminalFacts,
     ) -> Result<Vec<u8>, WorkbenchCheckpointError> {
-        if self.retired {
-            return Err(WorkbenchCheckpointError::RetiredAuthority);
-        }
         validate_catalog(&self.catalog)?;
         validate_recent_agents(recent_agents)?;
         // Serialization alone does not validate the shared graph. Validate before recursion.

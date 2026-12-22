@@ -521,12 +521,16 @@ fn capture_refuses_foreign_directories_primary_and_child_presentations() {
         );
         assert_eq!(source.snapshot(), &before);
     }
-    let mut retired = fixture();
-    retired.retired = true;
-    assert_eq!(
-        retired.checkpoint(&worker(200)),
-        Err(WorkbenchCheckpointError::RetiredAuthority)
-    );
+}
+
+#[test]
+fn a_retired_authority_still_gives_the_layout_it_committed() {
+    let mut source = fixture();
+    let before = source.checkpoint(&worker(200)).unwrap();
+    source.retired = true;
+    let kept = source.checkpoint(&worker(200)).unwrap();
+    assert_eq!(kept, before);
+    restore(&kept).unwrap();
 }
 
 #[test]
