@@ -974,6 +974,14 @@ export const agentConversationPreviewMessages = defineMessages({
 		'agentConversationPreview.scenario.conversation.steps',
 		'Scenario: a turn plays step by step, reading files, running a command, editing a file, thinking, writing between steps, and a command that fails.',
 	),
+	scenarioPageFirstRun: message(
+		'agentConversationPreview.scenario.page.firstRun',
+		'Scenario title: the first page an Agent shows where it starts for the first time.',
+	),
+	scenarioPageTerms: message(
+		'agentConversationPreview.scenario.page.terms',
+		'Scenario title: the page with the terms an Agent shows where it starts for the first time.',
+	),
 	scenarioRequestPlanFiles: message(
 		'agentConversationPreview.scenario.request.planFiles',
 		'Scenario: the person approved a file the Agent wrote for them, and the Agent then wrote two more to review.',

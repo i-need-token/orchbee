@@ -1,4 +1,4 @@
-/* A web address among other words, in the color of what can be followed. */
+/* A link among other words, in the color of what can be followed. */
 .link {
 	color: var(--ob-sys-color-text-link);
 	cursor: pointer;

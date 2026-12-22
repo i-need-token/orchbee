@@ -248,6 +248,8 @@ export const enUSAgentConversationPreviewMessages = {
 	'agentConversationPreview.scenario.composer.namedFiles':
 		'Files and pictures named by their paths',
 	'agentConversationPreview.scenario.conversation.steps': 'A turn playing step by step',
+	'agentConversationPreview.scenario.page.firstRun': 'First start, with extensions to import',
+	'agentConversationPreview.scenario.page.terms': 'First start: terms and data use',
 	'agentConversationPreview.scenario.request.planFiles':
 		'Two files to review, after an approved one',
 	'agentConversationPreview.scenario.start.draft': 'New conversation, before the start',

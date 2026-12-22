@@ -25,7 +25,7 @@ import { usePageRewind, type RewindLossOf } from '../../hooks/usePageRewind';
 import { usePageScroll } from '../../hooks/usePageScroll';
 import { usePageSteps, type PageTrouble } from '../../hooks/usePageSteps';
 import { usePageTrail } from '../../hooks/usePageTrail';
-import { askedChoice, isAt, pageActions } from '../../utils/page-actions';
+import { askedChoice, isAt, pageActions, pageButtons } from '../../utils/page-actions';
 import { matchingEntries } from '../../utils/matchingEntries';
 import { pageLayout } from '../../utils/pageLayout';
 import {
@@ -139,8 +139,10 @@ export function OpenPage({
 		titleText(intl, shownTitle, agent) ??
 		withoutDirectionControls(shownTitle === '' ? agent : shownTitle);
 	const actions = pageActions(page);
-	const goesBack = trail.length > 1;
-	const word = ({ label }: AgentPageAction): string => {
+	const buttons = asks ? [] : pageButtons(page);
+	// A page with buttons of its own has its way back among them, if any.
+	const goesBack = trail.length > 1 && buttons.length === 0;
+	const word = ({ label }: Pick<AgentPageAction, 'label'>): string => {
 		const words = actionWords(label);
 		return words === null ? label : intl.formatMessage(words);
 	};
@@ -359,10 +361,19 @@ export function OpenPage({
 				)}
 				{box}
 			</div>
-			<div ref={body} className={styles['body']} data-page-body='' tabIndex={-1}>
+			<div
+				ref={body}
+				className={styles['body']}
+				data-page-body=''
+				data-page-reads={buttons.length === 0 ? undefined : ''}
+				tabIndex={-1}
+			>
 				{content}
 			</div>
-			{status === null && pages === null && actions.buttons.length === 0 ? null : (
+			{status === null &&
+			pages === null &&
+			actions.buttons.length === 0 &&
+			buttons.length === 0 ? null : (
 				<div className={styles['foot']}>
 					<div aria-live='polite' className={styles['status']}>
 						{status}
@@ -378,6 +389,19 @@ export function OpenPage({
 							{word(action)}
 						</Button>
 					))}
+					{buttons.map((at, index) => {
+						const goesOn = actions.main === null && index === buttons.length - 1;
+						return (
+							<Button
+								key={`${at.text}\n${String(at.above)}`}
+								size='sm'
+								variant={goesOn ? 'default' : 'secondary'}
+								onClick={() => run(press('enter', at))}
+							>
+								{word({ label: at.text })}
+							</Button>
+						);
+					})}
 				</div>
 			)}
 		</section>

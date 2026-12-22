@@ -1,6 +1,6 @@
-import type { MouseEvent, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 
-import styles from './LinkedText.module.css';
+import { WebLink } from '../web-link/WebLink';
 
 interface LinkedTextProps {
 	readonly text: string;
@@ -10,10 +10,7 @@ interface LinkedTextProps {
 /** A web address in a text, up to the space or the closing mark that ends it. */
 const ADDRESS = /https?:\/\/[^\s<>"'`）」』】]+[^\s<>"'`）」』】.,;:!?。，；：！？)\]]/gu;
 
-/**
- * A text with its web addresses as links the application opens, which carry their address so that
- * the pointer and the system's menu for links show where each leads.
- */
+/** A text with its web addresses as links the application opens. */
 export function LinkedText({ openLink, text }: LinkedTextProps): ReactNode {
 	const nodes: ReactNode[] = [];
 	let end = 0;
@@ -21,27 +18,10 @@ export function LinkedText({ openLink, text }: LinkedTextProps): ReactNode {
 		const start = match.index;
 		const address = match[0];
 		if (start > end) nodes.push(text.slice(end, start));
-		const follow = (event: MouseEvent): void => {
-			event.preventDefault();
-			openLink(address);
-		};
 		nodes.push(
-			<a
-				key={start}
-				className={styles['link']}
-				draggable={false}
-				href={address}
-				onAuxClick={(event) => {
-					if (event.button === 1) follow(event);
-				}}
-				onClick={follow}
-				// Chromium starts scrolling on a middle press before the click that follows the link.
-				onMouseDown={(event) => {
-					if (event.button === 1) event.preventDefault();
-				}}
-			>
+			<WebLink key={start} href={address} openLink={openLink}>
 				{address}
-			</a>,
+			</WebLink>,
 		);
 		end = start + address.length;
 	}

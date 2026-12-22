@@ -227,6 +227,18 @@ export const agentConversationPageMessages = defineMessages({
 		'agentConversationPage.filter',
 		"Placeholder and accessible name of the box that narrows the rows shown of a page of the Agent's.",
 	),
+	finish: message(
+		'agentConversationPage.action.finish',
+		'Button that ends the last of several pages the Agent shows one after another, with what the person chose on them.',
+	),
+	firstRunBody: message(
+		'agentConversationPage.firstRun.body',
+		'On the page of title.firstRun, above the button that goes on to those questions.',
+	),
+	firstRunImport: message(
+		'agentConversationPage.firstRun.import',
+		'Choice to tick on the page of title.firstRun, where another Agent of the same maker is set up on this computer: takes over what the person installed for it. names lists them.',
+	),
 	goBackChatOnly: message(
 		'agentConversationPage.goBack.chatOnly',
 		'Button under the question whether to go back to an earlier message: only the conversation goes back, and files stay as they are. Beside goBackWithFiles.',
@@ -272,6 +284,14 @@ export const agentConversationPageMessages = defineMessages({
 		'agentConversationPage.label',
 		"Accessible name of the card that shows a page of the Agent's; {title} is the page's title.",
 	),
+	linkPrivacy: message(
+		'agentConversationPage.link.privacy',
+		"Link on the page of title.terms to the privacy policy of the Agent's maker on the web.",
+	),
+	linkTerms: message(
+		'agentConversationPage.link.terms',
+		"Link on the page of title.terms to the Agent's terms of service on the web.",
+	),
 	messageChanged: message(
 		'agentConversationPage.message.changed',
 		"In the Agent's list of the person's messages to go back to, under one: how many files the Agent changed for it, with the lines added and removed.",
@@ -291,6 +311,10 @@ export const agentConversationPageMessages = defineMessages({
 	nextRows: message(
 		'agentConversationPage.rows.next',
 		"Button that turns to the next rows of a long page of the Agent's.",
+	),
+	nextStep: message(
+		'agentConversationPage.action.next',
+		'Button that goes on to the next of several pages the Agent shows one after another.',
 	),
 	noMatch: message(
 		'agentConversationPage.noMatch',
@@ -319,6 +343,10 @@ export const agentConversationPageMessages = defineMessages({
 	previousRows: message(
 		'agentConversationPage.rows.previous',
 		"Button that turns to the rows before those shown of a long page of the Agent's.",
+	),
+	previousStep: message(
+		'agentConversationPage.action.previous',
+		'Button that goes back to the one before of several pages the Agent shows one after another.',
 	),
 	reject: message(
 		'agentConversationPage.action.reject',
@@ -504,6 +532,14 @@ export const agentConversationPageMessages = defineMessages({
 		'agentConversationPage.tasks.ofPerson',
 		'Title over the background tasks that the person sent to the background, on the page that lists them. Beside tasksOfAgent.',
 	),
+	termsData: message(
+		'agentConversationPage.terms.data',
+		"Choice to tick on the page of title.terms, above the Agent's own full wording of it, which is what the person agrees to.",
+	),
+	termsRisks: message(
+		'agentConversationPage.terms.risks',
+		'On the page of title.terms, what the Agent warns of before its first start.',
+	),
 	titleAddRule: message(
 		'agentConversationPage.title.addRule',
 		'Title of the form that adds a permission rule; {list} is what the rule does, as Allowed, and {scope} is where it applies, as This project.',
@@ -535,6 +571,10 @@ export const agentConversationPageMessages = defineMessages({
 	titleFeedback: message(
 		'agentConversationPage.title.feedback',
 		"Title of the page where the person writes feedback to the Agent's maker.",
+	),
+	titleFirstRun: message(
+		'agentConversationPage.title.firstRun',
+		"Title of the first of the pages the Agent shows where it starts for the first time; agent is the Agent's name.",
 	),
 	titleHelp: message('agentConversationPage.title.help', "Title of the Agent's help page."),
 	titleHooks: message(
@@ -592,6 +632,10 @@ export const agentConversationPageMessages = defineMessages({
 	titleTasks: message(
 		'agentConversationPage.title.tasks',
 		"Title of the Agent's page that lists its background commands.",
+	),
+	titleTerms: message(
+		'agentConversationPage.title.terms',
+		'Title of the page the Agent shows where it starts for the first time, with its terms and whether the person lets its maker use their data.',
 	),
 	toggle: message(
 		'agentConversationPage.action.toggle',

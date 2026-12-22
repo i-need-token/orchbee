@@ -2,6 +2,7 @@ import type {
 	AgentPage,
 	AgentPageAction,
 	AgentPageChoice,
+	AgentPageRow,
 } from '../../../../../../../../agent-conversation-model';
 import { listsMessages } from '../../../../../../../../agent-conversation-policy';
 import type { PageChoice } from '../types/page-layout';
@@ -84,13 +85,27 @@ export function isAt(one: AgentPageChoice | null, other: AgentPageChoice): boole
 	return one !== null && one.text === other.text && one.above === other.above;
 }
 
+/** The choice or button of a page that the row at `index` is, as a step names it. */
+function rowAt(rows: readonly AgentPageRow[], index: number, text: string): AgentPageChoice {
+	const same = rows
+		.slice(0, index)
+		.filter((row) => (row.kind === 'button' || row.kind === 'choice') && row.text === text);
+	return { above: same.length, text };
+}
+
 /** The choice a page asks about, as a step names it; null where it asks about itself, or nothing. */
 export function askedChoice({ ask, rows }: AgentPage): AgentPageChoice | null {
 	const at = rows.findIndex(({ marked }) => marked);
 	const row = rows[at];
 	if (row === undefined || ask === null || ask.about === null) return null;
-	const same = rows.slice(0, at).filter(({ kind, text }) => kind === 'choice' && text === row.text);
-	return { above: same.length, text: row.text };
+	return rowAt(rows, at, row.text);
+}
+
+/** The buttons a page ends in, as a step names each; the last one goes on from the page. */
+export function pageButtons({ rows }: AgentPage): AgentPageChoice[] {
+	return rows.flatMap(({ kind, text }, index) =>
+		kind === 'button' ? [rowAt(rows, index, text)] : [],
+	);
 }
 
 /** Whether pressing a choice opens more on it, as a setting's values, rather than settles anything. */

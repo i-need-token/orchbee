@@ -10,8 +10,16 @@ import type {
 import type { EditDiff } from '../../../../../../../../../agent-conversation-policy';
 import { ChangeDiff } from '../../../../../change-diff/ChangeDiff';
 import { LinkedText } from '../../../../../linked-text/LinkedText';
+import { WebLink } from '../../../../../web-link/WebLink';
 import type { PageChoice, PageEntry, PageFact } from '../../types/page-layout';
-import { actionWords, factText, factWords, headingWords, lineText } from '../../utils/page-words';
+import {
+	actionWords,
+	factText,
+	factWords,
+	headingWords,
+	lineText,
+	linkWords,
+} from '../../utils/page-words';
 import { PageChoiceRow } from '../page-choice-row/PageChoiceRow';
 import styles from './PageEntries.module.css';
 
@@ -167,6 +175,20 @@ export function PageEntries({
 					);
 					break;
 				}
+				case 'links':
+					nodes.push(
+						<p key={part.key} className={styles['links']}>
+							{part.links.map(({ href, label }) => {
+								const words = linkWords(label);
+								return (
+									<WebLink key={href} href={href} openLink={openLink}>
+										{words === null ? label : intl.formatMessage(words)}
+									</WebLink>
+								);
+							})}
+						</p>,
+					);
+					break;
 				case 'output':
 					nodes.push(
 						<pre key={part.key} className={styles['output']}>

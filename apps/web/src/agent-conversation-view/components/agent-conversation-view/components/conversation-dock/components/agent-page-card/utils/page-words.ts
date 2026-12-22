@@ -39,6 +39,8 @@ const TITLES: readonly (readonly [RegExp, MessageDescriptor])[] = [
 	[/^(?:Submit Feedback|Review Submission Data)$/u, messages.titleFeedback],
 	[/^Task Details$/u, messages.titleTask],
 	[/^Tasks$/u, messages.titleTasks],
+	[/^Terms of Service & Data Use$/u, messages.titleTerms],
+	[/^Welcome to Antigravity CLI!$/u, messages.titleFirstRun],
 	[/^Welcome to the Antigravity CLI\./u, messages.titleSignIn],
 ];
 
@@ -56,7 +58,9 @@ const SCOPE = /^(?:Project|Global|Shared with (.+))$/u;
 
 /** What Antigravity CLI's pages say in a line of their own, some of it only where they hold nothing. */
 const TEXTS: readonly (readonly [RegExp, MessageDescriptor])[] = [
+	[/^AI coding agents are known to have certain security risks\b/u, messages.termsRisks],
 	[/^Auto-compact at (\S+) tokens\b/u, messages.usageCompact],
+	[/^Choose your color scheme:$/u, messages.firstRunBody],
 	[/^No (?:allow|ask|deny)list rules\.$/u, messages.emptyRules],
 	[/^No artifacts$/u, messages.emptyReviews],
 	[/^No background tasks\.$/u, messages.emptyTasks],
@@ -101,6 +105,7 @@ const ACTIONS: ReadonlyMap<string, MessageDescriptor> = new Map([
 	['delete', messages.delete],
 	['delete rule', messages.deleteRule],
 	['disable', messages.disable],
+	['done', messages.finish],
 	['edit rule', messages.editRule],
 	['enable', messages.enable],
 	['install', messages.install],
@@ -108,7 +113,9 @@ const ACTIONS: ReadonlyMap<string, MessageDescriptor> = new Map([
 	['keep editing', messages.keepEditing],
 	['kill active subagent', messages.killSubagent],
 	['kill task', messages.killTask],
+	['next', messages.nextStep],
 	['preview', messages.preview],
+	['previous', messages.previousStep],
 	['reject', messages.reject],
 	['remove task from list', messages.removeTask],
 	['rewind', messages.goBackHere],
@@ -149,10 +156,18 @@ const ADDING: ReadonlyMap<string, MessageDescriptor> = new Map([
 	['New project…', messages.addProject],
 ]);
 
-/** The ways to sign in, by Antigravity CLI's words. */
-const WAYS: ReadonlyMap<string, MessageDescriptor> = new Map([
-	['1. Continue with Google', messages.signInGoogle],
-	['2. Use enterprise SSO', messages.signInSso],
+/** The choices of the pages Antigravity CLI starts with, by its words. */
+const CHOICES: readonly (readonly [RegExp, MessageDescriptor])[] = [
+	[/^1\. Continue with Google$/u, messages.signInGoogle],
+	[/^2\. Use enterprise SSO$/u, messages.signInSso],
+	[/^Import extensions from Gemini CLI \((\d+) found: (.+)\)$/u, messages.firstRunImport],
+	[/^Yes, I agree to help improve Antigravity CLI by allowing$/u, messages.termsData],
+];
+
+/** The pages on the web that Antigravity CLI's pages point to, by its names for them. */
+const LINKS: ReadonlyMap<string, MessageDescriptor> = new Map([
+	['Privacy Policy', messages.linkPrivacy],
+	['Terms of Service', messages.linkTerms],
 ]);
 
 /** What a page asks, in Orchbee's words, with its answers. */
@@ -310,8 +325,13 @@ export function choiceText(
 		return message.decisions.length === 0 ? said : decisionsText(intl, message.decisions);
 	}
 	if (title === SCOPES) return scopeText(intl, text) ?? said;
-	const words = WAYS.get(text);
-	return words === undefined ? said : intl.formatMessage(words);
+	for (const [choice, words] of CHOICES) {
+		const found = choice.exec(text);
+		if (found === null) continue;
+		const [, count = '0', names = ''] = found;
+		return intl.formatMessage(words, { count: Number(count), names });
+	}
+	return said;
 }
 
 /** The titles of some rows of a page. */
@@ -320,6 +340,11 @@ const HEADINGS: ReadonlyMap<string, MessageDescriptor> = new Map([
 	['Select login method:', messages.signInWays],
 	['User Backgrounded', messages.tasksOfPerson],
 ]);
+
+/** The name of a page on the web in Orchbee's words; null where it has none. */
+export function linkWords(label: string): MessageDescriptor | null {
+	return LINKS.get(label) ?? null;
+}
 
 /** What the title of some rows says in Orchbee's words; null where it has none. */
 export function headingWords(text: string): MessageDescriptor | null {

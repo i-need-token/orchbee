@@ -45,11 +45,13 @@ interface AgentPageCardProps {
 }
 
 /**
- * Where focus lands in a page: the answer to its question that changes nothing, its box, the row its
- * mark stands on, its first row, or else its text, which the arrow keys then scroll.
+ * Where focus lands in a page: the answer to its question that changes nothing; the text of one that
+ * ends in buttons, to be read before anything in it is agreed to; its box, the row its mark stands
+ * on, its first row, or else its text, which the arrow keys then scroll.
  */
 const LANDINGS = [
 	'[data-page-ask]',
+	'[data-page-reads]',
 	'[data-page-field]:not(:disabled)',
 	'[data-page-marked] [data-page-row]',
 	'[data-page-row]',

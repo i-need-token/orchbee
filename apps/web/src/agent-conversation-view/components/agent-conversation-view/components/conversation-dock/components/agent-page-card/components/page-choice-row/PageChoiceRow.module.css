@@ -24,6 +24,15 @@
 	background: var(--ob-sys-color-surface-selected);
 }
 
+/* The box to tick stands beside the first line of the words, however many they take. */
+.tick {
+	display: inline-flex;
+	flex: none;
+	align-items: center;
+	align-self: flex-start;
+	block-size: var(--ob-ref-size-control-sm);
+}
+
 /* It takes the row's own space around its words, so that its focus ring stands clear of them. */
 .main {
 	display: flex;

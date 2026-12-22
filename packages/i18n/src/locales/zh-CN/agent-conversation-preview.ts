@@ -247,6 +247,8 @@ export const zhCNAgentConversationPreviewMessages = {
 	'agentConversationPreview.scenario.composer.modelFailed': '换模型失败，写出原因',
 	'agentConversationPreview.scenario.composer.namedFiles': '按路径带上的文件和图片',
 	'agentConversationPreview.scenario.conversation.steps': '逐步进行的一轮',
+	'agentConversationPreview.scenario.page.firstRun': '第一次启动，有扩展可以导入',
+	'agentConversationPreview.scenario.page.terms': '第一次启动：条款和数据使用',
 	'agentConversationPreview.scenario.request.planFiles': '批准过一份文件后，又有两份要确认',
 	'agentConversationPreview.scenario.start.draft': '新对话，还没启动',
 	'agentConversationPreview.scenario.start.exited': '启动：Agent 停下了',

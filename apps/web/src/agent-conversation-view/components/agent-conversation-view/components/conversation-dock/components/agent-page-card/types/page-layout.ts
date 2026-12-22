@@ -7,6 +7,12 @@ export interface PageFact {
 	readonly value: string;
 }
 
+/** Another page a page points to, on the web. */
+export interface PageLink {
+	readonly href: string;
+	readonly label: string;
+}
+
 /** What the page that lists the person's messages tells of one of them. */
 export interface PageMessage {
 	/** How long ago it went; null where the page does not tell. */
@@ -63,6 +69,7 @@ export type PageEntry =
 	| { readonly kind: 'choice'; readonly key: string; readonly choice: PageChoice }
 	| { readonly kind: 'facts'; readonly key: string; readonly facts: readonly PageFact[] }
 	| { readonly kind: 'heading'; readonly key: string; readonly text: string }
+	| { readonly kind: 'links'; readonly key: string; readonly links: readonly PageLink[] }
 	/** Lines whose places matter, as a program's output or a table. */
 	| { readonly kind: 'output'; readonly key: string; readonly text: string }
 	| { readonly kind: 'text'; readonly key: string; readonly lines: readonly string[] };

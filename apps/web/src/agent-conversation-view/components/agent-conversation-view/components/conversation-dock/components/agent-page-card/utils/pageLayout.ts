@@ -8,7 +8,7 @@ import {
 	listsMessages,
 	type RewindPoint,
 } from '../../../../../../../../agent-conversation-policy';
-import type { PageChoice, PageEntry, PageFact, PageLayout } from '../types/page-layout';
+import type { PageChoice, PageEntry, PageFact, PageLayout, PageLink } from '../types/page-layout';
 import { messageEntries } from './messageEntries';
 import { usageEntries } from './usageEntries';
 
@@ -36,7 +36,18 @@ const GUTTER = /^[> ] {0,4}\d{0,4} {0,9}$/u;
 const GUTTER_WIDTH = 10;
 /** The squares Antigravity CLI draws its use of the context with, beside what they stand for. */
 const PICTURE = /^(?:\S ){10,}\s+/u;
-const TIP = /^\s*Tip: /u;
+/** What a page says of the screen Antigravity CLI draws it on, or of its keys. */
+const ASIDE_LINE = /^\s*(?:Tip: |\(widen the terminal to see a preview\)$)/u;
+/** The page Antigravity CLI's first run begins with, and what it asks of the colors it draws in. */
+const FIRST_RUN = 'Welcome to Antigravity CLI!';
+const COLORS = 'Choose your color scheme:';
+/** The title of what that page can bring over from another Agent, which each choice under it says. */
+const BRINGS_OVER = 'Migration options:';
+/** How a choice begins that goes on under it with all the person agrees to. */
+const AGREES = /^Yes, I agree to /u;
+/** A line that points to a page on the web by its name, and the title of several. */
+const LINK = /^\s*-\s+([^:]+):\s+(https?:\/\/\S+)$/u;
+const LINKS = 'Links:';
 const DRAWN = /[\u2500-\u257F]/u;
 const VERSION = /^\d+\.\d+\.\d+\S*$/u;
 /** What a line of its own starts with: the mark of a list, or the name of a fact. */
@@ -157,6 +168,18 @@ function withFactsJoined(parts: readonly PageEntry[]): PageEntry[] {
 	return joined;
 }
 
+/** The pages on the web a block lists; null for a block that says anything else. */
+function linksIn(block: readonly string[]): PageLink[] | null {
+	const links: PageLink[] = [];
+	for (const row of block) {
+		if (row.trim() === LINKS) continue;
+		const [, label = '', href = ''] = LINK.exec(row) ?? [];
+		if (href === '') return null;
+		links.push({ href, label });
+	}
+	return links.length === 0 ? null : links;
+}
+
 /** A text of a page, a part for each of its paragraphs, lists and tables. */
 function textEntries(
 	rows: readonly string[],
@@ -164,7 +187,7 @@ function textEntries(
 	width: number,
 	form = false,
 ): PageEntry[] {
-	const kept = rows.filter((row) => !TIP.test(row)).map((row) => row.replace(PICTURE, ''));
+	const kept = rows.filter((row) => !ASIDE_LINE.test(row)).map((row) => row.replace(PICTURE, ''));
 	const parts = blocks(kept).flatMap((block, index): PageEntry[] => {
 		const at = `${key}:${String(index)}`;
 		if (block.some((row) => DRAWN.test(row))) {
@@ -172,6 +195,8 @@ function textEntries(
 		}
 		const [only = ''] = block;
 		if (block.length === 1 && VERSION.test(only)) return [{ key: at, kind: 'heading', text: only }];
+		const links = linksIn(block);
+		if (links !== null) return [{ key: at, kind: 'links', links }];
 		return lineEntries(unbroken(block, width), at, form);
 	});
 	return withFactsJoined(parts);
@@ -279,6 +304,20 @@ type PagePart =
 	| { readonly kind: 'heading'; readonly text: string }
 	| { readonly kind: 'text'; readonly lines: string[] };
 
+/**
+ * The rows the card shows of a page: not its buttons, which stand in the card's foot, nor what its
+ * title says already, nor the colors Antigravity CLI could draw its own screen in, which shows
+ * nowhere here.
+ */
+function shownRows({ rows, title }: AgentPage): AgentPageRow[] {
+	let colors = false;
+	return rows.filter(({ kind, text }) => {
+		if (kind === 'text' && text !== '') colors = title === FIRST_RUN && text === COLORS;
+		if (colors && kind === 'choice') return false;
+		return kind !== 'button' && text !== ASKED && (title !== FIRST_RUN || text !== BRINGS_OVER);
+	});
+}
+
 function partsOf(rows: readonly AgentPageRow[], reviews: boolean): PagePart[] {
 	const above = new Map<string, number>();
 	const parts: PagePart[] = [];
@@ -316,7 +355,7 @@ function partsOf(rows: readonly AgentPageRow[], reviews: boolean): PagePart[] {
 export function pageLayout(page: AgentPage, points: readonly (RewindPoint | null)[]): PageLayout {
 	if (listsMessages(page)) return { described: true, entries: messageEntries(page, points) };
 	const { title } = page;
-	const rows = page.rows.filter(({ text }) => text !== ASKED);
+	const rows = shownRows(page);
 	const texts = rows.flatMap(({ kind, text }) => (kind === 'text' ? [text] : []));
 	const width = Math.max(NARROWEST, ...texts.map(({ length }) => length));
 	if (texts.length === rows.length) {
@@ -328,6 +367,7 @@ export function pageLayout(page: AgentPage, points: readonly (RewindPoint | null
 	const about = ABOUT_CHOICE.test(title) && end?.kind === 'text' ? end : null;
 	const asked = (part: Extract<PagePart, { readonly kind: 'choice' }>): boolean =>
 		title === 'Settings' ? part.options.length > 0 : part.choice.marked;
+	let described = rows.some(({ value }) => value !== null && value.length >= DESCRIPTION);
 	const listed: PageEntry[] = [];
 	const aside: PageEntry[] = [];
 	const [heading, other] = parts.filter(({ kind }) => kind === 'heading');
@@ -351,10 +391,13 @@ export function pageLayout(page: AgentPage, points: readonly (RewindPoint | null
 			case 'choice': {
 				const { choice, options } = part;
 				const [detail = ''] = part.details;
-				const value =
-					part.details.length === 1 && choice.value === null
-						? (ASIDE.exec(detail)?.[1] ?? null)
-						: null;
+				let value: string | null = null;
+				if (part.details.length === 1 && choice.value === null) {
+					value = ASIDE.exec(detail)?.[1] ?? null;
+				} else if (part.details.length > 0 && AGREES.test(choice.at.text)) {
+					value = [choice.at.text, ...part.details].join(' ');
+					described = true;
+				}
 				const details = value === null ? part.details : [];
 				const more = about !== null && asked(part) ? about.lines : [];
 				listed.push({
@@ -371,8 +414,5 @@ export function pageLayout(page: AgentPage, points: readonly (RewindPoint | null
 			}
 		}
 	});
-	return {
-		described: rows.some(({ value }) => value !== null && value.length >= DESCRIPTION),
-		entries: [...listed, ...aside],
-	};
+	return { described, entries: [...listed, ...aside] };
 }

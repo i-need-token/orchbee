@@ -195,6 +195,55 @@ const SIGN_IN = agentPage('Welcome to the Antigravity CLI. You are currently not
 	],
 });
 
+const FIRST_RUN = agentPage('Welcome to Antigravity CLI!', {
+	actions: takes('enter=Confirm*'),
+	closable: false,
+	rows: [
+		...texts('Choose your color scheme:', ''),
+		choice('terminal'),
+		choice('light'),
+		choice('dark'),
+		...texts('', 'Migration options:', ''),
+		choice('Import extensions from Gemini CLI (2 found: notes, lint-rules)', null, {
+			checked: false,
+		}),
+		row('button', 'Next'),
+	],
+});
+
+const TERMS = agentPage('Terms of Service & Data Use', {
+	actions: takes('enter=Toggle*'),
+	closable: false,
+	rows: [
+		...texts(
+			'AI coding agents are known to have certain security risks, including autonomous code execution, data exfiltration, prompt injection and supply chain risks.',
+			'Ensure that you monitor and verify all actions taken by the agent.',
+			'',
+		),
+		choice('Yes, I agree to help improve Antigravity CLI by allowing', null, { checked: true }),
+		row('detail', 'Google to collect and use my Interactions data,'),
+		row('detail', 'subject to the Google Antigravity CLI Terms of Service'),
+		row('detail', 'and Google Privacy Policy. I understand I can'),
+		row('detail', 'choose to opt out later whenever I want via my'),
+		row('detail', 'settings.'),
+		...texts(
+			'',
+			'      Links:',
+			'      - Terms of Service: https://antigravity.google/terms',
+			'      - Privacy Policy: https://policies.google.com/privacy',
+		),
+		row('button', 'Previous'),
+		row('button', 'Done'),
+	],
+});
+
+/** The page each button of the first run's pages leads to; null for the last one. */
+const LEADS_TO: ReadonlyMap<string, AgentPage | null> = new Map([
+	['Done', null],
+	['Next', TERMS],
+	['Previous', FIRST_RUN],
+]);
+
 const FILE_CHANGES = agentPage('cart/totals.ts', {
 	note: '+2 -1 · change 1/1 · file 1/2',
 	rows: texts(
@@ -267,11 +316,19 @@ function answered(page: AgentPage, key: string): AgentPage {
 	return { ...page, ask: null, rows };
 }
 
-/** `page` once a choice of it was pressed: a setting opens to its values, and takes the one pressed. */
+/**
+ * `page` once a choice of it was pressed: one that is on or off changes, and a setting opens to its
+ * values, and takes the one pressed.
+ */
 function pressed(page: AgentPage, at: AgentPageChoice): AgentPage {
 	const index = page.rows.findIndex((_, one) => isAt(page.rows, one, at));
 	const target = page.rows[index];
 	if (target === undefined) return page;
+	if (target.checked !== null) {
+		const { checked } = target;
+		const rows = page.rows.map((one) => (one === target ? { ...one, checked: !checked } : one));
+		return { ...page, rows };
+	}
 	const closed = page.rows.filter(({ nested }) => !nested);
 	if (target.nested) {
 		const owner = page.rows
@@ -309,6 +366,9 @@ function stepped(page: AgentPage, step: AgentPageStep): AgentPage | null {
 		case 'press':
 			if (page.ask !== null) return answered(page, step.key);
 			if (step.row !== null && step.key === 'f4') return deleting(page, step.row);
+			if (step.row !== null && LEADS_TO.has(step.row.text)) {
+				return LEADS_TO.get(step.row.text) ?? null;
+			}
 			if (step.row !== null) return pressed(page, step.row);
 			return step.key === 'back'
 				? { ...page, rows: page.rows.filter(({ nested }) => !nested) }
@@ -403,5 +463,7 @@ export const agentPageScenarios: readonly PreviewScenario[] = [
 	pageScenario('page-ask', messages.scenarioPageAsk, CONVERSATIONS),
 	pageScenario('page-rewind', messages.scenarioPageRewind, REWIND),
 	pageScenario('page-sign-in', messages.scenarioPageSignIn, SIGN_IN),
+	pageScenario('page-first-run', messages.scenarioPageFirstRun, FIRST_RUN),
+	pageScenario('page-terms', messages.scenarioPageTerms, TERMS),
 	pageScenario('page-unread', messages.scenarioPageUnread, null),
 ];

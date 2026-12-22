@@ -135,7 +135,9 @@ export function PageChoiceRow({
 	let control: ReactNode = null;
 	if (ticks) {
 		control = (
-			<Checkbox aria-hidden checked={on} tabIndex={-1} onCheckedChange={() => take(toggle)} />
+			<span className={styles['tick']}>
+				<Checkbox aria-hidden checked={on} tabIndex={-1} onCheckedChange={() => take(toggle)} />
+			</span>
 		);
 	} else if (checked !== null && toggle !== null) {
 		control = (
