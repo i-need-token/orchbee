@@ -377,6 +377,8 @@ Measured under Windows on agy 1.5.32, and on agy 1.6.1 or 1.6.2 where a point na
   follows the one of a command before that answers the page the command opened, or leaves a line
   break in the box. So Enter goes in again only once agy has had the time to show the first, and a
   box with nothing but line breaks is emptied like a draft, of which nothing is handed back.
+- As agy starts on Windows, it may take the end of the terminal's answer about a mode for typing, so
+  that its box holds `2$y`. That is nobody's draft either.
 - With `editorMode: vim` in agy's settings, measured on agy 1.6.2, the prompt box edits like Vim, and
   the footer starts with the mode, `-- INSERT --`, `-- VISUAL --` or `-- V-LINE --`. Normal mode has no
   such badge, so no screen tells it from the usual editing. It takes every key a script types there but

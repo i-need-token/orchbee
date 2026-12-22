@@ -103,9 +103,20 @@ impl Draft {
         (!marked).then_some(text)
     }
 
-    /// Whether the box holds nothing but line breaks, which are nobody's text.
+    /// Whether the box holds nobody's text: nothing but line breaks, or the end of what the terminal
+    /// answered agy about one of its modes, which agy may take for typing as it starts.
     pub(crate) fn blank(&self) -> bool {
-        self.above + self.below == 0 && self.rows.iter().all(|row| row.trim().is_empty())
+        let answered = |row: &str| {
+            row.trim().strip_suffix("$y").is_some_and(|mode| {
+                mode.ends_with(|end: char| end.is_ascii_digit())
+                    && mode
+                        .bytes()
+                        .all(|b| b.is_ascii_digit() || b"[?;".contains(&b))
+            })
+        };
+        self.above + self.below == 0
+            && (self.rows.iter().all(|row| row.trim().is_empty())
+                || matches!(self.rows.as_slice(), [row] if answered(row)))
     }
 
     /// What the box wrapped into `rows`, all those of the draft.

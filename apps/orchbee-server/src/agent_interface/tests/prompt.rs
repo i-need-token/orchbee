@@ -1493,3 +1493,23 @@ fn what_was_decided_on_files_is_never_forgotten() {
         }
     }
 }
+
+/// The end of a terminal's answer, which agy takes for typing as it starts, is nobody's to have back.
+#[test]
+fn what_a_terminal_answered_is_no_draft() {
+    let bench = Bench::new();
+    let agy = Agy {
+        text: "2$y".into(),
+        ..Agy::idle()
+    };
+    let text = "say the word done";
+    let end = bench.run(
+        &agy,
+        Intent::Send { text: text.into() },
+        make(),
+        4,
+        Trouble::None,
+    );
+    assert_eq!(end.outcome, Outcome::Confirmed);
+    assert_eq!((end.got(text), end.displaced), (1, Vec::new()));
+}

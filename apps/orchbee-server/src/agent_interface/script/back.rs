@@ -230,7 +230,7 @@ impl Back {
             return Move::Refuse(Stop::StateChanged);
         }
         if let Composer::Draft(draft) = &main.composer {
-            return if self.keeps {
+            return if self.keeps && !draft.blank() {
                 Move::Refuse(Stop::DraftPresent)
             } else {
                 self.way.clear(main, draft, Whose::Person, seen)
