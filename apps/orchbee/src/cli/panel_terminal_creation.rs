@@ -289,6 +289,7 @@ impl Creation<'_> {
         let place = directory::Place {
             machine: directory::machine(snapshot, &source, parent, options.machine.as_ref()),
             here: caller_context::machine(snapshot),
+            folder: self.command.folder.as_deref(),
             source: Some(&source),
             earlier: self.resolved.as_ref(),
             command: "panel create-terminal",

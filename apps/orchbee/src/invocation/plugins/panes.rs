@@ -190,6 +190,7 @@ pub(super) fn parse(
                 } else {
                     CreationDirectory::Default
                 },
+                folder: None,
                 directory_configured: false,
                 kind: CreationKind::Split {
                     target: options

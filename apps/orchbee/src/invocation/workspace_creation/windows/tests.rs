@@ -99,7 +99,7 @@ fn another_machines_path_names_a_folder_there() {
     for path in ["remote", "./remote", "~person", "current"] {
         let failure = resolve(path).unwrap_err();
         assert!(
-            matches!(&failure.usage, Some(UsageReason::InvalidValue { context: UsageContext::Path("workspace create"), option: "--cwd", value, expected: ExpectedValue::MachineWorkspacePath }) if value == path),
+            matches!(&failure.usage, Some(UsageReason::InvalidValue { context: UsageContext::Path("workspace create"), option: "--cwd", value, expected: ExpectedValue::MachineDirectoryPath }) if value == path),
             "{path}"
         );
         assert_eq!(

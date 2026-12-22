@@ -2,8 +2,8 @@
 use super::{
     CreationDirectory, FailureEnvelope, Options, OutputFormat, ParseFailure, Request, Resource,
     Target, UsageContext, UsageReason, check_scope, client_control, geometry_option, label_option,
-    launch_options_with_directory, profile_option, reject_launch_profile_conflict, report_target,
-    target, unexpected_argument, usage_with, wait_timeout_option,
+    profile_option, reject_launch_profile_conflict, report_target, start_directory, target,
+    unexpected_argument, usage_with, wait_timeout_option,
 };
 use orchbee_workbench_protocol::{
     LaunchOptions, LaunchProfileSelector, LaunchSelection, TerminalPresentationId,
@@ -27,37 +27,14 @@ pub(crate) struct PanelTerminalCreationCommand<L = LaunchSelection> {
     pub(crate) profile: Option<LaunchProfileSelector>,
     pub(crate) options: LaunchOptions,
     pub(crate) directory: CreationDirectory,
+    /// The `--cwd` path from a home folder or the command's own, as written, with `directory`
+    /// `Home` or `Current`.
+    pub(crate) folder: Option<String>,
     pub(crate) timeout_ms: u32,
     /// The saved machine `--machine` names, or `local` for this computer, which the new terminal
     /// runs on where remote nodes run; absent to take its parent's.
     pub(crate) machine: Option<String>,
 }
-pub(super) fn parse_directory(
-    options: &Options,
-    context: UsageContext,
-    envelope: FailureEnvelope,
-) -> Result<(CreationDirectory, LaunchOptions), ParseFailure> {
-    let directory = match options.cwd.as_deref() {
-        None => CreationDirectory::Default,
-        Some("follow") => CreationDirectory::Follow,
-        Some("home") => CreationDirectory::Home,
-        Some("current") => CreationDirectory::Current,
-        Some("workspace") => CreationDirectory::Workspace,
-        Some(_) => CreationDirectory::Explicit,
-    };
-    let launch_options = launch_options_with_directory(
-        options,
-        if directory == CreationDirectory::Explicit {
-            options.cwd.as_deref()
-        } else {
-            None
-        },
-        context,
-        envelope,
-    )?;
-    Ok((directory, launch_options))
-}
-
 pub(super) fn parse(
     operands: &[&str],
     options: &Options,
@@ -108,7 +85,7 @@ pub(super) fn parse(
     } else {
         report_target::parse(options, context, envelope)?.map_or(Member::Primary, Member::Existing)
     };
-    let (directory, launch_options) = parse_directory(options, context, envelope)?;
+    let (directory, folder, launch_options) = start_directory(options, context, envelope)?;
     Ok(Request::PanelTerminalCreation {
         command: PanelTerminalCreationCommand {
             panel: operands
@@ -128,6 +105,7 @@ pub(super) fn parse(
             profile: profile_option(options, context, envelope)?,
             options: launch_options,
             directory,
+            folder,
             timeout_ms: if options.timeout.is_some() {
                 wait_timeout_option(options, context, envelope)?
             } else {
@@ -162,6 +140,7 @@ impl PanelTerminalCreationCommand<super::program::ParsedLaunch> {
             profile: self.profile,
             options: self.options,
             directory: self.directory,
+            folder: self.folder,
             timeout_ms: self.timeout_ms,
             machine: self.machine,
         })

@@ -62,6 +62,11 @@ impl UserPathOperand {
         &self.value
     }
 
+    /// Whether the operand starts at a home folder, as `~` and `~/...` do.
+    pub const fn starts_at_home(&self) -> bool {
+        matches!(self.kind, OperandKind::Home { .. })
+    }
+
     /// Preserves absolute literals and resolves home or cwd only through the supplied execution context.
     /// A resolved home or cwd operand is normalized lexically, as Windows itself does: `.` is
     /// dropped, `..` removes one earlier component but never the root, and no trailing separator

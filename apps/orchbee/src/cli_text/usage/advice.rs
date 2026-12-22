@@ -238,9 +238,6 @@ fn value(typed: &str, expected: ExpectedValue) -> Option<String> {
             .or_else(|| {
                 AgentWaitCondition::parse(&lower).map(|condition| condition.as_str().to_owned())
             }),
-        ExpectedValue::StartDirectory if matches!(typed, "." | "./" | ".\\") => {
-            Some("current".to_owned())
-        }
         ExpectedValue::GuideTopic => {
             let singular = lower.strip_suffix('s').unwrap_or(&lower);
             GuideTopic::about(&lower)

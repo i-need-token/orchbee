@@ -260,17 +260,11 @@ impl super::CliText {
             (Locale::ZhCn, ExpectedValue::WorktreePath) => {
                 "不超过 4,096 UTF-8 字节的绝对路径、相对路径或 ~ 路径"
             }
-            (Locale::EnUs, ExpectedValue::MachineWorkspacePath) => {
-                "an absolute path on the machine the new terminal runs on, or ~ for its home folder"
-            }
-            (Locale::ZhCn, ExpectedValue::MachineWorkspacePath) => {
-                "新终端所在机器上的绝对路径，或表示那台机器主目录的 ~"
-            }
             (Locale::EnUs, ExpectedValue::MachineDirectoryPath) => {
-                "an absolute path on the machine the new terminal runs on, or home for its home folder"
+                "an absolute path on the machine the new terminal runs on, or one from its home folder such as ~/code"
             }
             (Locale::ZhCn, ExpectedValue::MachineDirectoryPath) => {
-                "新终端所在机器上的绝对路径，或表示那台机器主目录的 home"
+                "新终端所在机器上的绝对路径，或从那台机器的主目录写起的路径，例如 ~/code"
             }
             (Locale::EnUs, ExpectedValue::MatchText) => {
                 "nonempty literal text of at most 4096 bytes"
@@ -331,10 +325,10 @@ impl super::CliText {
                 "enter、escape、tab、backspace、delete、insert、space、up、down、left、right、home、end、page-up、page-down、f1 到 f25 或单个字符，前面可加 ctrl+、alt+、shift+ 或 super+"
             }
             (Locale::EnUs, ExpectedValue::StartDirectory) => {
-                "an absolute path, or follow, home, current or workspace"
+                "an absolute, relative or ~ path, or follow, home, current or workspace"
             }
             (Locale::ZhCn, ExpectedValue::StartDirectory) => {
-                "绝对路径，或 follow、home、current、workspace 之一"
+                "绝对路径、相对路径或 ~ 路径，或 follow、home、current、workspace 之一"
             }
             (Locale::EnUs, ExpectedValue::PageTimeout) => "1 to 600000 milliseconds",
             (Locale::ZhCn, ExpectedValue::PageTimeout) => "1–600000 毫秒",

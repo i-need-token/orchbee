@@ -47,6 +47,7 @@ pub(crate) use workspace_creation::ParsedWorkspaceCreationCommand;
 pub(crate) use workspace_creation::WorkspaceCreationCommand;
 mod content;
 mod panel_relocation;
+use creation::start_directory;
 pub(crate) use creation::{CreationCommand, CreationDirectory, CreationKind};
 pub(crate) use panel_relocation::{PanelRelocationCommand, PanelRelocationDestination};
 mod diagnostics;
@@ -743,6 +744,9 @@ pub(crate) struct AgentStartCommand {
     pub(crate) directory: CreationDirectory,
     /// Explicit `--cwd <abs>` path; `None` for directory policies and omitted `--cwd`.
     pub(crate) cwd: Option<WorkbenchDirectoryPath>,
+    /// The `--cwd` path from a home folder or the command's own, as written, with `directory`
+    /// `Home` or `Current`.
+    pub(crate) folder: Option<String>,
     /// `--focus`: switch an existing ready TUI Client to the newly created Tab or Panel, or show
     /// the new child terminal in it.
     pub(crate) focus: bool,

@@ -19,9 +19,9 @@ use crate::{
 };
 use orchbee_workbench_protocol::{
     AgentStartSelector, LaunchOptions, PanelCustomLabel, PanelLabelUpdate, Snapshot,
-    TerminalPresentationId, WorkbenchAction, WorkbenchLabel, WorkbenchPanelId,
-    WorkbenchPanelSplitDirection, WorkbenchPanelTerminalTarget, WorkbenchPlacement,
-    WorkbenchTerminalGeometry,
+    TerminalPresentationId, WorkbenchAction, WorkbenchDirectoryPath, WorkbenchLabel,
+    WorkbenchPanelId, WorkbenchPanelSplitDirection, WorkbenchPanelTerminalTarget,
+    WorkbenchPlacement, WorkbenchTerminalGeometry,
 };
 use std::time::Instant;
 
@@ -33,6 +33,8 @@ pub(super) struct Opened {
     pub(super) child: Option<TerminalPresentationId>,
     /// The machine it runs on.
     pub(super) machine: WorkbenchPlacement,
+    /// The folder its shell was to start in, where the start chose one.
+    pub(super) folder: Option<WorkbenchDirectoryPath>,
 }
 
 /// A creation that applied nothing, a new Panel or child terminal whose shell did not start, or a
@@ -98,7 +100,8 @@ pub(super) struct Placement<'a> {
     /// The machine the start itself runs on.
     pub(super) here: &'a WorkbenchPlacement,
     pub(super) directory: CreationDirectory,
-    pub(super) cwd: Option<&'a orchbee_workbench_protocol::WorkbenchDirectoryPath>,
+    pub(super) cwd: Option<&'a WorkbenchDirectoryPath>,
+    pub(super) folder: Option<&'a str>,
     pub(super) focus: bool,
     pub(super) client: Option<&'a orchbee_workbench_protocol::WorkbenchClientId>,
     pub(super) agent_start: Option<AgentStartSelector>,
@@ -158,6 +161,7 @@ pub(super) fn create(
         let place = directory::Place {
             machine: machine.clone(),
             here: placement.here.clone(),
+            folder: placement.folder,
             source: Some(&resolved_reference),
             earlier: None,
             command: "agent start",
@@ -239,12 +243,14 @@ pub(super) fn create(
             panel,
             child: Some(presentation),
             machine,
+            folder: options.cwd,
         }
     } else {
         Opened {
             panel,
             child: None,
             machine,
+            folder: options.cwd,
         }
     };
     // What the start opened exists from here on; a shell that did not start leaves it in place. A

@@ -14,7 +14,7 @@ orchbee agent send ben "<消息>"
 ```
 
 - **启动。** 每个新 Agent 都在你旁边的标签页中打开，目录是工作区的目录；`--cwd current` 让它在你所在的目录启动。它不了解你们的对话，所以任务里要写明做什么、在哪里做、回答什么。Agent 拿到任务后命令就返回。Agent 自己程序的选项写在最后：`-- --model <模型>`。
-- **另一台电脑。** `--machine <机器>` 让 Agent 在那台机器上启动，目录是那里的主目录，或 `--cwd` 指定的目录。`orchbee machine list` 列出机器。下面这些对它同样适用。
+- **另一台电脑。** `--machine <机器>` 让 Agent 在那台机器上启动，目录是那里的主目录，或 `--cwd` 指定的目录，例如 `"~/shop"`。`orchbee machine list` 列出机器。下面这些对它同样适用。
 - **等待。** `agent wait` 等到列出的每个 Agent 都已完成，或其中一个提出问题，然后输出各自屏幕的末尾。它没有时限，可以代替一切轮询。被打断后再运行一次即可。
 - **回答。** 很多 Agent 会占满整个屏幕，这时只能读到回答的最后一屏。请让它最后用一条简短的消息写出你需要的全部内容；内容较长时，让它写进文件。
 - **消息。** `agent send` 可以写给任何 Agent，它正在工作或还在启动时也行。它会读到是谁写的、怎样回答，它的回答会作为一条新消息送到你这里：结束你这一轮，或运行 `agent wait`。需要互相商量的 Agent 可以直接互相写消息，所以在各自的任务里写上对方的名字。
@@ -46,7 +46,7 @@ orchbee agent send ben "<消息>"
 `agent start <程序> --name <名字> --task "<文字>"` 在你自己的面板旁的新标签页中启动一个 Agent，例如 `claude`、`codex` 或 `agy`，给它命名并交给它第一个任务。新 Agent 会读到是你启动了它，以及怎样写消息给你。不带 `--task` 时，Agent 的程序运行后命令就返回；加 `--wait-ready` 会等到它能接收提示，也可以直接用 `agent send`，它会等。`--task-file <路径>` 从文件读取较长或带引号的任务，用 `-` 则从标准输入读取。
 
 - **位置。** `--split right|down` 打开新面板，`--child` 在参照面板中打开新子终端，`--here --panel <面板>` 在另一个空闲终端的提示符处输入命令，不能是你自己的面板（`own-panel`）。`--panel` 或 `--current` 指定参照面板。`--focus` 把新 Agent 显示给用户，在显示你的面板的窗口中，或在 `--client` 指定的窗口中。
-- **目录和机器。** `--cwd` 接受绝对路径、`current`（你所在的目录）、`workspace`（工作区的目录，默认）、`follow` 或 `home`。Agent 在你所在的电脑上运行；`--machine <机器>` 让它在已保存的机器上运行，`local` 表示用户自己的电脑。这时 `--cwd` 是 `home` 或那台机器上的绝对路径；不写则在那里的主目录启动，工作区就在那台机器上时在工作区的目录启动。
+- **目录和机器。** `--cwd` 接受路径、`current`（你所在的目录）、`workspace`（工作区的目录，默认）、`follow` 或 `home`。Agent 在你所在的电脑上运行；`--machine <机器>` 让它在已保存的机器上运行，`local` 表示用户自己的电脑。这时 `--cwd` 是那台机器上的绝对路径，或从那里的主目录写起的路径，例如 `"~/shop"`：要加引号，否则你的 Shell 会换成你自己的主目录。不写 `--cwd` 则在那里的主目录启动，工作区就在那台机器上时在工作区的目录启动。
 - **程序的选项**放在 `--` 后。它们排在用户为这个 Agent 设置的启动参数之后，两边都写了的选项以你的为准。
 - **可能的失败。** 后续步骤失败时，新标签页、面板或子终端会保留，消息中给出它的屏幕末尾。`agent-blocked` 表示 Agent 先要问一件事，例如是否信任该目录；`command-not-found` 和 `agent-exited` 表示 shell 已回到提示符；`reply-not-confirmed` 表示任务已提交，但没有看到 Agent 开始处理，重新发送前先读它的屏幕。
 - **时间。** 整个启动最多用 `--timeout` 毫秒：3001–300000，默认 30000，带任务时为 90000。超时或中断都不会结束 Agent。
@@ -97,7 +97,7 @@ orchbee panel create-terminal <面板> --child --label server
 
 每条命令都会输出新建的 ID，JSON 中在 `result` 顶层。它们只证明位置已经建好，不证明程序已经启动。`tab create` 在你所在的标签页区域新建标签页；带 `--workspace` 时，你就在那个工作区里则仍建在你的区域，否则建在它的第一个区域。`--machine <机器>` 在已保存的机器上打开终端。
 
-`tab create`、`panel split` 和 `panel create-terminal` 的启动选项相同。`--profile` 使用保存的启动配置，`--exec` 加可重复的 `--arg` 指定程序；`--close-on-exit` 在一次性任务以退出码 0 结束后关闭它的面板；`--cwd` 接受已存在目录的绝对路径，或 `follow`、`home`、`current`、`workspace`；`--env NAME=VALUE` 增加一个变量。它们都不会修改保存的启动配置。
+`tab create`、`panel split` 和 `panel create-terminal` 的启动选项相同。`--profile` 使用保存的启动配置，`--exec` 加可重复的 `--arg` 指定程序；`--close-on-exit` 在一次性任务以退出码 0 结束后关闭它的面板；`--cwd` 接受已存在目录的路径，或 `follow`、`home`、`current`、`workspace`；`--env NAME=VALUE` 增加一个变量。它们都不会修改保存的启动配置。
 
 `terminal focus <终端>` 在窗口中显示面板的一个终端（主终端或子终端）并聚焦它。`terminal close <终端> --confirm` 单独关闭一个子终端；面板的主终端只能用 `panel close <面板> --confirm` 关闭。
 
@@ -219,7 +219,7 @@ orchbee panel resize --current --direction right --amount 0.05
 
 ## 在机器上运行
 
-`agent start`、`workspace create`、`tab create`、`panel split` 和 `panel create-terminal --child` 加上 `--machine <名称、ID 或 local>`，新建的内容就在那台机器上运行；`local` 是用户自己的电脑。不写时，后三条命令开在它们的工作区、标签页或主终端所在的机器上。这时 `--cwd` 是那台机器上的目录：绝对路径，或 `home`（`workspace create` 也可用 `~`）；`current` 和相对路径会被拒绝，除非你自己就在那台机器上。`workspace list`、`tab list`、`panel list` 和 `terminal list` 带 `--machine` 时，只列出在那台机器上运行的内容。
+`agent start`、`workspace create`、`tab create`、`panel split` 和 `panel create-terminal --child` 加上 `--machine <名称、ID 或 local>`，新建的内容就在那台机器上运行；`local` 是用户自己的电脑。不写时，后三条命令开在它们的工作区、标签页或主终端所在的机器上。这时 `--cwd` 是那台机器上的目录：绝对路径，或从它的主目录写起的路径，例如 `"~/shop"`，要加引号，否则你的 Shell 会换成你自己的主目录；`current` 和相对路径会被拒绝，除非你自己就在那台机器上。`workspace list`、`tab list`、`panel list` 和 `terminal list` 带 `--machine` 时，只列出在那台机器上运行的内容。
 
 `workspace set-machine <工作区> --to <名称、ID 或 local>` 和 `tab set-machine <标签页> --to <名称、ID 或 local>` 选择那里的新终端开在哪台机器上；已经在运行的终端留在原处。标签页可以选择已断开的机器，工作区可以选择它以前用过的已断开机器，链接工作树中的工作区不能换机器。`panel set-machine <面板> --to <名称、ID 或 local> --confirm` 和 `terminal set-machine <终端> --to <名称、ID 或 local> --confirm` 在那台机器上重开这个终端，从相对主目录的同一目录开始，否则从主目录开始，这会结束其中运行的内容；文件不会被移动，那台机器必须已连接。仅当用户要求时才更换机器，不要自行添加 `--confirm`。
 
@@ -349,6 +349,7 @@ orchbee workspace list --format json | ConvertFrom-Json
 - `agent wait` 可以等待多个 Agent，并输出各自屏幕的末尾。`--until idle` 在 Agent 刚完成一轮时也会结束。
 - 每条 `agent` 命令都接受 Agent 的名字，也就是它所在终端的标题。
 - 输出的句柄不再带 `@`，例如 `panel:0x1`，因为 PowerShell 会丢掉未加引号、以 `@` 开头的词。旧写法仍可使用。
+- `agent start`、`tab create`、`panel split` 和 `panel create-terminal` 的 `--cwd` 也接受相对路径和以 `~` 开头的路径。`~` 是新终端所在电脑上的主目录。
 - 在另一台电脑上的终端里，`agent start` 和 `workspace create` 新建的内容就在那台电脑上，不再开到用户的电脑上。`--machine local` 指用户的电脑。
 - `terminal send --enter` 会把文字提交给 Agent，不再有时把它留在输入框里。
 - 新增：`workspace layout` 显示整个工作区，`content move`、`content focus` 和 `content close` 处理面板里的内容。`layout export` 和 `layout apply` 也支持整个工作区、文件和网页。

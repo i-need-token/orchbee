@@ -8,6 +8,7 @@ use super::{
     path_failure,
 };
 use crate::invocation::{selection_envelope, usage_with};
+use orchbee_local_runtime::UserPathOperand;
 use orchbee_workbench_protocol::WorkbenchDirectoryPath;
 impl ParsedWorkspaceCreationCommand {
     /// Resolves explicit paths in the final process, before configuration or runtime access.
@@ -34,7 +35,7 @@ impl ParsedWorkspaceCreationCommand {
                     context: UsageContext::Path("workspace create"),
                     option: "--cwd",
                     value: value.to_owned(),
-                    expected: ExpectedValue::MachineWorkspacePath,
+                    expected: ExpectedValue::MachineDirectoryPath,
                 },
                 selection_envelope(Some(format)),
             )
@@ -56,7 +57,7 @@ impl ParsedWorkspaceCreationCommand {
                 if let Ok(literal) = WorkbenchDirectoryPath::parse(path) {
                     options.cwd = Some(literal);
                     CreationDirectory::Explicit
-                } else if path == "~" || path.starts_with("~/") || path.starts_with("~\\") {
+                } else if UserPathOperand::parse(path).is_ok_and(|path| path.starts_at_home()) {
                     home_operand = Some(path.to_owned());
                     CreationDirectory::Home
                 } else {

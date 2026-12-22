@@ -267,8 +267,7 @@ fn agent_start_parses_literal_arguments_and_rejects_invalid_configuration_before
         vec!["agent", "start", "codex", "--here", "--focus"],
         vec!["agent", "start", "codex", "--here", "--no-focus"],
         vec!["agent", "start", "codex", "--focus", "--no-focus"],
-        vec!["agent", "start", "codex", "--cwd", "relative"],
-        vec!["agent", "start", "codex", "--cwd", "Follow"],
+        vec!["agent", "start", "codex", "--cwd", "C:relative"],
         vec!["agent", "start", "codex", "--client", ID],
         vec!["agent", "start", "codex", "--here", "--client", ID],
     ] {
@@ -1628,6 +1627,7 @@ fn mutation(command: MutationCommand, format: OutputFormat) -> Request {
             } else {
                 CreationDirectory::Default
             },
+            folder: None,
             directory_configured: false,
             kind,
             label: Some(label),
@@ -5559,7 +5559,7 @@ fn per_launch_options_reject_bad_values_and_scope_without_echoing_secrets() {
             "--label",
             "t",
             "--cwd",
-            "relative",
+            "C:relative",
         ],
         vec![
             "tab",
@@ -6248,13 +6248,16 @@ fn tab_index_grammar_is_bounded_exclusive_and_order_independent() {
 }
 
 #[test]
-fn creation_directory_policies_are_scoped_and_preserve_absolute_overrides() {
-    for (value, expected) in [
-        ("follow", CreationDirectory::Follow),
-        ("home", CreationDirectory::Home),
-        ("current", CreationDirectory::Current),
-        ("workspace", CreationDirectory::Workspace),
-        (r"C:\项目 dir", CreationDirectory::Explicit),
+fn a_creation_directory_is_a_policy_an_absolute_path_or_one_to_resolve_later() {
+    for (value, expected, folder) in [
+        ("follow", CreationDirectory::Follow, None),
+        ("home", CreationDirectory::Home, None),
+        ("current", CreationDirectory::Current, None),
+        ("workspace", CreationDirectory::Workspace, None),
+        (r"C:\项目 dir", CreationDirectory::Explicit, None),
+        ("/项目 dir", CreationDirectory::Explicit, None),
+        ("~/shop", CreationDirectory::Home, Some("~/shop")),
+        ("../shop", CreationDirectory::Current, Some("../shop")),
     ] {
         for prefix in [
             vec!["tab", "create"],
@@ -6266,6 +6269,7 @@ fn creation_directory_policies_are_scoped_and_preserve_absolute_overrides() {
                 panic!("creation");
             };
             assert_eq!(command.directory, expected);
+            assert_eq!(command.folder.as_deref(), folder);
             assert_eq!(
                 command
                     .options
@@ -6281,8 +6285,8 @@ fn creation_directory_policies_are_scoped_and_preserve_absolute_overrides() {
         }
     }
     for args in [
-        vec!["tab", "create", "--cwd", "Follow"],
-        vec!["tab", "create", "--cwd", "relative"],
+        vec!["tab", "create", "--cwd", ""],
+        vec!["tab", "create", "--cwd", "C:relative"],
         vec!["tab", "create", "--cwd", "home", "--cwd", "current"],
     ] {
         assert!(parse(&args).is_err(), "{args:?}");

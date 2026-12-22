@@ -267,7 +267,7 @@ fn refused(value: &str) -> Failure {
             context: UsageContext::Path("workspace create"),
             option: "--cwd",
             value: value.to_owned(),
-            expected: ExpectedValue::MachineWorkspacePath,
+            expected: ExpectedValue::MachineDirectoryPath,
         })),
         ..Failure::new(FailureKind::InvalidUsage)
     }

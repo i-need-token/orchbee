@@ -6,7 +6,8 @@ use super::{
     geometry_option, label_option, launch_options_with_directory, panel_direction, profile_option,
     reject_launch_profile_conflict, target, unexpected_argument, usage_with, wait_timeout_option,
 };
-use orchbee_workbench_protocol::{ClientSplitRatio, WorkbenchClientId};
+use orchbee_local_runtime::UserPathOperand;
+use orchbee_workbench_protocol::{ClientSplitRatio, WorkbenchClientId, WorkbenchDirectoryPath};
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) enum CreationKind {
@@ -23,6 +24,9 @@ pub(crate) enum CreationKind {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) struct CreationCommand<L = LaunchSelection> {
     pub(crate) directory: CreationDirectory,
+    /// The `--cwd` path from a home folder or the command's own, as written, with `directory`
+    /// `Home` or `Current`.
+    pub(crate) folder: Option<String>,
     /// Whether the Session's `terminal.new_cwd` supplied `directory` for an omitted `--cwd`, as
     /// execution applies it; parsing leaves it false.
     pub(crate) directory_configured: bool,
@@ -50,6 +54,38 @@ pub(crate) enum CreationDirectory {
     Current,
     Workspace,
     Explicit,
+}
+
+/// Where `--cwd` starts a new terminal, beside its launch options, which hold an absolute path as
+/// written. A path from a home folder or from the command's own folder comes back as written, with
+/// `Home` or `Current`: only the machine the terminal runs on, which parsing does not know, says
+/// which folder that is.
+pub(super) fn start_directory(
+    options: &Options,
+    context: UsageContext,
+    envelope: FailureEnvelope,
+) -> Result<(CreationDirectory, Option<String>, LaunchOptions), ParseFailure> {
+    let named = match options.cwd.as_deref() {
+        None => Some(CreationDirectory::Default),
+        Some("follow") => Some(CreationDirectory::Follow),
+        Some("home") => Some(CreationDirectory::Home),
+        Some("current") => Some(CreationDirectory::Current),
+        Some("workspace") => Some(CreationDirectory::Workspace),
+        Some(_) => None,
+    };
+    let path = options.cwd.as_deref().filter(|_| named.is_none());
+    let operand = path
+        .filter(|path| WorkbenchDirectoryPath::parse(path).is_err())
+        .and_then(|path| UserPathOperand::parse(path).ok());
+    let directory = named.unwrap_or(match &operand {
+        Some(operand) if operand.starts_at_home() => CreationDirectory::Home,
+        Some(_) => CreationDirectory::Current,
+        None => CreationDirectory::Explicit,
+    });
+    let absolute = path.filter(|_| operand.is_none());
+    let launch_options = launch_options_with_directory(options, absolute, context, envelope)?;
+    let folder = operand.map(|operand| operand.as_str().to_owned());
+    Ok((directory, folder, launch_options))
 }
 
 pub(super) fn parse(
@@ -122,17 +158,11 @@ pub(super) fn parse(
             .transpose()?;
         CreationKind::Tab { context }
     };
-    let directory = match options.cwd.as_deref() {
-        None => CreationDirectory::Default,
-        Some("follow") => CreationDirectory::Follow,
-        Some("home") => CreationDirectory::Home,
-        Some("current") => CreationDirectory::Current,
-        Some("workspace") => CreationDirectory::Workspace,
-        Some(_) => CreationDirectory::Explicit,
-    };
+    let (directory, folder, launch_options) = start_directory(options, context, envelope)?;
     Ok(Request::Creation {
         command: CreationCommand {
             directory,
+            folder,
             directory_configured: false,
             kind,
             label: options
@@ -143,16 +173,7 @@ pub(super) fn parse(
             geometry: geometry_option(options, context, envelope)?,
             launch: super::program::parse(options, context, envelope)?,
             profile: profile_option(options, context, envelope)?,
-            options: launch_options_with_directory(
-                options,
-                if directory == CreationDirectory::Explicit {
-                    options.cwd.as_deref()
-                } else {
-                    None
-                },
-                context,
-                envelope,
-            )?,
+            options: launch_options,
             client: client_control::client_id(options, context, envelope)?,
             focus: options.focus,
             zoom: false,
@@ -179,6 +200,7 @@ impl CreationCommand<super::program::ParsedLaunch> {
         });
         Ok(CreationCommand {
             directory: self.directory,
+            folder: self.folder,
             directory_configured: self.directory_configured,
             kind: self.kind,
             label: self.label,

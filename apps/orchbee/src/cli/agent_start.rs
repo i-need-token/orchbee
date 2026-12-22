@@ -34,7 +34,8 @@ use crate::{
 use orchbee_agent_observation_protocol::{AgentProviderId, AgentSessionId};
 use orchbee_client_server_protocol::TerminalId;
 use orchbee_workbench_protocol::{
-    PanelCustomLabel, Snapshot, TerminalPresentationId, WorkbenchPanelId, WorkbenchPlacement,
+    PanelCustomLabel, Snapshot, TerminalPresentationId, WorkbenchDirectoryPath, WorkbenchPanelId,
+    WorkbenchPlacement,
 };
 use serde_json::json;
 use std::ffi::OsString;
@@ -87,6 +88,8 @@ struct Placed {
     unnamed: Option<PanelCustomLabel>,
     /// The machine the Agent runs on, once known, and how text names it to the caller.
     machine: Option<(WorkbenchPlacement, PeerMachine)>,
+    /// The folder a new terminal's shell did not start in.
+    folder: Option<WorkbenchDirectoryPath>,
     task: Task,
     /// The Agent a failed start left in its terminal, with the end of what that terminal shows.
     left: Option<AgentDisplay>,
@@ -106,6 +109,7 @@ impl Placed {
             name: None,
             unnamed: None,
             machine: None,
+            folder: None,
             task: Task::None,
             left: None,
         }
@@ -491,6 +495,7 @@ fn run_local(
             here: &here,
             directory: command.directory,
             cwd: command.cwd.as_ref(),
+            folder: command.folder.as_deref(),
             focus: command.focus,
             client: command.client.as_ref(),
             agent_start: selector,
@@ -509,6 +514,7 @@ fn run_local(
                 placed.panel = Some(opened.panel);
                 placed.child = opened.child;
                 placed.machine = Some(runs_on(opened.machine));
+                placed.folder = opened.folder;
             }
             placed.focus = focus;
             return Report::place_failed(request, started, failure, place::operation(placed.place));
@@ -868,6 +874,9 @@ fn project(
         }
         if let Some(task) = placed.task.as_str() {
             details.insert("task".into(), json!(task));
+        }
+        if let Some(folder) = &placed.folder {
+            details.insert("directory".into(), json!(folder));
         }
     }
     failure.source = None;

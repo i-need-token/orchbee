@@ -68,7 +68,7 @@ fn refuses_conflicts_and_invalid_values_before_discovery() {
         ],
         vec!["--ratio", "0.4"],
         vec!["--timeout", "0"],
-        vec!["--cwd", "relative"],
+        vec!["--cwd", "C:relative"],
     ] {
         let mut args = vec!["panel", "create-terminal"];
         args.extend(suffix);

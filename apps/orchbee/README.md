@@ -809,7 +809,7 @@ exchange, preserving Split/slot and terminal identities. [Native Panel
 swap](docs/native-panel-swap.md) owns the workflow, receipt and evidence.
 
 `tab create` and `panel split` resolve `--cwd
-follow|home|current|workspace|<absolute-path>` before creation; follow is the default and samples
+follow|home|current|workspace|<path>` before creation; follow is the default and samples
 the resolved source root process. `orchbee.creation.result` separates committed creation from later
 ratio/focus results; a later failure is not permission to repeat creation. [Native terminal
 creation](docs/native-terminal-creation.md) owns target selection, total budget, concurrency guards

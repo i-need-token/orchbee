@@ -227,8 +227,8 @@ pub(super) fn resolve_words(
                 .as_deref()
                 .map(|value| target(value.to_owned(), Resource::Panel, envelope))
                 .transpose()?;
-            let (directory, launch_options) =
-                super::panel_terminal_creation::parse_directory(options, context, envelope)?;
+            let (directory, folder, launch_options) =
+                super::start_directory(options, context, envelope)?;
             if options.focus && options.no_focus {
                 return Err(usage_with(
                     UsageReason::ConflictingOptions {
@@ -277,6 +277,7 @@ pub(super) fn resolve_words(
                     panel,
                     directory,
                     cwd: launch_options.cwd,
+                    folder,
                     focus: options.focus,
                     client,
                     args,

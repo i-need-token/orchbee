@@ -25,7 +25,7 @@ pub(super) const fn family(
                     "--machine",
                     "mac",
                     "--cwd",
-                    "/Users/me/shop",
+                    "~/shop",
                     "--task",
                     "Run the tests",
                 ],

@@ -232,6 +232,12 @@
 							"minLength": 1,
 							"maxLength": 512
 						},
+						"directory": {
+							"description": "The folder the shell of the new terminal did not start in.",
+							"type": "string",
+							"minLength": 1,
+							"maxLength": 4096
+						},
 						"task": {
 							"description": "What became of the task of the start.",
 							"enum": ["not-given", "unconfirmed", "given"]

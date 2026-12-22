@@ -332,6 +332,7 @@ fn command(place: AgentStartPlace, args: &[&str]) -> AgentStartCommand {
         panel: None,
         directory: crate::invocation::CreationDirectory::Default,
         cwd: None,
+        folder: None,
         focus: false,
         client: None,
         args: args.iter().map(|arg| (*arg).to_owned()).collect(),

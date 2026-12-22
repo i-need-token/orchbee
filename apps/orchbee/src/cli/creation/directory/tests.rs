@@ -93,8 +93,8 @@ fn a_new_terminal_follows_only_a_folder_on_its_own_machine() {
     }
 }
 
-/// The command's current folder means nothing on another machine: there `--cwd current` is refused
-/// with what to give instead. A `terminal.new_cwd` of a path is the Session's computer's, so on
+/// The command's current folder means nothing on another machine: there `--cwd current` and a path
+/// from that folder are refused with what to give instead. A `terminal.new_cwd` of a path is the Session's computer's, so on
 /// another machine it follows as an omitted `--cwd` does, as does one of `current` where the
 /// command does not run. The machine the command runs on keeps every other policy.
 #[test]
@@ -105,6 +105,7 @@ fn another_machine_takes_no_folder_of_the_command() {
     let from = |here: &WorkbenchPlacement, machine: &WorkbenchPlacement, configured| Place {
         machine: machine.clone(),
         here: here.clone(),
+        folder: None,
         source: None,
         earlier: None,
         command: "tab create",
@@ -148,15 +149,22 @@ fn another_machine_takes_no_folder_of_the_command() {
             "{directory:?} {configured}"
         );
     }
-    let refusal = place(&elsewhere, false).policy(Current).unwrap_err();
-    assert_eq!(refusal.kind, FailureKind::InvalidUsage);
-    assert!(matches!(
-        refusal.usage.as_deref(),
-        Some(UsageReason::InvalidValue {
-            context: UsageContext::Path("tab create"),
-            option: "--cwd",
-            expected: ExpectedValue::MachineDirectoryPath,
-            ..
-        })
-    ));
+    for (folder, given) in [(None, "current"), (Some("../shop"), "../shop")] {
+        let mut place = place(&elsewhere, false);
+        place.folder = folder;
+        let refusal = place.policy(Current).unwrap_err();
+        assert_eq!(refusal.kind, FailureKind::InvalidUsage);
+        assert!(
+            matches!(
+                refusal.usage.as_deref(),
+                Some(UsageReason::InvalidValue {
+                    context: UsageContext::Path("tab create"),
+                    option: "--cwd",
+                    value,
+                    expected: ExpectedValue::MachineDirectoryPath,
+                }) if value == given
+            ),
+            "{given}"
+        );
+    }
 }

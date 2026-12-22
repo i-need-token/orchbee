@@ -581,11 +581,11 @@ not running.
 A creation's `--cwd` names a folder on the machine its new terminal runs on: the one the prefix
 names, else the one it takes from its Workspace, Tab or main terminal. An absolute path goes as
 written in either system's form, and that machine's Worker checks it. On another machine than the
-command's, `home`, and for `workspace create` `~` or a `~/` path, start from the home folder that
-machine reports through the hub that serves the data root, which the command asks without starting
-a hub or connecting the machine: a machine that is not online fails as `service-unavailable` with
-reason `machine-disconnected`, and one that does not say within three seconds with stage
-`machine-home`, before anything is submitted. This computer reports no home to a command on another
+command's, `home`, `~` and a `~/` path start from the home folder that machine reports through the
+hub that serves the data root, which the command asks without starting a hub or connecting the
+machine: a machine that is not online fails as `service-unavailable` with reason
+`machine-disconnected`, and one that does not say within three seconds with stage `machine-home`,
+before anything is submitted. This computer reports no home to a command on another
 machine, which fails with the same stage. `follow` and an omitted `--cwd` follow a folder only
 on that machine; otherwise a terminal starts where the Server places it there, and a Workspace in a
 source Workspace's folder on that machine, else in that machine's home. `current` and a relative

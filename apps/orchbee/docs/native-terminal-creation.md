@@ -98,12 +98,13 @@ remain user-owned and are closed only by an explicit later action.
 
 ## Windows directory resolution model
 
-`--cwd` accepts an absolute path or `follow`, `home`, `current`, `workspace`. Omission means
-`follow`. An absolute path, the CLI's home/current directory, or `workspace` explicitly bypasses
-source observation; `workspace` retains the existing Server default: the Workspace's current
+`--cwd` accepts a path or `follow`, `home`, `current`, `workspace`. Omission means `follow`. An
+absolute path goes as written; a `~` path starts from the home folder and a relative one from the
+CLI's current directory, resolved once the new terminal's machine is known. A path, `home`,
+`current` and `workspace` explicitly bypass source observation; `workspace` retains the existing Server default: the Workspace's current
 directory (its first terminal's directory, else its primary Directory), or the Worker home. The CLI resolves a policy into existing launch options before submitting creation.
-For a new terminal on another machine than the command's, `home` is that machine's home and
-`current` is refused, as [command routing](machines.md#command-routing-contract) describes.
+For a new terminal on another machine than the command's, `home` and `~` are that machine's home,
+and `current` and a relative path are refused, as [command routing](machines.md#command-routing-contract) describes.
 There is no new Server setting or retained directory policy.
 
 Follow uses the exact split source Panel. For a Tab it uses only the validated caller or already

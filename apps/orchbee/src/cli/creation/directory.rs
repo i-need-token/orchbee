@@ -1,7 +1,7 @@
 //! Resolve a creation directory before the single canonical submission. A folder names a place on
 //! one machine only: a new terminal follows a folder on its own machine only, and on another
-//! machine than the one the command runs on `home` is the home folder that machine reports, while
-//! the command's current folder is refused.
+//! machine than the one the command runs on `home` and a `~` path start from the home folder that
+//! machine reports, while the command's current folder and a path from it are refused.
 use super::placement::{self, Parent};
 use crate::{
     cli::{
@@ -10,10 +10,11 @@ use crate::{
     },
     invocation::{
         CreationCommand, CreationDirectory, ExpectedValue, MutationCommand, Target, UsageContext,
-        UsageReason,
+        UsageReason, user_path,
     },
     local_client::LocalClient,
 };
+use orchbee_local_runtime::UserPathError;
 use orchbee_terminal_protocol::TerminalProcessInfo;
 use orchbee_workbench_protocol::{
     ClientViewRecord, LaunchOptions, Snapshot, WorkbenchDirectoryPath, WorkbenchPlacement,
@@ -41,6 +42,8 @@ pub(in crate::cli) struct Place<'a> {
     pub(in crate::cli) machine: WorkbenchPlacement,
     /// The machine the command runs on, where its current folder and its home are.
     pub(in crate::cli) here: WorkbenchPlacement,
+    /// The path `--cwd` gave from a home folder or the command's own, for `Home` and `Current`.
+    pub(in crate::cli) folder: Option<&'a str>,
     /// The Panel whose main terminal's folder a followed directory reads.
     pub(in crate::cli) source: Option<&'a Target>,
     /// What an earlier attempt of the same creation resolved. A followed folder read then is kept:
@@ -64,16 +67,21 @@ impl Place<'_> {
             CreationDirectory::Current | CreationDirectory::Explicit if self.configured => {
                 Ok(CreationDirectory::Follow)
             }
-            CreationDirectory::Current => Err(Failure {
-                usage: Some(Box::new(UsageReason::InvalidValue {
-                    context: UsageContext::Path(self.command),
-                    option: "--cwd",
-                    value: "current".to_owned(),
-                    expected: ExpectedValue::MachineDirectoryPath,
-                })),
-                ..Failure::new(FailureKind::InvalidUsage)
-            }),
+            CreationDirectory::Current => Err(self.refused(self.folder.unwrap_or("current"))),
             directory => Ok(directory),
+        }
+    }
+
+    /// `--cwd` gave `value`, which names no folder on the new terminal's machine.
+    fn refused(&self, value: &str) -> Failure {
+        Failure {
+            usage: Some(Box::new(UsageReason::InvalidValue {
+                context: UsageContext::Path(self.command),
+                option: "--cwd",
+                value: value.to_owned(),
+                expected: ExpectedValue::MachineDirectoryPath,
+            })),
+            ..Failure::new(FailureKind::InvalidUsage)
         }
     }
 }
@@ -139,6 +147,7 @@ pub(super) fn resolve(
     let mut place = Place {
         machine,
         here: caller_context::machine(snapshot),
+        folder: command.folder.as_deref(),
         source: None,
         earlier: origin.2,
         command: command_path,
@@ -183,6 +192,7 @@ pub(in crate::cli) fn resolve_options(
 ) -> Result<Resolution, Failure> {
     let directory = place.policy(directory)?;
     let policy = match directory {
+        _ if place.folder.is_some() => "explicit",
         CreationDirectory::Explicit => "explicit",
         CreationDirectory::Default | CreationDirectory::Follow => "follow",
         CreationDirectory::Home => "home",
@@ -202,12 +212,30 @@ pub(in crate::cli) fn resolve_options(
             result.path = options.cwd.clone();
         }
         CreationDirectory::Home => {
-            result.source = policy;
-            result.path = Some(home(&place.machine, &place.here, deadline, signals)?);
+            let home = home(&place.machine, &place.here, deadline, signals)?;
+            result.source = place.folder.map_or(policy, |_| "argument");
+            result.path = Some(match place.folder {
+                Some(folder) => {
+                    machines::home::under(&home, folder).ok_or_else(|| place.refused(folder))?
+                }
+                None => home,
+            });
         }
         CreationDirectory::Current => {
-            result.source = policy;
-            result.path = Some(local(std::env::current_dir().ok())?);
+            let folder = place.folder.unwrap_or(".");
+            result.source = place.folder.map_or(policy, |_| "argument");
+            result.path = Some(
+                user_path::resolve(
+                    folder,
+                    user_path::HOST_GRAMMAR,
+                    |_| None,
+                    std::env::current_dir,
+                )
+                .map_err(|error| match error {
+                    UserPathError::Input => place.refused(folder),
+                    UserPathError::Context(_) => unavailable(),
+                })?,
+            );
         }
         CreationDirectory::Default | CreationDirectory::Follow => {
             if let Some(panel) = place.source {

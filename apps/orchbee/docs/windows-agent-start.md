@@ -20,7 +20,7 @@ nothing and is not a named start.
 ```text
 orchbee agent start <program> [--name <name>] [--task <text> | --task-file <path>]
     [--new-tab | --here | --split right|down | --child] [--panel <id> | --current]
-    [--machine <machine>] [--cwd <abs|follow|home|current|workspace>] [--focus | --no-focus]
+    [--machine <machine>] [--cwd <path|follow|home|current|workspace>] [--focus | --no-focus]
     [--client <id>] [--wait-ready] [--timeout <ms>] [--format text|json] [-- <args>...]
 ```
 
