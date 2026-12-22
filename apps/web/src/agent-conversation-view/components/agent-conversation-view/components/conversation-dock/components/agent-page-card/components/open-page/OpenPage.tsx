@@ -154,6 +154,8 @@ export function OpenPage({
 	const take = (step: AgentPageStep): void => {
 		run(...(field?.search === false ? typed.unsent() : []), step);
 	};
+	const firstRow = (): HTMLElement | null =>
+		body.current?.querySelector<HTMLElement>('[data-page-row]') ?? null;
 	const goBack = (): void => run(press('back'));
 	const answer = (key: string): void => run(press(key, askedChoice(page)));
 	const close = (): void => run({ kind: 'close' });
@@ -200,7 +202,9 @@ export function OpenPage({
 				text={narrows ? narrowed : typed.text}
 				onChange={change}
 				onEnter={() => {
-					if (field.search) typed.search();
+					// Enter takes the first of what the text leaves, as in any list that narrows.
+					if (narrows && narrowed !== '') firstRow()?.click();
+					else if (field.search) typed.search();
 					else if (enter !== null) take(press(enter.key));
 					else run(...typed.unsent());
 				}}

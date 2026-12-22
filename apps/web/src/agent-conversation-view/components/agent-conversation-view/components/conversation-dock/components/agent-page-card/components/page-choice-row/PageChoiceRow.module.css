@@ -24,6 +24,7 @@
 	background: var(--ob-sys-color-surface-selected);
 }
 
+/* It takes the row's own space around its words, so that its focus ring stands clear of them. */
 .main {
 	display: flex;
 	flex: 1 1 auto;
@@ -31,7 +32,9 @@
 	gap: var(--ob-ref-space-2);
 	min-block-size: var(--ob-ref-size-control-sm);
 	min-inline-size: 0;
-	padding: var(--ob-ref-space-1) 0;
+	margin-inline: calc(var(--ob-ref-space-2) * -1) calc(var(--ob-ref-space-1) * -1);
+	padding: var(--ob-ref-space-1);
+	padding-inline-start: var(--ob-ref-space-2);
 	border: none;
 	background: none;
 	color: var(--ob-sys-color-text-primary);
