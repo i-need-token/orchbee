@@ -48,6 +48,12 @@ function applies(action: AgentPageAction, choice: PageChoice): boolean {
 		// The agents that can be started stand under a title of their own.
 		case 'Kill Active Subagent':
 			return choice.heading === null && !ENDED.test(choice.value ?? '');
+		// One conversation goes at a time, never all of a folder.
+		case 'Delete':
+			return !/^\[\d+ convs?\]/u.test(choice.value ?? '');
+		// What comes with the Agent stays.
+		case 'Uninstall':
+			return choice.value?.startsWith('(built-in)') !== true;
 		// A file is reviewed once.
 		case 'Approve':
 		case 'Reject':

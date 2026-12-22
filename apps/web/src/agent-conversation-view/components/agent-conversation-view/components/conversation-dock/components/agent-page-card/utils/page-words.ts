@@ -6,12 +6,14 @@ import {
 	type MessageDescriptor,
 } from '@orchbee/i18n';
 
+import type { AgentPage, AgentPageAsk } from '../../../../../../../../agent-conversation-model';
 import {
 	withoutDirectionControls,
 	type FileDecision,
 } from '../../../../../../../../agent-conversation-policy';
 import { formatDuration } from '../../../../../utils/conversation-format';
-import type { PageChoice, PageFact } from '../types/page-layout';
+import type { PageAge, PageChoice, PageFact } from '../types/page-layout';
+import { pageAge } from './pageAge';
 
 const messages = agentConversationPageMessages;
 
@@ -30,9 +32,10 @@ const TITLES: readonly (readonly [RegExp, MessageDescriptor])[] = [
 	[/^Hooks$/u, messages.titleHooks],
 	[/^MCP(?: Servers)?$/u, messages.titleMcp],
 	[/^Permission Config Editor$/u, messages.titlePermissions],
-	[/^Plugins$/u, messages.titlePlugins],
-	[/^Projects$/u, messages.titleProjects],
+	[/^Plugins(?: \(.+\))?$/u, messages.titlePlugins],
+	[/^Projects(?: \(.+\))?$/u, messages.titleProjects],
 	[/^Projects › New Project$/u, messages.titleNewProject],
+	[/^Projects › .+$/u, messages.titleEditProject],
 	[/^Rewind Conversation\b/u, messages.titleRewind],
 	[/^Settings$/u, messages.titleSettings],
 	[/^Skills$/u, messages.titleSkills],
@@ -44,6 +47,10 @@ const TITLES: readonly (readonly [RegExp, MessageDescriptor])[] = [
 	[/^Welcome to the Antigravity CLI\./u, messages.titleSignIn],
 	[/\bYou are currently not signed in\.$/u, messages.titleSignIn],
 ];
+
+/** The project a page changes, and how its last step went, which some pages say in their title. */
+const PROJECT = /^Projects › (.+)$/u;
+const TITLE_NOTE = /^(?:Plugins|Projects) \((.+)\)$/u;
 
 /** The pages of permission rules: what they do, where the rules apply and which of them it is. */
 const RULES =
@@ -74,6 +81,8 @@ const TEXTS: readonly (readonly [RegExp, MessageDescriptor])[] = [
 	[/^AI coding agents are known to have certain security risks\b/u, messages.termsRisks],
 	[/^Auto-compact at (\S+) tokens\b/u, messages.usageCompact],
 	[/^Choose your color scheme:$/u, messages.firstRunBody],
+	[/^Create New Agents$/u, messages.agentsAdd],
+	[/^Create new skills$/u, messages.skillsAdd],
 	[/^No (?:allow|ask|deny)list rules\.$/u, messages.emptyRules],
 	[/^No artifacts$/u, messages.emptyReviews],
 	[/^No background tasks\.$/u, messages.emptyTasks],
@@ -108,17 +117,20 @@ const COUNTS: ReadonlyMap<string, MessageDescriptor> = new Map([
 
 /** What Antigravity CLI's pages can do, by its words in lower case. */
 const ACTIONS: ReadonlyMap<string, MessageDescriptor> = new Map([
+	['add', messages.add],
 	['add rule', messages.addRule],
 	['approve', messages.approve],
 	['approve all', messages.approveAll],
 	['complete path', messages.completePath],
 	['confirm', messages.confirm],
+	['confirm uninstall', messages.uninstall],
 	['continue', messages.continueOn],
 	['create', messages.create],
 	['delete', messages.delete],
 	['delete rule', messages.deleteRule],
 	['disable', messages.disable],
 	['done', messages.finish],
+	['edit', messages.edit],
 	['edit rule', messages.editRule],
 	['enable', messages.enable],
 	['install', messages.install],
@@ -139,8 +151,10 @@ const ACTIONS: ReadonlyMap<string, MessageDescriptor> = new Map([
 	['submit', messages.submit],
 	['submit feedback', messages.submit],
 	['switch field', messages.nextField],
+	['switch to project', messages.switchToProject],
 	['toggle', messages.toggle],
 	['toggle enable', messages.toggle],
+	['uninstall', messages.uninstall],
 	['view', messages.view],
 	['view diff', messages.viewDiff],
 	['view output', messages.viewOutput],
@@ -154,6 +168,7 @@ const TABS: ReadonlyMap<string, MessageDescriptor> = new Map([
 	['Folders', messages.tabFolders],
 	['Installed', messages.tabInstalled],
 	['Name', messages.tabName],
+	['Other', messages.tabOtherApps],
 	['Per Turn', messages.tabPerTurn],
 	['allowlist', messages.tabAllowed],
 	['asklist', messages.tabAsked],
@@ -198,6 +213,9 @@ interface AskWords {
 	readonly destructive: boolean;
 }
 
+/** What Antigravity CLI asks before it uninstalls a plugin, which it names in the question. */
+const UNINSTALL = /^Uninstall plugin "(.+)"\?$/u;
+
 const ASKS: ReadonlyMap<string, AskWords> = new Map([
 	[
 		'Cancel project creation?',
@@ -218,6 +236,15 @@ const ASKS: ReadonlyMap<string, AskWords> = new Map([
 		},
 	],
 	[
+		'Discard changes?',
+		{
+			destructive: true,
+			no: messages.keepEditing,
+			question: messages.askDiscard,
+			yes: messages.askDiscardYes,
+		},
+	],
+	[
 		'Submit',
 		{
 			destructive: false,
@@ -233,6 +260,15 @@ const ASKS: ReadonlyMap<string, AskWords> = new Map([
 			no: messages.askCancel,
 			question: messages.askSwitch,
 			yes: messages.askSwitchTo,
+		},
+	],
+	[
+		'Uninstall plugin',
+		{
+			destructive: true,
+			no: messages.askCancel,
+			question: messages.askUninstall,
+			yes: messages.uninstall,
 		},
 	],
 ]);
@@ -255,8 +291,10 @@ const FACTS: ReadonlyMap<string, MessageDescriptor> = new Map([
 	['Duration', messages.factDuration],
 	['Format', messages.factFormat],
 	['Free space', messages.usageFree],
+	['Global', messages.scopeGlobal],
 	['MCP tools', messages.usageMcpTools],
 	['Path', messages.factPath],
+	['Shared', messages.scopeSharedAll],
 	['Skills', messages.usageSkills],
 	['Started', messages.factStarted],
 	['Status', messages.factStatus],
@@ -266,6 +304,7 @@ const FACTS: ReadonlyMap<string, MessageDescriptor> = new Map([
 	['System tools', messages.usageTools],
 	['Tool calls', messages.usageToolCalls],
 	['User messages', messages.usageMessages],
+	['Workspace', messages.scopeProject],
 ]);
 
 const STATES: ReadonlyMap<string, MessageDescriptor> = new Map([
@@ -305,6 +344,7 @@ export function titleText(intl: IntlShape, title: string, agent: string): string
 	return intl.formatMessage(words, {
 		agent,
 		list: kind === undefined ? list : intl.formatMessage(kind),
+		name: withoutDirectionControls(PROJECT.exec(title)?.[1] ?? ''),
 		scope: scopeText(intl, scope) ?? scope,
 	});
 }
@@ -360,12 +400,16 @@ export function choiceText(
 	return said;
 }
 
-/** The titles of some rows of a page. */
+/** The titles of some rows of a page, without where the skills under them are kept. */
 const HEADINGS: ReadonlyMap<string, MessageDescriptor> = new Map([
 	['Agent Backgrounded', messages.tasksOfAgent],
 	['Artifact files', messages.usageFiles],
+	['Available Agents', messages.agentsToUse],
+	['Global skills', messages.scopeGlobal],
 	['Select login method:', messages.signInWays],
+	['Shared skills', messages.scopeSharedAll],
 	['User Backgrounded', messages.tasksOfPerson],
+	['Workspace skills', messages.scopeProject],
 ]);
 
 /** The name of a page on the web in Orchbee's words; null where it has none. */
@@ -375,12 +419,20 @@ export function linkWords(label: string): MessageDescriptor | null {
 
 /** What the title of some rows says in Orchbee's words; null where it has none. */
 export function headingWords(text: string): MessageDescriptor | null {
-	return HEADINGS.get(text) ?? null;
+	if (text.endsWith(' · Built-in')) return messages.builtIn;
+	const [name = text] = text.split(' · ', 1);
+	return HEADINGS.get(name) ?? null;
 }
 
 /** What a page asks and its answers in Orchbee's words; null where it has none. */
 export function askWords(question: string): AskWords | null {
-	return ASKS.get(question) ?? null;
+	return ASKS.get(UNINSTALL.test(question) ? 'Uninstall plugin' : question) ?? null;
+}
+
+/** The name of what a page asks about; null where it asks about itself. */
+export function askedName({ about, question }: AgentPageAsk): string | null {
+	const name = UNINSTALL.exec(question)?.[1] ?? about;
+	return name === null ? null : withoutDirectionControls(name.replace(/^\[CURRENT\] /u, ''));
 }
 
 /** What the box of a form is for in Orchbee's words; null where it has none. */
@@ -388,11 +440,21 @@ export function fieldWords(hint: string): MessageDescriptor | null {
 	return FIELDS.get(hint) ?? (CODE.test(hint) ? messages.fieldCode : null);
 }
 
+/** What a page says beside its title, or in it, of what it holds or how its last step went. */
+export function noteOf({ note, title }: AgentPage): string | null {
+	return note ?? TITLE_NOTE.exec(title)?.[1] ?? null;
+}
+
 /** What a page says beside its title in Orchbee's words; null where it has none. */
 export function noteText(intl: IntlShape, note: string): string | null {
 	if (note === 'Workspace and artifact files are left untouched.') {
 		return intl.formatMessage(messages.noteRewind);
 	}
+	if (note === 'updating...') return intl.formatMessage(messages.noteUpdating);
+	const [, went, about = ''] = /^(Created |Error: )(.+)$/u.exec(note) ?? [];
+	const said = withoutDirectionControls(about);
+	if (went === 'Created ') return intl.formatMessage(messages.noteCreated, { name: said });
+	if (went === 'Error: ') return intl.formatMessage(messages.noteError, { said });
 	const [, count = '', what = ''] = /^(\d+) (.+)$/u.exec(note) ?? [];
 	const words = COUNTS.get(what);
 	if (words === undefined) return lineText(intl, note);
@@ -411,14 +473,20 @@ export function lineText(intl: IntlShape, line: string): string | null {
 	return null;
 }
 
-/** A view of a page: its name in Orchbee's words, or null for none, and how much it holds. */
-export function tabWords(label: string): {
+/**
+ * A view of a page: its name in Orchbee's words, or null for none, and how much it holds. `agent`
+ * itself is the name of the one with its own conversations.
+ */
+export function tabWords(
+	label: string,
+	agent: string,
+): {
 	readonly name: string;
 	readonly words: MessageDescriptor | null;
 	readonly count: string | null;
 } {
 	const [, name = label, count = null] = /^(.*?)(?: \((\d+)\))?$/u.exec(label) ?? [];
-	return { count, name, words: TABS.get(name) ?? null };
+	return { count, name: name === 'CLI' ? agent : name, words: TABS.get(name) ?? null };
 }
 
 /** The name of a fact in Orchbee's words; null where it has none. */
@@ -429,7 +497,9 @@ export function factWords(label: string): MessageDescriptor | null {
 const MARKS: Readonly<Record<NonNullable<PageChoice['state']>, MessageDescriptor>> = {
 	approved: messages.reviewed,
 	down: messages.stateFailed,
+	off: messages.stateOff,
 	rejected: messages.turnedDown,
+	starting: messages.stateStarting,
 	up: messages.stateRunning,
 };
 
@@ -460,8 +530,46 @@ export function factText(intl: IntlShape, { label, value }: PageFact): string {
 	);
 }
 
+/** How long ago something was, in words. */
+export function ageText(intl: IntlShape, { count, unit }: PageAge): string {
+	return intl.formatRelativeTime(-count, unit, { numeric: count === 0 ? 'auto' : 'always' });
+}
+
+/** What stands beside an earlier conversation, its folder first, or beside a folder of them. */
+const CONVERSATION = /^(?:(.+) · )?(?:\d+ steps?|\[(\d+) convs?\]) · (.+)$/u;
+
+/**
+ * Where and when an earlier conversation was, or how many a folder has, without how many steps one
+ * took; null for anything else.
+ */
+function conversationText(intl: IntlShape, value: string): string | null {
+	const found = CONVERSATION.exec(value);
+	if (found === null) return null;
+	const [, folder, many, said = ''] = found;
+	const age = pageAge(said);
+	const words = [age === null ? withoutDirectionControls(said) : ageText(intl, age)];
+	if (many !== undefined) {
+		words.unshift(intl.formatMessage(messages.conversationsIn, { count: Number(many) }));
+	}
+	if (folder !== undefined) words.unshift(withoutDirectionControls(folder));
+	return words.join(' · ');
+}
+
+/** What an MCP server offers, or why it does not run, and what comes with the Agent itself. */
+const VALUES = /^(Tools: |error: |\(built-in\) )(.+)$/u;
+/** What the title above such skills says already. */
+const BUILT_IN = / · built-in$/u;
+
 /** What stands beside a choice in Orchbee's words; null where it has none. */
 export function valueText(intl: IntlShape, value: string): string | null {
 	const moment = MOMENTS.get(value);
-	return moment === undefined ? stateText(intl, value) : intl.formatMessage(moment);
+	if (moment !== undefined) return intl.formatMessage(moment);
+	if (value === 'Default agent') return intl.formatMessage(messages.agentDefault);
+	const [, what, rest = ''] = VALUES.exec(value) ?? [];
+	const said = withoutDirectionControls(rest);
+	if (what === 'error: ') return said;
+	if (what === 'Tools: ') return intl.formatMessage(messages.serverTools, { names: said });
+	if (what !== undefined) return `${intl.formatMessage(messages.builtIn)} · ${said}`;
+	if (BUILT_IN.test(value)) return value.replace(BUILT_IN, '');
+	return conversationText(intl, value) ?? stateText(intl, value);
 }

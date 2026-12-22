@@ -6,27 +6,17 @@ import {
 } from '../../../../../../../../agent-conversation-policy';
 import { messageLine } from '../../../../../utils/message-files';
 import type { PageChoice, PageEntry, PageMessage } from '../types/page-layout';
+import { pageAge } from './pageAge';
 
-const AGE = /^\((?:just now|(\d+)([dhm]) ago)\)/u;
+const AGE = /^\(([^)]+)\)/u;
 const CHANGED = /\b(\d+) files? changed \+(\d+) [-−](\d+)/u;
 const CURRENT = '(current)';
 const CUT = /\.{3}$/u;
 
-const UNITS = { d: 'day', h: 'hour', m: 'minute' } as const;
-
-function ageOf(said: string): PageMessage['age'] {
-	const age = AGE.exec(said);
-	if (age === null) return null;
-	const [, count, unit] = age;
-	return unit === 'd' || unit === 'h' || unit === 'm'
-		? { count: Number(count), unit: UNITS[unit] }
-		: { count: 0, unit: 'second' };
-}
-
 function messageOf(said: string, point: RewindPoint | null): PageMessage {
 	const [, files, added, removed] = CHANGED.exec(said) ?? [];
 	return {
-		age: ageOf(said),
+		age: pageAge(AGE.exec(said)?.[1] ?? ''),
 		changed:
 			files === undefined
 				? null

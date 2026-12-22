@@ -14,13 +14,16 @@ export interface PageLink {
 	readonly label: string | null;
 }
 
+/** How long ago something was, as exactly as a page tells. */
+export interface PageAge {
+	readonly count: number;
+	readonly unit: 'day' | 'hour' | 'minute' | 'second';
+}
+
 /** What the page that lists the person's messages tells of one of them. */
 export interface PageMessage {
 	/** How long ago it went; null where the page does not tell. */
-	readonly age: {
-		readonly count: number;
-		readonly unit: 'day' | 'hour' | 'minute' | 'second';
-	} | null;
+	readonly age: PageAge | null;
 	/** What the Agent changed in files for it; null for nothing. */
 	readonly changed: {
 		readonly added: number;
@@ -56,8 +59,8 @@ export interface PageChoice {
 	readonly marked: boolean;
 	/** What the page tells of it where it is a message of the person's; null for any other choice. */
 	readonly message: PageMessage | null;
-	/** What became of a file to review, or whether a server runs; null for any other choice. */
-	readonly state: 'approved' | 'down' | 'rejected' | 'up' | null;
+	/** What became of a file to review, or how a server stands; null for any other choice. */
+	readonly state: 'approved' | 'down' | 'off' | 'rejected' | 'starting' | 'up' | null;
 	/** More on it, once it is open. */
 	readonly details: readonly PageEntry[];
 	/** What it offers, once it is open. */

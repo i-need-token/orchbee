@@ -2,8 +2,7 @@ import { agentConversationPageMessages, useOrchbeeIntl } from '@orchbee/i18n';
 import type { ReactNode } from 'react';
 
 import type { AgentPageAsk } from '../../../../../../../../../agent-conversation-model';
-import { withoutDirectionControls } from '../../../../../../../../../agent-conversation-policy';
-import { askWords } from '../../utils/page-words';
+import { askedName, askWords } from '../../utils/page-words';
 import { PageQuestion } from '../page-question/PageQuestion';
 
 interface PageAskProps {
@@ -19,7 +18,7 @@ const messages = agentConversationPageMessages;
 export function PageAsk({ ask, busy, onAnswer }: PageAskProps): ReactNode {
 	const intl = useOrchbeeIntl();
 	const words = askWords(ask.question);
-	const name = ask.about === null ? '' : withoutDirectionControls(ask.about);
+	const name = askedName(ask) ?? '';
 	let question = ask.question;
 	if (words !== null) question = intl.formatMessage(words.question, { name });
 	else if (name !== '') question = intl.formatMessage(messages.askAbout, { name, question });

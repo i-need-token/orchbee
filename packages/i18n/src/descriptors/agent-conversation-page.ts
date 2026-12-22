@@ -10,6 +10,10 @@ const message = createMessageDescriptorFactory(enUSAgentConversationPageMessages
  * what can be done there in Orchbee's words where it has them, and what stands in the input box's way.
  */
 export const agentConversationPageMessages = defineMessages({
+	add: message(
+		'agentConversationPage.action.add',
+		"Button on a page of the Agent's: adds what was typed, as a folder of a project.",
+	),
 	addAll: message(
 		'agentConversationPage.add.all',
 		"Row on a page of the Agent's that makes a hook run for every tool, rather than for those a pattern names.",
@@ -38,6 +42,18 @@ export const agentConversationPageMessages = defineMessages({
 		'agentConversationPage.action.addRule',
 		"Button on the Agent's permission page: starts a new rule.",
 	),
+	agentDefault: message(
+		'agentConversationPage.agents.default',
+		'Beside the Agent that works where the person chose none of their own.',
+	),
+	agentsAdd: message(
+		'agentConversationPage.agents.add',
+		'Line above the two paths where the Agent looks for agents the person defines.',
+	),
+	agentsToUse: message(
+		'agentConversationPage.agents.toUse',
+		'Title above the Agents the person can choose, below the subagents at work.',
+	),
 	approve: message(
 		'agentConversationPage.action.approve',
 		"Button on a page of the Agent's: approves the file, plan or request the row names.",
@@ -61,6 +77,14 @@ export const agentConversationPageMessages = defineMessages({
 	askDelete: message(
 		'agentConversationPage.ask.delete',
 		"Question on a page of the Agent's once the person asks to delete what {name} names, as an earlier conversation.",
+	),
+	askDiscard: message(
+		'agentConversationPage.ask.discard',
+		"Question on a page of the Agent's once the person leaves it with changes that are not saved.",
+	),
+	askDiscardYes: message(
+		'agentConversationPage.ask.discardYes',
+		'Answer to askDiscard that leaves without the changes.',
 	),
 	askNo: message(
 		'agentConversationPage.ask.no',
@@ -86,6 +110,10 @@ export const agentConversationPageMessages = defineMessages({
 		'agentConversationPage.ask.switchTo',
 		'Answer to askSwitch that goes to the project.',
 	),
+	askUninstall: message(
+		'agentConversationPage.ask.uninstall',
+		"Question on the Agent's page of plugins once the person asks to uninstall the one {name} names.",
+	),
 	askYes: message(
 		'agentConversationPage.ask.yes',
 		"Answer to a question on a page of the Agent's that shows in the Agent's own words.",
@@ -93,6 +121,10 @@ export const agentConversationPageMessages = defineMessages({
 	back: message(
 		'agentConversationPage.back',
 		"Accessible name and tooltip of the button that goes back to the page of the Agent's that opened this one.",
+	),
+	builtIn: message(
+		'agentConversationPage.builtIn',
+		'Title above the skills, or before what a plugin does, that come with the Agent itself.',
 	),
 	close: message(
 		'agentConversationPage.close',
@@ -109,6 +141,10 @@ export const agentConversationPageMessages = defineMessages({
 	continueOn: message(
 		'agentConversationPage.action.continue',
 		"Button on a page of the Agent's: goes on to the next step.",
+	),
+	conversationsIn: message(
+		'agentConversationPage.conversationsIn',
+		'Beside a folder in the list of earlier conversations: how many of them were in it.',
 	),
 	copyAddress: message(
 		'agentConversationPage.link.copy',
@@ -137,6 +173,10 @@ export const agentConversationPageMessages = defineMessages({
 	discard: message(
 		'agentConversationPage.action.discard',
 		'Answer to askCancelProject that leaves without the project.',
+	),
+	edit: message(
+		'agentConversationPage.action.edit',
+		"Button below a project on a page of the Agent's: opens its name and its folders.",
 	),
 	editRule: message(
 		'agentConversationPage.action.editRule',
@@ -328,6 +368,14 @@ export const agentConversationPageMessages = defineMessages({
 		'agentConversationPage.noMatch',
 		"In place of the rows of a page of the Agent's once the filter leaves none.",
 	),
+	noteCreated: message(
+		'agentConversationPage.note.created',
+		'Beside the title of the list of projects once the one {name} names was made.',
+	),
+	noteError: message(
+		'agentConversationPage.note.error',
+		"Beside the title of a page of the Agent's. {said} is the Agent's own sentence on what failed, as a plugin it could not install.",
+	),
 	noteFiles: message(
 		'agentConversationPage.note.files',
 		'How many files a page of changes lists, beside its title.',
@@ -343,6 +391,10 @@ export const agentConversationPageMessages = defineMessages({
 	noteSkills: message(
 		'agentConversationPage.note.skills',
 		'How many skills a page lists, beside its title, which is Skills.',
+	),
+	noteUpdating: message(
+		'agentConversationPage.note.updating',
+		"Beside the title of the Agent's page of plugins while it installs or updates one.",
 	),
 	openSite: message(
 		'agentConversationPage.link.openSite',
@@ -456,6 +508,10 @@ export const agentConversationPageMessages = defineMessages({
 		'agentConversationPage.scope.sharedAbout',
 		"What choosing the scope shared with {app}, the maker's other product, means.",
 	),
+	scopeSharedAll: message(
+		'agentConversationPage.scope.sharedAll',
+		"Where skills apply: in every product of the Agent's maker. Beside scopeProject and scopeGlobal.",
+	),
 	search: message(
 		'agentConversationPage.search',
 		"Placeholder and accessible name of the search box of a page of the Agent's.",
@@ -463,6 +519,10 @@ export const agentConversationPageMessages = defineMessages({
 	select: message(
 		'agentConversationPage.action.select',
 		"Button on a page of the Agent's: takes the marked row.",
+	),
+	serverTools: message(
+		'agentConversationPage.server.tools',
+		'Beside an MCP server that runs: the names of the tools it offers.',
 	),
 	signInAgain: message(
 		'agentConversationPage.signIn.openAgain',
@@ -520,6 +580,10 @@ export const agentConversationPageMessages = defineMessages({
 		'agentConversationPage.signIn.wrongCode',
 		"On the Agent's page to sign in, after the person sent a code that is not valid.",
 	),
+	skillsAdd: message(
+		'agentConversationPage.skills.add',
+		'Line above the paths where the Agent looks for skills the person writes.',
+	),
 	stateFailed: message(
 		'agentConversationPage.state.failed',
 		"State of a background task on a page of the Agent's that ended with an error.",
@@ -528,9 +592,17 @@ export const agentConversationPageMessages = defineMessages({
 		'agentConversationPage.state.finished',
 		"State of a background task on a page of the Agent's that ended by itself.",
 	),
+	stateOff: message(
+		'agentConversationPage.state.off',
+		'Beside an MCP server the person turned off.',
+	),
 	stateRunning: message(
 		'agentConversationPage.state.running',
 		"State of a background task on a page of the Agent's that runs.",
+	),
+	stateStarting: message(
+		'agentConversationPage.state.starting',
+		'Beside an MCP server that does not answer yet.',
 	),
 	stateStopped: message(
 		'agentConversationPage.state.stopped',
@@ -543,6 +615,10 @@ export const agentConversationPageMessages = defineMessages({
 	submit: message(
 		'agentConversationPage.action.submit',
 		"Button on a page of the Agent's: sends what the page holds.",
+	),
+	switchToProject: message(
+		'agentConversationPage.action.switchToProject',
+		"Button below a project on a page of the Agent's: starts a new conversation there.",
 	),
 	tabAllChanges: message(
 		'agentConversationPage.tab.allChanges',
@@ -579,6 +655,10 @@ export const agentConversationPageMessages = defineMessages({
 	tabName: message(
 		'agentConversationPage.tab.name',
 		"Part of the Agent's page for a new project: what it is called.",
+	),
+	tabOtherApps: message(
+		'agentConversationPage.tab.otherApps',
+		"View of the list of earlier conversations: those of the Agent's other apps, as its desktop app.",
 	),
 	tabPerTurn: message(
 		'agentConversationPage.tab.perTurn',
@@ -623,6 +703,10 @@ export const agentConversationPageMessages = defineMessages({
 	titleDiff: message(
 		'agentConversationPage.title.diff',
 		"Title of the Agent's page with the changes to files.",
+	),
+	titleEditProject: message(
+		'agentConversationPage.title.editProject',
+		"Title of the Agent's page that changes the project {name} names.",
 	),
 	titleEditRule: message(
 		'agentConversationPage.title.editRule',
@@ -708,6 +792,10 @@ export const agentConversationPageMessages = defineMessages({
 	unconfirmed: message(
 		'agentConversationPage.unconfirmed',
 		"On a page of the Agent's: nothing showed whether what the person just did there was done.",
+	),
+	uninstall: message(
+		'agentConversationPage.action.uninstall',
+		"Button on a page of the Agent's: removes a plugin from the disk; also the answer to askUninstall that does so.",
 	),
 	unread: message(
 		'agentConversationPage.unread',

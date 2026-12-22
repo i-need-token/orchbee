@@ -23,13 +23,18 @@ const DESCRIPTION = 33;
 const REVIEWS = /^(?:Artifacts$|Action required\b)/u;
 /** The pages whose last text is about the choice their mark stands on. */
 const ABOUT_CHOICE = /^(?:Settings|Permission Config Editor)$/u;
-/** The title of the tasks the Agent sent to the background itself, as it does nearly all. */
-const OWN_TASKS = 'Agent Backgrounded';
+const SERVERS = /^MCP(?: Servers)?$/u;
+const AGENTS = 'Create New Agents';
+/**
+ * The titles that tell nothing where all of a page's choices stand under them, as that of the tasks
+ * the Agent sent to the background itself, or of MCP servers, which names plugins for any of them.
+ */
+const TITLE_OF_ALL = /^(?:Agent Backgrounded|Available Agents|Plugins \(.+\))$/u;
 /** What Antigravity CLI puts before what a task printed once it ended, how long it took first. */
 const TASK_ENDED =
 	/^(?:Duration: (\S+)\s+)?(?:Command exited with code -?\d+\.\s*)?(?:Command output:[^\S\n]*\n+|No output from the command\.$)?/u;
-/** What the title of the page already asks in Orchbee's words. */
-const ASKED = 'Select a config scope to edit:';
+/** What the title of the page already asks in Orchbee's words, and a key the card does without. */
+const LEFT_OUT = /^\s*(?:Select a config scope to edit:|Press Enter to return\.)$/u;
 /** What a page says beside its title where it shows one file's changes. */
 const FILE_CHANGES = /\bchange \d+\/\d+\b/u;
 /** The number of a line the person can comment on, which stands before each paragraph of a file. */
@@ -56,25 +61,35 @@ const LINKS = 'Links:';
 const LONG_ADDRESS = /^(.*?)\s*(https?:\/\/\S{80,})$/u;
 const DRAWN = /[\u2500-\u257F]/u;
 const VERSION = /^\d+\.\d+\.\d+\S*$/u;
-/** What a line of its own starts with: the mark of a list, or the name of a fact. */
-const LINE_START = /^\s*(?:[•◦▪◉□⚠*+-]\s|\d+[.)]\s|[A-Z][\w ()-]{0,30}:(?:\s|$))/u;
+/** What a line of its own starts with: the mark of a list, the name of a fact, or a path. */
+const LINE_START =
+	/^\s*(?:[•◦▪◉□⚠*+-]\s|\d+[.)]\s|[A-Z][\w ()-]{0,30}:(?:\s|$)|(?:[A-Za-z]:|~)[\\/])/u;
 const FACT = /^\s*([A-Z][\w ()-]{0,30}):\s+(\S.*)$/u;
 const FACT_NAME = /^([A-Z][\w ()-]{0,30}):$/u;
 
 const ADDS = /^\+ /u;
 const MORE = /^⋯ (\d+) more\b/u;
 const OPENED = /^[▸▾] /u;
-const STATED = /^([✓✗]) /u;
+/** How a server stands: it runs, it does not, it is turned off, or it starts. */
+const STATED = /^([✓✗]) |^[-\u2800-\u28FF] /u;
 const REVIEWED = /^([□✓✗]) (?:new|approved|rejected) /u;
 const TIMED = /^\[(\d{2}:\d{2}:\d{2})\] /u;
 const UNTRACKED = /^\? \[Untracked\] /u;
-const CURRENT = /\s*\(current\)$/u;
+/** The one that applies now, or the conversation that is open among the earlier ones. */
+const CURRENT = /^\[CURRENT\] |\s*\(current\)$/u;
 const ASIDE = /^\((.+)\)$/u;
 
-function stateOf(mark: string | undefined, reviews: boolean): PageChoice['state'] {
+function stateOf(
+	mark: string | undefined,
+	value: string | null,
+	title: string,
+): PageChoice['state'] {
+	const reviews = REVIEWS.test(title);
 	if (mark === '✓') return reviews ? 'approved' : 'up';
 	if (mark === '✗') return reviews ? 'rejected' : 'down';
-	return null;
+	if (!SERVERS.test(title)) return null;
+	if (value === 'disabled') return 'off';
+	return value === 'initializing...' ? 'starting' : null;
 }
 
 /**
@@ -276,8 +291,9 @@ function choiceOf(
 	row: AgentPageRow,
 	at: AgentPageChoice,
 	heading: string | null,
-	reviews: boolean,
+	title: string,
 ): PageChoice {
+	const reviews = REVIEWS.test(title);
 	const more = MORE.exec(row.text)?.[1];
 	const mark = (reviews ? REVIEWED : STATED).exec(row.text)?.[1];
 	const time = TIMED.exec(row.text)?.[1] ?? null;
@@ -305,7 +321,7 @@ function choiceOf(
 		message: null,
 		more: more === undefined ? null : Number(more),
 		options: [],
-		state: stateOf(mark, reviews),
+		state: stateOf(mark, row.value, title),
 		text: adds ? text.replace(/\.{3}$/u, '…') : text,
 		time,
 		value,
@@ -334,13 +350,15 @@ function shownRows({ rows, title }: AgentPage): AgentPageRow[] {
 	const shown = rows.filter(({ kind, text }) => {
 		if (kind === 'text' && text !== '') colors = title === FIRST_RUN && text === COLORS;
 		if (colors && kind === 'choice') return false;
-		return kind !== 'button' && text !== ASKED && (title !== FIRST_RUN || text !== BRINGS_OVER);
+		return (
+			kind !== 'button' && !LEFT_OUT.test(text) && (title !== FIRST_RUN || text !== BRINGS_OVER)
+		);
 	});
 	const text = { checked: null, kind: 'text', marked: false, nested: false, value: null } as const;
 	return [...said.map((line) => ({ ...text, text: line })), ...shown];
 }
 
-function partsOf(rows: readonly AgentPageRow[], reviews: boolean): PagePart[] {
+function partsOf(rows: readonly AgentPageRow[], title: string): PagePart[] {
 	const above = new Map<string, number>();
 	const parts: PagePart[] = [];
 	let heading: string | null = null;
@@ -361,7 +379,7 @@ function partsOf(rows: readonly AgentPageRow[], reviews: boolean): PagePart[] {
 			case 'choice': {
 				const at = { above: above.get(row.text) ?? 0, text: row.text };
 				above.set(row.text, at.above + 1);
-				const choice = choiceOf(row, at, heading, reviews);
+				const choice = choiceOf(row, at, heading, title);
 				if (row.nested && last?.kind === 'choice') last.options.push(choice);
 				else parts.push({ choice, details: [], kind: 'choice', options: [] });
 			}
@@ -383,7 +401,7 @@ export function pageLayout(page: AgentPage, points: readonly (RewindPoint | null
 	if (texts.length === rows.length) {
 		return { described: false, entries: writtenEntries(page, texts, width) };
 	}
-	const parts = partsOf(rows, REVIEWS.test(title));
+	const parts = partsOf(rows, title);
 	// A setting says what it does once it is open; before that the person has not asked.
 	const end = parts.at(-1);
 	const about = ABOUT_CHOICE.test(title) && end?.kind === 'text' ? end : null;
@@ -393,7 +411,12 @@ export function pageLayout(page: AgentPage, points: readonly (RewindPoint | null
 	const listed: PageEntry[] = [];
 	const aside: PageEntry[] = [];
 	const [heading, other] = parts.filter(({ kind }) => kind === 'heading');
-	const untold = heading?.kind === 'heading' && heading.text === OWN_TASKS && other === undefined;
+	const first = parts.find(({ kind }) => kind === 'heading' || kind === 'choice');
+	const untold =
+		heading?.kind === 'heading' &&
+		heading === first &&
+		other === undefined &&
+		TITLE_OF_ALL.test(heading.text);
 	parts.forEach((part, index) => {
 		if (part === about || (untold && part === heading)) return;
 		const key = `${part.kind}:${String(index)}`;
@@ -436,5 +459,9 @@ export function pageLayout(page: AgentPage, points: readonly (RewindPoint | null
 			}
 		}
 	});
+	// What the page of agents is called says what the paths on it are for.
+	if (title === AGENTS && aside.length > 0) {
+		aside.unshift({ key: 'about', kind: 'text', lines: [title] });
+	}
 	return { described, entries: [...listed, ...aside] };
 }

@@ -8,9 +8,17 @@ import type {
 	AgentPageChoice,
 	AgentPageStep,
 } from '../../../../../../../../../agent-conversation-model';
+import { BusyIcon } from '../../../../../busy-icon/BusyIcon';
 import { choiceActions, isAt, opensMore } from '../../utils/page-actions';
 import type { PageChoice, PageMessage } from '../../types/page-layout';
-import { actionWords, addingWords, choiceText, markWords, valueText } from '../../utils/page-words';
+import {
+	actionWords,
+	addingWords,
+	ageText,
+	choiceText,
+	markWords,
+	valueText,
+} from '../../utils/page-words';
 import styles from './PageChoiceRow.module.css';
 
 interface PageChoiceRowProps {
@@ -37,18 +45,24 @@ function steppedOn(step: AgentPageStep | null): AgentPageChoice | null {
 /** What the page tells of a message of the person's: when it went, and what was changed for it. */
 function messageWords(intl: IntlShape, { age, changed, kept }: PageMessage): string {
 	const words: string[] = [];
-	if (age !== null) {
-		const numeric = age.count === 0 ? 'auto' : 'always';
-		words.push(intl.formatRelativeTime(-age.count, age.unit, { numeric }));
-	}
+	if (age !== null) words.push(ageText(intl, age));
 	if (changed !== null) words.push(intl.formatMessage(messages.messageChanged, changed));
 	if (!kept) words.push(intl.formatMessage(messages.messageCleared));
 	return words.join(' · ');
 }
 
-/** What became of a file to review, or whether a server runs, as an icon before its name. */
+/** What became of a file to review, or how a server stands, as an icon before its name. */
 function ChoiceState({ state }: { readonly state: NonNullable<PageChoice['state']> }): ReactNode {
 	const intl = useOrchbeeIntl();
+	// These two stand in words beside the name as well.
+	if (state === 'starting') return <BusyIcon />;
+	if (state === 'off') {
+		return (
+			<span className={styles['icon']}>
+				<ProductIcon name='circle-outline' />
+			</span>
+		);
+	}
 	const good = state === 'approved' || state === 'up';
 	return (
 		<span
@@ -96,6 +110,9 @@ export function PageChoiceRow({
 	else if (text === '' && choice.current) text = intl.formatMessage(messages.current);
 	let shownValue = value === null ? null : (valueText(intl, value) ?? value);
 	if (choice.message !== null) shownValue = messageWords(intl, choice.message);
+	else if (choice.state === 'off' || choice.state === 'starting') {
+		shownValue = intl.formatMessage(markWords(choice.state));
+	}
 	// What is on its way shows at once.
 	const toggling = stepped && running?.kind === 'press' && running.key === toggle?.key;
 	const on = toggling ? checked !== true : checked === true;

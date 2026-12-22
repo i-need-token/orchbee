@@ -32,6 +32,7 @@ import {
 	actionWords,
 	choiceText,
 	fieldWords,
+	noteOf,
 	noteText,
 	tabWords,
 	titleText,
@@ -134,7 +135,7 @@ export function OpenPage({
 	const layout = useMemo(() => pageLayout(titled, points), [points, titled]);
 	const { ask, closable, field, tabs, window: shown } = page;
 	const asks = ask !== null || rewind.asked !== null;
-	const note = asks ? null : page.note;
+	const note = asks ? null : noteOf(page);
 	const title =
 		titleText(intl, shownTitle, agent) ??
 		withoutDirectionControls(shownTitle === '' ? agent : shownTitle);
@@ -342,7 +343,7 @@ export function OpenPage({
 				{tabs.length === 0 || asks ? null : (
 					<div className={styles['tabs']}>
 						{tabs.map(({ current, label }) => {
-							const { count, name, words } = tabWords(label);
+							const { count, name, words } = tabWords(label, agent);
 							const on = running?.kind === 'tab' ? running.tab === label : current;
 							return (
 								<button
