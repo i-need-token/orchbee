@@ -14,21 +14,11 @@
 	opacity: 0;
 }
 
-.root[data-aside] :is(.scrim, .frame, .frame *) {
+.root[data-aside] * {
 	pointer-events: none;
 }
 
-.scrim {
-	position: absolute;
-	top: var(--ob-comp-floating-frame-cover-block-start);
-	left: var(--ob-comp-floating-frame-cover-inline-start);
-	width: var(--ob-comp-floating-frame-cover-inline-size);
-	height: var(--ob-comp-floating-frame-cover-block-size);
-	background: var(--ob-sys-color-surface-scrim-subtle);
-	pointer-events: auto;
-}
-
-/* As far inside the place it covers as the floating window's frame. */
+/* As far inside the room it opens in as the floating window's frame. */
 .frame {
 	position: absolute;
 	top: calc(var(--ob-comp-floating-frame-cover-block-start) + var(--ob-ref-space-6));

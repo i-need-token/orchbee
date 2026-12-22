@@ -23,6 +23,7 @@ import {
 import type { FloatingFrameRegionElements } from '../../../utils';
 import type { FloatingFrameClose, FloatingFrameFocusRequest } from '../../floating-frame-contract';
 import { useFloatingFrameDrop, useFloatingFrameRegions } from '../../../hooks';
+import { FloatingFrameScrim } from '../floating-frame-scrim/FloatingFrameScrim';
 import { FloatingFrameEdges } from './components/floating-frame-edges/FloatingFrameEdges';
 import { FloatingFramePip } from './components/floating-frame-pip/FloatingFramePip';
 import { useFloatingFrameCompactEditors } from './hooks/useFloatingFrameCompactEditors';
@@ -232,7 +233,6 @@ export function FloatingFrame({
 	}
 	const cover = floatingFrameCover(measured, tier);
 	const openBox = floatingFrameOpenBox(measured, tier, openInsets);
-	const gap = cover.gap ?? { height: 0, left: cover.left, top: cover.top, width: 0 };
 	const overSidebar = !pip && tier !== 'full' && openBox.left < measured.sidebar;
 	const box = pip ? pipBox : openBox;
 	const largeOrSmall = pip ? openBox : pipBox;
@@ -250,12 +250,6 @@ export function FloatingFrame({
 				{
 					'--ob-comp-floating-frame-cover-block-size': `${cover.height}px`,
 					'--ob-comp-floating-frame-cover-block-start': `${cover.top}px`,
-					'--ob-comp-floating-frame-cover-inline-size': `${cover.width}px`,
-					'--ob-comp-floating-frame-cover-inline-start': `${cover.left}px`,
-					'--ob-comp-floating-frame-gap-block-end': `${gap.top + gap.height - cover.top}px`,
-					'--ob-comp-floating-frame-gap-block-start': `${gap.top - cover.top}px`,
-					'--ob-comp-floating-frame-gap-inline-end': `${gap.left + gap.width - cover.left}px`,
-					'--ob-comp-floating-frame-gap-inline-start': `${gap.left - cover.left}px`,
 					'--ob-comp-floating-frame-sidebar-inline-size': `${measured.sidebar}px`,
 					'--ob-comp-floating-frame-block-size': `${box.height}px`,
 					'--ob-comp-floating-frame-block-start': `${box.top}px`,
@@ -270,16 +264,14 @@ export function FloatingFrame({
 				} satisfies React.CSSProperties
 			}
 		>
-			<div
-				aria-hidden='true'
-				className={styles['scrim']}
-				data-drop-target={scrimLit || undefined}
-				data-gap={cover.gap === null ? undefined : ''}
-				data-hidden={pip ? '' : undefined}
-				data-slot='floating-frame-scrim'
+			<FloatingFrameScrim
+				cover={cover}
+				dropLit={scrimLit}
+				hidden={pip}
 				key='scrim'
+				reference={setScrim}
+				slot='floating-frame-scrim'
 				onPointerDown={dismiss}
-				ref={setScrim}
 			/>
 			{overSidebar ? (
 				<div aria-hidden='true' className={styles['sidebarDim']} key='sidebar-dim' />

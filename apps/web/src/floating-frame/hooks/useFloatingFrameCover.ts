@@ -1,6 +1,8 @@
 import {
+	floatingFrameCover,
 	floatingFrameRoom,
 	type FloatingFrameBox,
+	type FloatingFrameCover,
 	type FloatingFramePipPosition,
 	type FloatingFramePipSize,
 } from '../model';
@@ -15,13 +17,16 @@ export interface FloatingFramePipPlace {
 }
 
 /**
- * The room a floating frame opens in, in the Workbench root's coordinates, for what shows there by
- * itself. It follows the terminal area while `active`; null until it is measured.
+ * The room a floating frame opens in and what its scrim dims, in the Workbench root's coordinates,
+ * for what shows there by itself. It follows the terminal area while `active`; null until it is
+ * measured.
  */
-export function useFloatingFrameCoverBox(
+export function useFloatingFrameCover(
 	{ regions }: Pick<FloatingFramePipPlace, 'regions'>,
 	active: boolean,
-): FloatingFrameBox | null {
+): { readonly cover: FloatingFrameCover; readonly room: FloatingFrameBox } | null {
 	const measured = useFloatingFrameRegions(regions, active);
-	return measured === null ? null : floatingFrameRoom(measured);
+	return measured === null
+		? null
+		: { cover: floatingFrameCover(measured, 'default'), room: floatingFrameRoom(measured) };
 }

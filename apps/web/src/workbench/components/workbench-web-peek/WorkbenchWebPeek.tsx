@@ -12,7 +12,11 @@ import {
 } from '@orchbee/ui/components';
 import * as React from 'react';
 
-import { useFloatingFrameCoverBox, type FloatingFramePipPlace } from '../../../floating-frame';
+import {
+	FloatingFrameScrim,
+	useFloatingFrameCover,
+	type FloatingFramePipPlace,
+} from '../../../floating-frame';
 import type { WorkbenchWebPeekMoveInput } from '../../actions/workbench-action-ids';
 import type { WorkbenchWebPageHost } from '../../types/workbench-web-pages';
 import type { WorkbenchWebPeekView } from '../../web-pages/useWorkbenchWebPeek';
@@ -99,7 +103,7 @@ export function WorkbenchWebPeek({
 	const { dismiss, peek, rememberFocus, shown } = view;
 	const [root, setRoot] = React.useState<HTMLDivElement | null>(null);
 	const visible = shown !== null && shown.phase !== 'moved';
-	const cover = useFloatingFrameCoverBox(place, visible);
+	const measured = useFloatingFrameCover(place, visible);
 	/** A press in the Peek makes it the person's, and keeps where the keyboard was to give it back. */
 	const use = useMemoizedFn(() => {
 		rememberFocus();
@@ -129,7 +133,8 @@ export function WorkbenchWebPeek({
 		return () => document.removeEventListener('pointerdown', onPointerDown, true);
 	}, [dismiss, peek, root, visible]);
 
-	if (shown === null || !visible || cover === null) return null;
+	if (shown === null || !visible || measured === null) return null;
+	const { cover, room } = measured;
 	const { contentId } = shown;
 	const ready = shown.phase === 'shown' && contentId !== null;
 	const buttons = view.movable
@@ -175,17 +180,16 @@ export function WorkbenchWebPeek({
 			data-workbench-focus-region='terminal'
 			ref={setRoot}
 			style={{
-				'--ob-comp-floating-frame-cover-block-size': `${cover.height}px`,
-				'--ob-comp-floating-frame-cover-block-start': `${cover.top}px`,
-				'--ob-comp-floating-frame-cover-inline-size': `${cover.width}px`,
-				'--ob-comp-floating-frame-cover-inline-start': `${cover.left}px`,
+				'--ob-comp-floating-frame-cover-block-size': `${room.height}px`,
+				'--ob-comp-floating-frame-cover-block-start': `${room.top}px`,
+				'--ob-comp-floating-frame-cover-inline-size': `${room.width}px`,
+				'--ob-comp-floating-frame-cover-inline-start': `${room.left}px`,
 			}}
 		>
 			{/* A press on the dimmed layout only closes the Peek: it reaches nothing beneath. */}
-			<div
-				aria-hidden='true'
-				className={styles['scrim']}
-				data-slot='workbench-web-peek-scrim'
+			<FloatingFrameScrim
+				cover={cover}
+				slot='workbench-web-peek-scrim'
 				onPointerDown={(event) => {
 					event.preventDefault();
 					view.close('pointer');

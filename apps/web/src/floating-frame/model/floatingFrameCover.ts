@@ -23,6 +23,12 @@ export interface FloatingFrameRegions {
 	readonly width: number;
 }
 
+/** What the scrim of an open frame dims, in the Workbench root's coordinates. */
+export interface FloatingFrameCover extends FloatingFrameBox {
+	/** A File Bar inside it, which it leaves out. */
+	readonly gap: FloatingFrameBox | null;
+}
+
 /**
  * The part of the window the scrim of an open frame dims at its tier: the terminal area, which
  * leaves the Sidebar clear and, wherever it docks, the File Bar, or expanded the whole width. Both
@@ -31,10 +37,7 @@ export interface FloatingFrameRegions {
 export function floatingFrameCover(
 	regions: FloatingFrameRegions,
 	tier: FloatingFrameTier,
-): FloatingFrameBox & {
-	/** A File Bar inside it, which it leaves out. */
-	readonly gap: FloatingFrameBox | null;
-} {
+): FloatingFrameCover {
 	const { fileBar, terminal, width } = regions;
 	return tier === 'full'
 		? { gap: null, height: terminal.height, left: 0, top: terminal.top, width }

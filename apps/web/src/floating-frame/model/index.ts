@@ -38,4 +38,8 @@ export {
 } from './floating-frame-storage';
 export type { FloatingFrameStorage } from './floating-frame-storage';
 export { floatingFrameCover } from './floatingFrameCover';
-export type { FloatingFrameBox, FloatingFrameRegions } from './floatingFrameCover';
+export type {
+	FloatingFrameBox,
+	FloatingFrameCover,
+	FloatingFrameRegions,
+} from './floatingFrameCover';
