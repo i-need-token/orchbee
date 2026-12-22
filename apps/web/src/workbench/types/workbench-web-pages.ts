@@ -179,6 +179,8 @@ export interface WorkbenchWebPageSlot {
 		readonly y: number;
 	};
 	readonly contentId: string;
+	/** How round its corners are, as those of the floating frame it reaches into are; else 0. */
+	readonly cornerRadius: number;
 	/** Whether anything of the window covers some of it, which the page itself would hide. */
 	readonly covered: boolean;
 	/** Whether the window, while a person can see it, shows the page small as a picture that follows it. */

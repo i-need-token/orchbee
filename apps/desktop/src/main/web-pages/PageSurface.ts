@@ -237,6 +237,7 @@ export class PageSurface {
 	readonly #contents: WebContents;
 	#release: (() => void) | null;
 	#bounds: Rectangle | null = null;
+	#cornerRadius = 0;
 	/** The bounds Chromium laid the view out at, which it does only while the view shows. */
 	#laidOut: Rectangle | null = null;
 	#card: PageSurfaceCard | null = null;
@@ -357,9 +358,14 @@ export class PageSurface {
 		return !this.#ended && !this.#contents.isDestroyed();
 	}
 
-	/** Places the surface at `bounds`, in device-independent pixels of the window. */
-	setBounds(bounds: Rectangle): void {
-		if (this.#ended || sameBounds(this.#bounds, bounds)) return;
+	/** Places the surface at `bounds`, in device-independent pixels of the window, with round corners. */
+	setBounds(bounds: Rectangle, cornerRadius: number): void {
+		if (this.#ended) return;
+		if (this.#cornerRadius !== cornerRadius) {
+			this.#cornerRadius = cornerRadius;
+			this.#view.setBorderRadius(cornerRadius);
+		}
+		if (sameBounds(this.#bounds, bounds)) return;
 		this.#view.setBounds(bounds);
 		this.#bounds = bounds;
 		if (this.#view.getVisible()) this.#laidOut = bounds;

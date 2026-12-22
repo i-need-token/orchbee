@@ -456,8 +456,10 @@ once the document says it shows the still, or after two seconds. Where the docum
 a picture, as picture in picture does, Main captures it again each second while the document is
 visible and sends what changed as a JPEG half as wide, which keeps Main free for the terminals'
 output. A page that has drawn nothing yet, as one an Agent opened there, has nothing to capture, and
-only an unthrottled one draws while it hides, so a page whose still is still made runs unthrottled. A
-page that stops taking input, covered, hidden, closed or showing a card, gives the keyboard back to
+only an unthrottled one draws while it hides, so a page whose still is still made runs unthrottled.
+Nothing of the document clips a page drawn over it, so the document names how round a page's corners
+are where its place reaches into those of the floating window or the Peek; Electron rounds all four or
+none. A page that stops taking input, covered, hidden, closed or showing a card, gives the keyboard back to
 the document. The keys the document lists, each a `KeyboardEvent.code` with its complete set of
 modifiers, never reach a page: Main passes them to the document, giving it the keyboard first for a
 key that moves the person into it.

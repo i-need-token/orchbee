@@ -692,7 +692,9 @@ export class DesktopWebPages {
 			if (page === null) continue;
 			const bounds = windowBounds(slot.bounds, zoom);
 			const { covered, picture } = slot;
-			page.place({ bounds, covered, picture, popupBounds: windowBounds(popupArea(slot), zoom) });
+			const cornerRadius = Math.round(slot.cornerRadius * zoom);
+			const popupBounds = windowBounds(popupArea(slot), zoom);
+			page.place({ bounds, cornerRadius, covered, picture, popupBounds });
 			stack.push(page);
 		}
 		for (const page of this.#running()) {

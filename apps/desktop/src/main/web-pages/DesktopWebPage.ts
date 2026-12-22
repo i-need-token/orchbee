@@ -73,6 +73,8 @@ export interface DesktopWebPageRoute {
  */
 export interface DesktopWebPagePlace {
 	readonly bounds: Rectangle;
+	/** How round the corners of the page and its popups are. */
+	readonly cornerRadius: number;
 	/** Whether the document covers it. */
 	readonly covered: boolean;
 	/** Whether the document, covering it, shows it small as a picture that follows it. */
@@ -419,8 +421,10 @@ export class DesktopWebPage {
 			this.#uncover();
 		} else {
 			this.#place = place;
-			this.#surface.setBounds(place.bounds);
-			for (const popup of this.#popups) popup.surface.setBounds(place.popupBounds);
+			this.#surface.setBounds(place.bounds, place.cornerRadius);
+			for (const popup of this.#popups) {
+				popup.surface.setBounds(place.popupBounds, place.cornerRadius);
+			}
 			this.#placed = true;
 			this.#updateCover();
 		}
@@ -590,7 +594,7 @@ export class DesktopWebPage {
 		this.#update();
 		const size = this.#unshownSize();
 		// A capture of a page no window showed takes the size of its view, which only a place gives.
-		if (this.#place === null) this.#surface.setBounds({ ...size, x: 0, y: 0 });
+		if (this.#place === null) this.#surface.setBounds({ ...size, x: 0, y: 0 }, 0);
 		try {
 			return await this.#operations.operate(operator, operation, deadline, size, withdrawal);
 		} finally {
@@ -746,7 +750,9 @@ export class DesktopWebPage {
 				session: pageSession(this.partition),
 			});
 			this.#operations.bind(this.#surface);
-			if (this.#place !== null) this.#surface.setBounds(this.#place.bounds);
+			if (this.#place !== null) {
+				this.#surface.setBounds(this.#place.bounds, this.#place.cornerRadius);
+			}
 			this.#host.viewsChanged(this, false);
 		}
 		this.#started = true;
@@ -811,7 +817,9 @@ export class DesktopWebPage {
 		if (guest === undefined) surface.open(url);
 		this.#popupIds += 1;
 		this.#popups = [...this.#popups, { opener, popupId: this.#popupIds, surface }];
-		if (this.#place !== null) surface.setBounds(this.#place.popupBounds);
+		if (this.#place !== null) {
+			surface.setBounds(this.#place.popupBounds, this.#place.cornerRadius);
+		}
 		this.#update();
 		this.#host.viewsChanged(this, false);
 		this.#changed();

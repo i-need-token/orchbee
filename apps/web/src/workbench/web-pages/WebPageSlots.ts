@@ -378,7 +378,7 @@ export class WebPageSlots {
 		const layers = ordered.length === 0 ? [] : this.#layers(ordered);
 		const covered = new Map<string, WorkbenchWebPageStand | null>();
 		const slots: WorkbenchWebPageSlot[] = ordered.map((each) => {
-			const { box, picture, registration, stand } = each;
+			const { box, element, floating, picture, registration, stand } = each;
 			const isCovered =
 				dragging ||
 				picture ||
@@ -393,6 +393,7 @@ export class WebPageSlots {
 					y: box.top,
 				},
 				contentId: registration.contentId,
+				cornerRadius: floating === null ? 0 : this.#cornerRadius(element, box, floating),
 				covered: isCovered,
 				picture: picture && this.#document.visibilityState === 'visible',
 				popupHeaderHeight: popupHeaderHeight(registration.placement?.popupHeader ?? null),
@@ -550,6 +551,30 @@ export class WebPageSlots {
 			}
 		}
 		return false;
+	}
+
+	/**
+	 * How round the corners are of the frame in `floating` whose foot the page's place reaches into. A
+	 * page is drawn over that frame, which cannot clip it, and rounds all its corners or none.
+	 */
+	#cornerRadius(element: Element, box: Box, floating: Element): number {
+		const view = this.#document.defaultView;
+		if (view === null) return 0;
+		for (
+			let ancestor = element.parentElement;
+			ancestor !== null && floating.contains(ancestor);
+			ancestor = ancestor.parentElement
+		) {
+			const style = view.getComputedStyle(ancestor);
+			const border = Number.parseFloat(style.borderBottomWidth);
+			const radius = Number.parseFloat(style.borderBottomLeftRadius) - border;
+			if (style.overflowY === 'visible' || !(radius > 0)) continue;
+			const frame = ancestor.getBoundingClientRect();
+			const aside = Math.min(box.left - frame.left, frame.right - box.right) - border;
+			const below = frame.bottom - box.bottom - border;
+			return aside < radius && below < radius ? radius : 0;
+		}
+		return 0;
 	}
 
 	#publishCovered(covered: ReadonlyMap<string, WorkbenchWebPageStand | null>): void {

@@ -126,10 +126,13 @@ const DesktopWebPageBoundsSchema = z.strictObject({
  * floating Area, covers any of it, which the page itself would hide, and how tall the header is that
  * the document draws at the top of the page's place over a popup the page opened, which shows below
  * that header. `picture` marks a covered page the document shows small as a picture that follows it.
+ * `cornerRadius` rounds the page where its place reaches into the round corners of a floating frame,
+ * in the document's CSS pixels.
  */
 const DesktopWebPageSlotSchema = z.strictObject({
 	bounds: DesktopWebPageBoundsSchema,
 	contentId: DesktopWebPageIdSchema,
+	cornerRadius: z.number().min(0).max(64),
 	covered: z.boolean(),
 	picture: z.boolean(),
 	popupHeaderHeight: z.number().min(0).max(256),
