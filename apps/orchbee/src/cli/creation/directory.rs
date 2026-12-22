@@ -208,6 +208,11 @@ pub(in crate::cli) fn resolve_options(
     match directory {
         CreationDirectory::Workspace => {}
         CreationDirectory::Explicit => {
+            if let Some(path) = &options.cwd
+                && foreign(path, &place.machine, &place.here, deadline, signals)?
+            {
+                return Err(place.refused(path.as_str()));
+            }
             result.source = "argument";
             result.path = options.cwd.clone();
         }
@@ -304,6 +309,27 @@ fn follow(
         }
         Err(error) if error.kind == FailureKind::ServiceUnavailable => Ok(()),
         Err(error) => Err(error),
+    }
+}
+
+/// Whether the absolute `path` has the form of another system than `machine` runs, to a command on
+/// `here`: the shell that ran it may have put in its own home folder for an unquoted `~`. A machine
+/// that does not say where its home folder is settles nothing.
+pub(in crate::cli) fn foreign(
+    path: &WorkbenchDirectoryPath,
+    machine: &WorkbenchPlacement,
+    here: &WorkbenchPlacement,
+    deadline: Instant,
+    signals: &mut impl SignalWatch,
+) -> Result<bool, Failure> {
+    if machine == here {
+        return Ok(false);
+    }
+    let posix = |folder: &WorkbenchDirectoryPath| folder.as_str().starts_with('/');
+    match home(machine, here, deadline, signals) {
+        Ok(home) => Ok(posix(&home) != posix(path)),
+        Err(failure) if failure.kind == FailureKind::ServiceUnavailable => Ok(false),
+        Err(failure) => Err(failure),
     }
 }
 

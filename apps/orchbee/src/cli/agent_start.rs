@@ -824,8 +824,17 @@ fn project(
     else {
         unreachable!("started result returned above")
     };
+    // A creation refuses what an option of the command gave before it creates anything.
+    if reason == "place-failed" && failure.usage.is_some() {
+        let mut answer = failure_output(failure, Some(format), locale);
+        answer.finalization = finalization;
+        return answer;
+    }
     if let Some(left) = &placed.left {
         failure = failure.agent_display(left.clone());
+    }
+    if let Some((_, PeerMachine::Labelled(machine))) = &placed.machine {
+        failure = failure.machine_named(machine);
     }
     let prompt_state = failure
         .details

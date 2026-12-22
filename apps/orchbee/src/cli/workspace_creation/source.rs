@@ -187,7 +187,11 @@ pub(super) fn prepare(
     let path = match requested {
         CreationDirectory::Explicit => {
             resolved_source = "argument";
-            command.options.cwd.clone().ok_or_else(internal)?
+            let path = command.options.cwd.clone().ok_or_else(internal)?;
+            if directory::foreign(&path, &machine, &here, deadline, signals)? {
+                return Err(refused(path.as_str()));
+            }
+            path
         }
         CreationDirectory::Home => {
             let operand = command.home_operand.as_deref();

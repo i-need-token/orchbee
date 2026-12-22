@@ -5077,6 +5077,14 @@ fn agent_read_usage_failures() {
             option: "--limit"
         }
     );
+    // The value of `--panel` was an empty variable of the shell.
+    assert_eq!(
+        usage_reason(&["agent", "start", "codex", "--panel", "--task", "Review it"]),
+        UsageReason::MissingValue {
+            context: UsageContext::Path("agent start"),
+            option: "--panel"
+        }
+    );
     assert_eq!(
         usage_reason(&["agent", "list", "--include-ended", "--include-ended"]),
         UsageReason::DuplicateOption {

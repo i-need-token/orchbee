@@ -48,10 +48,22 @@ pub(super) fn check_scope(
     Ok(())
 }
 
-/// A missing operand is often typed as an option the command does not take, such as `--panel`, and
-/// that option then says more than the operand that is missing.
+/// The option that explains a refused operand better than the operand itself. A missing one is often
+/// typed as an option the command does not take, such as `--panel`. One too many follows an option
+/// that had no value, as from an empty variable of the shell, and so took the next option as its own.
 pub(super) fn misplaced_operand(failure: ParseFailure, options: &Options) -> ParseFailure {
     match &failure.usage {
+        Some(UsageReason::UnexpectedArgument { context, .. }) => {
+            let context = *context;
+            let taken = |(_, value): &&(_, String)| grammar::option(value).is_some();
+            match options.values.iter().find(taken) {
+                Some((option, _)) => usage_with(
+                    UsageReason::MissingValue { context, option },
+                    failure.envelope,
+                ),
+                None => failure,
+            }
+        }
         Some(UsageReason::MissingRequired {
             context,
             requirement,

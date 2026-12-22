@@ -580,7 +580,9 @@ not running.
 
 A creation's `--cwd` names a folder on the machine its new terminal runs on: the one the prefix
 names, else the one it takes from its Workspace, Tab or main terminal. An absolute path goes as
-written in either system's form, and that machine's Worker checks it. On another machine than the
+written, and that machine's Worker checks it; one in another system's form than that machine's home
+folder is refused like a relative path, because the caller's shell may have put in its own home
+folder for an unquoted `~`. On another machine than the
 command's, `home`, `~` and a `~/` path start from the home folder that machine reports through the
 hub that serves the data root, which the command asks without starting a hub or connecting the
 machine: a machine that is not online fails as `service-unavailable` with reason

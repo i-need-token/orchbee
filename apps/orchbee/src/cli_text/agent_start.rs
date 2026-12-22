@@ -236,6 +236,7 @@ impl super::CliText {
             .and_then(|details| details.get("directory"))
             .and_then(|folder| folder.as_str())
             .map(super::escape::unquoted);
+        let machine = failure.machine_name().map(super::escape::unquoted);
         let message = match (self.locale, created, unknown) {
             (Locale::EnUs, false, true) => format!(
                 "Whether {noun} was created is unknown; inspect `orchbee {list}` before retrying."
@@ -252,15 +253,19 @@ impl super::CliText {
             (Locale::ZhCn, false, false) => format!("无法创建{noun}，未启动任何内容。"),
             (Locale::EnUs, true, _) => {
                 let noun = capital(noun);
+                let there = machine.map_or_else(String::new, |machine| format!(" on {machine}"));
                 folder.map_or_else(
                     || format!("{noun}'s shell did not start; nothing was started."),
-                    |folder| format!("{noun}'s shell did not start in {folder}; nothing was started. Check that this folder exists."),
+                    |folder| format!("{noun}'s shell did not start in {folder}; nothing was started. Check that this folder exists{there}."),
                 )
             }
-            (Locale::ZhCn, true, _) => folder.map_or_else(
-                || format!("{noun}的 shell 未能启动，未启动任何内容。"),
-                |folder| format!("{noun}的 shell 未能在 {folder} 中启动，未启动任何内容。请确认这个目录存在。"),
-            ),
+            (Locale::ZhCn, true, _) => {
+                let there = machine.map_or_else(String::new, |machine| format!(" {machine} 上"));
+                folder.map_or_else(
+                    || format!("{noun}的 shell 未能启动，未启动任何内容。"),
+                    |folder| format!("{noun}的 shell 未能在 {folder} 中启动，未启动任何内容。请确认{there}有这个目录。"),
+                )
+            }
         };
         match (self.locale, reason.filter(|_| !unknown && !created)) {
             (Locale::EnUs, Some(reason)) => format!("{message} Reason: {reason}."),
