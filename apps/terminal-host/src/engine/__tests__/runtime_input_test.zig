@@ -1800,7 +1800,7 @@ test "programmatic key text and Super preserve legacy and Kitty semantics" {
     try runtime.forceTerminate();
 }
 
-test "programmatic key Ctrl+letter without a negotiated protocol sends that letter's C0 control" {
+test "programmatic key Ctrl chord without a negotiated protocol sends its C0 control or nothing" {
     const Case = struct {
         mode: []const u8 = "",
         key: []const u8,
@@ -1818,6 +1818,14 @@ test "programmatic key Ctrl+letter without a negotiated protocol sends that lett
         .{ .key = "KeyK", .text = "K", .scalar = 'k', .shift = true, .alt = true, .expected = "\x1b\x0b" },
         .{ .mode = "\x1b[=1u", .key = "KeyK", .text = "K", .scalar = 'k', .shift = true, .expected = "\x1b[107;6u" },
         .{ .mode = "\x1b[>4;2m", .key = "KeyK", .text = "K", .scalar = 'k', .shift = true, .expected = "\x1b[27;6;75~" },
+        .{ .key = "BracketLeft", .text = "[", .scalar = '[', .expected = "\x1b" },
+        .{ .key = "BracketLeft", .text = "х", .scalar = '[', .expected = "\x1b" },
+        .{ .key = "Equal", .text = "+", .scalar = '=', .shift = true, .expected = "" },
+        .{ .key = "Semicolon", .text = ";", .scalar = ';', .alt = true, .expected = "" },
+        // A French layout types a comma where a US one types m, and Ctrl+comma is no Enter.
+        .{ .key = "KeyM", .text = ",", .scalar = 'm', .expected = "" },
+        .{ .mode = "\x1b[=1u", .key = "Equal", .text = "+", .scalar = '=', .shift = true, .expected = "\x1b[61;6u" },
+        .{ .mode = "\x1b[>4;2m", .key = "Equal", .text = "+", .scalar = '=', .shift = true, .expected = "\x1b[27;6;43~" },
     }) |case| {
         const runtime = try createIdleRuntime(.{});
         defer runtime.destroy();
@@ -1832,7 +1840,7 @@ test "programmatic key Ctrl+letter without a negotiated protocol sends that lett
             .text = case.text,
             .unshifted_codepoint = case.scalar,
         }, std.math.maxInt(usize));
-        try std.testing.expectEqualSlices(u8, case.expected, prepared.bytes.?);
+        try std.testing.expectEqualSlices(u8, case.expected, prepared.bytes orelse "");
         prepared.deinit();
         try std.testing.expectEqual(@as(usize, 0), runtime.pendingInputBytes());
         try runtime.forceTerminate();
