@@ -22,9 +22,26 @@ interface RepositoryBlameProps extends Omit<BlameProps, 'session'> {
 }
 
 /** The blame a session that shows the editor's repository reads; nothing while none does. */
-function RepositoryBlame({ Blame, repository, ...blame }: RepositoryBlameProps): React.ReactNode {
+function RepositoryBlame({
+	actionRuntime,
+	actionScope,
+	Blame,
+	editor,
+	openExternal,
+	reportActionOutcome,
+	repository,
+}: RepositoryBlameProps): React.ReactNode {
 	const session = React.useSyncExternalStore(repository.subscribe, repository.session);
-	return session === null ? null : <Blame {...blame} session={session} />;
+	return session === null ? null : (
+		<Blame
+			actionRuntime={actionRuntime}
+			actionScope={actionScope}
+			editor={editor}
+			openExternal={openExternal}
+			reportActionOutcome={reportActionOutcome}
+			session={session}
+		/>
+	);
 }
 
 /**
