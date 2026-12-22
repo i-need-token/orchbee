@@ -1,6 +1,7 @@
 /* As wide as its label, as VS Code's fit sizing makes a tab: the row scrolls rather than cut a name
    short. Every tab keeps one weight, so showing another tab never shifts the row; the selection
-   surface marks the selected ones, and the active one's text and icon stand out from the others'. */
+   surface marks the selected ones, and the active one joins the content under the row, as an Area's
+   Tab does. */
 .tab {
 	position: relative;
 	display: flex;
@@ -9,7 +10,7 @@
 	gap: var(--ob-ref-space-1-5);
 	height: var(--ob-ref-size-control-sm);
 	padding-inline: var(--ob-ref-space-2) var(--ob-ref-space-1);
-	border-radius: var(--ob-ref-radius-ui-md);
+	border-radius: var(--ob-ref-radius-ui-sm);
 	color: var(--ob-sys-color-text-secondary);
 	font: var(--ob-sys-typography-body-sm);
 	white-space: nowrap;
@@ -47,8 +48,25 @@
 	background: var(--ob-sys-color-surface-selected-hover);
 }
 
+/* It reaches the row's end while what it shows stays level with the other tabs'. */
 .tab[data-active]:not([data-behind]) {
+	box-sizing: border-box;
+	height: calc(100% - var(--ob-ref-space-1));
+	align-self: end;
+	padding-block-end: var(--ob-ref-space-1);
+	border-radius: var(--ob-ref-radius-ui-md) var(--ob-ref-radius-ui-md) 0 0;
+	background: var(--ob-sys-color-surface-canvas);
 	color: var(--ob-sys-color-text-primary);
+}
+
+.tab[data-active]:not([data-behind])::before {
+	position: absolute;
+	inset: 0;
+	border: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-default);
+	border-block-end: none;
+	border-radius: inherit;
+	content: '';
+	pointer-events: none;
 }
 
 .tab:focus-visible {

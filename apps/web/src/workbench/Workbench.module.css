@@ -379,17 +379,15 @@ button.statusNoticeText {
 	background: var(--ob-sys-color-surface-raised);
 }
 
-/* With several docked Areas, the one the keys act on draws a line in the focus color along the
-   bottom of its Tab row; nothing else changes, and no Area dims. */
-.dockedArea[data-marked] > [data-slot='workbench-tab-bar']::after {
-	position: absolute;
-	z-index: var(--ob-ref-layer-raised);
-	inset-inline: var(--ob-ref-space-0);
-	inset-block-end: var(--ob-ref-space-0);
-	height: var(--ob-ref-border-width-strong);
-	background: var(--ob-sys-color-border-focus);
-	content: '';
-	pointer-events: none;
+/* The row's active Tab joins what its Tab shows first, so over a terminal it has the terminal's own
+   color; a file and a page lie on the canvas, as the strip has it. */
+.dockedArea:has(
+		[data-presentation-mode='active']
+			[data-slot='workbench-panel'][data-under-row][data-surface='terminal']
+	)
+	[data-active]
+	> :is([data-tab-surface], [data-group-surface]) {
+	background-color: var(--ob-comp-workbench-terminal-surface);
 }
 
 .noWorkspaceChrome {

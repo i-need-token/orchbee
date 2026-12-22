@@ -10,7 +10,7 @@ import {
 export interface FloatingAreaSummary {
 	/** Whether the shown Tab holds one content and nothing beside it. */
 	readonly alone: boolean;
-	/** How many contents the Area holds, in all its Tabs and Panels. */
+	/** How many Tabs the Area holds. */
 	readonly count: number;
 	/** Whether the shown Tab holds one file and nothing beside it. */
 	readonly fileAlone: boolean;
@@ -28,14 +28,13 @@ export function floatingAreaSummary(
 	state: PanelWorkspaceState,
 	activeTabId: string | null,
 ): FloatingAreaSummary {
-	const count = state.tabs.reduce((total, tab) => total + collectPanelLeaves(tab.root).length, 0);
 	const tab = state.tabs.find((each) => each.tabId === activeTabId) ?? state.tabs[0];
 	const panels = tab === undefined ? [] : collectPanelLeaves(tab.root);
 	const panel = panels.find((each) => each.id === tab?.focusedPanelId) ?? panels[0];
 	const shown = panel?.content;
 	return {
 		alone: panels.length === 1,
-		count,
+		count: state.tabs.length,
 		fileAlone: panels.length === 1 && shown?.kind === 'file',
 		kind: shown?.kind ?? null,
 		name: shown === undefined ? '' : panelContentTitle(shown),

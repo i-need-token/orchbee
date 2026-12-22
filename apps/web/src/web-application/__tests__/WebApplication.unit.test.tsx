@@ -33,7 +33,7 @@ describe('WebApplication', () => {
 			workbenchSnapshot(1, { workspaces: [] }, []),
 		);
 		const terminalSettingsController = new TerminalSettingsController({
-			themeTarget: { dataset: {} },
+			themeTarget: document.createElement('div'),
 			userSettings: memoryUserSettings(),
 		});
 		const keyboardShortcutSettingsController = new KeyboardShortcutSettingsController({
@@ -107,7 +107,7 @@ it.each(['en-US', 'zh-CN'] as const)(
 		});
 		const actionRuntime = new ActionRuntime();
 		const terminalSettingsController = new TerminalSettingsController({
-			themeTarget: { dataset: {} },
+			themeTarget: document.createElement('div'),
 			userSettings: control,
 		});
 		const keyboardShortcutSettingsController = new KeyboardShortcutSettingsController({
@@ -237,7 +237,7 @@ it.each(['en-US', 'zh-CN'] as const)(
 
 		const actionRuntime = new ActionRuntime();
 		const terminalSettingsController = new TerminalSettingsController({
-			themeTarget: { dataset: {} },
+			themeTarget: document.createElement('div'),
 			userSettings: memoryUserSettings(),
 		});
 		const keyboardShortcutSettingsController = new KeyboardShortcutSettingsController({
@@ -420,7 +420,7 @@ async function mountWebApplication({
 	});
 	const actionRuntime = new ActionRuntime();
 	const terminalSettingsController = new TerminalSettingsController({
-		themeTarget: { dataset: {} },
+		themeTarget: document.createElement('div'),
 		userSettings: memoryUserSettings(),
 	});
 	const keyboardShortcutSettingsController = new KeyboardShortcutSettingsController({

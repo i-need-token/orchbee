@@ -1,7 +1,9 @@
+/* A veil of the Panel's own color: what the Panel shows fades, and its surface stays as it is. */
 .root {
 	position: absolute;
 	z-index: var(--ob-ref-layer-raised);
 	inset: 0;
-	background: var(--ob-sys-color-surface-inactive);
+	background: inherit;
+	opacity: var(--ob-comp-workbench-panel-veil-opacity);
 	pointer-events: none;
 }

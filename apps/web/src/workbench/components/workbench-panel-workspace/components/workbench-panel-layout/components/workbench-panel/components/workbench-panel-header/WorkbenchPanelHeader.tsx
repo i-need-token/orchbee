@@ -9,6 +9,7 @@ import {
 	TooltipContent,
 	TooltipTrigger,
 } from '@orchbee/ui/components';
+import { FileIcon } from '@orchbee/ui/file-icon';
 import * as React from 'react';
 
 import { WorkbenchActionContextMenuContent } from '../../../../../../../workbench-action-context-menu-content/WorkbenchActionContextMenuContent';
@@ -18,6 +19,7 @@ import { AgentStateGlyph } from '../../../../../../../../../agent-state-glyph';
 import { WorkbenchMachineMarkText } from '../../../../../../../workbench-machine-mark-text/WorkbenchMachineMarkText';
 import type { WorkbenchMachineMark } from '../../../../../../../../types/workbench-other-machines';
 import { WORKBENCH_ACTION_IDS } from '../../../../../../../../actions/workbench-action-ids';
+import type { PanelContent } from '../../../../../../model/panel-layout-types';
 import { panelContentTitle, type PanelLeaf } from '../../../../../../model/panel-workspace-state';
 import type { WorkbenchPanelWorkspaceView } from '../../../../../../types/panel-workspace-view';
 import { buildWorkbenchPanelMenuEntries } from '../../utils/buildWorkbenchPanelMenuEntries';
@@ -46,6 +48,18 @@ interface WorkbenchPanelHeaderProps {
 	readonly view: WorkbenchPanelWorkspaceView;
 }
 
+/** The icon of what a Panel holds, as its Tab draws it. */
+function contentKindIcon(content: PanelContent): React.ReactNode {
+	switch (content.kind) {
+		case 'terminal':
+			return <ProductIcon name='terminal' />;
+		case 'file':
+			return <FileIcon name={content.label} path={content.path ?? content.label} />;
+		case 'web':
+			return <ProductIcon name='globe' />;
+	}
+}
+
 export function WorkbenchPanelHeader({
 	agentView,
 	fileTitleActions,
@@ -63,8 +77,9 @@ export function WorkbenchPanelHeader({
 			: undefined;
 	const iconPrefix = React.useId().replaceAll(':', '');
 	// The title leads with the main terminal's Agent: its state once the Session reports it, and
-	// before that the Agent it starts, as its Tab shows it; a terminal without one leads with nothing.
-	let glyph: React.ReactNode = null;
+	// before that the Agent it starts, as its Tab shows it; anything else leads with its kind's icon,
+	// as its Tab does while it shows it.
+	let glyph: React.ReactNode;
 	if (agentStatus !== undefined) {
 		glyph = (
 			<span aria-label={agentStatus.status} className={styles['agentGlyph']} role='img'>
@@ -77,6 +92,8 @@ export function WorkbenchPanelHeader({
 				<AgentProviderIcon agents={[startingAgent]} gradientPrefix={iconPrefix} />
 			</span>
 		);
+	} else {
+		glyph = <span className={styles['kindIcon']}>{contentKindIcon(shown)}</span>;
 	}
 	// As the TUI moves a Panel whichever terminal it shows, only a lone Panel has nowhere to go
 	// unless contents move between Areas of Tabs: there it drags into another Area's Panels or Tab
@@ -118,6 +135,7 @@ export function WorkbenchPanelHeader({
 			className={styles['root']}
 			ref={headerRef}
 			data-drag-enabled={canDrag || undefined}
+			data-focused={view.activeTab?.focusedPanelId === panel.id || undefined}
 			data-slot='workbench-panel-header'
 			onPointerDown={
 				canDrag
@@ -140,15 +158,12 @@ export function WorkbenchPanelHeader({
 					: undefined
 			}
 		>
-			<div className={styles['left']} data-slot='workbench-panel-header-leading' />
 			<div className={styles['titleGroup']}>
 				{glyph}
 				<div className={styles['title']} data-slot='workbench-panel-header-title'>
 					{panelContentTitle(shown)}
 				</div>
-				{machine === undefined ? null : (
-					<WorkbenchMachineMarkText besideGlyph={glyph !== null} mark={machine} />
-				)}
+				{machine === undefined ? null : <WorkbenchMachineMarkText besideGlyph mark={machine} />}
 			</div>
 			<div className={styles['actions']} data-slot='workbench-panel-header-actions'>
 				{agentView === undefined ? null : (

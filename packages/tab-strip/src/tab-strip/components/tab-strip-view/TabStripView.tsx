@@ -41,6 +41,7 @@ export function TabStripView({
 		previewTabIds,
 		onKeepPreviewTab,
 		orientation,
+		marked,
 		naturalInlineSize,
 		verticalCollapsed,
 		showHoverCardPreviews,
@@ -141,6 +142,7 @@ export function TabStripView({
 				data-touch-ui={touchUi || undefined}
 				data-fill={fill || undefined}
 				data-fit={naturalInlineSize === null ? undefined : 'content'}
+				data-marked={marked || undefined}
 				data-collapsed={verticalCollapsed || undefined}
 				data-hover-card-waiting={hoverCardSnapshot.waitingToShow || undefined}
 				data-dragging={(drag?.started && !drag.settling) || undefined}

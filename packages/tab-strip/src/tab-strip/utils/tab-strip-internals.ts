@@ -20,10 +20,14 @@ import {
 	getDragStartAnimationOffset,
 } from '../dragging/dragged-tabs-container-layout';
 
+/**
+ * A Tab never gets so narrow that its name goes: at its narrowest the title keeps 56 px, the active
+ * Tab's beside its close button. A row with more Tabs than fit so scrolls.
+ */
 export const TAB_SIZE: Readonly<TabSizeInfo> = {
 	pinnedTabWidth: 64,
-	minActiveWidth: 56,
-	minInactiveWidth: 32,
+	minActiveWidth: 144,
+	minInactiveWidth: 120,
 	standardWidth: 200,
 };
 

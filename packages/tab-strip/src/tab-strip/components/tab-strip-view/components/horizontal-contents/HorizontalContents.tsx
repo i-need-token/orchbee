@@ -87,6 +87,8 @@ function HorizontalTrack({ view }: { readonly view: TabStripViewModel }): ReactN
 		horizontalTrackRef,
 		horizontalScrollOffset,
 		horizontalClipWidth,
+		horizontalGoesOnAfter,
+		horizontalGoesOnBefore,
 		items,
 		horizontalAnimationRuntimeRef,
 		menu,
@@ -326,6 +328,9 @@ function HorizontalTrack({ view }: { readonly view: TabStripViewModel }): ReactN
 				className={styles['ct-horizontal-viewport']}
 				data-horizontal-viewport=''
 				data-overflowing={horizontalClipWidth !== null || undefined}
+				// A drag carries its Tabs past the clip, where the fade would cut them off.
+				data-goes-on-after={(horizontalGoesOnAfter && drag?.started !== true) || undefined}
+				data-goes-on-before={(horizontalGoesOnBefore && drag?.started !== true) || undefined}
 				style={
 					{
 						'--ob-comp-tab-strip-inline-size':

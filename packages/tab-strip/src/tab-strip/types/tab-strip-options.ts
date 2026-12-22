@@ -229,6 +229,11 @@ export interface TabStripOptions {
 	 */
 	activeTabStandsOut?: boolean;
 	/**
+	 * Whether the keys act on this row, where the host shows several: its active Tab then has the
+	 * selection's color along its top.
+	 */
+	marked?: boolean;
+	/**
 	 * How wide a horizontal strip lies: 'fill' takes its host's inline size, 'content' no more than its
 	 * Tabs and their controls need at their full widths.
 	 */

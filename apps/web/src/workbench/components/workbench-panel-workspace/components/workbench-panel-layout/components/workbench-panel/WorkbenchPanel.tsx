@@ -1,7 +1,11 @@
 import { useMemoizedFn } from '@orchbee/foundation/react';
 import * as React from 'react';
 
-import type { PanelLeaf, TerminalPresentation } from '../../../../model/panel-workspace-state';
+import {
+	firstPanel,
+	type PanelLeaf,
+	type TerminalPresentation,
+} from '../../../../model/panel-workspace-state';
 import type { WorkbenchPanelWorkspaceView } from '../../../../types/panel-workspace-view';
 import type { TerminalTabPresentationLayer } from '../../../../types/terminal-tab-presentation-layer';
 import type { WorkbenchAgentPanelView } from '../../../../../../../workbench-layout-storage';
@@ -232,6 +236,7 @@ export function WorkbenchPanel({
 	// conversation, or the terminal. The conversation takes the main terminal's place, which leaves
 	// this window's view of the terminal; the terminal keeps running at its size.
 	let primary: React.ReactNode = null;
+	let drawsTerminal = false;
 	if (content !== null) {
 		const mainAutoFocus =
 			content.activeChildPresentationId === null &&
@@ -280,6 +285,7 @@ export function WorkbenchPanel({
 				/>
 			);
 		} else {
+			drawsTerminal = true;
 			primary = renderTerminal(
 				content.primaryPresentation,
 				'primary',
@@ -311,6 +317,10 @@ export function WorkbenchPanel({
 			data-inactive={isInactive || undefined}
 			data-panel-id={panel.id}
 			data-slot='workbench-panel'
+			data-surface={drawsTerminal ? 'terminal' : undefined}
+			data-under-row={
+				(view.activeTab !== null && firstPanel(view.activeTab.root)?.id === panel.id) || undefined
+			}
 			ref={setElement}
 			onFocusCapture={() => view.focusPanel(panel.id, 'programmatic')}
 			onPointerDown={(event) => {

@@ -70,18 +70,24 @@
 	-webkit-user-select: none;
 	overflow: hidden;
 }
+/* A horizontal row has the tint of a side column, so its active Tab, in the color of the content under
+   the row, reads as the top of that content. */
 .ct-tab-strip[data-orientation='horizontal'] {
 	width: 100%;
 	height: var(--ob-comp-tab-strip-length-36);
+	background-image: linear-gradient(
+		var(--ob-sys-color-surface-subtle),
+		var(--ob-sys-color-surface-subtle)
+	);
 }
 /* As wide as its Tabs at their full widths, so a host's own controls can follow the last of them. */
 .ct-tab-strip[data-orientation='horizontal'][data-fit='content'] {
 	width: var(--ob-comp-tab-strip-natural-inline-size);
 	max-width: 100%;
 }
+/* The line between the row and the content under it, which the active Tab covers. */
 .ct-tab-strip[data-orientation='horizontal']::before {
 	position: absolute;
-	z-index: var(--ob-comp-tab-strip-layer-2);
 	inset-inline: 0;
 	inset-block-end: 0;
 	height: var(--ob-ref-border-width-default);
@@ -113,6 +119,30 @@
 	inset: 0;
 	overflow: clip;
 	pointer-events: none;
+}
+/* A Tab the clip cuts fades out there, so the row reads as going on. */
+.ct-horizontal-viewport[data-goes-on-after] {
+	mask-image: linear-gradient(
+		to left,
+		transparent,
+		var(--ob-sys-color-text-primary) var(--ob-comp-tab-strip-length-24)
+	);
+}
+.ct-horizontal-viewport[data-goes-on-before] {
+	mask-image: linear-gradient(
+		to right,
+		transparent,
+		var(--ob-sys-color-text-primary) var(--ob-comp-tab-strip-length-24)
+	);
+}
+.ct-horizontal-viewport[data-goes-on-after][data-goes-on-before] {
+	mask-image: linear-gradient(
+		to right,
+		transparent,
+		var(--ob-sys-color-text-primary) var(--ob-comp-tab-strip-length-24),
+		var(--ob-sys-color-text-primary) calc(100% - var(--ob-comp-tab-strip-length-24)),
+		transparent
+	);
 }
 .ct-horizontal-scroller {
 	position: absolute;
@@ -549,12 +579,11 @@
 }
 .ct-tab[data-orientation='horizontal'] .ct-tab__surface {
 	position: absolute;
-	inset: 0 var(--ob-comp-tab-strip-length-8) 0;
+	inset: var(--ob-comp-tab-strip-length-4) var(--ob-comp-tab-strip-length-8);
 	min-width: 0;
-	border-radius: 0;
+	border-radius: var(--ob-ref-radius-ui-sm);
 	display: flex;
 	align-items: center;
-	background-color: var(--ob-sys-color-surface-raised);
 	pointer-events: none;
 }
 .ct-tab[data-orientation='horizontal'] .ct-tab__content {
@@ -626,27 +655,14 @@
 	padding-inline-end: var(--ob-comp-tab-strip-length-28);
 }
 .ct-tab[data-orientation='horizontal'][data-hovered] .ct-tab__surface {
-	background-color: var(--ob-sys-color-surface-raised);
-	background-image: linear-gradient(
-		var(--ob-sys-color-surface-hovered),
-		var(--ob-sys-color-surface-hovered)
-	);
+	background-color: var(--ob-sys-color-surface-hovered);
 }
-.ct-tab[data-orientation='horizontal'][data-selected] .ct-tab__surface,
-.ct-tab[data-orientation='horizontal'][data-active] .ct-tab__surface {
-	background-color: var(--ob-sys-color-surface-raised);
-	background-image: linear-gradient(
-		var(--ob-sys-color-surface-selected),
-		var(--ob-sys-color-surface-selected)
-	);
+.ct-tab[data-orientation='horizontal'][data-selected] .ct-tab__surface {
+	background-color: var(--ob-sys-color-surface-selected);
 }
-.ct-tab[data-orientation='horizontal']:is([data-selected], [data-active])[data-hovered]
+.ct-tab[data-orientation='horizontal'][data-selected][data-hovered]:not([data-active])
 	.ct-tab__surface {
-	background-color: var(--ob-sys-color-surface-raised);
-	background-image: linear-gradient(
-		var(--ob-sys-color-surface-selected-hover),
-		var(--ob-sys-color-surface-selected-hover)
-	);
+	background-color: var(--ob-sys-color-surface-selected-hover);
 }
 .ct-tab[data-orientation='horizontal'][data-active] .ct-tab__title {
 	font: var(--ob-sys-typography-label-md);
@@ -748,21 +764,23 @@
 }
 .ct-group-header__surface {
 	position: absolute;
-	inset: 0 var(--ob-comp-tab-strip-length-10) 0;
+	inset: var(--ob-comp-tab-strip-length-4) var(--ob-comp-tab-strip-length-10);
 	min-width: 0;
 	padding-inline: var(--ob-comp-tab-strip-length-10);
-	border-radius: 0;
+	border-radius: var(--ob-ref-radius-ui-sm);
 	display: flex;
 	align-items: center;
 	background: transparent;
 	pointer-events: none;
 }
-.ct-group-header[data-active] .ct-group-header__surface {
-	background-color: var(--ob-sys-color-surface-raised);
-	background-image: linear-gradient(
-		var(--ob-sys-color-surface-selected),
-		var(--ob-sys-color-surface-selected)
-	);
+/* The active Tab, or the header of the folded group that holds it, reaches down to the content and
+   joins it, while what it shows stays level with the other Tabs'. */
+.ct-tab[data-orientation='horizontal'][data-active] .ct-tab__surface,
+.ct-group-header[data-orientation='horizontal'][data-active] .ct-group-header__surface {
+	inset-block-end: 0;
+	padding-block-end: var(--ob-comp-tab-strip-length-4);
+	border-radius: var(--ob-ref-radius-ui-md) var(--ob-ref-radius-ui-md) 0 0;
+	background-color: var(--ob-sys-color-surface-canvas);
 }
 .ct-tab[data-orientation='horizontal'][data-active] .ct-tab__surface::after,
 .ct-group-header[data-orientation='horizontal'][data-active] .ct-group-header__surface::after {
@@ -770,10 +788,19 @@
 	z-index: 0;
 	inset: 0;
 	border: var(--ob-comp-tab-strip-length-1) solid var(--ob-sys-color-border-default);
-	border-block-end: var(--ob-ref-border-width-strong) solid var(--ob-sys-color-border-selected);
+	border-block-end: none;
 	border-radius: inherit;
 	content: '';
 	pointer-events: none;
+}
+/* Among several rows, the one the keys act on caps its active Tab in the selection's color. */
+.ct-tab-strip[data-marked]
+	.ct-tab[data-orientation='horizontal'][data-active]
+	.ct-tab__surface::after,
+.ct-tab-strip[data-marked]
+	.ct-group-header[data-orientation='horizontal'][data-active]
+	.ct-group-header__surface::after {
+	border-block-start: var(--ob-ref-border-width-strong) solid var(--ob-sys-color-border-selected);
 }
 .ct-group-header__chip {
 	position: relative;
@@ -968,10 +995,9 @@
 	.ct-group-header:not([data-active])
 	.ct-group-header__surface {
 	background-color: var(--ob-sys-color-surface-raised);
-	background-image: linear-gradient(
-		var(--ob-sys-color-surface-selected),
-		var(--ob-sys-color-surface-selected)
-	);
+	background-image:
+		linear-gradient(var(--ob-sys-color-surface-selected), var(--ob-sys-color-surface-selected)),
+		linear-gradient(var(--ob-sys-color-surface-subtle), var(--ob-sys-color-surface-subtle));
 }
 .ct-drag-ghost,
 .ct-drag-ghost * {

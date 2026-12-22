@@ -32,6 +32,7 @@ import type {
 	TerminalThemePresentationPreparation,
 	TerminalThemePresentationSource,
 } from './isTerminalThemePresentationSource';
+import { windowTerminalColors } from './windowTerminalColors';
 
 /**
  * A Settings section that an opening asks to show first; a theme landing returns to that theme's
@@ -83,10 +84,15 @@ export type TerminalSettingsVisibilityResult =
 	| { readonly kind: 'disposed' }
 	| { readonly kind: 'unchanged' };
 
+/** The element whose attributes select the window's theme and whose style has the terminals' color. */
+type ThemeTarget = Pick<HTMLElement, 'dataset'> & {
+	readonly style: Pick<CSSStyleDeclaration, 'setProperty'>;
+};
+
 export interface TerminalSettingsControllerOptions {
 	/** The themes a stored slot id may name; the shipped themes unless a test supplies a fixture. */
 	readonly colorThemes?: readonly TerminalColorTheme[];
-	readonly themeTarget: Pick<HTMLElement, 'dataset'>;
+	readonly themeTarget: ThemeTarget;
 	readonly userSettings: UserSettingsControl;
 	readonly systemTheme?: Pick<
 		MediaQueryList,
@@ -139,7 +145,7 @@ export class TerminalSettingsController
 	readonly #snapshotListeners = new Set<SnapshotListener>();
 	readonly #removeUserSettings: () => void;
 	readonly #systemTheme: TerminalSettingsControllerOptions['systemTheme'];
-	readonly #themeTarget: Pick<HTMLElement, 'dataset'>;
+	readonly #themeTarget: ThemeTarget;
 	readonly #themeParticipants = new Set<TerminalThemePresentationParticipant>();
 	#disposed = false;
 	#pendingPresentations: TerminalPresentationConfiguration[] = [];
@@ -408,6 +414,21 @@ export class TerminalSettingsController
 		dataset['theme'] = polarity;
 		if (theme.id === orchbeeTerminalColorTheme(polarity).id) delete dataset['colorTheme'];
 		else dataset['colorTheme'] = theme.id;
+		this.#showTerminalSurface(preferences);
+	}
+
+	/**
+	 * Gives what stands around the terminals their color, which a custom background sets apart from
+	 * the theme and a translucent one lets the canvas through.
+	 */
+	#showTerminalSurface(preferences: TerminalAppearancePreferences): void {
+		const systemDark = this.#systemTheme?.matches === true;
+		const { background } = windowTerminalColors(preferences, systemDark, this.colorThemes);
+		const color = `#${background.toString(16).padStart(6, '0')}`;
+		this.#themeTarget.style.setProperty(
+			'--ob-comp-workbench-terminal-surface',
+			`color-mix(in srgb, ${color} ${String(preferences.backgroundOpacityPercent)}%, var(--ob-sys-color-surface-canvas))`,
+		);
 	}
 
 	readonly #handleSystemTheme = (): void => {
@@ -430,6 +451,8 @@ export class TerminalSettingsController
 		);
 		if (!terminalThemePreferencesEqual(current, preferences)) {
 			this.#startThemePresentation(preferences);
+		} else if (terminalChanged) {
+			this.#showTerminalSurface(this.#presented(preferences));
 		}
 		if (terminalChanged) {
 			this.#presentationConfiguration =

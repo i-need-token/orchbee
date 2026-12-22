@@ -263,7 +263,7 @@ layout space for an outer indicator.
 | `--ob-sys-color-border-strong`          | `#141414 @ 20%` | Boundary requiring more separation than default       |
 | `--ob-sys-color-border-focus`           | `#2778c1`       | Keyboard-focus outline only                           |
 | `--ob-sys-color-surface-canvas`         | `#fcfcfc`       | Application and page background                       |
-| `--ob-sys-color-surface-inactive`       | `#141414 @ 6%`  | Non-focused pane mask in a multi-pane workspace       |
+| `--ob-sys-color-surface-inactive`       | `#141414 @ 6%`  | Mask over the panes that a visual selection offers    |
 | `--ob-sys-color-surface-raised`         | `#fcfcfc`       | Persistent panel above the canvas                     |
 | `--ob-sys-color-surface-overlay`        | `#fcfcfc`       | Menu, popover, dialog, or temporary floating surface  |
 | `--ob-sys-color-surface-subtle`         | `#141414 @ 4%`  | Quiet grouped card or inset region                    |

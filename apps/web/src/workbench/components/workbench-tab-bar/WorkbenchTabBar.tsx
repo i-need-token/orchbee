@@ -94,6 +94,8 @@ interface WorkbenchTabBarProps {
 	readonly floating?: boolean | undefined;
 	/** Whether another row's tab shows in place of this row's, of whose Tabs none then stands out. */
 	readonly behind?: boolean | undefined;
+	/** Whether the keys act on this row's Area, where the window shows several docked ones. */
+	readonly marked?: boolean | undefined;
 	/** Whether other tabs follow this row's, which then ends with the last of them. */
 	readonly followed?: boolean | undefined;
 	/** The keyboard's Move to menu of one of the row's Tabs, open below it; absent while closed. */
@@ -170,6 +172,7 @@ export const WorkbenchTabBar = memo(function WorkbenchTabBar({
 	onTabDragDetach,
 	focusRequest,
 	getTabCreationAvailability,
+	marked = false,
 	moveMenu,
 	onSelectTab,
 	onSetTabTitle,
@@ -289,6 +292,7 @@ export const WorkbenchTabBar = memo(function WorkbenchTabBar({
 					onTabsChange={onTabsChange}
 					orientation={orientation}
 					activeTabStandsOut={!behind}
+					marked={marked}
 					horizontalFit={followed ? 'content' : 'fill'}
 					insertionGap={drop}
 					parentActionScope={parentActionScope}

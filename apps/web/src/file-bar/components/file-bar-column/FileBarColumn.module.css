@@ -6,14 +6,14 @@
 }
 
 /* Only where a desktop window's caption buttons stand at the window's top end, the column's part of
-   the title bar above its row, on the title bar's surface: it holds the places of the File Bar button
-   and the caption buttons floating over it, which leave the row too little room beside its toggles.
-   Everywhere else the row is the column's top, as a Tab row is an Area's. */
+   the title bar above its row, on the column's own surface, whose tint the Tab rows share: it holds
+   the places of the File Bar button and the caption buttons floating over it, which leave the row too
+   little room beside its toggles. Everywhere else the row is the column's top, as a Tab row is an
+   Area's. */
 .topRow {
 	display: none;
 	flex: none;
 	height: var(--ob-comp-workbench-horizontal-chrome-height);
-	background: var(--ob-sys-color-surface-raised);
 }
 
 :global(:root[data-window-controls='trailing']) .topRow {
@@ -44,9 +44,9 @@
 }
 
 /* The view toggles as tabs on a baseline, as tall as a Tab row and level with the Tab rows beside
-   it; at the window's top it is the column's part of the title bar, on the title bar's surface, and
-   keeps the places of the buttons floating over it. The toggles start 8 px in, after the Sidebar
-   button's place where it keeps one, and the rest of the row is left for what joins them. */
+   it; at the window's top it is the column's part of the title bar and keeps the places of the
+   buttons floating over it. The toggles start 8 px in, after the Sidebar button's place where it keeps
+   one, and the rest of the row is left for what joins them. */
 .togglesRow {
 	position: relative;
 	display: flex;
@@ -60,14 +60,9 @@
 	padding-inline-start: var(--ob-ref-space-0);
 }
 
-.togglesRow[data-title-bar] {
-	background: var(--ob-sys-color-surface-raised);
-}
-
 /* Below the band, the row is level with the title rows of the Panels beside it. */
 :global(:root[data-window-controls='trailing']) .togglesRow[data-trailing-places] {
 	height: var(--ob-comp-workbench-panel-header-height);
-	background: none;
 }
 
 .togglesRow::before {

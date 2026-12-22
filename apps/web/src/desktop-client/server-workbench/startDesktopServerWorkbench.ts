@@ -99,7 +99,7 @@ import { DesktopBackgroundStatusSource } from './DesktopBackgroundStatusSource';
 import { DesktopWorkbenchSurfaces } from './DesktopWorkbenchSurfaces';
 import { MessagePortServerCarrier } from './MessagePortServerCarrier';
 
-type DocumentElement = Pick<HTMLElement, 'dataset' | 'dir' | 'lang'>;
+type DocumentElement = Pick<HTMLElement, 'dataset' | 'dir' | 'lang' | 'style'>;
 
 /** The page that shows Agent records as conversations, the renderer's `agent-conversations` entry. */
 const CONVERSATION_PREVIEW_PAGE = '/agent-conversations.html';

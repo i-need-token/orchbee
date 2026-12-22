@@ -1300,6 +1300,7 @@ export function Workbench({
 				}
 				focusRequest={tabRowFocusArea === terminalContextId ? view.tabStripFocusRequest : 0}
 				getTabCreationAvailability={view.getTabCreationAvailability}
+				marked={markedArea === terminalContextId}
 				onSelectTab={
 					first
 						? view.selectTab
@@ -1770,7 +1771,6 @@ export function Workbench({
 		return (
 			<div
 				className={styles['dockedArea']}
-				data-marked={markedArea === terminalContextId || undefined}
 				data-slot='workbench-docked-area'
 				data-terminal-context-id={context?.terminalContextId}
 				key={terminalContextId}

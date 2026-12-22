@@ -97,7 +97,7 @@ async function composeWindow() {
 		),
 	);
 	const terminalSettingsController = new TerminalSettingsController({
-		themeTarget: { dataset: {} },
+		themeTarget: document.createElement('div'),
 		userSettings: memoryUserSettings(),
 	});
 	const keyboardShortcutSettingsController = new KeyboardShortcutSettingsController({

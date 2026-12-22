@@ -116,7 +116,7 @@ test('keeps an active group underline out of the adjacent collection', async ({ 
 	expect(underlineBox.x + underlineBox.width).toBeLessThanOrEqual(adjacentGroupBox.x);
 });
 
-test('keeps Close at the trailing edge until it must share the status slot', async ({ page }) => {
+test('keeps the active Tab its status, name and Close however short the row', async ({ page }) => {
 	const active = page.locator('[data-tab-id="tabs-source"]');
 	const status = active.locator('[data-tab-status-mark]');
 	const title = active.locator('[data-tab-title]');
@@ -151,29 +151,12 @@ test('keeps Close at the trailing edge until it must share the status slot', asy
 	await hitTarget.hover({ position: { x: 4, y: 4 } });
 	await expect.poll(statusToClose).toBeGreaterThan(0);
 
+	// However short the row grows, the active Tab keeps its status, the start of its name and Close.
 	await page.mouse.move(30, 250);
 	await page.setViewportSize({ width: 920, height: 800 });
-	await expect(close).toBeHidden();
 	await expect(status).toBeVisible();
-	const statusBeforeHover = await status.boundingBox();
-
-	await hitTarget.hover({ position: { x: 4, y: 4 } });
 	await expect(close).toBeVisible();
-	await expect(status).toBeHidden();
-	const closeOnHover = await close.boundingBox();
-	if (!statusBeforeHover || !closeOnHover) {
-		throw new Error('Expected bounds for the compact tab controls.');
-	}
-	expect(closeOnHover.x + closeOnHover.width / 2).toBeCloseTo(
-		statusBeforeHover.x + statusBeforeHover.width / 2,
-	);
-
-	await page.mouse.move(30, 250);
-	await expect(close).toBeHidden();
-	await expect(status).toBeVisible();
-	await active.focus();
-	await expect(close).toBeVisible();
-	await expect(status).toBeHidden();
+	await expect.poll(async () => (await title.boundingBox())?.width ?? 0).toBeGreaterThan(30);
 });
 
 for (const width of [1280, 820]) {

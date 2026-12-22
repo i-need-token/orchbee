@@ -33,6 +33,7 @@ export interface TabStripViewModel {
 	readonly onKeepPreviewTab: TabStripOptions['onKeepPreviewTab'];
 	readonly orientation: TabStripOrientation;
 	readonly activeTabStandsOut: boolean;
+	readonly marked: boolean;
 	/** What a horizontal strip as wide as its content needs at full widths; null for any other. */
 	readonly naturalInlineSize: number | null;
 	readonly verticalCollapsed: boolean;
@@ -66,6 +67,10 @@ export interface TabStripViewModel {
 	readonly horizontalScrollOffset: number;
 	/** The width that shows a horizontal row's items while they overflow it, or null while they fit. */
 	readonly horizontalClipWidth: number | null;
+	/** Whether a horizontal row's items go on past the end of what it shows. */
+	readonly horizontalGoesOnAfter: boolean;
+	/** Whether a horizontal row's items go on before the start of what it shows. */
+	readonly horizontalGoesOnBefore: boolean;
 	/** Scrolls a horizontal row until the Tab or group header the keyboard reached shows. */
 	readonly revealRovingItem: (key: TabStripRovingItem['key']) => void;
 	readonly size: Readonly<{ width: number; height: number }>;

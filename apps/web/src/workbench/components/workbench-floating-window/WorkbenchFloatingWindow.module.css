@@ -1,12 +1,27 @@
 /* One row of tabs across the frame: its Area's, the own views' after them, then the title actions,
-   over one line that the Area's strip draws as its own where it lies. */
+   in the tint and over the one line that the Area's strip draws as its own where it lies. */
 .row {
 	position: relative;
 	display: flex;
 	height: var(--ob-comp-workbench-horizontal-chrome-height);
 	flex: none;
 	align-items: center;
-	background: var(--ob-sys-color-surface-raised);
+	background:
+		linear-gradient(var(--ob-sys-color-surface-subtle), var(--ob-sys-color-surface-subtle)),
+		var(--ob-sys-color-surface-raised);
+}
+
+/* Over a terminal the active Tab has the terminal's own color, as in a docked Area's row. */
+.row:has(
+		~ .body
+			> .areaContent:not([data-behind])
+			[data-presentation-mode='active']
+			[data-slot='workbench-panel'][data-under-row][data-surface='terminal']
+	)
+	.areaTabs
+	[data-active]
+	> :is([data-tab-surface], [data-group-surface]) {
+	background-color: var(--ob-comp-workbench-terminal-surface);
 }
 
 .row::before {

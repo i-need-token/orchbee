@@ -438,6 +438,11 @@ export function collectPanelLeaves(root: PanelLayoutNode): readonly PanelLeaf[] 
 	return panels;
 }
 
+/** The Panel at the layout's top start, which lies under the start of its Tab row. */
+export function firstPanel(root: PanelLayoutNode): PanelLeaf | undefined {
+	return collectPanelLeaves(root)[0];
+}
+
 export function findPanel(root: PanelLayoutNode, panelId: string): PanelLeaf | null {
 	return findPanelInNode(root, panelId);
 }

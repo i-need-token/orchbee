@@ -8,6 +8,9 @@ import {
 /** Chromium's distance for one line of a wheel that counts in lines. */
 const WHEEL_LINE_DISTANCE = 40;
 
+/** How far the row fades out at an end it goes on past, which a revealed span stays clear of. */
+const FADED_END = 24;
+
 /** A stretch of the row, measured from the start of its first item. */
 export interface HorizontalTabStripSpan {
 	readonly start: number;
@@ -15,13 +18,20 @@ export interface HorizontalTabStripSpan {
 }
 
 export interface HorizontalTabStripScroll {
+	/** Whether items lie past the end of what the row shows. */
+	readonly goesOnAfter: boolean;
+	/** Whether items lie before the start of what the row shows. */
+	readonly goesOnBefore: boolean;
 	/** How far past its start the row shows its items: 0 while they all fit. */
 	readonly offset: number;
 	/** Whether the items are wider than the row, which then shows them only in its Tab area. */
 	readonly overflowing: boolean;
 	/** The offset the row shows now, for handlers that run between renders. */
 	readonly readOffset: () => number;
-	/** Scrolls the least that shows the span whole, or shows its start when it is wider. */
+	/**
+	 * Scrolls the least that shows the span whole and clear of a faded end, or shows its start when it
+	 * is wider.
+	 */
 	readonly reveal: (span: HorizontalTabStripSpan) => void;
 }
 
@@ -76,8 +86,9 @@ export function useHorizontalTabStripScroll({
 		if (extentRef.current === 0 || width <= 0) return;
 		const current = offsetRef.current;
 		const end = span.start + span.size;
-		if (span.size <= width && end > current + width) scrollTo(end - width);
-		else if (span.start < current || span.size > width) scrollTo(span.start);
+		const clear = span.size + 2 * FADED_END <= width ? FADED_END : 0;
+		if (span.size <= width && end + clear > current + width) scrollTo(end + clear - width);
+		else if (span.start - clear < current || span.size > width) scrollTo(span.start - clear);
 	});
 
 	// The refs take each render's values first, for the effects below and for handlers that run before
@@ -129,5 +140,12 @@ export function useHorizontalTabStripScroll({
 		return () => window.clearInterval(timer);
 	}, [dragDirection, scrollTo]);
 
-	return { offset, overflowing: extent > 0, readOffset, reveal } as const;
+	return {
+		goesOnAfter: offset < extent,
+		goesOnBefore: offset > 0,
+		offset,
+		overflowing: extent > 0,
+		readOffset,
+		reveal,
+	};
 }
