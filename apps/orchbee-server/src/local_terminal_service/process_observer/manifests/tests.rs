@@ -171,11 +171,7 @@ fn reload_installs_changed_rules_once_from_the_original_root() {
     std::fs::create_dir(&rules).unwrap();
     std::fs::write(
         rules.join("codex.toml"),
-        include_str!(concat!(
-            env!("CARGO_MANIFEST_DIR"),
-            "/resources/agent-detection/codex.toml"
-        ))
-        .replace("version = \"2026.09.14.1\"", "version = \"0\""),
+        crate::agent_screen::updating::tests::rules("codex", "0"),
     )
     .unwrap();
     assert!(installed.summaries().iter().any(|m| m.agent == "codex"

@@ -48,16 +48,19 @@ impl Drop for Root {
         fs::remove_dir_all(path).unwrap();
     }
 }
+/// The bundled Codex rules under another provider and version.
 pub(crate) fn rules(provider: &str, version: &str) -> String {
-    include_str!(concat!(
+    let bundled = include_str!(concat!(
         env!("CARGO_MANIFEST_DIR"),
         "/resources/agent-detection/codex.toml"
-    ))
-    .replacen("id = \"codex\"", &format!("id = \"{provider}\""), 1)
-    .replace(
-        "version = \"2026.09.14.1\"",
-        &format!("version = \"{version}\""),
-    )
+    ));
+    let bundled_version = bundled
+        .lines()
+        .find(|line| line.starts_with("version = "))
+        .expect("the bundled rules name their version");
+    bundled
+        .replacen("id = \"codex\"", &format!("id = \"{provider}\""), 1)
+        .replacen(bundled_version, &format!("version = \"{version}\""), 1)
 }
 /// Scripted fetches and pre-fetch cancellation never contact this reserved example host.
 const CATALOG: &str = "https://example.com/agent-detection/index.toml";
