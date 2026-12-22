@@ -28,33 +28,40 @@ function shownWorkspace(runtime: WorkbenchProjectWorkspaceRuntime) {
 		: undefined;
 }
 
-/** The Tab each docked Area of the shown Workspace shows, by its Area. */
+/** The Tabs of each docked Area of the shown Workspace and the one it shows, by its Area. */
 interface DockedTabs {
-	readonly shown: ReadonlyMap<string, string | null>;
-	readonly tabs: readonly TabModel[];
+	readonly areas: ReadonlyMap<string, { readonly shownId: string | null; readonly tabs: TabModel }>;
 	readonly workspaceId: string | null;
 }
 
 function dockedTabs(runtime: WorkbenchProjectWorkspaceRuntime): DockedTabs {
 	const workspace = shownWorkspace(runtime);
-	const shown = new Map<string, string | null>();
-	const tabs: TabModel[] = [];
+	const areas = new Map<string, { readonly shownId: string | null; readonly tabs: TabModel }>();
 	for (const terminalContextId of workspace === undefined
 		? []
 		: listWorkspaceDockedContexts(workspace)) {
-		const context = runtime.getTerminalContext(terminalContextId);
-		if (context === null) continue;
-		shown.set(terminalContextId, context.tabModel.getSnapshot().activeTabId);
-		tabs.push(context.tabModel);
+		const tabs = runtime.getTerminalContext(terminalContextId)?.tabModel;
+		if (tabs === undefined) continue;
+		areas.set(terminalContextId, { shownId: tabs.getSnapshot().activeTabId, tabs });
 	}
-	return { shown, tabs, workspaceId: workspace?.id ?? null };
+	return { areas, workspaceId: workspace?.id ?? null };
 }
 
-/** Whether a docked Area kept in both shows another Tab, the same Workspace shown. */
+/**
+ * Whether a docked Area kept in both shows another Tab, the same Workspace shown. One that shows the
+ * next Tab because its own left, closed or moved, or ended by its program, was not asked to.
+ */
 function showsAnotherTab(before: DockedTabs, after: DockedTabs): boolean {
 	if (after.workspaceId === null || after.workspaceId !== before.workspaceId) return false;
-	for (const [area, tabId] of after.shown) {
-		if (before.shown.has(area) && before.shown.get(area) !== tabId) return true;
+	for (const [area, { shownId, tabs }] of after.areas) {
+		const earlier = before.areas.get(area);
+		if (earlier === undefined || shownId === null || shownId === earlier.shownId) continue;
+		if (
+			earlier.shownId === null ||
+			tabs.getSnapshot().tabs.some((tab) => tab.id === earlier.shownId)
+		) {
+			return true;
+		}
 	}
 	return false;
 }
@@ -65,8 +72,8 @@ function showsAnotherTab(before: DockedTabs, after: DockedTabs): boolean {
  * the keys, and anywhere else, as the Sidebar or the File Bar, leaves them where they were. The
  * floating window's Area takes them as it shows large, and gives them back, as it shrinks or goes
  * behind this window's own views, to the docked Area that last had them. The window shrinks out of the
- * way as another Workspace shows, as a docked Area shows another Tab or the person presses the one it
- * shows, and as a request names a docked Area.
+ * way as another Workspace shows, as a docked Area is asked to show another Tab or the person presses
+ * the one it shows, and as a request names a docked Area.
  */
 export function useWorkbenchAreaFocus(
 	runtime: WorkbenchProjectWorkspaceRuntime,
@@ -146,16 +153,18 @@ export function useWorkbenchAreaFocus(
 		};
 	}, [runtime, windows]);
 	React.useEffect(() => {
-		let shown: DockedTabs = { shown: new Map(), tabs: [], workspaceId: null };
+		let shown: DockedTabs = { areas: new Map(), workspaceId: null };
 		let unsubscribeTabs: readonly (() => void)[] = [];
 		const follow = (): void => {
 			const next = dockedTabs(runtime);
+			const models = [...next.areas.values()].map(({ tabs }) => tabs);
+			const followed = [...shown.areas.values()].map(({ tabs }) => tabs);
 			if (
-				next.tabs.length !== shown.tabs.length ||
-				next.tabs.some((tabs, index) => tabs !== shown.tabs[index])
+				models.length !== followed.length ||
+				models.some((tabs, index) => tabs !== followed[index])
 			) {
 				for (const unsubscribeEach of unsubscribeTabs) unsubscribeEach();
-				unsubscribeTabs = next.tabs.map((tabs) => tabs.subscribe(follow));
+				unsubscribeTabs = models.map((tabs) => tabs.subscribe(follow));
 			}
 			const { workspaceId } = next;
 			// What this window moves into the floating window leaves another Tab shown where it was.
