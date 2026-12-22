@@ -202,10 +202,7 @@ export type {
 	WorkbenchAgentSnapshot,
 	WorkbenchAgentSource,
 } from './types/workbench-agent-observation';
-export type {
-	WorkbenchTerminalLastLine,
-	WorkbenchTerminalLastLines,
-} from './types/workbench-terminal-last-lines';
+export type { WorkbenchTerminalLastLines } from './types/workbench-terminal-last-lines';
 export type {
 	WorkbenchWorkspaceGit,
 	WorkbenchWorkspaceLocation,

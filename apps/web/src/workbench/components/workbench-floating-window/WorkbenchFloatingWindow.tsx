@@ -30,6 +30,7 @@ import { FloatingWindowAreaTitle } from './components/floating-window-area-title
 import { useFloatingAreaSummary } from './hooks/useFloatingAreaSummary';
 import { useFloatingWindowLastLine } from './hooks/useFloatingWindowLastLine';
 import { useFloatingWindowPicture } from './hooks/useFloatingWindowPicture';
+import { useFloatingWindowPipPosition } from './hooks/useFloatingWindowPipPosition';
 import styles from './WorkbenchFloatingWindow.module.css';
 
 /** The keys that act on the window while what it shows takes the file shortcuts. */
@@ -57,7 +58,7 @@ interface WorkbenchFloatingWindowProps {
 	 */
 	readonly floatDrop: WorkbenchFloatDrop;
 	readonly frame: WorkbenchFloatingFrame;
-	/** The last line of a terminal picture-in-picture shows, where this window reads them. */
+	/** Where the text of a terminal picture-in-picture shows ends, where this window reads that. */
 	readonly lastLines: WorkbenchTerminalLastLines | undefined;
 	readonly layout: WorkbenchFloatingFrameLayout;
 	/** Starts a new file, as a double click on the row's blank space does in VS Code. */
@@ -137,8 +138,8 @@ function usePictureFocusAsks(pip: boolean): {
  * actions; below it is what the Tab or view in front shows, and the others stay mounted behind it.
  * Shrunk to picture-in-picture, a Tab of a single file lays out anew at that size, as the file
  * overlay's content does; anything else keeps the size it has in the large window and shows as a
- * picture of itself, so that no terminal changes its columns: the part where a terminal's last line
- * stands, with that line across its foot at a size to read, or a page's top.
+ * picture of its focused Panel, so that no terminal changes its columns: the part where a terminal's
+ * text ends or an Agent's conversation does, at a size to read, or a page's top across its width.
  */
 export function WorkbenchFloatingWindow({
 	agentStatuses,
@@ -184,6 +185,7 @@ export function WorkbenchFloatingWindow({
 	const count = (summary?.count ?? 0) + window.ownViews;
 	const fileAlone = summary?.fileAlone === true;
 	const picture = pip && !fileAlone;
+	const pipPosition = useFloatingWindowPipPosition(layout, pip, workspaceId);
 	const bodyReference = React.useRef<HTMLDivElement | null>(null);
 	const [body, setBody] = React.useState<HTMLDivElement | null>(null);
 	const attachBody = useMemoizedFn((element: HTMLDivElement | null) => {
@@ -191,7 +193,6 @@ export function WorkbenchFloatingWindow({
 		setBody(element);
 	});
 	const [stage, setStage] = React.useState<HTMLDivElement | null>(null);
-	const [foot, setFoot] = React.useState<HTMLDivElement | null>(null);
 	const presentationId = summary?.presentationId ?? null;
 	const lastLine = useFloatingWindowLastLine(
 		picture && areaInFront ? lastLines : undefined,
@@ -200,8 +201,8 @@ export function WorkbenchFloatingWindow({
 	useFloatingWindowPicture({
 		active: picture,
 		body,
-		foot,
-		keep: summary?.alone === true ? (lastLine?.end ?? 0) : null,
+		lastLine,
+		panelId: summary?.panelId ?? null,
 		stage,
 	});
 	const [ownTabs, setOwnTabs] = React.useState<HTMLDivElement | null>(null);
@@ -284,7 +285,7 @@ export function WorkbenchFloatingWindow({
 				mode={mode}
 				movePip={layout.movePip}
 				openInsets={layout.openInsets}
-				pipPosition={layout.pipPosition}
+				pipPosition={pipPosition}
 				pipSize={layout.pipSize}
 				pipTitle={
 					areaInFront && summary !== null ? (
@@ -362,12 +363,18 @@ export function WorkbenchFloatingWindow({
 						toggleFullShortcut={toggleFull}
 					/>
 				</div>
-				<div className={styles['body']} data-pip={pip || undefined} ref={attachBody}>
+				<div
+					className={styles['body']}
+					data-pip={pip || undefined}
+					data-surface={areaInFront && summary?.kind === 'terminal' ? 'terminal' : undefined}
+					ref={attachBody}
+				>
 					{context === null ? null : (
 						<div
 							key={context.terminalContextId}
 							className={styles['areaContent']}
 							data-behind={!areaInFront || undefined}
+							data-laid-out={fileAlone || undefined}
 							data-picture={picture || undefined}
 							data-slot='workbench-floating-area'
 							data-terminal-context-id={context.terminalContextId}
@@ -384,16 +391,6 @@ export function WorkbenchFloatingWindow({
 						inert={pip}
 						ref={setOwnContent}
 					/>
-					{lastLine === null ? null : (
-						<div
-							aria-hidden='true'
-							className={styles['lastLine']}
-							data-slot='workbench-floating-window-last-line'
-							ref={setFoot}
-						>
-							{lastLine.text}
-						</div>
-					)}
 				</div>
 				{takesDrag ? <WorkbenchFloatDropZone float={floatDrop} /> : null}
 			</FloatingFrame>

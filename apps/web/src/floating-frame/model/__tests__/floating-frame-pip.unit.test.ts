@@ -141,17 +141,17 @@ describe('picture-in-picture geometry', () => {
 	});
 
 	it('keeps to its nearest corner as the terminal area changes', () => {
-		const nearTopLeft = moveFloatingFramePip(
-			WIDE,
-			floatingFramePipBox(WIDE, null, null),
-			-1000,
-			-800,
-		);
+		const first = floatingFramePipBox(WIDE, null, null);
+		const nearTopLeft = moveFloatingFramePip(WIDE, first, -2000, -2000);
 		const moved = moveFloatingFramePip(WIDE, nearTopLeft, 40, 30);
 		const position = floatingFramePipPosition(WIDE, moved);
 		expect(position).toEqual({ corner: 'top-left', x: 40, y: 30 });
 
-		const nearBottomRight = floatingFramePipPosition(WIDE, floatingFramePipBox(WIDE, null, null));
+		const atBottomRight = moveFloatingFramePip(WIDE, first, 2000, 2000);
+		const nearBottomRight = floatingFramePipPosition(
+			WIDE,
+			moveFloatingFramePip(WIDE, atBottomRight, -24, -20),
+		);
 		expect(nearBottomRight.corner).toBe('bottom-right');
 		const narrower: FloatingFrameRegions = {
 			terminal: { height: 600, left: 0, top: 36, width: 900 },

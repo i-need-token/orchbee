@@ -246,11 +246,11 @@ function settle(): Promise<void> {
 }
 
 function follow(connection: ScriptedConnection) {
-	const lines: (string | null)[] = [];
+	const lines: (number | null)[] = [];
 	const ended = vi.fn<() => void>();
 	const stop = followServerTerminalLastLine(connection, BINDING, {
 		ended,
-		line: (line) => lines.push(line?.text ?? null),
+		line: (end) => lines.push(end),
 	});
 	return { ended, lines, stop };
 }
@@ -275,12 +275,12 @@ describe('server terminal last line', () => {
 		expect(lines).toEqual([]);
 		connection.hint();
 		await settle();
-		expect(lines).toEqual(['a中b']);
+		expect(lines).toEqual([2 / ROWS]);
 
 		connection.records.push(frameRecord(2n, [[3, ' done ']], 10n));
 		connection.hint();
 		await settle();
-		expect(lines).toEqual(['a中b', 'done']);
+		expect(lines).toEqual([2 / ROWS, 1]);
 		expect([...connection.lanesUsed]).toEqual([LANE]);
 		expect(connection.viewersWatched).toEqual([BigInt(`0x${ATTACHMENT_ID}`)]);
 		expect(connection.requests.filter(({ kind }) => kind !== 'terminal.viewer')).toEqual([]);
@@ -304,7 +304,7 @@ describe('server terminal last line', () => {
 		);
 		const { lines } = follow(connection);
 		await settle();
-		expect(lines).toEqual(['row 3']);
+		expect(lines).toEqual([1]);
 
 		connection.records.push(frameRecord(3n, [[3, 'skipped']], 20n));
 		connection.hint();
@@ -314,7 +314,7 @@ describe('server terminal last line', () => {
 			reason: 'sequence-gap',
 			sequence: '3',
 		});
-		expect(lines).toEqual(['row 3']);
+		expect(lines).toEqual([1]);
 
 		connection.records.push(
 			frameRecord(4n, [
@@ -326,7 +326,7 @@ describe('server terminal last line', () => {
 		);
 		connection.hint();
 		await settle();
-		expect(lines).toEqual(['row 3', 'fresh']);
+		expect(lines).toEqual([1, 1 / ROWS]);
 	});
 
 	it('detaches when stopped and polls no more', async () => {

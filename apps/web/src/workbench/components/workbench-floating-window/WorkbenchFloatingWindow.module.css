@@ -94,6 +94,17 @@
 	margin-block-start: var(--ob-ref-size-control-sm);
 }
 
+/* Where a terminal's picture ends its color goes on, as far as the window reaches on its way between
+   its two sizes. */
+.body[data-surface='terminal']::before {
+	position: absolute;
+	inset: 0 auto auto 0;
+	width: var(--ob-comp-floating-frame-open-inline-size);
+	height: var(--ob-comp-floating-frame-open-block-size);
+	background: var(--ob-comp-workbench-terminal-surface);
+	content: '';
+}
+
 .areaContent {
 	position: absolute;
 	display: flex;
@@ -107,7 +118,7 @@
 }
 
 /* A picture of the content: as large as it is in the large window, drawn smaller where
-   picture-in-picture shows the part of it that counts. */
+   picture-in-picture shows one Panel of it, and nothing of the others. */
 .areaContent[data-picture] {
 	inset: 0 auto auto 0;
 	width: calc(
@@ -117,12 +128,71 @@
 		var(--ob-comp-floating-frame-open-block-size) - 2 * var(--ob-ref-border-width-default) -
 			var(--ob-comp-workbench-horizontal-chrome-height)
 	);
+	clip-path: inset(var(--ob-comp-workbench-floating-window-picture-clip));
 	transform: translate(
 			var(--ob-comp-workbench-floating-window-picture-inline-start),
 			var(--ob-comp-workbench-floating-window-picture-block-start)
 		)
 		scale(var(--ob-comp-workbench-floating-window-picture-scale));
 	transform-origin: 0 0;
+}
+
+/* As the window shrinks, its content closes up to the part of it that picture-in-picture shows, and
+   opens from that part as the window grows. The body has its final size meanwhile, so while it
+   shrinks the frame alone cuts what shows below the title. */
+[data-slot='floating-frame'][data-motion='shrink'] .body {
+	overflow: visible;
+	clip-path: inset(
+		0 calc(-1 * var(--ob-comp-floating-frame-open-inline-size))
+			calc(-1 * var(--ob-comp-floating-frame-open-block-size)) 0
+	);
+}
+
+[data-slot='floating-frame'][data-motion] .areaContent {
+	animation-duration: var(--ob-sys-motion-duration-slow);
+	animation-timing-function: var(--ob-sys-motion-easing-standard);
+}
+
+[data-slot='floating-frame'][data-motion='shrink'] .areaContent[data-picture] {
+	animation-name: floating-window-picture-shrink;
+}
+
+[data-slot='floating-frame'][data-motion='shrink']:has([data-slot='workbench-panel-page'])
+	.areaContent[data-picture] {
+	animation-delay: var(--ob-sys-motion-duration-fast);
+	animation-fill-mode: backwards;
+}
+
+[data-slot='floating-frame'][data-motion='grow'] .areaContent:not([data-laid-out]) {
+	animation-name: floating-window-picture-grow;
+	transform-origin: 0 0;
+}
+
+@keyframes floating-window-picture-shrink {
+	from {
+		clip-path: inset(0);
+		transform: translateY(
+			calc(var(--ob-comp-workbench-horizontal-chrome-height) - var(--ob-ref-size-control-sm))
+		);
+	}
+}
+
+@keyframes floating-window-picture-grow {
+	from {
+		clip-path: inset(var(--ob-comp-workbench-floating-window-picture-clip));
+		transform: translate(
+				var(--ob-comp-workbench-floating-window-picture-inline-start),
+				calc(
+					var(--ob-comp-workbench-floating-window-picture-block-start) +
+						var(--ob-ref-size-control-sm) - var(--ob-comp-workbench-horizontal-chrome-height)
+				)
+			)
+			scale(var(--ob-comp-workbench-floating-window-picture-scale));
+	}
+
+	to {
+		clip-path: inset(0);
+	}
 }
 
 .ownContent {
@@ -132,21 +202,4 @@
 
 .ownContent[hidden] {
 	display: none;
-}
-
-/* The shown terminal's last line at its own size, over the picture's foot where the same line is too
-   small to read, spaced as the terminal spaces it and cut where picture-in-picture ends. */
-.lastLine {
-	position: absolute;
-	inset-block-end: 0;
-	inset-inline: 0;
-	box-sizing: border-box;
-	overflow: hidden;
-	padding: var(--ob-ref-space-1) var(--ob-ref-space-3);
-	border-block-start: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-subtle);
-	background: var(--ob-sys-color-surface-raised);
-	color: var(--ob-sys-color-text-secondary);
-	font: var(--ob-sys-typography-code-sm);
-	text-overflow: ellipsis;
-	white-space: pre;
 }

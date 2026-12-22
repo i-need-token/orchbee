@@ -1009,9 +1009,10 @@
 	/* A quick pick's rows sit at their own offsets in a content as tall as all of them. */
 	--ob-comp-workbench-quick-pick-content-height: 0px;
 	--ob-comp-workbench-quick-pick-row-start: 0px;
-	/* Where picture-in-picture draws the floating window's content, and how much smaller than the
-	   large window. */
+	/* Where picture-in-picture draws the floating window's content, how much smaller than the large
+	   window, and what it leaves out on each side. */
 	--ob-comp-workbench-floating-window-picture-block-start: 0px;
+	--ob-comp-workbench-floating-window-picture-clip: 0px;
 	--ob-comp-workbench-floating-window-picture-inline-start: 0px;
 	--ob-comp-workbench-floating-window-picture-scale: 1;
 	--ob-comp-projected-terminal-progress-value: 0%;
@@ -1201,7 +1202,6 @@
 	--ob-comp-floating-frame-from-block-offset: 0px;
 	--ob-comp-floating-frame-from-inline-size: 0px;
 	--ob-comp-floating-frame-from-block-size: 0px;
-	--ob-comp-floating-frame-from-scale: 1;
 	/* How far a file tab moves along the overlay's tab row from its slot while a drag reorders it. */
 	--ob-comp-file-tab-reorder-offset: 0px;
 	/* How far a file tab still is from the tab dragged with it as it slides beside that one. */

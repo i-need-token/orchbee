@@ -79,7 +79,7 @@ interface FloatingFrameProps {
 	 * terminal area.
 	 */
 	readonly openInsets: FloatingFrameInsets | null;
-	/** Where picture-in-picture shows; null places it at the terminal area's bottom-right corner. */
+	/** Where picture-in-picture shows; null places it at the terminal area's top right. */
 	readonly pipPosition: FloatingFramePipPosition | null;
 	/** How large picture-in-picture shows; null lets the terminal area's size decide. */
 	readonly pipSize: FloatingFramePipSize | null;
@@ -118,11 +118,12 @@ interface FloatingFrameProps {
  * Bar too, and a double click on one puts it back inside the terminal area. Shrunk, the same frame
  * shows at picture-in-picture's box with everything around it operable, so its content stays
  * mounted, under a title and a click shield, and the scrim fades out of the way. The frame moves from
- * the one box to the other with what it shows, so that the eye follows where it went. While a drag inside the window runs, picture-in-picture fades and lets it through to
- * the places beneath; files dragged in from outside, which nothing beneath takes, still drop on it. A
- * File Bar shown over the terminal area covers it, and picture-in-picture shows again where it was
- * once that File Bar closes. Esc that nothing inside took shrinks the open frame. Closed, it shows
- * nothing but what a running drag would open it with.
+ * the one box to the other with what it shows, so that the eye follows where it went. While a drag
+ * inside the window runs, picture-in-picture fades and lets it through to the places beneath; files
+ * dragged in from outside, which nothing beneath takes, still drop on it. A File Bar shown over the
+ * terminal area covers it, and picture-in-picture shows again where it was once that File Bar closes.
+ * Esc that nothing inside took shrinks the open frame. Closed, it shows nothing but what a running
+ * drag would open it with.
  */
 export function FloatingFrame({
 	children,
@@ -253,7 +254,6 @@ export function FloatingFrame({
 					'--ob-comp-floating-frame-from-block-size': `${from.height}px`,
 					'--ob-comp-floating-frame-from-inline-offset': `${from.left - box.left}px`,
 					'--ob-comp-floating-frame-from-inline-size': `${from.width}px`,
-					'--ob-comp-floating-frame-from-scale': from.width / box.width,
 					'--ob-comp-floating-frame-open-block-size': `${openBox.height}px`,
 					'--ob-comp-floating-frame-open-inline-size': `${openBox.width}px`,
 				} satisfies React.CSSProperties
@@ -286,25 +286,23 @@ export function FloatingFrame({
 				}}
 				onFocus={onFocus}
 			>
-				<div className={styles['content']}>
-					{children}
-					{pip ? (
-						<FloatingFramePip
-							box={pipBox}
-							close={close}
-							contentReference={contentReference}
-							dispatch={dispatch}
-							focusContent={focusContent}
-							focusRequest={focusRequest}
-							focusTerminal={focusTerminal}
-							frameReference={frameReference}
-							move={movePip}
-							regions={measured}
-							restoreLabel={restoreLabel}
-							title={pipTitle}
-						/>
-					) : null}
-				</div>
+				<div className={styles['content']}>{children}</div>
+				{pip ? (
+					<FloatingFramePip
+						box={pipBox}
+						close={close}
+						contentReference={contentReference}
+						dispatch={dispatch}
+						focusContent={focusContent}
+						focusRequest={focusRequest}
+						focusTerminal={focusTerminal}
+						frameReference={frameReference}
+						move={movePip}
+						regions={measured}
+						restoreLabel={restoreLabel}
+						title={pipTitle}
+					/>
+				) : null}
 			</section>
 			{/* Its sides and corners lie over its border, which the frame would clip. Expanded, it has none. */}
 			{pip ? (

@@ -1,6 +1,6 @@
 /**
- * Follows the last line of one Server terminal, as a picture in picture shows it, over a viewer of
- * its own on a lane of its own. The viewer attaches by the terminal's binding and never acquires
+ * Follows how far down one Server terminal shows text, where a picture in picture of it ends, over a
+ * viewer of its own on a lane of its own. The viewer attaches by the terminal's binding and never acquires
  * control or resizes, so it claims neither the terminal's size nor its input. It polls once as it
  * attaches, for a frame hinted before it watched, and after that only when the Server hints that it
  * holds a record: no timer polls, so a quiet terminal costs no request and a lost hint waits for the
@@ -12,7 +12,6 @@ import {
 	HistoryChangedSchema,
 	MessageKind,
 	PayloadEncoding,
-	TerminalCellWidthCode,
 	TerminalFrameKind,
 	decodeControlJson,
 	decodeProtocolEnvelope,
@@ -30,14 +29,6 @@ import {
 import type { ServerConnection } from './server-connection';
 import type { ServerTerminalBinding } from './server-terminal-projection';
 
-/** The bottom-most visible row that shows text. */
-interface ServerTerminalLastLine {
-	/** How far down the visible rows it ends, from 0 at their top to 1 at their foot. */
-	readonly end: number;
-	/** Its text without its blanks. */
-	readonly text: string;
-}
-
 /** What a follower reports until it ends or is stopped. */
 export interface ServerTerminalLastLineListener {
 	/**
@@ -45,8 +36,11 @@ export interface ServerTerminalLastLineListener {
 	 * lost. Nothing follows.
 	 */
 	readonly ended: () => void;
-	/** The last line, once a frame changed it; null when no row shows text. */
-	readonly line: (line: ServerTerminalLastLine | null) => void;
+	/**
+	 * How far down the visible rows the last one with text ends, from 0 at their top to 1 at their foot,
+	 * once a frame changed it; null when no row shows text.
+	 */
+	readonly line: (end: number | null) => void;
 }
 
 type LastLineConnection = Pick<
@@ -68,43 +62,34 @@ interface ScreenRows {
 	readonly columns: number;
 	readonly generation: bigint;
 	revision: bigint;
-	/** Each visible row's text without its blanks, the top one first; history rows never count. */
-	readonly texts: string[];
+	/** Whether each visible row shows text, the top one first; history rows never count. */
+	readonly written: boolean[];
 }
 
-/** A row's text without its blanks; the spacer cells of wide characters carry no text of their own. */
-function rowText(frame: DecodedTerminalFrame, rowOffset: number): string {
+/** Whether a row shows text; the spacer cells of wide characters carry none of their own. */
+function rowShowsText(frame: DecodedTerminalFrame, rowOffset: number): boolean {
 	const start = frame.rowData.cellOffsets[rowOffset] ?? 0;
-	let text = '';
 	for (let cell = start; cell < start + frame.columns; cell += 1) {
-		const width = frame.cells.widths[cell];
-		if (width === TerminalCellWidthCode.spacerHead || width === TerminalCellWidthCode.spacerTail) {
-			continue;
-		}
 		const index = frame.cells.graphemeStringIndices[cell];
-		const grapheme = index === undefined ? '' : (frame.strings[index] ?? '');
-		text += grapheme === '' ? ' ' : grapheme;
+		if (index !== undefined && (frame.strings[index] ?? '').trim() !== '') return true;
 	}
-	return text.trim();
+	return false;
 }
 
-/** The bottom-most row that shows text; null when none does. */
-function lastLineOf(texts: readonly string[]): ServerTerminalLastLine | null {
-	for (let index = texts.length - 1; index >= 0; index -= 1) {
-		const text = texts[index];
-		if (text !== undefined && text !== '') return { end: (index + 1) / texts.length, text };
-	}
-	return null;
+/** How far down the rows the bottom-most one that shows text ends; null when none does. */
+function lastLineOf(written: readonly boolean[]): number | null {
+	const index = written.lastIndexOf(true);
+	return index < 0 ? null : (index + 1) / written.length;
 }
 
-/** The text of the visible rows, kept by the frame rules a panel's renderer applies. */
+/** Which of the visible rows show text, kept by the frame rules a panel's renderer applies. */
 class LastLineScreen {
-	#lastLine: ServerTerminalLastLine | null = null;
+	#lastLine: number | null = null;
 	#lastSequence = 0n;
 	#rows: ScreenRows | null = null;
 
 	/** The last line as the latest frame applied left it, kept while a snapshot is awaited. */
-	get lastLine(): ServerTerminalLastLine | null {
+	get lastLine(): number | null {
 		return this.#lastLine;
 	}
 
@@ -118,7 +103,7 @@ class LastLineScreen {
 				: this.#applyDelta(frame, previous);
 		// Only a snapshot follows a frame refused.
 		if (reason !== null) this.#rows = null;
-		else if (this.#rows !== null) this.#lastLine = lastLineOf(this.#rows.texts);
+		else if (this.#rows !== null) this.#lastLine = lastLineOf(this.#rows.written);
 		return reason;
 	}
 
@@ -129,18 +114,18 @@ class LastLineScreen {
 
 	#applySnapshot(frame: DecodedTerminalFrame, previous: bigint): SnapshotReason | null {
 		if (frame.sequence <= previous) return 'sequence-gap';
-		const texts = Array.from({ length: frame.rows }, () => '');
+		const written = Array.from({ length: frame.rows }, () => false);
 		for (let rowOffset = 0; rowOffset < frame.rowData.indices.length; rowOffset += 1) {
 			const index = frame.rowData.indices[rowOffset];
 			if (index === undefined || index >= frame.rows) return 'dimensions-mismatch';
-			texts[index] = rowText(frame, rowOffset);
+			written[index] = rowShowsText(frame, rowOffset);
 		}
 		this.#rows = {
 			activeScreen: frame.activeScreen,
 			columns: frame.columns,
 			generation: frame.generation,
 			revision: frame.revision,
-			texts,
+			written,
 		};
 		return null;
 	}
@@ -152,17 +137,17 @@ class LastLineScreen {
 		if (frame.generation !== rows.generation || frame.activeScreen !== rows.activeScreen) {
 			return 'generation-mismatch';
 		}
-		if (frame.columns !== rows.columns || frame.rows !== rows.texts.length) {
+		if (frame.columns !== rows.columns || frame.rows !== rows.written.length) {
 			return 'dimensions-mismatch';
 		}
 		if (frame.baseRevision !== rows.revision) return 'base-mismatch';
-		const changed: (readonly [number, string])[] = [];
+		const changed: (readonly [number, boolean])[] = [];
 		for (let rowOffset = 0; rowOffset < frame.rowData.indices.length; rowOffset += 1) {
 			const index = frame.rowData.indices[rowOffset];
-			if (index === undefined || index >= rows.texts.length) return 'dimensions-mismatch';
-			changed.push([index, rowText(frame, rowOffset)]);
+			if (index === undefined || index >= rows.written.length) return 'dimensions-mismatch';
+			changed.push([index, rowShowsText(frame, rowOffset)]);
 		}
-		for (const [index, text] of changed) rows.texts[index] = text;
+		for (const [index, shows] of changed) rows.written[index] = shows;
 		rows.revision = frame.revision;
 		return null;
 	}
@@ -177,7 +162,7 @@ class LastLineViewer {
 	#attachment: { readonly attachmentId: string; readonly hostEpoch: string } | null = null;
 	#done = false;
 	#hinted = false;
-	#line: ServerTerminalLastLine | null = null;
+	#line: number | null = null;
 	#polling = false;
 	#unsubscribeEnded: () => void = () => undefined;
 	#unwatch: (() => void) | null = null;
@@ -293,7 +278,7 @@ class LastLineViewer {
 			}
 		}
 		const line = this.#screen.lastLine;
-		if (line?.text === this.#line?.text && line?.end === this.#line?.end) return;
+		if (line === this.#line) return;
 		this.#line = line;
 		this.#listener.line(line);
 	}

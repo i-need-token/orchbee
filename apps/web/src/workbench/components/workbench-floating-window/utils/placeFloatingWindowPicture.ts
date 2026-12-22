@@ -3,6 +3,16 @@ interface Size {
 	readonly width: number;
 }
 
+/** The part of the floating window's content that picture-in-picture shows, where it lies in it. */
+export interface FloatingWindowPart extends Size {
+	/** How far down the part picture-in-picture shows it at least, from 0 to 1. */
+	readonly end: number;
+	readonly left: number;
+	/** Whether the part is text to read, which never gets too small for that. */
+	readonly text: boolean;
+	readonly top: number;
+}
+
 /** Where a picture of the floating window's content starts in picture-in-picture, and its scale. */
 interface FloatingWindowPicture {
 	readonly blockStart: number;
@@ -10,28 +20,22 @@ interface FloatingWindowPicture {
 	readonly scale: number;
 }
 
+/** The least scale text shows at, a little under 10px for a terminal's usual 13px. */
+const READABLE_SCALE = 0.75;
+/** What stays free below the last line of a part that is shown down to it, in px. */
+const FOOT = 8;
+
 /**
- * Places a picture of `content` in `space`. With `keep`, how far down the content to show at least,
- * from 0 to 1, the picture fills the width and starts at the content's top, or as far below it as
- * showing that much takes, its rest cut. Without it all of the content shows, in the middle.
+ * Places a picture of the content so that `part` starts at the left of `space` and fills its width.
+ * Text too wide for that at a size to read shows its beginning, its rest cut. The part shows from its
+ * top, or from as far below it as showing its `end` takes.
  */
 export function placeFloatingWindowPicture(
-	content: Size,
+	part: FloatingWindowPart,
 	space: Size,
-	keep: number | null,
 ): FloatingWindowPicture {
-	if (keep === null) {
-		const scale = Math.min(space.width / content.width, space.height / content.height);
-		return {
-			blockStart: (space.height - content.height * scale) / 2,
-			inlineStart: (space.width - content.width * scale) / 2,
-			scale,
-		};
-	}
-	const scale = space.width / content.width;
-	return {
-		blockStart: Math.min(0, space.height - content.height * scale * keep),
-		inlineStart: 0,
-		scale,
-	};
+	const fill = space.width / part.width;
+	const scale = part.text ? Math.max(fill, READABLE_SCALE) : fill;
+	const lead = Math.min(0, space.height - FOOT - part.height * part.end * scale);
+	return { blockStart: lead - part.top * scale, inlineStart: -part.left * scale, scale };
 }

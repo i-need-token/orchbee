@@ -3,6 +3,7 @@ export type { FloatingFramePipPlace, FloatingFrameRegionElements } from './hooks
 export {
 	closeFloatingFrameMode,
 	createFloatingFrameMode,
+	FLOATING_FRAME_PIP_LOWER_POSITION,
 	openFloatingFrameMode,
 	readFloatingFrameInsets,
 	readFloatingFramePipPosition,

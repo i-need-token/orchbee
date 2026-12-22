@@ -7,8 +7,7 @@ import { codeEditorCompactness } from '../../../../../code-editor';
  * as the frame opens again, when `shrunk` is null; those that Panels show stay as they are.
  * They change as the browser lays the content out in the frame's new box, when each editor measures
  * its new size, so that each editor takes its new parts along with its new size and draws both
- * once, in the next frame. The new box fades in from fully transparent, which hides the editors'
- * old parts in the frame that first shows it. None is compact once the frame has gone.
+ * once, in the next frame. None is compact once the frame has gone.
  */
 export function useFloatingFrameCompactEditors(shrunk: RefObject<HTMLElement | null> | null): void {
 	useLayoutEffect(() => {

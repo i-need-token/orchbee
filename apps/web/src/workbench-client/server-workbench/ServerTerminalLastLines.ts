@@ -1,4 +1,4 @@
-import type { WorkbenchTerminalLastLine, WorkbenchTerminalLastLines } from '../../workbench';
+import type { WorkbenchTerminalLastLines } from '../../workbench';
 import { notifyEachListener } from '../contained-client-fault';
 import type { ServerTerminalBinding, ServerTerminalLastLineListener } from '../server-connection';
 import { findServerTerminalBinding, serverTerminalBindingKey } from './server-terminal-binding';
@@ -24,7 +24,7 @@ interface LastLineWatch {
 interface LastLineView {
 	/** The terminal the viewer follows, which the Presentation may leave. */
 	readonly key: string;
-	line: WorkbenchTerminalLastLine | null;
+	line: number | null;
 	stop: () => void;
 }
 
@@ -51,7 +51,7 @@ export class ServerTerminalLastLines implements WorkbenchTerminalLastLines {
 		this.#session = session;
 	}
 
-	read(presentationId: string): WorkbenchTerminalLastLine | null {
+	read(presentationId: string): number | null {
 		return this.#views.get(presentationId)?.line ?? null;
 	}
 
@@ -108,9 +108,9 @@ export class ServerTerminalLastLines implements WorkbenchTerminalLastLines {
 			this.#views.set(presentationId, view);
 			view.stop = this.#follow(binding, {
 				ended: () => undefined,
-				line: (line) => {
+				line: (end) => {
 					if (this.#views.get(presentationId) !== view) return;
-					view.line = line;
+					view.line = end;
 					this.#notify(presentationId);
 				},
 			});

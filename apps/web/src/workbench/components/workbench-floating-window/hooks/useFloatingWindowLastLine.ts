@@ -1,12 +1,9 @@
 import * as React from 'react';
 
-import type {
-	WorkbenchTerminalLastLine,
-	WorkbenchTerminalLastLines,
-} from '../../../types/workbench-terminal-last-lines';
+import type { WorkbenchTerminalLastLines } from '../../../types/workbench-terminal-last-lines';
 
 interface LastLineStore {
-	readonly getSnapshot: () => WorkbenchTerminalLastLine | null;
+	readonly getSnapshot: () => number | null;
 	readonly subscribe: (listener: () => void) => () => void;
 }
 
@@ -16,13 +13,13 @@ const NO_LAST_LINE: LastLineStore = {
 };
 
 /**
- * The last line of the terminal picture-in-picture shows, read only while `lastLines` is given, so
- * showing the window large or another Workspace ends the read.
+ * How far down its rows the text of the terminal picture-in-picture shows ends, read only while
+ * `lastLines` is given, so showing the window large or another Workspace ends the read.
  */
 export function useFloatingWindowLastLine(
 	lastLines: WorkbenchTerminalLastLines | undefined,
 	presentationId: string | null,
-): WorkbenchTerminalLastLine | null {
+): number | null {
 	const store = React.useMemo(
 		(): LastLineStore =>
 			lastLines === undefined || presentationId === null

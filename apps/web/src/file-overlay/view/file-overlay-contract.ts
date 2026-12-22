@@ -545,7 +545,7 @@ export interface FileOverlayFrameLayout {
 	readonly movePip: (position: FloatingFramePipPosition) => void;
 	/** Where a resize left the open overlay; null opens it inside the terminal area. */
 	readonly openInsets: FloatingFrameInsets | null;
-	/** Where picture-in-picture shows; null places it at the terminal area's bottom-right corner. */
+	/** Where picture-in-picture shows; null places it at the terminal area's top right. */
 	readonly pipPosition: FloatingFramePipPosition | null;
 	/** How large picture-in-picture shows; null lets the terminal area's size decide. */
 	readonly pipSize: FloatingFramePipSize | null;

@@ -19,7 +19,7 @@ const PIP_HEIGHT_SHARE = 0.5;
  */
 export const FLOATING_FRAME_PIP_MINIMUM_WIDTH = 200;
 export const FLOATING_FRAME_PIP_MINIMUM_HEIGHT = 120;
-/** How far inside the terminal area's bottom-right corner picture-in-picture first appears. */
+/** How far inside the terminal area's right side picture-in-picture first appears. */
 const PIP_INSET = 24;
 
 /** The corners of the terminal area, one of which picture-in-picture keeps to. */
@@ -51,6 +51,20 @@ export interface FloatingFramePipSize {
 	readonly height: number;
 	readonly width: number;
 }
+
+/**
+ * Where picture-in-picture shows until a drag moves it: at the top right, so that the foot of a
+ * terminal beneath it, where an Agent writes and is written to, stays in sight, 12 px below a Panel's
+ * title bar, whose buttons stay in reach.
+ */
+const PIP_FIRST_POSITION: FloatingFramePipPosition = { corner: 'top-right', x: PIP_INSET, y: 44 };
+
+/** Where it shows instead over what one reads from its top, as a file or a web page: at the bottom right. */
+export const FLOATING_FRAME_PIP_LOWER_POSITION: FloatingFramePipPosition = {
+	corner: 'bottom-right',
+	x: PIP_INSET,
+	y: PIP_INSET,
+};
 
 function nearestCorner(fromLeft: boolean, fromTop: boolean): FloatingFramePipPosition['corner'] {
 	if (fromTop) return fromLeft ? 'top-left' : 'top-right';
@@ -92,8 +106,8 @@ function smallest(area: FloatingFrameBox): FloatingFramePipSize {
 
 /**
  * Picture-in-picture's box: where its position puts it, or before a drag has moved it at the terminal
- * area's bottom-right corner, 24 px inside. It stays inside the terminal area, at the size a resize
- * left it, or before one at the size the terminal area decides.
+ * area's top right. It stays inside the terminal area, at the size a resize left it, or before one at
+ * the size the terminal area decides.
  */
 export function floatingFramePipBox(
 	regions: FloatingFrameRegions,
@@ -105,20 +119,13 @@ export function floatingFramePipBox(
 	const chosen = size ?? pipSize(area);
 	const height = Math.min(Math.max(chosen.height, least.height), area.height);
 	const width = Math.min(Math.max(chosen.width, least.width), area.width);
-	if (position === null) {
-		return floatingFrameWithin(area, {
-			height,
-			left: area.left + area.width - PIP_INSET - width,
-			top: area.top + area.height - PIP_INSET - height,
-			width,
-		});
-	}
-	const fromLeft = position.corner === 'bottom-left' || position.corner === 'top-left';
-	const fromTop = position.corner === 'top-left' || position.corner === 'top-right';
+	const { corner, x, y } = position ?? PIP_FIRST_POSITION;
+	const fromLeft = corner === 'bottom-left' || corner === 'top-left';
+	const fromTop = corner === 'top-left' || corner === 'top-right';
 	return floatingFrameWithin(area, {
 		height,
-		left: fromLeft ? area.left + position.x : area.left + area.width - position.x - width,
-		top: fromTop ? area.top + position.y : area.top + area.height - position.y - height,
+		left: fromLeft ? area.left + x : area.left + area.width - x - width,
+		top: fromTop ? area.top + y : area.top + area.height - y - height,
 		width,
 	});
 }

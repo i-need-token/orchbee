@@ -91,19 +91,18 @@
 	}
 }
 
-/* Its rows and content, or picture-in-picture's title over the content. */
+/* Its rows and content, below picture-in-picture's title. */
 .content {
 	position: relative;
 	display: flex;
 	min-height: 0;
 	flex: 1;
 	flex-direction: column;
-	transform-origin: 0 0;
 }
 
 /* Between its two boxes the frame itself moves, while what it shows lies at its final size from the
-   start, so that no terminal in it lays out on the way, and grows or shrinks along with it: the text
-   of picture-in-picture's picture starts out as large as it was in the open frame. */
+   start: nothing in it lays out on the way, and its text keeps its size as the frame closes in on it
+   or opens around it. */
 .frame[data-motion] {
 	animation-duration: var(--ob-sys-motion-duration-slow);
 	animation-timing-function: var(--ob-sys-motion-easing-standard);
@@ -113,8 +112,6 @@
 	width: calc(var(--ob-comp-floating-frame-inline-size) - 2 * var(--ob-ref-border-width-default));
 	height: calc(var(--ob-comp-floating-frame-block-size) - 2 * var(--ob-ref-border-width-default));
 	flex: none;
-	animation-duration: var(--ob-sys-motion-duration-slow);
-	animation-timing-function: var(--ob-sys-motion-easing-standard);
 }
 
 .frame[data-motion='shrink'] {
@@ -122,22 +119,13 @@
 }
 
 /* A web page stays in its place, over the window, until a still of it shows, and moves from there. */
-.frame[data-motion='shrink']:has([data-slot='workbench-panel-page']),
-.frame[data-motion='shrink']:has([data-slot='workbench-panel-page']) > .content {
+.frame[data-motion='shrink']:has([data-slot='workbench-panel-page']) {
 	animation-delay: var(--ob-sys-motion-duration-fast);
 	animation-fill-mode: backwards;
 }
 
-.frame[data-motion='shrink'] > .content {
-	animation-name: floating-frame-content-shrink;
-}
-
 .frame[data-motion='grow'] {
 	animation-name: floating-frame-grow;
-}
-
-.frame[data-motion='grow'] > .content {
-	animation-name: floating-frame-content-grow;
 }
 
 .frame::after {
@@ -198,12 +186,6 @@
 	}
 }
 
-@keyframes floating-frame-content-shrink {
-	from {
-		scale: var(--ob-comp-floating-frame-from-scale);
-	}
-}
-
 @keyframes floating-frame-grow {
 	from {
 		width: var(--ob-comp-floating-frame-from-inline-size);
@@ -211,11 +193,5 @@
 		border-radius: var(--ob-ref-radius-xl);
 		translate: var(--ob-comp-floating-frame-from-inline-offset)
 			var(--ob-comp-floating-frame-from-block-offset);
-	}
-}
-
-@keyframes floating-frame-content-grow {
-	from {
-		scale: var(--ob-comp-floating-frame-from-scale);
 	}
 }

@@ -342,7 +342,7 @@ export function WorkbenchPanel({
 					view={view}
 				/>
 			)}
-			<div className={styles['body']}>
+			<div className={styles['body']} data-slot='workbench-panel-body'>
 				{movedContentId === null ? null : (
 					<ContentMoveMenu contentId={movedContentId} panelId={panel.id} view={view} />
 				)}

@@ -250,7 +250,7 @@ interface WorkbenchProps {
 	/** Suppresses the window-level Update failure toast while another surface presents it. */
 	readonly suppressClientUpdateFailureNotice?: boolean | undefined;
 	readonly terminalActionShortcutLabels?: WorkbenchTerminalActionShortcutLabels | undefined;
-	/** The last line of each terminal a picture in picture shows; without it the card shows none. */
+	/** Where the text of each terminal a picture in picture shows ends; without it one shows from its top. */
 	readonly terminalLastLines?: WorkbenchTerminalLastLines | undefined;
 	/** Shows an Agent's terminal inside its conversation; absent where no terminal shows there. */
 	readonly terminalIsland?: WorkbenchTerminalIsland | undefined;
