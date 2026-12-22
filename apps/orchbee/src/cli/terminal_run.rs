@@ -324,14 +324,16 @@ fn execute(
                 signals,
             )?),
         };
-        let line = wait.map(|wait| wait.line(&attempt.run_id, input));
+        let records = match wait {
+            Some(wait) => send::prompt_records(&wait.line(&attempt.run_id, input), false)?,
+            None => capture::records(input)?,
+        };
         check(signals, deadline)?;
-        attempt.receipt = Some(send::submit_prompt_on_session_cancellable(
+        attempt.receipt = Some(send::submit_records_on_session(
             &mut client,
             &snapshot,
             &Target::Id(terminal.terminal_id.clone()),
-            line.as_deref().unwrap_or(input),
-            false,
+            records,
             step(deadline),
             signals.poll_fd(),
         )?);

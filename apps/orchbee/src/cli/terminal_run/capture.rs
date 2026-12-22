@@ -3,7 +3,9 @@
 //! The submitted text spells each marker in pieces the shell joins only when it runs, so the
 //! echoed input never holds a whole marker; only a line the shell printed can match one.
 use crate::cli::terminal_output::OutputRow;
+use crate::cli::{Failure, FailureKind, send};
 use crate::invocation::CaptureShell;
+use orchbee_client_server_protocol::{SendRecord, SendRecords, SendText, SendTextInput};
 
 /// The most captured text one run returns; longer output keeps its newest lines.
 pub(super) const MAXIMUM_OUTPUT_BYTES: usize = 1024 * 1024;
@@ -50,6 +52,23 @@ pub(super) fn wrapped(shell: CaptureShell, run_id: &str, command: &str) -> Strin
             )
         }
     }
+}
+
+/// The records that submit `input`, the text `wrapped` made: a paste, then Enter. The space that
+/// starts the sh and fish forms is typed ahead of the paste, because an MSYS shell can lose the
+/// first key after a resize: the line runs without its space, while a paste without its ESC
+/// arrives as text between visible markers.
+pub(super) fn records(input: &str) -> Result<SendRecords, Failure> {
+    let Some(pasted) = input.strip_prefix(' ') else {
+        return send::prompt_records(input, false);
+    };
+    let internal = |_| Failure::new(FailureKind::InternalFailure);
+    let space = SendText::new(" ".to_owned()).map_err(internal)?;
+    let mut records = vec![SendRecord::Text(
+        SendTextInput::new(space, false).map_err(internal)?,
+    )];
+    records.extend(send::prompt_records(pasted, false)?.iter().cloned());
+    SendRecords::new(records).map_err(internal)
 }
 
 /// Whether a cmd line uses `if` or `for`: either word outside double quotes, carets removed.

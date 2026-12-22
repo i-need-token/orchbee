@@ -299,29 +299,32 @@ pub(crate) fn submit_prompt_on_session(
     codex_boundary: bool,
     deadline: Instant,
 ) -> Result<Receipt, Failure> {
-    submit_prompt_on_session_cancellable(
-        client,
-        snapshot,
-        target,
-        text,
-        codex_boundary,
-        deadline,
-        None,
-    )
+    let records = prompt_records(text, codex_boundary)?;
+    submit_records_on_session(client, snapshot, target, records, deadline, None)
 }
 
-pub(crate) fn submit_prompt_on_session_cancellable(
+/// One pasted prompt line and its Enter.
+pub(crate) fn prompt_records(text: &str, codex_boundary: bool) -> Result<SendRecords, Failure> {
+    crate::agent_runtime::startup::send::prompt_records(text, codex_boundary)
+        .map_err(|_| Failure::new(FailureKind::InternalFailure))
+}
+
+pub(crate) fn submit_records_on_session(
     client: &mut crate::local_client::LocalClient,
     snapshot: &Snapshot,
     target: &Target,
-    text: &str,
-    codex_boundary: bool,
+    records: SendRecords,
     deadline: Instant,
     wake: Option<orchbee_local_ipc::LocalIo<'_>>,
 ) -> Result<Receipt, Failure> {
-    let records = crate::agent_runtime::startup::send::prompt_records(text, codex_boundary)
-        .map_err(|_| Failure::new(FailureKind::InternalFailure))?;
-    let prepared = prepare_records(target, snapshot, (records, "sequence", Some(text.len())))?;
+    let record_bytes = {
+        let mut contents = records
+            .iter()
+            .map(SendRecord::decoded_bytes)
+            .filter(|bytes| *bytes > 0);
+        contents.next().filter(|_| contents.next().is_none())
+    };
+    let prepared = prepare_records(target, snapshot, (records, "sequence", record_bytes))?;
     submit_prepared(client, snapshot, prepared, deadline, wake)
 }
 

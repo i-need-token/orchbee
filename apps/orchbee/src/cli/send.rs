@@ -16,7 +16,7 @@ mod workflow;
 #[cfg(test)]
 pub(super) use workflow::test_receipt;
 pub(crate) use workflow::{
-    Receipt, receipt_output, submit_prompt_on_session, submit_prompt_on_session_cancellable,
+    Receipt, prompt_records, receipt_output, submit_prompt_on_session, submit_records_on_session,
 };
 
 pub(in crate::cli) use workflow::{startup_failure, startup_receipt};
