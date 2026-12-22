@@ -41,7 +41,7 @@ interface ControlOptionsProps {
 }
 
 const messages = agentConversationComposerMessages;
-/** From how many models on the Agent's list has a field to find one by. */
+/** From how many models on there is a field to find one by. */
 const LONG_LIST = 9;
 /** A model's efforts, which go by the names the effort of any Agent does. */
 const EFFORTS = { category: 'effort', groupLabel: null } as const;
@@ -153,9 +153,33 @@ function matchingModels(
 	});
 }
 
+/** The models as `children` shows them, found by a field above them once there are many. */
+function FoundModels({
+	children,
+	options,
+}: {
+	readonly children: (found: readonly ConversationControlOption[]) => ReactNode;
+	readonly options: readonly ConversationControlOption[];
+}): ReactNode {
+	const intl = useOrchbeeIntl();
+	const [query, setQuery] = useState('');
+	if (options.length < LONG_LIST) return children(options);
+	const found = matchingModels(options, query);
+	return (
+		<MenuSearch
+			emptyLabel={found.length === 0 ? intl.formatMessage(messages.modelNoMatch) : undefined}
+			label={intl.formatMessage(messages.modelSearch)}
+			query={query}
+			onQueryChange={setQuery}
+		>
+			{children(found)}
+		</MenuSearch>
+	);
+}
+
 /**
- * The Agent's own list while it is open: its models, found by a field once there are many, where a
- * choice is saved, and the efforts the current model can think with.
+ * The Agent's own list while it is open: its models, where a choice is saved, and the efforts the
+ * current model can think with.
  */
 function ListedValues({
 	list,
@@ -171,12 +195,9 @@ function ListedValues({
 	readonly source: AgentConversationSource;
 }): ReactNode {
 	const intl = useOrchbeeIntl();
-	const [query, setQuery] = useState('');
 	const { current, efforts, more, options, writesAgentConfig } = list;
 	const { choosing, control, group } = shown;
-	const searched = options.length >= LONG_LIST;
-	const found = searched ? matchingModels(options, query) : options;
-	const models = (
+	const models = (found: readonly ConversationControlOption[]): ReactNode => (
 		<DropdownMenuGroup>
 			<DropdownMenuLabel>{group}</DropdownMenuLabel>
 			{writesAgentConfig ? (
@@ -204,18 +225,7 @@ function ListedValues({
 	);
 	return (
 		<>
-			{searched ? (
-				<MenuSearch
-					emptyLabel={found.length === 0 ? intl.formatMessage(messages.modelNoMatch) : undefined}
-					label={intl.formatMessage(messages.modelSearch)}
-					query={query}
-					onQueryChange={setQuery}
-				>
-					{models}
-				</MenuSearch>
-			) : (
-				models
-			)}
+			<FoundModels options={options}>{models}</FoundModels>
 			{efforts === null ? null : (
 				<>
 					<DropdownMenuSeparator />
@@ -272,20 +282,25 @@ export function ControlOptions({
 	}
 	if (options !== null) {
 		const value = choosing ?? (current.kind === 'option' ? current.optionId : '');
-		return (
+		const values = (found: readonly ConversationControlOption[]): ReactNode => (
 			<DropdownMenuGroup>
 				<DropdownMenuLabel>{group}</DropdownMenuLabel>
 				{held === null ? null : <p className={styles['line']}>{held}</p>}
 				<OptionRows
 					control={control}
 					held={held !== null}
-					options={options}
+					options={found}
 					source={source}
 					value={value}
 					onChoose={choose}
 					onKeep={() => undefined}
 				/>
 			</DropdownMenuGroup>
+		);
+		return control.category === 'model' ? (
+			<FoundModels options={options}>{values}</FoundModels>
+		) : (
+			values(options)
 		);
 	}
 	// The Agent opens its list as the menu opens, so until it shows the menu says it is on its way.
