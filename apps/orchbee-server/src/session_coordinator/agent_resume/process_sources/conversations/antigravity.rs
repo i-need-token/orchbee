@@ -455,7 +455,7 @@ fn person_prompt(line: &[u8]) -> Option<String> {
 /// system message after the lines that introduce it, else the message without the blocks agy adds
 /// for the model.
 fn message_text(content: &str) -> String {
-    if let Some(request) = last_element(content, "USER_REQUEST") {
+    if let Some(request) = wrapped(content, "USER_REQUEST") {
         let after = content
             .rfind("</USER_REQUEST>")
             .map_or("", |at| &content[at..]);
@@ -473,7 +473,7 @@ fn message_text(content: &str) -> String {
             _ => request,
         };
     }
-    if let Some(system) = last_element(content, "SYSTEM_MESSAGE") {
+    if let Some(system) = wrapped(content, "SYSTEM_MESSAGE") {
         return handed_on(&system).unwrap_or(system);
     }
     let mut text = content.to_owned();
@@ -503,10 +503,15 @@ fn handed_on(system: &str) -> Option<String> {
     Some(rest.trim().to_owned())
 }
 
-/// The trimmed text of the last `<tag>` element of `text`.
-fn last_element(text: &str, tag: &str) -> Option<String> {
+/// What agy wraps in a `<tag>` element of `text`, from the first line that starts with its opening
+/// mark to its last closing one: what is wrapped may name the tag too.
+fn wrapped(text: &str, tag: &str) -> Option<String> {
+    let mark = format!("<{tag}>");
+    let open = if text.starts_with(&mark) {
+        0
+    } else {
+        text.find(&format!("\n{mark}"))? + 1
+    };
     let close = text.rfind(&format!("</{tag}>"))?;
-    let open_tag = format!("<{tag}>");
-    let open = text[..close].rfind(&open_tag)?;
-    Some(text[open + open_tag.len()..close].trim().to_owned())
+    Some(text.get(open + mark.len()..close)?.trim().to_owned())
 }

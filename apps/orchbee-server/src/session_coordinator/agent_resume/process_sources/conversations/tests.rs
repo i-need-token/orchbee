@@ -179,7 +179,7 @@ fn codex_names_by_the_thread_name_over_the_first_message() {
 fn antigravity_names_by_its_title_file_over_the_first_request() {
     let home = Home::new();
     let conversation = "4f8fad5b-d9cb-469f-a165-70867728950e";
-    let request = "<USER_REQUEST>\n/plan Draft the release notes\nfor beta 35\n</USER_REQUEST>\n<ADDITIONAL_METADATA>time</ADDITIONAL_METADATA>\n<PLAN>\n</PLAN>";
+    let request = "<USER_REQUEST>\n/plan Draft the <USER_REQUEST> notes\nfor beta 35\n</USER_REQUEST>\n<ADDITIONAL_METADATA>time</ADDITIONAL_METADATA>\n<PLAN>\n</PLAN>";
     // A request that is only a slash command names nothing.
     let command = "<USER_REQUEST>\n/compact\n</USER_REQUEST>";
     let record = home.append(
@@ -196,7 +196,7 @@ fn antigravity_names_by_its_title_file_over_the_first_request() {
     let mut reader = Antigravity::default();
     assert_eq!(
         title(reader.read(&home.0, conversation, &record)),
-        Some("Draft the release notes".into())
+        Some("Draft the <USER_REQUEST> notes".into())
     );
     let annotation = format!(".gemini/antigravity-cli/annotations/{conversation}.pbtxt");
     // agy escapes the UTF-8 bytes of a title one by one.
