@@ -91,9 +91,10 @@ export function useWorkbenchFocusRouting({
 	const pendingFocusReference = React.useRef<(() => void) | null>(null);
 	/**
 	 * What of the terminal area had the keys as a Tab row was pressed, until the next press or key but
-	 * an Escape, and whether a menu or dialog has closed since.
+	 * an Escape, with what covered the terminal then, and whether a menu or dialog has closed since.
 	 */
 	const heldThroughRowReference = React.useRef<{
+		readonly cover: { readonly takeKeys: () => boolean } | null;
 		readonly due: boolean;
 		readonly element: HTMLElement;
 	} | null>(null);
@@ -347,11 +348,14 @@ export function useWorkbenchFocusRouting({
 	}, [exclusiveSurfaceMounted, updateOwner]);
 	// A menu that a press in a Tab row opened leaves the keys where they were before the press: closed,
 	// it gives them to what was pressed, before or after it is gone, where nothing typed next would show.
-	// Each menu within it that closes along gives them there once more.
+	// Each menu within it that closes along gives them there once more. What a choice opened over it, as
+	// New File opens the floating window, takes them instead.
 	const returnThroughRow = useMemoizedFn((focused: Element | null): void => {
 		const held = heldThroughRowReference.current;
 		if (held?.due !== true || !held.element.isConnected || !isWorkbenchTabRowTarget(focused))
 			return;
+		const cover = coverReference.current;
+		if (cover !== null && cover !== held.cover && cover.takeKeys()) return;
 		held.element.focus({ preventScroll: true });
 	});
 	React.useEffect(() => {
@@ -382,7 +386,7 @@ export function useWorkbenchFocusRouting({
 				isWorkbenchTabRowTarget(event.target) &&
 				activeElement instanceof HTMLElement &&
 				resolveWorkbenchFocusRegionFromTarget(activeElement) === 'terminal'
-					? { due: false, element: activeElement }
+					? { cover: coverReference.current, due: false, element: activeElement }
 					: null;
 		};
 		// Ahead of every document-level shortcut, so a press never revokes the request it starts.

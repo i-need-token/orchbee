@@ -400,7 +400,10 @@ export interface WorkbenchView {
 	 */
 	readonly leftPanelSize: string;
 	readonly newTab: ((request: TabStripNewTabRequest) => ActionExecution) | undefined;
-	readonly newTabSections: readonly TabStripNewTabSection[] | undefined;
+	/** The docked rows' New Tab menu, then New File where `newFile` opens one. */
+	readonly newTabSections: (
+		newFile: (() => void) | undefined,
+	) => readonly TabStripNewTabSection[] | undefined;
 	/** Starts a terminal Tab at the end of an Area of Tabs other than the one the keys act on. */
 	readonly newTabIn: (terminalContextId: string, request: TabStripNewTabRequest) => ActionExecution;
 	/** That Area's New Tab menu, then New File where `newFile` opens one. */

@@ -3,6 +3,7 @@ import {
 	fileOverlayMessages,
 	useOrchbeeIntl,
 	webPageMessages,
+	workbenchMessages,
 	workbenchTabMessages,
 } from '@orchbee/i18n';
 import type { TabStripNewTabChoice, TabStripNewTabSection } from '@orchbee/tab-strip';
@@ -30,7 +31,13 @@ interface WorkbenchNewTabChoices {
 	 * offers no menu.
 	 */
 	readonly childTerminalCreation: (panelId: string) => WorkbenchChildTerminalCreation | undefined;
-	readonly newTabSections: readonly TabStripNewTabSection[] | undefined;
+	/**
+	 * The New Tab menu of a row whose Tabs start in the Area the keys act on, as every docked row's do,
+	 * then New File where `newFile` opens one, which names the floating window as the place it opens in.
+	 */
+	readonly newTabSections: (
+		newFile: (() => void) | undefined,
+	) => readonly TabStripNewTabSection[] | undefined;
 	/**
 	 * The New Tab menu of an Area of Tabs other than the one the keys act on, such as the floating
 	 * window's, whose choices start their Tab there, then New File where `newFile` opens one.
@@ -94,9 +101,9 @@ interface UseWorkbenchNewTabChoicesOptions {
  * first and marked Default, then, while the Session can start an Agent, an Agents row whose submenu
  * searches every installed Agent by product name, the Recent then Installed rows of Start Agent. A
  * profile starts one Tab with it and never changes the default; an Agent starts in a new Tab without
- * a question. Where this window opens pages, New Web Page follows in a section of its own, which the
- * floating window's menu ends with New File. Without a Workspace there is nowhere to put that Tab, so
- * the button offers no menu. Where the new terminal runs on another machine than this computer, the
+ * a question. Where this window opens pages, New Web Page follows in a section of its own, which ends
+ * with New File where the window has file views. Without a Workspace there is nowhere to put that Tab,
+ * so the button offers no menu. Where the new terminal runs on another machine than this computer, the
  * list holds only that machine's System shell.
  */
 export function useWorkbenchNewTabChoices({
@@ -137,8 +144,16 @@ export function useWorkbenchNewTabChoices({
 				chooseProfile: createTab,
 			},
 		);
-		if (sections === undefined || createWebPage === undefined) return sections;
-		return [...sections, { choices: [webPageChoice(intl, createWebPage)], id: 'pages' }];
+		const pages = createWebPage === undefined ? [] : [webPageChoice(intl, createWebPage)];
+		const place = intl.formatMessage(workbenchMessages.floatingWindowLabel);
+		const known = new Map<(() => void) | undefined, readonly TabStripNewTabSection[] | undefined>();
+		return (newFile: (() => void) | undefined) => {
+			if (!known.has(newFile)) {
+				const files = newFile === undefined ? [] : [newFileChoice(intl, newFile, place)];
+				known.set(newFile, withOtherChoices(sections, [...pages, ...files]));
+			}
+			return known.get(newFile);
+		};
 	}, [
 		agents,
 		createDefaultTab,
@@ -177,23 +192,10 @@ export function useWorkbenchNewTabChoices({
 					chooseProfile: (profile) => createIn(terminalContextId, profile),
 				},
 			);
-			const others = [
+			const all = withOtherChoices(sections, [
 				...(pagesOpen ? [webPageChoice(intl, () => openPageIn(terminalContextId))] : []),
-				...(newFile === undefined
-					? []
-					: [
-							{
-								icon: 'new-file',
-								id: 'new-file',
-								label: intl.formatMessage(fileOverlayMessages.newUntitledFile),
-								select: newFile,
-							} satisfies TabStripNewTabChoice,
-						]),
-			];
-			const all =
-				sections === undefined || others.length === 0
-					? sections
-					: [...sections, { choices: others, id: 'pages' }];
+				...(newFile === undefined ? [] : [newFileChoice(intl, newFile)]),
+			]);
 			known.set(terminalContextId, { newFile, sections: all });
 			return all;
 		};
@@ -266,6 +268,30 @@ function webPageChoice(
 		label: intl.formatMessage(webPageMessages.newWebPage),
 		select,
 	};
+}
+
+/** New File, with the place it opens in where that is not where the menu stands. */
+function newFileChoice(
+	intl: ReturnType<typeof useOrchbeeIntl>,
+	select: () => void,
+	place?: string,
+): TabStripNewTabChoice {
+	return {
+		icon: 'new-file',
+		id: 'new-file',
+		label: intl.formatMessage(fileOverlayMessages.newUntitledFile),
+		note: place,
+		select,
+	};
+}
+
+/** The menu's terminals, then what else a Tab can hold in a section of its own. */
+function withOtherChoices(
+	sections: readonly TabStripNewTabSection[] | undefined,
+	choices: readonly TabStripNewTabChoice[],
+): readonly TabStripNewTabSection[] | undefined {
+	if (sections === undefined || choices.length === 0) return sections;
+	return [...sections, { choices, id: 'pages' }];
 }
 
 interface NewTabChoiceSources {
