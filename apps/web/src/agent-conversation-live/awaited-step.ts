@@ -51,7 +51,9 @@ export function stepsAskedAbout(
 /**
  * The conversation with the call the Agent asks the person to allow as one that waits for them, which
  * its record holds like one under way, without a result yet. The Agent asks about its calls in their
- * order, so where several do what the card in `requests` asks about, it is the first.
+ * order, so where several do what the card in `requests` asks about, it is the first, and those it
+ * made after it show once the person has dealt with it: they may wait for a question of their own.
+ * A subagent keeps its card, since it goes on by itself.
  */
 export function withAwaitedStep(
 	conversation: AgentConversation,
@@ -66,8 +68,11 @@ export function withAwaitedStep(
 		({ status }) => status === 'running',
 	);
 	if (awaited === undefined) return conversation;
-	const items = last.items.map((item) =>
-		item === awaited ? { ...awaited, status: 'awaiting-approval' as const } : item,
-	);
+	const at = last.items.indexOf(awaited);
+	const items = last.items.flatMap((item, index) => {
+		if (item === awaited) return [{ ...awaited, status: 'awaiting-approval' as const }];
+		const queued = index > at && item.kind === 'tool' && item.status === 'running';
+		return queued && item.subagent === null ? [] : [item];
+	});
 	return { ...conversation, entries: [...conversation.entries.slice(0, -1), { ...last, items }] };
 }

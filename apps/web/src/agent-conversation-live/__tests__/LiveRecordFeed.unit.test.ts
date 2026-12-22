@@ -333,7 +333,7 @@ describe('the call a confirmation asks about', () => {
 		feed.setInterface(inputBox({ busy: true }));
 		expect(items()).toEqual(['running', 'running']);
 		feed.setInterface(confirmation('npm test'));
-		expect(items()).toEqual(['awaiting-approval', 'running']);
+		expect(items()).toEqual(['awaiting-approval']);
 		feed.setInterface(confirmation('npm run\nbuild'));
 		expect(items()).toEqual(['running', 'request', 'awaiting-approval']);
 		feed.setInterface(inputBox({ busy: true }));

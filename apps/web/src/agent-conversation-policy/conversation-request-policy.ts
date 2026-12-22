@@ -30,6 +30,9 @@ export function awaitingSubject(presentation: StepPresentation): ConversationApp
 	if (presentation.kind === 'run' || presentation.kind === 'background') {
 		return { command: subject, kind: 'command' };
 	}
+	if (presentation.kind === 'read' && presentation.subject !== null) {
+		return { kind: 'access', path: presentation.fullSubject ?? subject, reads: true };
+	}
 	if (presentation.kind !== 'change') {
 		return { kind: 'tool', name: presentation.tool, server: presentation.server };
 	}
@@ -48,12 +51,14 @@ export function awaitingSubject(presentation: StepPresentation): ConversationApp
 export function declinedSubject(
 	presentation: StepPresentation,
 ): ConversationApprovalSubject | null {
-	const { fullSubject, kind, outcome, subject } = presentation;
+	const { kind, outcome, subject } = presentation;
 	if (outcome.kind !== 'declined') return null;
-	if (kind === 'read' && subject !== null) {
-		return { kind: 'access', path: fullSubject ?? subject, reads: true };
-	}
-	const asked = kind === 'run' || kind === 'background' || kind === 'change' || kind === 'tool';
+	const asked =
+		kind === 'run' ||
+		kind === 'background' ||
+		kind === 'change' ||
+		kind === 'tool' ||
+		(kind === 'read' && subject !== null);
 	return asked ? awaitingSubject(presentation) : null;
 }
 
