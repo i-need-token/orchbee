@@ -32,6 +32,8 @@ const FREEDOM: Readonly<Record<LiveInterfaceMode, number>> = {
 /** How long the Session's reading may lag behind the screen a switch ended on. */
 const READING_MS = 1_000;
 
+const UNTOLD: ConversationControl['current'] = { kind: 'untold' };
+
 const DONE: LiveActResult = { kind: 'done' };
 const NOT_OFFERED: LiveControlResult = { kind: 'not-offered' };
 const BUSY: LiveActResult = { kind: 'refused', reason: 'busy' };
@@ -54,8 +56,8 @@ function passesFreer(from: LiveInterfaceMode, to: LiveInterfaceMode): boolean {
 /**
  * The settings of the Agent that its screen names, and the person's changes of them, which Orchbee
  * makes there with the Agent's own keys: Antigravity CLI's mode, and its model, from the Agent's own
- * list. What shows is always what the screen names, so a switch that stopped partway shows the mode it
- * left the Agent in.
+ * list. What shows is always what the screen named last, so a switch that stopped partway shows the
+ * mode it left the Agent in; where the screen has not told a value, the person can still change it.
  */
 export class LiveControls {
 	/** Whether the screen asks something of the person, so that its keys would answer that. */
@@ -65,11 +67,15 @@ export class LiveControls {
 	readonly #driver: LiveDriver;
 	/** Whether the Agent turned out to have no `auto` mode, which it leaves out where it has no sandbox. */
 	#lacksAuto = false;
+	/** The mode the Agent works in, as far as its screen told. */
 	#mode: LiveInterfaceMode | null = null;
+	/** The model it answers with, as far as its screen told. */
 	#model: string | null = null;
 	readonly #models: LiveModelList;
 	/** The value last told of each setting, which a switch changes only once it is over. */
 	readonly #noted = new Map<Setting, string>();
+	/** Whether the Agent's own screen was read, without which there is nothing to change. */
+	#seen = false;
 	readonly #settingChanged: SettingChanged;
 	/** What shows now, and what it was built from: the same array until that changes. */
 	#shown: { readonly controls: readonly ConversationControl[]; readonly key: string } = {
@@ -96,16 +102,16 @@ export class LiveControls {
 	read(reading: LiveInterfaceReading): void {
 		switch (reading.kind) {
 			case 'none':
+				this.#seen = false;
 				this.#mode = null;
 				this.#model = null;
 				break;
 			case 'read':
 				this.#asks = ASKING.has(reading.surface.kind);
 				if (reading.surface.kind === 'main') {
-					const { mode, model, models } = reading.surface;
-					// In a low window the open list of models pushes the line that names both off the screen.
-					if (mode !== null || models === null) this.#mode = mode;
-					if (model !== null || models === null) this.#model = model;
+					this.#seen = true;
+					this.#mode = reading.surface.mode;
+					this.#model = reading.surface.model;
 				}
 				break;
 			case 'pending':
@@ -119,6 +125,7 @@ export class LiveControls {
 	/** The settings the screen names, with what can be chosen while a turn runs or not. */
 	controls(turnRuns: boolean): readonly ConversationControl[] {
 		const key = JSON.stringify([
+			this.#seen,
 			this.#mode,
 			this.#model,
 			this.#models.shown(),
@@ -136,7 +143,7 @@ export class LiveControls {
 		if (controlId === 'model') return this.#models.choose(optionId);
 		const wanted = MODES.find((mode) => mode === optionId);
 		const before = this.#mode;
-		if (controlId !== 'mode' || wanted === undefined || before === null) return STATE_CHANGED;
+		if (controlId !== 'mode' || wanted === undefined) return STATE_CHANGED;
 		if (this.#switching) return BUSY;
 		this.#switching = true;
 		this.#changed();
@@ -158,7 +165,8 @@ export class LiveControls {
 		// A switch whose answer says nothing went no further than the screen shows.
 		const reason = refusal ?? 'no-effect';
 		if (after === null || after === before) return { kind: 'refused', reason };
-		return { freer: FREEDOM[after] > FREEDOM[before], kind: 'stopped', optionId: after, reason };
+		const freer = before !== null && FREEDOM[after] > FREEDOM[before];
+		return { freer, kind: 'stopped', optionId: after, reason };
 	}
 
 	/** Opens the Agent's own list of a setting's values, which its model has. */
@@ -193,31 +201,30 @@ export class LiveControls {
 	#unavailable(mode: LiveInterfaceMode, turnRuns: boolean): ConversationOptionUnavailable | null {
 		if (mode === this.#mode) return null;
 		if (mode === 'auto' && this.#lacksAuto) return 'not-offered';
-		return turnRuns && this.#mode !== null && passesFreer(this.#mode, mode) ? 'after-turn' : null;
+		if (!turnRuns) return null;
+		// The way from a mode the screen has not told may start anywhere, and pass every other one.
+		const passes = this.#mode === null ? mode !== 'auto' : passesFreer(this.#mode, mode);
+		return passes ? 'after-turn' : null;
 	}
 
 	#build(turnRuns: boolean): readonly ConversationControl[] {
-		const controls: ConversationControl[] = [];
+		if (!this.#seen) return [];
 		const list = this.#models.shown();
-		const model = this.#model ?? this.#models.current();
-		if (model !== null) {
-			controls.push({
+		const state = this.#asks ? 'waiting' : 'ready';
+		return [
+			{
 				category: 'model',
-				current: { kind: 'other', name: model },
+				current: this.#model === null ? UNTOLD : { kind: 'other', name: this.#model },
 				groupLabel: null,
 				id: 'model',
 				list,
 				lockedReason: null,
 				options: null,
-				state: this.#asks && list === 'closed' ? 'waiting' : 'ready',
-			});
-		}
-		if (this.#mode !== null) {
-			let state: ConversationControl['state'] = this.#asks ? 'waiting' : 'ready';
-			if (this.#switching) state = 'switching';
-			controls.push({
+				state: list === 'closed' ? state : 'ready',
+			},
+			{
 				category: 'mode',
-				current: { kind: 'option', optionId: this.#mode },
+				current: this.#mode === null ? UNTOLD : { kind: 'option', optionId: this.#mode },
 				groupLabel: null,
 				id: 'mode',
 				list: null,
@@ -233,9 +240,8 @@ export class LiveControls {
 						unavailable: this.#unavailable(mode, turnRuns),
 					}),
 				),
-				state,
-			});
-		}
-		return controls;
+				state: this.#switching ? 'switching' : state,
+			},
+		];
 	}
 }

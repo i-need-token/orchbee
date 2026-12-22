@@ -61,7 +61,7 @@ export class LiveModelList {
 	readonly #driver: LiveDriver;
 	/** What the list's next keys wait for: its own before them. */
 	#last: Promise<unknown> = Promise.resolve();
-	/** The model the Agent's screen names, with its effort where it has one. */
+	/** The model the Agent answers with, with its effort where it has one, as far as its screen told. */
 	#model: string | null = null;
 	/** The list as last read; null while it is closed. */
 	#models: LiveInterfaceModels | null = null;
@@ -85,7 +85,7 @@ export class LiveModelList {
 		const models = main?.models ?? null;
 		const before = this.#models;
 		this.#models = models;
-		if (main !== null && (main.model !== null || models === null)) this.#model = main.model;
+		if (main !== null) this.#model = main.model;
 		if (before !== null && models === null) this.#ours = false;
 		this.#waits.look();
 	}
@@ -107,11 +107,6 @@ export class LiveModelList {
 			),
 			writesAgentConfig: models.writesSettings,
 		};
-	}
-
-	/** The model the open list says the Agent answers with; null where it shows none. */
-	current(): string | null {
-		return this.#models?.choices.find((choice) => choice.current)?.label ?? null;
 	}
 
 	/** Opens the list for this conversation's menu, done once a reading shows it. */
@@ -214,9 +209,9 @@ export class LiveModelList {
 		if (models === null) return null;
 		const label = models.choices.find((choice) => MODEL + choice.label === optionId)?.label;
 		if (label !== undefined) return { effort: null, label };
-		const current = this.current();
+		const current = models.choices.find((choice) => choice.current)?.label;
 		const effort = models.efforts.find((one) => EFFORT + one === optionId);
-		return current === null || effort === undefined ? null : { effort, label: current };
+		return current === undefined || effort === undefined ? null : { effort, label: current };
 	}
 
 	/** Whether the Agent's screen, its list closed, names the model at the effort. */

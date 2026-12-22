@@ -970,6 +970,10 @@ export const agentConversationPreviewMessages = defineMessages({
 		'agentConversationPreview.scenario.composer.namedFiles',
 		'Scenario: messages that name files on the computer of the Agent by their paths, and an input box that holds some for the next one.',
 	),
+	scenarioComposerUntold: message(
+		'agentConversationPreview.scenario.composer.untold',
+		'Scenario: the Agent does not tell its model or its mode, as where a status line of the person stands in the place of the line that names them.',
+	),
 	scenarioConversationSteps: message(
 		'agentConversationPreview.scenario.conversation.steps',
 		'Scenario: a turn plays step by step, reading files, running a command, editing a file, thinking, writing between steps, and a command that fails.',

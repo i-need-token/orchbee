@@ -38,7 +38,7 @@ export interface ConversationControl {
 	readonly category: 'effort' | 'mode' | 'model';
 	/** The group's name where the Agent has more than one group of modes, as for permissions; null otherwise. */
 	readonly groupLabel: string | null;
-	/** What the Agent reports it is set to: one of the options, or a name of its own outside them. */
+	/** What the Agent reports it is set to: one of the options, or a name of its own outside them, if any. */
 	readonly current: ConversationControlValue;
 	/** What can be chosen now; null where the Agent does not give the list. */
 	readonly options: readonly ConversationControlOption[] | null;
@@ -56,7 +56,9 @@ export interface ConversationControl {
 type ConversationControlValue =
 	| { readonly kind: 'option'; readonly optionId: string }
 	/** A value outside the options, as a mode set up by hand; null where the Agent gives no name. */
-	| { readonly kind: 'other'; readonly name: string | null };
+	| { readonly kind: 'other'; readonly name: string | null }
+	/** The Agent has not told it, as where it no longer shows and the person may have changed it since. */
+	| { readonly kind: 'untold' };
 
 /** The Agent's own list of a control's values while it is open. */
 export interface ConversationControlList {

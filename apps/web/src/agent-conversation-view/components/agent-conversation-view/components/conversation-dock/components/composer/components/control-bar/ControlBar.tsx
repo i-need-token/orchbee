@@ -106,15 +106,16 @@ function shownControl(
 		current.kind === 'option'
 			? control.options?.find(({ id }) => id === current.optionId)
 			: undefined;
-	let original: string | null;
+	let original: string | null = null;
 	if (option !== undefined) original = option.original;
 	else if (current.kind === 'other') original = current.name;
-	else original = current.optionId;
+	else if (current.kind === 'option') original = current.optionId;
 	const danger = option?.danger ?? false;
 	let label: string;
 	if (choosing !== null || control.state === 'switching') {
 		label = intl.formatMessage(messages.controlSwitching);
-	} else if (original === null) label = intl.formatMessage(messages.controlCustom);
+	} else if (current.kind === 'untold') label = group;
+	else if (original === null) label = intl.formatMessage(messages.controlCustom);
 	else label = controlValueName(intl, source, control, original).name;
 	let icon: ProductIconName | null = null;
 	if (danger) icon = 'warning';
@@ -216,7 +217,8 @@ function AutoAllowGroup({
  * the danger color with its own icon, and the plan mode with its icon. At the bar's end, while they
  * apply, how much context and quota the Agent used. Where the bar is too narrow, the model's button
  * drops the effort first, then the modes go into a "More" menu, the model last; a danger value never
- * does. Orchbee's auto-allow, while it is on, sits after the modes.
+ * does. A value the Agent has not told leaves its button at the setting's name. Orchbee's auto-allow,
+ * while it is on, sits after the modes.
  */
 export const ControlBar = memo(function ControlBar({
 	autoAllow,
@@ -300,7 +302,9 @@ export const ControlBar = memo(function ControlBar({
 			</>
 		);
 	const label = (one: ShownControl): string =>
-		intl.formatMessage(messages.controlLabel, { group: one.group, value: one.label });
+		one.label === one.group
+			? one.group
+			: intl.formatMessage(messages.controlLabel, { group: one.group, value: one.label });
 	const withEffort = effort !== undefined && !hidden.has(effort.control.id);
 	const faceLabel = (one: ShownControl): string =>
 		one === model && withEffort

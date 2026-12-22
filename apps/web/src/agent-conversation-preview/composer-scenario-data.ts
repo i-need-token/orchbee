@@ -145,6 +145,8 @@ export function codexControls(): readonly ConversationControl[] {
 	];
 }
 
+const UNTOLD: ConversationControl['current'] = { kind: 'untold' };
+
 /** Antigravity CLI's own list of its models, open at the one it answers with. */
 export const ANTIGRAVITY_MODELS: ConversationControlList = {
 	current: 'Gemini 3.5 Pro',
@@ -161,23 +163,29 @@ export const ANTIGRAVITY_MODELS: ConversationControlList = {
 	writesAgentConfig: true,
 };
 
-/** Antigravity CLI's model, from a list of its own, and its modes, `held` as given. */
+/** Antigravity CLI's model, from a list of its own, and its modes, `held` as given; neither told where `current` is null. */
 export function antigravityControls(
-	current: string,
+	current: string | null,
 	held: Readonly<Record<string, Partial<ConversationControlOption>>>,
 	list: ConversationControl['list'] = 'closed',
 ): readonly ConversationControl[] {
 	const modes = ['default', 'accept-edits', 'auto', 'plan'];
 	return [
 		{
-			...control('model', 'model', null, { kind: 'other', name: 'Gemini 3.5 Pro · high' }, null),
+			...control(
+				'model',
+				'model',
+				null,
+				current === null ? UNTOLD : { kind: 'other', name: 'Gemini 3.5 Pro · high' },
+				null,
+			),
 			list,
 		},
 		control(
 			'mode',
 			'mode',
 			null,
-			current,
+			current ?? UNTOLD,
 			modes.map((mode) => option(mode, mode, held[mode])),
 		),
 	];

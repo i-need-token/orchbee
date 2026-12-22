@@ -16,11 +16,14 @@ function listsModels({ category, list, options }: ConversationControl): boolean 
 function withoutList(control: ConversationControl): ConversationControl {
 	if (!listsModels(control)) return control;
 	const { current } = control;
-	const name =
-		current.kind === 'other'
-			? current.name
-			: (control.options?.find(({ id }) => id === current.optionId)?.original ?? null);
-	return { ...control, current: { kind: 'other', name }, list: null, options: null };
+	const value: ConversationControl['current'] =
+		current.kind === 'option'
+			? {
+					kind: 'other',
+					name: control.options?.find(({ id }) => id === current.optionId)?.original ?? null,
+				}
+			: current;
+	return { ...control, current: value, list: null, options: null };
 }
 
 /** What the scenario's Agent holds once the page took away what `capabilities` says. */

@@ -246,6 +246,7 @@ export const zhCNAgentConversationPreviewMessages = {
 	'agentConversationPreview.scenario.composer.modelChanged': '换模型成功',
 	'agentConversationPreview.scenario.composer.modelFailed': '换模型失败，写出原因',
 	'agentConversationPreview.scenario.composer.namedFiles': '按路径带上的文件和图片',
+	'agentConversationPreview.scenario.composer.untold': '没有说出模型和模式',
 	'agentConversationPreview.scenario.conversation.steps': '逐步进行的一轮',
 	'agentConversationPreview.scenario.page.firstRun': '第一次启动，有扩展可以导入',
 	'agentConversationPreview.scenario.page.signInCode': '登录中，要粘贴授权码',

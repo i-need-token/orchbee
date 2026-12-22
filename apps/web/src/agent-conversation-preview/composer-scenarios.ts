@@ -285,6 +285,12 @@ export const composerScenarios: readonly PreviewScenario[] = [
 			controls: antigravityControls('default', { auto: { unavailable: 'not-offered' } }),
 		},
 	})),
+	scenario('composer', 'composer-untold-controls', messages.scenarioComposerUntold, (stage) => ({
+		...idleAgent('composer-untold-controls', stage),
+		actions: scenarioModelList(stage, ANTIGRAVITY_MODELS),
+		conversation: cartConversation('composer-untold-controls', stage, { source: 'antigravity' }),
+		snapshot: { controls: antigravityControls(null, {}) },
+	})),
 	scenario('composer', 'composer-mode-in-turn', messages.scenarioComposerModeInTurn, (stage) => {
 		const conversation = cartConversation('composer-mode-in-turn', stage, {
 			busy: true,

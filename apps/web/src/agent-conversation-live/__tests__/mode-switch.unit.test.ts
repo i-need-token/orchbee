@@ -33,9 +33,9 @@ function conversationWith(ending: ConversationTurn['ending']): AgentConversation
 	};
 }
 
-/** The conversation of an Agent whose screen shows `mode`, and goes round `passed` before it answers a switch. */
+/** The conversation of an Agent whose screen shows `mode`, if any, and goes round `passed` before it answers a switch. */
 function opened(
-	mode: LiveInterfaceMode,
+	mode: LiveInterfaceMode | null,
 	ending: ConversationTurn['ending'],
 	passed: readonly LiveInterfaceMode[] = [],
 	outcome: LiveInterfaceOutcome = CONFIRMED,
@@ -60,7 +60,7 @@ function opened(
 			turnEnds: new Map(),
 		},
 	);
-	const shows = (shown: LiveInterfaceMode): void =>
+	const shows = (shown: LiveInterfaceMode | null): void =>
 		feed.setInterface(inputBox({ busy: ending !== 'completed', mode: shown }));
 	shows(mode);
 	const control = () => feed.current().controls.find(({ id }) => id === 'mode');
@@ -96,11 +96,12 @@ afterEach(() => {
 });
 
 describe('switching an Agent’s mode from its conversation', () => {
-	it.each<[LiveInterfaceMode, readonly LiveInterfaceMode[]]>([
+	it.each<[LiveInterfaceMode | null, readonly LiveInterfaceMode[]]>([
 		['default', ['plan']],
 		['accept-edits', ['default', 'plan']],
 		['auto', []],
 		['plan', []],
+		[null, ['default', 'accept-edits', 'plan']],
 	])('in %s, holds back while a turn runs what the Session would refuse: %j', (mode, held) => {
 		expect(opened(mode, 'unfinished').unavailable()).toEqual(
 			held.map((one) => [one, 'after-turn']),
@@ -127,6 +128,16 @@ describe('switching an Agent’s mode from its conversation', () => {
 		conversation.shows('plan');
 		expect(conversation.lines()).toEqual(['plan']);
 		conversation.shows('default');
+		expect(conversation.lines()).toEqual([]);
+	});
+
+	it('switches from a mode the screen does not tell, and tells no change of it', async () => {
+		const conversation = opened(null, 'completed', ['accept-edits', 'plan']);
+		expect(conversation.current()).toEqual({ kind: 'untold' });
+
+		await expect(conversation.switchTo('plan')).resolves.toEqual({ kind: 'done' });
+
+		expect(conversation.current()).toEqual({ kind: 'option', optionId: 'plan' });
 		expect(conversation.lines()).toEqual([]);
 	});
 

@@ -247,6 +247,7 @@ export const enUSAgentConversationPreviewMessages = {
 	'agentConversationPreview.scenario.composer.modelFailed': 'Model change fails',
 	'agentConversationPreview.scenario.composer.namedFiles':
 		'Files and pictures named by their paths',
+	'agentConversationPreview.scenario.composer.untold': 'No model or mode told',
 	'agentConversationPreview.scenario.conversation.steps': 'A turn playing step by step',
 	'agentConversationPreview.scenario.page.firstRun': 'First start, with extensions to import',
 	'agentConversationPreview.scenario.page.signInCode': 'Signing in, with a code to paste',

@@ -8,7 +8,7 @@ export interface ShownControl {
 	readonly control: ConversationControl;
 	/** What the control is, as "Mode". */
 	readonly group: string;
-	/** Its value, or that it is switching. */
+	/** Its value, the group where the Agent has not told one, or that it is switching. */
 	readonly label: string;
 	/** Whether the value lets the Agent act without asking. */
 	readonly danger: boolean;
