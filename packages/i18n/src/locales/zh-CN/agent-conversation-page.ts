@@ -198,6 +198,7 @@ export const zhCNAgentConversationPageMessages = {
 		'{agent} 可能在等你回答，但这里回答不了。停止这一轮，才能接着用。',
 	'agentConversationPage.usage.answers': 'Agent 的回答',
 	'agentConversationPage.usage.compact': '到 {amount} tokens 时自动压缩',
+	'agentConversationPage.usage.files': 'Agent 写的文件',
 	'agentConversationPage.usage.free': '剩余',
 	'agentConversationPage.usage.mcpTools': 'MCP 工具',
 	'agentConversationPage.usage.messages': '你的消息',

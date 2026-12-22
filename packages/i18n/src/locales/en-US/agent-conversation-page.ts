@@ -207,6 +207,7 @@ export const enUSAgentConversationPageMessages = {
 		'{agent} may be waiting for an answer that can’t be given here. Stop this turn to go on.',
 	'agentConversationPage.usage.answers': "The Agent's answers",
 	'agentConversationPage.usage.compact': 'Compacts by itself at {amount} tokens',
+	'agentConversationPage.usage.files': 'Files the Agent wrote',
 	'agentConversationPage.usage.free': 'Free',
 	'agentConversationPage.usage.mcpTools': 'MCP tools',
 	'agentConversationPage.usage.messages': 'Your messages',

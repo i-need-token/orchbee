@@ -363,6 +363,7 @@ export function choiceText(
 /** The titles of some rows of a page. */
 const HEADINGS: ReadonlyMap<string, MessageDescriptor> = new Map([
 	['Agent Backgrounded', messages.tasksOfAgent],
+	['Artifact files', messages.usageFiles],
 	['Select login method:', messages.signInWays],
 	['User Backgrounded', messages.tasksOfPerson],
 ]);

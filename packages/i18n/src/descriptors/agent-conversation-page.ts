@@ -737,6 +737,10 @@ export const agentConversationPageMessages = defineMessages({
 		'agentConversationPage.usage.compact',
 		'When the Agent sums up what was said before by itself, to make room; {amount} is a number as 206.5k.',
 	),
+	usageFiles: message(
+		'agentConversationPage.usage.files',
+		'Title above the files the Agent wrote for the person, each with how much of the context it fills.',
+	),
 	usageFree: message(
 		'agentConversationPage.usage.free',
 		'Part of what fills the context of a conversation, before how much of it that is.',
