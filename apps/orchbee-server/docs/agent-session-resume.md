@@ -539,8 +539,10 @@ Stale ids stay harmless:
 
 ## Delivery
 
-Orchbee types the provider's own resume command into the restored default shell, the way Herdr
-does, instead of launching the Agent as the terminal's program. The shell survives the Agent's
+Orchbee types the provider's own resume command into the restored shell, the way Herdr does, instead
+of launching the Agent as the terminal's program: the shell
+[the terminal was created with](workbench-checkpoint.md#terminal-programs) where the Host marks its
+prompts, else the default one. The shell survives the Agent's
 exit, profile `PATH`, `.cmd` or `.ps1` shims and zsh's or bash's own startup files resolve as when
 the user types the command, and
 the run prefix gives the resumed run a token, so the next capture finds it like any other run, or

@@ -11,11 +11,12 @@ use super::super::LocalTerminalService;
 use crate::{
     session_coordinator::{PendingHeldRestore, ProcessObservationTarget, SessionCoordinator},
     terminal_coordinator::{PendingOperation, WorkerPlacement},
+    terminal_output::TakenOver,
 };
 use orchbee_server::{RetainedAgentSession, WorkbenchRestoreTarget};
 use orchbee_workbench_protocol::{
-    PresentationBinding, TerminalPresentationId, UserSettingsValues, WorkbenchDirectoryPath,
-    WorkerId,
+    PresentationBinding, PresentationTerminalEnd, TerminalPresentationId, UserSettingsValues,
+    WorkbenchDirectoryPath, WorkerId,
 };
 use std::{
     io,
@@ -192,15 +193,34 @@ impl Riders {
         if !self.restore {
             return None;
         }
-        let kept = target.replaces().and_then(|shown| {
-            service
-                .terminal_output()?
-                .tokens_for(std::slice::from_ref(shown))
-                .first()
-                .map(|(_, token)| *token)
-        });
-        let token = kept.or(target.restored_output())?;
+        let token = kept_output(service, target).or(target.restored_output())?;
         service.restored_output_seed(target.presentation_id(), token)
+    }
+
+    /// Holds the Presentation `target` of a remote node ended, as `end` names, instead of starting
+    /// its terminal again. While replay is on, a fresh Presentation held in the place of one that
+    /// still showed the terminal keeps the output kept for it, for the shell a person reopens there.
+    pub(super) fn hold_node_terminal(
+        self,
+        service: &LocalTerminalService,
+        target: &WorkbenchRestoreTarget,
+        end: PresentationTerminalEnd,
+    ) {
+        let kept = kept_output(service, target)
+            .filter(|_| self.restore)
+            .and_then(|token| {
+                service
+                    .terminal_output()?
+                    .take_over(target.presentation_id(), token)
+            });
+        let held = service.coordinator.lock().ok().and_then(|mut coordinator| {
+            coordinator
+                .hold_node_terminal(target, end, kept.as_ref().map(TakenOver::token))
+                .ok()
+        });
+        if let (Some(kept), Some(held)) = (kept, held) {
+            service.keep_taken_over(kept, &held);
+        }
     }
 
     /// The kept output a held Presentation replays when it starts, read outside every gate.
@@ -261,6 +281,16 @@ impl Riders {
         self.resume()
             .resume_held_agent(service, coordinator, current, started);
     }
+}
+
+/// The output kept in this run for the terminal the Presentation of `target` still shows, if any.
+fn kept_output(service: &LocalTerminalService, target: &WorkbenchRestoreTarget) -> Option<u64> {
+    let shown = target.replaces()?;
+    service
+        .terminal_output()?
+        .tokens_for(std::slice::from_ref(shown))
+        .first()
+        .map(|(_, token)| *token)
 }
 
 /// One final save's output capture across its terminals.

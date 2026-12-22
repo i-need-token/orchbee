@@ -5,8 +5,8 @@
 use super::super::terminal_membership::visit_panel_presentations;
 use super::{WorkbenchAuthority, WorkbenchCheckpointError as Error};
 use orchbee_workbench_protocol::{
-    PresentationBinding, Snapshot, TerminalPresentationId, WorkbenchDirectoryPath,
-    WorkbenchPlacement, WorkerId,
+    Directory, PresentationBinding, Snapshot, TerminalPresentationId, WorkbenchDirectoryPath,
+    WorkbenchPlacement, WorkbenchTerminalContextId, WorkerId,
 };
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -136,7 +136,7 @@ fn node_folders(
         let workspace = snapshot
             .navigation
             .context_placement(&context.terminal_context_id);
-        let directory = super::restore::node_directory(snapshot, &context.terminal_context_id);
+        let directory = node_directory(snapshot, &context.terminal_context_id);
         for tab in &context.tabs {
             visit_panel_presentations(&tab.root, &mut |_, presentation| {
                 if let WorkbenchPlacement::Machine(machine) = presentation.placement(&workspace) {
@@ -198,6 +198,21 @@ impl WorkbenchAuthority {
     pub fn restart_output(&self, presentation_id: &TerminalPresentationId) -> Option<u64> {
         self.restart_outputs.get(presentation_id).copied()
     }
+}
+
+/// The primary Directory of `context`'s Workspace when a remote node serves it, which names that
+/// node's Worker and the Workspace's folder on the machine; none for a context this computer
+/// serves.
+pub(super) fn node_directory<'snapshot>(
+    snapshot: &'snapshot Snapshot,
+    context: &WorkbenchTerminalContextId,
+) -> Option<&'snapshot Directory> {
+    snapshot
+        .navigation
+        .context_workspace(context)
+        .and_then(|workspace| workspace.primary_directory_id.as_ref())
+        .and_then(|id| snapshot.navigation.directory(id))
+        .filter(|directory| directory.machine.is_some())
 }
 
 /// Every member Presentation and its current binding, in capture order.

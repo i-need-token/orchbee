@@ -1,6 +1,7 @@
 //! Private retained configuration, terminal directories, Agent session references, the Recent list,
-//! the Presentations a machine stopped, the folders Workspaces left on other machines and the
-//! terminals that had ended, without physical runtime authority.
+//! the Presentations a machine stopped, the folders Workspaces left on other machines, the
+//! terminals that had ended and the programs terminals were created with, without physical runtime
+//! authority.
 
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -11,9 +12,10 @@ use orchbee_workbench_protocol::{
     AgentStartSelector, AreaNode, ContractError, LaunchProfileEntry, LaunchProfileId,
     LaunchProfileName, LaunchSelection, MAXIMUM_LAUNCH_PROFILE_CATALOG_BYTES,
     MAXIMUM_LAUNCH_PROFILE_ENTRIES, MAXIMUM_RECENT_AGENTS, PanelContent, PanelNode, Presentation,
-    PresentationBinding, ProtocolVersion, SessionId, Snapshot, TerminalContext,
-    TerminalPresentationId, WebContentProfile, WorkbenchDirectoryPath, WorkbenchMachineId,
-    WorkbenchPlacement, WorkbenchProtocolDocument, WorkbenchRevision, WorkerId, serialize_document,
+    PresentationBinding, PresentationTerminalEnd, ProtocolVersion, SessionId, Snapshot,
+    TerminalContext, TerminalPresentationId, WebContentProfile, WorkbenchDirectoryPath,
+    WorkbenchMachineId, WorkbenchPlacement, WorkbenchProtocolDocument, WorkbenchRevision, WorkerId,
+    serialize_document,
 };
 use serde::{Deserialize, Serialize};
 
@@ -35,6 +37,8 @@ mod directories;
 mod ended;
 mod lineage;
 pub(super) use lineage::LayoutLineage;
+mod programs;
+pub use programs::RestartProgram;
 mod restore;
 pub use restore::{PreparedWorkbenchRestoreBinding, WorkbenchRestoreError, WorkbenchRestoreTarget};
 
@@ -74,6 +78,7 @@ pub enum WorkbenchCheckpointError {
     InvalidMachineStop,
     InvalidWorkspaceFolder,
     InvalidTerminalEnd,
+    InvalidTerminalProgram,
 }
 
 impl fmt::Display for WorkbenchCheckpointError {
@@ -109,6 +114,9 @@ impl fmt::Display for WorkbenchCheckpointError {
                 formatter.write_str("invalid checkpoint Workspace folder")
             }
             Self::InvalidTerminalEnd => formatter.write_str("invalid checkpoint terminal end"),
+            Self::InvalidTerminalProgram => {
+                formatter.write_str("invalid checkpoint terminal program")
+            }
         }
     }
 }
@@ -199,6 +207,12 @@ struct Checkpoint {
     /// earlier builds read; an omitted list reads as empty, while a present list is strict.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     ended_terminals: Vec<ended::StoredEnd>,
+    /// What a restart starts for each Presentation whose terminal was created with a program of its
+    /// own. Written only when one was, so a Session whose terminals all started the default program
+    /// writes what earlier builds read; an omitted list reads as empty, while a present list is
+    /// strict.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    terminal_programs: Vec<programs::StoredProgram>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -207,6 +221,33 @@ struct StoredProfile {
     counter: Counter,
     name: LaunchProfileName,
     launch: LaunchSelection,
+}
+
+/// What the Session knows of its bound terminals beyond what a save observes of them.
+#[derive(Clone, Debug, Default)]
+pub struct TerminalFacts {
+    /// How each terminal that ended ended, which a restore holds unbound instead of starting again.
+    pub ends: Vec<(PresentationBinding, PresentationTerminalEnd)>,
+    /// What a restart starts for each terminal created with a program of its own.
+    pub programs: Vec<(PresentationBinding, RestartProgram)>,
+}
+
+impl TerminalFacts {
+    /// How the terminal `binding` names ended, if it did.
+    fn end(&self, binding: &PresentationBinding) -> Option<PresentationTerminalEnd> {
+        self.ends
+            .iter()
+            .find(|(ended, _)| ended == binding)
+            .map(|(_, end)| *end)
+    }
+
+    /// What a restart starts for the terminal `binding` names; none for the default program.
+    fn program(&self, binding: &PresentationBinding) -> Option<&RestartProgram> {
+        self.programs
+            .iter()
+            .find(|(created, _)| created == binding)
+            .map(|(_, program)| program)
+    }
 }
 
 impl WorkbenchAuthority {
@@ -262,29 +303,26 @@ impl WorkbenchAuthority {
         outputs: Option<&[(PresentationBinding, u64)]>,
         recent_agents: &[AgentStartSelector],
     ) -> Result<Vec<u8>, WorkbenchCheckpointError> {
-        self.checkpoint_with_terminal_ends(
+        self.checkpoint_with_terminal_facts(
             local_worker,
             directories,
             agent_sessions,
             outputs,
             recent_agents,
-            &[],
+            &TerminalFacts::default(),
         )
     }
 
-    /// As [`Self::checkpoint_with_recent_agents`], also naming how each terminal of `local_worker`
-    /// that `ends` names had ended, which a restore holds unbound instead of starting again.
-    pub fn checkpoint_with_terminal_ends(
+    /// As [`Self::checkpoint_with_recent_agents`], also naming what `terminals` knows of the bound
+    /// ones. A checkpoint too large with the programs they were created with leaves those out.
+    pub fn checkpoint_with_terminal_facts(
         &self,
         local_worker: &WorkerId,
         directories: &[(PresentationBinding, WorkbenchDirectoryPath)],
         agent_sessions: Option<&[(PresentationBinding, RetainedAgentSession)]>,
         outputs: Option<&[(PresentationBinding, u64)]>,
         recent_agents: &[AgentStartSelector],
-        ends: &[(
-            PresentationBinding,
-            orchbee_workbench_protocol::PresentationTerminalEnd,
-        )],
+        terminals: &TerminalFacts,
     ) -> Result<Vec<u8>, WorkbenchCheckpointError> {
         if self.retired {
             return Err(WorkbenchCheckpointError::RetiredAuthority);
@@ -317,8 +355,7 @@ impl WorkbenchAuthority {
             agent_sessions.as_deref(),
             &terminal_directories,
         )?;
-        let ended_terminals =
-            ended::capture(self, local_worker, ends, outputs, &mut terminal_directories);
+        let ended_terminals = ended::capture(self, terminals, outputs, &mut terminal_directories);
         // Pages of a Temporary profile are never written, and leave what only they filled.
         let mut kept = projection.snapshot().clone();
         drop_pages(&mut kept, |web| {
@@ -360,7 +397,7 @@ impl WorkbenchAuthority {
             .into_iter()
             .map(StoredContext::from)
             .collect::<Vec<_>>();
-        let checkpoint = Checkpoint {
+        let mut checkpoint = Checkpoint {
             schema: Schema::Workbench,
             version,
             last_identity,
@@ -374,9 +411,17 @@ impl WorkbenchAuthority {
             machine_stops: self.machine_stops.capture(&kept),
             workspace_folders: self.workspace_folders.capture(&kept),
             ended_terminals,
+            terminal_programs: programs::capture(self, terminals),
         };
-        let encoded = serde_json::to_vec(&checkpoint)
-            .map_err(|_error| WorkbenchCheckpointError::InvalidDocument)?;
+        let encode = |checkpoint: &Checkpoint| {
+            serde_json::to_vec(checkpoint)
+                .map_err(|_error| WorkbenchCheckpointError::InvalidDocument)
+        };
+        let mut encoded = encode(&checkpoint)?;
+        if enforce_encoded_limit(&encoded).is_err() && !checkpoint.terminal_programs.is_empty() {
+            checkpoint.terminal_programs.clear();
+            encoded = encode(&checkpoint)?;
+        }
         enforce_encoded_limit(&encoded)?;
         Ok(encoded)
     }
@@ -460,6 +505,7 @@ impl WorkbenchCheckpoint {
         authority.machine_stops = parts.machine_stops;
         authority.workspace_folders = parts.workspace_folders;
         authority.restart_ends = parts.ends;
+        authority.restart_programs = parts.programs;
         Ok(authority)
     }
 }
@@ -544,7 +590,8 @@ struct CheckpointParts {
     layout_lineage: LayoutLineage,
     machine_stops: MachineStops,
     workspace_folders: WorkspaceFolders,
-    ends: BTreeMap<TerminalPresentationId, orchbee_workbench_protocol::PresentationTerminalEnd>,
+    ends: BTreeMap<TerminalPresentationId, PresentationTerminalEnd>,
+    programs: BTreeMap<TerminalPresentationId, RestartProgram>,
 }
 
 fn checkpoint_parts(
@@ -630,6 +677,7 @@ fn checkpoint_parts(
         projection.snapshot(),
         &checkpoint.terminal_directories,
     )?;
+    let programs = programs::admit(&checkpoint.terminal_programs, projection.snapshot())?;
     Ok(CheckpointParts {
         projection,
         last_identity,
@@ -639,6 +687,7 @@ fn checkpoint_parts(
         machine_stops,
         workspace_folders,
         ends,
+        programs,
     })
 }
 fn enforce_encoded_limit(encoded: &[u8]) -> Result<(), WorkbenchCheckpointError> {

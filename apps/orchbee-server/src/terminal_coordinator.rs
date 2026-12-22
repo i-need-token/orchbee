@@ -23,6 +23,7 @@ use orchbee_client_server_protocol::{
     TerminalCreateRequest, TerminalCreateResult, TerminalStartRequest, TerminalStartResult,
     WorkerConstraint,
 };
+use orchbee_server::RestartProgram;
 #[cfg(test)]
 use orchbee_workbench_protocol::PresentationBinding;
 
@@ -35,7 +36,7 @@ mod recorded_stops;
 mod retirement;
 pub(crate) use adoption::AdoptionImport;
 pub(crate) use create_inputs::CreateInputs;
-pub(crate) use launch_capture::LaunchCapture;
+pub(crate) use launch_capture::{LaunchCapture, marks_prompts};
 pub(crate) use recorded::{RecordedBinding, RecordedState};
 pub(crate) use recorded_stops::RecordedStop;
 
@@ -231,7 +232,17 @@ impl PlannedCreate<'_> {
         &mut self,
         provenance: Option<orchbee_client_server_protocol::LaunchProfileProvenance>,
     ) {
+        if provenance.is_some() {
+            self.start_again();
+        }
         self.binding.profile_provenance = provenance;
+    }
+
+    /// Has a restart start the explicit program this launch names again, whatever program it is.
+    pub(crate) fn start_again(&mut self) {
+        if let Some(launch) = &self.binding.launch_selection {
+            self.binding.restart_program = Some(restart_program(launch, true));
+        }
     }
 
     pub(crate) fn commit(self) -> Box<PendingOperation> {
@@ -335,6 +346,9 @@ struct TerminalBinding {
     /// argv runs an interactive Shell, judged when the launch was planned, or the creation asked
     /// to close on exit.
     closes_on_exit: bool,
+    /// What a restart starts for this terminal, which was created with a program of its own; none
+    /// for one that started the default program.
+    restart_program: Option<RestartProgram>,
     /// The directory the creation asked the terminal to start in; none for the machine's home
     /// folder, and none for a terminal adopted from a binding record, which keeps no directory.
     launch_directory: Option<orchbee_client_server_protocol::WorkingDirectory>,
@@ -342,10 +356,26 @@ struct TerminalBinding {
     end: Option<orchbee_workbench_protocol::PresentationTerminalEnd>,
 }
 
-/// What the Session knows of one retained binding's terminal for a checkpoint: where its creation
-/// started it and how it ended, if it did.
+/// What a restart starts for a terminal created with `launch`: that program again where `again`,
+/// else nothing, since it ran a command.
+fn restart_program(
+    launch: &orchbee_client_server_protocol::LaunchSelection,
+    again: bool,
+) -> RestartProgram {
+    orchbee_workbench_protocol::LaunchSelection::new(
+        launch.executable().to_owned(),
+        launch.arguments().to_vec(),
+    )
+    .ok()
+    .filter(|_| again)
+    .map_or(RestartProgram::Nothing, RestartProgram::Same)
+}
+
+/// What the Session knows of one retained binding's terminal for a checkpoint: what a restart
+/// starts for it, where its creation started it and how it ended, if it did.
 pub(crate) struct BindingFacts<'coordinator> {
     pub(crate) authorization: TerminalOperationAuthorization,
+    pub(crate) restart_program: Option<&'coordinator RestartProgram>,
     pub(crate) launch_directory:
         Option<&'coordinator orchbee_client_server_protocol::WorkingDirectory>,
     pub(crate) end: Option<orchbee_workbench_protocol::PresentationTerminalEnd>,
@@ -477,10 +507,11 @@ impl TerminalCoordinator {
         }
     }
 
-    /// Each retained binding's launch directory and settled end.
+    /// Each retained binding's restart program, launch directory and settled end.
     pub(crate) fn binding_facts(&self) -> impl Iterator<Item = BindingFacts<'_>> {
         self.bindings.values().map(|binding| BindingFacts {
             authorization: binding.authorization,
+            restart_program: binding.restart_program.as_ref(),
             launch_directory: binding.launch_directory.as_ref(),
             end: binding.end,
         })
@@ -918,6 +949,9 @@ impl TerminalCoordinator {
         let completion_seal = Arc::new(TerminalCompletionSeal);
         let launch_selection = request.launch().cloned();
         let launch_directory = request.cwd().cloned();
+        let restart_program = launch_selection
+            .as_ref()
+            .map(|launch| restart_program(launch, capture.restarts(launch)));
         let launch_program = capture.launch_program(launch.as_ref());
         let closes_on_exit = capture.launches_interactive_shell(launch.as_ref());
         let preferences = capture.preferences(launch.as_ref());
@@ -986,6 +1020,7 @@ impl TerminalCoordinator {
                 profile_provenance: None,
                 launch_selection,
                 closes_on_exit,
+                restart_program,
                 launch_directory,
                 end: None,
             },

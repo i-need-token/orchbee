@@ -1,8 +1,8 @@
 //! One creation's launch capture: the Session preferences read once before admission, the System
 //! shell of the Worker generation that launches it and, for a configured command's Panel, the
 //! program its launch presents. The dispatched launch, the launched program published with its
-//! binding and whether that launch runs an interactive Shell all derive from this value; it
-//! performs no I/O.
+//! binding, whether that launch runs an interactive Shell and whether a restart starts it again all
+//! derive from this value; it performs no I/O.
 
 use orchbee_capability_node_protocol::{DefaultLaunchProgram, LaunchPreferences, LaunchSelection};
 use orchbee_workbench_protocol::{
@@ -22,6 +22,8 @@ pub(crate) struct LaunchCapture {
     system_shell: Option<PresentationLaunchProgram>,
     /// The program an explicit launch presents in place of the adapter it dispatches.
     presented: Option<PresentationLaunchProgram>,
+    /// The programs of the Session's launch profiles, each with its arguments.
+    profiles: Vec<(String, Vec<String>)>,
 }
 
 impl LaunchCapture {
@@ -33,11 +35,19 @@ impl LaunchCapture {
             agent_launch: UserAgentLaunchSettings::new(),
             system_shell: None,
             presented: None,
+            profiles: Vec::new(),
         }
     }
 
     pub(crate) fn with_agent_launch(mut self, settings: UserAgentLaunchSettings) -> Self {
         self.agent_launch = settings;
+        self
+    }
+
+    /// Adds the programs of the Session's launch profiles, each with its arguments.
+    #[must_use]
+    pub(crate) fn with_profiles(mut self, profiles: Vec<(String, Vec<String>)>) -> Self {
+        self.profiles = profiles;
         self
     }
 
@@ -150,6 +160,19 @@ impl LaunchCapture {
             LaunchPreferences::Absent | LaunchPreferences::Unavailable => true,
         }
     }
+
+    /// Whether a restart starts the explicit program `launch` names again: a launch profile's, or a
+    /// shell given nothing to run. Any other program is a command, which never runs again.
+    pub(super) fn restarts(
+        &self,
+        launch: &orchbee_client_server_protocol::LaunchSelection,
+    ) -> bool {
+        let (executable, arguments) = (launch.executable(), launch.arguments());
+        self.profiles
+            .iter()
+            .any(|(program, given)| program == executable && given == arguments)
+            || shell_without_command(executable, arguments)
+    }
 }
 
 /// The program an explicit launch starts, by file name. `/usr/bin/env` only sets its leading
@@ -204,11 +227,7 @@ fn command_program(command: &str) -> Option<PresentationLaunchProgram> {
 /// PowerShell startup that Orchbee prepares later is never part of the argv, so its exact
 /// recognition stays with the Host.
 fn interactive_shell_launch(executable: &str, arguments: &[String]) -> bool {
-    let filename = executable.rsplit(['/', '\\']).next().unwrap_or(executable);
-    let name = match filename.split_at_checked(filename.len().saturating_sub(4)) {
-        Some((stem, extension)) if extension.eq_ignore_ascii_case(".exe") => stem,
-        _ => filename,
-    };
+    let name = program_name(executable);
     let flags: &[&str] =
         if name.eq_ignore_ascii_case("pwsh") || name.eq_ignore_ascii_case("powershell") {
             &["-NoLogo", "-NoProfile", "-NoExit", "-Login", "-l"]
@@ -219,9 +238,117 @@ fn interactive_shell_launch(executable: &str, arguments: &[String]) -> bool {
         } else {
             return false;
         };
-    arguments
+    arguments.iter().all(|argument| any_of(flags, argument))
+}
+
+/// Whether the Host marks the prompts of this interactive Shell on this computer, which an Agent's
+/// resume is typed at: PowerShell and `cmd` on Windows, elsewhere zsh and bash that read their
+/// startup files.
+pub(crate) fn marks_prompts(executable: &str, arguments: &[String]) -> bool {
+    let marked: &[&str] = if cfg!(windows) {
+        &["pwsh", "powershell", "cmd"]
+    } else {
+        &["zsh", "bash"]
+    };
+    any_of(marked, program_name(executable))
+        && interactive_shell_launch(executable, arguments)
+        && !arguments
+            .iter()
+            .any(|argument| any_of(&["--noprofile", "--norc"], argument))
+}
+
+/// Whether a launch is a shell given nothing to run, however it is set up. Any argument that is
+/// neither an option known to only set the shell up nor the value of one counts as something to
+/// run.
+fn shell_without_command(executable: &str, arguments: &[String]) -> bool {
+    let name = program_name(executable);
+    let (sets_up, valued): (fn(&str) -> bool, &[&str]) = if name.eq_ignore_ascii_case("cmd") {
+        // `/C`, `/K` and `/R` run a command.
+        let sets_up = |argument: &str| {
+            // One argument can hold several switches, as `/V:ON/C` does.
+            any_of(&["/A", "/U", "/Q", "/D", "/S"], argument)
+                || argument
+                    .get(..3)
+                    .is_some_and(|switch| any_of(&["/E:", "/F:", "/V:", "/T:"], switch))
+                    && argument.matches('/').count() == 1
+        };
+        (sets_up, &[])
+    } else if any_of(&["pwsh", "powershell"], name) {
+        let sets_up = |argument: &str| {
+            any_of(
+                &[
+                    "-NoLogo",
+                    "-nol",
+                    "-NoProfile",
+                    "-nop",
+                    "-NoExit",
+                    "-noe",
+                    "-Interactive",
+                    "-Login",
+                    "-l",
+                    "-Sta",
+                    "-Mta",
+                ],
+                argument,
+            )
+        };
+        (
+            sets_up,
+            &["-ExecutionPolicy", "-ex", "-ep", "-WorkingDirectory", "-wd"],
+        )
+    } else if [
+        "sh", "bash", "zsh", "fish", "dash", "ksh", "csh", "tcsh", "nu", "elvish", "xonsh",
+    ]
+    .contains(&name)
+    {
+        let sets_up = |argument: &str| {
+            if argument.starts_with("--") {
+                return any_of(
+                    &[
+                        "--login",
+                        "--interactive",
+                        "--noprofile",
+                        "--norc",
+                        "--no-rcs",
+                        "--no-config",
+                        "--no-config-file",
+                        "--posix",
+                        "--private",
+                    ],
+                    argument,
+                );
+            }
+            // `c`, and `C` in fish, runs a command wherever it stands in a cluster.
+            argument.starts_with(['-', '+']) && !argument.contains(['c', 'C'])
+        };
+        (sets_up, &["-o", "+o", "--rcfile", "--init-file"])
+    } else {
+        return false;
+    };
+    let mut arguments = arguments.iter();
+    while let Some(argument) = arguments.next() {
+        if any_of(valued, argument) {
+            arguments.next();
+        } else if !sets_up(argument) {
+            return false;
+        }
+    }
+    true
+}
+
+/// The file name `executable` ends in, without `.exe`.
+fn program_name(executable: &str) -> &str {
+    let filename = executable.rsplit(['/', '\\']).next().unwrap_or(executable);
+    match filename.split_at_checked(filename.len().saturating_sub(4)) {
+        Some((stem, extension)) if extension.eq_ignore_ascii_case(".exe") => stem,
+        _ => filename,
+    }
+}
+
+fn any_of(choices: &[&str], value: &str) -> bool {
+    choices
         .iter()
-        .all(|argument| flags.iter().any(|flag| argument.eq_ignore_ascii_case(flag)))
+        .any(|choice| value.eq_ignore_ascii_case(choice))
 }
 
 #[cfg(test)]

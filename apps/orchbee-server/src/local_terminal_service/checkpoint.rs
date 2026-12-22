@@ -3,14 +3,17 @@
 //! its predecessor's running Host binds the terminals that Host kept instead of launching them, and
 //! every Server binds the terminals its predecessor's binding record names on a remote node, for
 //! that node's next Worker to adopt. A remote node's other terminals start again there once a
-//! Worker of the node serves ([`reopen`]). It does not define the checkpoint format or own
-//! filesystem storage publication.
+//! Worker of the node serves ([`reopen`]). A terminal that had ended before the restart, or that ran
+//! a command, is held ended on whichever machine it ran. It does not define the checkpoint format or
+//! own filesystem storage publication.
 
 use super::{LocalTerminalService, create_reference, lease_expiry, placement, random_session_id};
 use crate::{
     binding_record::{BindingRecord, RecordedTerminal},
     session_coordinator::SessionCoordinator,
-    terminal_coordinator::{Completion, CreateInputs, PendingOperation, WorkerPlacement},
+    terminal_coordinator::{
+        Completion, CreateInputs, LaunchCapture, PendingOperation, WorkerPlacement,
+    },
     worker_obcn_carrier::WorkerRequestHandle,
     worker_registry::WorkerRegistry,
 };
@@ -18,7 +21,9 @@ use orchbee_capability_node_protocol::{
     AdoptBinding, AdoptMovedBinding, HostTerminalIdentity, LeaseExpiresAtUnixMilliseconds,
     TerminalId, WorkerGeneration,
 };
-use orchbee_server::{WorkbenchAuthority, WorkbenchCheckpoint, WorkbenchRestoreTarget};
+use orchbee_server::{
+    TerminalFacts, WorkbenchAuthority, WorkbenchCheckpoint, WorkbenchRestoreTarget,
+};
 use orchbee_workbench_protocol::{TerminalPresentationId, WorkbenchMachineId, WorkerId};
 use std::{
     collections::BTreeMap,
@@ -296,7 +301,12 @@ impl LocalTerminalService {
                     ))
                     .map_err(io::Error::other)?;
                     authority
-                        .node_restoration_targets(&node.machine, &worker, &[])
+                        .node_restoration_targets(
+                            &node.machine,
+                            &worker,
+                            &[],
+                            &TerminalFacts::default(),
+                        )
                         .map_err(io::Error::other)
                 })
                 .collect::<io::Result<Vec<_>>>()?,
@@ -337,7 +347,9 @@ impl LocalTerminalService {
         let mut resumes = riders::resumes();
         for target in targets {
             if let Some((terminal, missing, moved)) = adopted.remove(target.presentation_id()) {
-                coordinator.adopt_recorded_terminal(&target, terminal, missing, worker, expiry)?;
+                coordinator.adopt_recorded_terminal(
+                    &target, terminal, missing, worker, expiry, &capture,
+                )?;
                 if let Some(to) = moved {
                     coordinator.rebind_moved(
                         worker,
@@ -348,27 +360,33 @@ impl LocalTerminalService {
                 }
                 continue;
             }
+            // No Agent resumes where the terminal had ended before the restart.
+            if target.restored_end().is_some() {
+                riders.drop_agent(coordinator, &target);
+            }
+            let unavailable = target
+                .working_directory()
+                .filter(|p| !std::path::Path::new(p.as_str()).is_dir())
+                .cloned();
+            let agent = match unavailable {
+                Some(_) => riders.hold_agent(coordinator, &target),
+                None => riders.restore_agent(coordinator, &target, &mut resumes),
+            };
             // A Presentation whose terminal had ended before the restart stays ended: unbound in
             // its place, naming how it ended and keeping its folder and output for a shell the
-            // person reopens. It runs nothing, and no Agent resumes there.
-            if let Some(end) = target.restored_end() {
-                riders.drop_agent(coordinator, &target);
+            // person reopens. So does one whose terminal ran a command, which never runs again and
+            // which no default shell stands in for, unless its Agent resumes there.
+            if let Some(end) = target.held_end().filter(|_| !agent) {
                 coordinator.hold_ended_terminal(&target, end)?;
                 continue;
             }
             // A Presentation whose directory is unavailable stays unbound in its place, keeping
             // its retained directory and, when resuming is on, its Agent reference until the
             // person retries there or starts elsewhere. Nothing retries on its own.
-            if let Some(directory) = target
-                .working_directory()
-                .filter(|p| !std::path::Path::new(p.as_str()).is_dir())
-                .cloned()
-            {
-                let agent_resume = riders.hold_agent(coordinator, &target);
-                coordinator.hold_checkpoint_terminal(&target, directory, agent_resume)?;
+            if let Some(directory) = unavailable {
+                coordinator.hold_checkpoint_terminal(&target, directory, agent)?;
                 continue;
             }
-            let agent = riders.restore_agent(coordinator, &target, &mut resumes);
             let reference = create_reference()
                 .ok_or_else(|| io::Error::other("restore request identity unavailable"))?;
             let cwd = target
@@ -389,9 +407,17 @@ impl LocalTerminalService {
             ));
         }
         let mut nodes = match kept {
-            Some(record) => restore_nodes(coordinator, &registry, record, &node_targets, expiry)?,
+            Some(record) => restore_nodes(
+                coordinator,
+                &registry,
+                record,
+                &node_targets,
+                expiry,
+                &capture,
+            )?,
             None => Vec::new(),
         };
+        coordinator.hold_ended_node_terminals(&owner)?;
         // The Agents its writer recognised keep their recognition here while each runs on.
         coordinator.carry_agent_recognitions(recognitions);
         reach_to_reopen(coordinator, &registry, &mut nodes)?;
@@ -534,6 +560,7 @@ fn restore_nodes(
     record: &BindingRecord,
     targets: &[Vec<WorkbenchRestoreTarget>],
     expiry: LeaseExpiresAtUnixMilliseconds,
+    capture: &LaunchCapture,
 ) -> io::Result<Vec<(WorkbenchMachineId, WorkerPlacement)>> {
     let mut restored = Vec::new();
     for (node, targets) in record.nodes.iter().zip(targets) {
@@ -554,7 +581,8 @@ fn restore_nodes(
             else {
                 continue;
             };
-            coordinator.adopt_recorded_terminal(target, terminal, false, placement, expiry)?;
+            coordinator
+                .adopt_recorded_terminal(target, terminal, false, placement, expiry, capture)?;
             entered = true;
         }
         for stop in &node.stops {

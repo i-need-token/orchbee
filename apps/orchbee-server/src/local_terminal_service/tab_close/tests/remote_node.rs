@@ -3,10 +3,11 @@
 //! Close made while no Worker of the node serves publishes at once, and the node's next Worker
 //! ends its terminal before it serves the Session, also after a Server that ended meanwhile. A
 //! Session stop made then leaves the terminal running, and the next start ends it the same way,
-//! then starts its Tab's terminal there again in the Workspace's folder; nothing starts in its
-//! place while its stop waits. A terminal the machine stopped for good, as a reclaim stops it,
-//! never starts there again, also after the Server starts from its checkpoint, and its Tab closes
-//! unasked. A viewer whose node went away before it answered holds back no observation. A Tab of a
+//! then starts its Tab's terminal there again, with the shell it was created with, in the
+//! Workspace's folder; nothing starts in its place while its stop waits. A Tab whose terminal ran a
+//! command is held ended instead, and starts a shell there once the person reopens it. A terminal
+//! the machine stopped for good, as a reclaim stops it, never starts there again, also after the
+//! Server starts from its checkpoint, and its Tab closes unasked. A viewer whose node went away before it answered holds back no observation. A Tab of a
 //! Workspace on this computer that names the machine starts on the node too, in the machine's home
 //! when the node lacks the Workspace's folder, and records the machine on the Tab and its terminal.
 use super::*;
@@ -123,6 +124,15 @@ fn node_service(registry: Arc<Mutex<WorkerRegistry>>) -> Arc<LocalTerminalServic
 /// Creates a Tab in the Workspace, whose terminal the node's Worker on `peer` starts; the Tab's
 /// Close.
 fn create_tab(service: &Arc<LocalTerminalService>, peer: &mut UnixStream) -> WorkbenchCommand {
+    create_tab_running(service, peer, None)
+}
+
+/// [`create_tab`] whose terminal runs `program` with its arguments, or the default program.
+fn create_tab_running(
+    service: &Arc<LocalTerminalService>,
+    peer: &mut UnixStream,
+    program: Option<(&str, &[&str])>,
+) -> WorkbenchCommand {
     let snapshot = read_snapshot(service);
     let terminal_context_id = snapshot.navigation.workspaces[0]
         .terminal_context_id
@@ -138,7 +148,16 @@ fn create_tab(service: &Arc<LocalTerminalService>, peer: &mut UnixStream) -> Wor
             terminal_context_id: terminal_context_id.clone(),
             label: WorkbenchLabel::parse("remote witness").unwrap(),
             geometry: WorkbenchTerminalGeometry::new(80, 24, 8, 16).unwrap(),
-            launch: None,
+            launch: program.map(|(executable, arguments)| {
+                orchbee_workbench_protocol::LaunchSelection::new(
+                    executable.to_owned(),
+                    arguments
+                        .iter()
+                        .map(|&argument| argument.to_owned())
+                        .collect(),
+                )
+                .unwrap()
+            }),
             profile: None,
             options: Default::default(),
         },
@@ -451,7 +470,8 @@ fn a_session_stop_while_no_worker_serves_the_node_ends_its_terminal_at_the_next_
     let local = local_wire(&registry);
     let mut first = node_wire(&registry, true);
     let service = node_service(Arc::clone(&registry));
-    let _close = create_tab(&service, &mut first.peer);
+    let shell = "C:\\Windows\\System32\\cmd.exe";
+    let _close = create_tab_running(&service, &mut first.peer, Some((shell, &[])));
     let lost = node_placement(first.generation);
     first.end();
     let running = service.adoption_bindings(lost).unwrap();
@@ -478,8 +498,8 @@ fn a_session_stop_while_no_worker_serves_the_node_ends_its_terminal_at_the_next_
         binding.terminal_id,
     );
     assert!(next.service.reopens_on(&machine_id(), next.held.worker_id));
-    // Once the node's Worker serves, the Tab's terminal starts there again, in the Workspace's
-    // folder on the machine.
+    // Once the node's Worker serves, the Tab's terminal starts there again, with the shell it was
+    // created with, in the Workspace's folder on the machine.
     let machine = orchbee_machine_protocol::MachineId::new(MACHINE).unwrap();
     let handle = next.registry.lock().unwrap().node_handle(&machine).unwrap();
     let reopening = {
@@ -488,6 +508,12 @@ fn a_session_stop_while_no_worker_serves_the_node_ends_its_terminal_at_the_next_
     };
     let launch = start_launch(&mut worker.peer, 6);
     assert_eq!(reopening.join().unwrap(), 1);
+    assert_eq!(
+        launch
+            .launch()
+            .map(|program| (program.executable(), program.arguments().len())),
+        Some((shell, 0))
+    );
     let snapshot = read_snapshot(&next.service);
     assert_eq!(
         launch.cwd().map(|cwd| cwd.as_str()),
@@ -498,6 +524,99 @@ fn a_session_stop_while_no_worker_serves_the_node_ends_its_terminal_at_the_next_
         worker.generation.get()
     );
     assert!(!next.service.reopens_on(&machine_id(), next.held.worker_id));
+
+    worker.end();
+    next.local.end();
+}
+
+/// A command never runs again, and no default shell stands in for it: its Tab says that it ended,
+/// and a shell starts, on that machine, only once the person reopens it.
+#[test]
+fn a_command_a_node_ran_is_held_ended_after_a_restart_and_reopens_as_a_shell_there() {
+    use orchbee_workbench_protocol::{
+        PanelNode, Presentation, PresentationHold, PresentationTerminalEnd, Snapshot,
+        WorkbenchRestoreDirectory,
+    };
+    fn shown(snapshot: &Snapshot) -> (WorkbenchAction, &Presentation) {
+        let context = &snapshot.terminal_contexts[0];
+        let tab = &context.tabs[0];
+        let PanelNode::Panel(panel) = &tab.root else {
+            panic!("the Tab holds one Panel")
+        };
+        let presentation = &panel.sole_terminal().unwrap().primary_presentation;
+        let reopen = WorkbenchAction::PanelRestoreTerminal {
+            terminal_context_id: context.terminal_context_id.clone(),
+            tab_id: tab.tab_id.clone(),
+            panel_id: panel.panel_id.clone(),
+            presentation_id: presentation.presentation_id.clone(),
+            directory: WorkbenchRestoreDirectory::Saved,
+        };
+        (reopen, presentation)
+    }
+
+    let registry = Arc::new(Mutex::new(WorkerRegistry::new()));
+    let local = local_wire(&registry);
+    let mut first = node_wire(&registry, true);
+    let service = node_service(Arc::clone(&registry));
+    let command = Some(("/bin/sh", &["-c", "make deploy"][..]));
+    let _close = create_tab_running(&service, &mut first.peer, command);
+    let lost = node_placement(first.generation);
+    first.end();
+    let terminal = service.adoption_bindings(lost).unwrap()[0].terminal_id;
+    let saved = kept(&service, Some(&[]));
+    local.end();
+    let next = Restarted::from(saved);
+    let mut worker =
+        ends_the_stop_before_serving(&next.service, &next.registry, next.held, terminal);
+
+    assert!(!next.service.reopens_on(&machine_id(), next.held.worker_id));
+    let snapshot = read_snapshot(&next.service);
+    let (reopen, held) = shown(&snapshot);
+    assert_eq!(held.binding, None);
+    assert_eq!(
+        held.launch_failure.as_ref().unwrap().hold(),
+        Some(PresentationHold::EndedBeforeRestart {
+            end: PresentationTerminalEnd::Unknown,
+            directory: Some(&snapshot.navigation.directories[0].path),
+        })
+    );
+
+    next.service
+        .configure_remote_nodes(Arc::new(ServingNode(Arc::clone(&next.registry))));
+    let reopening = {
+        let service = Arc::clone(&next.service);
+        let command = WorkbenchCommand {
+            protocol_version: ProtocolVersion,
+            request_id: id(40),
+            session_id: snapshot.session_id.clone(),
+            expected_revision: snapshot.revision,
+            action: reopen,
+        };
+        thread::spawn(move || service.execute_panel_restore(command))
+    };
+    let CapabilityNodeMessage::TerminalCwdValidationRequest(request) =
+        read_message(&mut worker.peer).unwrap()
+    else {
+        panic!("the machine checks the folder the shell starts in")
+    };
+    write_message(
+        &mut worker.peer,
+        &CapabilityNodeMessage::TerminalCwdValidationResult(TerminalCwdValidationResult {
+            request,
+            outcome: TerminalCwdValidationOutcome::DirectoryAvailable,
+        }),
+    )
+    .unwrap();
+    let launch = start_launch(&mut worker.peer, 6);
+    assert!(reopening.join().unwrap().is_ok());
+    assert_eq!(launch.launch(), None);
+    assert_eq!(
+        launch.cwd().map(|cwd| cwd.as_str()),
+        Some(snapshot.navigation.directories[0].path.as_str())
+    );
+    let reopened = read_snapshot(&next.service);
+    let (_, shell) = shown(&reopened);
+    assert!(shell.binding.is_some() && shell.launch_failure.is_none());
 
     worker.end();
     next.local.end();
@@ -649,14 +768,7 @@ fn kept(
     );
     let record =
         crate::binding_record::decode(&crate::binding_record::encode(&record).unwrap()).unwrap();
-    let checkpoint = service
-        .coordinator
-        .lock()
-        .unwrap()
-        .close_authority()
-        .unwrap()
-        .checkpoint(&local_worker)
-        .unwrap();
+    let (_, checkpoint) = service.cached_checkpoint(&local_worker).unwrap();
     (checkpoint, record)
 }
 

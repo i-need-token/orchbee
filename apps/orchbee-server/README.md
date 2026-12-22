@@ -554,10 +554,12 @@ missing leaves it unavailable. A fresh Presentation replaces such a one in its P
 Client takes the new terminal for the one it showed, and the old binding retires. It starts them
 one at a time, before the node takes anything else its start was for, each in the folder its
 Presentation retained, else its Workspace's folder when its Workspace is on that machine, else the
-machine's home, with the current default program
-as a restore launches it and no Agent resumed, showing first the
+machine's home, with [the program a restore launches](docs/workbench-checkpoint.md#terminal-programs)
+and no Agent resumed, showing first the
 [output kept](docs/workbench-checkpoint.md#terminal-output-replay) for the terminal it replaces; a
-launch that fails stays failed on its Presentation.
+launch that fails stays failed on its Presentation. One that had ended or ran a command starts
+nothing: it is held [ended](docs/workbench-checkpoint.md#ended-terminals), and reopening it starts
+the machine's default shell there.
 Nothing starts again while a stop recorded for the node still waits, since that terminal may still
 run and no Presentation names it, nor while the Host the Worker adopted keeps a terminal no binding
 names, which a binding record written before that terminal settled leaves out: it may be the

@@ -12,7 +12,8 @@ The checkpoint retains optional Project membership, Project labels, global local
 Workspaces and their display order and [Areas](#areas-and-panel-contents), terminal contexts, ordered
 Tabs, groups, pinned state, split structure and ratios, the content of each Panel and Presentation
 labels. It also
-retains Launch Profile definitions and the allocation high-water counter, including deleted IDs.
+retains Launch Profile definitions, the program a restart starts again for a terminal created with
+[one of its own](#terminal-programs), and the allocation high-water counter, including deleted IDs.
 All primary and child Presentations survive structurally but carry no terminal binding, launched program or launch failure.
 
 It does not retain running processes, Session/Worker identities, controller grants, leases, Client
@@ -47,7 +48,8 @@ The writer writes `orchbee.workbench.checkpoint` with numeric `version: 2`, `ver
 `version: 1`, for its
 [step](#project-identities). All retained fields are required, including
 `terminalDirectories`, `projectOrder` and `workspaceOrder`; the exceptions are `agentSessions`,
-`layoutLineage`, `recentAgents`, `machineStops` and `workspaceFolders`, described below. `checkpoint/navigation.rs` has one DTO:
+`endedTerminals`, `layoutLineage`, `recentAgents`, `machineStops`, `terminalPrograms` and
+`workspaceFolders`, described below. `checkpoint/navigation.rs` has one DTO:
 identity-sorted global `directories`, `projects` and `workspaces` arrays. Project rows contain `projectId` and `label`;
 Workspace `projectId` is required-nullable. Directory rows contain `directoryId` and `path`, with
 fresh Worker ownership supplied during reconstruction. Workspace order is a complete permutation;
@@ -234,6 +236,19 @@ writes what earlier builds read, and an omitted list reads as empty. Capture wri
 Workspaces only, so a closed Workspace's folders go with it. A row changes only with the change of
 machine that commits a new revision, so the running saver needs nothing more to notice it.
 
+### Terminal programs
+
+`terminalPrograms` says what a restart starts for each terminal created with a program of its own:
+its `presentationId` and `launch`, the absolute `exec` with the `args` it started with, or no
+`launch` for a terminal that ran a command, which the row does not repeat. A shell given nothing to
+run and the program of one of the Session's launch profiles start again; every other program is a
+command, which [never runs again](#ended-terminals). `LaunchCapture::restarts` decides that when the
+Server starts or adopts the terminal, so deleting the profile later changes nothing, and a terminal
+restored with its program keeps its row at every later restart. A terminal created without a program
+of its own has no row. A repeated or foreign row, an invalid `launch` or an unknown field rejects the
+entire document. The writer emits the list only when it holds a row, so a Session without one writes
+what earlier builds read, and an omitted list reads as empty: its terminals start the default program.
+
 ### Recent Agents
 
 `recentAgents` is the Session's Recent list: at most 8 startable provider ids, newest first, each
@@ -293,14 +308,18 @@ already ended, so a successful Retry resumes the Agent at once under the same ru
 ### Ended terminals
 
 A terminal that had ended stays ended across a restart. The Session records the validated end of
-each terminal it launched on this computer with that binding, and the folder the terminal was
-launched in. `checkpoint/ended.rs` owns the optional `endedTerminals` list a save writes for each
+each terminal with that binding, on whichever machine it runs, and the folder a terminal of this
+computer was launched in. `checkpoint/ended.rs` owns the optional `endedTerminals` list a save writes for each
 bound member whose terminal had ended: `presentationId`, `end` (`{"kind":"exited","code":N}`,
 `{"kind":"signaled","signal":N}`, `{"kind":"unknown"}` or `{"kind":"failed"}`) and an optional
 `output` token, which that member's `terminalDirectories` row then omits. A terminal whose directory
 was never sampled is saved with the folder it was launched in. A duplicate or foreign row, any other
 kind or field, or an output token in both lists rejects the whole document; an empty list is
 omitted.
+
+A terminal that was still running a command ends with the restart, since no command runs again and no
+other program stands in for one. Unless its Agent resumes there, restore holds it as ended with
+`{"kind":"unknown"}`, which later saves write as such a row.
 
 Restore launches nothing for such a member. `hold_ended_terminal` commits it unbound with an
 `ended-before-restart` launch failure that names how it ended and the folder a new shell starts in,
@@ -345,18 +364,20 @@ errors still abort. Uncommitted pending-file cleanup remains unchanged.
 configuration value: private graph-validation identities never become a runnable authority. Only
 reconstruction with the fresh Session and admitted Worker creates the new authority.
 
-Restoration deliberately launches the current default program from the Session's last valid
-settings for each terminal that was running, not the program or Launch Profile previously used by
-each Panel. Checkpoints retain Launch
-Profile definitions but no per-Presentation launch selection, so retained custom profiles do not
-select themselves. This policy never replays a prior command.
+Restoration starts each terminal that was running with the program it was created with, on whichever
+machine it ran, where [its row](#terminal-programs) names one, and with the current default program
+from the Session's last valid settings where it has no row. A program that is gone fails its launch
+as any creation does; no other one takes its place. An Agent whose resume cannot be typed into its
+terminal's own shell resumes in the default program instead. This policy never replays a prior
+command: a terminal that ran one is held [ended](#ended-terminals).
 
 Before launch IPC, the coordinator prepares all fresh shell reservations and Workbench bindings. Failure before dispatch leaves no Host/terminal; it terminates the creation-owned Worker and confirms exit. Each prepared request dispatches and settles once; failure/unknown outcomes remain explicit and are never retried automatically. Restored directories precede Workspace/home defaults; a target whose selected directory is missing or inaccessible is held, not launched, and one whose terminal had ended stays held as ended. Geometry starts at 80x24 with 8x16 cells until resized. Primary and child members restore without an extra Tab. Undispatched requests settle unavailable at the deadline. Later boot failure stops maintenance, requests owned Host/terminal shutdown, confirms Worker/transport exit and stops observation. Unconfirmed cleanup retains recovery state; Worker termination alone does not prove Host cleanup.
 
 A Presentation of a Workspace on a remote machine launches nothing at startup, since its terminal
 runs only on that machine: one the binding record keeps there is bound again
-([Remote nodes](#binding-record)), and every other one starts again on the machine's node once a
-Worker of the node serves, as [remote node loss](../README.md#remote-node-loss) states.
+([Remote nodes](#binding-record)), one whose terminal had ended or ran a command is held ended, and
+every other one starts again on the machine's node once a Worker of the node serves, as
+[remote node loss](../README.md#remote-node-loss) states.
 
 Clean stop saves after request/background quiescence and before Worker disposal. Encoding or
 publication failure prevents disposal and fails the attempt; preceding valid snapshots remain,

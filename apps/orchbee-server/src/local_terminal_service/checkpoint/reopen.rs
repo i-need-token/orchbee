@@ -1,12 +1,13 @@
 //! Starts again on a remote node each terminal the Session no longer runs there, once a Worker of
 //! that node serves: every Presentation whose terminal runs on that machine left unbound, whose
 //! terminal a stop of the Session ended, and every one that still shows a terminal the node's Host
-//! no longer runs, which a fresh Presentation replaces. Each starts in the folder its Presentation
-//! retained, else in its Workspace's folder when its Workspace is on that machine, else in that
-//! machine's home, and replays the output kept for it. Launches go
-//! one at a time, outside every gate, so a Worker whose channel ends leaves the rest for the node's
-//! next Worker. A launch that fails stays failed on its Presentation, and it never decides when a
-//! node serves.
+//! no longer runs, which a fresh Presentation replaces. Each starts the program its terminal was
+//! created with, else the default one, in the folder its Presentation retained, else in its
+//! Workspace's folder when its Workspace is on that machine, else in that machine's home, and
+//! replays the output kept for it. One whose terminal had ended or ran a command starts nothing: it
+//! is held ended for the person to reopen, with that output. Launches go one at a time, outside
+//! every gate, so a Worker whose channel ends leaves the rest for the node's next Worker. A launch
+//! that fails stays failed on its Presentation, and it never decides when a node serves.
 
 use super::{
     super::{LocalTerminalService, create_reference, current_placement, lease_expiry, placement},
@@ -65,6 +66,10 @@ impl LocalTerminalService {
             // A Worker whose channel ended starts nothing more; the node's next one does.
             if !handle.is_active() {
                 break;
+            }
+            if let Some(end) = target.held_end() {
+                riders.hold_node_terminal(self, &target, end);
+                continue;
             }
             // No Agent resumes in a reopened terminal, so the output kept for it replays.
             let seed = riders.reopened_seed(self, &target);

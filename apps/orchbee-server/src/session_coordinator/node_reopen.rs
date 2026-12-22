@@ -2,19 +2,20 @@
 //! that node serves: each Presentation whose terminal runs on that machine left unbound is reserved
 //! a terminal on that Worker and bound to it under the Session gate, as a restore binds one, and
 //! each that still shows a terminal the node's Host no longer runs is replaced by a fresh
-//! Presentation bound to the new one, whose old binding retires. Each launch settles as a restored
-//! one does. While a stop recorded for a terminal of the node still waits, nothing is reopened
-//! there, since that terminal may still run and no Presentation names it, and a Presentation whose
-//! terminal the machine stopped is never reopened. It sends nothing to a Worker and never decides
-//! when a node serves.
+//! Presentation bound to the new one, whose old binding retires. One whose terminal had ended or
+//! ran a command is held ended instead, as a restore holds one of this computer. Each launch settles
+//! as a restored one does. While a stop recorded for a terminal of the node still waits, nothing is
+//! reopened there, since that terminal may still run and no Presentation names it, and a
+//! Presentation whose terminal the machine stopped is never reopened. It sends nothing to a Worker
+//! and never decides when a node serves.
 
 use super::{PostcommitCoordinationError, SessionCoordinator};
 use crate::terminal_coordinator::{Completion, CreateInputs, PendingOperation, WorkerPlacement};
 use orchbee_client_server_protocol::WorkingDirectory;
-use orchbee_server::WorkbenchRestoreTarget;
+use orchbee_server::{TerminalFacts, WorkbenchRestoreTarget};
 use orchbee_workbench_protocol::{
-    PresentationBinding, TerminalPresentationId, TerminalRuntimeStop, TerminalRuntimeStopReason,
-    WorkbenchMachineId, WorkbenchTerminalOutcome, WorkerId,
+    PresentationBinding, PresentationTerminalEnd, TerminalPresentationId, TerminalRuntimeStop,
+    TerminalRuntimeStopReason, WorkbenchMachineId, WorkbenchTerminalOutcome, WorkerId,
 };
 use std::io;
 
@@ -48,9 +49,35 @@ impl SessionCoordinator {
             .unwrap_or_default()
     }
 
+    /// Holds ended each unbound Presentation of a remote machine whose terminal had ended before the
+    /// restart or ran a command, so that no node is reached for one that starts nothing. `owner`,
+    /// this computer's Worker, stands in for the node's where no Directory names it. Only used while
+    /// this entire coordinator is unpublished.
+    pub(crate) fn hold_ended_node_terminals(&mut self, owner: &WorkerId) -> io::Result<()> {
+        let workbench = self
+            .workbench
+            .as_mut()
+            .ok_or_else(|| io::Error::other("Workbench unavailable"))?;
+        for (machine, worker) in workbench.nodes_to_reopen() {
+            let worker = worker.as_ref().unwrap_or(owner);
+            let targets = workbench
+                .node_restoration_targets(&machine, worker, &[], &TerminalFacts::default())
+                .map_err(io::Error::other)?;
+            for target in targets {
+                if let Some(end) = target.held_end() {
+                    workbench
+                        .hold_ended_terminal(&target, end, None)
+                        .map_err(io::Error::other)?;
+                }
+            }
+        }
+        Ok(())
+    }
+
     /// The unbound Presentations whose terminals run on `machine`, whose node's Worker connects as
     /// `worker`, and those that still show a terminal its Host no longer runs, each to be started
-    /// there again; none while a stop recorded for a terminal of that node still waits.
+    /// there again or held ended; none while a stop recorded for a terminal of that node still
+    /// waits.
     pub(crate) fn node_reopen_targets(
         &self,
         machine: &WorkbenchMachineId,
@@ -121,8 +148,37 @@ impl SessionCoordinator {
         self.workbench
             .as_ref()
             .ok_or_else(|| io::Error::other("Workbench unavailable"))?
-            .node_restoration_targets(machine, &owner, &gone)
+            .node_restoration_targets(machine, &owner, &gone, &self.terminal_facts(&gone))
             .map_err(io::Error::other)
+    }
+
+    /// Holds `target` ended in its place as `end` names, or replaces the Presentation that still
+    /// shows the binding it replaces, which then retires, by a fresh one held so, which names
+    /// `output` as its kept output; the held Presentation.
+    pub(crate) fn hold_node_terminal(
+        &mut self,
+        target: &WorkbenchRestoreTarget,
+        end: PresentationTerminalEnd,
+        output: Option<u64>,
+    ) -> io::Result<TerminalPresentationId> {
+        let held = self
+            .workbench
+            .as_mut()
+            .ok_or_else(|| io::Error::other("Workbench unavailable"))?
+            .hold_ended_terminal(target, end, output)
+            .map_err(io::Error::other)?;
+        self.retire_replaced(target);
+        Ok(held)
+    }
+
+    /// Retires the binding `target` replaced, which no committed Presentation shows any more.
+    fn retire_replaced(&mut self, target: &WorkbenchRestoreTarget) {
+        if let Some((terminal_id, worker_id)) = target
+            .replaces()
+            .and_then(super::terminal_retirement::physical_ids)
+        {
+            let _retired = self.terminals.retire_gone(terminal_id, worker_id);
+        }
     }
 
     /// Reserves `target`'s terminal on the Worker `inputs` admit it on and binds the still unbound
@@ -140,14 +196,10 @@ impl SessionCoordinator {
         {
             return Err(io::Error::other("a recorded stop still waits on the node"));
         }
-        let (terminal, binding, _revision) = self.prepare_restore_binding(target, inputs, cwd)?;
-        // No committed Presentation shows the replaced terminal any more.
-        if let Some((terminal_id, worker_id)) = target
-            .replaces()
-            .and_then(super::terminal_retirement::physical_ids)
-        {
-            let _retired = self.terminals.retire_gone(terminal_id, worker_id);
-        }
+        // No Agent resumes on a remote node.
+        let (terminal, binding, _revision) =
+            self.prepare_restore_binding(target, inputs, cwd, false)?;
+        self.retire_replaced(target);
         let presentation_id = self
             .workbench
             .as_ref()

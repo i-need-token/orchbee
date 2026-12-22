@@ -16,9 +16,10 @@ use orchbee_client_server_protocol::{
 };
 
 use super::{
-    TerminalBinding, TerminalCompletionSeal, TerminalCoordinator, TerminalPhase, WorkerPlacement,
-    make_authorization,
+    LaunchCapture, TerminalBinding, TerminalCompletionSeal, TerminalCoordinator, TerminalPhase,
+    WorkerPlacement, make_authorization,
 };
+use orchbee_server::RestartProgram;
 
 /// One settled binding as the binding record keeps it.
 #[derive(Clone, Debug)]
@@ -47,6 +48,27 @@ pub(crate) struct RecordedState {
     pub(crate) geometry: Option<Geometry>,
     pub(crate) fence: TerminalFence,
     pub(crate) stop: bool,
+}
+
+impl RecordedBinding {
+    /// What a restart starts for this terminal, which a Server that did not create it reads as
+    /// `capture` holds the Session's settings now: its program again when it came from a launch
+    /// profile, when `again` names it, as its writer's checkpoint may, or when the settings would
+    /// have it so. None for a terminal that started the default program.
+    pub(crate) fn restart_program(
+        &self,
+        capture: &LaunchCapture,
+        again: Option<&RestartProgram>,
+    ) -> Option<RestartProgram> {
+        let launch = self.launch_selection.as_ref()?;
+        let same = super::restart_program(launch, true);
+        let known = self.profile_provenance.is_some() || again == Some(&same);
+        Some(if known || capture.restarts(launch) {
+            same
+        } else {
+            RestartProgram::Nothing
+        })
+    }
 }
 
 impl TerminalCoordinator {
@@ -106,15 +128,16 @@ impl TerminalCoordinator {
     /// generation that adopted its Host, or for a remote node's terminal one no Worker serves, until
     /// the node's next Worker adopts it. It keeps the recorded fence, phase and recorded stop, with a
     /// fresh operation and lease, and the creation outcome its Client saw. One the Host's inventory
-    /// lacked, `missing`, enters unavailable, its program gone. Returns its authorization; none when
-    /// its creation request is already bound, the coordinator is full, no identity is left or the
-    /// binding contradicts itself.
+    /// lacked, `missing`, enters unavailable, its program gone. `restart_program` is what a restart
+    /// starts for it. Returns its authorization; none when its creation request is already bound, the
+    /// coordinator is full, no identity is left or the binding contradicts itself.
     pub(crate) fn import_recorded(
         &mut self,
         recorded: &RecordedBinding,
         missing: bool,
         worker: WorkerPlacement,
         expiry: LeaseExpiresAtUnixMilliseconds,
+        restart_program: Option<RestartProgram>,
     ) -> Option<TerminalOperationAuthorization> {
         if self.bindings.contains_key(&recorded.reference) || self.at_binding_limit() {
             return None;
@@ -165,6 +188,7 @@ impl TerminalCoordinator {
                 profile_provenance: recorded.profile_provenance.clone(),
                 launch_selection: recorded.launch_selection.clone(),
                 closes_on_exit: recorded.closes_on_exit,
+                restart_program,
                 launch_directory: None,
                 end: None,
             },

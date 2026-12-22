@@ -51,8 +51,8 @@ mod checkpoint;
 mod creation_machine;
 pub use checkpoint::{
     AgentResumeProvider, MAXIMUM_WORKBENCH_CHECKPOINT_BYTES, PreparedWorkbenchRestoreBinding,
-    RetainedAgentSession, WorkbenchCheckpoint, WorkbenchCheckpointError, WorkbenchRestoreError,
-    WorkbenchRestoreTarget,
+    RestartProgram, RetainedAgentSession, TerminalFacts, WorkbenchCheckpoint,
+    WorkbenchCheckpointError, WorkbenchRestoreError, WorkbenchRestoreTarget,
 };
 pub use creation_machine::{CreationMachine, OtherMachineLaunch};
 mod agent_reports;
@@ -400,6 +400,9 @@ pub struct WorkbenchAuthority {
         orchbee_workbench_protocol::TerminalPresentationId,
         orchbee_workbench_protocol::PresentationTerminalEnd,
     >,
+    // What a restart starts for each restored Presentation whose terminal was created with a
+    // program of its own; a capture carries an entry only while its Presentation is still unbound.
+    restart_programs: BTreeMap<orchbee_workbench_protocol::TerminalPresentationId, RestartProgram>,
     // The saved identity each reopened Workspace and Tab stands in for.
     layout_lineage: checkpoint::LayoutLineage,
     // Each Presentation whose terminal a machine stopped for good, which nothing starts again.
@@ -453,6 +456,7 @@ impl WorkbenchAuthority {
             restart_outputs: BTreeMap::new(),
             restart_agent_sessions: BTreeMap::new(),
             restart_ends: BTreeMap::new(),
+            restart_programs: BTreeMap::new(),
             layout_lineage: checkpoint::LayoutLineage::default(),
             machine_stops: machine_stops::MachineStops::default(),
             workspace_folders: workspace_folders::WorkspaceFolders::default(),

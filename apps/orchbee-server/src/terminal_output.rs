@@ -60,6 +60,21 @@ struct Kept {
     fingerprint: u64,
 }
 
+/// Kept output on its way to a Presentation that takes the place of the one it was kept under, with
+/// the number that Presentation's file gets.
+pub(crate) struct TakenOver {
+    token: u64,
+    content: Vec<u8>,
+    saved_at: u64,
+}
+
+impl TakenOver {
+    /// The number the file gets, which a checkpoint names.
+    pub(crate) const fn token(&self) -> u64 {
+        self.token
+    }
+}
+
 /// Every live terminal's last write, and the next free file number once one was needed.
 #[derive(Default)]
 struct Index {
@@ -225,6 +240,35 @@ impl TerminalOutput {
                 None
             }
         }
+    }
+}
+
+impl TerminalOutput {
+    /// Reads the output kept under `token` for `presentation`, whose place another Presentation is
+    /// about to take, and numbers the file that one gets; none without a readable file.
+    pub(crate) fn take_over(
+        &self,
+        presentation: &TerminalPresentationId,
+        token: u64,
+    ) -> Option<TakenOver> {
+        let (content, saved_at) = self.restored(presentation, token)?;
+        Some(TakenOver {
+            token: self.next_number().ok()?,
+            content,
+            saved_at,
+        })
+    }
+
+    /// Keeps `taken` for `presentation`, once the Session names its number for it.
+    pub(crate) fn keep_taken_over(
+        &self,
+        taken: &TakenOver,
+        presentation: &TerminalPresentationId,
+    ) -> io::Result<()> {
+        self.store.write(
+            taken.token,
+            &encode(presentation, taken.saved_at, &taken.content),
+        )
     }
 }
 

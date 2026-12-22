@@ -4,8 +4,8 @@
 //! carries out on that terminal's Worker, or retires a binding whose terminal never ran or no
 //! longer runs; and it settles the one launch. A restart in place carries the Agent reference the
 //! caller read from the old terminal into the fresh Presentation, where it resumes once the new
-//! shell started. It neither reaches a machine, reads a terminal's processes nor dispatches the
-//! launch.
+//! shell started, and starts the program the old terminal was created with where a restart would. It
+//! neither reaches a machine, reads a terminal's processes nor dispatches the launch.
 
 use super::{IdleCloseMember, PostcommitCoordinationError, SessionCoordinator};
 use crate::terminal_coordinator::{Completion, CreateInputs, PendingOperation, WorkerPlacement};
@@ -184,7 +184,20 @@ impl SessionCoordinator {
         .map_err(|_| busy())?;
         let start = super::tab_create::client_geometry(geometry).ok_or_else(busy)?;
         let at_terminal_limit = self.terminals.at_binding_limit();
-        let terminal = self
+        // A terminal started on another machine runs that machine's default shell.
+        let program = change
+            .replaces()
+            .filter(|_| change.in_place())
+            .and_then(|binding| {
+                self.terminal_facts(std::slice::from_ref(binding))
+                    .programs
+                    .pop()
+            })
+            .map(|(_, program)| program);
+        let launch = super::checkpoint_restore::restarted_launch(program.as_ref(), agent.is_some())
+            .map_err(|_| busy())?;
+        let again = launch.is_some();
+        let mut terminal = self
             .terminals
             .plan_create(
                 TerminalCreateRequest::new(
@@ -192,8 +205,7 @@ impl SessionCoordinator {
                     Some(WorkerConstraint::Exact { worker_id }),
                     cwd,
                     StartMode::Immediate { geometry: start },
-                    // A terminal started on another machine runs that machine's default shell.
-                    None,
+                    launch,
                 ),
                 Some(worker),
                 Some(expiry),
@@ -222,6 +234,9 @@ impl SessionCoordinator {
                     },
                 })
             })?;
+        if again {
+            terminal.start_again();
+        }
         let binding = super::presentation_binding(terminal.authorization()).ok_or_else(busy)?;
         let launch_program = terminal.launch_program().cloned();
         let workbench = self.workbench.as_mut().ok_or_else(busy)?;

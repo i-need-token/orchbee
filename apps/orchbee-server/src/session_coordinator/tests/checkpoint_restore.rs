@@ -340,3 +340,79 @@ fn an_ended_terminal_is_saved_ended_in_the_folder_it_started_in() {
         Some("C:/work")
     );
 }
+
+/// A restart starts a terminal's own program again, also at the restart after the launch profile it
+/// came from was deleted. A command never runs again: its Presentation is held ended.
+#[test]
+fn a_restart_starts_a_terminals_own_program_again_and_never_its_command() {
+    use orchbee_workbench_protocol::{LaunchSelection, PresentationTerminalEnd, WorkbenchAction};
+    let owner = orchbee_workbench_protocol::WorkerId::parse(&format!(
+        "{:032x}",
+        u128::from_be_bytes(worker(1).worker_id.as_bytes())
+    ))
+    .unwrap();
+    let restart = |coordinator: &SessionCoordinator| {
+        let saved = coordinator
+            .checkpoint_with_observations(&owner, &[], None, None)
+            .unwrap();
+        let authority = WorkbenchCheckpoint::parse(&saved)
+            .unwrap()
+            .reconstruct(SessionId::parse(&format!("{:032x}", 2000)).unwrap(), &owner)
+            .unwrap();
+        let [target] =
+            <[WorkbenchRestoreTarget; 1]>::try_from(authority.restoration_targets(&owner).unwrap())
+                .unwrap();
+        (SessionCoordinator::new(Some(authority)), target)
+    };
+    let created = |capture: &LaunchCapture| {
+        let mut coordinator = empty_session();
+        let context = super::tab_create::configure_workspace(&mut coordinator, "C:/work");
+        let revision = snapshot(&mut coordinator).revision.value();
+        let mut command =
+            super::tab_create::context_tab_command(&coordinator, 10, revision, context, "program");
+        if let WorkbenchAction::TabCreate { launch, .. } = &mut command.action {
+            *launch = LaunchSelection::new("C:/tools/repl.exe".into(), vec!["-q".into()]).ok();
+        }
+        let pending =
+            super::tab_create::dispatch_tab_with(&mut coordinator, command, 11, capture, None);
+        let completion = super::tab_create::immediate_completion(pending.command());
+        coordinator
+            .complete_terminal_tab_create(pending, completion, Some(worker(1)))
+            .unwrap();
+        coordinator
+    };
+
+    let profile = LaunchCapture::absent()
+        .with_profiles(vec![("C:/tools/repl.exe".into(), vec!["-q".into()])]);
+    let mut running = created(&profile);
+    for reference in [100, 101] {
+        let (mut restarted, target) = restart(&running);
+        assert_eq!(target.held_end(), None);
+        let pending = restarted
+            .prepare_checkpoint_terminal(
+                &target,
+                CreateInputs::new(
+                    Some(id(reference)),
+                    Some(expiry()),
+                    Some(worker(1)),
+                    LaunchCapture::absent(),
+                ),
+                None,
+            )
+            .unwrap();
+        let CapabilityNodeMessage::AuthorizedTerminalLaunch(launch) = pending.command() else {
+            panic!("a restored terminal launches")
+        };
+        let program = launch.launch().unwrap();
+        assert_eq!(program.executable(), "C:/tools/repl.exe");
+        assert_eq!(program.arguments(), ["-q"]);
+        let completion = super::tab_create::immediate_completion(pending.command());
+        restarted
+            .complete(pending, completion, Some(worker(1)))
+            .unwrap();
+        running = restarted;
+    }
+
+    let (_, command) = restart(&created(&LaunchCapture::absent()));
+    assert_eq!(command.held_end(), Some(PresentationTerminalEnd::Unknown));
+}

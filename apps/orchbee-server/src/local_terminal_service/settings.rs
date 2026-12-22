@@ -57,7 +57,8 @@ impl LocalTerminalService {
 }
 
 /// The launch facts `values` give: the default profile's program for a creation that names none,
-/// and the scrollback, colors and themes every creation takes. Values whose default profile or
+/// the custom programs of every profile, which a restart starts again, and the scrollback, colors
+/// and themes every creation takes. Values whose default profile or
 /// colors cannot be captured launch the system shell with built-in defaults. On another machine than
 /// this computer a custom default profile, whose program is this computer's, gives way to the
 /// built-in System shell profile.
@@ -89,7 +90,20 @@ pub(super) fn launch_capture(values: &UserSettingsValues) -> LaunchCapture {
         launch_preferences(intent)
             .map_or(LaunchPreferences::Unavailable, LaunchPreferences::Available)
     };
+    let profiles = values
+        .launch_profiles
+        .profiles
+        .iter()
+        .filter_map(|profile| match &profile.command {
+            UserLaunchCommand::CustomExecutable {
+                executable,
+                arguments,
+            } => Some((executable.clone(), arguments.clone())),
+            UserLaunchCommand::SystemShell { .. } => None,
+        })
+        .collect();
     LaunchCapture::new(capture(explicit), capture(intent))
+        .with_profiles(profiles)
         .with_other_machine(capture(other_machine))
         .with_agent_launch(values.agent_launch.clone())
 }

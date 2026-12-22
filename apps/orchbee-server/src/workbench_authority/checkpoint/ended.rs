@@ -1,11 +1,11 @@
 //! The terminals that had ended when a checkpoint was saved. Each row names how its Presentation's
 //! terminal ended and the kept output it showed, which that Presentation's directory row then
 //! leaves out; a restore holds the Presentation unbound, running nothing, until a person reopens or
-//! closes it. Only this computer's terminals are named. Observing an end belongs to the Session.
+//! closes it. Observing an end belongs to the Session.
 use super::directories::{OutputToken, StoredDirectory};
-use super::{WorkbenchAuthority, WorkbenchCheckpointError as Error};
+use super::{TerminalFacts, WorkbenchAuthority, WorkbenchCheckpointError as Error};
 use orchbee_workbench_protocol::{
-    PresentationBinding, PresentationTerminalEnd, Snapshot, TerminalPresentationId, WorkerId,
+    PresentationBinding, PresentationTerminalEnd, Snapshot, TerminalPresentationId,
 };
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -55,14 +55,13 @@ impl From<StoredExit> for PresentationTerminalEnd {
     }
 }
 
-/// The rows a checkpoint of `authority` writes: each member bound to a terminal of `worker` that
-/// `ends` names, and each one a restore holds because its terminal had ended before the restart.
+/// The rows a checkpoint of `authority` writes: each member bound to a terminal `terminals` names
+/// an end for, and each one a restore holds because its terminal had ended before the restart.
 /// Each row names the output its terminal showed, which `directories` then leaves out. `outputs =
 /// None` means replay is off: no row names output.
 pub(super) fn capture(
     authority: &WorkbenchAuthority,
-    worker: &WorkerId,
-    ends: &[(PresentationBinding, PresentationTerminalEnd)],
+    terminals: &TerminalFacts,
     outputs: Option<&[(PresentationBinding, u64)]>,
     directories: &mut [StoredDirectory],
 ) -> Vec<StoredEnd> {
@@ -70,14 +69,11 @@ pub(super) fn capture(
     for (presentation_id, binding) in super::directories::members(authority.snapshot()) {
         let (end, output) = match &binding {
             Some(binding) => {
-                let Some((_, end)) = ends
-                    .iter()
-                    .find(|(ended, _)| ended == binding && &ended.worker_id == worker)
-                else {
+                let Some(end) = terminals.end(binding) else {
                     continue;
                 };
                 (
-                    *end,
+                    end,
                     outputs.and_then(|outputs| super::directories::captured(outputs, binding)),
                 )
             }

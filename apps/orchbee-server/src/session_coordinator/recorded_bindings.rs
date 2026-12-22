@@ -18,7 +18,7 @@ use orchbee_workbench_protocol::{WorkbenchMachineId, WorkbenchRevision};
 use super::{SessionCoordinator, presentation_binding};
 use crate::{
     binding_record::{Capture, RecordedAgent, RecordedNode, RecordedNodeStop, RecordedTerminal},
-    terminal_coordinator::{RecordedBinding, RecordedState, WorkerPlacement},
+    terminal_coordinator::{LaunchCapture, RecordedBinding, RecordedState, WorkerPlacement},
 };
 
 /// Everything the binding record says that can change while the Session runs, short of what a
@@ -176,7 +176,8 @@ impl SessionCoordinator {
     /// Binds `target` again to `terminal`, the recorded terminal the Host kept for it, entered as a
     /// settled binding of `worker`, the generation that adopted that Host; one the Host's inventory
     /// lacked, `missing`, binds unavailable. Nothing launches, and the Presentation keeps its
-    /// retained Agent reference, which later captures carry until one is observed. Only used while
+    /// retained Agent reference, which later captures carry until one is observed. `capture`, the
+    /// Session's launch settings, helps tell what a later restart starts for it. Only used while
     /// this entire coordinator is unpublished.
     pub(crate) fn adopt_recorded_terminal(
         &mut self,
@@ -185,14 +186,17 @@ impl SessionCoordinator {
         missing: bool,
         worker: WorkerPlacement,
         expiry: LeaseExpiresAtUnixMilliseconds,
+        capture: &LaunchCapture,
     ) -> io::Result<()> {
         let workbench = self
             .workbench
             .as_mut()
             .ok_or_else(|| io::Error::other("Workbench unavailable"))?;
+        let recorded = terminal.recorded_binding(worker);
+        let restart_program = recorded.restart_program(capture, target.restored_program());
         let authorization = self
             .terminals
-            .import_recorded(&terminal.recorded_binding(worker), missing, worker, expiry)
+            .import_recorded(&recorded, missing, worker, expiry, restart_program)
             .ok_or_else(|| io::Error::other("recorded terminal import unavailable"))?;
         let binding = presentation_binding(authorization)
             .ok_or_else(|| io::Error::other("recorded terminal binding unavailable"))?;
@@ -214,7 +218,7 @@ impl SessionCoordinator {
         expiry: LeaseExpiresAtUnixMilliseconds,
     ) -> io::Result<()> {
         self.terminals
-            .import_recorded(binding, false, worker, expiry)
+            .import_recorded(binding, false, worker, expiry, None)
             .map(drop)
             .ok_or_else(|| io::Error::other("recorded stop import unavailable"))
     }

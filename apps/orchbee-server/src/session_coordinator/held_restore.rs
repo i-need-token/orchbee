@@ -1,8 +1,8 @@
-//! Starts the terminal of a Presentation a checkpoint restore held because its directory was
-//! unavailable or its terminal had ended before the restart: it admits the request against the
-//! current hold, reserves and binds the terminal under the Session gate exactly as restore does,
-//! and settles the one launch. It does not probe the directory, dispatch the launch, or decide
-//! Agent resume delivery.
+//! Starts the terminal of a Presentation a restore held because its directory was unavailable or
+//! its terminal had ended before the restart, on the machine that terminal ran on: it admits the
+//! request against the current hold, reserves and binds the terminal under the Session gate exactly
+//! as restore does, and settles the one launch. It does not probe the directory, reach a machine,
+//! dispatch the launch, or decide Agent resume delivery.
 
 use super::{PostcommitCoordinationError, SessionCoordinator};
 use crate::terminal_coordinator::{Completion, CreateInputs, PendingOperation, WorkerPlacement};
@@ -11,13 +11,16 @@ use orchbee_workbench_protocol::{
     PanelNode, Presentation, PresentationBinding, ProtocolVersion, TerminalPresentationId,
     WorkbenchAction, WorkbenchCommand, WorkbenchCommandOutcome, WorkbenchCommandResult,
     WorkbenchCommandUnavailableReason, WorkbenchDirectoryPath, WorkbenchPanelId,
-    WorkbenchRejectionReason, WorkbenchRestoreDirectory, WorkbenchRevision, WorkbenchTabId,
-    WorkbenchTerminalContextId,
+    WorkbenchPlacement, WorkbenchRejectionReason, WorkbenchRestoreDirectory, WorkbenchRevision,
+    WorkbenchTabId, WorkbenchTerminalContextId,
 };
 
-/// What admission needs probed before the launch: the saved directory, or nothing for home or for
-/// an ended terminal's hold that names no directory.
+/// What admission needs before the launch: the machine that serves it, and the saved directory
+/// probed there.
 pub(crate) struct HeldRestoreProbe {
+    /// The machine the held Presentation's terminal runs on.
+    pub(crate) placement: WorkbenchPlacement,
+    /// None for home, or for an ended terminal's hold that names no directory.
     pub(crate) directory: Option<WorkbenchDirectoryPath>,
     /// The kept output the held Presentation replays when it starts, if any; none when a retained
     /// Agent reference resumes in the saved directory.
@@ -60,6 +63,16 @@ pub(crate) struct CompletedHeldRestore {
     pub(crate) agent_resume: Option<(TerminalPresentationId, WorkbenchDirectoryPath)>,
 }
 
+/// What the addressed Presentation's hold names.
+struct Hold {
+    /// The machine its terminal runs on.
+    placement: WorkbenchPlacement,
+    /// The directory it would start in, if any.
+    directory: Option<WorkbenchDirectoryPath>,
+    /// Whether its Agent reference still waits.
+    agent_resume: bool,
+}
+
 struct Target<'a> {
     terminal_context_id: &'a WorkbenchTerminalContextId,
     tab_id: &'a WorkbenchTabId,
@@ -89,7 +102,8 @@ fn target(command: &WorkbenchCommand) -> Option<Target<'_>> {
 }
 
 impl SessionCoordinator {
-    /// Admits a held restore against the current hold and names the directory to probe.
+    /// Admits a held restore against the current hold and names the machine to reach and the
+    /// directory to probe there.
     pub(crate) fn held_restore_probe(
         &self,
         command: &WorkbenchCommand,
@@ -100,27 +114,29 @@ impl SessionCoordinator {
                 WorkbenchCommandUnavailableReason::ServiceUnavailable,
             )
         })?;
-        let (held, agent_resume) = self.held_directory(command, &target)?;
+        let hold = self.hold(command, &target)?;
         let saved = target.directory == WorkbenchRestoreDirectory::Saved;
         Ok(HeldRestoreProbe {
-            directory: held.filter(|_| saved),
+            placement: hold.placement,
+            directory: hold.directory.filter(|_| saved),
             // An Agent that resumes there shows its own conversation, so no kept output replays.
-            output: (!(saved && agent_resume))
+            output: (!(saved && hold.agent_resume))
                 .then(|| self.restart_output(target.presentation_id))
                 .flatten()
                 .map(|token| (target.presentation_id.clone(), token)),
         })
     }
 
-    /// Reserves the terminal and binds the held Presentation under this one gate. `probed` is the
-    /// saved directory the caller found available, none when the hold names none and the shell
-    /// starts in home; a changed hold refuses rather than launching somewhere the person did not
-    /// see. Home drops the retained directory and Agent reference in the same critical section.
+    /// Reserves the terminal and binds the held Presentation under this one gate. `probed` names the
+    /// machine `inputs` admit it on and the saved directory the caller found available there, none
+    /// when the hold names none and the shell starts in home; a changed hold refuses rather than
+    /// launching somewhere the person did not see. Home drops the retained directory and Agent
+    /// reference in the same critical section.
     pub(crate) fn prepare_held_restore(
         &mut self,
         command: &WorkbenchCommand,
         inputs: CreateInputs,
-        probed: Option<&WorkbenchDirectoryPath>,
+        probed: &HeldRestoreProbe,
     ) -> Result<PendingHeldRestore, Box<WorkbenchCommandResult>> {
         let busy = || unavailable(command, WorkbenchCommandUnavailableReason::ServerBusy);
         let target = target(command).ok_or_else(|| {
@@ -129,9 +145,20 @@ impl SessionCoordinator {
                 WorkbenchCommandUnavailableReason::ServiceUnavailable,
             )
         })?;
-        let (held, agent_resume) = self.held_directory(command, &target)?;
+        let Hold {
+            placement,
+            directory: held,
+            agent_resume,
+        } = self.hold(command, &target)?;
+        if placement != probed.placement {
+            return Err(rejected(
+                self,
+                command,
+                WorkbenchRejectionReason::PanelUnavailable,
+            ));
+        }
         let cwd = match target.directory {
-            WorkbenchRestoreDirectory::Saved if probed == held.as_ref() => held
+            WorkbenchRestoreDirectory::Saved if probed.directory == held => held
                 .as_ref()
                 .map(|held| WorkingDirectory::parse(held.as_str()))
                 .transpose()
@@ -160,7 +187,7 @@ impl SessionCoordinator {
             .workbench
             .as_ref()
             .ok_or_else(busy)?
-            .restoration_target(&owner, target.presentation_id)
+            .restoration_target(&placement, &owner, target.presentation_id)
             .map_err(|_| busy())?
             .filter(|restore| {
                 restore.terminal_context_id() == target.terminal_context_id
@@ -168,8 +195,9 @@ impl SessionCoordinator {
                     && restore.panel_id() == target.panel_id
             })
             .ok_or_else(|| rejected(self, command, WorkbenchRejectionReason::PanelUnavailable))?;
+        let resumes = agent_resume && target.directory == WorkbenchRestoreDirectory::Saved;
         let (terminal, binding, revision) = self
-            .prepare_restore_binding(&restore, inputs, cwd)
+            .prepare_restore_binding(&restore, inputs, cwd, resumes)
             .map_err(|_| busy())?;
         let agent_resume = match target.directory {
             WorkbenchRestoreDirectory::Saved => held.filter(|_| agent_resume),
@@ -233,14 +261,13 @@ impl SessionCoordinator {
         })
     }
 
-    /// The directory the addressed Presentation's hold names, if any, and whether its Agent
-    /// reference still waits, or the refusal for a request that no longer addresses a held
-    /// Presentation.
-    fn held_directory(
+    /// The addressed Presentation's hold, or the refusal for a request that no longer addresses a
+    /// held Presentation.
+    fn hold(
         &self,
         command: &WorkbenchCommand,
         target: &Target<'_>,
-    ) -> Result<(Option<WorkbenchDirectoryPath>, bool), Box<WorkbenchCommandResult>> {
+    ) -> Result<Hold, Box<WorkbenchCommandResult>> {
         let workbench = self.workbench.as_ref().ok_or_else(|| {
             unavailable(
                 command,
@@ -262,11 +289,16 @@ impl SessionCoordinator {
             .and_then(|context| context.tabs.iter().find(|tab| &tab.tab_id == target.tab_id))
             .and_then(|tab| presentation(&tab.root, target.panel_id, target.presentation_id))
             .filter(|presentation| presentation.binding.is_none())
-            .and_then(|presentation| presentation.launch_failure.as_ref())
-            .and_then(|failure| {
-                failure
-                    .hold()
-                    .map(|hold| (hold.saved_directory().cloned(), failure.agent_resume))
+            .and_then(|presentation| {
+                let failure = presentation.launch_failure.as_ref()?;
+                let workspace = snapshot
+                    .navigation
+                    .context_placement(target.terminal_context_id);
+                Some(Hold {
+                    placement: presentation.placement(&workspace),
+                    directory: failure.hold()?.saved_directory().cloned(),
+                    agent_resume: failure.agent_resume,
+                })
             });
         held.ok_or_else(|| rejected(self, command, WorkbenchRejectionReason::PanelUnavailable))
     }

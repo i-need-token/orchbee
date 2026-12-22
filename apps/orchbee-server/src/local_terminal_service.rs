@@ -626,15 +626,12 @@ fn creation_context(
             terminal_context_id,
             ..
         }
-        | WorkbenchAction::PanelRestoreTerminal {
-            terminal_context_id,
-            ..
-        }
         | WorkbenchAction::PanelStartAgentDraft {
             terminal_context_id,
             ..
         } => Some(terminal_context_id),
-        // A Workspace launch validates its new Directory on the Worker that will hold it.
+        // A Workspace launch validates its new Directory on the Worker that will hold it, and a held
+        // restore reaches the machine its terminal ran on.
         _ => None,
     }
 }

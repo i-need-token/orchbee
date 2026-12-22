@@ -21,13 +21,16 @@ fn an_ended_terminal_stays_held_across_restarts_until_reopened() {
     let end = PresentationTerminalEnd::Exited { code: 3 };
     let folder = WorkbenchDirectoryPath::parse("E:/ended").unwrap();
     let saved = running
-        .checkpoint_with_terminal_ends(
+        .checkpoint_with_terminal_facts(
             &worker(400),
             &[(ended.clone(), folder.clone())],
             None,
             Some(&[(ended.clone(), 7)]),
             &[],
-            &[(ended, end)],
+            &TerminalFacts {
+                ends: vec![(ended, end)],
+                ..TerminalFacts::default()
+            },
         )
         .unwrap();
 
@@ -42,7 +45,7 @@ fn an_ended_terminal_stays_held_across_restarts_until_reopened() {
             .iter()
             .all(|target| target.restored_end().is_none())
     );
-    restarted.hold_ended_terminal(&held[0], end).unwrap();
+    restarted.hold_ended_terminal(&held[0], end, None).unwrap();
     let document: Value = serde_json::to_value(restarted.snapshot()).unwrap();
     assert_eq!(
         launch_failure(&document, &identity(11)),
@@ -106,6 +109,21 @@ fn launch_failure(value: &Value, presentation: &str) -> Option<Value> {
             .iter()
             .find_map(|item| launch_failure(item, presentation)),
         _ => None,
+    }
+}
+
+#[test]
+fn checkpoint_requires_strict_program_rows() {
+    let row = |presentation: u128| json!({"launch": {"args": [], "exec": "C:/Windows/System32/cmd.exe"}, "presentationId": identity(presentation)});
+    assert!(restore(&changed(|v| v["terminalPrograms"] = json!([row(11)]))).is_ok());
+    for rows in [
+        json!([row(11), row(11)]),
+        json!([row(999)]),
+        json!([{"launch": {"args": [], "exec": "cmd.exe"}, "presentationId": identity(11)}]),
+        json!([{"command": "make", "presentationId": identity(11)}]),
+    ] {
+        let bad = changed(|v| v["terminalPrograms"] = rows.clone());
+        assert!(restore(&bad).is_err(), "{rows}");
     }
 }
 

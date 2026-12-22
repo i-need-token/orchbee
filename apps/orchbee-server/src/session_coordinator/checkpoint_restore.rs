@@ -3,11 +3,14 @@
 //! read storage, launch a terminal, or adopt a physical terminal from another incarnation.
 
 use super::{PostcommitCoordinationError, SessionCoordinator, presentation_binding};
-use crate::terminal_coordinator::{Completion, CreateInputs, PendingOperation, WorkerPlacement};
-use orchbee_client_server_protocol::{
-    Geometry, StartMode, TerminalCreateRequest, WorkerConstraint, WorkerId, WorkingDirectory,
+use crate::terminal_coordinator::{
+    Completion, CreateInputs, PendingOperation, WorkerPlacement, marks_prompts,
 };
-use orchbee_server::WorkbenchRestoreTarget;
+use orchbee_client_server_protocol::{
+    Geometry, LaunchSelection, StartMode, TerminalCreateRequest, WorkerConstraint, WorkerId,
+    WorkingDirectory,
+};
+use orchbee_server::{RestartProgram, TerminalFacts, WorkbenchRestoreTarget};
 use orchbee_workbench_protocol::{
     PresentationBinding, TerminalPresentationId, WorkbenchTerminalGeometry,
     WorkbenchTerminalOutcome,
@@ -19,11 +22,7 @@ type BoundDirectory = (
     PresentationBinding,
     orchbee_workbench_protocol::WorkbenchDirectoryPath,
 );
-/// A bound terminal and how it ended.
-type BoundEnd = (
-    PresentationBinding,
-    orchbee_workbench_protocol::PresentationTerminalEnd,
-);
+
 impl SessionCoordinator {
     /// The last identity the Session gave out, which a checkpoint keeps.
     pub(crate) fn identity_mark(&self) -> u128 {
@@ -144,15 +143,16 @@ impl SessionCoordinator {
             .workbench
             .as_ref()
             .ok_or_else(|| io::Error::other("Workbench unavailable"))?;
-        let (directories, ends) = self.ended_terminals(workbench, worker, directories);
+        let terminals = self.terminal_facts(&workbench.terminal_restart_bindings());
+        let directories = self.with_ended_directories(worker, directories, &terminals);
         workbench
-            .checkpoint_with_terminal_ends(
+            .checkpoint_with_terminal_facts(
                 worker,
                 &directories,
                 agent_sessions,
                 outputs,
                 &recent,
-                &ends,
+                &terminals,
             )
             .map_err(io::Error::other)
     }
@@ -170,38 +170,54 @@ impl SessionCoordinator {
         }
     }
 
-    /// How each bound terminal of `worker` that ended ended, and `observed` with the directory its
-    /// creation started each such terminal in where no observation names one: an ended terminal
-    /// reports no directory of its own.
-    fn ended_terminals(
-        &self,
-        workbench: &orchbee_server::WorkbenchAuthority,
-        worker: &orchbee_workbench_protocol::WorkerId,
-        observed: &[BoundDirectory],
-    ) -> (Vec<BoundDirectory>, Vec<BoundEnd>) {
-        let bound = workbench.terminal_restart_bindings();
-        let mut directories = observed.to_vec();
-        let mut ends = Vec::new();
+    /// What the Session knows of each of `bindings`, on whichever machine it runs: how its terminal
+    /// ended, if it did, and what a restart starts for one created with a program of its own.
+    pub(super) fn terminal_facts(&self, bindings: &[PresentationBinding]) -> TerminalFacts {
+        let mut terminals = TerminalFacts::default();
         for facts in self.terminals.binding_facts() {
-            let Some(end) = facts.end else {
+            if facts.end.is_none() && facts.restart_program.is_none() {
                 continue;
-            };
+            }
             let Some(binding) = presentation_binding(facts.authorization)
-                .filter(|binding| &binding.worker_id == worker && bound.contains(binding))
+                .filter(|binding| bindings.contains(binding))
             else {
                 continue;
             };
-            if !directories.iter().any(|(named, _)| named == &binding)
-                && let Some(path) = facts.launch_directory.and_then(|directory| {
-                    orchbee_workbench_protocol::WorkbenchDirectoryPath::parse(directory.as_str())
-                        .ok()
-                })
-            {
-                directories.push((binding.clone(), path));
+            if let Some(program) = facts.restart_program {
+                terminals.programs.push((binding.clone(), program.clone()));
             }
-            ends.push((binding, end));
+            if let Some(end) = facts.end {
+                terminals.ends.push((binding, end));
+            }
         }
-        (directories, ends)
+        terminals
+    }
+
+    /// `observed` with the directory its creation started each terminal of `worker` in that ended,
+    /// as `terminals` says, where no observation names one: an ended terminal reports no directory
+    /// of its own.
+    fn with_ended_directories(
+        &self,
+        worker: &orchbee_workbench_protocol::WorkerId,
+        observed: &[BoundDirectory],
+        terminals: &TerminalFacts,
+    ) -> Vec<BoundDirectory> {
+        let mut directories = observed.to_vec();
+        for facts in self.terminals.binding_facts() {
+            let Some(path) = facts.end.and(facts.launch_directory).and_then(|directory| {
+                orchbee_workbench_protocol::WorkbenchDirectoryPath::parse(directory.as_str()).ok()
+            }) else {
+                continue;
+            };
+            if let Some(binding) = presentation_binding(facts.authorization)
+                && &binding.worker_id == worker
+                && terminals.ends.iter().any(|(ended, _)| *ended == binding)
+                && !directories.iter().any(|(named, _)| *named == binding)
+            {
+                directories.push((binding, path));
+            }
+        }
+        directories
     }
 
     /// Every bound checkpoint member and the Presentation it shows.
@@ -242,7 +258,7 @@ impl SessionCoordinator {
     }
 
     /// Keeps `target` unbound in its place because its terminal had ended before the restart, as
-    /// `end` names. Only used while this entire coordinator is unpublished.
+    /// `end` names, or ran a command. Only used while this entire coordinator is unpublished.
     pub(crate) fn hold_ended_terminal(
         &mut self,
         target: &WorkbenchRestoreTarget,
@@ -251,29 +267,35 @@ impl SessionCoordinator {
         self.workbench
             .as_mut()
             .ok_or_else(|| io::Error::other("Workbench unavailable"))?
-            .hold_ended_terminal(target, end)
+            .hold_ended_terminal(target, end, None)
             .map(drop)
             .map_err(io::Error::other)
     }
 
-    /// Only used while this entire coordinator is unpublished; no launch IPC is performed here.
+    /// Only used while this entire coordinator is unpublished; no launch IPC is performed here. A
+    /// retained Agent reference still pending for `target` resumes in the new terminal.
     pub(crate) fn prepare_checkpoint_terminal(
         &mut self,
         target: &WorkbenchRestoreTarget,
         inputs: CreateInputs,
         cwd: Option<WorkingDirectory>,
     ) -> io::Result<Box<PendingOperation>> {
-        self.prepare_restore_binding(target, inputs, cwd)
+        let agent = self.has_pending_agent_session(target.presentation_id());
+        self.prepare_restore_binding(target, inputs, cwd, agent)
             .map(|(pending, _binding, _revision)| pending)
     }
 
     /// Reserves one restored terminal and binds `target` to it, committing both owners under this
-    /// one gate. Startup restore and a held restore share it, so both launch the same request.
+    /// one gate. Startup restore and a held restore share it, so both launch the same request: the
+    /// program the terminal was created with, where a restart starts it again, else the captured
+    /// default program. Where an Agent resumes, `agent`, a program its resume cannot be typed into
+    /// gives way to the default one.
     pub(crate) fn prepare_restore_binding(
         &mut self,
         target: &WorkbenchRestoreTarget,
         inputs: CreateInputs,
         cwd: Option<WorkingDirectory>,
+        agent: bool,
     ) -> io::Result<(
         Box<PendingOperation>,
         orchbee_workbench_protocol::PresentationBinding,
@@ -291,7 +313,9 @@ impl SessionCoordinator {
             u128::from_be_bytes(worker.worker_id.as_bytes())
         ))
         .map_err(io::Error::other)?;
-        let terminal = self
+        let launch = restarted_launch(target.restored_program(), agent)?;
+        let again = launch.is_some();
+        let mut terminal = self
             .terminals
             .plan_create(
                 TerminalCreateRequest::new(
@@ -301,15 +325,17 @@ impl SessionCoordinator {
                     StartMode::Immediate {
                         geometry: Geometry::new(80, 24, 8, 16).map_err(io::Error::other)?,
                     },
-                    // A checkpoint retains no launch selection: every restored terminal starts the
-                    // captured default program.
-                    None,
+                    launch,
                 ),
                 Some(worker),
                 Some(expiry),
                 &capture,
             )
             .map_err(|_| io::Error::other("restored terminal reservation unavailable"))?;
+        if again {
+            // Its launch profile may be gone, yet the next restart starts it again too.
+            terminal.start_again();
+        }
         let binding = presentation_binding(terminal.authorization())
             .ok_or_else(|| io::Error::other("restored terminal binding unavailable"))?;
         let rebind = workbench
@@ -353,5 +379,23 @@ impl SessionCoordinator {
             );
         }
         Ok(outcome)
+    }
+}
+
+/// The launch that starts `program` again; none for the default program, which also takes the place
+/// of a command and, where an Agent resumes, `agent`, of a program its resume cannot be typed into.
+pub(super) fn restarted_launch(
+    program: Option<&RestartProgram>,
+    agent: bool,
+) -> io::Result<Option<LaunchSelection>> {
+    match program {
+        Some(RestartProgram::Same(launch))
+            if !agent || marks_prompts(launch.executable(), launch.arguments()) =>
+        {
+            LaunchSelection::new(launch.executable().to_owned(), launch.arguments().to_vec())
+                .map(Some)
+                .map_err(io::Error::other)
+        }
+        _ => Ok(None),
     }
 }

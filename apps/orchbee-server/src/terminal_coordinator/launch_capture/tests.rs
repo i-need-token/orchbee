@@ -98,6 +98,55 @@ fn the_published_program_is_the_one_the_dispatched_launch_starts() {
     );
 }
 
+/// A restart starts a shell given nothing to run again, however it is set up, and a launch
+/// profile's program with its arguments. Anything else ran a command, which never runs again.
+#[test]
+fn only_a_shell_given_nothing_to_run_or_a_profile_starts_again() {
+    let capture = LaunchCapture::absent()
+        .with_profiles(vec![("C:\\tools\\repl.exe".into(), vec!["--quiet".into()])]);
+    let starts_again = |executable: &str, arguments: &[&str]| {
+        let arguments = arguments.iter().map(|&a| a.to_owned()).collect();
+        capture.restarts(&LaunchSelection::new(executable.into(), arguments).unwrap())
+    };
+    let cmd = "C:\\Windows\\System32\\cmd.exe";
+    let pwsh = "C:\\Program Files\\PowerShell\\7\\pwsh.exe";
+    for (executable, arguments) in [
+        (cmd, &[][..]),
+        (cmd, &["/d", "/V:ON"]),
+        (pwsh, &["-NoLogo", "-ExecutionPolicy", "Bypass", "-NoExit"]),
+        ("/bin/zsh", &["-l"]),
+        (
+            "/bin/bash",
+            &["--noprofile", "--rcfile", "/etc/team.rc", "-i"],
+        ),
+        ("/usr/bin/fish", &[]),
+        ("C:\\tools\\repl.exe", &["--quiet"]),
+    ] {
+        assert!(
+            starts_again(executable, arguments),
+            "{executable} {arguments:?}"
+        );
+    }
+    for (executable, arguments) in [
+        (cmd, &["/k", "build.cmd"][..]),
+        (cmd, &["/d/c", "build.cmd"]),
+        (cmd, &["/V:ON/C", "build.cmd"]),
+        (pwsh, &["-NoExit", "-Command", "build"]),
+        (pwsh, &["build.ps1"]),
+        ("/bin/zsh", &["-lc", "make"]),
+        ("/bin/bash", &["deploy.sh"]),
+        ("/usr/bin/fish", &["--init-command=make"]),
+        ("/usr/bin/env", &["A=1", "/bin/zsh"]),
+        ("C:\\tools\\repl.exe", &[]),
+        ("C:\\tools\\repl.exe", &["--quiet", "run.txt"]),
+    ] {
+        assert!(
+            !starts_again(executable, arguments),
+            "{executable} {arguments:?}"
+        );
+    }
+}
+
 #[test]
 fn an_env_launch_names_the_program_it_starts() {
     let named = |executable: &str, arguments: &[&str]| {

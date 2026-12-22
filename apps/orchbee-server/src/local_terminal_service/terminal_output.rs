@@ -9,7 +9,7 @@ use super::LocalTerminalService;
 use super::viewer_connection::process_sampling::screen::{ReplayCapture, replay_capture};
 use crate::localization::{self, Locale};
 use crate::session_coordinator::ProcessObservationTarget;
-use crate::terminal_output::{self, TerminalOutput};
+use crate::terminal_output::{self, TakenOver, TerminalOutput};
 use orchbee_workbench_protocol::{PresentationBinding, TerminalPresentationId};
 use std::{
     sync::{Arc, atomic::AtomicBool},
@@ -156,6 +156,15 @@ impl LocalTerminalService {
             .tokens_for(std::slice::from_ref(binding))
             .first()?;
         self.restored_output_seed(presentation, token)
+    }
+
+    /// Keeps `taken`, output another Presentation showed, for `presentation`, which took its place.
+    pub(crate) fn keep_taken_over(&self, taken: TakenOver, presentation: &TerminalPresentationId) {
+        if let Some(output) = self.terminal_output()
+            && let Err(error) = output.keep_taken_over(&taken, presentation)
+        {
+            diagnostic("write", &error);
+        }
     }
 
     /// Captures `target`'s recent output on a temporary viewer through the shared observer; a busy
