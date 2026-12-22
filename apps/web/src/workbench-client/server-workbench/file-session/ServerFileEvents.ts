@@ -8,9 +8,10 @@ export interface ServerFileEventsReader {
 	readonly failure: (record: Uint8Array) => FileError | null;
 	/**
 	 * Records may have been lost: within the stream, when a replacement snapshot follows, or because
-	 * the subscription ended, when nothing it delivered holds any longer.
+	 * the subscription ended, when nothing it delivered holds any longer; `reopens` where the stream
+	 * opens again by itself then.
 	 */
-	readonly lose: (ended: boolean) => void;
+	readonly lose: (ended: boolean, reopens: boolean) => void;
 	/** Takes a Snapshot or Update frame; false when its notice cannot be read, which is then absent. */
 	readonly notice: (kind: 'snapshot' | 'update', record: Uint8Array) => boolean;
 	/** The subscribe request; null when it breaks the contract. */
@@ -182,7 +183,7 @@ export class ServerFileEvents {
 				onFrame: (kind, record) => this.#frame(attempt, kind, record),
 				onGap: () => {
 					// A replacement snapshot follows the gap.
-					if (attempt === this.#attempt && !attempt.finished) this.#reader.lose(false);
+					if (attempt === this.#attempt && !attempt.finished) this.#reader.lose(false, false);
 				},
 			});
 		} catch {
@@ -226,7 +227,7 @@ export class ServerFileEvents {
 		attempt.release = null;
 		if (attempt !== this.#attempt) return;
 		this.#attempt = null;
-		this.#reader.lose(true);
+		this.#reader.lose(true, next === 'reopen');
 		if (!this.live || !this.#wanted) return;
 		if (next !== 'reopen') {
 			this.#stop = next;
@@ -248,7 +249,7 @@ export class ServerFileEvents {
 		}
 		const attempt = this.#attempt;
 		this.#attempt = null;
-		this.#reader.lose(true);
+		this.#reader.lose(true, false);
 		if (attempt === null) return;
 		attempt.finished = true;
 		attempt.abort.abort();

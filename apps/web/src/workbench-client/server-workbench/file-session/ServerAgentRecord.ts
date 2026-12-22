@@ -128,8 +128,10 @@ export class ServerAgentRecord {
 	#epoch: number | null = null;
 	readonly #events: ServerFileEvents;
 	#file: LiveRecordFile | null = null;
-	/** The failure that stopped the follow last, which says whether it opens again. */
+	/** Whether the follow ended last with a failure. */
 	#failed = false;
+	/** Whether the path ever held a file here. */
+	#found = false;
 	readonly #options: ServerAgentRecordOptions;
 
 	constructor(options: ServerAgentRecordOptions) {
@@ -140,12 +142,15 @@ export class ServerAgentRecord {
 				this.#failed = true;
 				return FILES_FOLLOW_STREAM.decodeFailure(record);
 			},
-			lose: (ended) => {
+			lose: (ended, reopens) => {
 				if (!ended) return;
 				// A follow that opens again starts with whatever file the path holds then.
 				this.#epoch = null;
 				this.#file = null;
-				options.changed({ kind: this.#failed ? 'unreadable' : 'lost' });
+				// It fails for a moment too while a machine's Worker is replaced, and a record that was
+				// read until then is still the one.
+				const readable = !this.#failed || (reopens && this.#found);
+				options.changed({ kind: readable ? 'lost' : 'unreadable' });
 			},
 			notice: (kind, record) => {
 				const notice = FILES_FOLLOW_STREAM.decodeNotice(kind, record);
@@ -169,6 +174,7 @@ export class ServerAgentRecord {
 
 	#take(state: FilesFollowState): void {
 		this.#failed = false;
+		this.#found = true;
 		if (this.#file === null || state.epoch !== this.#epoch) {
 			this.#epoch = state.epoch;
 			this.#file = new ServerAgentRecordFile(this.#channel, this.#options);
