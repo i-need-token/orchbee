@@ -107,7 +107,7 @@ export function PageEntries({
 		if (options.length === 0) return null;
 		// What can be done with a choice stands on buttons, what it can be set to in a list.
 		const worded = options.map(({ text }) => actionWords(text));
-		if (worded.includes(null) || options.some(({ current }) => current)) {
+		if (worded.includes(null) || options.some(({ current, value }) => current || value !== null)) {
 			return <ul className={styles['list']}>{options.map(offeredRow)}</ul>;
 		}
 		return (

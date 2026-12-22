@@ -7,6 +7,7 @@ import {
 } from '@orchbee/i18n';
 
 import {
+	subagentName,
 	withoutDirectionControls,
 	type FileDecision,
 } from '../../../../../../../../agent-conversation-policy';
@@ -139,7 +140,7 @@ const ACTIONS: ReadonlyMap<string, MessageDescriptor> = new Map([
 	['install', messages.install],
 	['install plugin', messages.install],
 	['keep editing', messages.keepEditing],
-	['kill active subagent', messages.killSubagent],
+	['kill active subagent', messages.killTask],
 	['kill task', messages.killTask],
 	['next', messages.nextStep],
 	['preview', messages.preview],
@@ -199,6 +200,7 @@ const CHOICES: readonly (readonly [RegExp, MessageDescriptor])[] = [
 	[/^(?:\d+\. )?Use advanced SSO config$/u, messages.signInSsoConfig],
 	[/^(?:\d+\. )?Use enterprise SSO$/u, messages.signInSso],
 	[/^Import extensions from Gemini CLI \((\d+) found: (.+)\)$/u, messages.firstRunImport],
+	[/^self$/u, agentConversationMessages.subagentUntitled],
 	[/^Yes, I agree to help improve Antigravity CLI by allowing$/u, messages.termsData],
 ];
 
@@ -297,12 +299,24 @@ function scopeText(intl: IntlShape, text: string): string | null {
 	return intl.formatMessage(text === 'Global' ? messages.scopeGlobal : messages.scopeProject);
 }
 
-/** The title of a page in Orchbee's words, which may name the Agent; null where it has none. */
-export function titleText(intl: IntlShape, title: string, agent: string): string | null {
+/**
+ * The title of a page in Orchbee's words, which may name the Agent, or else as the Agent has it: for
+ * the page of one `subagent` that one's name.
+ */
+export function titleText(
+	intl: IntlShape,
+	title: string,
+	agent: string,
+	subagent: boolean,
+): string {
 	const [, page = '', scope = '', , list = ''] = RULES.exec(title) ?? [];
 	const rules = RULE_TITLES.get(page);
 	const words = rules ?? titleWords(title);
-	if (words === null) return null;
+	if (words === null) {
+		const name = subagent ? subagentName(title) : title;
+		if (name === null) return intl.formatMessage(agentConversationMessages.subagentUntitled);
+		return withoutDirectionControls(name === '' ? agent : name);
+	}
 	const kind = TABS.get(list);
 	return intl.formatMessage(words, {
 		agent,
@@ -479,6 +493,17 @@ function pluginServerText(intl: IntlShape, said: string): string {
 	return names === undefined ? server : intl.formatMessage(messages.setupLacks, { names, server });
 }
 
+/** How long something took, by what Antigravity CLI writes; null for a text that does not say. */
+function durationText(intl: IntlShape, text: string): string | null {
+	const time = /^(?:(\d+)h)?(?:(\d+)m)?([\d.]+)s$/u.exec(text);
+	if (time === null) return null;
+	const [, hours = '0', minutes = '0', seconds] = time;
+	return formatDuration(
+		intl,
+		((Number(hours) * 60 + Number(minutes)) * 60 + Number(seconds)) * 1000,
+	);
+}
+
 /** What a fact says, in Orchbee's words where it has them. */
 export function factText(intl: IntlShape, { label, value }: PageFact): string {
 	switch (label) {
@@ -497,19 +522,14 @@ export function factText(intl: IntlShape, { label, value }: PageFact): string {
 				.join(' · ');
 		case 'Status':
 			return stateText(intl, value) ?? value;
+		case 'Duration':
+			return durationText(intl, value) ?? value;
 		case 'Tools':
 			// The names of the tools a hook runs for, or else a pattern for them.
 			return /^\w+(?:\|\w+)*$/u.test(value) ? value.split('|').join(' · ') : value;
 		default:
-			break;
+			return value;
 	}
-	const time = label === 'Duration' ? /^(?:(\d+)h)?(?:(\d+)m)?([\d.]+)s$/u.exec(value) : null;
-	if (time === null) return value;
-	const [, hours = '0', minutes = '0', seconds] = time;
-	return formatDuration(
-		intl,
-		((Number(hours) * 60 + Number(minutes)) * 60 + Number(seconds)) * 1000,
-	);
 }
 
 /** How long ago something was, in words. */
@@ -544,6 +564,38 @@ const BUILT_IN = / · built-in$/u;
 /** What a plugin lacks before it can be turned on, which stands before what it does. */
 const LACKS = /^⚠ needs (setup|sign-in)(?: (.+))?$/u;
 
+/** How many of the subagents that one message started are at work, and how many no longer are. */
+const SUBAGENTS = /^\((?:(\d+) running)?(?:, )?(?:(\d+) done)?\)$/u;
+
+function subagentsText(intl: IntlShape, value: string): string | null {
+	const [, running = '0', done = '0'] = SUBAGENTS.exec(value) ?? [];
+	const said: string[] = [];
+	const { subagentCountRunning } = agentConversationMessages;
+	if (running !== '0') said.push(intl.formatMessage(subagentCountRunning, { count: running }));
+	if (done !== '0') said.push(intl.formatMessage(messages.agentsEnded, { count: done }));
+	return said.length === 0 ? null : said.join(' · ');
+}
+
+/** What a subagent is at, cut where there is no room, or how it ended, and how long it worked. */
+const SUBAGENT = /^(\S.*?) · (worked )?(\S+)$/u;
+/** What one is at that waits for the person. */
+const BLOCKED = /^(?:Blocked\b|Blo\w*\.{3}$)/u;
+
+/** How a subagent stands; what it does at the moment is in the conversation. */
+function subagentText(intl: IntlShape, value: string): string | null {
+	const [, said = '', worked, took = ''] = SUBAGENT.exec(value) ?? [];
+	const duration = durationText(intl, took);
+	if (duration === null) return null;
+	const { foldWorked, subagentRunning, subagentWaiting } = agentConversationMessages;
+	if (worked === undefined) {
+		return `${intl.formatMessage(BLOCKED.test(said) ? subagentWaiting : subagentRunning)} · ${duration}`;
+	}
+	// It counts no time for one that failed or was stopped.
+	if (said.startsWith('E')) return intl.formatMessage(messages.stateFailed);
+	if (said.startsWith('K')) return intl.formatMessage(messages.stateStopped);
+	return `${intl.formatMessage(messages.stateFinished)} · ${intl.formatMessage(foldWorked, { duration })}`;
+}
+
 /** What stands beside a choice in Orchbee's words; null where it has none. */
 export function valueText(intl: IntlShape, value: string): string | null {
 	const moment = MOMENTS.get(value);
@@ -562,5 +614,10 @@ export function valueText(intl: IntlShape, value: string): string | null {
 	if (what === 'Tools: ') return intl.formatMessage(messages.serverTools, { names: said });
 	if (what !== undefined) return `${intl.formatMessage(messages.builtIn)} · ${said}`;
 	if (BUILT_IN.test(value)) return value.replace(BUILT_IN, '');
-	return conversationText(intl, value) ?? stateText(intl, value);
+	return (
+		conversationText(intl, value) ??
+		subagentsText(intl, value) ??
+		subagentText(intl, value) ??
+		stateText(intl, value)
+	);
 }

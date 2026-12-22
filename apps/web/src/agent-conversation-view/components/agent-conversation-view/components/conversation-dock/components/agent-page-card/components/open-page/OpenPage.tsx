@@ -14,10 +14,7 @@ import type {
 	AgentPageChoice,
 	AgentPageStep,
 } from '../../../../../../../../../agent-conversation-model';
-import {
-	withoutDirectionControls,
-	type RewindPoint,
-} from '../../../../../../../../../agent-conversation-policy';
+import type { RewindPoint } from '../../../../../../../../../agent-conversation-policy';
 import type { ConversationActions } from '../../../../../../../../agent-conversation-view-ports';
 import { leavesCard } from '../../../../utils/card-keys';
 import { useBoxFocus } from '../../hooks/useBoxFocus';
@@ -152,9 +149,10 @@ export function OpenPage({
 		fieldNote?.failed === true ? 'fault' : form.name,
 		running === null ? form.asked : -1,
 	);
-	const title =
-		titleText(intl, shownTitle, agent) ??
-		withoutDirectionControls(shownTitle === '' ? agent : shownTitle);
+	// The page of one subagent, whose work the conversation shows.
+	const subagent =
+		layout.entries.length === 0 && field === null && tabs.length === 0 && page.form.length === 0;
+	const title = titleText(intl, shownTitle, agent, subagent);
 	const actions = pageActions(page);
 	const buttons = asks ? [] : pageButtons(page);
 	// A form stands until the Agent is done with what the person filled in.
@@ -276,12 +274,7 @@ export function OpenPage({
 				onAnswer={rewind.answer}
 			/>
 		);
-	} else if (
-		layout.entries.length === 0 &&
-		field === null &&
-		tabs.length === 0 &&
-		page.form.length === 0
-	) {
+	} else if (subagent) {
 		content = <p className={styles['said']}>{intl.formatMessage(messages.subagentBody)}</p>;
 	} else if (narrows && narrowed !== '' && entries.length === 0) {
 		content = <p className={styles['said']}>{intl.formatMessage(messages.noMatch)}</p>;

@@ -308,13 +308,17 @@ export function diffCounts(diff: string): { readonly added: number; readonly rem
 	return { added, removed };
 }
 
-/** The text inside the last of a tag's elements in a text; null where it has none. */
-function lastElementText(text: string, tag: string): string | null {
+/**
+ * What Antigravity wraps in a tag's element of a text, from the first line that starts with its opening
+ * mark to its last closing one: both what is wrapped and the lines above it may name the tag too. Null
+ * where the text has none.
+ */
+function wrappedText(text: string, tag: string): string | null {
+	const mark = `<${tag}>`;
+	const open = text.startsWith(mark) ? 0 : text.indexOf(`\n${mark}`) + 1;
+	const start = open + mark.length;
 	const close = text.lastIndexOf(`</${tag}>`);
-	if (close < 0) return null;
-	const open = text.lastIndexOf(`<${tag}>`, close);
-	if (open < 0) return null;
-	return text.slice(open + tag.length + 2, close).trim();
+	return text.startsWith(mark, open) && close >= start ? text.slice(start, close).trim() : null;
 }
 
 /** Blocks Antigravity adds to a person's message for the model. */
@@ -343,7 +347,7 @@ export interface AntigravityHandedOn {
 
 /** The message a system message hands on, if it is one. */
 export function antigravityHandedOn(content: string): AntigravityHandedOn | null {
-	const text = lastElementText(content, 'SYSTEM_MESSAGE');
+	const text = wrappedText(content, 'SYSTEM_MESSAGE');
 	const head = text === null ? null : HANDED_ON.exec(text);
 	if (text === null || head === null) return null;
 	const sentAt = Date.parse(head[1] ?? '');
@@ -363,7 +367,7 @@ const PLAN_COMMAND = /^\/plan\s+/u;
  * text, with a PLAN element after the request.
  */
 export function antigravityPlanned(content: string): boolean {
-	const request = lastElementText(content, 'USER_REQUEST');
+	const request = wrappedText(content, 'USER_REQUEST');
 	return (
 		request !== null &&
 		PLAN_COMMAND.test(request) &&
@@ -376,7 +380,7 @@ export function antigravityPlanned(content: string): boolean {
  * before one it took in Plan mode, while one typed with `/plan` and not taken so stays as typed.
  */
 function antigravityRequestText(content: string): string | null {
-	const request = lastElementText(content, 'USER_REQUEST');
+	const request = wrappedText(content, 'USER_REQUEST');
 	if (request === null) return null;
 	return antigravityPlanned(content) ? request.replace(PLAN_COMMAND, '') : request;
 }
@@ -400,7 +404,7 @@ export function antigravityMessageText(content: string): string {
 	return (
 		antigravityRequestText(content) ??
 		antigravityHandedOn(content)?.content ??
-		lastElementText(content, 'SYSTEM_MESSAGE') ??
+		wrappedText(content, 'SYSTEM_MESSAGE') ??
 		content.replace(ANTIGRAVITY_METADATA, '').trim()
 	);
 }

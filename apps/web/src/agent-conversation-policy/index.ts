@@ -53,6 +53,7 @@ export {
 	type RewoundFiles,
 } from './rewinds';
 export { sideQuestionIn, sideQuestionPlaces } from './side-questions';
+export { subagentName } from './subagentName';
 export type {
 	ActivityPresentation,
 	ActivityRow,

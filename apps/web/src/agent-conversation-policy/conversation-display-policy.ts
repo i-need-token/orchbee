@@ -699,8 +699,11 @@ function stepPresentation(
 	};
 }
 
-/** The type Claude Code gives a subagent started without one, which is the usual and needs no tag. */
-const USUAL_AGENT_TYPE = 'general-purpose';
+/**
+ * The types that are the usual and need no tag: the one Claude Code gives a subagent started without
+ * one, and Antigravity's for a subagent like the Agent itself.
+ */
+const USUAL_AGENT_TYPES: ReadonlySet<string> = new Set(['general-purpose', 'self']);
 
 /** The subagent a step started, as its card shows it. */
 function subagentPresentation(
@@ -723,7 +726,7 @@ function subagentPresentation(
 	const works = subagent.state === 'running' || subagent.state === 'starting';
 	return {
 		agentType:
-			subagent.agentType === null || subagent.agentType === USUAL_AGENT_TYPE
+			subagent.agentType === null || USUAL_AGENT_TYPES.has(subagent.agentType)
 				? null
 				: withoutDirectionControls(subagent.agentType),
 		durationMs: works ? null : step.durationMs,

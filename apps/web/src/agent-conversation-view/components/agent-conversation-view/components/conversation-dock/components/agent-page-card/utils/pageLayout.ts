@@ -6,6 +6,7 @@ import type {
 import {
 	editDiff,
 	listsMessages,
+	subagentName,
 	type RewindPoint,
 } from '../../../../../../../../agent-conversation-policy';
 import { HOOKS_REVIEW, PLUGINS } from '../constants/page-titles';
@@ -25,6 +26,7 @@ const REVIEWS = /^(?:Artifacts$|Action required\b)/u;
 /** The pages whose last text is about the choice their mark stands on. */
 const ABOUT_CHOICE = /^(?:Settings|Permission Config Editor)$/u;
 const SERVERS = /^MCP(?: Servers)?$/u;
+/** The page of the subagents, each under the message that started it, and of the Agents to choose. */
 const AGENTS = 'Create New Agents';
 /**
  * The titles that tell nothing where all of a page's choices stand under them, as that of the tasks
@@ -377,7 +379,8 @@ function choiceOf(
 	const mark = (reviews ? REVIEWED : STATED).exec(row.text)?.[1];
 	const time = TIMED.exec(row.text)?.[1] ?? null;
 	const adds = ADDS.test(row.text);
-	const text = row.text
+	const subagent = title === AGENTS && row.nested;
+	const text = ((subagent ? subagentName(row.text) : null) ?? row.text)
 		.replace(reviews ? REVIEWED : STATED, '')
 		.replace(ADDS, '')
 		.replace(OPENED, '')

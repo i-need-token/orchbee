@@ -41,7 +41,8 @@ const OPENS =
 
 const NOTHING: ChoiceActions = { beside: [], press: null, toggle: null };
 const TOGGLES = /^toggle\b/iu;
-const ENDED = /\bdone\)$/u;
+/** How a row tells of a subagent that has not ended: what it is at, and for how long so far. */
+const AT_WORK = / · (?:\d+h)?(?:\d+m)?\d+s$/u;
 
 /** Whether an action the page names for its choices applies to this one. */
 function applies(action: AgentPageAction, choice: PageChoice): boolean {
@@ -51,9 +52,9 @@ function applies(action: AgentPageAction, choice: PageChoice): boolean {
 			return choice.value === 'running';
 		case 'Remove Task From List':
 			return choice.value !== 'running';
-		// The agents that can be started stand under a title of their own.
+		// The messages that started subagents, and the Agents to choose, are on the same page.
 		case 'Kill Active Subagent':
-			return choice.heading === null && !ENDED.test(choice.value ?? '');
+			return AT_WORK.test(choice.value ?? '');
 		// One conversation goes at a time, never all of a folder.
 		case 'Delete':
 			return !/^\[\d+ convs?\]/u.test(choice.value ?? '');
@@ -139,13 +140,13 @@ export function pageButtons({ rows }: AgentPage): AgentPageChoice[] {
 }
 
 /** Whether pressing a choice opens more on it, as a setting's values, rather than settles anything. */
-export function opensMore(page: AgentPage, action: AgentPageAction): boolean {
-	return page.title === 'Settings' || OPENS.test(action.label);
+export function opensMore(page: AgentPage, { at }: PageChoice, action: AgentPageAction): boolean {
+	return page.title === 'Settings' || at.text.startsWith('▸') || OPENS.test(action.label);
 }
 
 /** Whether an open choice that offers something closes by the way back rather than by a press on it. */
-export function closesByBack({ title }: AgentPage): boolean {
-	return title !== PLUGINS;
+export function closesByBack({ title }: AgentPage, { at }: PageChoice): boolean {
+	return title !== PLUGINS && !at.text.startsWith('▾');
 }
 
 /**

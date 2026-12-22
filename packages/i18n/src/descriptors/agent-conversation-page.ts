@@ -50,6 +50,10 @@ export const agentConversationPageMessages = defineMessages({
 		'agentConversationPage.agents.add',
 		'Line above the two paths where the Agent looks for agents the person defines.',
 	),
+	agentsEnded: message(
+		'agentConversationPage.agents.ended',
+		'Beside a message that started subagents: how many of them are done or were stopped.',
+	),
 	agentsToUse: message(
 		'agentConversationPage.agents.toUse',
 		'Title above the Agents the person can choose, below the subagents at work.',
@@ -397,13 +401,9 @@ export const agentConversationPageMessages = defineMessages({
 		'agentConversationPage.action.keepEditing',
 		"Button on a page of the Agent's that asks whether to drop what was typed: goes on with it.",
 	),
-	killSubagent: message(
-		'agentConversationPage.action.killSubagent',
-		"Button on a row of the Agent's list of subagents: stops the one that runs.",
-	),
 	killTask: message(
 		'agentConversationPage.action.killTask',
-		"Button on a command that runs in the background, on the Agent's list of them: stops it.",
+		"Button on a command that runs in the background, or on a subagent at work, on the Agent's list of them: stops it.",
 	),
 	label: message(
 		'agentConversationPage.label',

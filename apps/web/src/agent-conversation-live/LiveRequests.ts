@@ -8,7 +8,7 @@ import type {
 	PendingQuestions,
 	PendingRequest,
 } from '../agent-conversation-model';
-import { editDiff } from '../agent-conversation-policy';
+import { editDiff, subagentName } from '../agent-conversation-policy';
 import type { PendingAnswer } from '../agent-conversation-view';
 import type { LiveAnswerResult } from './agent-conversation-live-contract';
 import type {
@@ -413,7 +413,7 @@ function subagentAsked(asked: LiveInterfaceSubagentRequest, command: UnshownComm
 		leadsOn: false,
 		request: approvalRequest(facts, bare && known === null ? SUBAGENT_UNSHOWN : SUBAGENT_OPTIONS, {
 			kind: 'subagent',
-			name,
+			name: subagentName(name),
 			stepId: null,
 		}),
 		subagent: { name, whole: !bare },

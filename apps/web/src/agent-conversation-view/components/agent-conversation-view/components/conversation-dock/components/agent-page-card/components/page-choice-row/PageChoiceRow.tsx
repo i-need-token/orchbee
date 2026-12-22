@@ -176,13 +176,13 @@ export function PageChoiceRow({
 						role={ticks ? 'checkbox' : undefined}
 						type='button'
 						onClick={() => {
-							if (listed && closesByBack(page)) {
+							if (listed && closesByBack(page, choice)) {
 								run({ key: 'back', kind: 'press', page: page.title, row: null });
 							} else take(press);
 						}}
 					>
 						{words}
-						{open || (!offered && !choice.adds && !ticks && opensMore(page, press)) ? (
+						{open || (!offered && !choice.adds && !ticks && opensMore(page, choice, press)) ? (
 							<span className={styles['disclosure']}>
 								<ProductIcon name={open ? 'chevron-down' : 'chevron-right'} size='disclosure' />
 							</span>
