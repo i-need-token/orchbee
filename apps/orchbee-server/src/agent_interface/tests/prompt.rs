@@ -103,6 +103,9 @@ struct Agy {
     reviewed: Vec<(&'static str, bool)>,
     marked: usize,
     said: Option<(String, &'static str)>,
+    /// The person deleted the conversation it is in, and how many messages it could not send there.
+    deleted: bool,
+    unsent: usize,
     conversation: String,
     /// agy ends, and prints how to go on.
     ended: bool,
@@ -132,6 +135,8 @@ impl Agy {
             reviewed: Vec::new(),
             marked: 0,
             said: None,
+            deleted: false,
+            unsent: 0,
             conversation: "the first".to_owned(),
             ended: false,
             sent: Vec::new(),
@@ -169,7 +174,9 @@ impl Agy {
     }
 
     fn receive(&mut self, text: String) {
-        if self.busy {
+        if self.deleted {
+            self.unsent += 1;
+        } else if self.busy {
             self.queued.push(text);
         } else {
             self.sent.push(text);
@@ -460,6 +467,13 @@ impl Agy {
                 String::new(),
                 format!("> {command}"),
                 format!("  ⎿  {text}"),
+            ]);
+        }
+        for _ in 0..self.unsent {
+            rows.extend([
+                String::new(),
+                "⚠ Send Message Error".to_owned(),
+                format!("  ⎿  Failed to send message: trajectory not found: {EARLIER}"),
             ]);
         }
         rows.push(String::new());
@@ -1022,6 +1036,34 @@ fn a_message_reaches_agy_once_whatever_it_shows() {
                 );
                 assert!(agy.queued.iter().all(|text| end.got(text) == 1), "{named}");
                 assert_eq!(end.agy.lost, [""; 0], "{named}");
+            }
+        }
+    }
+}
+
+/// A message agy says it could not send is refused, whether or not it said so of one before.
+#[test]
+fn a_message_agy_could_not_send_does_not_count_as_sent() {
+    let bench = Bench::new();
+    for unsent in [0, 1] {
+        let agy = Agy {
+            deleted: true,
+            unsent,
+            ..Agy::idle()
+        };
+        for message in messages() {
+            for seed in 0..3 {
+                let text = message.clone();
+                let end = bench.run(&agy, Intent::Send { text }, make(), seed, Trouble::None);
+                let refused = matches!(
+                    end.outcome,
+                    Outcome::Refused {
+                        reason: Stop::NotDelivered,
+                        ..
+                    }
+                );
+                assert!(refused, "{message:?} after {unsent}: {:?}", end.outcome);
+                assert_eq!(end.agy.unsent, unsent + 1, "{message:?} after {unsent}");
             }
         }
     }

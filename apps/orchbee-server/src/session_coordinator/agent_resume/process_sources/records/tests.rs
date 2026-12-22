@@ -1,7 +1,7 @@
 //! A subagent's record goes only with the conversation the Agent's own files tie it to, and an
 //! Antigravity run stays in its conversation while it exits.
 use super::super::super::RunAnchor;
-use super::{LEAVING, LastOpen, antigravity_subagent};
+use super::{LEAVING, LastOpen, antigravity_subagent, deleted};
 use orchbee_workbench_protocol::{
     AgentConversation, AgentConversationAbsence as Absence, AgentConversationProvider as Provider,
 };
@@ -112,6 +112,25 @@ fn an_antigravity_subagent_record_goes_only_with_the_conversation_whose_notes_le
             NOT_FOUND,
             "{subagent}"
         );
+    }
+}
+
+#[test]
+fn an_antigravity_conversation_is_deleted_only_with_its_lock_left_and_all_else_gone() {
+    let home = Home::new();
+    let brain = home.brain();
+    let root = brain.parent().unwrap();
+    let lock = root.join("presence").join(format!("{MINE}.lock"));
+    let database = root.join("conversations").join(format!("{MINE}.db"));
+    for kept in [&database, &brain.join(MINE)] {
+        fs::create_dir_all(kept).unwrap();
+        fs::create_dir_all(&lock).unwrap();
+        assert!(!deleted(root, MINE), "{}", kept.display());
+        fs::remove_dir(kept).unwrap();
+        assert!(deleted(root, MINE));
+        // One that never was open here is not known to be deleted.
+        fs::remove_dir(&lock).unwrap();
+        assert!(!deleted(root, MINE));
     }
 }
 

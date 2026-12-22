@@ -488,6 +488,11 @@ impl Script {
         self.goal.is_some()
     }
 
+    /// Whether what the script types is for the conversation agy has open.
+    pub(crate) fn enters(&self) -> bool {
+        matches!(&self.flow, Flow::Prompt(prompt) if prompt.enters())
+    }
+
     /// agy has `open` open now.
     pub(crate) fn opened(&mut self, open: Open) {
         if self.typed == 0 {

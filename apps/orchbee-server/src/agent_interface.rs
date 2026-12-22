@@ -137,11 +137,13 @@ pub(crate) struct Queued {
 }
 
 /// How agy says, right above the block it draws around the prompt box, that its last turn ended
-/// without finishing.
+/// without finishing, or that none came of the last message.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) enum Ended {
     Interrupted,
     Failed(Failure),
+    /// agy could not send the message, which neither its screen nor its record shows.
+    Unsent,
 }
 
 /// The error agy says ended a turn.

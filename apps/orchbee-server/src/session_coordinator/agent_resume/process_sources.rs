@@ -12,8 +12,8 @@
 
 use super::{ProcessSourceEntry, ProcessSourceKind, RunAnchor, RunProbe};
 use orchbee_agent_records::{
-    claude, codex, leading_lines, listed, modified, rfc3339_milliseconds, same_directory, since,
-    system_milliseconds, text, unix_milliseconds,
+    claude, codex, holds_open, leading_lines, listed, modified, rfc3339_milliseconds,
+    same_directory, since, system_milliseconds, text, unix_milliseconds,
 };
 use orchbee_server::{AgentResumeProvider, RetainedAgentSession};
 use orchbee_workbench_protocol::MAXIMUM_AGENT_CONVERSATION_ID_BYTES;
@@ -33,7 +33,9 @@ mod sqlite_table;
 
 pub(crate) use antigravity::{AntigravityRun, antigravity_run, antigravity_starting};
 pub(crate) use conversations::{SideReader, TitleReader, earlier as earlier_conversations};
-pub(crate) use records::{RecordMemory, antigravity_open, locate, locates};
+pub(crate) use records::{
+    RecordMemory, antigravity_deleted, antigravity_open, locate, locate_known, locates, name,
+};
 pub(crate) use session_stores::qoder_program;
 
 /// A whole JSON file larger than this is not one an Agent keeps for its runs.

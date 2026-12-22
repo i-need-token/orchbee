@@ -250,6 +250,7 @@ const RECORDED: &[(&str, &str)] = recorded![
     "trust-200-normal",
     "trust-80-full",
     "trust-80-normal",
+    "unsent-80-full",
     "usage-command-48-full",
     "usage-command-48-normal",
     "usage-command-strict-120-full",

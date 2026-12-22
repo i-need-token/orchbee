@@ -602,7 +602,12 @@ export class LiveTerminal implements Pick<
 		if (left.length === 0) return;
 		this.#messages = this.#messages.filter((sent) => !left.includes(sent));
 		this.#changed();
-		this.#driver.handBack(left.filter((sent) => viaOf(sent) !== 'command').map(({ text }) => text));
+		this.#handBackMessages(left);
+	}
+
+	/** Gives `sent` back to the person, but for the Agent's commands. */
+	#handBackMessages(sent: readonly Outgoing[]): void {
+		this.#driver.handBack(sent.filter((one) => viaOf(one) !== 'command').map(({ text }) => text));
 	}
 
 	/** Has the Agent take `sent` from its queue into the turn under way, where nothing else waits. */
@@ -925,7 +930,7 @@ export class LiveTerminal implements Pick<
 		return this.#idleSince === null ? null : Math.max(this.#idleSince, deliveredAt) + UNRECORDED_MS;
 	}
 
-	/** Drops, once their time is up, the messages the Agent took whose copies the record still lacks. */
+	/** Lets go, once their time is up, of what the Agent took whose copies the record still lacks. */
 	#schedule(): void {
 		if (this.#sweep !== null) clearTimeout(this.#sweep);
 		this.#sweep = null;
@@ -935,13 +940,15 @@ export class LiveTerminal implements Pick<
 		this.#sweep = setTimeout(() => this.#drop(), Math.max(0, Math.min(...due) - Date.now()));
 	}
 
+	/** The Agent records every message, so one without a copy never got there: the person has it back. */
 	#drop(): void {
 		this.#sweep = null;
 		const now = Date.now();
-		const kept = this.#messages.filter((sent) => (this.#dropsAt(sent) ?? Infinity) > now);
-		if (kept.length !== this.#messages.length) {
-			this.#messages = kept;
+		const over = this.#messages.filter((sent) => (this.#dropsAt(sent) ?? Infinity) <= now);
+		if (over.length > 0) {
+			this.#messages = this.#messages.filter((sent) => !over.includes(sent));
 			this.#changed();
+			this.#handBackMessages(over);
 		}
 		this.#schedule();
 	}

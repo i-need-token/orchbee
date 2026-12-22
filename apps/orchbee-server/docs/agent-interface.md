@@ -470,6 +470,15 @@ Measured under Windows on agy 1.5.32, and on agy 1.6.1 or 1.6.2 where a point na
 - `open-conversations` runs `/resume`, which opens agy's own list of earlier conversations, and is
   confirmed once the list shows. It refuses beside work like `resume`, and need not know which
   conversation is open.
+- That list deletes the open conversation too, and agy stays in it: it removes the conversation's
+  database and folder, keeps its presence lock, and answers everything that goes into it with
+  `⚠ Send Message Error` and `trajectory not found`, without a trace of the message. So where the
+  run holds the lock of a conversation with neither of the two, a message or a command first begins
+  another conversation as `new-conversation` does, but for a command that leaves the conversation or
+  ends agy. `resume` of a deleted one ends as `no-effect` before any key.
+- agy tells a moment after the prompt box let a message go that it could not send it. So `send` is
+  confirmed once a turn runs or has the message wait, a side question shows, or nothing was printed
+  for a moment, and ends as `not-delivered` where agy prints that error.
 - agy's own commands open pages of its own, most of them in the prompt box's place, a few, such as
   `/changelog` and `/diff`, over the whole screen, and every one takes each key while it is open. The
   row that names a page's keys tells which of them act on the marked row, which leave and which only

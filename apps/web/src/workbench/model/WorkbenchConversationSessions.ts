@@ -375,7 +375,16 @@ class WorkbenchConversationSession {
 		start: WorkbenchConversationStart,
 	) {
 		const { act } = ports;
-		this.#act = act === undefined ? null : (intent, known) => act(presentationId, intent, known);
+		this.#act =
+			act === undefined
+				? null
+				: async (intent, known) => {
+						const reply = await act(presentationId, intent, known);
+						const { outcome } = reply;
+						const none = outcome.kind === 'refused' && outcome.reason === 'no-effect';
+						if (none && intent.kind === 'resume') this.#forget(intent.conversationId);
+						return reply;
+					};
 		this.#activity = start.activity;
 		this.#chunk = chunk;
 		this.#exit =
@@ -497,6 +506,14 @@ class WorkbenchConversationSession {
 		return this.#activity === 'ended' ? 'idle' : this.#activity;
 	}
 
+	/** The Agent has no conversation with this ID any more, so there is no way back to it. */
+	#forget(conversationId: string): void {
+		const { last } = this.#memory;
+		if (last.get(this.#presentationId) !== conversationId) return;
+		last.delete(this.#presentationId);
+		this.#refresh();
+	}
+
 	#reopen(conversationId: string | null): Promise<LiveActResult> {
 		return this.#exit?.open(conversationId) ?? Promise.resolve(UNSUPPORTED);
 	}
@@ -565,8 +582,11 @@ class WorkbenchConversationSession {
 		const was = this.#away;
 		this.#away = away;
 		if (away !== null) return this.#takeAway(away, was);
-		// The Agent has no conversation yet, and takes its first message from this one.
-		const fresh = followed.kind === 'absent' && followed.reason === 'not-started' && this.#acts();
+		const deleted = followed.kind === 'absent' && followed.reason === 'deleted';
+		// The Agent has no conversation yet, or none any more, and takes its first message from this one.
+		const fresh =
+			this.#acts() &&
+			(deleted || (followed.kind === 'absent' && followed.reason === 'not-started'));
 		if (followed.kind !== 'located' && !fresh) {
 			this.#endConversation();
 			if (followed.kind === 'absent') return followed;
@@ -578,8 +598,9 @@ class WorkbenchConversationSession {
 		}
 		const id = followed.kind === 'located' ? followed.conversationId : null;
 		const { last } = this.#memory;
-		if (id !== null && this.#acts()) last.set(this.#presentationId, id);
-		this.#leaveFor(id);
+		if (deleted) last.delete(this.#presentationId);
+		else if (id !== null && this.#acts()) last.set(this.#presentationId, id);
+		this.#leaveFor(id, deleted);
 		const module = this.#chunk.module();
 		if (module === null) return this.#chunk.failed ? LOAD_FAILED : OPENING;
 		let conversation = this.#conversation;
@@ -721,13 +742,13 @@ class WorkbenchConversationSession {
 
 	/**
 	 * Ends the conversation read now where the Agent is in the conversation `id` instead. What the
-	 * person typed and has not sent goes along where they went there from it, and stays with its
-	 * conversation where the Agent went from its terminal.
+	 * person typed and has not sent goes along where they went there from it or `deleted` it, and
+	 * stays with its conversation where the Agent went from its terminal.
 	 */
-	#leaveFor(id: string | null): void {
+	#leaveFor(id: string | null, deleted: boolean): void {
 		const current = this.#conversation;
 		if (current === null || current.id === id) return;
-		const arrived = current.live.leaving() || this.#exit?.opens === true;
+		const arrived = deleted || current.live.leaving() || this.#exit?.opens === true;
 		// The conversation shown before the first message goes on in the record that message starts.
 		const started = !arrived && current.id === null && this.#acts();
 		if (arrived || started) current.draft.moveTo(conversationKey(this.#presentationId, id));

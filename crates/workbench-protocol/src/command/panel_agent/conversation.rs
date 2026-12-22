@@ -33,6 +33,9 @@ pub enum AgentConversationAbsence {
     UnsupportedAgent,
     /// The Agent's conversation has no record yet, as before its first message.
     NotStarted,
+    /// The person deleted the conversation the Agent is in. It takes no message there, and is to
+    /// begin another one.
+    Deleted,
     /// The Agent runs, and the Server found no record that is certainly its own.
     NotFound,
     /// Another run of the same Agent works in the same folder, so neither record is told apart.

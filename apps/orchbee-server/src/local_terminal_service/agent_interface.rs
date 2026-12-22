@@ -36,8 +36,8 @@ use crate::agent_interface::{
     Script, StepKey, Stop, Target, Terminal, Typed, drive,
 };
 use crate::session_coordinator::{
-    AntigravityRun, HostAgentRun, ProcessObservationTarget, RunProbe, antigravity_open,
-    antigravity_run,
+    AntigravityRun, HostAgentRun, ProcessObservationTarget, RunProbe, antigravity_deleted,
+    antigravity_open, antigravity_run,
 };
 use crate::terminal_coordinator::BindingViewerTarget;
 use crate::worker_obcn_carrier::{WorkerOperationResult, WorkerRequestError, WorkerRequestHandle};
@@ -169,7 +169,8 @@ struct HostTerminal<'a> {
     /// The Agent run whose files were read, else the one the first read showed: every later read
     /// must show it too.
     agent: Option<HostAgentRun>,
-    /// The run whose files tell which conversation it has open, for an intent that leaves it.
+    /// The run whose files tell which conversation it has open, for an intent that leaves it or
+    /// goes into it.
     probe: Option<RunProbe>,
     /// When the current step has had its time.
     deadline: Instant,
@@ -675,6 +676,9 @@ impl LocalTerminalService {
     /// Carries out an intent on the Presentation's terminal while it shows `expected`, in the room
     /// it makes. A person's typing there since `began` holds the next key back until they pause,
     /// as long as `patience` lasts, and ends the intent where there is none.
+    ///
+    /// An agy whose open conversation the person deleted stays in it and takes nothing there any
+    /// more, so what is for a conversation begins another one first.
     fn carry_out(
         &self,
         session: &SessionId,
@@ -692,7 +696,9 @@ impl LocalTerminalService {
             .ok_or(Failure::Unavailable)?;
         let (agent, files) = place.files().unzip();
         let switches_mode = matches!(intent, Intent::Mode { .. });
-        let mut script = Script::new(intent, room);
+        let deleted = matches!(&intent, Intent::Resume { conversation }
+            if place.here && antigravity_deleted(conversation));
+        let mut script = Script::new(intent, room.clone());
         let terminal_id = place.target.target.terminal_id.as_bytes();
         let Some(claim) = self.agent_interfaces.claim(terminal_id) else {
             return Ok(Acted::stopped(script.stopped(Stop::Busy)));
@@ -700,6 +706,9 @@ impl LocalTerminalService {
         // agy shows its mode but not the key that goes on to the next one.
         if switches_mode && !files.as_ref().is_some_and(|files| files.cycles_modes) {
             return Ok(Acted::stopped(script.stopped(Stop::Unsupported)));
+        }
+        if deleted {
+            return Ok(Acted::stopped(script.stopped(Stop::NoEffect)));
         }
         let probe = || {
             let coordinator = self.coordinator.lock().ok()?;
@@ -713,20 +722,40 @@ impl LocalTerminalService {
             began,
             patience,
             agent,
-            probe: script.moves().then(probe).flatten(),
+            probe: (script.moves() || script.enters()).then(probe).flatten(),
             deadline: Instant::now() + STEP_TIME,
         };
         let version = files.as_ref().map(|files| &files.version);
-        let outcome = drive(&mut script, recognizers, version, &mut terminal);
-        Ok(Acted {
-            // What a person types shows on the screen before the next key is decided, so the
-            // script sees only a changed screen.
-            outcome: if claim.inputs() > 0 {
+        // What a person types shows on the screen before the next key is decided, so a script sees
+        // only a changed screen.
+        let seen = |outcome: Outcome| {
+            if claim.inputs() > 0 {
                 outcome.after_input()
             } else {
                 outcome
-            },
-            displaced: script.displaced().to_vec(),
+            }
+        };
+        let mut displaced = Vec::new();
+        if script.enters()
+            && matches!(terminal.open(), Open::Conversation(id) if antigravity_deleted(&id))
+        {
+            let mut other = Script::new(Intent::NewConversation, room);
+            let outcome = seen(drive(&mut other, recognizers, version, &mut terminal));
+            displaced.extend_from_slice(other.displaced());
+            if let Outcome::Refused { reason, .. } | Outcome::Unknown { reason } = outcome {
+                return Ok(Acted {
+                    outcome: script.stopped(reason),
+                    displaced,
+                    answer: None,
+                });
+            }
+            terminal.deadline = Instant::now() + STEP_TIME;
+        }
+        let outcome = seen(drive(&mut script, recognizers, version, &mut terminal));
+        displaced.extend_from_slice(script.displaced());
+        Ok(Acted {
+            outcome,
+            displaced,
             answer: script.answer().and_then(printed),
         })
     }

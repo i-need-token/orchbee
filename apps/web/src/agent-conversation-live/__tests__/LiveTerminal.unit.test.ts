@@ -200,9 +200,9 @@ describe('LiveTerminal', () => {
 		expect(terminal.queued().map(({ text }) => text)).toEqual(['also this']);
 	});
 
-	it('lets a message the Agent took go once it stays idle without recording it', async () => {
+	it('gives a message the Agent seemed to take back once it stays idle without recording it', async () => {
 		vi.useFakeTimers();
-		const { answer, driver } = session();
+		const { answer, back, driver } = session();
 		const opened = record([]);
 		const terminal = open(driver, opened, 'working');
 		const sending = terminal.send(outgoing('later', 'after-turn'));
@@ -213,6 +213,7 @@ describe('LiveTerminal', () => {
 		terminal.setActivity('idle');
 		await vi.advanceTimersByTimeAsync(60_000);
 		expect(terminal.queued()).toHaveLength(0);
+		expect(back()).toEqual(['later']);
 	});
 
 	it('reads the open turn a message sent here started as under way until the Agent is seen working', async () => {

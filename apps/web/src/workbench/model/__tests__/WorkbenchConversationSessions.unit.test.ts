@@ -6,6 +6,7 @@ import type {
 	LiveConversation,
 	LiveConversationActivity,
 	LiveConversationFeed,
+	LiveInterfaceAct,
 	LiveInterfaceReading,
 } from '../../../agent-conversation-live';
 import type { ConversationUnsentDraft } from '../../../agent-conversation-view';
@@ -16,8 +17,11 @@ import type {
 import type { WorkbenchAuthority } from '../../types/workbench-authority';
 import { WorkbenchConversationSessions } from '../WorkbenchConversationSessions';
 
-/** Whether the person is on the way to another conversation from the one that shows. */
-const person = vi.hoisted(() => ({ leaving: false }));
+/** Whether the person is on the way to another conversation from the one that shows, and its acts. */
+const person = vi.hoisted((): { act: LiveInterfaceAct | null; leaving: boolean } => ({
+	act: null,
+	leaving: false,
+}));
 /** What the Agent's own input box holds. */
 const agentBox = vi.hoisted((): { text: string | null } => ({ text: null }));
 /** The folders the conversations opened so far name their files from. */
@@ -28,7 +32,8 @@ vi.mock('../../../agent-conversation-live', () => ({
 		Pick<AgentConversationLiveModule, 'openLiveConversation'>
 	> =>
 		Promise.resolve({
-			openLiveConversation: ({ context }): LiveConversation => {
+			openLiveConversation: ({ act, context }): LiveConversation => {
+				person.act = act;
 				folders.push(context.workspace);
 				const agentDraft = agentBox.text === null ? null : { text: agentBox.text };
 				const feed = { current: () => ({ agentDraft }) } as LiveConversationFeed;
@@ -50,6 +55,7 @@ vi.mock('../../../agent-conversation-live', () => ({
 
 const TERMINAL = 'terminal' as TerminalPresentationId;
 const EMPTY: WorkbenchAgentConversationState = { kind: 'absent', reason: 'not-started' };
+const DELETED: WorkbenchAgentConversationState = { kind: 'absent', reason: 'deleted' };
 const EXITED: WorkbenchAgentConversationState = { kind: 'absent', reason: 'no-agent' };
 /** The Agent's screen with its input box, whose text the conversation reads. */
 const INPUT_BOX: LiveInterfaceReading = {
@@ -275,6 +281,22 @@ describe('the conversation before an empty one', () => {
 		await reopen();
 		expect(shown().previous).toBe('first');
 		goTo(located('second'), 'in the terminal');
+		expect(shown().previous).toBeNull();
+	});
+
+	it('is none that was deleted, and what the person typed there goes on in the empty one', async () => {
+		const { act, goTo, shown } = await shownIn(located('first'));
+		shown().draft.write(typed('mine'));
+		goTo(DELETED, 'in the terminal');
+		expect(shown().previous).toBeNull();
+		expect(shown().draft.read().text).toBe('mine');
+
+		// One deleted since the Agent left it is told as the person goes back there.
+		goTo(located('second'), 'in the terminal');
+		goTo(EMPTY, 'in the terminal');
+		expect(shown().previous).toBe('second');
+		act.mockResolvedValue({ displaced: [], outcome: { kind: 'refused', reason: 'no-effect' } });
+		await person.act?.({ conversationId: 'second', kind: 'resume' }, []);
 		expect(shown().previous).toBeNull();
 	});
 });

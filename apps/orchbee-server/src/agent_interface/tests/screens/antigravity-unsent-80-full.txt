@@ -1,0 +1,25 @@
+size=80x24 cursor=2,21
+
+
+
+
+
+
+
+
+
+
+
+> say the word done
+
+  Done.
+
+⚠ Send Message Error
+  ⎿  Failed to send message: not_found: trajectory not found:
+     00000000-0000-4000-8000-000000000001: not found
+
+  ⎿  Interrupted · What should Antigravity CLI do instead?
+────────────────────────────────────────────────────────────────────────────────
+>
+────────────────────────────────────────────────────────────────────────────────
+? for shortcuts                                           example/model-flash-01

@@ -444,6 +444,11 @@ fn check(name: &str, capture: &Capture, reading: &Reading) {
             })),
             ..idle()
         }),
+        // agy says in full mode that a turn was interrupted too.
+        "unsent" => main(Main {
+            ended: Some(Ended::Unsent),
+            ..idle()
+        }),
         "subagent-working" => main(Main {
             background: true,
             ..idle()

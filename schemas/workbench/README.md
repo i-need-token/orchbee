@@ -1500,8 +1500,9 @@ goes on from, the oldest first: each the other conversation's ID, its record and
 `bytes`, 1 to 2^53 − 1, that its record's start took when it was forked, whole lines. A conversation
 forked from another whose Agent keeps only its own steps in its record has them, and before its own
 first message its `record` is null; or `absent` with a closed reason: `no-agent`,
-`unsupported-agent`, `not-started` before the Agent's first message, `not-found`, `shared-directory`
-while another run of the same Agent works in the same folder, and `other-machine`. With
+`unsupported-agent`, `not-started` before the Agent's first message, `deleted` while the Agent stays
+in a conversation the person deleted, `not-found`, `shared-directory` while another run of the same
+Agent works in the same folder, and `other-machine`. With
 `subagentId`, a conversation ID of the same form, the outcome names the record of that subagent of
 the conversation the Agent writes now instead, with the subagent's own ID and folder and the same
 `agentStartedAt`, and only while the Agent's own files show that this conversation started it;

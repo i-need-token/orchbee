@@ -22,11 +22,12 @@ export interface WorkbenchConversationAgent {
 
 /**
  * Why a Panel's Agent has no conversation to show: no Agent runs there, one whose records Orchbee
- * does not read, one that has no conversation yet, one whose record is not found, another run of
- * the same Agent in the same folder that leaves it unclear which record is this one's, or a terminal
- * on another machine.
+ * does not read, one that has no conversation yet, one that stays in a conversation the person
+ * deleted, one whose record is not found, another run of the same Agent in the same folder that
+ * leaves it unclear which record is this one's, or a terminal on another machine.
  */
 export type WorkbenchConversationAbsence =
+	| 'deleted'
 	| 'no-agent'
 	| 'not-found'
 	| 'not-started'

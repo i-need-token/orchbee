@@ -161,9 +161,10 @@ impl Run {
                         self.title = None;
                     }
                 }
-                // Before its first message, a conversation has no record and no title.
+                // Before its first message, a conversation has no record and no title, and none is left
+                // of one that was deleted.
                 AgentConversation::Absent {
-                    reason: AgentConversationAbsence::NotStarted,
+                    reason: AgentConversationAbsence::NotStarted | AgentConversationAbsence::Deleted,
                 } => {
                     self.conversation = None;
                     self.title = None;

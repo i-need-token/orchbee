@@ -162,6 +162,7 @@ const AgentConversationSchema = z.discriminatedUnion('kind', [
 				'no-agent',
 				'unsupported-agent',
 				'not-started',
+				'deleted',
 				'not-found',
 				'shared-directory',
 				'other-machine',

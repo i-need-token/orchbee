@@ -243,6 +243,24 @@
 			}
 		},
 		{
+			"name": "conversation-absent-deleted",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "conversation",
+					"presentationId": "33333333333333333333333333333333",
+					"conversation": {
+						"kind": "absent",
+						"reason": "deleted"
+					}
+				}
+			}
+		},
+		{
 			"name": "conversation-absent-not-found",
 			"direction": "response",
 			"document": {

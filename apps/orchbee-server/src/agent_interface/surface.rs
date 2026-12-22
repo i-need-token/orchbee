@@ -80,7 +80,7 @@ fn main(main: &Main, models: Option<Box<AgentInterfaceModels>>) -> AgentInterfac
         model: main.model.clone(),
         models,
         side_question: main.side.as_ref().map(side_question).map(Box::new),
-        ended: main.ended.as_ref().map(ending).map(Box::new),
+        ended: main.ended.as_ref().and_then(ending).map(Box::new),
         retry: main.retry.map(|retry| AgentInterfaceRetry {
             attempt: retry.attempt,
             attempts: retry.attempts,
@@ -89,13 +89,15 @@ fn main(main: &Main, models: Option<Box<AgentInterfaceModels>>) -> AgentInterfac
     }
 }
 
-fn ending(ended: &Ended) -> AgentInterfaceEnding {
+/// How the last turn ended; none where agy says that of a message no turn came of.
+fn ending(ended: &Ended) -> Option<AgentInterfaceEnding> {
     match ended {
-        Ended::Interrupted => AgentInterfaceEnding::Interrupted {},
-        Ended::Failed(failure) => AgentInterfaceEnding::Failed {
+        Ended::Interrupted => Some(AgentInterfaceEnding::Interrupted {}),
+        Ended::Failed(failure) => Some(AgentInterfaceEnding::Failed {
             text: within(&failure.text, MAXIMUM_AGENT_INTERFACE_TEXT_BYTES).to_owned(),
             step: failure.step,
-        },
+        }),
+        Ended::Unsent => None,
     }
 }
 

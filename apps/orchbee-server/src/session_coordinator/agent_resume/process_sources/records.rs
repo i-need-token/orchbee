@@ -29,7 +29,9 @@
 //!   is the one whose lock the run's own processes hold open, as session resume reads it: none
 //!   before the first message or side question, and nothing while they hold several; one a side
 //!   question started has no record until the first message. A run that exits lets go of its lock a
-//!   few seconds before its process ends, and still counts as in that conversation until then. As a
+//!   few seconds before its process ends, and still counts as in that conversation until then. One
+//!   that has open what the person deletes, which takes the conversation's database and folder and
+//!   leaves the lock, stays in it, and nothing can be sent there. As a
 //!   subagent starts, Antigravity notes it in its conversation's folder as
 //!   `.system_generated/subagents/<id>.json` and gives it a folder of its own beside the
 //!   conversation's, whose transcript is the subagent's record and which notes the subagents it
@@ -260,6 +262,7 @@ fn antigravity(home: &Path, probe: &RunProbe, memory: &mut RecordMemory) -> Agen
     let root = home.join(".gemini").join("antigravity-cli");
     let open = antigravity_conversation(&root, probe);
     let id = match (memory.antigravity).conversation(probe.anchor, open, Instant::now()) {
+        Ok(id) if deleted(&root, &id) => return absent(Absence::Deleted),
         Ok(id) => id,
         Err(reason) => return absent(reason),
     };
@@ -337,6 +340,23 @@ pub(crate) fn antigravity_open(probe: &RunProbe) -> Result<Option<String>, Absen
         Err(Absence::NotStarted) => Ok(None),
         Err(reason) => Err(reason),
     }
+}
+
+/// Whether the person deleted the Antigravity conversation `id`.
+pub(crate) fn antigravity_deleted(id: &str) -> bool {
+    std::env::home_dir().is_some_and(|home| {
+        identity(id) && deleted(&home.join(".gemini").join("antigravity-cli"), id)
+    })
+}
+
+/// Whether the person deleted the conversation `id`: Antigravity makes a conversation's database and
+/// folder before its lock, and removes only those two. What cannot be looked for counts as there.
+fn deleted(root: &Path, id: &str) -> bool {
+    let there =
+        |folder: &str, name: &str| (root.join(folder).join(name).try_exists()).unwrap_or(true);
+    there("presence", &format!("{id}.lock"))
+        && !there("conversations", &format!("{id}.db"))
+        && !there("brain", id)
 }
 
 /// The conversation whose presence lock the run's processes hold open.

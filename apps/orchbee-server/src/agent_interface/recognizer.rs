@@ -60,6 +60,8 @@ const REWINDS: &str = "rewind";
 /// How an error starts that agy prints for a turn it ended, and the row that numbers it.
 const ERROR: &str = "⚠ ";
 const ERROR_NUMBER: &str = "Error ID: ";
+/// The row over the one that says why agy could not send a message.
+const UNSENT: &str = "⚠ Send Message Error";
 /// The characters of a UUID.
 const UUID: usize = 36;
 /// How the row of a message starts that waits for the turn.
@@ -1442,10 +1444,17 @@ fn queued(rows: &[String]) -> Option<Vec<Queued>> {
 
 /// How agy says right above the block that starts at row `start` that its last turn ended without
 /// finishing. An error starts in the first column and wraps at the screen's edge. The row with its
-/// number closes it, whose last part, the step, stands in a second row on a narrow screen.
+/// number closes it, whose last part, the step, stands in a second row on a narrow screen. Of a
+/// message it could not send, agy says in full mode that a turn was interrupted too.
 fn ended(block: &Block, start: usize, columns: u16) -> Option<Ended> {
-    let last = (0..start).rposition(|row| !block.row(row).is_empty())?;
-    if block.row(last).starts_with(INTERRUPTED) {
+    let above = |row: usize| (0..row).rposition(|row| !block.row(row).is_empty());
+    let last = above(start)?;
+    let interrupted = block.row(last).starts_with(INTERRUPTED);
+    let said = if interrupted { above(last) } else { Some(last) };
+    if said.is_some_and(|last| unsent(block, last)) {
+        return Some(Ended::Unsent);
+    }
+    if interrupted {
         return Some(Ended::Interrupted);
     }
     let number = (last.saturating_sub(1)..=last)
@@ -1467,6 +1476,16 @@ fn ended(block: &Block, start: usize, columns: u16) -> Option<Ended> {
             text: error.to_owned(),
             step: failed_step(&number),
         })
+    })
+}
+
+/// Whether the rows that end with row `last` say why agy could not send a message.
+fn unsent(block: &Block, last: usize) -> bool {
+    let first = (0..=last)
+        .rev()
+        .find(|&row| !block.row(row).starts_with(SAID_ON));
+    first.is_some_and(|row| {
+        block.row(row).starts_with(SAID) && row > 0 && block.row(row - 1) == UNSENT
     })
 }
 

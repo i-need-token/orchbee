@@ -4,7 +4,7 @@
 //! stops it for good but one that asks them something, or a draft that would be lost.
 use orchbee_capability_node_protocol::SendRegionKey;
 
-use super::super::{Anchor, Composer, Main, Said, Surface};
+use super::super::{Anchor, Composer, Ended, Main, Said, Surface};
 use super::text::{Held, begins, held};
 use super::way::{Way, Whose};
 use super::{LOST, Move, Room, Seen, StepKey, Stop};
@@ -12,8 +12,8 @@ use super::{LOST, Move, Room, Seen, StepKey, Stop};
 /// How many reads in a row the box must stay as it is before what a paste left in it counts as the
 /// whole of it: agy may draw a text otherwise than it was written.
 const SETTLED: usize = 8;
-/// How many reads what agy prints for a command may take, and how many until something that reads
-/// like what it printed last is taken for new.
+/// How many reads what agy prints for a text may take once the box let it go, and how many until
+/// something that reads like what it printed last is taken for new.
 const PRINTED: usize = 12;
 const REPRINTED: usize = 5;
 /// How many reads agy may take to open a menu for what went in: Enter must not meet it unseen.
@@ -65,9 +65,12 @@ pub(super) struct Prompt {
     enters: usize,
     /// The text as agy draws it, where that reads otherwise than it was written.
     drawn: Option<Composer>,
-    /// The box let the text go, and what agy had printed last before.
-    gone: bool,
+    /// The reads after Enter until the box let the text go.
+    gone: Option<usize>,
+    /// What agy had printed last before the text went, and whether that was that it could not send
+    /// one.
     before: Option<Said>,
+    unsent: bool,
     /// A turn ran as the text went.
     beside: bool,
     answer: Option<String>,
@@ -95,8 +98,9 @@ impl Prompt {
             held_at: 0,
             enters: 0,
             drawn: None,
-            gone: false,
+            gone: None,
             before: None,
+            unsent: false,
             beside: false,
             answer: None,
             ending: None,
@@ -115,7 +119,18 @@ impl Prompt {
 
     /// The box let the text go, and nothing else has to follow.
     pub(super) fn went_through(&self) -> bool {
-        self.gone && matches!(self.then, Then::Send | Then::Run)
+        self.gone.is_some() && self.goes_in()
+    }
+
+    /// Whether the text is for the conversation agy has open: a message in it, or a command that
+    /// neither leaves it nor ends agy.
+    pub(super) const fn enters(&self) -> bool {
+        self.goes_in() && !self.leaves && !self.ends
+    }
+
+    /// Whether nothing else has to follow once the box let the text go.
+    const fn goes_in(&self) -> bool {
+        matches!(self.then, Then::Send | Then::Run)
     }
 
     /// Enter went in on a command that ends agy.
@@ -141,14 +156,14 @@ impl Prompt {
         if let Some(stop) = self.ending {
             return self.end(stop, seen);
         }
-        if self.gone || (self.then == Then::Move && seen.there) {
+        if self.gone.is_some() || (self.then == Then::Move && seen.there) {
             return self.went(seen);
         }
         match (seen.surface, self.last) {
             (Surface::Main(main), Some(Key::Enter)) => self.entered(main, seen),
             // agy already shows what the text led to.
             (_, Some(Key::Enter)) => {
-                self.gone = true;
+                self.gone = Some(seen.reads);
                 self.went(seen)
             }
             (Surface::Main(main), Some(Key::Paste)) => self.pasted(main, seen),
@@ -262,6 +277,7 @@ impl Prompt {
         }
         if self.enters == 0 {
             self.before.clone_from(&main.said);
+            self.unsent = main.ended == Some(Ended::Unsent);
             self.beside = main.busy();
         }
         self.press(StepKey::Key(SendRegionKey::Enter), Key::Enter)
@@ -290,7 +306,7 @@ impl Prompt {
             // Someone typed, into the text or after it went.
             Composer::Draft(draft) if begins(draft, &self.text) => Move::Lose(Stop::PersonTyped),
             _ => {
-                self.gone = true;
+                self.gone = Some(seen.reads);
                 self.went(seen)
             }
         }
@@ -299,29 +315,41 @@ impl Prompt {
     /// Waits for what the text leads to once the box let it go.
     fn went(&mut self, seen: &Seen) -> Move {
         match (self.then, seen.surface) {
-            (Then::Stay | Then::Send, _) | (Then::Models, Surface::Models(_)) => Move::Done,
+            (Then::Stay, _) | (Then::Models, Surface::Models(_)) => Move::Done,
             (Then::Page(title), Surface::AgentPage(page)) if page.view.title == title => Move::Done,
             (Then::Move, _) if seen.there => Move::Done,
-            (Then::Run, Surface::Main(main)) => self.printed(main, seen),
-            (Then::Run, _) => Move::Done,
+            (Then::Send | Then::Run, Surface::Main(main)) => self.printed(main, seen),
+            (Then::Send | Then::Run, _) => Move::Done,
             (_, Surface::Main(_)) => Move::Wait,
             _ => Move::Lose(Stop::StateChanged),
         }
     }
 
-    /// Waits for what agy prints for the command, unless it started a turn.
+    /// Waits for what agy prints for the text, unless it works on it already: that it could not send
+    /// it, or the answer to a command.
     fn printed(&mut self, main: &Main, seen: &Seen) -> Move {
+        let since = seen.reads - self.gone.unwrap_or_default();
+        if main.ended == Some(Ended::Unsent) && (!self.unsent || since >= REPRINTED) {
+            return Move::Refuse(Stop::NotDelivered);
+        }
         let told = main.said.as_ref().filter(|said| {
-            echoes(&self.text, &said.command)
-                && (self.before.as_ref() != Some(*said) || seen.reads >= REPRINTED)
+            self.then == Then::Run
+                && echoes(&self.text, &said.command)
+                && (self.before.as_ref() != Some(*said) || since >= REPRINTED)
         });
         if let Some(said) = told {
             self.answer = Some(said.text.clone());
+            return Move::Done;
+        }
+        let works = match self.then {
+            // A message waits for the turn under way, and a side question goes in beside it.
+            Then::Send => self.beside || main.busy() || main.side.is_some(),
+            _ => !self.beside && main.busy(),
+        };
+        if works || since >= PRINTED {
             Move::Done
-        } else if seen.reads < PRINTED && (self.beside || !main.busy()) {
-            Move::Wait
         } else {
-            Move::Done
+            Move::Wait
         }
     }
 }

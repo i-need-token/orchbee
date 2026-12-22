@@ -41,6 +41,8 @@ export function conversationStatusText(
 					return intl.formatMessage(workbenchMessages.panelConversationNoAgent);
 				case 'not-found':
 					return intl.formatMessage(workbenchMessages.panelConversationNotFound, { agent });
+				// Nothing is left of the one that was deleted.
+				case 'deleted':
 				case 'not-started':
 					return intl.formatMessage(workbenchMessages.panelConversationNotStarted);
 				case 'other-machine':
