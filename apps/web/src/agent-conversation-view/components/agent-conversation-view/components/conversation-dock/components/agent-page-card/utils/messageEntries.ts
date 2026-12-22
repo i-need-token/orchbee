@@ -1,10 +1,9 @@
 import type { AgentPage, AgentPageRow } from '../../../../../../../../agent-conversation-model';
+import { keepsMessage } from '../../../../../../../../agent-conversation-policy';
 import type { PageChoice, PageEntry, PageMessage } from '../types/page-layout';
 
 const AGE = /^\((?:just now|(\d+)([dhm]) ago)\)/u;
 const CHANGED = /\b(\d+) files? changed \+(\d+) [-−](\d+)/u;
-/** What Antigravity CLI says of a message whose steps it no longer keeps. */
-const CLEARED = /\bcan't rewind here\b/u;
 const CURRENT = '(current)';
 const CUT = /\.{3}$/u;
 
@@ -27,7 +26,7 @@ function messageOf(said: string): PageMessage {
 			files === undefined
 				? null
 				: { added: Number(added), files: Number(files), removed: Number(removed) },
-		kept: !CLEARED.test(said),
+		kept: keepsMessage(said),
 	};
 }
 

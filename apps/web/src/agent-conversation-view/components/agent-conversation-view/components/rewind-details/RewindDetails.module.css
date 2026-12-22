@@ -1,0 +1,39 @@
+/* What goes where the conversation goes back, and under it the files that change back. */
+.said {
+	margin: 0;
+	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-body-sm);
+}
+
+.files {
+	display: flex;
+	flex-direction: column;
+	gap: var(--ob-ref-space-1);
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.file {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	column-gap: var(--ob-ref-space-2);
+	min-inline-size: 0;
+}
+
+.path {
+	min-inline-size: 0;
+	color: var(--ob-sys-color-text-primary);
+	font: var(--ob-sys-typography-code-md);
+	overflow-wrap: anywhere;
+}
+
+.directory,
+.fate {
+	color: var(--ob-sys-color-text-muted);
+}
+
+.fate {
+	font: var(--ob-sys-typography-label-sm);
+}

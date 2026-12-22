@@ -19,6 +19,8 @@ const FILES_STAY = /\(chat only\)$/u;
 const GOES_ON = '...';
 /** What the list says under a message the Agent changed files after. */
 const CHANGED = /\bfiles? changed\b/u;
+/** What it says under a message whose steps it no longer keeps. */
+const CLEARED = /\bcan't rewind here\b/u;
 
 /** Where the person went back to in a conversation. */
 export interface ConversationRewind {
@@ -53,6 +55,14 @@ function messagesIn(turn: ConversationTurn): ConversationUserMessage[] {
 /** The person's messages that the conversation goes on from, the oldest first. */
 function messagesOf({ entries }: AgentConversation): ConversationUserMessage[] {
 	return entries.flatMap((entry) => (entry.kind === 'turn' ? messagesIn(entry) : []));
+}
+
+/** The person's message with this id that the conversation goes on from; null where it holds none. */
+export function messageIn(
+	conversation: AgentConversation,
+	messageId: string,
+): ConversationUserMessage | null {
+	return messagesOf(conversation).find(({ id }) => id === messageId) ?? null;
 }
 
 /** Whether a row of the list, which shows a message on one line and cuts it short, shows this one. */
@@ -100,6 +110,32 @@ export function listedMessage(
 	const counted = messages.at(window.last - further.length - window.total);
 	if (counted !== undefined && same.includes(counted)) return counted;
 	return same.length === 1 ? (same[0] ?? null) : null;
+}
+
+/** Whether the conversation can go back to a message, by what the list says under it. */
+export function keepsMessage(said: string): boolean {
+	return !CLEARED.test(said);
+}
+
+/**
+ * The choice of the page that lists them which stands for the message with this id, and which the
+ * conversation can go back to; null where none of those that show does.
+ */
+export function messageRow(
+	conversation: AgentConversation,
+	page: AgentPage,
+	messageId: string,
+): AgentPageChoice | null {
+	const above = new Map<string, number>();
+	for (const { kind, text } of page.rows) {
+		if (kind !== 'choice') continue;
+		const row = { above: above.get(text) ?? 0, text };
+		above.set(text, row.above + 1);
+		if (listedMessage(conversation, page, row)?.id !== messageId) continue;
+		const said = rowsFrom(page, row)[1];
+		return said?.kind === 'detail' && !keepsMessage(said.text) ? null : row;
+	}
+	return null;
 }
 
 /** A conversation in two where a message starts: what comes before it, and its turns from there on. */
@@ -201,6 +237,29 @@ export function rewindTo(
 }
 
 /**
+ * What changed in a conversation from one of the person's messages on, by what it tells; null where
+ * it does not hold the message.
+ */
+export function changedSince(
+	conversation: AgentConversation,
+	messageId: string,
+): RewindLoss | null {
+	const parted = partedAt(conversation, messageId);
+	if (parted === null) return null;
+	const steps = parted.after.flatMap(({ items }) => items.filter((item) => item.kind === 'tool'));
+	return {
+		files: changedFiles(steps, conversation.workspace).files,
+		ranCommands: steps.some((step) => {
+			const kind = stepKind(step);
+			const outcome = stepOutcome(step).kind;
+			return (
+				(kind === 'run' || kind === 'background') && outcome !== 'blocked' && outcome !== 'declined'
+			);
+		}),
+	};
+}
+
+/**
  * What the person loses besides the conversation itself where they go back to the message a choice
  * of its page stands for; null for nothing. Antigravity CLI changes the files its tools for that
  * changed since then back at once, with what the person did to them after it.
@@ -212,24 +271,11 @@ export function rewindLoss(
 ): RewindLoss | null {
 	if (!listsMessages(page) || FILES_STAY.test(page.title)) return null;
 	const message = listedMessage(conversation, page, at);
-	const parted = message === null ? null : partedAt(conversation, message.id);
-	const steps = (parted?.after ?? []).flatMap(({ items }) =>
-		items.filter((item) => item.kind === 'tool'),
-	);
-	const { files } = changedFiles(steps, conversation.workspace);
+	const since = message === null ? null : changedSince(conversation, message.id);
 	const listed = rowsFrom(page, at).some(
 		({ kind, text }) => kind === 'detail' && CHANGED.test(text),
 	);
 	// Of the messages further down than the page shows only the conversation tells.
-	if (!listed && !(goesOn(page) && (parted === null || files.length > 0))) return null;
-	return {
-		files,
-		ranCommands: steps.some((step) => {
-			const kind = stepKind(step);
-			const outcome = stepOutcome(step).kind;
-			return (
-				(kind === 'run' || kind === 'background') && outcome !== 'blocked' && outcome !== 'declined'
-			);
-		}),
-	};
+	if (!listed && !(goesOn(page) && (since === null || since.files.length > 0))) return null;
+	return since ?? { files: [], ranCommands: false };
 }

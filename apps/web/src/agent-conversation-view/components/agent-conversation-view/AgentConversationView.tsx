@@ -31,9 +31,11 @@ import type {
 import { cachedFileProbe } from '../../cachedFileProbe';
 import { cachedHighlight } from '../../cachedHighlight';
 import {
+	changedSince,
 	conversationWaits,
 	type ConversationPlace,
 	type ConversationRow,
+	type RewindLoss,
 } from '../../../agent-conversation-policy';
 import { conversationShortcutAction } from '../../agent-conversation-shortcuts';
 import { ConversationClock } from '../../ConversationClock';
@@ -84,6 +86,9 @@ import { useRowKeyboard } from './hooks/useRowKeyboard';
 import { useStickyLineOffset } from './hooks/useStickyLineOffset';
 import { useTitleTooltip } from './hooks/useTitleTooltip';
 import { useToday } from './hooks/useToday';
+
+/** What going back changes where the conversation does not tell. */
+const NOTHING_LOST: RewindLoss = { files: [], ranCommands: false };
 
 export interface AgentConversationViewProps {
 	/**
@@ -352,6 +357,13 @@ export function AgentConversationView({
 		}),
 		[ports.highlight, ports.openLink, ports.probeFile],
 	);
+	const latestConversation = useMemoizedFn(() => snapshot.conversation);
+	const lostBackTo = useMemoizedFn(
+		(messageId: string) => changedSince(latestConversation(), messageId) ?? NOTHING_LOST,
+	);
+	const focusInput = useMemoizedFn(() => {
+		dock.current?.focusInput();
+	});
 	const capabilities = useMemo(
 		(): ConversationViewCapabilities | null =>
 			markdown.kind === 'loading'
@@ -360,9 +372,11 @@ export function AgentConversationView({
 						actions: feed.actions,
 						clock,
 						contents,
+						focusInput,
 						foldFromTop,
 						hold,
 						links,
+						lostBackTo,
 						markdown: markdown.kind === 'loaded' ? markdown.component : null,
 						messagePorts,
 						outbox,
@@ -383,9 +397,11 @@ export function AgentConversationView({
 			conversation.source,
 			conversation.workspace,
 			feed.actions,
+			focusInput,
 			foldFromTop,
 			hold,
 			links,
+			lostBackTo,
 			markdown,
 			messagePorts,
 			outbox,
@@ -406,7 +422,6 @@ export function AgentConversationView({
 		followEnd();
 	});
 	// The messages the input box recalls are the conversation's as it stands, not as last drawn.
-	const latestConversation = useMemoizedFn(() => snapshot.conversation);
 	const host = useMemo(
 		(): ComposerHost => ({
 			clock,

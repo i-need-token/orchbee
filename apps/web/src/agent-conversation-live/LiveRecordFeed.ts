@@ -8,7 +8,7 @@ import type {
 	ConversationTurn,
 	ConversationUserMessage,
 } from '../agent-conversation-model';
-import { COMPACT_COMMAND, planUnderWay } from '../agent-conversation-policy';
+import { COMPACT_COMMAND, messageIn, planUnderWay } from '../agent-conversation-policy';
 import {
 	recordedSnapshot,
 	type ConversationActions,
@@ -16,6 +16,7 @@ import {
 	type ConversationSnapshot,
 } from '../agent-conversation-view';
 import type {
+	LiveActResult,
 	LiveAnsweredCommand,
 	LiveConversationActivity,
 	LiveConversationFeed,
@@ -25,13 +26,18 @@ import type {
 } from './agent-conversation-live-contract';
 import { answerResult } from './answerResult';
 import { endedWithEarlierRun } from './endedWithEarlierRun';
-import type { LiveInterfaceMain, LiveInterfaceReading } from './live-interface-contract';
+import type {
+	LiveInterfaceMain,
+	LiveInterfaceReading,
+	LiveInterfaceRefusal,
+} from './live-interface-contract';
 import { inputCapabilities } from './inputCapabilities';
 import { LiveBackground } from './LiveBackground';
 import { LiveControls } from './LiveControls';
 import { LiveConversationSwitch } from './LiveConversationSwitch';
 import { LiveDriver } from './LiveDriver';
 import { LiveEndings } from './LiveEndings';
+import { LiveGoingBack } from './LiveGoingBack';
 import { LiveModelList } from './LiveModelList';
 import { LivePageWatch } from './LivePageWatch';
 import { LivePlans } from './LivePlans';
@@ -40,13 +46,13 @@ import { LiveRewinds } from './LiveRewinds';
 import { LiveSettingsLines } from './LiveSettingsLines';
 import { LiveSideQuestions } from './LiveSideQuestions';
 import { LiveTerminal } from './LiveTerminal';
+import { LiveTurnEnds } from './LiveTurnEnds';
 import type { UnshownCommand } from './SubagentCommand';
 import { pageIntent } from './pageIntent';
 import { withoutSpace } from './withoutSpace';
 
 const MEGABYTE = 1024 * 1024;
 /** How tall the part of a record still being read is guessed to be, for each megabyte of it. */
-import { LiveTurnEnds } from './LiveTurnEnds';
 const PLACEHOLDER_PIXELS_PER_MEGABYTE = 400;
 /** The longest one timer waits, as a timer takes no more than 2^31 - 1 milliseconds. */
 const LONGEST_WAIT = 24 * 60 * 60 * 1000;
@@ -247,6 +253,8 @@ export class LiveRecordFeed implements LiveConversationFeed {
 	/** The steps of the subagents the record leaves at work for an earlier run of the Agent. */
 	#earlier: ReadonlySet<string> = new Set();
 	readonly #endings: LiveEndings;
+	/** The way back to a message; null where the Session runs no commands. */
+	readonly #goingBack: LiveGoingBack | null;
 	/** When the next background task is over by itself, and the timer that takes it off the list then. */
 	#ending: { readonly at: number; readonly timer: ReturnType<typeof setTimeout> } | null = null;
 	/** The text the window knows the Agent's own input box to hold whole; null for none. */
@@ -281,6 +289,7 @@ export class LiveRecordFeed implements LiveConversationFeed {
 	#statedTurns = new WeakMap<ConversationTurn, ConversationTurn>();
 	readonly #switch: LiveConversationSwitch | null;
 	readonly #terminal: LiveTerminal | null;
+	readonly #turnEnds: LiveTurnEnds;
 	#unread: number;
 
 	constructor(
@@ -289,47 +298,47 @@ export class LiveRecordFeed implements LiveConversationFeed {
 		activity: LiveConversationActivity,
 		{
 			act,
-	readonly #turnEnds: LiveTurnEnds;
 			endings,
 			handBack,
 			inAgentBox,
 			noteEnding,
 			noteRewind,
+			noteTurnEnd,
 			rewinds: known,
 			takes,
+			turnEnds,
 		}: Pick<
 			LiveConversationOptions,
 			| 'act'
 			| 'endings'
 			| 'handBack'
 			| 'inAgentBox'
-			noteTurnEnd,
 			| 'noteEnding'
 			| 'noteRewind'
-			turnEnds,
+			| 'noteTurnEnd'
 			| 'rewinds'
 			| 'takes'
+			| 'turnEnds'
 		>,
 	) {
 		const rewinds = new LiveRewinds(recorded, known, noteRewind);
 		const conversation = rewinds.conversation();
 		this.#activity = activity;
 		this.#conversation = conversation;
-			| 'noteTurnEnd'
 		this.#endings = new LiveEndings(endings, noteEnding);
 		this.#rewinds = rewinds;
-			| 'turnEnds'
 		this.#inAgentBox = inAgentBox;
 		this.#observed = activity;
+		this.#turnEnds = new LiveTurnEnds(turnEnds, noteTurnEnd);
 		this.#unread = unread;
 		const changed = (): void => this.#changed();
 		if (act === null) {
 			this.#background = null;
 			this.#controls = null;
 			this.#driver = null;
+			this.#goingBack = null;
 			this.#models = null;
 			this.#pages = null;
-		this.#turnEnds = new LiveTurnEnds(turnEnds, noteTurnEnd);
 			this.#plans = null;
 			this.#requests = null;
 			this.#sides = null;
@@ -370,6 +379,9 @@ export class LiveRecordFeed implements LiveConversationFeed {
 			plans.recorded(conversation);
 			const conversations = new LiveConversationSwitch(driver);
 			const background = new LiveBackground(driver, pages);
+			const goingBack = takes.commands
+				? new LiveGoingBack(driver, (message) => this.#wentBackTo(message))
+				: null;
 			// A question on the side goes as the Agent's command for it.
 			const sides = takes.commands
 				? new LiveSideQuestions(
@@ -383,6 +395,7 @@ export class LiveRecordFeed implements LiveConversationFeed {
 			this.#background = background;
 			this.#controls = controls;
 			this.#driver = driver;
+			this.#goingBack = goingBack;
 			this.#models = models;
 			this.#pages = pages;
 			this.#plans = plans;
@@ -405,6 +418,7 @@ export class LiveRecordFeed implements LiveConversationFeed {
 				compact: () => terminal.compact(),
 				dismiss: (requestId) => requests.dismiss(requestId),
 				editQueued: (messageId) => terminal.editQueued(messageId),
+				goBackTo: goingBack === null ? null : (id) => this.#goBackTo(goingBack, id),
 				newConversation: () => conversations.start(),
 				openControl: (controlId) => controls.openList(controlId),
 				removeQueued: (messageId) => terminal.removeQueued(messageId),
@@ -504,6 +518,7 @@ export class LiveRecordFeed implements LiveConversationFeed {
 		this.#settleActivity();
 		this.#pages?.read(reading);
 		this.#background?.look();
+		this.#goingBack?.read(reading);
 		this.#models?.read(reading);
 		this.#controls?.read(reading);
 		this.#terminal?.read(reading);
@@ -541,6 +556,7 @@ export class LiveRecordFeed implements LiveConversationFeed {
 		this.#ending = null;
 		this.#background?.dispose();
 		this.#controls?.dispose();
+		this.#goingBack?.dispose();
 		this.#models?.dispose();
 		this.#sides?.dispose();
 		this.#switch?.dispose();
@@ -577,6 +593,17 @@ export class LiveRecordFeed implements LiveConversationFeed {
 		}
 		this.#inAgentBox = null;
 		return shown;
+	}
+
+	/** Has the Agent go back to before the person's message with this id, which it does only at rest. */
+	#goBackTo(goingBack: LiveGoingBack, messageId: string): Promise<LiveActResult> {
+		const refused = (reason: LiveInterfaceRefusal): Promise<LiveActResult> =>
+			Promise.resolve({ kind: 'refused', reason });
+		if (this.#activity === 'working' || this.#activity === 'waiting') {
+			return refused('turn-running');
+		}
+		const message = messageIn(this.#conversation, messageId);
+		return message === null ? refused('state-changed') : goingBack.to(message, this.#conversation);
 	}
 
 	/** The Agent went back to `message`, whose text it put into its input box. */
@@ -616,6 +643,10 @@ export class LiveRecordFeed implements LiveConversationFeed {
 
 	#settleActivity(): void {
 		const activity = this.#screenActivity ?? this.#observedActivity();
+		const last = this.#conversation.entries.at(-1);
+		if (last?.kind === 'turn') {
+			this.#turnEnds.read(last, activity === 'working' || activity === 'waiting', this.now());
+		}
 		if (activity === this.#activity) return;
 		this.#activity = activity;
 		this.#terminal?.setActivity(activity);
@@ -643,10 +674,6 @@ export class LiveRecordFeed implements LiveConversationFeed {
 			if (task.kind === 'subagent' && task.stepId !== null && this.#endedEarlier(task)) {
 				earlier.add(task.stepId);
 			}
-		const last = this.#conversation.entries.at(-1);
-		if (last?.kind === 'turn') {
-			this.#turnEnds.read(last, activity === 'working' || activity === 'waiting', this.now());
-		}
 		}
 		if (sameSteps(this.#earlier, earlier)) return;
 		this.#earlier = earlier;

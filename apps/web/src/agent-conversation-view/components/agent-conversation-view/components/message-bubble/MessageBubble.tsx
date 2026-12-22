@@ -2,7 +2,10 @@ import { agentConversationMessages, useOrchbeeIntl } from '@orchbee/i18n';
 import { ProductIcon } from '@orchbee/ui/components';
 import type { ReactNode } from 'react';
 
-import type { ConversationImage } from '../../../../../agent-conversation-model';
+import type {
+	ConversationImage,
+	ConversationUserMessage,
+} from '../../../../../agent-conversation-model';
 import {
 	CONVERSATION_LIMITS,
 	type MessageRow,
@@ -24,11 +27,15 @@ import { CopyButton } from '../copy-button/CopyButton';
 import { FileChip } from '../file-chip/FileChip';
 import { FoldedMarkdown } from '../folded-markdown/FoldedMarkdown';
 import { FoldedText } from '../folded-text/FoldedText';
+import { GoBackButton } from '../go-back-button/GoBackButton';
 import { ImageThumbnails } from '../image-thumbnails/ImageThumbnails';
 import { LinkedText } from '../linked-text/LinkedText';
 import { OutputLines } from '../output-lines/OutputLines';
 import { SendingNote } from '../sending-note/SendingNote';
 import styles from './MessageBubble.module.css';
+
+/** How a message came that the Agent's list of the person's messages holds, unlike a command's. */
+const SAID: ReadonlySet<ConversationUserMessage['via']> = new Set(['queued', 'typed']);
 
 interface MessageBubbleProps {
 	readonly row: MessageRow;
@@ -140,13 +147,13 @@ function MessageParts({
  * attached show above it, pictures as thumbnails and others as chips that open them: those its record
  * names and those its last paragraph names alone, which the bubble then leaves out, as the input box
  * adds the files of a message. A file named among its words is a chip there, and no message shows a file's `@` and
- * path. Its time and a copy button, which copies the message as sent, show on hover, and while the
- * Agent has not confirmed it, that it is being sent. In a subagent's conversation, the task the main
- * Agent gave it shows as that Agent's text.
+ * path. Its time, a copy button, which copies the message as sent, and the way back to before it show
+ * on hover, and while the Agent has not confirmed it, that it is being sent. In a subagent's
+ * conversation, the task the main Agent gave it shows as that Agent's text.
  */
 export function MessageBubble({ row }: MessageBubbleProps): ReactNode {
 	const intl = useOrchbeeIntl();
-	const { clock, outbox, ports, today, togglePart } = useConversationView();
+	const { actions, clock, outbox, ports, today, togglePart } = useConversationView();
 	const { message } = row;
 	const { sending } = message;
 	const content = useConversationText(message.text);
@@ -253,6 +260,9 @@ export function MessageBubble({ row }: MessageBubbleProps): ReactNode {
 						label={intl.formatMessage(agentConversationMessages.copyMessage)}
 						text={() => text}
 					/>
+					{actions.goBackTo === undefined || row.aside || !SAID.has(message.via) ? null : (
+						<GoBackButton goBackTo={actions.goBackTo} messageId={message.id} />
+					)}
 				</div>
 			) : (
 				<SendingNote

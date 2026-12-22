@@ -223,9 +223,17 @@ export const agentConversationPageMessages = defineMessages({
 		'agentConversationPage.filter',
 		"Placeholder and accessible name of the box that narrows the rows shown of a page of the Agent's.",
 	),
+	goBackFailed: message(
+		'agentConversationPage.goBack.failed',
+		'Says in the question about going back to a message that it did not work, where nothing tells why.',
+	),
 	goBackHere: message(
 		'agentConversationPage.action.goBackHere',
 		"Button on one of the person's earlier messages, on the Agent's page to go back to one: goes back there, and the message returns to the input box.",
+	),
+	goingBack: message(
+		'agentConversationPage.goBack.going',
+		'Button that goes back to before a message, while the Agent does it.',
 	),
 	hookAfterModel: message('agentConversationPage.hook.afterModel', 'When one kind of hook runs.'),
 	hookAfterTool: message('agentConversationPage.hook.afterTool', 'When one kind of hook runs.'),
@@ -327,6 +335,10 @@ export const agentConversationPageMessages = defineMessages({
 	reviewsOpen: message(
 		'agentConversationPage.reviews.open',
 		'Button on the line that says files wait for review: shows them.',
+	),
+	rewindAlone: message(
+		'agentConversationPage.rewind.alone',
+		'Says what going back to before a message of the person’s takes away, where the conversation names no file that changes back.',
 	),
 	rewindCommands: message(
 		'agentConversationPage.rewind.commands',

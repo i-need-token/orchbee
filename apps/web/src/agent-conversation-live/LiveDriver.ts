@@ -100,24 +100,15 @@ export class LiveDriver {
 	}
 
 	/** Carries out `intent` for a caller that sees to the texts that made room for it itself. */
-	async reply(intent: LiveInterfaceIntent): Promise<LiveInterfaceReply> {
-		const passes = !SHOW_PAGES.has(intent.kind);
-		this.#going += 1;
-		if (passes) this.#passing += 1;
-		if (this.#settling !== null) clearTimeout(this.#settling);
-		this.#settling = null;
-		try {
-			return await this.#act(intent, [...new Set(this.#known.flatMap((known) => known()))]);
-		} finally {
-			this.#going -= 1;
-			if (this.#going === 0 && !this.#disposed) {
-				this.#settling = setTimeout(() => {
-					this.#settling = null;
-					this.#passing = 0;
-					this.#settled();
-				}, SETTLE_MS);
-			}
-		}
+	reply(intent: LiveInterfaceIntent): Promise<LiveInterfaceReply> {
+		return this.#during(!SHOW_PAGES.has(intent.kind), () =>
+			this.#act(intent, [...new Set(this.#known.flatMap((known) => known()))]),
+		);
+	}
+
+	/** Does `work`, which goes through pages of the Agent's by itself from its start to its end. */
+	through<Result>(work: () => Promise<Result>): Promise<Result> {
+		return this.#during(true, work);
 	}
 
 	/** The texts that wait for the person's input box, the first that came back first. */
@@ -156,5 +147,25 @@ export class LiveDriver {
 		this.#settling = null;
 		for (const { text } of this.#handed) this.#handBack(text);
 		this.#handed = [];
+	}
+
+	/** Does `work`, which `passes` through pages of the Agent's by itself or shows them for the person. */
+	async #during<Result>(passes: boolean, work: () => Promise<Result>): Promise<Result> {
+		this.#going += 1;
+		if (passes) this.#passing += 1;
+		if (this.#settling !== null) clearTimeout(this.#settling);
+		this.#settling = null;
+		try {
+			return await work();
+		} finally {
+			this.#going -= 1;
+			if (this.#going === 0 && !this.#disposed) {
+				this.#settling = setTimeout(() => {
+					this.#settling = null;
+					this.#passing = 0;
+					this.#settled();
+				}, SETTLE_MS);
+			}
+		}
 	}
 }

@@ -72,6 +72,8 @@ export const zhCNAgentConversationPageMessages = {
 	'agentConversationPage.field.project': '项目名称',
 	'agentConversationPage.field.rule': '规则，例如 command(git status)',
 	'agentConversationPage.filter': '筛选这个列表',
+	'agentConversationPage.goBack.failed': '没能回到这条消息',
+	'agentConversationPage.goBack.going': '正在回去…',
 	'agentConversationPage.hook.afterModel': '每次请求模型之后',
 	'agentConversationPage.hook.afterTool': '运行工具之后',
 	'agentConversationPage.hook.beforeModel': '每次请求模型之前',
@@ -90,6 +92,7 @@ export const zhCNAgentConversationPageMessages = {
 	'agentConversationPage.reviews': '{count} 个文件等你审阅',
 	'agentConversationPage.reviews.failed': '没能打开要审阅的文件',
 	'agentConversationPage.reviews.open': '审阅',
+	'agentConversationPage.rewind.alone': '这条消息和它后面的对话会撤掉，它的文字会放回输入框。',
 	'agentConversationPage.rewind.commands': '{agent} 用命令改过的文件不会变。',
 	'agentConversationPage.rewind.deletes': '会删掉',
 	'agentConversationPage.rewind.files':

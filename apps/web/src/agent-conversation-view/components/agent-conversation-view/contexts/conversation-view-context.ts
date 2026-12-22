@@ -10,7 +10,7 @@ import type { ConversationClock } from '../../../ConversationClock';
 import type { ConversationContents } from '../../../ConversationContents';
 import type { ConversationLinks } from '../../../ConversationLinks';
 import type { ConversationOutbox } from '../../../ConversationOutbox';
-import type { ConversationRow } from '../../../../agent-conversation-policy';
+import type { ConversationRow, RewindLoss } from '../../../../agent-conversation-policy';
 import type { MarkdownMessageComponent } from '../hooks/useMarkdownMessage';
 
 /**
@@ -47,6 +47,10 @@ export interface ConversationViewCapabilities {
 	readonly foldFromTop: (row: ConversationRow) => void;
 	/** Opens the rows that hold a row, outermost first, and brings that row into sight. */
 	readonly reveal: (scope: string, opens: readonly string[], key: string) => void;
+	/** What going back to before a message of the person's changes with it, as far as the conversation tells. */
+	readonly lostBackTo: (messageId: string) => RewindLoss;
+	/** Gives the keys to the input box, as once the person did what they came to a row for. */
+	readonly focusInput: () => void;
 	/** Brings an item of the conversation into sight, opening what holds it; nothing where none shows it. */
 	readonly revealItem: (itemId: string) => void;
 	/**

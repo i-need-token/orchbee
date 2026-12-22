@@ -1,6 +1,6 @@
 import type { AgentPage, AgentPageChoice, BackgroundTask } from '../agent-conversation-model';
+import { actResult } from './actResult';
 import type { LiveActResult } from './agent-conversation-live-contract';
-import type { LiveInterfaceOutcome } from './live-interface-contract';
 import type { LiveDriver } from './LiveDriver';
 import type { LivePageWatch } from './LivePageWatch';
 import { LiveWaits } from './LiveWaits';
@@ -34,11 +34,6 @@ function taskRow({ rows }: AgentPage, command: string, above: number): AgentPage
 	return { above: before.filter(({ text }) => text === row.text).length, text: row.text };
 }
 
-function acted(outcome: LiveInterfaceOutcome): LiveActResult {
-	if (outcome.kind === 'refused') return outcome;
-	return outcome.kind === 'confirmed' ? DONE : { kind: 'refused', reason: 'no-effect' };
-}
-
 /**
  * What the person does with a command the Agent runs in the background, which the Agent's own list of
  * them does: it stops there, and what it printed shows on a page of the Agent's.
@@ -58,14 +53,14 @@ export class LiveBackground {
 	async stop(taskId: string, running: readonly BackgroundTask[]): Promise<LiveActResult> {
 		const task = this.#told(taskId, running);
 		if (task === null) return DONE;
-		return acted(await this.#driver.act({ ...task, kind: 'stop-task' }));
+		return actResult(await this.#driver.act({ ...task, kind: 'stop-task' }));
 	}
 
 	/** Shows what the task printed; the Agent's whole list where that no longer shows it running. */
 	async show(taskId: string, running: readonly BackgroundTask[]): Promise<LiveActResult> {
 		const task = this.#told(taskId, running);
 		const opened = await this.#driver.act({ arguments: null, kind: 'command', name: 'tasks' });
-		if (opened.kind !== 'confirmed' || task === null) return acted(opened);
+		if (opened.kind !== 'confirmed' || task === null) return actResult(opened);
 		const list = (): AgentPage | null => {
 			const page = this.#pages.page();
 			return page?.title === TASKS ? page : null;
@@ -74,7 +69,7 @@ export class LiveBackground {
 		const page = list();
 		const row = page === null ? null : taskRow(page, task.command, task.above);
 		if (row === null) return DONE;
-		return acted(await this.#driver.act({ key: 'enter', kind: 'press-key', page: TASKS, row }));
+		return actResult(await this.#driver.act({ key: 'enter', kind: 'press-key', page: TASKS, row }));
 	}
 
 	/** The Agent's screen reads anew. */

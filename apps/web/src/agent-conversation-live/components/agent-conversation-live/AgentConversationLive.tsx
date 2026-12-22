@@ -73,7 +73,7 @@ function terminalActions(
 	});
 	const acted = (result: LiveActResult): ConversationActionResult =>
 		result.kind === 'done' ? DONE : refused(result.reason);
-	const { cancelSideQuestion } = terminal;
+	const { cancelSideQuestion, goBackTo } = terminal;
 	const answered = (result: LiveAnswerResult): AnswerResult =>
 		result.kind === 'unconfirmed' ? UNCONFIRMED : acted(result);
 	/**
@@ -107,6 +107,9 @@ function terminalActions(
 						acted(await terminal.resume(conversationId)),
 				}),
 		editQueued: async (messageId) => acted(await terminal.editQueued(messageId)),
+		...(goBackTo === null
+			? {}
+			: { goBackTo: async (messageId) => acted(await goBackTo(messageId)) }),
 		newConversation: async () => acted(await terminal.newConversation()),
 		openControl: async (controlId) => acted(await terminal.openControl(controlId)),
 		...(previous === null

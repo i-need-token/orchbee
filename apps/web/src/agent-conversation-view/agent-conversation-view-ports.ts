@@ -278,6 +278,12 @@ export interface ConversationActions {
 	readonly earlierConversations: () => Promise<ConversationEarlierList | null>;
 	/** Has an idle Agent go to the earlier conversation the person picked from the view's list. */
 	readonly resumeConversation: (conversationId: string) => Promise<ConversationActionResult>;
+	/**
+	 * Has an idle Agent go back to before the person's message with this id, which leaves the
+	 * conversation with all that came after it, its text back in the Agent's input box. Done too where
+	 * the Agent's own list of the person's messages shows instead, for them to pick it there.
+	 */
+	readonly goBackTo: (messageId: string) => Promise<ConversationActionResult>;
 	/** Has an idle Agent go back to the conversation it was in before this one; absent where it was in none. */
 	readonly previousConversation: () => Promise<ConversationActionResult>;
 	/** Answers the request with this id; an id that is no longer asked makes the answer void. */

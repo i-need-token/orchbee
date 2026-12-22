@@ -32,8 +32,12 @@ export {
 } from './conversation-request-policy';
 export { editDiff, type EditDiff } from './editDiff';
 export {
+	changedSince,
+	keepsMessage,
 	listedMessage,
 	listsMessages,
+	messageIn,
+	messageRow,
 	rewindLoss,
 	rewindTo,
 	rewound,

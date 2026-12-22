@@ -1,0 +1,116 @@
+import type {
+	AgentConversation,
+	AgentPage,
+	AgentPageChoice,
+	ConversationUserMessage,
+} from '../agent-conversation-model';
+import { listsMessages, messageRow, rewindLoss } from '../agent-conversation-policy';
+import { actResult } from './actResult';
+import type { LiveActResult } from './agent-conversation-live-contract';
+import type { LiveInterfaceReading } from './live-interface-contract';
+import type { LiveDriver } from './LiveDriver';
+import { LiveWaits } from './LiveWaits';
+
+/** How long the Session's reading may lag behind the list as it opens, or shows other rows. */
+const LIST_MS = 3_000;
+/** How many times the list shows rows further up at most, on the way to a message. */
+const TURNS = 60;
+
+const DONE: LiveActResult = { kind: 'done' };
+const NO_EFFECT: LiveActResult = { kind: 'refused', reason: 'no-effect' };
+
+/** The Agent's list of the person's messages, where its screen shows that. */
+function listOn(reading: LiveInterfaceReading): AgentPage | null {
+	if (reading.kind !== 'read' || reading.surface.kind !== 'page') return null;
+	const { page } = reading.surface;
+	return listsMessages(page) ? page : null;
+}
+
+/**
+ * Takes a conversation back to before one of the person's messages, which the Agent's own list of
+ * them does: Orchbee opens it, goes to the message and picks it, and the list never shows. Where the
+ * list does not tell which row is that message, or says more goes with it than the person was told,
+ * it stays for them to pick there.
+ */
+export class LiveGoingBack {
+	readonly #driver: LiveDriver;
+	#reading: LiveInterfaceReading = { kind: 'pending' };
+	readonly #waits = new LiveWaits();
+	readonly #went: (message: ConversationUserMessage) => void;
+
+	/** `went` hears of the message the Agent went back to. */
+	constructor(driver: LiveDriver, went: (message: ConversationUserMessage) => void) {
+		this.#driver = driver;
+		this.#went = went;
+	}
+
+	/** Takes what the Session reads of the Agent's screen now. */
+	read(reading: LiveInterfaceReading): void {
+		this.#reading = reading;
+		this.#waits.look();
+	}
+
+	/** Goes back to before `message` of `conversation`; done too where the Agent's list stays instead. */
+	to(message: ConversationUserMessage, conversation: AgentConversation): Promise<LiveActResult> {
+		return this.#driver.through(() => this.#go(message, conversation));
+	}
+
+	dispose(): void {
+		this.#waits.end();
+	}
+
+	async #go(
+		message: ConversationUserMessage,
+		conversation: AgentConversation,
+	): Promise<LiveActResult> {
+		const opened = await this.#driver.act({ arguments: null, kind: 'command', name: 'rewind' });
+		if (opened.kind !== 'confirmed') return actResult(opened);
+		/** The first row of the list as it showed before it was to show those further up. */
+		let turnedFrom: number | null = null;
+		for (let turns = 0; turns < TURNS; turns += 1) {
+			const page = await this.#listed(turnedFrom);
+			if (page === null) return NO_EFFECT;
+			const row = messageRow(conversation, page, message.id);
+			if (row !== null) return this.#pick(message, conversation, page, row);
+			const first = page.window?.first ?? 1;
+			if (first <= 1) return DONE;
+			const turned = await this.#driver.act({
+				key: 'pgup',
+				kind: 'press-key',
+				page: page.title,
+				row: null,
+			});
+			if (turned.kind !== 'confirmed') return actResult(turned);
+			turnedFrom = first;
+		}
+		return DONE;
+	}
+
+	/** The list once it reads, with other rows than those from `turnedFrom` on; null where it does not. */
+	async #listed(turnedFrom: number | null): Promise<AgentPage | null> {
+		const list = (): AgentPage | null => {
+			const page = listOn(this.#reading);
+			return page === null || page.window?.first === turnedFrom ? null : page;
+		};
+		await this.#waits.until(() => list() !== null, LIST_MS);
+		return list();
+	}
+
+	async #pick(
+		message: ConversationUserMessage,
+		conversation: AgentConversation,
+		page: AgentPage,
+		row: AgentPageChoice,
+	): Promise<LiveActResult> {
+		// The conversation names every file it knows to change back before the person says yes.
+		if (rewindLoss(conversation, page, row)?.files.length === 0) return DONE;
+		const picked = await this.#driver.act({
+			key: 'enter',
+			kind: 'press-key',
+			page: page.title,
+			row,
+		});
+		if (picked.kind === 'confirmed') this.#went(message);
+		return actResult(picked);
+	}
+}

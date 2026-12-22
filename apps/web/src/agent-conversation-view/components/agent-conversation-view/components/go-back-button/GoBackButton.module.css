@@ -1,0 +1,38 @@
+/* As wide as a few lines read well, which the popup's own bound narrows in a small window. */
+.popup {
+	display: flex;
+	flex-direction: column;
+	inline-size: var(--ob-ref-container-sm);
+	overflow: hidden;
+	gap: var(--ob-ref-space-3);
+	padding: var(--ob-ref-space-3);
+	font: var(--ob-sys-typography-body-sm);
+}
+
+.title {
+	color: var(--ob-sys-color-text-primary);
+	font: var(--ob-sys-typography-label-md);
+}
+
+/* A long list of files scrolls, so that the answers stay in sight. */
+.body {
+	display: flex;
+	flex: 1 1 auto;
+	flex-direction: column;
+	gap: var(--ob-ref-space-3);
+	min-block-size: 0;
+	overflow: auto;
+}
+
+.trouble {
+	margin: 0;
+	color: var(--ob-sys-color-status-danger-text);
+	font: var(--ob-sys-typography-body-sm);
+}
+
+.answers {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: flex-end;
+	gap: var(--ob-ref-space-2);
+}

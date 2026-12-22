@@ -71,6 +71,8 @@ export const enUSAgentConversationPageMessages = {
 	'agentConversationPage.field.project': 'Project name',
 	'agentConversationPage.field.rule': 'Rule, such as command(git status)',
 	'agentConversationPage.filter': 'Filter this list',
+	'agentConversationPage.goBack.failed': 'Couldn’t go back to that message',
+	'agentConversationPage.goBack.going': 'Going back…',
 	'agentConversationPage.hook.afterModel': 'After each request to the model',
 	'agentConversationPage.hook.afterTool': 'After a tool runs',
 	'agentConversationPage.hook.beforeModel': 'Before each request to the model',
@@ -91,6 +93,8 @@ export const enUSAgentConversationPageMessages = {
 		'{count, plural, one {# file is waiting for your review} other {# files are waiting for your review}}',
 	'agentConversationPage.reviews.failed': 'The files to review didn’t open',
 	'agentConversationPage.reviews.open': 'Review',
+	'agentConversationPage.rewind.alone':
+		'This message and everything after it will be removed from the conversation. Its text goes back to the input box.',
 	'agentConversationPage.rewind.commands':
 		'Files {agent} changed by running commands stay as they are.',
 	'agentConversationPage.rewind.deletes': 'will be deleted',

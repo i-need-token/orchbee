@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type {
 	AgentConversation,
 	AgentConversationSource,
+	AgentPage,
 	BackgroundTask,
 	ConversationPlan,
 	ConversationSeparator,
@@ -65,11 +66,11 @@ function shown(source: AgentConversationSource, agentStartedAt: number | null): 
 		endings: [],
 		noteEnding: () => undefined,
 		noteRewind: () => undefined,
-		rewinds: [],
 		noteTurnEnd: () => undefined,
+		rewinds: [],
 		takes: TAKES,
-	});
 		turnEnds: new Map(),
+	});
 	feed.setAgentStart(agentStartedAt);
 	return feed.current().background.map(({ id }) => id);
 }
@@ -86,11 +87,11 @@ function opened(recorded = conversationWith('antigravity', [])) {
 		endings: [],
 		noteEnding: () => undefined,
 		noteRewind: () => undefined,
-		rewinds: [],
 		noteTurnEnd: () => undefined,
+		rewinds: [],
 		takes: TAKES,
-	});
 		turnEnds: new Map(),
+	});
 	feed.setInterface(inputBox());
 	const { terminal } = feed;
 	if (terminal === null) throw new Error('The feed acts on the Agent’s screen.');
@@ -115,8 +116,14 @@ function opened(recorded = conversationWith('antigravity', [])) {
 	};
 }
 
-/** Antigravity CLI's list of the messages the conversation can go back to, which are `texts`. */
-function messageList(texts: readonly string[]): LiveInterfaceReading {
+/**
+ * Antigravity CLI's list of the messages the conversation can go back to, which are `texts`, or the
+ * last of them where `window` says it shows only those.
+ */
+function messageList(
+	texts: readonly string[],
+	window: AgentPage['window'] = null,
+): LiveInterfaceReading {
 	const reading = pageTitled('Rewind Conversation');
 	if (reading.kind !== 'read' || reading.surface.kind !== 'page') return reading;
 	const rows = [...texts, '(current)'].map((text) => ({
@@ -129,7 +136,7 @@ function messageList(texts: readonly string[]): LiveInterfaceReading {
 	}));
 	return {
 		...reading,
-		surface: { ...reading.surface, page: { ...reading.surface.page, rows } },
+		surface: { ...reading.surface, page: { ...reading.surface.page, rows, window } },
 	};
 }
 
@@ -224,13 +231,6 @@ describe('a turn whose record does not say how it ended', () => {
 			},
 		});
 
-	it('ends as the Agent’s screen said of that turn, whichever of the two comes first', () => {
-		const { feed } = opened(open(['one']));
-		const turns = () =>
-			feed
-				.current()
-				.conversation.entries.flatMap((entry) => (entry.kind === 'turn' ? [entry] : []));
-		const endings = () => turns().map(({ ending }) => ending);
 	it('took as long as it was seen under way, where the record tells only when its answer began', () => {
 		vi.setSystemTime(10_000);
 		const started = (whole: AgentConversation, durationMs: number): AgentConversation => ({
@@ -250,6 +250,13 @@ describe('a turn whose record does not say how it ended', () => {
 		expect(durations()).toEqual([80_000]);
 	});
 
+	it('ends as the Agent’s screen said of that turn, whichever of the two comes first', () => {
+		const { feed } = opened(open(['one']));
+		const turns = () =>
+			feed
+				.current()
+				.conversation.entries.flatMap((entry) => (entry.kind === 'turn' ? [entry] : []));
+		const endings = () => turns().map(({ ending }) => ending);
 		feed.setInterface(inputBox({ ended: { kind: 'interrupted' } }));
 		expect(endings()).toEqual(['interrupted']);
 
@@ -363,6 +370,31 @@ describe('a conversation the person goes back in', () => {
 		await vi.advanceTimersByTimeAsync(1000);
 		feed.show(wentBack([...texts, 'another'], 1), 0);
 		expect(shownMessages(feed.current().conversation)).toEqual(['one', 'another']);
+	});
+
+	it('goes there from the message itself, through a list that shows only part and never shows here', async () => {
+		const { act, answer, feed, terminal } = opened(record(texts));
+		const { goBackTo } = terminal;
+		if (goBackTo === null) throw new Error('The Session runs commands.');
+		const gone = goBackTo('1');
+		feed.setInterface(messageList(['three'], { first: 3, last: 4, total: 4 }));
+		await answer(reply(CONFIRMED));
+		feed.setInterface(messageList(texts));
+		await answer(reply(CONFIRMED));
+		expect(feed.current().agentPage).toBeNull();
+		await answer(reply(CONFIRMED));
+		await expect(gone).resolves.toEqual({ kind: 'done' });
+		expect(act.mock.calls.map(([intent]) => intent)).toEqual([
+			{ arguments: null, kind: 'command', name: 'rewind' },
+			{ key: 'pgup', kind: 'press-key', page: 'Rewind Conversation', row: null },
+			{
+				key: 'enter',
+				kind: 'press-key',
+				page: 'Rewind Conversation',
+				row: { above: 0, text: 'two' },
+			},
+		]);
+		expect(shownMessages(feed.current().conversation)).toEqual(['one']);
 	});
 
 	it('shows all of it again where the Agent’s record goes on without having gone back', async () => {

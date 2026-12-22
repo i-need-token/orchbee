@@ -12,9 +12,20 @@ import type {
 	AgentPageStep,
 	ConversationFileChange,
 	ConversationToolStep,
+	ConversationUserMessage,
 } from '../agent-conversation-model';
-import { listedMessage, rewindTo, rewound, textAtHand } from '../agent-conversation-policy';
-import type { ConversationActionResult, ConversationActions } from '../agent-conversation-view';
+import {
+	listedMessage,
+	messageIn,
+	rewindTo,
+	rewound,
+	textAtHand,
+} from '../agent-conversation-policy';
+import type {
+	ConversationActionResult,
+	ConversationActions,
+	ConversationSnapshot,
+} from '../agent-conversation-view';
 import { CAPABLE, antigravityControls, cartConversation } from './composer-scenario-data';
 import type { PreviewScenario, ScenarioStage } from './preview-scenario';
 import { commandStep, scenarioStep } from './request-scenario-kit';
@@ -304,6 +315,34 @@ function stepped(page: AgentPage, step: AgentPageStep): AgentPage | null {
 	}
 }
 
+/** The conversation gone back to before `message`, whose words are in the Agent's input box. */
+function wentBack(
+	snapshot: ConversationSnapshot,
+	message: ConversationUserMessage,
+	stage: ScenarioStage,
+): ConversationSnapshot {
+	const rewind = rewindTo(snapshot.conversation, message, stage.now());
+	if (rewind === null) return snapshot;
+	return {
+		...snapshot,
+		agentDraft: { text: textAtHand(message.text) },
+		agentPage: null,
+		conversation: rewound(snapshot.conversation, [rewind]),
+	};
+}
+
+/** Goes back to before one of the person's messages, once a moment has passed. */
+function goBackTo(stage: ScenarioStage): ConversationActions['goBackTo'] {
+	return (messageId): Promise<ConversationActionResult> =>
+		stage.reply(STEP_MS, DONE).then((result) => {
+			stage.update((snapshot) => {
+				const message = messageIn(snapshot.conversation, messageId);
+				return message === null ? snapshot : wentBack(snapshot, message, stage);
+			});
+			return result;
+		});
+}
+
 /** Does what the person does on the page that shows, once a moment has passed. */
 function onPage(stage: ScenarioStage): ConversationActions['actOnPage'] {
 	return (step): Promise<ConversationActionResult> =>
@@ -315,15 +354,7 @@ function onPage(stage: ScenarioStage): ConversationActions['actOnPage'] {
 					page?.title === REWIND.title && chosen !== null
 						? listedMessage(conversation, page, chosen)
 						: null;
-				const rewind = message === null ? null : rewindTo(conversation, message, stage.now());
-				if (message !== null && rewind !== null) {
-					return {
-						...snapshot,
-						agentDraft: { text: textAtHand(message.text) },
-						agentPage: null,
-						conversation: rewound(conversation, [rewind]),
-					};
-				}
+				if (message !== null) return wentBack(snapshot, message, stage);
 				return {
 					...snapshot,
 					agentPage: page ? stepped(page, step) : null,
@@ -343,7 +374,7 @@ function pageScenario(
 		area: 'agent-page',
 		id,
 		start: (stage) => ({
-			actions: { actOnPage: onPage(stage) },
+			actions: { actOnPage: onPage(stage), goBackTo: goBackTo(stage) },
 			snapshot: scenarioSnapshot(pageConversation(id, stage), scenarioActivity('idle', null), {
 				agentPage: page,
 				agentScreenUnread: page === null,
