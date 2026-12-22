@@ -1,0 +1,51 @@
+size=160x50 cursor=159,49
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────
+> list the files in this folder
+
+  The folder holds two files: notes.txt and todo.txt.
+
+Command
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+Requesting permission for:
+   node -e "const parts = []; for (let i = 0; i < 12; i += 1) { parts.push('part number ' + i + ' of the long line that is here only to make this command
+long enough to wrap over several rows of the screen'); } console.log(parts.length, parts.join(' | ').length); process.stdout.write('finished without a
+problem, and this is the very end of the command');"
+
+Run this command?
+> 1. Yes, run command
+  2. No, cancel
+
+  ↑/↓ Navigate · tab Amend · ctrl+g edit/expand command · ctrl+r Review
+esc to cancel                                                                                              example/model-flash-01 · ⚑ 1 needs you · alt+[ agents

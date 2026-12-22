@@ -13,6 +13,7 @@ use std::collections::BTreeMap;
 use std::ops::Range;
 use std::sync::{Arc, Mutex};
 
+use orchbee_workbench_protocol::MAXIMUM_AGENT_INTERFACE_FIELD_BYTES;
 use regex::{Regex, RegexBuilder};
 use serde::Deserialize;
 
@@ -56,6 +57,12 @@ const ERROR_NUMBER: &str = "Error ID: ";
 const UUID: usize = 36;
 /// How the row of a message starts that waits for the turn.
 const QUEUED: &str = "▸ ";
+/// How far from the screen's edge agy wraps what a dialog asks about.
+const DIALOG_MARGIN: usize = 6;
+/// What agy draws before each line of a command it asks to run.
+const COMMAND_LINE: &str = "   ";
+/// How the row starts and ends that counts the lines of a command agy leaves out.
+const HIDDEN: [&str; 2] = ["⋯ (", " hidden)"];
 /// The row under the messages agy is sending into the running turn.
 const SENDING: &str = "  ⎿  Sending to agent...";
 /// The rows agy's list of models takes from its first model on where the window has room for only
@@ -662,6 +669,9 @@ impl Recognizers {
                 };
                 if let (DialogKind::FileEdit, Some(path)) = (kind, subject.first_mut()) {
                     path.truncate(counted_path(path).len());
+                } else if !subject.is_empty() {
+                    let width = usize::from(screen.columns).saturating_sub(DIALOG_MARGIN);
+                    subject = within_bounds(split_rows(&rejoined(&subject, width)), subject);
                 }
                 Surface::Dialog(Dialog {
                     kind,
@@ -676,10 +686,7 @@ impl Recognizers {
             Kind::Command | Kind::FileWrite | Kind::Trust => {
                 let (options, marked) = options(&lines("options"), screen.columns)?;
                 let subject = match surface.kind {
-                    Kind::Command => lines("subject")
-                        .iter()
-                        .map(|row| row.strip_prefix("   ").unwrap_or(row).to_owned())
-                        .collect(),
+                    Kind::Command => command(&lines("subject"), screen.columns),
                     Kind::FileWrite => vec![counted_path(text("subject")?).to_owned()],
                     _ => lines("subject"),
                 };
@@ -689,7 +696,13 @@ impl Recognizers {
                         Kind::FileWrite => DialogKind::FileWrite,
                         _ => DialogKind::Trust,
                     },
-                    title: block.row(start).to_owned(),
+                    // A low window may have scrolled past it.
+                    title: match surface.kind {
+                        Kind::Command => "Command",
+                        Kind::FileWrite => "Create file",
+                        _ => block.row(start),
+                    }
+                    .to_owned(),
                     question: lines("asked").join(" "),
                     subject,
                     detail: lines("diff"),
@@ -1037,15 +1050,19 @@ fn above(row: &str) -> Option<usize> {
 }
 
 /// The first row of `surface`'s block: with a `top`, the one row of that kind from which the
-/// rest of the screen matches; without one, the highest row from which it does.
+/// rest of the screen matches, or the first row where agy scrolled that one off; without one, the
+/// highest row from which it does.
 fn block_start(surface: &SurfaceSpec, pattern: &Regex, block: &Block) -> Option<usize> {
     let matches = |start: usize| pattern.is_match(block.from(start));
     match &surface.top {
         Some(top) => {
             let mut starts =
                 (0..block.len()).filter(|&row| top.is_match(block.row(row)) && matches(row));
-            let start = starts.next()?;
-            starts.next().is_none().then_some(start)
+            match (starts.next(), starts.next()) {
+                (None, _) => matches(0).then_some(0),
+                (start, None) => start,
+                _ => None,
+            }
         }
         // A line of history over the rule of another block could pass for the title.
         None if surface.kind == Kind::Request => (0..block.len()).rfind(|&start| matches(start)),
@@ -1133,6 +1150,39 @@ fn call(rows: &[String], columns: u16) -> Option<String> {
         room = width;
     }
     (!text.is_empty()).then_some(text)
+}
+
+/// The command agy asks to run, by its own lines. agy indents each and draws what it wraps of one in
+/// the first column. A command agy cuts ends in the `...` agy draws, or in `…` for lines left out.
+fn command(rows: &[String], columns: u16) -> Vec<String> {
+    let width = usize::from(columns).saturating_sub(DIALOG_MARGIN);
+    let mut lines: Vec<String> = Vec::new();
+    let (mut above, mut room) = ("", width);
+    for row in rows {
+        match (row.strip_prefix(COMMAND_LINE), lines.last_mut()) {
+            (None, Some(line)) if !row.is_empty() => {
+                if broke_at_space(above, row, room) {
+                    line.push(' ');
+                }
+                line.push_str(row);
+                (above, room) = (row.as_str(), width);
+            }
+            (line, _) => {
+                let line = line.unwrap_or(row);
+                let hidden = line.starts_with(HIDDEN[0]) && line.ends_with(HIDDEN[1]);
+                lines.push(if hidden { "…" } else { line }.to_owned());
+                (above, room) = (line, width.saturating_sub(COMMAND_LINE.len()));
+            }
+        }
+    }
+    within_bounds(lines, rows.to_vec())
+}
+
+/// The `lines` of what a dialog asks about, or the `rows` that show them where a line is longer than
+/// the contract carries.
+fn within_bounds(lines: Vec<String>, rows: Vec<String>) -> Vec<String> {
+    let fits = |line: &String| line.len() <= MAXIMUM_AGENT_INTERFACE_FIELD_BYTES;
+    if lines.iter().all(fits) { lines } else { rows }
 }
 
 /// The side question agy frames in `rows` on a screen `columns` wide, without the command that

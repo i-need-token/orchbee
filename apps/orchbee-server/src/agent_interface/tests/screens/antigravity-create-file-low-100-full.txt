@@ -1,0 +1,17 @@
+size=100x16 cursor=99,15
+● Edited 1 file (plan.txt) (ctrl+o to expand)
+
+Create file
+────────────────────────────────────────────────────────────────────────────────────────────────────
+
+C:\work\demo-workspace\sample-application\documentation\drafts\weekend\plan.txt  +6
+  1  +  alpha
+  2  +  beta
+  3  +  gamma
+  4  +  delta
+  5  +  epsilon
+  … 1 more lines (f for full diff)
+
+Allow creation of this file?
+> 1. Yes, allow creation
+  2. No, deny creation

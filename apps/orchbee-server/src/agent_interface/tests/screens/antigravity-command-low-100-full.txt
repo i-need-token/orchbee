@@ -1,0 +1,17 @@
+size=100x16 cursor=99,15
+● Ran (echo 'part 1 of a long command line'; echo 'part 2 of a long comman...) (ctrl+o to expand)
+
+Command
+────────────────────────────────────────────────────────────────────────────────────────────────────
+
+Requesting permission for:
+   echo 'part 1 of a long command line'; echo 'part 2 of a long command line'; echo 'part 3 of
+a long command line'; echo 'part 4 of a long command line'; echo 'part 5 of a long command
+line'; echo 'part 6 of a long command line'; echo 'part 7 of a long command line'; echo 'part
+8 of a long command line'; echo 'part 9 of a long command line'; echo 'part 10 of a long...
+
+Run this command?
+> 1. Yes, run command
+  2. No, cancel
+
+  ↑/↓ Navigate · tab Amend · ctrl+g edit/expand command

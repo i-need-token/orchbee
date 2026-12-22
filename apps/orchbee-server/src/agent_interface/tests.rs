@@ -12,7 +12,8 @@
 //! what each page shows made up, and the `own-setup-` ones the two pages of agy 1.6.2's first run.
 //! The `side-` recordings show a side question agy 1.6.1 answers above the prompt box in full
 //! mode, with made-up questions and agy's own answers to them. `retrying` and `error-wrapped` show
-//! what agy 1.6.2 says of a model's service that answers with errors.
+//! what agy 1.6.2 says of a model's service that answers with errors, and the ones at 100 and 160
+//! columns how it draws long commands and windows of 16 rows.
 mod back;
 mod prompt;
 mod screens;
@@ -54,6 +55,9 @@ const RECORDED: &[(&str, &str)] = recorded![
     "command-200-normal",
     "command-80-full",
     "command-80-normal",
+    "command-lines-160-normal",
+    "command-low-100-full",
+    "command-review-160-full",
     "command-strict-120-full",
     "command-strict-120-normal",
     "command-strict-200-full",
@@ -78,6 +82,7 @@ const RECORDED: &[(&str, &str)] = recorded![
     "create-file-200-normal",
     "create-file-80-full",
     "create-file-80-normal",
+    "create-file-low-100-full",
     "draft-120-full",
     "draft-120-normal",
     "draft-200-full",

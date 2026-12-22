@@ -378,6 +378,10 @@ Measured under Windows on agy 1.5.32, and on agy 1.6.1 or 1.6.2 where a point na
   from then on. A dialog has a title in a row of its own above a rule, its subject, a question,
   numbered options and hints, so one about something no surface names reads as `other`, with agy's
   own words for its options.
+- agy indents each line of a command it asks to run and draws what it wraps of one in the first
+  column, so the subject holds the command's own lines. It cuts a command in a long row with `...`,
+  sooner in a low window, and counts the last lines of a script it leaves out, for which the subject
+  ends in a line of `…`.
 - A question that takes several options checks each with its digit and moves the mark there; Enter
   submits them. `answer-many` changes only the checks that differ from the ones asked for and
   presses Enter once they stand as asked. agy sends the checked options along with an answer in

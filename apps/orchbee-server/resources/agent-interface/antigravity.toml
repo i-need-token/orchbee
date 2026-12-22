@@ -7,10 +7,14 @@
 # of `─` exactly as wide as the screen, and `{name}` for a fragment below. `{cut:text}` stands for
 # that text as agy draws it in one row: whole where it fits, else cut at the screen's right edge.
 # `{wrap:text}` stands for that text with any of its spaces drawn as a line break. A surface with a
-# `top` starts at a row that pattern matches, and only one such row may lead to a whole match; one
-# without starts at the highest row from which the rest of the screen matches, so every live row
-# agy draws above its prompt box belongs to the block. A surface marked `fallback` reads only a
-# screen that no surface without the mark matches.
+# `top` starts at a row that pattern matches, and only one such row may lead to a whole match, or
+# else at the screen's first row; one without starts at the highest row from which the rest of the
+# screen matches, so every live row agy draws above its prompt box belongs to the block. A surface
+# marked `fallback` reads only a screen that no surface without the mark matches.
+#
+# A window too low for a dialog scrolls its first rows off in agy's normal screen, and lacks its last
+# ones in the full screen. Both may miss from a dialog whose pattern spells out every option, and
+# from any other one only what follows its key hints, which show that no option is missing.
 #
 # agy draws every key hint from its keybindings, so a capture ending in `_key` reads the key a
 # person has bound to that action; a row naming such a key is never read cut. The option a key
@@ -79,6 +83,10 @@ queued = '(?P<queued>(?:(?:▸ [^\n]*\n)*▸ [^\n]* \((?P<send_key>\S+) to send 
 composer = '(?: +(?P<artifacts>[0-9]+) artifacts? · /artifact to review\n)?{rule}\n(?P<composer>>(?: [^\n]*)?\n(?:(?:  [^\n]*)?\n)*){rule}\n'
 footer = '(?:(?:(?P<shortcuts_key>\S+) for shortcuts|(?P<cancel_key>\S+) to cancel|  Press up to edit queued messages|press \S+ again to exit)(?: +(?P<setup>\S[^\n]*))?| +(?P<setup_alone>\S[^\n]*))\n'
 dialog_footer = '(?P<cancel_key>\S+) to cancel(?: +\S[^\n]*)?\n'
+# The rows above a command agy asks to run, and the hints below its options, which also name the key
+# that opens the files waiting for the person's review where there are any.
+command_head = '(?:(?:(?:Command\n)?{rule}\n)?\n)?Requesting permission for:\n'
+command_hints = '(?:{cut:  ↑/↓ Navigate · tab Amend · ctrl+g edit/expand command}|{cut:  ↑/↓ Navigate · tab Amend · ctrl+g edit/expand command · ctrl+r Review})\n'
 # Between two key hints: a hint that does not fit starts the next row.
 then = '(?: · |\n  )'
 # The same in a list of agy's own, which sets its hints two spaces apart.
@@ -200,29 +208,24 @@ rows = [
 	'{usage}',
 ]
 
-# A command to run, with agy's default permissions. Options 2 and 3 wrap where the width asks for
-# it, with their continuation in the first column; option 3 writes agy's `settings.json`.
+# A command to run, with agy's default permissions. agy indents each line of the command, and draws
+# what it wraps of one in the first column. Options 2 and 3 wrap where the width asks for it, with
+# their continuation in the first column; option 3 writes agy's `settings.json`.
 [[surface]]
 name = "command"
 versions = { from = "1.5.32" }
 top = 'Command'
 volatile = ["usage"]
 rows = [
-	'Command\n',
-	'{rule}\n',
-	'\n',
-	'Requesting permission for:\n',
-	'(?P<subject>(?:   [^\n]*\n)+)',
+	'{command_head}',
+	'(?P<subject>   [^\n]*\n(?:[^\n]*\n)*?)',
 	'\n',
 	'(?P<asked>Run this command\?)\n',
 	'(?P<options>[> ] 1\. Yes, run command\n',
 	'[> ] 2\. {wrap:Yes, and always allow in this conversation for commands that start with}(?: [^\n]*)?\n(?:[^ >\n][^\n]*\n)*',
 	'[> ] 3\. {wrap:Yes, and always allow for commands that start with}(?: [^\n]*)?\n(?:[^ >\n][^\n]*\n)*',
 	'[> ] 4\. No, cancel\n)',
-	'\n',
-	'{cut:  ↑/↓ Navigate · tab Amend · ctrl+g edit/expand command}\n',
-	'{dialog_footer}',
-	'{usage}',
+	'(?:\n(?:{command_hints}(?:{dialog_footer}{usage})?)?)?',
 ]
 options = [
 	{ meaning = "allow" },
@@ -238,18 +241,12 @@ versions = { from = "1.5.32" }
 top = 'Command'
 volatile = ["usage"]
 rows = [
-	'Command\n',
-	'{rule}\n',
-	'\n',
-	'Requesting permission for:\n',
-	'(?P<subject>(?:   [^\n]*\n)+)',
+	'{command_head}',
+	'(?P<subject>   [^\n]*\n(?:[^\n]*\n)*?)',
 	'\n',
 	'(?P<asked>Run this command\?)\n',
 	'(?P<options>[> ] 1\. Yes, run command\n[> ] 2\. No, cancel\n)',
-	'\n',
-	'{cut:  ↑/↓ Navigate · tab Amend · ctrl+g edit/expand command}\n',
-	'{dialog_footer}',
-	'{usage}',
+	'(?:\n(?:{command_hints}(?:{dialog_footer}{usage})?)?)?',
 ]
 options = [{ meaning = "allow" }, { meaning = "deny" }]
 
@@ -261,17 +258,13 @@ versions = { from = "1.5.32" }
 top = 'Create file'
 volatile = ["usage"]
 rows = [
-	'Create file\n',
-	'{rule}\n',
+	'(?:Create file\n)?{rule}\n',
 	'\n',
 	'(?P<subject>[^\n]+)\n',
 	'(?P<diff>(?:(?:  [^\n]*|…[^\n]*)?\n)*?)',
 	'(?P<asked>Allow creation of this file\?)\n',
 	'(?P<options>[> ] 1\. Yes, allow creation\n[> ] 2\. No, deny creation\n)',
-	'\n',
-	'  ↑/↓ Navigate · f full diff\n',
-	'{dialog_footer}',
-	'{usage}',
+	'(?:\n(?:  ↑/↓ Navigate(?: · tab Amend)? · f full diff(?: · ctrl\+r Review)?\n(?:{dialog_footer}{usage})?)?)?',
 ]
 options = [{ meaning = "allow" }, { meaning = "deny" }]
 
@@ -292,9 +285,7 @@ rows = [
 	'(?P<options>(?:[> ] [1-9]\. [^\n]+\n(?:[^ >\n][^\n]*\n)*)+)',
 	'\n',
 	'  ↑/↓ Navigate[^\n]*\n',
-	'(?:Esc disabled [^\n]*\n)?',
-	'{dialog_footer}',
-	'{usage}',
+	'(?:(?:Esc disabled [^\n]*\n)?{dialog_footer}{usage})?',
 ]
 titles = { "Pending edit" = "file-edit", "File access" = "file-access", "MCP" = "tool" }
 worded = [
@@ -321,8 +312,7 @@ rows = [
 	'{side}',
 	'{question}',
 	'  ↑/↓ Navigate · (?:← Back · )?(?:→ Next · )?(?:(?P<toggles>space Toggle) · )?enter (?:Select|Write-in|Next|Submit|Submit All) · (?P<skip_key>\S+) Skip\n',
-	'{dialog_footer}',
-	'{usage}',
+	'(?:{dialog_footer}{usage})?',
 ]
 last_option = { meaning = "write-in" }
 

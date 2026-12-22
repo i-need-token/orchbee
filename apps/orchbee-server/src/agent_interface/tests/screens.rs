@@ -133,6 +133,17 @@ const WIDE_OPTION: &str = "坐早班火车到港口然后沿着海滩走完最�
     再赶傍晚之前的那班渡轮去岛上";
 const PATH_OPTION: &str = r"C:\work\demo-workspace\sample-application\documentation\drafts\weekend\reports\harbor\summary-of-the-long-weekend";
 
+/// A command agy wraps over three rows, and one it cuts after five in a low window.
+const LONG_COMMAND: &str = "node -e \"const parts = []; for (let i = 0; i < 12; i += 1) { \
+    parts.push('part number ' + i + ' of the long line that is here only to make this command long \
+    enough to wrap over several rows of the screen'); } console.log(parts.length, \
+    parts.join(' | ').length); process.stdout.write('finished without a problem, and this is the \
+    very end of the command');\"";
+const LOW_COMMAND: &str = "echo 'part 1 of a long command line'; echo 'part 2 of a long command \
+    line'; echo 'part 3 of a long command line'; echo 'part 4 of a long command line'; echo 'part 5 \
+    of a long command line'; echo 'part 6 of a long command line'; echo 'part 7 of a long command \
+    line'; echo 'part 8 of a long command line'; echo 'part 9 of a long command line'; echo 'part \
+    10 of a long...";
 /// A call agy wraps above the prompt box and cuts on the sub-agent's page.
 const LONG_CALL: &str = "git log --oneline --max-count=5 --since=yesterday -- notes.txt plans.txt \
     drafts.txt harbor.txt kettle.txt lantern.txt";
@@ -905,7 +916,28 @@ fn check(name: &str, capture: &Capture, reading: &Reading) {
                 "{name}"
             );
         }
-        "command" | "command-strict" | "create-file" | "trust" => {
+        "command-lines" | "command-low" | "command-review" => {
+            let Surface::Dialog(dialog) = &reading.surface else {
+                panic!("{name} reads {:?}", reading.surface)
+            };
+            let subject: &[&str] = match surface {
+                "command-lines" => &[
+                    "$first = 1",
+                    "",
+                    "$second = 2",
+                    "    Write-Output 'indented by four'",
+                    "…",
+                ],
+                "command-low" => &[LOW_COMMAND],
+                _ => &[LONG_COMMAND],
+            };
+            assert_eq!(dialog.kind, DialogKind::Command, "{name}");
+            assert_eq!(dialog.title, "Command", "{name}");
+            assert_eq!(dialog.subject, subject, "{name}");
+            let known = [Some((Meaning::Allow, false)), Some((Meaning::Deny, false))];
+            assert_eq!(reading.meanings(), meanings(&known), "{name}");
+        }
+        "command" | "command-strict" | "create-file" | "create-file-low" | "trust" => {
             let Surface::Dialog(dialog) = &reading.surface else {
                 panic!("{name} reads {:?}", reading.surface)
             };
@@ -925,7 +957,7 @@ fn check(name: &str, capture: &Capture, reading: &Reading) {
                     if full { "echo maple" } else { "echo cedar" },
                     choices(&["Yes, run command", "No, cancel"]),
                 ),
-                "create-file" => (
+                "create-file" | "create-file-low" => (
                     DialogKind::FileWrite,
                     if full { PLAN } else { LIST },
                     choices(&["Yes, allow creation", "No, deny creation"]),
@@ -946,7 +978,9 @@ fn check(name: &str, capture: &Capture, reading: &Reading) {
             assert_eq!(dialog.kind, kind, "{name}");
             // The trust prompt wraps its path at the screen's width; a file dialog cuts it there.
             let drawn: String = match surface {
-                "create-file" => subject.chars().take(capture.columns.into()).collect(),
+                "create-file" | "create-file-low" => {
+                    subject.chars().take(capture.columns.into()).collect()
+                }
                 _ => subject.to_owned(),
             };
             assert_eq!(dialog.subject.concat(), drawn, "{name}");
@@ -960,7 +994,7 @@ fn check(name: &str, capture: &Capture, reading: &Reading) {
                     Some((Meaning::AllowAlways, true)),
                     Some((Meaning::Deny, false)),
                 ]),
-                "command-strict" | "create-file" => {
+                "command-strict" | "create-file" | "create-file-low" => {
                     meanings(&[Some((Meaning::Allow, false)), Some((Meaning::Deny, false))])
                 }
                 _ => meanings(&[Some((Meaning::Trust, true)), Some((Meaning::Exit, false))]),
