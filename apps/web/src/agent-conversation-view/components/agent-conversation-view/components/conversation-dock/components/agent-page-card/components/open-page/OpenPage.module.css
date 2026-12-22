@@ -108,9 +108,14 @@
 	flex: none;
 }
 
-.body:focus-visible {
+/* A page without a row to stand on is scrolled as a whole, so the ring goes around all of it. */
+.card:has(> .body:focus-visible) {
 	outline: var(--ob-sys-focus-ring-width) solid var(--ob-sys-color-border-focus);
-	outline-offset: calc(var(--ob-sys-focus-ring-width) * -1);
+	outline-offset: calc(var(--ob-ref-border-width-default) * -1);
+}
+
+.body:focus-visible {
+	outline: none;
 }
 
 .said {

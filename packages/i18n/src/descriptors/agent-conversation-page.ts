@@ -480,6 +480,10 @@ export const agentConversationPageMessages = defineMessages({
 		'agentConversationPage.title.changelog',
 		"Title of the page with the Agent's release notes.",
 	),
+	titleContext: message(
+		'agentConversationPage.title.context',
+		'Title of the page that tells what fills the context of the conversation.',
+	),
 	titleConversations: message(
 		'agentConversationPage.title.conversations',
 		"Title of the Agent's page with its earlier conversations.",
@@ -576,6 +580,50 @@ export const agentConversationPageMessages = defineMessages({
 	unreadClose: message(
 		'agentConversationPage.unread.close',
 		'Button under unread: closes that screen.',
+	),
+	usageAnswers: message(
+		'agentConversationPage.usage.answers',
+		'Part of what fills the context of a conversation, before how much of it that is.',
+	),
+	usageCompact: message(
+		'agentConversationPage.usage.compact',
+		'When the Agent sums up what was said before by itself, to make room; {amount} is a number as 206.5k.',
+	),
+	usageFree: message(
+		'agentConversationPage.usage.free',
+		'Part of what fills the context of a conversation, before how much of it that is.',
+	),
+	usageMcpTools: message(
+		'agentConversationPage.usage.mcpTools',
+		'Part of what fills the context of a conversation, before how much of it that is.',
+	),
+	usageMessages: message(
+		'agentConversationPage.usage.messages',
+		'Part of what fills the context of a conversation, before how much of it that is.',
+	),
+	usageSkills: message(
+		'agentConversationPage.usage.skills',
+		'Part of what fills the context of a conversation, before how much of it that is.',
+	),
+	usageSubagents: message(
+		'agentConversationPage.usage.subagents',
+		'Part of what fills the context of a conversation, before how much of it that is.',
+	),
+	usageSystemMessages: message(
+		'agentConversationPage.usage.systemMessages',
+		'Part of what fills the context of a conversation, before how much of it that is.',
+	),
+	usageSystemPrompt: message(
+		'agentConversationPage.usage.systemPrompt',
+		'Part of what fills the context of a conversation, before how much of it that is.',
+	),
+	usageToolCalls: message(
+		'agentConversationPage.usage.toolCalls',
+		'Part of what fills the context of a conversation, before how much of it that is.',
+	),
+	usageTools: message(
+		'agentConversationPage.usage.tools',
+		'Part of what fills the context of a conversation, before how much of it that is.',
 	),
 	view: message(
 		'agentConversationPage.action.view',

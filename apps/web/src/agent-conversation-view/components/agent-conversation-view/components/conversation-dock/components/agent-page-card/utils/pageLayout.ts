@@ -6,6 +6,7 @@ import type {
 import { editDiff, listsMessages } from '../../../../../../../../agent-conversation-policy';
 import type { PageChoice, PageEntry, PageFact, PageLayout } from '../types/page-layout';
 import { messageEntries } from './messageEntries';
+import { usageEntries } from './usageEntries';
 
 /** A page's text is never taken to be broken to fewer characters a line than this. */
 const NARROWEST = 40;
@@ -193,6 +194,9 @@ function writtenEntries(page: AgentPage, rows: readonly string[], width: number)
 		if (diff !== null) return [{ diff, key: 'changes', kind: 'changes' }];
 	}
 	if (page.title === 'Task Details') return taskEntries(rows, width);
+	if (page.title === 'Context Usage') {
+		return usageEntries(rows.map((row) => row.replace(PICTURE, '')));
+	}
 	const filled = rows.filter((row) => row !== '');
 	const numbered =
 		filled.some((row) => /\d/u.test(row.slice(0, GUTTER_WIDTH))) &&

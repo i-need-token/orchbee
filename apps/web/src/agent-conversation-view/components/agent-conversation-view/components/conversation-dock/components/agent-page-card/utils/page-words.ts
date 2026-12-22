@@ -16,6 +16,7 @@ const TITLES: readonly (readonly [RegExp, MessageDescriptor])[] = [
 	[/^(?:Artifacts$|Action required\b)/u, messages.titleReviews],
 	[/^Antigravity CLI$/u, messages.titleHelp],
 	[/^Antigravity CLI Changelog$/u, messages.titleChangelog],
+	[/^Context Usage$/u, messages.titleContext],
 	[/^Conversations$/u, messages.titleConversations],
 	[/^Create New Agents$/u, messages.titleAgents],
 	[/^Diff(?: \(.+\))?$/u, messages.titleDiff],
@@ -48,6 +49,7 @@ const SCOPE = /^(?:Project|Global|Shared with (.+))$/u;
 
 /** What Antigravity CLI's pages say in a line of their own, some of it only where they hold nothing. */
 const TEXTS: readonly (readonly [RegExp, MessageDescriptor])[] = [
+	[/^Auto-compact at (\S+) tokens\b/u, messages.usageCompact],
 	[/^No (?:allow|ask|deny)list rules\.$/u, messages.emptyRules],
 	[/^No artifacts$/u, messages.emptyReviews],
 	[/^No background tasks\.$/u, messages.emptyTasks],
@@ -205,12 +207,22 @@ const FIELDS: ReadonlyMap<string, MessageDescriptor> = new Map([
 ]);
 
 const FACTS: ReadonlyMap<string, MessageDescriptor> = new Map([
+	['Agent responses', messages.usageAnswers],
 	['Command', messages.factCommand],
 	['Description', messages.factDescription],
 	['Format', messages.factFormat],
+	['Free space', messages.usageFree],
+	['MCP tools', messages.usageMcpTools],
 	['Path', messages.factPath],
+	['Skills', messages.usageSkills],
 	['Started', messages.factStarted],
 	['Status', messages.factStatus],
+	['Subagents', messages.usageSubagents],
+	['System messages', messages.usageSystemMessages],
+	['System prompt', messages.usageSystemPrompt],
+	['System tools', messages.usageTools],
+	['Tool calls', messages.usageToolCalls],
+	['User messages', messages.usageMessages],
 ]);
 
 const STATES: ReadonlyMap<string, MessageDescriptor> = new Map([
@@ -301,7 +313,9 @@ export function lineText(intl: IntlShape, line: string): string | null {
 	const text = line.trim();
 	for (const [said, words] of TEXTS) {
 		const found = said.exec(text);
-		if (found !== null) return intl.formatMessage(words, { app: found[1] ?? '' });
+		if (found === null) continue;
+		const [, named = ''] = found;
+		return intl.formatMessage(words, { amount: named, app: named });
 	}
 	return null;
 }
