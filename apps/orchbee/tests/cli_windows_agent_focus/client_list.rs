@@ -72,14 +72,13 @@ fn batch(stream: &mut LocalStream, changed: Option<&str>, allowed: bool) {
         write_agent_result(stream,&AgentResult::Changes(serde_json::from_value(json!({"kind":"agent.session.changes.result","requestId":request.request_id(),"result":{"outcome":outcome}})).unwrap())).unwrap();
     }
 }
-/// Answers the list's one names read on the same connection.
-fn names(stream: &mut LocalStream, bindings: Value, pending: Value) {
-    let AgentRequest::Names(request) = read_agent_request(stream).unwrap() else {
-        panic!("one names read after the projection")
-    };
-    assert_eq!(json!(request)["kind"], "agent.session.names.list.request");
-    let outcome = json!({"kind":"listed-targets","bindings":bindings,"pending":pending});
-    write_agent_result(stream,&AgentResult::Names(serde_json::from_value(json!({"kind":"agent.session.names.list.result","requestId":request.request_id(),"result":{"outcome":outcome}})).unwrap())).unwrap();
+/// The fixture's snapshot with a title on the main terminals of Panels 6 and 8.
+fn titled(first: &str, second: &str) -> Snapshot {
+    let mut titled = json!(snapshot(12));
+    let children = &mut titled["terminalContexts"][0]["tabs"][0]["root"]["children"];
+    children[0]["node"]["primaryPresentation"]["customLabel"] = json!(first);
+    children[1]["node"]["primaryPresentation"]["customLabel"] = json!(second);
+    serde_json::from_value(titled).unwrap()
 }
 #[test]
 fn selected_client_lists_batch_once_and_preserves_truth_across_canonical_changes() {
@@ -100,7 +99,6 @@ fn selected_client_lists_batch_once_and_preserves_truth_across_canonical_changes
             };
             let projection = AgentProjectionFixture::summaries(snapshot(12), revision, summaries);
             projection.read(&mut stream, false);
-            names(&mut stream, json!([]), json!([]));
             client_get::selected_reply(&mut stream, false);
             if case == "empty" {
                 client_get::selected_reply(&mut stream, false);
@@ -180,17 +178,18 @@ fn selected_client_lists_batch_once_and_preserves_truth_across_canonical_changes
 }
 
 #[test]
-fn unified_list_keeps_matched_aliases_and_physical_only_agents_as_distinct_rows() {
+fn unified_list_names_merged_and_physical_only_agents_by_their_terminals_titles() {
     let fixture = FocusFixture::new();
     let listener = LocalListener::bind(fixture.rendezvous().client_socket_path()).unwrap();
     let server = peer(&fixture, listener, move |mut stream| {
-        snapshot_reply(&mut stream);
+        let named = titled("lead", "修复 login");
+        serve_snapshot(&mut stream, named.clone(), 12);
         let mut canonical = client_get::completed();
         canonical["snapshot"]["providerId"] = json!("grok");
         canonical["snapshot"]["presentationAttachments"] = json!([{
             "generation":id(1),"navigable":true,"presentationId":id(106),"visibility":"visible"
         }]);
-        let projection = AgentProjectionFixture::canonical(snapshot(12), 5, &[canonical])
+        let projection = AgentProjectionFixture::canonical(named, 5, &[canonical])
             .with_state(
                 &id(106),
                 Some(peer_support::terminal_agent_state(
@@ -214,13 +213,6 @@ fn unified_list_keeps_matched_aliases_and_physical_only_agents_as_distinct_rows(
                 )),
             );
         projection.read(&mut stream, false);
-        // A merged row takes its Session's name; a pending launch names its terminal.
-        let binding = json!({"presentationId":id(108),"generation":id(1),"hostEpoch":id(2),"hostTerminalId":id(208)});
-        names(
-            &mut stream,
-            json!([{"name":"lead","target":{"kind":"session","sessionId":"sess-alpha"}}]),
-            json!([{"reservationId":id(9),"name":"scout","providerId":"pi","binding":binding,"remainingMs":10000,"settleRemainingMs":0}]),
-        );
         super::metadata_peer::unavailable(&mut stream);
         super::metadata_peer::unavailable(&mut stream);
         projection.confirm(&mut stream, false);
@@ -245,5 +237,8 @@ fn unified_list_keeps_matched_aliases_and_physical_only_agents_as_distinct_rows(
     assert_eq!(doc["result"]["items"][1]["provider"], "pi");
     assert_eq!(doc["result"]["items"][1]["source"], "terminal");
     assert!(doc["result"]["items"][1]["canonical"].is_null());
-    assert_eq!(doc["result"]["items"][1]["name"], "scout");
+    assert_eq!(doc["result"]["items"][1]["name"], "修复 login");
+    assert_eq!(doc["result"]["items"][1]["handle"], "panel:0x8");
+    assert_eq!(doc["result"]["items"][1]["caller"], false);
+    assert_eq!(doc["result"]["items"][1]["machine"], "local");
 }

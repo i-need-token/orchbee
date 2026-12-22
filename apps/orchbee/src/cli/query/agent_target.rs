@@ -42,6 +42,13 @@ pub(super) fn prepare(
         resolved: None,
     };
     let panel = match target {
+        // Only the names of terminals can hold such text, and `resolve_named` read those.
+        AgentTarget::Name { .. } => {
+            return Err(crate::cli::agent_projection::failure(
+                FailureKind::NotFound,
+                "target-not-found",
+            ));
+        }
         AgentTarget::Projection { selector } => {
             crate::cli::execution::admit(crate::cli::execution::Capability::AgentProjection)?;
             let owned;
@@ -208,24 +215,74 @@ pub(in crate::cli) fn resolve_named(
     total: Instant,
     wake: Option<BorrowedFd<'_>>,
 ) -> Result<NamedTarget, Failure> {
-    // Preserve direct reads for explicit IDs and opaque non-Panel IDs.
-    let direct = match target {
-        AgentTarget::Auto { target }
-            if AgentName::parse(target.as_str()).is_err()
-                && AgentPresentationId::parse(target.as_str()).is_err() =>
-        {
-            Some(target)
-        }
-        _ => None,
+    let word = match target {
+        AgentTarget::Auto { target } => Some(target.as_str()),
+        AgentTarget::Name { name } => Some(name.as_str()),
+        AgentTarget::Panel { .. }
+        | AgentTarget::Terminal { .. }
+        | AgentTarget::Projection { .. } => None,
     };
-    if let Some(session_id) = direct {
-        return Ok(NamedTarget {
-            target: AgentNameTarget::Session {
-                session_id: session_id.clone(),
-            },
-            presentation: None,
-        });
+    let owned;
+    let snapshot = match (word, snapshot) {
+        (Some(_), None) => {
+            owned = read_snapshot(client, total, wake)?;
+            Some(&owned)
+        }
+        (_, given) => given,
+    };
+    // A name goes before every other reading of a word: a person or an Agent chose it.
+    if let (Some(word), Some(snapshot)) = (word, snapshot)
+        && crate::cli::execution::admit(crate::cli::execution::Capability::AgentProjection).is_ok()
+    {
+        if let Some(target) =
+            crate::cli::agent_projection::named(client, snapshot, word, total, wake)?
+        {
+            return Ok(NamedTarget {
+                target,
+                presentation: None,
+            });
+        }
+        // An ID in no other grammar is a session's, live or ended, or it names nothing.
+        let session = match target {
+            AgentTarget::Auto { target }
+                if AgentName::parse(word).is_err() && AgentPresentationId::parse(word).is_err() =>
+            {
+                Some(target)
+            }
+            AgentTarget::Name { .. } => None,
+            _ => return resolve_other(client, target, Some(snapshot), total, wake),
+        };
+        return match session {
+            Some(session_id)
+                if crate::cli::agent_projection::knows_session(
+                    client, snapshot, session_id, total, wake,
+                )? =>
+            {
+                Ok(NamedTarget {
+                    target: AgentNameTarget::Session {
+                        session_id: session_id.clone(),
+                    },
+                    presentation: None,
+                })
+            }
+            _ => crate::cli::agent_projection::only_of_program(client, snapshot, word, total, wake)
+                .map(|target| NamedTarget {
+                    target,
+                    presentation: None,
+                }),
+        };
     }
+    resolve_other(client, target, snapshot, total, wake)
+}
+
+/// Resolves a target that is no terminal's name: a handle, a session or Panel ID, or a program.
+fn resolve_other(
+    client: &mut LocalClient,
+    target: &AgentTarget,
+    snapshot: Option<&Snapshot>,
+    total: Instant,
+    wake: Option<BorrowedFd<'_>>,
+) -> Result<NamedTarget, Failure> {
     let prepared = prepare(client, target, snapshot, total, wake)?;
     let answer = match prepared.resolved {
         Some(answer) => answer,
@@ -249,10 +306,10 @@ pub(in crate::cli) fn resolve_named(
                         &owned
                     }
                 };
-                crate::cli::agent_projection::resolve(
+                crate::cli::agent_projection::only_of_program(
                     client,
                     snapshot,
-                    &crate::invocation::AgentSelector::Kind(target.to_string()),
+                    target.as_str(),
                     total,
                     wake,
                 )

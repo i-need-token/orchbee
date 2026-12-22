@@ -43,6 +43,7 @@ fn wait_keeps_a_transient_completion_separate_from_the_current_working_sample() 
     let fixture = Fixture::new();
     let listener = LocalListener::bind(fixture.rendezvous().client_socket_path()).unwrap();
     let handler = peer(&fixture, listener, move |mut stream| {
+        bound_snapshot_reply(&mut stream);
         super::resolve_reply(
             &mut stream,
             json!({"kind":"resolved","sessionId":"sess-alpha","resolvedBy":"name"}),
@@ -115,6 +116,7 @@ fn wait_refuses_lost_history_without_restarting_or_publishing_a_match() {
     ] {
         let listener = LocalListener::bind(fixture.rendezvous().client_socket_path()).unwrap();
         let handler = peer(&fixture, listener, move |mut stream| {
+            bound_snapshot_reply(&mut stream);
             super::resolve_reply(
                 &mut stream,
                 json!({"kind":"resolved","sessionId":"sess-alpha","resolvedBy":"name"}),
@@ -163,6 +165,7 @@ fn wait_total_deadline_covers_the_initial_changes_checkpoint() {
     let fixture = Fixture::deadline_sensitive();
     let listener = LocalListener::bind(fixture.rendezvous().client_socket_path()).unwrap();
     let handler = peer(&fixture, listener, move |mut stream| {
+        bound_snapshot_reply(&mut stream);
         super::resolve_reply(
             &mut stream,
             json!({"kind":"resolved","sessionId":"sess-alpha","resolvedBy":"name"}),

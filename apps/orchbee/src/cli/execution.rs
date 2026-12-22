@@ -108,6 +108,7 @@ pub(super) fn admit_agent_target(target: &crate::invocation::AgentTarget) -> Res
         crate::invocation::AgentTarget::Projection { .. } => admit(Capability::AgentProjection),
         crate::invocation::AgentTarget::Panel { .. }
         | crate::invocation::AgentTarget::Terminal { .. }
+        | crate::invocation::AgentTarget::Name { .. }
         | crate::invocation::AgentTarget::Auto { .. } => Ok(()),
     }
 }

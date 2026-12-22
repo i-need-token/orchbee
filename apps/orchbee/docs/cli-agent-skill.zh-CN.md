@@ -27,7 +27,7 @@ orchbee terminal run --panel panel:0x1 "uname -a" --capture --shell posix --time
 orchbee terminal run --panel panel:0x1 --file check.sh --capture --shell posix --timeout 120000 --format json
 ```
 
-- 优先使用紧凑稳定句柄（`panel:0x1`、`terminal:0x2`、`agent:<kind>`、`agent:<n>`），不需要加引号。
+- 优先使用 Agent 的名称或输出的句柄（`panel:0x1`、`terminal:0x2`），不需要加引号。
 - 启动时，`--cwd <dir>` 和 `--focus`/`--no-focus` 仅用于新建标签页、`--split right|down` 或 `--child` 启动，与 `--here` 互斥。`--client <id>` 指定 `--focus` 切换的客户端，且需与 `--focus` 同用。
 - 在现有终端内启动时，`--here --panel <panel-id>` 要求目标 shell 处于空闲提示符。若目标就是运行本命令的 Panel，会以 `own-panel` 拒绝。若拒绝信息出现 `stage: "agent-terminal"`，先用 `orchbee panel process-info <panel-id>` 和 `orchbee agent list` 排查。
 - 超时、取消或结果未知时绝不重放输入；先用 `agent read` 或 `terminal read` 检查现场。
@@ -110,7 +110,7 @@ orchbee panel split <panel-id> --direction right
 
 `agent list/get` 检查当前 Agent 状态；`agent get --format json` 还会给出 `result.explanation` 或 `result.detection`，另一项为 null。`agent list` 会合并规范会话与物理终端 Agent，并为每行报告来源、语义状态和位置；`--client <id>` 添加独立的 Client 观察，不改变状态。每页 1–100 行，默认 50 行。JSON 使用 `orchbee.agent.list` v1 和 `orchbee.agent.get` v1。分页游标应原样传回；畸形游标在读取实时来源前作为用法错误拒绝，收到 `cursor-restart` 时须从第一页重新开始；可选 cwd 信息每页最多为 64 行，无法获取时为 null。
 
-`agent:<kind>` 选择唯一提供方，`agent:<n>` 选择当前完整列表中的一基序号，而不是当前页的序号。`agent get`、`read`、`prompt`、`send-keys`、`wait` 和 `focus` 共用此解析器；`agent prompt`、`send-keys`、`read` 和 `wait` 也可直接传入 `--panel` 或 `--terminal`（仅通过终端识别的 Agent，例如 `antigravity`，以及子终端，应通过 `--panel` 或 `--terminal` 指定；若在 `stage: "agent-terminal"` 被拒绝，可用 `orchbee panel process-info <panel-id>` 检查进程归属）。不完整投影不能证明提供方匹配唯一。v1 `agent get` 将普通 Agent 身份和状态放在 `result.agent`，将各来源分面的详细信息放在 `result.inspection`。
+每个 Agent 命令都可以用名称、句柄或程序名指定 Agent。名称是它所在终端的标题，用 `panel rename <panel> --label <name>` 设置；`panel:` 或 `terminal:` 句柄始终指同一个终端；`codex` 这样的程序名只在仅有一个 Agent 运行它时可用。`agent list` 会列出这三项，并用 `*` 标出你自己那一行。没有 Agent 使用的名称会失败，并列出运行中的 Agent。若命令在 `stage: "agent-terminal"` 被拒绝，可用 `orchbee panel process-info <panel-id>` 查看该终端。v1 `agent get` 将普通 Agent 身份和状态放在 `result.agent`，将各来源分面的详细信息放在 `result.inspection`。
 
 `agent prompt <target> <text> --wait` 提交字面输入，并在检查条件前观察活动。以 `-` 开头的文本放在结束选项的 `--` 之后（`agent prompt --panel <panel> --wait -- "-v explain"`），或作为选项值写成 `--text=-v`。`agent wait` 只观察。默认没有总时限，条件为 idle/done/blocked；`idle` 表示停在输入框前，刚完成一轮也算。自动化应指定有限时限。新鲜度、待处理关注和已有工作影响准入。匹配状态不证明某条 prompt 的专属回合已完成。更新 Orchbee 不会中断等待，但更新期间短暂出现过的状态不会报告。取消等待不会撤销已接受的输入，也不会停止 Agent。
 

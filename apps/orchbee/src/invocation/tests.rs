@@ -4888,6 +4888,16 @@ fn agent_read_grammar() {
             OutputFormat::Text
         ))
     );
+    // Text no session ID can hold is an Agent's name.
+    assert_eq!(
+        parse(&["agent", "get", " 修复 login "]),
+        Ok(query(
+            QueryCommand::AgentGet(AgentTarget::Name {
+                name: orchbee_workbench_protocol::PanelCustomLabel::parse("修复 login").unwrap()
+            }),
+            OutputFormat::Text
+        ))
+    );
     // A 32-hex operand is still just a session identity — no typed-id split.
     assert_eq!(
         parse(&["agent", "get", ID]),
@@ -5007,12 +5017,12 @@ fn agent_read_usage_failures() {
         }) if cursor == value)
         );
     }
-    for (verb, value) in [("get", "bad id!"), ("get", ""), ("get", "non-ascii-会")] {
+    for (verb, value) in [("get", "bad\u{7}name"), ("get", ""), ("get", " ")] {
         assert_eq!(
             usage_reason(&["agent", verb, value]),
             UsageReason::InvalidValue {
                 context: path("agent get"),
-                option: "<target>",
+                option: "<agent>",
                 value: value.to_owned(),
                 expected: ExpectedValue::AgentTarget,
             },
@@ -5308,11 +5318,11 @@ fn agent_wait_usage_failures() {
         UsageReason::MissingValue { option: "--until" }
     );
     assert_eq!(
-        usage_reason(&["agent", "wait", "bad id!"]),
+        usage_reason(&["agent", "wait", "bad\u{7}name"]),
         UsageReason::InvalidValue {
             context: path("agent wait"),
-            option: "<target>",
-            value: "bad id!".to_owned(),
+            option: "<agent>",
+            value: "bad\u{7}name".to_owned(),
             expected: ExpectedValue::AgentTarget,
         }
     );

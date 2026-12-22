@@ -1,78 +1,92 @@
-//! Shared projection text uses the same rows and ordinals as its machine document.
-use super::{Inspection, Item, List};
-use crate::cli_text::CliText;
+//! Shared projection text uses the same rows as its machine document.
+use super::{Inspection, List};
+use crate::cli_text::{
+    CliText,
+    escape::{display_width, unquoted},
+};
 use crate::{
     cli::{
         output::{Bounded, TooLarge},
-        present::{compact_table, table_rows, truncate_terminal_cell},
+        present::{table_rows, truncate_terminal_cell},
     },
     invocation::QueryCommand,
     localization::Locale,
 };
+use orchbee_workbench_protocol::WorkbenchPlacement;
 
+/// The widest name an aligned list keeps whole: the longest one `agent start --name` gives.
+const MAXIMUM_NAME_WIDTH: usize = crate::invocation::MAXIMUM_AGENT_NAME;
+/// The widest program and machine an aligned list keeps whole.
+const MAXIMUM_LABEL_WIDTH: usize = 12;
 /// The narrowest directory column the aligned list keeps.
 const MINIMUM_CWD_WIDTH: usize = 12;
 
+/// The human Agent list. `*` marks the Agent that runs the command, and the machine is a column only
+/// where some Agent runs on another one. Handles are never cut, nor are names `agent start` gives.
 pub(in crate::cli) fn render_list(
     out: &mut Bounded,
     list: &List,
     locale: Locale,
 ) -> Result<(), TooLarge> {
-    let headers = CliText::new(locale).cli_projection_headers();
-    let handle_width = list
-        .items
-        .iter()
-        .filter_map(|i| i.handle.as_ref())
-        .map(String::len)
-        .max()
-        .unwrap_or(0)
-        .max(crate::cli_text::escape::display_width(headers[1]));
-    let name_width = list
-        .items
-        .iter()
-        .filter_map(|i| i.name.as_deref())
-        .map(crate::cli_text::escape::display_width)
-        .max()
-        .unwrap_or(0)
-        .clamp(crate::cli_text::escape::display_width(headers[3]), 12);
-    // 80 cells less the fixed columns (#, AGENT, STATE) and five two-cell gaps.
-    let cwd_width = 45usize.saturating_sub(handle_width + name_width);
-    let cells = |item: &Item, cwd_width: Option<usize>| {
-        let cwd = item.cwd.as_deref().unwrap_or("-");
-        vec![
-            item.ordinal.to_string(),
-            item.handle.clone().unwrap_or_else(|| "-".into()),
-            truncate_terminal_cell(item.row.provider(), 12),
-            truncate_terminal_cell(item.name.as_deref().unwrap_or("-"), name_width),
-            CliText::new(locale)
-                .cli_projection_status(item.row.status())
-                .into(),
-            cwd_width.map_or_else(
-                || crate::cli_text::escape::unquoted(cwd),
-                |width| truncate_terminal_cell(cwd, width),
-            ),
-        ]
+    let text = CliText::new(locale);
+    let marked = list.items.iter().any(|item| item.caller);
+    let mark = |caller: bool, cell: &str| match (marked, caller) {
+        (false, _) => cell.to_owned(),
+        (true, true) => format!("* {cell}"),
+        (true, false) => format!("  {cell}"),
     };
-    if cwd_width < MINIMUM_CWD_WIDTH {
-        // A child terminal's handle is never cut, so the directory gets no room beside it: the
-        // rows keep every cell whole, aligned when they still fit 80 cells and as records if not.
-        let rows = list
-            .items
+    let elsewhere = list
+        .items
+        .iter()
+        .filter_map(|item| item.machine.as_ref())
+        .any(|(machine, _)| machine != WorkbenchPlacement::LOCAL);
+    let [name, handle, agent, state, machine, cwd] = text.cli_projection_headers();
+    let name = mark(false, name);
+    let mut headers = vec![name.as_str(), handle, agent, state];
+    headers.extend(elsewhere.then_some(machine));
+    let mut rows = list
+        .items
+        .iter()
+        .map(|item| {
+            let name =
+                truncate_terminal_cell(item.name.as_deref().unwrap_or("-"), MAXIMUM_NAME_WIDTH);
+            let mut cells = vec![
+                mark(item.caller, &name),
+                item.handle.clone().unwrap_or_else(|| "-".into()),
+                truncate_terminal_cell(item.row.provider(), MAXIMUM_LABEL_WIDTH),
+                text.cli_projection_status(item.row.status()).to_owned(),
+            ];
+            cells.extend(elsewhere.then(|| {
+                let machine = item.machine.as_ref().and_then(|(machine, label)| {
+                    label.as_deref().or(Some(machine.as_str())
+                        .filter(|machine| *machine != WorkbenchPlacement::LOCAL))
+                });
+                truncate_terminal_cell(machine.unwrap_or("-"), MAXIMUM_LABEL_WIDTH)
+            }));
+            cells
+        })
+        .collect::<Vec<_>>();
+    // 80 cells less the other columns and their two-cell gaps. A directory without room beside
+    // them stays whole, and the table turns to records where it no longer fits.
+    let taken = headers.iter().enumerate().map(|(column, header)| {
+        2 + rows
             .iter()
-            .map(|item| cells(item, None))
-            .collect::<Vec<_>>();
-        table_rows(out, &headers, &rows)?;
-    } else {
-        compact_table(
-            out,
-            &headers,
-            &[4, handle_width, 12, name_width, 9, cwd_width],
-            &list.items,
-            |item| cells(item, Some(cwd_width)),
-        )?;
+            .map(|cells| display_width(&cells[column]))
+            .fold(display_width(header), usize::max)
+    });
+    let cwd_width = 80usize.saturating_sub(taken.sum());
+    for (cells, item) in rows.iter_mut().zip(&list.items) {
+        let directory = item.cwd.as_deref().unwrap_or("-");
+        cells.push(if cwd_width < MINIMUM_CWD_WIDTH {
+            unquoted(directory)
+        } else {
+            truncate_terminal_cell(directory, cwd_width)
+        });
     }
+    headers.push(cwd);
+    table_rows(out, &headers, &rows)?;
     if let Some(cursor) = &list.next {
-        out.push(&CliText::new(locale).cli_agent_next_cursor(cursor.as_str()))?;
+        out.push(&text.cli_agent_next_cursor(cursor.as_str()))?;
     }
     Ok(())
 }
@@ -82,12 +96,12 @@ pub(in crate::cli) fn render_inspection(
     command: &QueryCommand,
     locale: Locale,
 ) -> Result<(), TooLarge> {
-    let headers = CliText::new(locale).cli_projection_headers();
+    let [_, _, agent, state, _, _] = CliText::new(locale).cli_projection_headers();
     out.write(format_args!(
         "{}: {}\n{}: {}\n",
-        headers[2],
-        crate::cli_text::escape::unquoted(doc.row.provider()),
-        headers[4],
+        agent,
+        unquoted(doc.row.provider()),
+        state,
         CliText::new(locale).cli_projection_status(doc.row.status()),
     ))?;
     crate::cli::present::render(out, &doc.detail, command, locale)
@@ -96,7 +110,10 @@ pub(in crate::cli) fn render_inspection(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::agent_projection::tests::{rows, state};
+    use crate::{
+        agent_projection::tests::{rows, state},
+        cli::agent_projection::Item,
+    };
 
     #[test]
     fn list_text_and_json_share_global_number_provider_state_and_nullable_directory() {
@@ -107,6 +124,8 @@ mod tests {
                 row,
                 handle: Some("panel:0xb".into()),
                 name: Some("reviewer".into()),
+                caller: true,
+                machine: Some(("local".into(), None)),
                 cwd: Some("C:\\项目\\very-long-directory-which-is-clipped".into()),
                 client: None,
             }],
@@ -171,6 +190,8 @@ mod tests {
             handle: super::super::handle(&snapshot, &row),
             row,
             name: None,
+            caller: false,
+            machine: Some(("local".into(), None)),
             cwd: Some("C:\\work\\a-directory-too-long-to-sit-beside-a-terminal-handle".into()),
             client: None,
         })

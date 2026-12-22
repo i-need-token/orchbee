@@ -1,7 +1,7 @@
 //! CLI adapters over one complete Agent projection: reads, selector resolution, and the list and
 //! inspection documents. Command workflows compose these adapters; the adapters never call back.
 use super::{
-    Failure, FailureKind,
+    Failure, FailureKind, agent_name,
     results::{self, Projection},
 };
 use crate::{
@@ -14,7 +14,7 @@ use crate::{
     local_client::{Cancellation, LocalClient},
     localization::Locale,
 };
-use orchbee_agent_observation_protocol::{AgentNameTarget, AgentNamedTarget};
+use orchbee_agent_observation_protocol::{AgentNameTarget, AgentSessionId};
 use orchbee_workbench_protocol::{Snapshot, WorkbenchClientId};
 use serde_json::{Value, json};
 use std::time::Instant;
@@ -27,6 +27,11 @@ pub(crate) struct Item {
     pub(super) row: model::Row,
     pub(super) handle: Option<String>,
     pub(super) name: Option<String>,
+    /// The Agent runs in the terminal this command runs in.
+    pub(super) caller: bool,
+    /// The machine its terminal runs on, by its token and the label this computer saved for it;
+    /// none for an Agent that stands in no terminal.
+    pub(super) machine: Option<(String, Option<String>)>,
     pub(super) cwd: Option<String>,
     pub(super) client: Option<Value>,
 }
@@ -46,6 +51,11 @@ impl List {
                 let mut row = i.row.document(i.ordinal, i.cwd.as_deref());
                 row["client"] = i.client.clone().unwrap_or(Value::Null);
                 row["name"] = json!(i.name);
+                row["handle"] = json!(i.handle);
+                row["caller"] = json!(i.caller);
+                row["machine"] = json!(i.machine.as_ref().map(|(machine, _)| machine));
+                row["machineLabel"] =
+                    json!(i.machine.as_ref().and_then(|(_, label)| label.as_ref()));
                 row
             })
             .collect::<Vec<_>>();
@@ -186,31 +196,59 @@ pub(super) fn select<'a>(
         }
     }
 }
-fn choose(matches: Vec<(usize, &model::Row)>, token: &str) -> Result<AgentNameTarget, Failure> {
-    if let [(_, row)] = matches.as_slice() {
+/// The most Agents one failure names.
+const MAXIMUM_CANDIDATES: usize = 16;
+
+/// The one Agent of `matches`, or a failure that names each match; where there is none, it names
+/// the Agents that run, so the next command can name one of them.
+fn choose(
+    snapshot: &Snapshot,
+    rows: &[model::Row],
+    matches: &[(usize, &model::Row)],
+    token: &str,
+) -> Result<AgentNameTarget, Failure> {
+    if let [(_, row)] = matches {
         return Ok(row.target());
     }
-    let kind = if matches.is_empty() {
-        FailureKind::NotFound
+    let (kind, reason) = if matches.is_empty() {
+        (FailureKind::NotFound, "target-not-found")
     } else {
-        FailureKind::Ambiguous
+        (FailureKind::Ambiguous, "target-ambiguous")
     };
-    let mut details = super::stage_reason_details(
-        "agent-projection",
-        if matches.is_empty() {
-            "target-not-found"
-        } else {
-            "target-ambiguous"
-        },
-    );
+    let named = |matches: &mut dyn Iterator<Item = (usize, &model::Row)>| {
+        matches
+            .take(MAXIMUM_CANDIDATES)
+            .map(|(number, row)| candidate(snapshot, number, row))
+            .collect::<Vec<_>>()
+    };
+    let mut details = super::stage_reason_details("agent-projection", reason);
     details.insert("selector".into(), json!(token));
-    details.insert("candidates".into(),json!(matches.iter().take(16).map(|(n,row)|json!({
-        "selector":format!("@agent:{n}"),"sessionId":row.canonical().map(|c|&c.session_id),
-        "panelId":row.placement.as_ref().map(|p|&p.panel),"binding":row.terminal().map(|t|&t.binding),
-    })).collect::<Vec<_>>()));
+    details.insert(
+        "candidates".into(),
+        json!(named(&mut matches.iter().copied())),
+    );
+    if matches.is_empty() {
+        let mut running = rows.iter().enumerate().map(|(index, row)| (index + 1, row));
+        details.insert("running".into(), json!(named(&mut running)));
+    }
     Err(Failure::new(kind)
         .failure_schema(FAILURE_SCHEMA)
         .details(details))
+}
+
+/// One Agent as a failure names it: what a later command can target it by, and what tells it from
+/// the others.
+fn candidate(snapshot: &Snapshot, number: usize, row: &model::Row) -> Value {
+    json!({
+        "selector": format!("@agent:{number}"),
+        "name": name(snapshot, row),
+        "handle": handle(snapshot, row),
+        "provider": row.provider(),
+        "status": row.status(),
+        "sessionId": row.canonical().map(|c| &c.session_id),
+        "panelId": row.placement.as_ref().map(|p| &p.panel),
+        "binding": row.terminal().map(|t| &t.binding),
+    })
 }
 pub(super) fn resolve(
     client: &mut LocalClient,
@@ -220,7 +258,83 @@ pub(super) fn resolve(
     wake: Option<orchbee_local_ipc::LocalIo<'_>>,
 ) -> Result<AgentNameTarget, Failure> {
     let checkpoint = read(client, snapshot, false, deadline, wake)?;
-    choose(select(&checkpoint.rows, selector), &selector.token())
+    choose(
+        snapshot,
+        &checkpoint.rows,
+        &select(&checkpoint.rows, selector),
+        &selector.token(),
+    )
+}
+
+/// The Agent whose terminal is named `name`, or none where no terminal has that name. A named
+/// terminal without an Agent is a failure: the name never falls through to another Agent.
+pub(super) fn named(
+    client: &mut LocalClient,
+    snapshot: &Snapshot,
+    name: &str,
+    deadline: Instant,
+    wake: Option<orchbee_local_ipc::LocalIo<'_>>,
+) -> Result<Option<AgentNameTarget>, Failure> {
+    let titled = agent_name::titled(snapshot, name);
+    if titled.is_empty() {
+        return Ok(None);
+    }
+    let rows = read(client, snapshot, false, deadline, wake)?.rows;
+    let matches = matching(&rows, |row| titled.iter().any(|id| row.in_presentation(id)));
+    choose(snapshot, &rows, &matches, name)
+        .map(Some)
+        .map_err(|mut failure| {
+            if failure.kind == FailureKind::NotFound {
+                let terminals = titled
+                    .iter()
+                    .filter_map(|id| results::presentation_handle(snapshot, id))
+                    .take(MAXIMUM_CANDIDATES)
+                    .collect::<Vec<_>>();
+                failure
+                    .details
+                    .get_or_insert_default()
+                    .insert("terminals".into(), json!(terminals));
+            }
+            failure
+        })
+}
+
+/// The Agent a word names that is no terminal's name: the only one of the program `word`, or a
+/// failure that names the Agents that run.
+pub(super) fn only_of_program(
+    client: &mut LocalClient,
+    snapshot: &Snapshot,
+    word: &str,
+    deadline: Instant,
+    wake: Option<orchbee_local_ipc::LocalIo<'_>>,
+) -> Result<AgentNameTarget, Failure> {
+    let rows = read(client, snapshot, false, deadline, wake)?.rows;
+    let matches = select(&rows, &AgentSelector::Kind(word.to_owned()));
+    choose(snapshot, &rows, &matches, word)
+}
+
+/// Whether the Session knows `session`, live or ended.
+pub(super) fn knows_session(
+    client: &mut LocalClient,
+    snapshot: &Snapshot,
+    session: &AgentSessionId,
+    deadline: Instant,
+    wake: Option<orchbee_local_ipc::LocalIo<'_>>,
+) -> Result<bool, Failure> {
+    let target = AgentNameTarget::Session {
+        session_id: session.clone(),
+    };
+    read(client, snapshot, true, deadline, wake)
+        .map(|checkpoint| checkpoint.rows.iter().any(|row| identifies(row, &target)))
+}
+
+/// The rows `of` admits, with their numbers in the whole list.
+fn matching(rows: &[model::Row], of: impl Fn(&model::Row) -> bool) -> Vec<(usize, &model::Row)> {
+    rows.iter()
+        .enumerate()
+        .filter(|(_, row)| of(row))
+        .map(|(index, row)| (index + 1, row))
+        .collect()
 }
 pub(super) fn panel(
     client: &mut LocalClient,
@@ -232,15 +346,12 @@ pub(super) fn panel(
     // A Panel names the Agent of the one terminal it stands for.
     let found = results::panel_terminal(snapshot, target)?;
     let main = found.terminal.primary_presentation.presentation_id.as_str();
-    let checkpoint = read(client, snapshot, false, deadline, wake)?;
+    let rows = read(client, snapshot, false, deadline, wake)?.rows;
+    let matches = matching(&rows, |row| row.in_presentation(main));
     choose(
-        checkpoint
-            .rows
-            .iter()
-            .enumerate()
-            .filter(|(_, r)| r.in_presentation(main))
-            .map(|(i, r)| (i + 1, r))
-            .collect(),
+        snapshot,
+        &rows,
+        &matches,
         found.located.panel.panel_id.as_str(),
     )
 }
@@ -251,17 +362,9 @@ pub(super) fn terminal(
     deadline: Instant,
     wake: Option<orchbee_local_ipc::LocalIo<'_>>,
 ) -> Result<AgentNameTarget, Failure> {
-    let checkpoint = read(client, snapshot, false, deadline, wake)?;
-    choose(
-        checkpoint
-            .rows
-            .iter()
-            .enumerate()
-            .filter(|(_, row)| row.in_presentation(&terminal.presentation_id))
-            .map(|(index, row)| (index + 1, row))
-            .collect(),
-        &terminal.terminal_id,
-    )
+    let rows = read(client, snapshot, false, deadline, wake)?.rows;
+    let matches = matching(&rows, |row| row.in_presentation(&terminal.presentation_id));
+    choose(snapshot, &rows, &matches, &terminal.terminal_id)
 }
 fn identifies(row: &model::Row, target: &AgentNameTarget) -> bool {
     match target {
@@ -292,14 +395,12 @@ pub(super) fn handle(snapshot: &Snapshot, row: &model::Row) -> Option<String> {
         .as_ref()
         .and_then(|placement| results::presentation_handle(snapshot, &placement.presentation))
 }
-/// A row's name: its own target's first, so a terminal's name wins over its Session's.
-pub(super) fn name(row: &model::Row, names: &[AgentNamedTarget]) -> Option<String> {
-    let own = row.target();
-    names
-        .iter()
-        .find(|named| named.target == own)
-        .or_else(|| names.iter().find(|named| identifies(row, &named.target)))
-        .map(|named| named.name.as_str().to_owned())
+/// The name of this row's Agent, which is its terminal's.
+pub(super) fn name(snapshot: &Snapshot, row: &model::Row) -> Option<String> {
+    row.placement
+        .as_ref()
+        .and_then(|placement| agent_name::of(snapshot, &placement.presentation))
+        .map(str::to_owned)
 }
 
 #[cfg(test)]
@@ -317,10 +418,11 @@ mod tests {
                 state(23, Some("codex")),
             ],
         );
+        let snapshot = orchbee_workbench_client::test_support::machine_agents::fixture();
         let selected = select(&rows, &AgentSelector::Ordinal(2));
         assert_eq!(selected[0].0, 2);
         assert_eq!(
-            choose(selected, "@agent:2").unwrap(),
+            choose(&snapshot, &rows, &selected, "@agent:2").unwrap(),
             AgentNameTarget::Terminal {
                 binding: orchbee_workbench_client::test_support::machine_agents::physical(22)
             }
@@ -330,7 +432,9 @@ mod tests {
             2
         );
         let failure = choose(
-            select(&rows, &AgentSelector::Kind("codex".into())),
+            &snapshot,
+            &rows,
+            &select(&rows, &AgentSelector::Kind("codex".into())),
             "@agent:codex",
         )
         .unwrap_err();
@@ -341,9 +445,14 @@ mod tests {
         assert_eq!(details["candidates"][1]["selector"], "@agent:3");
         assert!(details["candidates"][1]["sessionId"].is_null());
         assert_eq!(
-            choose(select(&rows, &AgentSelector::Ordinal(4)), "@agent:4")
-                .unwrap_err()
-                .kind,
+            choose(
+                &snapshot,
+                &rows,
+                &select(&rows, &AgentSelector::Ordinal(4)),
+                "@agent:4"
+            )
+            .unwrap_err()
+            .kind,
             FailureKind::NotFound
         );
     }

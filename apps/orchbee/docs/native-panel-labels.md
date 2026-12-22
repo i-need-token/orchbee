@@ -12,7 +12,8 @@ of this operation. Windows is the runtime acceptance platform.
 `panel.split` action carries an optional nullable `customLabel` with the override grammar below;
 the Server stores it on the new primary Presentation, and omission or `null` leaves no override.
 The CLI sends the explicit label as both the creation label and the trimmed override, so the
-result equals a split followed by a rename. TUI and GUI splits and configured commands omit it.
+result equals a split followed by a rename. The override of a terminal an Agent runs in is also
+that [Agent's name](native-cli-query.md#physical-agent-inspection). TUI and GUI splits and configured commands omit it.
 
 The native Panel context menu and the global action menu offer Rename Panel without a new
 default key. The context row uses Rename because its frame already names the Panel. Both open

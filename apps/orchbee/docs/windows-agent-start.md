@@ -445,7 +445,7 @@ discard a Started result.
 
 Timeout, cancellation and release do not kill the Agent. If release is not confirmed, inspect
 `agent list` and the terminal before retrying. Never replay an uncertain reserve, complete or
-send automatically. `agent list` shows a committed or pending name on its row; committed bindings
+send automatically. Committed bindings
 and pending reservations share a Server capacity of 512. Resolve/rename/clear refuse reserved names or terminals
 with `launch-pending` (names failure v1). Cold restart drops all names and pending reservations.
 Closing a terminal retires its pending reservation. Names are dormant in this release. Detaching a still-live session does not prove the provider session ended.

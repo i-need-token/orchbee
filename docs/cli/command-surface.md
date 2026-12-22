@@ -131,7 +131,11 @@ Key modifiers use `ctrl+`, `alt+`,
   global alias registry or cross-Session identity guarantee. Every operand still resolves
   inside its declared scope, with no global fallback.
 - Resources whose labels are not unique by contract accept identifiers and their own selectors
-  only.
+  only, except an Agent.
+- An `<agent>` takes, in this order: a typed handle, the exact title of the Agent's terminal, an
+  Agent session ID, and the name of a program that only one Agent runs. A title that several
+  Agents carry is ambiguous. A title whose terminal runs no Agent is not-found and never selects
+  another Agent.
 - Filters use the same target rules as operands and are declared per command. A filter naming an
   absent entity is not-found; an existing entity with an empty result is a successful empty list.
 - Pagination options, when a command declares them, are `--limit <n>` with declared bounds and an

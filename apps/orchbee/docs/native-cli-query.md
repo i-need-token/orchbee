@@ -73,7 +73,9 @@ values fail discovery; they never silently select the default Session.
 
 ## Physical Agent inspection
 
-Agent names are dormant in this release: no command assigns one. `agent resolve`, `agent rename`, `agent start --name`, and the `--name` and `--agent-session` selectors are removed. The names protocol, the Server names service and the name display remain as dormant engine, and `agent list` rows keep their `name` field, null when no name exists. The failure document `orchbee.cli.failure.agent-names`, version 1, stays with that engine; its `resolve`, `rename` and `clear-name` operation values describe removed commands until the engine is narrowed.
+An Agent's name is the title of its terminal, the one `panel rename` or `panel split --label` gives a Panel and `panel create-terminal --label` gives a child terminal; a title Orchbee derives by itself is not a name. The snapshot holds it, so it survives an update and reads the same on every machine. The `name` of an `agent list` row is this title, or null.
+
+The Server's own names service is dormant: no command assigns a name there, and the names protocol only resolves session IDs. `agent resolve`, `agent rename`, and the `--name` and `--agent-session` selectors are removed. The failure document `orchbee.cli.failure.agent-names`, version 1, stays with that engine; its `resolve`, `rename` and `clear-name` operation values describe removed commands until the engine is narrowed.
 
 ## Agent prompt submission
 
@@ -458,8 +460,8 @@ launch authorization into child environments, overriding inherited conflicts. Th
 identities are lookup hints, not credentials; both must be complete nonzero lowercase 32-hex
 IDs. Malformed, empty, non-Unicode, or partially missing values fail `invalid-usage` (exit 2),
 with localized guidance and no value echo. Explicit Panel or Client mode bypasses this metadata.
-`terminal list`, and the close previews that list terminals, read it only to mark the caller's
-own row, never to select one; without both variables no row is marked, and a stale caller marks
+`terminal list`, `agent list`, and the close previews that list terminals, read it only to mark
+the caller's own row, never to select one; without both variables no row is marked, and a stale caller marks
 none.
 
 Windows Worker identities are fresh per Server connection using the existing OS random source;
@@ -557,7 +559,7 @@ A process crash may leave a recognizable unpublished sibling temporary; publicat
 
 Windows cursors use `u1.<base64url>` and are at most 1024 characters. The payload is canonical JSON encoded as base64url. Cursors bind to Session, source revisions, `includeEnded`/Client filters, page offset and fingerprint; they require no retained files. Malformed cursors are rejected as invalid input before live source reads. The CLI must read current sources to determine whether a `u1` cursor is stale, so it can reject a stale `u1` cursor only after those reads; the caller must restart at the first page.
 
-Windows Get, Read, Prompt, Send Keys, Wait and Focus share one resolver. `agent:<kind>` selects a provider only when the complete current projection proves it unique. `agent:<n>` selects a one-based ordinal in the complete list order, never a page-relative position; the resolver accepts live rows only, and no selector reaches an ended session in this release. Bare names preserve Server alias precedence before provider fallback. Partial reads cannot establish provider uniqueness. Mutating effects retain the complete physical binding and revalidate it immediately before the write.
+Get, Read, Prompt, Send Keys, Wait, Focus and Attach share one resolver, and `docs/cli/command-surface.md` owns its order. It reads the snapshot and the projection once. An Agent whose terminal carries the title wins over a session ID and a program of the same text; a title no Agent runs under ends the search as `target-not-found` with the titled terminals' handles in `terminals`. A miss lists the running Agents in `running`, and an ambiguous title or program lists its matches in `candidates`. A program matches only when the complete current projection proves it unique. `agent:<kind>` names a program and never a title. `agent:<n>` selects a one-based ordinal in the complete list order, never a page-relative position; the text list does not print it, since it changes when an Agent comes or goes. The resolver accepts live rows only, and no selector reaches an ended session in this release. Mutating effects retain the complete physical binding and revalidate it immediately before the write.
 
 The native provider registry now has 20 entries, including Windows Cursor, Qoder and Antigravity JSON hook onboarding and offline diagnosis. The Agent projection documents are registered in API catalog version 1.
 

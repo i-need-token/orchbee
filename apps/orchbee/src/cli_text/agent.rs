@@ -6,85 +6,85 @@ use crate::cli_outcome::Failure;
 pub(super) const HELP_AGENT_LIST_EN: crate::cli_text::HelpDetails =
     crate::cli_text::HelpDetails::new(
         "orchbee agent list [--include-ended] [--limit <n>] [--cursor <c>] [--client <id>] [--format text|json]",
-        "List Agent sessions observed by the running local session. '--include-ended'\nadds ended sessions; '--limit' selects 1-100 rows per page (default 50).\nCanonical sessions are joined with physical terminal Agents; each row keeps\nits source facets, reconciled status, placement and runtime name. '--client'\nadds separate Client observations without changing semantic status. JSON uses\norchbee.agent.list v1. Its 'u1.<base64url>' cursor is at most 1024 characters;\nold or stale cursors require restarting the list. All supported platforms use v1 with explicit unsupported facets.",
+        "List the Agents of this Session, on every machine. NAME is the title of an\nAgent's terminal and HANDLE its address; the other Agent commands take either\none. '*' marks the Agent this command runs in. MACHINE appears when an Agent\nruns on another machine.\n\n'--include-ended' adds ended sessions. '--limit' selects 1-100 rows per page\n(default 50) and '--cursor' goes on after the page that printed it; when the\nlist has changed since, start again without it. '--client' adds what that\nClient has shown of each Agent. JSON uses orchbee.agent.list v1.",
     );
 
 pub(super) const HELP_AGENT_LIST_ZH: crate::cli_text::HelpDetails =
     crate::cli_text::HelpDetails::new(
         "orchbee agent list [--include-ended] [--limit <n>] [--cursor <c>] [--client <id>] [--format text|json]",
-        "列出运行中的本地会话观察到的 Agent 会话。'--include-ended' 包含已结束会话；'--limit' 每页 1-100 条（默认 50）。规范会话与物理终端 Agent 会合并；每行保留来源分面、协调后的状态、位置和运行时名称。'--client' 添加独立的客户端观察，不改变语义状态。JSON 使用 orchbee.agent.list v1。其 'u1.<base64url>' 游标最多 1024 个字符；旧游标或过期游标需要重新开始列表。所有支持的平台均使用 v1，并明确不支持的分面。",
+        "列出本会话在所有机器上的 Agent。“名称”是 Agent 所在终端的标题，“句柄”是它的地址，其他 Agent 命令两者都接受。“*” 标出运行本命令的 Agent。有 Agent 运行在别的机器上时，才会显示“机器”一列。\n\n'--include-ended' 加上已结束的会话。'--limit' 设置每页 1-100 条（默认 50），'--cursor' 从输出它的那一页之后继续；列表在此期间有变化时，请去掉它重新开始。'--client' 加上该客户端显示过的 Agent 状态。JSON 使用 orchbee.agent.list v1。",
     );
 
 pub(super) const HELP_AGENT_GET_EN: crate::cli_text::HelpDetails =
     crate::cli_text::HelpDetails::new(
-        "orchbee agent get (<target> | --panel <panel> | --terminal <terminal>) [--client <id>] [--format text|json]",
-        "Show one Agent session, resolving canonical and physical terminal\nAgents through the same projection as agent list. Its JSON uses\norchbee.agent.get v1: 'agent' carries provider, semantic status, source,\nplacement and cwd; 'inspection' carries facet-specific detail; 'explanation'\n(a canonical session's status basis, freshness meaning and capability ceiling)\nor 'detection' (a terminal Agent's rule evaluation) says how the status was\nderived, and the other is null. '--client' adds\nClient observations without replacing semantic status.\n\nTargets accept the shared Agent selectors: 'agent:<kind>' selects a\nunique provider, and 'agent:<n>' selects the one-based complete-list ordinal\n(not a page-relative number). Bare names preserve Server alias precedence,\nthen fall back to provider matching. Get, read, prompt, send-keys, wait and\nfocus use this resolver; ambiguous matches are rejected.",
+        "orchbee agent get (<agent> | --panel <panel> | --terminal <terminal>) [--client <id>] [--format text|json]",
+        "Show one Agent: its state, program, working directory and terminal, and how\nthe state was derived. JSON uses orchbee.agent.get v1: 'agent' carries\nprovider, status, source, placement and cwd; 'inspection' carries\nfacet-specific detail; 'explanation' (a canonical session's status basis,\nfreshness meaning and capability ceiling) or 'detection' (a terminal Agent's\nrule evaluation) says how the status was derived, and the other is null.\n'--client' adds what that Client has shown, without changing the status.",
     );
 
 pub(super) const HELP_AGENT_GET_ZH: crate::cli_text::HelpDetails =
     crate::cli_text::HelpDetails::new(
-        "orchbee agent get (<target> | --panel <panel> | --terminal <terminal>) [--client <id>] [--format text|json]",
-        "显示一个 Agent 会话，通过与 agent list 相同的投影解析规范会话和物理终端 Agent。其 JSON 使用 orchbee.agent.get v1：'agent' 携带提供方、语义状态、来源、位置和 cwd；'inspection' 携带分面详情；'explanation'（规范会话的状态依据、新鲜度含义和能力上限）或 'detection'（终端 Agent 的规则评估）说明状态如何得出，另一项为 null。'--client' 添加客户端观察，不替换语义状态。\n\n目标使用共享 Agent selector：'agent:<kind>' 选择唯一提供方；'agent:<n>' 选择完整列表中的一基序号（不是页内序号）。裸名称仍优先匹配 Server 别名，然后回退到提供方匹配。get、read、prompt、send-keys、wait 和 focus 共用此解析器；有歧义时拒绝。",
+        "orchbee agent get (<agent> | --panel <panel> | --terminal <terminal>) [--client <id>] [--format text|json]",
+        "显示一个 Agent：它的状态、程序、工作目录和终端，以及状态如何得出。JSON 使用 orchbee.agent.get v1：'agent' 携带提供方、状态、来源、位置和 cwd；'inspection' 携带分面详情；'explanation'（规范会话的状态依据、新鲜度含义和能力上限）或 'detection'（终端 Agent 的规则评估）说明状态如何得出，另一项为 null。'--client' 加上该客户端显示过的内容，不改变状态。",
     );
 
 pub(super) const HELP_AGENT_PROMPT_WINDOWS_EN: crate::cli_text::HelpDetails =
     crate::cli_text::HelpDetails::new(
-        "orchbee agent prompt (<target> | --panel <panel> | --terminal <terminal>) <text> [--wait] [--until <condition>]... [--timeout <ms> | --forever] [--client <id>] [--format text|json]",
-        "Send a prompt to one running Agent. Use --wait to observe its next state.\nTargets accept 'agent:<kind>' for a unique provider or 'agent:<n>' for a\none-based ordinal in the complete Agent list, not the current page. Bare names\nkeep Server alias precedence before provider matching. Get, read, prompt,\nsend-keys, wait and focus share this resolver.\n--until, --timeout and --forever require --wait. Inspect the terminal before retrying uncertain input.",
+        "orchbee agent prompt (<agent> | --panel <panel> | --terminal <terminal>) <text> [--wait] [--until <condition>]... [--timeout <ms> | --forever] [--client <id>] [--format text|json]",
+        "Type a prompt into one running Agent exactly as written, slash commands\nincluded, and submit it. '--wait' then waits for the Agent's next state;\n'--until', '--timeout' and '--forever' require it. An Agent that asks a\nquestion refuses a prompt: read the question with 'agent read' and answer it\nwith 'agent send-keys'. Where delivery is uncertain, look at the terminal\nbefore sending again.",
     );
 
 pub(super) const HELP_AGENT_PROMPT_WINDOWS_ZH: crate::cli_text::HelpDetails =
     crate::cli_text::HelpDetails::new(
-        "orchbee agent prompt (<target> | --panel <panel> | --terminal <terminal>) <text> [--wait] [--until <condition>]... [--timeout <ms> | --forever] [--client <id>] [--format text|json]",
-        "向正在运行的 Agent 发送提示。使用 --wait 观察其后续状态。\n目标可用 'agent:<kind>' 选择唯一提供方，或用 'agent:<n>' 选择完整 Agent 列表中的一基序号（不是当前页序号）。裸名称仍优先匹配 Server 别名，然后回退到提供方匹配。get、read、prompt、send-keys、wait 和 focus 共用此解析器。\n--until、--timeout 和 --forever 要求 --wait。投递结果不确定时，重试前先检查终端。",
+        "orchbee agent prompt (<agent> | --panel <panel> | --terminal <terminal>) <text> [--wait] [--until <condition>]... [--timeout <ms> | --forever] [--client <id>] [--format text|json]",
+        "把提示词原样输入一个运行中的 Agent 并提交，斜杠命令也一样。'--wait' 会接着等待该 Agent 的下一个状态；'--until'、'--timeout' 和 '--forever' 需与它同用。Agent 正在提问时会拒绝提示词：先用 'agent read' 查看问题，再用 'agent send-keys' 回答。投递结果不确定时，重发前先查看终端。",
     );
 
 pub(super) const HELP_AGENT_SEND_KEYS_WINDOWS_EN: crate::cli_text::HelpDetails =
     crate::cli_text::HelpDetails::new(
-        "orchbee agent send-keys (<target> | --panel <panel> | --terminal <terminal>) <key>... [--format text|json]",
-        "Send 1..64 semantic keys or combinations (enter, ctrl+c, alt+left, ctrl+shift+a)\nto one live Agent terminal. Targets accept 'agent:<kind>' for a unique\nprovider or 'agent:<n>' for a one-based ordinal in the complete Agent list,\nnot the current page. Bare names keep Server alias precedence before provider\nmatching. Get, read, prompt, send-keys, wait and focus share this resolver.\nUses orchbee.terminal.send receipts. Never replays uncertain input.",
+        "orchbee agent send-keys (<agent> | --panel <panel> | --terminal <terminal>) <key>... [--format text|json]",
+        "Send 1..64 keys or combinations (enter, down, ctrl+c, alt+left, ctrl+shift+a)\nto one running Agent, for example to answer a question it asks. JSON uses\norchbee.terminal.send. Input whose delivery is uncertain is never sent again.",
     );
 
 pub(super) const HELP_AGENT_SEND_KEYS_WINDOWS_ZH: crate::cli_text::HelpDetails =
     crate::cli_text::HelpDetails::new(
-        "orchbee agent send-keys (<target> | --panel <panel> | --terminal <terminal>) <key>... [--format text|json]",
-        "向一个存活 Agent 终端发送 1..64 个语义按键或组合（enter、ctrl+c、alt+left、ctrl+shift+a）。目标可用 'agent:<kind>' 选择唯一提供方，或用 'agent:<n>' 选择完整 Agent 列表中的一基序号（不是当前页序号）。裸名称仍优先匹配 Server 别名，然后回退到提供方匹配。get、read、prompt、send-keys、wait 和 focus 共用此解析器。\n使用 orchbee.terminal.send 回执。不重放不确定输入。",
+        "orchbee agent send-keys (<agent> | --panel <panel> | --terminal <terminal>) <key>... [--format text|json]",
+        "向一个运行中的 Agent 发送 1..64 个按键或组合（enter、down、ctrl+c、alt+left、ctrl+shift+a），例如用来回答它的提问。JSON 使用 orchbee.terminal.send。投递结果不确定的输入不会重发。",
     );
 
 pub(super) const HELP_AGENT_WAIT_EN: crate::cli_text::HelpDetails =
     crate::cli_text::HelpDetails::new(
-        "orchbee agent wait (<target> | --panel <panel> | --terminal <terminal>) [--client <id>] [--until <condition>]... [--after-revision <n>] [--timeout <ms> | --forever] [--format text|json]",
-        "Wait on one pinned Agent, using current samples and retained change pages.\nDefaults to idle, done, blocked with no total timeout. Matching change-page\nevidence is retained. --timeout\nsets 1-86400000 ms (one day) for the entire operation; --forever is an explicit synonym\nfor no total timeout and conflicts with --timeout. Each read is bounded to\nfive seconds. Ctrl+C ends the wait. An Orchbee update does not: the wait looks for\nthe same Agent for up to a minute and goes on from the state it shows then. A state\nthat came and went meanwhile is not reported.\nConditions: blocked, done, needs-attention, failed, succeeded, canceled,\ninterrupted, working, idle, unknown, ended, fresh, stale, disconnected.\nStatus conditions require fresh observations. blocked means needs-attention;\ndone means succeeded/failed/canceled/interrupted, without Client unseen state;\nidle means at rest at its prompt, after a finished turn too.\n--after-revision is a Session-wide revision threshold, not a turn identity.\nTransient matching changes remain evidence even if the latest state differs.\nJSON v1 separates nullable matchedChange from the current\nsession/revision; --client adds the separate Client projection in v1. Lost\nhistory or a foreign cursor fails explicitly. An ended session without a match\nis rejected. Client unseen state is sampled and never changes canonical status.\nTarget: 'agent:<kind>' selects a unique provider; 'agent:<n>' selects a\none-based ordinal in the complete Agent list, not the current page. Bare names\nkeep Server alias precedence before provider matching. Get, read, prompt,\nsend-keys, wait and focus share this resolver. A partial projection cannot\nestablish a unique provider match. Resolution occurs once before waiting;\neffects remain bound to and revalidate the resolved physical Agent.",
+        "orchbee agent wait (<agent> | --panel <panel> | --terminal <terminal>) [--client <id>] [--until <condition>]... [--after-revision <n>] [--timeout <ms> | --forever] [--format text|json]",
+        "Wait on one pinned Agent, using current samples and retained change pages.\nDefaults to idle, done, blocked with no total timeout. Matching change-page\nevidence is retained. --timeout\nsets 1-86400000 ms (one day) for the entire operation; --forever is an explicit synonym\nfor no total timeout and conflicts with --timeout. Each read is bounded to\nfive seconds. Ctrl+C ends the wait. An Orchbee update does not: the wait looks for\nthe same Agent for up to a minute and goes on from the state it shows then. A state\nthat came and went meanwhile is not reported.\nConditions: blocked, done, needs-attention, failed, succeeded, canceled,\ninterrupted, working, idle, unknown, ended, fresh, stale, disconnected.\nStatus conditions require fresh observations. blocked means needs-attention;\ndone means succeeded/failed/canceled/interrupted, without Client unseen state;\nidle means at rest at its prompt, after a finished turn too.\n--after-revision is a Session-wide revision threshold, not a turn identity.\nTransient matching changes remain evidence even if the latest state differs.\nJSON v1 separates nullable matchedChange from the current\nsession/revision; --client adds the separate Client projection in v1. Lost\nhistory or a foreign cursor fails explicitly. An ended session without a match\nis rejected. Client unseen state is sampled and never changes canonical status.\nThe Agent is found once, before the wait; the wait then follows that Agent's\nterminal.",
     );
 
 pub(super) const HELP_AGENT_WAIT_ZH: crate::cli_text::HelpDetails =
     crate::cli_text::HelpDetails::new(
-        "orchbee agent wait (<target> | --panel <panel> | --terminal <terminal>) [--client <id>] [--until <条件>]... [--after-revision <n>] [--timeout <毫秒> | --forever] [--format text|json]",
-        "固定一个 Agent，结合当前样本和保留变更页等待。\n默认 idle、done、blocked，无总超时；保留变更页中的命中证据。--timeout 设置整个操作的\n1-86400000 毫秒（一天）期限；--forever 是无总超时的显式同义选项，与 --timeout 互斥。每次读取最多五秒；Ctrl+C 结束等待。更新 Orchbee 不会中断等待：等待最多用一分钟重新寻找同一个 Agent，再从它当时的状态继续；更新期间短暂出现过的状态不会报告。\n条件：blocked、done、needs-attention、failed、succeeded、canceled、\ninterrupted、working、idle、unknown、ended、fresh、stale、disconnected。状态条件要求 fresh；blocked 表示 needs-attention；done 表示\nsucceeded/failed/canceled/interrupted，不合并客户端未看见状态；idle 表示停在输入框前，刚完成一轮也算。\n--after-revision 是全局修订门槛，不代表回合身份。即使最新状态不同，短暂命中的变更仍作为证据返回。JSON v1 将可空 matchedChange 与当前 session/revision 分开；使用 --client 时在 v1 增加独立客户端投影。历史丢失或外部游标明确失败；会话已结束且没有条件命中时拒绝。客户端未看见状态仅为采样，不改变规范状态。目标：'agent:<kind>' 选择唯一提供方；'agent:<n>' 选择完整 Agent 列表中的一基序号（不是当前页序号）。裸名称仍优先匹配 Server 别名，然后回退到提供方匹配。get、read、prompt、send-keys、wait 和 focus 共用此解析器；部分投影不能证明提供方匹配唯一。等待前只解析一次；效果绑定并复核已解析的物理 Agent。",
+        "orchbee agent wait (<agent> | --panel <panel> | --terminal <terminal>) [--client <id>] [--until <条件>]... [--after-revision <n>] [--timeout <毫秒> | --forever] [--format text|json]",
+        "固定一个 Agent，结合当前样本和保留变更页等待。\n默认 idle、done、blocked，无总超时；保留变更页中的命中证据。--timeout 设置整个操作的\n1-86400000 毫秒（一天）期限；--forever 是无总超时的显式同义选项，与 --timeout 互斥。每次读取最多五秒；Ctrl+C 结束等待。更新 Orchbee 不会中断等待：等待最多用一分钟重新寻找同一个 Agent，再从它当时的状态继续；更新期间短暂出现过的状态不会报告。\n条件：blocked、done、needs-attention、failed、succeeded、canceled、\ninterrupted、working、idle、unknown、ended、fresh、stale、disconnected。状态条件要求 fresh；blocked 表示 needs-attention；done 表示\nsucceeded/failed/canceled/interrupted，不合并客户端未看见状态；idle 表示停在输入框前，刚完成一轮也算。\n--after-revision 是全局修订门槛，不代表回合身份。即使最新状态不同，短暂命中的变更仍作为证据返回。JSON v1 将可空 matchedChange 与当前 session/revision 分开；使用 --client 时在 v1 增加独立客户端投影。历史丢失或外部游标明确失败；会话已结束且没有条件命中时拒绝。客户端未看见状态仅为采样，不改变规范状态。Agent 只在等待开始前查找一次，之后一直跟随它的终端。",
     );
 
 pub(super) const HELP_AGENT_ATTACH_EN: crate::cli_text::HelpDetails =
     crate::cli_text::HelpDetails::new(
-        "orchbee agent attach (<target> | --panel <panel> | --terminal <terminal>) [--takeover] [--timeout ms] [--mouse on|off] [--format text|json]",
-        "Resolve a unique live Agent terminal, then use the terminal attach\ninterface. Target may be a name, session or Panel; --panel is an explicit alternative to the positional target. No focus or launch.\nCtrl+b q detaches; Ctrl+C reaches the application. Terminal stdin/stdout\nare required. Default duration unlimited and mouse on. See help terminal attach\nfor takeover, timeout, cleanup and input semantics.",
+        "orchbee agent attach (<agent> | --panel <panel> | --terminal <terminal>) [--takeover] [--timeout ms] [--mouse on|off] [--format text|json]",
+        "Open one running Agent's terminal in this one, as 'terminal attach' does.\nNothing is focused or started. Ctrl+b q detaches; Ctrl+C reaches the Agent.\nStandard input and output must be terminals. There is no total timeout by\ndefault, and the mouse is on. See help terminal attach for takeover, timeout,\ncleanup and input.",
     );
 
 pub(super) const HELP_AGENT_ATTACH_ZH: crate::cli_text::HelpDetails =
     crate::cli_text::HelpDetails::new(
-        "orchbee agent attach (<target> | --panel <panel> | --terminal <terminal>) [--takeover] [--timeout ms] [--mouse on|off] [--format text|json]",
-        "解析唯一的活动 Agent 终端，再进入 terminal attach 界面。目标可为名称、会话或面板；--panel 可显式替代位置参数。不聚焦或启动资源。Ctrl+b q 脱离，Ctrl+C 交付应用；必须使用终端\nstdin/stdout。默认不限总时长、启用鼠标。接管、超时、清理和输入语义见\nhelp terminal attach。",
+        "orchbee agent attach (<agent> | --panel <panel> | --terminal <terminal>) [--takeover] [--timeout ms] [--mouse on|off] [--format text|json]",
+        "在当前终端中打开一个运行中 Agent 的终端，与 'terminal attach' 相同。不聚焦也不启动任何内容。Ctrl+b q 脱离，Ctrl+C 会送达 Agent。标准输入和输出都必须是终端。默认不限总时长、启用鼠标。接管、超时、清理和输入说明见 help terminal attach。",
     );
 
 pub(super) const HELP_AGENT_OUTPUT_EN: crate::cli_text::HelpDetails =
     crate::cli_text::HelpDetails::new(
-        "orchbee agent read (<target>|--panel <panel>|--terminal <terminal>) [--source visible|recent|recent-unwrapped|detection] [--lines <n>] [--plain|--ansi] [--format text|json]",
-        "Read a bound terminal through one temporary read-only viewer. Default source: recent, 80 physical rows including history and the live screen. --source visible reads the screen; recent-unwrapped joins verified soft wraps; detection reads a cursor-centered screen-height window. --lines accepts 0..4294967295 and clamps to 1000. No input, focus or resize effect. --plain emits UTF-8 and conflicts with --format json. --ansi emits styled SGR text; JSON always uses orchbee.terminal.output v1 with explicit text/ansi encoding. A later --after wait can start from the output cursor, which may be null. The cursor is not a command completion marker. Sources never silently widen after a stale sample.",
+        "orchbee agent read (<agent>|--panel <panel>|--terminal <terminal>) [--source visible|recent|recent-unwrapped|detection] [--lines <n>] [--plain|--ansi] [--format text|json]",
+        "Read an Agent's terminal without typing into it, focusing it or resizing it.\nThe default source, recent, is the last 80 rows of history and screen;\n'--lines' sets another number and stops at 1000. visible is the screen alone;\nrecent-unwrapped joins rows the terminal wrapped; detection is the part of the\nscreen Orchbee reads the Agent's state from. '--plain' prints the text alone\nand conflicts with '--format json'; '--ansi' keeps colors. JSON uses\norchbee.terminal.output v1. The output cursor, which may be null, is where\n'terminal wait-output --after' can start; it does not mark the end of a\ncommand.",
     );
 
 pub(super) const HELP_AGENT_OUTPUT_ZH: crate::cli_text::HelpDetails =
     crate::cli_text::HelpDetails::new(
-        "orchbee agent read (<target>|--panel <panel>|--terminal <terminal>) [--source visible|recent|recent-unwrapped|detection] [--lines <n>] [--plain|--ansi] [--format text|json]",
-        "通过一个临时只读 viewer 读取已绑定终端。默认来源 recent，包含历史及当前屏幕的 80 个物理行。--source visible 读取屏幕；recent-unwrapped 拼接已验证软换行；detection 读取光标附近一个屏幕高度的窗口。--lines 接受 0..4294967295 并钳制到 1000。不输入、不改焦点或尺寸。--plain 输出 UTF-8，与 --format json 互斥。--ansi 输出带 SGR 样式的文本，JSON 均使用 orchbee.terminal.output v1，并明确 text/ansi 编码。可空输出游标可用于后续 --after 等待，但不表示命令完成。样本陈旧时不会悄悄扩大来源范围。",
+        "orchbee agent read (<agent>|--panel <panel>|--terminal <terminal>) [--source visible|recent|recent-unwrapped|detection] [--lines <n>] [--plain|--ansi] [--format text|json]",
+        "读取 Agent 的终端内容，不输入、不聚焦，也不改变尺寸。默认来源 recent 是历史与屏幕的最后 80 行；'--lines' 可改行数，最多 1000。visible 只含屏幕；recent-unwrapped 会合并终端自动折行的内容；detection 是 Orchbee 用来判断 Agent 状态的那部分屏幕。'--plain' 只输出文本，不能与 '--format json' 同用；'--ansi' 保留颜色。JSON 使用 orchbee.terminal.output v1。输出游标可能为空，可作为 'terminal wait-output --after' 的起点，不表示命令已结束。",
     );
 
 impl super::CliText {

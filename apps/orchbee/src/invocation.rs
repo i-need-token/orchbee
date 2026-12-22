@@ -128,10 +128,10 @@ pub(crate) use worktree::{WorktreeOpenSelector, WorktreeStartCommand, WorktreeSt
 
 use orchbee_agent_observation_protocol::{AgentSafeInteger, AgentSessionId};
 use orchbee_workbench_protocol::{
-    LaunchOptions, LaunchProfileName, LaunchProfileSelector, LaunchSelection, WorkbenchClientId,
-    WorkbenchDirectoryId, WorkbenchDirectoryPath, WorkbenchLabel, WorkbenchPanelSplitDirection,
-    WorkbenchProjectId, WorkbenchRequestId, WorkbenchTabInsertIndex, WorkbenchTabMoveDirection,
-    WorkbenchTerminalGeometry,
+    LaunchOptions, LaunchProfileName, LaunchProfileSelector, LaunchSelection, PanelCustomLabel,
+    WorkbenchClientId, WorkbenchDirectoryId, WorkbenchDirectoryPath, WorkbenchLabel,
+    WorkbenchPanelSplitDirection, WorkbenchProjectId, WorkbenchRequestId, WorkbenchTabInsertIndex,
+    WorkbenchTabMoveDirection, WorkbenchTerminalGeometry,
 };
 
 /// Launch/version result consumed by `presentation::present`.
@@ -145,6 +145,9 @@ pub(crate) enum Invocation {
 pub(crate) struct UsageFailure;
 
 const MAXIMUM_ARGUMENT_BYTES: usize = 64 * 1024;
+
+/// The longest name `agent start --name` gives, in characters.
+pub(crate) const MAXIMUM_AGENT_NAME: usize = 32;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum OutputFormat {
@@ -189,10 +192,23 @@ impl Target {
 /// Parsed Agent targets keep Workbench Panel selectors out of OBAP DTOs.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) enum AgentTarget {
-    Auto { target: AgentSessionId },
-    Panel { target: Target },
-    Terminal { target: Target },
-    Projection { selector: AgentSelector },
+    /// One word: an Agent's name, a session ID, a Panel ID or a program.
+    Auto {
+        target: AgentSessionId,
+    },
+    /// Text that can only be an Agent's name, such as one with a space in it.
+    Name {
+        name: PanelCustomLabel,
+    },
+    Panel {
+        target: Target,
+    },
+    Terminal {
+        target: Target,
+    },
+    Projection {
+        selector: AgentSelector,
+    },
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]

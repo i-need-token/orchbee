@@ -757,10 +757,12 @@
 					]
 				},
 				"name": {
+					"description": "The title someone gave the Agent's terminal, which targets the Agent.",
 					"oneOf": [
 						{
 							"type": "string",
-							"pattern": "^[a-z][a-z0-9_-]{0,31}$"
+							"minLength": 1,
+							"maxLength": 512
 						},
 						{
 							"type": "null"
@@ -769,6 +771,33 @@
 							"$ref": "#/$defs/unsupported"
 						}
 					]
+				},
+				"handle": {
+					"description": "The Agent's Panel, or its own terminal in a child terminal; it targets the Agent.",
+					"type": ["string", "null"],
+					"pattern": "^(?:panel|terminal):0x[1-9a-f][0-9a-f]{0,31}$"
+				},
+				"caller": {
+					"description": "The Agent runs in the terminal this command runs in.",
+					"type": "boolean"
+				},
+				"machine": {
+					"description": "The machine the Agent's terminal runs on: local for the Session's computer, or a machine's ID.",
+					"oneOf": [
+						{
+							"const": "local"
+						},
+						{
+							"$ref": "#/$defs/hexId"
+						},
+						{
+							"type": "null"
+						}
+					]
+				},
+				"machineLabel": {
+					"description": "The name this computer saved for the machine.",
+					"type": ["string", "null"]
 				},
 				"client": {
 					"oneOf": [

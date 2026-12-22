@@ -9,6 +9,7 @@ use crate::cli_text::CliText;
 pub(crate) mod agent_interface;
 mod agent_list;
 pub(crate) mod agent_manifests;
+mod agent_name;
 mod agent_wait;
 pub(crate) mod browser;
 mod command_interrupt;

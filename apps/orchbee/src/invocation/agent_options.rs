@@ -8,6 +8,7 @@ use super::{
 use orchbee_agent_observation_protocol::{
     AgentSafeInteger, AgentSessionId, DEFAULT_LIST_LIMIT, MAXIMUM_LIST_LIMIT, MAXIMUM_SAFE_INTEGER,
 };
+use orchbee_workbench_protocol::PanelCustomLabel;
 
 /// `agent list --limit`: the bounded page size, 1..=100, defaulting to the
 /// wire contract's 50.
@@ -159,7 +160,7 @@ pub(super) fn agent_selector(
         return Err(usage_with(
             UsageReason::ConflictingOptions {
                 context,
-                first: "<target>",
+                first: "<agent>",
                 second: "--panel / --terminal",
             },
             envelope,
@@ -196,7 +197,7 @@ pub(super) fn agent_selector(
                 usage_with(
                     UsageReason::InvalidValue {
                         context,
-                        option: "<target>",
+                        option: "<agent>",
                         value: format!("agent:{value}"),
                         expected: ExpectedValue::AgentName,
                     },
@@ -218,24 +219,29 @@ pub(super) fn agent_selector(
             }
             None => {}
         }
-        return Ok(AgentTarget::Auto {
-            target: AgentSessionId::parse(value).map_err(|_| {
+        if let Ok(target) = AgentSessionId::parse(value) {
+            return Ok(AgentTarget::Auto { target });
+        }
+        return PanelCustomLabel::parse(value.trim())
+            .ok()
+            .filter(|name| !name.as_str().chars().any(char::is_control))
+            .map(|name| AgentTarget::Name { name })
+            .ok_or_else(|| {
                 usage_with(
                     UsageReason::InvalidValue {
                         context,
-                        option: "<target>",
+                        option: "<agent>",
                         value: (*value).to_owned(),
                         expected: ExpectedValue::AgentTarget,
                     },
                     envelope,
                 )
-            })?,
-        });
+            });
     }
     Err(usage_with(
         UsageReason::MissingRequired {
             context,
-            requirement: "<target> or --panel <id|selector> or --terminal <id|selector>",
+            requirement: "<agent> or --panel <id|selector> or --terminal <id|selector>",
         },
         envelope,
     ))

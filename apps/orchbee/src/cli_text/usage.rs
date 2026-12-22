@@ -417,10 +417,10 @@ impl super::CliText {
             (Locale::EnUs, ExpectedValue::AgentName) => "a name matching [a-z][a-z0-9_-]{0,31}",
             (Locale::ZhCn, ExpectedValue::AgentName) => "符合 [a-z][a-z0-9_-]{0,31} 的名称",
             (Locale::EnUs, ExpectedValue::AgentTarget) => {
-                "an Agent session ID or name, a Panel ID, or panel:0x<hex>; for a terminal, pass the Panel that shows it"
+                "an Agent's name, a panel: or terminal: handle, or a program such as codex, as orchbee agent list shows them"
             }
             (Locale::ZhCn, ExpectedValue::AgentTarget) => {
-                "Agent 会话 ID 或名称、面板 ID 或 panel:0x<hex>；如要指定终端，请传入显示它的面板"
+                "Agent 的名称、panel: 或 terminal: 句柄，或 codex 这样的程序名，与 orchbee agent list 的输出一致"
             }
             (Locale::EnUs, ExpectedValue::AgentListLimit) => "a decimal integer from 1 to 100",
             (Locale::ZhCn, ExpectedValue::AgentListLimit) => "1–100 的十进制整数",

@@ -25,7 +25,9 @@ fn listed(rows: Vec<crate::agent_projection::Row>, with_client: bool) -> Value {
             ordinal: index + 1,
             handle: crate::cli::agent_projection::handle(&snapshot, &row),
             row,
-            name: None,
+            name: (index == 0).then(|| "修复 login".to_owned()),
+            caller: index == 0,
+            machine: Some((format!("{:032x}", 0x77), Some("mac".to_owned()))),
             cwd: None,
             client: with_client.then(|| json!({"canonical":null,"terminal":null})),
         })

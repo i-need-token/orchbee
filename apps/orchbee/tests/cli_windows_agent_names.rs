@@ -418,6 +418,7 @@ fn infinite_wait_preserves_condition_names_and_rejects_a_different_session() {
     for (condition, wrong_session) in [("blocked", false), ("done", false), ("done", true)] {
         let listener = LocalListener::bind(rendezvous.client_socket_path()).unwrap();
         let handler = peer(&fixture, listener, move |mut stream| {
+            bound_snapshot_reply(&mut stream);
             resolve_reply(
                 &mut stream,
                 json!({"kind":"resolved","sessionId":"sess-alpha","resolvedBy":"name"}),
@@ -482,6 +483,7 @@ fn infinite_wait_still_times_out_a_stalled_read_without_reconnecting() {
     let rendezvous = fixture.rendezvous();
     let listener = LocalListener::bind(rendezvous.client_socket_path()).unwrap();
     let handler = peer(&fixture, listener, move |mut stream| {
+        bound_snapshot_reply(&mut stream);
         resolve_reply(
             &mut stream,
             json!({"kind":"resolved","sessionId":"sess-alpha","resolvedBy":"name"}),

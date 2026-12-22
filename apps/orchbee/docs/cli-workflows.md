@@ -315,14 +315,15 @@ The commands below observe Agents and send them input; none changes a provider's
 ```sh
 orchbee agent list                          # live sessions only
 orchbee agent list --include-ended --limit 20
-orchbee agent get <session-id>
-orchbee agent get <session-id> --format json  # adds how status/freshness were derived
-orchbee agent wait <session-id>             # poll until a condition matches
-orchbee agent wait <session-id> --until ended --until failed
+orchbee agent get <agent>
+orchbee agent get <agent> --format json     # adds how status/freshness were derived
+orchbee agent wait <agent>                  # poll until a condition matches
+orchbee agent wait <agent> --until ended --until failed
 ```
 
-A session id is the opaque identity printed by `agent list`, never a label;
-a page's `nextCursor` token continues with `--cursor`. These reads submit
+`<agent>` is the Agent's name, which is the title of its terminal; its `panel:` or `terminal:`
+handle; or its program, such as `codex`, where only one Agent runs it. `agent list` shows all
+three. A page's `nextCursor` token continues with `--cursor`. These reads submit
 no Workbench mutation and no provider command — nothing is created,
 activated, or mutated — and an ended session stays queryable only while
 the Session retains it. A terminal binding that has closed is not navigable.

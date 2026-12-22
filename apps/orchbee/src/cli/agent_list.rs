@@ -1,27 +1,26 @@
 //! `agent list` over the unified Agent projection: one complete projection read, cursor
-//! pagination, runtime names, observed working directories, and optional selected-Client
+//! pagination, names, machines, observed working directories, and optional selected-Client
 //! attention per row.
 use super::{
-    Failure, FailureKind, Output,
+    Failure, FailureKind, Output, agent_name,
     agent_projection::{Item, List, classify, confirm, failure, handle, name, read, source},
+    caller_context::CallerTerminal,
     command_interrupt::{ArmedSignals, Finish},
     console_interrupt::SignalWatch,
     failure_output, query,
-    results::Projection,
+    results::{self, Projection},
     stale_retry::{Ended, StaleRetry},
     success_output,
 };
 use crate::{
     agent_projection::{
+        Row,
         cursor::Cursor,
         read::{Checkpoint, Error},
     },
     invocation::{OutputFormat, QueryCommand, Target},
     local_client::LocalClient,
     localization::Locale,
-};
-use orchbee_agent_observation_protocol::{
-    AgentNameTarget, AgentNamedTarget, AgentNamesListOutcome, AgentNamesRequest, AgentNamesResult,
 };
 use orchbee_workbench_protocol::{Snapshot, WorkbenchClientId};
 use serde_json::json;
@@ -49,6 +48,12 @@ pub(super) fn run(command: &QueryCommand, format: OutputFormat, locale: Locale) 
         Ok(cursor) => cursor,
         Err(failure) => return super::parse_failure(failure, locale),
     };
+    // The caller is read before any runtime access, as every caller-mode command reads it.
+    let caller = match CallerTerminal::read_optional(|name| std::env::var_os(name)) {
+        Ok(caller) => caller,
+        Err(failure) => return failure_output(failure, Some(format), locale),
+    };
+    let mut labels = None;
     let deadline = Instant::now() + Duration::from_secs(5);
     let mut signals = match ArmedSignals::arm_interrupts() {
         Ok(s) => s,
@@ -71,7 +76,7 @@ pub(super) fn run(command: &QueryCommand, format: OutputFormat, locale: Locale) 
             deadline,
             signals.poll_fd(),
         )?;
-        let names = names(&mut client, deadline, &mut signals)?;
+        let own = own_presentation(&snapshot, caller.as_ref());
         let offset = cursor
             .as_ref()
             .map(|c| {
@@ -88,7 +93,9 @@ pub(super) fn run(command: &QueryCommand, format: OutputFormat, locale: Locale) 
             .map(|(i, row)| Item {
                 ordinal: offset + i + 1,
                 handle: handle(&snapshot, &row),
-                name: name(&row, &names),
+                name: name(&snapshot, &row),
+                caller: own.as_deref().is_some_and(|own| row.in_presentation(own)),
+                machine: machine(&snapshot, &row, &mut labels),
                 row,
                 cwd: None,
                 client: None,
@@ -200,56 +207,30 @@ pub(super) fn run(command: &QueryCommand, format: OutputFormat, locale: Locale) 
     output
 }
 
-/// Reads the Session's names on the list's own connection, before the projection is confirmed.
-/// A pending launch already names its terminal; the Server keeps bound and pending targets
-/// disjoint.
-fn names(
-    client: &mut LocalClient,
-    deadline: Instant,
-    signals: &mut ArmedSignals,
-) -> Result<Vec<AgentNamedTarget>, Failure> {
-    let reply = client.submit_agent_names_before_cancellable(
-        AgentNamesRequest::NamesList {
-            request_id: query::obap_request_id()?,
-        },
-        deadline,
-        signals.poll_fd(),
-    );
-    signals.check_before(deadline)?;
-    let AgentNamesResult::NamesList { result, .. } =
-        reply.map_err(|_| classify(Error::Unavailable))?
-    else {
-        return Err(classify(Error::Invalid));
-    };
-    let pending = |pending: Vec<orchbee_agent_observation_protocol::AgentLaunchReservation>| {
-        pending.into_iter().map(|reservation| AgentNamedTarget {
-            name: reservation.name,
-            target: AgentNameTarget::Terminal {
-                binding: reservation.binding,
-            },
-        })
-    };
-    match result.outcome {
-        AgentNamesListOutcome::ListedTargets {
-            bindings,
-            pending: launches,
-        } => Ok(bindings.into_iter().chain(pending(launches)).collect()),
-        AgentNamesListOutcome::Listed {
-            bindings,
-            pending: launches,
-        } => Ok(bindings
-            .into_iter()
-            .map(|binding| AgentNamedTarget {
-                name: binding.name,
-                target: AgentNameTarget::Session {
-                    session_id: binding.session_id,
-                },
-            })
-            .chain(pending(launches))
-            .collect()),
-        AgentNamesListOutcome::Rejected { .. } => Err(classify(Error::Denied)),
-        AgentNamesListOutcome::Unavailable { .. } => Err(classify(Error::Unavailable)),
-    }
+/// The terminal this command runs in, where the Session shows it.
+fn own_presentation(snapshot: &Snapshot, caller: Option<&CallerTerminal>) -> Option<String> {
+    let caller = caller?;
+    results::terminal_rows(snapshot)
+        .into_iter()
+        .find(|row| caller.binds(row))
+        .map(|row| row.presentation_id)
+}
+
+/// The machine a listed Agent's terminal runs on, with the label this computer saved for it;
+/// `labels` is read once, and only for an Agent on another machine.
+fn machine(
+    snapshot: &Snapshot,
+    row: &Row,
+    labels: &mut Option<BTreeMap<String, String>>,
+) -> Option<(String, Option<String>)> {
+    let placement = agent_name::machine(snapshot, &row.placement.as_ref()?.presentation)?;
+    let label = placement.machine().and_then(|id| {
+        labels
+            .get_or_insert_with(query::saved_machine_labels)
+            .get(id.as_str())
+            .cloned()
+    });
+    Some((placement.as_str().to_owned(), label))
 }
 
 fn client_memory(
