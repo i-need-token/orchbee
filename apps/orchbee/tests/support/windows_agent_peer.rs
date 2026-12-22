@@ -1107,7 +1107,7 @@ pub(super) fn bound_split_snapshot_reply(
 
 /// Answers the snapshot read with `snapshot`. `metadata` answers the read's panel metadata, so it
 /// must hold every member the confirmation asks about.
-fn answer_snapshot(
+pub(super) fn answer_snapshot(
     stream: &mut LocalStream,
     metadata: &orchbee_workbench_protocol::Snapshot,
     snapshot: orchbee_workbench_protocol::Snapshot,

@@ -48,8 +48,6 @@ fn run_extended(
         };
     if let Some(selector) = command.machine.take() {
         match super::machines::routing::placement(&selector) {
-            // A Workspace runs on this computer unless it names another machine.
-            Ok(orchbee_workbench_protocol::WorkbenchPlacement::Local) => {}
             Ok(machine) => command.options.machine = Some(machine),
             Err(refusal) => return super::machines::routing::refused(refusal, format, locale),
         }
@@ -181,6 +179,7 @@ fn execute(
             signals.check_before(deadline)?;
             let mut options = command.options.clone();
             options.cwd = Some(prepared.directory.path.clone());
+            options.machine.clone_from(&prepared.machine);
             let launch = MutationCommand::WorkspaceLaunch {
                 project: prepared
                     .project

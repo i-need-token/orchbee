@@ -19,8 +19,8 @@ use crate::cli_text::CliText;
 use crate::{
     agent_start::Request,
     cli::{
-        agent_message, agent_name, agent_peer, agent_projection, agent_screen,
-        caller_context::{CallerTerminal, PanelTarget},
+        agent_message, agent_peer, agent_projection, agent_screen,
+        caller_context::{self, PanelTarget},
         command_interrupt::{ArmedSignals, Finish},
         stale_retry::{Ended, StaleRetry},
     },
@@ -453,14 +453,9 @@ fn run_local(
         }
     }
     // Text names the Agent's machine to a caller on another one.
-    let own = CallerTerminal::read_optional(|name| std::env::var_os(name))
-        .ok()
-        .flatten()
-        .and_then(|caller| caller.presentation(&snapshot))
-        .and_then(|own| agent_name::machine(&snapshot, &own))
-        .unwrap_or(WorkbenchPlacement::Local);
+    let here = caller_context::machine(&snapshot);
     let runs_on = |machine: WorkbenchPlacement| {
-        let seen = agent_peer::machine_seen(&machine, &own);
+        let seen = agent_peer::machine_seen(&machine, &here);
         (machine, seen)
     };
     if placed.place == AgentStartPlace::Here {
@@ -475,6 +470,12 @@ fn run_local(
             PromptRetryPolicy::HereUnmarked,
         );
     }
+    let machine = match machine {
+        None if command.panel.is_none() => {
+            place::beside_own(&snapshot, &panel, placed.place, &here)
+        }
+        given => given.cloned(),
+    };
     let selector = first_command(command);
     let created = place::create(
         &mut client,
@@ -486,7 +487,8 @@ fn run_local(
             caller: reference.caller.as_ref(),
             place: placed.place,
             name: command.name.as_ref(),
-            machine,
+            machine: machine.as_ref(),
+            here: &here,
             directory: command.directory,
             cwd: command.cwd.as_ref(),
             focus: command.focus,

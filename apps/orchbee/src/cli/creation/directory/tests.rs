@@ -93,25 +93,43 @@ fn a_new_terminal_follows_only_a_folder_on_its_own_machine() {
     }
 }
 
-/// A folder of this computer means nothing on another machine: there `--cwd current` is refused
-/// with what to give instead, and a `terminal.new_cwd` of `current` or a path follows as an
-/// omitted `--cwd` does. This computer keeps every policy.
+/// The command's current folder means nothing on another machine: there `--cwd current` is refused
+/// with what to give instead. A `terminal.new_cwd` of a path is the Session's computer's, so on
+/// another machine it follows as an omitted `--cwd` does, as does one of `current` where the
+/// command does not run. The machine the command runs on keeps every other policy.
 #[test]
-fn another_machine_takes_no_folder_of_this_computer() {
+fn another_machine_takes_no_folder_of_the_command() {
     use CreationDirectory::{Current, Default, Explicit, Follow, Home, Workspace};
+    let local = WorkbenchPlacement::Local;
     let elsewhere = WorkbenchPlacement::parse(&format!("{:032x}", 50)).unwrap();
-    let place = |machine: &WorkbenchPlacement, configured| Place {
+    let from = |here: &WorkbenchPlacement, machine: &WorkbenchPlacement, configured| Place {
         machine: machine.clone(),
+        here: here.clone(),
         source: None,
         earlier: None,
         command: "tab create",
         configured,
     };
+    let place = |machine: &WorkbenchPlacement, configured| from(&local, machine, configured);
     for directory in [Default, Follow, Home, Current, Workspace, Explicit] {
         for configured in [false, true] {
-            let policy = place(&WorkbenchPlacement::Local, configured).policy(directory);
+            let policy = place(&local, configured).policy(directory);
             assert_eq!(policy.ok(), Some(directory));
         }
+    }
+    // A command in a terminal on the machine.
+    for (machine, directory, configured, policy) in [
+        (&elsewhere, Current, false, Some(Current)),
+        (&elsewhere, Explicit, true, Some(Follow)),
+        (&local, Current, false, None),
+        (&local, Current, true, Some(Follow)),
+        (&local, Explicit, true, Some(Explicit)),
+    ] {
+        assert_eq!(
+            from(&elsewhere, machine, configured).policy(directory).ok(),
+            policy,
+            "{machine:?} {directory:?} {configured}"
+        );
     }
     for (directory, configured, policy) in [
         (Default, false, Some(Default)),

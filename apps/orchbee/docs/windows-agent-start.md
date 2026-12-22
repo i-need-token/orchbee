@@ -40,14 +40,17 @@ Panel that holds exactly one terminal, as every Panel target for a terminal does
 `--client` as usage errors. `--here` aimed at the caller's own Panel, whose
 shell is running the command, is refused with `own-panel` (exit 2) before any effect: from the
 caller context alone when `--panel` is absent, or once the Snapshot resolves an explicit `--panel`
-to the caller's Panel. A new terminal runs on the machine `--machine` names or, without it, where
-any new terminal in that place runs: a Tab on its Workspace's machine, a split on its Tab's, and a
-child terminal on the main terminal's. `--here` conflicts with `--machine`, because its shell
-already runs somewhere. Nothing reads which Agents another machine has installed, so a program that
-is missing there is reported by the start itself. The
-target is the chosen Panel's main terminal, or with `--child` the new child terminal. For
+to the caller's Panel. A new terminal runs on the machine `--machine` names or, without it, on the
+one the start itself runs on, because an Agent on another machine than its Workspace has its files
+there. Beside a Panel `--panel` names, it runs where any new terminal in that place runs: a Tab on
+its Workspace's machine, a split on its Tab's, and a child terminal on the main terminal's. `--here`
+conflicts with `--machine`, because its shell already runs somewhere. Nothing reads which Agents
+another machine has installed, so a program that is missing there is reported by the start itself.
+The target is the chosen Panel's main terminal, or with `--child` the new child terminal. For
 `--new-tab`, `--split` and `--child`, `--cwd` sets the initial working directory or directory
-policy (`follow`, `home`, `current`, `workspace`) before creation instead of the Workspace default,
+policy (`follow`, `home`, `current`, `workspace`) before creation instead of the Workspace default;
+an Agent on the machine the start runs on, where the Workspace is on another, starts by default in
+the start's own folder,
 and `--focus` resolves one ready Client before creation, then focuses the created Panel, or shows
 the new child terminal in its Panel, afterward (`--no-focus` keeps the current selection and is the
 default). An Agent often starts others while no window shows its own Panel, so a start without

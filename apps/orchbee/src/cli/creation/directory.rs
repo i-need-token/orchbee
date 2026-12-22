@@ -1,10 +1,13 @@
 //! Resolve a creation directory before the single canonical submission. A folder names a place on
 //! one machine only: a new terminal follows a folder on its own machine only, and on another
-//! machine than this computer `home` is the home folder that machine reports, while this
-//! computer's current folder is refused.
+//! machine than the one the command runs on `home` is the home folder that machine reports, while
+//! the command's current folder is refused.
 use super::placement::{self, Parent};
 use crate::{
-    cli::{Failure, FailureKind, console_interrupt::SignalWatch, machines::home, query, results},
+    cli::{
+        Failure, FailureKind, caller_context, console_interrupt::SignalWatch, machines, query,
+        results, stage_details,
+    },
     invocation::{
         CreationCommand, CreationDirectory, ExpectedValue, MutationCommand, Target, UsageContext,
         UsageReason,
@@ -36,6 +39,8 @@ impl Resolution {
 pub(in crate::cli) struct Place<'a> {
     /// The machine the new terminal runs on: the one its creation names, else its parent's.
     pub(in crate::cli) machine: WorkbenchPlacement,
+    /// The machine the command runs on, where its current folder and its home are.
+    pub(in crate::cli) here: WorkbenchPlacement,
     /// The Panel whose main terminal's folder a followed directory reads.
     pub(in crate::cli) source: Option<&'a Target>,
     /// What an earlier attempt of the same creation resolved. A followed folder read then is kept:
@@ -48,14 +53,14 @@ pub(in crate::cli) struct Place<'a> {
 }
 
 impl Place<'_> {
-    /// The policy the new terminal applies for `directory`. A folder of this computer means
-    /// nothing on another machine: there `--cwd current` is refused, and a `terminal.new_cwd` of
-    /// `current` or a path follows instead, as an omitted `--cwd` does.
+    /// The policy the new terminal applies for `directory`. The command's current folder means
+    /// nothing on another machine: there `--cwd current` is refused. A `terminal.new_cwd` names a
+    /// folder of the Session's computer, so elsewhere that of a path, and that of `current` where
+    /// the command does not run, follow instead, as an omitted `--cwd` does.
     fn policy(&self, directory: CreationDirectory) -> Result<CreationDirectory, Failure> {
-        if self.machine.machine().is_none() {
-            return Ok(directory);
-        }
         match directory {
+            CreationDirectory::Current if self.machine == self.here => Ok(directory),
+            CreationDirectory::Explicit if self.machine.machine().is_none() => Ok(directory),
             CreationDirectory::Current | CreationDirectory::Explicit if self.configured => {
                 Ok(CreationDirectory::Follow)
             }
@@ -133,6 +138,7 @@ pub(super) fn resolve(
     };
     let mut place = Place {
         machine,
+        here: caller_context::machine(snapshot),
         source: None,
         earlier: origin.2,
         command: command_path,
@@ -197,14 +203,7 @@ pub(in crate::cli) fn resolve_options(
         }
         CreationDirectory::Home => {
             result.source = policy;
-            result.path = Some(match place.machine.machine() {
-                Some(machine) => home::home(machine, deadline, signals)?,
-                None => local(
-                    std::env::var_os(HOME_VARIABLE)
-                        .filter(|value| !value.is_empty())
-                        .map(std::path::PathBuf::from),
-                )?,
-            });
+            result.path = Some(home(&place.machine, &place.here, deadline, signals)?);
         }
         CreationDirectory::Current => {
             result.source = policy;
@@ -280,6 +279,27 @@ fn follow(
     }
 }
 
+/// The home folder on `machine` for a command that runs on `here`: its own there, and elsewhere
+/// the one that machine reports. The Session's computer reports none to a command on another.
+pub(in crate::cli) fn home(
+    machine: &WorkbenchPlacement,
+    here: &WorkbenchPlacement,
+    deadline: Instant,
+    signals: &mut impl SignalWatch,
+) -> Result<WorkbenchDirectoryPath, Failure> {
+    if machine == here {
+        return local(
+            std::env::var_os(HOME_VARIABLE)
+                .filter(|value| !value.is_empty())
+                .map(std::path::PathBuf::from),
+        );
+    }
+    match machine.machine() {
+        Some(machine) => machines::home::home(machine, deadline, signals),
+        None => Err(unavailable().details(stage_details("machine-home"))),
+    }
+}
+
 /// Whether a new terminal on `machine` may follow the folder of the main terminal of the Panel
 /// `panel`: whether that terminal runs there too.
 pub(in crate::cli) fn follows(
@@ -310,7 +330,7 @@ fn unavailable() -> Failure {
 /// The variable naming the user's home folder: `USERPROFILE` on Windows, `HOME` on macOS and Linux.
 const HOME_VARIABLE: &str = if cfg!(windows) { "USERPROFILE" } else { "HOME" };
 
-/// A folder of this computer, absolute in its own system's form.
+/// A folder of the computer the command runs on, absolute in its own system's form.
 fn local(path: Option<std::path::PathBuf>) -> Result<WorkbenchDirectoryPath, Failure> {
     path.as_deref()
         .and_then(Path::to_str)

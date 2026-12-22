@@ -5,10 +5,10 @@
 
 use std::ffi::OsString;
 
-use orchbee_workbench_protocol::{Snapshot, TerminalId, WorkerId};
+use orchbee_workbench_protocol::{Snapshot, TerminalId, WorkbenchPlacement, WorkerId};
 use serde_json::Value;
 
-use super::{Failure, FailureKind, results, stage_details, target_details};
+use super::{Failure, FailureKind, agent_name, results, stage_details, target_details};
 use crate::invocation::{Resource, Target, UsageReason};
 
 mod codex;
@@ -178,11 +178,32 @@ impl Caller {
         }
     }
 
+    /// The machine of the terminal the command's environment names. The server of Codex runs on
+    /// the machine of every terminal it serves, so this holds where nothing tells which one asked.
+    fn machine(&self, snapshot: &Snapshot) -> Option<WorkbenchPlacement> {
+        results::terminal_rows(snapshot)
+            .into_iter()
+            .find(|row| {
+                row.terminal_id == self.terminal.as_str() && row.worker_id == self.worker.as_str()
+            })
+            .and_then(|row| agent_name::machine(snapshot, &row.presentation_id))
+    }
+
     fn stale(&self) -> Failure {
         Failure::new(FailureKind::NotFound)
             .details(target_details(Resource::Terminal, self.terminal.as_str()))
             .stale_caller(self.basis != Basis::Environment)
     }
+}
+
+/// The machine this command runs on: that of its terminal, and the Session's own computer for a
+/// command in no terminal `snapshot` shows. The folder a command is in and its home are there.
+pub(super) fn machine(snapshot: &Snapshot) -> WorkbenchPlacement {
+    Caller::read_optional(|name| std::env::var_os(name))
+        .ok()
+        .flatten()
+        .and_then(|caller| caller.machine(snapshot))
+        .unwrap_or(WorkbenchPlacement::Local)
 }
 
 fn invalid_context() -> Failure {

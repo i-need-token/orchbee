@@ -4,7 +4,7 @@ mod receipt;
 mod targeting;
 use super::{
     Failure, FailureKind, Output,
-    caller_context::PanelTarget,
+    caller_context::{self, PanelTarget},
     client_control::{exchange::exchange, selection},
     command_interrupt::{ArmedSignals, Finish},
     console_interrupt::SignalWatch,
@@ -288,6 +288,7 @@ impl Creation<'_> {
         let source = Target::Id(resolved.panel.to_string());
         let place = directory::Place {
             machine: directory::machine(snapshot, &source, parent, options.machine.as_ref()),
+            here: caller_context::machine(snapshot),
             source: Some(&source),
             earlier: self.resolved.as_ref(),
             command: "panel create-terminal",

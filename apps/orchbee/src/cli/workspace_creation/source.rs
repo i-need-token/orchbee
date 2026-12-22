@@ -1,11 +1,11 @@
 //! Workspace creation resolves source identity independently from its destination Project. A
-//! folder names a place on one machine only: the new Workspace follows a source folder on its own
-//! machine only, and on another machine than this computer its home is the one that machine
-//! reports.
+//! folder names a place on one machine only: the new Workspace runs on the machine the command runs
+//! on unless it names one, follows a source folder on its own machine only, and on another than the
+//! command's its home is the one that machine reports.
 use crate::{
     cli::{
         Failure, FailureKind,
-        caller_context::PanelTarget,
+        caller_context::{self, PanelTarget},
         client_control::{exchange as control, selection},
         command_interrupt::ArmedSignals,
         console_interrupt::SignalWatch,
@@ -28,6 +28,8 @@ use serde_json::{Value, json};
 use std::time::Instant;
 
 pub(super) struct Prepared {
+    /// The machine the Workspace runs on; none for the Session's computer.
+    pub(super) machine: Option<WorkbenchPlacement>,
     pub(super) project: Option<orchbee_workbench_protocol::WorkbenchProjectId>,
     pub(super) directory: Directory,
     pub(super) label: WorkbenchLabel,
@@ -60,13 +62,10 @@ pub(super) fn prepare(
     locale: Locale,
 ) -> Result<Prepared, Failure> {
     signals.check_before(deadline)?;
-    let machine = command
-        .options
-        .machine
-        .clone()
-        .unwrap_or(WorkbenchPlacement::Local);
-    // A `terminal.new_cwd` of `current` or a path names a folder of this computer, so a Workspace
-    // on another machine follows instead, as for an omitted `--cwd`.
+    let here = caller_context::machine(snapshot);
+    let machine = command.options.machine.as_ref().unwrap_or(&here).clone();
+    // A `terminal.new_cwd` of `current` or a path names a folder of the Session's computer, so a
+    // Workspace on another machine follows instead, as for an omitted `--cwd`.
     let requested = match command.directory {
         CreationDirectory::Current | CreationDirectory::Explicit
             if configured && machine.machine().is_some() =>
@@ -165,8 +164,8 @@ pub(super) fn prepare(
                 .workspace_directory(&workspace.workspace_id)
         })
         .map(|directory| {
-            let here = WorkbenchPlacement::of(directory.machine.as_ref()) == machine;
-            (directory.path.clone(), here)
+            let there = WorkbenchPlacement::of(directory.machine.as_ref()) == machine;
+            (directory.path.clone(), there)
         });
     let requested = match (requested, &primary) {
         // That folder is another machine's: `--cwd workspace` cannot name it, and the setting
@@ -175,7 +174,7 @@ pub(super) fn prepare(
         (CreationDirectory::Workspace, Some((_, false))) => return Err(refused("workspace")),
         (requested, _) => requested,
     };
-    let primary = primary.and_then(|(path, here)| here.then_some(path));
+    let primary = primary.and_then(|(path, there)| there.then_some(path));
     let policy = match requested {
         CreationDirectory::Default | CreationDirectory::Follow => "follow",
         CreationDirectory::Explicit => "explicit",
@@ -191,8 +190,10 @@ pub(super) fn prepare(
             command.options.cwd.clone().ok_or_else(internal)?
         }
         CreationDirectory::Home => {
-            home_directory(command.home_operand.as_deref(), &machine, deadline, signals)?
+            let operand = command.home_operand.as_deref();
+            home_directory(operand, (&machine, &here), deadline, signals)?
         }
+        CreationDirectory::Current if machine != here => return Err(refused("current")),
         CreationDirectory::Current => local_directory(".")?,
         CreationDirectory::Workspace => {
             primary.ok_or_else(|| Failure::new(FailureKind::NotFound))?
@@ -212,7 +213,7 @@ pub(super) fn prepare(
                 path
             } else {
                 resolved_source = "home";
-                home_directory(None, &machine, deadline, signals)?
+                home_directory(None, (&machine, &here), deadline, signals)?
             }
         }
     };
@@ -234,6 +235,7 @@ pub(super) fn prepare(
         .clone()
         .unwrap_or_else(|| automatic_label(&directory.path, snapshot, locale));
     Ok(Prepared {
+        machine: machine.machine().is_some().then_some(machine),
         project,
         directory,
         automatic_label: command.label.is_none(),
@@ -299,18 +301,15 @@ fn followed(
     signals.check_before(deadline)?;
     root_directory(&sample?.1.info)
 }
-/// The home folder of `machine`, as that machine reports it for another machine than this
-/// computer, with the `~` operand `--cwd` gave resolved under it in that machine's own grammar.
+/// The home folder of `machine` for a command that runs on `here`, with the `~` operand `--cwd`
+/// gave resolved under it in that machine's own grammar.
 fn home_directory(
     operand: Option<&str>,
-    machine: &WorkbenchPlacement,
+    (machine, here): (&WorkbenchPlacement, &WorkbenchPlacement),
     deadline: Instant,
     signals: &mut ArmedSignals,
 ) -> Result<WorkbenchDirectoryPath, Failure> {
-    let Some(machine) = machine.machine() else {
-        return local_directory("~");
-    };
-    let home = home::home(machine, deadline, signals)?;
+    let home = directory::home(machine, here, deadline, signals)?;
     match operand {
         None => Ok(home),
         Some(operand) => home::under(&home, operand).ok_or_else(|| refused(operand)),

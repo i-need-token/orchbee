@@ -12,7 +12,9 @@ use crate::{
         Failure, FailureKind, caller_context::PanelTarget, command_interrupt::ArmedSignals,
         mutation, panel_terminal_creation::presentation_exists, results,
     },
-    invocation::{AgentStartPlace, MutationCommand, Resource, TabContext, Target},
+    invocation::{
+        AgentStartPlace, CreationDirectory, MutationCommand, Resource, TabContext, Target,
+    },
     local_client::LocalClient,
 };
 use orchbee_workbench_protocol::{
@@ -51,9 +53,9 @@ pub(super) const fn operation(place: AgentStartPlace) -> &'static str {
     }
 }
 
-/// Where a start at `place` beside the reference Panel `panel` runs when it names no machine: a
-/// new Tab on its Workspace's machine, a split on its Tab's, and a child terminal or `--here` on
-/// the Panel's main terminal's.
+/// Where a new terminal at `place` beside the reference Panel `panel` runs that names no machine:
+/// a new Tab on its Workspace's machine, a split on its Tab's, and a child terminal or `--here`
+/// on the Panel's main terminal's.
 pub(super) fn inherited(
     snapshot: &Snapshot,
     panel: &WorkbenchPanelId,
@@ -63,7 +65,19 @@ pub(super) fn inherited(
         .map_or(WorkbenchPlacement::Local, |machines| machines.new_terminal)
 }
 
-/// The level of the reference Panel a start at `place` takes its machine from.
+/// The machine a start on `here` that gives none names for its new terminal at `place` beside its
+/// own Panel `panel`: `here`, which it names only where the terminal would open elsewhere. An
+/// Agent that starts another works in the folders of its own computer.
+pub(super) fn beside_own(
+    snapshot: &Snapshot,
+    panel: &WorkbenchPanelId,
+    place: AgentStartPlace,
+    here: &WorkbenchPlacement,
+) -> Option<WorkbenchPlacement> {
+    (inherited(snapshot, panel, place) != *here).then(|| here.clone())
+}
+
+/// The level of the reference Panel a new terminal at `place` takes its machine from.
 const fn parent(place: AgentStartPlace) -> Parent<'static> {
     match place {
         AgentStartPlace::NewTab => Parent::Workspace,
@@ -81,7 +95,9 @@ pub(super) struct Placement<'a> {
     pub(super) name: Option<&'a PanelCustomLabel>,
     /// The machine the new terminal opens on, where the start names one.
     pub(super) machine: Option<&'a WorkbenchPlacement>,
-    pub(super) directory: crate::invocation::CreationDirectory,
+    /// The machine the start itself runs on.
+    pub(super) here: &'a WorkbenchPlacement,
+    pub(super) directory: CreationDirectory,
     pub(super) cwd: Option<&'a orchbee_workbench_protocol::WorkbenchDirectoryPath>,
     pub(super) focus: bool,
     pub(super) client: Option<&'a orchbee_workbench_protocol::WorkbenchClientId>,
@@ -123,21 +139,32 @@ pub(super) fn create(
         machine: placement.machine.cloned(),
         ..LaunchOptions::default()
     };
-    if placement.directory != crate::invocation::CreationDirectory::Default {
+    let machine = directory::machine(
+        snapshot,
+        &resolved_reference,
+        parent(placement.place),
+        placement.machine,
+    );
+    let workspace = directory::machine(snapshot, &resolved_reference, Parent::Workspace, None);
+    let policy = match placement.directory {
+        // The Server starts a terminal without a folder in the Workspace's, which another machine
+        // does not have.
+        CreationDirectory::Default if machine != workspace && machine == *placement.here => {
+            CreationDirectory::Current
+        }
+        given => given,
+    };
+    if policy != CreationDirectory::Default {
         let place = directory::Place {
-            machine: directory::machine(
-                snapshot,
-                &resolved_reference,
-                parent(placement.place),
-                placement.machine,
-            ),
+            machine: machine.clone(),
+            here: placement.here.clone(),
             source: Some(&resolved_reference),
             earlier: None,
             command: "agent start",
             configured: false,
         };
         directory::resolve_options(
-            placement.directory,
+            policy,
             &mut options,
             snapshot,
             &place,
@@ -191,9 +218,6 @@ pub(super) fn create(
         .id_value(key)
         .and_then(|id| WorkbenchPanelId::parse(id).ok())
         .ok_or_else(|| refused(internal()))?;
-    let machine = placement.machine.cloned().unwrap_or_else(|| {
-        directory::machine(snapshot, &resolved_reference, parent(placement.place), None)
-    });
     let opened = if child {
         let presentation = receipt
             .id_value("presentationId")

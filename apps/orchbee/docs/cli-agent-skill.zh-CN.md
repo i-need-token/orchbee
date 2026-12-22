@@ -46,7 +46,7 @@ orchbee agent send ben "<消息>"
 `agent start <程序> --name <名字> --task "<文字>"` 在你自己的面板旁的新标签页中启动一个 Agent，例如 `claude`、`codex` 或 `agy`，给它命名并交给它第一个任务。新 Agent 会读到是你启动了它，以及怎样写消息给你。不带 `--task` 时，Agent 的程序运行后命令就返回；加 `--wait-ready` 会等到它能接收提示，也可以直接用 `agent send`，它会等。`--task-file <路径>` 从文件读取较长或带引号的任务，用 `-` 则从标准输入读取。
 
 - **位置。** `--split right|down` 打开新面板，`--child` 在参照面板中打开新子终端，`--here --panel <面板>` 在另一个空闲终端的提示符处输入命令，不能是你自己的面板（`own-panel`）。`--panel` 或 `--current` 指定参照面板。`--focus` 把新 Agent 显示给用户，在显示你的面板的窗口中，或在 `--client` 指定的窗口中。
-- **目录和机器。** `--cwd` 接受绝对路径、`current`（你所在的目录）、`workspace`（工作区的目录，默认）、`follow` 或 `home`。`--machine <机器>` 让 Agent 在已保存的机器上运行，`local` 表示用户自己的电脑。这时 `--cwd` 是 `home` 或那台机器上的绝对路径；不写则在那里的主目录启动，工作区就在那台机器上时在工作区的目录启动。
+- **目录和机器。** `--cwd` 接受绝对路径、`current`（你所在的目录）、`workspace`（工作区的目录，默认）、`follow` 或 `home`。Agent 在你所在的电脑上运行；`--machine <机器>` 让它在已保存的机器上运行，`local` 表示用户自己的电脑。这时 `--cwd` 是 `home` 或那台机器上的绝对路径；不写则在那里的主目录启动，工作区就在那台机器上时在工作区的目录启动。
 - **程序的选项**放在 `--` 后。它们排在用户为这个 Agent 设置的启动参数之后，两边都写了的选项以你的为准。
 - **可能的失败。** 后续步骤失败时，新标签页、面板或子终端会保留，消息中给出它的屏幕末尾。`agent-blocked` 表示 Agent 先要问一件事，例如是否信任该目录；`command-not-found` 和 `agent-exited` 表示 shell 已回到提示符；`reply-not-confirmed` 表示任务已提交，但没有看到 Agent 开始处理，重新发送前先读它的屏幕。
 - **时间。** 整个启动最多用 `--timeout` 毫秒：3001–300000，默认 30000，带任务时为 90000。超时或中断都不会结束 Agent。
@@ -213,11 +213,13 @@ orchbee panel resize --current --direction right --amount 0.05
 
 # 机器
 
-已保存机器上的终端和 Agent 都属于这台电脑的会话。每个列表都会把它们和这里的一起列出，`agent send`、`agent wait`、`agent read` 和各 `terminal` 命令对它们同样适用。在另一台机器上的终端里，`orchbee` 操作的也是这个会话。
+已保存机器上的终端和 Agent 都属于用户电脑上的会话。每个列表都会把它们和那里的一起列出，`agent send`、`agent wait`、`agent read` 和各 `terminal` 命令对它们同样适用。
+
+你自己在另一台机器上运行时，`orchbee` 操作的也是这个会话，名字都一样。你启动的 Agent 和创建的工作区也在你那台机器上，`--machine local` 则放到用户的电脑上。只有用户的电脑知道其他机器的名字：要在第三台机器上启动 Agent，请让用户电脑上的 Agent 来做。
 
 ## 在机器上运行
 
-`agent start`、`workspace create`、`tab create`、`panel split` 和 `panel create-terminal --child` 加上 `--machine <名称、ID 或 local>`，新建的内容就在那台机器上运行；`local` 是用户自己的电脑。这时 `--cwd` 是那台机器上的目录：绝对路径，或 `home`（`workspace create` 也可用 `~`）；`current` 和相对路径会被拒绝。`workspace list`、`tab list`、`panel list` 和 `terminal list` 带 `--machine` 时，只列出在那台机器上运行的内容。
+`agent start`、`workspace create`、`tab create`、`panel split` 和 `panel create-terminal --child` 加上 `--machine <名称、ID 或 local>`，新建的内容就在那台机器上运行；`local` 是用户自己的电脑。不写时，后三条命令开在它们的工作区、标签页或主终端所在的机器上。这时 `--cwd` 是那台机器上的目录：绝对路径，或 `home`（`workspace create` 也可用 `~`）；`current` 和相对路径会被拒绝，除非你自己就在那台机器上。`workspace list`、`tab list`、`panel list` 和 `terminal list` 带 `--machine` 时，只列出在那台机器上运行的内容。
 
 `workspace set-machine <工作区> --to <名称、ID 或 local>` 和 `tab set-machine <标签页> --to <名称、ID 或 local>` 选择那里的新终端开在哪台机器上；已经在运行的终端留在原处。标签页可以选择已断开的机器，工作区可以选择它以前用过的已断开机器，链接工作树中的工作区不能换机器。`panel set-machine <面板> --to <名称、ID 或 local> --confirm` 和 `terminal set-machine <终端> --to <名称、ID 或 local> --confirm` 在那台机器上重开这个终端，从相对主目录的同一目录开始，否则从主目录开始，这会结束其中运行的内容；文件不会被移动，那台机器必须已连接。仅当用户要求时才更换机器，不要自行添加 `--confirm`。
 

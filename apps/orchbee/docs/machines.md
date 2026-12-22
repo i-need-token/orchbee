@@ -560,6 +560,12 @@ another computer: the prefix places what a command creates, and narrows what a l
 computer's Session, so `--session` still names this computer's Session beside it, and that
 Session's catalog resolves the selector.
 
+A command runs on the machine of the terminal it is typed in, though it works in this computer's
+Session, whose catalog only this computer has: on another machine `--machine` knows `local` alone.
+Without the prefix `workspace create` makes a Workspace on the machine the command runs on, and
+`agent start` places its Agent as [Agent startup](windows-agent-start.md#invocation-and-prerequisites)
+describes.
+
 With the prefix, `workspace create` makes a Workspace that runs on the machine's
 [remote node](../../orchbee-server/docs/workspace-terminal-directory.md#remote-nodes), which the
 Session's Server starts through the hub, connecting the Machine; `tab create`, `panel split` and
@@ -574,17 +580,19 @@ not running.
 
 A creation's `--cwd` names a folder on the machine its new terminal runs on: the one the prefix
 names, else the one it takes from its Workspace, Tab or main terminal. An absolute path goes as
-written in either system's form, and that machine's Worker checks it. On another machine than this
-computer, `home`, and for `workspace create` `~` or a `~/` path, start from the home folder that
+written in either system's form, and that machine's Worker checks it. On another machine than the
+command's, `home`, and for `workspace create` `~` or a `~/` path, start from the home folder that
 machine reports through the hub that serves the data root, which the command asks without starting
 a hub or connecting the machine: a machine that is not online fails as `service-unavailable` with
 reason `machine-disconnected`, and one that does not say within three seconds with stage
-`machine-home`, before anything is submitted. `follow` and an omitted `--cwd` follow a folder only
+`machine-home`, before anything is submitted. This computer reports no home to a command on another
+machine, which fails with the same stage. `follow` and an omitted `--cwd` follow a folder only
 on that machine; otherwise a terminal starts where the Server places it there, and a Workspace in a
 source Workspace's folder on that machine, else in that machine's home. `current` and a relative
-path name folders of this computer, and `workspace create --cwd workspace` with a source Workspace
-on another machine names a folder there: each is a usage failure (exit 2) that names what to give
-instead, while a `terminal.new_cwd` of `current` or a path follows instead.
+path name folders of the machine the command runs on, and `workspace create --cwd workspace` with a
+source Workspace on another machine names a folder there: for a terminal elsewhere each is a usage
+failure (exit 2) that names what to give instead. A `terminal.new_cwd` of `current` or a path, which
+names a folder of this computer, follows there instead.
 
 A selector the catalog cannot resolve, or that names a disabled or unsupported machine, fails before
 anything is submitted with a failure document `orchbee.cli.failure.machine-route`, which names its

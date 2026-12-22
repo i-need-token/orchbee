@@ -449,6 +449,57 @@ fn accept_client(stream: &mut LocalStream) {
     )
     .unwrap();
 }
+/// An Agent on another machine than its Workspace starts its helper beside itself, in the folder
+/// it is in, since its files are there. `--machine local` names the Session's own computer, where
+/// that folder means nothing.
+#[test]
+fn an_agent_on_another_machine_starts_its_helper_there() {
+    use orchbee_workbench_protocol::*;
+
+    let machine = "00000000000000000000000000000050";
+    let here = std::env::current_dir().unwrap();
+    for (option, runs_on, folder) in [
+        (None, json!(machine), json!(here)),
+        (Some("--machine=local"), json!("local"), Value::Null),
+    ] {
+        let fixture = Fixture::new();
+        let listener = LocalListener::bind(fixture.rendezvous().client_socket_path()).unwrap();
+        let peer = peer(&fixture, listener, move |mut stream| {
+            let mut document = json!(bound_snapshot(9));
+            document["terminalContexts"][0]["tabs"][0]["root"]["primaryPresentation"]["machine"] =
+                json!(machine);
+            let snapshot: Snapshot = serde_json::from_value(document).unwrap();
+            answer_snapshot(&mut stream, &snapshot, snapshot.clone());
+            let WorkbenchRequest::Command(command) = read_workbench_request(&mut stream).unwrap()
+            else {
+                panic!("tab create")
+            };
+            let action = json!(command.action);
+            assert_eq!(action["kind"], "tab.create");
+            assert_eq!(action["options"]["machine"], runs_on, "{action}");
+            assert_eq!(action["options"]["cwd"], folder, "{action}");
+            write_workbench_response(
+                &mut stream,
+                &WorkbenchResponse::Command(WorkbenchCommandResult {
+                    protocol_version: ProtocolVersion,
+                    request_id: command.request_id,
+                    outcome: serde_json::from_value(
+                        json!({"kind":"rejected","revision":"9","reason":"resource-limit"}),
+                    )
+                    .unwrap(),
+                }),
+            )
+            .unwrap();
+            assert_closed(&mut stream);
+        });
+        let mut arguments = vec!["agent", "start", "amp", "--format=json"];
+        arguments.extend(option);
+        let worker = "6f7263686265652d6c6f63616c2d7631";
+        let output = fixture.run_with_caller(&arguments, Some(TERMINAL), Some(worker));
+        peer.join().unwrap();
+        assert_ne!(output.status.code(), Some(0));
+    }
+}
 #[test]
 fn new_tab_and_split_start_forward_cwd_and_guard_focus_before_and_after_creation() {
     use orchbee_workbench_protocol::*;
