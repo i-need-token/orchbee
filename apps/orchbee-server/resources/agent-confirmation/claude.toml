@@ -1,4 +1,5 @@
-# Claude Code's tool confirmations, as Claude Code 2.1.330 to 2.1.334 draw them at any width.
+# Claude Code's tool confirmations, as Claude Code 2.1.330 to 2.1.334 and 2.1.355 draw them at
+# any width that holds the title in one row.
 #
 # Text the model supplies is always indented: the description under the title, the command or
 # diff between the two dashed rules, and the path. The dashed rules and the top border start in
@@ -19,23 +20,27 @@ accept = "enter"
 danger = '(?i)danger|warning|caution|destructive|unsafe|irreversible|permanent|cannot be undone|危险|危險|危険|警告|注意|小心|谨慎|謹慎|破坏性|破壞性|破壊的|不安全|安全でない|不可逆|永久|(?:无法|無法|不可|不能)(?:撤销|撤銷|恢复|恢復|复原|復原|还原|還原)|(?:元に戻|取り消)せ(?:ない|ません)|위험|경고|주의|파괴적|안전하지 않|되돌릴 수 없|영구'
 rows = [
 	'─{20,}\n',
-	# A sub-agent's request names the sub-agent after the title.
-	' Bash command(?: · from the [^\n]+ agent)?\n',
+	# A sub-agent's request names the sub-agent after the title. The key that reports the prompt
+	# to Anthropic stands at the row's right end when the last row has no place for it.
+	' Bash command(?: · from the [^\n]+ agent)?(?: {3,}ctrl\+x r to report(?: unwanted prompt)?)?\n',
 	'''(?P<notes>(?: [[\p{P}&&[\x{3000}-\x{303F}\x{FF00}-\x{FFEF}]]\p{L}\p{N}.,:;!?'"“”‘’()\[\]@#&*+=/\\_~…・＋＝～—–-][[\p{P}&&[\x{3000}-\x{303F}\x{FF00}-\x{FFEF}]]\p{L}\p{N} \x{3000}.,:;!?'"“”‘’()\[\]@#&*+=/\\_~…・＋＝～—–-]*\n){0,8})''',
-	'╌{20,}\n',
+	# Claude Code 2.1.337 drew an empty row above this rule and one under the next.
+	'\n?╌{20,}\n',
 	'(?P<text>(?: [^\n]+\n)+)',
 	'╌{20,}\n',
 	# Claude Code's own remark on the command, such as a removal its safety check could not rule
-	# out, sits under the second rule and ends in a blank row. Whatever it says, it marks the
-	# dialog.
-	'(?P<warning>(?: [^\n]+\n)+\n)?',
+	# out, sits under the second rule and ends in a blank row, or in two when it says how long
+	# until Claude Code blocks the request itself. Whatever it says, it marks the dialog.
+	'\n?(?P<warning>(?:(?: [^\n]+\n)+\n{1,2})+)?',
 	' Do you want to proceed\?\n',
 	' ❯ 1\. Yes\n',
 	'(?:   [2-4]\. Yes, and [^\n]*\n(?:      [^\n]+\n){0,6}){0,3}',
 	'   [2-5]\. No\n',
 	'\n',
-	# A sub-agent running in the background adds the chord that stops it.
-	' Esc to cancel · Tab to amend(?: · ctrl\+x ctrl\+k twice to stop background agents)?\n',
+	# A sub-agent running in the background adds the chord that stops it. 2.1.355 puts "cancel"
+	# last and one more hint before it: that chord, cut with an ellipsis in a narrow Panel, or the
+	# key that reports the prompt, which a narrow Panel leaves out.
+	' (?:Esc to cancel · Tab to amend(?: · ctrl\+x ctrl\+k twice to stop background agents)?|tab to amend(?: · (?:ctrl\+x r to report unwanted prompt|ctrl\+x ctrl\+k twice to stop background agents|ctrl\+x ctrl\+k t[a-z ]*…|[ctrlxk+ ]+…))? · esc to cancel)\n',
 ]
 # A command on one row has a one-column gutter; a command on several rows has a bar in it,
 # alone on an empty line.
@@ -47,8 +52,9 @@ text = [' │(?: (?P<text>.*))?', ' (?P<text>[^│].*)']
 # command. Command rows are read only with the bar, which every row of a command longer than one
 # row has, so the arguments of a cut MCP tool dialog, drawn further in under the same question
 # and footer, do not match, and neither does a one-row command that only a very short screen
-# cuts. Rows above the screen are not read: a danger word in the description cannot mark the
-# dialog there, while Claude Code's own remark under the command still does.
+# cuts. An MCP dialog's rows about its tool have the bar too, but no dashed rule under them. Rows
+# above the screen are not read: a danger word in the description cannot mark the dialog there,
+# while Claude Code's own remark under the command still does.
 [[layout]]
 name = "bash-cut"
 kind = "command"
@@ -56,16 +62,16 @@ accept = "enter"
 cut = true
 danger = '(?i)danger|warning|caution|destructive|unsafe|irreversible|permanent|cannot be undone|危险|危險|危険|警告|注意|小心|谨慎|謹慎|破坏性|破壞性|破壊的|不安全|安全でない|不可逆|永久|(?:无法|無法|不可|不能)(?:撤销|撤銷|恢复|恢復|复原|復原|还原|還原)|(?:元に戻|取り消)せ(?:ない|ません)|위험|경고|주의|파괴적|안전하지 않|되돌릴 수 없|영구'
 rows = [
-	'''(?:(?: Bash command(?: · from the [^\n]+ agent)?\n)?(?P<notes>(?: [[\p{P}&&[\x{3000}-\x{303F}\x{FF00}-\x{FFEF}]]\p{L}\p{N}.,:;!?'"“”‘’()\[\]@#&*+=/\\_~…・＋＝～—–-][[\p{P}&&[\x{3000}-\x{303F}\x{FF00}-\x{FFEF}]]\p{L}\p{N} \x{3000}.,:;!?'"“”‘’()\[\]@#&*+=/\\_~…・＋＝～—–-]*\n){0,8})╌{20,}\n)?''',
+	'''(?:(?: Bash command(?: · from the [^\n]+ agent)?(?: {3,}ctrl\+x r to report(?: unwanted prompt)?)?\n)?(?P<notes>(?: [[\p{P}&&[\x{3000}-\x{303F}\x{FF00}-\x{FFEF}]]\p{L}\p{N}.,:;!?'"“”‘’()\[\]@#&*+=/\\_~…・＋＝～—–-][[\p{P}&&[\x{3000}-\x{303F}\x{FF00}-\x{FFEF}]]\p{L}\p{N} \x{3000}.,:;!?'"“”‘’()\[\]@#&*+=/\\_~…・＋＝～—–-]*\n){0,8})\n?╌{20,}\n)?''',
 	'(?P<text>(?: │(?: [^\n]*)?\n)+)',
 	'╌{20,}\n',
-	'(?P<warning>(?: [^\n]+\n)+\n)?',
+	'\n?(?P<warning>(?:(?: [^\n]+\n)+\n{1,2})+)?',
 	' Do you want to proceed\?\n',
 	' ❯ 1\. Yes\n',
 	'(?:   [2-4]\. Yes, and [^\n]*\n(?:      [^\n]+\n){0,6}){0,3}',
 	'   [2-5]\. No\n',
 	' ↑ [1-9][0-9]* more lines?\n',
-	' Esc to cancel · Tab to amend(?: · ctrl\+x ctrl\+k twice to stop background agents)?\n',
+	' (?:Esc to cancel · Tab to amend(?: · ctrl\+x ctrl\+k twice to stop background agents)?|tab to amend(?: · (?:ctrl\+x r to report unwanted prompt|ctrl\+x ctrl\+k twice to stop background agents|ctrl\+x ctrl\+k t[a-z ]*…|[ctrlxk+ ]+…))? · esc to cancel)\n',
 ]
 text = [' │(?: (?P<text>.*))?']
 
@@ -85,7 +91,7 @@ rows = [
 	'   2\. Yes, and [^\n]*\n(?:      [^\n]+\n){0,6}',
 	'   3\. No\n',
 	'\n',
-	' Esc to cancel · Tab to amend\n',
+	' (?:Esc to cancel · Tab to amend|tab to amend(?: · ctrl\+x r to report unwanted prompt)? · esc to cancel)\n',
 ]
 
 [[layout]]
@@ -104,5 +110,5 @@ rows = [
 	'   2\. Yes, and [^\n]*\n(?:      [^\n]+\n){0,6}',
 	'   3\. No\n',
 	'\n',
-	' Esc to cancel · Tab to amend\n',
+	' (?:Esc to cancel · Tab to amend|tab to amend(?: · ctrl\+x r to report unwanted prompt)? · esc to cancel)\n',
 ]

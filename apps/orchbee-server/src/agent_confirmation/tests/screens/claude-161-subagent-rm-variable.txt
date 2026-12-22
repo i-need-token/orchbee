@@ -1,0 +1,30 @@
+
+
+● Agent(Permission prompt test run)
+  ⎿  Backgrounded agent (↓ to manage · ctrl+o to expand)
+
+● I started one general-purpose sub-agent in the background with your exact prompt. It will run rm
+  -rf "$AAB_UNSET" through the Bash tool, which should trigger a permission prompt. I haven't run
+  any command myself.
+
+  Since AAB_UNSET is unset, the variable expands to an empty string and rm -rf "" should delete
+  nothing. I haven't verified that variable's state.
+
+  I'll report the agent's result when its completion notification arrives.
+
+✻ Waiting for 1 background agent to finish
+
+────────────────────────────────────────────────────────────────────────────────────────────────────
+ Bash command · from the general-purpose agent                   ctrl+x r to report unwanted prompt
+ Remove the unset folder
+╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌
+ rm -rf "$AAB_UNSET"
+╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌
+ A variable in this command can't be checked before it runs
+
+ Do you want to proceed?
+ ❯ 1. Yes
+   2. Yes, and switch to auto mode · auto mode handles these prompts for you
+   3. No
+
+ tab to amend · ctrl+x ctrl+k twice to stop background agents · esc to cancel

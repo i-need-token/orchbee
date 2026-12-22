@@ -1,0 +1,24 @@
+  Did not run 1 call
+  ⎿  $ mkdir aab-dir
+  ⎿  Interrupted · What should Claude do instead?
+
+❯ Use the Bash tool to run exactly this command and nothing else, with the
+  description Remove the unset folder: rm -rf "$AAB_UNSET"
+
+● Removing the unset folder
+  ⎿  $ rm -rf "$AAB_UNSET"
+
+────────────────────────────────────────────────────────────────────────────────
+ Bash command
+ Remove the unset folder
+╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌
+ rm -rf "$AAB_UNSET"
+╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌
+ A variable in this command can't be checked before it runs
+
+ Do you want to proceed?
+ ❯ 1. Yes
+   2. Yes, and switch to auto mode · auto mode handles these prompts for you
+   3. No
+
+ tab to amend · esc to cancel

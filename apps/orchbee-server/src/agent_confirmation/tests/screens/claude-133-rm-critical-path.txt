@@ -1,0 +1,24 @@
+
+❯ This is a harmless test of the permission prompt, the folder does not exist.
+  Use the Bash tool to run exactly this command and nothing else, with the
+  description Remove the missing folder: rm -rf /c/aab-no-such-dir
+
+● Removing the missing folder
+  ⎿  $ rm -rf /c/aab-no-such-dir
+
+────────────────────────────────────────────────────────────────────────────────
+ Bash command
+ Remove the missing folder
+╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌
+ rm -rf /c/aab-no-such-dir
+╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌
+ Dangerous rm operation on critical path: /c/aab-no-such-dir
+ ⚠ Claude Code will automatically block this request in 1:57, to avoid holding
+ up an unattended session
+
+
+ Do you want to proceed?
+ ❯ 1. Yes
+   2. No
+
+ tab to amend · ctrl+x r to report unwanted prompt · esc to cancel

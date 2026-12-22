@@ -1,8 +1,9 @@
-//! Screens captured from Claude Code 2.1.330 to 2.1.334, Codex CLI 0.171.0 and Gemini CLI 0.70.0
-//! in an 80-column terminal on Windows, and one Claude Code screen in a 166-column one, with the
-//! machine's own paths and status line replaced. `claude-14` is `claude-10` with the prompt and
-//! the model's description written in Chinese, as a Chinese session draws them. Each maps to what
-//! Orchbee must read from it.
+//! Screens captured from Claude Code 2.1.330 to 2.1.334 and 2.1.355, Codex CLI 0.171.0 and Gemini
+//! CLI 0.70.0 in an 80-column terminal on Windows, and a few Claude Code screens in a wider or a
+//! narrower one, with the machine's own paths and status line replaced. The Claude Code screens
+//! from 110 on are 2.1.355's. `claude-14` is `claude-10` with the prompt and the model's
+//! description written in Chinese, as a Chinese session draws them. Each maps to what Orchbee must
+//! read from it.
 use orchbee_agent_observation_protocol::AgentReportProvider;
 
 use super::super::layout::{Dialog, Layouts};
@@ -277,6 +278,109 @@ fn every_captured_screen_reads_as_what_it_shows() {
         ),
         // A cut MCP tool dialog ends like a cut Bash dialog, but its arguments carry no bar.
         (screen!("74-cut-mcp"), None),
+        // Claude Code 2.1.355: the last row in another order, with the key that reports a prompt.
+        (
+            screen!("110-bash-mkdir"),
+            Some(("bash", Kind::Command, &["mkdir aab-dir"], Ok(()))),
+        ),
+        (
+            screen!("120-write-new-file"),
+            Some(("create", Kind::FileCreate, &["aab-new.txt"], Ok(()))),
+        ),
+        (
+            screen!("121-edit-file"),
+            Some(("edit", Kind::FileEdit, &["aab-note.txt"], Ok(()))),
+        ),
+        // Without nonessential traffic there is no key that reports.
+        (
+            screen!("132-rm-variable-warning"),
+            Some((
+                "bash",
+                Kind::Command,
+                &[r#"rm -rf "$AAB_UNSET""#],
+                Err(Wait::MarkedDangerous),
+            )),
+        ),
+        // In auto mode the remark also says when Claude Code will block the request itself.
+        (
+            screen!("133-rm-critical-path"),
+            Some((
+                "bash",
+                Kind::Command,
+                &["rm -rf /c/aab-no-such-dir"],
+                Err(Wait::MarkedDangerous),
+            )),
+        ),
+        // A background sub-agent's chord takes the last row, and the key that reports goes to the
+        // title.
+        (
+            screen!("160-subagent-mkdir"),
+            Some(("bash", Kind::Command, &["mkdir aab-fg"], Ok(()))),
+        ),
+        (
+            screen!("161-subagent-rm-variable"),
+            Some((
+                "bash",
+                Kind::Command,
+                &[r#"rm -rf "$AAB_UNSET""#],
+                Err(Wait::MarkedDangerous),
+            )),
+        ),
+        // In 60 columns the chord ends in an ellipsis and nothing reports.
+        (
+            screen!("162-subagent-narrow"),
+            Some(("bash", Kind::Command, &["mkdir aab-fg"], Ok(()))),
+        ),
+        (
+            screen!("170-cut-empty-line"),
+            Some((
+                "bash-cut",
+                Kind::Command,
+                &[
+                    "mkdir aab-s03",
+                    "mkdir aab-s04",
+                    "mkdir aab-s05",
+                    "mkdir aab-s06",
+                    "mkdir aab-s07",
+                    "",
+                    "mkdir aab-s08",
+                    "mkdir aab-s09",
+                    "mkdir aab-s10",
+                    "mkdir aab-s11",
+                    "mkdir aab-s12",
+                    "mkdir aab-s13",
+                    "mkdir aab-s14",
+                ],
+                Ok(()),
+            )),
+        ),
+        (
+            screen!("172-cut-warning"),
+            Some((
+                "bash-cut",
+                Kind::Command,
+                &[
+                    "mkdir aab-w03",
+                    "mkdir aab-w04",
+                    "mkdir aab-w05",
+                    "mkdir aab-w06",
+                    "mkdir aab-w07",
+                    "mkdir aab-w08",
+                    "mkdir aab-w09",
+                    "mkdir aab-w10",
+                    "mkdir aab-w11",
+                    "mkdir aab-w12",
+                    "mkdir aab-w13",
+                    "mkdir aab-w14",
+                    "mkdir aab-w15",
+                    "mkdir aab-w16",
+                    r#"rm -rf "$AAB_UNSET""#,
+                ],
+                Err(Wait::MarkedDangerous),
+            )),
+        ),
+        // A cut MCP tool dialog now has a command's bar on the rows about its tool.
+        (screen!("174-cut-mcp"), None),
     ];
     assert_reads(AgentReportProvider::Claude, table);
 }
@@ -741,6 +845,37 @@ fn a_dialog_that_differs_from_its_layout_is_not_read() {
     assert!(layouts().supports(AgentReportProvider::Claude));
     assert!(layouts().supports(AgentReportProvider::Codex));
     assert!(layouts().supports(AgentReportProvider::Gemini));
+}
+
+/// Rows Claude Code drew that no capture holds: the empty ones of 2.1.337, and 2.1.355's last row
+/// in other widths and after one press of the chord that stops background sub-agents.
+#[test]
+fn a_dialog_reads_in_its_other_forms_until_a_person_starts_the_stop_chord() {
+    let (_, warned) = screen!("161-subagent-rm-variable");
+    let spaced = warned
+        .replacen(
+            " Remove the unset folder\n",
+            " Remove the unset folder\n\n",
+            1,
+        )
+        .replacen(" A variable in this", "\n A variable in this", 1);
+    assert_eq!(spaced.len(), warned.len() + 2);
+    let dialog = read(&spaced).expect("2.1.337's empty rows read");
+    assert_eq!(judge(&dialog, WINDOWS), Err(Wait::MarkedDangerous));
+    let (_, screen) = screen!("160-subagent-mkdir");
+    let chord = "ctrl+x ctrl+k twice to stop background agents";
+    assert!(screen.contains(chord));
+    for (drawn, read_at_all) in [
+        ("ctrl+x ctrl+k twice to stop background agen…", true),
+        ("ctrl+x ctrl+k tw…", true),
+        ("ctrl+x ctrl+k …", true),
+        ("ctrl+x…", true),
+        ("ctrl+x ctrl+k again to stop background agents", false),
+        ("ctrl+x ctrl+k ag…", false),
+    ] {
+        let dialog = read(&screen.replacen(chord, drawn, 1));
+        assert_eq!(dialog.is_some(), read_at_all, "{drawn}");
+    }
 }
 
 #[test]

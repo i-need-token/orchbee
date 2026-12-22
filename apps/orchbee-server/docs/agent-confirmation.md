@@ -93,21 +93,26 @@ sequences the terminal drew, and its text is what a text read of the same frame 
 layout with its captures and their expected answers in the same change; a layout without captures
 is not admitted.
 
-| Agent       | Layouts                                                       | Not read                                                         |
-| ----------- | ------------------------------------------------------------- | ---------------------------------------------------------------- |
-| Claude Code | Bash command, also a sub-agent's or cut; file create and edit | Its trust prompt, its screens after an answer, a cut file dialog |
-| Codex       | Shell command, under the first-column fence                   | Every other approval, such as a patch or network access          |
-| Gemini CLI  | Shell command, whole-file write                               | Replace in a file, its trust prompt, every other tool            |
-| OpenCode    | Shell command, file edit, by style                            | Every other permission, and a dialog its box cuts                |
+| Agent       | Layouts                                                       | Not read                                                               |
+| ----------- | ------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| Claude Code | Bash command, also a sub-agent's or cut; file create and edit | A cut or a sub-agent's file dialog, every other tool, its trust prompt |
+| Codex       | Shell command, under the first-column fence                   | Every other approval, such as a patch or network access                |
+| Gemini CLI  | Shell command, whole-file write                               | Replace in a file, its trust prompt, every other tool                  |
+| OpenCode    | Shell command, file edit, by style                            | Every other permission, and a dialog its box cuts                      |
 
 Claude Code asks for a sub-agent's Bash command in its own Bash dialog, with
 ` · from the <name> agent` after the title, and for a sub-agent that runs in the background adds
-` · ctrl+x ctrl+k twice to stop background agents` to the footer; the Bash layout reads both.
-After one press of that chord the footer says `again` and the dialog is not read. Between the
-command and the question Claude Code may write its own remark, such as
-`A variable in this command can't be checked before it runs` when its check for a dangerous
-removal cannot clear the command, or a note that a rule or hook asks for a person. The remark
-ends in a blank row, and the layout takes it as the warning.
+`ctrl+x ctrl+k twice to stop background agents` to the footer; the Bash layout reads both.
+After one press of that chord the footer says `again` and the dialog is not read. Newer versions
+end the footer in `esc to cancel`, offer `ctrl+x r to report unwanted prompt` in it, or at the
+right end of the title where the chord takes that place, and shorten or leave out these hints in a
+narrow Panel. A title that takes a second row there is not read.
+
+Between the command and the question Claude Code may write its own remark:
+`Dangerous rm operation on critical path: /c/work`, a note that a rule or hook asks for a person,
+or that something in the command, such as a variable, `can't be checked before it runs`. In auto
+mode it adds when it will block the request by itself. The layout takes every row there as the
+warning, so such a dialog waits.
 
 A Claude Code dialog taller than the screen loses its top rows: Claude Code draws the rest from
 the screen's first row and writes `↑ 73 more lines` in place of the blank row above the footer.
@@ -115,10 +120,10 @@ The `bash-cut` layout reads such a Bash dialog wherever the screen starts, in th
 under it, the first dashed rule or the command. It reads command rows only with the bar that
 Claude Code draws on every row of a command longer than one row, and a bar alone is an empty
 line. A cut MCP tool dialog ends like a cut Bash dialog, under the same question and footer, but
-draws its arguments further in, so it is not read; nor is a one-row command that only a very short
-screen cuts. Rows above the screen are not read: a danger word in the description there cannot
-mark the dialog, while Claude Code's remark under the command still does. A cut file dialog has
-lost the path under its title and is not read.
+draws its arguments further in, and has no dashed rule under its rows about the tool, so it is not
+read; nor is a one-row command that only a very short screen cuts. Rows above the screen are not
+read: a danger word in the description there cannot mark the dialog, while Claude Code's remark
+under the command still does. A cut file dialog has lost the path under its title and is not read.
 
 Codex's reason rows cannot start with the command's `$`, so the first `$` row is the command's,
 and the command is every row from there to the two blank rows above the options. Codex writes
