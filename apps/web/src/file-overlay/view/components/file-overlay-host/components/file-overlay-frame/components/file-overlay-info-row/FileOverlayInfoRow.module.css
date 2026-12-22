@@ -1,10 +1,12 @@
 /* Below the content, as VS Code's status bar holds the editor's items: at its end, in VS Code's order.
-   The end keeps clear of the frame's rounded corner. */
+   The end keeps clear of the frame's rounded corner. What still finds no room is cut at the end, so
+   that the first items, a mode's and the cursor's position, always show. */
 .root {
+	container-type: inline-size;
 	display: flex;
 	flex: none;
 	align-items: center;
-	justify-content: flex-end;
+	justify-content: safe flex-end;
 	height: var(--ob-ref-size-control-sm);
 	overflow: hidden;
 	padding-inline: var(--ob-ref-space-3);
@@ -31,4 +33,15 @@
 	font: var(--ob-sys-typography-label-sm);
 	font-variant-numeric: tabular-nums;
 	white-space: nowrap;
+}
+
+/* A narrow Panel says where the cursor is and the language, and leaves out what a file rarely needs. */
+@container (max-inline-size: 24rem) {
+	:is(
+		[data-command='selectIndentation'],
+		[data-command='changeEncoding'],
+		[data-command='changeEndOfLine']
+	) {
+		display: none;
+	}
 }

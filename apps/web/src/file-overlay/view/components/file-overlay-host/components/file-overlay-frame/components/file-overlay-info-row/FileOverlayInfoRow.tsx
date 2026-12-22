@@ -40,7 +40,7 @@ const NO_SUBSCRIPTION = (): (() => void) => () => undefined;
 const NOTHING = (): null => null;
 
 interface FileOverlayInfoRowProps {
-	/** Whether the row shows: picture-in-picture shows none, a Panel's view always does. */
+	/** Whether the row shows, as it does anywhere but in picture-in-picture. */
 	readonly shown: boolean;
 }
 
@@ -51,7 +51,8 @@ interface FileOverlayInfoRowProps {
  * line ending and the language. A mode's item ends the mode, and each other of the editor's items
  * runs the Action VS Code's runs, which asks in the window's quick input. An image preview's are
  * the image's scale and size and the file's. The row stays while neither shows, empty, so the
- * content keeps its height from tab to tab.
+ * content keeps its height from tab to tab. Where it is too narrow for all of an editor's items, the
+ * cursor's position and the language stay.
  */
 export function FileOverlayInfoRow({ shown }: FileOverlayInfoRowProps): ReactNode {
 	const intl = useOrchbeeIntl();
@@ -207,9 +208,16 @@ interface InfoRowItemProps {
 /** One item: its value, which runs its Action while the editor offers it. */
 function InfoRowItem({ actions, command, value }: InfoRowItemProps): ReactNode {
 	const intl = useOrchbeeIntl();
-	if (!actions.offered(command)) return <span className={styles['value']}>{value}</span>;
+	if (!actions.offered(command)) {
+		return (
+			<span className={styles['value']} data-command={command}>
+				{value}
+			</span>
+		);
+	}
 	return (
 		<InfoRowButton
+			command={command}
 			name={intl.formatMessage(FILE_OVERLAY_INFO_ROW_TITLES[command])}
 			value={value}
 			onPress={() => actions.run(command)}
@@ -218,17 +226,27 @@ function InfoRowItem({ actions, command, value }: InfoRowItemProps): ReactNode {
 }
 
 interface InfoRowButtonProps {
+	/** Which of the editor's items it is, by which a narrow row leaves it out. */
+	readonly command?: FileOverlayInfoRowCommand | undefined;
 	/** What a press does, which the tooltip says, as VS Code's status bar names what its item does. */
 	readonly name: string;
 	readonly onPress: () => void;
 	readonly value: string;
 }
 
-function InfoRowButton({ name, onPress, value }: InfoRowButtonProps): ReactNode {
+function InfoRowButton({ command, name, onPress, value }: InfoRowButtonProps): ReactNode {
 	return (
 		<Tooltip>
 			<TooltipTrigger
-				render={<Button className={styles['item']} size='xs' variant='ghost' onClick={onPress} />}
+				render={
+					<Button
+						className={styles['item']}
+						data-command={command}
+						size='xs'
+						variant='ghost'
+						onClick={onPress}
+					/>
+				}
 			>
 				{value}
 			</TooltipTrigger>

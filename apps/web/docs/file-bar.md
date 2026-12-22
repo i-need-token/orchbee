@@ -330,7 +330,8 @@ Panel that the Session keeps, and the overlay keeps only the views no content ca
   run its own; Search prefers the copy of the file the keys go to, as it prefers a terminal's. Under
   its content, each view shows the frame's info row of its own editor, whether or not its tab is the
   active one, so the row's items, their keys and Search run Go to Line, Change Language Mode and the
-  row's other Actions on that editor, docked or floating.
+  row's other Actions on that editor, docked or floating. A narrow Panel's row keeps only the cursor's
+  position and the language, and picture in picture shows none.
 - A file alone in its Tab has no title bar of its own: its title actions stand at the end of its
   Area's Tab row, docked or floating, as VS Code's editor title shows them. In a Tab of several
   Panels its view draws them in its Panel's title bar, before the Panel menu. They are what the

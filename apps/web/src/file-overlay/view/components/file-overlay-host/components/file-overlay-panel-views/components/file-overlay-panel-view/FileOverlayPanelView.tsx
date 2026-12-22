@@ -1,8 +1,9 @@
 import { useMemoizedFn } from '@orchbee/foundation/react';
 import { fileOverlayMessages, useOrchbeeIntl } from '@orchbee/i18n';
-import { useLayoutEffect, useMemo, useRef, type ReactNode } from 'react';
+import { useLayoutEffect, useMemo, useRef, useSyncExternalStore, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 
+import { codeEditorCompactness } from '../../../../../../../../code-editor';
 import {
 	useWorkbenchKeyboardScope,
 	type WorkbenchKeyboardScope,
@@ -39,7 +40,7 @@ interface FileOverlayPanelViewProps {
  * the view run them, and what it adds to a title row, as VS Code's editors add their title actions,
  * shows in the Panel's title bar or its Tab's row, whose presses leave the keys in the view. Under the
  * content, the overlay's info row shows the view's own editor, whether or not its tab is the active
- * one.
+ * one, but not in picture-in-picture, which shows the content alone.
  */
 export function FileOverlayPanelView({ active, view }: FileOverlayPanelViewProps): ReactNode {
 	const {
@@ -57,6 +58,8 @@ export function FileOverlayPanelView({ active, view }: FileOverlayPanelViewProps
 	const focusRequest = useFileOverlayHostFocusRequest();
 	const handContentFocus = useFileOverlayHostHandContentFocus();
 	const rootReference = useRef<HTMLDivElement>(null);
+	const isCompact = () => codeEditorCompactness.isCompact(rootReference.current);
+	const compact = useSyncExternalStore(codeEditorCompactness.subscribe, isCompact);
 	// Each view's content registers the same Actions as another view of the same kind would.
 	const scope = useMemo(
 		() => actionRuntime.createScope(actionScopeId, actionScope),
@@ -114,7 +117,7 @@ export function FileOverlayPanelView({ active, view }: FileOverlayPanelViewProps
 										<div className={styles['content']} data-slot='file-overlay-panel-content'>
 											<FileTabContent shownTab={tabId} />
 										</div>
-										<FileOverlayInfoRow shown />
+										<FileOverlayInfoRow shown={!compact} />
 										{titleActions === null
 											? null
 											: createPortal(
