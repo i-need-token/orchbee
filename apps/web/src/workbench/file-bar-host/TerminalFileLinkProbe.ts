@@ -8,7 +8,12 @@ import {
 	type FileWorkspaceSession,
 } from '../../file-session';
 import type { WorkbenchTerminalFileTarget } from '../types/workbench-terminal-surface';
-import { isRelativeLinkPath, machineHome, terminalLinkPaths } from './terminal-link-paths';
+import {
+	isRelativeLinkPath,
+	machineHome,
+	mayTellHome,
+	terminalLinkPaths,
+} from './terminal-link-paths';
 
 /** How long an answer holds: a file found, and a folder or nothing, which a program may yet write. */
 const FILE_FOUND_MS = 15_000;
@@ -188,7 +193,9 @@ export class TerminalFileLinkProbe {
 			rules: facts.rules,
 			standing,
 		});
-		if (paths === null || signal.aborted) return null;
+		if (signal.aborted) return null;
+		// Following a link into a home folder nobody may ask for opens nothing.
+		if (paths === null) return mayTellHome(session.session) ? null : false;
 		if (paths.length === 0) return false;
 		const stated = await session.session.tree.statTerminalLink(paths, signal);
 		return stated.kind === 'error' ? null : opensFile(stated.value);

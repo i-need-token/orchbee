@@ -203,7 +203,7 @@ is 4 ms.
 - A terminal link opens its file on the machine that runs the terminal, from where it stands; one
   that runs on another machine than the Workspace's opens it in that terminal's session. A leading
   `~` stands for that machine's home folder, which a session that cannot edit files does not
-  report, so there the link fails. A folder ends the lookup without opening a tab. A folder notice
+  report, so there it is no link. A folder ends the lookup without opening a tab. A folder notice
   or a link failure appears in the Workbench's notification cards, leaving the terminal available.
 - While the pointer rests on a terminal file link, the Client states the places following it would
   try, in one request on that machine. A folder or a missing path then shows as no link; an answer

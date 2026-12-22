@@ -43,4 +43,29 @@ describe('TerminalFileLinkProbe', () => {
 		expect(port.grants()).toEqual([]);
 		probes.clear();
 	});
+
+	it('answers no for a home folder the session may not ask for', async () => {
+		const port = new MemoryFileSessionPort({
+			rules: { caseSensitive: true, os: 'linux', separator: '/' },
+		});
+		port.writeFile('/notes/today.md', 'today');
+		port.setRoot(WORKSPACE, '/w');
+		const probes = new TerminalFileLinkProbe();
+		const place = {
+			presentationId: 'presentation-1',
+			terminal: null,
+			terminalDirectory: () => Promise.resolve('/w'),
+			workspaceId: WORKSPACE,
+		};
+
+		await expect(
+			probes.probe(
+				new FileSessionRegistry(port),
+				place,
+				{ path: '~/notes/today.md' },
+				new AbortController().signal,
+			),
+		).resolves.toBe(false);
+		probes.clear();
+	});
 });

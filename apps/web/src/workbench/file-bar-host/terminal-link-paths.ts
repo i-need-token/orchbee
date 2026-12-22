@@ -58,6 +58,11 @@ function relativeLinkPaths(
 	});
 }
 
+/** Whether the session may ask for its machine's home folder, which its picker tells an editor. */
+export function mayTellHome(session: FileWorkspaceSession): boolean {
+	return session.capabilities.has('files-edit');
+}
+
 /**
  * The home folder of the machine whose files the session reads, as Quick Open asks for it; null
  * where the session cannot tell.
@@ -66,7 +71,7 @@ export async function machineHome(
 	session: FileWorkspaceSession,
 	signal: AbortSignal,
 ): Promise<string | null> {
-	if (!session.capabilities.has('files-edit')) return null;
+	if (!mayTellHome(session)) return null;
 	const opened = await session.pickers.open(signal);
 	if (opened.kind === 'error') return null;
 	opened.value.close();
