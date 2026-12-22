@@ -9,7 +9,7 @@ use orchbee_workbench_protocol::{
 };
 
 use super::new_tab::NewTabPlace;
-use super::terminal_panel_relocate::{Minted, exceeds_shape_limits, insert_at_root};
+use super::terminal_panel_relocate::{Minted, insert_at_root};
 use super::{
     PlanFailure, WorkbenchAuthority, allocate, creation_machine, floating_area, identity,
     panel_contents,
@@ -253,11 +253,6 @@ impl WorkbenchAuthority {
                 (tab_id, new_panel_id)
             }
         };
-        if exceeds_shape_limits(candidate) {
-            return Err(PlanFailure::Rejected(
-                WorkbenchRejectionReason::ResourceLimit,
-            ));
-        }
         *last_identity = top;
         Ok(ContentMovePlan::Moved {
             terminal_context_id: target_context_id,

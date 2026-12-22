@@ -6,9 +6,7 @@ use super::{
     WorkbenchGrant, allocate, identity, result, unavailable,
 };
 use orchbee_workbench_protocol::{
-    MAXIMUM_PANEL_NODE_DEPTH, MAXIMUM_PANEL_NODES_PER_CONTEXT, MAXIMUM_TABS_PER_CONTEXT,
-    MAXIMUM_TERMINAL_CONTEXTS, MAXIMUM_WORKSPACES, MAXIMUM_WORKSPACES_PER_PROJECT, Panel,
-    PanelNode, PanelOrientation, PanelSlot, Snapshot, WorkbenchAction, WorkbenchCommand,
+    Panel, PanelNode, PanelOrientation, PanelSlot, WorkbenchAction, WorkbenchCommand,
     WorkbenchCommandOutcome, WorkbenchCommandResult, WorkbenchCommandUnavailableReason,
     WorkbenchPanelId, WorkbenchPanelRelocateDestination, WorkbenchPanelSlotId,
     WorkbenchPanelSplitDirection, WorkbenchRejectionReason, WorkbenchSplitId, WorkbenchTabId,
@@ -399,47 +397,6 @@ pub(super) enum Minted {
     Tab {
         tab_id: WorkbenchTabId,
     },
-}
-
-/// Whether `candidate` exceeds a bound its validation enforces for a moved Panel or content:
-/// Areas of Tabs, Workspaces, a Project's Workspaces, an Area's Tabs, a tree's depth or an Area's
-/// Panel nodes.
-pub(super) fn exceeds_shape_limits(candidate: &Snapshot) -> bool {
-    candidate.terminal_contexts.len() > MAXIMUM_TERMINAL_CONTEXTS
-        || candidate.navigation.workspaces.len() > MAXIMUM_WORKSPACES
-        || candidate.navigation.projects.iter().any(|project| {
-            candidate
-                .navigation
-                .workspaces_in_project(Some(&project.project_id))
-                .count()
-                > MAXIMUM_WORKSPACES_PER_PROJECT
-        })
-        || candidate.terminal_contexts.iter().any(|context| {
-            context.tabs.len() > MAXIMUM_TABS_PER_CONTEXT
-                || context
-                    .tabs
-                    .iter()
-                    .any(|tab| tree_depth(&tab.root) > MAXIMUM_PANEL_NODE_DEPTH)
-                || context
-                    .tabs
-                    .iter()
-                    .map(|tab| tab.root.node_count())
-                    .sum::<usize>()
-                    > MAXIMUM_PANEL_NODES_PER_CONTEXT
-        })
-}
-
-fn tree_depth(node: &PanelNode) -> usize {
-    match node {
-        PanelNode::Panel(_) => 1,
-        PanelNode::Split { children, .. } => {
-            1 + children
-                .iter()
-                .map(|child| tree_depth(&child.node))
-                .max()
-                .unwrap_or(0)
-        }
-    }
 }
 
 pub(super) fn move_orientation(direction: WorkbenchPanelSplitDirection) -> PanelOrientation {

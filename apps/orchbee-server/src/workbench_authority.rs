@@ -1712,7 +1712,7 @@ impl WorkbenchAuthority {
         })
     }
 
-    /// Prepares the advance to `candidate`: an encoded candidate over the projection bound is a
+    /// Prepares the advance to `candidate`: one past a bound of its shape or of its encoded size is a
     /// resource limit, and any other failure an internal one.
     fn prepare_projection(
         &self,
@@ -1721,7 +1721,8 @@ impl WorkbenchAuthority {
         self.projection
             .prepare_candidate(candidate)
             .map_err(|error| match error {
-                ProjectionAdvanceError::Contract(ContractError::EncodedValueTooLarge {
+                ProjectionAdvanceError::ShapeLimit
+                | ProjectionAdvanceError::Contract(ContractError::EncodedValueTooLarge {
                     ..
                 }) => PlanFailure::Rejected(WorkbenchRejectionReason::ResourceLimit),
                 ProjectionAdvanceError::Contract(_)

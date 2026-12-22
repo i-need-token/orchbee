@@ -157,6 +157,9 @@ pub(crate) enum FailureDisplay {
         kinds: [Option<orchbee_workbench_protocol::ClientKind>; 1],
         panel_id: String,
     },
+    /// The Server refused a split, or a move that adds one, because its place is split too many
+    /// times; the machine document keeps the `resource-limit` reason alone.
+    SplitLimit,
 }
 
 /// An outcome a CLI wait observes through the local session.
@@ -452,6 +455,17 @@ impl Failure {
             }
             _ => None,
         }
+    }
+
+    /// Mark a split, or a move that adds one, refused because its place is split too many times,
+    /// for the localized diagnostic only.
+    pub(crate) fn split_limit(mut self) -> Self {
+        self.display = Some(Box::new(FailureDisplay::SplitLimit));
+        self
+    }
+
+    pub(crate) fn is_split_limit(&self) -> bool {
+        matches!(self.display.as_deref(), Some(FailureDisplay::SplitLimit))
     }
 
     /// Whether the failure is a Workspace's change of machine.

@@ -416,6 +416,19 @@ export function workbenchNamedFailureNotice(
 }
 
 /**
+ * A refusal or failure of a split, or of a move that puts something beside a Panel or an Area,
+ * which `resource-limit` refuses when its place is split too many times.
+ */
+export function workbenchSplitFailureNotice(
+	result: ActionResult<unknown>,
+	descriptor: WorkbenchAuthorityNotice['descriptor'],
+): WorkbenchAuthorityNotice | null {
+	return result.kind === 'blocked' && result.code === 'resource-limit'
+		? { descriptor: workbenchMessages.splitLimit, lifetime: 'until-press' }
+		: workbenchNamedFailureNotice(result, descriptor);
+}
+
+/**
  * What a Change machine says when it did not apply, as the TUI says it. A terminal's change that asks
  * first says nothing, since its question shows; one whose machine is not connected says how to
  * connect it, as the CLI does, and a Workspace's also says it has no folder there yet, since one it
@@ -614,11 +627,32 @@ const AREA_CHANGE_NOT_APPLIED = {
 	'tab-relocate': workbenchMessages.tabsMoveNotApplied,
 } as const satisfies Record<WorkbenchAreaChange['type'], unknown>;
 
+/** Whether the change puts what it moves beside a Panel or an Area. */
+function addsSplit(change: WorkbenchAreaChange): boolean {
+	switch (change.type) {
+		case 'content-move':
+			return change.destination.kind === 'split';
+		case 'tab-relocate':
+			return change.destination.kind === 'new-area';
+		case 'area-relocate':
+		case 'panel-to-tab':
+			return true;
+		case 'area-merge':
+		case 'area-split-ratio':
+		case 'panel-float':
+		case 'panel-new-tab':
+			return false;
+	}
+}
+
 export function workbenchAreaChangeFailureNotice(
 	result: ActionResult<unknown>,
 	change: WorkbenchAreaChange,
 ): WorkbenchAuthorityNotice | null {
 	if (result.kind === 'blocked') {
+		if (result.code === 'resource-limit' && addsSplit(change)) {
+			return workbenchSplitFailureNotice(result, AREA_CHANGE_NOT_APPLIED[change.type]);
+		}
 		// A Tab another Client pinned or closed after this window placed the drop.
 		if (result.code === 'tab-move-order-conflict') {
 			return { descriptor: workbenchMessages.tabRowDropPinnedRefused, lifetime: 'until-press' };

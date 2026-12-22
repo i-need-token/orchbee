@@ -1346,6 +1346,32 @@ pub enum WorkbenchAction {
     },
 }
 
+impl WorkbenchAction {
+    /// Whether it puts a Panel or an Area beside another, so a `resource-limit` refusal means that
+    /// place is split too many times. Opening a web page does not count, since the number of open
+    /// pages refuses it with the same reason.
+    pub const fn adds_split(&self) -> bool {
+        match self {
+            Self::PanelSplit { .. } | Self::PanelMove { .. } => true,
+            Self::PanelRelocate { destination, .. } => {
+                matches!(destination, WorkbenchPanelRelocateDestination::Tab { .. })
+            }
+            Self::ContentMove { destination, .. } => {
+                matches!(destination, WorkbenchContentMoveDestination::Split { .. })
+            }
+            Self::TabRelocate { destination, .. } => {
+                matches!(destination, WorkbenchTabRelocateDestination::NewArea { .. })
+            }
+            Self::AreaRelocate { destination, .. } => matches!(
+                destination,
+                WorkbenchAreaRelocateDestination::Edge { .. }
+                    | WorkbenchAreaRelocateDestination::Layout {}
+            ),
+            _ => false,
+        }
+    }
+}
+
 /// Structural destination for a retained Panel. An omitted context uses the
 /// source context; an omitted target Panel grafts at the destination Tab root.
 /// New Workspaces have optional Project membership and global Directory references.

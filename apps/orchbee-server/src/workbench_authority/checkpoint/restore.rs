@@ -642,7 +642,8 @@ impl WorkbenchAuthority {
             .map_err(|error| {
                 WorkbenchRestoreError::InvalidProjection(match error {
                     ProjectionAdvanceError::Contract(error) => error,
-                    ProjectionAdvanceError::SessionMismatch
+                    ProjectionAdvanceError::ShapeLimit
+                    | ProjectionAdvanceError::SessionMismatch
                     | ProjectionAdvanceError::NonIncreasingRevision
                     | ProjectionAdvanceError::PublicationInvariant => {
                         ContractError::InvalidDocument

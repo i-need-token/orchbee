@@ -3,7 +3,7 @@
 
 use super::{
     CommitPlan, Minted, PlanFailure, RelocationPlan, WorkbenchPanelRelocateAdmission, allocate,
-    exceeds_shape_limits, identity, insert_at_root, take_leaf_panel,
+    identity, insert_at_root, take_leaf_panel,
 };
 use crate::workbench_authority::new_tab::NewTabPlace;
 use crate::workbench_authority::terminal_membership::tree_terminal_membership;
@@ -378,12 +378,6 @@ impl WorkbenchPanelRelocateAdmission<'_> {
             // Destination planning fixes the minted identity shape; a cross-shape pair cannot form a valid relocation.
             _ => return Err(PlanFailure::Internal),
         };
-        // Check the resulting shape, allowing a final-leaf exchange at capacity.
-        if exceeds_shape_limits(&candidate) {
-            return Err(PlanFailure::Rejected(
-                WorkbenchRejectionReason::ResourceLimit,
-            ));
-        }
         candidate.revision = revision;
         let projection = self.authority.prepare_projection(candidate)?;
         Ok(RelocationPlan {

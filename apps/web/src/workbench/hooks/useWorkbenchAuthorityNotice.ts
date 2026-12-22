@@ -16,6 +16,7 @@ import {
 	workbenchMachineChangeFailureNotice,
 	workbenchNamedFailureNotice,
 	workbenchPanelsFailureNotice,
+	workbenchSplitFailureNotice,
 	workbenchAreaChangeFailureNotice,
 	workbenchRefusedMachineNotice,
 	workbenchSplitRatioFailureNotice,
@@ -476,7 +477,7 @@ export function useWorkbenchAuthorityNotice(
 				} else if (change.type === 'tabs-changed') {
 					setNotice(workbenchTabsFailureNotice(result));
 				} else if (change.type === 'panel-moved') {
-					setNotice(workbenchNamedFailureNotice(result, workbenchMessages.panelsMoveNotApplied));
+					setNotice(workbenchSplitFailureNotice(result, workbenchMessages.panelsMoveNotApplied));
 				} else if (change.type === 'panels-swapped' || change.type === 'panel-renamed') {
 					setNotice(workbenchPanelsFailureNotice(result));
 				} else if (
@@ -556,7 +557,7 @@ export function useWorkbenchAuthorityNotice(
 				);
 				setNotice(
 					workbenchRefusedMachineNotice(
-						workbenchNamedFailureNotice(result, workbenchMessages.panelsSplitNotApplied),
+						workbenchSplitFailureNotice(result, workbenchMessages.panelsSplitNotApplied),
 						result,
 						machineName,
 					),

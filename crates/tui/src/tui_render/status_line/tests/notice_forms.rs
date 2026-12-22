@@ -45,6 +45,7 @@ fn every_workbench_notice() -> Vec<WorkbenchClientNotice> {
         N::AreaNotMoved,
         N::AreaNotResized,
         N::LastDockedArea,
+        N::SplitLimit,
         N::ContentUnsaved,
         N::PageUnsaved,
         N::PageNotOpened,
@@ -249,6 +250,7 @@ fn every_workbench_notice() -> Vec<WorkbenchClientNotice> {
             | N::AreaNotMoved
             | N::AreaNotResized
             | N::LastDockedArea
+            | N::SplitLimit
             | N::ContentUnsaved
             | N::PageUnsaved
             | N::PageNotOpened

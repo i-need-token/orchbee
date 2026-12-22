@@ -312,6 +312,9 @@ fn settle(flight: &Flight, reply: Result<WorkbenchResponse, bool>) -> Settled {
     let refusal = |reason, revision| match reason {
         Rejection::RevisionMismatch => Settled::Resend(revision),
         Rejection::LastDockedArea => Settled::Notice(WorkbenchClientNotice::LastDockedArea),
+        Rejection::ResourceLimit if command.action.adds_split() => {
+            Settled::Notice(WorkbenchClientNotice::SplitLimit)
+        }
         _ => Settled::Notice(not_moved(&command.action)),
     };
     if let WorkbenchAction::TabRelocate { .. } = &command.action {

@@ -3244,10 +3244,12 @@ mod workflow {
                 ]));
                 // The Server checks the base revision before anything else, so this refusal
                 // applied nothing and a fresh snapshot may resolve the same command again.
-                if reason == WorkbenchRejectionReason::RevisionMismatch {
-                    failure.mark_stale_view()
-                } else {
-                    failure
+                match reason {
+                    WorkbenchRejectionReason::RevisionMismatch => failure.mark_stale_view(),
+                    WorkbenchRejectionReason::ResourceLimit if action.adds_split() => {
+                        failure.split_limit()
+                    }
+                    _ => failure,
                 }
             }
             Precommit::Denied => Failure::new(FailureKind::Denied),

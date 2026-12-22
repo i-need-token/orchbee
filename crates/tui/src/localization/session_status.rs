@@ -271,6 +271,10 @@ impl Locale {
                 Some(self.say("Couldn't paste: over 64 MB.", "没能粘贴：超过 64 MB。"))
             }
             N::ImagePasteNotSent => Some(self.say("Couldn't paste the image.", "没能粘贴图片。")),
+            N::SplitLimit => Some(self.say(
+                "Couldn't split here: too many splits.",
+                "没能在这里拆分：次数已达上限。",
+            )),
             N::ContentUnsaved => Some(self.say(
                 "Couldn't close: unsaved changes elsewhere.",
                 "没能关闭：别处有未保存的修改。",
@@ -401,6 +405,10 @@ impl Locale {
             N::LastDockedArea => say(
                 "The layout needs at least one Area of Tabs.",
                 "布局里至少要有一块放标签页的区域。",
+            ),
+            N::SplitLimit => say(
+                "Couldn't split here: too many splits already. Choose another place or a new Tab.",
+                "没能在这里拆分：拆分次数已达上限。请换个位置，或新建标签页。",
             ),
             N::ContentUnsaved => say(
                 "Couldn't close it: a file has unsaved changes in another window.",

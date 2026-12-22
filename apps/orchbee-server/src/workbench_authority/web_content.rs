@@ -21,10 +21,11 @@ use orchbee_workbench_protocol::{
 use super::docked_area::{self, Beside};
 use super::new_tab::NewTabPlace;
 use super::page_address::names_host;
-use super::terminal_panel_relocate::{Minted, exceeds_shape_limits, insert_at_root};
+use super::terminal_panel_relocate::{Minted, insert_at_root};
 use super::{
     PlanFailure, WorkbenchAuthority, allocate, browser_profiles, floating_area, identity, panel_mut,
 };
+use crate::workbench_projection::exceeds_shape_limits;
 
 /// A `content.web.open` request.
 pub(super) struct WebOpen {

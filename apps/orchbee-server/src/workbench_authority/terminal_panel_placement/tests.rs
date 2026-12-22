@@ -70,6 +70,31 @@ fn submit(
     }
 }
 
+fn split_command(
+    authority: &WorkbenchAuthority,
+    id: u128,
+    tab_id: &WorkbenchTabId,
+    panel_id: &WorkbenchPanelId,
+    direction: WorkbenchPanelSplitDirection,
+) -> WorkbenchCommand {
+    command(
+        authority,
+        id,
+        WorkbenchAction::PanelSplit {
+            terminal_context_id: initial_workspace_context(authority),
+            tab_id: tab_id.clone(),
+            panel_id: panel_id.clone(),
+            direction,
+            label: WorkbenchLabel::parse("split").unwrap(),
+            custom_label: None,
+            geometry: WorkbenchTerminalGeometry::new(80, 24, 8, 16).unwrap(),
+            launch: None,
+            profile: None,
+            options: Default::default(),
+        },
+    )
+}
+
 /// Splits `panel_id` once through the real admission chain; returns nothing but mutates the
 /// authority so the Tab gains a fresh leaf in `direction` order.
 fn split(
@@ -80,32 +105,29 @@ fn split(
     panel_id: &WorkbenchPanelId,
     direction: WorkbenchPanelSplitDirection,
 ) {
+    let refused = try_split(authority, grant, command_id, tab_id, panel_id, direction);
+    assert_eq!(refused, None, "panel split");
+}
+
+/// Splits `panel_id` as [`split`] does, or returns the answer that refused it.
+fn try_split(
+    authority: &mut WorkbenchAuthority,
+    grant: &WorkbenchGrant,
+    command_id: u128,
+    tab_id: &WorkbenchTabId,
+    panel_id: &WorkbenchPanelId,
+    direction: WorkbenchPanelSplitDirection,
+) -> Option<WorkbenchCommandResult> {
     let WorkbenchPanelCreateBegin::Admitted(admission) = authority.begin_terminal_panel_create(
         Some(grant),
-        command(
-            authority,
-            command_id,
-            WorkbenchAction::PanelSplit {
-                terminal_context_id: initial_workspace_context(authority),
-                tab_id: tab_id.clone(),
-                panel_id: panel_id.clone(),
-                direction,
-                label: WorkbenchLabel::parse("split").unwrap(),
-                custom_label: None,
-                geometry: WorkbenchTerminalGeometry::new(80, 24, 8, 16).unwrap(),
-                launch: None,
-                profile: None,
-                options: Default::default(),
-            },
-        ),
+        split_command(authority, command_id, tab_id, panel_id, direction),
         None,
     ) else {
         panic!("panel split admission")
     };
-    let WorkbenchPanelCreatePreparation::Prepared(prepared) =
-        admission.finish(binding(9000 + command_id), None)
-    else {
-        panic!("panel split preparation")
+    let prepared = match admission.finish(binding(9000 + command_id), None) {
+        WorkbenchPanelCreatePreparation::Prepared(prepared) => prepared,
+        WorkbenchPanelCreatePreparation::Ready(refused) => return Some(refused),
     };
     let pending = prepared.commit_into_pending();
     let _ = authority
@@ -117,6 +139,7 @@ fn split(
         )
         .unwrap()
         .commit();
+    None
 }
 
 fn move_command(
@@ -138,6 +161,43 @@ fn move_command(
             direction,
         },
     )
+}
+
+#[test]
+fn a_split_or_move_past_the_depth_bound_is_refused_and_the_session_goes_on() {
+    let (mut authority, grant) = authority();
+    let tab_id = authority.projection.snapshot().terminal_contexts[0].tabs[0]
+        .tab_id
+        .clone();
+    let deepest = leaf_panel_id(&authority.projection.snapshot().terminal_contexts[0].tabs[0].root);
+    let right = WorkbenchPanelSplitDirection::Right;
+    // The deepest Panel's sibling subtree holds two Panels, so taking one out keeps the depth.
+    split(&mut authority, &grant, 10, &tab_id, &deepest, right);
+    let beside = authority.projection.snapshot().terminal_contexts[0].tabs[0]
+        .root
+        .panels()
+        .into_iter()
+        .map(|panel| panel.panel_id.clone())
+        .find(|panel_id| *panel_id != deepest)
+        .unwrap();
+    split(&mut authority, &grant, 11, &tab_id, &beside, right);
+    let refused = (100..200)
+        .find_map(|id| try_split(&mut authority, &grant, id, &tab_id, &deepest, right))
+        .expect("a bound ends the splits");
+    let snapshot = authority.projection.snapshot().clone();
+    let resource_limit = WorkbenchCommandOutcome::Rejected {
+        revision: snapshot.revision,
+        reason: WorkbenchRejectionReason::ResourceLimit,
+    };
+    assert_eq!(refused.outcome, resource_limit);
+    let request = move_command(&authority, 300, &tab_id, &beside, &deepest, right);
+    assert_eq!(
+        submit(&mut authority, &grant, request).outcome,
+        resource_limit
+    );
+    assert_eq!(authority.projection.snapshot(), &snapshot);
+    // The Session still takes the next command.
+    split(&mut authority, &grant, 301, &tab_id, &beside, right);
 }
 
 /// Collects every leaf Panel node in DFS order.

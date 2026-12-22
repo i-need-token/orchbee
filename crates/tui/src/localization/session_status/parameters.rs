@@ -85,6 +85,8 @@ pub(crate) enum WorkbenchClientNotice {
     AreaNotResized,
     /// A move would have taken the Workspace's last Area of Tabs out of its layout.
     LastDockedArea,
+    /// A split, or a move that adds one, was refused because its place is split too many times.
+    SplitLimit,
     /// A close did not run because another window holds unsaved changes to a file it would close.
     ContentUnsaved,
     /// A close did not run because the web page it would close asks before it is left, which only

@@ -142,6 +142,33 @@ impl PanelIntent {
         )
     }
 
+    /// Whether it puts a Panel or an Area beside another, as
+    /// [`orchbee_workbench_protocol::WorkbenchAction::adds_split`] says of its command.
+    const fn adds_split(&self) -> bool {
+        use orchbee_workbench_protocol::WorkbenchAreaRelocateDestination as Area;
+        match self {
+            Self::Split { .. } | Self::Move { .. } => true,
+            Self::ContentMove { destination, .. } => {
+                matches!(destination, WorkbenchContentMoveDestination::Split { .. })
+            }
+            Self::Relocate { destination } => {
+                matches!(destination, WorkbenchPanelRelocateDestination::Tab { .. })
+            }
+            Self::TabRelocate { destination, .. } => {
+                matches!(destination, WorkbenchTabRelocateDestination::NewArea { .. })
+            }
+            Self::AreaRelocate { destination } => {
+                matches!(destination, Area::Edge { .. } | Area::Layout {})
+            }
+            Self::Close
+            | Self::CloseIfIdle
+            | Self::CreateChild { .. }
+            | Self::ContentClose { .. }
+            | Self::Merge { .. }
+            | Self::AreaSplitRatio { .. } => false,
+        }
+    }
+
     fn matches_commit(&self, commit: &PanelCommit) -> bool {
         match (self, commit) {
             (
@@ -790,6 +817,8 @@ enum PreparedPanelResult {
     PageUnsaved,
     /// The move would take the Workspace's last Area of Tabs out of its layout.
     LastDockedArea,
+    /// The place the split or move names is split too many times.
+    SplitLimit,
     Unchanged,
     OutcomeUnknown,
     CloseAccepted(WorkbenchPanelCloseAccepted),
@@ -1093,6 +1122,10 @@ impl WorkbenchClientState {
                 reason: WorkbenchRejectionReason::LastDockedArea,
                 ..
             }) => PreparedPanelResult::LastDockedArea,
+            PanelResult::Precommit(PanelPrecommit::Rejected {
+                reason: WorkbenchRejectionReason::ResourceLimit,
+                ..
+            }) if operation.intent.adds_split() => PreparedPanelResult::SplitLimit,
             PanelResult::NotSubmitted | PanelResult::Precommit(_) => {
                 PreparedPanelResult::NotApplied
             }
@@ -1269,6 +1302,9 @@ impl WorkbenchClientState {
             }
             PreparedPanelResult::LastDockedArea => {
                 self.notice = Some(WorkbenchClientNotice::LastDockedArea);
+            }
+            PreparedPanelResult::SplitLimit => {
+                self.notice = Some(WorkbenchClientNotice::SplitLimit);
             }
             PreparedPanelResult::LaunchRequestTooLarge => {
                 self.notice = Some(WorkbenchClientNotice::LaunchRequestTooLarge)

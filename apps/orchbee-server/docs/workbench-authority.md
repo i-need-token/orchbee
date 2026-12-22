@@ -69,8 +69,9 @@ No separate Close workflow TLA model is retained.
 ## Accepted Panel Split and aggregate Tab Close refinement
 
 `panel.split` is the first accepted tree mutation. Workbench validates the exact context, Tab and
-leaf Panel, bounds the resulting tree, and commits the source leaf, new leaf, split orientation,
-two slot identities and presentation identity before dispatching the second terminal launch. The
+leaf Panel, refuses `resource-limit` when the resulting tree passes its depth or node bound, and
+commits the source leaf, new leaf, split orientation, two slot identities and presentation identity
+before dispatching the second terminal launch. The
 Server and Session retain all leaf bindings as one exact tree membership; a missing or unknown leaf
 outcome quarantines the pending operation and cannot publish a partial tree.
 
@@ -448,7 +449,7 @@ cross-restart request replay. A new Session identity rejects requests addressed 
 | Terminal Context missing                                                       | rejected: terminal-context-unavailable                                                                     |
 | Tab missing from the named Terminal Context                                    | rejected: tab-unavailable                                                                                  |
 | Retained identity with different semantic command content                      | rejected: request-identity-conflict                                                                        |
-| Project, Workspace, context count or encoded snapshot bound exceeded           | rejected: resource-limit                                                                                   |
+| Project, Workspace, Area, Tab, tree or encoded snapshot bound exceeded         | rejected: resource-limit                                                                                   |
 | Navigation identity cursor or changed revision cannot advance                  | rejected: identity-exhausted or revision-exhausted                                                         |
 | Requests in flight alone leave a new one no room in the ledger                 | unavailable: request-ledger-full                                                                           |
 | Service retired or unexpected internal candidate/serialization invariant fails | unavailable: service-unavailable; the service retires rather than representing a bug as a client rejection |

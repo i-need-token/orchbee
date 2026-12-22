@@ -1785,6 +1785,12 @@ export const workbenchMessages = defineMessages({
 		description:
 			'Notice after splitting a Panel was refused or failed, worded as the TUI names it.',
 	},
+	splitLimit: {
+		id: 'workbench.panels.split.limit',
+		defaultMessage: enUSWorkbenchMessages['workbench.panels.split.limit'],
+		description:
+			'Notice after a split, or a move that puts something beside a Panel or an Area, was refused because that place is split too many times, worded as the TUI names it.',
+	},
 	terminalPathsNotInserted: {
 		id: 'workbench.terminal.paths.notInserted',
 		defaultMessage: enUSWorkbenchMessages['workbench.terminal.paths.notInserted'],

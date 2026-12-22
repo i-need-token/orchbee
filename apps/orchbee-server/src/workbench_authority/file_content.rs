@@ -11,7 +11,6 @@ use orchbee_workbench_protocol::{
 };
 
 use super::new_tab::NewTabPlace;
-use super::terminal_panel_relocate::exceeds_shape_limits;
 use super::{PlanFailure, WorkbenchAuthority, allocate, floating_area, identity};
 
 /// A `content.file.open` request.
@@ -173,11 +172,6 @@ impl WorkbenchAuthority {
                 terminal_context_id
             }
         };
-        if exceeds_shape_limits(candidate) {
-            return Err(PlanFailure::Rejected(
-                WorkbenchRejectionReason::ResourceLimit,
-            ));
-        }
         *last_identity = top;
         Ok(FileOpenPlan::Opened(ContentPlace {
             content_id,

@@ -416,6 +416,13 @@ impl super::CliText {
                     (_, Some("launch-request-too-large")) => {
                         format!("{}\n", self.locale.launch_request_too_large())
                     }
+                    (Locale::EnUs, _) if failure.is_split_limit() => {
+                        "This place is split too many times already: choose another place or a new Tab. Nothing was applied.\n"
+                            .to_owned()
+                    }
+                    (Locale::ZhCn, _) if failure.is_split_limit() => {
+                        "这里拆分的次数已达上限：请换个位置，或新建标签页。未应用任何修改。\n".to_owned()
+                    }
                     (Locale::EnUs, Some("worktree")) => {
                         "A worktree stays with its repository, so its Workspace cannot change machine. Nothing was applied.\n"
                             .to_owned()

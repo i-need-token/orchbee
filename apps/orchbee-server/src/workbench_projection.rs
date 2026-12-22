@@ -13,6 +13,7 @@ use orchbee_workbench_protocol::{
 };
 
 use crate::publication_reader::PublicationReader;
+pub(crate) use shape_limits::exceeds_shape_limits;
 pub(crate) use without_pages::drop_pages;
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -48,6 +49,8 @@ fn read_as(reader: PublicationReader, snapshot: &Snapshot) -> Option<Snapshot> {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum ProjectionAdvanceError {
     Contract(ContractError),
+    /// The candidate holds more, or nests deeper, than a Session may.
+    ShapeLimit,
     SessionMismatch,
     NonIncreasingRevision,
     PublicationInvariant,
@@ -57,6 +60,7 @@ impl fmt::Display for ProjectionAdvanceError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Contract(error) => error.fmt(formatter),
+            Self::ShapeLimit => formatter.write_str("Workbench projection exceeds a shape bound"),
             Self::SessionMismatch => formatter.write_str("Workbench projection Session mismatch"),
             Self::NonIncreasingRevision => {
                 formatter.write_str("Workbench projection revision must increase")
@@ -72,9 +76,10 @@ impl std::error::Error for ProjectionAdvanceError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
             Self::Contract(error) => Some(error),
-            Self::SessionMismatch | Self::NonIncreasingRevision | Self::PublicationInvariant => {
-                None
-            }
+            Self::ShapeLimit
+            | Self::SessionMismatch
+            | Self::NonIncreasingRevision
+            | Self::PublicationInvariant => None,
         }
     }
 }
@@ -170,13 +175,17 @@ impl WorkbenchProjectionStore {
 
     /// Prepares the advance to `candidate` once its Areas settle. Every commit passes here, so no
     /// committed projection keeps a floating Area of Tabs that holds no Tab, and no Workspace keeps
-    /// a layout that shows what it shows without one. An encoded candidate over the projection
-    /// bound fails with [`ContractError::EncodedValueTooLarge`].
+    /// a layout that shows what it shows without one. A candidate past a bound of its shape fails
+    /// with [`ProjectionAdvanceError::ShapeLimit`], and an encoded one over the projection bound
+    /// with [`ContractError::EncodedValueTooLarge`].
     pub(crate) fn prepare_candidate(
         &self,
         mut candidate: Snapshot,
     ) -> Result<PreparedProjectionAdvance, ProjectionAdvanceError> {
         settle_areas(&mut candidate);
+        if exceeds_shape_limits(&candidate) {
+            return Err(ProjectionAdvanceError::ShapeLimit);
+        }
         let encoded = serialize_document(&WorkbenchProtocolDocument::Snapshot(candidate))?;
         self.prepare_advance(&encoded)
     }
@@ -475,6 +484,7 @@ fn preflight_snapshot_publication(
     Ok(WorkbenchPublication::Snapshot(snapshot.clone()))
 }
 
+mod shape_limits;
 mod without_areas;
 mod without_pages;
 
