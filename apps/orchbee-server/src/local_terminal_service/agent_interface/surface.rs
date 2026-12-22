@@ -51,11 +51,17 @@ struct Watched {
 }
 
 impl Watched {
-    /// Takes the next `reading` of `run`, and tells the mode and the model there where its screen does
-    /// not.
+    /// Takes the next `reading` of `run`, none where its screen is not one of agy's, and tells the
+    /// mode and the model there where the screen does not.
     fn follow(&mut self, run: HostAgentRun, reading: Option<&mut Reading>, acting: bool) {
         if self.told.0 != Some(run) {
-            self.told = (Some(run), ToldSettings::default());
+            let opens = reading.is_none() && antigravity_starting(run);
+            let told = if opens {
+                ToldSettings::opening()
+            } else {
+                ToldSettings::default()
+            };
+            self.told = (Some(run), told);
         }
         self.told.1.follow(reading, acting);
     }
@@ -301,14 +307,16 @@ impl LocalTerminalService {
                     cursor: cursor.visible.then_some((cursor.column, cursor.row)),
                 };
                 let cells = |count| NonZeroU16::new(count);
+                let mut reading = (!blank)
+                    .then(|| recognizers.read(&screen, release.as_ref()))
+                    .flatten();
+                if let Some(entry) = surfaces.watched().get_mut(&key) {
+                    entry.follow(run, reading.as_mut(), acting);
+                }
                 if blank {
                     // An Agent that has drawn nothing yet, as one that starts, shows nothing to read.
                     (Some(read), None, AgentInterface::Pending {})
                 } else {
-                    let mut reading = recognizers.read(&screen, release.as_ref());
-                    if let Some(entry) = surfaces.watched().get_mut(&key) {
-                        entry.follow(run, reading.as_mut(), acting);
-                    }
                     (
                         Some(read),
                         cells(frame.geometry.columns)

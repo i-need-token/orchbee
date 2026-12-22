@@ -1507,16 +1507,25 @@ fn the_mode_told_last_is_the_one_agy_works_in() {
     let press = |agy: &mut Agy, key| agy.take(&StepKey::Key(key), 0);
     for seed in 0..60 {
         let mut rng = Rng::new(seed);
+        let mode = MODES[usize::try_from(rng.below(3)).expect("a mode")];
         let agy = Agy {
             line: LINE,
+            mode,
+            names: mode != Mode::Default,
             ..Agy::idle()
         };
         let mut host = Host::new(agy, seed, Trouble::None);
-        let mut told = ToldSettings::default();
-        for _ in 0..60 {
+        let opens = seed % 2 == 0;
+        let mut told = if opens {
+            ToldSettings::opening()
+        } else {
+            ToldSettings::default()
+        };
+        for step in 0..60 {
             let agy = &mut host.agy;
-            let mut switched = false;
+            let mut switched = step == 0 && opens;
             match rng.below(8) {
+                _ if switched => {}
                 0..=2 if agy.over.is_none() => {
                     press(agy, SendRegionKey::ShiftTab);
                     switched = agy.text.is_empty() && agy.mode != Mode::Default;

@@ -1,8 +1,10 @@
 //! The mode agy works in and the model it answers with, as its screens told them last. agy's footer
 //! names both wherever it has room, but a status line of the person's may stand in its place. Then
-//! only the empty prompt box names the mode, from a switch until something is typed, and never the
-//! default one; the model stands in the lines that open a conversation, until they scroll away, in
-//! what agy answers once it changed, and in the list of models.
+//! only the empty prompt box names the mode, from agy's start or a switch until something is typed,
+//! and never the default one; the model stands in the lines that open a conversation, until they
+//! scroll away, in what agy answers once it changed, and in the list of models.
+use std::mem;
+
 use super::script::names;
 use super::{Composer, Efforts, Main, Mode, ModelList, Reading, Surface};
 
@@ -22,12 +24,23 @@ struct Named {
 
 #[derive(Default)]
 pub(crate) struct ToldSettings {
+    /// agy has shown no prompt box yet, so its first one names the mode it started in, unless that
+    /// is the default one.
+    opening: bool,
     mode: Option<Mode>,
     named: Option<Named>,
     model: Option<String>,
 }
 
 impl ToldSettings {
+    /// For an agy that starts and has drawn nothing yet.
+    pub(crate) fn opening() -> Self {
+        Self {
+            opening: true,
+            ..Self::default()
+        }
+    }
+
     pub(crate) const fn mode(&self) -> Option<Mode> {
         self.mode
     }
@@ -68,6 +81,7 @@ impl ToldSettings {
             Some(Surface::Dialog(_) | Surface::Question(_) | Surface::Page(_)) => return,
         };
         self.follow_model(main);
+        let opening = mem::take(&mut self.opening);
         let busy = main.busy();
         if main.mode.is_some() {
             self.mode = main.mode;
@@ -75,6 +89,8 @@ impl ToldSettings {
                 busy,
                 unread: false,
             });
+        } else if opening && !busy && main.composer == Composer::Empty {
+            self.mode = Some(Mode::Default);
         } else if !acting {
             self.mode = match (&main.composer, named, self.mode) {
                 // A switch beside a text shows nowhere, not even once the text is gone.

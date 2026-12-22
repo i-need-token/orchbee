@@ -453,8 +453,10 @@ Measured under Windows on agy 1.5.32, and on agy 1.6.1 or 1.6.2 where a point na
   and its answer to `/model`.
 - That hint never names the default mode, and a switch beside a text shows nowhere. So the Server
   keeps the mode a terminal's screens or an intent told last, for as long as a stream reads the
-  terminal, and the surface tells that one. Where a person may have switched since without a sign, it
-  tells none, and `mode` finds its way by what each press shows, once a draft in the box is taken out.
+  terminal, and the surface tells that one. The first prompt box of an agy that starts carries the
+  hint for any other mode, so where a stream read the terminal before it, a box without one is in the
+  default mode. Where a person may have switched since without a sign, the surface tells no mode, and
+  `mode` finds its way by what each press shows, once a draft in the box is taken out.
   The Server keeps the model too, which agy names at every change: also in its answer to `/effort` and
   as the current one of its list. Opening another conversation leaves agy at its model.
 - A message that starts with `/` opens the command menu instead of sending text, so `send` runs one
