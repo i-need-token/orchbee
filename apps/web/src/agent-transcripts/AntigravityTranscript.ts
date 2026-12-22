@@ -340,13 +340,14 @@ function askedQuestions(args: ToolArguments): ConversationQuestion[] | null {
 /**
  * What became of the questions of an `ask_question` call, as the lines of its result say: each
  * answer, with a question the person skipped left without one, or nothing read where the result has
- * no such lines, as the terminal took the answers.
+ * no such lines, as the terminal took the answers. A call the person stopped the turn over has none.
  */
 function settledQuestions(
 	questions: readonly ConversationQuestion[],
 	content: string,
 	status: ConversationToolStatus,
 ): QuestionsSettled | 'failed' {
+	if (status === 'interrupted') return { answers: [], note: null, outcome: 'void' };
 	if (status !== 'succeeded') return 'failed';
 	const answers: ConversationQuestionAnswer[] = [];
 	let lines = 0;
