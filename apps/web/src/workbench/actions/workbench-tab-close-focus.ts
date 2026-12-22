@@ -28,8 +28,9 @@ export interface WorkbenchFocusAfterTabClose {
 }
 
 /**
- * Selects the Tab and Workspace a target shows, then focuses its Panel. Last Panel and a Tab close
- * that returns focus share this step, so both reach a Panel the same way.
+ * Selects the Tab and Workspace a target shows, then focuses its Panel and goes into its Area of
+ * Tabs. Last Panel and a Tab close that returns focus share this step, so both reach a Panel the same
+ * way.
  */
 export function focusWorkbenchPanelTarget(
 	context: ActionExecutionContext,
@@ -55,6 +56,7 @@ export function focusWorkbenchPanelTarget(
 	if (focusTransition.outcome === 'rejected') {
 		return { code: 'panel-target-unavailable', kind: 'blocked' };
 	}
+	projectWorkspaceRuntime.enterArea(target.context.terminalContextId);
 
 	if (navigation !== undefined) {
 		return navigation.navigate(context, { kind: 'workspace', workspaceId: target.workspaceId });

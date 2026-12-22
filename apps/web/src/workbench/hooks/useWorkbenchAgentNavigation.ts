@@ -44,8 +44,8 @@ export function useWorkbenchAgentNavigation({
 	const modelReference = React.useRef<WorkbenchAgentNavigationState>(
 		INITIAL_WORKBENCH_AGENT_NAVIGATION_STATE,
 	);
-	// Only a navigation that waits for its terminal to show watches the topology, so a Tab switch
-	// with none waiting does not render the Workbench again.
+	// Only a navigation that waits for its terminal to show watches the topology and the Area the keys
+	// act on, so a Tab switch with none waiting does not render the Workbench again.
 	const readWaitingTopologyRevision = (): string | null =>
 		modelReference.current.kind === 'waiting'
 			? projectWorkspaceRuntime.getTerminalTopologyRevision()
@@ -54,6 +54,13 @@ export function useWorkbenchAgentNavigation({
 		projectWorkspaceRuntime.subscribeTerminalTopology,
 		readWaitingTopologyRevision,
 		readWaitingTopologyRevision,
+	);
+	const readWaitingKeysArea = (): string | null =>
+		modelReference.current.kind === 'waiting' ? projectWorkspaceRuntime.getFocusedArea() : null;
+	const keysArea = React.useSyncExternalStore(
+		projectWorkspaceRuntime.subscribeClientView,
+		readWaitingKeysArea,
+		readWaitingKeysArea,
 	);
 	const requestSequenceReference = React.useRef(0);
 	// The caller's own start for the request being made, which its invoke command runs at once.
@@ -126,7 +133,7 @@ export function useWorkbenchAgentNavigation({
 	}, [applyEvent]);
 	React.useLayoutEffect(() => {
 		observeProjection();
-	}, [activeLocation, observeProjection, snapshot, terminalTopologyRevision]);
+	}, [activeLocation, keysArea, observeProjection, snapshot, terminalTopologyRevision]);
 
 	return useMemoizedFn(
 		(input: WorkbenchAgentNavigationInput, start?: () => ActionExecution): void => {

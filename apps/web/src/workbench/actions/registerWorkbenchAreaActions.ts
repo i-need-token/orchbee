@@ -260,8 +260,7 @@ export function registerWorkbenchAreaActions({
 		}
 		// The keyboard follows what this window moved, into whichever Area it went, whose keys then act
 		// there, as a press in it would make them: a docked one comes out from under the large window.
-		projectWorkspaceRuntime.showArea(shown.terminalContextId);
-		projectWorkspaceRuntime.focusArea(shown.terminalContextId);
+		projectWorkspaceRuntime.enterArea(shown.terminalContextId);
 		focusShown(shown, handover);
 		return { kind: 'completed' };
 	};

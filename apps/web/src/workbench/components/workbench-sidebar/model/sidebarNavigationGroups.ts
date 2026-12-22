@@ -3,6 +3,7 @@ import {
 	type ProjectWorkspaceState,
 	type WorkbenchProject,
 	type WorkbenchWorkspace,
+	workspaceHoldsArea,
 } from '../../../../project-workspace';
 import type { WorkbenchProgress } from '../../../hooks/useWorkbenchProgress';
 
@@ -173,7 +174,7 @@ export function sidebarNavigationGroups(
 			for (const row of bucket.workspaces) {
 				let matches: boolean;
 				if (target.kind === 'terminal')
-					matches = target.terminalContextId === row.terminalContextId;
+					matches = workspaceHoldsArea(row, target.terminalContextId);
 				else if (target.kind === 'close-project') matches = target.projectId === row.projectId;
 				else matches = target.workspaceId === row.id;
 				const current = bucket.busy.get(row.id)?.target.kind;

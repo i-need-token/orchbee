@@ -6,7 +6,6 @@ import { createElement, type ReactNode } from 'react';
 import { describe, expect, it } from 'vitest';
 
 import {
-	activeTerminalContext,
 	createSnapshotRuntime,
 	fixturePresentationId,
 	fixtureTabId,
@@ -55,7 +54,6 @@ describe('useWorkbenchAgentPresentation', () => {
 		const projectWorkspaceRuntime = createSnapshotRuntime(
 			oneWorkspaceSnapshot(1, [snapshotTab(1)]),
 		);
-		const terminalContext = activeTerminalContext(projectWorkspaceRuntime);
 		let snapshot: WorkbenchAgentSnapshot = {
 			complete: true,
 			presentations: new Map([
@@ -84,7 +82,6 @@ describe('useWorkbenchAgentPresentation', () => {
 					projectWorkspaceRuntime,
 					root: { current: null },
 					source,
-					terminalContext,
 				}),
 			{
 				wrapper: ({ children }: { readonly children: ReactNode }) =>
@@ -139,7 +136,6 @@ describe('useWorkbenchAgentPresentation', () => {
 							getSnapshot: () => 0,
 							subscribe: () => () => undefined,
 						},
-						terminalContext: activeTerminalContext(projectWorkspaceRuntime),
 					}),
 				{
 					wrapper: ({ children }: { readonly children: ReactNode }) =>

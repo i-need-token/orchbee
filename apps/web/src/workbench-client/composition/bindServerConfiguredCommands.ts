@@ -124,7 +124,9 @@ export function bindServerConfiguredCommands({
 			tabId: outcome.tabId,
 			terminalContextId: outcome.terminalContextId,
 		});
-		return shown.kind === 'shown' ? ACCEPTED : FAILED;
+		if (shown.kind !== 'shown') return FAILED;
+		runtime.enterArea(outcome.terminalContextId);
+		return ACCEPTED;
 	};
 
 	const settle = async (

@@ -156,13 +156,15 @@ is 4 ms.
   Workbench holds the session the File Bar shows while the Workspace is active, for the editors and
   Source Control's questions and notices, also while both hide, and lets it go as another Workspace
   becomes active.
-- The File Bar follows the terminal this window focuses in the active Workspace: the one its active
-  Tab's focused Panel shows, kept while the keys go elsewhere and remembered for each Workspace, so
-  two windows of one Workspace may show different files. It shows that terminal's files, on the
-  machine that runs it and rooted where it stands, in a session of its own, which a Server without
-  `files-terminal` cannot open; there it shows the Workspace's. The Workspace's first terminal on
-  the Workspace's own machine is the one its current directory follows, so the File Bar shows the
-  Workspace's own session for it.
+- The File Bar follows the terminal this window focuses in the active Workspace: the one the focused
+  Panel shows in the Area of Tabs the keys act on, or, while that Panel shows a file or a web page,
+  the last one it followed, as long as the Workspace holds it. It keeps to it while the keys go
+  elsewhere and remembers it for each Workspace, so two windows of one Workspace may show different
+  files. It shows that terminal's files, on the machine that runs it and rooted where it stands, in a
+  session of its own, which a Server without `files-terminal` cannot open; there it shows the
+  Workspace's. The terminal in the leading Panel of the Workspace's first Tab, on the Workspace's own
+  machine, is the one its current directory follows, so the File Bar shows the Workspace's own session
+  for it.
 - Views, tabs, terminal file links, Quick Open and Search's Files share those sessions through one
   `FileSessionRegistry`; a session opens on its first hold and closes on its last release. Quick
   Open and search editors read the Workspace's own files whichever terminal the File Bar follows.

@@ -1,20 +1,20 @@
 import { useMemoizedFn } from '@orchbee/foundation/react';
 import { type IntlShape, useOrchbeeIntl } from '@orchbee/i18n';
 import type { TabStatusAdornment, TabStatusAdornmentKind } from '@orchbee/tab-strip';
+import type { TerminalPresentationId } from '@orchbee/workbench-client-protocol';
 import * as React from 'react';
 
 import { AgentProviderIcon } from '../../agent-provider-icon';
 import { AgentStateGlyph } from '../../agent-state-glyph';
+import { findWorkbenchWorkspace, listWorkspaceAreaContexts } from '../../project-workspace';
 import {
 	collectPanelLeaves,
 	getDisplayedTerminal,
 	panelTerminalPresentations,
+	type TabPanelWorkspace,
 } from '../components/workbench-panel-workspace/model/panel-workspace-state';
 import type { WorkbenchAgentStarts } from '../model/WorkbenchAgentStarts';
-import type {
-	WorkbenchProjectWorkspaceRuntime,
-	WorkbenchTerminalContext,
-} from '../model/WorkbenchProjectWorkspaceRuntime';
+import type { WorkbenchProjectWorkspaceRuntime } from '../model/WorkbenchProjectWorkspaceRuntime';
 import type { WorkbenchFloatingWindows } from '../model/WorkbenchFloatingWindows';
 import type { WorkbenchHiddenDockedAreas } from '../model/WorkbenchHiddenDockedAreas';
 import {
@@ -57,7 +57,7 @@ import {
 	type WorkbenchAgentStatusView,
 } from '../utils/formatWorkbenchAgentStatus';
 import type { WorkbenchConversationAgent } from '../types/workbench-agent-conversations';
-import { focusedPresentationId } from '../utils/panel-presentations';
+import { resolveActiveTerminalPresentationId } from '../utils/resolveActiveTerminalPresentationId';
 import { resolveWorkbenchAgentDisplayState } from '../utils/resolveWorkbenchAgentDisplayState';
 import { subscribeToNothing } from '../utils/subscribeToNothing';
 import { workbenchConversationProvider } from '../utils/workbenchConversationProvider';
@@ -87,14 +87,12 @@ interface UseWorkbenchAgentPresentationOptions {
 	 * Session reports it; absent where the Session holds no drafts.
 	 */
 	readonly starts?: Pick<WorkbenchAgentStarts, 'agentOf' | 'getSnapshot' | 'subscribe'> | undefined;
-	/** The active Workspace's context, whose Tabs carry Agent marks; null while none is open. */
-	readonly terminalContext: WorkbenchTerminalContext | null;
 }
 
 interface WorkbenchAgentPresentationView {
 	/**
-	 * The offer the status notice shows: the focused Panel's Agent first, then another Agent the
-	 * active Tab shows, as the TUI picks its key's subject.
+	 * The offer the status notice shows, from the Area of Tabs the keys act on: the focused Panel's
+	 * Agent first, then another Agent its active Tab shows, as the TUI picks its key's subject.
 	 */
 	readonly confirmationOffer: WorkbenchAgentConfirmationOfferView | null;
 	/** Each Agent's Sidebar row by Presentation ID, whose menu the bottom bar's item opens. */
@@ -105,6 +103,7 @@ interface WorkbenchAgentPresentationView {
 	readonly presentationConversationAgents: ReadonlyMap<string, WorkbenchConversationAgent>;
 	/** Folds or unfolds one main Agent row's sub-Agent rows, by its Panel. */
 	readonly toggleMainAgentRow: (panelId: string) => void;
+	/** The Agent marks of the shown Workspace's Tabs, in every one of its Areas, by Tab ID. */
 	readonly tabIdentityIcons: ReadonlyMap<string, React.ReactNode>;
 	readonly tabStatusAdornments: ReadonlyMap<string, Readonly<TabStatusAdornment>>;
 	/** Folds or unfolds one Workspace's Agent rows. */
@@ -112,7 +111,6 @@ interface WorkbenchAgentPresentationView {
 	readonly workspaceAgentOverviews: readonly WorkbenchWorkspaceAgentOverviewView[];
 }
 
-const NO_PANEL_TABS: readonly [] = [];
 const NO_AGENT_NAMES: ReadonlyMap<string, WorkbenchAgentNames> = new Map();
 const NO_CONFIRMATIONS: ReadonlyMap<string, WorkbenchAgentConfirmation> = new Map();
 const NO_AGENT_OVERVIEW_VIEWS: {
@@ -190,6 +188,39 @@ function sameTabAgentPresentations(
 	);
 }
 
+/** The Tabs of every Area of the shown Workspace; none while no Workspace is open. */
+function listShownWorkspaceTabs(
+	runtime: WorkbenchProjectWorkspaceRuntime,
+): readonly TabPanelWorkspace[] {
+	const state = runtime.getSnapshot();
+	const { activeLocation } = state;
+	const workspace =
+		activeLocation.kind === 'workspace'
+			? findWorkbenchWorkspace(state, activeLocation.workspaceId)
+			: undefined;
+	return (workspace === undefined ? [] : listWorkspaceAreaContexts(workspace)).flatMap(
+		(terminalContextId) =>
+			runtime.getTerminalContext(terminalContextId)?.panelWorkspaceStore.getSnapshot().tabs ?? [],
+	);
+}
+
+/** The terminals the active Tab of the Area the keys act on shows, its focused Panel's first. */
+function listActiveTabTerminals(
+	runtime: WorkbenchProjectWorkspaceRuntime,
+): readonly TerminalPresentationId[] {
+	const context = runtime.getFocusedTerminalContext();
+	const activeTabId = context?.tabModel.getSnapshot().activeTabId;
+	const active = context?.panelWorkspaceStore
+		.getSnapshot()
+		.tabs.find((tab) => tab.tabId === activeTabId);
+	if (active === undefined) return [];
+	const panels = collectPanelLeaves(active.root);
+	return [
+		...panels.filter(({ id }) => id === active.focusedPanelId),
+		...panels.filter(({ id }) => id !== active.focusedPanelId),
+	].flatMap((panel) => getDisplayedTerminal(panel)?.presentationId ?? []);
+}
+
 export function useWorkbenchAgentPresentation({
 	confirmations,
 	floatingWindows,
@@ -202,7 +233,6 @@ export function useWorkbenchAgentPresentation({
 	root,
 	source,
 	starts,
-	terminalContext,
 }: UseWorkbenchAgentPresentationOptions): WorkbenchAgentPresentationView {
 	const agentIconGradientPrefix = React.useId().replaceAll(':', '');
 	const intl = useOrchbeeIntl();
@@ -237,46 +267,37 @@ export function useWorkbenchAgentPresentation({
 		readConfirmations,
 		readConfirmations,
 	);
-	const panelWorkspaceStore = terminalContext?.panelWorkspaceStore;
-	const readPanelTabs = () => panelWorkspaceStore?.getSnapshot().tabs ?? NO_PANEL_TABS;
-	const panelTabs = React.useSyncExternalStore(
-		panelWorkspaceStore?.subscribe ?? subscribeToNothing,
-		readPanelTabs,
-		readPanelTabs,
-	);
-	const tabModel = terminalContext?.tabModel;
-	const readActiveTabId = () => tabModel?.getSnapshot().activeTabId ?? null;
-	const activeTabId = React.useSyncExternalStore(
-		tabModel?.subscribe ?? subscribeToNothing,
-		readActiveTabId,
-		readActiveTabId,
-	);
-	// The open Workspace's current Agent, if the terminal is one.
-	const currentPresentationId = focusedPresentationId(panelTabs, activeTabId);
-	const confirmationOffer = React.useMemo((): WorkbenchAgentConfirmationOfferView | null => {
-		const active = panelTabs.find((tab) => tab.tabId === activeTabId);
-		if (active === undefined) return null;
-		const shown = collectPanelLeaves(active.root).flatMap((panel) => {
-			const terminal = getDisplayedTerminal(panel);
-			return terminal === null ? [] : [terminal.presentationId];
-		});
-		const focused = shown.filter((presentationId) => presentationId === currentPresentationId);
-		for (const presentationId of [...focused, ...shown]) {
-			const confirmation = confirmationRows.get(presentationId);
-			if (confirmation?.offer === true) {
-				return {
-					agentLabel: formatWorkbenchAgentName(intl, confirmation.agent),
-					presentationId,
-				};
-			}
-		}
-		return null;
-	}, [activeTabId, confirmationRows, currentPresentationId, intl, panelTabs]);
 	const terminalLayoutRevision = React.useSyncExternalStore(
 		projectWorkspaceRuntime.subscribeTerminalTopology,
 		projectWorkspaceRuntime.getTerminalLayoutRevision,
 		projectWorkspaceRuntime.getTerminalLayoutRevision,
 	);
+	// The terminal the keys act on, whose Agent, if it runs one, is the current one.
+	const readCurrent = () => resolveActiveTerminalPresentationId(projectWorkspaceRuntime);
+	const currentPresentationId = React.useSyncExternalStore(
+		projectWorkspaceRuntime.subscribeClientView,
+		readCurrent,
+		readCurrent,
+	);
+	const readOffering = () =>
+		listActiveTabTerminals(projectWorkspaceRuntime).find(
+			(presentationId) => confirmationRows.get(presentationId)?.offer === true,
+		) ?? null;
+	const offeringPresentationId = React.useSyncExternalStore(
+		projectWorkspaceRuntime.subscribeClientView,
+		readOffering,
+		readOffering,
+	);
+	const confirmationOffer = React.useMemo((): WorkbenchAgentConfirmationOfferView | null => {
+		if (offeringPresentationId === null) return null;
+		const confirmation = confirmationRows.get(offeringPresentationId);
+		return confirmation === undefined
+			? null
+			: {
+					agentLabel: formatWorkbenchAgentName(intl, confirmation.agent),
+					presentationId: offeringPresentationId,
+				};
+	}, [confirmationRows, intl, offeringPresentationId]);
 	// As in the TUI, a Workspace shows its Agents from its first Agent on until this Client folds
 	// them, and a main Agent row starts folded. The folds are this Client's own and follow the
 	// Workspaces and Panels they name, through a hidden sidebar and Agents that come and go.
@@ -290,6 +311,17 @@ export function useWorkbenchAgentPresentation({
 		readStarts,
 		readStarts,
 	);
+	// The layout and the Agents in it as this render reads them; null once the layout changed since,
+	// which the render React makes for that change draws.
+	const panelLayout = React.useMemo(() => {
+		if (terminalLayoutRevision !== projectWorkspaceRuntime.getTerminalLayoutRevision()) return null;
+		return {
+			overview: projectWorkbenchAgentOverview(snapshot, projectWorkspaceRuntime),
+			panelIds: collectWorkbenchPanelIds(projectWorkspaceRuntime),
+			tabs: listShownWorkspaceTabs(projectWorkspaceRuntime),
+			workspaceIds: new Set(projectWorkspaceRuntime.getSnapshot().workspaces.map(({ id }) => id)),
+		};
+	}, [projectWorkspaceRuntime, snapshot, terminalLayoutRevision]);
 	// The Tab strip skips a Tab whose mark objects keep their identity, so a Tab whose Agent facts
 	// did not change keeps the objects of the last result. A result from a render React discards
 	// is still right for its facts, so it may be reused as well.
@@ -299,9 +331,10 @@ export function useWorkbenchAgentPresentation({
 		// Starts that changed after this render read them are drawn by the render React makes for
 		// them, so marks never mix two moments of the starts.
 		if (starts !== undefined && starts.getSnapshot() !== startsVersion) return previous;
+		if (panelLayout === null) return previous;
 		const reusable = previous.intl === intl ? previous.byTab : NO_TAB_AGENT_PRESENTATIONS.byTab;
 		const byTab = new Map<string, TabAgentPresentation>();
-		for (const tab of panelTabs) {
+		for (const tab of panelLayout.tabs) {
 			const presentations = collectPanelLeaves(tab.root).flatMap((panel) =>
 				panelTerminalPresentations(panel),
 			);
@@ -366,7 +399,7 @@ export function useWorkbenchAgentPresentation({
 					};
 		lastTabPresentation.current = next;
 		return next;
-	}, [agentIconGradientPrefix, intl, panelTabs, snapshot, starts, startsVersion]);
+	}, [agentIconGradientPrefix, intl, panelLayout, snapshot, starts, startsVersion]);
 	const presentationAgentStatuses = React.useMemo(() => {
 		const statuses = new Map<string, WorkbenchAgentStatusView>();
 		for (const [presentationId, observation] of snapshot.presentations) {
@@ -382,14 +415,6 @@ export function useWorkbenchAgentPresentation({
 		}
 		return agents;
 	}, [snapshot]);
-	const panelLayout = React.useMemo(() => {
-		if (terminalLayoutRevision !== projectWorkspaceRuntime.getTerminalLayoutRevision()) return null;
-		return {
-			overview: projectWorkbenchAgentOverview(snapshot, projectWorkspaceRuntime),
-			panelIds: collectWorkbenchPanelIds(projectWorkspaceRuntime),
-			workspaceIds: new Set(projectWorkspaceRuntime.getSnapshot().workspaces.map(({ id }) => id)),
-		};
-	}, [projectWorkspaceRuntime, snapshot, terminalLayoutRevision]);
 	// Folds that name a changed layout are reconciled while rendering, never after it.
 	const folds = React.useMemo(
 		() =>

@@ -66,13 +66,9 @@ const UNAVAILABLE: WorkbenchClientNavigation = { kind: 'unavailable' };
 export function readWorkbenchClientSelection(
 	runtime: WorkbenchProjectWorkspaceRuntime,
 ): WorkbenchClientSelection | null | undefined {
-	const { activeLocation, workspaces } = runtime.getSnapshot();
-	if (activeLocation.kind !== 'workspace') return null;
-	const workspace = workspaces.find(({ id }) => id === activeLocation.workspaceId);
-	const docked =
-		workspace === undefined ? null : runtime.getTerminalContext(workspace.terminalContextId);
-	if (docked === null) return undefined;
-	const context = runtime.getFocusedTerminalContext() ?? docked;
+	if (runtime.getSnapshot().activeLocation.kind !== 'workspace') return null;
+	const context = runtime.getFocusedTerminalContext();
+	if (context === null) return undefined;
 	const { terminalContextId } = context;
 	const tabId = context.tabModel.getSnapshot().activeTabId;
 	if (tabId === null) {

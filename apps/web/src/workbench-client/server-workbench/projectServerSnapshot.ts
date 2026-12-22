@@ -17,6 +17,7 @@ import {
 	type WorkbenchPresentation,
 	type WorkbenchSnapshot,
 	type WorkbenchTerminalContext,
+	workspaceTerminalContexts,
 } from '@orchbee/workbench-client-protocol';
 
 import type { ServerLeavingView } from './ServerLeaving';
@@ -67,7 +68,7 @@ const EVEN_SPLIT_RATIO = 0.5;
  * Projects what the Server published into the shapes the React Workbench's stores hold. Names
  * follow the TUI's: a terminal that shows no title takes the program the Server launched for it,
  * else its Tab's place, both in `intl`'s language. `observedEnds` holds, by Presentation, what this
- * window saw end. What `leaving` names is left out: a Workspace with its terminal context; a Tab, as
+ * window saw end. What `leaving` names is left out: a Workspace with its Areas of Tabs; a Tab, as
  * the TUI leaves out a Tab whose close is progressing; a Panel, as the Server removes it, its
  * sibling taking the split's place; and one child terminal of a Panel. A Tab left with no Panel
  * leaves too, and so does a group it leaves empty, and an Area of Tabs it leaves with none, as the
@@ -82,7 +83,7 @@ export function projectServerSnapshot(
 	const { navigation } = snapshot;
 	const isLeaving = (workspace: Workspace): boolean => leaving.workspace(workspace.workspaceId);
 	const leavingContextIds = new Set(
-		navigation.workspaces.filter(isLeaving).map((workspace) => workspace.terminalContextId),
+		navigation.workspaces.filter(isLeaving).flatMap(workspaceTerminalContexts),
 	);
 	const directories = new Map(
 		navigation.directories.map((directory) => [directory.directoryId, directory]),

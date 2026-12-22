@@ -246,10 +246,11 @@ export function bindServerClientView({
 			const navigation = showWorkbenchClientTarget(runtime, next);
 			if (navigation.kind === 'unavailable') return 'target-unavailable';
 			if (navigation.changed) effect = true;
-			const area = floating(runtime, next.terminalContextId) ? next.terminalContextId : null;
-			const drawn = runtime.showArea(area);
+			const drawn = runtime.showArea(next.terminalContextId);
 			// Only the mounted Workbench draws a floating window.
-			if (drawn === null && area !== null) return 'projection-unavailable';
+			if (drawn === null && floating(runtime, next.terminalContextId)) {
+				return 'projection-unavailable';
+			}
 			const refocused =
 				runtime.getFocusedTerminalContext()?.terminalContextId !== next.terminalContextId;
 			if (refocused) runtime.focusArea(next.terminalContextId);

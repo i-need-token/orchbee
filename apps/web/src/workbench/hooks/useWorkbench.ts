@@ -751,17 +751,21 @@ export function useWorkbench({
 	);
 	const areasLaidOut = guardedAuthority.changeAreas !== undefined;
 	// The layout's stops for the region cycle, the docked Areas behind a maximized one included, which
-	// the cycle shows as it reaches them; the mobile layout shows only the first.
+	// the cycle shows as it reaches them; the mobile layout shows only the one that last had the keys.
 	const layoutStops = useMemoizedFn((): readonly WorkbenchLayoutStop[] => {
 		const { activeLocation } = projectWorkspaceRuntime.getSnapshot();
 		const workspace =
 			activeLocation.kind === 'workspace'
 				? findWorkbenchWorkspace(projectWorkspaceRuntime.getSnapshot(), activeLocation.workspaceId)
 				: undefined;
-		return (workspace === undefined ? [] : listWorkbenchLayoutStops(workspace)).filter(
+		if (workspace === undefined) return [];
+		const shownAlone = sidebar.mobile
+			? projectWorkspaceRuntime.getCurrentDockedArea(workspace)
+			: null;
+		return listWorkbenchLayoutStops(workspace).filter(
 			(stop) =>
 				stop.kind === 'file-bar' ||
-				((!sidebar.mobile || stop.terminalContextId === workspace?.terminalContextId) &&
+				((shownAlone === null || stop.terminalContextId === shownAlone) &&
 					(projectWorkspaceRuntime
 						.getTerminalContext(stop.terminalContextId)
 						?.tabModel.getSnapshot().activeTabId ?? null) !== null),
@@ -795,12 +799,6 @@ export function useWorkbench({
 		() => ({ focus: focusFileContent, resolve: resolveContentFocusTarget }),
 		[focusFileContent, resolveContentFocusTarget],
 	);
-	// The region cycle reaches an Area of Tabs as a whole: it shows, and then the keys go to what its
-	// focused Panel shows.
-	const enterArea = useMemoizedFn((terminalContextId: string | null): void => {
-		projectWorkspaceRuntime.showArea(terminalContextId);
-		projectWorkspaceRuntime.focusArea(terminalContextId);
-	});
 	const watchFocusedArea = useMemoizedFn(() => {
 		const before = readKeysArea(projectWorkspaceRuntime);
 		return (): boolean => before !== null && keysAreaLeft(projectWorkspaceRuntime, before);
@@ -809,13 +807,15 @@ export function useWorkbench({
 		() =>
 			areasLaidOut
 				? {
-						enter: enterArea,
+						// The region cycle reaches an Area of Tabs as a whole: it shows, and then the keys go to
+						// what its focused Panel shows.
+						enter: (terminalContextId: string) => projectWorkspaceRuntime.enterArea(terminalContextId),
 						focused: () => projectWorkspaceRuntime.getFocusedArea(),
 						layout: layoutStops,
 						watchFocused: watchFocusedArea,
 					}
 				: undefined,
-		[areasLaidOut, enterArea, layoutStops, projectWorkspaceRuntime, watchFocusedArea],
+		[areasLaidOut, layoutStops, projectWorkspaceRuntime, watchFocusedArea],
 	);
 	const focusRouting = useWorkbenchFocusRouting({
 		areas: focusAreas,
@@ -1679,8 +1679,7 @@ export function useWorkbench({
 		) {
 			return ACTIVE_TAB_UNAVAILABLE;
 		}
-		projectWorkspaceRuntime.showArea(terminalContextId);
-		projectWorkspaceRuntime.focusArea(terminalContextId);
+		projectWorkspaceRuntime.enterArea(terminalContextId);
 		return selectInFocusedArea(context, input);
 	});
 	const changeAreaTabs = useMemoizedFn<

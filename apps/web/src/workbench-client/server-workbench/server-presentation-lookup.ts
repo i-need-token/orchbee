@@ -5,7 +5,10 @@ import {
 	type WorkbenchPresentation,
 	type WorkbenchSnapshot,
 	type WorkbenchTerminalContext,
+	workspaceTerminalContexts,
 } from '@orchbee/workbench-client-protocol';
+
+const LOCAL = 'local';
 
 /** This Session's terminals on a machine, which removing the machine stops. */
 export interface ServerMachineTerminals {
@@ -68,8 +71,9 @@ export function findServerPresentationMachine(
 		for (const tab of context.tabs) {
 			const presentation = findInNode(tab.root, presentationId);
 			if (presentation === null) continue;
-			const machine = presentation.machine ?? workspaceMachine(snapshot, context);
-			return machine === 'local' ? null : machine;
+			const machine =
+				presentation.machine ?? findServerContextMachine(snapshot, context.terminalContextId);
+			return machine === LOCAL ? null : machine;
 		}
 	}
 	return null;
@@ -86,19 +90,26 @@ export function findServerPresentationPlacement(
 	for (const context of snapshot.terminalContexts) {
 		for (const tab of context.tabs) {
 			const presentation = findInNode(tab.root, presentationId);
-			if (presentation !== null) return presentation.machine ?? workspaceMachine(snapshot, context);
+			if (presentation === null) continue;
+			return presentation.machine ?? findServerContextMachine(snapshot, context.terminalContextId);
 		}
 	}
 	return null;
 }
 
-/** The machine whose remote node serves the Directory of `context`'s Workspace; `local` there is none. */
-function workspaceMachine(snapshot: WorkbenchSnapshot, context: WorkbenchTerminalContext): string {
+/**
+ * The machine the Workspace that holds a Terminal Context runs on, and a new Tab there: its primary
+ * Directory's; `local`, this computer, without one.
+ */
+export function findServerContextMachine(
+	snapshot: WorkbenchSnapshot,
+	terminalContextId: string,
+): string {
 	const { directories, workspaces } = snapshot.navigation;
-	const directoryId = workspaces.find(
-		(workspace) => workspace.terminalContextId === context.terminalContextId,
+	const directoryId = workspaces.find((workspace) =>
+		workspaceTerminalContexts(workspace).some((identity) => identity === terminalContextId),
 	)?.primaryDirectoryId;
-	return directories.find((directory) => directory.directoryId === directoryId)?.machine ?? 'local';
+	return directories.find((directory) => directory.directoryId === directoryId)?.machine ?? LOCAL;
 }
 
 function findInNode(
@@ -132,7 +143,7 @@ export function countServerMachineTerminals(
 	let terminals = 0;
 	let reachable = true;
 	for (const context of snapshot.terminalContexts) {
-		const workspace = workspaceMachine(snapshot, context);
+		const workspace = findServerContextMachine(snapshot, context.terminalContextId);
 		for (const presentation of listContextPresentations(context)) {
 			const { binding, launchFailure, presentationId } = presentation;
 			if (binding === null || launchFailure !== undefined) continue;

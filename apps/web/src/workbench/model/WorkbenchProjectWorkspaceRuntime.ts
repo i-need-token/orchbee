@@ -64,11 +64,8 @@ type CloseFileContents = (contentIds: readonly string[]) => Promise<boolean>;
 type ReleaseUnsavedContents = (contentIds: readonly string[]) => Promise<void>;
 /** Asks the person whether to leave web pages that ask before they are left; whether they do. */
 type AskToLeavePages = (contentIds: readonly string[], signal: AbortSignal) => Promise<boolean>;
-/**
- * Brings an Area of Tabs of the active Workspace in front, a floating one by its context or null for
- * the docked one; whether that changed what the window draws.
- */
-type ShowArea = (terminalContextId: string | null) => boolean;
+/** Brings an Area of Tabs in front in its Workspace; whether that changed what the window draws. */
+type ShowArea = (terminalContextId: string) => boolean;
 /** What the mounted Workbench draws of the shown Workspace, as it draws it now. */
 type ReadWindowView = () => WorkbenchWindowView;
 /** Shows a page an Agent asked for in the window's Peek. */
@@ -98,6 +95,14 @@ interface WithheldTabView {
 
 /** Withheld Tabs' views, by terminal context and then by Tab. */
 type WithheldTabViews = ReadonlyMap<string, ReadonlyMap<string, WithheldTabView>>;
+
+/** Where this window's keys are among a Workspace's Areas of Tabs. */
+interface WorkspaceKeys {
+	/** The Area that has them, docked or floating. */
+	readonly area: string;
+	/** The docked Area that last had them, which has them again as a floating window lets them go. */
+	readonly docked: string;
+}
 
 interface WorkbenchProjectWorkspaceRuntimeOptions {
 	/** The view this window recovers, when it reopens; otherwise the publication's default view. */
@@ -135,15 +140,10 @@ export class WorkbenchProjectWorkspaceRuntime {
 	private unsavedContents: readonly string[] = [];
 	/** The file contents other Clients hold unsaved, as the Session last listed them. */
 	private heldElsewhere: ReadonlySet<string> = new Set();
-	/**
-	 * The Area of Tabs of the active Workspace that holds this window's focus, docked or floating;
-	 * null for the Workspace's first docked one.
-	 */
-	private focusedArea: string | null = null;
-	/** The docked Area of Tabs that last held this window's focus; null for the first docked one. */
-	private lastDockedArea: string | null = null;
 	private state = createProjectWorkspaceState();
 	private withheldTabViews: WithheldTabViews = new Map();
+	/** Where the keys are in each Workspace; one that is not here has them in its first docked Area. */
+	private readonly workspaceKeys = new Map<string, WorkspaceKeys>();
 
 	public constructor(options: WorkbenchProjectWorkspaceRuntimeOptions) {
 		this.adoptPublication(options.initialPublication, options.initialClientView);
@@ -290,12 +290,21 @@ export class WorkbenchProjectWorkspaceRuntime {
 	}
 
 	/**
-	 * Brings an Area of Tabs of the active Workspace in front: the floating window large, with its
-	 * Area's Tabs, or a docked Area out from under the floating window, which shrinks. Whether that
-	 * changed what the window draws; null while no Workbench is mounted to draw it.
+	 * Brings an Area of Tabs in front in its Workspace: the floating window large, with its Area's
+	 * Tabs, or a docked Area out from under the floating window, which shrinks. Whether that changed
+	 * what the window draws; null while no Workbench is mounted to draw it.
 	 */
-	public showArea(terminalContextId: string | null): boolean | null {
+	public showArea(terminalContextId: string): boolean | null {
 		return this.showAreaInFront?.(terminalContextId) ?? null;
+	}
+
+	/**
+	 * Goes into an Area of Tabs: it comes in front and has the keys, at once in the Workspace the
+	 * window shows and as soon as another one shows.
+	 */
+	public enterArea(terminalContextId: string): void {
+		this.showArea(terminalContextId);
+		this.focusArea(terminalContextId);
 	}
 
 	/** The mounted Workbench tells what it draws of the shown Workspace when a read of the window asks. */
@@ -334,25 +343,37 @@ export class WorkbenchProjectWorkspaceRuntime {
 	}
 
 	/**
-	 * As the Area of Tabs the keys acted on leaves its Workspace, closed, merged or moved by any window,
-	 * the keys go to an Area of Tabs it shared an edge with that stays, else to the first docked one.
+	 * Keeps each Workspace's keys in the Area of Tabs that has them, wherever a publication puts it. As
+	 * that Area leaves its Workspace, closed, merged or moved by any window, the docked Area that last
+	 * had them takes them, and as that one leaves, an Area of Tabs it shared an edge with that stays,
+	 * else the first docked one.
 	 */
-	private keepKeysBeside(previous: ProjectWorkspaceState, keysBefore: string | null): void {
-		if (keysBefore === null) return;
-		const before = previous.workspaces.find((workspace) =>
-			workspaceHoldsArea(workspace, keysBefore),
-		);
-		const after = before === undefined ? undefined : findWorkbenchWorkspace(this.state, before.id);
-		if (before === undefined || after === undefined || workspaceHoldsArea(after, keysBefore))
-			return;
-		const beside =
-			neighborDockedAreas(readWorkbenchDockedLayout(before), keysBefore).find((id) =>
-				workspaceHoldsArea(after, id),
-			) ?? null;
-		if (this.focusedArea === beside) return;
-		this.focusedArea = beside;
-		this.lastDockedArea = beside;
-		this.clientViewFingerprint = undefined;
+	private keepKeys(previous: ProjectWorkspaceState): void {
+		for (const before of previous.workspaces) {
+			const after = findWorkbenchWorkspace(this.state, before.id);
+			if (after === undefined) {
+				this.workspaceKeys.delete(before.id);
+				continue;
+			}
+			const keys = this.keysOf(before);
+			const docked = listWorkspaceDockedContexts(after);
+			const lastDocked = docked.includes(keys.docked)
+				? keys.docked
+				: (neighborDockedAreas(readWorkbenchDockedLayout(before), keys.docked).find((id) =>
+						docked.includes(id),
+					) ?? after.terminalContextId);
+			const area = workspaceHoldsArea(after, keys.area) ? keys.area : lastDocked;
+			this.workspaceKeys.set(after.id, {
+				area,
+				docked: docked.includes(area) ? area : lastDocked,
+			});
+			if (area !== keys.area) this.clientViewFingerprint = undefined;
+		}
+	}
+
+	private keysOf(workspace: WorkbenchWorkspace): WorkspaceKeys {
+		const { id, terminalContextId } = workspace;
+		return this.workspaceKeys.get(id) ?? { area: terminalContextId, docked: terminalContextId };
 	}
 
 	/** Takes what an outside authority published as the whole shared state of this runtime. */
@@ -385,10 +406,9 @@ export class WorkbenchProjectWorkspaceRuntime {
 			view.terminalContexts.map((context) => [context.terminalContextId, context]),
 		);
 		const observedTerminals = collectRuntimeTerminals(this.contexts);
-		const keysBefore = this.getFocusedTerminalContext()?.terminalContextId ?? null;
 		const previous = this.state;
 		this.state = publishedProjectWorkspaceState(this.state, publication, view);
-		this.keepKeysBeside(previous, keysBefore);
+		this.keepKeys(previous);
 		const previousContexts = new Map(this.contexts);
 		for (const unsubscribe of this.contextSubscriptions.values()) unsubscribe();
 		this.contextSubscriptions.clear();
@@ -561,71 +581,63 @@ export class WorkbenchProjectWorkspaceRuntime {
 	};
 
 	/**
-	 * Keeps which of the active Workspace's Areas of Tabs holds this window's focus, as a press or
-	 * focus inside it gives it: any of its Areas by its context, or null for its first docked one.
+	 * Keeps which Area of Tabs of its Workspace has this window's keys, docked or floating, as a press
+	 * or focus inside it gives it. Each Workspace keeps its own while another shows.
 	 */
-	public focusArea(terminalContextId: string | null): void {
-		if (this.focusedArea === terminalContextId) return;
-		this.focusedArea = terminalContextId;
-		const workspace = this.activeWorkspace();
-		if (
-			terminalContextId === null ||
-			(workspace !== undefined &&
-				listWorkspaceDockedContexts(workspace).includes(terminalContextId))
-		) {
-			this.lastDockedArea = terminalContextId;
-		}
+	public focusArea(terminalContextId: string): void {
+		const workspace = this.workspaceHolding(terminalContextId);
+		if (workspace === undefined) return;
+		const keys = this.keysOf(workspace);
+		if (keys.area === terminalContextId) return;
+		this.workspaceKeys.set(workspace.id, {
+			area: terminalContextId,
+			docked: listWorkspaceDockedContexts(workspace).includes(terminalContextId)
+				? terminalContextId
+				: keys.docked,
+		});
 		// What the window's keys act on changed, though nothing it shows did.
 		this.clientViewFingerprint = undefined;
 		this.emitTopologyAndClientView();
 	}
 
-	/**
-	 * The Area of Tabs this window's keys act on: the one of the active Workspace that holds its focus,
-	 * docked or floating, else its first docked one; null where no Workspace is open.
-	 */
+	/** Lets a floating Area's keys go, if it has them, to the docked Area that last had them. */
+	public leaveArea(terminalContextId: string): void {
+		const workspace = this.workspaceHolding(terminalContextId);
+		if (workspace === undefined) return;
+		const { area, docked } = this.keysOf(workspace);
+		if (area === terminalContextId) this.focusArea(docked);
+	}
+
+	/** The Area of Tabs this window's keys act on in the shown Workspace; null where none is open. */
 	public getFocusedTerminalContext(): WorkbenchTerminalContext | null {
-		const docked = this.getActiveTerminalContext();
-		const focused = this.getFocusedArea();
-		return focused === null || docked === null ? docked : (this.contexts.get(focused) ?? docked);
+		const area = this.getFocusedArea();
+		return (
+			(area === null ? null : this.getTerminalContext(area)) ?? this.getActiveTerminalContext()
+		);
 	}
 
 	/**
-	 * The Area of Tabs of the active Workspace that holds this window's focus, docked or floating; null
-	 * for its first docked one, and for an Area it no longer holds.
+	 * The Area of Tabs of the shown Workspace that has this window's keys, docked or floating: its
+	 * first docked one until another took them; null where no Workspace is open.
 	 */
 	public getFocusedArea(): string | null {
-		const { activeLocation } = this.state;
-		const focused = this.focusedArea;
-		if (focused === null || activeLocation.kind !== 'workspace') return null;
-		const workspace = findWorkbenchWorkspace(this.state, activeLocation.workspaceId);
-		if (workspace === undefined || workspace.terminalContextId === focused) return null;
-		return workspaceHoldsArea(workspace, focused) && this.contexts.has(focused) ? focused : null;
-	}
-
-	/**
-	 * The docked Area of Tabs of the active Workspace that last held this window's focus; null for its
-	 * first docked one, and for one it no longer holds in its layout.
-	 */
-	public getLastDockedArea(): string | null {
-		const last = this.lastDockedArea;
 		const workspace = this.activeWorkspace();
-		if (last === null || workspace === undefined || workspace.terminalContextId === last) {
-			return null;
-		}
-		return listWorkspaceDockedContexts(workspace).includes(last) ? last : null;
+		return workspace === undefined ? null : this.keysOf(workspace).area;
 	}
 
 	/**
-	 * The docked Area of Tabs of a Workspace that its floating windows' moves go to: the one that last
-	 * held this window's focus, else its first. A new Area from a floating window stands beside it, and
-	 * Dock to current Tab docks into its current Tab.
+	 * The docked Area of Tabs of a Workspace that last had this window's keys, its first until another
+	 * did. What its floating window moves into the layout goes there or beside it, Dock to current Tab
+	 * docks into its current Tab, and a new Tab asked for from outside the layout opens in it.
 	 */
 	public getCurrentDockedArea(workspace: WorkbenchWorkspace): string {
-		const last = this.getLastDockedArea();
-		return last !== null && listWorkspaceDockedContexts(workspace).includes(last)
-			? last
-			: workspace.terminalContextId;
+		return this.keysOf(workspace).docked;
+	}
+
+	private workspaceHolding(terminalContextId: string): WorkbenchWorkspace | undefined {
+		return this.state.workspaces.find((workspace) =>
+			workspaceHoldsArea(workspace, terminalContextId),
+		);
 	}
 
 	/** The Workspace the window shows; undefined where none is open. */
@@ -699,8 +711,10 @@ export class WorkbenchProjectWorkspaceRuntime {
 		return running;
 	}
 
-	/** What closing these Tabs does to every terminal they hold, given those a machine `stopped`. */
-	/** What closing these Tabs of an Area of Tabs ends. */
+	/**
+	 * What closing these Tabs of an Area does to every terminal they hold, given those a machine
+	 * `stopped`.
+	 */
 	public getTerminalTabsCloseImpact(
 		terminalContextId: string,
 		tabIds: readonly string[],

@@ -29,8 +29,8 @@ interface ServerWindowTitleBinding {
 /**
  * Keeps a window named after the Session's title policy, as the TUI keeps its outer terminal. It
  * listens with the window's focus and the TUI's display context: the active Workspace's label, the
- * active Tab's name as its strip shows it, the focused terminal's own label, and the title its
- * program set. It listens anew whenever any of them changes.
+ * active Tab's name in the Area the keys act on, as its strip shows it, the focused terminal's own
+ * label, and the title its program set. It listens anew whenever any of them changes.
  */
 export function bindServerWindowTitle({
 	connection,
@@ -61,8 +61,7 @@ export function bindServerWindowTitle({
 						({ workspaceId }) => workspaceId === location.workspaceId,
 					)
 				: undefined;
-		const context =
-			workspace === undefined ? null : runtime.getTerminalContext(workspace.terminalContextId);
+		const context = workspace === undefined ? null : runtime.getFocusedTerminalContext();
 		const activeTabId = context?.tabModel.getSnapshot().activeTabId ?? null;
 		// The name the Tab strip shows, not the stored label.
 		const tabName =

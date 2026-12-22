@@ -41,11 +41,11 @@ export interface WorkbenchFocusAreas {
 	 */
 	readonly layout: () => readonly WorkbenchLayoutStop[];
 	/**
-	 * Brings an Area of Tabs in front with the keys on it, by its context or null for the first docked
-	 * one, whose focused Panel's terminal or file the region cycle then gives the keyboard.
+	 * Brings an Area of Tabs in front with the keys on it, by its context, whose focused Panel's
+	 * terminal or file the region cycle then gives the keyboard.
 	 */
-	readonly enter: (terminalContextId: string | null) => void;
-	/** The Area of Tabs the keys act on, by its context; null for the first docked one. */
+	readonly enter: (terminalContextId: string) => void;
+	/** The Area of Tabs the keys act on, by its context; null where no Workspace is open. */
 	readonly focused: () => string | null;
 	/** Watches the Area of Tabs the keys act on now: the returned function tells whether it left. */
 	readonly watchFocused: () => () => boolean;
@@ -106,7 +106,7 @@ export interface WorkbenchFocusRouting {
 	readonly tabStripFocusRequest: number;
 	/**
 	 * The Area of Tabs whose Tab row the last request is for, the one the keys acted on as it was made;
-	 * null for the first docked one.
+	 * null where a Session has no Areas, for its one Tab row.
 	 */
 	readonly tabStripFocusArea: string | null;
 	readonly terminalAutoFocusAllowed: boolean;

@@ -843,8 +843,7 @@ export function useWorkbenchFileContents({
 			});
 			if (transition.outcome === 'rejected') return false;
 			// The floating window a file opened into shows large, as for a request that names it.
-			runtime.showArea(place.terminalContextId);
-			runtime.focusArea(place.terminalContextId);
+			runtime.enterArea(place.terminalContextId);
 			// The content's tab is the active one before the opening asks for the keys, which the
 			// overlay's own row, closed, would otherwise let lapse.
 			sync();

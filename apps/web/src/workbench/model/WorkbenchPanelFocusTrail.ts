@@ -1,4 +1,4 @@
-import { findWorkbenchWorkspace } from '../../project-workspace';
+import { findWorkbenchWorkspace, listWorkspaceAreaContexts } from '../../project-workspace';
 import { findPanel } from '../components/workbench-panel-workspace/model/panel-workspace-state';
 import type {
 	WorkbenchProjectWorkspaceRuntime,
@@ -15,7 +15,7 @@ interface WorkbenchPanelFocus {
 	readonly workspaceId: string;
 }
 
-/** A Panel Last Panel returns to, with the context that still holds it. */
+/** A Panel Last Panel returns to, with the context of the Area of Tabs that holds it now. */
 export interface WorkbenchLastPanelTarget extends WorkbenchPanelFocus {
 	readonly context: WorkbenchTerminalContext;
 }
@@ -53,17 +53,17 @@ export class WorkbenchPanelFocusTrail {
 
 	/**
 	 * The Panel focus returns to when a close of these Tabs ends, read before the close runs; null where
-	 * focus stays or no Panel outside them, in the same Workspace, is open. See
+	 * focus stays or no Panel outside them was in focus in the same Area of Tabs. See
 	 * `resolvePanelFocusAfterTabClose`.
 	 */
 	public returnTargetAfterTabClose(
 		closedTabIds: ReadonlySet<string>,
 	): WorkbenchLastPanelTarget | null {
 		const entry = resolvePanelFocusAfterTabClose({
+			areaOf: (candidate) => this.resolve(candidate)?.context.terminalContextId ?? null,
 			closedTabIds,
 			focused: this.currentFocus(),
 			history: this.entries,
-			isOpen: (candidate) => this.resolve(candidate) !== null,
 		});
 		return entry === null ? null : this.resolve(entry);
 	}
@@ -98,13 +98,16 @@ export class WorkbenchPanelFocusTrail {
 	private resolve(entry: WorkbenchPanelFocus): WorkbenchLastPanelTarget | null {
 		const workspace = findWorkbenchWorkspace(this.runtime.getSnapshot(), entry.workspaceId);
 		if (workspace === undefined) return null;
-		const context = this.runtime.getTerminalContext(workspace.terminalContextId);
-		if (context === null) return null;
-		if (!context.tabModel.getSnapshot().tabs.some((tab) => tab.id === entry.tabId)) return null;
-		const tab = context.panelWorkspaceStore
-			.getSnapshot()
-			.tabs.find((candidate) => candidate.tabId === entry.tabId);
-		if (tab === undefined || findPanel(tab.root, entry.panelId) === null) return null;
-		return { ...entry, context };
+		for (const terminalContextId of listWorkspaceAreaContexts(workspace)) {
+			const context = this.runtime.getTerminalContext(terminalContextId);
+			if (context === null) continue;
+			if (!context.tabModel.getSnapshot().tabs.some((tab) => tab.id === entry.tabId)) continue;
+			const tab = context.panelWorkspaceStore
+				.getSnapshot()
+				.tabs.find((candidate) => candidate.tabId === entry.tabId);
+			if (tab === undefined || findPanel(tab.root, entry.panelId) === null) return null;
+			return { ...entry, context };
+		}
+		return null;
 	}
 }

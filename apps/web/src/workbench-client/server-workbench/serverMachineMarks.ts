@@ -3,6 +3,7 @@ import {
 	panelTerminals,
 	type WorkbenchPanelNode,
 	type WorkbenchSnapshot,
+	workspaceTerminalContexts,
 } from '@orchbee/workbench-client-protocol';
 
 import type { MachineColor } from '../../machine-color';
@@ -22,31 +23,6 @@ interface MarkedMachine {
 }
 
 const LOCAL = 'local';
-
-type NavigationWorkspace = WorkbenchSnapshot['navigation']['workspaces'][number];
-type AreaNode = NonNullable<NavigationWorkspace['layout']>['root'];
-
-/** A Workspace's Areas of Tabs, docked and floating; one without a layout has its own alone. */
-function areaContexts(workspace: NavigationWorkspace): readonly string[] {
-	const { layout } = workspace;
-	if (layout === undefined) return [workspace.terminalContextId];
-	const docked = (node: AreaNode): readonly string[] => {
-		switch (node.kind) {
-			case 'tabs':
-				return [node.terminalContextId];
-			case 'file-bar':
-				return [];
-			case 'split':
-				return [...docked(node.children[0].node), ...docked(node.children[1].node)];
-		}
-	};
-	return [
-		...docked(layout.root),
-		...(layout.floating ?? []).flatMap((area) =>
-			area.kind === 'tabs' ? [area.terminalContextId] : [],
-		),
-	];
-}
 
 /** The states in which a saved machine counts as connected: online, or making its first connection. */
 const CONNECTED_STATES: ReadonlySet<string> = new Set(['online', 'connecting']);
@@ -101,8 +77,9 @@ export function serverMachineMarks(
 				? undefined
 				: directories.get(workspace.primaryDirectoryId);
 		const machine = directory?.machine ?? LOCAL;
-		for (const terminalContextId of areaContexts(workspace))
+		for (const terminalContextId of workspaceTerminalContexts(workspace)) {
 			contexts.set(terminalContextId, machine);
+		}
 		if (machine !== LOCAL) {
 			const state = saved.get(machine)?.state;
 			workspaces[workspace.workspaceId] = {

@@ -17,6 +17,7 @@ import {
 	type WorkbenchPanelNode,
 	type WorkbenchResponse,
 	type WorkbenchSnapshot,
+	workspaceTerminalContexts,
 } from '@orchbee/workbench-client-protocol';
 
 import { createWorkbenchRequestId } from './createWorkbenchRequestId';
@@ -192,16 +193,14 @@ function removalTarget(
 	const workspace = snapshot.navigation.workspaces.find(
 		(candidate) => candidate.workspaceId === workspaceId,
 	);
-	const context = snapshot.terminalContexts.find(
-		(candidate) => candidate.terminalContextId === workspace?.terminalContextId,
-	);
+	const areas = new Set(workspace === undefined ? [] : workspaceTerminalContexts(workspace));
 	return {
 		branch: shortBranch(entry.checkout.branch),
 		path: directory.path,
-		terminalCount: (context?.tabs ?? []).reduce(
-			(count, tab) => count + boundTerminals(tab.root),
-			0,
-		),
+		terminalCount: snapshot.terminalContexts
+			.filter(({ terminalContextId }) => areas.has(terminalContextId))
+			.flatMap(({ tabs }) => tabs)
+			.reduce((count, tab) => count + boundTerminals(tab.root), 0),
 	};
 }
 

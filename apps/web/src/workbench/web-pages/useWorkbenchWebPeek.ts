@@ -492,10 +492,7 @@ export function useWorkbenchWebPeek({
 									tabId,
 									terminalContextId,
 								});
-								if (large) {
-									runtime.showArea(terminalContextId);
-									runtime.focusArea(terminalContextId);
-								}
+								if (large) runtime.enterArea(terminalContextId);
 							}
 							return COMPLETED;
 						},

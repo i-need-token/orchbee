@@ -136,6 +136,7 @@ export function resolveWorkbenchAgentNavigationProjection(
 	if (activeLocation.kind !== 'workspace' || activeLocation.workspaceId !== target.workspaceId) {
 		return 'pending';
 	}
+	if (runtime.getFocusedArea() !== target.terminalContextId) return 'pending';
 	const context = runtime.getTerminalContext(target.terminalContextId);
 	if (context === null || context.tabModel.getSnapshot().activeTabId !== target.tabId) {
 		return 'pending';

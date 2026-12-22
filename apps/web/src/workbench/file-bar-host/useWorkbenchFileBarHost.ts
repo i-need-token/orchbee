@@ -144,7 +144,7 @@ export function useWorkbenchFileBarHost({
 	// the Session can name terminals, and the Workspace's own elsewhere. The Workspace follows its
 	// first terminal on its own machine, so that terminal's files are the Workspace's own, which its
 	// tabs keep however its terminals come and go.
-	const { first, focused } = useWorkbenchFocusedTerminal(view.terminalContext);
+	const { first, focused } = useWorkbenchFocusedTerminal(projectWorkspaceRuntime);
 	const terminal =
 		workspaceId === null ||
 		focused === null ||

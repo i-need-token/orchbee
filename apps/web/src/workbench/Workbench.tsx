@@ -17,7 +17,10 @@ import {
 import type { ActionRuntime, ActionScope } from '@orchbee/actions';
 import {
 	TabStripNewTabButtons,
+	type TabStripChangeCallback,
+	type TabStripCloseCallback,
 	type TabStripDragDetach,
+	type TabStripSelectCallback,
 	type TabTitleMark,
 } from '@orchbee/tab-strip';
 import type { TerminalPresentationId } from '@orchbee/workbench-client-protocol';
@@ -187,6 +190,14 @@ const AREA_MENU = '[aria-haspopup="menu"]';
 const ROW_CONTROL = 'button';
 /** The File Bar's landmark, wherever it shows. */
 const FILE_BAR = '[data-slot="file-bar"]';
+
+/** What a row of an Area's Tabs does with them. */
+interface AreaTabCallbacks {
+	readonly onCloseTabs: TabStripCloseCallback;
+	readonly onSelectTab: TabStripSelectCallback | undefined;
+	readonly onSetTabTitle: (tabId: string) => void;
+	readonly onTabsChange: TabStripChangeCallback;
+}
 
 interface WorkbenchProps {
 	readonly actionRuntime: ActionRuntime;
@@ -441,17 +452,25 @@ export function Workbench({
 		readKeysArea,
 		readKeysArea,
 	);
-	// The shown Workspace's docked Areas. The mobile layout shows its first Area alone, and no Workspace
-	// shows one empty Area. A docked Area maximized in this window covers the others and the File Bar's
-	// place until restored, or until the keys go to another docked Area.
+	// The shown Workspace's docked Areas. The mobile layout shows one alone, the one that last had the
+	// keys, and no Workspace shows one empty Area. A docked Area maximized in this window covers the
+	// others and the File Bar's place until restored, or until the keys go to another docked Area.
 	const { activeLocation } = view.projectWorkspaceState;
 	const shownWorkspace =
 		activeLocation.kind === 'workspace'
 			? findWorkbenchWorkspace(view.projectWorkspaceState, activeLocation.workspaceId)
 			: undefined;
+	const mobileContext =
+		!view.mobileLayout || shownWorkspace === undefined
+			? null
+			: projectWorkspaceRuntime.getTerminalContext(
+					projectWorkspaceRuntime.getCurrentDockedArea(shownWorkspace),
+				);
 	const dockedTree =
 		terminalContext === null || shownWorkspace === undefined || view.mobileLayout
-			? implicitWorkbenchDockedLayout(terminalContext?.terminalContextId ?? NO_WORKSPACE_AREA)
+			? implicitWorkbenchDockedLayout(
+					(mobileContext ?? terminalContext)?.terminalContextId ?? NO_WORKSPACE_AREA,
+				)
 			: readWorkbenchDockedLayout(shownWorkspace);
 	const dockedTreeAreas = listDockedAreaContexts(dockedTree);
 	const { maximizedAreas } = view.areaLayout;
@@ -721,7 +740,6 @@ export function Workbench({
 		source: agentObservationSource,
 		root: view.shortcutScopeReference,
 		starts: agentStarts,
-		terminalContext,
 	});
 	const conversationAgents = agentPresentation.presentationConversationAgents;
 	const agentCatalog = view.authority.agentCatalog;
@@ -1263,10 +1281,33 @@ export function Workbench({
 		view.tabStripFocusArea !== null && dockedAreas.includes(view.tabStripFocusArea)
 			? view.tabStripFocusArea
 			: (dockedAreas[0] ?? null);
-	// Each docked Area's own Tab row. The first Area's follows the window's route; every other one acts
-	// on its own Area, as a floating window's does. Only the rows along the window's top keep the places
-	// of the buttons floating over the title bar. No Workspace has no Tab Strip, so its row keeps the
-	// toggle's place and the window's drag. The mobile layout's bar takes the strip's place.
+	// What an Area's row of Tabs does with them. The first docked Area's follows the window's route;
+	// every other one acts on its own Area, as the floating window's does.
+	const tabCallbacksOf = (context: WorkbenchTerminalContext): AreaTabCallbacks => {
+		if (context === terminalContext) {
+			return {
+				onCloseTabs: view.onCloseTabs,
+				onSelectTab: view.selectTab,
+				onSetTabTitle: view.setTabTitle,
+				onTabsChange: view.onTabsChange,
+			};
+		}
+		const { terminalContextId } = context;
+		const { areaTabs } = view;
+		return {
+			onCloseTabs: (actionContext, request) =>
+				areaTabs.close(terminalContextId, actionContext, request),
+			onSelectTab: (actionContext, input) =>
+				areaTabs.select(terminalContextId, actionContext, input),
+			onSetTabTitle: (tabId) => areaTabs.rename(terminalContextId, tabId),
+			onTabsChange: (actionContext, change) =>
+				areaTabs.change(terminalContextId, actionContext, change),
+		};
+	};
+	const mobileTabCallbacks = mobileContext === null ? null : tabCallbacksOf(mobileContext);
+	// Each docked Area's own Tab row. Only the rows along the window's top keep the places of the
+	// buttons floating over the title bar. No Workspace has no Tab Strip, so its row keeps the toggle's
+	// place and the window's drag. The mobile layout's bar takes the strip's place.
 	const renderDockedTabRow = (
 		context: WorkbenchTerminalContext | null,
 		place: WorkbenchDockedAreaPlace,
@@ -1299,8 +1340,7 @@ export function Workbench({
 			);
 		}
 		const { terminalContextId } = context;
-		const first = context === terminalContext;
-		const { areaTabs } = view;
+		const tabCallbacks = tabCallbacksOf(context);
 		return (
 			<WorkbenchTabBar
 				actionRuntime={actionRuntime}
@@ -1317,28 +1357,14 @@ export function Workbench({
 								areaDrags.pressArea({ kind: 'tabs', terminalContextId }, event, icon);
 							}
 				}
-				onCloseTabs={
-					first
-						? view.onCloseTabs
-						: (actionContext, request) => areaTabs.close(terminalContextId, actionContext, request)
-				}
+				onCloseTabs={tabCallbacks.onCloseTabs}
 				focusRequest={tabRowFocusArea === terminalContextId ? view.tabStripFocusRequest : 0}
 				getTabCreationAvailability={view.getTabCreationAvailability}
 				marked={markedArea === terminalContextId}
-				onSelectTab={
-					first
-						? view.selectTab
-						: (actionContext, input) => areaTabs.select(terminalContextId, actionContext, input)
-				}
-				onSetTabTitle={
-					first ? view.setTabTitle : (tabId) => areaTabs.rename(terminalContextId, tabId)
-				}
+				onSelectTab={tabCallbacks.onSelectTab}
+				onSetTabTitle={tabCallbacks.onSetTabTitle}
 				onSparesSession={setRowSparesSession}
-				onTabsChange={
-					first
-						? view.onTabsChange
-						: (actionContext, change) => areaTabs.change(terminalContextId, actionContext, change)
-				}
+				onTabsChange={tabCallbacks.onTabsChange}
 				parentActionScope={view.actionScope}
 				reserveFileBarToggleSpace={fileBar !== undefined && place.top && place.end}
 				reserveSidebarToggleSpace={
@@ -1416,11 +1442,11 @@ export function Workbench({
 		{ behind, followed }: { readonly behind: boolean; readonly followed: boolean },
 	): React.ReactNode => {
 		const { terminalContextId } = context;
-		const { areaTabs, floatingAreas } = view;
+		const tabCallbacks = tabCallbacksOf(context);
 		return (
 			<WorkbenchTabBar
 				actionRuntime={actionRuntime}
-				areaMenu={() => floatingAreas.menu(terminalContextId)}
+				areaMenu={() => view.floatingAreas.menu(terminalContextId)}
 				behind={behind}
 				contentDrops={tabRowContentDrops}
 				floating
@@ -1429,16 +1455,10 @@ export function Workbench({
 				newTabSections={view.newTabSectionsIn(terminalContextId, newFloatingFile)}
 				onNewTerminal={(request) => view.newTabIn(terminalContextId, request)}
 				onTabDragDetach={carryTabFrom(terminalContextId)}
-				onCloseTabs={(actionContext, request) =>
-					areaTabs.close(terminalContextId, actionContext, request)
-				}
-				onSelectTab={(actionContext, input) =>
-					areaTabs.select(terminalContextId, actionContext, input)
-				}
-				onSetTabTitle={(tabId) => areaTabs.rename(terminalContextId, tabId)}
-				onTabsChange={(actionContext, change) =>
-					areaTabs.change(terminalContextId, actionContext, change)
-				}
+				onCloseTabs={tabCallbacks.onCloseTabs}
+				onSelectTab={tabCallbacks.onSelectTab}
+				onSetTabTitle={tabCallbacks.onSetTabTitle}
+				onTabsChange={tabCallbacks.onTabsChange}
 				parentActionScope={view.actionScope}
 				reserveSidebarToggleSpace={false}
 				panelWorkspaceStore={context.panelWorkspaceStore}
@@ -1490,12 +1510,7 @@ export function Workbench({
 											}
 											// Out of sight it takes no keys, so it shows again first.
 											flushSync(() => setFileBarAway(false));
-											if (
-												areaBefore === null ||
-												projectWorkspaceRuntime.getTerminalContext(areaBefore) !== null
-											) {
-												projectWorkspaceRuntime.focusArea(areaBefore);
-											}
+											if (areaBefore !== null) projectWorkspaceRuntime.focusArea(areaBefore);
 											if (keys instanceof HTMLElement && keys !== body && keys.isConnected) {
 												keys.focus({ preventScroll: true });
 											} else if (keysInFileBar) {
@@ -2005,35 +2020,35 @@ export function Workbench({
 			)}
 			{/* The list's strip stays mounted through the mobile layout, hidden and inert while the list
 			    is closed, because the Tab Actions and their shortcuts resolve through it. */}
-			{view.mobileLayout && terminalContext !== null ? (
+			{mobileContext === null || mobileTabCallbacks === null ? null : (
 				<WorkbenchTabList
 					actionRuntime={actionRuntime}
 					focusRequest={view.tabStripFocusRequest}
 					getTabCreationAvailability={view.getTabCreationAvailability}
 					identityIcons={agentPresentation.tabIdentityIcons}
-					panelWorkspaceStore={terminalContext.panelWorkspaceStore}
+					panelWorkspaceStore={mobileContext.panelWorkspaceStore}
 					newTabSections={view.newTabSections(undefined)}
 					newTabShortcutLabel={shortcutLabelForAction(WORKBENCH_ACTION_IDS.createTerminal)}
 					onClose={view.dismissTabList}
-					onCloseTabs={view.onCloseTabs}
+					onCloseTabs={mobileTabCallbacks.onCloseTabs}
 					onKeyDown={view.onTabListKeyDown}
 					onNewTab={view.newTab}
-					onSelectTab={view.selectTab}
-					onSetTabTitle={view.setTabTitle}
-					onTabsChange={view.onTabsChange}
+					onSelectTab={mobileTabCallbacks.onSelectTab}
+					onSetTabTitle={mobileTabCallbacks.onSetTabTitle}
+					onTabsChange={mobileTabCallbacks.onTabsChange}
 					open={tabListShown}
 					parentActionScope={view.actionScope}
 					statusAdornments={agentPresentation.tabStatusAdornments}
-					groupMenuItems={groupMenuItemsOf(terminalContext.terminalContextId)}
-					tabMenuItems={tabMenuItemsOf(terminalContext.terminalContextId)}
-					tabModel={terminalContext.tabModel}
+					groupMenuItems={groupMenuItemsOf(mobileContext.terminalContextId)}
+					tabMenuItems={tabMenuItemsOf(mobileContext.terminalContextId)}
+					tabModel={mobileContext.tabModel}
 					preview={previewTab}
 					tabStripMessages={tabStripMessages}
 					touch={view.touchSizes}
 					unsavedContents={unsavedContents}
 					workspaceName={view.activeWorkspaceName}
 				/>
-			) : null}
+			)}
 			<div
 				className={styles['layout']}
 				data-covered={layoutCovered || undefined}

@@ -11,6 +11,7 @@ import {
 	workbenchContentId,
 	type WorkbenchResponse,
 	type WorkbenchSnapshot,
+	workspaceTerminalContexts,
 } from '@orchbee/workbench-client-protocol';
 
 import { createWorkbenchRequestId } from './createWorkbenchRequestId';
@@ -129,9 +130,10 @@ function workspaceFacts(snapshot: WorkbenchSnapshot, workspaceId: string): strin
 	const workspace = snapshot.navigation.workspaces.find(
 		(candidate) => candidate.workspaceId === workspaceId,
 	);
+	const areas = new Set(workspace === undefined ? [] : workspaceTerminalContexts(workspace));
 	return JSON.stringify({
-		context: snapshot.terminalContexts.find(
-			(candidate) => candidate.terminalContextId === workspace?.terminalContextId,
+		contexts: snapshot.terminalContexts.filter(({ terminalContextId }) =>
+			areas.has(terminalContextId),
 		),
 		workspace,
 	});

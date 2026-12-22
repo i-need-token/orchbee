@@ -172,8 +172,7 @@ export function useWebPageOpening({
 			if (context.panelWorkspaceStore.getActiveTabId() !== opened.tabId) {
 				context.tabModel.selectTab(opened.tabId);
 			}
-			runtime.showArea(opened.terminalContextId);
-			runtime.focusArea(opened.terminalContextId);
+			runtime.enterArea(opened.terminalContextId);
 			return true;
 		};
 		const registration = typedRuntime.register(

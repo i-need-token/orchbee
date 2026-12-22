@@ -2,25 +2,16 @@ import { describe, expect, it } from 'vitest';
 
 import { resolvePanelFocusAfterTabClose } from '../resolvePanelFocusAfterTabClose';
 
-const panel = (panelId: string, tabId: string, workspaceId = 'w1') => ({
-	panelId,
-	tabId,
-	workspaceId,
-});
-const everyOpen = () => true;
+const panel = (panelId: string, tabId: string, area = 'left') => ({ area, panelId, tabId });
+const areaOf = ({ area }: { readonly area: string }) => area;
 
 describe('resolvePanelFocusAfterTabClose', () => {
-	it('never moves focus into another Workspace, even when that Panel is the most recent one', () => {
+	it('never moves focus into another Area of Tabs, even when that Panel is the most recent one', () => {
 		const focused = panel('B', 't2');
-		const history = [focused, panel('X', 't9', 'w2'), panel('A', 't1')];
+		const history = [focused, panel('X', 't9', 'right'), panel('A', 't1')];
 
 		expect(
-			resolvePanelFocusAfterTabClose({
-				closedTabIds: new Set(['t2']),
-				focused,
-				history,
-				isOpen: everyOpen,
-			}),
+			resolvePanelFocusAfterTabClose({ areaOf, closedTabIds: new Set(['t2']), focused, history }),
 		).toEqual(panel('A', 't1'));
 	});
 
@@ -30,29 +21,24 @@ describe('resolvePanelFocusAfterTabClose', () => {
 
 		expect(
 			resolvePanelFocusAfterTabClose({
+				areaOf: (entry) => (entry.panelId === 'A' ? null : entry.area),
 				closedTabIds: new Set(['t2']),
 				focused,
 				history,
-				isOpen: (entry) => entry.panelId !== 'A',
 			}),
 		).toEqual(panel('C', 't3'));
 		expect(
-			resolvePanelFocusAfterTabClose({
-				closedTabIds: new Set(['t2']),
-				focused,
-				history,
-				isOpen: everyOpen,
-			}),
+			resolvePanelFocusAfterTabClose({ areaOf, closedTabIds: new Set(['t2']), focused, history }),
 		).toEqual(panel('A', 't1'));
 	});
 
 	it('moves nothing when the closed Tabs do not hold the focused Panel', () => {
 		expect(
 			resolvePanelFocusAfterTabClose({
+				areaOf,
 				closedTabIds: new Set(['t2']),
 				focused: panel('A', 't1'),
 				history: [panel('A', 't1'), panel('B', 't2')],
-				isOpen: everyOpen,
 			}),
 		).toBeNull();
 	});
@@ -62,18 +48,18 @@ describe('resolvePanelFocusAfterTabClose', () => {
 
 		expect(
 			resolvePanelFocusAfterTabClose({
+				areaOf,
 				closedTabIds: new Set(['t1', 't2']),
 				focused,
 				history: [focused, panel('A', 't1')],
-				isOpen: everyOpen,
 			}),
 		).toBeNull();
 		expect(
 			resolvePanelFocusAfterTabClose({
+				areaOf,
 				closedTabIds: new Set(['t2']),
 				focused,
 				history: [focused],
-				isOpen: everyOpen,
 			}),
 		).toBeNull();
 	});

@@ -271,7 +271,7 @@ export function useWorkbenchFocusRouting({
 			return;
 		}
 		updateOwner('terminal');
-		areas.enter(target.area ?? null);
+		if (target.area !== undefined) areas.enter(target.area);
 		requestTerminalFocus();
 	};
 	const supplyRegion = useMemoizedFn(

@@ -43,6 +43,7 @@ export {
 	workbenchAgentTakesChoices,
 	workbenchAgentTakesMessage,
 	workbenchContentId,
+	workspaceTerminalContexts,
 } from './workbench-protocol';
 export type {
 	WorkbenchAgentCatalog,

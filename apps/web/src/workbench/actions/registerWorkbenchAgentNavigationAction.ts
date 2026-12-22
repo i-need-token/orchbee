@@ -145,11 +145,11 @@ function executeWorkbenchAgentNavigation(
 	if (focusTransition.outcome === 'rejected') {
 		return { code: 'agent-navigation-panel-unavailable', kind: 'blocked' };
 	}
+	options.projectWorkspaceRuntime.enterArea(prepared.target.terminalContextId);
 
 	if (options.navigation !== undefined) {
 		return options.navigation.navigate(actionContext, {
 			kind: 'workspace',
-
 			workspaceId: input.workspaceId,
 		});
 	}

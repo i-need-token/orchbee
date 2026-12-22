@@ -173,6 +173,31 @@ export function snapshotWorkspace(
 	};
 }
 
+/**
+ * The layout of a Workspace's Areas of Tabs: `docked` ones, by their contexts, left to right before its
+ * File Bar, and its floating window's.
+ */
+export function snapshotLayout(docked: readonly number[], floating?: number): FixtureRecord {
+	const root = docked.reduceRight<FixtureRecord>(
+		(right, sequence) => ({
+			children: [
+				{
+					node: { kind: 'tabs', terminalContextId: fixtureContextId(sequence) },
+					slotId: fixtureId(0xc00 + sequence * 2),
+				},
+				{ node: right, slotId: fixtureId(0xc01 + sequence * 2) },
+			],
+			kind: 'split',
+			orientation: 'horizontal',
+			splitId: fixtureId(0xd00 + sequence),
+		}),
+		{ areaId: fixtureId(0xe00 + (docked[0] ?? 0)), kind: 'file-bar' },
+	);
+	return floating === undefined
+		? { root }
+		: { floating: [{ kind: 'tabs', terminalContextId: fixtureContextId(floating) }], root };
+}
+
 export function snapshotDirectory(sequence: number): FixtureRecord {
 	return {
 		directoryId: fixtureDirectoryId(sequence),

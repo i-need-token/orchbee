@@ -1,6 +1,6 @@
 import type { TerminalPresentationId } from '@orchbee/workbench-client-protocol';
 
-import type { WorkbenchWorkspace } from '../../project-workspace';
+import { listWorkspaceAreaContexts, type WorkbenchWorkspace } from '../../project-workspace';
 import {
 	collectPanelLeaves,
 	getTerminalDisplayTitle,
@@ -18,7 +18,7 @@ type WorkbenchAgentTerminalPosition =
 	| { readonly kind: 'primary' }
 	| { readonly kind: 'child'; readonly position: number };
 
-/** Where a terminal Presentation sits in its Workspace. */
+/** Where a terminal Presentation sits in its Workspace, in a docked Area of Tabs or the floating one. */
 export interface WorkbenchAgentDestination {
 	readonly panelId: string;
 	readonly panelPosition: number;
@@ -57,7 +57,7 @@ export interface WorkbenchAgentPanelOverview {
 export interface WorkbenchWorkspaceAgentOverview {
 	/** Distinct Agent labels in row order. */
 	readonly agents: readonly string[];
-	/** The Panels that hold an Agent, in canonical Tab and Panel order. */
+	/** The Panels that hold an Agent, in canonical Area, Tab and Panel order. */
 	readonly panels: readonly WorkbenchAgentPanelOverview[];
 	readonly projectId: string | null;
 	/** Every Agent, main and sub, in canonical order. */
@@ -121,7 +121,7 @@ function byUrgency(rows: readonly WorkbenchAgentRowOverview[]): WorkbenchAgentRo
 }
 
 /**
- * Each Workspace's Panels that hold an Agent, in Tab and Panel order, each with its main terminal and
+ * Each Workspace's Panels that hold an Agent, by Area, Tab and Panel, each with its main terminal and
  * the child terminals that run Agents, as the Sidebar lists main Agent rows and their sub-Agents.
  */
 export function projectWorkbenchAgentOverview(
@@ -208,8 +208,8 @@ export function collectWorkbenchPanelIds(
 
 /**
  * Every terminal in the order the sidebar lists it: Projects in their order, each with its
- * Workspaces, then the Workspaces of no Project; within each, by Tab and Panel, a Panel's main
- * terminal before its children.
+ * Workspaces, then the Workspaces of no Project; within each, by Area, Tab and Panel, a Panel's
+ * main terminal before its children.
  */
 export function collectWorkbenchTerminalDestinations(
 	runtime: WorkbenchProjectWorkspaceRuntime,
@@ -240,11 +240,22 @@ export function findWorkbenchAgentDestination(
 	return null;
 }
 
+/** A Workspace's terminals: its docked Areas' in the layout's order, then its floating window's. */
 function collectWorkspaceDestinations(
 	runtime: WorkbenchProjectWorkspaceRuntime,
 	workspace: WorkbenchWorkspace,
 ): WorkbenchAgentDestination[] {
-	const context = runtime.getTerminalContext(workspace.terminalContextId);
+	return listWorkspaceAreaContexts(workspace).flatMap((terminalContextId) =>
+		collectAreaDestinations(runtime, workspace, terminalContextId),
+	);
+}
+
+function collectAreaDestinations(
+	runtime: WorkbenchProjectWorkspaceRuntime,
+	workspace: WorkbenchWorkspace,
+	terminalContextId: string,
+): WorkbenchAgentDestination[] {
+	const context = runtime.getTerminalContext(terminalContextId);
 	if (context === null) return [];
 	const panelTabs = new Map(
 		context.panelWorkspaceStore.getSnapshot().tabs.map((tab) => [tab.tabId, tab] as const),
@@ -260,7 +271,7 @@ function collectWorkspaceDestinations(
 				projectId: workspace.projectId,
 				tabId: tab.id,
 				tabTitle: tab.title,
-				terminalContextId: workspace.terminalContextId,
+				terminalContextId,
 				workspaceId: workspace.id,
 				workspaceName: workspace.name,
 			};

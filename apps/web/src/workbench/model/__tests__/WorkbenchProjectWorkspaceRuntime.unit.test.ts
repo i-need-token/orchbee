@@ -14,6 +14,7 @@ import {
 	publishSnapshot,
 	snapshotContext,
 	snapshotDirectory,
+	snapshotLayout,
 	snapshotPanel,
 	snapshotPresentation,
 	snapshotSplit,
@@ -320,6 +321,50 @@ describe('WorkbenchProjectWorkspaceRuntime', () => {
 		publishSnapshot(runtime, workspacesSnapshot(4, []));
 		expect(runtime.getSnapshot().activeLocation).toEqual({ kind: 'no-workspace' });
 		expect(runtime.getActiveTerminalContext()).toBeNull();
+	});
+
+	it('keeps each Workspace’s keys in the Area that has them, and hands them on as that Area leaves', () => {
+		// Workspace 1 docks `docked` and floats `floating`; Workspace 5 has the one Area.
+		const snapshot = (revision: number, docked: readonly number[], floating?: number) => {
+			const areas = floating === undefined ? docked : [...docked, floating];
+			return workbenchSnapshot(
+				revision,
+				{
+					directories: [snapshotDirectory(1)],
+					workspaces: [
+						snapshotWorkspace(1, {
+							layout: snapshotLayout(docked, floating),
+							terminalContextId: fixtureContextId(docked[0] ?? 1),
+						}),
+						snapshotWorkspace(5, { primaryDirectoryId: fixtureDirectoryId(1) }),
+					],
+				},
+				[...areas, 5].map((sequence) => snapshotContext(sequence, [snapshotTab(sequence)])),
+			);
+		};
+		const runtime = createSnapshotRuntime(snapshot(1, [1, 2, 3], 4));
+		const show = (sequence: number) =>
+			runtime.transition({
+				type: 'workspace-activated',
+				workspaceId: fixtureWorkspaceId(sequence),
+			});
+		expect(runtime.getFocusedArea()).toBe(fixtureContextId(1));
+
+		runtime.focusArea(fixtureContextId(2));
+		runtime.focusArea(fixtureContextId(4));
+		show(5);
+		expect(runtime.getFocusedArea()).toBe(fixtureContextId(5));
+		show(1);
+		expect(runtime.getFocusedArea()).toBe(fixtureContextId(4));
+
+		// The floating window closes: the docked Area that last had the keys takes them.
+		publishSnapshot(runtime, snapshot(2, [1, 2, 3]));
+		expect(runtime.getFocusedArea()).toBe(fixtureContextId(2));
+
+		// That one closes too: one beside it takes them, and a new first Area does not.
+		runtime.focusArea(fixtureContextId(3));
+		publishSnapshot(runtime, snapshot(3, [0, 1, 2]));
+		expect(runtime.getFocusedArea()).toBe(fixtureContextId(2));
 	});
 
 	it('disposes the context of a Workspace the Server no longer publishes', () => {

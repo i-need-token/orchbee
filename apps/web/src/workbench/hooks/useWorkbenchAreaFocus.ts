@@ -1,7 +1,7 @@
 import type { TabModel } from '@orchbee/tab-strip';
 import * as React from 'react';
 
-import { listWorkspaceDockedContexts } from '../../project-workspace';
+import { listWorkspaceDockedContexts, workspaceHoldsArea } from '../../project-workspace';
 import type { WorkbenchFloatingWindows } from '../model/WorkbenchFloatingWindows';
 import type { WorkbenchProjectWorkspaceRuntime } from '../model/WorkbenchProjectWorkspaceRuntime';
 import { resolveWorkbenchFloatingAreaFromTarget } from '../utils/workbench-focus-dom';
@@ -49,19 +49,15 @@ function dockedTabs(runtime: WorkbenchProjectWorkspaceRuntime): DockedTabs {
 
 /**
  * Whether a docked Area kept in both shows another Tab, the same Workspace shown. One that shows the
- * next Tab because its own left, closed or moved, or ended by its program, was not asked to.
+ * next Tab because its own left, closed or moved, or ended by its program, was not asked to, and
+ * neither was one that had none and shows the first another Client or an Agent opens there.
  */
 function showsAnotherTab(before: DockedTabs, after: DockedTabs): boolean {
 	if (after.workspaceId === null || after.workspaceId !== before.workspaceId) return false;
 	for (const [area, { shownId, tabs }] of after.areas) {
-		const earlier = before.areas.get(area);
-		if (earlier === undefined || shownId === null || shownId === earlier.shownId) continue;
-		if (
-			earlier.shownId === null ||
-			tabs.getSnapshot().tabs.some((tab) => tab.id === earlier.shownId)
-		) {
-			return true;
-		}
+		const earlier = before.areas.get(area)?.shownId ?? null;
+		if (earlier === null || shownId === null || shownId === earlier) continue;
+		if (tabs.getSnapshot().tabs.some((tab) => tab.id === earlier)) return true;
 	}
 	return false;
 }
@@ -71,26 +67,27 @@ function showsAnotherTab(before: DockedTabs, after: DockedTabs): boolean {
  * press or focus inside an Area, the floating window's or a docked one's Tab row or Panels, gives it
  * the keys, and anywhere else, as the Sidebar or the File Bar, leaves them where they were. The
  * floating window's Area takes them as it shows large, and gives them back, as it shrinks or goes
- * behind this window's own views, to the docked Area that last had them. The window shrinks out of the
- * way as another Workspace shows, as a docked Area is asked to show another Tab or the person presses
- * the one it shows, and as a request names a docked Area.
+ * behind this window's own views, to the docked Area that last had them; each Workspace keeps its own
+ * while another shows. The window shrinks out of the way as another Workspace shows, as a docked Area
+ * is asked to show another Tab or the person presses the one it shows, and as a request names a docked
+ * Area.
  */
 export function useWorkbenchAreaFocus(
 	runtime: WorkbenchProjectWorkspaceRuntime,
 	windows: WorkbenchFloatingWindows,
 	rootReference: React.RefObject<HTMLElement | null>,
 ): void {
-	// A request that names an Area, as a control from the Session does, brings it in front first.
+	// A request that names an Area, as a jump to an Agent or a control from the Session does, brings it
+	// in front first, in a Workspace the window does not show yet too.
 	React.useLayoutEffect(
 		() =>
 			runtime.bindAreaShow((terminalContextId) => {
-				const workspace = shownWorkspace(runtime);
+				const workspace = runtime
+					.getSnapshot()
+					.workspaces.find((each) => workspaceHoldsArea(each, terminalContextId));
 				if (workspace === undefined) return false;
 				const before = windows.of(workspace.id);
-				if (
-					terminalContextId !== null &&
-					workspace.floatingTerminalContextId === terminalContextId
-				) {
+				if (workspace.floatingTerminalContextId === terminalContextId) {
 					windows.show(workspace.id, 'area');
 				} else {
 					windows.dispatch(workspace.id, { type: 'terminal-replaced' });
@@ -112,13 +109,13 @@ export function useWorkbenchAreaFocus(
 				if (windows.showsArea(floating)) runtime.focusArea(floating);
 				return;
 			}
-			const docked = target.closest(DOCKED_AREA);
+			const docked = target.closest(DOCKED_AREA)?.getAttribute('data-terminal-context-id') ?? null;
 			if (docked === null) return;
 			const workspace = shownWorkspace(runtime);
 			if (workspace !== undefined && pressesTab(event, target)) {
 				windows.dispatch(workspace.id, { type: 'terminal-replaced' });
 			}
-			runtime.focusArea(docked.getAttribute('data-terminal-context-id'));
+			runtime.focusArea(docked);
 		};
 		ownerDocument.addEventListener('pointerdown', take, true);
 		ownerDocument.addEventListener('focusin', take, true);
@@ -130,18 +127,13 @@ export function useWorkbenchAreaFocus(
 	React.useLayoutEffect(() => {
 		let shownId = shownWorkspace(runtime)?.id ?? null;
 		const follow = (): void => {
-			const workspace = shownWorkspace(runtime);
 			const left = shownId;
-			shownId = workspace?.id ?? null;
+			shownId = shownWorkspace(runtime)?.id ?? null;
 			if (left !== null && left !== shownId) windows.dispatch(left, { type: 'terminal-replaced' });
-			if (workspace === undefined) return;
-			const { areaId } = windows.of(workspace.id);
-			if (areaId === null) return;
-			const focused = runtime.getFocusedArea();
-			if (windows.showsArea(areaId)) {
-				if (focused !== areaId) runtime.focusArea(areaId);
-			} else if (focused === areaId) {
-				runtime.focusArea(runtime.getLastDockedArea());
+			for (const { areaId } of windows.getSnapshot().values()) {
+				if (areaId === null) continue;
+				if (windows.showsArea(areaId)) runtime.focusArea(areaId);
+				else runtime.leaveArea(areaId);
 			}
 		};
 		follow();

@@ -6,6 +6,8 @@ import {
 	type WorkbenchSnapshot,
 } from '@orchbee/workbench-client-protocol';
 
+import { findServerContextMachine } from './server-presentation-lookup';
+
 const LOCAL = 'local';
 
 /** The refusals of a machine that does not serve: one a person disconnected, or one not reached. */
@@ -29,18 +31,6 @@ export function namingServerRefusedMachine<Output>(
 		return result;
 	}
 	return { failure: { code: result.failure.code, details: { machine } }, kind: 'failed' };
-}
-
-/** The machine a Terminal Context's Workspace runs on, and a new Tab there: its primary Directory's. */
-export function findServerContextMachine(
-	snapshot: WorkbenchSnapshot,
-	terminalContextId: string,
-): string {
-	const { directories, workspaces } = snapshot.navigation;
-	const directoryId = workspaces.find(
-		(workspace) => workspace.terminalContextId === terminalContextId,
-	)?.primaryDirectoryId;
-	return directories.find((directory) => directory.directoryId === directoryId)?.machine ?? LOCAL;
 }
 
 /** The machine a split of a Tab runs on: the Tab's own, else its Workspace's. */

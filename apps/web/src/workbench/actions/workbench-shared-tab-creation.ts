@@ -24,8 +24,9 @@ interface SharedTabCreationOptions {
 	readonly beginTerminalHandover: () => WorkbenchTerminalHandover;
 	readonly navigation?: WorkbenchNavigationPort | undefined;
 	readonly runtime: WorkbenchProjectWorkspaceRuntime;
-	/** The floating window's Area of Tabs to add the Tab to, which then takes the keys. */
+	/** The floating window's Area of Tabs to add the Tab to. */
 	readonly terminalContextId?: string | undefined;
+	/** The Workspace to add the Tab to, in the docked Area that last had this window's keys there. */
 	readonly workspaceId?: string | undefined;
 }
 
@@ -85,8 +86,9 @@ function withoutReceipt<Receipt>(result: ActionResult<Receipt>): ActionResult<vo
 }
 
 /**
- * Selects the new Tab and gives its terminal the keyboard, unless the person has moved on while the
- * authority decided: late completion never takes focus or navigation from later work.
+ * Selects the new Tab, goes into its Area and gives its terminal the keyboard, unless the person has
+ * moved on while the authority decided: late completion never takes focus or navigation from later
+ * work.
  */
 export async function createSharedTab(
 	context: ActionExecutionContext,
@@ -111,7 +113,7 @@ export async function createSharedTab(
 	} else if (workspace === undefined) {
 		target = runtime.getFocusedTerminalContext();
 	} else {
-		target = runtime.getTerminalContext(workspace.terminalContextId);
+		target = runtime.getTerminalContext(runtime.getCurrentDockedArea(workspace));
 	}
 	if (target === null) return ACTIVE_TAB_UNAVAILABLE;
 	const handover = beginTerminalHandover();
@@ -129,10 +131,7 @@ export async function createSharedTab(
 		workbenchActiveLocationsEqual(origin, runtime.getSnapshot().activeLocation)
 	) {
 		tabModel.selectTab(tabId);
-		if (floatingTerminalContextId !== undefined) {
-			runtime.showArea(terminalContextId);
-			runtime.focusArea(terminalContextId);
-		}
+		runtime.enterArea(terminalContextId);
 		if (
 			workspace !== undefined &&
 			(origin.kind !== 'workspace' || origin.workspaceId !== workspace.id)

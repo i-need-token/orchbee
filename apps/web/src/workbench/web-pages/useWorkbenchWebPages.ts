@@ -161,10 +161,7 @@ export function useWorkbenchWebPages({
 					// A press in a page reaches no element of the document, so the page's Area takes the
 					// keys here as a press inside it would, and its Panel becomes the focused one.
 					const place = findWorkbenchWebPage(projectWorkspaceRuntime, event.contentId);
-					if (place !== null) {
-						projectWorkspaceRuntime.showArea(place.terminalContextId);
-						projectWorkspaceRuntime.focusArea(place.terminalContextId);
-					}
+					if (place !== null) projectWorkspaceRuntime.enterArea(place.terminalContextId);
 					slots.focused(event.contentId);
 					// The page has the keyboard; nothing of the document keeps the look of having it.
 					const focused = document.activeElement;

@@ -7,6 +7,7 @@ import {
 	type WorkbenchPanelNode,
 	type WorkbenchPresentation,
 	type WorkbenchSnapshot,
+	workspaceTerminalContexts,
 } from '@orchbee/workbench-client-protocol';
 import { createOrchbeeIntl, type IntlShape } from '@orchbee/i18n';
 
@@ -127,18 +128,19 @@ interface AgentDestination {
 	readonly workspaceId: string;
 }
 
-/** Every Presentation of the Session with its Workspace, in reading order. */
+/** Every Presentation of the Session with its Workspace, whose Areas hold it, in reading order. */
 function* destinations(snapshot: WorkbenchSnapshot): IterableIterator<AgentDestination> {
-	const workspaces = new Map(
-		snapshot.navigation.workspaces.map((workspace) => [workspace.terminalContextId, workspace]),
+	const contexts = new Map(
+		snapshot.terminalContexts.map((context) => [context.terminalContextId, context]),
 	);
-	for (const context of snapshot.terminalContexts) {
-		const workspace = workspaces.get(context.terminalContextId);
-		if (workspace === undefined) continue;
-		for (const tab of context.tabs) {
-			for (const panel of panelLeaves(tab.root)) {
-				for (const presentation of panelPresentations(panel)) {
-					yield { presentation, workspaceId: workspace.workspaceId };
+	for (const workspace of snapshot.navigation.workspaces) {
+		const { workspaceId } = workspace;
+		for (const terminalContextId of workspaceTerminalContexts(workspace)) {
+			for (const tab of contexts.get(terminalContextId)?.tabs ?? []) {
+				for (const panel of panelLeaves(tab.root)) {
+					for (const presentation of panelPresentations(panel)) {
+						yield { presentation, workspaceId };
+					}
 				}
 			}
 		}

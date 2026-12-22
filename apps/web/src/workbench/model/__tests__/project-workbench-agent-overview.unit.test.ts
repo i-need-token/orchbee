@@ -4,6 +4,7 @@ import { terminalPresentationId } from '@orchbee/workbench-client-protocol';
 import {
 	activeTerminalContext,
 	createSnapshotRuntime,
+	fixtureContextId,
 	fixtureDirectoryId,
 	fixturePresentationId,
 	fixtureProjectId,
@@ -11,6 +12,7 @@ import {
 	fixtureWorkspaceId,
 	snapshotContext,
 	snapshotDirectory,
+	snapshotLayout,
 	snapshotProject,
 	snapshotTab,
 	snapshotWorkspace,
@@ -70,6 +72,27 @@ describe('Workbench Agent overview', () => {
 			tabTitle: fixture.secondTabTitle,
 			terminalPosition: { kind: 'primary' },
 		});
+	});
+
+	it('counts every Area of Tabs of a Workspace, the docked ones in layout order and then the floating window’s', () => {
+		const runtime = createSnapshotRuntime(
+			workbenchSnapshot(
+				1,
+				{
+					directories: [snapshotDirectory(1)],
+					workspaces: [snapshotWorkspace(1, { layout: snapshotLayout([1, 3], 2) })],
+				},
+				[1, 2, 3].map((sequence) => snapshotContext(sequence, [snapshotTab(sequence)])),
+			),
+		);
+		const running = agents(
+			[1, 2, 3].map((sequence) => [fixturePresentationId(sequence), observation('claude', 'idle')]),
+		);
+
+		const [workspace] = projectWorkbenchAgentOverview(running, runtime);
+		expect(workspace?.rows.map(({ destination }) => destination.terminalContextId)).toEqual(
+			[1, 3, 2].map(fixtureContextId),
+		);
 	});
 
 	it('opens a row only while its terminal holds an Agent in the named Workspace', () => {

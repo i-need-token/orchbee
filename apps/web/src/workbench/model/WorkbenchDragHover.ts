@@ -69,7 +69,7 @@ export class WorkbenchDragHover {
 			this.resting = null;
 			if (dropped || drag.undo.length === 0) return;
 			for (const undo of drag.undo.reverse()) undo();
-			this.runtime.focusArea(drag.area);
+			if (drag.area !== null) this.runtime.focusArea(drag.area);
 			const { focused } = drag;
 			// What a rest showed instead may have taken the place of what held the keyboard.
 			if (focused instanceof HTMLElement && focused.isConnected) {

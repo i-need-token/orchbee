@@ -3,6 +3,7 @@ import {
 	panelPresentations,
 	type WorkbenchPanelNode,
 	type WorkbenchSnapshot,
+	workspaceTerminalContexts,
 } from '@orchbee/workbench-client-protocol';
 
 import type { WorkbenchMachineLevels } from '../../workbench';
@@ -32,7 +33,9 @@ export function serverMachineLevels(snapshot: WorkbenchSnapshot): WorkbenchMachi
 				? undefined
 				: directories.get(workspace.primaryDirectoryId);
 		const machine = directory?.machine ?? LOCAL;
-		contexts.set(workspace.terminalContextId, machine);
+		for (const terminalContextId of workspaceTerminalContexts(workspace)) {
+			contexts.set(terminalContextId, machine);
+		}
 		workspaces[workspace.workspaceId] = machine;
 	}
 	const terminalsIn = (node: WorkbenchPanelNode, workspace: string): void => {
