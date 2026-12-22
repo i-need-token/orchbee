@@ -352,7 +352,8 @@ const SUBAGENT_UNSHOWN = [subagentOption('inspect', 'inspect'), subagentOption('
 /**
  * What a subagent waits to do, in the words a card has for it, else in the Agent's own. Antigravity
  * CLI draws a call by the tool's name with what it takes in brackets, or, since 1.6, as the bare
- * command and as `Read: ` or `Write: ` before a file.
+ * command and as `Read: ` or `Write: ` before a file; once the main turn is over, it has other names
+ * for the same tools.
  */
 function subagentFacts({ call, tool }: LiveInterfaceSubagentRequest): ApprovalFacts {
 	const named = call.startsWith(`${tool}(`) && call.endsWith(')');
@@ -367,6 +368,7 @@ function subagentFacts({ call, tool }: LiveInterfaceSubagentRequest): ApprovalFa
 		case 'Edit':
 			return { subject: { kind: 'edit', path } };
 		case 'Read':
+		case 'ReadFile':
 			return { subject: { kind: 'access', path, reads: true } };
 		default:
 			return {
