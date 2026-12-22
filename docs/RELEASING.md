@@ -66,10 +66,14 @@ repository>`. Print each public half with the command in
 
 ## Each release
 
-1. On `main`, set the version and commit it: `node scripts/release-version.mjs set 0.1.0-beta.1`,
+1. Translate what the other locales lack, on `dev` before `main` takes it:
+   `node scripts/check-locale-catalogs.mjs --since <last release tag> --list` names every missing
+   message and every one whose English changed under an unchanged translation. The release workflow
+   runs the same check without `--since` and stops while a message is missing.
+2. On `main`, set the version and commit it: `node scripts/release-version.mjs set 0.1.0-beta.1`,
    then `node scripts/release-version.mjs check v0.1.0-beta.1`. Tags ascend in SemVer order and a
    pre-release is `<version>-beta.<n>`.
-2. Wait for the release candidate. Once Verify passed for the newest commit on `main`, the Release
+3. Wait for the release candidate. Once Verify passed for the newest commit on `main`, the Release
    workflow starts a run named "Release candidate" for that commit by itself. It builds, signs and
    smoke-tests the release identity of the version the commit records on every row with `build`
    set, checks that a real Test window of each of those rows switches to newer window versions by
@@ -88,7 +92,7 @@ repository>`. Print each public half with the command in
    this account at once, and a rehearsal started beside Verify waited 17 minutes for its macOS
    builds (2026-11-25). A candidate starts when Verify finishes, so it shares them only with the
    Verify run of a later push.
-3. Write the release notes in Markdown in a file outside the repository, with their own headings;
+4. Write the release notes in Markdown in a file outside the repository, with their own headings;
    they follow the generated Install section verbatim. Tag the commit with them and push the tag:
    `git tag -a v0.1.0-beta.1 --cleanup=verbatim -F <notes file>`, then
    `git push origin v0.1.0-beta.1`. `--cleanup=verbatim` keeps lines that start with `#`, which
@@ -104,11 +108,11 @@ repository>`. Print each public half with the command in
    > installer again, or `npm install -g orchbee`. Close the terminals you opened from the Orchbee
    > window before you run the installer.
 
-4. The run then needs no human step. To stop a release, cancel the run (Cancel workflow on the run
+5. The run then needs no human step. To stop a release, cancel the run (Cancel workflow on the run
    page) before its job "Publish v0.1.0-beta.1" starts; until then nothing is public. Publication
    also waits until Verify passed for the tagged commit (job "Verify passed for v0.1.0-beta.1"), so
    tag a commit that Verify on `main` checks, such as the newest one.
-5. After packaging, each job "Release feed <platform>" signs its row's update feed document and the
+6. After packaging, each job "Release feed <platform>" signs its row's update feed document and the
    release gate's copy of it with the release key, in a rehearsal too; the gate copy names the
    archives by their file names and is never published. Then the jobs "Release gate from
    v<older>" (on fresh Windows runners) and "Release gate macos-aarch64 from v<older>" (on a fresh
@@ -132,14 +136,14 @@ repository>`. Print each public half with the command in
    message. The release
    is not a pre-release even for a beta: GitHub shows a Latest release on the repository page, and
    answers `/releases/latest`, only for a release that is not one.
-6. Confirm the Update check workflow: the publication job starts Actions › Update check for the tag,
+7. Confirm the Update check workflow: the publication job starts Actions › Update check for the tag,
    which on a fresh runner of each platform whose release builds update themselves (Windows, both
    macOS rows and both Linux rows) installs the version people have now—including `<store root>/desktop/` when
    both feeds carry `extensions.desktop`—and updates it to the release through `orchbee update`
    from the published assets ([update check workflow](../.github/workflows/update-check.yml)). To
    run it again by hand, Run workflow with the tag, or
    `gh workflow run update-check.yml --ref main -f tag=v0.1.0-beta.1`.
-7. Automatic website rollout and live verification: once every `update-check` row passes, the
+8. Automatic website rollout and live verification: once every `update-check` row passes, the
    `website-release` job in `update-check.yml` checks `node scripts/website-release.mjs should-advance <version>`
    against `main` (skipping cleanly with exit 0 when `main`'s `release.ts` is already above
    `<version>` in SemVer order so re-running an older tag never downgrades the channel), runs
@@ -154,7 +158,7 @@ repository>`. Print each public half with the command in
    or when moving the website manually, you can still run `pnpm website:release <version>`, build,
    deploy as [its README](../apps/website/README.md#static-delivery) says, and verify live with
    `node scripts/website-release.mjs verify-live`. The rollout deploys main as it stands, so website changes merged to main go live with the next release.
-8. Pull `main` locally (so your checkout includes the website channel commit) and move `main` to
+9. Pull `main` locally (so your checkout includes the website channel commit) and move `main` to
    the next version in a new commit, for example `node scripts/release-version.mjs set 0.1.0-beta.2`.
 
 ## When a step fails

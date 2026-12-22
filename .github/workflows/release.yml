@@ -356,6 +356,10 @@ jobs:
           RELEASE_TAG: ${{ steps.plan.outputs.tag }}
         run: node scripts/release-version.mjs check "$RELEASE_TAG"
 
+      # Between releases the locales beyond en-US and zh-CN may lack messages; a release may not.
+      - name: Check that every locale is translated
+        run: node scripts/check-locale-catalogs.mjs
+
       # Reads the published releases; a rehearsal selects the same paths as a tag would.
       - name: Select the release gate's paths
         id: gate
