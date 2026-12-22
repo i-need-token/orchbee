@@ -305,7 +305,7 @@ export function WorkbenchPanel({
 				ref={setPlaceholder}
 			>
 				<WorkbenchPanelDropPlaceholder
-					moves={view.panelDrag.ghost !== null && view.panelDrag.dropTarget !== null}
+					ghost={view.panelDrag.dropTarget === null ? null : view.panelDrag.ghost}
 				/>
 			</section>
 		);
@@ -407,7 +407,7 @@ export function WorkbenchPanel({
 				<WorkbenchPanelBottomBar content={content} panelId={panel.id} view={view} />
 			)}
 			{isInactive && <WorkbenchPanelFocusScrim />}
-			{contentDrop === null ? null : <WorkbenchPanelContentDrop zone={contentDrop} />}
+			{contentDrop === null ? null : <WorkbenchPanelContentDrop place={contentDrop} />}
 			{view.panelVisualSelection !== null && visualSelectionTarget !== undefined && (
 				<WorkbenchPanelVisualSelectionTarget
 					label={visualSelectionTarget.label}

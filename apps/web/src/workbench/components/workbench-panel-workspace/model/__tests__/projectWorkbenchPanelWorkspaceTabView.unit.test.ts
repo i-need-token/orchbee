@@ -37,6 +37,7 @@ describe('projectWorkbenchPanelWorkspaceTabView', () => {
 				dropTarget: { direction: 'right', panelId: 'active-panel' },
 				ghost: {},
 				previewRoot: active.root,
+				released: false,
 				sourceRevision: 'drag-source',
 			},
 			panelVisualSelection: {
@@ -54,6 +55,7 @@ describe('projectWorkbenchPanelWorkspaceTabView', () => {
 			dropTarget: null,
 			ghost: null,
 			previewRoot: null,
+			released: false,
 			sourceRevision: null,
 		};
 

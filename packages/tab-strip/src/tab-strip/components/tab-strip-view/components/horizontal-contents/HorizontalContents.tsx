@@ -4,10 +4,12 @@ import { type CSSProperties, type MouseEvent, type ReactNode, useRef } from 'rea
 import { useMemoizedFn } from '@orchbee/foundation/react';
 import { type TabCloseSource } from '../../../../layout/tab-closing-mode';
 import { calculateTabContainerZValue } from '../../../../layout/calculateTabContainerZValue';
+import { rectRight } from '../../../../utils/rectRight';
 import { requireDefined } from '../../../../utils/requireDefined';
 import { isPlainPrimaryDoubleClick } from '../../../../utils/isPlainPrimaryDoubleClick';
 import { calculateHorizontalTabGroupUnderlineBounds } from '../../../../layout/tab-group-style';
 import { TAB_SURFACE_HORIZONTAL_INSET } from '../../../../layout/tab-style-views';
+import { InsertionGhost } from './components/insertion-ghost/InsertionGhost';
 import { TabStripControlButton } from './components/tab-strip-control-button/TabStripControlButton';
 import {
 	calculateHorizontalDragPresentation,
@@ -74,6 +76,7 @@ function HorizontalTrack({ view }: { readonly view: TabStripViewModel }): ReactN
 		statusAdornments,
 		titleMarks,
 		unsavedTabIds,
+		carriedTabIds,
 		previewTabIds,
 		onKeepPreviewTab,
 		showGroupHoverCards,
@@ -88,7 +91,10 @@ function HorizontalTrack({ view }: { readonly view: TabStripViewModel }): ReactN
 		horizontalScrollOffset,
 		horizontalClipWidth,
 		horizontalGoesOnAfter,
+		horizontalGlides,
 		horizontalGoesOnBefore,
+		insertionBounds,
+		insertionGap,
 		items,
 		horizontalAnimationRuntimeRef,
 		menu,
@@ -232,9 +238,10 @@ function HorizontalTrack({ view }: { readonly view: TabStripViewModel }): ReactN
 		idealTrailingEdge:
 			(idealTrailingBounds?.x ?? 0) + (idealTrailingBounds?.width ?? 0) - horizontalScrollOffset,
 		paintedTrailingEdge:
-			(paintedTrailingBounds?.x ?? 0) +
-			(paintedTrailingBounds?.width ?? 0) -
-			horizontalScrollOffset,
+			Math.max(
+				(paintedTrailingBounds?.x ?? 0) + (paintedTrailingBounds?.width ?? 0),
+				insertionBounds === null ? 0 : rectRight(insertionBounds),
+			) - horizontalScrollOffset,
 		dragTrailingEdge:
 			dragPresentation && drag
 				? dragPresentation.left - drag.dragAreaBounds.left + dragPresentation.width
@@ -340,6 +347,7 @@ function HorizontalTrack({ view }: { readonly view: TabStripViewModel }): ReactN
 			>
 				<div
 					className={styles['ct-horizontal-scroller']}
+					data-glides={horizontalGlides || undefined}
 					data-horizontal-scroller=''
 					style={
 						{
@@ -347,6 +355,14 @@ function HorizontalTrack({ view }: { readonly view: TabStripViewModel }): ReactN
 						} satisfies CSSProperties
 					}
 				>
+					{insertionBounds === null || insertionGap?.ghost === undefined ? null : (
+						<InsertionGhost
+							bounds={insertionBounds}
+							icon={insertionGap.ghost.icon}
+							pinned={insertionGap.pinned}
+							title={insertionGap.ghost.title}
+						/>
+					)}
 					{snapshot.groups.map((group) => {
 						const groupHeaderDragged =
 							dragPresentation?.views.some(
@@ -514,6 +530,7 @@ function HorizontalTrack({ view }: { readonly view: TabStripViewModel }): ReactN
 								}}
 								data-group-collapsed-hidden={(hiddenByCollapsedGroup && !draggedView) || undefined}
 								aria-hidden={(hiddenByCollapsedGroup && !draggedView) || undefined}
+								data-carried={carriedTabIds.has(item.tab.id) || undefined}
 								data-drag-source={dragging || undefined}
 								data-horizontal-drag-view={draggedView?.kind}
 								data-source={draggedView?.id === dragPresentation?.sourceVisualId || undefined}

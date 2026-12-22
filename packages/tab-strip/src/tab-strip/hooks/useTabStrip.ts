@@ -67,6 +67,7 @@ import {
 	tabCollectionEaseOut,
 	type AnimatedLayoutFrame,
 } from '../layout/tab-collection-animating-layout-manager';
+import { rectRight } from '../utils/rectRight';
 import { requireDefined } from '../utils/requireDefined';
 import { TabStripOrientation, VerticalTabStripCollapseState } from '../types/tab-strip-types';
 import { DEFAULT_TAB_STYLE_METRICS } from '../layout/tab-style-metrics';
@@ -84,7 +85,11 @@ import { useTabStripActions } from './useTabStripActions';
 import { DEFAULT_TAB_STRIP_MESSAGES } from '../constants/default-tab-strip-messages';
 import type { TabStripMessages, TabStripMoveDirection } from '../types/tab-strip-messages';
 import type { TabStripViewModel } from '../types/tab-strip-view-model';
-import type { TabStripCloseCallback, TabStripOptions } from '../types/tab-strip-options';
+import type {
+	TabStripCloseCallback,
+	TabStripInsertionGap,
+	TabStripOptions,
+} from '../types/tab-strip-options';
 import {
 	TAB_SIZE,
 	TAB_BOUNDS_ANIMATION_DURATION_MS,
@@ -117,7 +122,7 @@ const HORIZONTAL_DRAG_SETTLE_FALLBACK_DELAY_MS = TAB_BOUNDS_ANIMATION_DURATION_M
 function insertionGapPosition(
 	items: readonly VisualItem[],
 	tabs: readonly Readonly<TabData>[],
-	gap: { readonly index: number } | null,
+	gap: TabStripInsertionGap | null,
 ): number | null {
 	if (gap === null) return null;
 	const tab = tabs[gap.index];
@@ -127,6 +132,20 @@ function insertionGapPosition(
 	const before = items[position - 1];
 	return before?.type === 'group' && before.group.id === tab.group ? position - 1 : position;
 }
+
+/**
+ * Whether the Tab `gap` is for stands there now, where the row then closes the room in the same step
+ * so that no other Tab moves. That Tab's old place in the same row may have closed before it.
+ */
+function insertionGapTaken(
+	gap: TabStripInsertionGap | null,
+	tabs: readonly Readonly<TabData>[],
+): boolean {
+	const among = gap?.among;
+	if (gap === null || among === undefined) return false;
+	return tabs.slice(Math.max(0, gap.index - 1), gap.index + 1).some((tab) => !among.has(tab.id));
+}
+
 /** Chromium's kVerticalDetachMagnetism: how far across the strip a drag strays and stays in it. */
 const DETACH_MAGNETISM = 15;
 const NO_TABS: ReadonlySet<string> = new Set();
@@ -148,6 +167,7 @@ export function useTabStrip(
 		titleMarks = new Map(),
 		unsavedTabIds = NO_TABS,
 		previewTabIds = NO_TABS,
+		carriedTabIds = NO_TABS,
 		onKeepPreviewTab,
 		orientation = TabStripOrientation.Horizontal,
 		activeTabStandsOut = true,
@@ -179,7 +199,7 @@ export function useTabStrip(
 		groupMenuItems,
 		onNameGroup,
 		offerGroups = true,
-		insertionGap = null,
+		insertionGap: offeredGap = null,
 		onNewTabButtonPressed,
 		parentActionScope,
 		newTabSections,
@@ -192,6 +212,7 @@ export function useTabStrip(
 	const [horizontalTrackRef, horizontalTrackSize] = useElementSize<HTMLDivElement>(horizontal);
 	const size = horizontal ? horizontalTrackSize : stripSize;
 	const items = useMemo(() => buildVisualItems(snapshot), [snapshot]);
+	const insertionGap = insertionGapTaken(offeredGap, snapshot.tabs) ? null : offeredGap;
 	const rovingItems = useMemo(() => projectTabStripRovingItems(snapshot), [snapshot]);
 	const [rememberedRovingFocusKey, setRememberedRovingFocusKey] = useState<
 		TabStripRovingItem['key'] | null
@@ -869,7 +890,7 @@ export function useTabStrip(
 			});
 			return new TabWidthConstraints(state, sizeInfo);
 		});
-		// The room for a Tab from elsewhere lays out as a Tab of its own that nothing draws.
+		// The room for a Tab from elsewhere lays out as a Tab of its own, apart from the row's items.
 		const gapAt = insertionGapPosition(items, snapshot.tabs, insertionGap);
 		if (gapAt !== null && insertionGap !== null) {
 			const gapState = new TabLayoutState(
@@ -880,8 +901,9 @@ export function useTabStrip(
 			constraints.splice(gapAt, 0, new TabWidthConstraints(gapState, TAB_SIZE));
 		}
 		const layout = calculateTabBounds(constraints, effectiveLayoutWidth);
-		if (gapAt !== null) layout.bounds.splice(gapAt, 1);
+		const gapBounds = gapAt === null ? null : (layout.bounds.splice(gapAt, 1)[0] ?? null);
 		return {
+			gapBounds,
 			activationIndependentGeometryKey: JSON.stringify([
 				layoutWidth,
 				effectiveLayoutWidth,
@@ -913,12 +935,15 @@ export function useTabStrip(
 			: null;
 	const horizontalActivationGeometryKey =
 		horizontalLayoutProjection?.activationIndependentGeometryKey ?? null;
+	const insertionBounds = horizontalLayoutProjection?.gapBounds ?? null;
 	const horizontalTrailingBounds = horizontalLayout?.bounds.at(-1);
 	const movingDrag = drag?.started === true && !drag.settling;
-	// The active Tab stays in view, through its header while its group is collapsed. A moving drag
-	// keeps the row where it is, as its Tabs rearrange under the pointer.
+	// The active Tab stays in view, through its header while its group is collapsed, or the room for a
+	// Tab from elsewhere while it is open. A moving drag keeps the row where it is, as its Tabs
+	// rearrange under the pointer.
 	const keptHorizontalBounds = (() => {
 		if (!horizontalLayout || movingDrag) return null;
+		if (insertionBounds !== null) return insertionBounds;
 		const index = items.findIndex(
 			(item) => item.type === 'tab' && item.tab.id === snapshot.activeTabId,
 		);
@@ -945,9 +970,10 @@ export function useTabStrip(
 		if (menu?.kind === 'group' && groupEditorTracker.onContentsScrolled()) setMenu(null);
 	});
 	const horizontalScroll = useHorizontalTabStripScroll({
-		contentEnd: horizontalTrailingBounds
-			? horizontalTrailingBounds.x + horizontalTrailingBounds.width
-			: 0,
+		contentEnd: Math.max(
+			horizontalTrailingBounds ? rectRight(horizontalTrailingBounds) : 0,
+			insertionBounds ? rectRight(insertionBounds) : 0,
+		),
 		draggedSpan: draggedHorizontalSpan,
 		keptSpanSize: keptHorizontalBounds?.width ?? 0,
 		keptSpanStart: keptHorizontalBounds?.x ?? null,
@@ -2624,6 +2650,7 @@ export function useTabStrip(
 		statusAdornments,
 		titleMarks,
 		unsavedTabIds,
+		carriedTabIds,
 		previewTabIds,
 		onKeepPreviewTab,
 		orientation,
@@ -2659,6 +2686,9 @@ export function useTabStrip(
 		horizontalTrackRef,
 		horizontalScrollOffset: horizontalScroll.offset,
 		horizontalClipWidth: horizontalScroll.overflowing ? layoutWidth : null,
+		horizontalGlides: horizontalScroll.glides,
+		insertionBounds,
+		insertionGap,
 		horizontalGoesOnAfter: horizontalScroll.goesOnAfter,
 		horizontalGoesOnBefore: horizontalScroll.goesOnBefore,
 		revealRovingItem,

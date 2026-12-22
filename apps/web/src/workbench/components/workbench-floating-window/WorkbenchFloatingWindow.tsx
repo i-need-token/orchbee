@@ -23,6 +23,7 @@ import type { WorkbenchFocusRouting } from '../../types/workbench-focus-routing'
 import type { WorkbenchRowContentPlace } from '../../types/workbench-panel-file';
 import type { WorkbenchTerminalLastLines } from '../../types/workbench-terminal-last-lines';
 import type { WorkbenchAgentStatusView } from '../../utils/formatWorkbenchAgentStatus';
+import { WorkbenchDropBox } from '../workbench-drop-box/WorkbenchDropBox';
 import { WorkbenchFloatDropZone } from '../workbench-float-drop-zone/WorkbenchFloatDropZone';
 import { FloatingWindowAreaTitle } from './components/floating-window-area-title/FloatingWindowAreaTitle';
 import { useFloatingAreaSummary } from './hooks/useFloatingAreaSummary';
@@ -49,7 +50,7 @@ interface WorkbenchFloatingWindowProps {
 	readonly focusOwnViews: () => void;
 	/**
 	 * Where a drag of a Panel or a whole Tab drops into the window: over picture in picture, which
-	 * then lights up.
+	 * then lights up, or, while the window is closed, at the place it would open.
 	 */
 	readonly floatDrop: WorkbenchFloatDrop;
 	readonly frame: WorkbenchFloatingFrame;
@@ -265,6 +266,11 @@ export function WorkbenchFloatingWindow({
 				contentReference={areaInFront && !fileAlone ? null : bodyReference}
 				dispatch={frame.dispatch}
 				dropLit={takesDrag && floatDropState.lit}
+				dropPreview={
+					floatDropState.lit && floatDropState.ghost !== null ? (
+						<WorkbenchDropBox ghost={floatDropState.ghost} head='tab-row' />
+					) : null
+				}
 				fileBarPosition={layout.fileBarPosition}
 				focusContent={focusContent}
 				focusRequest={request}

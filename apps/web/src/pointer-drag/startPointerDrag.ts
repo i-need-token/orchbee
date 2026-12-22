@@ -18,13 +18,14 @@ const PRIMARY_BUTTON = 1;
  * the place under the pointer leaving the window does. A release drops on a target that accepts, and the click the press would end in never arrives.
  * `end`, when given, runs once a drag that `start` began is over, after its target heard the drop or
  * the leave, so a source can take down what it showed for the drag; it hears whether a target took a
- * drop, or the drag was cancelled or released where nothing takes it.
+ * drop, or the drag was cancelled or released where nothing takes it, and the promise that settles once
+ * the move the drop started does, at once for any other end.
  */
 export function startPointerDrag(
 	press: PointerEvent,
 	holder: Element,
 	start: () => PointerDragCargo | null,
-	end?: (dropped: boolean) => void,
+	end?: (dropped: boolean, settled: Promise<void>) => void,
 ): void {
 	const ownerDocument = holder.ownerDocument;
 	const view = ownerDocument.defaultView;
@@ -68,7 +69,7 @@ export function startPointerDrag(
 		}
 		const carry = () =>
 			new PointerDragCarrier({ cargo, label: 'always', ownerDocument, pointer: event });
-		carryPointerDrag(carry, pointerId, ownerDocument, (dropped) => {
+		carryPointerDrag(carry, pointerId, ownerDocument, (dropped, settled) => {
 			view.removeEventListener('dragstart', onNativeDragStart, true);
 			if (captured) {
 				try {
@@ -77,7 +78,7 @@ export function startPointerDrag(
 					// The capture already ended with the pointer.
 				}
 			}
-			end?.(dropped);
+			end?.(dropped, settled);
 		});
 	};
 	const unfollowPress = () => {

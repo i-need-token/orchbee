@@ -17,7 +17,7 @@ import type { Rect } from '../utils/rectRight';
 import type { TabStripOrientation } from './tab-strip-types';
 import type { TabGroupEditorBubbleTracker } from '../model/TabGroupEditorBubbleTracker';
 import type { TabCollectionAnimationRuntime } from '../utils/TabCollectionAnimationRuntime';
-import type { TabStripOptions } from './tab-strip-options';
+import type { TabStripInsertionGap, TabStripOptions } from './tab-strip-options';
 import type { DragState, HoverState, MenuState, VisualItem } from '../utils/tab-strip-internals';
 import type { TabStripActions } from './tab-strip-actions';
 import type { TabStripRovingItem } from '../accessibility/tab-strip-roving-focus';
@@ -67,6 +67,14 @@ export interface TabStripViewModel {
 	readonly horizontalScrollOffset: number;
 	/** The width that shows a horizontal row's items while they overflow it, or null while they fit. */
 	readonly horizontalClipWidth: number | null;
+	/** The Tabs a drag that left the row takes along. */
+	readonly carriedTabIds: ReadonlySet<string>;
+	/** Where a horizontal row has room open for a Tab from elsewhere; null without any. */
+	readonly insertionBounds: Rect | null;
+	/** What that room is for. */
+	readonly insertionGap: TabStripInsertionGap | null;
+	/** Whether a horizontal row moves to its scroll offset at the pace its items move. */
+	readonly horizontalGlides: boolean;
 	/** Whether a horizontal row's items go on past the end of what it shows. */
 	readonly horizontalGoesOnAfter: boolean;
 	/** Whether a horizontal row's items go on before the start of what it shows. */

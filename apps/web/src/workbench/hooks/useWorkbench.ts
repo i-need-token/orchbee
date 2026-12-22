@@ -129,6 +129,7 @@ import {
 } from '../model/WorkbenchMoveMenu';
 import { WorkbenchDragHover } from '../model/WorkbenchDragHover';
 import { WorkbenchFloatDrop } from '../model/WorkbenchFloatDrop';
+import { WorkbenchTabRowDrag } from '../model/WorkbenchTabRowDrag';
 import { readWorkbenchMoveScene } from '../model/readWorkbenchMoveScene';
 import type { WorkbenchLayoutStop } from '../model/resolveWorkbenchAreaFocusTarget';
 import { listWorkbenchLayoutStops } from '../model/workbench-docked-layout';
@@ -138,7 +139,10 @@ import type {
 	WorkbenchTerminalContext,
 } from '../model/WorkbenchProjectWorkspaceRuntime';
 import { findActiveTerminalFocusTarget } from '../utils/workbench-terminal-focus-target';
-import { hasWorkbenchExclusiveFocusSurface } from '../utils/workbench-focus-dom';
+import {
+	hasWorkbenchExclusiveFocusSurface,
+	isWorkbenchTabRowTarget,
+} from '../utils/workbench-focus-dom';
 import type { WorkbenchFloatingFrame } from '../types/workbench-floating-frame';
 import type { WorkbenchFocusRouting, WorkbenchFront } from '../types/workbench-focus-routing';
 import type {
@@ -169,6 +173,7 @@ import {
 import { closeReturningToTerminal } from '../actions/closeReturningToTerminal';
 import { terminalActionScopeId } from '../actions/terminal-action-contracts';
 import { panelFileActionScopeId } from '../utils/panelFileActionScopeId';
+import { placeAfterShownTab } from '../utils/placeAfterShownTab';
 import type { WorkbenchAuthority } from '../types/workbench-authority';
 import { resolveFocusedPanel } from '../utils/resolveFocusedPanel';
 import type { WorkbenchMachineChoice } from '../types/workbench-machine-menu';
@@ -1194,7 +1199,20 @@ export function useWorkbench({
 	);
 	const [floatDrop] = React.useState(() => new WorkbenchFloatDrop());
 	const giveAreaKeys = useMemoizedFn(() => {
-		focusRouting.requestTerminalFocus();
+	const [tabRowDrag] = React.useState(
+		() =>
+			new WorkbenchTabRowDrag((terminalContextId) => {
+				const context = projectWorkspaceRuntime.getTerminalContext(terminalContextId);
+				return context?.tabModel.getSnapshot().tabs.map((tab) => tab.id) ?? [];
+			}),
+	);
+		focusRouting.returnKeyboard();
+	});
+	const giveLostKeys = useMemoizedFn(() => {
+		const { activeElement, body } = document;
+		const lost =
+			activeElement === null || activeElement === body || isWorkbenchTabRowTarget(activeElement);
+		if (lost) giveAreaKeys();
 	});
 	const [dragHover] = React.useState(
 		() => new WorkbenchDragHover(projectWorkspaceRuntime, floatingWindows, giveAreaKeys),
@@ -1204,10 +1222,15 @@ export function useWorkbench({
 			float: floatDrop,
 			hover: dragHover,
 			menu: contentMoveMenu,
+			rowDrag: tabRowDrag,
 			scene: (terminalContextId) =>
+			placeInRow: (terminalContextId) => {
+				const context = projectWorkspaceRuntime.getTerminalContext(terminalContextId);
+				return context === null ? 0 : placeAfterShownTab(context.tabModel.getSnapshot(), true);
+			},
 				readWorkbenchMoveScene(projectWorkspaceRuntime, terminalContextId),
 		}),
-		[contentMoveMenu, dragHover, floatDrop, projectWorkspaceRuntime],
+		[contentMoveMenu, dragHover, floatDrop, projectWorkspaceRuntime, tabRowDrag],
 	);
 	const floatingAreas = React.useMemo<WorkbenchFloatingAreas>(
 		() => ({ closeArea: closeFloatingArea, menu: floatingAreaMenu }),
@@ -1322,9 +1345,11 @@ export function useWorkbench({
 		authority: authorityNotice.authority,
 		float: floatDrop,
 		hiddenDockedAreas,
+		giveKeysBack: giveLostKeys,
 		hover: dragHover,
 		invoke: actions.invoke,
 		projectWorkspaceRuntime,
+		rowDrag: tabRowDrag,
 	});
 	const hostReplacement = useWorkbenchHostReplacement(clientUpdate);
 	const startAgent = useMemoizedFn((input: WorkbenchAgentStartInput) => {

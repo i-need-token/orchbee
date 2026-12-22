@@ -3,23 +3,12 @@ import type { TabModel } from '@orchbee/tab-strip';
 import type { TabRowItemBox } from './measureTabRow';
 
 type TabRowSnapshot = ReturnType<TabModel['getSnapshot']>;
-type TabRowGroup = TabRowSnapshot['groups'][number];
 
 /** Where a drop on an Area's Tab row puts the new Tab, as the Server places it. */
-export type TabRowDropPlace =
-	/**
-	 * A new Tab at `index`, a boundary among the row's Tabs, or at the end without one, joining
-	 * `group`, the group of the Tab before it, or none.
-	 */
-	| {
-			readonly group: TabRowGroup | null;
-			readonly index: number | undefined;
-			readonly kind: 'insert';
-	  }
-	/** Before a pinned Tab, where no new Tab can go. */
-	| { readonly kind: 'pinned' }
-	/** Where the Tab the move closes already stands, so the drop would change nothing. */
-	| { readonly kind: 'unchanged' };
+export interface TabRowDropPlace {
+	/** The boundary among the row's Tabs it lands at; absent, at the end. */
+	readonly index: number | undefined;
+}
 
 /** A stretch of the row that a pointer lands before or after: a Tab, or a group's name. */
 interface RowSlot {
@@ -64,39 +53,31 @@ function rowSlots(boxes: readonly TabRowItemBox[], snapshot: TabRowSnapshot): re
 
 /**
  * Where a drop at `clientX` among `boxes`, an Area's horizontal Tab row measured as it shows
- * `snapshot`, puts a new Tab. Over a Tab or a group's name the drop goes before or after it by the pointer's half; past the
- * last Tab it goes at the end, in no group. `closingTabId` names the Tab of this Area that the move
- * closes, which counts as the Server counts it: the boundaries on both its sides are where it stands.
- * The new Tab joins the group of the Tab before it that stays, never a pinned Tab's, and never goes
- * before a pinned Tab that stays.
+ * `snapshot`, puts a new Tab. Over a Tab or a group's name the drop goes before or after it by the
+ * pointer's half, and among the pinned Tabs right after the last of them; past the last Tab it goes at
+ * the end. `closingTabId` names the Tab of this Area that the move closes, which counts as the Server
+ * counts it: the boundaries on both its sides are where it stands, so a drop there changes nothing and
+ * the place is null.
  */
 export function tabRowDropPlace(
 	boxes: readonly TabRowItemBox[],
 	snapshot: TabRowSnapshot,
 	clientX: number,
 	closingTabId: string | null,
-): TabRowDropPlace {
+): TabRowDropPlace | null {
 	const slot = rowSlots(boxes, snapshot).find((candidate) => candidate.right > clientX);
-	let index: number | undefined;
-	if (slot !== undefined) index = clientX < (slot.left + slot.right) / 2 ? slot.before : slot.after;
-	const boundary = index ?? snapshot.tabs.length;
 	const closing =
 		closingTabId === null ? -1 : snapshot.tabs.findIndex((tab) => tab.id === closingTabId);
-	if (closing !== -1 && (boundary === closing || boundary === closing + 1)) {
-		return { kind: 'unchanged' };
+	// The pinned Tabs that stay lead the row, so the new one goes after them.
+	const pinnedEnd = snapshot.tabs.reduce(
+		(end, tab, at) => (tab.pinned && at !== closing ? at + 1 : end),
+		0,
+	);
+	let index: number | undefined;
+	if (slot !== undefined) {
+		const boundary = clientX < (slot.left + slot.right) / 2 ? slot.before : slot.after;
+		index = Math.max(boundary, pinnedEnd);
 	}
-	if (
-		snapshot.tabs.slice(boundary).some((tab, offset) => tab.pinned && boundary + offset !== closing)
-	) {
-		return { kind: 'pinned' };
-	}
-	const previous = snapshot.tabs[boundary - 1 === closing ? boundary - 2 : boundary - 1];
-	const groupId =
-		index === undefined || previous === undefined || previous.pinned ? null : previous.group;
-	return {
-		group:
-			groupId === null ? null : (snapshot.groups.find((group) => group.id === groupId) ?? null),
-		index,
-		kind: 'insert',
-	};
+	const landed = index ?? snapshot.tabs.length;
+	return closing !== -1 && (landed === closing || landed === closing + 1) ? null : { index };
 }

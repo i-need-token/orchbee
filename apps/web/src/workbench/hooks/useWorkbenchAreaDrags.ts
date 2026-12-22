@@ -23,6 +23,7 @@ import type { WorkbenchDragHover } from '../model/WorkbenchDragHover';
 import type { WorkbenchFloatDrop } from '../model/WorkbenchFloatDrop';
 import type { WorkbenchHiddenDockedAreas } from '../model/WorkbenchHiddenDockedAreas';
 import type { WorkbenchProjectWorkspaceRuntime } from '../model/WorkbenchProjectWorkspaceRuntime';
+import type { WorkbenchTabRowDrag } from '../model/WorkbenchTabRowDrag';
 import type { WorkbenchAreaReference, WorkbenchAuthority } from '../types/workbench-authority';
 import type { useWorkbenchActions } from './useWorkbenchActions';
 
@@ -41,18 +42,26 @@ interface WorkbenchAreaDragWatch {
 export interface WorkbenchAreaDrags {
 	/**
 	 * Carries on the drag of a Tab, or of a Tab Group by its name, that left the Tab row of
-	 * `terminalContextId`, and answers whether it does: a drag of several selected Tabs stays in its row.
+	 * `terminalContextId`, and answers whether it does: a drag of several selected Tabs stays in its
+	 * row. `icon` is the Tab's, or the group's first one's.
 	 */
-	readonly carryTab: (terminalContextId: string, detach: TabStripDragDetach) => boolean;
+	readonly carryTab: (
+		terminalContextId: string,
+		detach: TabStripDragDetach,
+		icon: React.ReactNode,
+	) => boolean;
 	readonly float: WorkbenchFloatDrop;
 	readonly hover: WorkbenchDragHover;
+	readonly rowDrag: WorkbenchTabRowDrag;
 	/**
 	 * Follows a press on a docked Area's grip, its Tab row's blank space or the File Bar's toggles row,
-	 * which a drag turns into moving the whole Area; `watch` hears the drag start and end.
+	 * which a drag turns into moving the whole Area; `watch` hears the drag start and end. `icon` is
+	 * that of the Tab the Area shows, null for the File Bar.
 	 */
 	readonly pressArea: (
 		area: WorkbenchAreaReference,
 		event: React.PointerEvent<HTMLElement>,
+		icon: React.ReactNode,
 		watch?: WorkbenchAreaDragWatch,
 	) => void;
 }
@@ -60,10 +69,13 @@ export interface WorkbenchAreaDrags {
 interface UseWorkbenchAreaDragsOptions {
 	readonly authority: WorkbenchAuthority;
 	readonly float: WorkbenchFloatDrop;
+	/** Gives the shown Area's content the keys that a finished drag left on a Tab or nowhere. */
+	readonly giveKeysBack: () => void;
 	/** The docked Areas this window keeps out of view, whose edges are none of the layout's. */
 	readonly hiddenDockedAreas: WorkbenchHiddenDockedAreas;
 	readonly hover: WorkbenchDragHover;
 	readonly invoke: ReturnType<typeof useWorkbenchActions>['invoke'];
+	readonly rowDrag: WorkbenchTabRowDrag;
 	readonly projectWorkspaceRuntime: WorkbenchProjectWorkspaceRuntime;
 }
 
@@ -78,10 +90,12 @@ interface UseWorkbenchAreaDragsOptions {
 export function useWorkbenchAreaDrags({
 	authority,
 	float,
+	giveKeysBack,
 	hiddenDockedAreas,
 	hover,
 	invoke,
 	projectWorkspaceRuntime,
+	rowDrag,
 }: UseWorkbenchAreaDragsOptions): WorkbenchAreaDrags | undefined {
 	const intl = useOrchbeeIntl();
 	/** The Workspace an Area of Tabs belongs to; for the File Bar, the one this window shows. */
@@ -99,14 +113,17 @@ export function useWorkbenchAreaDrags({
 		(
 			area: WorkbenchAreaReference,
 			event: React.PointerEvent<HTMLElement>,
+			icon: React.ReactNode,
 			watch?: WorkbenchAreaDragWatch,
 		): void => {
 			let move: Promise<ActionResult<unknown>> | null = null;
+			let endCarry: (() => void) | null = null;
 			const start = () => {
 				const workspace = workspaceOf(area);
 				if (workspace === undefined) return null;
 				const workspaceId = workspace.id;
 				let label = intl.formatMessage(fileBarMessages.label);
+				let tabIds: readonly string[] = [];
 				if (area.kind === 'tabs') {
 					const tabs = projectWorkspaceRuntime.getTerminalContext(area.terminalContextId)?.tabModel;
 					const { activeTabId, tabs: shown } = tabs?.getSnapshot() ?? {
@@ -116,6 +133,7 @@ export function useWorkbenchAreaDrags({
 					label =
 						(shown.find((tab) => tab.id === activeTabId) ?? shown[0])?.title ??
 						intl.formatMessage(workbenchMessages.contentMoveLayout);
+					tabIds = shown.map((tab) => tab.id);
 				}
 				const payload: WorkbenchAreaDragPayload = {
 					area,
@@ -140,13 +158,15 @@ export function useWorkbenchAreaDrags({
 							? { kind: 'beside', side, target }
 							: null;
 					},
+					ghost: area.kind === 'tabs' ? { icon, title: label } : null,
 					merge: (targetTerminalContextId) => {
-						if (area.kind !== 'tabs') return;
+						if (area.kind !== 'tabs') return undefined;
 						move = invoke(
 							WORKBENCH_ACTION_IDS.mergeArea,
 							{ targetTerminalContextId, terminalContextId: area.terminalContextId },
 							'pointer',
 						).completion;
+						return move;
 					},
 					relocate: (destination) => {
 						move = invoke(
@@ -154,13 +174,19 @@ export function useWorkbenchAreaDrags({
 							{ area, destination, workspaceId },
 							'pointer',
 						).completion;
+						return move;
 					},
 					workspaceId,
 				};
+				endCarry = rowDrag.carry(tabIds);
 				watch?.started();
 				return WORKBENCH_AREA_DRAG.carry(payload, label);
 			};
-			startPointerDrag(event.nativeEvent, event.currentTarget, start, () => {
+			startPointerDrag(event.nativeEvent, event.currentTarget, start, (_dropped, settled) => {
+				void settled.then(() => {
+					endCarry?.();
+					giveKeysBack();
+				});
 				watch?.ended(move);
 			});
 		},
@@ -169,6 +195,7 @@ export function useWorkbenchAreaDrags({
 		(
 			terminalContextId: string,
 			{ groupId, pointer, returnTo, tabIds }: TabStripDragDetach,
+			icon: React.ReactNode,
 		): boolean => {
 			const context = projectWorkspaceRuntime.getTerminalContext(terminalContextId);
 			const workspace = projectWorkspaceRuntime
@@ -184,31 +211,32 @@ export function useWorkbenchAreaDrags({
 			}
 			const whole = tabIds.length === tabs.length;
 			const inFloatingWindow = workspace.floatingTerminalContextId === terminalContextId;
+			const label = group === undefined || group.title === '' ? tab.title : group.title;
+			const ghost = { icon, title: label };
 			const payload: WorkbenchTabDragPayload = {
 				aloneInArea: whole && !inFloatingWindow,
+				ghost,
 				inFloatingWindow,
-				move: (destination) => {
+				move: (destination) =>
 					invoke(
 						WORKBENCH_ACTION_IDS.relocateTab,
 						groupId === null
 							? { destination, tabId: tab.id, terminalContextId }
 							: { destination, groupId, terminalContextId },
 						'pointer',
-					);
-				},
+					).completion,
 				moveToWorkspace: (workspaceId) => {
 					const target = projectWorkspaceRuntime
 						.getSnapshot()
 						.workspaces.find(({ id }) => id === workspaceId);
-					if (target === undefined || target.id === workspace.id) return;
-					payload.move({ kind: 'area', terminalContextId: target.terminalContextId });
+					if (target === undefined || target.id === workspace.id) return undefined;
+					return payload.move({ kind: 'area', terminalContextId: target.terminalContextId });
 				},
 				pinned: groupId === null && tab.pinned,
 				returnTo,
 				terminalContextId,
 				workspaceId: workspace.id,
 			};
-			const label = group === undefined || group.title === '' ? tab.title : group.title;
 			// The window keeps the pointer, so a title bar the drag crosses never takes it.
 			const root = ownerDocument.documentElement;
 			const { pointerId } = pointer;
@@ -217,7 +245,8 @@ export function useWorkbenchAreaDrags({
 			} catch {
 				// The pointer is gone; the window still hears its release.
 			}
-			const endFloat = inFloatingWindow ? null : float.begin();
+			const endCarry = rowDrag.carry(tabIds);
+			const endFloat = inFloatingWindow ? null : float.begin(ghost);
 			const endHover = hover.begin(ownerDocument);
 			hover.leaveFloatingWindow(terminalContextId);
 			carryPointerDrag(
@@ -230,9 +259,13 @@ export function useWorkbenchAreaDrags({
 					}),
 				pointerId,
 				ownerDocument,
-				(dropped) => {
+				(dropped, settled) => {
 					if (root.hasPointerCapture(pointerId)) root.releasePointerCapture(pointerId);
-					endFloat?.();
+					void settled.then(() => {
+						endCarry();
+						endFloat?.();
+						giveKeysBack();
+					});
 					endHover(dropped);
 				},
 			);
@@ -241,7 +274,7 @@ export function useWorkbenchAreaDrags({
 	);
 	const serves = authority.changeAreas !== undefined;
 	return React.useMemo(
-		() => (serves ? { carryTab, float, hover, pressArea } : undefined),
-		[carryTab, float, hover, pressArea, serves],
+		() => (serves ? { carryTab, float, hover, pressArea, rowDrag } : undefined),
+		[carryTab, float, hover, pressArea, rowDrag, serves],
 	);
 }

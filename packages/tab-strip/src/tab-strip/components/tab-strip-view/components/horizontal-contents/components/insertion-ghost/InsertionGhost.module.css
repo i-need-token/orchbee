@@ -1,0 +1,64 @@
+/* Over the row's own Tabs, as a Tab dragged along the row, while they slide out of its way at the
+   pace it moves. */
+.root {
+	position: absolute;
+	top: 0;
+	z-index: var(--ob-comp-tab-strip-runtime-layer);
+	height: var(--ob-comp-tab-strip-length-36);
+	pointer-events: none;
+	transition:
+		left var(--ob-sys-motion-duration-tab-strip-layout) var(--ob-sys-motion-easing-standard),
+		width var(--ob-sys-motion-duration-tab-strip-layout) var(--ob-sys-motion-easing-standard),
+		opacity var(--ob-sys-motion-duration-tab-strip-layout) var(--ob-sys-motion-easing-standard);
+}
+
+@starting-style {
+	.root {
+		opacity: 0;
+	}
+}
+
+/* The active Tab's shape, which covers the row's line and reaches down to the content, since the Tab
+   shows once it is there. */
+.surface {
+	position: absolute;
+	inset: var(--ob-comp-tab-strip-length-4) var(--ob-comp-tab-strip-length-8) 0;
+	display: flex;
+	box-sizing: border-box;
+	align-items: center;
+	padding-inline: var(--ob-comp-tab-strip-length-10);
+	padding-block-end: var(--ob-comp-tab-strip-length-4);
+	border: var(--ob-comp-tab-strip-length-1) solid var(--ob-sys-color-border-focus);
+	border-block-end: none;
+	border-radius: var(--ob-ref-radius-ui-md) var(--ob-ref-radius-ui-md) 0 0;
+	background: var(--ob-comp-drop-content-surface);
+	color: var(--ob-sys-color-text-primary);
+	gap: var(--ob-comp-tab-strip-length-8);
+}
+
+.root[data-pinned] .surface {
+	justify-content: center;
+	padding-inline: 0;
+}
+
+.icon {
+	display: grid;
+	width: var(--ob-comp-tab-strip-length-16);
+	height: var(--ob-comp-tab-strip-length-16);
+	flex: none;
+	place-items: center;
+}
+
+.title {
+	overflow: hidden;
+	min-width: 0;
+	font: var(--ob-sys-typography-label-md);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.root {
+		transition: none;
+	}
+}

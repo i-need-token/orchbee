@@ -10,26 +10,22 @@ import {
 	WORKBENCH_PANEL_DRAG,
 	type WorkbenchPanelDragPayload,
 } from '../../../../../../../model/workbench-content-drag';
+import type { WorkbenchDragGhost } from '../../../../../../../types/workbench-drag-ghost';
 import type { PanelLeaf, PanelSplitDirection } from '../../../../../model/panel-workspace-state';
 import type { WorkbenchPanelWorkspaceView } from '../../../../../types/panel-workspace-view';
 import { getPanelBodyDropDirection } from '../../../../../utils/getPanelBodyDropDirection';
 
-/** Where a dragged whole Panel released over a Panel would go, which the Panel shows. */
-export type WorkbenchPanelContentDropZone =
+/** Where a dragged whole Panel released over a Panel would go. */
+type ContentDropZone =
 	/** It becomes a new Tab of this Panel's Area, right after the Tab the Area shows. */
 	| { readonly kind: 'new-tab' }
 	/** It stands on that side of this Panel. */
 	| { readonly direction: PanelSplitDirection; readonly kind: 'split' };
 
-function sameZone(
-	current: WorkbenchPanelContentDropZone | null,
-	next: WorkbenchPanelContentDropZone | null,
-): boolean {
-	if (current === null || next === null) return current === next;
-	if (current.kind === 'split' && next.kind === 'split') {
-		return current.direction === next.direction;
-	}
-	return current.kind === next.kind;
+/** The side of this Panel where a release puts the dragged one, which this Panel shows. */
+export interface WorkbenchPanelContentDropPlace {
+	readonly direction: PanelSplitDirection;
+	readonly ghost: WorkbenchDragGhost;
 }
 
 /**
@@ -42,17 +38,31 @@ function sameZone(
  * stands as. A Panel over itself, where the layout would leave it as it is, refuses with the no-drop
  * pointer, and any drop in a Tab whose Panel is maximized does not land. With Alt held a release
  * moves the Panel into the floating window instead, which lights that window's drop place. Returns
- * where a release would go now.
+ * the side of this Panel a release would take now; a new Tab shows in the Area's Tab row and over all
+ * the Area shows.
  */
 export function useWorkbenchPanelContentDrop(
 	element: HTMLElement | null,
 	panel: PanelLeaf,
 	view: WorkbenchPanelWorkspaceView,
-): WorkbenchPanelContentDropZone | null {
-	const [zone, setZone] = React.useState<WorkbenchPanelContentDropZone | null>(null);
+): WorkbenchPanelContentDropPlace | null {
+	const [place, setPlace] = React.useState<WorkbenchPanelContentDropPlace | null>(null);
 	const drags = view.contentDrags;
-	const show = (next: WorkbenchPanelContentDropZone | null) => {
-		setZone((current) => (sameZone(current, next) ? current : next));
+	const show = (next: ContentDropZone | null, ghost: WorkbenchDragGhost | null = null) => {
+		setPlace((current) => {
+			if (next?.kind !== 'split' || ghost === null) return null;
+			const { direction } = next;
+			return current?.direction === direction && current.ghost === ghost
+				? current
+				: { direction, ghost };
+		});
+		if (drags === undefined) return;
+		const { placeInRow, rowDrag, terminalContextId } = drags;
+		rowDrag.land(
+			next?.kind === 'new-tab' && ghost !== null
+				? { ghost, index: placeInRow(), overContent: true, pinned: false, terminalContextId }
+				: null,
+		);
 	};
 	/** Whether its own Tab's layout still carries the drag of `source` over this Panel's Tab. */
 	const heldHere = (source: WorkbenchPanelDragPayload) =>
@@ -67,7 +77,7 @@ export function useWorkbenchPanelContentDrop(
 	const zoneAt = (
 		source: WorkbenchPanelDragPayload,
 		point: PointerDragPoint,
-	): WorkbenchPanelContentDropZone | null => {
+	): ContentDropZone | null => {
 		const tab = view.activeTab;
 		if (element === null || drags === undefined || tab === null || tab.maximizedPanelId !== null) {
 			return null;
@@ -103,7 +113,7 @@ export function useWorkbenchPanelContentDrop(
 				return held && view.panelDrag.dropTarget !== null ? false : 'forbidden';
 			}
 			const next = zoneAt(source, point);
-			show(next);
+			show(next, source.ghost);
 			return next !== null;
 		},
 	);
@@ -111,41 +121,36 @@ export function useWorkbenchPanelContentDrop(
 		show(null);
 		drags?.float.light(false);
 	});
-	const drop = useMemoizedFn((drag: PointerDrag, point: PointerDragPoint) => {
-		leave();
+	/** Starts the move a release of `drag` at `point` makes; undefined where it makes none. */
+	const land = (drag: PointerDrag, point: PointerDragPoint): Promise<unknown> | undefined => {
 		const source = WORKBENCH_PANEL_DRAG.read(drag);
 		const tab = view.activeTab;
-		if (source === undefined || drags === undefined || tab === null) return;
+		if (source === undefined || drags === undefined || tab === null) return undefined;
 		if (drag.modifiers.altKey) {
-			if (!source.inFloatingWindow) source.move({ kind: 'float' });
-			return;
+			return source.inFloatingWindow ? undefined : source.move({ kind: 'float' });
 		}
 		const target = zoneAt(source, point);
-		if (target === null) return;
+		if (target === null) return undefined;
 		const { terminalContextId } = drags;
 		if (target.kind === 'new-tab') {
-			// The boundary right after the Tab this window shows here, among the Area's Tabs before the
-			// move, as the authority counts it.
-			const shown = view.state.tabs.findIndex((each) => each.tabId === tab.tabId);
-			source.move({
-				kind: 'new-tab',
-				terminalContextId,
-				...(shown < 0 ? {} : { index: shown + 1 }),
-			});
-			return;
+			return source.move({ index: drags.placeInRow(), kind: 'new-tab', terminalContextId });
 		}
 		// Within its own Tab a Panel moves by that Tab's own move.
 		if (source.tabId === tab.tabId && source.terminalContextId === terminalContextId) {
-			drags.movePanel(source.panelId, panel.id, target.direction);
-			return;
+			return drags.movePanel(source.panelId, panel.id, target.direction);
 		}
-		source.move({
+		return source.move({
 			direction: target.direction,
 			kind: 'split',
 			tabId: tab.tabId,
 			targetPanelId: panel.id,
 			terminalContextId,
 		});
+	};
+	const drop = useMemoizedFn((drag: PointerDrag, point: PointerDragPoint) => {
+		const move = land(drag, point);
+		if (move === undefined) leave();
+		return move;
 	});
 	const enabled = drags !== undefined;
 	React.useEffect(() => {
@@ -158,5 +163,5 @@ export function useWorkbenchPanelContentDrop(
 			takes: (drag) => WORKBENCH_PANEL_DRAG.read(drag) !== undefined,
 		});
 	}, [drop, element, enabled, leave, over]);
-	return zone;
+	return place;
 }

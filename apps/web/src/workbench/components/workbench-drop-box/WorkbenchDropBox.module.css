@@ -1,0 +1,67 @@
+.root {
+	display: flex;
+	width: 100%;
+	height: 100%;
+	box-sizing: border-box;
+	flex-direction: column;
+	overflow: hidden;
+	border: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-focus);
+	border-radius: inherit;
+	pointer-events: none;
+}
+
+.content {
+	min-height: 0;
+	flex: 1;
+	background: var(--ob-comp-drop-surface);
+}
+
+/* On a surface of its own, so the name reads over whatever lies beneath. */
+.head {
+	display: flex;
+	height: var(--ob-comp-workbench-panel-header-height);
+	flex: none;
+	background: var(--ob-comp-drop-content-surface);
+}
+
+.name {
+	display: flex;
+	min-width: 0;
+	box-sizing: border-box;
+	align-items: center;
+	padding-inline: var(--ob-ref-space-3) var(--ob-ref-space-2);
+	color: var(--ob-sys-color-text-primary);
+	font: var(--ob-sys-typography-body-sm);
+	gap: var(--ob-ref-space-1-5);
+}
+
+.icon {
+	display: flex;
+	flex: none;
+	align-items: center;
+}
+
+.title {
+	overflow: hidden;
+	min-width: 0;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+/* A row of Tabs with the one Tab, which joins its content as the active Tab of a row does. */
+.head[data-head='tab-row'] {
+	height: var(--ob-comp-workbench-horizontal-chrome-height);
+	align-items: flex-end;
+	padding-inline: var(--ob-ref-space-2);
+	background: var(--ob-comp-drop-head-surface);
+}
+
+.head[data-head='tab-row'] .name {
+	width: var(--ob-comp-workbench-drop-tab-inline-size);
+	height: var(--ob-ref-space-8);
+	padding-inline: var(--ob-ref-space-2-5);
+	border-radius: var(--ob-ref-radius-ui-md) var(--ob-ref-radius-ui-md) 0 0;
+	background: var(--ob-comp-drop-content-surface);
+	font: var(--ob-sys-typography-label-md);
+	gap: var(--ob-ref-space-2);
+}

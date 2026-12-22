@@ -156,7 +156,7 @@ export function WorkbenchPanelHeader({
 							) {
 								return;
 							}
-							view.startPanelDrag(panel.id, event);
+							view.startPanelDrag(panel.id, event, glyph);
 						}
 					: undefined
 			}

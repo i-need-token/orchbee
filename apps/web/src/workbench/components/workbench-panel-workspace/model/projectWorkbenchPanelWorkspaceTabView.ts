@@ -25,6 +25,7 @@ export function projectWorkbenchPanelWorkspaceTabView(
 					dropTarget: null,
 					ghost: null,
 					previewRoot: null,
+					released: false,
 					sourceRevision: null,
 				},
 		panelVisualSelection: null,

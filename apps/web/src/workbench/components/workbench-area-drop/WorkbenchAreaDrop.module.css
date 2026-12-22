@@ -1,31 +1,58 @@
-/* The place a dragged Tab or Area would take in this Area, over everything the Area draws, letting
-   the pointer through to the drag's targets. Hidden, it only marks the Area that takes the drops. */
+/* Over everything the Area draws, its Tab row included, letting the pointer through to the drag's
+   targets. While no drag is over the Area it draws nothing and only marks what takes the drops. */
 .root {
 	position: absolute;
 	z-index: var(--ob-ref-layer-overlay);
-	box-sizing: border-box;
 	inset: 0;
-	border: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-focus);
-	background: color-mix(in oklch, var(--ob-sys-color-border-focus) 14%, transparent);
 	pointer-events: none;
 }
 
-.root[hidden] {
-	display: none;
+/* What joins the Area's Tabs shows its Tab in the row above, which the wash then leaves clear. It
+   fades as it comes and as the Tab's own content takes its place. */
+.root::before {
+	position: absolute;
+	background-color: transparent;
+	content: '';
+	inset: 0;
+	transition: background-color var(--ob-sys-motion-duration-fast)
+		var(--ob-sys-motion-easing-standard);
 }
 
-.root[data-zone='left'] {
+.root[data-below-row]::before {
+	top: var(--ob-comp-workbench-horizontal-chrome-height);
+}
+
+.root[data-joins]::before {
+	background-color: var(--ob-comp-drop-surface);
+}
+
+/* The half on a side, which fades in and glides from side to side as the drag moves over the Area. */
+.half {
+	position: absolute;
+	inset: 0;
+	transition:
+		inset var(--ob-sys-motion-duration-fast) var(--ob-sys-motion-easing-standard),
+		opacity var(--ob-sys-motion-duration-fast) var(--ob-sys-motion-easing-standard);
+}
+
+@starting-style {
+	.half {
+		opacity: 0;
+	}
+}
+
+.half[data-side='left'] {
 	right: 50%;
 }
 
-.root[data-zone='right'] {
+.half[data-side='right'] {
 	left: 50%;
 }
 
-.root[data-zone='above'] {
+.half[data-side='above'] {
 	bottom: 50%;
 }
 
-.root[data-zone='below'] {
+.half[data-side='below'] {
 	top: 50%;
 }

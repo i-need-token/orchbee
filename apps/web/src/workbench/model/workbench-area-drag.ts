@@ -4,6 +4,7 @@ import type {
 	WorkbenchAreaReference,
 	WorkbenchTabDestination,
 } from '../types/workbench-authority';
+import type { WorkbenchDragGhost } from '../types/workbench-drag-ghost';
 
 /** A side of an Area, where a drop beside it goes. */
 export type WorkbenchAreaSide = Extract<WorkbenchAreaDestination, { kind: 'edge' }>['direction'];
@@ -15,15 +16,16 @@ export type WorkbenchAreaSide = Extract<WorkbenchAreaDestination, { kind: 'edge'
 export interface WorkbenchTabDragPayload {
 	/** Whether it is all a docked Area holds, so a new Area beside that one would change nothing. */
 	readonly aloneInArea: boolean;
+	readonly ghost: WorkbenchDragGhost;
 	/** Whether the floating window holds it already, so moving it there would change nothing. */
 	readonly inFloatingWindow: boolean;
-	/** Moves it there through the Tab's move Action, as its Move to list does. */
-	readonly move: (destination: WorkbenchTabDestination) => void;
+	/** Moves it there through the Tab's move Action, as its Move to list does, and settles with it. */
+	readonly move: (destination: WorkbenchTabDestination) => Promise<unknown>;
 	/**
 	 * Moves it to the end of another Workspace's first Area of Tabs, as a drop on that Workspace in the
 	 * Sidebar does; its own Workspace takes nothing that way.
 	 */
-	readonly moveToWorkspace: (workspaceId: string) => void;
+	readonly moveToWorkspace: (workspaceId: string) => Promise<unknown> | undefined;
 	/** Whether it stands among the pinned Tabs, where it lands in another Area too. */
 	readonly pinned: boolean;
 	/**
@@ -61,10 +63,15 @@ export interface WorkbenchAreaDragPayload {
 		target: WorkbenchAreaReference,
 		side: WorkbenchAreaSide,
 	) => WorkbenchAreaEdgeDrop | null;
-	/** Moves its Tabs to the end of another Area of Tabs, as its Area menu's merge does. */
-	readonly merge: (targetTerminalContextId: string) => void;
-	/** Moves it there, as its Area menu does. */
-	readonly relocate: (destination: WorkbenchAreaDestination) => void;
+	/** The Tab an Area of Tabs shows; null for the File Bar. */
+	readonly ghost: WorkbenchDragGhost | null;
+	/**
+	 * Moves its Tabs to the end of another Area of Tabs, as its Area menu's merge does, and settles
+	 * with it; the File Bar has none.
+	 */
+	readonly merge: (targetTerminalContextId: string) => Promise<unknown> | undefined;
+	/** Moves it there, as its Area menu does, and settles with it. */
+	readonly relocate: (destination: WorkbenchAreaDestination) => Promise<unknown>;
 	readonly workspaceId: string;
 }
 

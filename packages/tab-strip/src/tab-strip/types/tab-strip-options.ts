@@ -196,6 +196,24 @@ export interface TabTitleMark {
 	readonly label: string;
 }
 
+/** Room a horizontal row opens for a Tab from elsewhere. */
+export interface TabStripInsertionGap {
+	/**
+	 * The Tabs the row held as the room was asked for. Another one that comes to stand there takes the
+	 * room over; absent, the room stays until it is withdrawn.
+	 */
+	readonly among?: ReadonlySet<string> | undefined;
+	/** The Tab that would stand there, which the room shows; absent, the room is empty. */
+	readonly ghost?: { readonly icon: ReactNode; readonly title: string } | undefined;
+	/**
+	 * The Tab it stands before, by its place in the model's order, never inside a group; the end past
+	 * the last one.
+	 */
+	readonly index: number;
+	/** Whether it is as wide as a pinned Tab, which shows its icon alone. */
+	readonly pinned: boolean;
+}
+
 export interface TabStripOptions {
 	actionRuntime?: ActionRuntime | undefined;
 	/** Monotonic host request to focus the current roving Tab Strip entry. */
@@ -309,12 +327,16 @@ export interface TabStripOptions {
 	 */
 	offerGroups?: boolean | undefined;
 	/**
-	 * Where a horizontal row opens room, as wide as a new Tab, for a Tab that a drag from elsewhere
-	 * would put there: before the Tab at `index` in the model's order, never inside a group, or at the
-	 * end past the last one; `pinned` gives it a pinned Tab's width. The Tabs move aside as they move
-	 * for a Tab that opens, and back as it closes. Absent or null, the row opens none.
+	 * The Tabs a drag that left a horizontal row takes along, which the row shows faded where they
+	 * stand, since a release moves them rather than copies them.
 	 */
-	insertionGap?: { readonly index: number; readonly pinned: boolean } | null | undefined;
+	carriedTabIds?: ReadonlySet<string> | undefined;
+	/**
+	 * Where a horizontal row opens room, as wide as a new Tab, for a Tab that a drag from elsewhere
+	 * would put there. The Tabs move aside as they move for a Tab that opens, and back as it closes.
+	 * Absent or null, the row opens none.
+	 */
+	insertionGap?: TabStripInsertionGap | null | undefined;
 	onNewTabButtonPressed?: () => void;
 	/**
 	 * The New Tab button's menu, section by section. The button's own click already starts a Tab, so

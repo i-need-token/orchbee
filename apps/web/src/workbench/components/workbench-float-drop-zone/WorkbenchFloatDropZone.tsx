@@ -27,9 +27,11 @@ export function WorkbenchFloatDropZone({ float }: WorkbenchFloatDropZoneProps): 
 		if (element === null) return undefined;
 		return registerPointerDropTarget(element, {
 			drop: (drag) => {
-				float.light(false);
 				const carried = carriedBy(drag);
-				if (carried?.inFloatingWindow === false) carried.move({ kind: 'float' });
+				const move =
+					carried?.inFloatingWindow === false ? carried.move({ kind: 'float' }) : undefined;
+				if (move === undefined) float.light(false);
+				return move;
 			},
 			leave: () => {
 				float.light(false);

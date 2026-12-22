@@ -32,6 +32,8 @@ import type {
 import type { WorkbenchMoveScene } from '../../../model/readWorkbenchMoveScene';
 import type { WorkbenchDragHover } from '../../../model/WorkbenchDragHover';
 import type { WorkbenchFloatDrop } from '../../../model/WorkbenchFloatDrop';
+import type { WorkbenchTabRowDrag } from '../../../model/WorkbenchTabRowDrag';
+import type { WorkbenchDragGhost } from '../../../types/workbench-drag-ghost';
 import type { WorkbenchContentMoveMessages } from '../utils/buildWorkbenchContentMoveGroups';
 import type { WorkbenchChildTerminalCreation } from '../../../types/workbench-child-terminal-creation';
 import type {
@@ -44,6 +46,7 @@ import type { PanelVisualSelectionSession } from '../model/panel-visual-selectio
 import type {
 	KeyboardEvent as ReactKeyboardEvent,
 	PointerEvent as ReactPointerEvent,
+	ReactNode,
 	RefObject,
 } from 'react';
 import type { TerminalPresentationId } from '@orchbee/workbench-client-protocol';
@@ -53,11 +56,12 @@ export interface PanelDropTarget {
 	readonly panelId: string;
 }
 
-/** What follows the pointer while the layout holds a Panel's drag: the Panel's name, beside it. */
-interface PanelDragGhost {
+/** The Panel a drag the layout holds carries, whose name follows the pointer. */
+interface PanelDragGhost extends WorkbenchDragGhost {
 	readonly clientX: number;
 	readonly clientY: number;
-	readonly label: string;
+	/** Whether the place beneath the pointer shows the Panel itself, as a Tab row does. */
+	readonly shownThere: boolean;
 }
 
 export interface PanelWorkspaceMessages {
@@ -151,13 +155,20 @@ export interface SharedSplitResize {
 export interface WorkbenchContentMoves {
 	readonly float: WorkbenchFloatDrop;
 	readonly hover: WorkbenchDragHover;
+	readonly rowDrag: WorkbenchTabRowDrag;
 	readonly menu: WorkbenchContentMoveMenu;
+	/**
+	 * Where a Panel dropped on what an Area of Tabs shows joins its Tab row, as a boundary among its
+	 * Tabs before the move.
+	 */
+	readonly placeInRow: (terminalContextId: string) => number;
 	readonly scene: (terminalContextId: string) => WorkbenchMoveScene | null;
 }
 
 /** Drops of a dragged whole Panel on this Area's Panels. */
 interface WorkbenchPanelContentDrags {
 	readonly float: WorkbenchFloatDrop;
+	readonly rowDrag: WorkbenchTabRowDrag;
 	/**
 	 * Moves a Panel of the active Tab to `direction` of another of its Panels, as a drop of a whole
 	 * Panel that left this layout and came back to its own Tab does.
@@ -166,7 +177,12 @@ interface WorkbenchPanelContentDrags {
 		panelId: string,
 		targetPanelId: string,
 		direction: PanelSplitDirection,
-	) => void;
+	) => Promise<unknown>;
+	/**
+	 * Where a Panel dropped on what this Area shows joins its Tab row, as a boundary among its Tabs
+	 * before the move: right after the Tab it shows.
+	 */
+	readonly placeInRow: () => number;
 	/** This Area, which a drop on its Panels names. */
 	readonly terminalContextId: string;
 }
@@ -296,9 +312,10 @@ export interface WorkbenchPanelWorkspaceView {
 		readonly draggingPanelId: string | null;
 		/** Where a release moves the Panel among its Tab's Panels; null where it moves nothing. */
 		readonly dropTarget: PanelDropTarget | null;
-		/** Null once released: the drop can stay on screen after the pointer lets go. */
 		readonly ghost: PanelDragGhost | null;
 		readonly previewRoot: PanelLayoutNode | null;
+		/** Whether the pointer let go, after which the drag shows its drop until the move settles. */
+		readonly released: boolean;
 		/** The presentation revision this drag belongs to. Only a layer showing it shows the drop. */
 		readonly sourceRevision: string | null;
 	};
@@ -321,7 +338,12 @@ export interface WorkbenchPanelWorkspaceView {
 		direction: PanelSplitDirection,
 		source?: ActionInvocationSource,
 	) => string | null;
-	readonly startPanelDrag: (panelId: string, event: ReactPointerEvent<HTMLElement>) => void;
+	/** Follows a press on a Panel's title bar; `icon` leads its title there. */
+	readonly startPanelDrag: (
+		panelId: string,
+		event: ReactPointerEvent<HTMLElement>,
+		icon: ReactNode,
+	) => void;
 	readonly state: PanelWorkspaceState;
 	/** The menu of the Sidebar row a bottom bar item stands for; empty opens none. */
 	readonly terminalMenuEntries: (

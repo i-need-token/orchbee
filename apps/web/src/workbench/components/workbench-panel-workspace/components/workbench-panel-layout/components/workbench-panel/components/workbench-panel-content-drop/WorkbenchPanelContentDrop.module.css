@@ -1,27 +1,33 @@
-/* The place a dragged Panel would take, over everything the Panel draws, letting the pointer through
-   to the drag's targets. */
+/* Over everything the Panel draws, letting the pointer through to the drag's targets. It fades in and
+   glides from side to side as the drag moves over the Panel. */
 .root {
 	position: absolute;
 	z-index: var(--ob-ref-layer-overlay);
-	box-sizing: border-box;
 	inset: 0;
-	border: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-focus);
-	background: color-mix(in oklch, var(--ob-sys-color-border-focus) 14%, transparent);
 	pointer-events: none;
+	transition:
+		inset var(--ob-sys-motion-duration-fast) var(--ob-sys-motion-easing-standard),
+		opacity var(--ob-sys-motion-duration-fast) var(--ob-sys-motion-easing-standard);
 }
 
-.root[data-zone='left'] {
+@starting-style {
+	.root {
+		opacity: 0;
+	}
+}
+
+.root[data-side='left'] {
 	right: 50%;
 }
 
-.root[data-zone='right'] {
+.root[data-side='right'] {
 	left: 50%;
 }
 
-.root[data-zone='above'] {
+.root[data-side='above'] {
 	bottom: 50%;
 }
 
-.root[data-zone='below'] {
+.root[data-side='below'] {
 	top: 50%;
 }

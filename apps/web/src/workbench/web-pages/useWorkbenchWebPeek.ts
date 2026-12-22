@@ -10,6 +10,7 @@ import {
 } from '@orchbee/actions';
 import { useMemoizedFn } from '@orchbee/foundation/react';
 import { webPageMessages } from '@orchbee/i18n';
+import { ProductIcon } from '@orchbee/ui/components';
 import * as React from 'react';
 
 import { startPointerDrag } from '../../pointer-drag';
@@ -454,9 +455,12 @@ export function useWorkbenchWebPeek({
 								return SCOPE_CHANGED;
 							}
 							// The floating window shows large with what this window keeps there, while a page
-							// dropped in the corner stays in the small window there.
-							const dropped = to.kind === 'float' && context.source === 'pointer';
-							const release = to.kind === 'float' && !dropped ? floatingWindows.expect() : null;
+							// dropped on the small window stays in it.
+							const small =
+								to.kind === 'float' &&
+								context.source === 'pointer' &&
+								floatingWindows.takesDropSmall(workspaceId);
+							const release = to.kind === 'float' && !small ? floatingWindows.expect() : null;
 							let moved: Awaited<ReturnType<WorkbenchWebContents['open']>>;
 							try {
 								moved = await webContents.open(context, {
@@ -478,7 +482,7 @@ export function useWorkbenchWebPeek({
 							const { panelId, tabId, terminalContextId } = moved.value;
 							peek.moved(moving.peekId);
 							if (shownWorkspace() === workspaceId) {
-								const large = !dropped || floatingWindows.bringForward(workspaceId);
+								const large = !small || floatingWindows.bringForward(workspaceId);
 								// The small window leaves the keys to what had them before the Peek.
 								if (large) focusBefore.current = null;
 								showWorkbenchClientTarget(runtime, {
@@ -608,7 +612,7 @@ export function useWorkbenchWebPeek({
 	const pressGrip = useMemoizedFn((event: React.PointerEvent<HTMLElement>): void => {
 		if (drags === undefined || peek === null) return;
 		const { ownerDocument } = event.currentTarget;
-		let endPlaces: ((dropped: boolean) => void) | null = null;
+		let endPlaces: ((dropped: boolean, settled: Promise<void>) => void) | null = null;
 		let moving: Promise<unknown> | null = null;
 		// Over the layout a large floating window lies on, that window shrinks, as for a Panel's drag
 		// that leaves it.
@@ -627,32 +631,38 @@ export function useWorkbenchWebPeek({
 			}
 			const page = webPages?.getSnapshot().pages.get(current.contentId);
 			const title = page?.title ?? '';
-			const endFloat = drags.float.begin();
+			const ghost = {
+				icon: React.createElement(ProductIcon, { name: 'globe' }),
+				title: title === '' ? webPageAddress(page?.url ?? current.request.url) : title,
+			};
+			const endFloat = drags.float.begin(ghost);
 			const endHover = drags.hover.begin(ownerDocument);
 			ownerDocument.addEventListener('pointermove', uncover, true);
-			endPlaces = (dropped) => {
+			endPlaces = (dropped, settled) => {
 				ownerDocument.removeEventListener('pointermove', uncover, true);
-				endFloat();
+				void settled.then(endFloat);
 				endHover(dropped);
 			};
 			setAside(true);
 			return WORKBENCH_PANEL_DRAG.carry(
 				{
 					aloneInTab: false,
+					ghost,
 					heldByItsTab: () => false,
 					inFloatingWindow: false,
 					move: (destination) => {
 						moving = runMove({ destination, to: 'place' }, 'pointer').completion;
+						return moving;
 					},
 					panelId: '',
 					tabId: '',
 					terminalContextId: '',
 				},
-				title === '' ? webPageAddress(page?.url ?? current.request.url) : title,
+				ghost.title,
 			);
 		};
-		startPointerDrag(event.nativeEvent, event.currentTarget, start, (dropped) => {
-			endPlaces?.(dropped);
+		startPointerDrag(event.nativeEvent, event.currentTarget, start, (dropped, settled) => {
+			endPlaces?.(dropped, settled);
 			const comeBack = () => setAside(false);
 			// It stays aside until the Session answers, so a page that moves never shows here again.
 			if (moving === null) {

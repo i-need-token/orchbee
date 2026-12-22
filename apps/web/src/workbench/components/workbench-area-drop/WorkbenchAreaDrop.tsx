@@ -1,47 +1,39 @@
 import * as React from 'react';
 
-import type { WorkbenchFloatDrop } from '../../model/WorkbenchFloatDrop';
-import type { WorkbenchAreaReference } from '../../types/workbench-authority';
-import { useWorkbenchAreaDrop } from './hooks/useWorkbenchAreaDrop';
+import { WorkbenchDropBox } from '../workbench-drop-box/WorkbenchDropBox';
+import {
+	useWorkbenchAreaDrop,
+	type UseWorkbenchAreaDropOptions,
+} from './hooks/useWorkbenchAreaDrop';
 import styles from './WorkbenchAreaDrop.module.css';
 
-interface WorkbenchAreaDropProps {
-	readonly area: WorkbenchAreaReference;
-	/** Whether the Area stands in the layout, whose edges make new Areas; a floating window's have none. */
-	readonly docked: boolean;
-	readonly float: WorkbenchFloatDrop;
-	/** The Workspace the Area belongs to. */
-	readonly workspaceId: string;
-}
-
 /**
- * Makes the Area content it stands in, which positions it, a place for a whole Tab or Area dragged
- * there, and shows the place a release would take in the accent's tint, as VS Code shows an editor
- * group's drop: the half on a side for a new Area there, or the whole Area to join it.
+ * Makes the Area it stands in, which positions it, a place for a whole Tab or Area dragged there, and
+ * shows what a release would do: the half on a side with the new Area as it will stand there, or a
+ * wash over the whole of what the Area shows for what joins its Tabs, a Panel's drag included, while
+ * its Tab row shows the Tab.
  */
-export function WorkbenchAreaDrop({
-	area,
-	docked,
-	float,
-	workspaceId,
-}: WorkbenchAreaDropProps): React.ReactNode {
+export function WorkbenchAreaDrop(options: UseWorkbenchAreaDropOptions): React.ReactNode {
+	const { area, docked, rowDrag } = options;
 	const [layer, setLayer] = React.useState<HTMLDivElement | null>(null);
-	const zone = useWorkbenchAreaDrop(layer?.parentElement ?? null, {
-		area,
-		docked,
-		float,
-		workspaceId,
-	});
-	let shownZone: string | undefined;
-	if (zone !== null) shownZone = zone.kind === 'side' ? zone.side : 'middle';
+	const place = useWorkbenchAreaDrop(layer?.parentElement ?? null, options);
+	const readJoins = () =>
+		area.kind === 'tabs' && rowDrag.landing(area.terminalContextId)?.overContent === true;
+	const joins = React.useSyncExternalStore(rowDrag.subscribe, readJoins, readJoins);
 	return (
 		<div
 			aria-hidden='true'
 			className={styles['root']}
+			data-below-row={docked || undefined}
+			data-joins={joins || undefined}
 			data-slot='workbench-area-drop'
-			data-zone={shownZone}
-			hidden={zone === null}
 			ref={setLayer}
-		/>
+		>
+			{place === null ? null : (
+				<div className={styles['half']} data-side={place.side}>
+					<WorkbenchDropBox ghost={place.ghost} head='tab-row' />
+				</div>
+			)}
+		</div>
 	);
 }

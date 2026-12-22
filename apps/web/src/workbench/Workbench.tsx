@@ -97,7 +97,7 @@ import type {
 } from './file-bar-host/workbench-file-bar-host-contract';
 import type { WorkbenchConfiguredCommandKeysView } from './hooks/useWorkbenchConfiguredCommandKeys';
 import { useWorkbenchTabStripMessages } from './hooks/useWorkbenchTabStripMessages';
-import type { WorkbenchAreaReference, WorkbenchAuthority } from './types/workbench-authority';
+import type { WorkbenchAuthority } from './types/workbench-authority';
 import type { WorkbenchClientUpdate } from './types/workbench-client-update';
 import type { WorkbenchTerminalActionShortcutLabels } from './types/workbench-terminal-action-shortcut-labels';
 import type {
@@ -544,23 +544,37 @@ export function Workbench({
 	const carryTabFrom = (terminalContextId: string) =>
 		areaDrags === undefined
 			? undefined
-			: (detach: TabStripDragDetach) => areaDrags.carryTab(terminalContextId, detach);
-	// A docked Area, the docked File Bar or the floating window's Area takes a whole Tab dragged to it.
-	const renderAreaDrop = (area: WorkbenchAreaReference, docked = true): React.ReactNode => {
+			: (detach: TabStripDragDetach, icon: React.ReactNode) =>
+					areaDrags.carryTab(terminalContextId, detach, icon);
+	const { float: contentFloat, hover: contentHover, rowDrag: contentRowDrag } = view.contentMoves;
+	// A docked Area, the docked File Bar or the floating window's Area takes a whole Tab dragged to it,
+	// and shows where a Panel dropped on it joins its Tabs.
+	const renderAreaDrop = (
+		context: WorkbenchTerminalContext | null,
+		docked = true,
+	): React.ReactNode => {
 		if (areaDrags === undefined || shownWorkspace === undefined) return null;
 		return (
 			<WorkbenchAreaDrop
-				area={area}
+				area={
+					context === null
+						? { kind: 'file-bar' }
+						: { kind: 'tabs', terminalContextId: context.terminalContextId }
+				}
 				docked={docked}
 				float={areaDrags.float}
+				rowDrag={areaDrags.rowDrag}
+				tabModel={context?.tabModel ?? null}
 				workspaceId={shownWorkspace.id}
 			/>
 		);
 	};
-	const { float: contentFloat, hover: contentHover } = view.contentMoves;
 	const tabRowContentDrops = React.useMemo<WorkbenchTabRowDrops | undefined>(
-		() => (movesContents ? { float: contentFloat, hover: contentHover } : undefined),
-		[contentFloat, contentHover, movesContents],
+		() =>
+			movesContents
+				? { float: contentFloat, hover: contentHover, rowDrag: contentRowDrag }
+				: undefined,
+		[contentFloat, contentHover, contentRowDrag, movesContents],
 	);
 	// Search finds the shown Workspace's files where it offers its Files filter.
 	const searchFiles = view.searchFilters.includes('files')
@@ -1291,8 +1305,8 @@ export function Workbench({
 				onBlankPointerDown={
 					areaDrags === undefined || dockedTreeAreas.length < 2
 						? undefined
-						: (event) => {
-								areaDrags.pressArea({ kind: 'tabs', terminalContextId }, event);
+						: (event, icon) => {
+								areaDrags.pressArea({ kind: 'tabs', terminalContextId }, event, icon);
 							}
 				}
 				onCloseTabs={
@@ -1454,6 +1468,7 @@ export function Workbench({
 					areaDrags.pressArea(
 						{ kind: 'file-bar' },
 						event,
+						null,
 						placeFileBar === undefined
 							? undefined
 							: {
@@ -1596,7 +1611,7 @@ export function Workbench({
 						focusRequest={fileBarContent.viewFocusRequest}
 					/>
 				</div>
-				{fileBarColumn !== null && placedByLayout ? renderAreaDrop({ kind: 'file-bar' }) : null}
+				{fileBarColumn !== null && placedByLayout ? renderAreaDrop(null) : null}
 			</aside>
 		);
 	// Docked in the layout, over the terminal area and filling the window, the landmark moves between
@@ -1793,9 +1808,6 @@ export function Workbench({
 								view.mobileLayout ? undefined : rowContentActions.of(context.terminalContextId),
 							)
 						: null}
-					{context === null
-						? null
-						: renderAreaDrop({ kind: 'tabs', terminalContextId: context.terminalContextId })}
 					{!first || (context !== null && shown) ? null : (
 						<div
 							className={styles['emptyWindow']}
@@ -1816,6 +1828,7 @@ export function Workbench({
 						</div>
 					)}
 				</div>
+				{context === null ? null : renderAreaDrop(context)}
 			</div>
 		);
 	};
@@ -1883,7 +1896,7 @@ export function Workbench({
 				renderPanels={(context, rowActions) => (
 					<>
 						{renderPanelWorkspace(context, true, rowActions)}
-						{renderAreaDrop({ kind: 'tabs', terminalContextId: context.terminalContextId }, false)}
+						{renderAreaDrop(context, false)}
 					</>
 				)}
 				renderNewTab={({ terminalContextId }) => (

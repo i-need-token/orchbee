@@ -30,6 +30,7 @@ import type {
 	WorkbenchAuthority,
 	WorkbenchAuthorityContext,
 } from '../../../types/workbench-authority';
+import type { WorkbenchDragGhost } from '../../../types/workbench-drag-ghost';
 import type { WorkbenchAgentStatusView } from '../../../utils/formatWorkbenchAgentStatus';
 import { formatWorkbenchAreaPlace } from '../../../utils/formatWorkbenchAreaPlace';
 import type { PanelWorkspaceStore } from '../model/PanelWorkspaceStore';
@@ -143,6 +144,8 @@ interface PanelDragSession {
 	 * window; null where the Panel is there already or nothing floats.
 	 */
 	readonly float: WorkbenchFloatDrop | null;
+	/** The Panel as the place it goes to shows it. */
+	readonly ghost: WorkbenchDragGhost;
 	/**
 	 * What the drop targets read of the Panel: those outside the Tab's layout, such as an Area's Tab
 	 * row, which takes it as a new Tab, and any other Panel's title bar and middle, its own Tab's
@@ -156,8 +159,6 @@ interface PanelDragSession {
 	readonly edges: PanelDropEdges;
 	/** Shows the Tabs and Workspaces the drag rests over; null where Panels move only within their Tab. */
 	readonly hover: WorkbenchDragHover | null;
-	/** The Panel's name, beside the pointer once the drag leaves this layout. */
-	readonly label: string;
 	/** Shrinks the floating window that shows the Panel, once the drag leaves it; null in the layout. */
 	readonly leaveWindow: (() => void) | null;
 	readonly panelId: string;
@@ -182,6 +183,7 @@ const EMPTY_PANEL_DRAG: WorkbenchPanelWorkspaceView['panelDrag'] = Object.freeze
 	dropTarget: null,
 	ghost: null,
 	previewRoot: null,
+	released: false,
 	sourceRevision: null,
 });
 const subscribeToNothing = (): (() => void) => () => undefined;
@@ -699,17 +701,25 @@ export function useWorkbenchPanelWorkspace({
 			current.sourceRevision === sourceRevision ? EMPTY_PANEL_DRAG : current,
 		);
 	});
-	const floatDraggedPanel = useMemoizedFn((panelId: string, tabId: string) => {
-		reportActionOutcome('pointer', () =>
-			actionRuntime.execute(
-				WORKBENCH_ACTION_IDS.floatPanel,
-				{ panelId, tabId, terminalContextId },
-				{ scope: panelActions.scope, source: 'pointer' },
-			),
-		);
+	/** Ends the hold of a move that left Tab `tabId` as it was; one that changed it ends with its layer. */
+	const settlePanelDragHold = useMemoizedFn((tabId: string, sourceRevision: string) => {
+		const tab = store.getSnapshot().tabs.find((candidate) => candidate.tabId === tabId) ?? null;
+		if (projectTerminalTabPresentationRevision(terminalContextId, tab) === sourceRevision) {
+			releasePanelDragHold(sourceRevision);
+		}
 	});
+	const floatDraggedPanel = useMemoizedFn(
+		(panelId: string, tabId: string): Promise<unknown> =>
+			reportActionOutcome('pointer', () =>
+				actionRuntime.execute(
+					WORKBENCH_ACTION_IDS.floatPanel,
+					{ panelId, tabId, terminalContextId },
+					{ scope: panelActions.scope, source: 'pointer' },
+				),
+			).completion,
+	);
 	const startPanelDrag = useMemoizedFn(
-		(panelId: string, event: React.PointerEvent<HTMLElement>) => {
+		(panelId: string, event: React.PointerEvent<HTMLElement>, icon: React.ReactNode) => {
 			const sourceRevision = projectTerminalTabPresentationRevision(terminalContextId, activeTab);
 			const float =
 				authority.changeAreas === undefined || contentMoves === undefined || floating
@@ -740,6 +750,7 @@ export function useWorkbenchPanelWorkspace({
 			event.preventDefault();
 			workspaceElement.setPointerCapture(event.pointerId);
 			const { tabId } = activeTab;
+			const ghost = { icon, title: panelContentTitle(panel.content) };
 			const source = { panelId, tabId, terminalContextId };
 			// The Workbench's scope outlives this Area, which a rest over another Workspace hides.
 			const options = { scope: parentActionScope, source: 'pointer' } as const;
@@ -752,16 +763,16 @@ export function useWorkbenchPanelWorkspace({
 						? null
 						: {
 								aloneInTab: panelCount === 1,
+								ghost,
 								inFloatingWindow: floating,
 								move: (destination) => {
 									switch (destination.kind) {
 										case 'float':
-											reportActionOutcome('pointer', () =>
+											return reportActionOutcome('pointer', () =>
 												actionRuntime.execute(WORKBENCH_ACTION_IDS.floatPanel, source, options),
-											);
-											return;
+											).completion;
 										case 'new-tab':
-											reportActionOutcome('pointer', () =>
+											return reportActionOutcome('pointer', () =>
 												actionRuntime.execute(
 													WORKBENCH_ACTION_IDS.movePanelToNewTab,
 													{
@@ -774,12 +785,11 @@ export function useWorkbenchPanelWorkspace({
 													},
 													options,
 												),
-											);
-											return;
+											).completion;
 										case 'split': {
 											const { targetPanelId } = destination;
-											if (targetPanelId === undefined) return;
-											reportActionOutcome('pointer', () =>
+											if (targetPanelId === undefined) return undefined;
+											return reportActionOutcome('pointer', () =>
 												actionRuntime.execute(
 													WORKBENCH_ACTION_IDS.movePanelToTab,
 													{
@@ -792,7 +802,7 @@ export function useWorkbenchPanelWorkspace({
 													},
 													options,
 												),
-											);
+											).completion;
 										}
 									}
 								},
@@ -801,8 +811,8 @@ export function useWorkbenchPanelWorkspace({
 								terminalContextId,
 							},
 				float,
+				ghost,
 				hover,
-				label: panelContentTitle(panel.content),
 				leaveWindow:
 					floating && hover !== null
 						? () => {
@@ -869,7 +879,7 @@ export function useWorkbenchPanelWorkspace({
 					aim: aimAt,
 					cargo: WORKBENCH_PANEL_DRAG.carry(
 						{ ...payload, heldByItsTab: () => !free },
-						panelDragSession.label,
+						panelDragSession.ghost.title,
 					),
 					label: 'never',
 					ownerDocument,
@@ -896,7 +906,6 @@ export function useWorkbenchPanelWorkspace({
 			);
 			if (frame !== null) view?.cancelAnimationFrame(frame);
 			frame = null;
-			float?.light(false);
 			if (panelDragSession.captureElement.hasPointerCapture(panelDragSession.pointerId)) {
 				panelDragSession.captureElement.releasePointerCapture(panelDragSession.pointerId);
 			}
@@ -917,6 +926,8 @@ export function useWorkbenchPanelWorkspace({
 			endHover = null;
 			const floatEnd = endFloat;
 			endFloat = null;
+			// From here on the places the drag is over say whether it floats.
+			float?.light(false);
 			detach();
 			setPanelDrag(EMPTY_PANEL_DRAG);
 			setPanelDragSession(null);
@@ -932,25 +943,23 @@ export function useWorkbenchPanelWorkspace({
 				() => carrier,
 				pointerId,
 				ownerDocument,
-				(dropped) => {
+				(dropped, settled) => {
 					if (root.hasPointerCapture(pointerId)) root.releasePointerCapture(pointerId);
-					floatEnd?.();
+					void settled.then(() => floatEnd?.());
 					hoverEnd(dropped);
 				},
 			);
 			return true;
 		};
-		/** How a release ends the drag: nothing lands, a drop lands, or a move stays on screen until its authority answers. */
-		const submitDrop = (): 'dropped' | 'held' | 'none' => {
+		/** Starts the move a release makes, which settles once its authority answered; null where nothing lands. */
+		const submitDrop = (): Promise<unknown> | null => {
 			if (dragStarted && floats && readActiveTabId() === panelDragSession.tabId) {
-				floatDraggedPanel(panelDragSession.panelId, panelDragSession.tabId);
-				return 'dropped';
+				return floatDraggedPanel(panelDragSession.panelId, panelDragSession.tabId);
 			}
 			if (dragStarted && elsewhere?.accepts === true) {
 				const target = elsewhere;
 				elsewhere = null;
-				target.drop();
-				return 'dropped';
+				return target.drop();
 			}
 			if (
 				!dragStarted ||
@@ -959,44 +968,36 @@ export function useWorkbenchPanelWorkspace({
 				previewRoot === panelDragSession.sourceRoot ||
 				readActiveTabId() !== panelDragSession.tabId
 			) {
-				return 'none';
+				return null;
 			}
-			const execution = movePanel(
-				panelDragSession.panelId,
-				dropTarget.panelId,
-				dropTarget.direction,
-			);
-			const { panelId, sourceRevision } = panelDragSession;
-			setPanelDrag({
-				draggingPanelId: panelId,
-				dropTarget: null,
-				ghost: null,
-				previewRoot,
-				sourceRevision,
-			});
-			void execution.completion.then((result) => {
-				// A committed move ends the hold when the layer it replaces is gone.
-				if (result.kind !== 'completed') {
-					releasePanelDragHold(sourceRevision);
-				}
-			});
-			return 'held';
+			return movePanel(panelDragSession.panelId, dropTarget.panelId, dropTarget.direction)
+				.completion;
 		};
 		const finishDrag = (commit: boolean) => {
 			if (finished) {
 				return;
 			}
 			finished = true;
-			const outcome = commit ? submitDrop() : 'none';
-			if (outcome !== 'held') {
+			const move = commit ? submitDrop() : null;
+			const floatEnd = endFloat;
+			endFloat = null;
+			if (move === null) {
 				setPanelDrag(EMPTY_PANEL_DRAG);
+				floatEnd?.();
+			} else {
+				// What the drag showed stays until its authority answers, so nothing jumps back first.
+				const { sourceRevision, tabId } = panelDragSession;
+				setPanelDrag((current) => ({ ...current, released: true }));
+				const settle = () => {
+					settlePanelDragHold(tabId, sourceRevision);
+					floatEnd?.();
+				};
+				void move.then(settle, settle);
 			}
 			elsewhere?.cancel();
 			elsewhere = null;
-			endFloat?.();
-			endFloat = null;
 			// A drag that moved nothing shows again the Tabs and Workspace its rests left.
-			endHover?.(outcome !== 'none');
+			endHover?.(move !== null);
 			endHover = null;
 			detach();
 			setPanelDragSession(null);
@@ -1024,7 +1025,7 @@ export function useWorkbenchPanelWorkspace({
 				return;
 			}
 			dragStarted = true;
-			if (endFloat === null && float !== null) endFloat = float.begin();
+			if (endFloat === null && float !== null) endFloat = float.begin(panelDragSession.ghost);
 			if (endHover === null && panelDragSession.hover !== null) {
 				endHover = panelDragSession.hover.begin(ownerDocument);
 			}
@@ -1056,11 +1057,16 @@ export function useWorkbenchPanelWorkspace({
 			const isWorkspaceTarget =
 				panelElement?.closest('[data-slot="workbench-panel-workspace"]') ===
 				panelDragSession.workspaceElement;
+			// A divider takes no Panel, so the place chosen before stays while the pointer crosses one.
+			const divider = floats
+				? null
+				: (hitElement?.closest('[data-slot="resizable-handle"]') ?? null);
 			const isCurrentPlaceholder =
-				panelElement instanceof HTMLElement &&
-				panelId === panelDragSession.panelId &&
-				panelElement.dataset['dropPlaceholder'] === 'true' &&
-				dropTarget !== null;
+				dropTarget !== null &&
+				((panelElement instanceof HTMLElement &&
+					panelId === panelDragSession.panelId &&
+					panelElement.dataset['dropPlaceholder'] === 'true') ||
+					(divider !== null && panelDragSession.workspaceElement.contains(divider)));
 			if (!isCurrentPlaceholder) {
 				let direction: PanelSplitDirection | null = null;
 				if (
@@ -1093,8 +1099,14 @@ export function useWorkbenchPanelWorkspace({
 				draggingPanelId: panelDragSession.panelId,
 				// The preview of a Panel already at its target is the layout it started from.
 				dropTarget: previewRoot === panelDragSession.sourceRoot ? null : dropTarget,
-				ghost: { clientX: event.clientX, clientY: event.clientY, label: panelDragSession.label },
+				ghost: {
+					...panelDragSession.ghost,
+					clientX: event.clientX,
+					clientY: event.clientY,
+					shownThere: elsewhere?.shown === true,
+				},
 				previewRoot,
+				released: false,
 				sourceRevision: panelDragSession.sourceRevision,
 			});
 			event.preventDefault();
@@ -1161,7 +1173,7 @@ export function useWorkbenchPanelWorkspace({
 		movePanel,
 		panelDragSession,
 		readActiveTabId,
-		releasePanelDragHold,
+		settlePanelDragHold,
 	]);
 	let panelVisualSelectionLabel: string | undefined;
 	if (panelVisualSelection?.mode === 'focus') {
@@ -1280,9 +1292,10 @@ export function useWorkbenchPanelWorkspace({
 				? undefined
 				: {
 						float: contentMoves.float,
-						movePanel: (panelId, targetPanelId, direction) => {
-							movePanel(panelId, targetPanelId, direction);
-						},
+						rowDrag: contentMoves.rowDrag,
+						movePanel: (panelId, targetPanelId, direction) =>
+							movePanel(panelId, targetPanelId, direction).completion,
+						placeInRow: () => contentMoves.placeInRow(terminalContextId),
 						terminalContextId,
 					},
 		closeContentMoveMenu: () => moveMenu?.close(),

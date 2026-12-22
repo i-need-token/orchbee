@@ -1,12 +1,14 @@
+import type { WorkbenchDragGhost } from '../types/workbench-drag-ghost';
+
 /** Whether the floating window's drop place shows, and whether a release now drops there. */
 export interface WorkbenchFloatDropState {
+	/** What the drag carries; null while none runs. */
+	readonly ghost: WorkbenchDragGhost | null;
 	readonly lit: boolean;
 	readonly shown: boolean;
 }
 
-const HIDDEN: WorkbenchFloatDropState = Object.freeze({ lit: false, shown: false });
-const SHOWN: WorkbenchFloatDropState = Object.freeze({ lit: false, shown: true });
-const LIT: WorkbenchFloatDropState = Object.freeze({ lit: true, shown: true });
+const HIDDEN: WorkbenchFloatDropState = Object.freeze({ ghost: null, lit: false, shown: false });
 
 /**
  * The place where a drag of a whole Tab or a Panel in the layout drops into the Workspace's floating
@@ -14,7 +16,7 @@ const LIT: WorkbenchFloatDropState = Object.freeze({ lit: true, shown: true });
  * carries into that window: over the place itself, or anywhere with Alt held.
  */
 export class WorkbenchFloatDrop {
-	private state = HIDDEN;
+	private state: WorkbenchFloatDropState = HIDDEN;
 	private drags = 0;
 	private readonly listeners = new Set<() => void>();
 
@@ -27,11 +29,11 @@ export class WorkbenchFloatDrop {
 		};
 	};
 
-	/** A drag of what the floating window can take started; the returned function ends it. */
-	public readonly begin = (): (() => void) => {
+	/** A drag of `ghost`, which the floating window can take, started; the returned function ends it. */
+	public readonly begin = (ghost: WorkbenchDragGhost): (() => void) => {
 		this.drags += 1;
 		let ended = false;
-		this.set(this.state.lit ? LIT : SHOWN);
+		this.set({ ghost, lit: this.state.lit, shown: true });
 		return () => {
 			if (ended) return;
 			ended = true;
@@ -42,8 +44,8 @@ export class WorkbenchFloatDrop {
 
 	/** Whether a release now would move what the drag carries into the floating window. */
 	public readonly light = (lit: boolean): void => {
-		if (this.drags === 0) return;
-		this.set(lit ? LIT : SHOWN);
+		if (this.drags === 0 || this.state.lit === lit) return;
+		this.set({ ...this.state, lit });
 	};
 
 	private set(state: WorkbenchFloatDropState): void {

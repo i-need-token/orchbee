@@ -169,6 +169,7 @@ function renderPanel(
 			dropTarget: null,
 			ghost: null,
 			previewRoot: options.dragging === true ? panel : null,
+			released: false,
 			sourceRevision: null,
 		},
 		panelVisualSelection: null,

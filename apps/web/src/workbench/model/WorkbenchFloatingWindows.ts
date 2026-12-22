@@ -110,6 +110,13 @@ export class WorkbenchFloatingWindows {
 		return window.mode.kind === 'open';
 	};
 
+	/**
+	 * Whether what a drag drops into a Workspace's window stays small there: picture-in-picture takes
+	 * it as it is, while a closed window opens large, where the drag showed that it would.
+	 */
+	public readonly takesDropSmall = (workspaceId: string): boolean =>
+		this.of(workspaceId).mode.kind === 'pip';
+
 	/** Follows which Area of Tabs floats in each Workspace. */
 	public readonly followAreas = (areas: ReadonlyMap<string, string>): void => {
 		for (const workspaceId of new Set([...this.windows.keys(), ...areas.keys()])) {

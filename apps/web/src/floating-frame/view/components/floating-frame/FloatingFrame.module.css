@@ -50,13 +50,21 @@
 }
 
 /* Files that would drop on the terminal beneath light the scrim up, as they light up a terminal
-   they are over. */
-.scrim[data-drop-target]::after {
+   they are over, and what would open here lights the whole frame up. */
+.scrim::after,
+.frame::after {
 	position: absolute;
 	inset: 0;
-	background: var(--ob-comp-floating-frame-drop-surface);
+	background-color: transparent;
 	content: '';
 	pointer-events: none;
+	transition: background-color var(--ob-sys-motion-duration-fast)
+		var(--ob-sys-motion-easing-standard);
+}
+
+.scrim[data-drop-target]::after,
+.frame[data-drop-target]::after {
+	background-color: var(--ob-comp-drop-surface);
 }
 
 /* The frame stands at the box the layer gives it, open or shrunk. It fades in where it stands as it
@@ -81,14 +89,33 @@
 		var(--ob-sys-motion-easing-enter);
 }
 
-/* What would open here lights the whole frame up. */
-.frame[data-drop-target]::after {
-	position: absolute;
-	inset: 0;
+.frame::after {
 	z-index: var(--ob-ref-layer-raised);
-	background: var(--ob-comp-floating-frame-drop-surface);
-	content: '';
-	pointer-events: none;
+}
+
+/* A drag showed this frame here already: only the color it showed it in fades. */
+.frame[data-foreshown] {
+	animation: none;
+}
+
+@starting-style {
+	.frame[data-foreshown]::after {
+		background-color: var(--ob-comp-drop-surface);
+	}
+}
+
+/* What a drag would open the closed frame with, at the frame's box and in its shape. It lets the
+   pointer through, so the drag stays on the place that says so. */
+.preview {
+	position: absolute;
+	top: var(--ob-comp-floating-frame-block-start);
+	left: var(--ob-comp-floating-frame-inline-start);
+	width: var(--ob-comp-floating-frame-inline-size);
+	height: var(--ob-comp-floating-frame-block-size);
+	border-radius: var(--ob-ref-radius-2xl);
+	box-shadow: var(--ob-comp-floating-frame-shadow);
+	animation: floating-frame-show var(--ob-sys-motion-duration-fast)
+		var(--ob-sys-motion-easing-enter);
 }
 
 /* Picture-in-picture: the same frame at its own box, a card with a title above the content instead

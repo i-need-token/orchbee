@@ -23,9 +23,19 @@ export interface PointerDragPoint {
 }
 
 /**
+ * Whether a drop would land. `copy` is one that would copy what the drag carries, which its label
+ * says; `shown` is one where the target shows what the drag carries under the pointer, which the
+ * label then leaves to it. `forbidden` refuses a place this drag can never drop on, such as its own
+ * Tab's place, where the pointer shows no-drop.
+ */
+export type PointerDropAnswer = boolean | 'copy' | 'forbidden' | 'shown';
+
+/**
  * A place a drag can drop on. While a drag is over it, `over` runs on every frame, as the browser
  * repeats `dragover`, so a target that scrolls or expands beneath a still pointer follows the
- * change. Exactly one of `leave` and `drop` ends each stay; either clears what `over` showed.
+ * change. Exactly one of `leave` and `drop` ends each stay; either clears what `over` showed, but a
+ * `drop` that returns the move it started leaves that to a `leave` once the move settles, so what it
+ * showed stays until the thing itself is there.
  */
 export interface PointerDropTarget {
 	/**
@@ -39,14 +49,13 @@ export interface PointerDropTarget {
 	 * content through to its Panel. Absent, the target takes every drag and refuses with `over`.
 	 */
 	takes?(drag: PointerDrag): boolean;
+	/** Whether a drop at `point` would land; the target shows where it would. */
+	over(drag: PointerDrag, point: PointerDragPoint): PointerDropAnswer;
 	/**
-	 * Whether a drop at `point` would land, `copy` for one that would copy what the drag carries,
-	 * which its label says; the target shows where it would. `forbidden` refuses a place this drag can
-	 * never drop on, such as between pinned Tabs, where the pointer shows no-drop.
+	 * The drag left the target, was cancelled, or was released where `over` refused it, or the move its
+	 * drop returned settled.
 	 */
-	over(drag: PointerDrag, point: PointerDragPoint): boolean | 'copy' | 'forbidden';
-	/** The drag left the target, was cancelled, or was released where `over` refused it. */
 	leave(drag: PointerDrag): void;
 	/** The drag was released at `point`, which `over` accepted. */
-	drop(drag: PointerDrag, point: PointerDragPoint): void;
+	drop(drag: PointerDrag, point: PointerDragPoint): Promise<unknown> | void;
 }

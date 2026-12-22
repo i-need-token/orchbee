@@ -48,6 +48,11 @@ interface FloatingFrameProps {
 	/** Whether a drag over the frame would drop on the whole of it, which lights it up. */
 	readonly dropLit?: boolean | undefined;
 	/**
+	 * What a release of the running drag would open the closed frame with, which shows at the box the
+	 * frame would open at; null for nothing.
+	 */
+	readonly dropPreview?: React.ReactNode;
+	/**
 	 * The File Bar's side of the terminal area. Moving it shifts the terminal area without resizing
 	 * it, so the frame measures what it lies over again.
 	 */
@@ -117,7 +122,8 @@ function pipSide(start: number, size: number, openStart: number, openSize: numbe
  * mounted, under a title and a click shield, and the scrim fades out of the way. While a drag inside the window runs, picture-in-picture fades and lets it through to
  * the places beneath; files dragged in from outside, which nothing beneath takes, still drop on it. A
  * File Bar shown over the terminal area covers it, and picture-in-picture shows again where it was
- * once that File Bar closes. Esc that nothing inside took shrinks the open frame.
+ * once that File Bar closes. Esc that nothing inside took shrinks the open frame. Closed, it shows
+ * nothing but what a running drag would open it with.
  */
 export function FloatingFrame({
 	children,
@@ -125,6 +131,7 @@ export function FloatingFrame({
 	contentReference,
 	dispatch,
 	dropLit = false,
+	dropPreview = null,
 	fileBarPosition,
 	focusContent,
 	focusRequest,
@@ -149,7 +156,12 @@ export function FloatingFrame({
 }: FloatingFrameProps): React.ReactNode {
 	const { kind, tier } = mode;
 	const shown = kind !== 'closed';
-	const measured = useFloatingFrameRegions(regions, fileBarPosition, shown);
+	const previews = !shown && dropPreview !== null;
+	// What a drag opened the frame with showed the frame there already, so it stands there at once.
+	const [foreshown, setForeshown] = React.useState(false);
+	const standsForeshown = kind === 'open' ? foreshown : previews;
+	if (standsForeshown !== foreshown) setForeshown(standsForeshown);
+	const measured = useFloatingFrameRegions(regions, fileBarPosition, shown || previews);
 	// An ask the frame does not show for lapses, so that it cannot move the keys when it shows later.
 	// While the frame shows, its content or picture-in-picture takes the ask.
 	React.useLayoutEffect(() => {
@@ -191,9 +203,29 @@ export function FloatingFrame({
 		resizePip(floatingFramePipPosition(current, landed), floatingFramePipSize(landed));
 	});
 	const putBack = useMemoizedFn(() => resizeOpen(null));
-	if (!shown || measured === null) return null;
+	if (measured === null || (!shown && !previews)) return null;
 	const cover = floatingFrameCover(measured, tier);
 	const openBox = floatingFrameOpenBox(measured, tier, openInsets);
+	if (previews) {
+		return (
+			<div className={styles['layer']} data-slot='floating-frame-layer'>
+				<div
+					className={styles['preview']}
+					key='preview'
+					style={
+						{
+							'--ob-comp-floating-frame-block-size': `${openBox.height}px`,
+							'--ob-comp-floating-frame-block-start': `${openBox.top}px`,
+							'--ob-comp-floating-frame-inline-size': `${openBox.width}px`,
+							'--ob-comp-floating-frame-inline-start': `${openBox.left}px`,
+						} satisfies React.CSSProperties
+					}
+				>
+					{dropPreview}
+				</div>
+			</div>
+		);
+	}
 	const pipBox = floatingFramePipBox(measured, pipPosition, pipSize);
 	const box = pip ? pipBox : openBox;
 	// Each child keeps its place whichever mode shows, so the frame and its content stay mounted.
@@ -236,6 +268,7 @@ export function FloatingFrame({
 				data-drop-target={scrimLit || undefined}
 				data-hidden={pip ? '' : undefined}
 				data-slot='floating-frame-scrim'
+				key='scrim'
 				onPointerDown={dismiss}
 				ref={setScrim}
 			/>
@@ -243,6 +276,7 @@ export function FloatingFrame({
 				aria-label={label}
 				className={styles['frame']}
 				data-drop-target={dropLit || undefined}
+				data-foreshown={standsForeshown || undefined}
 				data-pip={pip ? '' : undefined}
 				data-slot='floating-frame'
 				ref={attachFrame}

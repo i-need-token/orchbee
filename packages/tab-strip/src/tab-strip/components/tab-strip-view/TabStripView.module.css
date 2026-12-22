@@ -149,6 +149,10 @@
 	inset: 0;
 	pointer-events: none;
 }
+.ct-horizontal-scroller[data-glides] {
+	transition: left var(--ob-sys-motion-duration-tab-strip-layout)
+		var(--ob-sys-motion-easing-standard);
+}
 .ct-horizontal-item {
 	position: absolute;
 	top: 0;
@@ -176,6 +180,10 @@
 .ct-horizontal-item[data-group-collapsed-hidden] {
 	visibility: hidden;
 	pointer-events: none;
+}
+/* A Tab on its way elsewhere: its surface stays, so the row and what the Tab shows keep their shape. */
+.ct-horizontal-item[data-carried] .ct-tab__content {
+	opacity: var(--ob-sys-opacity-disabled);
 }
 
 .ct-tab {
@@ -1778,6 +1786,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+	.ct-horizontal-scroller,
 	.ct-horizontal-item,
 	.ct-vertical-tab-wrap,
 	.ct-vertical-pinned__unit,

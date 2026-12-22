@@ -18,6 +18,8 @@ import {
 } from '../../../model/workbench-content-drag';
 import type { WorkbenchDragHover } from '../../../model/WorkbenchDragHover';
 import type { WorkbenchFloatDrop } from '../../../model/WorkbenchFloatDrop';
+import type { WorkbenchTabRowDrag } from '../../../model/WorkbenchTabRowDrag';
+import type { WorkbenchDragGhost } from '../../../types/workbench-drag-ghost';
 import { measureTabRow, type TabRowItemBox } from '../utils/measureTabRow';
 import { tabRowDropPlace, type TabRowDropPlace } from '../utils/tabRowDropPlace';
 import { tabRowTabDropPlace } from '../utils/tabRowTabDropPlace';
@@ -27,33 +29,22 @@ export interface WorkbenchTabRowDrops {
 	readonly float: WorkbenchFloatDrop;
 	/** Shows a Tab a dragged Panel rests over, so it can drop into that Tab's Panels. */
 	readonly hover: WorkbenchDragHover;
-}
-
-/**
- * The room a horizontal row opens while a drag is over it, where a release puts what the drag
- * carries: before the Tab at `index` in the row's order, or at the end past the last one, as wide as
- * a pinned Tab where it lands among the pinned ones.
- */
-export interface WorkbenchTabRowDropView {
-	readonly index: number;
-	readonly pinned: boolean;
-}
-
-function viewKey(view: WorkbenchTabRowDropView | null): string {
-	return view === null ? '' : `${view.index}:${view.pinned}`;
+	/** Shows the Tab a release would put in the row, and fades the ones the drag takes along. */
+	readonly rowDrag: WorkbenchTabRowDrag;
 }
 
 /**
  * Lets a dragged whole Panel drop on `element`, the Tab row of the Area
- * `terminalContextId`, as a new Tab where the pointer is: between two Tabs, or at the end past the
- * last one. A vertical row takes it at the end. A place between pinned Tabs, or where the Tab the move
- * closes already stands, refuses it with the no-drop pointer. A Tab, or a Tab Group, dragged from
+ * `terminalContextId`, as a new Tab where the pointer is: between two Tabs, after the pinned ones, or
+ * at the end past the last one. A vertical row takes it at the end. A place where the Tab the move
+ * closes already stands refuses it with the no-drop pointer. A Tab, or a Tab Group, dragged from
  * another Area's row joins this one where the pointer is, never inside a group, and a pinned one among
  * the pinned Tabs; back in its own row, it moves there the same way. A whole docked Area of Tabs
  * dragged here merges into this Area, its Tabs joining the row's end; its own row and the File Bar's
  * drag refuse it. With Alt held a release moves a Panel, a Tab or a Tab Group into the floating window
- * instead, which lights that window's drop place. Returns the room the row opens where a release
- * lands, which the row's Tabs, as they stood when the drag came over it, place.
+ * instead, which lights that window's drop place. A horizontal row shows the Tab a release would put
+ * there, at the place among the Tabs as they stood when the drag came over the row, so the pointer's
+ * label leaves it to the row.
  */
 export function useWorkbenchTabRowDrop(
 	element: HTMLElement | null,
@@ -61,31 +52,17 @@ export function useWorkbenchTabRowDrop(
 	terminalContextId: string | undefined,
 	tabModel: TabModel,
 	vertical: boolean,
-): WorkbenchTabRowDropView | null {
-	const [view, setView] = React.useState<WorkbenchTabRowDropView | null>(null);
-	const float = drops?.float;
-	const hover = drops?.hover;
+): void {
 	React.useEffect(() => {
-		if (
-			element === null ||
-			float === undefined ||
-			hover === undefined ||
-			terminalContextId === undefined
-		) {
+		if (element === null || drops === undefined || terminalContextId === undefined) {
 			return undefined;
 		}
+		const { float, hover, rowDrag } = drops;
 		/** A drag shows the Tab it rests over, so it can drop into that Tab's Panels. */
 		const rest = (point: PointerDragPoint | null) => {
 			const tab = point?.element.closest<HTMLElement>('[role="tab"][data-tab-id]') ?? null;
 			const tabId = tab !== null && element.contains(tab) ? tab.dataset['tabId'] : undefined;
 			hover.rest(tabId === undefined ? null : { kind: 'tab', tabId, terminalContextId });
-		};
-		let shown = '';
-		const show = (next: WorkbenchTabRowDropView | null) => {
-			const key = viewKey(next);
-			if (key === shown) return;
-			shown = key;
-			setView(next);
 		};
 		// Where the row's Tabs stood as the drag came over it, before it opened room for the drag.
 		let measured: readonly TabRowItemBox[] | null = null;
@@ -93,19 +70,36 @@ export function useWorkbenchTabRowDrop(
 			measured ??= measureTabRow(element);
 			return measured;
 		};
-		/** Opens room at `index`, or at the end, for a horizontal row. */
-		const showRoom = (index: number | undefined, pinned: boolean) => {
-			show(vertical ? null : { index: index ?? tabModel.getSnapshot().tabs.length, pinned });
+		/** Shows `ghost` in a horizontal row at `index`, or at the end, as the answer to its drag. */
+		const showTab = (
+			ghost: WorkbenchDragGhost | null,
+			index: number | undefined,
+			pinned: boolean,
+		): true | 'shown' => {
+			if (vertical || ghost === null) {
+				rowDrag.land(null);
+				return true;
+			}
+			rowDrag.land({
+				ghost,
+				index: index ?? tabModel.getSnapshot().tabs.length,
+				overContent: false,
+				pinned,
+				terminalContextId,
+			});
+			return 'shown';
 		};
-		const placeOf = (payload: WorkbenchPanelDragPayload, clientX: number): TabRowDropPlace => {
+		const placeOf = (
+			payload: WorkbenchPanelDragPayload,
+			clientX: number,
+		): TabRowDropPlace | null => {
 			const snapshot = tabModel.getSnapshot();
 			const closing =
 				payload.aloneInTab && payload.terminalContextId === terminalContextId
 					? payload.tabId
 					: null;
 			if (!vertical) return tabRowDropPlace(boxes(), snapshot, clientX, closing);
-			if (closing !== null && snapshot.tabs.at(-1)?.id === closing) return { kind: 'unchanged' };
-			return { group: null, index: undefined, kind: 'insert' };
+			return closing !== null && snapshot.tabs.at(-1)?.id === closing ? null : { index: undefined };
 		};
 		const tabPlaceOf = (payload: WorkbenchTabDragPayload, clientX: number) =>
 			vertical
@@ -115,7 +109,7 @@ export function useWorkbenchTabRowDrop(
 		const overWithTab = (drag: PointerDrag, payload: WorkbenchTabDragPayload, clientX: number) => {
 			rest(null);
 			if (drag.modifiers.altKey) {
-				show(null);
+				rowDrag.land(null);
 				float.light(!payload.inFloatingWindow);
 				return !payload.inFloatingWindow;
 			}
@@ -123,29 +117,29 @@ export function useWorkbenchTabRowDrop(
 			const { index } = tabPlaceOf(payload, clientX);
 			// Past the last Tab a pinned Tab lands at the end of the pinned ones.
 			const pinnedEnd = () => tabModel.getSnapshot().tabs.filter((tab) => tab.pinned).length;
-			showRoom(index ?? (payload.pinned ? pinnedEnd() : undefined), payload.pinned);
-			return true;
+			return showTab(
+				payload.ghost,
+				index ?? (payload.pinned ? pinnedEnd() : undefined),
+				payload.pinned,
+			);
 		};
 		/** A whole Area's drag: another Area of Tabs merges into this one, at the row's end. */
-		const overWithArea = ({ area }: WorkbenchAreaDragPayload) => {
+		const overWithArea = ({ area, ghost }: WorkbenchAreaDragPayload) => {
 			rest(null);
 			float.light(false);
 			if (area.kind !== 'tabs' || area.terminalContextId === terminalContextId) {
-				show(null);
+				rowDrag.land(null);
 				return 'forbidden';
 			}
-			showRoom(undefined, false);
-			return true;
+			return showTab(ghost, undefined, false);
 		};
-		const dropArea = ({ area, merge }: WorkbenchAreaDragPayload) => {
-			if (area.kind === 'tabs' && area.terminalContextId !== terminalContextId) {
-				merge(terminalContextId);
-			}
-		};
+		const dropArea = ({ area, merge }: WorkbenchAreaDragPayload) =>
+			area.kind === 'tabs' && area.terminalContextId !== terminalContextId
+				? merge(terminalContextId)
+				: undefined;
 		const dropTab = (drag: PointerDrag, payload: WorkbenchTabDragPayload, clientX: number) => {
 			if (drag.modifiers.altKey) {
-				if (!payload.inFloatingWindow) payload.move({ kind: 'float' });
-				return;
+				return payload.inFloatingWindow ? undefined : payload.move({ kind: 'float' });
 			}
 			const { index } = tabPlaceOf(payload, clientX);
 			if (payload.terminalContextId === terminalContextId) {
@@ -153,50 +147,48 @@ export function useWorkbenchTabRowDrop(
 				const { tabs } = tabModel.getSnapshot();
 				const pinnedCount = tabs.filter((tab) => tab.pinned).length;
 				payload.returnTo(index ?? (payload.pinned ? pinnedCount : tabs.length));
-				return;
+				return undefined;
 			}
-			payload.move({ kind: 'area', terminalContextId, ...(index === undefined ? {} : { index }) });
+			return payload.move({
+				kind: 'area',
+				terminalContextId,
+				...(index === undefined ? {} : { index }),
+			});
 		};
 		/** Lands what `drag` carries at `clientX`, by the Tabs as they stood before the row made room. */
-		const land = (drag: PointerDrag, clientX: number) => {
+		const land = (drag: PointerDrag, clientX: number): Promise<unknown> | undefined => {
 			const tab = WORKBENCH_TAB_DRAG.read(drag);
-			if (tab !== undefined) {
-				dropTab(drag, tab, clientX);
-				return;
-			}
+			if (tab !== undefined) return dropTab(drag, tab, clientX);
 			const area = WORKBENCH_AREA_DRAG.read(drag);
-			if (area !== undefined) {
-				dropArea(area);
-				return;
-			}
+			if (area !== undefined) return dropArea(area);
 			const payload = WORKBENCH_PANEL_DRAG.read(drag);
-			if (payload === undefined) return;
+			if (payload === undefined) return undefined;
 			if (drag.modifiers.altKey) {
-				if (!payload.inFloatingWindow) payload.move({ kind: 'float' });
-				return;
+				return payload.inFloatingWindow ? undefined : payload.move({ kind: 'float' });
 			}
 			const place = placeOf(payload, clientX);
-			if (place.kind !== 'insert') return;
-			payload.move({
+			if (place === null) return undefined;
+			return payload.move({
 				kind: 'new-tab',
 				terminalContextId,
 				...(place.index === undefined ? {} : { index: place.index }),
 			});
 		};
+		const leave = () => {
+			rowDrag.land(null);
+			float.light(false);
+			rest(null);
+			measured = null;
+		};
 		return registerPointerDropTarget(element, {
 			drop: (drag, point) => {
-				show(null);
-				float.light(false);
-				rest(null);
-				land(drag, point.clientX);
-				measured = null;
+				const move = land(drag, point.clientX);
+				if (move === undefined) leave();
+				// A rest shows nothing more once the drag is over.
+				else rest(null);
+				return move;
 			},
-			leave: () => {
-				show(null);
-				float.light(false);
-				rest(null);
-				measured = null;
-			},
+			leave,
 			over: (drag, point) => {
 				const tab = WORKBENCH_TAB_DRAG.read(drag);
 				if (tab !== undefined) return overWithTab(drag, tab, point.clientX);
@@ -206,24 +198,22 @@ export function useWorkbenchTabRowDrop(
 				if (payload === undefined) return false;
 				rest(point);
 				if (drag.modifiers.altKey) {
-					show(null);
+					rowDrag.land(null);
 					float.light(!payload.inFloatingWindow);
 					return !payload.inFloatingWindow;
 				}
 				float.light(false);
 				const place = placeOf(payload, point.clientX);
-				if (place.kind !== 'insert') {
-					show(null);
+				if (place === null) {
+					rowDrag.land(null);
 					return 'forbidden';
 				}
-				showRoom(place.index, false);
-				return true;
+				return showTab(payload.ghost, place.index, false);
 			},
 			takes: (drag) =>
 				WORKBENCH_PANEL_DRAG.read(drag) !== undefined ||
 				WORKBENCH_TAB_DRAG.read(drag) !== undefined ||
 				WORKBENCH_AREA_DRAG.read(drag) !== undefined,
 		});
-	}, [element, float, hover, tabModel, terminalContextId, vertical]);
-	return view;
+	}, [drops, element, tabModel, terminalContextId, vertical]);
 }

@@ -5,13 +5,3 @@
 	box-sizing: border-box;
 	background: var(--ob-sys-color-surface-canvas);
 }
-
-/* Where a release moves the Panel, in the accent's tint, as a content's drop shows its place. */
-.root[data-moves] {
-	border: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-focus);
-	background: color-mix(
-		in oklch,
-		var(--ob-sys-color-border-focus) 14%,
-		var(--ob-sys-color-surface-canvas)
-	);
-}

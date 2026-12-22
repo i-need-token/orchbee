@@ -1,5 +1,6 @@
 import { PointerDragKind } from '../../pointer-drag';
 import type { WorkbenchContentDestination } from '../types/workbench-authority';
+import type { WorkbenchDragGhost } from '../types/workbench-drag-ghost';
 
 /**
  * A whole Panel a drag carries from its title bar, by the place this window showed it at as the drag
@@ -11,6 +12,7 @@ import type { WorkbenchContentDestination } from '../types/workbench-authority';
 export interface WorkbenchPanelDragPayload {
 	/** Whether it is its Tab's only Panel, so the move closes that Tab. */
 	readonly aloneInTab: boolean;
+	readonly ghost: WorkbenchDragGhost;
 	/** Whether the floating window holds it already, so moving it there would change nothing. */
 	readonly inFloatingWindow: boolean;
 	/**
@@ -18,8 +20,11 @@ export interface WorkbenchPanelDragPayload {
 	 * then leave it to that layout; once a rest showed another Tab, the drag goes on by itself.
 	 */
 	readonly heldByItsTab: () => boolean;
-	/** Moves it there through the Panel's Actions; a split names a Panel of another Tab. */
-	readonly move: (destination: WorkbenchContentDestination) => void;
+	/**
+	 * Moves it there through the Panel's Actions, and settles with them; a split names a Panel of
+	 * another Tab.
+	 */
+	readonly move: (destination: WorkbenchContentDestination) => Promise<unknown> | undefined;
 	readonly panelId: string;
 	readonly tabId: string;
 	readonly terminalContextId: string;

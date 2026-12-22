@@ -972,6 +972,23 @@
 	--ob-sys-shadow-raised: var(--ob-ref-shadow-sm);
 	--ob-sys-shadow-overlay: var(--ob-ref-shadow-lg);
 
+	/* Where a drag's release would put what it carries: a tint over what lies there, which stays
+	   legible beneath, and the same tint on a surface of its own, with the row or title bar above. */
+	--ob-comp-drop-surface: color-mix(in oklch, var(--ob-sys-color-border-focus) 14%, transparent);
+	--ob-comp-drop-content-surface: color-mix(
+		in oklch,
+		var(--ob-sys-color-border-focus) 14%,
+		var(--ob-sys-color-surface-canvas)
+	);
+	--ob-comp-drop-head-surface: color-mix(
+		in oklch,
+		var(--ob-sys-color-border-focus) 24%,
+		var(--ob-sys-color-surface-canvas)
+	);
+
+	/* A Tab of an ordinary width, as the row of the Area a release would make shows it. */
+	--ob-comp-workbench-drop-tab-inline-size: 11.5rem;
+
 	--ob-comp-workbench-panel-header-height: var(--ob-ref-size-control-md);
 	/* The color the person's settings give the terminals, for what stands around one. */
 	--ob-comp-workbench-terminal-surface: var(--ob-sys-color-surface-canvas);
@@ -1165,12 +1182,6 @@
 	--ob-comp-floating-frame-pip-shadow:
 		0 16px 40px -8px color-mix(in oklch, var(--ob-sys-color-surface-scrim) 60%, transparent),
 		0 4px 12px -2px color-mix(in oklch, var(--ob-sys-color-surface-scrim) 35%, transparent);
-	/* Over what dragged files would drop on, which stays legible beneath. */
-	--ob-comp-floating-frame-drop-surface: color-mix(
-		in oklch,
-		var(--ob-sys-color-border-focus) 14%,
-		transparent
-	);
 	/* The width of the file list beside a multi-diff's diffs, which a drag changes. */
 	--ob-comp-file-overlay-file-list-width: 0px;
 	/* How far along the overlay's tabs a line shows where dragged files would open. */

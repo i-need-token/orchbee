@@ -19,8 +19,9 @@ export function useFloatingFrameDrop(
 		if (target === null || element === null) return undefined;
 		const lit: PointerDropTarget = {
 			drop: (drag, point) => {
-				setDropTarget(false);
-				target.drop(drag, point);
+				const move = target.drop(drag, point);
+				if (move === undefined) setDropTarget(false);
+				return move;
 			},
 			leave: (drag) => {
 				setDropTarget(false);

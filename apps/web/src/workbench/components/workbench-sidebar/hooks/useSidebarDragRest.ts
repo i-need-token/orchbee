@@ -30,7 +30,9 @@ export function useSidebarDragRest(
 			drop: (drag, point) => {
 				rest(null);
 				const workspaceId = workspaceAt(point);
-				if (workspaceId !== null) WORKBENCH_TAB_DRAG.read(drag)?.moveToWorkspace(workspaceId);
+				return workspaceId === null
+					? undefined
+					: WORKBENCH_TAB_DRAG.read(drag)?.moveToWorkspace(workspaceId);
 			},
 			leave: () => {
 				rest(null);

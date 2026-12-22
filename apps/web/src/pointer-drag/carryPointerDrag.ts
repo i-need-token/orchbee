@@ -19,13 +19,14 @@ function swallowEvent(event: MouseEvent): void {
  * the drag: the modifiers reach the target, and Esc cancels, as the window losing focus, the browser
  * taking the pointer, or the place under the pointer leaving the window does. A release drops on a
  * target that accepts, and the click the press would end in never arrives. `end` runs once the drag
- * is over, after its target heard the drop or the leave, and hears whether a target took a drop.
+ * is over, after its target heard the drop or the leave, and hears whether a target took a drop, and
+ * the promise that settles once the move that drop started does, at once for any other end.
  */
 export function carryPointerDrag(
 	carry: () => PointerDragCarrier,
 	pointerId: number,
 	ownerDocument: Document,
-	end: (dropped: boolean) => void,
+	end: (dropped: boolean, settled: Promise<void>) => void,
 ): void {
 	const view = ownerDocument.defaultView;
 	const releaseCursor = holdDragCursor(ownerDocument);
@@ -33,7 +34,7 @@ export function carryPointerDrag(
 	if (view === null) {
 		releaseCursor();
 		carrier.cancel();
-		end(false);
+		end(false, Promise.resolve());
 		return;
 	}
 	let frame: number | null = null;
@@ -82,9 +83,10 @@ export function carryPointerDrag(
 		const dropped = !left && carrier.accepts;
 		stop();
 		swallowClick();
+		let settled = Promise.resolve();
 		if (left) carrier.cancel();
-		else carrier.drop();
-		end(dropped);
+		else settled = carrier.drop();
+		end(dropped, settled);
 	};
 	const onKey = (event: KeyboardEvent) => {
 		event.preventDefault();
@@ -116,7 +118,7 @@ export function carryPointerDrag(
 		stop();
 		carrier.cancel();
 		if (pressed) awaitRelease();
-		end(false);
+		end(false, Promise.resolve());
 	};
 	const stop = () => {
 		view.removeEventListener('pointermove', onPointerMove, true);

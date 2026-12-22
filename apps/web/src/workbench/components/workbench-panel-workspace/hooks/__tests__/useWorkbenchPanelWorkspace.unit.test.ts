@@ -231,14 +231,18 @@ describe('useWorkbenchPanelWorkspace', () => {
 		});
 
 		act(() => {
-			view().startPanelDrag(sourcePanelId, {
-				button: 0,
-				clientX: 50,
-				clientY: 25,
-				currentTarget: headerElement,
-				pointerId: 7,
-				preventDefault: vi.fn<() => void>(),
-			} as unknown as Parameters<WorkbenchPanelWorkspaceView['startPanelDrag']>[1]);
+			view().startPanelDrag(
+				sourcePanelId,
+				{
+					button: 0,
+					clientX: 50,
+					clientY: 25,
+					currentTarget: headerElement,
+					pointerId: 7,
+					preventDefault: vi.fn<() => void>(),
+				} as unknown as Parameters<WorkbenchPanelWorkspaceView['startPanelDrag']>[1],
+				null,
+			);
 		});
 		expect(setPointerCapture).toHaveBeenCalledWith(7);
 

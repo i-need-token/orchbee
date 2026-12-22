@@ -166,13 +166,14 @@ export const WorkbenchPanelWorkspace = React.memo(function WorkbenchPanelWorkspa
 		handoff.state,
 		handoff.displayedTab,
 	);
-	const { releasePanelDragHold } = view;
-	const heldRevision = view.panelDrag.ghost === null ? view.panelDrag.sourceRevision : null;
+	const { panelDrag, releasePanelDragHold } = view;
+	const heldRevision = panelDrag.released ? panelDrag.sourceRevision : null;
 	const holdShown = presentationLayers.some((layer) => layer.revision === heldRevision);
 	React.useLayoutEffect(() => {
 		if (heldRevision !== null && !holdShown) releasePanelDragHold(heldRevision);
 	}, [heldRevision, holdShown, releasePanelDragHold]);
-	const panelDragging = view.panelDrag.ghost !== null;
+	const draggedLabel = panelDrag.released ? null : panelDrag.ghost;
+	const panelDragging = draggedLabel !== null;
 	// A Panel's drag draws its own image, so it holds the cursor itself, and counts as a running
 	// drag even where no carrier takes it beyond the layout.
 	React.useEffect(() => {
@@ -189,7 +190,7 @@ export const WorkbenchPanelWorkspace = React.memo(function WorkbenchPanelWorkspa
 		<div
 			aria-label={view.panelVisualSelectionLabel}
 			className={styles['root']}
-			data-dragging={view.panelDrag.ghost !== null || undefined}
+			data-dragging={panelDragging || undefined}
 			data-panel-visual-selection-mode={view.panelVisualSelection?.mode}
 			data-slot='workbench-panel-workspace'
 			data-workbench-keyboard-capture={view.panelVisualSelection === null ? undefined : 'true'}
@@ -238,13 +239,13 @@ export const WorkbenchPanelWorkspace = React.memo(function WorkbenchPanelWorkspa
 					</div>
 				);
 			})}
-			{view.panelDrag.ghost === null ? null : (
+			{draggedLabel === null || draggedLabel.shownThere ? null : (
 				<PointerDragLabel
-					clientX={view.panelDrag.ghost.clientX}
-					clientY={view.panelDrag.ghost.clientY}
+					clientX={draggedLabel.clientX}
+					clientY={draggedLabel.clientY}
 					ownerDocument={document}
 				>
-					{view.panelDrag.ghost.label}
+					{draggedLabel.title}
 				</PointerDragLabel>
 			)}
 			<WorkbenchPanelCloseDialog view={view} />

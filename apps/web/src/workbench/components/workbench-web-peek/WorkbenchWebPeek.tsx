@@ -151,7 +151,7 @@ export function WorkbenchWebPeek({
 	// The buttons move the page from the keyboard, so the grip is the pointer's alone.
 	const grip =
 		view.grip === undefined ? null : (
-			<Tooltip>
+			<Tooltip disabled={view.aside}>
 				<TooltipTrigger
 					render={
 						<span

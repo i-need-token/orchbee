@@ -5,6 +5,7 @@ import type {
 	PointerDrag,
 	PointerDragModifiers,
 	PointerDragPoint,
+	PointerDropAnswer,
 	PointerDropTarget,
 } from './pointer-drag-types';
 import { dropTargetOver } from './pointer-drop-targets';
@@ -36,8 +37,8 @@ interface PointerDragCarrierOptions {
 	readonly aim?: PointerDragAim;
 	readonly cargo: PointerDragCargo;
 	/**
-	 * Where the label shows: beside the pointer wherever it is, only where a drop would land, or
-	 * nowhere, for a drag that shows its own image.
+	 * Where the label shows, unless the target there shows what the drag carries: beside the pointer
+	 * wherever it is, only where a drop would land, or nowhere, for a drag that shows its own image.
 	 */
 	readonly label: 'always' | 'over-targets' | 'never';
 	readonly ownerDocument: Document;
@@ -49,12 +50,14 @@ interface PointerDragCarrierOptions {
  * What a drag carries, under a pointer its source follows: the label beside the pointer, and the drop
  * target there, found through `elementFromPoint`, which hears the drag whenever `follow` runs. Where
  * the drag's own image aims finds it instead while nothing under the pointer takes the drag, or what
- * does goes by the image. Either `drop` or `cancel` ends it; until then the drag counts among
- * `runningPointerDrags`.
+ * does goes by the image. Either `drop`, once what it started settles, or `cancel` ends it; until then
+ * the drag counts among `runningPointerDrags`.
  */
 export class PointerDragCarrier {
 	/** Where the target the drag is over last accepted it; null while it refuses. */
 	private accepted: PointerDragPoint | null = null;
+	/** What the target the drag is over last answered. */
+	private answer: PointerDropAnswer = false;
 	/** Where the drag's own image aims, while it shows one. */
 	private aim: PointerDragAim | null;
 	private clientX = 0;
@@ -92,6 +95,11 @@ export class PointerDragCarrier {
 	/** Whether a drop where the drag is would land. */
 	public get accepts(): boolean {
 		return this.accepted !== null;
+	}
+
+	/** Whether the target the drag is over shows what the drag carries, in place of its label. */
+	public get shown(): boolean {
+		return this.answer === 'shown';
 	}
 
 	/**
@@ -140,32 +148,49 @@ export class PointerDragCarrier {
 		this.place = place;
 		this.point = point;
 		if (this.target !== null && this.target !== target) this.leave();
-		let answer: boolean | 'copy' | 'forbidden' = false;
+		let answer: PointerDropAnswer = false;
 		if (point !== null && target !== null) {
 			this.target = target;
 			answer = target.over(this.drag, point);
 			this.accepted = answer === false || answer === 'forbidden' ? null : point;
 		}
+		this.answer = answer;
 		refuseDragCursor(this.options.ownerDocument, answer === 'forbidden');
 		this.label.toggleAttribute(COPY_ATTRIBUTE, answer === 'copy');
 		this.label.hidden =
 			this.labelPlacement === 'never' ||
+			answer === 'shown' ||
 			(this.labelPlacement === 'over-targets' && this.accepted === null);
 		return left;
 	}
 
-	/** Ends the drag with a drop on the target it is over, where that last accepted it. */
-	public drop(): void {
-		const { accepted, target } = this;
+	/**
+	 * Ends the drag with a drop on the target it is over, where that last accepted it. The promise
+	 * settles once the move the drop started does, until which that target shows where it lands; at
+	 * once for a drop that started none.
+	 */
+	public async drop(): Promise<void> {
+		const { accepted, drag, target } = this;
 		this.label.remove();
-		this.endRun();
 		if (target === null || accepted === null) {
+			this.endRun();
 			this.leave();
 			return;
 		}
 		this.target = null;
 		this.accepted = null;
-		target.drop(this.drag, accepted);
+		const move = target.drop(drag, accepted);
+		if (move === undefined) {
+			this.endRun();
+			return;
+		}
+		try {
+			await move;
+		} catch {
+			// Who started the move says why it failed; what the target showed goes either way.
+		}
+		this.endRun();
+		target.leave(drag);
 	}
 
 	/** Ends the drag without a drop. */

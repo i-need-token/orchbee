@@ -22,7 +22,7 @@
 	position: absolute;
 	inset: 0;
 	z-index: var(--ob-ref-layer-raised);
-	background: var(--ob-comp-floating-frame-drop-surface);
+	background: var(--ob-comp-drop-surface);
 	content: '';
 	pointer-events: none;
 }

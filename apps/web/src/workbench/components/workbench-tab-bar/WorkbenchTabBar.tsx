@@ -20,7 +20,15 @@ import {
 	type TabTitleMark,
 } from '@orchbee/tab-strip';
 import { useMemoizedFn } from '@orchbee/foundation/react';
-import { memo, useState, type PointerEvent, type ReactNode, type SyntheticEvent } from 'react';
+import { ProductIcon } from '@orchbee/ui/components';
+import {
+	memo,
+	useState,
+	useSyncExternalStore,
+	type PointerEvent,
+	type ReactNode,
+	type SyntheticEvent,
+} from 'react';
 
 import { useWorkbenchTabIcons } from '../../hooks/useWorkbenchTabIcons';
 import { useWorkbenchUnsavedTabs } from '../../hooks/useWorkbenchUnsavedTabs';
@@ -28,6 +36,7 @@ import type {
 	WorkbenchActionMenuEntry,
 	WorkbenchActionMenuGroup,
 } from '../../types/workbench-action-menu';
+import { subscribeToNothing } from '../../utils/subscribeToNothing';
 import { NameDialog } from '../name-dialog/NameDialog';
 import { WorkbenchActionContextMenuContent } from '../workbench-action-context-menu-content/WorkbenchActionContextMenuContent';
 import { TabMoveMenu } from './components/tab-move-menu/TabMoveMenu';
@@ -111,14 +120,16 @@ interface WorkbenchTabBarProps {
 	readonly onDraggingChange?: ((dragging: boolean) => void) | undefined;
 	/**
 	 * Follows a press on the row's blank space, which a drag turns into moving its docked Area among
-	 * several; absent, the press does nothing of its own.
+	 * several, under the shown Tab's `icon`; absent, the press does nothing of its own.
 	 */
-	readonly onBlankPointerDown?: ((event: PointerEvent<HTMLElement>) => void) | undefined;
+	readonly onBlankPointerDown?:
+		| ((event: PointerEvent<HTMLElement>, icon: ReactNode) => void)
+		| undefined;
 	/**
-	 * Carries on a drag of a Tab, or of a Tab Group by its name, that left the row, and answers whether
-	 * it does; absent, such a drag stays in the row.
+	 * Carries on a drag of a Tab, or of a Tab Group by its name, that left the row, under the first
+	 * one's `icon`, and answers whether it does; absent, such a drag stays in the row.
 	 */
-	readonly onTabDragDetach?: ((detach: TabStripDragDetach) => boolean) | undefined;
+	readonly onTabDragDetach?: ((detach: TabStripDragDetach, icon: ReactNode) => boolean) | undefined;
 	readonly onSelectTab?: TabStripSelectCallback | undefined;
 	readonly onSetTabTitle: (tabId: string) => void;
 	readonly onTabsChange: TabStripChangeCallback | undefined;
@@ -203,7 +214,18 @@ export const WorkbenchTabBar = memo(function WorkbenchTabBar({
 	const unsavedTabIds = useWorkbenchUnsavedTabs(panelWorkspaceStore, unsavedContents);
 	const keepPreviewTab = useMemoizedFn(() => preview?.keep('pointer'));
 	const [root, setRoot] = useState<HTMLDivElement | null>(null);
-	const drop = useWorkbenchTabRowDrop(root, contentDrops, terminalContextId, tabModel, fill);
+	useWorkbenchTabRowDrop(root, contentDrops, terminalContextId, tabModel, fill);
+	const rowDrag = contentDrops?.rowDrag;
+	const subscribeToDrag = rowDrag?.subscribe ?? subscribeToNothing;
+	const readLanding = () => rowDrag?.landing(terminalContextId) ?? null;
+	const landing = useSyncExternalStore(subscribeToDrag, readLanding, readLanding);
+	const readCarried = () => rowDrag?.carried();
+	const carriedTabIds = useSyncExternalStore(subscribeToDrag, readCarried, readCarried);
+	const iconOf = (tabId: string | null | undefined): ReactNode =>
+		identityIcons?.get(tabId ?? '') ?? <ProductIcon name='terminal' />;
+	const detachTab = useMemoizedFn(
+		(detach: TabStripDragDetach) => onTabDragDetach?.(detach, iconOf(detach.tabIds[0])) ?? false,
+	);
 	const orientation = fill ? TabStripOrientation.Vertical : TabStripOrientation.Horizontal;
 	return (
 		<>
@@ -216,7 +238,8 @@ export const WorkbenchTabBar = memo(function WorkbenchTabBar({
 				data-reserve-sidebar-toggle-space={reserveSidebarToggleSpace || undefined}
 				data-title-bar={(titleBar && !floating) || undefined}
 				onPointerDown={(event) => {
-					if (onBlankSpace(event)) onBlankPointerDown?.(event);
+					if (!onBlankSpace(event)) return;
+					onBlankPointerDown?.(event, iconOf(tabModel.getSnapshot().activeTabId));
 				}}
 				ref={setRoot}
 			>
@@ -282,7 +305,7 @@ export const WorkbenchTabBar = memo(function WorkbenchTabBar({
 					onNewTab={onNewTerminal}
 					onCloseTabs={onCloseTabs}
 					onDraggingChange={onDraggingChange}
-					onDragDetach={onTabDragDetach}
+					onDragDetach={onTabDragDetach === undefined ? undefined : detachTab}
 					getTabCreationAvailability={getTabCreationAvailability}
 					onNameGroup={groupName.open}
 					// No new group is made for now: the groups a Workspace already holds still show, rename
@@ -297,7 +320,8 @@ export const WorkbenchTabBar = memo(function WorkbenchTabBar({
 					activeTabStandsOut={!behind}
 					marked={marked}
 					horizontalFit={followed ? 'content' : 'fill'}
-					insertionGap={drop}
+					insertionGap={landing}
+					carriedTabIds={carriedTabIds}
 					parentActionScope={parentActionScope}
 					showGroupHoverCards={false}
 					showHoverCardMemoryUsage={false}

@@ -192,11 +192,14 @@ export function registerWorkbenchAreaActions({
 		if (changeAreas === undefined) return { kind: 'unsupported' };
 		const origin = projectWorkspaceRuntime.getSnapshot().activeLocation;
 		const handover = beginTerminalHandover();
-		// What is dropped in the corner stays in the small window there; asked for in any other way, it
-		// shows large.
-		const dropped = context.source === 'pointer';
+		// What is dropped on the small window stays in it; anything else that goes there shows large.
+		const from = 'workspaceId' in areaChange ? null : areaOf(areaChange.terminalContextId);
+		const small =
+			context.source === 'pointer' &&
+			from !== null &&
+			floatingWindows.takesDropSmall(from.workspace.id);
 		const release =
-			!dropped && entersFloatingWindow(areaChange, floatingWindows.holdsArea)
+			!small && entersFloatingWindow(areaChange, floatingWindows.holdsArea)
 				? floatingWindows.expect()
 				: undefined;
 		let result: ActionResult<WorkbenchAreaChangeReceipt>;
@@ -222,7 +225,7 @@ export function registerWorkbenchAreaActions({
 		const area = areaOf(shown.terminalContextId);
 		let large = true;
 		if (area?.floating === true) {
-			if (dropped) large = floatingWindows.bringForward(area.workspace.id);
+			if (small) large = floatingWindows.bringForward(area.workspace.id);
 			else floatingWindows.show(area.workspace.id, 'area');
 		}
 		if (
