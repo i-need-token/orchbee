@@ -336,6 +336,7 @@
 				"Decline",
 				"NewReply",
 				"Hold",
+				"End",
 				"StartSecondKeeper",
 				"KeeperEnds",
 				"WorkerEndsKeeper",

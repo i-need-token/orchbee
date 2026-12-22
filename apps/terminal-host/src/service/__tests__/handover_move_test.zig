@@ -392,3 +392,34 @@ test "neither Host's exit ends a program the other serves" {
     try f.resumed(.b, second, "resumed");
     try endOn(f, .b, &.{ second, third_on_b });
 }
+
+test "a terminal that ends on its new Host settles its move, and the next terminal moves" {
+    var f = try Fixture.create();
+    defer f.destroy();
+    const before = try f.counts();
+    // Its program ends right after the claim: the new Host releases the holding, and with it goes
+    // what the Keeper knew of the claim, before the old Host asks.
+    const asked = try f.createTerminal(.a);
+    const asked_on_b = try f.claimed(.a, .b, asked, 30);
+    try f.endReleased(.b, asked_on_b);
+    try f.resumed(.a, asked, "claimed-elsewhere");
+    try f.awaitHandoverState(.a, asked, "moved", 1000);
+    try expectKind(try f.dropOn(.a, asked), MessageKind.drop_terminal);
+
+    // The old Host's own resume, at the quiesce's deadline, reads the same.
+    const expired = try f.createTerminal(.a);
+    const expired_on_b = try f.claimed(.a, .b, expired, 5);
+    try f.endReleased(.b, expired_on_b);
+    try f.awaitHandoverState(.a, expired, "moved", 8000);
+    try expectKind(try f.dropOn(.a, expired), MessageKind.drop_terminal);
+
+    // Each ended terminal settles on its Host once the old copy is gone.
+    for ([_]TerminalId{ asked_on_b, expired_on_b }) |id| {
+        try std.testing.expectEqual(@as(?u32, 0), try f.awaitExitCode(.b, id, 10_000));
+        try f.awaitEnded(id, 10_000);
+        try f.dispose(.b, id);
+        f.unwatch(id);
+    }
+    try std.testing.expectEqual(@as(usize, 0), (try f.inventory(.a)).len);
+    try f.expectCounts(before.all(), 10_000);
+}

@@ -1,6 +1,7 @@
 //! The Keeper's update support and retirement on Windows: a Keeper an update replaced or rolled
 //! back, or one an adoption found beside the current Keeper, is retired. Each Host detaches it
 //! before it ends, so no Host reports it lost, and its slot in the Session record is then freed.
+//! Only a Host that keeps a copy whose claim this Keeper forgot, which never detaches it, loses it.
 
 use std::{error::Error, io, num::NonZeroU32, path::Path, time::Instant};
 
@@ -8,7 +9,8 @@ use orchbee_local_runtime::{ExactProcess, KeeperProcess, KeeperSlot};
 use orchbee_terminal_protocol::{HandoverControl, HandoverProcess};
 
 use super::{
-    END_BOUND, Owner, RECORD_BUDGET, Serving, SessionKeeper, data_root, request, unexpected,
+    END_BOUND, HostRefusal, Owner, RECORD_BUDGET, Serving, SessionKeeper, data_root, request,
+    unexpected,
 };
 use crate::host_connection::HostBrokerConnection;
 
@@ -72,7 +74,9 @@ impl RetiringKeeper {
     /// Has each of `hosts`, a Host connection with its process, that has not yet detached this
     /// Keeper detach it between Server requests; once every one did, ends the Keeper, which then
     /// holds nothing, and frees its slot in the Session record at `runtime`. Returns whether it
-    /// ended. A failed detach is tried again at the next call and recorded once.
+    /// ended. A failed detach is tried again at the next call and recorded once. A Host that keeps
+    /// a stranded copy asks this Keeper about it for as long as it answers, so it refuses the detach
+    /// as moving for good and is not waited for: the Keeper's end is what lets it drop that copy.
     pub(crate) fn retire<'a>(
         &mut self,
         runtime: &Path,
@@ -92,6 +96,10 @@ impl RetiringKeeper {
             }
             match detach(host, keeper) {
                 Ok(()) => self.detached.push(process),
+                // The Keeper holds nothing for that copy, and moves wait while a Keeper retires,
+                // so nothing else of this Host is marked in it.
+                Err(error) if host.holds_stranded_copy() && HostRefusal::moving(error.as_ref()) => {
+                }
                 Err(error) => {
                     pending = true;
                     if !std::mem::replace(&mut self.recorded, true) {

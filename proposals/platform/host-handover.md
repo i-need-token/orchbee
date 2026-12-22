@@ -858,8 +858,11 @@ After `hello`, a connection sends only the requests its role allows; another get
   After `claimed` it only opens the gate, which cannot fail.
 - Abort: the Worker's `ResumeTerminal`, or the old Host's own deadline after its mark, which
   `QuiesceTerminal` names, makes the old Host send `resume`. `resumed` lets it read again, and
-  `claimed` makes it report the terminal as moved and wait for `DropTerminal`; any other answer, or
-  one it cannot decode, counts as unanswered. The new Host discards its import, sending `decline`
+  `claimed` makes it report the terminal as moved and wait for `DropTerminal`. A refusal as
+  `unknown-holding` or `not-owner` counts as `claimed`: only a claim takes a marked holding from its
+  owner, so the new Host took the terminal over and has released it since, as it does when the
+  program ends there. Any other answer, or one it cannot decode, counts as unanswered. The new Host
+  discards its import, sending `decline`
   first, at the Worker's request, when its claim is refused, or by itself once the deadline that
   `ImportTerminal` names passes without a claim, so a lost Worker never leaves its duplicates
   keeping the old Host's console from ending.
@@ -1179,6 +1182,8 @@ answers true in test builds and false in release builds until H2 and H4, respect
   that missed a deadline and attach a second at any moment, a broken connection loses the message
   in flight, a reply after its request was applied included, and one answer may arrive undecodable.
   The Worker may quiesce twice, so that a record of the first quiesce can meet the second mark. The
+  terminal may end on the new Host once that Host claimed it, which releases its holding, so the
+  old Host's `resume` then meets a Keeper that forgot the claim. The
   bounds are one terminal, a program whose output is 2 bytes forming one sequence, so the reader
   can stop before, inside, or after it, and one held key in each quiesce; a third byte adds no case
   a property tells apart and more than doubles the state space, past the deadline. The module lists
@@ -1446,11 +1451,11 @@ development builds until H4 through one constant, `moves_live`, and test builds 
   both Hosts advertise `handover`, its Keeper is attached to both, and no Keeper replacement is
   under way.
 - Rule: a move fails when a step is refused as failed, or the new Host refuses the record as
-  ineligible. A failed move the Worker undid whole, so the terminal runs on the old Host again,
-  leaves that terminal where it runs for the rest of the Worker's life, and the turns go on with the
-  others. A failed move the Worker could not undo whole, or a third failure in a row at the same
-  step for the same reason, stops moves for the rest of that Worker's life, and the next
-  replacement, which runs a newer version, tries again. A refusal as passing leaves the terminal
+  ineligible. A failed move leaves its terminal where it runs for the rest of the Worker's life, and
+  the turns go on with the others. A third failure in a row at the same step for the same reason
+  stops moves for the rest of that Worker's life, and the next replacement, which runs a newer
+  version, tries again. A failed move the Worker could not undo whole is undone again at the next
+  turns, as [the steps of a move](#the-steps-of-a-move) say. A refusal as passing leaves the terminal
   due at the next turn. A refusal as ineligible from the old Host, such as `system-console`,
   `unheld`, `holds-image`, or `too-large`, leaves that terminal where it runs for the rest of the
   Worker's life, and the turns go on with the others.
@@ -1484,6 +1489,21 @@ development builds until H4 through one constant, `moves_live`, and test builds 
 - Each turn tells the Worker that the Server recorded every rebinding answered before it, so the
   Worker drops the old copies at the start of the next turn. An older Host left without a terminal
   drains and exits as P1c's do.
+- Rule: a terminal that ends on its new Host settles its move, so the old Host learns of the claim
+  within the turn that made it, before the Keeper can forget it: right after the claim the Worker
+  asks the old Host for the drop and, when that answers `moving`, for a resume, which answers
+  `claimed-elsewhere`. The copy stays until the next turn, since the Server's record still names it.
+- Chosen: what a turn could not settle, an old copy or a move it could not undo whole, stays noted
+  with its Host, and each later turn tries it first, for 30 turns, about a minute. Turns while the
+  Keeper changes do not count, since that change may settle the copy. Until then the turns answer
+  `Waiting` rather than `Done` or `Stopped`. Such a copy takes the one export of its Host, so that
+  Host's other terminals wait for it; after the last try they stay where they run, and other Hosts'
+  terminals are not affected. An older Host left with nothing but such copies of terminals that
+  moved is ended, which closes only its own handles.
+- Rule: a stop settles the same copies before it ends a Host: it resumes a quiesced one, whose
+  program it then ends, or drops the copy of a terminal another Host claimed. A Host that keeps such
+  a copy is ended once its other terminals are. The older Hosts stop first and the own one last,
+  since on Windows a terminal cannot settle there while an old copy exists.
 - Chosen: the old Host reports a terminal moved only after its own `resume` got `claimed`, and
   refuses a drop as `moving` until then while its Keeper answers. The Worker therefore answers that
   refusal with `ResumeTerminal`, which the Host sends to the Keeper and which answers
@@ -1517,6 +1537,9 @@ development builds until H4 through one constant, `moves_live`, and test builds 
   copy, and lists the binding in `Adopted`'s new `moved` with its new identity, which the Server
   rebinds as for a turn. A restored import that was never claimed is discarded, and the binding
   stays with its old Host, which resumes it.
+- Rule: a quiesced or moved copy of a terminal another Host claimed owns nothing, also when no other
+  copy is left because the terminal ended there: a binding that names it is missing, like that of
+  any terminal that ended while no Worker watched, and the copy is dropped, or left to the turns.
 - Chosen: the copies pair by creation id, which a move keeps, rather than by holding id through the
   Keeper's `status`: the copy with no handover state owns the terminal, or, when none does, the one
   quiesced copy. An answer that shows a claim the inventory did not fails the adoption as
@@ -1539,7 +1562,9 @@ development builds until H4 through one constant, `moves_live`, and test builds 
 - The Worker records `terminal-moved` with the two slots, the record's size, whether the terminal
   was settled, and the milliseconds from the quiesce to the claim; and `terminal-move-failed` with
   the step, the refusal's class and reason, and whether moves stopped; a failure that leaves only its
-  own terminal behind records `stopped` false.
+  own terminal or an old copy behind records `stopped` false, once for each step and reason in a row.
+- The Worker records `stop-incomplete` for each stop attempt that did not end everything, with the
+  stage and failure of its result and, when a Host refused, the reason.
 
 ### H3 slices
 
@@ -1583,6 +1608,11 @@ marked Chosen, which the owner may veto, or Rule.
   in charge. After the first detach the new Keeper holds everything, as the comparison showed, so a
   failed detach is retried at the Worker's next care, every 2 seconds, and the old Keeper's `exit`
   waits for every detach. A Host lost meanwhile fails the update, as decision 60 says.
+- Chosen: one Host is not waited for: a Host that keeps the copy of a terminal whose claim the old
+  Keeper forgot, and that reads its answer as none, refuses the detach as `moving` for as long as
+  that Keeper answers. The Keeper holds nothing for that copy, and its end lets the Host drop it, so
+  an update frees a Session a Host of an earlier build left in that state. On macOS and Linux the
+  Keeper updates in place and that Host is ended once nothing else is left in it.
 - Chosen: a rolled-back update is tried again 30 seconds later, three times in all; then the Worker
   moves terminals under the old Keeper, which still arbitrates each move, and its next generation
   tries again.

@@ -160,7 +160,10 @@ or `unsupported` with `request`, the requested type. One request is outstanding 
 - A frame from the Keeper without `id` is an event. `parent` defines `exited`, `{holding, status}`;
   a receiver ignores an event it does not know.
 - `reason`, `role`, `state`, and `outcome` grow: a receiver reads an unknown name as `unknown`, and
-  a Host reads every `resume` answer but `resumed` and `claimed` as no answer. Reasons are
+  a Host reads every `resume` answer but `resumed` and `claimed` as no answer. The exception is a
+  `resume` of a holding the Host marked that is refused as `unknown-holding` or `not-owner`, which
+  it reads as `claimed`: only a claim takes a marked holding from its owner, so another Host took it
+  over and has released it or passed it on since. Reasons are
   `not-registered`, `wrong-role`, `not-owner`, `not-target`, `unknown-holding`, `holding-exists`,
   `marked`, `stale-mark`, `identity-mismatch`, `capacity`, `draining`, `handle-failed`, under
   `recovery`, `not-orphaned`, and, under `parent`, `spawn-failed` and `running`.
@@ -247,7 +250,8 @@ that has not taken its reply within 2 seconds loses its connection.
   mark that is neither current nor consumed (`declined`), a `release` or `discard` of an absent
   holding, and an `assign` of the current mark for the same target.
 - A holding remembers the Host it was claimed from, and the mark that claim consumed, until that
-  Host ends or is unregistered, or the holding is released.
+  Host ends or is unregistered, or the holding is released. So once the new Host released a terminal
+  that ended there, a `resume` by the old Host gets `unknown-holding`.
 - Only a mark's target claims an orphaned holding. Without `recovery` an unmarked orphan keeps its
   program running until `exit`; with it the Worker assigns the orphan to the Host that recovers it,
   or discards it.

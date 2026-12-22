@@ -39,6 +39,8 @@ mod exchange;
 mod host_colors;
 mod keeper_events;
 pub(crate) use keeper_events::{KeeperEvents, KeeperIdentity};
+mod left_copies;
+pub(crate) use left_copies::{Import, LeftCopy, Standing};
 mod offer;
 pub(crate) use offer::HostStopping;
 pub(crate) use offer::source_commit;
@@ -120,6 +122,8 @@ pub(crate) struct HostBrokerConnection {
     pub(crate) viewers: RefCell<HostViewers>,
     pub(crate) controllers: RefCell<controllers::HostControllers>,
     retired_targets: RefCell<target_cleanup::RetiredTargets>,
+    /// What moves left in this Host.
+    left_copies: RefCell<Vec<LeftCopy>>,
     /// The title projection every Host connection of this Worker shares, so one change sequence
     /// covers all of them.
     titles: Rc<RefCell<titles::Titles>>,
@@ -262,6 +266,7 @@ impl HostBrokerConnection {
             viewers: RefCell::new(HostViewers::default()),
             controllers: RefCell::new(controllers::HostControllers::default()),
             retired_targets: RefCell::new(target_cleanup::RetiredTargets::default()),
+            left_copies: RefCell::default(),
             titles: Rc::default(),
             programs: RefCell::default(),
             host_colors: RefCell::new(HostColors::default()),
@@ -319,6 +324,7 @@ impl HostBrokerConnection {
             viewers: RefCell::new(HostViewers::default()),
             controllers: RefCell::new(controllers::HostControllers::default()),
             retired_targets: RefCell::new(target_cleanup::RetiredTargets::default()),
+            left_copies: RefCell::default(),
             titles: Rc::default(),
             programs: RefCell::default(),
             host_colors: RefCell::new(HostColors::default()),

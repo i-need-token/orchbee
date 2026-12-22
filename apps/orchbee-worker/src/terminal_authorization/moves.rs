@@ -27,6 +27,14 @@ impl AuthorizedHostOperationKernel {
         })
     }
 
+    /// The product terminal whose binding names the Host terminal `identity`.
+    pub(crate) fn bound_to(&self, identity: HostTerminalIdentity) -> Option<TerminalId> {
+        self.bindings
+            .iter()
+            .find(|(_, binding)| binding.lifecycle_identity() == Some(identity))
+            .map(|(terminal, _)| *terminal)
+    }
+
     /// Rebinds `terminal`, whose Host terminal `from` moved and runs as `to`: the binding keeps its
     /// fence as an imported one, and its cached Launch or Start result goes, since it named `from`.
     /// Returns whether the binding still named `from`.

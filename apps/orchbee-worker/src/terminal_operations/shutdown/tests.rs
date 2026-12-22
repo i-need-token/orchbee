@@ -5,11 +5,11 @@ use orchbee_capability_node_protocol::{
 };
 use orchbee_local_ipc::LocalListener;
 use orchbee_terminal_protocol::{
-    CURRENT_PROTOCOL_VERSION, ConnectionControl, Envelope, HelloAccepted, InventoryControl,
-    LifecycleControl, MessageRole, PayloadEncoding, TerminalSummary, TypedFailure,
-    decode_connection_control, decode_inventory_control, decode_lifecycle_control,
-    decode_transport_envelope, encode_connection_control, encode_inventory_control,
-    encode_lifecycle_control, encode_transport_envelope,
+    CURRENT_PROTOCOL_VERSION, ConnectionControl, Envelope, HandoverControl, HelloAccepted,
+    InventoryControl, LifecycleControl, MessageRole, PayloadEncoding, TerminalSummary,
+    TypedFailure, decode_connection_control, decode_inventory_control, decode_lifecycle_control,
+    decode_transport_envelope, encode_connection_control, encode_handover_control,
+    encode_inventory_control, encode_lifecycle_control, encode_transport_envelope,
 };
 use std::{
     cell::RefCell,
@@ -235,6 +235,16 @@ fn core(terminal: u8) -> orchbee_terminal_protocol::TerminalSummaryCore {
 }
 
 fn inventory(peer: &mut LocalStream, summary: Option<TerminalSummary>) {
+    inventory_up_to(peer, 1, summary.map(|summary| (summary, None)));
+}
+
+/// Answers the next listing, of at most `maximum` terminals, with `terminals`, each with the state
+/// a Host adds for one that moves.
+fn inventory_up_to(
+    peer: &mut LocalStream,
+    maximum: u16,
+    terminals: impl IntoIterator<Item = (TerminalSummary, Option<&'static str>)>,
+) {
     let record = read_record(peer);
     let envelope = decode_transport_envelope(&record).unwrap();
     let InventoryControl::ListTerminals(request) =
@@ -243,16 +253,26 @@ fn inventory(peer: &mut LocalStream, summary: Option<TerminalSummary>) {
         panic!("inventory");
     };
     assert_eq!(request.cursor, None);
-    assert_eq!(request.maximum_terminals, 1);
+    assert_eq!(request.maximum_terminals, maximum);
+    let (terminals, states): (_, Vec<_>) = terminals.into_iter().unzip();
     let reply_control = encode_inventory_control(&InventoryControl::TerminalList(
         orchbee_terminal_protocol::TerminalList {
             inventory_generation: NonZeroU64::new(7).unwrap(),
             next_cursor: None,
-            terminals: summary.into_iter().collect(),
+            terminals,
         },
     ))
     .unwrap();
-    reply(peer, &record, reply_control.kind, &reply_control.payload);
+    // The Worker's encoder leaves that state out.
+    let mut payload = String::from_utf8(reply_control.payload).unwrap();
+    let mut at = 0;
+    for state in states {
+        at += payload[at..].find(r#"{"configuration":"#).unwrap() + 1;
+        if let Some(state) = state {
+            payload.insert_str(at, &format!(r#""handoverState":"{state}","#));
+        }
+    }
+    reply(peer, &record, reply_control.kind, payload.as_bytes());
 }
 
 fn lifecycle(peer: &mut LocalStream, terminal: u8, dispose: bool) {
@@ -343,6 +363,99 @@ fn inventory_force_settle_dispose_and_local_retirement_are_ordered() {
     driver.join().unwrap();
 }
 
+/// A Host process, which is the ignored test `fixture` of this module.
+fn retained_host(fixture: &str) -> ManagedHost {
+    let module = module_path!().split_once("::").unwrap().1;
+    let fixture = format!("{module}::{fixture}");
+    let arguments: Vec<_> = ["--ignored", "--exact", &fixture, "--nocapture"]
+        .into_iter()
+        .map(std::ffi::OsStr::new)
+        .collect();
+    let executable = std::env::current_exe().unwrap();
+    ManagedHost::new(orchbee_local_runtime::spawn_retained(&executable, &arguments).unwrap())
+}
+
+/// The next request is `expected`; the Host answers it with `answer`, or refuses it for a code and
+/// a reason.
+fn handover(
+    peer: &mut LocalStream,
+    expected: &HandoverControl,
+    answer: Result<String, (&str, &str)>,
+) {
+    const TYPED_FAILURE_KIND: u16 = 5;
+    let record = read_record(peer);
+    let envelope = decode_transport_envelope(&record).unwrap();
+    let expected = encode_handover_control(expected).unwrap();
+    assert_eq!(envelope.kind, expected.kind);
+    assert_eq!(envelope.payload, expected.payload);
+    let (kind, answer) = match answer {
+        Ok(answer) => (expected.answer_kind, answer),
+        Err((code, reason)) => (
+            TYPED_FAILURE_KIND,
+            format!(
+                r#"{{"code":"{code}","message":"refused","reason":"{reason}","retryable":true}}"#
+            ),
+        ),
+    };
+    reply(peer, &record, kind, answer.as_bytes());
+}
+
+/// Production: a Session with a terminal that ended right after its move could not be stopped, since
+/// its old Host refuses to end the copy it had stopped, and neither could any Session within the
+/// seconds between a move and the end of the old copy.
+#[test]
+fn a_stop_settles_what_moves_left_and_ends_a_host_that_keeps_a_copy() {
+    let running = |terminal| TerminalSummary::Running {
+        core: core(terminal),
+        geometry: orchbee_terminal_protocol::TerminalGeometry {
+            columns: 80,
+            rows: 24,
+        },
+        terminate_requested: false,
+    };
+    let (host, mut peer) = connected_host();
+    let (server, _server_peer) = LocalStream::pair().unwrap();
+    let driver = thread::spawn(move || {
+        let id = |terminal| core(terminal).identity.terminal_id;
+        let drop_copy = |terminal| HandoverControl::DropTerminal(id(terminal));
+        let resume = |terminal| HandoverControl::ResumeTerminal(id(terminal));
+        let named = |terminal| format!(r#""terminalId":"{}""#, id(terminal).to_text());
+        // Another Host runs it.
+        inventory_up_to(&mut peer, 1, [(running(5), Some("moved"))]);
+        let dropped = format!("{{{}}}", named(5));
+        handover(&mut peer, &drop_copy(5), Ok(dropped));
+        // Its move never committed, so this Host runs it again and ends it.
+        inventory_up_to(&mut peer, 1, [(running(6), Some("quiesced"))]);
+        let resumed = format!(r#"{{"outcome":"resumed",{}}}"#, named(6));
+        handover(&mut peer, &resume(6), Ok(resumed));
+        inventory(&mut peer, Some(running(6)));
+        lifecycle(&mut peer, 6, false);
+        inventory(&mut peer, Some(exited(6)));
+        lifecycle(&mut peer, 6, true);
+        // It ended in the Host it moved to, which the Keeper forgot before this Host asked.
+        let kept = || (running(7), Some("quiesced"));
+        inventory_up_to(&mut peer, 1, [kept()]);
+        let forgotten = Err(("move-failed", "unknown-holding"));
+        handover(&mut peer, &resume(7), forgotten);
+        handover(&mut peer, &drop_copy(7), Err(("move-passing", "moving")));
+        inventory_up_to(&mut peer, 2, [kept(), (exited(8), None)]);
+        lifecycle(&mut peer, 8, true);
+        inventory_up_to(&mut peer, 2, [kept()]);
+        assert_eq!(peer.read(&mut [0]).unwrap(), 0);
+    });
+    let mut owner = retained_host("endless_host_fixture");
+    let deadline = Instant::now() + Duration::from_secs(10);
+    let outcome = owner.stop(&host, &server, request(), deadline);
+    driver.join().unwrap();
+    assert_eq!(
+        outcome,
+        WorkerShutdownOutcome::Stopped {
+            host_epoch: HostEpoch::from_bytes([4; 16]).unwrap(),
+            disposed_terminals: 2,
+        }
+    );
+}
+
 fn exited(terminal: u8) -> TerminalSummary {
     TerminalSummary::Exited {
         core: core(terminal),
@@ -404,32 +517,56 @@ fn unpublished_outcome_refusal_retries_the_same_disposal() {
     driver.join().unwrap();
 }
 
-/// Any other refusal, retryable or not, still ends the attempt as a Host refusal.
+/// Any other refusal, retryable or not, ends the attempt, which is recorded with its reason, and a
+/// later attempt goes on.
 #[test]
-fn other_disposal_refusal_ends_the_attempt() {
+fn another_refusal_ends_only_its_attempt_and_leaves_a_record() {
+    use crate::diagnostic_events::take_noted;
+    use orchbee_local_runtime::LogValue::Token;
     let (host, mut peer) = connected_host();
     let (server, _server_peer) = LocalStream::pair().unwrap();
     let driver = thread::spawn(move || {
         inventory(&mut peer, Some(exited(5)));
         refuse_dispose(&mut peer, 5, "cleanup-contain-process");
+        inventory(&mut peer, Some(exited(5)));
+        lifecycle(&mut peer, 5, true);
+        inventory(&mut peer, None);
+        assert_eq!(peer.read(&mut [0]).unwrap(), 0);
     });
-    let mut disposed = 0;
-    let failure = host::drain(
-        &host,
-        &server,
-        request().operation_id,
-        Instant::now() + Duration::from_secs(4),
-        &mut disposed,
-    )
-    .err()
-    .unwrap();
-    assert_eq!(failure.stage, ShutdownStage::Dispose);
-    assert_eq!(failure.failure, ShutdownFailure::HostRefused);
-    assert!(!failure.retire);
-    assert_eq!(disposed, 0);
-    assert!(!host.unavailable_terminal(
-        orchbee_capability_node_protocol::HostTerminalId::from_bytes([5; 16]).unwrap()
-    ));
+    let mut owner = retained_host("retained_host_fixture");
+    let _ = take_noted();
+    let mut stop = || {
+        let deadline = Instant::now() + Duration::from_secs(5);
+        owner.stop(&host, &server, request(), deadline)
+    };
+    let epoch = HostEpoch::from_bytes([4; 16]).unwrap();
+    assert_eq!(
+        stop(),
+        WorkerShutdownOutcome::Incomplete {
+            host_epoch: Some(epoch),
+            disposed_terminals: 0,
+            stage: ShutdownStage::Dispose,
+            failure: ShutdownFailure::HostRefused,
+        }
+    );
+    assert_eq!(
+        take_noted(),
+        [(
+            "stop-incomplete",
+            vec![
+                ("stage", Token("dispose")),
+                ("failure", Token("refused")),
+                ("reason", Token("cleanup-contain-process")),
+            ]
+        )]
+    );
+    assert_eq!(
+        stop(),
+        WorkerShutdownOutcome::Stopped {
+            host_epoch: epoch,
+            disposed_terminals: 1,
+        }
+    );
     driver.join().unwrap();
 }
 
@@ -484,17 +621,7 @@ fn empty_inventory_is_insufficient_until_retained_child_exits() {
         let mut byte = [0];
         assert_eq!(peer.read(&mut byte).unwrap(), 0);
     });
-    let executable = std::env::current_exe().unwrap();
-    let fixture_name = concat!(module_path!(), "::retained_host_fixture")
-        .split_once("::")
-        .unwrap()
-        .1;
-    let arguments: Vec<_> = ["--ignored", "--exact", fixture_name, "--nocapture"]
-        .into_iter()
-        .map(std::ffi::OsStr::new)
-        .collect();
-    let child = orchbee_local_runtime::spawn_retained(&executable, &arguments).unwrap();
-    let mut owner = ManagedHost::new(child);
+    let mut owner = retained_host("retained_host_fixture");
     let first = owner.stop(
         &host,
         &server,
@@ -544,17 +671,7 @@ fn keep_shutdown_releases_the_host_without_a_terminal_request() {
             "the Host received a request"
         );
     });
-    let executable = std::env::current_exe().unwrap();
-    let fixture_name = concat!(module_path!(), "::retained_host_fixture")
-        .split_once("::")
-        .unwrap()
-        .1;
-    let arguments: Vec<_> = ["--ignored", "--exact", fixture_name, "--nocapture"]
-        .into_iter()
-        .map(std::ffi::OsStr::new)
-        .collect();
-    let mut owner =
-        ManagedHost::new(orchbee_local_runtime::spawn_retained(&executable, &arguments).unwrap());
+    let mut owner = retained_host("retained_host_fixture");
     let request = WorkerShutdownRequest {
         terminals: ShutdownTerminals::Keep,
         ..request()
@@ -606,4 +723,10 @@ fn keep_shutdown_releases_the_host_without_a_terminal_request() {
 #[ignore = "child lifetime fixture launched by its owning parent test"]
 fn retained_host_fixture() {
     thread::sleep(Duration::from_millis(700));
+}
+
+#[test]
+#[ignore = "a Host that ends only once its owning parent test ends it"]
+fn endless_host_fixture() {
+    thread::sleep(Duration::from_secs(20));
 }

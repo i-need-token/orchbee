@@ -906,14 +906,32 @@ pub const Fixture = struct {
         return self.call(side, MessageKind.discard_import, .control_json, payload, 15_000);
     }
 
+    /// A move from `from` to `to` through the claim, with the quiesce's deadline: `from` has not
+    /// asked what became of its copy. Returns the terminal's identity on `to`.
+    pub fn claimed(self: *Fixture, from: Side, to: Side, id: TerminalId, deadline_seconds: u8) !TerminalId {
+        const bytes = try self.quiesced(from, id, to, deadline_seconds);
+        const copy = try self.restored(from, to, id, bytes, 30);
+        try expectKind(try self.claim(to, copy), MessageKind.claim_terminal);
+        return copy;
+    }
+
     /// A whole move from `from` to `to`, through the claim and the old Host's `claimed-elsewhere`,
     /// stopping before the drop. Returns the terminal's identity on `to`.
     pub fn moveUntilDrop(self: *Fixture, from: Side, to: Side, id: TerminalId) !TerminalId {
-        const bytes = try self.quiesced(from, id, to, 30);
-        const copy = try self.restored(from, to, id, bytes, 30);
-        try expectKind(try self.claim(to, copy), MessageKind.claim_terminal);
+        const copy = try self.claimed(from, to, id, 30);
         try self.resumed(from, id, "claimed-elsewhere");
         return copy;
+    }
+
+    /// Ends the probe on `side` and waits until its Host released the holding.
+    pub fn endReleased(self: *Fixture, side: Side, id: TerminalId) !void {
+        // `x` ends the probe's lines and `q` ends the probe.
+        try self.typeInput(side, id, "xq");
+        const deadline = self.timer.read() + 10 * std.time.ns_per_s;
+        while (try self.holdingOf(id) != null) {
+            if (self.timer.read() > deadline) return error.HoldingNotReleased;
+            try self.idle(20);
+        }
     }
 
     // ---- the Keeper's view ----

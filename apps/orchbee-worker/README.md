@@ -42,11 +42,16 @@ that slot. It also
 records the slot of an older Host that ended on its own running no program and no bound terminal,
 and of an adopted Host that had ended holding nothing.
 `terminal-moved` records a terminal [moved](#several-hosts) into the own Host: the `from` and `to`
-slots, `recordBytes`, `settled` when its program had ended, and `elapsedMs`; `terminal-move-failed`
+slots, `recordBytes`, `settled` when its program had ended, and `elapsedMs`, the last and the size 0
+for a move a later turn found committed; `terminal-move-failed`
 a move's step that did not pass: `step` (`quiesce`, `import`, `record`, `restore`, `claim`,
 `discard`, `resume`, `drop` or `host-start`), `class` (`ineligible`, `passing` or `failed`),
 `reason`, the Host's refusal reason or `unexpected` or `other`, and `stopped`: true when moves
-stopped, false when only that terminal stays where it runs.
+stopped, false when only that terminal, or the old copy of one that moved, stays where it is, which
+is recorded once for each step and reason in a row. `stop-incomplete` records a stop attempt that
+did not end everything: `stage` (`background-jobs`, `inventory`, `force`, `dispose` or `host-exit`),
+`failure` (`deadline`, `transport`, `protocol`, `refused` or `process-wait`) and, when a Host
+refused, its `reason`.
 
 A failed `exited` also names where and why the Worker stopped: `site`, the step it was serving
 (`server-receive`, `server-send`, `viewer`, `process-read`, `lifecycle`, `graphics`, `control`,
@@ -176,6 +181,9 @@ requests refuse before effects. Shutdown first stops every [background job owner
 existing Host inventory, force and dispose contracts under one request deadline (at most 60 seconds).
 Each inventory request selects the first remaining terminal; force is sent once per selected active
 terminal in an attempt, and disposal requires a disposable observed phase and an exact acknowledgement.
+What a [move](#several-hosts) left in the Host is settled first: a quiesced terminal is resumed, then
+ended like any other, and the copy of one another Host claimed is dropped, which ends no program. A
+Host that cannot drop such a copy is ended once every other terminal is disposed.
 The inventory read that observes a settled phase can leave its outcome unpublished until the Host's
 next event poll, and a macOS or Linux terminal's disposal first starts its Keeper's release, so a disposal
 refused as `outcome-publication-pending` or `keeper-release-pending` is asked again for the same
@@ -399,7 +407,8 @@ Worker first asks the Host to dispose of each: the Host disposes of one that set
 started and refuses one whose program still runs, so only a running program keeps that Host and an
 ended one never keeps the previous version alive. A drained Host takes nothing
 new and ends; its end is normal, the Worker drops it and, once its process exited, frees its slot
-in the Session record. A stop that disposes ends every Host in turn, counting the terminals of all;
+in the Session record. A stop that disposes ends every Host in turn, the oldest first and the own
+one last, counting the terminals of all;
 the first Host that does not stop answers the attempt, and a later attempt finds the stopped ones
 stopped. The outcome names the own Host's epoch, or the first Host's. `exit` releases every Host.
 
@@ -412,19 +421,25 @@ terminals in the Keeper and no Keeper replacement runs. The move runs inside the
 quiesces and exports the terminal, the record passes chunk by chunk, and the own Host restores and
 claims it; a step refused before the claim discards the import and resumes the terminal. A terminal
 an older Host refuses as ineligible stays there, and a passing refusal waits for a later turn. Any
-other failure the Worker undid whole, every abort step answered so the terminal runs on its old
-Host again, leaves only that terminal there for the Worker's life, and the turns go on with the
-others. A failure the Worker could not undo whole, or the third undone failure in a row at the same
-step for the same reason, stops moves for the Worker's life: once the last move's old copy is
-dropped, that turn and every later one answers `Stopped` with the step that failed and its reason,
-as `terminal-move-failed` records them. A successful move, or a failure at another step or for
+other failure leaves only that terminal there for the Worker's life, and the turns go on with the
+others. The third failure in a row at the same step for the same reason stops moves for the Worker's
+life: that turn and every later one answers `Stopped` with the step that failed and its reason, as
+`terminal-move-failed` records them. A successful move, or a failure at another step or for
 another reason, counts the row again. After the claim the kernel binds the terminal to
 its new identity and runs requests that name the old one against it, answering them in their own
 words; each controller attaches to the own Host under its identities and consumed sequence, and each
-viewer closes, so its Client attaches again. The next turn drops the old copy, or disposes it when
-the program had ended, and an older Host left with no terminal drains as above. The old Host takes
-the drop only once it saw `claimed` itself, which its mark's deadline tells it, so a drop it refuses
-as moving first resumes the copy through the Keeper, which answers `claimed-elsewhere`.
+viewer closes, so its Client attaches again. The old Host takes the drop only once it saw `claimed`
+itself, so the Worker has it ask the Keeper through a resume, which answers `claimed-elsewhere`,
+right after the claim: a terminal that ends in the own Host is released there, and the Keeper then
+forgets who claimed it. The next turn drops the old copy, or disposes it when the program had ended,
+and an older Host left with no terminal drains as above.
+
+An old copy that was not dropped, and a move that could not be undone whole, stay noted with their
+Host, where an adoption also notes the ones it finds. Each turn tries them first, for 30 turns, not
+counting those while the Keeper changes, and answers `Waiting` instead of `Done` or `Stopped`
+meanwhile. A Host exports one terminal at a time, so its other terminals wait for that copy and stay
+there after the last try; other Hosts are not affected. An older Host left with nothing but copies of
+terminals that moved is ended, which ends no program.
 
 ## The Session's Keeper
 
@@ -454,7 +469,9 @@ own program in the other slot, has every such Host attach it, waits up to two se
 Keeper holds every terminal and program holding the old one does, by holding id, Host and processes,
 and commits by making the new slot current. The old Keeper then retires: each Host detaches it, at
 the next care again when a detach fails, then the Worker ends it and frees its slot, so no Host
-reports it lost. A failure before the commit retires the new Keeper instead; the next attempt
+reports it lost. Only a Host of an earlier build that keeps the copy of a terminal whose claim that
+Keeper forgot refuses the detach for good; it is not waited for, and the Keeper's end lets it drop
+the copy. A failure before the commit retires the new Keeper instead; the next attempt
 follows 30 seconds later, and after three the old Keeper stays. An update that cannot begin for 60
 seconds in a row, because a Host did not attach the Keeper, the Keeper holds something not held for
 a running Host or does not answer, a Keeper still retires, or a new one may not start yet, counts as

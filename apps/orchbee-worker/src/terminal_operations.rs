@@ -51,6 +51,7 @@ pub(crate) use lazy::run as run_lazy;
 mod handoff;
 mod keeper_care;
 mod moves;
+mod old_copies;
 mod recovery;
 mod server_transport;
 mod shutdown;

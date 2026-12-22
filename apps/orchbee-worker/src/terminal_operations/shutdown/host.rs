@@ -1,28 +1,41 @@
 //! Bounded Host disposal uses typed inventory facts and never retries an uncertain exchange; it
-//! asks again only after the Host refused a disposal because an outcome is not yet published.
-use crate::host_connection::{HostBrokerConnection, HostExchange, PeerFailure};
+//! asks again only after the Host refused a disposal because an outcome is not yet published, or a
+//! step of settling what a move left here, which any Host takes again unchanged.
+use super::super::old_copies::{self, OldCopy, Undone};
+use crate::{
+    host_connection::{HostBrokerConnection, HostExchange, HostFailure, PeerFailure},
+    session_keeper::token,
+};
 use orchbee_capability_node_protocol::{
     HostCreationId, HostEpoch, HostTerminalId, HostTerminalIdentity, OperationId, ShutdownFailure,
     ShutdownStage,
 };
 use orchbee_local_ipc::LocalStream;
 use orchbee_terminal_protocol::{
-    CURRENT_PROTOCOL_VERSION, ConnectionControl, CorrelationId, Envelope, InventoryControl,
-    LifecycleControl, ListTerminals, MessageRole, PayloadEncoding, TerminalIdentity,
-    TerminalSummary, TerminalTarget, TypedFailure, decode_connection_control,
-    decode_inventory_control, decode_lifecycle_control, decode_transport_envelope,
-    encode_inventory_control, encode_lifecycle_control, encode_transport_envelope,
+    CURRENT_PROTOCOL_VERSION, ConnectionControl, CorrelationId, Envelope, HandoverControl,
+    HandoverState, InventoryControl, LifecycleControl, ListTerminals, MessageRole, PayloadEncoding,
+    TerminalId, TerminalIdentity, TerminalSummary, TerminalTarget, TypedFailure,
+    decode_connection_control, decode_inventory_control, decode_lifecycle_control,
+    decode_transport_envelope, encode_inventory_control, encode_lifecycle_control,
+    encode_transport_envelope,
 };
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 /// The Host refuses to dispose a settled terminal until its next event poll publishes the outcome;
 /// the refusal is retryable and leaves the terminal unchanged.
 const OUTCOME_PUBLICATION_PENDING: &str = "outcome-publication-pending";
 const KEEPER_RELEASE_PENDING: &str = "keeper-release-pending";
+/// One step of settling what a move left here, which waits on the Keeper; a Host bounds that wait
+/// at 2 seconds.
+const SETTLE_BUDGET: Duration = Duration::from_secs(3);
+/// How long after a refused resume the next one is asked, since each one a Host refuses is recorded.
+const SETTLE_SPACING: Duration = Duration::from_millis(250);
 
 pub(super) struct Failure {
     pub(super) stage: ShutdownStage,
     pub(super) failure: ShutdownFailure,
+    /// Why the Host refused, when that ended the attempt.
+    pub(super) reason: Option<&'static str>,
     pub(super) retire: bool,
 }
 
@@ -30,8 +43,43 @@ fn failed(stage: ShutdownStage, failure: ShutdownFailure, retire: bool) -> Failu
     Failure {
         stage,
         failure,
+        reason: None,
         retire,
     }
+}
+
+fn refused(stage: ShutdownStage, reason: &str) -> Failure {
+    Failure {
+        reason: Some(token(reason)),
+        ..failed(stage, ShutdownFailure::HostRefused, false)
+    }
+}
+
+/// A terminal a Host still holds.
+struct Listed {
+    identity: TerminalIdentity,
+    state: State,
+}
+
+/// What a stop does with a terminal.
+enum State {
+    /// It ended or never started, so the Host disposes of it.
+    Disposable,
+    /// Its program runs, or its end has not settled.
+    Running,
+    /// A move left it here: an import nobody claimed yet, or the copy of a terminal in the Host it
+    /// was moving from.
+    Moving(HandoverState),
+}
+
+/// What became of the copy a move left in its old Host.
+enum Settled {
+    /// The Host reads the terminal again, or dropped the copy.
+    Yes,
+    /// Another Host claimed the terminal, and this one keeps its copy for as long as it runs.
+    Kept,
+    /// The Host cannot tell yet whether another one claimed it, for this reason.
+    Refused(&'static str),
 }
 
 struct Exchange<'a> {
@@ -99,46 +147,89 @@ impl Exchange<'_> {
         Ok(Ok(response))
     }
 
-    fn first(&self) -> Result<Option<(TerminalIdentity, bool)>, Failure> {
+    /// The first terminal the Host holds, but for the copy `kept`.
+    fn first(&self, kept: Option<TerminalIdentity>) -> Result<Option<Listed>, Failure> {
         let invalid = || failed(ShutdownStage::Inventory, ShutdownFailure::Protocol, true);
+        let maximum_terminals = if kept.is_some() { 2 } else { 1 };
         let control = encode_inventory_control(&InventoryControl::ListTerminals(ListTerminals {
             cursor: None,
-            maximum_terminals: 1,
+            maximum_terminals,
         }))
         .map_err(|_| invalid())?;
-        let Ok(record) = self.send(ShutdownStage::Inventory, control.kind, &control.payload)?
-        else {
-            return Err(failed(
-                ShutdownStage::Inventory,
-                ShutdownFailure::HostRefused,
-                false,
-            ));
-        };
+        let record = self
+            .send(ShutdownStage::Inventory, control.kind, &control.payload)?
+            .map_err(|refusal| refused(ShutdownStage::Inventory, &refusal.code))?;
         let envelope = decode_transport_envelope(&record).map_err(|_| invalid())?;
-        let InventoryControl::TerminalList(mut page) =
+        let InventoryControl::TerminalList(page) =
             decode_inventory_control(envelope.kind, envelope.role, envelope.payload)
                 .map_err(|_| invalid())?
         else {
             return Err(invalid());
         };
-        if page.terminals.len() > 1 || (page.terminals.is_empty() && page.next_cursor.is_some()) {
+        if page.terminals.len() > usize::from(maximum_terminals) {
             return Err(invalid());
         }
-        let Some(summary) = page.terminals.pop() else {
-            return Ok(None);
-        };
-        let (core, disposable) = match summary {
-            TerminalSummary::AwaitingStart { core }
-            | TerminalSummary::Exited { core, .. }
-            | TerminalSummary::Failed { core, .. } => (core, true),
-            TerminalSummary::Running { core, .. }
-            | TerminalSummary::Finishing { core, .. }
-            | TerminalSummary::ContainingFailure { core, .. } => (core, false),
+        let first = page
+            .terminals
+            .into_iter()
+            .map(|summary| match summary {
+                TerminalSummary::AwaitingStart { core }
+                | TerminalSummary::Exited { core, .. }
+                | TerminalSummary::Failed { core, .. } => (core, State::Disposable),
+                TerminalSummary::Running { core, .. }
+                | TerminalSummary::Finishing { core, .. }
+                | TerminalSummary::ContainingFailure { core, .. } => (core, State::Running),
+            })
+            .find(|(core, _)| Some(core.identity) != kept);
+        let Some((core, state)) = first else {
+            // A page without another terminal is the Host's last.
+            return if page.next_cursor.is_some() {
+                Err(invalid())
+            } else {
+                Ok(None)
+            };
         };
         if core.identity.host_epoch != self.host.host_epoch() {
             return Err(invalid());
         }
-        Ok(Some((core.identity, disposable)))
+        Ok(Some(Listed {
+            identity: core.identity,
+            state: core.handover.map_or(state, State::Moving),
+        }))
+    }
+
+    /// Settles the copy a move left in this Host as `terminal`. A quiesced one reads again unless
+    /// another Host claimed the terminal, so the stop ends its program here; the copy of a claimed
+    /// one is dropped, which ends no program: the Host that runs it ends it.
+    fn settle_copy(&self, terminal: TerminalId, state: HandoverState) -> Result<Settled, Failure> {
+        let stage = ShutdownStage::Force;
+        let mut ask = |control: &HandoverControl| {
+            // An exchange cut short by the stop's deadline would end the connection.
+            if self.deadline.saturating_duration_since(Instant::now()) < SETTLE_BUDGET {
+                return Err(failed(stage, ShutdownFailure::Deadline, false));
+            }
+            old_copies::ask(self.host, self.server, SETTLE_BUDGET, control).map_err(|error| {
+                let failure = match HostFailure::find(error.as_ref()) {
+                    Some(failure) if failure.deadline => ShutdownFailure::Deadline,
+                    Some(failure) if failure.class != PeerFailure::Protocol => {
+                        ShutdownFailure::Transport
+                    }
+                    _ => ShutdownFailure::Protocol,
+                };
+                failed(stage, failure, true)
+            })
+        };
+        if state == HandoverState::Quiesced {
+            match old_copies::undo(terminal, None, &mut |_, control| ask(control))? {
+                Undone::Whole => return Ok(Settled::Yes),
+                Undone::Claimed(_) => {}
+                Undone::Refused { refused, .. } => return Ok(Settled::Refused(refused.reason())),
+            }
+        }
+        Ok(match old_copies::end(terminal, true, &mut ask)? {
+            OldCopy::Gone => Settled::Yes,
+            OldCopy::Moved | OldCopy::Reads | OldCopy::Left { .. } => Settled::Kept,
+        })
     }
 
     fn lifecycle(&self, identity: TerminalIdentity, dispose: bool) -> Result<(), Failure> {
@@ -185,11 +276,11 @@ impl Exchange<'_> {
                         && (refusal.code == OUTCOME_PUBLICATION_PENDING
                             || refusal.code == KEEPER_RELEASE_PENDING) =>
                 {
-                    if !super::pause_before(self.deadline) {
+                    if !super::pause(super::POLL_SPACING, self.deadline) {
                         return Err(failed(stage, ShutdownFailure::Deadline, false));
                     }
                 }
-                Err(_) => return Err(failed(stage, ShutdownFailure::HostRefused, false)),
+                Err(refusal) => return Err(refused(stage, &refusal.code)),
             }
         };
         let envelope = decode_transport_envelope(&record).map_err(|_| invalid())?;
@@ -209,23 +300,40 @@ impl Exchange<'_> {
     }
 }
 
+/// Ends every terminal `host` runs and disposes of it. Returns whether the Host still keeps the copy
+/// of a terminal another Host claimed, so it never exits on its own.
 pub(super) fn drain(
     host: &HostBrokerConnection,
     server: &LocalStream,
     operation: OperationId,
     deadline: Instant,
     disposed: &mut u32,
-) -> Result<(), Failure> {
+) -> Result<bool, Failure> {
     let exchange = Exchange {
         host,
         server,
         deadline,
         correlation: CorrelationId::from_bytes(operation.as_bytes()).expect("nonzero operation"),
     };
+    // Why the Host last refused to settle a copy, which an attempt that runs out of time names.
+    let mut refusal = None;
+    drain_each(&exchange, disposed, &mut refusal).map_err(|failure| Failure {
+        reason: failure.reason.or(refusal),
+        ..failure
+    })
+}
+
+fn drain_each(
+    exchange: &Exchange<'_>,
+    disposed: &mut u32,
+    refusal: &mut Option<&'static str>,
+) -> Result<bool, Failure> {
     let mut forced = None;
+    // A Host exports one terminal at a time, so it keeps one such copy at most.
+    let mut kept = None;
     loop {
-        let Some((identity, disposable)) = exchange.first()? else {
-            return Ok(());
+        let Some(Listed { identity, state }) = exchange.first(kept)? else {
+            return Ok(kept.is_some());
         };
         if let Some(previous) = forced
             && previous != identity
@@ -236,21 +344,40 @@ pub(super) fn drain(
                 true,
             ));
         }
-        if disposable {
-            if *disposed == u32::MAX {
-                return Err(failed(
-                    ShutdownStage::Dispose,
-                    ShutdownFailure::HostRefused,
-                    false,
-                ));
+        let wait = match state {
+            State::Disposable => {
+                if *disposed == u32::MAX {
+                    return Err(failed(
+                        ShutdownStage::Dispose,
+                        ShutdownFailure::HostRefused,
+                        false,
+                    ));
+                }
+                exchange.lifecycle(identity, true)?;
+                *disposed += 1;
+                forced = None;
+                continue;
             }
-            exchange.lifecycle(identity, true)?;
-            *disposed += 1;
-            forced = None;
-        } else if forced.is_none() {
-            exchange.lifecycle(identity, false)?;
-            forced = Some(identity);
-        } else if !super::pause_before(deadline) {
+            State::Running if forced.is_none() => {
+                exchange.lifecycle(identity, false)?;
+                forced = Some(identity);
+                continue;
+            }
+            // The Host ends an import nobody claims at its own deadline.
+            State::Running | State::Moving(HandoverState::Restored) => super::POLL_SPACING,
+            State::Moving(state) => match exchange.settle_copy(identity.terminal_id, state)? {
+                Settled::Yes => continue,
+                Settled::Kept => {
+                    kept = Some(identity);
+                    continue;
+                }
+                Settled::Refused(reason) => {
+                    *refusal = Some(reason);
+                    SETTLE_SPACING
+                }
+            },
+        };
+        if !super::pause(wait, exchange.deadline) {
             return Err(failed(
                 ShutdownStage::Inventory,
                 ShutdownFailure::Deadline,

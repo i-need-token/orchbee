@@ -1,6 +1,7 @@
 //! Managed shutdown retains creation-owned resources across explicit attempts. A stop that
 //! disposes ends every Host the Worker holds, one after another, and then the Session's Keeper; one
-//! that keeps the terminals releases every Host.
+//! that keeps the terminals releases every Host. An attempt that does not end everything records
+//! where it stopped and why.
 use super::{background_jobs::BackgroundJobs, server_transport};
 use crate::host_connection::HostBrokerConnection;
 use orchbee_capability_node_protocol::{
@@ -21,9 +22,16 @@ use std::{
 
 mod host;
 
+/// How long a stop waits before it asks again whether a terminal or a Host ended.
+const POLL_SPACING: Duration = Duration::from_millis(10);
+
 enum HostState {
     Connected,
-    Empty,
+    /// It runs no terminal. One that `keeps` the copy of a terminal another Host claimed never exits
+    /// on its own, so the stop ends it.
+    Empty {
+        keeps: bool,
+    },
     /// The Host exited after its terminals ended; a later attempt finds it stopped.
     Ended,
     Unavailable {
@@ -104,7 +112,8 @@ impl ManagedHost {
         }
     }
 
-    /// The Host's process, for the hang check that may end it.
+    /// Ends the Host's process and waits until it exited or `deadline` passes: for a Host whose
+    /// dispatch hangs, or one that keeps only what nothing but its end can settle.
     pub(super) fn end_host(&mut self, deadline: Instant) -> io::Result<()> {
         match &mut self.owner {
             HostOwner::Started(child) => child.terminate_before(deadline).map(drop),
@@ -122,12 +131,16 @@ impl ManagedHost {
         let epoch =
             HostEpoch::from_bytes(*host.host_epoch().as_bytes()).expect("admitted nonzero epoch");
         let mut disposed = 0;
-        let incomplete = |stage, failure, disposed_terminals| WorkerShutdownOutcome::Incomplete {
-            host_epoch: Some(epoch),
-            disposed_terminals,
-            stage,
-            failure,
+        let because = |stage, failure, reason, disposed_terminals| {
+            crate::diagnostic_events::stop_incomplete(stage, failure, reason);
+            WorkerShutdownOutcome::Incomplete {
+                host_epoch: Some(epoch),
+                disposed_terminals,
+                stage,
+                failure,
+            }
         };
+        let incomplete = |stage, failure, disposed| because(stage, failure, None, disposed);
         match self.state {
             HostState::Ended => {
                 return WorkerShutdownOutcome::Stopped {
@@ -137,26 +150,35 @@ impl ManagedHost {
             }
             HostState::Unavailable { stage, failure } => return incomplete(stage, failure, 0),
             HostState::Connected => {
-                if let Err(error) =
-                    host::drain(host, server, request.operation_id, deadline, &mut disposed)
-                {
-                    if error.retire {
-                        let _closed = host.stream().shutdown(Shutdown::Both);
-                        self.state = HostState::Unavailable {
-                            stage: error.stage,
-                            failure: error.failure,
-                        };
+                match host::drain(host, server, request.operation_id, deadline, &mut disposed) {
+                    Ok(keeps) => self.state = HostState::Empty { keeps },
+                    Err(error) => {
+                        if error.retire {
+                            let _closed = host.stream().shutdown(Shutdown::Both);
+                            self.state = HostState::Unavailable {
+                                stage: error.stage,
+                                failure: error.failure,
+                            };
+                        }
+                        return because(error.stage, error.failure, error.reason, disposed);
                     }
-                    return incomplete(error.stage, error.failure, disposed);
                 }
-                self.state = HostState::Empty;
             }
-            HostState::Empty => {}
+            HostState::Empty { .. } => {}
         }
         if host.stream().shutdown(Shutdown::Both).is_err() {
             return incomplete(
                 ShutdownStage::HostExit,
                 ShutdownFailure::Transport,
+                disposed,
+            );
+        }
+        if matches!(self.state, HostState::Empty { keeps: true })
+            && self.end_host(deadline).is_err()
+        {
+            return incomplete(
+                ShutdownStage::HostExit,
+                ShutdownFailure::ProcessWait,
                 disposed,
             );
         }
@@ -178,7 +200,7 @@ impl ManagedHost {
                     );
                 }
             }
-            if !pause_before(deadline) {
+            if !pause(POLL_SPACING, deadline) {
                 return incomplete(ShutdownStage::HostExit, ShutdownFailure::Deadline, disposed);
             }
         }
@@ -220,15 +242,18 @@ pub(super) fn run(
         } else {
             match jobs.stop_before(deadline) {
                 Err(error) if request.terminals == ShutdownTerminals::Dispose => {
+                    let stage = ShutdownStage::BackgroundJobs;
+                    let failure = if error.kind() == io::ErrorKind::TimedOut {
+                        ShutdownFailure::Deadline
+                    } else {
+                        ShutdownFailure::ProcessWait
+                    };
+                    crate::diagnostic_events::stop_incomplete(stage, failure, None);
                     WorkerShutdownOutcome::Incomplete {
                         host_epoch: managed.as_ref().map(|stop| stop.epoch),
                         disposed_terminals: 0,
-                        stage: ShutdownStage::BackgroundJobs,
-                        failure: if error.kind() == io::ErrorKind::TimedOut {
-                            ShutdownFailure::Deadline
-                        } else {
-                            ShutdownFailure::ProcessWait
-                        },
+                        stage,
+                        failure,
                     }
                 }
                 // Keeping the terminals leaves every one running, which no background job's end
@@ -288,6 +313,10 @@ fn end(
         };
     }
     let mut disposed = 0_u32;
+    // The stop's own deadline bounds its exchanges, past the bound of the request that asked for it.
+    for (host, _) in &stop.hosts {
+        host.pacing.end_request();
+    }
     for (host, owner) in &mut stop.hosts {
         match owner.stop(host, server, request, deadline) {
             WorkerShutdownOutcome::Stopped {
@@ -331,12 +360,13 @@ fn release(host: &HostBrokerConnection) {
     let _closed = host.stream().shutdown(Shutdown::Both);
 }
 
-fn pause_before(deadline: Instant) -> bool {
+/// Waits `length`, or until `deadline`; false when that has passed.
+fn pause(length: Duration, deadline: Instant) -> bool {
     let remaining = deadline.saturating_duration_since(Instant::now());
     if remaining.is_zero() {
         return false;
     }
-    thread::sleep(remaining.min(Duration::from_millis(10)));
+    thread::sleep(remaining.min(length));
     true
 }
 

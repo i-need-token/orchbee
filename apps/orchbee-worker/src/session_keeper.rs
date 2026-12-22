@@ -30,9 +30,11 @@ use orchbee_terminal_protocol::{
 
 use crate::host_connection::HostBrokerConnection;
 
+mod refused;
 #[cfg(windows)]
 mod retiring;
 
+pub(crate) use refused::{Refused, classify, token};
 #[cfg(windows)]
 pub(crate) use retiring::RetiringKeeper;
 
@@ -91,9 +93,9 @@ impl std::fmt::Display for HostRefusal {
 impl Error for HostRefusal {}
 
 impl HostRefusal {
-    /// Whether `error` is a Host's refusal of a step because the terminal is still moving: a
-    /// quiesced terminal whose Keeper answers takes a drop only once its Host saw `claimed`.
-    pub(crate) fn moving(error: &(dyn Error + 'static)) -> bool {
+    /// Whether `error` is a Host's refusal because a terminal of it still moves.
+    #[cfg(windows)]
+    fn moving(error: &(dyn Error + 'static)) -> bool {
         error.downcast_ref::<Self>().is_some_and(|refusal| {
             refusal.0.code == "move-passing" && refusal.0.reason.as_deref() == Some("moving")
         })

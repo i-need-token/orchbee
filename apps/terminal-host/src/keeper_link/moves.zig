@@ -8,7 +8,8 @@
 //!
 //! The link's gate slots follow the holding: a `resume` answered `claimed` settles the old Host's
 //! slot without a release, since the holding is the claimant's now, and a `claim`, or a `decline`
-//! answered `claimed`, gives the claimant's terminal a held slot under the record's holding id.
+//! answered `claimed`, gives the claimant's terminal a held slot under the record's holding id. A
+//! `resume` the Keeper refuses because the holding is gone or another Host's counts as `claimed`.
 //! `forget` settles a slot without a release before a drop, so no link keeps a gate the drop frees.
 
 const std = @import("std");
@@ -215,7 +216,7 @@ fn make(link: *Link, body: Body) Result {
     switch (body) {
         .mark => |mark| return applied(callLink(link, .{ .mark = mark })),
         .@"resume" => |item| {
-            const result = answered(callLink(link, .{ .@"resume" = item.marked }));
+            const result = resumed(callLink(link, .{ .@"resume" = item.marked }));
             if (claimedOutcome(result)) forget(link, item.gate);
             return result;
         },
@@ -419,7 +420,7 @@ fn applied(outcome: link_core.Outcome) Result {
     };
 }
 
-/// A `resume` or `decline` answer.
+/// A `resume` or `decline` answer, as the Keeper gave it.
 fn answered(outcome: link_core.Outcome) Result {
     const reply = switch (outcome) {
         .reply => |reply| reply,
@@ -429,6 +430,20 @@ fn answered(outcome: link_core.Outcome) Result {
         .@"resume", .decline => |value| .{ .outcome = value },
         .refused => |reason| .{ .refused = reason },
         else => .unsupported,
+    };
+}
+
+/// A `resume` answer. A marked holding leaves its owner only by a claim, so a Keeper that no longer
+/// knows it, or knows it for another owner, gave it to the new Host, which has released it since:
+/// its terminal ended there, or it detached this Keeper. Either way the terminal is that Host's.
+fn resumed(outcome: link_core.Outcome) Result {
+    const result = answered(outcome);
+    return switch (result) {
+        .refused => |reason| switch (reason) {
+            .unknown_holding, .not_owner => .{ .outcome = .claimed },
+            else => result,
+        },
+        else => result,
     };
 }
 

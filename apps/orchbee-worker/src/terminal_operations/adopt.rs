@@ -766,9 +766,9 @@ impl Adoption<'_> {
     }
 
     /// Imports the bindings against every adopted Host's inventory at once, so each binding finds
-    /// its terminal on the Host that serves its epoch, and answers the adoption. On Windows the two
-    /// copies a half-done move left of a terminal are paired first, and a binding that names the
-    /// copy a move left behind is answered as moved.
+    /// its terminal on the Host that serves its epoch, and answers the adoption. The copies moves
+    /// left of a terminal are paired first, and a binding that names the copy a move left behind is
+    /// answered as moved.
     fn import(
         self,
         mut found: Vec<Found>,
@@ -808,17 +808,19 @@ impl Adoption<'_> {
                 }));
             }
         };
+        // A copy a move left is no terminal of its own, so nothing reaches it either.
+        let mut quarantined = imported.quarantined;
+        quarantined.extend(paired.left());
         for found in &found {
             let epoch = *found.host.host_epoch().as_bytes();
             found.host.quarantine(
-                imported
-                    .quarantined
+                quarantined
                     .iter()
                     .filter(|identity| identity.host_epoch().as_bytes() == epoch)
                     .map(|identity| identity.terminal_id()),
             );
         }
-        let quarantined = u32::try_from(imported.quarantined.len())?;
+        let quarantined = u32::try_from(quarantined.len())?;
         let missing = u32::try_from(imported.missing.len())?;
         // A rebound binding whose owner the import did not take is missing, not moved.
         let moved = paired

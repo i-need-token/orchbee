@@ -345,7 +345,8 @@ pub(crate) fn host_drained(slot: u8, released: bool) {
 }
 
 /// A terminal moved from the Host in slot `from` to the one in `to`: its record's size, whether it
-/// had settled, and the milliseconds from the quiesce to the claim.
+/// had settled, and the milliseconds from the quiesce to the claim. The size and the time are 0 for
+/// a move a later turn found committed.
 pub(crate) fn terminal_moved(
     from: u8,
     to: u8,
@@ -714,6 +715,38 @@ pub(crate) fn send_outcome_unbuildable() {
 /// record; this one is written beside it.
 pub(crate) fn cleanup_unproven(error: &io::Error) {
     log_event(LogLevel::Error, "cleanup-unproven", &[error_kind(error)]);
+}
+
+/// A stop attempt that did not end everything: the `stage` it reached and its `failure`, as its
+/// result names them, with the reason of the Host's refusal when one ended it.
+pub(crate) fn stop_incomplete(
+    stage: orchbee_capability_node_protocol::ShutdownStage,
+    failure: orchbee_capability_node_protocol::ShutdownFailure,
+    reason: Option<&'static str>,
+) {
+    use orchbee_capability_node_protocol::{ShutdownFailure as Failure, ShutdownStage as Stage};
+    let stage = match stage {
+        Stage::BackgroundJobs => "background-jobs",
+        Stage::Inventory => "inventory",
+        Stage::Force => "force",
+        Stage::Dispose => "dispose",
+        Stage::HostExit => "host-exit",
+    };
+    let failure = match failure {
+        Failure::Deadline => "deadline",
+        Failure::Transport => "transport",
+        Failure::Protocol => "protocol",
+        Failure::HostRefused => "refused",
+        Failure::ProcessWait => "process-wait",
+    };
+    let mut fields = vec![
+        ("stage", LogValue::Token(stage)),
+        ("failure", LogValue::Token(failure)),
+    ];
+    fields.extend(reason.map(|reason| ("reason", LogValue::Token(reason))));
+    #[cfg(test)]
+    note("stop-incomplete", &fields);
+    log_event(LogLevel::Warning, "stop-incomplete", &fields);
 }
 
 fn declined_token(kind: orchbee_capability_node_protocol::DeclinedRequestKind) -> &'static str {

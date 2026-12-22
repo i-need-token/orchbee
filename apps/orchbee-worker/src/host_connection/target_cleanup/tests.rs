@@ -40,6 +40,7 @@ fn host() -> TestResult<(HostBrokerConnection, UnixStream)> {
             viewers: RefCell::new(super::super::viewers::HostViewers::default()),
             controllers: RefCell::new(super::super::controllers::HostControllers::default()),
             retired_targets: RefCell::new(RetiredTargets::default()),
+            left_copies: RefCell::default(),
             titles: std::rc::Rc::default(),
             programs: std::cell::RefCell::default(),
             host_colors: RefCell::new(crate::host_connection::HostColors::default()),

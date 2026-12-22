@@ -1,5 +1,6 @@
-//! What follows a move's claim in the two Hosts' attachments, and the old copy's end at the next
-//! turn (`proposals/platform/host-handover.md`, The steps of a move). Each controller grant becomes
+//! What follows a move's claim in the two Hosts' attachments and in the old Host, which learns of
+//! the claim at once and ends its copy from the next turn on
+//! (`proposals/platform/host-handover.md`, The steps of a move). Each controller grant becomes
 //! a controller attachment in the new Host with the same viewer, identities, and consumed sequence,
 //! so input the Server held during the move still passes; each viewer closes there for its Client
 //! to attach again, since a Client checks the Host epoch of every projection record.
@@ -10,19 +11,21 @@ use orchbee_capability_node_protocol::{HostTerminalId, HostTerminalIdentity, Ope
 use orchbee_local_ipc::LocalStream as UnixStream;
 use orchbee_terminal_protocol::{
     AttachTerminal, AttachmentCapabilityState, AttachmentControl, AttachmentId, AttachmentTarget,
-    CorrelationId, HandoverControl, LifecycleControl, PayloadEncoding, ProjectionDemand,
-    ResumeOutcome, TerminalId, TerminalTarget, decode_attachment_control, decode_lifecycle_control,
-    decode_transport_envelope, encode_attachment_control, encode_lifecycle_control,
+    CorrelationId, LifecycleControl, PayloadEncoding, ProjectionDemand, TerminalId, TerminalTarget,
+    decode_attachment_control, decode_lifecycle_control, decode_transport_envelope,
+    encode_attachment_control, encode_lifecycle_control,
 };
 
-use super::steps::{classify, contradiction};
+use super::steps::KEEPER_BUDGET;
 use crate::{
-    host_connection::{HostBrokerConnection, NotStarted, UnexpectedAnswer, exchange_within},
-    session_keeper::{HostRefusal, Serving, request},
+    host_connection::{
+        HostBrokerConnection, LeftCopy, NotStarted, Standing, UnexpectedAnswer, exchange_within,
+    },
+    terminal_operations::old_copies::{self, OldCopy, ask},
     worker_identity::fresh_identity,
 };
 
-/// Each attachment step, a Detach, an Attach, or the old copy's end.
+/// Each attachment step, a Detach or an Attach, and a settled copy's disposal.
 const STEP_BUDGET: Duration = Duration::from_secs(2);
 
 /// Moves the attachments of the terminal that ran as `from` in `old` to `new`, where it runs as
@@ -76,73 +79,47 @@ pub(super) fn transfer(
     Ok(())
 }
 
-/// Ends the old copy of a terminal that moved: a running one is dropped, which ends no program,
-/// and a settled one disposed. Detaches no earlier request had room for go first, since a drop
-/// needs every attachment gone. Returns whether the old copy is gone; a refusal leaves it for the
-/// next turn.
+/// Has the old Host learn that the terminal it holds as `from` runs in another Host now, before the
+/// Keeper forgets the claim: a terminal that ends in its new Host is released there, after which a
+/// Host that has not learned of the claim, and reads the Keeper's answer as none, could not be told.
+/// The copy itself stays for [`end_old_copy`], unless that Host lost its Keeper, when it may only
+/// drop the copy.
+pub(super) fn show_claim(
+    old: &HostBrokerConnection,
+    server: &UnixStream,
+    from: HostTerminalIdentity,
+) -> Result<OldCopy, Box<dyn Error>> {
+    let terminal = TerminalId::from_bytes(from.terminal_id().as_bytes())?;
+    old_copies::learn(terminal, false, &mut |control| {
+        ask(old, server, KEEPER_BUDGET, control)
+    })
+}
+
+/// Ends `copy`, the old copy of a terminal that moved: a running one is dropped, which ends no
+/// program, and a settled one disposed. Detaches no earlier request had room for go first, since a
+/// drop needs every attachment gone. `None` when this turn could not try, or when a settled copy
+/// waits for its Host to publish its outcome.
 pub(super) fn end_old_copy(
     old: &HostBrokerConnection,
     server: &UnixStream,
-    identity: HostTerminalIdentity,
-    settled: bool,
-) -> Result<bool, Box<dyn Error>> {
+    copy: LeftCopy,
+) -> Result<Option<OldCopy>, Box<dyn Error>> {
     if NotStarted::optional(crate::terminal_viewer_operation::settle_deferred_detaches(
         old, server,
     ))?
     .is_none()
     {
-        return Ok(false);
+        return Ok(None);
     }
-    let terminal = TerminalId::from_bytes(identity.terminal_id().as_bytes())?;
-    let ended = if settled {
-        dispose(old, server, terminal)?
-    } else {
-        drop_moved(old, server, terminal)?
-    };
-    if ended {
-        old.forget_moved(identity);
+    let terminal = TerminalId::from_bytes(copy.identity.terminal_id().as_bytes())?;
+    if copy.standing == (Standing::Moved { settled: true }) {
+        return Ok(dispose(old, server, terminal)?.then_some(OldCopy::Gone));
     }
-    Ok(ended)
-}
-
-/// Drops a running old copy, which ends no program; whether it is gone. While the Keeper holding
-/// its mark answers, the old Host takes a drop only once it saw `claimed` itself, which its own
-/// deadline or a resume tells it. A drop refused as moving therefore resumes through that Keeper,
-/// which answers `claimed-elsewhere` for the terminal the new Host claimed, and drops again.
-fn drop_moved(
-    old: &HostBrokerConnection,
-    server: &UnixStream,
-    terminal: TerminalId,
-) -> Result<bool, Box<dyn Error>> {
-    let drop = HandoverControl::DropTerminal(terminal);
-    match request(old, Serving::Within(server, STEP_BUDGET), &drop) {
-        Ok(answer) => return Ok(answer == HandoverControl::TerminalDropped(terminal)),
-        Err(error) if HostRefusal::moving(error.as_ref()) => {}
-        Err(error) => return refused("drop", error),
-    }
-    let resume = HandoverControl::ResumeTerminal(terminal);
-    match request(old, Serving::Within(server, STEP_BUDGET), &resume) {
-        Ok(HandoverControl::TerminalResumed(resumed)) if resumed.terminal_id == terminal => {
-            // The new Host claimed the terminal, so the Keeper names it the owner.
-            if resumed.outcome != ResumeOutcome::ClaimedElsewhere {
-                return Err(contradiction());
-            }
-        }
-        Ok(_) => return Ok(false),
-        Err(error) => return refused("resume", error),
-    }
-    match request(old, Serving::Within(server, STEP_BUDGET), &drop) {
-        Ok(answer) => Ok(answer == HandoverControl::TerminalDropped(terminal)),
-        Err(error) => refused("drop", error),
-    }
-}
-
-/// Reports a refused step of the old copy's end, which the next turn tries again; a lost exchange
-/// is the error.
-fn refused(step: &'static str, error: Box<dyn Error>) -> Result<bool, Box<dyn Error>> {
-    let refused = classify(error)?;
-    crate::diagnostic_events::terminal_move_failed(step, refused.class(), refused.reason(), false);
-    Ok(false)
+    let stranded = copy.standing == Standing::Stranded;
+    old_copies::end(terminal, stranded, &mut |control| {
+        ask(old, server, KEEPER_BUDGET, control)
+    })
+    .map(Some)
 }
 
 /// Disposes a settled terminal's old copy; whether the Host accepted.

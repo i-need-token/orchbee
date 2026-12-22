@@ -1605,7 +1605,9 @@ of either Host ends a program the other Host serves or may serve (`TH-033`).
 - **Deadline and resume**: when the deadline passes, or on `ResumeTerminal`, the Host sends `resume`
   to the Keeper that holds the mark. `resumed` frees the record and the reader reads on, and the
   terminal is held again; `claimed` leaves the terminal `moved`, and `ResumeTerminal` answers
-  `claimed-elsewhere`. Any other answer, or none, leaves it stopped, and only the Worker settles it.
+  `claimed-elsewhere`. So does a refusal that the Keeper no longer knows the holding, or knows it for
+  another owner, since only a claim takes a marked holding away: the terminal ended on its new Host.
+  Any other answer, or none, leaves it stopped, and only the Worker settles it.
   Once that Keeper is lost or missed a deadline, `ResumeTerminal` resumes without it, which also
   resumes a moved terminal.
 - **Import and restore**: `ImportTerminal` reserves the record's size and starts the import's

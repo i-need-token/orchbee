@@ -10,6 +10,9 @@ EXTENDS Naturals, Sequences
 \* repeat with records that end only at ground, each held key once, an abort
 \* that restores the old Host, only a claim committing, holdings that name
 \* only Hosts that may read, and a reader that remains while both Hosts run.
+\* It also covers that a Keeper that answers settles every quiesce, since the
+\* old Host exports one terminal at a time and an unsettled one holds back
+\* every other.
 \* A recovered terminal starts with an empty screen: it loses what the ended
 \* Host had read and repeats nothing.
 \*
@@ -22,9 +25,10 @@ EXTENDS Naturals, Sequences
 \* RecoverTerminal with `inspect`; Claim and Decline are `claim` and `decline`,
 \* the latter on DiscardImport or at the import's deadline; OldReply and
 \* NewReply read a Keeper answer; Hold is `hold` after AttachKeeper or a
-\* resume; Drop is DropTerminal, from the Worker or from a replacement that
-\* adopted the Hosts; ResumeWithoutKeeper is ResumeTerminal made without the
-\* Keeper; Release sends the Worker's held input.
+\* resume; End is the program's end on the new Host, with the `release` that
+\* goes before it; Drop is DropTerminal, from the Worker or from a
+\* replacement that adopted the Hosts; ResumeWithoutKeeper is ResumeTerminal
+\* made without the Keeper; Release sends the Worker's held input.
 \*
 \* The old Host's `exit` and both teardowns settle a quiesced terminal by the
 \* same `resume`: after `resumed` they end it as its owner, which is the
@@ -55,9 +59,12 @@ EXTENDS Naturals, Sequences
 \* which for a hung Host follows the Worker ending it, and sends
 \* RecoverTerminal after the assignment. Left out: a
 \* lost `inspect`, which fails the restore like a missing mark; lost `hold`
-\* answers; the terminal's own end, and `release`, during a move;
+\* and `release` answers; the program's end anywhere but on the new Host: one
+\* that ends during a quiesce ends for the Host that reads it next, and an
+\* end on the old Host outside a quiesce leaves no move to settle;
 \* DetachKeeper and the Keeper change's status comparison, so a Keeper leaves
-\* only by ending; the writer and signal waits and the size limits, which
+\* only by ending, though a Host that detaches one releases its holding there
+\* as End does; the writer and signal waits and the size limits, which
 \* refuse a quiesce like a withdrawn pause; a third Keeper; moves started by
 \* a replacement Worker or back to the old Host; lost Worker requests; an
 \* AttachKeeper that fails, which leaves that Host without the second Keeper;
@@ -67,7 +74,7 @@ EXTENDS Naturals, Sequences
 \* Claims: the proposal's TH-028 to TH-034 join the runtime model with the
 \* behavior they state; until then this model maps to no runtime claim.
 \*
-\* The ten design flags are TRUE in the checked configuration; each mutant
+\* The eleven design flags are TRUE in the checked configuration; each mutant
 \* configuration sets one to FALSE.
 
 CONSTANTS
@@ -84,7 +91,8 @@ CONSTANTS
   ResumeNeedsAnswer,        \* the old Host reads again only on resumed
   HoldOnlyRead,             \* a Host holds only a terminal it reads
   DropAfterNewClaimed,      \* the drop follows the new Host's claimed
-  AssignNeedsOrphan         \* the Keeper assigns only a holding whose owner ended
+  AssignNeedsOrphan,        \* the Keeper assigns only a holding whose owner ended
+  GoneIsClaimed             \* a resume that finds the holding gone reads as claimed
 
 Hosts == {"old", "new"}
 Keepers == {"k1", "k2"}
@@ -115,6 +123,7 @@ VARIABLES
   nKeeper,       \* the Keeper it inspected
   nSaw,          \* the new Host has seen claimed
   nBase,         \* the bytes taken before the new Host's terminal starts
+  nEnded,        \* the program ended while the new Host read it
   keeper,        \* each Keeper
   link,          \* each Host's connection to each Keeper
   answer,        \* the Keeper answer in flight to each Host
@@ -131,7 +140,7 @@ VARIABLES
   misdelivered   \* a key reached a Host while the other read
 
 oldVars == <<oReader, oStep, oMark, oKeeper>>
-newVars == <<nStep, nImport, nKeeper, nSaw, nBase>>
+newVars == <<nStep, nImport, nKeeper, nSaw, nBase, nEnded>>
 netVars == <<keeper, link, answer, unreadable>>
 moveVars == <<records, relay, assigned, recovering>>
 workerVars == <<worker, holding, quiesces, typed, delivered, misdelivered>>
@@ -178,6 +187,7 @@ Init ==
   /\ nKeeper = "k1"
   /\ nSaw = FALSE
   /\ nBase = 0
+  /\ nEnded = FALSE
   /\ keeper = [k \in Keepers |->
        IF k = "k1" THEN [Empty("live") EXCEPT !.owner = "old"] ELSE Empty("off")]
   /\ link = [h \in Hosts |-> [k \in Keepers |-> IF k = "k1" THEN "ok" ELSE "none"]]
@@ -299,7 +309,8 @@ Mark ==
   /\ UNCHANGED <<taken, applied, alive, newVars, relay, assigned, recovering, workerVars>>
 
 \* `resume` to the Keeper that holds the mark, at the mark's deadline or on the
-\* Worker's ResumeTerminal.
+\* Worker's ResumeTerminal. A holding released since, or another Host's under
+\* a later claim, is refused as gone.
 Resume ==
   /\ alive["old"]
   /\ oStep \in {"quiesced", "stopped"}
@@ -315,6 +326,7 @@ Resume ==
              IF ResumeTakes(h, oMark) THEN "resumed"
              ELSE IF ClaimedUnder(h, oMark)
                THEN IF ResumeRefusedAfterClaim THEN "claimed" ELSE "resumed"
+             ELSE IF h.owner # "old" THEN "gone"
              ELSE "refused"]
         /\ oStep' = "resuming"
         /\ UNCHANGED <<link, unreadable>>
@@ -324,8 +336,8 @@ Resume ==
   /\ UNCHANGED <<taken, applied, alive, oReader, oMark, oKeeper, newVars,
                  moveVars, workerVars>>
 
-\* `resumed` reads again and `claimed` reports the terminal as moved; any
-\* other answer, or none, leaves the terminal stopped.
+\* `resumed` reads again, and `claimed` or a holding that is gone reports the
+\* terminal as moved; any other answer, or none, leaves the terminal stopped.
 OldReply ==
   /\ answer["old"] # "none"
   /\ answer' = [answer EXCEPT !["old"] = "none"]
@@ -337,7 +349,8 @@ OldReply ==
            ELSE IF oStep = "marking" \/ answer["old"] = "resumed"
              THEN /\ Serve
                   /\ UNCHANGED relay
-           ELSE /\ oStep' = IF answer["old"] = "claimed" THEN "moved" ELSE "stopped"
+           ELSE /\ oStep' = IF answer["old"] = "claimed" \/ (GoneIsClaimed /\ answer["old"] = "gone")
+                             THEN "moved" ELSE "stopped"
                 /\ UNCHANGED <<relay, oReader, oMark, oKeeper>>
      \/ /\ NoAnswer("old", oKeeper)
         /\ oStep' = "stopped"
@@ -372,7 +385,7 @@ Restore(m) ==
               /\ nBase' = 0
               /\ applied' = [applied EXCEPT !["new"] = records[m]]
        ELSE UNCHANGED <<nStep, nImport, nKeeper, nBase, applied>>
-  /\ UNCHANGED <<taken, alive, oldVars, nSaw, netVars, records, assigned,
+  /\ UNCHANGED <<taken, alive, oldVars, nSaw, nEnded, netVars, records, assigned,
                  recovering, workerVars>>
 
 \* The Worker's `assign`: the Keeper names the new Host as the claimant of the
@@ -408,8 +421,8 @@ Recover ==
             /\ nBase' = taken
             /\ applied' = [applied EXCEPT !["new"] = <<>>]
        ELSE UNCHANGED <<nStep, nImport, nKeeper, nBase, applied>>
-  /\ UNCHANGED <<taken, alive, oldVars, nSaw, netVars, records, relay, assigned,
-                 workerVars>>
+  /\ UNCHANGED <<taken, alive, oldVars, nSaw, nEnded, netVars, records, relay,
+                 assigned, workerVars>>
 
 \* `claim`, the commit.
 Claim ==
@@ -429,8 +442,8 @@ Claim ==
         /\ UNCHANGED <<link, unreadable>>
      \/ /\ Lost("new", nKeeper)
         /\ UNCHANGED <<answer, nStep>>
-  /\ UNCHANGED <<taken, applied, alive, oldVars, nImport, nKeeper, nSaw, nBase, moveVars,
-                 workerVars>>
+  /\ UNCHANGED <<taken, applied, alive, oldVars, nImport, nKeeper, nSaw, nBase, nEnded,
+                 moveVars, workerVars>>
 
 \* `decline` before discarding, on DiscardImport or at the import's deadline.
 Decline ==
@@ -450,7 +463,8 @@ Decline ==
                /\ UNCHANGED answer
        ELSE /\ Discard
             /\ UNCHANGED netVars
-  /\ UNCHANGED <<taken, alive, oldVars, nKeeper, nSaw, nBase, moveVars, workerVars>>
+  /\ UNCHANGED <<taken, alive, oldVars, nKeeper, nSaw, nBase, nEnded, moveVars,
+                 workerVars>>
 
 \* Whichever answer first shows claimed completes the claim.
 NewReply ==
@@ -470,13 +484,13 @@ NewReply ==
                   /\ UNCHANGED <<nImport, nSaw, applied>>
            ELSE /\ Discard
                 /\ UNCHANGED nSaw
-  /\ UNCHANGED <<taken, alive, oldVars, nKeeper, nBase, moveVars, workerVars>>
+  /\ UNCHANGED <<taken, alive, oldVars, nKeeper, nBase, nEnded, moveVars, workerVars>>
 
 -----------------------------------------------------------------------------
 \* Keepers.
 
 Holdable(h) ==
-  \/ Serving(h)
+  \/ (Serving(h) /\ (h = "new" => ~nEnded))
   \/ ~HoldOnlyRead /\ h = "old" /\ oStep \in QuiesceSteps
 
 \* `hold` after AttachKeeper, or once a quiesced terminal reads again.
@@ -489,6 +503,20 @@ Hold(h, k) ==
   /\ keeper' = [keeper EXCEPT ![k].owner = h]
   /\ UNCHANGED <<taken, applied, alive, oldVars, newVars, link, answer, unreadable,
                  moveVars, workerVars>>
+
+\* The program ends once the new Host has read its whole output: that Host
+\* releases its holding in every Keeper that answers it, and a Keeper that
+\* lets a holding go forgets the claim with it.
+End ==
+  /\ Serving("new")
+  /\ ~nEnded
+  /\ taken = MaxBytes
+  /\ nEnded' = TRUE
+  /\ keeper' = [k \in Keepers |->
+       IF keeper[k].owner = "new" /\ link["new"][k] = "ok"
+         THEN Empty(keeper[k].state) ELSE keeper[k]]
+  /\ UNCHANGED <<taken, applied, alive, oldVars, nStep, nImport, nKeeper, nSaw, nBase,
+                 link, answer, unreadable, moveVars, workerVars>>
 
 \* The Worker starts the second Keeper, registers each running Host, and sends
 \* it AttachKeeper.
@@ -530,15 +558,16 @@ Release ==
   /\ UNCHANGED <<taken, applied, alive, oldVars, newVars, netVars, moveVars,
                  worker, quiesces, typed>>
 
-\* DropTerminal, only after the new Host has seen claimed, whether or not the
-\* old Host has seen it too. A replacement Worker drops once the holding's new
-\* owner reports the terminal running, which it does only after it has seen
-\* claimed.
+\* DropTerminal, only after the new Host has seen claimed. The old Host refuses
+\* it as moving until it has seen that too, while the Keeper that holds its
+\* mark answers. A replacement Worker drops once the holding's new owner
+\* reports the terminal running, which it does only after it has seen claimed.
 Drop ==
   /\ IF DropAfterNewClaimed THEN nSaw ELSE nSaw \/ oStep = "moved"
   /\ alive["old"]
   /\ answer["old"] = "none"
-  /\ oStep \in {"quiesced", "stopped", "moved"}
+  /\ \/ oStep = "moved"
+     \/ (oStep \in {"quiesced", "stopped"} /\ link["old"][oKeeper] # "ok")
   /\ oReader' = "off"
   /\ oStep' = "dropped"
   /\ oMark' = 0
@@ -595,8 +624,8 @@ NewCrash ==
   /\ answer' = [answer EXCEPT !["new"] = "none"]
   /\ link' = [link EXCEPT !["new"] = [k \in Keepers |-> "none"]]
   /\ relay' = {}
-  /\ UNCHANGED <<taken, oldVars, nSaw, nBase, keeper, unreadable, records, assigned,
-                 recovering, workerVars>>
+  /\ UNCHANGED <<taken, oldVars, nSaw, nBase, nEnded, keeper, unreadable, records,
+                 assigned, recovering, workerVars>>
 
 -----------------------------------------------------------------------------
 
@@ -616,6 +645,7 @@ Next ==
   \/ Decline
   \/ NewReply
   \/ \E h \in Hosts, k \in Keepers: Hold(h, k)
+  \/ End
   \/ StartSecondKeeper
   \/ KeeperCrash
   \/ WorkerEndsKeeper
@@ -656,9 +686,10 @@ TypeOK ==
   /\ nKeeper \in Keepers
   /\ nSaw \in BOOLEAN
   /\ nBase \in 0..MaxBytes
+  /\ nEnded \in BOOLEAN
   /\ keeper \in [Keepers -> KeeperStates]
   /\ link \in [Hosts -> [Keepers -> {"none", "ok", "failed"}]]
-  /\ answer \in [Hosts -> {"none", "ok", "refused", "resumed", "claimed", "declined"}]
+  /\ answer \in [Hosts -> {"none", "ok", "refused", "resumed", "claimed", "gone", "declined"}]
   /\ unreadable \in 0..MaxUnreadable
   /\ records \in [Marks -> Seq(1..MaxBytes)]
   /\ relay \subseteq Marks
@@ -708,6 +739,16 @@ AbortRestoresOld ==
 OnlyClaimCommits ==
   /\ Reads("new") => nSaw
   /\ nSaw => ~Reads("old")
+
+\* A holding the old Host marked and finds gone was claimed, so the terminal is
+\* the new Host's and the old one may only drop its copy.
+GoneOnlyAfterClaim == answer["old"] = "gone" => nSaw
+
+\* Every answer of the Keeper settles the quiesce. A terminal stays stopped only
+\* after one that was lost or unreadable: the next one settles it, or the Worker
+\* drops it or resumes it without that Keeper.
+KeeperSettles ==
+  oStep = "stopped" => link["old"][oKeeper] # "ok" \/ unreadable > 0
 
 \* A running Keeper's holding names a Host that reads the terminal or may read
 \* it through that Keeper: the old Host while its quiesce there is unsettled,

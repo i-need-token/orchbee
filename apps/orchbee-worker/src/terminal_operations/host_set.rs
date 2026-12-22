@@ -5,6 +5,7 @@
 //! Worker's own Host when a launch needs one, and, while the Worker holds its own Host, drains an
 //! older Host that runs neither a terminal nor a program, then frees its slot once it ends. An
 //! older Host whose only terminals are ones no binding names is asked to dispose of those that
+//! ended, and one that keeps only copies of terminals that moved, which no move turn could end, is
 //! ended, so nothing a person can reach keeps it. It serves no request itself.
 
 use std::{cell::RefCell, error::Error, path::Path, rc::Rc, time::Instant};
@@ -238,10 +239,13 @@ impl<'a> HostSet<'a> {
     /// The Host that serves terminals of `epoch`, or the primary one, which answers the epoch as
     /// stale.
     pub(super) fn by_epoch(&self, epoch: HostEpoch) -> usize {
-        self.hosts
-            .iter()
-            .position(|held| held.serves(epoch))
+        self.serving_epoch(epoch)
             .unwrap_or_else(|| self.primary_index())
+    }
+
+    /// The Host that serves terminals of `epoch`, while one does.
+    pub(super) fn serving_epoch(&self, epoch: HostEpoch) -> Option<usize> {
+        self.hosts.iter().position(|held| held.serves(epoch))
     }
 
     /// The Host that holds attachment `id`, or the primary one, which answers it as unavailable.
@@ -400,18 +404,28 @@ impl<'a> HostSet<'a> {
     }
 
     /// What a managed stop ends: every Host that still serves, with the epoch its outcome names,
-    /// the primary Host's. An unmanaged Worker stops none.
+    /// the primary Host's. Terminals move from an older Host into a later one, and on Windows one
+    /// that ended there settles only once the old Host let its copy go, so the oldest Host ends
+    /// first and the own one last. An unmanaged Worker stops none.
     pub(super) fn stop_hosts(&mut self) -> Option<StopHosts<'_>> {
         if !self.is_managed() {
             return None;
         }
         let epoch = HostEpoch::from_bytes(*self.primary().host_epoch().as_bytes()).ok()?;
+        let mut held: Vec<_> = self
+            .hosts
+            .iter_mut()
+            .filter(|held| !held.drained())
+            .filter_map(|held| Some((held.own, &held.connection, held.managed.as_mut()?)))
+            .collect();
+        held.sort_by_key(|(own, _, managed)| {
+            let started = managed.host_identity().map_or(0, |(_, created)| created);
+            (*own, started)
+        });
         Some(StopHosts {
-            hosts: self
-                .hosts
-                .iter_mut()
-                .filter(|held| !held.drained())
-                .filter_map(|held| Some((&held.connection, held.managed.as_mut()?)))
+            hosts: held
+                .into_iter()
+                .map(|(_, connection, managed)| (connection, managed))
                 .collect(),
             epoch,
             keeper: &mut self.keeper,
@@ -503,6 +517,16 @@ impl HostSet<'_> {
 }
 
 impl HostSet<'_> {
+    /// Every Host that still serves, by its number in this set.
+    pub(super) fn serving_indexes(&self) -> Vec<usize> {
+        self.hosts
+            .iter()
+            .enumerate()
+            .filter(|(_, held)| !held.drained())
+            .map(|(index, _)| index)
+            .collect()
+    }
+
     /// The older Hosts that still serve, which a move empties into the own Host.
     pub(super) fn older(&self) -> Vec<usize> {
         self.hosts
@@ -559,7 +583,8 @@ impl HostSet<'_> {
     /// own Host: such a Host takes nothing new, so one check between requests at most every
     /// [`DRAIN_CHECK_PERIOD`] finds it empty for good. A Host whose only terminals are ones its
     /// adoption quarantined is first asked to dispose of them, which it does for each that settled or
-    /// never started. Returns whether any Host was checked.
+    /// never started. A Host left with nothing but the copies no move turn could end is ended.
+    /// Returns whether any Host was checked.
     fn drain_empty(&mut self) -> bool {
         if self.own().is_none() {
             return false;
@@ -584,7 +609,19 @@ impl HostSet<'_> {
             if holding.is_some_and(|count| count > 0) && dispose_unreachable(held, holding) {
                 holding = terminals(held);
             }
-            if holding == Some(0) && held.connection.drain_host(Instant::now() + DRAIN_BOUND) {
+            let ends = match holding {
+                Some(0) => held.connection.drain_host(Instant::now() + DRAIN_BOUND),
+                // Such a Host refuses to drop them for as long as it runs, and never drains.
+                Some(count) => {
+                    usize::try_from(count)
+                        .is_ok_and(|count| count <= held.connection.abandoned_copies())
+                        && held.managed.as_mut().is_some_and(|managed| {
+                            managed.end_host(Instant::now() + END_BOUND).is_ok()
+                        })
+                }
+                None => false,
+            };
+            if ends {
                 held.drain = Drain::Drained;
                 crate::diagnostic_events::host_draining(held.slot.index());
             }
@@ -613,15 +650,21 @@ impl HostSet<'_> {
 }
 
 /// Asks the older Host of `held`, while it holds no more than `holding` terminals, each of them one
-/// its adoption quarantined, to dispose of every such terminal: no binding names one, so no person
-/// can reach it. The Host disposes of one only once it settled, or when it never started, and
-/// refuses one whose program still runs, which keeps that Host serving; a refusal or a lost
-/// exchange leaves the terminal to the next check. Returns whether the Host disposed of any.
+/// its adoption quarantined or a copy a move left, to dispose of every other quarantined one: no
+/// binding names one, so no person can reach it. The Host disposes of one only once it settled, or
+/// when it never started, and refuses one whose program still runs, which keeps that Host serving;
+/// a refusal or a lost exchange leaves the terminal to the next check. The move turns settle the
+/// copies. Returns whether the Host disposed of any.
 fn dispose_unreachable(held: &HeldHost, holding: Option<u32>) -> bool {
-    let quarantined = held.connection.undisposed_quarantined();
+    let left = held.connection.left_copies();
+    let mut quarantined = held.connection.undisposed_quarantined();
+    quarantined.retain(|terminal| {
+        left.iter()
+            .all(|copy| copy.identity.terminal_id() != *terminal)
+    });
     let only_quarantined = holding
         .and_then(|count| usize::try_from(count).ok())
-        .is_some_and(|count| count <= quarantined.len());
+        .is_some_and(|count| count <= quarantined.len() + left.len());
     if !only_quarantined {
         return false;
     }

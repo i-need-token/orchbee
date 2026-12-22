@@ -94,6 +94,14 @@ const cases = [
 		'config',
 	],
 	[
+		'terminal-host-handover',
+		'resume of a holding its new owner released read as no answer',
+		'GoneIsClaimed = TRUE',
+		'GoneIsClaimed = FALSE',
+		/Invariant KeeperSettles is violated/u,
+		'config',
+	],
+	[
 		'release-store-fallback',
 		'a recorder writes from the pointer it read before the lock',
 		'LockedUpdate = TRUE',
