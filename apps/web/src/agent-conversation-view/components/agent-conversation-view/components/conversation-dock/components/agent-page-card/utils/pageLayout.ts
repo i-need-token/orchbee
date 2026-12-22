@@ -17,6 +17,8 @@ const DESCRIPTION = 33;
 const REVIEWS = /^(?:Artifacts$|Action required\b)/u;
 /** The pages whose last text is about the choice their mark stands on. */
 const ABOUT_CHOICE = /^(?:Settings|Permission Config Editor)$/u;
+/** What the title of the page already asks in Orchbee's words. */
+const ASKED = 'Select a config scope to edit:';
 /** What a page says beside its title where it shows one file's changes. */
 const FILE_CHANGES = /\bchange \d+\/\d+\b/u;
 /** The number of a line the person can comment on, which stands before each paragraph of a file. */
@@ -288,7 +290,8 @@ function partsOf(rows: readonly AgentPageRow[], reviews: boolean): PagePart[] {
 /** A page's rows as the card draws them, by how Antigravity CLI writes its pages. */
 export function pageLayout(page: AgentPage): PageLayout {
 	if (listsMessages(page)) return { described: true, entries: messageEntries(page) };
-	const { rows, title } = page;
+	const { title } = page;
+	const rows = page.rows.filter(({ text }) => text !== ASKED);
 	const texts = rows.flatMap(({ kind, text }) => (kind === 'text' ? [text] : []));
 	const width = Math.max(NARROWEST, ...texts.map(({ length }) => length));
 	if (texts.length === rows.length) {

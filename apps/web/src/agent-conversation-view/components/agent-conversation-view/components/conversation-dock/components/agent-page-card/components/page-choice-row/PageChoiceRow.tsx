@@ -14,9 +14,9 @@ import type { PageChoice, PageMessage } from '../../types/page-layout';
 import {
 	actionWords,
 	addingWords,
-	choiceWords,
+	choiceText,
 	markWords,
-	stateWords,
+	valueWords,
 } from '../../utils/page-words';
 import styles from './PageChoiceRow.module.css';
 
@@ -100,13 +100,13 @@ export function PageChoiceRow({
 	const stepped = isAt(steppedOn(running), at);
 	const listed = options.length > 0;
 	const open = listed || choice.details.length > 0;
-	const worded = (choice.adds ? addingWords : choiceWords)(choice.text);
-	let text = withoutDirectionControls(choice.text);
+	const adding = choice.adds ? addingWords(choice.text) : null;
+	let text = choiceText(intl, page.title, choice.text) ?? withoutDirectionControls(choice.text);
 	if (choice.more !== null) text = intl.formatMessage(messages.more, { count: choice.more });
-	else if (worded !== null) text = intl.formatMessage(worded);
+	else if (adding !== null) text = intl.formatMessage(adding);
 	else if (text === '' && choice.current) text = intl.formatMessage(messages.current);
-	const state = value === null ? null : stateWords(value);
-	let shownValue = state === null ? value : intl.formatMessage(state);
+	const said = value === null ? null : valueWords(value);
+	let shownValue = said === null ? value : intl.formatMessage(said);
 	if (choice.message !== null) shownValue = messageWords(intl, choice.message);
 	// What is on its way shows at once.
 	const toggling = stepped && running?.kind === 'press' && running.key === toggle?.key;

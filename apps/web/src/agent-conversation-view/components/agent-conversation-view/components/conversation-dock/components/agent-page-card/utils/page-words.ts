@@ -1,8 +1,15 @@
-import { agentConversationPageMessages, type MessageDescriptor } from '@orchbee/i18n';
+import {
+	agentConversationPageMessages,
+	type IntlShape,
+	type MessageDescriptor,
+} from '@orchbee/i18n';
 
 import type { PageChoice } from '../types/page-layout';
 
 const messages = agentConversationPageMessages;
+
+/** Antigravity CLI's title of the page that asks where permission rules are kept. */
+const SCOPES = 'Permission Config Editor';
 
 /** The titles of Antigravity CLI's pages that Orchbee has words of its own for. */
 const TITLES: readonly (readonly [RegExp, MessageDescriptor])[] = [
@@ -12,6 +19,7 @@ const TITLES: readonly (readonly [RegExp, MessageDescriptor])[] = [
 	[/^Conversations$/u, messages.titleConversations],
 	[/^Create New Agents$/u, messages.titleAgents],
 	[/^Diff(?: \(.+\))?$/u, messages.titleDiff],
+	[/^Hooks$/u, messages.titleHooks],
 	[/^MCP(?: Servers)?$/u, messages.titleMcp],
 	[/^Permission Config Editor$/u, messages.titlePermissions],
 	[/^Plugins$/u, messages.titlePlugins],
@@ -25,6 +33,52 @@ const TITLES: readonly (readonly [RegExp, MessageDescriptor])[] = [
 	[/^Tasks$/u, messages.titleTasks],
 	[/^Welcome to the Antigravity CLI\./u, messages.titleSignIn],
 ];
+
+/** The pages of permission rules: what they do, where the rules apply and which of them it is. */
+const RULES =
+	/^(Permissions|Add Rule|Edit Rule) — (Project|Global|Shared with (.+?))(?: — (allowlist|asklist|denylist))?$/u;
+const RULE_TITLES: ReadonlyMap<string, MessageDescriptor> = new Map([
+	['Add Rule', messages.titleAddRule],
+	['Edit Rule', messages.titleEditRule],
+	['Permissions', messages.titleRules],
+]);
+
+/** Where permission rules apply, by Antigravity CLI's words. */
+const SCOPE = /^(?:Project|Global|Shared with (.+))$/u;
+
+/** What Antigravity CLI's pages say in a line of their own, some of it only where they hold nothing. */
+const TEXTS: readonly (readonly [RegExp, MessageDescriptor])[] = [
+	[/^No (?:allow|ask|deny)list rules\.$/u, messages.emptyRules],
+	[/^No artifacts$/u, messages.emptyReviews],
+	[/^No background tasks\.$/u, messages.emptyTasks],
+	[/^No conversations available\.$/u, messages.emptyConversations],
+	[/^No (?:conversations matched|installed plugins match your search)\.$/u, messages.noMatch],
+	[/^No hooks configured$/u, messages.emptyHooks],
+	[/^No MCP servers configured\.$/u, messages.emptyMcp],
+	[/^No plugins (?:connected|installed) yet\./u, messages.emptyPlugins],
+	[/^No skills found\.$/u, messages.emptySkills],
+	[/^Rules that apply only to this project\b/u, messages.scopeProjectAbout],
+	[/^Rules that apply to all (.+) products$/u, messages.scopeSharedAbout],
+	[/^Rules that apply to all products$/u, messages.scopeGlobalAbout],
+];
+
+/** When Antigravity CLI runs each kind of hook. */
+const MOMENTS: ReadonlyMap<string, MessageDescriptor> = new Map([
+	['After each LLM invocation', messages.hookAfterModel],
+	['After tool execution', messages.hookAfterTool],
+	['Before each LLM invocation', messages.hookBeforeModel],
+	['Before tool execution', messages.hookBeforeTool],
+	['When agent tries to exit', messages.hookStop],
+]);
+
+/** How much a page holds, which it says beside its title. */
+const COUNTS: ReadonlyMap<string, MessageDescriptor> = new Map([
+	['file(s) changed', messages.noteFiles],
+	['hook type', messages.noteHooks],
+	['hook types', messages.noteHooks],
+	['skill', messages.noteSkills],
+	['skills', messages.noteSkills],
+]);
 
 /** What Antigravity CLI's pages can do, by its words in lower case. */
 const ACTIONS: ReadonlyMap<string, MessageDescriptor> = new Map([
@@ -153,6 +207,7 @@ const FIELDS: ReadonlyMap<string, MessageDescriptor> = new Map([
 const FACTS: ReadonlyMap<string, MessageDescriptor> = new Map([
 	['Command', messages.factCommand],
 	['Description', messages.factDescription],
+	['Format', messages.factFormat],
 	['Path', messages.factPath],
 	['Started', messages.factStarted],
 	['Status', messages.factStatus],
@@ -166,9 +221,31 @@ const STATES: ReadonlyMap<string, MessageDescriptor> = new Map([
 	['running', messages.stateRunning],
 ]);
 
-/** The title of a page in Orchbee's words, which may name the Agent; null where it has none. */
-export function titleWords(title: string): MessageDescriptor | null {
+function titleWords(title: string): MessageDescriptor | null {
 	return TITLES.find(([page]) => page.test(title))?.[1] ?? null;
+}
+
+/** Where permission rules apply in Orchbee's words; null for a text that does not say. */
+function scopeText(intl: IntlShape, text: string): string | null {
+	const scope = SCOPE.exec(text);
+	if (scope === null) return null;
+	const [, app] = scope;
+	if (app !== undefined) return intl.formatMessage(messages.scopeShared, { app });
+	return intl.formatMessage(text === 'Global' ? messages.scopeGlobal : messages.scopeProject);
+}
+
+/** The title of a page in Orchbee's words, which may name the Agent; null where it has none. */
+export function titleText(intl: IntlShape, title: string, agent: string): string | null {
+	const [, page = '', scope = '', , list = ''] = RULES.exec(title) ?? [];
+	const rules = RULE_TITLES.get(page);
+	const words = rules ?? titleWords(title);
+	if (words === null) return null;
+	const kind = TABS.get(list);
+	return intl.formatMessage(words, {
+		agent,
+		list: kind === undefined ? list : intl.formatMessage(kind),
+		scope: scopeText(intl, scope) ?? scope,
+	});
 }
 
 /** Whether two titles are of the same page, some of which count in theirs what is left to do. */
@@ -187,9 +264,11 @@ export function addingWords(text: string): MessageDescriptor | null {
 	return ADDING.get(text) ?? null;
 }
 
-/** What a choice says in Orchbee's words; null where it has none. */
-export function choiceWords(text: string): MessageDescriptor | null {
-	return WAYS.get(text) ?? null;
+/** What a choice of a page says in Orchbee's words; null where it has none. */
+export function choiceText(intl: IntlShape, title: string, text: string): string | null {
+	if (title === SCOPES) return scopeText(intl, text);
+	const words = WAYS.get(text);
+	return words === undefined ? null : intl.formatMessage(words);
 }
 
 /** What the title of some rows says in Orchbee's words; null where it has none. */
@@ -208,8 +287,23 @@ export function fieldWords(hint: string): MessageDescriptor | null {
 }
 
 /** What a page says beside its title in Orchbee's words; null where it has none. */
-export function noteWords(note: string): MessageDescriptor | null {
-	return note === 'Workspace and artifact files are left untouched.' ? messages.noteRewind : null;
+export function noteText(intl: IntlShape, note: string): string | null {
+	if (note === 'Workspace and artifact files are left untouched.') {
+		return intl.formatMessage(messages.noteRewind);
+	}
+	const [, count = '', what = ''] = /^(\d+) (.+)$/u.exec(note) ?? [];
+	const words = COUNTS.get(what);
+	return words === undefined ? null : intl.formatMessage(words, { count: Number(count) });
+}
+
+/** What a line of a page says in Orchbee's words; null where it has none. */
+export function lineText(intl: IntlShape, line: string): string | null {
+	const text = line.trim();
+	for (const [said, words] of TEXTS) {
+		const found = said.exec(text);
+		if (found !== null) return intl.formatMessage(words, { app: found[1] ?? '' });
+	}
+	return null;
 }
 
 /** A view of a page: its name in Orchbee's words, or null for none, and how much it holds. */
@@ -242,4 +336,9 @@ export function markWords(state: NonNullable<PageChoice['state']>): MessageDescr
 /** How a background task stands in Orchbee's words, as a page writes it; null for anything else. */
 export function stateWords(value: string): MessageDescriptor | null {
 	return STATES.get(value.replace(/^● /u, '')) ?? null;
+}
+
+/** What stands beside a choice in Orchbee's words; null where it has none. */
+export function valueWords(value: string): MessageDescriptor | null {
+	return MOMENTS.get(value) ?? stateWords(value);
 }

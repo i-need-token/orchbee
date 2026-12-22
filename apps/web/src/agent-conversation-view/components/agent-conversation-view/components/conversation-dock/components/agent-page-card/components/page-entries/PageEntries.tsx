@@ -11,7 +11,7 @@ import type { EditDiff } from '../../../../../../../../../agent-conversation-pol
 import { ChangeDiff } from '../../../../../change-diff/ChangeDiff';
 import { LinkedText } from '../../../../../linked-text/LinkedText';
 import type { PageChoice, PageEntry, PageFact } from '../../types/page-layout';
-import { actionWords, factWords, headingWords, stateWords } from '../../utils/page-words';
+import { actionWords, factWords, headingWords, lineText, stateWords } from '../../utils/page-words';
 import { PageChoiceRow } from '../page-choice-row/PageChoiceRow';
 import styles from './PageEntries.module.css';
 
@@ -174,12 +174,15 @@ export function PageEntries({
 						</pre>,
 					);
 					break;
-				case 'text':
+				case 'text': {
+					const [line = '', ...others] = part.lines;
+					const said = others.length === 0 ? lineText(intl, line) : null;
 					nodes.push(
 						<p key={part.key} className={styles['text']}>
-							<LinkedText openLink={openLink} text={part.lines.join('\n')} />
+							{said ?? <LinkedText openLink={openLink} text={part.lines.join('\n')} />}
 						</p>,
 					);
+				}
 			}
 		}
 		endList();

@@ -138,6 +138,38 @@ export const agentConversationPageMessages = defineMessages({
 		'agentConversationPage.action.editRule',
 		"Button on a rule of the Agent's permissions: changes it.",
 	),
+	emptyConversations: message(
+		'agentConversationPage.empty.conversations',
+		"Text of a page of the Agent's that lists earlier conversations and holds none.",
+	),
+	emptyHooks: message(
+		'agentConversationPage.empty.hooks',
+		"Text of a page of the Agent's that lists its hooks, programs it runs at certain moments, and holds none.",
+	),
+	emptyMcp: message(
+		'agentConversationPage.empty.mcp',
+		"Text of a page of the Agent's that lists its MCP servers and holds none.",
+	),
+	emptyPlugins: message(
+		'agentConversationPage.empty.plugins',
+		"Text of a page of the Agent's that lists its plugins and holds none.",
+	),
+	emptyReviews: message(
+		'agentConversationPage.empty.reviews',
+		"Text of a page of the Agent's that lists files for the person to review and holds none.",
+	),
+	emptyRules: message(
+		'agentConversationPage.empty.rules',
+		"Text of a page of the Agent's that lists its permission rules of one kind and holds none.",
+	),
+	emptySkills: message(
+		'agentConversationPage.empty.skills',
+		"Text of a page of the Agent's that lists its skills and holds none.",
+	),
+	emptyTasks: message(
+		'agentConversationPage.empty.tasks',
+		"Text of a page of the Agent's that lists its background tasks and holds none.",
+	),
 	enable: message(
 		'agentConversationPage.action.enable',
 		"Button below an MCP server on a page of the Agent's: turns it on.",
@@ -149,6 +181,10 @@ export const agentConversationPageMessages = defineMessages({
 	factDescription: message(
 		'agentConversationPage.fact.description',
 		"Name of a fact about a plugin on a page of the Agent's: what it is for.",
+	),
+	factFormat: message(
+		'agentConversationPage.fact.format',
+		'Name before how a permission rule is written, as action(target).',
 	),
 	factPath: message(
 		'agentConversationPage.fact.path',
@@ -191,6 +227,11 @@ export const agentConversationPageMessages = defineMessages({
 		'agentConversationPage.action.goBackHere',
 		"Button on one of the person's earlier messages, on the Agent's page to go back to one: goes back there, and the message returns to the input box.",
 	),
+	hookAfterModel: message('agentConversationPage.hook.afterModel', 'When one kind of hook runs.'),
+	hookAfterTool: message('agentConversationPage.hook.afterTool', 'When one kind of hook runs.'),
+	hookBeforeModel: message('agentConversationPage.hook.beforeModel', 'When one kind of hook runs.'),
+	hookBeforeTool: message('agentConversationPage.hook.beforeTool', 'When one kind of hook runs.'),
+	hookStop: message('agentConversationPage.hook.stop', 'When one kind of hook runs.'),
 	install: message(
 		'agentConversationPage.action.install',
 		"Button on a plugin on a page of the Agent's: installs it.",
@@ -235,9 +276,21 @@ export const agentConversationPageMessages = defineMessages({
 		'agentConversationPage.noMatch',
 		"In place of the rows of a page of the Agent's once the filter leaves none.",
 	),
+	noteFiles: message(
+		'agentConversationPage.note.files',
+		'How many files a page of changes lists, beside its title.',
+	),
+	noteHooks: message(
+		'agentConversationPage.note.hooks',
+		'How many kinds of hooks a page lists, beside its title, which is Hooks.',
+	),
 	noteRewind: message(
 		'agentConversationPage.note.rewind',
 		"Beside the title of the Agent's page to go back to an earlier message.",
+	),
+	noteSkills: message(
+		'agentConversationPage.note.skills',
+		'How many skills a page lists, beside its title, which is Skills.',
 	),
 	preview: message(
 		'agentConversationPage.action.preview',
@@ -306,6 +359,30 @@ export const agentConversationPageMessages = defineMessages({
 	save: message(
 		'agentConversationPage.action.save',
 		"Button on a page of the Agent's: saves the choice.",
+	),
+	scopeGlobal: message(
+		'agentConversationPage.scope.global',
+		"Where a permission rule applies: in every project of the person, and in every product of the Agent's maker.",
+	),
+	scopeGlobalAbout: message(
+		'agentConversationPage.scope.globalAbout',
+		'What choosing the scope for all projects means.',
+	),
+	scopeProject: message(
+		'agentConversationPage.scope.project',
+		'Where a permission rule applies: only in the project of this conversation.',
+	),
+	scopeProjectAbout: message(
+		'agentConversationPage.scope.projectAbout',
+		'What choosing the scope for this project means.',
+	),
+	scopeShared: message(
+		'agentConversationPage.scope.shared',
+		"Where a permission rule applies: here and in {app}, the maker's other product, as Antigravity.",
+	),
+	scopeSharedAbout: message(
+		'agentConversationPage.scope.sharedAbout',
+		"What choosing the scope shared with {app}, the maker's other product, means.",
 	),
 	search: message(
 		'agentConversationPage.search',
@@ -391,6 +468,10 @@ export const agentConversationPageMessages = defineMessages({
 		'agentConversationPage.tab.perTurn',
 		"Tab of the Agent's page of changed files: the changes each of its turns made.",
 	),
+	titleAddRule: message(
+		'agentConversationPage.title.addRule',
+		'Title of the form that adds a permission rule; {list} is what the rule does, as Allowed, and {scope} is where it applies, as This project.',
+	),
 	titleAgents: message(
 		'agentConversationPage.title.agents',
 		"Title of the Agent's page with its subagents and custom agents.",
@@ -407,11 +488,19 @@ export const agentConversationPageMessages = defineMessages({
 		'agentConversationPage.title.diff',
 		"Title of the Agent's page with the changes to files.",
 	),
+	titleEditRule: message(
+		'agentConversationPage.title.editRule',
+		'Title of the form that changes a permission rule; {list} is what the rule does, as Allowed, and {scope} is where it applies, as This project.',
+	),
 	titleFeedback: message(
 		'agentConversationPage.title.feedback',
 		"Title of the page where the person writes feedback to the Agent's maker.",
 	),
 	titleHelp: message('agentConversationPage.title.help', "Title of the Agent's help page."),
+	titleHooks: message(
+		'agentConversationPage.title.hooks',
+		"Title of the page of the Agent's hooks, programs it runs at certain moments.",
+	),
 	titleMcp: message(
 		'agentConversationPage.title.mcp',
 		"Title of the Agent's page with its MCP servers.",
@@ -439,6 +528,10 @@ export const agentConversationPageMessages = defineMessages({
 	titleRewind: message(
 		'agentConversationPage.title.rewind',
 		"Title of the page that lists the person's messages to go back to.",
+	),
+	titleRules: message(
+		'agentConversationPage.title.rules',
+		'Title of the page with the permission rules of one scope; {scope} is where they apply, as This project.',
 	),
 	titleSettings: message(
 		'agentConversationPage.title.settings',

@@ -25,7 +25,7 @@ import { usePageTrail } from '../../hooks/usePageTrail';
 import { askedChoice, pageActions } from '../../utils/page-actions';
 import { matchingEntries } from '../../utils/matchingEntries';
 import { pageLayout } from '../../utils/pageLayout';
-import { actionWords, fieldWords, noteWords, tabWords, titleWords } from '../../utils/page-words';
+import { actionWords, fieldWords, noteText, tabWords, titleText } from '../../utils/page-words';
 import { PageAsk } from '../page-ask/PageAsk';
 import { PageEntries } from '../page-entries/PageEntries';
 import { PageField } from '../page-field/PageField';
@@ -120,11 +120,9 @@ export function OpenPage({
 	const asks = ask !== null || rewind.asked !== null;
 	const note = asks ? null : page.note;
 	const shownTitle = trail.at(-1)?.title ?? page.title;
-	const titled = titleWords(shownTitle);
 	const title =
-		titled === null
-			? withoutDirectionControls(shownTitle === '' ? agent : shownTitle)
-			: intl.formatMessage(titled, { agent });
+		titleText(intl, shownTitle, agent) ??
+		withoutDirectionControls(shownTitle === '' ? agent : shownTitle);
 	const actions = pageActions(page);
 	const goesBack = trail.length > 1;
 	const word = ({ label }: AgentPageAction): string => {
@@ -231,7 +229,6 @@ export function OpenPage({
 			/>
 		);
 	}
-	const said = note === null ? null : noteWords(note);
 	const turnTo = (key: string): void => {
 		turn();
 		run(press(key));
@@ -292,7 +289,7 @@ export function OpenPage({
 					</h3>
 					{note === null ? null : (
 						<span className={styles['note']} dir='auto'>
-							{said === null ? note : intl.formatMessage(said)}
+							{noteText(intl, note) ?? note}
 						</span>
 					)}
 					{closable && !asks ? (
