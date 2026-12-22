@@ -131,6 +131,7 @@ export class WorkbenchProjectWorkspaceRuntime {
 	private readonly terminalTopologyListeners = new Set<Listener>();
 	private claimInputFocus: ClaimTerminalInputFocus | undefined;
 	private claimFileInputFocus: ClaimFileContentInputFocus | undefined;
+	private focusPageOf: ((contentId: string) => void) | undefined;
 	private closeFileViews: CloseFileContents | undefined;
 	private askLeavingPages: AskToLeavePages | undefined;
 	private showAreaInFront: ShowArea | undefined;
@@ -186,6 +187,19 @@ export class WorkbenchProjectWorkspaceRuntime {
 		return (contentId) => {
 			if (this.claimFileInputFocus === claim) focus(contentId);
 		};
+	}
+
+	/** The mounted pages give the keyboard to the Panel that shows a web page. */
+	public bindWebPageInputFocus(focus: (contentId: string) => void): () => void {
+		this.focusPageOf = focus;
+		return () => {
+			if (this.focusPageOf === focus) this.focusPageOf = undefined;
+		};
+	}
+
+	/** Gives the keyboard to the Panel that shows a web page, once it does. */
+	public focusWebPage(contentId: string): void {
+		this.focusPageOf?.(contentId);
 	}
 
 	/** The mounted file views close the file contents a close from this window removes. */

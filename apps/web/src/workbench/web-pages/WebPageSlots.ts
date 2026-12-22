@@ -223,6 +223,11 @@ export class WebPageSlots {
 		this.#handlersOf(contentId)?.onFocused();
 	}
 
+	/** The window gives the keyboard to the Panel that shows the page. */
+	readonly giveKeys = (contentId: string): void => {
+		this.#handlersOf(contentId)?.onKeysGiven();
+	};
+
 	#handlersOf(contentId: string): WorkbenchWebPageSlotHandlers | null {
 		let found: Registration | null = null;
 		for (const registration of this.#registrations) {

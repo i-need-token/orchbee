@@ -140,21 +140,25 @@ export function WorkbenchPanelPage({
 		setFind((before) => ({ ...before, open: true, request: before.request + 1 }));
 	});
 	const onFocused = useMemoizedFn(() => onPageFocused());
+	// A blank page leaves the keyboard to its address field.
+	const blank = url === null;
+	const onKeysGiven = useMemoizedFn(() => {
+		if (blank) setAddressRequest((request) => request + 1);
+		else if (root !== null) host.focus(contentId, root);
+	});
 	React.useEffect(() => {
-		const next = host.register(contentId, { onCommand, onFocused });
+		const next = host.register(contentId, { onCommand, onFocused, onKeysGiven });
 		registration.current = next;
 		return () => {
 			next.dispose();
 			if (registration.current === next) registration.current = null;
 		};
-	}, [contentId, host, onCommand, onFocused]);
+	}, [contentId, host, onCommand, onFocused, onKeysGiven]);
 	React.useEffect(() => {
 		registration.current?.place(
 			shown && slot !== null ? { covered, element: slot, popupHeader } : null,
 		);
 	}, [contentId, covered, host, popupHeader, shown, slot]);
-	// A blank page leaves the keyboard to its address field.
-	const blank = url === null;
 	React.useEffect(() => {
 		if (!autoFocus || blank || root === null) return;
 		if (root.contains(root.ownerDocument.activeElement)) return;

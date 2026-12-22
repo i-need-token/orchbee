@@ -794,10 +794,13 @@ export function useWorkbench({
 	const focusFileContent = useMemoizedFn((contentId: string): void => {
 		projectWorkspaceRuntime.claimFileContentInputFocus()?.(contentId);
 	});
-	// Only a file is given the keys: a page's Panel takes them once the terminal area may have them.
+	const focusContent = useMemoizedFn((contentId: string): void => {
+		if (focusedPanelContent()?.kind === 'web') projectWorkspaceRuntime.focusWebPage(contentId);
+		else focusFileContent(contentId);
+	});
 	const contentFocusTarget = React.useMemo(
-		() => ({ focus: focusFileContent, resolve: resolveContentFocusTarget }),
-		[focusFileContent, resolveContentFocusTarget],
+		() => ({ focus: focusContent, resolve: resolveContentFocusTarget }),
+		[focusContent, resolveContentFocusTarget],
 	);
 	const watchFocusedArea = useMemoizedFn(() => {
 		const before = readKeysArea(projectWorkspaceRuntime);
@@ -809,7 +812,8 @@ export function useWorkbench({
 				? {
 						// The region cycle reaches an Area of Tabs as a whole: it shows, and then the keys go to
 						// what its focused Panel shows.
-						enter: (terminalContextId: string) => projectWorkspaceRuntime.enterArea(terminalContextId),
+						enter: (terminalContextId: string) =>
+							projectWorkspaceRuntime.enterArea(terminalContextId),
 						focused: () => projectWorkspaceRuntime.getFocusedArea(),
 						layout: layoutStops,
 						watchFocused: watchFocusedArea,

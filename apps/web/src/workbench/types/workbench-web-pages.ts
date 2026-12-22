@@ -285,6 +285,8 @@ export interface WorkbenchWebPageSlotHandlers {
 	readonly onCommand: (command: 'find' | 'focus-address') => void;
 	/** The page took the keyboard, as a press in it does. */
 	readonly onFocused: () => void;
+	/** The window gives the keyboard back to the Panel: its page takes it, or a blank one's address. */
+	readonly onKeysGiven: () => void;
 }
 
 /** Where a Panel shows its page. */

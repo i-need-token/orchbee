@@ -194,6 +194,11 @@ export function useWorkbenchWebPages({
 			}
 		});
 	}, [closeByKey, commands, keys, projectWorkspaceRuntime, slots, webPages]);
+	React.useEffect(
+		() =>
+			slots === null ? undefined : projectWorkspaceRuntime.bindWebPageInputFocus(slots.giveKeys),
+		[projectWorkspaceRuntime, slots],
+	);
 	return React.useMemo(
 		() =>
 			webPages === undefined || slots === null || !ready

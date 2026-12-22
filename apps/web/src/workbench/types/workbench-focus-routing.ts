@@ -93,8 +93,8 @@ export interface WorkbenchFocusRouting {
 	readonly onFocusCapture: (event: React.FocusEvent<HTMLDivElement>) => void;
 	/**
 	 * Gives the keyboard back as a view, surface or close lets it go: to what covers the terminal while
-	 * something does, else to the terminal, or the file the focused Panel shows in its place. False
-	 * while a menu or dialog holds it.
+	 * something does, else to the terminal, or the file or page the focused Panel shows in its place.
+	 * False while a menu or dialog holds it.
 	 */
 	readonly returnKeyboard: () => boolean;
 	readonly sidebarFocusRequest: number;
@@ -112,8 +112,8 @@ export interface WorkbenchFocusRouting {
 	readonly terminalAutoFocusAllowed: boolean;
 	readonly terminalFocusRequest: WorkbenchTerminalFocusRequest | null;
 	/**
-	 * Gives the keyboard to the focused Panel's terminal, or to its file's view where it shows a file;
-	 * false where neither can take it.
+	 * Gives the keyboard to the focused Panel's terminal, or to its file's view or its page where it
+	 * shows one; false where none can take it.
 	 */
 	readonly requestTerminalFocus: () => boolean;
 }
