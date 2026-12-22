@@ -22,11 +22,11 @@
    shows once it is there. */
 .surface {
 	position: absolute;
-	inset: var(--ob-comp-tab-strip-length-4) var(--ob-comp-tab-strip-length-8) 0;
+	inset: var(--ob-comp-tab-strip-length-4) var(--ob-comp-tab-strip-length-11) 0;
 	display: flex;
 	box-sizing: border-box;
 	align-items: center;
-	padding-inline: var(--ob-comp-tab-strip-length-10);
+	padding-inline: var(--ob-comp-tab-strip-length-7);
 	padding-block-end: var(--ob-comp-tab-strip-length-4);
 	border: var(--ob-comp-tab-strip-length-1) solid var(--ob-sys-color-border-focus);
 	border-block-end: none;

@@ -136,51 +136,6 @@ describe('TabStrip', () => {
 		},
 	);
 
-	it('renders one rule for a shared boundary between inactive tabs', () => {
-		const model = new TabModel({
-			tabs: [
-				{ id: 'a', title: 'A', pinned: false, group: null },
-				{ id: 'b', title: 'B', pinned: false, group: null },
-				{ id: 'c', title: 'C', pinned: false, group: null },
-			],
-			activeTabId: 'c',
-		});
-		render(<TabStrip model={model} />);
-
-		const trailing = requireDefined(
-			document.querySelector<HTMLElement>('[data-tab-id="a"] [data-tab-separator="trailing"]'),
-		);
-		const leading = requireDefined(
-			document.querySelector<HTMLElement>('[data-tab-id="b"] [data-tab-separator="leading"]'),
-		);
-
-		expect(trailing.style.getPropertyValue('--ob-comp-tab-strip-runtime-opacity')).toBe('1');
-		expect(leading.style.getPropertyValue('--ob-comp-tab-strip-runtime-opacity')).toBe('0');
-	});
-
-	it('keeps structural separator opacity immediate while hover owns the fade', () => {
-		const model = new TabModel({
-			tabs: [
-				{ id: 'a', title: 'A', pinned: false, group: null },
-				{ id: 'b', title: 'B', pinned: false, group: null },
-				{ id: 'c', title: 'C', pinned: false, group: null },
-			],
-			activeTabId: 'c',
-		});
-		render(<TabStrip model={model} />);
-
-		const a = screen.getByRole('tab', { name: /^A/ });
-		const trailing = requireDefined(
-			a.querySelector<HTMLElement>('[data-tab-separator="trailing"]'),
-		);
-		expect(trailing.style.getPropertyValue('--ob-comp-tab-strip-runtime-opacity')).toBe('1');
-
-		fireEvent.mouseEnter(a);
-
-		expect(trailing.style.getPropertyValue('--ob-comp-tab-strip-runtime-opacity')).toBe('1');
-		expect(trailing.hasAttribute('data-hover-suppressed')).toBe(true);
-	});
-
 	it('snaps horizontal slots when the tab count changes', () => {
 		const rect = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({
 			x: 0,

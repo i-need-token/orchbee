@@ -23,20 +23,12 @@ import {
 } from '../../../../layout/tab-content-layout';
 import { type TabCloseSource } from '../../../../layout/tab-closing-mode';
 import { TabStripOrientation } from '../../../../types/tab-strip-types';
-import {
-	TAB_CONTENT_HORIZONTAL_INSET,
-	getHorizontalTabSeparatorBounds,
-	getHorizontalTabSeparatorTargets,
-} from '../../../../layout/tab-style-views';
+import { TAB_CONTENT_HORIZONTAL_INSET } from '../../../../layout/tab-style-views';
 import { AlertIndicatorButton } from './components/alert-indicator-button/AlertIndicatorButton';
 import { TabCloseButton } from './components/tab-close-button/TabCloseButton';
 import { TabIcon } from './components/tab-icon/TabIcon';
 import { getVisibleTabTitle } from './utils/getVisibleTabTitle';
-import {
-	TAB_SIZE,
-	getTabStripTooltipPlacement,
-	joinClassNames,
-} from '../../../../utils/tab-strip-internals';
+import { TAB_SIZE, getTabStripTooltipPlacement } from '../../../../utils/tab-strip-internals';
 import { isPlainPrimaryDoubleClick } from '../../../../utils/isPlainPrimaryDoubleClick';
 import { useTabButton } from './hooks/useTabButton';
 import { DEFAULT_TAB_STRIP_MESSAGES } from '../../../../constants/default-tab-strip-messages';
@@ -119,16 +111,6 @@ export const TabButton = memo(function TabButton({
 	tabPositionIndex,
 	tabCount,
 	hoveredByStrip,
-	hasPreviousTab,
-	previousGroup,
-	previousActive,
-	previousSelected,
-	previousTabHovered,
-	hasNextTab,
-	nextGroup,
-	nextActive,
-	nextSelected,
-	nextTabHovered,
 	width,
 	orientation,
 	collapsed,
@@ -221,33 +203,6 @@ export const TabButton = memo(function TabButton({
 					normalControlX: TAB_CONTENT_HORIZONTAL_INSET,
 				})
 			: 0;
-	const separatorBounds = getHorizontalTabSeparatorBounds(renderedWidth);
-	const separatorTargets = getHorizontalTabSeparatorTargets({
-		tab: {
-			active,
-			selected,
-			hovered: false,
-			group: tab.group,
-		},
-		previous: hasPreviousTab
-			? {
-					active: previousActive,
-					selected: previousSelected,
-					hovered: false,
-					group: previousGroup,
-				}
-			: null,
-		next: hasNextTab
-			? {
-					active: nextActive,
-					selected: nextSelected,
-					hovered: false,
-					group: nextGroup,
-				}
-			: null,
-		tabCount,
-		declutterEnabled,
-	});
 	const visibleTitle = getVisibleTabTitle(tab, messages);
 	const { side: tooltipSide, align: tooltipAlign } = getTabStripTooltipPlacement(
 		orientation,
@@ -427,36 +382,6 @@ export const TabButton = memo(function TabButton({
 					>
 						{content}
 					</span>
-					<span
-						className={joinClassNames(
-							styles['ct-tab__separator'],
-							styles['ct-tab__separator--leading'],
-						)}
-						data-tab-separator='leading'
-						data-hover-suppressed={visualHovered || previousTabHovered || undefined}
-						style={{
-							'--ob-comp-tab-strip-inline-start': `${separatorBounds.leading.x}px`,
-							'--ob-comp-tab-strip-block-start': `${separatorBounds.leading.y}px`,
-							'--ob-comp-tab-strip-inline-size': `${separatorBounds.leading.width}px`,
-							'--ob-comp-tab-strip-block-size': `${separatorBounds.leading.height}px`,
-							'--ob-comp-tab-strip-runtime-opacity': separatorTargets.leading,
-						}}
-					/>
-					<span
-						className={joinClassNames(
-							styles['ct-tab__separator'],
-							styles['ct-tab__separator--trailing'],
-						)}
-						data-tab-separator='trailing'
-						data-hover-suppressed={visualHovered || nextTabHovered || undefined}
-						style={{
-							'--ob-comp-tab-strip-inline-start': `${separatorBounds.trailing.x}px`,
-							'--ob-comp-tab-strip-block-start': `${separatorBounds.trailing.y}px`,
-							'--ob-comp-tab-strip-inline-size': `${separatorBounds.trailing.width}px`,
-							'--ob-comp-tab-strip-block-size': `${separatorBounds.trailing.height}px`,
-							'--ob-comp-tab-strip-runtime-opacity': separatorTargets.trailing,
-						}}
-					/>
 				</>
 			) : (
 				<>

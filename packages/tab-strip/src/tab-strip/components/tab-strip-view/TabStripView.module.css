@@ -203,23 +203,6 @@
 	position: absolute;
 	pointer-events: none;
 }
-.ct-tab__separator {
-	position: absolute;
-	border-radius: var(--ob-comp-tab-strip-length-1);
-	pointer-events: none;
-}
-.ct-tab__separator::after {
-	position: absolute;
-	inset: 0;
-	border-radius: inherit;
-	background: var(--ob-sys-color-border-default);
-	content: '';
-	transition: opacity var(--ob-sys-motion-duration-tab-strip-layout)
-		var(--ob-sys-motion-easing-standard);
-}
-.ct-tab__separator[data-hover-suppressed]::after {
-	opacity: 0;
-}
 .ct-tab__content {
 	position: absolute;
 	display: flex;
@@ -585,20 +568,22 @@
 	background: transparent;
 	pointer-events: auto;
 }
+/* Every Tab of a row stands on a surface of its own, 4 px from the next one's: Tabs overlap by 18 px. */
 .ct-tab[data-orientation='horizontal'] .ct-tab__surface {
 	position: absolute;
-	inset: var(--ob-comp-tab-strip-length-4) var(--ob-comp-tab-strip-length-8);
+	inset: var(--ob-comp-tab-strip-length-4) var(--ob-comp-tab-strip-length-11);
 	min-width: 0;
 	border-radius: var(--ob-ref-radius-ui-sm);
 	display: flex;
 	align-items: center;
+	background-color: var(--ob-comp-tab-strip-tab-surface);
 	pointer-events: none;
 }
 .ct-tab[data-orientation='horizontal'] .ct-tab__content {
 	position: relative;
 	inset: auto;
 	height: var(--ob-comp-tab-strip-length-16);
-	margin-inline: var(--ob-comp-tab-strip-length-10);
+	margin-inline: var(--ob-comp-tab-strip-length-7);
 	flex: 1 1 auto;
 	gap: 0;
 	pointer-events: none;
@@ -704,7 +689,7 @@
 }
 .ct-tab[data-orientation='horizontal'][data-pin-compacting] .ct-tab__content {
 	justify-content: flex-start;
-	margin-inline: var(--ob-comp-tab-strip-length-10);
+	margin-inline: var(--ob-comp-tab-strip-length-7);
 }
 .ct-tab[data-orientation='horizontal'][data-pin-compacting] .ct-tab-icon {
 	margin-inline-end: var(--ob-comp-tab-strip-length-8);
@@ -718,9 +703,6 @@
 	transform: translateX(calc(-1 * var(--ob-comp-tab-strip-pin-control-offset)));
 }
 .ct-tab[data-orientation='horizontal'][data-layout-closed] .ct-tab__content {
-	display: none;
-}
-.ct-tab[data-orientation='horizontal'][data-layout-closed] .ct-tab__separator {
 	display: none;
 }
 /* The margins give the 28 px button the icon's 16 px slot. */
@@ -801,14 +783,20 @@
 	content: '';
 	pointer-events: none;
 }
-/* Among several rows, the one the keys act on caps its active Tab in the selection's color. */
+/* Among several rows, the one the keys act on caps its active Tab in the selection's color: a straight
+   bar, whose ends the Tab's round corners cut. */
 .ct-tab-strip[data-marked]
 	.ct-tab[data-orientation='horizontal'][data-active]
 	.ct-tab__surface::after,
 .ct-tab-strip[data-marked]
 	.ct-group-header[data-orientation='horizontal'][data-active]
 	.ct-group-header__surface::after {
-	border-block-start: var(--ob-ref-border-width-strong) solid var(--ob-sys-color-border-selected);
+	border-block-start-color: transparent;
+	background: linear-gradient(
+			var(--ob-sys-color-border-selected),
+			var(--ob-sys-color-border-selected)
+		)
+		top / 100% var(--ob-ref-border-width-strong) no-repeat border-box;
 }
 .ct-group-header__chip {
 	position: relative;

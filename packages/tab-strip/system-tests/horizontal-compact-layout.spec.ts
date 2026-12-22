@@ -91,14 +91,6 @@ test('uses product icons and system compact-control presentation', async ({ page
 	await expect(closeTarget).not.toHaveCSS('background-color', closeBackground);
 });
 
-test('renders one shared separator between adjacent inactive tabs', async ({ page }) => {
-	const trailing = page.locator('[data-tab-id="issue"] [data-tab-separator="trailing"]');
-	const leading = page.locator('[data-tab-id="new-tab"] [data-tab-separator="leading"]');
-
-	await expect(trailing).toHaveCSS('opacity', '1');
-	await expect(leading).toHaveCSS('opacity', '0');
-});
-
 test('caps ordinary horizontal tabs at 200 pixels', async ({ page }) => {
 	await page.setViewportSize({ width: 2400, height: 800 });
 
@@ -188,33 +180,3 @@ for (const width of [1280, 820]) {
 		);
 	});
 }
-
-test('hides shared separators at the declutter count', async ({ page }) => {
-	await addTabs(page, 11);
-	expect(
-		await page
-			.locator('[data-tab-separator]')
-			.evaluateAll((elements) =>
-				elements.some(
-					(element) =>
-						(element as HTMLElement).style.getPropertyValue(
-							'--ob-comp-tab-strip-runtime-opacity',
-						) === '1',
-				),
-			),
-	).toBe(true);
-
-	await addTabs(page, 1);
-	expect(
-		await page
-			.locator('[data-tab-separator]')
-			.evaluateAll((elements) =>
-				elements.every(
-					(element) =>
-						(element as HTMLElement).style.getPropertyValue(
-							'--ob-comp-tab-strip-runtime-opacity',
-						) === '0',
-				),
-			),
-	).toBe(true);
-});

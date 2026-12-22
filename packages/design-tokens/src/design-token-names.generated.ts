@@ -177,6 +177,7 @@ export const designTokenNames = [
 	'--ob-comp-tab-strip-shadow-scroll-leading',
 	'--ob-comp-tab-strip-shadow-scroll-trailing',
 	'--ob-comp-tab-strip-tab-icon-surface',
+	'--ob-comp-tab-strip-tab-surface',
 	'--ob-comp-tab-strip-viewport-block-size',
 	'--ob-comp-virtual-tree-content-height',
 	'--ob-comp-virtual-tree-content-offset',

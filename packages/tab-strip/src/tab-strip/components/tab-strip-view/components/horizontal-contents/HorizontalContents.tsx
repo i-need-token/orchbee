@@ -552,16 +552,6 @@ function HorizontalTrack({ view }: { readonly view: TabStripViewModel }): ReactN
 									tabPositionIndex={tabContext.tabPositionIndex}
 									tabCount={tabContext.tabCount}
 									hoveredByStrip={tabContext.hoveredByStrip}
-									hasPreviousTab={tabContext.hasPreviousTab}
-									previousGroup={tabContext.previousGroup}
-									previousActive={tabContext.previousActive}
-									previousSelected={tabContext.previousSelected}
-									previousTabHovered={tabContext.previousTabHovered}
-									hasNextTab={tabContext.hasNextTab}
-									nextGroup={tabContext.nextGroup}
-									nextActive={tabContext.nextActive}
-									nextSelected={tabContext.nextSelected}
-									nextTabHovered={tabContext.nextTabHovered}
 									identityIcon={identityIcons.get(item.tab.id)}
 									tab={item.tab}
 									statusAdornment={statusAdornments.get(item.tab.id)}

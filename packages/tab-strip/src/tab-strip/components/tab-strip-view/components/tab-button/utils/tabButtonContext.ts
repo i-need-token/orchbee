@@ -4,9 +4,7 @@ import type { TabGroupId } from '../../../../../model/tab-types';
 /**
  * What one Tab button reads from the whole model. Each value is a primitive or a record whose
  * identity the model keeps while it is unchanged, so a memoized Tab button skips renders caused by
- * the rest of the strip: a selection change, for example, reaches only the Tabs it changes and
- * their separator neighbours. A neighbour is described by the values its separator reads, so an
- * edit to a neighbour's title does not reach this Tab.
+ * the rest of the strip: a selection change, for example, reaches only the Tabs it changes.
  */
 export interface TabButtonContext {
 	readonly active: boolean;
@@ -15,16 +13,6 @@ export interface TabButtonContext {
 	readonly tabPositionIndex: number;
 	readonly tabCount: number;
 	readonly hoveredByStrip: boolean;
-	readonly hasPreviousTab: boolean;
-	readonly previousGroup: TabGroupId | null;
-	readonly previousActive: boolean;
-	readonly previousSelected: boolean;
-	readonly previousTabHovered: boolean;
-	readonly hasNextTab: boolean;
-	readonly nextGroup: TabGroupId | null;
-	readonly nextActive: boolean;
-	readonly nextSelected: boolean;
-	readonly nextTabHovered: boolean;
 }
 
 interface SnapshotIndex {
@@ -53,8 +41,6 @@ export function tabButtonContext(
 ): TabButtonContext {
 	const { tabPositions, groups } = indexSnapshot(snapshot);
 	const tabPositionIndex = tabPositions.get(tab.id) ?? -1;
-	const previousTab = snapshot.tabs[tabPositionIndex - 1];
-	const nextTab = snapshot.tabs[tabPositionIndex + 1];
 	return {
 		active: tab.id === snapshot.activeTabId,
 		selected: snapshot.selectedTabIds.has(tab.id),
@@ -62,15 +48,5 @@ export function tabButtonContext(
 		tabPositionIndex,
 		tabCount: snapshot.tabs.length,
 		hoveredByStrip: hoveredTabId === tab.id,
-		hasPreviousTab: previousTab !== undefined,
-		previousGroup: previousTab?.group ?? null,
-		previousActive: previousTab !== undefined && previousTab.id === snapshot.activeTabId,
-		previousSelected: previousTab !== undefined && snapshot.selectedTabIds.has(previousTab.id),
-		previousTabHovered: previousTab !== undefined && hoveredTabId === previousTab.id,
-		hasNextTab: nextTab !== undefined,
-		nextGroup: nextTab?.group ?? null,
-		nextActive: nextTab !== undefined && nextTab.id === snapshot.activeTabId,
-		nextSelected: nextTab !== undefined && snapshot.selectedTabIds.has(nextTab.id),
-		nextTabHovered: nextTab !== undefined && hoveredTabId === nextTab.id,
 	};
 }

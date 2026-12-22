@@ -44,16 +44,6 @@ export function VerticalDragGroupVisual({
 					tabPositionIndex={tabContext.tabPositionIndex}
 					tabCount={tabContext.tabCount}
 					hoveredByStrip={tabContext.hoveredByStrip}
-					hasPreviousTab={tabContext.hasPreviousTab}
-					previousGroup={tabContext.previousGroup}
-					previousActive={tabContext.previousActive}
-					previousSelected={tabContext.previousSelected}
-					previousTabHovered={tabContext.previousTabHovered}
-					hasNextTab={tabContext.hasNextTab}
-					nextGroup={tabContext.nextGroup}
-					nextActive={tabContext.nextActive}
-					nextSelected={tabContext.nextSelected}
-					nextTabHovered={tabContext.nextTabHovered}
 					width={Math.max(0, width - (collapsedStrip ? 12 : 10))}
 					orientation={TabStripOrientation.Vertical}
 					collapsed={collapsedStrip}

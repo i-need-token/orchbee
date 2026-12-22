@@ -1286,6 +1286,12 @@
 	--ob-comp-tab-strip-group-foreground: var(--ob-sys-color-text-inverse);
 	--ob-comp-tab-strip-group-option-color: var(--ob-sys-color-data-3);
 	--ob-comp-tab-strip-tab-icon-surface: var(--ob-sys-color-surface-raised);
+	/* A Tab of a row at rest, half as strong as the one under the pointer. */
+	--ob-comp-tab-strip-tab-surface: color-mix(
+		in oklch,
+		var(--ob-sys-color-surface-hovered) 50%,
+		transparent
+	);
 	--ob-comp-tab-strip-alert-fade-duration: var(--ob-sys-motion-duration-tab-strip-layout);
 	--ob-comp-tab-strip-bottom-inset-block: var(--ob-ref-space-0);
 	--ob-comp-tab-strip-bottom-inset-inline: var(--ob-ref-space-0);

@@ -8,8 +8,6 @@ import {
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 
-import { getHorizontalTabSeparatorTargets } from '../tab-style-views';
-
 describe('compact horizontal tab layout properties', () => {
 	it('keeps the active close control independent of hover at every renderable width', () => {
 		fc.assert(
@@ -28,30 +26,6 @@ describe('compact horizontal tab layout properties', () => {
 
 				expect(visibility.showClose).toBe(true);
 				expect(visibility.showFavicon).toBe(contentsWidth >= 16 + TAB_AFTER_TITLE_PADDING + 16);
-			}),
-		);
-	});
-
-	it('changes separator visibility only at the Chromium declutter count boundary', () => {
-		const plain = {
-			active: false,
-			selected: false,
-			hovered: false,
-			group: null,
-		} as const;
-
-		fc.assert(
-			fc.property(fc.integer({ min: 1, max: 80 }), (tabCount) => {
-				const targets = getHorizontalTabSeparatorTargets({
-					tab: plain,
-					previous: plain,
-					next: plain,
-					tabCount,
-					declutterEnabled: true,
-				});
-				expect(targets).toEqual(
-					tabCount >= 20 ? { leading: 0, trailing: 0 } : { leading: 0, trailing: 1 },
-				);
 			}),
 		);
 	});
