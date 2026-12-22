@@ -67,6 +67,7 @@ export const webPageMessages = defineMessages({
 	newWebPage: message('webPages.new'),
 	newWebPageFailed: message('webPages.new.failed'),
 	openInSystemBrowser: message('webPages.openInSystemBrowser'),
+	newWebPageTitle: message('webPages.new.title'),
 	openInSystemBrowserOnlyOn: message('webPages.openInSystemBrowser.onlyOn'),
 	peek: message('webPages.peek'),
 	peekBeside: message('webPages.peek.beside'),

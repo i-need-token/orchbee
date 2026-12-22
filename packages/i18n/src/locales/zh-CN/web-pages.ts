@@ -64,6 +64,7 @@ export const zhCNWebPagesMessages = {
 	'webPages.new': '新建网页',
 	'webPages.new.failed': '无法打开网页',
 	'webPages.openInSystemBrowser': '在系统浏览器中打开',
+	'webPages.new.title': '新网页',
 	'webPages.openInSystemBrowser.onlyOn': '只能在 {machine} 上访问',
 	'webPages.peek': '弹出预览',
 	'webPages.peek.beside': '放进旁边的面板',

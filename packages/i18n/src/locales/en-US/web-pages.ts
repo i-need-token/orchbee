@@ -63,6 +63,7 @@ export const enUSWebPagesMessages = {
 	'webPages.new': 'New Web Page',
 	'webPages.new.failed': "Couldn't open the web page",
 	'webPages.openInSystemBrowser': 'Open in System Browser',
+	'webPages.new.title': 'New Web Page',
 	'webPages.openInSystemBrowser.onlyOn': 'Only reachable on {machine}',
 	'webPages.peek': 'Peek',
 	'webPages.peek.beside': 'Move to Panel Beside',

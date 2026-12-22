@@ -80,7 +80,10 @@ export interface PanelWebContent {
 	/** The machine `localhost` and LAN names resolve on, `local` or a saved machine. */
 	readonly machine: string;
 	readonly profile: PanelWebProfile;
-	/** The title the page last named, empty while it names none. */
+	/**
+	 * The title the page last named, empty while it names none; a new blank page's says it is one, in
+	 * the person's language.
+	 */
 	readonly title: string;
 	/** The address it shows; null for a new blank page. */
 	readonly url: string | null;

@@ -17,8 +17,8 @@ interface WorkbenchPanelPageCardProps {
 
 /**
  * A page where the window runs without Desktop's pages, as the website's demo does, shown as its
- * card, as the TUI shows it: its address without query and fragment and its machine, its title and
- * its profile unless that is the Default one, and its commands on its address.
+ * card, as the TUI shows it: its address without query and fragment, or that it is a new page, and its
+ * machine, its title and its profile unless that is the Default one, and its commands on its address.
  */
 export function WorkbenchPanelPageCard({
 	content,
@@ -27,8 +27,9 @@ export function WorkbenchPanelPageCard({
 	const intl = useOrchbeeIntl();
 	const mark = view.machineMarks?.pages[content.contentId];
 	const profile = webPageProfileName(content.profile, intl);
+	const { url } = content;
 	const about = [
-		content.title.trim(),
+		url === null ? '' : content.title.trim(),
 		profile === null ? '' : intl.formatMessage(webPageMessages.profile, { name: profile }),
 	]
 		.filter((part) => part !== '')
@@ -47,7 +48,7 @@ export function WorkbenchPanelPageCard({
 			details={about === '' ? [] : [{ id: 'about', text: about }]}
 			heading={
 				<>
-					{webPageAddress(content.url)}
+					{url === null ? content.title : webPageAddress(url)}
 					{mark === undefined ? null : <WorkbenchMachineMarkText mark={mark} />}
 				</>
 			}

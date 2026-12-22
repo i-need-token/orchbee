@@ -454,10 +454,7 @@ export function panelContentId(content: PanelContent): string {
 		: content.contentId;
 }
 
-/**
- * What a content's Panel header names it: a terminal's title, a file's label, a page's title, else
- * its address, as the TUI names a page.
- */
+/** What names a content: a terminal's title, a file's label, a page's title, else its address. */
 export function panelContentTitle(content: PanelContent): string {
 	switch (content.kind) {
 		case 'terminal':
@@ -465,18 +462,19 @@ export function panelContentTitle(content: PanelContent): string {
 		case 'file':
 			return content.label;
 		case 'web':
-			return content.title === '' ? webPageAddress(content.url) : content.title;
+			return content.title === '' ? webPageAddress(content.url ?? '') : content.title;
 	}
 }
 
 /**
- * A page's address as its names and card write it: the URL before its query and fragment, scheme
- * included, and `about:blank` for a new blank page, as the TUI writes it.
+ * A page's address as its names and cards write it, as a browser names a page without a title: no
+ * scheme, query or fragment, so that a narrow Tab still shows the site.
  */
-export function webPageAddress(url: string | null): string {
-	if (url === null) return 'about:blank';
-	const end = url.search(/[?#]/u);
-	return end === -1 ? url : url.slice(0, end);
+export function webPageAddress(url: string): string {
+	return url
+		.replace(/^https?:\/\//u, '')
+		.replace(/[?#].*$/su, '')
+		.replace(/^([^/]+)\/$/u, '$1');
 }
 
 /** The terminal a Panel holds with its child terminals; null while it holds a file or a page. */

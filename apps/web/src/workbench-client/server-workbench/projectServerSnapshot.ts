@@ -1,4 +1,4 @@
-import { workbenchTabMessages, type IntlShape } from '@orchbee/i18n';
+import { webPageMessages, workbenchTabMessages, type IntlShape } from '@orchbee/i18n';
 import { listDockedAreaContexts, type WorkbenchDockedArea } from '../../project-workspace';
 import {
 	formatWorkbenchAgentProvider,
@@ -479,7 +479,10 @@ function projectPanelContent(
 								profileId: profile.profileId,
 							}
 						: profile,
-				title: content.title,
+				title:
+					content.title === '' && content.url === undefined
+						? projection.intl.formatMessage(webPageMessages.newWebPageTitle)
+						: content.title,
 				url: content.url ?? null,
 			};
 		}
