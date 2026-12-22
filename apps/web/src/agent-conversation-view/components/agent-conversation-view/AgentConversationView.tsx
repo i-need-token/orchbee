@@ -361,7 +361,15 @@ export function AgentConversationView({
 	const lostBackTo = useMemoizedFn(
 		(messageId: string) => changedSince(latestConversation(), messageId) ?? NOTHING_LOST,
 	);
-	const focusInput = useMemoizedFn(() => {
+	const followEnd = useMemoizedFn(() => viewport.followEnd());
+	// A message the person sends ends the way back, as does one they had the Agent go back to: what they
+	// read before matters no more.
+	const followEndAfterSending = useMemoizedFn(() => {
+		jumps.forgetBack();
+		followEnd();
+	});
+	const wentBack = useMemoizedFn(() => {
+		followEndAfterSending();
 		dock.current?.focusInput();
 	});
 	const capabilities = useMemo(
@@ -372,7 +380,6 @@ export function AgentConversationView({
 						actions: feed.actions,
 						clock,
 						contents,
-						focusInput,
 						foldFromTop,
 						hold,
 						links,
@@ -389,6 +396,7 @@ export function AgentConversationView({
 						toggle,
 						togglePart,
 						touch,
+						wentBack,
 						workspace: conversation.workspace,
 					},
 		[
@@ -397,7 +405,6 @@ export function AgentConversationView({
 			conversation.source,
 			conversation.workspace,
 			feed.actions,
-			focusInput,
 			foldFromTop,
 			hold,
 			links,
@@ -413,14 +420,9 @@ export function AgentConversationView({
 			toggle,
 			togglePart,
 			touch,
+			wentBack,
 		],
 	);
-	const followEnd = useMemoizedFn(() => viewport.followEnd());
-	// A message the person sends ends the way back: what they read before matters no more.
-	const followEndAfterSending = useMemoizedFn(() => {
-		jumps.forgetBack();
-		followEnd();
-	});
 	// The messages the input box recalls are the conversation's as it stands, not as last drawn.
 	const host = useMemo(
 		(): ComposerHost => ({

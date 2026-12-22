@@ -68,13 +68,21 @@ const IDLE_WAIT_MS = 50;
 const NO_PARTS: ReadonlySet<string> = new Set();
 const NOT_AUTO_OPEN: readonly string[] = [];
 
-/** The line a separator draws between turns. */
-function separatorDivider(separator: ConversationSeparator): DividerRow['divider'] {
+/** The turns that went with a line that says the conversation went back; 0 for any other row. */
+function turnsLeft(row: ConversationRow | undefined): number {
+	return row?.kind === 'divider' && row.divider.kind === 'rewind' ? row.divider.turns : 0;
+}
+
+/** The line a separator draws between turns, `earlier` turns having gone right there before it. */
+function separatorDivider(
+	separator: ConversationSeparator,
+	earlier: number,
+): DividerRow['divider'] {
 	switch (separator.separator) {
 		case 'compaction':
 			return { kind: 'compaction', summary: separator.compaction?.summary ?? null };
 		case 'rewind':
-			return { kind: 'rewind', turns: separator.turns.length };
+			return { kind: 'rewind', turns: earlier + separator.turns.length };
 		case 'settings':
 			return { changes: separator.settings, kind: 'settings' };
 	}
@@ -195,7 +203,7 @@ export class ConversationTimeline {
 	#live: { readonly id: string; readonly rows: ReadonlyMap<string, ConversationRow> } | null = null;
 	readonly #separators = new WeakMap<
 		ConversationSeparator,
-		{ readonly version: number; readonly row: ConversationRow }
+		{ readonly earlier: number; readonly version: number; readonly row: ConversationRow }
 	>();
 	/** The date lines, by the turn they come before, kept so that the rows before a change stay the same. */
 	readonly #dates = new Map<string, ConversationRow>();
@@ -369,7 +377,10 @@ export class ConversationTimeline {
 		let day: string | null = null;
 		for (const entry of conversation.entries) {
 			if (entry.kind === 'separator') {
-				rows.push(this.#separatorRow(entry));
+				// Going back again from where the conversation went back to is one line with all that went.
+				const earlier = entry.separator === 'rewind' ? turnsLeft(rows.at(-1)) : 0;
+				if (earlier > 0) rows.pop();
+				rows.push(this.#separatorRow(entry, earlier));
 				side(entry.id);
 				continue;
 			}
@@ -519,17 +530,17 @@ export class ConversationTimeline {
 		return rows;
 	}
 
-	#separatorRow(separator: ConversationSeparator): ConversationRow {
+	#separatorRow(separator: ConversationSeparator, earlier: number): ConversationRow {
 		const key = `sep:${separator.id}`;
 		const version = this.#disclosure.version(key);
 		const kept = this.#separators.get(separator);
-		if (kept?.version === version) return kept.row;
+		if (kept?.version === version && kept.earlier === earlier) return kept.row;
 		const open = this.#disclosure.isOpen(key, false);
 		const parts = this.#disclosure.parts(key);
 		const row: ConversationRow = {
 			autoOpen: NOT_AUTO_OPEN,
 			depth: 0,
-			divider: separatorDivider(separator),
+			divider: separatorDivider(separator, earlier),
 			fold: null,
 			key,
 			kind: 'divider',
@@ -538,7 +549,7 @@ export class ConversationTimeline {
 			parts,
 			turn: key,
 		};
-		this.#separators.set(separator, { row, version });
+		this.#separators.set(separator, { earlier, row, version });
 		return row;
 	}
 }

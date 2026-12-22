@@ -49,8 +49,8 @@ export interface ConversationViewCapabilities {
 	readonly reveal: (scope: string, opens: readonly string[], key: string) => void;
 	/** What going back to before a message of the person's changes with it, as far as the conversation tells. */
 	readonly lostBackTo: (messageId: string) => RewindLoss;
-	/** Gives the keys to the input box, as once the person did what they came to a row for. */
-	readonly focusInput: () => void;
+	/** Shows the conversation's end with the keys in the input box, once the person had it go back. */
+	readonly wentBack: () => void;
 	/** Brings an item of the conversation into sight, opening what holds it; nothing where none shows it. */
 	readonly revealItem: (itemId: string) => void;
 	/**

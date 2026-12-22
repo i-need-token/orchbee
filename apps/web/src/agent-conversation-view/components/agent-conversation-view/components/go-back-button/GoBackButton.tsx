@@ -42,7 +42,7 @@ const messages = agentConversationPageMessages;
  */
 export function GoBackButton({ goBackTo, messageId }: GoBackButtonProps): ReactNode {
 	const intl = useOrchbeeIntl();
-	const { focusInput, lostBackTo } = useConversationView();
+	const { lostBackTo, wentBack } = useConversationView();
 	const agent = useAgentName();
 	const [asked, setAsked] = useState<Asked | null>(null);
 	const no = useRef<HTMLButtonElement>(null);
@@ -61,7 +61,7 @@ export function GoBackButton({ goBackTo, messageId }: GoBackButtonProps): ReactN
 					return;
 				}
 				setAsked(null);
-				focusInput();
+				wentBack();
 			})
 			.catch(() => settle(null));
 	});
