@@ -704,7 +704,7 @@ impl<'a> WorkbenchTabClosePrimaryAdmission<'a> {
             !matches!(
                 runtime,
                 WorkbenchTabCloseMemberRuntime::Uncreated { .. }
-                    | WorkbenchTabCloseMemberRuntime::MachineStopped { .. }
+                    | WorkbenchTabCloseMemberRuntime::Gone { .. }
                     | WorkbenchTabCloseMemberRuntime::QuietRuntime { .. }
             )
         });
@@ -766,7 +766,7 @@ impl<'a> WorkbenchTabClosePrimaryAdmission<'a> {
                 ),
                 WorkbenchTabCloseMemberRuntime::Uncreated { .. }
                 | WorkbenchTabCloseMemberRuntime::Unreachable { .. }
-                | WorkbenchTabCloseMemberRuntime::MachineStopped { .. } => {
+                | WorkbenchTabCloseMemberRuntime::Gone { .. } => {
                     (None, CloseContinuation::prepare_uncreated(now))
                 }
             };

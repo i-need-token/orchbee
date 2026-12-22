@@ -4,6 +4,8 @@
 //! terminal's program ran on, so what this Session observed of the terminal follows it. It sends
 //! nothing to a Worker.
 
+use std::time::Instant;
+
 use orchbee_capability_node_protocol::{
     AdoptBinding, AdoptCloseInFlight, HostTerminalIdentity, TerminalId,
 };
@@ -38,7 +40,7 @@ impl SessionCoordinator {
 
     /// Moves the bindings of `lost` that `sent` names into `replacement`'s generation once
     /// `replacement` adopted them, and the Closes retained on them; a binding `missing` names
-    /// becomes unavailable instead.
+    /// becomes unavailable instead, and its Close publishes.
     pub(crate) fn import_adopted(
         &mut self,
         lost: WorkerPlacement,
@@ -60,6 +62,12 @@ impl SessionCoordinator {
                 lost.generation,
                 replacement.generation,
                 &imported,
+            );
+            authority.pass_gone_terminal_tab_close_targets(
+                lost.worker_id,
+                lost.generation,
+                missing,
+                Instant::now(),
             );
         }
         let worker = hex(lost.worker_id.as_bytes());

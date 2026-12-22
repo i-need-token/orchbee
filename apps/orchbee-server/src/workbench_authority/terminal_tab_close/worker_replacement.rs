@@ -1,9 +1,10 @@
 //! Carries the terminal Closes a lost Worker left in flight over to the replacement Worker that
 //! adopted their Host: what each Close issued, so the replacement refuses a resend of a step the
 //! lost Worker may have run, and the retained runtime targets moved into the replacement's
-//! generation, so a Close continues on it. It changes no Close's progress or attempt.
+//! generation, so a Close continues on it. A terminal found gone leaves its Close only the
+//! publication; it changes no other Close's progress or attempt.
 
-use std::num::NonZeroU64;
+use std::{num::NonZeroU64, time::Instant};
 
 use orchbee_capability_node_protocol::{
     LifecycleStepOrdinal, OperationId, TerminalId, WorkerGeneration, WorkerId,
@@ -127,6 +128,32 @@ impl WorkbenchAuthority {
                     && imported.contains(&runtime.terminal_id)
                 {
                     runtime.worker_generation = replacement;
+                }
+            }
+        }
+    }
+
+    /// Has each Close of a terminal of Worker `worker_id` in generation `lost` that `gone` names,
+    /// which its Host no longer runs, go on to its publication: no Worker can answer another step
+    /// for it.
+    pub fn pass_gone_terminal_tab_close_targets(
+        &mut self,
+        worker_id: WorkerId,
+        lost: WorkerGeneration,
+        gone: &[TerminalId],
+        now: Instant,
+    ) {
+        for entry in self.ledger.in_flight_mut() {
+            let RetainedRequest::TabClose(record) = entry else {
+                continue;
+            };
+            for (target, continuation) in record.targets.iter().zip(&mut record.continuations) {
+                if target.runtime.is_some_and(|runtime| {
+                    runtime.worker_id == worker_id
+                        && runtime.worker_generation == lost
+                        && gone.contains(&runtime.terminal_id)
+                }) {
+                    continuation.terminal_gone(now);
                 }
             }
         }

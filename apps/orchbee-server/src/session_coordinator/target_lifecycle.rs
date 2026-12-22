@@ -94,8 +94,8 @@ impl SessionCoordinator {
                 binding: binding.clone(),
             });
         }
-        if terminals.machine_stopped(terminal, worker) {
-            return Ok(WorkbenchTabCloseMemberRuntime::MachineStopped {
+        if terminals.terminal_gone(terminal, worker) {
+            return Ok(WorkbenchTabCloseMemberRuntime::Gone {
                 binding: binding.clone(),
             });
         }
@@ -121,10 +121,11 @@ impl SessionCoordinator {
     }
 
     /// The runtime a confirmed Close resolves for `binding`: as
-    /// [`Self::terminal_tab_close_runtime`], except that a terminal awaiting its start or running
-    /// on a remote node that no Worker serves now, one of `nodes`, is `Unreachable`, so the Close
-    /// publishes and its stop is recorded for the node's next Worker.
-    pub(crate) fn terminal_close_runtime_recording_stops(
+    /// [`Self::terminal_tab_close_runtime`], except that a terminal no Worker can end is
+    /// `Unreachable`, so the Close publishes: one awaiting its start or running on a remote node
+    /// that no Worker serves now, one of `nodes`, whose stop is recorded for the node's next
+    /// Worker, and one whose launch or start was unanswered when its Worker was replaced.
+    pub(crate) fn confirmed_close_runtime(
         terminals: &TerminalCoordinator,
         nodes: &std::collections::BTreeSet<orchbee_workbench_protocol::WorkerId>,
         binding: &PresentationBinding,
@@ -132,11 +133,15 @@ impl SessionCoordinator {
     ) -> Result<WorkbenchTabCloseMemberRuntime, WorkbenchTabCloseRuntimeUnavailableReason> {
         match Self::terminal_tab_close_runtime(terminals, binding, serving) {
             Err(WorkbenchTabCloseRuntimeUnavailableReason::TerminalRuntimeUnavailable)
-                if nodes.contains(&binding.worker_id)
-                    && physical_ids(binding).is_some_and(|(terminal, worker)| {
-                        serving_placement(serving, worker).is_none()
-                            && terminals.stop_recordable(terminal, worker)
-                    }) =>
+                if physical_ids(binding).is_some_and(
+                    |(terminal, worker)| match serving_placement(serving, worker) {
+                        Some(placement) => terminals.outcome_lost(terminal, placement),
+                        None => {
+                            nodes.contains(&binding.worker_id)
+                                && terminals.stop_recordable(terminal, worker)
+                        }
+                    },
+                ) =>
             {
                 Ok(WorkbenchTabCloseMemberRuntime::Unreachable {
                     binding: binding.clone(),

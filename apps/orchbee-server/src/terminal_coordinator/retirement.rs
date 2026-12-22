@@ -73,7 +73,8 @@ impl TerminalCoordinator {
 
     /// Retires the one Workbench binding of `terminal_id` on `worker_id` that a Close ended: with
     /// `identity`, the exact Host terminal the Close disposed; without one, a create that
-    /// definitively made no terminal; either way, one whose Host no longer runs it. The caller
+    /// definitively made no terminal or whose outcome no Worker can tell any more; either way, one
+    /// whose Host no longer runs it. The caller
     /// proves that Close and that no committed Presentation names the binding. A request naming it
     /// afterwards finds it unknown, and the monotonic allocator never issues its IDs again.
     pub(crate) fn retire_closed(
@@ -116,7 +117,7 @@ impl TerminalCoordinator {
             {
                 None
             }
-            (None, TerminalPhase::Unavailable(Some(_))) => None,
+            (None, TerminalPhase::Unavailable(Some(_)) | TerminalPhase::Unknown(_)) => None,
             _ => return false,
         };
         let reference = reference.clone();
@@ -145,32 +146,24 @@ impl TerminalCoordinator {
             .collect()
     }
 
-    /// Marks the Workbench binding of `terminal_id` on `worker_id`, whose terminal its Host no
-    /// longer runs, as one its remote node's machine stopped for good; whether one is now.
-    pub(crate) fn stop_gone_for_good(
-        &mut self,
-        terminal_id: TerminalId,
-        worker_id: WorkerId,
-    ) -> bool {
-        let Some(binding) = self.bindings.values_mut().find(|binding| {
-            !binding.popup_owned
-                && binding.authorization.terminal_id() == terminal_id
-                && binding.authorization.worker_id() == worker_id
-                && matches!(binding.phase, TerminalPhase::Unavailable(Some(_)))
-        }) else {
-            return false;
-        };
-        binding.machine_stopped = true;
-        true
+    /// Whether the terminal of the Workbench binding of `terminal_id` on `worker_id` is one of
+    /// [`Self::gone_terminals`].
+    pub(crate) fn terminal_gone(&self, terminal_id: TerminalId, worker_id: WorkerId) -> bool {
+        self.gone_terminals(worker_id)
+            .iter()
+            .any(|gone| gone.terminal_id() == terminal_id)
     }
 
-    /// Whether the machine of the Workbench binding of `terminal_id` on `worker_id` stopped its
-    /// terminal for good.
-    pub(crate) fn machine_stopped(&self, terminal_id: TerminalId, worker_id: WorkerId) -> bool {
+    /// Whether the launch or start of the Workbench binding of `terminal_id` was unanswered when
+    /// `serving` replaced its Worker. An adoption takes over settled bindings only, so no Worker
+    /// can tell or end its terminal any more.
+    pub(crate) fn outcome_lost(&self, terminal_id: TerminalId, serving: WorkerPlacement) -> bool {
         self.bindings.values().any(|binding| {
-            binding.machine_stopped
+            !binding.popup_owned
                 && binding.authorization.terminal_id() == terminal_id
-                && binding.authorization.worker_id() == worker_id
+                && binding.authorization.worker_id() == serving.worker_id
+                && !matches_placement(binding.authorization, serving)
+                && matches!(binding.phase, TerminalPhase::Unknown(_))
         })
     }
 

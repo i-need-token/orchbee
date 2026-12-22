@@ -302,6 +302,27 @@ impl CloseContinuation {
         })
     }
 
+    /// The terminal's Host no longer runs it, so nothing is left to end: what remains is the local
+    /// cleanup and the publication, in a fresh attempt budget. A step still outstanding settles
+    /// first and changes nothing.
+    pub(super) fn terminal_gone(&mut self, now: Instant) {
+        if matches!(
+            self.progress,
+            Progress::Disposed { .. } | Progress::Closed(_)
+        ) {
+            return;
+        }
+        self.progress = Progress::Disposed {
+            stage: LocalStage::TargetCleanup,
+            parked: None,
+        };
+        self.submitted_steps = 0;
+        self.retry_not_before = None;
+        if let Some(deadline) = now.checked_add(ATTEMPT_DURATION) {
+            self.deadline = deadline;
+        }
+    }
+
     // Parent prepares and commits under the same owner gate alongside generation/receipt.
     pub(super) fn commit_resume(&mut self, prepared: PreparedCloseContinuationResume) {
         self.deadline = prepared.deadline;
@@ -497,6 +518,10 @@ impl CloseContinuation {
         }
         // A retryable failure of this step records its own cause again below.
         self.retry_reason = None;
+        // The terminal was found gone meanwhile, which outweighs what this step still tells.
+        if matches!(self.progress, Progress::Disposed { .. }) {
+            return Ok(());
+        }
         match observation {
             CloseStepObservation::NotDelivered => {
                 self.retry_step(now, BlockedReason::WorkerUnavailable)

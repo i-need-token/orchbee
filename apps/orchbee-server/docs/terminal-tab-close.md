@@ -173,7 +173,7 @@ lifecycle grant, replay/conflict, capacity, Session/revision and complete Contex
 It shares the pending-create/split guards and the rules of
 [overlapping Closes](#overlapping-closes). The Session resolves **every bound Presentation** no open
 Close ends yet, including children under an unbound primary, while holding the coordinator gate.
-An empty bound scope, or exact `Uncreated` or [`MachineStopped`](#stopped-remote-terminal) evidence
+An empty bound scope, or exact `Uncreated` or [`Gone`](#gone-terminal) evidence
 or the Server's own `QuietRuntime` evidence for **every** member, permits conditional admission. `Uncreated` still requires a settled failed/unavailable Create
 before Host commit with `Unavailable(None)` runtime identity; missing or ambiguous records never
 establish it. A retained Started result or a Client's attached panes is not live process evidence.
@@ -641,12 +641,11 @@ supplies local attachment disposal proof, until the binding
 binding leaves only once its terminal ended and no terminal ID is issued twice. A Viewer-issued
 Start fence is historical, while maintenance cleanup validates the primary's entire accepted runtime
 including its fence. Close admission resolves exactly one retained binding: Creating/Starting is
-TerminalBusy; unknown, unavailable with a retained Host identity, missing or duplicate association
-is TerminalRuntimeUnavailable. A definitive uncreated binding follows the failed-launch removal
-contract below. A known identity also requires the current Worker generation, except on a remote
-node no Worker serves, where a confirmed Close resolves the member
-[unreachable](#unreachable-remote-node). Historical Started never implies that Host is still
-Running.
+TerminalBusy; unknown, missing or duplicate association is TerminalRuntimeUnavailable. A definitive
+uncreated binding follows the failed-launch removal contract below, and one unavailable with a
+retained Host identity is [gone](#gone-terminal). A known identity also requires the current Worker
+generation. A confirmed Close resolves a member no Worker can end
+[unreachable](#unreachable-terminal). Historical Started never implies that Host is still Running.
 
 Preserve existing session/request/sequence/current-Worker checks. Newly fenced Attach uses
 TerminalUnavailable, Control uses ViewerUnavailable, and Start uses TerminalCreateUnavailable.
@@ -872,11 +871,11 @@ tests; full platform acceptance remains a separate obligation. This workflow has
 
 A Tab, Panel or Workspace containing a definitively failed Create remains closable. Under the Session gate, TerminalCoordinator resolves every captured binding before Close admission. Exactly one binding in `Unavailable(None)` with a retained failed/unavailable Create outcome proves no Host terminal was committed; absence of an identity alone is insufficient. Host Create failures occur before its infallible terminal commit. Start and lifecycle failures do not establish this fact.
 
-`WorkbenchTabCloseMemberRuntime` carries an exact runtime observation, the exact `Uncreated` product binding, or an [`Unreachable`](#unreachable-remote-node) or [`MachineStopped`](#stopped-remote-terminal) one. Every captured member stays in the ordered Close record and reservation accounting. An Uncreated member has no runtime identity and starts at publication; it issues neither lifecycle commands nor controller cleanup, because no successful identity could admit a Viewer/controller. `disposed-awaiting-publication` describes proven absence here and does not claim a Host Dispose acknowledgment. Mixed scopes still require every runtime member to resolve before any admission effect. The maintenance owner remains required, while an all-Uncreated scope needs no connected Worker.
+`WorkbenchTabCloseMemberRuntime` carries an exact runtime observation, the exact `Uncreated` product binding, or an [`Unreachable`](#unreachable-terminal) or [`Gone`](#gone-terminal) one. Every captured member stays in the ordered Close record and reservation accounting. An Uncreated member has no runtime identity and starts at publication; it issues neither lifecycle commands nor controller cleanup, because no successful identity could admit a Viewer/controller. `disposed-awaiting-publication` describes proven absence here and does not claim a Host Dispose acknowledgment. Mixed scopes still require every runtime member to resolve before any admission effect. The maintenance owner remains required, while an all-Uncreated scope needs no connected Worker.
 
-Creating/Starting stays busy. Unknown, unavailable with a retained identity, missing/duplicate bindings and contradictory accepted Create facts remain unavailable. Existing membership fencing, request replay, publication revision, failure parking and explicit resume rules apply unchanged. Publication revalidates the full ordered scope, including Uncreated members. Tests exercise actual failed-Create settlement, no-Worker removal, mixed scopes and unknown-outcome refusal.
+Creating/Starting stays busy. Unknown, missing/duplicate bindings and contradictory accepted Create facts remain unavailable. Existing membership fencing, request replay, publication revision, failure parking and explicit resume rules apply unchanged. Publication revalidates the full ordered scope, including Uncreated members. Tests exercise actual failed-Create settlement, no-Worker removal, mixed scopes and unknown-outcome refusal.
 
-## Unreachable remote node
+## Unreachable terminal
 
 A confirmed Tab, Panel or Workspace Close resolves a member `Unreachable`, its exact product binding,
 instead of refusing `terminal-runtime-unavailable`, when that member's one binding awaits its start
@@ -890,17 +889,24 @@ stop on its binding, which stays until a Worker of the node carries the stop out
 publication with no Worker of the node and the stop the node's next Worker carries out before it
 serves.
 
-## Stopped remote terminal
+It resolves a member the same way when the outcome of its launch or start is unknown and another
+Worker replaced its own, local or remote. An adoption takes over settled bindings only, so no Worker
+can tell or end that terminal any more, and the binding retires without a stop to record. While the
+Worker that was asked still serves, the member stays TerminalRuntimeUnavailable.
 
-A Tab, Panel or Workspace Close resolves a member `MachineStopped`, its exact product binding, when
-that member's one binding is unavailable and marked stopped by its remote node's machine, as a
-[reclaim or a removal](../README.md#remote-node-loss) marks every binding the node's last Worker
-served. Nothing
-runs its terminal, so like an Uncreated member it starts at publication, issues no lifecycle
-command or controller cleanup and needs no Worker of the node, and the binding retires then. A
-conditional Close and the [Workspace idle check](#workspace-idle-check) count it as proven idle, so
-closing it never asks. Tests exercise a reclaimed node's terminal that is never started there
-again and whose Tab closes unasked.
+## Gone terminal
+
+A Tab, Panel or Workspace Close resolves a member `Gone`, its exact product binding, when that
+member's one binding is unavailable with a retained Host identity: an
+[adoption](../README.md#managed-worker-replacement) found the terminal missing, as one whose program
+had ended when its Host was lost, its remote node's Host is gone, also through a
+[reclaim or a removal](../README.md#remote-node-loss), or its Host refused or failed its start.
+Nothing runs it, so like an Uncreated member it starts at publication, issues no lifecycle command
+or controller cleanup and needs no Worker, and the binding retires then. A conditional Close and the
+[Workspace idle check](#workspace-idle-check) count it as proven idle, so closing it never asks. A
+Close under way whose terminal an adoption finds missing goes on to its local cleanup and
+publication in a fresh attempt budget. Tests exercise both, and a reclaimed node's terminal that is
+never started there again and whose Tab closes unasked.
 
 ## Normal Shell exit
 

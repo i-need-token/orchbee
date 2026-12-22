@@ -63,7 +63,7 @@ impl WorkbenchProjectDissolveAdmission<'_> {
             !matches!(
                 runtime,
                 WorkbenchTabCloseMemberRuntime::Uncreated { .. }
-                    | WorkbenchTabCloseMemberRuntime::MachineStopped { .. }
+                    | WorkbenchTabCloseMemberRuntime::Gone { .. }
             )
         }) {
             return self.prepared.authority.retain_rejection(

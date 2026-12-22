@@ -90,9 +90,8 @@ impl SessionCoordinator {
     }
 
     /// Records that `machine` stopped, for `reason`, each Presentation [`Self::node_reopen_targets`]
-    /// names whether or not a recorded stop waits: the node's terminals all ended. The binding
-    /// such a Presentation still shows is marked stopped for good, so a Close publishes without
-    /// its terminal. Returns the count of the stops' changes after it.
+    /// names whether or not a recorded stop waits: the node's terminals all ended. Returns the
+    /// count of the stops' changes after it.
     pub(crate) fn stop_node_presentations(
         &mut self,
         worker: orchbee_capability_node_protocol::WorkerId,
@@ -100,13 +99,6 @@ impl SessionCoordinator {
         reason: TerminalRuntimeStopReason,
     ) -> io::Result<u64> {
         let targets = self.node_targets(machine, worker)?;
-        for (terminal_id, worker_id) in targets
-            .iter()
-            .filter_map(|target| target.replaces())
-            .filter_map(super::terminal_retirement::physical_ids)
-        {
-            self.terminals.stop_gone_for_good(terminal_id, worker_id);
-        }
         let stopped = targets
             .iter()
             .map(|target| target.presentation_id().clone());

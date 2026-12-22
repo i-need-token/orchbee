@@ -329,9 +329,6 @@ struct TerminalBinding {
     popup_closing: bool,
     /// The stop a Close recorded while no Worker of the binding's remote node served it.
     recorded_stop: Option<recorded_stops::RecordedStopState>,
-    /// The binding's remote node's machine stopped its terminal for good, as a reclaim does:
-    /// nothing runs it, so a Close publishes without one, and the binding retires then.
-    machine_stopped: bool,
     authorization: TerminalOperationAuthorization,
     completion_seal: Arc<TerminalCompletionSeal>,
     deferred: bool,
@@ -1011,7 +1008,6 @@ impl TerminalCoordinator {
                 popup_owned: false,
                 popup_closing: false,
                 recorded_stop: None,
-                machine_stopped: false,
                 authorization,
                 completion_seal,
                 deferred: matches!(mode, TerminalLaunchMode::Deferred),

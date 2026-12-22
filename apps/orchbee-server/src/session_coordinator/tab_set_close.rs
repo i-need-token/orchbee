@@ -105,7 +105,7 @@ impl SessionCoordinator {
                 matches!(
                     runtime,
                     WorkbenchTabCloseMemberRuntime::Uncreated { .. }
-                        | WorkbenchTabCloseMemberRuntime::MachineStopped { .. }
+                        | WorkbenchTabCloseMemberRuntime::Gone { .. }
                         | WorkbenchTabCloseMemberRuntime::QuietRuntime { .. }
                 )
             }) {

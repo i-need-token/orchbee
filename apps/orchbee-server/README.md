@@ -460,7 +460,8 @@ admits only a Worker naming that id, within 20 seconds of its creation. The regi
 admitted replacement out of every job until it adopts, so `AdoptHost`, sent in pages of at most 256
 bindings under a fresh adoption id, is its first request. Each binding of the lost generation that
 awaits its start or started goes with the Close that issued a step to it; a binding whose launch or
-start is unsettled stays behind and settles as stale.
+start is unsettled stays behind, settles as stale and
+[closes without its terminal](docs/terminal-tab-close.md#unreachable-terminal).
 
 Once the last page answers `adopted`, one step under the registry and Session coordinator guards
 that every operation takes moves each imported binding into the replacement's generation with its
@@ -503,7 +504,7 @@ A remote node's Worker runs on the machine, so none of this supervision applies 
 end retires its carrier, and its terminals keep running in the node's Host; while no Worker of the
 node serves, every operation on them is refused and nothing is kept to send later, except a
 confirmed Close, which publishes at once and records the stop of each terminal it closes there
-([unreachable remote node](docs/terminal-tab-close.md#unreachable-remote-node)). A temporary
+([unreachable terminal](docs/terminal-tab-close.md#unreachable-terminal)). A temporary
 viewer that the end left unconfirmed is owed nothing: the Worker exits once its channel ends, and
 the node's helper ends it before the node's next Worker starts, so its viewers end with it and no
 observation, capture or stop waits for the node to return. The Server reaches
@@ -594,13 +595,13 @@ node that serves again.
 A machine whose person [reclaimed](../orchbee/docs/machines.md#lent) the node ended every terminal
 of the Session there, and refuses the node's starts with `reclaimed` until one says that the
 Session recorded that. The Server then takes those terminals as gone for good: the bindings the
-node's last Worker served read unavailable and are marked stopped by the machine, the machine is no
-longer named, and each Presentation of the node's Workspaces that would start there again is
-recorded stopped with the reason `reclaimed`. The Workbench keeps the stops without a revision, the
+node's last Worker served read unavailable, the machine is no longer named, and each Presentation of
+the node's Workspaces that would start there again is recorded stopped with the reason `reclaimed`.
+The Workbench keeps the stops without a revision, the
 [terminal runtime](#terminal-runtime) names them, and the checkpoint saves them as
 [`machineStops`](docs/workbench-checkpoint.md#machine-stops), so no Server starts such a
 Presentation again; a Close of one publishes without its terminal and does not ask
-([stopped remote terminal](docs/terminal-tab-close.md#stopped-remote-terminal)). Nothing reaches
+([gone terminal](docs/terminal-tab-close.md#gone-terminal)). Nothing reaches
 the node again on its own. Once a saved checkpoint holds the stops, within 10 seconds, the node's
 next start, which a terminal created on the machine makes, says so, and the node starts afresh with
 nothing to adopt; a start refused before that learns of the reclaim again.
@@ -1567,13 +1568,13 @@ deterministic runtime and codec evidence.
 
 A Workbench binding retires once nothing can address its terminal again: a Close disposed exactly
 the Host terminal the binding started, or published over a binding whose create definitively made
-none or whose Host no longer runs it, and no committed Presentation, including a bound snapshot
-member a Restart could reuse, names it. The Session checks after each Close publication and on idle
+none, whose Host no longer runs it or whose outcome went with a replaced Worker, and no committed
+Presentation, including a bound snapshot member a Restart could reuse, names it. The Session checks after each Close publication and on idle
 Close maintenance turns, so a member that was rebound or published away retires too. The Close keeps
 its place in the [request ledger](docs/workbench-authority.md#commit-and-replay) until then, as the
 proof the retirement needs. Retirement removes the binding; a later OBCS start, viewer or send
 naming its create reference reads it as unknown, exactly as one never issued, and the monotonic
-allocator never issues its IDs again. A binding that is creating, starting or unknown is never
+allocator never issues its IDs again. A binding that is creating or starting is never
 retired. Popup bindings keep their own release path.
 
 The Worker retires second. It stops counting a binding against its own 1,024 bound as soon as it

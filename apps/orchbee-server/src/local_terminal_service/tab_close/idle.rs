@@ -239,8 +239,8 @@ impl LocalTerminalService {
     }
 }
 
-/// Whether `proof` lets a conditional Close run unasked: each member never started, its machine
-/// stopped it for good, or its own evidence shows nothing beyond an idle shell. Final admission
+/// Whether `proof` lets a conditional Close run unasked: each member never started, its Host no
+/// longer runs it, or its own evidence shows nothing beyond an idle shell. Final admission
 /// still compares each with the exact runtime it was read from.
 pub(in crate::local_terminal_service) fn proven_quiet(
     proof: &[WorkbenchTabCloseMemberRuntime],
@@ -249,7 +249,7 @@ pub(in crate::local_terminal_service) fn proven_quiet(
         matches!(
             member,
             WorkbenchTabCloseMemberRuntime::Uncreated { .. }
-                | WorkbenchTabCloseMemberRuntime::MachineStopped { .. }
+                | WorkbenchTabCloseMemberRuntime::Gone { .. }
                 | WorkbenchTabCloseMemberRuntime::QuietRuntime { .. }
         )
     })

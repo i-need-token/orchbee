@@ -145,15 +145,16 @@ pub enum WorkbenchTabCloseMemberRuntime {
     Uncreated {
         binding: orchbee_workbench_protocol::PresentationBinding,
     },
-    /// A terminal that awaits its start or runs on a remote node no Worker serves now. A confirmed
-    /// Close publishes without ending it, and the Session records its stop for the node's next
-    /// Worker.
+    /// A terminal no Worker can end. It awaits its start or runs on a remote node no Worker serves
+    /// now, and the Session records its stop for the node's next Worker; or its launch or start
+    /// was unanswered when another Worker replaced its own, and nothing can name it any more. A
+    /// confirmed Close publishes without ending it.
     Unreachable {
         binding: orchbee_workbench_protocol::PresentationBinding,
     },
-    /// A terminal its remote node's machine stopped for good, as a reclaim does: nothing runs it,
-    /// so a Close publishes as for an Uncreated member, and a conditional one admits it alike.
-    MachineStopped {
+    /// A terminal its Host no longer runs, or whose Host is gone: nothing runs it, so a Close
+    /// publishes as for an Uncreated member, and a conditional one admits it alike.
+    Gone {
         binding: orchbee_workbench_protocol::PresentationBinding,
     },
 }
@@ -166,7 +167,7 @@ impl WorkbenchTabCloseMemberRuntime {
             }
             Self::Uncreated { binding }
             | Self::Unreachable { binding }
-            | Self::MachineStopped { binding } => binding == member.binding(),
+            | Self::Gone { binding } => binding == member.binding(),
         }
     }
 }

@@ -3,14 +3,16 @@
 
 use super::multileaf_membership::{drive_close_to_publication, tab_close_command};
 use super::panel_split::{close_leaf, workspace_leaf};
-use super::tab_create::{context_tab_command, dispatch_tab, immediate_completion};
+use super::tab_create::{context_tab_command, dispatch_tab, immediate_completion, tab_command};
 use super::*;
 use crate::terminal_coordinator::MAXIMUM_TERMINAL_BINDINGS;
 use orchbee_capability_node_protocol::TerminalLifecycleAction;
 use orchbee_client_server_protocol::{StartOutcome, StartRejectedReason, TerminalStartRequest};
+use orchbee_server::CloseStepObservation;
 use orchbee_workbench_protocol::{
-    AgentDraft, AgentStartSelector, WorkbenchCommandOutcome, WorkbenchCommandUnavailableReason,
-    WorkbenchPlacement, WorkbenchTerminalOutcome,
+    AgentDraft, AgentStartSelector, WorkbenchAction, WorkbenchCommand, WorkbenchCommandOutcome,
+    WorkbenchCommandUnavailableReason, WorkbenchPlacement, WorkbenchRejectionReason,
+    WorkbenchTabCloseStatus, WorkbenchTerminalOutcome,
 };
 use std::time::Instant;
 
@@ -129,6 +131,124 @@ fn a_retired_binding_reads_as_unknown_and_its_worker_retirement_is_generation_bo
         coordinator.next_worker_retirement(&[worker(2)], &[], expiry()),
         None
     );
+}
+
+/// Publishes `close`, which has no terminal step left, and retires what it released; the count of
+/// bindings left.
+fn publish_and_retire(coordinator: &mut SessionCoordinator, close: &WorkbenchCommand) -> usize {
+    drive_close_to_publication(coordinator, close);
+    assert!(matches!(
+        coordinator
+            .close_authority()
+            .unwrap()
+            .terminal_tab_close_status(&close.request_id),
+        Some(WorkbenchTabCloseStatus::Closed { .. })
+    ));
+    coordinator.retire_released_terminals();
+    coordinator.terminals.workbench_terminal_ids().len()
+}
+
+#[test]
+fn a_terminal_its_worker_lost_before_answering_closes_once_another_worker_serves() {
+    let mut coordinator = session();
+    let create = tab_command(&coordinator, 0x50_0000, 0, "lost");
+    let pending = dispatch_tab(&mut coordinator, create, 0x50_0001);
+    coordinator
+        .complete_terminal_tab_create(pending, Completion::Unknown, Some(worker(1)))
+        .unwrap();
+    let (context, tab, _) = workspace_leaf(&mut coordinator);
+    let unasked = WorkbenchCommand {
+        action: WorkbenchAction::TabCloseIfIdle {
+            terminal_context_id: context.clone(),
+            tab_id: tab.clone(),
+            leave_confirmed: false,
+        },
+        ..tab_close_command(&mut coordinator, 0x50_0002, context.clone(), tab.clone())
+    };
+    // Its program may run, so only a person's confirmation closes it.
+    assert!(matches!(
+        coordinator
+            .execute_terminal_tab_close(unasked, &[worker(2)], true, Instant::now())
+            .unwrap()
+            .outcome,
+        WorkbenchCommandOutcome::Rejected {
+            reason: WorkbenchRejectionReason::ConfirmationRequired,
+            ..
+        }
+    ));
+    let close = tab_close_command(&mut coordinator, 0x50_0003, context, tab);
+    assert!(matches!(
+        coordinator
+            .execute_terminal_tab_close(close.clone(), &[worker(2)], true, Instant::now())
+            .unwrap()
+            .outcome,
+        WorkbenchCommandOutcome::TabCloseAccepted { .. }
+    ));
+    assert_eq!(publish_and_retire(&mut coordinator, &close), 0);
+}
+
+#[test]
+fn a_terminal_an_adoption_finds_gone_closes_unasked_also_with_its_close_under_way() {
+    for under_way in [false, true] {
+        let mut coordinator = session();
+        let created = create_started(&mut coordinator, 0x60_0000);
+        let target = coordinator.viewer_target(&id(created), worker(1)).unwrap();
+        let (context, tab, _) = workspace_leaf(&mut coordinator);
+        let close = tab_close_command(&mut coordinator, 0x60_0002, context.clone(), tab.clone());
+        let close = if under_way {
+            close
+        } else {
+            WorkbenchCommand {
+                action: WorkbenchAction::TabCloseIfIdle {
+                    terminal_context_id: context,
+                    tab_id: tab,
+                    leave_confirmed: false,
+                },
+                ..close
+            }
+        };
+        let accept = |coordinator: &mut SessionCoordinator, serving| {
+            assert!(matches!(
+                coordinator
+                    .execute_terminal_tab_close(close.clone(), &[serving], true, Instant::now())
+                    .unwrap()
+                    .outcome,
+                WorkbenchCommandOutcome::TabCloseAccepted { .. }
+            ));
+        };
+        let step = under_way.then(|| {
+            accept(&mut coordinator, worker(1));
+            coordinator
+                .reserve_close_lifecycle_step(&close.request_id, Instant::now(), expiry())
+                .unwrap()
+                .expect("the Close asks its Worker first")
+        });
+        let gone = [target.terminal_id];
+        coordinator.import_adopted(worker(1), worker(2), &gone, &gone);
+        match step {
+            // The step the lost Worker never answered settles after the terminal is known gone.
+            Some(step) => {
+                let authority = coordinator.close_authority().unwrap();
+                authority
+                    .confirm_terminal_tab_close_step_admitted(
+                        &close.request_id,
+                        &step,
+                        Instant::now(),
+                    )
+                    .unwrap();
+                authority
+                    .settle_terminal_tab_close_step(
+                        &close.request_id,
+                        step,
+                        Instant::now(),
+                        CloseStepObservation::NotDelivered,
+                    )
+                    .unwrap();
+            }
+            None => accept(&mut coordinator, worker(2)),
+        }
+        assert_eq!(publish_and_retire(&mut coordinator, &close), 0);
+    }
 }
 
 #[test]

@@ -162,11 +162,8 @@ impl SessionCoordinator {
             .map(|binding| {
                 let (terminal, worker) =
                     super::terminal_retirement::physical_ids(binding).ok_or_else(busy)?;
-                let ended =
-                    self.terminals.is_definitively_uncreated(terminal, worker)
-                        || self.terminals.gone_terminals(worker).iter().any(|gone| {
-                            gone.terminal_id() == terminal && gone.worker_id() == worker
-                        });
+                let ended = self.terminals.is_definitively_uncreated(terminal, worker)
+                    || self.terminals.terminal_gone(terminal, worker);
                 if ended || self.terminals.stop_recordable(terminal, worker) {
                     Ok((terminal, worker, ended))
                 } else {

@@ -318,12 +318,7 @@ impl SessionCoordinator {
                 if conditional {
                     Self::terminal_tab_close_runtime(terminals, member.binding(), serving)
                 } else {
-                    Self::terminal_close_runtime_recording_stops(
-                        terminals,
-                        &nodes,
-                        member.binding(),
-                        serving,
-                    )
+                    Self::confirmed_close_runtime(terminals, &nodes, member.binding(), serving)
                 }
             })
             .collect::<Result<Vec<_>, _>>();
@@ -449,12 +444,7 @@ impl SessionCoordinator {
                 if conditional {
                     Self::terminal_tab_close_runtime(terminals, member.binding(), serving)
                 } else {
-                    Self::terminal_close_runtime_recording_stops(
-                        terminals,
-                        &nodes,
-                        member.binding(),
-                        serving,
-                    )
+                    Self::confirmed_close_runtime(terminals, &nodes, member.binding(), serving)
                 }
             })
             .collect::<Result<Vec<_>, _>>();
