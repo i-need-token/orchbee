@@ -10,7 +10,8 @@ export interface PageFact {
 /** Another page a page points to, on the web. */
 export interface PageLink {
 	readonly href: string;
-	readonly label: string;
+	/** What the page calls it; null for an address that stands there bare. */
+	readonly label: string | null;
 }
 
 /** What the page that lists the person's messages tells of one of them. */

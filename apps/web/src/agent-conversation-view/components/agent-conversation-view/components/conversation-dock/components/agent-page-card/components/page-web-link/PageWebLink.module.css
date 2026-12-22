@@ -1,0 +1,6 @@
+/* A link by the name of its site, with the button that copies its address beside it. */
+.address {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--ob-ref-space-1);
+}

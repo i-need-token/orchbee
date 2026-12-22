@@ -110,6 +110,10 @@ export const agentConversationPageMessages = defineMessages({
 		'agentConversationPage.action.continue',
 		"Button on a page of the Agent's: goes on to the next step.",
 	),
+	copyAddress: message(
+		'agentConversationPage.link.copy',
+		'Button beside link.openSite: copies the address, to open it in another browser.',
+	),
 	create: message(
 		'agentConversationPage.action.create',
 		"Button on a page of the Agent's: creates what the page describes, as a project.",
@@ -210,6 +214,10 @@ export const agentConversationPageMessages = defineMessages({
 	field: message(
 		'agentConversationPage.field',
 		"Accessible name of a box on a page of the Agent's that has no name of its own.",
+	),
+	fieldCode: message(
+		'agentConversationPage.field.code',
+		"Label of the box on the Agent's page to sign in for the code that the web page shows once the person signed in there.",
 	),
 	fieldFolder: message(
 		'agentConversationPage.field.folder',
@@ -336,6 +344,10 @@ export const agentConversationPageMessages = defineMessages({
 		'agentConversationPage.note.skills',
 		'How many skills a page lists, beside its title, which is Skills.',
 	),
+	openSite: message(
+		'agentConversationPage.link.openSite',
+		'Link to a page on the web that the Agent asks the person to open, such as the one to sign in on; host is its site, such as accounts.google.com.',
+	),
 	preview: message(
 		'agentConversationPage.action.preview',
 		'Button on a file that waits for review: shows it.',
@@ -359,6 +371,10 @@ export const agentConversationPageMessages = defineMessages({
 	restart: message(
 		'agentConversationPage.action.restart',
 		"Button below an MCP server on a page of the Agent's: restarts it.",
+	),
+	retry: message(
+		'agentConversationPage.action.retry',
+		'Button on a page of the Agent that says something failed, such as signing in: tries it again.',
 	),
 	reviewed: message(
 		'agentConversationPage.reviewed',
@@ -448,17 +464,61 @@ export const agentConversationPageMessages = defineMessages({
 		'agentConversationPage.action.select',
 		"Button on a page of the Agent's: takes the marked row.",
 	),
+	signInAgain: message(
+		'agentConversationPage.signIn.openAgain',
+		"Choice on the Agent's page to sign in: opens the page on the web where the person signs in once more.",
+	),
+	signInCancelling: message(
+		'agentConversationPage.signIn.canceling',
+		"On the Agent's page to sign in, while the Agent gives up a sign-in the person canceled.",
+	),
+	signInCloud: message(
+		'agentConversationPage.signIn.cloud',
+		'Choice of how to sign in to the Agent: with a Google Cloud project.',
+	),
+	signInDenied: message(
+		'agentConversationPage.signIn.denied',
+		"On the Agent's page to sign in: the person canceled on the web page, or did not allow the Agent to use their account.",
+	),
+	signInGoing: message(
+		'agentConversationPage.signIn.going',
+		"On the Agent's page to sign in, while the Agent finishes signing in.",
+	),
 	signInGoogle: message(
 		'agentConversationPage.signIn.google',
 		'Choice on the page where the person signs in to the Agent.',
+	),
+	signInMore: message(
+		'agentConversationPage.signIn.more',
+		'Choice on the page that lists how to sign in to the Agent: shows more ways.',
+	),
+	signInNoCode: message(
+		'agentConversationPage.signIn.noCode',
+		"On the Agent's page to sign in, after the person sent an empty box.",
+	),
+	signInOldCode: message(
+		'agentConversationPage.signIn.oldCode',
+		"On the Agent's page to sign in, after the person sent a code from an earlier try.",
+	),
+	signInPage: message(
+		'agentConversationPage.signIn.page',
+		"On the Agent's page to sign in, above a link to the page on the web where the person signs in, which may have opened already.",
 	),
 	signInSso: message(
 		'agentConversationPage.signIn.sso',
 		'Choice on the page where the person signs in to the Agent.',
 	),
+	signInSsoConfig: message(
+		'agentConversationPage.signIn.ssoConfig',
+		'Choice of how to sign in to the Agent: single sign-on with settings the person types in.',
+	),
 	signInWays: message(
 		'agentConversationPage.signIn.ways',
 		'Title of the choices on the page where the person signs in to the Agent.',
+	),
+	signInWrongCode: message(
+		'agentConversationPage.signIn.wrongCode',
+		"On the Agent's page to sign in, after the person sent a code that is not valid.",
 	),
 	stateFailed: message(
 		'agentConversationPage.state.failed',

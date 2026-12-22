@@ -183,6 +183,8 @@ export function OpenPage({
 		layout.entries.filter(({ kind }) => kind === 'choice').length >= LONG_LIST;
 	const narrowed = filter.title === page.title ? filter.text : '';
 	const entries = narrows ? matchingEntries(layout.entries, narrowed) : layout.entries;
+	// What a page on the web gives goes in below the link to that page.
+	const gives = field?.search === false && layout.entries.some(({ kind }) => kind === 'links');
 	let box: ReactNode = null;
 	if (
 		field !== null &&
@@ -239,7 +241,7 @@ export function OpenPage({
 				onAnswer={rewind.answer}
 			/>
 		);
-	} else if (page.rows.length === 0 && field === null && tabs.length === 0) {
+	} else if (layout.entries.length === 0 && field === null && tabs.length === 0) {
 		content = <p className={styles['said']}>{intl.formatMessage(messages.subagentBody)}</p>;
 	} else if (narrows && narrowed !== '' && entries.length === 0) {
 		content = <p className={styles['said']}>{intl.formatMessage(messages.noMatch)}</p>;
@@ -359,7 +361,7 @@ export function OpenPage({
 						})}
 					</div>
 				)}
-				{box}
+				{gives ? null : box}
 			</div>
 			<div
 				ref={body}
@@ -370,6 +372,7 @@ export function OpenPage({
 			>
 				{content}
 			</div>
+			{gives && box !== null ? <div className={styles['after']}>{box}</div> : null}
 			{status === null &&
 			pages === null &&
 			actions.buttons.length === 0 &&

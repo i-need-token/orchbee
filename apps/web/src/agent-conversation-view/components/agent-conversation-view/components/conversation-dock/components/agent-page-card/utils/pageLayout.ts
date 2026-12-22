@@ -10,6 +10,7 @@ import {
 } from '../../../../../../../../agent-conversation-policy';
 import type { PageChoice, PageEntry, PageFact, PageLayout, PageLink } from '../types/page-layout';
 import { messageEntries } from './messageEntries';
+import { saysSignIn } from './page-words';
 import { usageEntries } from './usageEntries';
 
 /** A page's text is never taken to be broken to fewer characters a line than this. */
@@ -48,6 +49,11 @@ const AGREES = /^Yes, I agree to /u;
 /** A line that points to a page on the web by its name, and the title of several. */
 const LINK = /^\s*-\s+([^:]+):\s+(https?:\/\/\S+)$/u;
 const LINKS = 'Links:';
+/**
+ * A line that ends in an address too long for anyone to read, as that of a page to sign in on, with
+ * what it says before that.
+ */
+const LONG_ADDRESS = /^(.*?)\s*(https?:\/\/\S{80,})$/u;
 const DRAWN = /[\u2500-\u257F]/u;
 const VERSION = /^\d+\.\d+\.\d+\S*$/u;
 /** What a line of its own starts with: the mark of a list, or the name of a fact. */
@@ -180,6 +186,19 @@ function linksIn(block: readonly string[]): PageLink[] | null {
 	return links.length === 0 ? null : links;
 }
 
+/** The lines of a paragraph, with the long addresses in them as links of their own. */
+function linkedEntries(lines: readonly string[], key: string, form: boolean): PageEntry[] {
+	const at = lines.findIndex((line) => LONG_ADDRESS.test(line));
+	if (at === -1) return lineEntries(lines, key, form);
+	const [, words = '', href = ''] = LONG_ADDRESS.exec(lines[at] ?? '') ?? [];
+	const before = [...lines.slice(0, at), ...(words.trim() === '' ? [] : [words])];
+	return [
+		...lineEntries(before, `${key}:before`, form),
+		{ key: `${key}:link`, kind: 'links', links: [{ href, label: null }] },
+		...linkedEntries(lines.slice(at + 1), `${key}:after`, form),
+	];
+}
+
 /** A text of a page, a part for each of its paragraphs, lists and tables. */
 function textEntries(
 	rows: readonly string[],
@@ -197,7 +216,7 @@ function textEntries(
 		if (block.length === 1 && VERSION.test(only)) return [{ key: at, kind: 'heading', text: only }];
 		const links = linksIn(block);
 		if (links !== null) return [{ key: at, kind: 'links', links }];
-		return lineEntries(unbroken(block, width), at, form);
+		return linkedEntries(unbroken(block, width), at, form);
 	});
 	return withFactsJoined(parts);
 }
@@ -307,15 +326,18 @@ type PagePart =
 /**
  * The rows the card shows of a page: not its buttons, which stand in the card's foot, nor what its
  * title says already, nor the colors Antigravity CLI could draw its own screen in, which shows
- * nowhere here.
+ * nowhere here. What it says of a sign-in in place of a title is a text like the others.
  */
 function shownRows({ rows, title }: AgentPage): AgentPageRow[] {
 	let colors = false;
-	return rows.filter(({ kind, text }) => {
+	const said = saysSignIn(title) ? [title, ''] : [];
+	const shown = rows.filter(({ kind, text }) => {
 		if (kind === 'text' && text !== '') colors = title === FIRST_RUN && text === COLORS;
 		if (colors && kind === 'choice') return false;
 		return kind !== 'button' && text !== ASKED && (title !== FIRST_RUN || text !== BRINGS_OVER);
 	});
+	const text = { checked: null, kind: 'text', marked: false, nested: false, value: null } as const;
+	return [...said.map((line) => ({ ...text, text: line })), ...shown];
 }
 
 function partsOf(rows: readonly AgentPageRow[], reviews: boolean): PagePart[] {

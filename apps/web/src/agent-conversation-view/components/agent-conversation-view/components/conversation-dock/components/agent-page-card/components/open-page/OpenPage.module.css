@@ -118,6 +118,12 @@
 	outline: none;
 }
 
+/* The box below what the page says, in place of the one in the head. */
+.after {
+	flex: none;
+	padding: 0 var(--ob-ref-space-3) var(--ob-ref-space-3);
+}
+
 .said {
 	margin: 0;
 	color: var(--ob-sys-color-text-secondary);

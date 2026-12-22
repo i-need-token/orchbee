@@ -978,6 +978,14 @@ export const agentConversationPreviewMessages = defineMessages({
 		'agentConversationPreview.scenario.page.firstRun',
 		'Scenario title: the first page an Agent shows where it starts for the first time.',
 	),
+	scenarioPageSignInCode: message(
+		'agentConversationPreview.scenario.page.signInCode',
+		"Scenario title: an Agent's page that waits until the person signed in on the web and pasted the code from there.",
+	),
+	scenarioPageSignInFailed: message(
+		'agentConversationPreview.scenario.page.signInFailed',
+		"Scenario title: an Agent's page that says the sign-in on the web failed, with a way to try again.",
+	),
 	scenarioPageTerms: message(
 		'agentConversationPreview.scenario.page.terms',
 		'Scenario title: the page with the terms an Agent shows where it starts for the first time.',

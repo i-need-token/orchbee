@@ -195,6 +195,27 @@ const SIGN_IN = agentPage('Welcome to the Antigravity CLI. You are currently not
 	],
 });
 
+/** An address to sign in on, broken where Antigravity CLI's screen ends as it draws one. */
+const SIGN_IN_ADDRESS =
+	'https://accounts.example.com/o/oauth2/v2/auth?access_type=offline&client_id=1071006060591-sample.apps.example.com&code_challenge=uXFXH3mM3nV8h7mP3dQ0kq1uYx9sG4eZ5tR2wB6cJ0a&code_challenge_method=S256&redirect_uri=https%3A%2F%2Fexample.com%2Foauth-callback&state=wq1X'.match(
+		/.{1,80}/gu,
+	) ?? [];
+
+const SIGN_IN_CODE = agentPage('Welcome to the Antigravity CLI. You are currently not signed in.', {
+	actions: takes('enter=Submit'),
+	field: {
+		fillable: true,
+		hint: 'Then paste the authorization code from the page',
+		search: false,
+		text: '',
+	},
+	rows: texts(' Waiting for you to sign in in your browser...', '', ...SIGN_IN_ADDRESS),
+});
+
+const SIGN_IN_FAILED = agentPage('Google sign-in was canceled or access was denied', {
+	actions: takes('enter=Retry'),
+});
+
 const FIRST_RUN = agentPage('Welcome to Antigravity CLI!', {
 	actions: takes('enter=Confirm*'),
 	closable: false,
@@ -463,6 +484,8 @@ export const agentPageScenarios: readonly PreviewScenario[] = [
 	pageScenario('page-ask', messages.scenarioPageAsk, CONVERSATIONS),
 	pageScenario('page-rewind', messages.scenarioPageRewind, REWIND),
 	pageScenario('page-sign-in', messages.scenarioPageSignIn, SIGN_IN),
+	pageScenario('page-sign-in-code', messages.scenarioPageSignInCode, SIGN_IN_CODE),
+	pageScenario('page-sign-in-failed', messages.scenarioPageSignInFailed, SIGN_IN_FAILED),
 	pageScenario('page-first-run', messages.scenarioPageFirstRun, FIRST_RUN),
 	pageScenario('page-terms', messages.scenarioPageTerms, TERMS),
 	pageScenario('page-unread', messages.scenarioPageUnread, null),

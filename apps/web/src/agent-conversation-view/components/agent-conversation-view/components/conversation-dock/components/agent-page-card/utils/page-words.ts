@@ -42,6 +42,7 @@ const TITLES: readonly (readonly [RegExp, MessageDescriptor])[] = [
 	[/^Terms of Service & Data Use$/u, messages.titleTerms],
 	[/^Welcome to Antigravity CLI!$/u, messages.titleFirstRun],
 	[/^Welcome to the Antigravity CLI\./u, messages.titleSignIn],
+	[/\bYou are currently not signed in\.$/u, messages.titleSignIn],
 ];
 
 /** The pages of permission rules: what they do, where the rules apply and which of them it is. */
@@ -56,8 +57,20 @@ const RULE_TITLES: ReadonlyMap<string, MessageDescriptor> = new Map([
 /** Where permission rules apply, by Antigravity CLI's words. */
 const SCOPE = /^(?:Project|Global|Shared with (.+))$/u;
 
+/** What Antigravity CLI says from the moment a person chose how to sign in until they are. */
+const SIGN_IN_TEXTS: readonly (readonly [RegExp, MessageDescriptor])[] = [
+	[/^(?:Invalid authorization code|Invalid callback URL)\./u, messages.signInWrongCode],
+	[/^(?:Open the URL below|Waiting for you to sign in) in your browser\b/u, messages.signInPage],
+	[/^Authorization state mismatch\./u, messages.signInOldCode],
+	[/^Cancelling sign-in\b/u, messages.signInCancelling],
+	[/^Google sign-in was canceled or access was denied\b/u, messages.signInDenied],
+	[/^Please enter the authorization code\.$/u, messages.signInNoCode],
+	[/^Signing in\b/u, messages.signInGoing],
+];
+
 /** What Antigravity CLI's pages say in a line of their own, some of it only where they hold nothing. */
 const TEXTS: readonly (readonly [RegExp, MessageDescriptor])[] = [
+	...SIGN_IN_TEXTS,
 	[/^AI coding agents are known to have certain security risks\b/u, messages.termsRisks],
 	[/^Auto-compact at (\S+) tokens\b/u, messages.usageCompact],
 	[/^Choose your color scheme:$/u, messages.firstRunBody],
@@ -120,6 +133,7 @@ const ACTIONS: ReadonlyMap<string, MessageDescriptor> = new Map([
 	['remove task from list', messages.removeTask],
 	['rewind', messages.goBackHere],
 	['restart', messages.restart],
+	['retry', messages.retry],
 	['save', messages.save],
 	['select', messages.select],
 	['submit', messages.submit],
@@ -158,8 +172,12 @@ const ADDING: ReadonlyMap<string, MessageDescriptor> = new Map([
 
 /** The choices of the pages Antigravity CLI starts with, by its words. */
 const CHOICES: readonly (readonly [RegExp, MessageDescriptor])[] = [
-	[/^1\. Continue with Google$/u, messages.signInGoogle],
-	[/^2\. Use enterprise SSO$/u, messages.signInSso],
+	[/^(?:\d+\. )?Continue with Google$/u, messages.signInGoogle],
+	[/^(?:\d+\. )?Continue with Google Cloud$/u, messages.signInCloud],
+	[/^(?:\d+\. )?Open Browser Again$/u, messages.signInAgain],
+	[/^(?:\d+\. )?Other sign-in options$/u, messages.signInMore],
+	[/^(?:\d+\. )?Use advanced SSO config$/u, messages.signInSsoConfig],
+	[/^(?:\d+\. )?Use enterprise SSO$/u, messages.signInSso],
 	[/^Import extensions from Gemini CLI \((\d+) found: (.+)\)$/u, messages.firstRunImport],
 	[/^Yes, I agree to help improve Antigravity CLI by allowing$/u, messages.termsData],
 ];
@@ -227,6 +245,8 @@ const FIELDS: ReadonlyMap<string, MessageDescriptor> = new Map([
 	['Name', messages.tabName],
 	['Project Name', messages.fieldProject],
 ]);
+/** How each of Antigravity CLI's pages to sign in on calls the box for the code the web page gives. */
+const CODE = /\bauthorization code\b|\bcode displayed in the browser\b/u;
 
 const FACTS: ReadonlyMap<string, MessageDescriptor> = new Map([
 	['Agent responses', messages.usageAnswers],
@@ -256,7 +276,13 @@ const STATES: ReadonlyMap<string, MessageDescriptor> = new Map([
 	['running', messages.stateRunning],
 ]);
 
+/** Whether the title of a page is what its Agent says as a person signs in: that page has no other. */
+export function saysSignIn(title: string): boolean {
+	return SIGN_IN_TEXTS.some(([said]) => said.test(title));
+}
+
 function titleWords(title: string): MessageDescriptor | null {
+	if (saysSignIn(title)) return messages.titleSignIn;
 	return TITLES.find(([page]) => page.test(title))?.[1] ?? null;
 }
 
@@ -358,7 +384,7 @@ export function askWords(question: string): AskWords | null {
 
 /** What the box of a form is for in Orchbee's words; null where it has none. */
 export function fieldWords(hint: string): MessageDescriptor | null {
-	return FIELDS.get(hint) ?? null;
+	return FIELDS.get(hint) ?? (CODE.test(hint) ? messages.fieldCode : null);
 }
 
 /** What a page says beside its title in Orchbee's words; null where it has none. */
@@ -368,7 +394,8 @@ export function noteText(intl: IntlShape, note: string): string | null {
 	}
 	const [, count = '', what = ''] = /^(\d+) (.+)$/u.exec(note) ?? [];
 	const words = COUNTS.get(what);
-	return words === undefined ? null : intl.formatMessage(words, { count: Number(count) });
+	if (words === undefined) return lineText(intl, note);
+	return intl.formatMessage(words, { count: Number(count) });
 }
 
 /** What a line of a page says in Orchbee's words; null where it has none. */
