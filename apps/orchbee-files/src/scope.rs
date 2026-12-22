@@ -386,6 +386,11 @@ impl View {
         }
     }
 
+    /// Whether `path` names a file the connection opened.
+    pub(crate) fn opens(&self, path: &FilePath) -> bool {
+        NativePath::parse(path.as_str()).is_ok_and(|path| self.opened.contains_key(&path.key()))
+    }
+
     /// Admits `path` for a grant from `source`. A file picked in a tree or a diff is already in
     /// scope; a Save As destination, a terminal link, a restored tab, the operating system's
     /// open or a Quick Open pick names a file the person chose explicitly, which may lie

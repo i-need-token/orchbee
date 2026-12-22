@@ -341,12 +341,15 @@ impl Services {
                     self.git.outcome(call, &request);
                 }
             }
-            FilesRequest::GitShow(request) => self.git.show(call, &request, |call| {
-                let (mode, limit) = (request.mode, request.limit.get());
-                let encoding = request.encoding.as_ref();
-                self.files
-                    .show_read(call, request.transfer, mode, encoding, limit)
-            }),
+            FilesRequest::GitShow(request) => {
+                let opened = view.opens(&request.path);
+                self.git.show(call, &request, opened, |call| {
+                    let (mode, limit) = (request.mode, request.limit.get());
+                    let encoding = request.encoding.as_ref();
+                    self.files
+                        .show_read(call, request.transfer, mode, encoding, limit)
+                });
+            }
             FilesRequest::FsWrite(request) => {
                 // An open upload holds the services weakly, so it never keeps them alive.
                 let services = Arc::downgrade(self);

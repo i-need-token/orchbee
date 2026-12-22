@@ -10,6 +10,7 @@ fn key(blob: &str) -> Key {
         repository: "repository".to_owned(),
         path: "file".to_owned(),
         blob: blob.to_owned(),
+        converted: true,
     }
 }
 

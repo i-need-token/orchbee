@@ -2,7 +2,8 @@
 //! later one shows the discovered repository, a write answers with its Result record and its
 //! outcome repeats it, and a cancelled subscription closes. A consented repository's working tree
 //! is in scope from the consent's answer until the close's. A show's content reaches the chunk
-//! requests sent behind it. An editor prompt opens only for a file in its repository's Git
+//! requests sent behind it, and that of a repository the Workspace does not display only for a file
+//! its connection opened. An editor prompt opens only for a file in its repository's Git
 //! directories, a linked worktree's included, which is in scope until the prompt closes.
 
 use super::{
@@ -15,17 +16,21 @@ use super::{
     fixture::Fixture,
 };
 use crate::{
-    blocking::Helpers, calls::Calls, fs::Engine, outbound::Outbound, scope::Scopes,
+    blocking::Helpers,
+    calls::Calls,
+    fs::Engine,
+    outbound::Outbound,
+    scope::{Scopes, path::NativePath},
     subscriptions::Subscriptions,
 };
 use orchbee_files_protocol::{
     CallClose, CallId, Chunk, ChunkLength, CommitAll, CommitMessage, ConnectionId, Counter, Empty,
-    FilePath, FilesNotice, FilesRecord, FilesReply, FsReadChunk, GitCommit, GitPaths, GitShow,
-    LaneId, LinkFrame, LinkMessage, LinkSide, List, MutationReply, MutationState, NoticeKind,
-    Operation, PromptAnswer, PromptKind, ReadMode, RecordPlace, RelayAnswer, RelayUpdate,
-    RepositoryKind, RepositoryRequest, RequestId, RequestOutcome, SafeInteger, ScmSummary,
-    ScopeUpdate, ShowRef, Text, TransferId, WorkspaceId, WorkspaceScope, decode_files_record,
-    decode_link_message, parse_notice, parse_reply,
+    ErrorCode, FilePath, FilesNotice, FilesRecord, FilesReply, FsReadChunk, GitCommit, GitPaths,
+    GitShow, LaneId, LinkFrame, LinkMessage, LinkSide, List, MutationReply, MutationState,
+    NoticeKind, Operation, PromptAnswer, PromptKind, ReadMode, RecordPlace, RelayAnswer,
+    RelayUpdate, RepositoryKind, RepositoryRequest, RequestId, RequestOutcome, SafeInteger,
+    ScmSummary, ScopeUpdate, ShowRef, Text, TransferId, WorkspaceId, WorkspaceScope,
+    decode_files_record, decode_link_message, parse_notice, parse_reply,
 };
 use std::{
     fs,
@@ -334,9 +339,11 @@ fn a_show_serves_its_content_to_the_chunks_sent_behind_it() {
         encoding: None,
         limit: SafeInteger::new(1024).unwrap(),
     };
-    harness.service().show(harness.open(2), &request, |call| {
-        files.show_read(call, transfer, request.mode, None, 1024)
-    });
+    harness
+        .service()
+        .show(harness.open(2), &request, false, |call| {
+            files.show_read(call, transfer, request.mode, None, 1024)
+        });
     let pull = FsReadChunk {
         workspace_id: workspace,
         transfer,
@@ -352,6 +359,71 @@ fn a_show_serves_its_content_to_the_chunks_sent_behind_it() {
     let chunk = harness.chunk(3);
     assert_eq!(chunk.bytes, b"committed");
     assert!(chunk.end.is_some());
+}
+
+#[test]
+fn a_show_beyond_the_workspace_reads_only_a_file_its_connection_opened() {
+    let fixture = Fixture::new();
+    fixture.write("root/inside", "inside");
+    let elsewhere = fixture.repository("elsewhere");
+    fixture.write("elsewhere/folder/file", "committed");
+    fixture.git("elsewhere", &["add", "."]);
+    fixture.git("elsewhere", &["commit", "-q", "-m", "first"]);
+
+    let harness = Harness::new();
+    let workspace = WorkspaceId::from_bytes([7; 16]).unwrap();
+    harness.state(workspace, WorkspaceScope::Root(fixture.path("root")));
+    let files = Engine::new(
+        Helpers::new(),
+        Arc::new(Scopes::new()),
+        Arc::new(Subscriptions::new()),
+    );
+    let path = FilePath::new(fixture.path("elsewhere/folder/file")).unwrap();
+    let view = || {
+        harness
+            .scopes
+            .view(workspace, connection(), Operation::GitShow)
+            .unwrap()
+    };
+    let show = |id: u64, repository: &str| {
+        let transfer = TransferId::new(id).unwrap();
+        let request = GitShow {
+            workspace_id: workspace,
+            transfer,
+            repository: FilePath::new(repository.to_owned()).unwrap(),
+            reference: ShowRef::Head,
+            path: path.clone(),
+            mode: ReadMode::Text,
+            encoding: None,
+            limit: SafeInteger::new(1024).unwrap(),
+        };
+        let opened = view().opens(&path);
+        harness
+            .service()
+            .show(harness.open(id), &request, opened, |call| {
+                files.show_read(call, transfer, request.mode, None, 1024)
+            });
+        match harness.reply(id, Operation::GitShow) {
+            FilesReply::Read(facts) => Ok(facts.size.get()),
+            FilesReply::Error(error) => Err(error.code),
+            other => panic!("unexpected {other:?}"),
+        }
+    };
+    assert_eq!(show(1, &elsewhere), Err(ErrorCode::NotFound));
+
+    let admitted = NativePath::parse(path.as_str()).unwrap();
+    harness
+        .scopes
+        .grant(&view(), admitted, || false)
+        .unwrap()
+        .unwrap();
+    assert_eq!(show(2, &elsewhere), Ok(9));
+    // A repository is named by its toplevel alone.
+    let folder = fixture.path("elsewhere/folder");
+    assert_eq!(show(3, &folder), Err(ErrorCode::NotFound));
+
+    harness.scopes.ungrant(&view(), std::slice::from_ref(&path));
+    assert_eq!(show(4, &elsewhere), Err(ErrorCode::NotFound));
 }
 
 #[test]

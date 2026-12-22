@@ -184,11 +184,13 @@ impl Service {
         );
     }
 
-    /// `git.show`, answered through the read transfer `open` opens for the call.
+    /// `git.show`, answered through the read transfer `open` opens for the call; `opened` says
+    /// whether the connection opened the file.
     pub(crate) fn show<R: ShowRead + 'static>(
         &self,
         call: Call,
         request: &GitShow,
+        opened: bool,
         open: impl FnOnce(Call) -> Option<R>,
     ) {
         let Some((git, call)) = self.engine(call) else {
@@ -212,6 +214,7 @@ impl Service {
             native(&request.repository),
             reference,
             native(&request.path),
+            opened,
             Box::new(read),
         );
     }

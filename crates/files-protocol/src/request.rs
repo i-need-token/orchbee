@@ -623,7 +623,7 @@ pub enum GrantSource {
     Tree,
     /// A file link in a terminal.
     TerminalLink,
-    /// A tab restored from layout memory.
+    /// A tab restored from layout memory, or one that another terminal's files opened.
     Restored,
     /// The operating system opened the file with Orchbee.
     OsOpen,

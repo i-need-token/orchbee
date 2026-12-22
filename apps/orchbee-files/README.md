@@ -53,13 +53,13 @@ They are the contract a Client builds on; no single declaration holds them.
   prompt; or when it names a file the requesting connection opened. A Client builds its paths under the root `fs.subscribe`
   reported.
 - `fs.grant` from a tree or a diff needs the path in scope already; a Save As destination, a
-  terminal link the person followed, a restored tab or the operating system's open may name any
-  path, since the person chose it explicitly. The owner decided on 2026-12-02 that following a
-  terminal link grants the one file it opens, wherever on the machine it lies, as a pick in Quick
-  Open does and as VS Code opens it, rather than refusing a file past the boundary: the terminal
-  can already read it. The entry is read before the grant is recorded, so a grant that fails grants
-  nothing, and a directory is refused; a Save As destination where nothing is yet is granted
-  without an entry, and the save creates it.
+  terminal link the person followed, a tab that was restored or that another terminal's files opened,
+  or the operating system's open may name any path, since the person chose it explicitly. The owner
+  decided on 2026-12-02 that following a terminal link grants the one file it opens, wherever on the
+  machine it lies, as a pick in Quick Open does and as VS Code opens it, rather than refusing a file
+  past the boundary: the terminal can already read it. The entry is read before the grant is
+  recorded, so a grant that fails grants nothing, and a directory is refused; a Save As destination
+  where nothing is yet is granted without an entry, and the save creates it.
 - `fs.stat` with source `terminal-link` states the places a terminal file link may name, at most
   three in the order following it tries them, wherever they lie, and admits nothing. The owner
   decided on 2026-12-13 that a terminal shows a file link only once its file is known to exist, so
@@ -75,6 +75,10 @@ They are the contract a Client builds on; no single declaration holds them.
   other. Grants outlive their Workspace's close and end with their connection.
 - Grants live in this process. After it restarts, which ends every subscription, a Client grants
   its open files again.
+- `git.show` reads a repository the Workspace does not display only for a file the connection opened,
+  so that a diff keeps its version once the terminal that showed the repository has closed. Nobody
+  agreed to run what such a repository configures, so the blob reads as Git stores it: no textconv,
+  no file system monitor, no fetch for a blob a partial clone lacks, and no submodule's change.
 - Search reaches past the root only through what the person typed or picked, and only under
   `files-search`: a text search reads a folder outside the root that the person typed as an
   include, for that search alone; `fs.stat` with source `quick-open` states the one path typed in

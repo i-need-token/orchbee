@@ -4,7 +4,8 @@
 //! stay within their bounds. A commit's message starts with
 //! what Git left for a merge or a squash, or else the template. A show reads each version
 //! through the repository's textconv filter, and a reference that moved reads its new content; of a
-//! submodule it reads the commit a version is at, and the diff of its change. A show its Client gave
+//! submodule it reads the commit a version is at, and the diff of its change. A show of a repository
+//! its Workspace does not display runs nothing that repository configures. A show its Client gave
 //! up while it waited starts no command.
 
 use super::{
@@ -14,7 +15,7 @@ use super::{
             CommitTemplate, RefDetails, RefTracking, RefUpstream, Remote, check_ignore,
             commit_template, refs, user_config,
         },
-        show::{self, Reference, Shows},
+        show::{self, Reference, Shows, Source},
     },
     fixture::Fixture,
 };
@@ -324,7 +325,10 @@ fn a_show_reads_each_version_through_textconv_and_follows_its_reference() {
         let path = fixture.path(&format!("repo/{name}"));
         let limits = fixture.limits();
         show::content(
-            &repository,
+            &Source {
+                found: &repository,
+                displayed: true,
+            },
             &reference,
             &path,
             &shows,
@@ -361,6 +365,61 @@ fn a_show_reads_each_version_through_textconv_and_follows_its_reference() {
 }
 
 #[test]
+fn a_show_of_a_repository_not_displayed_runs_nothing_it_configures() {
+    let fixture = Fixture::new();
+    fixture.repository("repo");
+    let repository = fixture.found("repo");
+    fixture.write("repo/.gitattributes", "*.txt diff=upper\n");
+    fixture.write("repo/file.txt", "committed\n");
+    fixture.write("repo/a name.txt", "spaced");
+    fixture.git("repo", &["add", "."]);
+    fixture.git("repo", &["commit", "-q", "-m", "first"]);
+    fixture.git("repo", &["config", "diff.upper.textconv", "tr a-z A-Z <"]);
+    // Git asks a monitor only of an index written with one.
+    fixture.git("repo", &["config", "core.fsmonitor", "echo >> ../asked; :"]);
+    fixture.git("repo", &["update-index", "--fsmonitor"]);
+
+    let shows = Mutex::new(Shows::new());
+    let show = |displayed: bool, reference: Reference, name: &str| {
+        let path = fixture.path(&format!("repo/{name}"));
+        let limits = fixture.limits();
+        show::content(
+            &Source {
+                found: &repository,
+                displayed,
+            },
+            &reference,
+            &path,
+            &shows,
+            64,
+            &limits,
+            &fixture.output,
+        )
+        .map(|content| (*content).as_ref().to_vec())
+        .map_err(|error| error.code)
+    };
+    let asked = fixture.path("asked");
+    let _ = fs::remove_file(&asked);
+    assert_eq!(
+        show(true, Reference::Index, "file.txt").unwrap(),
+        b"COMMITTED\n"
+    );
+    assert!(fs::exists(&asked).unwrap(), "a displayed one asks it");
+    fs::remove_file(&asked).unwrap();
+
+    for reference in [Reference::Head, Reference::Index] {
+        let stored = show(false, reference.clone(), "file.txt").unwrap();
+        assert_eq!(stored, b"committed\n");
+        assert_eq!(show(false, reference, "a name.txt").unwrap(), b"spaced");
+    }
+    assert_eq!(
+        show(false, Reference::SubmoduleWorktree, "file.txt"),
+        Err(ErrorCode::NotFound)
+    );
+    assert!(!fs::exists(&asked).unwrap());
+}
+
+#[test]
 fn a_show_its_client_gave_up_before_its_turn_starts_no_command() {
     let fixture = Fixture::new();
     fixture.repository("repo");
@@ -369,7 +428,10 @@ fn a_show_its_client_gave_up_before_its_turn_starts_no_command() {
     let limits = fixture.limits();
     limits.cancel.store(true, Ordering::Release);
     let shown = show::content(
-        &fixture.found("repo"),
+        &Source {
+            found: &fixture.found("repo"),
+            displayed: true,
+        },
         &Reference::Head,
         &fixture.path("repo/file.txt"),
         &Mutex::new(Shows::new()),
@@ -405,7 +467,10 @@ fn a_show_reads_the_commit_a_submodule_is_at_and_the_diff_of_its_change() {
         let path = fixture.path("repo/libs/sub");
         let limits = fixture.limits();
         let content = show::content(
-            &repository,
+            &Source {
+                found: &repository,
+                displayed: true,
+            },
             &reference,
             &path,
             &shows,

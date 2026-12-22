@@ -9,6 +9,9 @@
 //!
 //! A version that has a submodule at the path reads as the line `git diff` prints for the commit it
 //! names. A submodule's change reads as the text of its diff, which no blob holds, so none is kept.
+//!
+//! A repository its Workspace does not display is read for a file the connection opened alone, and
+//! runs nothing it configures: its blobs read as Git stores them, and a submodule's change as none.
 
 use super::{
     command::{self, Access},
@@ -80,9 +83,30 @@ impl Reference {
     }
 }
 
+/// The repository a show reads.
+pub(super) struct Source<'a> {
+    pub(super) found: &'a Found,
+    /// Whether its Workspace displays it. Nobody agreed to run what any other repository configures.
+    pub(super) displayed: bool,
+}
+
+impl Source<'_> {
+    fn command(&self) -> Command {
+        let mut command = self.found.command(Access::Read, None);
+        if !self.displayed {
+            // Reading the index asks the monitor it was written with, and a blob that a partial
+            // clone lacks is fetched, both by programs the repository may name.
+            command
+                .args(["-c", "core.fsmonitor=false"])
+                .env("GIT_ALLOW_PROTOCOL", "none");
+        }
+        command
+    }
+}
+
 /// Serves `path`'s content in `reference` through `read`, from `shows` or from Git.
 pub(super) fn serve(
-    found: &Found,
+    source: &Source<'_>,
     reference: &Reference,
     path: &str,
     shows: &Mutex<Shows>,
@@ -90,7 +114,15 @@ pub(super) fn serve(
     output: &Mutex<GitOutput>,
 ) {
     let limits = Limits::new("show", DEADLINE, read.cancellation());
-    match content(found, reference, path, shows, read.limit(), &limits, output) {
+    match content(
+        source,
+        reference,
+        path,
+        shows,
+        read.limit(),
+        &limits,
+        output,
+    ) {
         Ok(content) => read.supply(content),
         Err(error) => fail(read, error),
     }
@@ -108,7 +140,7 @@ pub(super) fn fail(read: Box<dyn ShowRead>, error: GitError) {
 /// `outside-scope` for a path outside the repository, `not-found` when the version has no such
 /// path, `too-large` past `limit`, or how Git failed.
 pub(super) fn content(
-    found: &Found,
+    source: &Source<'_>,
     reference: &Reference,
     path: &str,
     shows: &Mutex<Shows>,
@@ -116,19 +148,22 @@ pub(super) fn content(
     limits: &Limits,
     output: &Mutex<GitOutput>,
 ) -> Result<Content, GitError> {
-    let relative = found.relative(path)?;
+    let relative = source.found.relative(path)?;
     let place = reference.place();
     let object = match place {
         Place::Tree(tree) => format!("{tree}:{relative}"),
         Place::Stage(stage) => format!(":{stage}:{relative}"),
+        Place::Diff { .. } if !source.displayed => {
+            return Err(GitError::new(ErrorCode::NotFound));
+        }
         Place::Diff { staged } => {
-            return submodule_diff(found, staged, &relative, limit, limits, output);
+            return submodule_diff(source, staged, &relative, limit, limits, output);
         }
     };
-    if let Some(content) = blob(found, &object, &relative, shows, limit, limits, output)? {
+    if let Some(content) = blob(source, &object, &relative, shows, limit, limits, output)? {
         return Ok(content);
     }
-    let mut command = found.command(Access::Read, None);
+    let mut command = source.command();
     command
         .args(["rev-parse", "--verify", "--quiet"])
         .arg(object);
@@ -143,24 +178,30 @@ pub(super) fn content(
         return Err(GitError::new(ErrorCode::Failed));
     }
     let key = Key {
-        repository: found.toplevel.clone(),
+        repository: source.found.toplevel.clone(),
         path: relative,
         blob,
+        converted: source.displayed,
     };
     if let Some(kept) = lock(shows).get(&key) {
         return within(kept, limit);
     }
     // The blob is read by its name with the path beside it, as `git show --textconv` reads
     // `<ref>:<path>`, so a reference that moves meanwhile cannot change what is kept for it.
-    let mut command = found.command(Access::Read, None);
-    command
-        .args(["cat-file", "--textconv"])
-        .arg(format!("--path={}", key.path))
-        .arg(&key.blob);
+    let mut command = source.command();
+    command.arg("cat-file");
+    if source.displayed {
+        command
+            .arg("--textconv")
+            .arg(format!("--path={}", key.path));
+    } else {
+        command.arg("blob");
+    }
+    command.arg(&key.blob);
     let bytes = match bounded(command, limit, limits, output) {
         Ok(bytes) => bytes,
         // A submodule's commit is an object of its own repository, not of this one.
-        Err(error) => submodule_commit(found, &place, &key, limits, output).ok_or(error)?,
+        Err(error) => submodule_commit(source, &place, &key, limits, output).ok_or(error)?,
     };
     Ok(lock(shows).insert(key, bytes))
 }
@@ -169,7 +210,7 @@ pub(super) fn content(
 /// the commands that take it apart can tell more: a name of no blob, a path that `--batch` would end
 /// at its whitespace, and a command that failed.
 fn blob(
-    found: &Found,
+    source: &Source<'_>,
     object: &str,
     relative: &str,
     shows: &Mutex<Shows>,
@@ -180,15 +221,20 @@ fn blob(
     if relative.contains(char::is_whitespace) {
         return Ok(None);
     }
-    let mut command = found.command(Access::Read, None);
-    command.args(["cat-file", "--batch", "--textconv"]);
-    let input = format!("{object} {relative}\n").into_bytes();
+    let mut command = source.command();
+    command.args(["cat-file", "--batch"]);
+    let input = if source.displayed {
+        command.arg("--textconv");
+        format!("{object} {relative}\n")
+    } else {
+        format!("{object}\n")
+    };
     let mut line = Vec::new();
     let mut key = None;
     let mut kept = None;
     let mut bytes = Vec::new();
     let mut over = false;
-    let ran = runner::stream(command, input, limits, output, |mut piece| {
+    let ran = runner::stream(command, input.into_bytes(), limits, output, |mut piece| {
         if key.is_none() {
             let end = piece.iter().position(|byte| *byte == b'\n');
             let (told, rest) = piece.split_at(end.unwrap_or(piece.len()));
@@ -200,9 +246,10 @@ fn blob(
                 return Flow::Enough;
             };
             let named = Key {
-                repository: found.toplevel.clone(),
+                repository: source.found.toplevel.clone(),
                 path: relative.to_owned(),
                 blob: name,
+                converted: source.displayed,
             };
             kept = lock(shows).get(&named);
             key = Some(named);
@@ -275,13 +322,13 @@ fn bounded(
 
 /// The line `git diff` prints for the commit a submodule is at, where `key`'s object is one.
 fn submodule_commit(
-    found: &Found,
+    source: &Source<'_>,
     place: &Place<'_>,
     key: &Key,
     limits: &Limits,
     output: &Mutex<GitOutput>,
 ) -> Option<Vec<u8>> {
-    let mut command = found.command(Access::Read, None);
+    let mut command = source.command();
     command.arg("--literal-pathspecs");
     match place {
         Place::Tree(tree) => command.args(["ls-tree", tree]),
@@ -297,14 +344,14 @@ fn submodule_commit(
 
 /// The diff of a submodule's change as Git prints it, as VS Code's Git extension reads it.
 fn submodule_diff(
-    found: &Found,
+    source: &Source<'_>,
     staged: bool,
     relative: &str,
     limit: u64,
     limits: &Limits,
     output: &Mutex<GitOutput>,
 ) -> Result<Content, GitError> {
-    let mut command = found.command(Access::Read, None);
+    let mut command = source.command();
     command.args(["--literal-pathspecs", "diff", "--no-ext-diff", "--no-color"]);
     if staged {
         command.arg("--cached");
@@ -314,12 +361,14 @@ fn submodule_diff(
     Ok(Arc::new(bytes))
 }
 
-/// Content is kept by repository, path below it and the blob a reference named.
+/// Content is kept by repository, path below it, the blob a reference named, and whether the
+/// repository's textconv made it.
 #[derive(Clone, Debug, Eq, Hash, PartialEq)]
 struct Key {
     repository: String,
     path: String,
     blob: String,
+    converted: bool,
 }
 
 /// One version's content and when its last read ended.

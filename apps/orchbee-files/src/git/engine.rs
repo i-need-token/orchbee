@@ -232,6 +232,8 @@ pub(super) struct Call {
 /// What a read runs with once the engine found its repository.
 struct Reading {
     found: Found,
+    /// Whether the Workspace displays the repository; otherwise the connection opened a file of it.
+    displayed: bool,
     version: (u32, u32, u32),
     output: Arc<Mutex<GitOutput>>,
 }
@@ -572,13 +574,15 @@ impl Git {
     }
 
     /// `git.show`: `path`'s content in `reference`, from what the engine keeps or from Git, served
-    /// through `read`.
+    /// through `read`. With `opened`, the connection opened the file, whose repository is then read
+    /// though the Workspace does not display it.
     pub(super) fn show(
         &self,
         workspace: WorkspaceId,
         repository: String,
         reference: Reference,
         path: String,
+        opened: bool,
         read: Box<dyn ShowRead>,
     ) {
         if !native_paths::well_formed(&path) {
@@ -586,16 +590,20 @@ impl Git {
             return;
         }
         let shows = Arc::clone(&self.shows);
-        self.read(workspace, repository, move |reading| match reading {
-            Ok(reading) => show::serve(
-                &reading.found,
-                &reference,
-                &path,
-                &shows,
-                read,
-                &reading.output,
-            ),
-            Err(error) => show::fail(read, error),
+        self.send(Message::Read {
+            workspace,
+            repository,
+            opened,
+            run: Box::new(move |reading| match reading {
+                Ok(reading) => {
+                    let source = show::Source {
+                        found: &reading.found,
+                        displayed: reading.displayed,
+                    };
+                    show::serve(&source, &reference, &path, &shows, read, &reading.output);
+                }
+                Err(error) => show::fail(read, error),
+            }),
         });
     }
 
@@ -746,6 +754,7 @@ impl Git {
         self.send(Message::Read {
             workspace,
             repository,
+            opened: false,
             run: Box::new(run),
         });
     }
@@ -801,6 +810,8 @@ enum Message {
     Read {
         workspace: WorkspaceId,
         repository: String,
+        /// The connection opened a file of the repository, which the Workspace may not display.
+        opened: bool,
         run: ReadRun,
     },
     Output {
@@ -1234,8 +1245,9 @@ impl Actor {
             Message::Read {
                 workspace,
                 repository,
+                opened,
                 run,
-            } => self.read(workspace, &repository, run),
+            } => self.read(workspace, repository, opened, run),
             Message::Output {
                 workspace,
                 cursor,
@@ -1560,33 +1572,51 @@ impl Actor {
             });
     }
 
-    fn read(&mut self, workspace: WorkspaceId, repository: &str, run: ReadRun) {
-        let unavailable = self.unavailable();
-        let Some(space) = live(&mut self.spaces, workspace) else {
+    /// Runs `run` with `repository`, which the Workspace displays or, with `opened`, is the toplevel
+    /// Git reports there.
+    fn read(&self, workspace: WorkspaceId, repository: String, opened: bool, run: ReadRun) {
+        let Some(space) = self.spaces.get(&workspace).filter(|space| !space.closed) else {
             run(Err(GitError::new(ErrorCode::NotFound)));
             return;
         };
-        if let Some(error) = unavailable {
+        if let Some(error) = self.unavailable() {
             run(Err(error));
             return;
         }
-        let Some(found) = space
+        let shown = space
             .workspace
-            .repository(repository)
-            .filter(|_| space.workspace.displays(repository))
-            .map(|shown| shown.found.clone())
-        else {
+            .repository(&repository)
+            .filter(|_| space.workspace.displays(&repository))
+            .map(|shown| shown.found.clone());
+        let displayed = shown.is_some();
+        if !displayed && !opened {
             run(Err(GitError::new(ErrorCode::NotFound)));
             return;
-        };
-        let reading = Reading {
-            found,
-            version: self.version,
-            output: Arc::clone(&space.output),
-        };
-        let _ = thread::Builder::new()
-            .name("orchbee-files-git-run".into())
-            .spawn(move || run(Ok(reading)));
+        }
+        let version = self.version;
+        let output = Arc::clone(&space.output);
+        self.probing(space, move |probe| {
+            let found = match shown {
+                Some(found) => Ok(found),
+                None => match probe(Path::new(&repository)) {
+                    Probe::Repository(found)
+                        if native_paths::same(&found.toplevel, &repository) =>
+                    {
+                        Ok(found)
+                    }
+                    Probe::Failed(error) => Err(error),
+                    Probe::Repository(_) | Probe::Outside | Probe::Unsafe(_) => {
+                        Err(GitError::new(ErrorCode::NotFound))
+                    }
+                },
+            };
+            run(found.map(|found| Reading {
+                found,
+                displayed,
+                version,
+                output,
+            }));
+        });
     }
 
     /// Why no Git command can run, if none can.
