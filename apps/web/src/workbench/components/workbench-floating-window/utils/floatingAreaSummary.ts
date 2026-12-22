@@ -1,7 +1,6 @@
 import {
 	collectPanelLeaves,
 	getDisplayedTerminal,
-	panelContentTitle,
 	type PanelContent,
 	type PanelWorkspaceState,
 } from '../../workbench-panel-workspace/model/panel-workspace-state';
@@ -16,17 +15,18 @@ export interface FloatingAreaSummary {
 	readonly fileAlone: boolean;
 	/** The kind of content it shows: the focused Panel's in the shown Tab; null while it has none. */
 	readonly kind: PanelContent['kind'] | null;
-	/** That content's name. */
+	/** The shown Tab's name, as its row has it. */
 	readonly name: string;
 	/** The terminal it shows, by its Presentation, when it shows one. */
 	readonly presentationId: string | null;
 	readonly tabId: string | null;
 }
 
-/** What the floating window's Area shows while `activeTabId` is its shown Tab. */
+/** What the floating window's Area shows while its row has `activeTabId` in front among `tabs`. */
 export function floatingAreaSummary(
 	state: PanelWorkspaceState,
 	activeTabId: string | null,
+	tabs: readonly { readonly id: string; readonly title: string }[],
 ): FloatingAreaSummary {
 	const tab = state.tabs.find((each) => each.tabId === activeTabId) ?? state.tabs[0];
 	const panels = tab === undefined ? [] : collectPanelLeaves(tab.root);
@@ -37,7 +37,7 @@ export function floatingAreaSummary(
 		count: state.tabs.length,
 		fileAlone: panels.length === 1 && shown?.kind === 'file',
 		kind: shown?.kind ?? null,
-		name: shown === undefined ? '' : panelContentTitle(shown),
+		name: tabs.find((each) => each.id === tab?.tabId)?.title ?? '',
 		presentationId:
 			panel === undefined || shown?.kind !== 'terminal'
 				? null

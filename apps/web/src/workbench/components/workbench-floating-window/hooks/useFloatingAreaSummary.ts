@@ -11,19 +11,16 @@ export function useFloatingAreaSummary(
 	const panels = context?.panelWorkspaceStore;
 	const tabs = context?.tabModel;
 	const readPanels = () => panels?.getSnapshot() ?? null;
-	const readActiveTab = () => tabs?.getSnapshot().activeTabId ?? null;
+	const readTabs = () => tabs?.getSnapshot() ?? null;
 	const state = React.useSyncExternalStore(
 		panels?.subscribe ?? subscribeToNothing,
 		readPanels,
 		readPanels,
 	);
-	const activeTabId = React.useSyncExternalStore(
-		tabs?.subscribe ?? subscribeToNothing,
-		readActiveTab,
-		readActiveTab,
-	);
+	const row = React.useSyncExternalStore(tabs?.subscribe ?? subscribeToNothing, readTabs, readTabs);
 	return React.useMemo(
-		() => (state === null ? null : floatingAreaSummary(state, activeTabId)),
-		[activeTabId, state],
+		() =>
+			state === null || row === null ? null : floatingAreaSummary(state, row.activeTabId, row.tabs),
+		[row, state],
 	);
 }
