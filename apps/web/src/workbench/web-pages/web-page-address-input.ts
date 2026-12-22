@@ -64,3 +64,14 @@ export function resolveWebPageAddressInput(text: string): WebPageAddressInput {
 	}
 	return opened(`${speaksPlainHttp(hostname) ? 'http' : 'https'}://${trimmed}`);
 }
+
+/**
+ * An address as a person would type it, which the field shows while nobody is in it: without the
+ * scheme the field would add by itself, and without the lone `/` of a site's root. An address that
+ * would then open another one, as a site on plain http does, is shown whole.
+ */
+export function writeWebPageAddressInput(url: string): string {
+	const typed = url.replace(/^https?:\/\//u, '').replace(/^([^/?#]+)\/$/u, '$1');
+	const input = resolveWebPageAddressInput(typed);
+	return input.kind === 'open' && input.url === url ? typed : url;
+}

@@ -10,6 +10,11 @@
 	border-bottom: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-subtle);
 }
 
+/* In a row with the title bars of other Panels, its buttons stand level with theirs. */
+.root[data-title-bar] {
+	padding-block: var(--ob-ref-space-0-5);
+}
+
 .command {
 	flex: none;
 	color: var(--ob-sys-color-icon-muted);
@@ -20,7 +25,11 @@
 	min-width: var(--ob-ref-space-0);
 	flex: 1;
 	margin-inline: var(--ob-ref-space-1);
-	font: var(--ob-sys-typography-label-md);
+	font: var(--ob-sys-typography-body-sm);
+}
+
+.address {
+	text-overflow: ellipsis;
 }
 
 /* The field's end leaves the address at least half the field, so a long profile name is cut short. */

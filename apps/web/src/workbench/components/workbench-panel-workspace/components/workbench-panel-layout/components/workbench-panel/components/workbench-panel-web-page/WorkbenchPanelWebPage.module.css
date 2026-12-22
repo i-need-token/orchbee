@@ -1,0 +1,4 @@
+.close {
+	flex: none;
+	color: var(--ob-sys-color-icon-muted);
+}

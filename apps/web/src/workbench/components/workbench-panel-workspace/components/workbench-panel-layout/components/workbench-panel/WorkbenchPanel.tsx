@@ -26,9 +26,9 @@ import { WorkbenchPanelDropPlaceholder } from './components/workbench-panel-drop
 import { WorkbenchPanelFile } from './components/workbench-panel-file/WorkbenchPanelFile';
 import { WorkbenchPanelFocusScrim } from './components/workbench-panel-focus-scrim/WorkbenchPanelFocusScrim';
 import { WorkbenchPanelHeader } from './components/workbench-panel-header/WorkbenchPanelHeader';
-import { WorkbenchPanelPage } from '../../../../../workbench-panel-page/WorkbenchPanelPage';
 import { WorkbenchPanelPageCard } from './components/workbench-panel-page-card/WorkbenchPanelPageCard';
 import { WorkbenchPanelVisualSelectionTarget } from './components/workbench-panel-visual-selection-target/WorkbenchPanelVisualSelectionTarget';
+import { WorkbenchPanelWebPage } from './components/workbench-panel-web-page/WorkbenchPanelWebPage';
 import { WorkbenchTerminalViewport } from './components/workbench-terminal-viewport/WorkbenchTerminalViewport';
 import { useWarmChildTerminals } from './hooks/useWarmChildTerminals';
 import { useWorkbenchPanelContentDrop } from './hooks/useWorkbenchPanelContentDrop';
@@ -128,10 +128,11 @@ export function WorkbenchPanel({
 	// Only a main terminal on another machine than its Tab's gets one, to name that machine, and a
 	// Panel whose Agent's conversation can show, whose bar carries the switch between it and the
 	// terminal. A lone file's own title actions stand at the end of its Tab's row, as in VS Code's
-	// editor title, and in a header only where that row has no place for them.
-	const { rowContentActions } = view;
+	// editor title, and in a header only where that row has no place for them. A running page's
+	// address bar is its header.
+	const { rowContentActions, webPages } = view;
 	const showHeader =
-		view.panelCount > 1 ||
+		(view.panelCount > 1 && (shown.kind !== 'web' || webPages === null)) ||
 		machine !== undefined ||
 		conversationAgent !== undefined ||
 		startShown ||
@@ -361,11 +362,11 @@ export function WorkbenchPanel({
 						view={view}
 					/>
 				) : null}
-				{shown.kind === 'web' && view.webPages === null ? (
+				{shown.kind === 'web' && webPages === null ? (
 					<WorkbenchPanelPageCard content={shown} view={view} />
 				) : null}
-				{shown.kind === 'web' && view.webPages !== null ? (
-					<WorkbenchPanelPage
+				{shown.kind === 'web' && webPages !== null ? (
+					<WorkbenchPanelWebPage
 						autoFocus={
 							terminalAutoFocusAllowed &&
 							layoutSettled &&
@@ -378,14 +379,10 @@ export function WorkbenchPanel({
 							movedContentId !== null ||
 							(view.panelVisualSelection !== null && visualSelectionTarget !== undefined)
 						}
-						host={view.webPages}
-						machineMenu={view.panelMachineMenu(panel.id)}
-						mark={view.machineMarks?.pages[shown.contentId]}
-						profile={shown.profile}
+						host={webPages}
+						panelId={panel.id}
 						shown={layer.mode === 'active'}
-						onClose={() => view.requestClose(panel.id, 'button')}
-						// A press in the page reaches no element of the window, so its Panel takes focus here.
-						onFocused={() => view.focusPanel(panel.id, 'pointer')}
+						view={view}
 					/>
 				) : null}
 				{content === null ? null : (

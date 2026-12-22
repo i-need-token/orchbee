@@ -14,7 +14,10 @@ import type {
 	WorkbenchWebPageSlotRegistration,
 } from '../../types/workbench-web-pages';
 import { matchWebPageKey } from '../../web-pages/web-page-shortcuts';
-import { WebPageAddressBar } from './components/web-page-address-bar/WebPageAddressBar';
+import {
+	WebPageAddressBar,
+	type WebPagePanelMenu,
+} from './components/web-page-address-bar/WebPageAddressBar';
 import { WebPageDialog } from './components/web-page-dialog/WebPageDialog';
 import { WebPageDownloads } from './components/web-page-downloads/WebPageDownloads';
 import { WebPageFindBar } from './components/web-page-find-bar/WebPageFindBar';
@@ -47,12 +50,16 @@ interface WorkbenchPanelPageProps {
 	readonly onClose: () => void;
 	/** The page took the keyboard, as a press in it does, which reaches no element of the window. */
 	readonly onFocused: () => void;
+	/** The rows of the Panel that holds the page, which its `⋯` ends with; absent for the Peek's. */
+	readonly panelMenu?: WebPagePanelMenu | undefined;
 	/** The page's profile, which its Profile button shows; absent for a page that has no button. */
 	readonly profile: PanelWebProfile | undefined;
 	/** Whether the Panel shows its Tab, which a Tab being replaced does not. */
 	readonly shown: boolean;
-	/** What the address bar shows before Back, as the Peek's grip. */
+	/** What the address bar shows before Back, as the page's grip. */
 	readonly start?: React.ReactNode;
+	/** Whether the address bar stands in a row with the title bars of other Panels. */
+	readonly titleBar?: boolean;
 }
 
 interface FindState {
@@ -83,9 +90,11 @@ export function WorkbenchPanelPage({
 	mark,
 	onClose,
 	onFocused: onPageFocused,
+	panelMenu,
 	profile,
 	shown,
 	start,
+	titleBar = false,
 }: WorkbenchPanelPageProps): React.ReactNode {
 	const intl = useOrchbeeIntl();
 	const { contentId } = content;
@@ -251,9 +260,11 @@ export function WorkbenchPanelPage({
 				host={host}
 				mark={mark}
 				machineMenu={machineMenu}
+				panelMenu={panelMenu}
 				profileMenu={profileMenu}
 				start={start}
 				state={state}
+				titleBar={titleBar}
 				onFind={() => onCommand('find')}
 				onProfileMenu={profileMenu === null ? undefined : () => setProfileMenuOpen(true)}
 			/>

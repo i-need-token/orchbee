@@ -50,17 +50,6 @@
 	color: var(--ob-sys-color-icon-muted);
 }
 
-/* Where the pointer takes hold of the page, as tall as the bar. */
-.grip {
-	display: inline-flex;
-	flex: none;
-	align-items: center;
-	align-self: stretch;
-	color: var(--ob-sys-color-icon-muted);
-	cursor: grab;
-	touch-action: none;
-}
-
 /* Before Desktop names the page: its Close button, and the line of a page that loads. */
 .opening {
 	display: flex;

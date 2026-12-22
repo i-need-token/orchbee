@@ -16,6 +16,7 @@ import { useFloatingFrameCoverBox, type FloatingFramePipPlace } from '../../../f
 import type { WorkbenchWebPeekMoveInput } from '../../actions/workbench-action-ids';
 import type { WorkbenchWebPageHost } from '../../types/workbench-web-pages';
 import type { WorkbenchWebPeekView } from '../../web-pages/useWorkbenchWebPeek';
+import { WebPageGrip } from '../workbench-panel-page/components/web-page-grip/WebPageGrip';
 import { WorkbenchPanelPage } from '../workbench-panel-page/WorkbenchPanelPage';
 import { swallowPress } from './utils/swallowPress';
 import styles from './WorkbenchWebPeek.module.css';
@@ -148,26 +149,14 @@ export function WorkbenchWebPeek({
 		run: () => view.close('button'),
 		shortcut: closeShortcut,
 	});
-	// The buttons move the page from the keyboard, so the grip is the pointer's alone.
 	const grip =
 		view.grip === undefined ? null : (
-			<Tooltip disabled={view.aside}>
-				<TooltipTrigger
-					render={
-						<span
-							aria-hidden='true'
-							className={styles['grip']}
-							data-slot='workbench-web-peek-grip'
-							onClick={view.grip.onClick}
-							onMouseDown={view.grip.onMouseDown}
-							onPointerDown={view.grip.onPointerDown}
-						/>
-					}
-				>
-					<ProductIcon name='gripper' />
-				</TooltipTrigger>
-				<TooltipContent side='top'>{intl.formatMessage(webPageMessages.peekDrag)}</TooltipContent>
-			</Tooltip>
+			<WebPageGrip
+				dragging={view.aside}
+				onClick={view.grip.onClick}
+				onMouseDown={view.grip.onMouseDown}
+				onPointerDown={view.grip.onPointerDown}
+			/>
 		);
 	const onKeyDown = (event: React.KeyboardEvent<HTMLElement>): void => {
 		const plain = !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey;

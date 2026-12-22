@@ -1,6 +1,8 @@
 import { useOrchbeeIntl, webPageMessages } from '@orchbee/i18n';
 import {
 	Button,
+	ContextMenu,
+	ContextMenuTrigger,
 	DropdownMenu,
 	DropdownMenuTrigger,
 	InputGroup,
@@ -17,17 +19,26 @@ import {
 } from '@orchbee/ui/components';
 import * as React from 'react';
 
-import type { WorkbenchActionMenuEntry } from '../../../../types/workbench-action-menu';
+import type {
+	WorkbenchActionMenuCommand,
+	WorkbenchActionMenuEntry,
+} from '../../../../types/workbench-action-menu';
 import type { WorkbenchMachineMark } from '../../../../types/workbench-other-machines';
 import type {
+	WorkbenchWebPageCommand,
 	WorkbenchWebPageHost,
 	WorkbenchWebPageState,
 } from '../../../../types/workbench-web-pages';
-import { resolveWebPageAddressInput } from '../../../../web-pages/resolveWebPageAddressInput';
+import {
+	resolveWebPageAddressInput,
+	writeWebPageAddressInput,
+} from '../../../../web-pages/web-page-address-input';
 import { webPageKeyLabel } from '../../../../web-pages/web-page-shortcuts';
+import { WorkbenchActionContextMenuContent } from '../../../workbench-action-context-menu-content/WorkbenchActionContextMenuContent';
 import { WorkbenchActionDropdownMenuContent } from '../../../workbench-action-dropdown-menu-content/WorkbenchActionDropdownMenuContent';
 import { WorkbenchMachineMarkText } from '../../../workbench-machine-mark-text/WorkbenchMachineMarkText';
 import { webPageMachineMenu } from '../../webPageMachineMenu';
+import { useNarrowAddressBar } from './hooks/useNarrowAddressBar';
 import styles from './WebPageAddressBar.module.css';
 
 /** The commands the bar's own buttons run, by the name each button has. */
@@ -37,6 +48,13 @@ const BUTTON_LABELS = {
 	reload: webPageMessages.reload,
 	stop: webPageMessages.stop,
 } as const;
+
+/** What the Panel that holds a page adds to the page's `⋯`. */
+export interface WebPagePanelMenu {
+	readonly entries: readonly WorkbenchActionMenuEntry[];
+	/** Whether the row just chosen gave the keyboard to something, asked once as the menu closes. */
+	readonly tookKeys: () => boolean;
+}
 
 interface WebPageAddressBarProps {
 	/** Whether the address field takes the keyboard, as it does for a blank page that would. */
@@ -57,21 +75,26 @@ interface WebPageAddressBarProps {
 	readonly onFind: () => void;
 	/** Opens the page's Profile menu, as `⋯`'s Profile row does; absent where the Session has none. */
 	readonly onProfileMenu: (() => void) | undefined;
+	/** The rows of the page's Panel, which end `⋯`. */
+	readonly panelMenu: WebPagePanelMenu | undefined;
 	/** The page's Profile button with its menu, at the field's end after its machine. */
 	readonly profileMenu: React.ReactElement | null;
 	/** What the bar shows before Back, at its start. */
 	readonly start?: React.ReactNode;
 	readonly state: WorkbenchWebPageState | null;
+	/** Whether the bar stands in a row with the title bars of other Panels, as tall as they are. */
+	readonly titleBar: boolean;
 }
 
 /**
  * A page's address bar, as a browser's toolbar: back, forward, and reload or stop while it loads,
  * the address it shows, which the person edits and opens with Enter, its machine, profile and zoom,
- * and the page's other commands under `⋯`. A line runs along its bottom while the page loads. Where
- * the Session changes the page's machine, the machine's mark opens the page's Change machine list, as
- * `⋯` offers it after the address's own rows, and its Profile row opens the Profile button's menu.
- * While the page's debug connection is open, a mark before its machine says so and opens a menu that
- * closes it, as `⋯` offers after Developer Tools.
+ * and the page's other commands under `⋯`, then its Panel's, which a right-click on the bar opens at
+ * the pointer. A bar too narrow for all of it folds Back and Forward into `⋯`. A line runs along its
+ * bottom while the page loads. Where the Session changes the page's machine, the machine's mark opens
+ * the page's Change machine list, as `⋯` offers it after the address's own rows, and its Profile row
+ * opens the Profile button's menu. While the page's debug connection is open, a mark before its machine
+ * says so and opens a menu that closes it, as `⋯` offers after Developer Tools.
  */
 export function WebPageAddressBar({
 	autoFocus,
@@ -85,24 +108,32 @@ export function WebPageAddressBar({
 	mark,
 	onFind,
 	onProfileMenu,
+	panelMenu,
 	profileMenu,
 	start,
 	state,
+	titleBar,
 }: WebPageAddressBarProps): React.ReactNode {
 	const intl = useOrchbeeIntl();
 	const { commands, pages, platform } = host;
+	const bar = React.useRef<HTMLDivElement>(null);
+	const narrow = useNarrowAddressBar(bar);
 	const input = React.useRef<HTMLInputElement>(null);
 	const menuTrigger = React.useRef<HTMLButtonElement>(null);
 	/** Find's row gives the keyboard to the find bar, where the menu's closing leaves it. */
 	const findChosen = React.useRef(false);
 	/** Profile's row opens the Profile menu once this one has closed, which then has the keyboard. */
 	const profileChosen = React.useRef(false);
+	/** Whether the pointer opened the bar's menu, rather than a key. */
+	const menuPressed = React.useRef(false);
 	/** Closing the debug connection from its mark leaves the keyboard on `⋯`, as the mark then goes. */
 	const debugConnectionClosed = React.useRef(false);
 	/** A press that focuses the field selects the whole address once released, as a browser's does. */
 	const selectsOnRelease = React.useRef(false);
 	/** What the person typed and has not opened or dropped; null shows the page's address. */
 	const [draft, setDraft] = React.useState<string | null>(null);
+	/** Whether the person is in the field, which then holds the whole address to edit or copy. */
+	const [editing, setEditing] = React.useState(false);
 	const [invalid, setInvalid] = React.useState(false);
 	const shownUrl = state?.url ?? contentUrl ?? '';
 	const loading = state?.loading === true;
@@ -112,9 +143,32 @@ export function WebPageAddressBar({
 		input.current?.focus();
 		input.current?.select();
 	}, [focusRequest]);
+	React.useLayoutEffect(() => {
+		if (editing) input.current?.select();
+	}, [editing]);
 	React.useEffect(() => {
 		if (autoFocus) input.current?.focus();
 	}, [autoFocus]);
+
+	/**
+	 * Gives the keyboard to the page, or to the field of a blank one. A press on the bar leaves it there,
+	 * as one on any Panel's title bar leaves it to what the Panel shows; a key's leaves it on the button.
+	 */
+	const giveKeys = (): void => {
+		if (shownUrl === '') {
+			input.current?.focus();
+			return;
+		}
+		// The control that had it lets go, so that nothing of the window counts as having it.
+		const active = document.activeElement;
+		if (active instanceof HTMLElement && bar.current?.contains(active)) active.blur();
+		pages.focus(contentId);
+	};
+	const runFromButton = (command: WorkbenchWebPageCommand, event: React.MouseEvent): void => {
+		commands.run(command, contentId, 'button');
+		// A key's click has no detail.
+		if (event.detail > 0) giveKeys();
+	};
 
 	const hintId = React.useId();
 	const commandButton = (
@@ -134,7 +188,7 @@ export function WebPageAddressBar({
 							disabled={!enabled}
 							size='icon-xs'
 							variant='ghost'
-							onClick={() => commands.run(command, contentId, 'button')}
+							onClick={(event) => runFromButton(command, event)}
 						/>
 					}
 				>
@@ -159,6 +213,7 @@ export function WebPageAddressBar({
 		setDraft(null);
 		setInvalid(false);
 		pages.navigate(contentId, { kind: 'open', url: resolved.url });
+		input.current?.blur();
 		pages.focus(contentId);
 	};
 	const onKeyDown = (event: React.KeyboardEvent<HTMLInputElement>): void => {
@@ -172,54 +227,89 @@ export function WebPageAddressBar({
 			event.preventDefault();
 			setDraft(null);
 			setInvalid(false);
-			pages.focus(contentId);
+			giveKeys();
 		}
 	};
 
 	const machineMenu = webPageMachineMenu(machineEntry);
+	const rowsOf = (names: readonly WorkbenchWebPageCommand[]): WorkbenchActionMenuCommand[] =>
+		names.map((command) => commands.row(command, contentId, 'menu')).filter((row) => row !== null);
 	const menuEntries = (): readonly WorkbenchActionMenuEntry[] => {
-		const zoom = (['zoom-in', 'zoom-out', 'actual-size'] as const)
-			.map((command) => commands.row(command, contentId, 'menu'))
-			.filter((row) => row !== null);
-		const tools = [
-			commands.row('devtools', contentId, 'menu'),
-			commands.row('close-debug-connection', contentId, 'menu'),
-		].filter((row) => row !== null);
-		const findShortcut = webPageKeyLabel('find', platform);
-		return [
-			...commands.addressRows(contentId, 'menu'),
-			...(machineEntry === undefined ? [] : [machineEntry]),
-			...(onProfileMenu === undefined
-				? []
-				: [
-						{
-							icon: 'account',
-							id: 'profile',
-							kind: 'command',
-							label: intl.formatMessage(webPageMessages.profileMenu),
-							onSelect: () => {
-								profileChosen.current = true;
-							},
-						} as const,
-					]),
-			{ id: 'address-separator', kind: 'separator' },
-			{
-				disabled: state === null,
-				icon: 'search',
-				id: 'find',
-				kind: 'command',
-				label: intl.formatMessage(webPageMessages.find),
-				onSelect: () => {
-					findChosen.current = true;
-					onFind();
+		const zoom = rowsOf(['zoom-in', 'zoom-out', 'actual-size']);
+		const parts: readonly (readonly WorkbenchActionMenuEntry[])[] = [
+			narrow ? rowsOf(['back', 'forward']) : [],
+			[
+				...commands.addressRows(contentId, 'menu'),
+				...(machineEntry === undefined ? [] : [machineEntry]),
+				...(onProfileMenu === undefined
+					? []
+					: [
+							{
+								icon: 'account',
+								id: 'profile',
+								kind: 'command',
+								label: intl.formatMessage(webPageMessages.profileMenu),
+								onSelect: () => {
+									profileChosen.current = true;
+								},
+							} as const,
+						]),
+			],
+			[
+				{
+					disabled: state === null,
+					icon: 'search',
+					id: 'find',
+					kind: 'command',
+					label: intl.formatMessage(webPageMessages.find),
+					onSelect: () => {
+						findChosen.current = true;
+						onFind();
+					},
+					shortcut: webPageKeyLabel('find', platform) ?? undefined,
 				},
-				shortcut: findShortcut ?? undefined,
-			},
-			...zoom,
-			...(tools.length === 0
-				? []
-				: [{ id: 'tools-separator', kind: 'separator' } as const, ...tools]),
+				...(zoom.length === 0
+					? []
+					: [
+							{
+								groups: [{ commands: zoom, id: 'zoom-steps' }],
+								icon: 'zoom-in',
+								id: 'zoom',
+								kind: 'submenu',
+								label: intl.formatMessage(webPageMessages.zoom),
+							} as const,
+						]),
+				...rowsOf(['devtools', 'close-debug-connection']),
+			],
+			panelMenu?.entries ?? [],
 		];
+		return parts
+			.filter((part) => part.length > 0)
+			.flatMap((part, index) =>
+				index === 0 ? part : [{ id: `part-${index}`, kind: 'separator' } as const, ...part],
+			);
+	};
+
+	/** As the bar's menu closes: gives the keyboard to what the chosen row left it to. */
+	const leaveMenu = (): HTMLElement | boolean => {
+		// The Profile menu takes the keyboard from here, whenever this one lets go of it.
+		if (profileChosen.current || panelMenu?.tookKeys() === true) return false;
+		// A dialog a row of the Panel opened, as one that asks before it closes, has it already.
+		if (document.querySelector('[role="dialog"], [role="alertdialog"]') !== null) return false;
+		if (findChosen.current) {
+			findChosen.current = false;
+			return false;
+		}
+		if (!menuPressed.current) return menuTrigger.current ?? true;
+		menuPressed.current = false;
+		giveKeys();
+		return false;
+	};
+	const menuOpens = (shown: boolean): void => {
+		if (shown) profileChosen.current = false;
+	};
+	const menuClosed = (shown: boolean): void => {
+		if (!shown && profileChosen.current) onProfileMenu?.();
 	};
 
 	// The debug connection's mark, while it is open, which opens a menu that closes it.
@@ -286,11 +376,19 @@ export function WebPageAddressBar({
 	const actualSizeShortcut = webPageKeyLabel('actual-size', platform);
 	const moreActions = intl.formatMessage(webPageMessages.moreActions);
 	const addressHint = intl.formatMessage(webPageMessages.addressHint);
-	return (
-		<div className={styles['root']} data-slot='web-page-address-bar'>
+	const root = (
+		<div
+			className={styles['root']}
+			data-slot='web-page-address-bar'
+			data-title-bar={titleBar || undefined}
+			ref={bar}
+			onContextMenu={() => {
+				menuPressed.current = true;
+			}}
+		>
 			{start}
-			{commandButton('back', 'arrow-left', state?.canGoBack === true)}
-			{commandButton('forward', 'arrow-right', state?.canGoForward === true)}
+			{narrow ? null : commandButton('back', 'arrow-left', state?.canGoBack === true)}
+			{narrow ? null : commandButton('forward', 'arrow-right', state?.canGoForward === true)}
 			{loading
 				? commandButton('stop', 'close', true)
 				: commandButton('reload', 'refresh', state !== null)}
@@ -300,18 +398,22 @@ export function WebPageAddressBar({
 					aria-invalid={invalid || undefined}
 					aria-label={intl.formatMessage(webPageMessages.address)}
 					autoComplete='off'
+					className={styles['address']}
 					placeholder={addressHint}
 					ref={input}
 					spellCheck={false}
-					value={draft ?? shownUrl}
+					value={draft ?? (editing ? shownUrl : writeWebPageAddressInput(shownUrl))}
 					onBlur={() => {
+						setEditing(false);
 						if (draft === shownUrl) setDraft(null);
 					}}
+					// A right-click on the text is about the text, not the page.
+					onContextMenu={(event) => event.stopPropagation()}
 					onChange={(event) => {
 						setDraft(event.currentTarget.value);
 						setInvalid(false);
 					}}
-					onFocus={(event) => event.currentTarget.select()}
+					onFocus={() => setEditing(true)}
 					onKeyDown={onKeyDown}
 					onMouseUp={(event) => {
 						if (!selectsOnRelease.current) return;
@@ -347,7 +449,7 @@ export function WebPageAddressBar({
 										<InputGroupButton
 											aria-label={actualSize}
 											size='xs'
-											onClick={() => commands.run('actual-size', contentId, 'button')}
+											onClick={(event) => runFromButton('actual-size', event)}
 										/>
 									}
 								>
@@ -363,14 +465,7 @@ export function WebPageAddressBar({
 				)}
 			</InputGroup>
 			{buttons}
-			<DropdownMenu
-				onOpenChange={(shown) => {
-					if (shown) profileChosen.current = false;
-				}}
-				onOpenChangeComplete={(shown) => {
-					if (!shown && profileChosen.current) onProfileMenu?.();
-				}}
-			>
+			<DropdownMenu onOpenChange={menuOpens} onOpenChangeComplete={menuClosed}>
 				<Tooltip>
 					<DropdownMenuTrigger
 						render={
@@ -382,6 +477,9 @@ export function WebPageAddressBar({
 										ref={menuTrigger}
 										size='icon-xs'
 										variant='ghost'
+										onPointerDown={() => {
+											menuPressed.current = true;
+										}}
 									/>
 								}
 							/>
@@ -394,13 +492,7 @@ export function WebPageAddressBar({
 				<WorkbenchActionDropdownMenuContent
 					align='end'
 					entries={menuEntries()}
-					finalFocus={() => {
-						// The Profile menu takes the keyboard from here, whenever this one lets go of it.
-						if (profileChosen.current) return false;
-						if (!findChosen.current) return menuTrigger.current ?? true;
-						findChosen.current = false;
-						return false;
-					}}
+					finalFocus={leaveMenu}
 				/>
 			</DropdownMenu>
 			{end}
@@ -410,5 +502,11 @@ export function WebPageAddressBar({
 				</div>
 			) : null}
 		</div>
+	);
+	return (
+		<ContextMenu onOpenChange={menuOpens} onOpenChangeComplete={menuClosed}>
+			<ContextMenuTrigger render={root} />
+			<WorkbenchActionContextMenuContent entries={menuEntries()} finalFocus={leaveMenu} />
+		</ContextMenu>
 	);
 }
