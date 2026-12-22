@@ -867,6 +867,11 @@ export const Composer = memo(function Composer({
 	const stopAgain = useMemoizedFn(() => {
 		stopRequest.request();
 	});
+	const stopFromBox = useMemoizedFn(() => {
+		requestStop();
+		// Its button goes with the turn, and the box is where the person goes on.
+		input.current?.focus();
+	});
 
 	/** Recalls the message sent before the one recalled, or the last; false where ↑ only moves the caret. */
 	const recallOlder = (at: number): boolean => {
@@ -1386,7 +1391,7 @@ export const Composer = memo(function Composer({
 							stopKeys={conversationShortcutKeys('stop', host.ports.shortcutPlatform)}
 							stopping={stopping || stopRequest.since !== null}
 							onSend={send}
-							onStop={requestStop}
+							onStop={stopFromBox}
 						/>
 					</div>
 				</div>
