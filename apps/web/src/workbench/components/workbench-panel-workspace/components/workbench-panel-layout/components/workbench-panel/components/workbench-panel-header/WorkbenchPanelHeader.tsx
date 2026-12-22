@@ -29,7 +29,7 @@ import type { WorkbenchPanelWorkspaceView } from '../../../../../../types/panel-
 import { buildWorkbenchPanelMenuEntries } from '../../utils/buildWorkbenchPanelMenuEntries';
 import { PanelRestoreButton } from '../panel-restore-button/PanelRestoreButton';
 import { AgentViewSwitch } from './components/agent-view-switch/AgentViewSwitch';
-import { ConversationBusyIcon } from './components/conversation-busy-icon/ConversationBusyIcon';
+import { ConversationBusyIcon } from '../conversation-busy-icon/ConversationBusyIcon';
 import { ConversationWayButton } from './components/conversation-way-button/ConversationWayButton';
 import { useNarrowHeader } from './hooks/useNarrowHeader';
 import { usePanelTerminalFind } from './hooks/usePanelTerminalFind';

@@ -10,7 +10,7 @@ import {
 import type * as React from 'react';
 
 import type { ConversationWay } from '../../../../../../../../../../../agent-conversation-view';
-import { ConversationBusyIcon } from '../conversation-busy-icon/ConversationBusyIcon';
+import { ConversationBusyIcon } from '../../../conversation-busy-icon/ConversationBusyIcon';
 import styles from './ConversationWayButton.module.css';
 
 interface ConversationWayButtonProps {

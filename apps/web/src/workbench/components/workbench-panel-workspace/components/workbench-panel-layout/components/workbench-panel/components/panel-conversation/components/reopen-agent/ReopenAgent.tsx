@@ -8,6 +8,7 @@ import { Button } from '@orchbee/ui/components';
 import { useState, type ReactNode } from 'react';
 
 import type { WorkbenchConversationShown } from '../../../../../../../../../../model/WorkbenchConversationSessions';
+import { ConversationBusyIcon } from '../../../conversation-busy-icon/ConversationBusyIcon';
 import styles from './ReopenAgent.module.css';
 
 interface ReopenAgentProps {
@@ -57,6 +58,7 @@ export function ReopenAgent({ agent, shown }: ReopenAgentProps): ReactNode {
 				variant='outline'
 				onClick={opening ? undefined : reopen}
 			>
+				{opening ? <ConversationBusyIcon /> : null}
 				{intl.formatMessage(
 					conversationId === null ? messages.openAgentAgain : messages.continueConversation,
 					{ agent },
