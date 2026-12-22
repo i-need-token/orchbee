@@ -453,6 +453,7 @@ export class LiveRecordFeed implements LiveConversationFeed {
 		this.#conversation = this.#rewinds.conversation();
 		this.#unread = unread;
 		this.#terminal?.recorded(this.#conversation);
+		this.#requests?.recorded(this.#conversation);
 		this.#plans?.recorded(this.#conversation);
 		this.#placeEnding();
 		this.#readEarlier();

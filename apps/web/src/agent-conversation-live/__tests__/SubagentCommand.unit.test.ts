@@ -1,64 +1,15 @@
 import { describe, expect, it } from 'vitest';
 
-import type {
-	AgentConversation,
-	ConversationSubagentState,
-	ConversationToolStep,
-} from '../../agent-conversation-model';
+import type { AgentConversation, ConversationSubagentState } from '../../agent-conversation-model';
 import type { LiveInterfaceReading } from '../live-interface-contract';
 import { SubagentCommand } from '../SubagentCommand';
 import { inputBox } from './live-screen-harness';
-import { ownRecord, subagentRecords } from './subagent-record-harness';
+import { ownRecord, runs, step, subagentRecords } from './subagent-record-harness';
 
 /** A screen on which a subagent of the type `name` asks to make `call`, or none asks. */
 function asking(name: string | null, call = 'RunCommand()'): LiveInterfaceReading {
 	const subagent = name === null ? null : { call, name, tool: 'RunCommand' };
 	return inputBox({ busy: true, subagent });
-}
-
-function step(id: string, about: Partial<ConversationToolStep>): ConversationToolStep {
-	return {
-		action: 'run',
-		backgroundId: null,
-		changes: [],
-		command: null,
-		durationMs: null,
-		failure: null,
-		id,
-		images: [],
-		input: null,
-		kind: 'tool',
-		matches: null,
-		message: null,
-		output: null,
-		outputCut: null,
-		plan: null,
-		readRange: null,
-		schedule: null,
-		scope: null,
-		server: null,
-		sources: [],
-		status: 'running',
-		subagent: null,
-		subject: null,
-		target: null,
-		time: null,
-		toolName: 'run_command',
-		...about,
-	};
-}
-
-function runs(commandLine: string): ConversationToolStep {
-	return step(commandLine, {
-		command: {
-			commandLine,
-			description: null,
-			exitCode: null,
-			exitNote: null,
-			stdin: [],
-			workingDirectory: null,
-		},
-	});
 }
 
 /** A conversation that started these subagents, each of one type and as it stands now. */

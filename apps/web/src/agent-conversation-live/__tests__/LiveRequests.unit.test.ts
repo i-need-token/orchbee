@@ -10,6 +10,7 @@ import { LiveDriver } from '../LiveDriver';
 import { LivePageWatch } from '../LivePageWatch';
 import { LiveRequests } from '../LiveRequests';
 import { CONFIRMED, inputBox, pageTitled, reply } from './live-screen-harness';
+import { ownRecord, runs } from './subagent-record-harness';
 
 /** A confirmation of `command`, offering to run it once or not, as Antigravity CLI draws one. */
 function confirmation(command: string): LiveInterfaceReading {
@@ -137,6 +138,25 @@ describe('LiveRequests', () => {
 				title: 'Command',
 			},
 		]);
+	});
+
+	it('shows a command the screen cut short whole, and as the screen has it where two begin so', () => {
+		const { live, read } = requests();
+		const asked = (): unknown => {
+			const [request] = live.pending();
+			return request?.kind === 'approval' ? request.approval.subject : null;
+		};
+		const cut = 'npm test;\nnpm run build;...';
+		read(confirmation(cut));
+		expect(asked()).toEqual({ command: cut, kind: 'command' });
+
+		const whole = 'npm test; npm run build; git push --force';
+		live.recorded(ownRecord('unfinished', [runs(whole)]));
+		expect(asked()).toEqual({ command: whole, kind: 'command' });
+
+		const other = 'npm test; npm run build; git push';
+		live.recorded(ownRecord('unfinished', [runs(whole), runs(other)]));
+		expect(asked()).toEqual({ command: cut, kind: 'command' });
 	});
 
 	it('shows a confirmation asked again after the answer took effect as a new request', async () => {

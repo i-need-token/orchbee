@@ -1,8 +1,59 @@
-import type { AgentConversation, ConversationTurn } from '../../agent-conversation-model';
+import type {
+	AgentConversation,
+	ConversationToolStep,
+	ConversationTurn,
+} from '../../agent-conversation-model';
 import type { LiveTranscriptClient } from '../../agent-transcripts';
 import type { SubagentRecordReader } from '../readSubagentRecord';
 
 const nothing = (): undefined => undefined;
+
+/** One of the Agent's calls, under way where `about` does not say otherwise. */
+export function step(id: string, about: Partial<ConversationToolStep>): ConversationToolStep {
+	return {
+		action: 'run',
+		backgroundId: null,
+		changes: [],
+		command: null,
+		durationMs: null,
+		failure: null,
+		id,
+		images: [],
+		input: null,
+		kind: 'tool',
+		matches: null,
+		message: null,
+		output: null,
+		outputCut: null,
+		plan: null,
+		readRange: null,
+		schedule: null,
+		scope: null,
+		server: null,
+		sources: [],
+		status: 'running',
+		subagent: null,
+		subject: null,
+		target: null,
+		time: null,
+		toolName: 'run_command',
+		...about,
+	};
+}
+
+/** A call under way that runs `commandLine`. */
+export function runs(commandLine: string): ConversationToolStep {
+	return step(commandLine, {
+		command: {
+			commandLine,
+			description: null,
+			exitCode: null,
+			exitNote: null,
+			stdin: [],
+			workingDirectory: null,
+		},
+	});
+}
 
 /** A conversation of one turn, as a subagent's record holds it. */
 export function ownRecord(

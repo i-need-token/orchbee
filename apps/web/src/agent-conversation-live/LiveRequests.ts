@@ -1,4 +1,5 @@
 import type {
+	AgentConversation,
 	ApprovalOption,
 	ConversationApproval,
 	ConversationQuestion,
@@ -127,13 +128,44 @@ function approvalRequest(
 	});
 }
 
-/** What a confirmation asks to allow, in the words a card has for it, else in the Agent's own. */
-function dialogFacts(surface: Extract<LiveInterfaceSurface, { kind: 'dialog' }>): ApprovalFacts {
+/** The commands of the calls in the last turn that have no result yet, one of which a confirmation asks. */
+function openCommands({ entries }: AgentConversation): readonly string[] {
+	const last = entries.at(-1);
+	if (last?.kind !== 'turn') return [];
+	return last.items.flatMap((item) =>
+		item.kind === 'tool' && item.status === 'running' && item.command !== null
+			? [item.command.commandLine]
+			: [],
+	);
+}
+
+/**
+ * The command a confirmation shows, whole: Antigravity CLI cuts a long one short and ends it with
+ * `...`, while its record holds the call it asks about as one of those `open`. Nobody should allow a
+ * command whose end they were not shown.
+ */
+function wholeCommand(shown: string, open: readonly string[]): string {
+	const cut = /^(.*?)\s*(?:\.{3}|…)$/su.exec(shown)?.[1];
+	if (cut === undefined) return shown;
+	const start = withoutSpace(cut);
+	const whole = new Set(open.filter((command) => withoutSpace(command).startsWith(start)));
+	const [only] = whole;
+	return whole.size === 1 && only !== undefined ? only : shown;
+}
+
+/**
+ * What a confirmation asks to allow, in the words a card has for it, else in the Agent's own; `open`
+ * are the commands its record says wait.
+ */
+function dialogFacts(
+	surface: Extract<LiveInterfaceSurface, { kind: 'dialog' }>,
+	open: readonly string[],
+): ApprovalFacts {
 	const { detail, dialog, question, subject, title } = surface;
 	const name = subject.join('');
 	switch (dialog) {
 		case 'command':
-			return { subject: { command: subject.join('\n'), kind: 'command' } };
+			return { subject: { command: wholeCommand(subject.join('\n'), open), kind: 'command' } };
 		case 'file-write':
 			return { subject: { kind: 'create', path: name } };
 		case 'file-edit': {
@@ -179,7 +211,10 @@ function dialogFacts(surface: Extract<LiveInterfaceSurface, { kind: 'dialog' }>)
 }
 
 /** A confirmation, which a numbered option answers. */
-function dialogAsked(surface: Extract<LiveInterfaceSurface, { kind: 'dialog' }>): Asked | null {
+function dialogAsked(
+	surface: Extract<LiveInterfaceSurface, { kind: 'dialog' }>,
+	open: readonly string[],
+): Asked | null {
 	const { dialog, subject, title } = surface;
 	// A choice is made by its number, which every option of a confirmation has.
 	if (surface.options.some((option) => option.number === null)) return null;
@@ -194,7 +229,7 @@ function dialogAsked(surface: Extract<LiveInterfaceSurface, { kind: 'dialog' }>)
 		dismiss: null,
 		key: JSON.stringify(['dialog', dialog, title, subject, surface.detail, surface.options]),
 		leadsOn: false,
-		request: approvalRequest(dialogFacts(surface), options),
+		request: approvalRequest(dialogFacts(surface, open), options),
 		subagent: null,
 	};
 }
@@ -414,6 +449,8 @@ export class LiveRequests {
 	readonly #driver: LiveDriver;
 	/** Leaves a line in the conversation where it stands now. */
 	readonly #leave: (record: ConversationRequestRecord) => void;
+	/** The commands that have no result yet by the Agent's record. */
+	#open: readonly string[] = [];
 	/** What stands in the place of the Agent's input box, over what it asks. */
 	readonly #pages: LivePageWatch;
 	/** The last reading that said what the screen asks, which stands until another does. */
@@ -451,6 +488,17 @@ export class LiveRequests {
 		}
 		this.#reading = reading;
 		this.#waits.look();
+		this.#take();
+		this.#changed();
+	}
+
+	/** Takes the conversation as the Agent's record has it, which holds the calls the screen asks about. */
+	recorded(conversation: AgentConversation): void {
+		const open = openCommands(conversation);
+		if (this.#disposed || JSON.stringify(open) === JSON.stringify(this.#open)) return;
+		this.#open = open;
+		// A card keeps the command it shows once the call has its result.
+		if (open.length === 0) return;
 		this.#take();
 		this.#changed();
 	}
@@ -508,7 +556,7 @@ export class LiveRequests {
 		const { surface } = reading;
 		switch (surface.kind) {
 			case 'dialog':
-				return dialogAsked(surface);
+				return dialogAsked(surface, this.#open);
 			case 'question':
 				return questionAsked(surface);
 			case 'trust':
