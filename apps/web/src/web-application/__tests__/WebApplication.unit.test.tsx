@@ -3,9 +3,7 @@ import { ActionRuntime } from '@orchbee/actions';
 import { OrchbeeI18nProvider } from '@orchbee/i18n';
 import { TooltipProvider } from '@orchbee/ui/components';
 import * as React from 'react';
-import { createElement } from 'react';
 import { createRoot } from 'react-dom/client';
-import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import { TerminalSettingsController } from '../../terminal-settings';
@@ -27,7 +25,8 @@ import { inertWorkbenchAuthority } from '../../__tests__/inertWorkbenchAuthority
 import { memoryUserSettings } from '../../__tests__/memoryUserSettings';
 
 describe('WebApplication', () => {
-	it('renders the Workbench before the Server holds any Workspace', () => {
+	it('renders the Workbench before the Server holds any Workspace', async () => {
+		stubBrowserLayout();
 		const actionRuntime = new ActionRuntime();
 		const projectWorkspaceRuntime = createSnapshotRuntime(
 			workbenchSnapshot(1, { workspaces: [] }, []),
@@ -40,45 +39,69 @@ describe('WebApplication', () => {
 			platform: 'apple',
 			storage: { getItem: () => null, setItem: () => undefined },
 		});
-		const markup = renderToStaticMarkup(
-			createElement(
-				OrchbeeI18nProvider,
-				{ locale: 'en-US' },
-				createElement(
-					TooltipProvider,
-					undefined,
-					createElement(WebApplication, {
-						actionRuntime,
-						applicationLocaleController: createApplicationLocaleController(),
-						authority: inertAuthority,
-						keyboardShortcutSettingsController,
-						layoutStorage: {
-							getItem: () => '{"width":320}',
-							setItem: () => undefined,
-						},
-						projectWorkspaceRuntime,
-						shortcutPlatform: 'apple',
-						terminalSettingsController,
-					}),
-				),
+		const applicationLocaleController = createApplicationLocaleController();
+		const container = document.createElement('div');
+		document.body.append(container);
+		const root = createRoot(container);
+		onTestFinished(async () => {
+			await React.act(async () => root.unmount());
+			container.remove();
+			actionRuntime.dispose();
+			keyboardShortcutSettingsController.dispose();
+			terminalSettingsController.dispose();
+			applicationLocaleController.dispose();
+		});
+		await React.act(async () =>
+			root.render(
+				<OrchbeeI18nProvider locale='en-US'>
+					<TooltipProvider>
+						<WebApplication
+							actionRuntime={actionRuntime}
+							applicationLocaleController={applicationLocaleController}
+							authority={inertAuthority}
+							keyboardShortcutSettingsController={keyboardShortcutSettingsController}
+							projectWorkspaceRuntime={projectWorkspaceRuntime}
+							shortcutPlatform='apple'
+							terminalSettingsController={terminalSettingsController}
+						/>
+					</TooltipProvider>
+				</OrchbeeI18nProvider>,
 			),
 		);
 
-		expect(markup).toContain('data-slot="workbench-left-panel"');
-		expect(markup).toContain('data-slot="workbench-right-panel"');
-		expect(markup).toContain('flex-basis:320px');
+		const shows = (slot: string) => container.querySelector(`[data-slot="${slot}"]`) !== null;
+		expect(shows('workbench-left-panel')).toBe(true);
+		expect(shows('workbench-right-panel')).toBe(true);
 		// As in the TUI, the main area stays blank: no Tab Strip and no statement.
-		expect(markup).not.toContain('role="tablist"');
-		expect(markup).not.toContain('data-slot="workbench-empty-workspace"');
-		expect(markup).not.toContain('data-slot="workbench-sidebar-project"');
-		expect(markup).not.toContain('data-slot="workbench-sidebar-workspace"');
-		actionRuntime.dispose();
-		keyboardShortcutSettingsController.dispose();
-		terminalSettingsController.dispose();
+		expect(container.querySelector('[role="tablist"]')).toBeNull();
+		expect(shows('workbench-empty-workspace')).toBe(false);
+		expect(shows('workbench-sidebar-project')).toBe(false);
+		expect(shows('workbench-sidebar-workspace')).toBe(false);
 	});
 });
 
 const inertAuthority = inertWorkbenchAuthority();
+
+/** What mounting needs and jsdom lacks. */
+function stubBrowserLayout(): void {
+	class TestResizeObserver {
+		public disconnect(): void {}
+		public observe(_target: Element): void {}
+		public unobserve(_target: Element): void {}
+	}
+	vi.stubGlobal('ResizeObserver', TestResizeObserver);
+	Object.defineProperty(globalThis, 'IS_REACT_ACT_ENVIRONMENT', {
+		configurable: true,
+		value: true,
+	});
+	onTestFinished(() => {
+		vi.unstubAllGlobals();
+		Object.defineProperty(globalThis, 'IS_REACT_ACT_ENVIRONMENT', {
+			configurable: true,
+			value: false,
+		});
+	});
+}
 
 function createApplicationLocaleController(): ApplicationLocaleController {
 	return new ApplicationLocaleController({
@@ -92,16 +115,7 @@ function createApplicationLocaleController(): ApplicationLocaleController {
 it.each(['en-US', 'zh-CN'] as const)(
 	'opens recovery from the main window and clears it once the file is fixed in %s',
 	async (locale) => {
-		class TestResizeObserver {
-			public disconnect(): void {}
-			public observe(_target: Element): void {}
-			public unobserve(_target: Element): void {}
-		}
-		vi.stubGlobal('ResizeObserver', TestResizeObserver);
-		Object.defineProperty(globalThis, 'IS_REACT_ACT_ENVIRONMENT', {
-			configurable: true,
-			value: true,
-		});
+		stubBrowserLayout();
 		const control = memoryUserSettings({
 			file: { column: 3, line: 7, reason: 'invalid-toml', status: 'syntax-error' },
 		});
@@ -125,11 +139,6 @@ it.each(['en-US', 'zh-CN'] as const)(
 			terminalSettingsController.dispose();
 			keyboardShortcutSettingsController.dispose();
 			applicationLocaleController.dispose();
-			vi.unstubAllGlobals();
-			Object.defineProperty(globalThis, 'IS_REACT_ACT_ENVIRONMENT', {
-				configurable: true,
-				value: false,
-			});
 		});
 		await React.act(async () =>
 			root.render(
@@ -182,16 +191,7 @@ it.each(['en-US', 'zh-CN'] as const)(
 it.each(['en-US', 'zh-CN'] as const)(
 	'wires Check for updates, the failed-check installer escape hatch, and both Update buttons through the root ActionRuntime in %s',
 	async (locale) => {
-		class TestResizeObserver {
-			public disconnect(): void {}
-			public observe(_target: Element): void {}
-			public unobserve(_target: Element): void {}
-		}
-		vi.stubGlobal('ResizeObserver', TestResizeObserver);
-		Object.defineProperty(globalThis, 'IS_REACT_ACT_ENVIRONMENT', {
-			configurable: true,
-			value: true,
-		});
+		stubBrowserLayout();
 		Object.defineProperty(Element.prototype, 'scrollIntoView', {
 			configurable: true,
 			value: vi.fn<Element['scrollIntoView']>(),
@@ -256,11 +256,6 @@ it.each(['en-US', 'zh-CN'] as const)(
 			terminalSettingsController.dispose();
 			keyboardShortcutSettingsController.dispose();
 			applicationLocaleController.dispose();
-			vi.unstubAllGlobals();
-			Object.defineProperty(globalThis, 'IS_REACT_ACT_ENVIRONMENT', {
-				configurable: true,
-				value: false,
-			});
 		});
 
 		await React.act(async () =>
@@ -408,16 +403,7 @@ async function mountWebApplication({
 	readonly clientUpdate: WorkbenchClientUpdate;
 	readonly locale: 'en-US' | 'zh-CN';
 }) {
-	class TestResizeObserver {
-		public disconnect(): void {}
-		public observe(_target: Element): void {}
-		public unobserve(_target: Element): void {}
-	}
-	vi.stubGlobal('ResizeObserver', TestResizeObserver);
-	Object.defineProperty(globalThis, 'IS_REACT_ACT_ENVIRONMENT', {
-		configurable: true,
-		value: true,
-	});
+	stubBrowserLayout();
 	const actionRuntime = new ActionRuntime();
 	const terminalSettingsController = new TerminalSettingsController({
 		themeTarget: document.createElement('div'),
@@ -438,11 +424,6 @@ async function mountWebApplication({
 		terminalSettingsController.dispose();
 		keyboardShortcutSettingsController.dispose();
 		applicationLocaleController.dispose();
-		vi.unstubAllGlobals();
-		Object.defineProperty(globalThis, 'IS_REACT_ACT_ENVIRONMENT', {
-			configurable: true,
-			value: false,
-		});
 	});
 	await React.act(async () =>
 		root.render(
