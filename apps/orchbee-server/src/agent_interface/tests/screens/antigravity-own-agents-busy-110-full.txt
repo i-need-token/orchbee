@@ -1,0 +1,31 @@
+size=110x30 cursor=2,3 bold=0,7,17
+
+
+● Spawned 3 subagents (ctrl+o to expand)
+⣯ Delegating...
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+>
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+Create New Agents
+  Workspace: C:/work/errands/.agents/agents/{agent_name}/agent.md
+  Global: C:\Users\user\.gemini\config\agents\{agent_name}\agent.md
+
+  ▾ Check the three long notes for wrong words and lis...  (2 running, 1 done)
+    |_ * Agent(self: Shop list)        Done · worked 1s
+    |_ * Agent(self: Travel note)      Working · 12s
+    |_ * Agent(self: Work note)        Working · 12s
+
+> ▾ Find out which shops open on Sunday and when the l...  (2 done)
+    |_ * Agent(self: Library readers)  Done · worked 1s
+    |_ * Agent(self: Shop hour)        Done · worked 1s
+
+Available Agents
+  ● default  Default agent
+    painter  Draws what is asked for.
+    reviewer  Reads a change and lists what it finds.
+
+Tip: Press enter on a subagent to view details.
+
+Keyboard: ↑/↓ Navigate  enter Select / Toggle  k Kill Active Subagent  esc Go Back
+
+esc to cancel                                                   example/model-flash-01 · 2 subagents · /agents

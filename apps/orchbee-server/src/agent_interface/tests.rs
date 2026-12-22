@@ -132,6 +132,7 @@ const RECORDED: &[(&str, &str)] = recorded![
     "models-low-family-80-full",
     "models-queued-80-full",
     "own-agents-110-full",
+    "own-agents-busy-110-full",
     "own-config-120-normal",
     "own-config-low-100-full",
     "own-context-48-normal",

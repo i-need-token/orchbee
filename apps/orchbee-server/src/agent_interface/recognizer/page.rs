@@ -36,6 +36,12 @@ const SPACED: &str = "Diff (git)";
 /// installed.
 const PLUGINS: &str = "Plugins";
 const GREEN: u32 = 0x0300_0002;
+/// The page of the agents: the sub-agents in groups, those of an open one under it, and the agents
+/// to choose from.
+const AGENTS: &str = "Create New Agents";
+/// How the row of a sub-agent starts under its group, before its state's mark and its name in
+/// `Agent(…)`.
+const MEMBER: &str = "|_ ";
 /// What a plugin offers whose tool servers take settings, under what the page tells of it.
 const OFFERED: &str = "Configure MCP servers...";
 /// How the titles start of the pages that list what the person wrote in a conversation.
@@ -54,6 +60,8 @@ const STATES: [(&str, bool); 4] = [
     ("[ ] ", false),
     ("[disabled] ", false),
 ];
+/// How a row starts under a list that says what more its choices do.
+const TIP: &str = "Tip: ";
 /// The states agy draws before the name of a file to review.
 const REVIEWED: [&str; 3] = ["□ new ", "✓ approved ", "✗ rejected "];
 /// What agy tells of a list in rows like those of its choices.
@@ -575,7 +583,8 @@ fn further(text: &str) -> Option<(bool, u32)> {
     Some((below.is_some(), count.strip_suffix(" more")?.parse().ok()?))
 }
 
-/// The search field `text` shows, and whether it looks only once Enter is pressed.
+/// The search field `text` shows, and whether it looks only once Enter is pressed: agy says so
+/// behind what is typed, where the row has room for it.
 fn search(text: &str) -> Option<(AgentInterfaceField, bool)> {
     let field = |text: &str, hint: Option<&str>| AgentInterfaceField {
         text: text.to_owned(),
@@ -587,11 +596,13 @@ fn search(text: &str) -> Option<(AgentInterfaceField, bool)> {
         return Some((field("", Some(text)), false));
     }
     let shown = text.strip_prefix("Search:")?.trim_start();
-    Some(match shown.strip_suffix("(enter to search)") {
-        Some(shown) => (field(shown.trim_end(), None), true),
-        None if shown == "type to filter..." => (field("", Some(shown)), false),
-        None => (field(shown, None), false),
-    })
+    if shown == "type to filter..." {
+        return Some((field("", Some(shown)), false));
+    }
+    let waits = shown.strip_suffix("(enter to search)");
+    let looked = || shown.strip_suffix("(type to continue searching)");
+    let typed = waits.or_else(looked).unwrap_or(shown).trim_end();
+    Some((field(typed, None), waits.is_some()))
 }
 
 /// A field that takes a value, `label` over or beside it. Its text ends the row `line`.
@@ -799,6 +810,8 @@ enum List {
     Spaced,
     /// Spaced too, each a message of the person's, which may look like anything else on a page.
     Written,
+    /// Spaced too, all that stands further in than the page's headings, however far.
+    Agents,
 }
 
 /// What a choice says: its name, what stands beside it, in the column `at` of the screen where it
@@ -810,7 +823,10 @@ fn choice(line: &Line<'_>, looks: &Looks<'_>, at: Option<usize>) -> AgentInterfa
     {
         (text, checked) = (rest.trim_start(), Some(on));
     }
-    let text = still(text).trim_start_matches(['●', '*']).trim_start();
+    let member = text.strip_prefix(MEMBER);
+    let text = still(member.unwrap_or(text))
+        .trim_start_matches(['●', '*'])
+        .trim_start();
     let column = line.column + width(line.text) - width(text);
     let mut apart = stretches(text).into_iter().map(|(_, stretch)| stretch);
     let name = apart.next().unwrap_or(text);
@@ -823,6 +839,8 @@ fn choice(line: &Line<'_>, looks: &Looks<'_>, at: Option<usize>) -> AgentInterfa
         _ if beside.is_empty() => named(name, line.row, column, looks),
         _ => (name, beside.join(" · ")),
     };
+    let called = member.and_then(|_| name.strip_prefix("Agent("));
+    let name = called.map_or(name, |called| called.strip_suffix(')').unwrap_or(called));
     AgentInterfaceRow {
         kind: Kind::Choice,
         text: if line.used {
@@ -835,7 +853,7 @@ fn choice(line: &Line<'_>, looks: &Looks<'_>, at: Option<usize>) -> AgentInterfa
         value: Some(beside).filter(|beside| !beside.is_empty()),
         marked: line.marked,
         checked,
-        nested: false,
+        nested: member.is_some(),
     }
 }
 
@@ -949,6 +967,17 @@ fn bullet_apart(lines: &mut [Line<'_>]) {
     }
 }
 
+/// Sets the agent in use apart by a word: agy draws a bullet before that one alone, and the page's
+/// mark may stand in another part of the page.
+fn agent_in_use(lines: &mut [Line<'_>]) {
+    let bulleted =
+        (lines.iter_mut()).find_map(|line| Some((line.text.strip_prefix('●')?.trim_start(), line)));
+    if let Some((name, line)) = bulleted {
+        line.column += width(line.text) - width(name);
+        (line.text, line.used) = (name, true);
+    }
+}
+
 /// The rows `lines` show, one of which may show `buttons`. In a `list` the marked row and those that
 /// start in the same column are choices.
 fn rows(
@@ -960,6 +989,7 @@ fn rows(
 ) -> Rows {
     let mut out = Rows::default();
     let written = list == Some(List::Written);
+    let agents = list == Some(List::Agents);
     let mut marks = lines.iter().filter(|line| line.marked);
     let mark = marks
         .next()
@@ -980,8 +1010,14 @@ fn rows(
             out.text(&run[0], Kind::Text, String::new());
             continue;
         };
-        let chosen =
-            |line: &Line<'_>| line.marked || (line.column == column && (written || !line.tells()));
+        let chosen = |line: &Line<'_>| {
+            let stands = if agents {
+                line.column > 0
+            } else {
+                line.column == column
+            };
+            line.marked || stands && (written || !line.tells())
+        };
         let bulleted = |line: &Line<'_>| {
             line.text.starts_with(BULLETS)
                 || STATES.iter().any(|(state, _)| line.text.starts_with(state))
@@ -1000,7 +1036,7 @@ fn rows(
             .flatten()
             .collect::<Vec<_>>();
         let outer = match outer.as_slice() {
-            [open] => (run.iter().enumerate())
+            [open] if !agents => (run.iter().enumerate())
                 .any(|(at, line)| at != *open && line.column == run[*open].column)
                 .then(|| run[*open].column),
             _ => None,
@@ -1008,7 +1044,7 @@ fn rows(
         let siblings: Vec<&Line<'_>> = (run.iter())
             .filter(|line| line.column == outer.unwrap_or(column) && !line.tells())
             .collect();
-        let values = valued_at(&siblings);
+        let values = valued_at(&siblings).filter(|_| !agents);
         for (at, line) in run.iter().enumerate() {
             if let Some(buttons) = buttons.filter(|buttons| buttons.row == line.row) {
                 for (label, focused) in &buttons.labels {
@@ -1032,7 +1068,7 @@ fn rows(
                 out.text(line, Kind::Heading, title.to_owned());
             } else if listed && chosen(line) {
                 let mut row = choice(line, looks, values.filter(|_| outer.is_none()));
-                row.nested = outer.is_some();
+                row.nested |= outer.is_some();
                 out.push(line, row);
             } else if outer == Some(line.column) {
                 out.push(line, choice(line, looks, values));
@@ -1201,8 +1237,8 @@ fn ask_about(row: &mut AgentInterfaceRow) -> Option<AgentInterfacePageAsk> {
     })
 }
 
-/// Joins the options of a question whose words agy wraps to the edge of the screen, in `shown` and in
-/// the `lines` of the screen its rows stand in.
+/// Joins the choices whose words agy wraps to the edge of the screen, in `shown` and in the `lines`
+/// of the screen its rows stand in.
 fn joined(shown: &mut Vec<AgentInterfaceRow>, lines: &mut Vec<usize>) {
     let mut at = 1;
     while at < shown.len() {
@@ -1300,7 +1336,9 @@ fn cut_off(rows: &[&str], start: usize, full: bool) -> Option<usize> {
         return (after.count() <= AFTER).then_some(counted + 1);
     }
     let titled = rows.get(start)?.starts_with(char::is_alphanumeric);
-    (full && titled && rows.last()?.starts_with(['>', ' '])).then_some(rows.len())
+    let last = rows.last()?;
+    let of_page = last.starts_with(['>', ' ']) || last.starts_with(TIP);
+    (full && titled && of_page).then_some(rows.len())
 }
 
 /// The page `rows` show on a screen `columns` wide, whose cells are drawn as `runs` tell, with the
@@ -1392,7 +1430,11 @@ pub(super) fn read(
     let scrolled = (lines.iter().rev())
         .find_map(|line| window(line.text).filter(|_| line.text.ends_with(" lines)")))
         .is_some_and(|window| window.first > 1);
-    if scrolled && let Some(row) = top {
+    // The rows shown may begin below the title, but not where the page's tabs stand under it.
+    if scrolled
+        && !tabbed
+        && let Some(row) = top
+    {
         view.title.clear();
         view.note = None;
         view.ask = None;
@@ -1415,14 +1457,14 @@ pub(super) fn read(
     if written {
         lines.iter_mut().for_each(|line| *line = line.written());
     }
-    let mut submits = false;
+    let mut submits = (keys.iter()).any(|hint| hint.names("enter") && hint.label == "Search");
     let typed = TYPED.contains(&view.title.as_str());
     let (mut above, mut below) = (0, 0);
     lines.retain_mut(|line| {
         let field = search(line.text).filter(|_| !written && view.field.is_none());
         if let Some((mut field, waits)) = field {
             field.fillable = !typed;
-            submits = waits;
+            submits |= waits;
             view.field = Some(field);
             return false;
         }
@@ -1530,9 +1572,12 @@ pub(super) fn read(
         _ if written => List::Written,
         _ if focused => List::Spaced,
         SPACED => List::Spaced,
+        AGENTS => List::Agents,
         _ => List::Close,
     });
-    if lists && !written {
+    if list == Some(List::Agents) {
+        agent_in_use(&mut lines);
+    } else if lists && !written {
         bullet_apart(&mut lines);
     }
     if view.title == PLUGINS {
@@ -1545,7 +1590,7 @@ pub(super) fn read(
         mut shown,
         mut lines,
     } = self::rows(&lines, &looks, list, aside, pressed.as_ref());
-    if asks.is_some() {
+    if asks.is_some() || list == Some(List::Agents) {
         joined(&mut shown, &mut lines);
     }
     let mut back_key = back(&keys, under.is_some());
@@ -1640,7 +1685,8 @@ pub(super) fn read(
         submit_focused: submit.map(|(_, focused)| focused),
         lines,
         form_mark,
-        confined: (view.rows.iter()).any(|row| row.nested && row.text != OFFERED),
+        confined: list != Some(List::Agents)
+            && (view.rows.iter()).any(|row| row.nested && row.text != OFFERED),
         view,
     };
     let hint = if hint.is_empty() {

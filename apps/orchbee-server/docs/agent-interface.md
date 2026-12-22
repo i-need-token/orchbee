@@ -545,6 +545,9 @@ Measured under Windows on agy 1.5.32, and on agy 1.6.1 or 1.6.2 where a point na
 - agy prints `Exited <command>` in the conversation when a page closes. What it prints for a command
   that opens nothing, such as `/copy`, stands only on the screen, under the command, and is the
   `answer` of the intent that ran it.
+- `/agents` lists the sub-agents under the message that started them, and below them the agents to
+  choose from. Its mark goes through groups, sub-agents and agents alike, however far in each stands;
+  a sub-agent is a `nested` choice, and `k` ends a running one without asking.
 - `/tasks` lists the commands in the background, and `k` there ends the marked one without asking.
   `stop-task` opens the page, marks the running one that has the same words, ends it and leaves.
 - `/rewind` lists the person's messages, and Enter on one goes back to before it and undoes what agy's

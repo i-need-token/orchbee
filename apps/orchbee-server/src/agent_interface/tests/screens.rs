@@ -721,7 +721,7 @@ fn check(name: &str, capture: &Capture, reading: &Reading) {
             };
             // `/help` and `/plugin` start with their tabs, which agy names the page after or not.
             let (title, tab) = match surface {
-                "own-agents" => ("Create New Agents", None),
+                "own-agents" | "own-agents-busy" => ("Create New Agents", None),
                 "own-config" | "own-config-low" => ("Settings", None),
                 "own-context" => ("Context Usage", None),
                 "own-credits" => ("Antigravity CLI", None),
@@ -1599,6 +1599,104 @@ fn a_sign_in_reads_whether_or_not_it_names_its_keys() {
         let field = waits.field.as_ref().expect("a field for the code");
         assert_eq!((field.text.as_str(), field.fillable), (typed, true));
         assert_eq!(keys(&waits), enter("Submit"));
+    }
+}
+
+/// What agy says beside a search is no part of what is searched for, and a page with tabs keeps its
+/// title while it shows a further part of a long text.
+#[test]
+fn a_page_of_plugins_tells_what_is_whose() {
+    let recognizers = Recognizers::bundled().expect("bundled recognizers");
+    let page = |name: &str, changes: &[(&str, &str)]| {
+        let mut capture = recording(name);
+        for (from, to) in changes {
+            let at = row(&capture, from);
+            (*to).clone_into(&mut capture.rows[at]);
+        }
+        match read(&recognizers, &capture, None).map(|reading| reading.surface) {
+            Some(Surface::AgentPage(page)) => page,
+            other => panic!("{changes:?} reads {other:?}"),
+        }
+    };
+    const ENTER: &str = "Keyboard: ↑/↓ Navigate  ←/→ Page  tab Cycle Tabs  enter Search";
+    const HINTS: &str = "Keyboard: ↑/↓ Navigate";
+    for (said, hints, waits) in [
+        ("   (enter to search)", ENTER, true),
+        // A row without room for it leaves it out.
+        ("", ENTER, true),
+        ("   (type to continue searching)", HINTS, false),
+    ] {
+        let search = format!("  Search: sample{said}");
+        let mut changes = vec![("  Type to search plugins...", search.as_str())];
+        changes.extend((hints == ENTER).then_some((HINTS, ENTER)));
+        let page = page("own-plugin-80-full", &changes);
+        let field = page.view.field.as_ref().expect("a search");
+        assert_eq!(
+            (field.text.as_str(), page.submits),
+            ("sample", waits),
+            "{said}"
+        );
+    }
+    let turned = page(
+        "own-plugin-hooks-160-full",
+        &[
+            ("  Review hooks", "    echo first"),
+            ("  ⚠ Hooks run", "(27–52 of 83 lines)"),
+        ],
+    );
+    assert_eq!((&*turned.view.title, &turned.view.note), ("Plugins", &None));
+    assert_eq!(turned.view.window.map(|shown| shown.first), Some(27));
+}
+
+/// The page of the agents reads alike wherever its mark stands: on a group of sub-agents, on one of
+/// them, which stands further in, or on an agent to choose.
+#[test]
+fn the_agents_read_alike_wherever_the_mark_stands() {
+    let recognizers = Recognizers::bundled().expect("bundled recognizers");
+    let mut capture = recording("own-agents-busy-110-full");
+    let shown = row(&capture, "  Global:") + 1..row(&capture, "Keyboard:");
+    let stops: Vec<usize> = shown
+        .filter(|&at| capture.rows[at].starts_with([' ', '>']))
+        .collect();
+    for (at, &stop) in stops.iter().enumerate() {
+        for &line in &stops {
+            capture.rows[line].replace_range(..1, if line == stop { ">" } else { " " });
+        }
+        let page = match read(&recognizers, &capture, None).map(|reading| reading.surface) {
+            Some(Surface::AgentPage(page)) => page,
+            other => panic!("the mark in row {stop} reads {other:?}"),
+        };
+        let choices: Vec<_> = (page.view.rows.iter())
+            .filter(|row| row.kind == AgentInterfaceRowKind::Choice)
+            .collect();
+        let listed: Vec<_> = (choices.iter())
+            .map(|row| (&*row.text, row.value.as_deref().unwrap_or(""), row.nested))
+            .collect();
+        assert_eq!(
+            listed,
+            [
+                (
+                    "▾ Check the three long notes for wrong words and lis...",
+                    "(2 running, 1 done)",
+                    false
+                ),
+                ("self: Shop list", "Done · worked 1s", true),
+                ("self: Travel note", "Working · 12s", true),
+                ("self: Work note", "Working · 12s", true),
+                (
+                    "▾ Find out which shops open on Sunday and when the l...",
+                    "(2 done)",
+                    false
+                ),
+                ("self: Library readers", "Done · worked 1s", true),
+                ("self: Shop hour", "Done · worked 1s", true),
+                ("default (current)", "Default agent", false),
+                ("painter", "Draws what is asked for.", false),
+                ("reviewer", "Reads a change and lists what it finds.", false),
+            ],
+            "row {stop}"
+        );
+        assert!(choices[at].marked && !page.confined, "row {stop}");
     }
 }
 
