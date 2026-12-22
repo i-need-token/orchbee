@@ -5,12 +5,14 @@ const ROOMY = 480;
 
 /**
  * Says through `report` whether the row at the window's top start is wide enough for the Session
- * switcher beside the sidebar button; a narrower one needs that place for its Tabs. `parts` names the
- * places the row keeps for others, and a row that goes takes back what it said.
+ * switcher beside the sidebar button; a narrower one needs that place for its Tabs, and one `below` the
+ * window's buttons is narrower still. `parts` names the places the row keeps for others, and a row
+ * that goes takes back what it said.
  */
 export function useRowSparesSession(
 	row: HTMLElement | null,
 	parts: string,
+	below: boolean,
 	report: ((spares: boolean) => void) | undefined,
 ): void {
 	React.useLayoutEffect(() => {
@@ -18,7 +20,9 @@ export function useRowSparesSession(
 		const end = [...row.querySelectorAll<HTMLElement>('[data-tab-row-fixed="end"]')];
 		const measure = (): void => {
 			if (row.offsetWidth === 0) return;
-			report(end.reduce((left, part) => left - part.offsetWidth, row.offsetWidth) >= ROOMY);
+			report(
+				!below && end.reduce((left, part) => left - part.offsetWidth, row.offsetWidth) >= ROOMY,
+			);
 		};
 		measure();
 		const sizes = new ResizeObserver(measure);
@@ -27,5 +31,5 @@ export function useRowSparesSession(
 			sizes.disconnect();
 			report(true);
 		};
-	}, [parts, report, row]);
+	}, [below, parts, report, row]);
 }

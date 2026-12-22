@@ -42,6 +42,7 @@ import { WorkbenchActionContextMenuContent } from '../workbench-action-context-m
 import { TabMoveMenu } from './components/tab-move-menu/TabMoveMenu';
 import { TabRowAreaMenu } from './components/tab-row-area-menu/TabRowAreaMenu';
 import type { PanelWorkspaceStore } from '../workbench-panel-workspace/model/PanelWorkspaceStore';
+import { useRowBelowPlaces } from './hooks/useRowBelowPlaces';
 import { useRowSparesSession } from './hooks/useRowSparesSession';
 import { tabTakesTitle } from '../../utils/tabTakesTitle';
 import { useTabGroupNameDialog } from './hooks/useTabGroupNameDialog';
@@ -239,19 +240,65 @@ export const WorkbenchTabBar = memo(function WorkbenchTabBar({
 	const docked = !fill && !floating;
 	const readTabCount = () => tabModel.getSnapshot().tabs.length;
 	const tabCount = useSyncExternalStore(tabModel.subscribe, readTabCount, readTabCount);
+	const [leadingPlace, setLeadingPlace] = useState<HTMLDivElement | null>(null);
+	const [trailingPlaces, setTrailingPlaces] = useState<HTMLDivElement | null>(null);
+	const below = useRowBelowPlaces(docked ? root : null, [leadingPlace, trailingPlaces], tabCount);
 	const parts = [
 		reserveSidebarToggleSpace,
 		reserveFileBarToggleSpace,
 		reserveWindowControlsSpace,
+		below,
 	].join();
 	const share = useTabRowShare(docked ? root : null, tabCount, parts);
-	useRowSparesSession(docked && reserveSidebarToggleSpace ? root : null, parts, onSparesSession);
+	useRowSparesSession(
+		docked && reserveSidebarToggleSpace ? root : null,
+		parts,
+		below,
+		onSparesSession,
+	);
 	const { titleActions } = share;
 	useLayoutEffect(() => contentActions?.spare(titleActions), [contentActions, titleActions]);
 	const choices = (newTabSections ?? []).reduce((sum, section) => sum + section.choices.length, 0);
 	const newTabInMenu = docked && (!share.newTab || (!share.newTabMenu && choices > 1));
+	const leading = reserveSidebarToggleSpace ? (
+		<div
+			className={styles['leadingActions']}
+			data-sidebar-toggle-place=''
+			data-slot='workbench-tab-bar-leading-actions'
+			data-tab-row-fixed='start'
+			ref={setLeadingPlace}
+		/>
+	) : null;
+	// The File Bar button's place, then a desktop window's own controls at the top end, where they draw
+	// over the page.
+	const trailing =
+		reserveFileBarToggleSpace || reserveWindowControlsSpace ? (
+			<div
+				className={styles['trailingPlaces']}
+				data-slot='workbench-tab-bar-trailing-places'
+				data-tab-row-fixed='end'
+				ref={setTrailingPlaces}
+			>
+				{reserveFileBarToggleSpace ? (
+					<div
+						className={styles['fileBarTogglePlace']}
+						data-file-bar-toggle-place=''
+						data-slot='workbench-tab-bar-file-bar-toggle-place'
+					/>
+				) : null}
+				{reserveWindowControlsSpace ? (
+					<div className={styles['trailingActions']} data-slot='workbench-tab-bar-trailing' />
+				) : null}
+			</div>
+		) : null;
 	return (
 		<>
+			{below ? (
+				<div className={styles['topBand']} data-slot='workbench-tab-bar-top-band'>
+					{leading}
+					{trailing}
+				</div>
+			) : null}
 			<div
 				className={styles['root']}
 				data-slot={floating ? 'workbench-floating-tab-bar' : 'workbench-tab-bar'}
@@ -259,7 +306,7 @@ export const WorkbenchTabBar = memo(function WorkbenchTabBar({
 				data-fill={fill || undefined}
 				data-orientation={orientation}
 				data-reserve-sidebar-toggle-space={reserveSidebarToggleSpace || undefined}
-				data-title-bar={(titleBar && !floating) || undefined}
+				data-title-bar={(titleBar && !floating && !below) || undefined}
 				onPointerDown={(event) => {
 					if (!onBlankSpace(event)) return;
 					onBlankPointerDown?.(event, iconOf(tabModel.getSnapshot().activeTabId));
@@ -275,8 +322,6 @@ export const WorkbenchTabBar = memo(function WorkbenchTabBar({
 							: () => <WorkbenchActionContextMenuContent entries={areaMenu()} />
 					}
 					focusRequest={focusRequest}
-					// The File Bar button's place, then a desktop window's own controls at the top end, where
-					// they draw over the page.
 					horizontalTrailingActions={
 						floating ? null : (
 							<>
@@ -296,34 +341,11 @@ export const WorkbenchTabBar = memo(function WorkbenchTabBar({
 										/>
 									</div>
 								)}
-								{reserveFileBarToggleSpace ? (
-									<div
-										className={styles['fileBarTogglePlace']}
-										data-file-bar-toggle-place=''
-										data-slot='workbench-tab-bar-file-bar-toggle-place'
-										data-tab-row-fixed='end'
-									/>
-								) : null}
-								{reserveWindowControlsSpace ? (
-									<div
-										className={styles['trailingActions']}
-										data-slot='workbench-tab-bar-trailing'
-										data-tab-row-fixed='end'
-									/>
-								) : null}
+								{below ? null : trailing}
 							</>
 						)
 					}
-					horizontalLeadingActions={
-						reserveSidebarToggleSpace ? (
-							<div
-								className={styles['leadingActions']}
-								data-sidebar-toggle-place=''
-								data-slot='workbench-tab-bar-leading-actions'
-								data-tab-row-fixed='start'
-							/>
-						) : null
-					}
+					horizontalLeadingActions={below ? null : leading}
 					messages={tabStripMessages}
 					model={tabModel}
 					identityIcons={identityIcons}
