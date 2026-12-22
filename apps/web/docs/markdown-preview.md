@@ -23,9 +23,11 @@ no entry to it, so the preview brings a second copy.
 ## Messages
 
 A message renders with the preview's elements and type, from a markdown-it of its own that shows raw
-HTML as the text it is: an Agent writes HTML as part of what it says, not as markup to show. A
-message's image loads nothing and shows as a link to what it names, so reading a conversation tells
-no server about it.
+HTML as the text it is: an Agent writes HTML as part of what it says, not as markup to show. It keeps
+the lines a message breaks, which a preview joins as VS Code's does: a file may be wrapped to a width,
+while an Agent breaks a line to say something, and its own terminal shows it broken. A message's image
+loads nothing and shows as a link to what it names, so reading a conversation tells no server about
+it.
 
 ## Long documents
 

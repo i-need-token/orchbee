@@ -51,11 +51,12 @@ function markTask(tokens: readonly Token[], index: number, makeToken: () => Toke
 /**
  * Markdown for a message an Agent wrote: CommonMark with tables, strikethrough and task lists, and
  * links for what is written as a URI. HTML in a message shows as the text it is, since an Agent
- * writes it as part of what it says rather than as markup to show. A link to a file's `file:`
- * address links to the file's path.
+ * writes it as part of what it says rather than as markup to show. A line it broke stays broken, as
+ * in its own terminal, since it breaks one to say something and never to wrap its text. A link to a
+ * file's `file:` address links to the file's path.
  */
 export function createMessageMarkdownEngine(): RenderMarkdown {
-	const engine = new MarkdownIt({ html: false, linkify: true });
+	const engine = new MarkdownIt({ breaks: true, html: false, linkify: true });
 	const { escapeHtml, unescapeAll } = engine.utils;
 	const validLink = engine.validateLink.bind(engine);
 	engine.validateLink = (url) => FILE_ADDRESS.test(url.trim()) || validLink(url);
