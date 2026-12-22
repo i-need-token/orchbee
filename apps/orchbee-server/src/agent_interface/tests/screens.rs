@@ -10,8 +10,8 @@ use super::{
 };
 use crate::agent_screen::Version;
 use orchbee_workbench_protocol::{
-    AgentInterface, AgentInterfaceModel, AgentInterfaceModels, AgentInterfacePageAsk,
-    AgentInterfaceRowKind, AgentInterfaceSurface,
+    AgentInterface, AgentInterfaceModel, AgentInterfaceModels, AgentInterfacePage,
+    AgentInterfacePageAsk, AgentInterfaceRowKind, AgentInterfaceSurface,
 };
 
 fn read(recognizers: &Recognizers, capture: &Capture, version: Option<&str>) -> Option<Reading> {
@@ -1311,6 +1311,61 @@ fn only_a_page_that_asks_for_nothing_but_colors_is_passed() {
         passed,
         Intent::PressKey { key, row: Some((button, 0)), .. } if key == "enter" && button == "Next"
     ));
+}
+
+/// Only a person who signs in sees what follows agy's choice of an account, so nobody recorded it,
+/// and these screens are put together from the texts of agy 1.6.2. Under agy's logo a screen reads
+/// whatever it names no key for, or a sign-in that nobody can see would leave the person stuck.
+#[test]
+fn a_sign_in_reads_whether_or_not_it_names_its_keys() {
+    let recognizers = Recognizers::bundled().expect("bundled recognizers");
+    let page = |said: &[&str]| {
+        let mut rows = vec!["     ▄▀▀▄", "    ▀▀▀▀▀▀", "  ▄▀▀    ▀▀▄", ""];
+        rows.extend(said);
+        rows.resize(24, "");
+        let capture = capture(&format!("size=80x24 cursor=79,23\n{}\n", rows.join("\n")));
+        match interface(&recognizers, &screen(&capture), None) {
+            AgentInterface::Read {
+                surface: AgentInterfaceSurface::Page { page },
+            } => page,
+            other => panic!("{said:?} reads {other:?}"),
+        }
+    };
+    let keys = |page: &AgentInterfacePage| -> Vec<(String, String)> {
+        (page.actions.iter())
+            .map(|action| (action.key.clone(), action.label.clone()))
+            .collect()
+    };
+    let enter = |label: &str| vec![("enter".to_owned(), label.to_owned())];
+    let greeting = "Welcome to the Antigravity CLI. You are currently not signed in.";
+
+    let going = page(&[greeting, "", "⣾ Signing in..."]);
+    assert_eq!((keys(&going), going.closable), (vec![], false));
+    assert_eq!(going.rows[0].text, "Signing in...");
+
+    let failed = page(&[
+        greeting,
+        "",
+        "Google sign-in was canceled or access was denied",
+        "",
+        "Press Enter to retry or Esc to close.",
+    ]);
+    assert_eq!((keys(&failed), failed.closable), (enter("Retry"), true));
+
+    for (shown, typed) in [("authorization code...", ""), ("4/0AbCdEf", "4/0AbCdEf")] {
+        let waits = page(&[
+            greeting,
+            "",
+            "Waiting for you to sign in in your browser...",
+            "",
+            "Then paste the authorization code from the page:",
+            "",
+            &format!("> {shown}"),
+        ]);
+        let field = waits.field.as_ref().expect("a field for the code");
+        assert_eq!((field.text.as_str(), field.fillable), (typed, true));
+        assert_eq!(keys(&waits), enter("Submit"));
+    }
 }
 
 #[test]

@@ -6,8 +6,9 @@
 //!
 //! A page stands under the prompt box, from below the box's lower rule to its key hints, or takes
 //! the whole screen. In a window too low for it agy leaves the hints out, and a page then ends in
-//! the count of its rows, or at the window's last row. The pages of agy's first run stand under its
-//! logo and end in a row of buttons.
+//! the count of its rows, or at the window's last row. The pages of agy's first run and of its
+//! sign-in stand under its logo: they end in a row of buttons, in key hints, in a sentence that names
+//! the keys, or in nothing of the kind.
 use std::ops::Range;
 
 use orchbee_terminal_protocol::TerminalTextStyle;
@@ -21,6 +22,8 @@ use super::super::script::hinted;
 use super::super::{AgentPage, Paging, Runs, Turns};
 use super::strays::{char_width, width};
 
+/// Whether a character is one of the blocks agy draws its logo in.
+const BLOCK: fn(char) -> bool = |c| matches!(c, '\u{2580}'..='\u{259f}');
 /// How the key hints of most pages start.
 const HINTS: &str = "Keyboard: ";
 /// The most rows that follow a page: the footer and agy's usage row.
@@ -65,8 +68,9 @@ const MOVES: [&str; 14] = [
     "action",
 ];
 /// What a page says of the key that closes it.
-const CLOSES: [&str; 8] = [
+const CLOSES: [&str; 9] = [
     "close",
+    "return",
     "exit",
     "cancel",
     "dismiss",
@@ -80,10 +84,12 @@ const CLOSES: [&str; 8] = [
 const TYPES_OVER: [&str; 1] = ["rename"];
 /// The examples agy draws in an empty field as if they were typed there.
 const EXAMPLES: [&str; 2] = ["~/path/to/plugin", "authorization code..."];
+/// What the label of the field says that takes the code a page on the web gives who signs in there.
+const CODE: &str = "authorization code";
 /// How the label of a key starts that acts on the page and not on its marked row.
-const WHOLE: [&str; 13] = [
+const WHOLE: [&str; 14] = [
     "add", "new", "create", "submit", "refresh", "next", "back", "switch", "confirm", "complete",
-    "cancel", "keep", "enter",
+    "cancel", "keep", "enter", "retry",
 ];
 
 /// The key hints of a page: each part names some keys and what they do.
@@ -217,6 +223,22 @@ fn parts(text: &str, columns: u16) -> Option<Vec<Hint>> {
     named.then_some(hints)
 }
 
+/// The keys a sentence names in place of hints, as in `Press Enter to retry or Esc to close.`
+fn sentence(text: &str) -> Option<Vec<Hint>> {
+    let said = text.trim().strip_prefix("Press ")?;
+    (said.trim_end_matches('.').split(" or "))
+        .map(|named| {
+            let (name, label) = named.split_once(" to ")?;
+            let name = name.to_ascii_lowercase();
+            (key(&name) == Some(true)).then(|| Hint {
+                keys: vec![name],
+                label: label.to_owned(),
+                cut: false,
+            })
+        })
+        .collect()
+}
+
 /// The rows of a page's key hints, from the row `start` on, and what they say. No more than the
 /// footer and agy's usage row may follow.
 fn hints(rows: &[&str], start: usize, columns: u16) -> Option<(Range<usize>, Vec<Hint>)> {
@@ -288,6 +310,17 @@ fn under_box(rows: &[&str], columns: u16) -> Option<usize> {
             .all(|row| row.is_empty() || row.starts_with("  "))
             .then_some(bottom + 1)
     })
+}
+
+/// The first row under agy's logo, over which no part of it stands beside a text, as on the main
+/// screen.
+fn under_logo(rows: &[&str]) -> Option<usize> {
+    let logo = |row: usize| Line::new(row, rows[row]).logo();
+    let last = (0..rows.len()).rfind(|&row| logo(row))?;
+    let above = (0..last).rev().find(|&row| !logo(row));
+    let alone = above.is_none_or(|row| !rows[row].contains(BLOCK));
+    let apart = rows.get(last + 1).is_some_and(|row| row.is_empty());
+    (alone && apart).then_some(last + 1)
 }
 
 /// A row of a page: where it stands on the screen, and its text with the column that starts in.
@@ -370,8 +403,7 @@ impl<'a> Line<'a> {
 
     /// Whether the row is a part of agy's logo alone, drawn in blocks.
     fn logo(&self) -> bool {
-        let block = |c: char| matches!(c, '\u{2580}'..='\u{259f}');
-        self.text.contains(block) && self.text.chars().all(|c| c == ' ' || block(c))
+        self.text.contains(BLOCK) && self.text.chars().all(|c| c == ' ' || BLOCK(c))
     }
 
     /// Whether the row tells something of the rows around it, and no one chooses it.
@@ -528,10 +560,13 @@ fn value(label: &str, text: &str) -> AgentInterfaceField {
 }
 
 /// Takes the field that takes a value out of `lines`: the text behind the page's mark under a
-/// label, the one a branch leads to from the marked row, or the one a rule is typed in.
+/// label, the one a branch leads to from the marked row, the one a rule is typed in, or the one for
+/// the code of a sign-in.
 fn valued(lines: &mut Vec<Line<'_>>, completes: bool) -> Option<AgentInterfaceField> {
+    let code = |line: &Line<'_>| line.text.contains(CODE) && line.text.ends_with(':');
+    let code = lines.iter().position(code);
     let marked = lines.iter().position(|line| line.marked);
-    if let Some(at) = marked {
+    if let Some(at) = marked.filter(|_| code.is_none()) {
         let line = lines[at];
         if at > 0 && lines[at - 1].text.ends_with(':') && !line.numbered() {
             let label = lines[at - 1].text;
@@ -551,8 +586,10 @@ fn valued(lines: &mut Vec<Line<'_>>, completes: bool) -> Option<AgentInterfaceFi
         }
         return None;
     }
-    let at = (lines.iter()).position(|line| {
-        line.text.starts_with("Enter ") && line.text.ends_with(':') && !line.text.contains("  ")
+    let at = code.or_else(|| {
+        (lines.iter()).position(|line| {
+            line.text.starts_with("Enter ") && line.text.ends_with(':') && !line.text.contains("  ")
+        })
     })?;
     let label = lines[at].text;
     let next = (at + 1..lines.len()).find(|&line| !lines[line].blank());
@@ -607,6 +644,14 @@ fn unframed<'a>(rows: &[&'a str]) -> Vec<&'a str> {
     rows.iter()
         .map(|row| unframed(row).unwrap_or(row))
         .collect()
+}
+
+/// `row` without the turning mark agy draws before what it is busy with, which would make each of
+/// its drawings another page.
+fn still(row: &str) -> &str {
+    let turning = |c: char| matches!(c, '\u{2801}'..='\u{28ff}');
+    let text = row.trim_start().strip_prefix(turning);
+    text.map_or(row, str::trim_start)
 }
 
 /// How a page lists its choices.
@@ -1019,10 +1064,20 @@ pub(super) fn read(
 ) -> Option<(AgentPage, Range<usize>, Range<usize>)> {
     let under = under_box(rows, columns);
     let start = under.unwrap_or(0);
-    let (hint, keys) = hints(rows, start, columns).or_else(|| {
-        let end = cut_off(rows, under?, full)?;
-        Some((end..end, Vec::new()))
-    })?;
+    let logo = || under_logo(rows).filter(|_| under.is_none());
+    let (hint, keys) = hints(rows, start, columns)
+        .or_else(|| {
+            let last = rows.len().checked_sub(1)?;
+            under.or_else(logo)?;
+            Some((last..rows.len(), sentence(rows[last])?))
+        })
+        .or_else(|| {
+            let end = match under {
+                Some(under) => cut_off(rows, under, full)?,
+                None => logo().map(|_| rows.len())?,
+            };
+            Some((end..end, Vec::new()))
+        })?;
     // A menu that completes the draft in the prompt box.
     if keys
         .iter()
@@ -1044,7 +1099,7 @@ pub(super) fn read(
     let looks = Looks(runs);
     let mut lines: Vec<Line<'_>> = (start..)
         .zip(unframed(&rows[start..hint.start]))
-        .map(|(row, drawn)| Line::new(row, drawn))
+        .map(|(row, drawn)| Line::new(row, still(drawn)))
         .skip_while(Line::blank)
         .collect();
     let mut view = AgentInterfacePage::default();
@@ -1206,16 +1261,23 @@ pub(super) fn read(
     view.rows = shown;
     let valued = view.field.as_ref().is_some_and(|field| !field.search);
     view.actions = actions(&keys, choices > 0, valued);
-    // A list that numbers its rows and names no key for one takes Enter.
+    // A list that numbers its rows and the field for the code of a sign-in take Enter, named or not.
     let numbered = (view.rows.iter())
         .any(|row| row.kind == Kind::Choice && row.text.starts_with(|c: char| c.is_ascii_digit()));
-    if numbered && !view.actions.iter().any(|action| action.key == "enter") {
+    let code = (view.field.iter().flat_map(|field| &field.hint)).any(|hint| hint.contains(CODE));
+    let taken = if numbered {
+        Some("Select")
+    } else {
+        code.then_some("Submit")
+    };
+    if let Some(label) = taken.filter(|_| !view.actions.iter().any(|action| action.key == "enter"))
+    {
         view.actions.insert(
             0,
             AgentInterfacePageAction {
                 key: "enter".to_owned(),
-                label: "Select".to_owned(),
-                on_row: true,
+                label: label.to_owned(),
+                on_row: numbered,
             },
         );
         view.actions.truncate(MAXIMUM_AGENT_INTERFACE_PAGE_ACTIONS);
