@@ -55,8 +55,10 @@ function opened(refused: LiveInterfaceIntent['kind'] | null = null) {
 		endings: [],
 		noteEnding: () => undefined,
 		noteRewind: () => undefined,
+		noteTurnEnd: () => undefined,
 		rewinds: [],
 		takes: { commands: false, trust: false },
+		turnEnds: new Map(),
 	});
 	feed.setInterface(screen(null));
 	const { terminal } = feed;

@@ -152,6 +152,8 @@ interface ConversationMemory extends WorkbenchConversationDraftMemory {
 	readonly endings: Map<string, readonly ConversationEnding[]>;
 	/** Where the person went back to in each conversation, by `conversationKey`, the last one last. */
 	readonly rewinds: Map<string, readonly ConversationRewind[]>;
+	/** When turns of each conversation were over by what the window saw, by `conversationKey`. */
+	readonly turnEnds: Map<string, ReadonlyMap<string, number>>;
 	/**
 	 * What the views of the conversations shown last remember of where the person reads each, by
 	 * `conversationKey`, the latest last.
@@ -485,7 +487,7 @@ class WorkbenchConversationSession {
 				this.#presentationId,
 				conversationKey(this.#presentationId, id),
 			);
-			const { endings, rewinds } = this.#memory;
+			const { endings, rewinds, turnEnds } = this.#memory;
 			const live = module.openLiveConversation({
 				act: this.#act,
 				activity: this.#activity,
@@ -502,10 +504,15 @@ class WorkbenchConversationSession {
 					const key = conversationKey(this.#presentationId, conversation?.id ?? id);
 					rewinds.set(key, [...(rewinds.get(key) ?? []), rewind]);
 				},
+				noteTurnEnd: (turn, at) => {
+					const key = conversationKey(this.#presentationId, conversation?.id ?? id);
+					turnEnds.set(key, new Map([...(turnEnds.get(key) ?? []), [turn, at]]));
+				},
 				rewinds: rewinds.get(conversationKey(this.#presentationId, id)) ?? [],
 				source: followed.kind === 'located' ? followed.provider : 'antigravity',
 				subagents: this.#subagents,
 				takes: this.#takes,
+				turnEnds: turnEnds.get(conversationKey(this.#presentationId, id)) ?? new Map(),
 			});
 			conversation = {
 				draft,
@@ -613,6 +620,7 @@ export class WorkbenchConversationSessions {
 		leaving: new Map(),
 		returned: new Map(),
 		rewinds: new Map(),
+		turnEnds: new Map(),
 		views: new Map(),
 	};
 	readonly #ports: ConversationPorts;

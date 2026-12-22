@@ -53,8 +53,10 @@ function opened(
 			endings: [],
 			noteEnding: () => undefined,
 			noteRewind: () => undefined,
+			noteTurnEnd: () => undefined,
 			rewinds: [],
 			takes: { commands: false, trust: false },
+			turnEnds: new Map(),
 		},
 	);
 	const shows = (shown: LiveInterfaceMode): void =>

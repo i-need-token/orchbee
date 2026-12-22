@@ -18,8 +18,10 @@ function opened(outcome: LiveInterfaceOutcome = CONFIRMED) {
 		endings: [],
 		noteEnding: () => undefined,
 		noteRewind: () => undefined,
+		noteTurnEnd: () => undefined,
 		rewinds: [],
 		takes: { commands: false, trust: false },
+		turnEnds: new Map(),
 	});
 	feed.setInterface(inputBox());
 	const { terminal } = feed;

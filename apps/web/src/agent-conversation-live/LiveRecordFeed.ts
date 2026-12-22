@@ -46,6 +46,7 @@ import { withoutSpace } from './withoutSpace';
 
 const MEGABYTE = 1024 * 1024;
 /** How tall the part of a record still being read is guessed to be, for each megabyte of it. */
+import { LiveTurnEnds } from './LiveTurnEnds';
 const PLACEHOLDER_PIXELS_PER_MEGABYTE = 400;
 /** The longest one timer waits, as a timer takes no more than 2^31 - 1 milliseconds. */
 const LONGEST_WAIT = 24 * 60 * 60 * 1000;
@@ -288,6 +289,7 @@ export class LiveRecordFeed implements LiveConversationFeed {
 		activity: LiveConversationActivity,
 		{
 			act,
+	readonly #turnEnds: LiveTurnEnds;
 			endings,
 			handBack,
 			inAgentBox,
@@ -301,8 +303,10 @@ export class LiveRecordFeed implements LiveConversationFeed {
 			| 'endings'
 			| 'handBack'
 			| 'inAgentBox'
+			noteTurnEnd,
 			| 'noteEnding'
 			| 'noteRewind'
+			turnEnds,
 			| 'rewinds'
 			| 'takes'
 		>,
@@ -311,8 +315,10 @@ export class LiveRecordFeed implements LiveConversationFeed {
 		const conversation = rewinds.conversation();
 		this.#activity = activity;
 		this.#conversation = conversation;
+			| 'noteTurnEnd'
 		this.#endings = new LiveEndings(endings, noteEnding);
 		this.#rewinds = rewinds;
+			| 'turnEnds'
 		this.#inAgentBox = inAgentBox;
 		this.#observed = activity;
 		this.#unread = unread;
@@ -323,6 +329,7 @@ export class LiveRecordFeed implements LiveConversationFeed {
 			this.#driver = null;
 			this.#models = null;
 			this.#pages = null;
+		this.#turnEnds = new LiveTurnEnds(turnEnds, noteTurnEnd);
 			this.#plans = null;
 			this.#requests = null;
 			this.#sides = null;
@@ -636,6 +643,10 @@ export class LiveRecordFeed implements LiveConversationFeed {
 			if (task.kind === 'subagent' && task.stepId !== null && this.#endedEarlier(task)) {
 				earlier.add(task.stepId);
 			}
+		const last = this.#conversation.entries.at(-1);
+		if (last?.kind === 'turn') {
+			this.#turnEnds.read(last, activity === 'working' || activity === 'waiting', this.now());
+		}
 		}
 		if (sameSteps(this.#earlier, earlier)) return;
 		this.#earlier = earlier;
@@ -644,7 +655,7 @@ export class LiveRecordFeed implements LiveConversationFeed {
 
 	/** The turn with what the record leaves out of it; `underWay` is the one that goes on, if any does. */
 	#shownTurn(turn: ConversationTurn, underWay: ConversationTurn | null): ConversationTurn {
-		const ended = turn === underWay ? turn : this.#endings.shown(turn);
+		const ended = turn === underWay ? turn : this.#turnEnds.shown(this.#endings.shown(turn));
 		let stated = this.#statedTurns.get(ended);
 		if (stated === undefined) {
 			stated = withSubagentStates(ended, this.#subagentStates, this.#earlier);

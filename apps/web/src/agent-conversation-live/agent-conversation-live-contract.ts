@@ -124,6 +124,12 @@ export interface LiveConversationOptions {
 	 */
 	readonly endings: readonly ConversationEnding[];
 	readonly noteEnding: (ending: ConversationEnding) => void;
+	/**
+	 * When turns of the conversation were over by what the window saw, by the turn, which the record
+	 * may tell too early; `noteTurnEnd` takes each new one, for the next time it opens.
+	 */
+	readonly turnEnds: ReadonlyMap<string, number>;
+	readonly noteTurnEnd: (turn: string, at: number) => void;
 }
 
 /** How a turn ended without finishing, by what the Agent's screen said of it. */

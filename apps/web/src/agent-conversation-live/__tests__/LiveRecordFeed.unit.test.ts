@@ -66,8 +66,10 @@ function shown(source: AgentConversationSource, agentStartedAt: number | null): 
 		noteEnding: () => undefined,
 		noteRewind: () => undefined,
 		rewinds: [],
+		noteTurnEnd: () => undefined,
 		takes: TAKES,
 	});
+		turnEnds: new Map(),
 	feed.setAgentStart(agentStartedAt);
 	return feed.current().background.map(({ id }) => id);
 }
@@ -85,8 +87,10 @@ function opened(recorded = conversationWith('antigravity', [])) {
 		noteEnding: () => undefined,
 		noteRewind: () => undefined,
 		rewinds: [],
+		noteTurnEnd: () => undefined,
 		takes: TAKES,
 	});
+		turnEnds: new Map(),
 	feed.setInterface(inputBox());
 	const { terminal } = feed;
 	if (terminal === null) throw new Error('The feed acts on the Agent’s screen.');
@@ -227,6 +231,25 @@ describe('a turn whose record does not say how it ended', () => {
 				.current()
 				.conversation.entries.flatMap((entry) => (entry.kind === 'turn' ? [entry] : []));
 		const endings = () => turns().map(({ ending }) => ending);
+	it('took as long as it was seen under way, where the record tells only when its answer began', () => {
+		vi.setSystemTime(10_000);
+		const started = (whole: AgentConversation, durationMs: number): AgentConversation => ({
+			...whole,
+			entries: whole.entries.map((entry) => ({ ...entry, durationMs, startedAt: 10_000 })),
+		});
+		const { feed } = opened(started(open(['one']), 0));
+		const durations = () =>
+			feed
+				.current()
+				.conversation.entries.map((entry) => (entry.kind === 'turn' ? entry.durationMs : null));
+		feed.setInterface(inputBox({ busy: true }));
+		vi.setSystemTime(90_000);
+		feed.setInterface(inputBox());
+		vi.setSystemTime(95_000);
+		feed.show(started(record(['one']), 5_000), 0);
+		expect(durations()).toEqual([80_000]);
+	});
+
 		feed.setInterface(inputBox({ ended: { kind: 'interrupted' } }));
 		expect(endings()).toEqual(['interrupted']);
 

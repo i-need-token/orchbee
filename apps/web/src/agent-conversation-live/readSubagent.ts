@@ -43,8 +43,10 @@ export function readSubagent(
 		inAgentBox: null,
 		noteEnding: () => undefined,
 		noteRewind: () => undefined,
+		noteTurnEnd: () => undefined,
 		rewinds: [],
 		takes: { commands: false, trust: false },
+		turnEnds: new Map(),
 	});
 	const stopReading = conversation.subscribe(() => {
 		const reading = conversation.getSnapshot();
