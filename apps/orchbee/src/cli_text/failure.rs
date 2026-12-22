@@ -647,15 +647,30 @@ impl super::CliText {
     fn cli_ambiguous(self, resource: &str, target: &str, failure: &Failure) -> String {
         let escaped = crate::cli_text::escape::quoted(target);
         let details = failure.details.as_ref();
-        let listed: Vec<String> = match failure.candidate_lines() {
-            Some(lines) => lines.to_vec(),
-            None => details
+        let ids = || {
+            details
                 .and_then(|details| details.get("candidates"))
                 .and_then(|value| value.as_array())
                 .into_iter()
                 .flatten()
-                .filter_map(|value| value.as_str().map(str::to_owned))
-                .collect(),
+                .filter_map(|value| value.as_str())
+        };
+        // A target that already is a candidate's full ID names a terminal and a Panel at once.
+        if let Some([terminal, panel]) = failure.candidate_lines()
+            && ids().any(|id| id == target)
+        {
+            return match self.locale {
+                Locale::EnUs => format!(
+                    "This ID names both a terminal and a Panel. Use {terminal} for the terminal or {panel} for the Panel.\n"
+                ),
+                Locale::ZhCn => format!(
+                    "此 ID 同时对应一个终端和一个面板。请用 {terminal} 指定该终端，或用 {panel} 指定该面板。\n"
+                ),
+            };
+        }
+        let listed: Vec<String> = match failure.candidate_lines() {
+            Some(lines) => lines.to_vec(),
+            None => ids().map(str::to_owned).collect(),
         };
         let total = details
             .and_then(|details| details.get("totalCount"))

@@ -697,12 +697,24 @@ fn bound_children_do_not_replace_the_panel_primary_and_id_collisions_refuse() {
         terminal_select(&snapshot, &child).unwrap().terminal_id,
         primary.panel_id
     );
-    assert_eq!(
-        terminal_select(&snapshot, &Target::TerminalOrPanelId(primary.panel_id))
-            .unwrap_err()
-            .kind,
-        FailureKind::Ambiguous
-    );
+    let failure =
+        terminal_select(&snapshot, &Target::TerminalOrPanelId(primary.panel_id)).unwrap_err();
+    assert_eq!(failure.kind, FailureKind::Ambiguous);
+    // The refusal sends the person to the two handles above, not back to the ID they typed.
+    for locale in [
+        crate::localization::Locale::EnUs,
+        crate::localization::Locale::ZhCn,
+    ] {
+        let text = CliText::new(locale).cli_failure(&failure);
+        assert!(
+            text.contains(child.text()) && text.contains(panel.text()),
+            "{text}"
+        );
+        assert!(
+            !text.contains("full ID") && !text.contains("完整 ID"),
+            "{text}"
+        );
+    }
 }
 
 #[test]
