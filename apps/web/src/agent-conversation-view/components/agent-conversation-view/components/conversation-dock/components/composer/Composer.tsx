@@ -485,6 +485,7 @@ export const Composer = memo(function Composer({
 	const filled = text.trim() !== '' || withPieces;
 	const { copied, over } = useAgentDraft({
 		agentDraft,
+		attaches: (held) => capabilities.readsPaths && comesBack(held).files.length > 0,
 		cameBack: (asked) => {
 			if (asked) focus();
 			else note(intl.formatMessage(messages.handedBack), 'info');

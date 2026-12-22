@@ -25,6 +25,8 @@ interface AgentDraftBox {
 	readonly text: string;
 	/** Whether the box holds nothing at all: no text, no piece pasted, and no file. */
 	readonly empty: boolean;
+	/** Whether a text of the Agent's box names files at its end, which the box shows as its own. */
+	readonly attaches: (text: string) => boolean;
 	/** Shows a text of the Agent's box as it stands there, which is not a draft of the person's. */
 	readonly show: (text: string) => void;
 	/** The text the box shows, until now the Agent's as it stood there, is a draft of the person's. */
@@ -41,10 +43,12 @@ interface AgentDraftBox {
  * Keeps the view's input box the one place for what the person has yet to send: it takes over what
  * the Agent's own box holds while it is empty itself, and every text that comes back out of the
  * Agent's box or queue, but for one it had before, which the person went on with or dropped, unless
- * they asked for it back.
+ * they asked for it back. A text that attaches files is theirs from the start, as the box shows its
+ * files by name and not as the text names them.
  */
 export function useAgentDraft({
 	agentDraft,
+	attaches,
 	cameBack,
 	empty,
 	handedBack,
@@ -61,13 +65,26 @@ export function useAgentDraft({
 	readonly over: string | null;
 } {
 	const [followed, setFollowed] = useState<AgentDraftCopy | null>(null);
+	const [attached, setAttached] = useState<string | null>(null);
 	const copy = followed ?? keptCopy(kept?.over ?? null);
 	const ready = kept !== null;
 	if (ready) {
 		const next = followAgentDraft(copy, agentDraft, { empty, text });
-		if (next.copy !== copy) setFollowed(next.copy);
-		if (next.text !== null) show(next.text);
+		if (empty && next.text !== null && attaches(next.text)) {
+			setFollowed({ ...next.copy, copied: null });
+			setAttached(next.text);
+		} else {
+			if (next.copy !== copy) setFollowed(next.copy);
+			if (next.text !== null) show(next.text);
+		}
 	}
+	const attach = useMemoizedFn((named: string) => {
+		setAttached(null);
+		restore(named);
+	});
+	useEffect(() => {
+		if (attached !== null) attach(attached);
+	}, [attach, attached]);
 	const seen = useRef<ReadonlySet<string>>(new Set());
 	const take = useMemoizedFn(() => {
 		const fresh = handedBack.filter(({ id }) => !seen.current.has(id));
