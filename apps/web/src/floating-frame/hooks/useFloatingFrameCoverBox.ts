@@ -4,10 +4,8 @@ import {
 	type FloatingFramePipPosition,
 	type FloatingFramePipSize,
 } from '../model';
-import {
-	useFloatingFrameRegions,
-	type FloatingFrameRegionElements,
-} from './useFloatingFrameRegions';
+import type { FloatingFrameRegionElements } from '../utils';
+import { useFloatingFrameRegions } from './useFloatingFrameRegions';
 
 /** What decides where picture-in-picture stands. */
 export interface FloatingFramePipPlace {

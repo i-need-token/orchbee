@@ -128,6 +128,11 @@
 	animation-name: floating-frame-grow;
 }
 
+/* Making room for what it lies over, picture-in-picture goes there in the person's sight. */
+.frame[data-motion='glide'] {
+	animation-name: floating-frame-glide;
+}
+
 .frame::after {
 	z-index: var(--ob-ref-layer-raised);
 }
@@ -181,6 +186,15 @@
 		width: var(--ob-comp-floating-frame-from-inline-size);
 		height: var(--ob-comp-floating-frame-from-block-size);
 		border-radius: var(--ob-ref-radius-2xl);
+		translate: var(--ob-comp-floating-frame-from-inline-offset)
+			var(--ob-comp-floating-frame-from-block-offset);
+	}
+}
+
+@keyframes floating-frame-glide {
+	from {
+		width: var(--ob-comp-floating-frame-from-inline-size);
+		height: var(--ob-comp-floating-frame-from-block-size);
 		translate: var(--ob-comp-floating-frame-from-inline-offset)
 			var(--ob-comp-floating-frame-from-block-offset);
 	}

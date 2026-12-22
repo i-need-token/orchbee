@@ -19,12 +19,9 @@ import {
 	type FloatingFramePipSize,
 	type FloatingFrameRegions,
 } from '../../../model';
+import type { FloatingFrameRegionElements } from '../../../utils';
 import type { FloatingFrameClose, FloatingFrameFocusRequest } from '../../floating-frame-contract';
-import {
-	useFloatingFrameDrop,
-	useFloatingFrameRegions,
-	type FloatingFrameRegionElements,
-} from '../../../hooks';
+import { useFloatingFrameDrop, useFloatingFrameRegions } from '../../../hooks';
 import { FloatingFrameEdges } from './components/floating-frame-edges/FloatingFrameEdges';
 import { FloatingFramePip } from './components/floating-frame-pip/FloatingFramePip';
 import { useFloatingFrameCompactEditors } from './hooks/useFloatingFrameCompactEditors';
@@ -58,6 +55,11 @@ interface FloatingFrameProps {
 	 * it, so the frame measures what it lies over again.
 	 */
 	readonly fileBarPosition: 'left' | 'right';
+	/**
+	 * The box picture-in-picture last left by itself, as it does to make room for what it lay over: it
+	 * glides from there to where it now shows. Each new one glides once.
+	 */
+	readonly pipGlideFrom?: FloatingFrameBox | null | undefined;
 	/** Gives the keys to what the frame shows, once picture-in-picture is restored. */
 	readonly focusContent: () => void;
 	/** The asks for the keys, which picture-in-picture's shield takes while it shows. */
@@ -143,6 +145,7 @@ export function FloatingFrame({
 	onFocus,
 	onFrame,
 	openInsets,
+	pipGlideFrom = null,
 	pipPosition,
 	pipSize,
 	pipTitle,
@@ -162,7 +165,7 @@ export function FloatingFrame({
 	const [foreshown, setForeshown] = React.useState(false);
 	const standsForeshown = kind === 'open' ? foreshown : previews;
 	if (standsForeshown !== foreshown) setForeshown(standsForeshown);
-	const { end: endMotion, motion } = useFloatingFrameMotion(frameId, kind);
+	const { end: endMotion, motion } = useFloatingFrameMotion(frameId, kind, pipGlideFrom);
 	const measured = useFloatingFrameRegions(regions, fileBarPosition, shown || previews);
 	// An ask the frame does not show for lapses, so that it cannot move the keys when it shows later.
 	// While the frame shows, its content or picture-in-picture takes the ask.
@@ -230,7 +233,8 @@ export function FloatingFrame({
 	}
 	const pipBox = floatingFramePipBox(measured, pipPosition, pipSize);
 	const box = pip ? pipBox : openBox;
-	const from = pip ? openBox : pipBox;
+	const largeOrSmall = pip ? openBox : pipBox;
+	const from = motion === 'glide' && pipGlideFrom !== null ? pipGlideFrom : largeOrSmall;
 	// Each child keeps its place whichever mode shows, so the frame and its content stay mounted.
 	return (
 		<div

@@ -1,4 +1,5 @@
 import type {
+	FloatingFrameBox,
 	FloatingFrameInsets,
 	FloatingFrameMode,
 	FloatingFrameModeEvent,
@@ -24,6 +25,8 @@ export interface WorkbenchFloatingFrameLayout extends FloatingFramePipPlace {
 	readonly movePip: (position: FloatingFramePipPosition) => void;
 	/** Where a resize left the open frame; null opens it inside the terminal area. */
 	readonly openInsets: FloatingFrameInsets | null;
+	/** The box picture-in-picture last left to make room for what it lay over, from which it glides. */
+	readonly pipGlideFrom: FloatingFrameBox | null;
 	/** Keeps where a resize left the open frame, or null as a double click on a side puts it back. */
 	readonly resizeOpen: (insets: FloatingFrameInsets | null) => void;
 	/** Keeps where and how large a resize left picture-in-picture. */

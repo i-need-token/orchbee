@@ -203,6 +203,13 @@ export function WorkbenchPanelPage({
 
 	const shownStill = card === null ? still : null;
 	const placeholder = isCovered && card === null && still === null;
+	// A still under picture-in-picture looks like the page, so what reaches for the page there brings it
+	// back, and a press gives it the keyboard as one in the page would.
+	const makeRoom = useMemoizedFn(() => host.makeRoom(contentId));
+	const pressStill = useMemoizedFn(() => {
+		makeRoom();
+		if (root !== null) host.focus(contentId, root);
+	});
 	const stillView =
 		shownStill === null && !placeholder ? null : (
 			<WebPageStill
@@ -212,6 +219,8 @@ export function WorkbenchPanelPage({
 				stand={stand}
 				still={shownStill}
 				title={(state?.title ?? content.title).trim()}
+				onPress={pressStill}
+				onWheel={makeRoom}
 			/>
 		);
 	const stillBelowHeader = shownStill === null || shownStill.popupId !== null;

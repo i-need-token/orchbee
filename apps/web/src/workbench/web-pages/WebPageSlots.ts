@@ -166,11 +166,17 @@ export class WebPageSlots {
 	readonly #port: Pick<WorkbenchWebPages, 'focus' | 'layout'>;
 	readonly #registrations = new Set<Registration>();
 	#resizes: ResizeObserver | null = null;
+	readonly #stepAside: (shareLeft: (small: Box) => number) => void;
 	#stopFollowing: (() => void) | null = null;
 
-	constructor(port: Pick<WorkbenchWebPages, 'focus' | 'layout'>, ownerDocument: Document) {
+	constructor(
+		port: Pick<WorkbenchWebPages, 'focus' | 'layout'>,
+		ownerDocument: Document,
+		stepAside: (shareLeft: (small: Box) => number) => void,
+	) {
 		this.#port = port;
 		this.#document = ownerDocument;
+		this.#stepAside = stepAside;
 	}
 
 	/** Gives a page in a Panel the window's word on it. */
@@ -205,6 +211,15 @@ export class WebPageSlots {
 
 	readonly isCovered = (contentId: string): boolean => this.#covered.has(contentId);
 
+	readonly makeRoom = (contentId: string): void => {
+		const placement = this.#registrationOf(contentId)?.placement ?? null;
+		const small = this.#smallWindow();
+		if (small === null || placement === null || placement.element.closest(RAISED) !== null) return;
+		const place = drawn(placement.element);
+		if (place === null || this.#shareBeside(place, placement, small) > 0) return;
+		this.#stepAside((at) => this.#shareBeside(place, placement, at));
+	};
+
 	readonly standsAt = (contentId: string): WorkbenchWebPageStand | null =>
 		this.#covered.get(contentId) ?? null;
 
@@ -229,12 +244,17 @@ export class WebPageSlots {
 	};
 
 	#handlersOf(contentId: string): WorkbenchWebPageSlotHandlers | null {
+		return this.#registrationOf(contentId)?.handlers ?? null;
+	}
+
+	/** The Panel that shows the page, else one that holds it. */
+	#registrationOf(contentId: string): Registration | null {
 		let found: Registration | null = null;
 		for (const registration of this.#registrations) {
 			if (registration.contentId !== contentId) continue;
 			if (found === null || registration.placement !== null) found = registration;
 		}
-		return found?.handlers ?? null;
+		return found;
 	}
 
 	/** Follows the size of a page's place and of its popup's header. */
@@ -406,6 +426,13 @@ export class WebPageSlots {
 		return beside !== null && popupHeaderHeight(popupHeader) > 0 && beside.top !== place.top
 			? null
 			: beside;
+	}
+
+	/** How much of a docked page's place it keeps in use with picture-in-picture at `small`: 1 is all. */
+	#shareBeside(place: Box, placement: WorkbenchWebPageSlotPlacement, small: Box): number {
+		if (!overlaps(place, small)) return 1;
+		const beside = this.#besideSmallWindow(place, placement, small);
+		return beside === null ? 0 : areaOf(beside) / areaOf(place);
 	}
 
 	/** Docked pages first, in the document's order, then the floating window's, then the Peek's. */

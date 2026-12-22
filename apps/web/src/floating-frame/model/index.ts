@@ -18,6 +18,7 @@ export {
 export type { FloatingFrameHandle, FloatingFrameInsets } from './floating-frame-box';
 export {
 	FLOATING_FRAME_PIP_LOWER_POSITION,
+	floatingFramePipAside,
 	floatingFramePipBox,
 	floatingFramePipPosition,
 	floatingFramePipSize,

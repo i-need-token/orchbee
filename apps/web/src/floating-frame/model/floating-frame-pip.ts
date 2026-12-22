@@ -66,6 +66,16 @@ export const FLOATING_FRAME_PIP_LOWER_POSITION: FloatingFramePipPosition = {
 	y: PIP_INSET,
 };
 
+/** Where picture-in-picture stands in a corner that it goes to by itself: clear of the bars at the top. */
+function restIn(corner: FloatingFramePipPosition['corner']): FloatingFramePipPosition {
+	const fromTop = corner === 'top-left' || corner === 'top-right';
+	return {
+		corner,
+		x: PIP_INSET,
+		y: (fromTop ? PIP_FIRST_POSITION : FLOATING_FRAME_PIP_LOWER_POSITION).y,
+	};
+}
+
 function nearestCorner(fromLeft: boolean, fromTop: boolean): FloatingFramePipPosition['corner'] {
 	if (fromTop) return fromLeft ? 'top-left' : 'top-right';
 	return fromLeft ? 'bottom-left' : 'bottom-right';
@@ -128,6 +138,30 @@ export function floatingFramePipBox(
 		top: fromTop ? area.top + y : area.top + area.height - y - height,
 		width,
 	});
+}
+
+/**
+ * Where picture-in-picture goes to make room for something under it, of which `shareLeft` says how
+ * much each box leaves: into the first of `corners` that leaves it whole, else the first that leaves
+ * some, at its own size, or where that is too large for any corner at the one the terminal area
+ * decides. Null where no corner leaves any.
+ */
+export function floatingFramePipAside(
+	regions: FloatingFrameRegions,
+	size: FloatingFramePipSize | null,
+	corners: readonly FloatingFramePipPosition['corner'][],
+	shareLeft: (box: FloatingFrameBox) => number,
+): { readonly box: FloatingFrameBox; readonly position: FloatingFramePipPosition } | null {
+	for (const each of size === null ? [null] : [size, null]) {
+		const places = corners.map((corner) => {
+			const position = restIn(corner);
+			const box = floatingFramePipBox(regions, position, each);
+			return { box, position, share: shareLeft(box) };
+		});
+		const found = places.find(({ share }) => share === 1) ?? places.find(({ share }) => share > 0);
+		if (found !== undefined) return { box: found.box, position: found.position };
+	}
+	return null;
 }
 
 /**

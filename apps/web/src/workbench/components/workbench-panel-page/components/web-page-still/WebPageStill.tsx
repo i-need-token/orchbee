@@ -17,6 +17,9 @@ interface WebPageStillProps {
 	/** The still Desktop sent; null while none has arrived. */
 	readonly still: WorkbenchWebPageStill | null;
 	readonly title: string;
+	/** Hears a press on the still, which the page would have taken. */
+	readonly onPress: () => void;
+	readonly onWheel: () => void;
 }
 
 /**
@@ -31,6 +34,8 @@ export function WebPageStill({
 	stand,
 	still,
 	title,
+	onPress,
+	onWheel,
 }: WebPageStillProps): React.ReactNode {
 	const image = React.useRef<HTMLImageElement>(null);
 	React.useEffect(() => {
@@ -66,11 +71,18 @@ export function WebPageStill({
 				draggable={false}
 				ref={image}
 				src={still.source}
+				onPointerDown={onPress}
+				onWheel={onWheel}
 			/>
 		);
 	}
 	return (
-		<div className={styles['placeholder']} data-slot='web-page-placeholder'>
+		<div
+			className={styles['placeholder']}
+			data-slot='web-page-placeholder'
+			onPointerDown={onPress}
+			onWheel={onWheel}
+		>
 			{title === '' ? null : <p className={styles['title']}>{title}</p>}
 			{address === '' ? null : <p className={styles['address']}>{address}</p>}
 		</div>

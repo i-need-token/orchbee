@@ -408,10 +408,13 @@ export interface WorkbenchWebPageHost {
 	 */
 	readonly focus: (contentId: string, keepIn: Element) => void;
 	readonly isCovered: (contentId: string) => boolean;
-	/** Where a covered page that fills only part of its place stands, when not at the top left. */
-	readonly standsAt: (contentId: string) => WorkbenchWebPageStand | null;
 	/** The saved machines' connections, which the pages of a machine that is not connected wait for. */
 	readonly machines: WorkbenchMachineConnections | undefined;
+	/**
+	 * Moves picture-in-picture off a page that it leaves too little of its place to stay in use, as the
+	 * person reaches for the page; nothing while the page is covered otherwise.
+	 */
+	readonly makeRoom: (contentId: string) => void;
 	readonly pages: WorkbenchWebPages;
 	/** The platform whose page keys the pages use. */
 	readonly platform: WorkbenchShortcutPlatform;
@@ -428,6 +431,8 @@ export interface WorkbenchWebPageHost {
 	 * the sandbox, until the person dismisses the warning.
 	 */
 	readonly sandboxWarning: boolean;
+	/** Where a covered page that fills only part of its place stands, when not at the top left. */
+	readonly standsAt: (contentId: string) => WorkbenchWebPageStand | null;
 	readonly subscribeCovered: (listener: () => void) => () => void;
 	/** The system whose file manager shows a download, as the command to show it names it. */
 	readonly system: string;

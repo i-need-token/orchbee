@@ -2,17 +2,7 @@ import * as React from 'react';
 import { flushSync } from 'react-dom';
 
 import type { FloatingFrameRegions } from '../model';
-
-/** The Workbench's elements whose boxes place a floating frame. */
-export interface FloatingFrameRegionElements {
-	/** The Workbench root, whose top-left corner the boxes are measured from. */
-	readonly root: React.RefObject<HTMLElement | null>;
-	/**
-	 * The terminal area, from the 36px row down to the window's bottom: the element itself, since a
-	 * layout that changes its shape may make it anew. Null until it is in the document.
-	 */
-	readonly terminalArea: HTMLElement | null;
-}
+import { measureFloatingFrameRegions, type FloatingFrameRegionElements } from '../utils';
 
 function sameRegions(left: FloatingFrameRegions, right: FloatingFrameRegions): boolean {
 	return (
@@ -44,19 +34,11 @@ export function useFloatingFrameRegions(
 		const { terminalArea } = elements;
 		if (!active || root === null || terminalArea === null) return undefined;
 		const measure = (): void => {
-			const origin = root.getBoundingClientRect();
-			const area = terminalArea.getBoundingClientRect();
-			const measured: FloatingFrameRegions = {
-				terminal: {
-					height: area.height,
-					left: area.left - origin.left,
-					top: area.top - origin.top,
-					width: area.width,
-				},
-				width: origin.width,
-			};
+			const measured = measureFloatingFrameRegions(elements);
 			setRegions((current) =>
-				current !== null && sameRegions(current, measured) ? current : measured,
+				current !== null && measured !== null && sameRegions(current, measured)
+					? current
+					: measured,
 			);
 		};
 		measure();

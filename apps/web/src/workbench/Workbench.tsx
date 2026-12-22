@@ -903,6 +903,7 @@ export function Workbench({
 		sandboxed: webPagesSandboxed,
 		scopedShortcutBindings: effectiveScopedShortcutBindings,
 		shortcutBindings: effectiveShortcutBindings,
+		stepAside: floatingFrame.stepAside,
 		storage: layoutStorage,
 		system: desktopFileHost?.local.system ?? 'other',
 		webPages,

@@ -291,6 +291,7 @@ export function WorkbenchFloatingWindow({
 				mode={mode}
 				movePip={layout.movePip}
 				openInsets={layout.openInsets}
+				pipGlideFrom={layout.pipGlideFrom}
 				pipPosition={pipPosition}
 				pipSize={layout.pipSize}
 				pipTitle={

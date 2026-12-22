@@ -5,10 +5,8 @@ import { createRoot } from 'react-dom/client';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
 import type { FloatingFrameRegions } from '../../model';
-import {
-	useFloatingFrameRegions,
-	type FloatingFrameRegionElements,
-} from '../useFloatingFrameRegions';
+import type { FloatingFrameRegionElements } from '../../utils';
+import { useFloatingFrameRegions } from '../useFloatingFrameRegions';
 
 beforeEach(() => {
 	vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);

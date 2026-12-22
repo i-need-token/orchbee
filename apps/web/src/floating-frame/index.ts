@@ -1,9 +1,11 @@
 export { useFloatingFrameCoverBox, useFloatingFrameDrop } from './hooks';
-export type { FloatingFramePipPlace, FloatingFrameRegionElements } from './hooks';
+export type { FloatingFramePipPlace } from './hooks';
 export {
 	closeFloatingFrameMode,
 	createFloatingFrameMode,
 	FLOATING_FRAME_PIP_LOWER_POSITION,
+	floatingFramePipAside,
+	floatingFramePipSize,
 	openFloatingFrameMode,
 	readFloatingFrameInsets,
 	readFloatingFramePipPosition,
@@ -14,6 +16,7 @@ export {
 	writeFloatingFramePipSize,
 } from './model';
 export type {
+	FloatingFrameBox,
 	FloatingFrameInsets,
 	FloatingFrameMode,
 	FloatingFrameModeEvent,
@@ -22,6 +25,8 @@ export type {
 	FloatingFrameStorage,
 	FloatingFrameTier,
 } from './model';
+export { measureFloatingFrameRegions } from './utils';
+export type { FloatingFrameRegionElements } from './utils';
 export {
 	FloatingFrame,
 	FloatingFrameTitleActions,

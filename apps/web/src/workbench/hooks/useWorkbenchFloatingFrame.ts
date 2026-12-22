@@ -3,12 +3,16 @@ import * as React from 'react';
 
 import type { FileBarPosition } from '../../file-bar';
 import {
+	floatingFramePipAside,
+	floatingFramePipSize,
+	measureFloatingFrameRegions,
 	readFloatingFrameInsets,
 	readFloatingFramePipPosition,
 	readFloatingFramePipSize,
 	writeFloatingFrameInsets,
 	writeFloatingFramePipPosition,
 	writeFloatingFramePipSize,
+	type FloatingFrameBox,
 	type FloatingFrameInsets,
 	type FloatingFramePipPosition,
 	type FloatingFramePipSize,
@@ -24,11 +28,14 @@ import type {
 } from '../types/workbench-floating-frame';
 import { resolveActiveTerminalPresentationId } from '../utils/resolveActiveTerminalPresentationId';
 import { resolveWorkbenchFocusRegionFromTarget } from '../utils/workbench-focus-dom';
+import { pipCornersByPreference } from '../utils/workbench-pip-corners';
 
 /** What lies over the layout: the frame itself, and the Peek above it. */
 const IN_FRONT = '[data-slot="floating-frame"], [data-slot="workbench-web-peek-layer"]';
 /** What of the open frame lies over the layout: the frame, and the scrim that dims beneath it. */
 const OVER_LAYOUT = ['[data-slot="floating-frame"]', '[data-slot="floating-frame-scrim"]'];
+
+const SMALL_WINDOW = '[data-slot="floating-frame"][data-pip]';
 
 interface UseWorkbenchFloatingFrameOptions {
 	/**
@@ -55,6 +62,11 @@ interface WorkbenchFloatingFrameView {
 	/** Whether the open frame lies over an element, which then cannot take the keys without it shrinking. */
 	readonly covers: (target: EventTarget | null) => boolean;
 	readonly layout: WorkbenchFloatingFrameLayout;
+	/**
+	 * Moves picture-in-picture off something under it that the person asks for, to a corner where
+	 * `shareLeft` says that a box of the window leaves some of it; it stays where no corner does.
+	 */
+	readonly stepAside: (shareLeft: (box: DOMRectReadOnly) => number) => void;
 	/** Takes the terminal area's element, whose box the scrim dims. */
 	readonly terminalAreaReference: (element: HTMLDivElement | null) => void;
 }
@@ -115,6 +127,30 @@ export function useWorkbenchFloatingFrame({
 			writeFloatingFramePipSize(storage, size);
 		},
 	);
+	const [pipGlideFrom, setPipGlideFrom] = React.useState<FloatingFrameBox | null>(null);
+	const stepAside = useMemoizedFn((shareLeft: (box: DOMRectReadOnly) => number) => {
+		const root = rootReference.current;
+		const measured = measureFloatingFrameRegions(regions);
+		const shown = root?.querySelector(SMALL_WINDOW)?.getBoundingClientRect();
+		if (root === null || terminalArea === null || measured === null || shown === undefined) return;
+		const origin = root.getBoundingClientRect();
+		const aside = floatingFramePipAside(
+			measured,
+			pipSize,
+			pipCornersByPreference(terminalArea),
+			({ height, left, top, width }) =>
+				shareLeft(new DOMRectReadOnly(origin.left + left, origin.top + top, width, height)),
+		);
+		if (aside === null) return;
+		setPipGlideFrom({
+			height: shown.height,
+			left: shown.left - origin.left,
+			top: shown.top - origin.top,
+			width: shown.width,
+		});
+		if (pipSize === null) movePip(aside.position);
+		else resizePip(aside.position, floatingFramePipSize(aside.box));
+	});
 	const coveredTerminal = useMemoizedFn((): string | null => {
 		const state = runtime.getSnapshot();
 		const workspace =
@@ -163,6 +199,7 @@ export function useWorkbenchFloatingFrame({
 			fileBarPosition,
 			movePip,
 			openInsets,
+			pipGlideFrom,
 			pipPosition,
 			pipSize,
 			regions,
@@ -171,6 +208,7 @@ export function useWorkbenchFloatingFrame({
 			scrimDrop,
 			underFileBar: fileBarOverContent,
 		},
+		stepAside,
 		terminalAreaReference: setTerminalArea,
 	};
 }

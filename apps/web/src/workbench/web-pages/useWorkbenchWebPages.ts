@@ -44,6 +44,11 @@ interface UseWorkbenchWebPagesOptions {
 	readonly sandboxed: boolean | null;
 	readonly scopedShortcutBindings: readonly WorkbenchScopedShortcutBinding[] | undefined;
 	readonly shortcutBindings: WorkbenchShortcutBindings;
+	/**
+	 * Moves picture-in-picture off a page to a corner where `shareLeft` says that it leaves the page
+	 * some of its place.
+	 */
+	readonly stepAside: (shareLeft: (small: DOMRectReadOnly) => number) => void;
 	/** The install's own records, where the sandbox warning's dismissal is kept. */
 	readonly storage: WorkbenchLayoutStorage | undefined;
 	readonly system: string;
@@ -112,13 +117,14 @@ export function useWorkbenchWebPages({
 	sandboxed,
 	scopedShortcutBindings,
 	shortcutBindings,
+	stepAside,
 	storage,
 	system,
 	webPages,
 }: UseWorkbenchWebPagesOptions): WorkbenchWebPageHost | null {
 	const slots = React.useMemo(
-		() => (webPages === undefined ? null : new WebPageSlots(webPages, document)),
-		[webPages],
+		() => (webPages === undefined ? null : new WebPageSlots(webPages, document, stepAside)),
+		[stepAside, webPages],
 	);
 	const ready = sandboxed !== null;
 	const [sandboxWarningDismissed, setSandboxWarningDismissed] = React.useState(() =>
@@ -209,14 +215,15 @@ export function useWorkbenchWebPages({
 						dismissSandboxWarning,
 						focus: slots.focus,
 						isCovered: slots.isCovered,
-						standsAt: slots.standsAt,
 						machines,
+						makeRoom: slots.makeRoom,
 						pages: webPages,
 						platform,
 						profiles,
 						references,
 						register: slots.register,
 						sandboxWarning,
+						standsAt: slots.standsAt,
 						subscribeCovered: slots.subscribeCovered,
 						system,
 					},

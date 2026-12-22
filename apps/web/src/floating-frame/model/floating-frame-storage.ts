@@ -37,7 +37,7 @@ export type FloatingFrameStorage = Pick<Storage, 'getItem' | 'setItem'>;
 
 /**
  * Where a drag last left picture-in-picture on this device, the same for every Workspace; null,
- * when there is no position it can trust, places it at the terminal area's bottom-right corner.
+ * when there is no position it can trust, places it where it first shows.
  */
 export function readFloatingFramePipPosition(
 	storage: FloatingFrameStorage | undefined,
