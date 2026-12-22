@@ -139,7 +139,8 @@ impl Driver<'_> {
                     // then joins a Close of the Tab that is already open, or asks.
                     let members = coordinator
                         .tab_set_member_idle_close(
-                            &self.plan.members[index].presentations,
+                            &self.plan.operation_id,
+                            index,
                             &serving_placements(&workers),
                         )
                         .ok();
@@ -227,8 +228,8 @@ impl Driver<'_> {
         Ok(true)
     }
 
-    /// Whether member `index` still holds exactly its frozen terminals. A gone Tab is published
-    /// absent and counts as done.
+    /// Whether closing member `index` still ends none but its frozen terminals. A gone Tab is
+    /// published absent and counts as done.
     fn unchanged(
         &mut self,
         coordinator: &mut SessionCoordinator,
@@ -271,19 +272,16 @@ impl Driver<'_> {
                 operation_id: child.clone(),
             })
             .ok_or(Failure::Internal)?;
+        // A Close the Tab already had may name the Area it was accepted in.
         let CloseOperationOutcome::Available {
-            target:
-                CloseOperationTarget::Tab {
-                    terminal_context_id,
-                    tab_id,
-                },
+            target: CloseOperationTarget::Tab { tab_id, .. },
             generation,
             status,
         } = result.outcome
         else {
             return Err(Failure::OutcomeUnknown);
         };
-        if terminal_context_id != self.plan.terminal_context_id || tab_id != member.tab_id {
+        if tab_id != member.tab_id {
             return Err(Failure::OutcomeUnknown);
         }
         self.plan.members[index].member.close = Some(TabSetCloseChild {

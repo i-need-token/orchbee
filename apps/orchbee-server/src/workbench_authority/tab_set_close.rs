@@ -15,8 +15,8 @@ use orchbee_workbench_protocol::{
 };
 use std::num::NonZeroU64;
 
-/// One frozen member: what the set reports about it and every bound Presentation its Tab held at
-/// admission, in canonical membership order.
+/// One frozen member: what the set reports about it and, in canonical membership order, every bound
+/// Presentation of its Tab that no open Close ended yet at admission.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct TabSetCloseMemberPlan {
     pub member: TabSetCloseMember,
@@ -39,9 +39,10 @@ pub struct TabSetClosePlan {
 pub enum TabSetCloseMemberState {
     /// The Tab is already gone, which counts as done.
     Absent,
-    /// The Tab's bound Presentations are no longer the ones frozen at admission.
+    /// The Tab stands in another Area, or closing it would now end a Presentation that was not
+    /// frozen at admission.
     Changed,
-    /// The Tab holds exactly its frozen Presentations.
+    /// Closing the Tab ends none but its frozen Presentations.
     Unchanged,
 }
 
@@ -275,7 +276,7 @@ impl WorkbenchAuthority {
                 .get(position)
                 .and_then(|tab| WorkbenchLabel::parse(&tab.display_label(position)).ok())
                 .ok_or(unavailable(Unavailable::ServiceUnavailable))?;
-            let presentations = membership.members_for_tab(&tab_id).cloned().collect();
+            let presentations = self.terminals_left_to_close(membership.members_for_tab(&tab_id));
             members.push(TabSetCloseMemberPlan {
                 member: TabSetCloseMember {
                     tab_id,
@@ -298,14 +299,15 @@ impl WorkbenchAuthority {
         ))
     }
 
-    /// A member is busy while any Close covers part of its Tab, a terminal create or split into it
-    /// is unsettled, or another pending set still owns it.
+    /// A member is busy while its Workspace closes, a terminal create or split into its Tab is
+    /// unsettled, or another pending set still owns it. A Close of its Tab, or of something inside
+    /// it, that is already open goes first once the set reaches it.
     fn tab_set_member_busy(
         &self,
         context_id: &WorkbenchTerminalContextId,
         tab_id: &WorkbenchTabId,
     ) -> bool {
-        self.open_close_covers_tab(context_id, tab_id)
+        self.open_close_fences_context(context_id)
             || self.pending_terminal_covers_tab(context_id, tab_id)
             || self.tab_sets.records.iter().any(|record| {
                 matches!(record.status, Status::Pending {})
@@ -408,28 +410,58 @@ impl WorkbenchAuthority {
         context_id: &WorkbenchTerminalContextId,
         member: &TabSetCloseMemberPlan,
     ) -> TabSetCloseMemberState {
-        let snapshot = self.snapshot();
-        let present = snapshot.navigation.context_workspace(context_id).is_some()
-            && snapshot.terminal_contexts.iter().any(|context| {
-                context.terminal_context_id == *context_id
-                    && context
-                        .tabs
-                        .iter()
-                        .any(|tab| tab.tab_id == member.member.tab_id)
-            });
+        let present = self.snapshot().terminal_contexts.iter().any(|context| {
+            context
+                .tabs
+                .iter()
+                .any(|tab| tab.tab_id == member.member.tab_id)
+        });
         if !present {
             return TabSetCloseMemberState::Absent;
         }
-        match self.presentation_membership(context_id) {
-            Ok(membership)
-                if membership
-                    .members_for_tab(&member.member.tab_id)
-                    .eq(member.presentations.iter()) =>
+        match self.tab_set_member_ends(context_id, &member.member.tab_id) {
+            Some(ends)
+                if ends
+                    .iter()
+                    .all(|terminal| member.presentations.contains(terminal)) =>
             {
                 TabSetCloseMemberState::Unchanged
             }
             _ => TabSetCloseMemberState::Changed,
         }
+    }
+
+    /// The bound Presentations that closing the Tab `tab_id` of the Area `context_id` would end
+    /// now, in canonical membership order; none when the Area does not hold it.
+    fn tab_set_member_ends(
+        &self,
+        context_id: &WorkbenchTerminalContextId,
+        tab_id: &WorkbenchTabId,
+    ) -> Option<Vec<WorkbenchTerminalTab>> {
+        self.snapshot()
+            .terminal_contexts
+            .iter()
+            .find(|context| context.terminal_context_id == *context_id)?
+            .tabs
+            .iter()
+            .find(|tab| tab.tab_id == *tab_id)?;
+        let membership = self.presentation_membership(context_id).ok()?;
+        Some(self.terminals_left_to_close(membership.members_for_tab(tab_id)))
+    }
+
+    /// The bound Presentations that the own Close of member `index` of a retained set would end
+    /// now, in canonical membership order; none when its Tab left the set's Area.
+    #[must_use]
+    pub fn tab_set_close_member_ends(
+        &self,
+        operation_id: &WorkbenchRequestId,
+        index: usize,
+    ) -> Option<Vec<WorkbenchTerminalTab>> {
+        let plan = &self.tab_sets.records.get(operation_id)?.plan;
+        self.tab_set_member_ends(
+            &plan.terminal_context_id,
+            &plan.members.get(index)?.member.tab_id,
+        )
     }
 
     /// Proves the claimed set's next unsubmitted member, unchanged since admission, before the

@@ -658,8 +658,8 @@ impl SessionCoordinator {
         } = self;
         let workbench = workbench.as_mut().ok_or(PostcommitCoordinationError)?;
         let runtime = target.runtime().ok_or(PostcommitCoordinationError)?;
-        let generation = workbench
-            .terminal_tab_close_generation(close_id)
+        let attempt_generation = workbench
+            .terminal_tab_close_target_attempt(close_id, runtime)
             .ok_or(PostcommitCoordinationError)?;
         let (Some(request_id), Some(lease_id)) =
             (terminals.allocate_identity(), terminals.allocate_identity())
@@ -686,8 +686,7 @@ impl SessionCoordinator {
             .map_err(|_| PostcommitCoordinationError)?,
             request_id: OperationId::from_bytes(request_id)
                 .map_err(|_| PostcommitCoordinationError)?,
-            attempt_generation: std::num::NonZeroU64::new(generation.value())
-                .ok_or(PostcommitCoordinationError)?,
+            attempt_generation,
             step_ordinal,
             target: runtime.host_identity(),
             action,
@@ -713,21 +712,24 @@ impl SessionCoordinator {
 }
 
 /// Replaces each currently resolved runtime with the proof gathered from that exact runtime. A
-/// member whose runtime changed since keeps its plain resolution, and the conditional gate asks.
+/// member whose runtime changed or joined since keeps its plain resolution, and the conditional
+/// gate asks; one that another Close ends by now needs none.
 pub(super) fn apply_idle_proof(
     runtimes: &mut [WorkbenchTabCloseMemberRuntime],
     proof: Option<&[WorkbenchTabCloseMemberRuntime]>,
 ) {
-    let Some(proof) = proof.filter(|proof| proof.len() == runtimes.len()) else {
-        return;
-    };
-    for (runtime, proof) in runtimes.iter_mut().zip(proof) {
-        if matches!((&*runtime, proof), (
-            WorkbenchTabCloseMemberRuntime::Runtime { target: current, .. },
-            WorkbenchTabCloseMemberRuntime::QuietRuntime { target: observed, .. }
-        ) if current == observed)
-        {
-            *runtime = proof.clone();
+    for runtime in runtimes {
+        let WorkbenchTabCloseMemberRuntime::Runtime {
+            target: current, ..
+        } = &*runtime
+        else {
+            continue;
+        };
+        if let Some(quiet) = proof.unwrap_or_default().iter().find(|proof| {
+            matches!(proof, WorkbenchTabCloseMemberRuntime::QuietRuntime { target, .. }
+                if target == current)
+        }) {
+            *runtime = quiet.clone();
         }
     }
 }

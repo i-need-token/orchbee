@@ -11,12 +11,11 @@ use orchbee_capability_node_protocol::{
 
 use super::super::{RetainedRequest, WorkbenchAuthority};
 
-/// What a Close issued for one terminal in its current attempt.
+/// The last step a Close issued for one terminal that its Worker may hold.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct WorkbenchTabCloseInFlight {
     pub close_operation_id: OperationId,
     pub attempt_generation: NonZeroU64,
-    /// The highest step ordinal the attempt issued.
     pub step_ordinal: LifecycleStepOrdinal,
     /// Whether a step may have reached the Host without a known result.
     pub step_effect_unknown: bool,
@@ -24,7 +23,7 @@ pub struct WorkbenchTabCloseInFlight {
 
 impl WorkbenchAuthority {
     /// The Close that issued a step to terminal `terminal_id` of Worker `worker_id` in
-    /// `generation`, in its current attempt.
+    /// `generation`.
     #[must_use]
     pub fn terminal_tab_close_in_flight(
         &self,
@@ -46,19 +45,19 @@ impl WorkbenchAuthority {
                         && runtime.terminal_id == terminal_id
                 })
             })?;
-            let (step_ordinal, step_effect_unknown) = record.continuation(index)?.issued()?;
+            let (step, step_effect_unknown) = record.continuation(index)?.issued()?;
             let operation = u128::from_str_radix(record.command.request_id.as_str(), 16).ok()?;
             Some(WorkbenchTabCloseInFlight {
                 close_operation_id: OperationId::from_bytes(operation.to_be_bytes()).ok()?,
-                attempt_generation: NonZeroU64::new(record.generation.value())?,
-                step_ordinal,
+                attempt_generation: step.attempt,
+                step_ordinal: step.ordinal,
                 step_effect_unknown,
             })
         })
     }
 
-    /// Every terminal a Close issued a step to in its current attempt, with what it issued, in one
-    /// pass over the retained requests, as the binding record keeps them.
+    /// Every terminal a Close issued a step to, with the last one it issued, in one pass over the
+    /// retained requests, as the binding record keeps them.
     #[must_use]
     pub fn terminal_tab_closes_in_flight(
         &self,
@@ -82,14 +81,11 @@ impl WorkbenchAuthority {
             else {
                 continue;
             };
-            let Some(attempt_generation) = NonZeroU64::new(record.generation.value()) else {
-                continue;
-            };
             for (index, target) in record.targets.iter().enumerate() {
                 let Some(runtime) = target.runtime else {
                     continue;
                 };
-                let Some((step_ordinal, step_effect_unknown)) = record
+                let Some((step, step_effect_unknown)) = record
                     .continuation(index)
                     .and_then(|continuation| continuation.issued())
                 else {
@@ -101,8 +97,8 @@ impl WorkbenchAuthority {
                     runtime.terminal_id,
                     WorkbenchTabCloseInFlight {
                         close_operation_id: operation,
-                        attempt_generation,
-                        step_ordinal,
+                        attempt_generation: step.attempt,
+                        step_ordinal: step.ordinal,
                         step_effect_unknown,
                     },
                 ));

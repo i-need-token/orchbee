@@ -328,7 +328,8 @@ export function workbenchCloseResultNotice(
 	if (result.kind === 'blocked' && result.code === 'content-unsaved') {
 		return { descriptor: workbenchMessages.contentCloseUnsavedElsewhere, lifetime: 'until-press' };
 	}
-	// One child close waits for another in the same Panel, so the words say to close it again.
+	// A Session started by 0.1.0-beta.34 or earlier closes one child of a Panel at a time, so the
+	// words say to close it again.
 	if (subject.kind === 'child' && result.kind === 'blocked' && result.code === 'terminal-busy') {
 		return {
 			descriptor: workbenchMessages.panelChildTerminalCloseBusy,

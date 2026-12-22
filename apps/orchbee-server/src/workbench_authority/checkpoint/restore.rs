@@ -566,6 +566,15 @@ impl WorkbenchAuthority {
         if self.session_id() != &target.session_id {
             return Err(WorkbenchRestoreError::TargetChanged);
         }
+        // An open Close removes this Presentation, and its publication re-proves what it ended.
+        if self.open_close_covers_panel(
+            &target.terminal_context_id,
+            &target.tab_id,
+            &target.panel_id,
+        ) || self.open_close_names_child(&target.presentation_id)
+        {
+            return Err(WorkbenchRestoreError::Unavailable);
+        }
         if self.restart_directories.get(&target.presentation_id)
             != target.restored_directory.as_ref()
         {

@@ -10,7 +10,7 @@ use orchbee_workbench_protocol::{
     WorktreeOperationPhase, WorktreeOperationStatus, WorktreeProgress, WorktreeSource,
     WorktreeWorkspaceDisposition,
 };
-use std::{num::NonZeroU64, time::Instant};
+use std::num::NonZeroU64;
 
 mod restoration;
 pub use restoration::{PreparedWorktreeRebind, WorktreeRebindError};
@@ -508,25 +508,13 @@ impl WorkbenchAuthority {
     }
 
     /// A committed explicit Workspace Close can release a failed operation's hold without Git.
-    pub(super) fn release_failed_worktree_close(
-        &mut self,
-        close: &WorkbenchRequestId,
-        now: Instant,
-    ) {
+    pub(super) fn release_failed_worktree_close(&mut self, close: &WorkbenchRequestId) {
         for record in self.worktrees.records.iter_mut() {
             if record.close_hold.as_ref() == Some(close)
                 && matches!(record.status, WorktreeOperationStatus::Failed { .. })
             {
                 record.close_hold = None;
             }
-        }
-        self.release_worktree_close(close, now);
-    }
-
-    /// The hold paused the Close's publication budget; the last release restarts it.
-    fn release_worktree_close(&mut self, close: &WorkbenchRequestId, now: Instant) {
-        if !self.worktree_holds_close(close) {
-            self.renew_released_close_publication(close, now);
         }
     }
 
@@ -548,7 +536,6 @@ impl WorkbenchAuthority {
         &mut self,
         plan: &mut WorktreeOperationPlan,
         branch: Option<orchbee_workbench_protocol::WorktreeBranchOutcome>,
-        now: Instant,
     ) -> bool {
         let Some(record) = self.worktrees.records.get_mut(&plan.operation_id) else {
             return false;
@@ -567,12 +554,9 @@ impl WorkbenchAuthority {
         }
         record.plan.removal_complete = true;
         record.plan.removed_branch.clone_from(&branch);
-        let released = record.close_hold.take();
+        record.close_hold = None;
         plan.removal_complete = true;
         plan.removed_branch = branch;
-        if let Some(close) = released {
-            self.release_worktree_close(&close, now);
-        }
         true
     }
 

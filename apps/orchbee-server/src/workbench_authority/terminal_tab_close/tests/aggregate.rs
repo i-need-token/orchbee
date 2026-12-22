@@ -123,7 +123,7 @@ fn step_request(
     target: &WorkbenchTabCloseTarget,
     action: TerminalLifecycleAction,
     step_ordinal: LifecycleStepOrdinal,
-    generation: WorkbenchTabCloseAttemptGeneration,
+    attempt: NonZeroU64,
 ) -> TerminalLifecycleRequest {
     let runtime = target.runtime().expect("created Host runtime");
     TerminalLifecycleRequest {
@@ -148,7 +148,7 @@ fn step_request(
             (8100 + u128::from(runtime.terminal_id().as_bytes()[15])).to_be_bytes(),
         )
         .unwrap(),
-        attempt_generation: NonZeroU64::new(generation.value()).unwrap(),
+        attempt_generation: attempt,
         step_ordinal,
         target: runtime.host_identity(),
         action,
@@ -169,8 +169,10 @@ fn settle_disposed(
     else {
         panic!("expected lifecycle step");
     };
-    let generation = authority.terminal_tab_close_generation(close_id).unwrap();
-    let request = step_request(close_id, target, action, step_ordinal, generation);
+    let attempt = authority
+        .terminal_tab_close_target_attempt(close_id, target.runtime().unwrap())
+        .unwrap();
+    let request = step_request(close_id, target, action, step_ordinal, attempt);
     let token = authority
         .reserve_terminal_tab_close_step(close_id, now, request)
         .unwrap();
@@ -197,8 +199,10 @@ fn settle_unknown(
     else {
         panic!("expected lifecycle step");
     };
-    let generation = authority.terminal_tab_close_generation(close_id).unwrap();
-    let request = step_request(close_id, target, action, step_ordinal, generation);
+    let attempt = authority
+        .terminal_tab_close_target_attempt(close_id, target.runtime().unwrap())
+        .unwrap();
+    let request = step_request(close_id, target, action, step_ordinal, attempt);
     let token = authority
         .reserve_terminal_tab_close_step(close_id, now, request)
         .unwrap();

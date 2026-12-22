@@ -189,3 +189,76 @@ fn duplicate_physical_binding_retirement_and_revision_exhaustion_do_not_partiall
         Some(WorkbenchRestoreError::Unavailable)
     );
 }
+
+/// A Close publishes the removal of exactly the terminals it ended, so none may come back into
+/// what it removes meanwhile; what stands beside that is free.
+#[test]
+fn no_terminal_is_restored_into_what_an_open_close_removes() {
+    use crate::{
+        WorkbenchTabCloseBegin, WorkbenchTabClosePreparation, WorkbenchTabCloseResolution,
+    };
+    use std::time::Instant;
+    let mut authority = restore(&checkpoint()).unwrap();
+    let targets = authority.restoration_targets(&worker(400)).unwrap();
+    let grant =
+        WorkbenchGrant::manage_navigation(authority.session_id().clone()).with_terminal_lifecycle();
+    let (main, child, tab) = (&targets[0], &targets[1], &targets[4]);
+    let mut closes = Vec::new();
+    for (target, presentation_id) in [(child, Some(child.presentation_id().clone())), (tab, None)] {
+        let request_id =
+            WorkbenchRequestId::parse(&identity(2_000 + closes.len() as u128)).unwrap();
+        let close = WorkbenchCommand {
+            protocol_version: ProtocolVersion,
+            session_id: authority.session_id().clone(),
+            request_id: request_id.clone(),
+            expected_revision: authority.snapshot().revision,
+            action: WorkbenchAction::PanelClose {
+                terminal_context_id: target.terminal_context_id().clone(),
+                tab_id: target.tab_id().clone(),
+                panel_id: target.panel_id().clone(),
+                presentation_id,
+                leave_confirmed: false,
+            },
+        };
+        let WorkbenchTabCloseBegin::Admitted(admission) =
+            authority.begin_terminal_tab_close(Some(&grant), close)
+        else {
+            panic!("Close admission")
+        };
+        let WorkbenchTabCloseResolution::Primary(primary) = admission.resolve_after_composition()
+        else {
+            panic!("Close scope")
+        };
+        let WorkbenchTabClosePreparation::Prepared(prepared) =
+            primary.finish_members(Vec::new(), Instant::now())
+        else {
+            panic!("Close preparation")
+        };
+        let _accepted = prepared.commit();
+        closes.push(request_id);
+        assert_eq!(
+            authority
+                .prepare_restored_terminal(target, binding(900, 400), None)
+                .err(),
+            Some(WorkbenchRestoreError::Unavailable)
+        );
+    }
+    authority
+        .prepare_restored_terminal(main, binding(901, 400), None)
+        .unwrap()
+        .commit();
+    for close in closes {
+        let _closed = authority
+            .prepare_terminal_tab_close_publication(&close, Instant::now())
+            .unwrap()
+            .commit();
+    }
+    assert!(!authority.retired);
+    let left = authority.restoration_targets(&worker(400)).unwrap();
+    assert_eq!(
+        left.iter()
+            .map(WorkbenchRestoreTarget::presentation_id)
+            .collect::<Vec<_>>(),
+        [targets[2].presentation_id(), targets[3].presentation_id()]
+    );
+}

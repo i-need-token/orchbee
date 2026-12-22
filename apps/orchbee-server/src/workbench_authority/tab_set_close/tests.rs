@@ -419,3 +419,63 @@ fn set_progress_only_moves_forward_and_each_child_needs_the_next_unchanged_membe
         "a settled set is final"
     );
 }
+
+#[test]
+fn a_set_takes_a_member_that_already_closes_and_leaves_its_terminals_to_that_close() {
+    use crate::{
+        WorkbenchTabCloseMemberRuntime, WorkbenchTabClosePreparation, WorkbenchTabCloseResolution,
+    };
+    use std::time::Instant;
+    let mut fixture = Fixture::new(2);
+    let grant = fixture.grant.clone();
+    let close = fixture.close(20, 0);
+    let WorkbenchTabCloseBegin::Admitted(admission) = fixture
+        .authority
+        .begin_terminal_tab_close(Some(&grant), close.clone())
+    else {
+        panic!("Close admission")
+    };
+    let WorkbenchTabCloseResolution::Primary(primary) = admission.resolve_after_composition()
+    else {
+        panic!("Close scope")
+    };
+    let runtimes = primary
+        .members()
+        .iter()
+        .map(|member| WorkbenchTabCloseMemberRuntime::Unreachable {
+            binding: member.binding().clone(),
+        })
+        .collect();
+    let WorkbenchTabClosePreparation::Prepared(prepared) =
+        primary.finish_resolved_members(runtimes, Instant::now())
+    else {
+        panic!("Close preparation")
+    };
+    let _accepted = prepared.commit();
+
+    assert!(matches!(
+        fixture.apply(1, fixture.start(10, &[0, 1])),
+        Outcome::Available { .. }
+    ));
+    let plan = fixture.authority.claim_tab_set_close().unwrap();
+    assert_eq!(
+        plan.members
+            .iter()
+            .map(|member| member.presentations.len())
+            .collect::<Vec<_>>(),
+        [0, 1]
+    );
+    assert_eq!(
+        fixture.authority.tab_set_close_member_state(&id(10), 0),
+        Some(TabSetCloseMemberState::Unchanged)
+    );
+    let _closed = fixture
+        .authority
+        .prepare_terminal_tab_close_publication(&close.request_id, Instant::now())
+        .unwrap()
+        .commit();
+    assert_eq!(
+        fixture.authority.tab_set_close_member_state(&id(10), 0),
+        Some(TabSetCloseMemberState::Absent)
+    );
+}

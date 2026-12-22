@@ -6,8 +6,9 @@ use super::*;
 use crate::workbench_authority::WorkbenchReadOrNavigationRequest;
 use orchbee_workbench_protocol::{
     FileContentEditor, TabSetCloseAction, TabSetCloseCondition, TabSetCloseOutcome,
-    TabSetCloseUnavailable, UnsavedContents, WorkbenchClientId, WorkbenchContentMoveDestination,
-    WorkbenchFileOpenDestination, WorkbenchPlacement, WorkbenchTabSetCloseRequest,
+    TabSetCloseUnavailable, UnsavedContents, WorkbenchClientId, WorkbenchContentId,
+    WorkbenchContentMoveDestination, WorkbenchFileOpenDestination, WorkbenchPlacement,
+    WorkbenchTabSetCloseRequest,
 };
 
 fn execute(

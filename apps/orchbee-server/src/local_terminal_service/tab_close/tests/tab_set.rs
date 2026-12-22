@@ -11,7 +11,7 @@ use crate::{
 use orchbee_capability_node_protocol::{LifecycleInventoryFailure, LifecycleUnknownReason};
 use orchbee_workbench_protocol::{
     TabSetCloseAction, TabSetCloseCondition, TabSetCloseFailure, TabSetCloseOutcome,
-    TabSetCloseStatus, TabSetCloseUnavailable, WorkbenchTabId, WorkbenchTabSetCloseRequest,
+    TabSetCloseStatus, WorkbenchTabId, WorkbenchTabSetCloseRequest,
 };
 use std::sync::atomic::AtomicBool;
 
@@ -410,18 +410,18 @@ fn a_set_stops_at_a_member_it_cannot_close_and_never_submits_a_later_one() {
             ),
             "{unknown}"
         );
-        assert_eq!(
-            start(
-                &service,
-                5100,
-                &[&close],
-                TabSetCloseCondition::Confirmed,
-                &unread
+        assert!(
+            matches!(
+                start(
+                    &service,
+                    5100,
+                    &[&close],
+                    TabSetCloseCondition::Confirmed,
+                    &unread
+                ),
+                TabSetCloseOutcome::Available { .. }
             ),
-            TabSetCloseOutcome::Unavailable {
-                reason: TabSetCloseUnavailable::Busy
-            },
-            "an open Close owns its Tab"
+            "a later set leaves the Tab's terminal to the Close it still has"
         );
         assert!(
             matches!(

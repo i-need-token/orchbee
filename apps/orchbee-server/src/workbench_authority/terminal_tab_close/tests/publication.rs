@@ -172,19 +172,6 @@ fn finalization_removes_only_current_exact_member_after_create_move_and_rename()
     let prepared = authority
         .prepare_terminal_tab_close_publication(&close.request_id, now)
         .unwrap();
-    assert_eq!(prepared.before_membership().members().len(), 3);
-    assert_eq!(prepared.after_membership().members().len(), 2);
-    let removed = prepared.exact_removed_members().first().unwrap().clone();
-    assert_eq!(
-        prepared.after_membership().members(),
-        prepared
-            .before_membership()
-            .members()
-            .iter()
-            .filter(|member| *member != &removed)
-            .cloned()
-            .collect::<Vec<_>>()
-    );
     assert!(prepared.revision() > admission_revision);
     drop(prepared);
     assert_eq!(authority.projection.snapshot(), &before);
@@ -195,6 +182,7 @@ fn finalization_removes_only_current_exact_member_after_create_move_and_rename()
     let closed_revision = prepared.revision();
     let expected_status = prepared.status().clone();
     assert_eq!(prepared.commit(), expected_status);
+    let removed = &membership.members()[0];
     let mut expected = before;
     expected.revision = closed_revision;
     expected.terminal_contexts[0]

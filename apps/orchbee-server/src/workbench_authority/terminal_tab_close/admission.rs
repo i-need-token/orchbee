@@ -8,8 +8,8 @@ use orchbee_capability_node_protocol::LifecycleTerminalPhase;
 use orchbee_workbench_protocol::{
     PanelContent, WorkbenchAction, WorkbenchCommand, WorkbenchCommandOutcome,
     WorkbenchCommandResult, WorkbenchCommandUnavailableReason, WorkbenchContentId,
-    WorkbenchRejectionReason, WorkbenchTabCloseAttemptGeneration, WorkbenchTabId,
-    WorkbenchTerminalContextId,
+    WorkbenchRejectionReason, WorkbenchRequestId, WorkbenchRevision,
+    WorkbenchTabCloseAttemptGeneration, WorkbenchTabId, WorkbenchTerminalContextId,
 };
 
 use super::super::panel_contents;
@@ -18,8 +18,9 @@ use super::super::{
     CommitPlan, PlanFailure, RetainedRequest, WorkbenchAuthority, WorkbenchGrant,
     WorkbenchTerminalMembership, result, unavailable,
 };
+use super::nesting::{InnerRefusal, PreparedCloseRenewal};
 use super::{
-    CloseContinuation, CloseRecord, CloseScope, WorkbenchTabCloseMemberRuntime,
+    CloseContinuation, CloseReach, CloseRecord, CloseScope, WorkbenchTabCloseMemberRuntime,
     WorkbenchTabCloseRuntimeTarget, WorkbenchTabCloseTarget,
 };
 
@@ -66,8 +67,11 @@ pub struct WorkbenchTabClosePrimaryAdmission<'a> {
     authority: &'a mut WorkbenchAuthority,
     command: WorkbenchCommand,
     membership: WorkbenchTerminalMembership,
+    /// The terminals of the scope that no open Close ends yet.
     members: Vec<super::super::WorkbenchTerminalTab>,
     scope: CloseScope,
+    /// What the stopped Closes inside the scope are owed once this one commits.
+    renewals: PreparedCloseRenewal,
 }
 
 #[allow(clippy::large_enum_variant)]
@@ -79,6 +83,7 @@ pub enum WorkbenchTabClosePreparation<'a> {
 pub struct PreparedWorkbenchTabClose<'a> {
     authority: &'a mut WorkbenchAuthority,
     record: Box<CloseRecord>,
+    renewals: PreparedCloseRenewal,
     response: WorkbenchCommandResult,
 }
 
@@ -117,8 +122,9 @@ impl<'a> WorkbenchTabCloseAdmission<'a> {
         self.resolve(None)
     }
 
-    /// A fresh ordinary Close that joins a parked resumable Close renews it once, as a Resume
-    /// does, while the maintenance owner is available; otherwise its join stays effect-free.
+    /// A fresh ordinary Close renews the parked resumable Closes it joins or covers once, as a
+    /// Resume does, while the maintenance owner is available; otherwise its join stays
+    /// effect-free.
     #[must_use]
     pub fn resolve_after_confirmation(
         self,
@@ -220,73 +226,56 @@ impl<'a> WorkbenchTabCloseAdmission<'a> {
             CloseScope::Panel => self.authority.panels_hold_unsaved(panel.flatten()),
             _ => false,
         };
-        let covering = self
+        if self.authority.closed_close_covers(&members) {
+            // A completed Close cannot still cover a member that remains projected.
+            return WorkbenchTabCloseResolution::Ready(self.authority.retire(&self.command));
+        }
+        let conditional = matches!(
+            self.command.action,
+            WorkbenchAction::TabCloseIfIdle { .. }
+                | WorkbenchAction::PanelCloseIfIdle { .. }
+                | WorkbenchAction::ContentCloseIfIdle { .. }
+        );
+        let reach = CloseReach {
+            scope: &scope,
+            terminal_context_id: self.membership.terminal_context_id(),
+            tab_id: Some(&self.tab_id),
+            panel_id: self.panel_id.as_ref(),
+            presentation_id: self.presentation_id.as_ref(),
+        };
+        // One Close removes one thing: whatever command asks again for what an open Close removes
+        // joins it, since asking about its terminals would end nothing more.
+        let same = self
             .authority
-            .ledger
-            .requests()
-            .find_map(|entry| match entry {
-                RetainedRequest::TabClose(record)
-                    if record.overlaps_tab_scope(
-                        self.membership.terminal_context_id(),
-                        &self.tab_id,
-                        self.panel_id.as_ref(),
-                    ) && (!record.is_closed()
-                        || members.iter().any(|member| record.covers_member(member))) =>
-                {
-                    Some(record)
-                }
-                _ => None,
-            });
-        if let Some(record) = covering {
-            if record.is_closed() {
-                // A completed Close cannot still cover a member that remains projected.
+            .open_closes()
+            .find(|record| reach.same(record.reach()));
+        if let Some(record) = same {
+            if conditional && self.authority.close_is_resumable(record) {
+                // Only a person's confirmed Close renews a Close the Server gave up on.
+                return WorkbenchTabCloseResolution::Ready(self.authority.retain_rejection(
+                    self.command,
+                    WorkbenchRejectionReason::ConfirmationRequired,
+                ));
+            }
+            let Some(outcome) = accepted_outcome(
+                &self.command.action,
+                record.command.request_id.clone(),
+                self.membership.terminal_context_id().clone(),
+                record.command.expected_revision,
+            ) else {
                 return WorkbenchTabCloseResolution::Ready(self.authority.retire(&self.command));
-            }
-            if same_leaf_close(&record.command.action, &self.command.action)
-                && record.panel_id() == self.panel_id.as_ref()
-                && record.presentation_id() == self.presentation_id.as_ref()
-                && record.content_id() == self.content_id.as_ref()
-                && record.matches_members(&members)
-            {
-                let conditional = matches!(
-                    self.command.action,
-                    WorkbenchAction::TabCloseIfIdle { .. }
-                        | WorkbenchAction::PanelCloseIfIdle { .. }
-                        | WorkbenchAction::ContentCloseIfIdle { .. }
-                );
-                if conditional && record.is_resumable() {
-                    // Only a person's confirmed Close renews a Close the Server gave up on.
-                    return WorkbenchTabCloseResolution::Ready(self.authority.retain_rejection(
-                        self.command,
-                        WorkbenchRejectionReason::ConfirmationRequired,
-                    ));
-                }
-                let renewal = renew_at
-                    .filter(|_| !conditional)
-                    .and_then(|now| record.prepare_join_renewal(now));
-                let close_id = record.command.request_id.clone();
-                // Joining retained facts is effect-free even when the runtime is now unavailable.
-                let plan = CommitPlan {
-                    projection: None,
-                    last_identity: None,
-                    catalog_next: None,
-                    peek: None,
-                    outcome: record.result.outcome.clone(),
-                };
-                return WorkbenchTabCloseResolution::Ready(
-                    match self.authority.prepare_command_commit(self.command, plan) {
-                        Ok(prepared) => {
-                            let result = prepared.commit();
-                            if let Some(renewal) = renewal {
-                                commit_join_renewal(self.authority, &close_id, renewal);
-                            }
-                            result
-                        }
-                        Err(response) => *response,
-                    },
-                );
-            }
-            // A member is already inside an open Close whose action or membership differs.
+            };
+            let renewal = renew_at
+                .filter(|_| !conditional)
+                .and_then(|now| self.authority.prepare_close_renewal(record, now));
+            return WorkbenchTabCloseResolution::Ready(join_close(
+                self.authority,
+                self.command,
+                outcome,
+                renewal,
+            ));
+        }
+        if self.authority.wider_close_open(reach) {
             return WorkbenchTabCloseResolution::Ready(result(
                 &self.command,
                 unavailable(WorkbenchCommandUnavailableReason::TerminalBusy),
@@ -298,12 +287,27 @@ impl<'a> WorkbenchTabCloseAdmission<'a> {
                     .retain_rejection(self.command, WorkbenchRejectionReason::ContentUnsaved),
             );
         }
+        let renewals = match self
+            .authority
+            .admit_over_inner_closes(reach, conditional, renew_at)
+        {
+            Ok(renewals) => renewals,
+            Err(refusal) => {
+                return WorkbenchTabCloseResolution::Ready(refuse_over_inner(
+                    self.authority,
+                    self.command,
+                    refusal,
+                ));
+            }
+        };
+        let members = self.authority.terminals_left_to_close(members.iter());
         WorkbenchTabCloseResolution::Primary(Box::new(WorkbenchTabClosePrimaryAdmission {
             authority: self.authority,
             command: self.command,
             membership: self.membership,
             members,
             scope,
+            renewals,
         }))
     }
 
@@ -396,11 +400,10 @@ impl<'a> WorkbenchWorkspaceCloseAdmission<'a> {
         self.authority.retire(&self.command)
     }
 
-    /// The captured scope is the whole membership of every Area of Tabs of the
-    /// Workspace — possibly empty. Judgment order: identical scope joins the
-    /// retained operation; any other retained Close covering a captured member or
-    /// one of those Areas refuses busy; a pending create/split owing one of them a
-    /// member refuses busy.
+    /// The scope is every Area of Tabs of the Workspace, and the captured membership its
+    /// terminals that no open Close ends yet, possibly none. Judgment order: identical scope
+    /// joins the retained operation; a pending create/split owing one of those Areas a member
+    /// refuses busy; the open Closes inside the scope go first.
     #[must_use]
     pub fn resolve_after_composition(self) -> WorkbenchTabCloseResolution<'a> {
         self.resolve_workspace_scope(None, false)
@@ -423,9 +426,13 @@ impl<'a> WorkbenchWorkspaceCloseAdmission<'a> {
             .chain(&self.other_contexts)
             .cloned()
             .collect();
-        // Scope join precedes member conflict: an open Context Close on this
-        // exact triple replays its original acknowledgement with no further
-        // close credit, even while members sit inside it.
+        let conditional = matches!(
+            self.command.action,
+            WorkbenchAction::WorkspaceCloseIfIdle { .. }
+        );
+        let renew_at = confirmed_at.filter(|_| owner_available);
+        // Scope join comes first: an open Context Close on this exact triple
+        // replays its original acknowledgement with no further close credit.
         let same_scope = self
             .authority
             .ledger
@@ -458,11 +465,8 @@ impl<'a> WorkbenchWorkspaceCloseAdmission<'a> {
                     unavailable(WorkbenchCommandUnavailableReason::TerminalBusy),
                 ));
             }
-            let conditional = matches!(
-                self.command.action,
-                WorkbenchAction::WorkspaceCloseIfIdle { .. }
-            );
-            if conditional && record.is_resumable() {
+            let resumable = self.authority.close_is_resumable(record);
+            if conditional && resumable {
                 // Only a person's confirmed Close renews a Close the Server gave up on.
                 return WorkbenchTabCloseResolution::Ready(self.authority.retain_rejection(
                     self.command,
@@ -478,37 +482,25 @@ impl<'a> WorkbenchWorkspaceCloseAdmission<'a> {
                     record.command.action,
                     WorkbenchAction::WorkspaceCloseIfIdle { .. }
                 )
-                && record.is_resumable();
-            let renewal = confirmed_at
-                .filter(|_| !conditional && owner_available && (same_action || upgrade))
-                .and_then(|now| record.prepare_join_renewal(now));
+                && resumable;
             if same_action || upgrade {
                 // Plain joins are effect-free. Explicit confirmation renews
                 // only this retained operation after the alias commit succeeds.
-                let plan = CommitPlan {
-                    projection: None,
-                    last_identity: None,
-                    catalog_next: None,
-                    peek: None,
-                    outcome: record.result.outcome.clone(),
-                };
-                return WorkbenchTabCloseResolution::Ready(
-                    match self.authority.prepare_command_commit(self.command, plan) {
-                        Ok(prepared) => {
-                            let result = prepared.commit();
-                            if let Some(renewal) = renewal {
-                                commit_join_renewal(self.authority, &close_id, renewal);
-                            }
-                            // Only a confirmed explicit Close ends a failed removal's
-                            // hold; its publication budget restarts from that sample.
-                            if let Some(now) = confirmed_at {
-                                self.authority.release_failed_worktree_close(&close_id, now);
-                            }
-                            result
-                        }
-                        Err(response) => *response,
-                    },
-                );
+                let outcome = record.result.outcome.clone();
+                let renewal = renew_at
+                    .filter(|_| !conditional)
+                    .and_then(|now| self.authority.prepare_close_renewal(record, now));
+                let result = join_close(self.authority, self.command, outcome, renewal);
+                // Only a confirmed explicit Close ends a failed removal's hold.
+                if confirmed_at.is_some()
+                    && matches!(
+                        result.outcome,
+                        WorkbenchCommandOutcome::WorkspaceCloseAccepted { .. }
+                    )
+                {
+                    self.authority.release_failed_worktree_close(&close_id);
+                }
+                return WorkbenchTabCloseResolution::Ready(result);
             }
             // A Context Close under a different action owns this scope.
             return WorkbenchTabCloseResolution::Ready(result(
@@ -516,32 +508,9 @@ impl<'a> WorkbenchWorkspaceCloseAdmission<'a> {
                 unavailable(WorkbenchCommandUnavailableReason::TerminalBusy),
             ));
         }
-        let covering = self
-            .authority
-            .ledger
-            .requests()
-            .find_map(|entry| match entry {
-                RetainedRequest::TabClose(record)
-                    if members.iter().any(|member| record.covers_member(member))
-                        || (!record.is_finished()
-                            && contexts
-                                .iter()
-                                .any(|context| record.matches_context(context))) =>
-                {
-                    Some(record)
-                }
-                _ => None,
-            });
-        if let Some(record) = covering {
-            if record.is_closed() {
-                // A completed Close cannot still cover a projected member.
-                return WorkbenchTabCloseResolution::Ready(self.authority.retire(&self.command));
-            }
-            // A member sits inside an open incompatible Close.
-            return WorkbenchTabCloseResolution::Ready(result(
-                &self.command,
-                unavailable(WorkbenchCommandUnavailableReason::TerminalBusy),
-            ));
+        if self.authority.closed_close_covers(&members) {
+            // A completed Close cannot still cover a projected member.
+            return WorkbenchTabCloseResolution::Ready(self.authority.retire(&self.command));
         }
         if contexts
             .iter()
@@ -579,15 +548,38 @@ impl<'a> WorkbenchWorkspaceCloseAdmission<'a> {
                 }
             }
         }
+        let scope = CloseScope::Context {
+            workspace_id,
+            other_contexts: self.other_contexts,
+        };
+        let renewals = match self.authority.admit_over_inner_closes(
+            CloseReach {
+                scope: &scope,
+                terminal_context_id: self.membership.terminal_context_id(),
+                tab_id: None,
+                panel_id: None,
+                presentation_id: None,
+            },
+            conditional,
+            renew_at,
+        ) {
+            Ok(renewals) => renewals,
+            Err(refusal) => {
+                return WorkbenchTabCloseResolution::Ready(refuse_over_inner(
+                    self.authority,
+                    self.command,
+                    refusal,
+                ));
+            }
+        };
+        let members = self.authority.terminals_left_to_close(members.iter());
         WorkbenchTabCloseResolution::Primary(Box::new(WorkbenchTabClosePrimaryAdmission {
             authority: self.authority,
             command: self.command,
             membership: self.membership,
             members,
-            scope: CloseScope::Context {
-                workspace_id,
-                other_contexts: self.other_contexts,
-            },
+            scope,
+            renewals,
         }))
     }
 }
@@ -733,59 +725,13 @@ impl<'a> WorkbenchTabClosePrimaryAdmission<'a> {
         let Ok(generation) = WorkbenchTabCloseAttemptGeneration::new(1) else {
             return WorkbenchTabClosePreparation::Ready(self.authority.retire(&self.command));
         };
-        let outcome = match &self.command.action {
-            WorkbenchAction::TabClose { tab_id, .. }
-            | WorkbenchAction::TabCloseIfIdle { tab_id, .. } => {
-                WorkbenchCommandOutcome::TabCloseAccepted {
-                    close_request_id: self.command.request_id.clone(),
-                    terminal_context_id: self.membership.terminal_context_id().clone(),
-                    tab_id: tab_id.clone(),
-                    accepted_revision: self.command.expected_revision,
-                }
-            }
-            WorkbenchAction::PanelClose {
-                tab_id, panel_id, ..
-            }
-            | WorkbenchAction::PanelCloseIfIdle {
-                tab_id, panel_id, ..
-            } => WorkbenchCommandOutcome::PanelCloseAccepted {
-                close_request_id: self.command.request_id.clone(),
-                terminal_context_id: self.membership.terminal_context_id().clone(),
-                tab_id: tab_id.clone(),
-                panel_id: panel_id.clone(),
-                accepted_revision: self.command.expected_revision,
-            },
-            WorkbenchAction::ContentClose {
-                tab_id,
-                panel_id,
-                content_id,
-                ..
-            }
-            | WorkbenchAction::ContentCloseIfIdle {
-                tab_id,
-                panel_id,
-                content_id,
-                ..
-            } => WorkbenchCommandOutcome::ContentCloseAccepted {
-                close_request_id: self.command.request_id.clone(),
-                terminal_context_id: self.membership.terminal_context_id().clone(),
-                tab_id: tab_id.clone(),
-                panel_id: panel_id.clone(),
-                content_id: content_id.clone(),
-                accepted_revision: self.command.expected_revision,
-            },
-            WorkbenchAction::WorkspaceClose { workspace_id, .. }
-            | WorkbenchAction::WorkspaceCloseIfIdle { workspace_id, .. }
-            | WorkbenchAction::WorkspaceReplaceLayout { workspace_id, .. } => {
-                WorkbenchCommandOutcome::WorkspaceCloseAccepted {
-                    close_request_id: self.command.request_id.clone(),
-                    workspace_id: workspace_id.clone(),
-                    terminal_context_id: self.membership.terminal_context_id().clone(),
-                    accepted_revision: self.command.expected_revision,
-                }
-            }
-            // This adapter owns a specific Workbench action subset; other commands use their own admission and receipt paths.
-            _ => return WorkbenchTabClosePreparation::Ready(self.authority.retire(&self.command)),
+        let Some(outcome) = accepted_outcome(
+            &self.command.action,
+            self.command.request_id.clone(),
+            self.membership.terminal_context_id().clone(),
+            self.command.expected_revision,
+        ) else {
+            return WorkbenchTabClosePreparation::Ready(self.authority.retire(&self.command));
         };
         let response = result(&self.command, outcome);
         let member_count = self.members.len();
@@ -854,6 +800,7 @@ impl<'a> WorkbenchTabClosePrimaryAdmission<'a> {
             reserved_bytes: 0,
             continuations,
             scheduler_cursor: 0,
+            held: false,
             publication_attempted: false,
             parked_publication: None,
             closed_revision: None,
@@ -878,6 +825,7 @@ impl<'a> WorkbenchTabClosePrimaryAdmission<'a> {
         WorkbenchTabClosePreparation::Prepared(Box::new(PreparedWorkbenchTabClose {
             authority: self.authority,
             record,
+            renewals: self.renewals,
             response,
         }))
     }
@@ -897,11 +845,20 @@ impl PreparedWorkbenchTabClose<'_> {
         let charge = self.record.reserved_bytes;
         self.authority
             .retain_request(RetainedRequest::TabClose(self.record), charge);
+        self.authority.commit_close_renewal(self.renewals, true);
         self.response
     }
 }
 
 impl WorkbenchAuthority {
+    /// Whether a finished Close removed one of these projected members, which cannot be.
+    fn closed_close_covers(&self, members: &[super::super::WorkbenchTerminalTab]) -> bool {
+        self.ledger.requests().any(|entry| {
+            matches!(entry, RetainedRequest::TabClose(record)
+                if record.is_closed() && members.iter().any(|member| record.covers_member(member)))
+        })
+    }
+
     pub fn begin_terminal_tab_close(
         &mut self,
         grant: Option<&WorkbenchGrant>,
@@ -1179,41 +1136,109 @@ impl WorkbenchAuthority {
     }
 }
 
-/// Commits the renewal a fresh ordinary Close prepared for the retained Close it joined. The same
-/// Authority gate spans lookup and alias insertion; committing an alias never removes its primary.
-fn commit_join_renewal(
+/// Answers `command` with the open Close it joins, then grants that Close the renewal it is owed.
+/// Joining is effect-free otherwise, even when the runtime is now unavailable.
+fn join_close(
     authority: &mut WorkbenchAuthority,
-    close_id: &orchbee_workbench_protocol::WorkbenchRequestId,
-    renewal: super::PreparedJoinRenewal,
-) {
-    let Some(RetainedRequest::TabClose(record)) = authority.ledger.get_mut(close_id) else {
-        unreachable!("a committed alias retains its primary Close");
+    command: WorkbenchCommand,
+    outcome: WorkbenchCommandOutcome,
+    renewal: Option<PreparedCloseRenewal>,
+) -> WorkbenchCommandResult {
+    let plan = CommitPlan {
+        projection: None,
+        last_identity: None,
+        catalog_next: None,
+        peek: None,
+        outcome,
     };
-    record.commit_join_renewal(renewal);
+    match authority.prepare_command_commit(command, plan) {
+        Ok(prepared) => {
+            let result = prepared.commit();
+            if let Some(renewal) = renewal {
+                authority.commit_close_renewal(renewal, true);
+            }
+            result
+        }
+        Err(response) => *response,
+    }
 }
 
-/// Whether a request joins an open Close of the same Tab or Panel. A conditional request joins
-/// an ordinary one, and the reverse, because the Close already runs and asking would end nothing.
-fn same_leaf_close(retained: &WorkbenchAction, requested: &WorkbenchAction) -> bool {
-    let tab = |action: &WorkbenchAction| {
-        matches!(
-            action,
-            WorkbenchAction::TabClose { .. } | WorkbenchAction::TabCloseIfIdle { .. }
-        )
-    };
-    let panel = |action: &WorkbenchAction| {
-        matches!(
-            action,
-            WorkbenchAction::PanelClose { .. } | WorkbenchAction::PanelCloseIfIdle { .. }
-        )
-    };
-    let content = |action: &WorkbenchAction| {
-        matches!(
-            action,
-            WorkbenchAction::ContentClose { .. } | WorkbenchAction::ContentCloseIfIdle { .. }
-        )
-    };
-    (tab(retained) && tab(requested))
-        || (panel(retained) && panel(requested))
-        || (content(retained) && content(requested))
+fn refuse_over_inner(
+    authority: &mut WorkbenchAuthority,
+    command: WorkbenchCommand,
+    refusal: InnerRefusal,
+) -> WorkbenchCommandResult {
+    match refusal {
+        InnerRefusal::Confirmation => {
+            authority.retain_rejection(command, WorkbenchRejectionReason::ConfirmationRequired)
+        }
+        InnerRefusal::Busy => result(
+            &command,
+            unavailable(WorkbenchCommandUnavailableReason::TerminalBusy),
+        ),
+    }
+}
+
+/// The acceptance of a Close `action`, answered by the operation `close_request_id` accepted at
+/// `accepted_revision`. `terminal_context_id` is where the action found what it names.
+fn accepted_outcome(
+    action: &WorkbenchAction,
+    close_request_id: WorkbenchRequestId,
+    terminal_context_id: WorkbenchTerminalContextId,
+    accepted_revision: WorkbenchRevision,
+) -> Option<WorkbenchCommandOutcome> {
+    Some(match action {
+        WorkbenchAction::TabClose { tab_id, .. }
+        | WorkbenchAction::TabCloseIfIdle { tab_id, .. } => {
+            WorkbenchCommandOutcome::TabCloseAccepted {
+                close_request_id,
+                terminal_context_id,
+                tab_id: tab_id.clone(),
+                accepted_revision,
+            }
+        }
+        WorkbenchAction::PanelClose {
+            tab_id, panel_id, ..
+        }
+        | WorkbenchAction::PanelCloseIfIdle {
+            tab_id, panel_id, ..
+        } => WorkbenchCommandOutcome::PanelCloseAccepted {
+            close_request_id,
+            terminal_context_id,
+            tab_id: tab_id.clone(),
+            panel_id: panel_id.clone(),
+            accepted_revision,
+        },
+        WorkbenchAction::ContentClose {
+            tab_id,
+            panel_id,
+            content_id,
+            ..
+        }
+        | WorkbenchAction::ContentCloseIfIdle {
+            tab_id,
+            panel_id,
+            content_id,
+            ..
+        } => WorkbenchCommandOutcome::ContentCloseAccepted {
+            close_request_id,
+            terminal_context_id,
+            tab_id: tab_id.clone(),
+            panel_id: panel_id.clone(),
+            content_id: content_id.clone(),
+            accepted_revision,
+        },
+        WorkbenchAction::WorkspaceClose { workspace_id, .. }
+        | WorkbenchAction::WorkspaceCloseIfIdle { workspace_id, .. }
+        | WorkbenchAction::WorkspaceReplaceLayout { workspace_id, .. } => {
+            WorkbenchCommandOutcome::WorkspaceCloseAccepted {
+                close_request_id,
+                workspace_id: workspace_id.clone(),
+                terminal_context_id,
+                accepted_revision,
+            }
+        }
+        // This adapter owns a specific Workbench action subset; other commands use their own admission and receipt paths.
+        _ => return None,
+    })
 }

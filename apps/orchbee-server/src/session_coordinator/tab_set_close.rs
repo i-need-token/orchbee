@@ -5,10 +5,11 @@ use std::num::NonZeroU64;
 
 use orchbee_server::{
     TabSetCloseBegin, WorkbenchGrant, WorkbenchTabCloseMemberRuntime,
-    WorkbenchTabCloseRuntimeUnavailableReason, WorkbenchTerminalTab,
+    WorkbenchTabCloseRuntimeUnavailableReason,
 };
 use orchbee_workbench_protocol::{
-    TabSetCloseCondition, WorkbenchTabSetCloseRequest, WorkbenchTabSetCloseResult, WorkerId,
+    TabSetCloseCondition, WorkbenchRequestId, WorkbenchTabSetCloseRequest,
+    WorkbenchTabSetCloseResult, WorkerId,
 };
 
 use super::{IdleCloseMember, SessionCoordinator, tab_close::apply_idle_proof};
@@ -115,23 +116,29 @@ impl SessionCoordinator {
         )
     }
 
-    /// The runtimes behind one set member's frozen Presentations, which its conditional child reads
-    /// before it is submitted.
+    /// The runtimes that the own Close of member `index` of the set `operation_id` would end now,
+    /// which that conditional child reads before it is submitted.
     pub(crate) fn tab_set_member_idle_close(
         &self,
-        presentations: &[WorkbenchTerminalTab],
+        operation_id: &WorkbenchRequestId,
+        index: usize,
         serving: &[WorkerPlacement],
     ) -> Result<Vec<IdleCloseMember>, WorkbenchTabCloseRuntimeUnavailableReason> {
-        let session_id = self
+        let workbench = self
             .workbench
             .as_ref()
+            .ok_or(WorkbenchTabCloseRuntimeUnavailableReason::ServerBusy)?;
+        workbench
+            .tab_set_close_member_ends(operation_id, index)
             .ok_or(WorkbenchTabCloseRuntimeUnavailableReason::ServerBusy)?
-            .session_id()
-            .clone();
-        presentations
             .iter()
             .map(|member| {
-                Self::idle_close_member(&self.terminals, &session_id, member.binding(), serving)
+                Self::idle_close_member(
+                    &self.terminals,
+                    workbench.session_id(),
+                    member.binding(),
+                    serving,
+                )
             })
             .collect()
     }

@@ -16,6 +16,8 @@ enum Case {
     SecondEnded,
     /// The second terminal is missing from its inventory.
     SecondMissing,
+    /// The second Tab closes already, so nothing about it is left to decide.
+    SecondCloses,
 }
 
 #[test]
@@ -26,6 +28,7 @@ fn the_idle_check_is_busy_where_a_workspace_close_asks_and_changes_nothing() {
         Case::SecondAsks,
         Case::SecondEnded,
         Case::SecondMissing,
+        Case::SecondCloses,
     ] {
         let Fixture {
             service,
@@ -40,8 +43,35 @@ fn the_idle_check_is_busy_where_a_workspace_close_asks_and_changes_nothing() {
         }
         let before = read_snapshot(&service);
         let (_, workspace_id) = scope(&service, &context);
+        if case == Case::SecondCloses {
+            let tabs = &before
+                .terminal_contexts
+                .iter()
+                .find(|area| area.terminal_context_id == context)
+                .unwrap()
+                .tabs;
+            let close = command(
+                &service,
+                2250,
+                WorkbenchAction::TabClose {
+                    terminal_context_id: context.clone(),
+                    tab_id: tabs[1].tab_id.clone(),
+                    leave_confirmed: false,
+                },
+            );
+            assert!(matches!(
+                service
+                    .coordinator
+                    .lock()
+                    .unwrap()
+                    .execute_terminal_tab_close(close, &[worker()], true, Instant::now())
+                    .unwrap()
+                    .outcome,
+                WorkbenchCommandOutcome::TabCloseAccepted { .. }
+            ));
+        }
         let peer_thread = thread::spawn(move || {
-            for index in 0..2 {
+            for index in 0..if case == Case::SecondCloses { 1 } else { 2 } {
                 let request = lifecycle(&mut peer);
                 assert!(matches!(
                     request.action,
@@ -102,7 +132,7 @@ fn the_idle_check_is_busy_where_a_workspace_close_asks_and_changes_nothing() {
             WorkspaceIdleOutcome::Failed { reason } => panic!("{case:?}: {reason:?}"),
         };
         let expected = match case {
-            Case::Quiet | Case::SecondEnded => Vec::new(),
+            Case::Quiet | Case::SecondEnded | Case::SecondCloses => Vec::new(),
             Case::FirstRuns => vec![WorkspaceIdleReason::Running],
             Case::SecondAsks | Case::SecondMissing => vec![WorkspaceIdleReason::Unknown],
         };
@@ -110,7 +140,7 @@ fn the_idle_check_is_busy_where_a_workspace_close_asks_and_changes_nothing() {
         // Live terminals are read together, every one of them; an ended one needs no read.
         let expected_read = match case {
             Case::Quiet | Case::FirstRuns | Case::SecondAsks => Some(2),
-            Case::SecondEnded | Case::SecondMissing => Some(1),
+            Case::SecondEnded | Case::SecondMissing | Case::SecondCloses => Some(1),
         };
         assert_eq!(read, expected_read, "{case:?}");
         assert_eq!(

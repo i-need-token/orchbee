@@ -56,13 +56,17 @@ impl SessionCoordinator {
     /// `presentation`, still bound as `binding`, holds the draft again in one Workbench revision,
     /// and the terminal it started either stops through its Worker or no longer needs to. Returns
     /// whether it did, and whether a stop was recorded for the maintenance turn to carry out; a
-    /// terminal whose stop cannot be recorded keeps everything as it is.
+    /// terminal that an open Close ends, or whose stop cannot be recorded, keeps everything as it
+    /// is.
     pub(crate) fn return_to_agent_draft(
         &mut self,
         presentation: &TerminalPresentationId,
         binding: &PresentationBinding,
         draft: AgentDraft,
     ) -> Option<bool> {
+        if self.binding_has_close(binding) {
+            return None;
+        }
         let (terminal, worker) = super::terminal_retirement::physical_ids(binding)?;
         let ended = self.terminals.is_definitively_uncreated(terminal, worker)
             || self

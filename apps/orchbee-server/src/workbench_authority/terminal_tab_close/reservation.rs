@@ -270,6 +270,21 @@ fn receipt_owned_bytes(receipt: &AcceptedResumeReceipt) -> Option<usize> {
     }
 }
 
+/// Whether `record` may retain the receipt of an accepted Resume. The receipt
+/// must fit its reserved payload slot, and the retained record — its present
+/// receipt included — plus this one must stay inside the original reservation.
+/// `reserved_bytes` is the wire-inclusive entry total, so the second check is
+/// looser than a heap-only bound — sound by induction: every candidate fits its
+/// slot, any stored receipt fit the same slot at its own admission, and every
+/// other heap cell (both Vec capacities, all identity buffers, the per-member
+/// seal count) is frozen after commit, so heap can never consume wire slack.
+pub(super) fn admits_receipt(record: &CloseRecord, receipt: &AcceptedResumeReceipt) -> bool {
+    receipt_owned_bytes(receipt)
+        .filter(|payload| *payload <= record.receipt_slot_bytes)
+        .and_then(|payload| record_controlled_heap(record)?.checked_add(payload))
+        .is_some_and(|peak| peak <= record.reserved_bytes)
+}
+
 /// One receipt payload slot: the same-shape maximum legal receipt for this
 /// scope — a real template built through the same result constructor the
 /// commit path uses, then measured for its actual owned buffers.

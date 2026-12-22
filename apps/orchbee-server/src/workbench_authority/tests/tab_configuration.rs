@@ -158,7 +158,7 @@ fn tab_configuration_atomic_commit_replay_and_all_operations_keep_bound_members(
 }
 
 #[test]
-fn tab_configuration_stale_missing_and_close_fences_have_no_partial_writes() {
+fn tab_configuration_refusals_have_no_partial_writes_and_a_closing_tab_causes_none() {
     let (mut owner, grant) = authority();
     let (first, second, _pending) = install_two_tabs(&mut owner);
     let operation = TabConfiguration::CreateGroupForTabs {
@@ -197,7 +197,7 @@ fn tab_configuration_stale_missing_and_close_fences_have_no_partial_writes() {
     assert_eq!(owner.snapshot(), &before);
     assert_eq!(owner.last_identity, cursor);
 
-    // An unbound layout has no Worker effect but still owns a real concurrent Tab Close fence.
+    // A closing Tab leaves the rest of its Area free to arrange.
     let create = command(
         3102,
         before.revision.value(),
@@ -240,17 +240,11 @@ fn tab_configuration_stale_missing_and_close_fences_have_no_partial_writes() {
         prepared.commit().outcome,
         WorkbenchCommandOutcome::TabCloseAccepted { .. }
     ));
-    let before = owner.snapshot().clone();
-    let cursor = owner.last_identity;
     let request = configure(&owner, 3104, operation);
     assert!(matches!(
         submit(&mut owner, &grant, request).outcome,
-        WorkbenchCommandOutcome::Unavailable {
-            reason: WorkbenchCommandUnavailableReason::TerminalBusy
-        }
+        WorkbenchCommandOutcome::TabsConfigured { .. }
     ));
-    assert_eq!(owner.snapshot(), &before);
-    assert_eq!(owner.last_identity, cursor);
 }
 
 #[test]

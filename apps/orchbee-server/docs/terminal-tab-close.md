@@ -15,7 +15,7 @@ canonical projection and Workspace membership.
 
 ## User outcome and lifetime authority
 
-Worktree Remove can hold canonical Workspace Close publication while the existing continuation disposes every captured terminal and finishes local cleanup. The Worktree owner installs the exact operation/Close association under the same gate as Close admission. Both scheduled and direct publication refuse the hold; only exact publication-ready evidence permits Git removal. A known Git failure retains the Workspace structure and its Close fences. After a failed Worktree, an explicitly confirmed ordinary Workspace Close may release the hold without Git; a competing Close during a pending Worktree is busy. Reads, failed Close admission and a conditional or composition-only join never release it. A hold can outlast the attempt budget by any amount, so it pauses the held publication's budget: maintenance leaves a publication-ready held Close unparked, and the last release restarts that budget at the release instant. Successful Git deletion retains a monotonic completion marker before releasing publication, so a later Worktree Resume only finishes canonical Close. This boundary preserves layout for restoration; it does not restart shells. The [CLI Worktree model](../../orchbee/docs/windows-worktrees.md) owns the user-visible partial outcome and recovery.
+Worktree Remove can hold canonical Workspace Close publication while the existing continuation disposes every captured terminal and finishes local cleanup. The Worktree owner installs the exact operation/Close association under the same gate as Close admission. Both scheduled and direct publication refuse the hold; only exact publication-ready evidence permits Git removal. A known Git failure retains the Workspace structure and its Close fences. After a failed Worktree, an explicitly confirmed ordinary Workspace Close may release the hold without Git; a competing Close during a pending Worktree is busy. Reads, failed Close admission and a conditional or composition-only join never release it. A hold can outlast the attempt budget by any amount, so it pauses the held publication's budget: maintenance leaves a publication-ready held Close unparked, and that budget restarts at the first step after the last release. Successful Git deletion retains a monotonic completion marker before releasing publication, so a later Worktree Resume only finishes canonical Close. This boundary preserves layout for restoration; it does not restart shells. The [CLI Worktree model](../../orchbee/docs/windows-worktrees.md) owns the user-visible partial outcome and recovery.
 
 ### Unbound and mixed scopes
 
@@ -26,7 +26,37 @@ The retained command owns the scope address even when no physical terminal exist
 needs no Worker or runtime owner: it reserves normal ledger/revision credit and follows the same
 queued publication, replay/join, status, publication-failure and Resume path. It never emits Dispose.
 
-Overlapping Tab/Panel/Workspace scopes conflict regardless of bound-member count. Relocation fences the addressed closing Panel, including unbound Panels. Publication re-proves ordered exact bound membership and canonical scope and removes only that scope. Missing scope keeps its typed refusal. Mixed members, child-only bindings, publication-only Close, replay, scope fences and unrelated binding preservation remain required evidence.
+An open Close [holds back](#overlapping-closes) the same operations whatever its bound-member count, unbound Panels included. Publication re-proves exact bound membership and canonical scope and removes only that scope. Missing scope keeps its typed refusal. Mixed members, child-only bindings, publication-only Close, replay, scope fences and unrelated binding preservation remain required evidence.
+
+### Overlapping Closes
+
+An open Close holds back what would change what it removes, and nothing else, because its
+publication re-proves that exactly the terminals it ended stand there. Until it has published, these
+answer `terminal-busy`:
+
+| Open Close         | Held back                                                                                                                                                                     |
+| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| One child terminal | Starting that child and changing its machine                                                                                                                                  |
+| A Panel            | A new child terminal in it, starting any of its terminals, changing the machine of any of them, and moving the Panel to another Tab or its content to another place           |
+| A Tab              | The same in each of its Panels, and every split, Panel move, Panel and content that would change its layout                                                                   |
+| A Workspace        | Every change of what its Areas of Tabs hold or where they stand, and of the Workspace's machine                                                                               |
+
+Everything else goes ahead. A Panel with a closing child takes a new child, closes another one beside
+it, splits and moves. A closing Tab, or one with a closing Panel, moves within its Area of Tabs, to
+another Area and along with a merged one, while the other Tabs of the Area are pinned, grouped,
+reordered and created. What a Close removes keeps its identity through each of these, so publication
+finds it where it stands then.
+
+Closes nest from the inside out. A Close is accepted over the open ones inside what it removes: a
+Panel's over its children's, a Tab's over those and its Panels', a Workspace's over all of them. It
+captures only the terminals none of them ends, publishes after they have, and shows as its status
+the one furthest from done among its own and theirs, while its reads list the terminals it captured.
+Renewing it, by an ordinary Close or a Resume, renews the stopped ones inside with it; a conditional
+Close over a stopped one answers `confirmation-required`; and one inside whose outcome is unknown, or
+that nothing may continue, keeps the wider Close `terminal-busy`. A Tab that the Closes inside its own
+have already taken leaves its Close nothing to remove, which then closes at the current revision. The
+other way around, a Close of something that an open wider Close removes is `terminal-busy`, because
+its terminals end already.
 
 ### Workspace lifetime extension
 
@@ -75,13 +105,13 @@ every Area of Tabs of the named Workspace, floating ones included, under the sam
 lifecycle grant, fingerprint, replay/join precedence and revision-credit rules as a
 member Close. Admission resolves the current `(workspace, terminalContext)` pair,
 the context being the Workspace's first Area of Tabs, independently of Project
-membership, freezes the complete ordered leaf membership of every Area, its first
-one first and the floating ones last — an Empty Workspace with zero members is a
-valid scope — and reserves one credit plus the bounded retained record. An open
-member Close, an admitted-but-uncommitted structural write, or another scope Close
-covering any of those contexts refuses `terminal-busy`; the retained record then
-fences later member closes and structural writes on each of them until publication
-or a terminal status. A same-scope fresh command joins the operation with its own fixed
+membership, freezes the ordered leaf membership of every Area less what
+[Closes inside it](#overlapping-closes) end already, its first one first and the
+floating ones last — a scope with zero members, as of an Empty Workspace, is
+valid — and reserves one credit plus the bounded retained record. An
+admitted-but-uncommitted structural write or a creation still settling in any of
+those contexts refuses `terminal-busy`; the retained record then fences later member
+closes and structural writes on each of them until publication or a terminal status. A same-scope fresh command joins the operation with its own fixed
 ledger acknowledgment, renewing it once when it is ordinary and the operation is parked
 resumable, as [a member Close join](#close-command-and-retained-status) does; an identical
 retained fingerprint replays it.
@@ -140,8 +170,9 @@ The Closed record no longer names the Workspace: `workbench.workspace-close.read
 
 `workspace.close-if-idle {workspaceId}` is a distinct command fingerprint with the ordinary
 lifecycle grant, replay/conflict, capacity, Session/revision and complete Context membership checks.
-It shares the pending-create/split and overlapping-Close guards. The Session resolves **every bound
-Presentation**, including children under an unbound primary, while holding the coordinator gate.
+It shares the pending-create/split guards and the rules of
+[overlapping Closes](#overlapping-closes). The Session resolves **every bound Presentation** no open
+Close ends yet, including children under an unbound primary, while holding the coordinator gate.
 An empty bound scope, or exact `Uncreated` or [`MachineStopped`](#stopped-remote-terminal) evidence
 or the Server's own `QuietRuntime` evidence for **every** member, permits conditional admission. `Uncreated` still requires a settled failed/unavailable Create
 before Host commit with `Unavailable(None)` runtime identity; missing or ambiguous records never
@@ -219,7 +250,8 @@ Workspace's terminals some other way, such as moving the Workspace to another ma
 
 - The answer is `idle` exactly when a conditional Workspace Close admitted at that moment would
   accept, and `busy` otherwise, because a move or a close must not end a program unasked where the
-  other would ask. Members come from the same complete Presentation membership, each with the same
+  other would ask. Members come from the same Presentation membership, without the terminals an open
+  Close ends already and with one the Server gave up on as unknown, each with the same
   `Uncreated`, `MachineStopped`, `QuietRuntime` or runtime evidence, the same read-only lifecycle
   inspection and the same
   process-observer read, within one four-second budget.
@@ -247,7 +279,8 @@ tabId, panelId, presentationId?}` are distinct fingerprints answered by the ordi
 `panel-close-accepted` receipt or a retained `confirmation-required`. They take the ordinary
 lifecycle grant, replay/conflict, capacity, Session/revision and scope checks, and resolve scope
 like the ordinary actions: a Tab's last layout leaf closes its Tab. A request for a Tab or Panel
-whose Close is already open joins it whichever form opened it; any other overlapping Close is busy.
+whose Close is already open joins it whichever form opened it; any other
+[overlapping Close](#overlapping-closes) follows the ordinary rules.
 A conditional request for a Close the Server has given up on, parked resumable, is answered
 `confirmation-required` instead, so only the person's confirmed ordinary Close renews it.
 
@@ -306,28 +339,22 @@ When that leaf is the Tab's only leaf, the command admits as an ordinary Tab clo
 membership; otherwise it admits as a leaf-scoped close over exactly those members. An unknown
 `panelId` on a surviving Tab returns
 `PanelUnavailable`; a missing Tab returns `TabUnavailable`. Every scoped close still freezes its
-captured leaf membership at admission, disposes and cleans each captured leaf through the same
-continuation, and joins or refuses overlapping closes: a same-action replay over the same member
-set joins with its fixed acknowledgment, while any open Close already covering a requested member
-under a different action or membership is `terminal-busy`. A completed Close retains only its
-tombstone: it intersects a later close only while a captured member still remains projected — the
-existing invariant violation that retires the authority — so a completed leaf record never blocks a
-whole-Tab close of its surviving Tab by address alone. Disjoint leaf closes on one Tab may
-therefore retain separate primaries. An open aggregate Close also fences the same Tab's
-`panel.split` and `panel.move` admissions: both are refused the transient `terminal-busy` rather
-than being allowed to invalidate the complete ordered leaf membership that publication re-proves.
-A leaf-scoped Close re-proves only its own captured leaf tuple, so it fences neither operation, and
-operations on other Tabs are unaffected.
+captured leaf membership at admission and disposes and cleans each captured leaf through the same
+continuation. A close of what an open Close already removes joins it with a fixed acknowledgment of
+its own, whichever action asked: a Panel close that has become the close of its Tab joins that Panel's
+earlier one. Any other overlap follows [overlapping Closes](#overlapping-closes). A completed Close
+retains only its tombstone: it intersects a later close only while a captured member still remains
+projected — the existing invariant violation that retires the authority — so a completed leaf record
+never blocks a whole-Tab close of its surviving Tab by address alone. Disjoint leaf closes on one
+Tab may therefore retain separate primaries.
 
 A Panel close that names `presentationId` closes one child terminal. The ID must name a child
 Presentation of the leaf Panel; the primary Presentation or an unknown ID returns
 `PanelUnavailable`. The command admits a child-scoped Close over exactly that child's bound member,
 even when the Panel is the Tab's only leaf, and its outcome is the ordinary `panel-close-accepted`.
-Publication re-proves that one member and removes only that child Presentation; the Panel, its
-primary Presentation, its sibling children and the Tab stay. An open child Close covers its Panel
-for relocation, child creation and a sibling child's Close, which are `terminal-busy` until it
-publishes, and fences no Tab structure. A Client whose active child disappears shows the primary
-again. `panel.close-if-idle` takes the same optional `presentationId` and reads only that child.
+Publication re-proves that one member and removes only that child Presentation, wherever it stands
+then; the Panel, its primary Presentation, its sibling children and the Tab stay, and none of them
+waits for it. A Client whose active child disappears shows the primary again. `panel.close-if-idle` takes the same optional `presentationId` and reads only that child.
 Shell exit close never names one.
 
 A content close names the leaf Panel's one content by `contentId`, a file content's own identity
@@ -513,6 +540,15 @@ same elapsed budget. Before the next step, require `now < deadline` and remainin
 count a step when admitted to the carrier. A Worktree hold is the one exception: it defers a
 publication-ready Close without spending this budget, and its release restarts the deadline. Backpressure consumes time without a Host step, clock
 reset or busy loop. Each lifecycle step contains at most one Host request; no hidden page/retry loop.
+
+Each terminal of a Close numbers its own steps, by an attempt and an ordinal within it, because its
+Worker admits a step only right after the last one it recorded: a later one of the same attempt, or
+the first one of a later attempt. A renewal starts a new attempt for each terminal it continues whose
+current attempt has a step the Worker may have recorded, and leaves the others at theirs, so stopping
+at one terminal never puts another one's next step out of order. A step the Worker certainly never
+recorded, one refused before the carrier queued it included, gives its number to the next. The
+[attempt generation](#resume-with-reserved-control-storage) Clients read is the Close's own, which every
+renewal advances.
 
 A retryable step failure does not park. Prequeue unavailability, an admitted step that was not
 delivered, Host unavailability before handoff, an expired lease or unavailable binding, a typed Host
@@ -910,11 +946,11 @@ owns the bytes.
 
 Admission runs under the registry → Session gates with the ordinary lifecycle grant. It requires
 the current revision, the context and every named Tab in canonical order (`tab-order-mismatch`
-otherwise). A member is `busy` while a Close covers any part of it (its own, one of its Panels' or
-its Workspace's), a terminal create or split into it is unsettled, another pending set owns it, or
-its Workspace belongs to a pending group Close. At most 64 sets are retained: the oldest settled
-set gives way, a pending one never does (`capacity`). Admission freezes each member's display label
-and its complete ordered bound Presentations, and records the Worker incarnation. A repeated Start
+otherwise). A member is `busy` while an open Close removes its Workspace, a terminal create or split
+into it is unsettled, another pending set owns it, or its Workspace belongs to a pending group Close.
+At most 64 sets are retained: the oldest settled set gives way, a pending one never does
+(`capacity`). Admission freezes each member's display label and its ordered bound Presentations, less
+those an open Close ends already, and records the Worker incarnation. A repeated Start
 with equal context, members, condition and expected revision observes the existing set; any change
 under the same operation ID is a `conflict`, and so is a Start repeated after its set gave way.
 
@@ -926,8 +962,9 @@ closed, and the operation ID stays free. A `confirmed` Start is admitted at once
 
 One owner thread, `orchbee-tab-set-close`, runs pending sets in admission order, each for at most
 120 seconds, one member at a time. A member whose Tab is already gone is recorded `absent` and
-counts as done. A member whose bound Presentations differ from the frozen ones stops the set with
-`source-changed`, as does a replaced Worker; a missing Worker stops it with `worker-unavailable`.
+counts as done. A member that stands in another Area of Tabs, or whose close would end a terminal the
+set did not freeze, stops the set with `source-changed`, as does a replaced Worker; a missing Worker
+stops it with `worker-unavailable`.
 Otherwise the set submits the member's own `tab.close`, or for an `if-idle` set its own
 `tab.close-if-idle` after a fresh one-second read of that member, under an internal token: the
 claimed set, the exact member index, every earlier member done and the member unchanged. No wire
@@ -957,8 +994,9 @@ Worker change.
 
 ## Complete Presentation membership
 
-Panel, Tab and Workspace Close capture all bound Presentations in canonical Tab/tree order, with
-the primary before each Panel's ordered children. Grouped/pinned Tabs remain eligible; their
+Panel, Tab and Workspace Close capture all bound Presentations that no
+[Close inside them](#overlapping-closes) ends, in canonical Tab/tree order, with the primary before
+each Panel's ordered children. Grouped/pinned Tabs remain eligible; their
 metadata does not change terminal lifecycle authority. A Panel scope captures its primary and all
 children together. It becomes a whole-Tab scope only when that Tab has no other distinct Panel,
 regardless of how many Presentations the requested Panel contains.
@@ -966,9 +1004,9 @@ regardless of how many Presentations the requested Panel contains.
 Each captured binding has its own existing runtime resolution, reservation, disposal and cleanup
 continuation. Publication remains forbidden until every target is settled. Unknown effects retain
 existing quarantine/resume semantics and never permit removing an unprocessed child. Immediately
-before publication, the owner compares the complete ordered live scope to its captured identities
-and bindings. A child addition, removal, reorder or replacement fails composition and retains the
-known disposal facts without removing the canonical scope. Other Panels/Tabs and their metadata
+before publication, the owner compares the complete live scope to its captured identities and
+bindings, in whatever order a move left them. A child addition, removal or replacement fails
+composition and retains the known disposal facts without removing the canonical scope. Other Panels/Tabs and their metadata
 survive unchanged. Whole-Tab publication removes only its source group if that removal empties
 it; every unrelated group, including a peer-created empty group, survives. Panel-only removal does
 not clean groups. This deliberately differs from GUI `TabModel.closeTabs`, which prunes all empty

@@ -1236,7 +1236,7 @@ impl WorkbenchAuthority {
                     terminal_context_id,
                     operation,
                 } => {
-                    if self.open_close_covers_context(&terminal_context_id) {
+                    if self.open_close_fences_context(&terminal_context_id) {
                         return Ok(self.settled(unavailable(
                             WorkbenchCommandUnavailableReason::TerminalBusy,
                         )));
@@ -1360,12 +1360,11 @@ impl WorkbenchAuthority {
                         &terminal_context_id,
                         &target_terminal_context_id,
                     )?;
-                    // Every Tab of the source Area changes context, which an open Close there or
-                    // a terminal still settling there would no longer find; a Workspace Close
-                    // re-proves the whole target. Typed refusals come first.
-                    if self.open_close_covers_context(&terminal_context_id)
+                    // A Workspace Close removes every Area it was accepted over, and a terminal
+                    // still settling in the source Area would no longer find its Tab there. Typed
+                    // refusals come first.
+                    if self.open_close_fences_context(&terminal_context_id)
                         || self.pending_terminal_covers_context(&terminal_context_id)
-                        || self.open_close_fences_context(&target_terminal_context_id)
                     {
                         return Ok(self.settled(unavailable(
                             WorkbenchCommandUnavailableReason::TerminalBusy,

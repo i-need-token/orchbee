@@ -21,8 +21,8 @@ The accepted implementation cut retains each primary Close in the existing comma
 `CloseRecord`. It owns the immutable command, fixed acknowledgment, complete Workspace member and
 validated Worker generation/Host identity/fence, attempt generation, one last accepted Resume
 receipt and reserved serialized charge. Aliases retain only their own command and the primary's
-fixed acknowledgment. The nested `CloseContinuation` exclusively owns phase, attempt deadline,
-submitted steps, query spacing, acknowledged signal/grace facts, bounded inventory walk and the
+fixed acknowledgment. The nested `CloseContinuation` exclusively owns phase, the terminal's own
+attempt and step numbers, attempt deadline, submitted steps, query spacing, acknowledged signal/grace facts, bounded inventory walk and the
 prepared/admitted outstanding step seal. Service code carries only transient tokens and scheduling
 mechanisms; it does not retain another mutable Close status or generation.
 Effect-free binding lookup includes closed tombstones and fences new target effects. That Boolean
@@ -74,7 +74,7 @@ two slot identities and presentation identity before dispatching the second term
 Server and Session retain all leaf bindings as one exact tree membership; a missing or unknown leaf
 outcome quarantines the pending operation and cannot publish a partial tree.
 
-Aggregate Close captures a Tab's complete ordered bound membership, disposes and cleans each target, and publishes only after all proofs are known. Leaf-scoped `panel.close` removes that leaf and collapses its parent Split; a sole leaf closes the Tab. Aggregate scope fences overlapping split/move with transient `terminal-busy`, after normal grant/replay/revision/context checks. Unrelated Tabs proceed. Publication re-proves the captured scope against current membership. Native membership recovery attaches a surviving leaf or retains a retryable unavailable state; protocol/deadline failure follows the existing retirement rules. Provisional TUI split, close and move shortcuts use this authority.
+Aggregate Close captures a Tab's ordered bound membership, disposes and cleans each target, and publishes only after all proofs are known. Leaf-scoped `panel.close` removes that leaf and collapses its parent Split; a sole leaf closes the Tab. What an open Close [holds back](terminal-tab-close.md#overlapping-closes) answers the transient `terminal-busy`, after normal grant/replay/revision/context checks, and everything else proceeds. Publication re-proves the captured scope against current membership. Native membership recovery attaches a surviving leaf or retains a retryable unavailable state; protocol/deadline failure follows the existing retirement rules. Provisional TUI split, close and move shortcuts use this authority.
 
 ## Accepted Panel relocation model
 
@@ -118,7 +118,7 @@ A layout template, or a checkpoint of a development build, may still hold severa
 
 ## Area merge
 
-`area.merge` moves every Tab of an Area of Tabs, docked or floating, in order and with its Tab groups, to the end of another Area of Tabs of the same Workspace in one commit. Its pinned Tabs join the end of the target's pinned ones, and the emptied source goes as the candidate settles. An unknown context is refused `terminal-context-unavailable`; a target that is the source or belongs to another Workspace, `area-unavailable`; the Workspace's last docked Area of Tabs into a floating one, `last-docked-area`; a target that would exceed its Tab, group or node bound, `resource-limit`. After those refusals, an open Close in the source, a terminal still settling there, or an open Workspace Close over the target answers `terminal-busy`. Terminals keep their bindings and keep running.
+`area.merge` moves every Tab of an Area of Tabs, docked or floating, in order and with its Tab groups, to the end of another Area of Tabs of the same Workspace in one commit. Its pinned Tabs join the end of the target's pinned ones, and the emptied source goes as the candidate settles. An unknown context is refused `terminal-context-unavailable`; a target that is the source or belongs to another Workspace, `area-unavailable`; the Workspace's last docked Area of Tabs into a floating one, `last-docked-area`; a target that would exceed its Tab, group or node bound, `resource-limit`. After those refusals, an open Close of the Workspace, or a terminal still settling in the source, answers `terminal-busy`; a closing Tab moves with the others. Terminals keep their bindings and keep running.
 
 ## Area relocation
 
@@ -140,7 +140,7 @@ A Workspace without a layout first takes the four identities of the one it shows
 
 A single Tab leaves its group, and the group goes when no other Tab holds it; a moved group keeps its identity, name and color. In an existing Area the Tabs stand at `index`, a boundary among its Tabs, else a pinned Tab at the end of the pinned ones and unpinned Tabs at the end. An `index` past its Tabs is `tab-unavailable`; one that would put a pinned Tab after an unpinned one, an unpinned one among the pinned ones, or anything inside a group is `tab-move-order-conflict`. Tabs past the target's Tab, group or node bound, a Workspace already at its Area bound, or a tree past its depth bound are `resource-limit`. Tabs that reach another Workspace keep running where they run and keep their machine for new Panels, naming it wherever it differs from the new Workspace's; a move that leaves no Tab in any Area of Tabs of the source's Workspace removes that Workspace as a relocation does.
 
-A new docked Area takes four identities, its Terminal Context, its split and two slots, after the four a Workspace without a layout takes for the one it shows; it splits the target's place, or the whole tree's, at even shares. A floating window that opens takes its identities less the Tab's. After the refusals, an open Close or a terminal still settling over a moved Tab, a terminal still settling in a source Area the move empties, or a Workspace Close over the destination Area answers `terminal-busy`. `tab-relocated` names the Area and the Tab, for a group its first, where it now sits; an emptied source Area goes as the candidate settles.
+A new docked Area takes four identities, its Terminal Context, its split and two slots, after the four a Workspace without a layout takes for the one it shows; it splits the target's place, or the whole tree's, at even shares. A floating window that opens takes its identities less the Tab's. After the refusals, an open Close of the source or the destination Workspace, or a terminal still settling in a moved Tab or in a source Area the move empties, answers `terminal-busy`; a closing Tab moves as any other does. `tab-relocated` names the Area and the Tab, for a group its first, where it now sits; an emptied source Area goes as the candidate settles.
 
 ## Content move
 
@@ -152,7 +152,7 @@ A new docked Area takes four identities, its Terminal Context, its split and two
 | `new-tab`   | A new Tab under `label` or an automatic one, at `index` or else at the end of the context.                                                                                       |
 | `float`     | A new Tab with one Panel at the end of the [floating window](#floating-window) of the source's Workspace.                                                                        |
 
-Identities are allocated as four for a split, two for a new Tab, and for a floating window that opens its own plus one for its Panel. The Panel the move empties closes, collapsing its parent split, then an emptied Tab, then an emptied floating Area as the candidate settles; a move to another Workspace that leaves no Tab in any Area of Tabs of the source's removes that Workspace as a relocation does. After the refusals, an open Close or a terminal still settling over the source Panel, an aggregate Close of its Tab, or an open Close or settling terminal over the destination Panel, an aggregate Close or settling terminal in the destination Tab, or a Workspace Close over the destination context, answers `terminal-busy`. `content-moved` names the Panel the content now sits in.
+Identities are allocated as four for a split, two for a new Tab, and for a floating window that opens its own plus one for its Panel. The Panel the move empties closes, collapsing its parent split, then an emptied Tab, then an emptied floating Area as the candidate settles; a move to another Workspace that leaves no Tab in any Area of Tabs of the source's removes that Workspace as a relocation does. After the refusals, an open Close of the source Panel or its Tab, of the Tab a `split` destination names, or of the source's or the destination's Workspace, and a terminal still settling in the source Panel or in that Tab, answer `terminal-busy`. `content-moved` names the Panel the content now sits in.
 
 The `index` of a `new-tab` destination, of `content.move` or of `panel.relocate`, is a boundary among the Area's Tabs before the move that counts a source Tab the move closes, as `tab.move-index` counts its own Tab. Placed there, the unpinned new Tab joins the group of the Tab it follows, as `tab.create`'s `after-tab` placement does; without an `index` it goes at the end in no group. An `index` past the Area's Tabs is `tab-unavailable`, and one before a pinned Tab the move leaves is `tab-move-order-conflict`; both resolve with the destination, before any fence.
 
@@ -178,8 +178,8 @@ request refuses before any effect:
 
 A close checks the scope it admits: a Panel close the Panel's content, a Tab close every Panel of
 the Tab, a Workspace close or layout replacement every Area of Tabs of the Workspace. Closing a child terminal goes ahead,
-as do moves and `content.file.update`. An open Close or a terminal still settling over the scope answers
-`terminal-busy` first, and a request that joins an open Close goes ahead. A member close an
+as do moves and `content.file.update`. An open Close of [something wider](terminal-tab-close.md#overlapping-closes)
+answers `terminal-busy` first, and a request that joins an open Close goes ahead. A member close an
 operation submits later meets the same refusal, which the operation reports as it reports any
 refused member. A Client without `workbench-areas` reads `content-unsaved` as `terminal-busy`.
 

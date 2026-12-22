@@ -73,8 +73,8 @@ impl super::CliText {
                 "此工作区中有网页要求离开前确认，例如有没提交的输入：只有人能在桌面端关闭它。未做任何更改。\n",
             ),
             ("terminal-busy", _) => (
-                "Something in this Workspace is still closing. Try again once that has finished. Nothing was changed.\n",
-                "此工作区中仍有内容正在关闭。请等它完成后再试。未做任何更改。\n",
+                "A terminal in this Workspace is still starting, or something else is closing or replacing the Workspace. Try again once that has finished. Nothing was changed.\n",
+                "此工作区中有终端仍在启动，或者另一项操作正在关闭或替换此工作区。请等它完成后再试。未做任何更改。\n",
             ),
             ("close-incomplete", _) => (
                 "Orchbee could not confirm that what this layout replaces has closed. Check it with orchbee operation status and the request above.\n",

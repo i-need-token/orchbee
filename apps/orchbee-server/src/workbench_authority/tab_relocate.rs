@@ -162,10 +162,11 @@ impl WorkbenchAuthority {
             } => Some(terminal_context_id),
             Destination::NewArea { .. } | Destination::Float => None,
         };
-        if tabs.iter().any(|tab| {
-            self.open_close_covers_tab(source, &tab.tab_id)
-                || self.pending_terminal_covers_tab(source, &tab.tab_id)
-        }) || (whole && self.pending_terminal_covers_context(source))
+        if self.open_close_fences_context(source)
+            || tabs
+                .iter()
+                .any(|tab| self.pending_terminal_covers_tab(source, &tab.tab_id))
+            || (whole && self.pending_terminal_covers_context(source))
             || target.is_some_and(|target| self.open_close_fences_context(target))
         {
             return Ok(TabRelocatePlan::Busy);

@@ -130,8 +130,6 @@ fn workspace_preparation_drop_alias_and_closed_replay_preserve_retained_identity
     let prepared = authority
         .prepare_terminal_tab_close_publication(&close.request_id, now)
         .unwrap();
-
-    assert!(prepared.after_membership().is_empty());
     drop(prepared);
     assert_eq!(authority.projection.snapshot(), &before_publication);
     assert_eq!(authority.outstanding_close_credits().ok(), Some(1));

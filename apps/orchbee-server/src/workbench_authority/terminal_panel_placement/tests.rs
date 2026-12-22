@@ -657,13 +657,9 @@ fn close_step_request(
         .unwrap(),
         request_id: OperationId::from_bytes((8100 + u128::from(step_ordinal.get())).to_be_bytes())
             .unwrap(),
-        attempt_generation: NonZeroU64::new(
-            authority
-                .terminal_tab_close_generation(close_id)
-                .unwrap()
-                .value(),
-        )
-        .unwrap(),
+        attempt_generation: authority
+            .terminal_tab_close_target_attempt(close_id, runtime)
+            .unwrap(),
         step_ordinal,
         target: runtime.host_identity(),
         action,

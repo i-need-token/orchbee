@@ -4,9 +4,9 @@ use crate::{local_terminal_service::serving_placements, session_coordinator::Ses
 use orchbee_server::WorkspaceGroupClosePlan;
 use orchbee_workbench_protocol::{
     ProtocolVersion, SessionId, WorkbenchAction, WorkbenchCommand, WorkbenchCommandOutcome,
-    WorkbenchRequestId, WorkbenchTabCloseStatus, WorkbenchWorkspaceCloseRead,
-    WorkbenchWorkspaceCloseReadOutcome, WorkbenchWorkspaceCloseResume,
-    WorkbenchWorkspaceCloseResumeOutcome, WorkspaceGroupCloseChild,
+    WorkbenchRequestId, WorkbenchTabClosePublicationReason as PublicationReason,
+    WorkbenchTabCloseStatus, WorkbenchWorkspaceCloseRead, WorkbenchWorkspaceCloseReadOutcome,
+    WorkbenchWorkspaceCloseResume, WorkbenchWorkspaceCloseResumeOutcome, WorkspaceGroupCloseChild,
     WorkspaceGroupCloseFailure as Failure, WorkspaceGroupCloseObservation,
     WorkspaceGroupCloseStatus as Status,
 };
@@ -85,9 +85,13 @@ impl Driver<'_> {
                 };
                 match observation.status {
                     WorkbenchTabCloseStatus::Closed { .. } => break,
-                    WorkbenchTabCloseStatus::Closing { .. } => {
-                        thread::sleep(Duration::from_millis(50))
-                    }
+                    // Only an active Close is progress; a parked one waits for resume.
+                    WorkbenchTabCloseStatus::Closing { .. }
+                    | WorkbenchTabCloseStatus::DisposedAwaitingPublication {
+                        reason:
+                            PublicationReason::Preparing | PublicationReason::TargetCleanupPending,
+                        resumable: false,
+                    } => thread::sleep(Duration::from_millis(50)),
                     WorkbenchTabCloseStatus::CleanupBlocked {
                         resumable: true, ..
                     }

@@ -193,7 +193,7 @@ pub(super) fn drive_close_to_publication(
     panic!("close publication never became ready")
 }
 
-fn tab_close_command(
+pub(super) fn tab_close_command(
     coordinator: &mut SessionCoordinator,
     request: u128,
     context: WorkbenchTerminalContextId,

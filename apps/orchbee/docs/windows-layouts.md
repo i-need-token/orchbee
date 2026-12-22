@@ -150,7 +150,8 @@ The phases run in this order:
 
 1. `replace` sends one `workspace.replace-layout` without leave confirmation. A refusal changes
    nothing: `content-unsaved` or `page-unsaved` while a file or page there would lose unsaved work,
-   `terminal-busy` while another Close runs there, or a page reason above. An accepted one is
+   `terminal-busy` while something else closes or replaces the Workspace or a terminal there is
+   still starting, or a page reason above. An accepted one is
    followed as a Workspace Close to its retained Closed status, whose revision is the commit point:
    the old terminals have ended and the whole new layout stands with every member unbound.
 2. `ratio` sets the shared split ratios that are not half, Tab by Tab in the layout's order.

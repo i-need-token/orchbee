@@ -311,11 +311,7 @@ impl Driver<'_> {
                                 .map_err(|_| Failure::Internal {})?
                                 .worktree_authority()
                                 .ok_or(Failure::Internal {})?
-                                .complete_worktree_removal(
-                                    self.plan,
-                                    branch.clone(),
-                                    Instant::now(),
-                                )
+                                .complete_worktree_removal(self.plan, branch.clone())
                             {
                                 return Err(Failure::Internal {});
                             }

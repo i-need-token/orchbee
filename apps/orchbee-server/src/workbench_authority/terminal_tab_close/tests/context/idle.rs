@@ -129,7 +129,7 @@ fn confirmed_close_resumes_a_stopped_conditional_close_but_never_an_unknown_sign
             step.target().unwrap(),
             action,
             step_ordinal,
-            WorkbenchTabCloseAttemptGeneration::new(1).unwrap(),
+            NonZeroU64::MIN,
         );
         let token = owner
             .reserve_terminal_tab_close_step(&close.request_id, now, request)

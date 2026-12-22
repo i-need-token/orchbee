@@ -40,7 +40,7 @@ impl WorkbenchAuthority {
                 CloseOperationOutcome::Available {
                     target,
                     generation: record.generation,
-                    status: record.status(),
+                    status: self.shown_close_status(record),
                 }
             })
         } else {

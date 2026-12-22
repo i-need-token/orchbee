@@ -345,10 +345,11 @@ orchbee workspace close "$WS" --confirm     # closes the whole context's termina
 while the Session completes the close asynchronously. `workspace close` reuses
 the same lifecycle at the Workspace's context scope, removes the Workspace
 and its terminal context after cleanup, and preserves its checkout,
-branch, and directories. A close that reaches a member another close still holds, such as a Tab a
-`tab close --detach` is finishing, waits for that close and is submitted again within its submission
-budget instead of failing `terminal-busy` at once. The retained operation stays answerable by its close request ID
-even after the Workspace leaves the active projection:
+branch, and directories. A close the Session refuses `terminal-busy`, because a wider close such as
+its Tab's ends the same terminals already or because one of them is still starting, is submitted again
+until it goes ahead, for as long as `--timeout` allows, or for 30 seconds. When the other close takes
+its target along meanwhile, the receipt says `unchanged`. The retained operation stays answerable by
+its close request ID even after the Workspace leaves the active projection:
 
 ```sh
 orchbee operation status <close-request-id>

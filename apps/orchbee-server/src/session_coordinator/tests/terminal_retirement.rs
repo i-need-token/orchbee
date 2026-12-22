@@ -1,6 +1,7 @@
 //! Terminal binding retirement: a Close that ends a terminal frees its place under the binding
 //! bound, late requests naming it read it as unknown, and a full Session names its limit.
 
+use super::multileaf_membership::{drive_close_to_publication, tab_close_command};
 use super::panel_split::{close_leaf, workspace_leaf};
 use super::tab_create::{context_tab_command, dispatch_tab, immediate_completion};
 use super::*;
@@ -8,8 +9,10 @@ use crate::terminal_coordinator::MAXIMUM_TERMINAL_BINDINGS;
 use orchbee_capability_node_protocol::TerminalLifecycleAction;
 use orchbee_client_server_protocol::{StartOutcome, StartRejectedReason, TerminalStartRequest};
 use orchbee_workbench_protocol::{
-    WorkbenchCommandOutcome, WorkbenchCommandUnavailableReason, WorkbenchTerminalOutcome,
+    AgentDraft, AgentStartSelector, WorkbenchCommandOutcome, WorkbenchCommandUnavailableReason,
+    WorkbenchPlacement, WorkbenchTerminalOutcome,
 };
+use std::time::Instant;
 
 /// Creates one Tab in the fixture Workspace and settles its terminal as started. Returns the
 /// create reference its binding used.
@@ -167,5 +170,49 @@ fn a_create_refused_at_the_binding_bound_names_the_terminal_limit() {
         WorkbenchCommandOutcome::Unavailable {
             reason: WorkbenchCommandUnavailableReason::TerminalLimitReached
         }
+    );
+}
+
+/// Whoever closes a terminal while its Agent's start fails gets the Close: the start leaves the
+/// terminal to it instead of putting the draft back in its place.
+#[test]
+fn a_closing_terminal_does_not_go_back_to_its_agent_draft() {
+    let mut coordinator = session();
+    create_started(&mut coordinator, 0x50_0000);
+    let (context, tab, _) = workspace_leaf(&mut coordinator);
+    let close = tab_close_command(&mut coordinator, 0x50_0002, context, tab);
+    let accepted = coordinator
+        .execute_terminal_tab_close(close.clone(), &[worker(1)], true, Instant::now())
+        .unwrap();
+    assert!(matches!(
+        accepted.outcome,
+        WorkbenchCommandOutcome::TabCloseAccepted { .. }
+    ));
+    let before = snapshot(&mut coordinator);
+    let presentation = before.terminal_contexts[0].tabs[0].root.panels()[0]
+        .sole_terminal()
+        .unwrap()
+        .primary_presentation
+        .clone();
+    let draft = AgentDraft {
+        provider_id: AgentStartSelector::parse("codex").unwrap(),
+        choices: None,
+        directory: None,
+        machine: WorkbenchPlacement::Local,
+    };
+    assert_eq!(
+        coordinator.return_to_agent_draft(
+            &presentation.presentation_id,
+            presentation.binding.as_ref().unwrap(),
+            draft,
+        ),
+        None
+    );
+    assert_eq!(snapshot(&mut coordinator), before);
+    drive_close_to_publication(&mut coordinator, &close);
+    assert!(
+        snapshot(&mut coordinator).terminal_contexts[0]
+            .tabs
+            .is_empty()
     );
 }

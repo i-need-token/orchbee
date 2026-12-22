@@ -79,10 +79,9 @@ impl WorkbenchAuthority {
             area_merge::merge(candidate, source, window)?;
         }
         if fenced
-            || joined.as_ref().is_some_and(|(source, _)| {
-                self.open_close_covers_context(source)
-                    || self.pending_terminal_covers_context(source)
-            })
+            || joined
+                .as_ref()
+                .is_some_and(|(source, _)| self.pending_terminal_covers_context(source))
         {
             return Ok(AreaRelocatePlan::Busy);
         }

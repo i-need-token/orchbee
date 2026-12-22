@@ -224,6 +224,8 @@ impl super::CliText {
             .as_ref()
             .map_or_else(|| zh.to_owned(), |label| format!("{zh} {label}"));
         match (self.locale, outcome, verb) {
+            (Locale::EnUs, "unchanged", "close") => format!("The {en} is already closed.\n"),
+            (Locale::ZhCn, "unchanged", "close") => format!("该{zh}已经关闭。\n"),
             (Locale::EnUs, "unchanged", _) => {
                 format!("No change: the {en} already matched the request.\n")
             }

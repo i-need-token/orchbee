@@ -144,7 +144,6 @@ fn panel_close_accepts_disposes_and_collapses_the_parent_split() {
     let prepared = authority
         .prepare_terminal_tab_close_publication(&close.request_id, now)
         .unwrap();
-    assert_eq!(prepared.exact_removed_members(), &[created]);
     let closed_revision = prepared.revision();
     let _ = prepared.commit();
     let snapshot = authority.projection.snapshot();
@@ -178,7 +177,6 @@ fn panel_close_on_the_only_leaf_closes_the_whole_tab() {
     let prepared = authority
         .prepare_terminal_tab_close_publication(&close.request_id, now)
         .unwrap();
-    assert_eq!(prepared.exact_removed_members().first(), Some(&member));
     let _ = prepared.commit();
     let context = &authority.projection.snapshot().terminal_contexts[0];
     assert!(context.tabs.is_empty());
@@ -231,7 +229,7 @@ fn panel_close_rejects_unknown_panels_and_tabs() {
 }
 
 #[test]
-fn close_coverage_governs_join_busy_and_disjoint_panel_requests() {
+fn panel_closes_join_by_their_panel_and_run_side_by_side() {
     let (mut authority, grant) = fixture(1);
     let (source, created) = split_fixture(&mut authority, &grant, 20030);
     let now = Instant::now();
@@ -242,24 +240,6 @@ fn close_coverage_governs_join_busy_and_disjoint_panel_requests() {
     let joined = resolve(&mut authority, &grant, alias.clone());
     assert_eq!(joined.outcome, accepted.outcome);
     assert_eq!(joined.request_id, alias.request_id);
-    // A tab.close overlapping the open panel.close is told the member is busy.
-    let membership = authority.fixture_tree_membership().unwrap();
-    let whole = command(
-        &authority,
-        20033,
-        WorkbenchAction::TabClose {
-            terminal_context_id: membership.terminal_context_id().clone(),
-            tab_id: source.tab_id().clone(),
-            leave_confirmed: false,
-        },
-    );
-    let busy = resolve(&mut authority, &grant, whole);
-    assert!(matches!(
-        busy.outcome,
-        WorkbenchCommandOutcome::Unavailable {
-            reason: WorkbenchCommandUnavailableReason::TerminalBusy
-        }
-    ));
     // A disjoint leaf close proceeds independently.
     let disjoint = panel_close_command(&authority, 20034, &source);
     let accepted_disjoint = accept(&mut authority, &grant, disjoint.clone(), now);
@@ -342,7 +322,6 @@ fn completed_leaf_close_tombstone_does_not_fence_the_same_tab_close() {
     let prepared = authority
         .prepare_terminal_tab_close_publication(&whole.request_id, now)
         .unwrap();
-    assert_eq!(prepared.exact_removed_members(), &[source]);
     let closed_revision = prepared.revision();
     let _ = prepared.commit();
     assert_eq!(closed_revision.value(), leaf_revision.value() + 1);

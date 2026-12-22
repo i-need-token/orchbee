@@ -13,10 +13,10 @@ use orchbee_workbench_protocol::{
     Panel, PanelNode, PanelOrientation, PanelSlot, Presentation, PresentationBinding,
     PresentationLaunchProgram, WorkbenchAction, WorkbenchCommand, WorkbenchCommandOutcome,
     WorkbenchCommandResult, WorkbenchCommandUnavailableReason, WorkbenchPanelId,
-    WorkbenchPanelSlotId, WorkbenchPanelSplitDirection, WorkbenchRejectionReason,
-    WorkbenchRequestId, WorkbenchRevision, WorkbenchSplitId, WorkbenchTabId,
-    WorkbenchTerminalContextId, WorkbenchTerminalFailureReason, WorkbenchTerminalGeometry,
-    WorkbenchTerminalOutcome, WorkbenchTerminalUnavailableReason,
+    WorkbenchPanelSlotId, WorkbenchPanelSplitDirection, WorkbenchPanelTerminalTarget,
+    WorkbenchRejectionReason, WorkbenchRequestId, WorkbenchRevision, WorkbenchSplitId,
+    WorkbenchTabId, WorkbenchTerminalContextId, WorkbenchTerminalFailureReason,
+    WorkbenchTerminalGeometry, WorkbenchTerminalOutcome, WorkbenchTerminalUnavailableReason,
 };
 
 use super::request_ledger::RequestLedger;
@@ -884,16 +884,27 @@ impl WorkbenchAuthority {
                 return WorkbenchPanelCreateBegin::Ready(retire(self, &command));
             }
         };
-        // An open aggregate Close fences the same-Tab split: its publication re-proves the
-        // complete captured ordered leaf membership this commit would invalidate. The
-        // refusal is transient — nothing is retained and no terminal launch is staged, so
-        // the same request can be retried after the Close publishes.
+        // An open Close fences what it removes, since its publication re-proves the terminals it
+        // ended: its Tab or Panel takes no new terminal, and a child terminal it removes is not
+        // started. The refusal is transient — nothing is retained and no terminal launch is
+        // staged, so the same request can be retried after the Close publishes.
+        let started = match &command.action {
+            WorkbenchAction::PanelCreateTerminal {
+                target: WorkbenchPanelTerminalTarget::Unbound { presentation_id },
+                ..
+            }
+            | WorkbenchAction::PanelStartAgentDraft {
+                presentation_id, ..
+            } => Some(presentation_id),
+            _ => None,
+        };
         if self.aggregate_close_fences_tab(&terminal_context_id, &tab_id)
             || (matches!(
                 command.action,
                 WorkbenchAction::PanelCreateTerminal { .. }
                     | WorkbenchAction::PanelStartAgentDraft { .. }
             ) && self.open_close_covers_panel(&terminal_context_id, &tab_id, &panel_id))
+            || started.is_some_and(|started| self.open_close_names_child(started))
         {
             return WorkbenchPanelCreateBegin::Ready(result(
                 &command,

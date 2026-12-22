@@ -98,7 +98,7 @@ fn step_request(
     target: &WorkbenchTabCloseTarget,
     action: TerminalLifecycleAction,
     step_ordinal: LifecycleStepOrdinal,
-    generation: WorkbenchTabCloseAttemptGeneration,
+    attempt: NonZeroU64,
 ) -> TerminalLifecycleRequest {
     let runtime = target.runtime().expect("created Host runtime");
     TerminalLifecycleRequest {
@@ -123,7 +123,7 @@ fn step_request(
             (8100 + u128::from(runtime.terminal_id().as_bytes()[15])).to_be_bytes(),
         )
         .unwrap(),
-        attempt_generation: NonZeroU64::new(generation.value()).unwrap(),
+        attempt_generation: attempt,
         step_ordinal,
         target: runtime.host_identity(),
         action,
@@ -161,8 +161,10 @@ fn settle_step(
     else {
         panic!("expected lifecycle step");
     };
-    let generation = authority.terminal_tab_close_generation(close_id).unwrap();
-    let request = step_request(close_id, target, action, step_ordinal, generation);
+    let attempt = authority
+        .terminal_tab_close_target_attempt(close_id, target.runtime().unwrap())
+        .unwrap();
+    let request = step_request(close_id, target, action, step_ordinal, attempt);
     let token = authority
         .reserve_terminal_tab_close_step(close_id, now, request)
         .unwrap();
@@ -310,10 +312,6 @@ fn empty_workspace_close_publishes_without_lifecycle_and_preserves_project_direc
     let prepared = authority
         .prepare_terminal_tab_close_publication(&close.request_id, now)
         .unwrap();
-    assert!(prepared.exact_removed_members().is_empty());
-
-    assert!(prepared.before_membership().is_empty());
-    assert!(prepared.after_membership().is_empty());
     let closed = prepared.commit();
     let WorkbenchTabCloseStatus::Closed { revision } = closed else {
         panic!("Workspace Close must close")
@@ -499,46 +497,6 @@ fn scope_join_replays_acceptance_member_conflict_is_busy_and_disjoint_scope_proc
 }
 
 #[test]
-fn member_close_first_then_workspace_close_is_busy() {
-    let (mut authority, grant) = workspace_fixture(1);
-    let now = Instant::now();
-    let context_id = authority.projection.snapshot().navigation.workspaces[2]
-        .terminal_context_id
-        .clone();
-    let member = authority
-        .terminal_tree_membership(&context_id)
-        .unwrap()
-        .members()[0]
-        .clone();
-    let leaf = command(
-        &authority,
-        10000,
-        WorkbenchAction::TabClose {
-            terminal_context_id: context_id.clone(),
-            tab_id: member.tab_id().clone(),
-            leave_confirmed: false,
-        },
-    );
-    accept(&mut authority, &grant, leaf, now);
-    let close = workspace_close_command(&authority, 10001, 1, 0);
-    let WorkbenchWorkspaceCloseBegin::Admitted(admission) =
-        authority.begin_workspace_close(Some(&grant), close)
-    else {
-        panic!("workspace admission")
-    };
-    assert!(matches!(
-        admission.resolve_after_composition(),
-        WorkbenchTabCloseResolution::Ready(WorkbenchCommandResult {
-            outcome: WorkbenchCommandOutcome::Unavailable {
-                reason: WorkbenchCommandUnavailableReason::TerminalBusy
-            },
-            ..
-        })
-    ));
-    assert_eq!(authority.outstanding_close_credits().ok(), Some(1));
-}
-
-#[test]
 fn open_context_close_fences_create_move_split_and_member_close() {
     let (mut authority, grant) = workspace_fixture(2);
     let now = Instant::now();
@@ -662,6 +620,24 @@ fn open_context_close_fences_create_move_split_and_member_close() {
         })
     ));
     assert_eq!(authority.ledger.len(), retained);
+
+    let configure = command(
+        &authority,
+        10007,
+        WorkbenchAction::TabsConfigure {
+            terminal_context_id: context_id.clone(),
+            operation: orchbee_workbench_protocol::TabConfiguration::SetPinned {
+                tab_id: member.tab_id().clone(),
+                pinned: true,
+            },
+        },
+    );
+    assert!(matches!(
+        submit(&mut authority, &grant, configure).outcome,
+        WorkbenchCommandOutcome::Unavailable {
+            reason: WorkbenchCommandUnavailableReason::TerminalBusy
+        }
+    ));
 
     // The sibling context is untouched by the fence.
     let other_context = authority.projection.snapshot().navigation.workspaces[1]

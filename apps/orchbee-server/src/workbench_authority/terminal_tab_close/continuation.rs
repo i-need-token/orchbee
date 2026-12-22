@@ -135,12 +135,27 @@ pub(super) struct PreparedCloseContinuationResume {
     progress: Progress,
 }
 
+/// The number of one step: the attempt it belongs to and its place there.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(super) struct CloseStepNumber {
+    pub(super) attempt: NonZeroU64,
+    pub(super) ordinal: LifecycleStepOrdinal,
+}
+
 /// Retained inside the one primary Workbench Close record. Generation, identity,
 /// receipt and ledger capacity belong to that enclosing record, not this value.
 pub(super) struct CloseContinuation {
     progress: Progress,
     deadline: Instant,
+    /// The steps of this attempt the Worker's queue took, which its allowance counts.
     submitted_steps: u8,
+    /// The attempt of the next step. The Worker takes the steps of one terminal in order: a later
+    /// one of the same attempt, or the first of a later attempt, and to begin with only the first
+    /// of the first. So neither number moves past a step the Worker does not hold, and one that
+    /// moves with another terminal's would leave this one's next step out of order.
+    attempt: NonZeroU64,
+    /// The last step the Worker may hold.
+    held: Option<CloseStepNumber>,
     last_query_at: Option<Instant>,
     /// The earliest next step after backpressure or a retryable step failure. It never renews
     /// the attempt's deadline.
@@ -184,6 +199,8 @@ impl CloseContinuation {
             ),
             deadline: now.checked_add(ATTEMPT_DURATION)?,
             submitted_steps: 0,
+            attempt: NonZeroU64::MIN,
+            held: None,
             last_query_at: None,
             retry_not_before: None,
             retry_reason: None,
@@ -226,16 +243,22 @@ impl CloseContinuation {
         self.pending.is_some()
     }
 
-    /// The highest step ordinal this attempt issued, and whether a step's effect is unknown: one
-    /// is still outstanding, or the last settled as unknown. None before the first step.
-    pub(super) fn issued(&self) -> Option<(LifecycleStepOrdinal, bool)> {
-        let pending = self
-            .pending
-            .as_ref()
-            .map(|pending| pending.seal.step_ordinal.get());
-        let highest = pending.unwrap_or(0).max(self.submitted_steps);
-        let ordinal = LifecycleStepOrdinal::new(highest).ok()?;
-        Some((ordinal, pending.is_some() || self.is_unknown()))
+    /// The attempt the next step belongs to.
+    pub(super) const fn attempt(&self) -> NonZeroU64 {
+        self.attempt
+    }
+
+    /// The last step the Worker may hold, and whether a step's effect is unknown: one is still
+    /// outstanding, or the last settled as unknown. None before the first.
+    pub(super) fn issued(&self) -> Option<(CloseStepNumber, bool)> {
+        let pending = self.pending.as_ref().map(|pending| CloseStepNumber {
+            attempt: pending.seal.attempt_generation,
+            ordinal: pending.seal.step_ordinal,
+        });
+        Some((
+            pending.or(self.held)?,
+            pending.is_some() || self.is_unknown(),
+        ))
     }
 
     pub(super) fn is_unknown(&self) -> bool {
@@ -284,6 +307,9 @@ impl CloseContinuation {
         self.deadline = prepared.deadline;
         self.progress = prepared.progress;
         self.submitted_steps = 0;
+        if self.held.is_some_and(|held| held.attempt == self.attempt) {
+            self.attempt = self.attempt.saturating_add(1);
+        }
         self.retry_not_before = None;
         self.retry_reason = None;
     }
@@ -368,7 +394,11 @@ impl CloseContinuation {
                 }
             }
         };
-        let Ok(step_ordinal) = LifecycleStepOrdinal::new(self.submitted_steps + 1) else {
+        let held = self
+            .held
+            .filter(|held| held.attempt == self.attempt)
+            .map_or(0, |held| held.ordinal.get());
+        let Ok(step_ordinal) = LifecycleStepOrdinal::new(held + 1) else {
             self.park_budget();
             return CloseContinuationNext::Parked;
         };
@@ -382,10 +412,9 @@ impl CloseContinuation {
     pub(super) fn reserve_step(
         &mut self,
         now: Instant,
-        generation: NonZeroU64,
         request: TerminalLifecycleRequest,
     ) -> Result<CloseStepToken, CloseStepTokenMismatch> {
-        if request.attempt_generation != generation {
+        if request.attempt_generation != self.attempt {
             return Err(CloseStepTokenMismatch);
         }
         if self.next(now)
@@ -408,21 +437,17 @@ impl CloseContinuation {
         &mut self,
         token: &CloseStepToken,
         admitted_observed_at: Instant,
-        generation: NonZeroU64,
     ) -> Result<(), CloseStepTokenMismatch> {
         let Some(pending) = self.pending.as_mut() else {
             return Err(CloseStepTokenMismatch);
         };
-        if !Arc::ptr_eq(&pending.seal, &token.seal)
-            || pending.admitted
-            || token.seal.attempt_generation != generation
-        {
+        if !Arc::ptr_eq(&pending.seal, &token.seal) || pending.admitted {
             return Err(CloseStepTokenMismatch);
         }
         // Prepared storage and allowance exist before transport. Late confirmation
         // must account for admission even when the attempt has since expired.
         pending.admitted = true;
-        self.submitted_steps = token.seal.step_ordinal.get();
+        self.submitted_steps = self.submitted_steps.saturating_add(1);
         if matches!(
             token.seal.action,
             TerminalLifecycleAction::InventoryPage { .. }
@@ -460,14 +485,16 @@ impl CloseContinuation {
         &mut self,
         token: CloseStepToken,
         now: Instant,
-        generation: NonZeroU64,
         observation: CloseStepObservation<'_>,
     ) -> Result<(), CloseStepTokenMismatch> {
-        if token.seal.attempt_generation != generation {
-            return Err(CloseStepTokenMismatch);
-        }
         self.take_pending(&token, true)?;
         let request = *token.seal;
+        if may_hold(observation) {
+            self.held = Some(CloseStepNumber {
+                attempt: request.attempt_generation,
+                ordinal: request.step_ordinal,
+            });
+        }
         // A retryable failure of this step records its own cause again below.
         self.retry_reason = None;
         match observation {
@@ -762,8 +789,8 @@ impl CloseContinuation {
         ) && self.pending.is_none()
     }
 
-    /// A Worktree hold kept this ready publication from running, so its release
-    /// starts the publication's attempt budget at the release instant.
+    /// Something held this ready publication back, so its attempt budget starts now that nothing
+    /// does.
     pub(super) fn renew_publication(&mut self, now: Instant) {
         if let Some(deadline) = now
             .checked_add(ATTEMPT_DURATION)
@@ -791,6 +818,20 @@ impl CloseContinuation {
     // Parent holds the prepared projection/credit/status together at this no-fail cut.
     pub(super) fn commit_closed(&mut self, revision: WorkbenchRevision) {
         self.progress = Progress::Closed(revision);
+    }
+}
+
+/// Whether the Worker may hold the step `observation` settles. It holds none that never reached it
+/// and none it refused, but for one out of order, which it refuses for a step it holds.
+fn may_hold(observation: CloseStepObservation<'_>) -> bool {
+    match observation {
+        CloseStepObservation::NotDelivered => false,
+        CloseStepObservation::OutcomeUnknown(_) => true,
+        CloseStepObservation::Result(result) => !matches!(
+            result.outcome(),
+            TerminalLifecycleOutcome::Rejected(reason)
+                if reason != LifecycleRejection::LifecycleConflict
+        ),
     }
 }
 

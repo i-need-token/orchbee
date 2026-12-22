@@ -5,20 +5,20 @@
 use std::time::Instant;
 
 use orchbee_workbench_protocol::{
-    ProtocolVersion, WorkbenchTabCloseAttemptGeneration, WorkbenchTabCloseRead,
+    ProtocolVersion, WorkbenchRequestId, WorkbenchTabCloseAttemptGeneration, WorkbenchTabCloseRead,
     WorkbenchTabCloseReadOutcome, WorkbenchTabCloseReadResult, WorkbenchTabCloseResume,
     WorkbenchTabCloseResumeOutcome, WorkbenchTabCloseResumeRejectionReason,
     WorkbenchTabCloseResumeResult, WorkbenchTabCloseStatus, WorkbenchTabCloseUnavailableReason,
-    WorkbenchWorkspaceCloseCounts, WorkbenchWorkspaceCloseMember,
-    WorkbenchWorkspaceCloseMemberStatus, WorkbenchWorkspaceCloseRead,
-    WorkbenchWorkspaceCloseReadOutcome, WorkbenchWorkspaceCloseReadResult,
-    WorkbenchWorkspaceCloseResume, WorkbenchWorkspaceCloseResumeOutcome,
-    WorkbenchWorkspaceCloseResumeResult,
+    WorkbenchTabId, WorkbenchTerminalContextId, WorkbenchWorkspaceCloseCounts,
+    WorkbenchWorkspaceCloseMember, WorkbenchWorkspaceCloseMemberStatus,
+    WorkbenchWorkspaceCloseRead, WorkbenchWorkspaceCloseReadOutcome,
+    WorkbenchWorkspaceCloseReadResult, WorkbenchWorkspaceCloseResume,
+    WorkbenchWorkspaceCloseResumeOutcome, WorkbenchWorkspaceCloseResumeResult,
 };
 
 use super::super::{RetainedRequest, WorkbenchAuthority, WorkbenchGrant};
-use super::continuation::PreparedCloseContinuationResume;
-use super::{AcceptedResumeReceipt, CloseRecord, WorkbenchTabCloseTarget};
+use super::nesting::PreparedCloseRenewal;
+use super::{AcceptedResumeReceipt, CloseRecord, CloseScope, WorkbenchTabCloseTarget};
 
 pub enum WorkbenchTabCloseResumeBegin<'a> {
     Ready(WorkbenchTabCloseResumeResult),
@@ -26,7 +26,7 @@ pub enum WorkbenchTabCloseResumeBegin<'a> {
 }
 
 pub struct WorkbenchTabCloseResumeAdmission<'a> {
-    record: &'a mut CloseRecord,
+    stopped: StoppedClose<'a>,
     request: WorkbenchTabCloseResume,
 }
 
@@ -36,7 +36,7 @@ pub enum WorkbenchWorkspaceCloseResumeBegin<'a> {
 }
 
 pub struct WorkbenchWorkspaceCloseResumeAdmission<'a> {
-    record: &'a mut CloseRecord,
+    stopped: StoppedClose<'a>,
     request: WorkbenchWorkspaceCloseResume,
 }
 
@@ -46,10 +46,7 @@ pub enum WorkbenchWorkspaceCloseResumePreparation<'a> {
 }
 
 pub struct PreparedWorkbenchWorkspaceCloseResume<'a> {
-    record: &'a mut CloseRecord,
-    continuations: Vec<(usize, PreparedCloseContinuationResume)>,
-    generation: WorkbenchTabCloseAttemptGeneration,
-    receipt: AcceptedResumeReceipt,
+    resume: PreparedResume<'a>,
     response: WorkbenchWorkspaceCloseResumeResult,
 }
 
@@ -59,41 +56,108 @@ pub enum WorkbenchTabCloseResumePreparation<'a> {
 }
 
 pub struct PreparedWorkbenchTabCloseResume<'a> {
-    record: &'a mut CloseRecord,
-    continuations: Vec<(usize, PreparedCloseContinuationResume)>,
-    generation: WorkbenchTabCloseAttemptGeneration,
-    receipt: AcceptedResumeReceipt,
+    resume: PreparedResume<'a>,
     response: WorkbenchTabCloseResumeResult,
 }
 
+/// The Close a Resume continues, with the stopped Closes inside it.
+struct StoppedClose<'a> {
+    authority: &'a mut WorkbenchAuthority,
+    close: WorkbenchRequestId,
+}
+
+/// Why an admitted Resume cannot start a new attempt after all.
+enum ResumeFailure {
+    GenerationExhausted,
+    Busy,
+}
+
+/// A Resume's new attempt and the receipt that retains its answer.
+struct PreparedResume<'a> {
+    stopped: StoppedClose<'a>,
+    renewal: PreparedCloseRenewal,
+    receipt: AcceptedResumeReceipt,
+}
+
+impl<'a> StoppedClose<'a> {
+    fn renewed(&self) -> impl Iterator<Item = &CloseRecord> {
+        self.authority
+            .close_record(&self.close)
+            .into_iter()
+            .flat_map(|record| self.authority.closes_to_renew(record))
+    }
+
+    fn runtime_targets(&self) -> Vec<WorkbenchTabCloseTarget> {
+        self.renewed()
+            .flat_map(|record| {
+                record
+                    .targets()
+                    .enumerate()
+                    .filter(|(index, _target)| record.target_requires_runtime(*index))
+                    .map(|(_index, target)| target.clone())
+            })
+            .collect()
+    }
+
+    fn needs_local_cleanup(&self) -> bool {
+        self.renewed().any(CloseRecord::has_target_cleanup_pending)
+    }
+
+    /// The attempt a Resume starts, unless the Close has none left.
+    fn next_generation(&mut self) -> Result<WorkbenchTabCloseAttemptGeneration, ResumeFailure> {
+        let record = self
+            .authority
+            .close_record_mut(&self.close)
+            .ok_or(ResumeFailure::Busy)?;
+        record.generation.checked_next().ok_or_else(|| {
+            record.generation_exhausted();
+            ResumeFailure::GenerationExhausted
+        })
+    }
+
+    fn prepare(
+        self,
+        now: Instant,
+        receipt: AcceptedResumeReceipt,
+    ) -> Result<PreparedResume<'a>, ResumeFailure> {
+        let record = self
+            .authority
+            .close_record(&self.close)
+            .ok_or(ResumeFailure::Busy)?;
+        let renewal = self
+            .authority
+            .prepare_close_renewal(record, now)
+            .filter(|_| super::reservation::admits_receipt(record, &receipt))
+            .ok_or(ResumeFailure::Busy)?;
+        Ok(PreparedResume {
+            stopped: self,
+            renewal,
+            receipt,
+        })
+    }
+}
+
+impl PreparedResume<'_> {
+    fn commit(self) {
+        let StoppedClose { authority, close } = self.stopped;
+        authority.commit_close_renewal(self.renewal, false);
+        if let Some(record) = authority.close_record_mut(&close) {
+            record.resume_receipt = Some(self.receipt);
+        }
+    }
+}
+
 impl<'a> WorkbenchTabCloseResumeAdmission<'a> {
-    #[must_use]
-    pub fn target(&self) -> Option<&WorkbenchTabCloseTarget> {
-        self.record.targets().next()
-    }
-
-    pub fn targets(&self) -> impl Iterator<Item = &WorkbenchTabCloseTarget> {
-        self.record.targets()
-    }
-
+    /// Every terminal whose lifecycle the Resume continues, those of the stopped Closes inside
+    /// this one included.
     #[must_use]
     pub fn runtime_targets(&self) -> Vec<WorkbenchTabCloseTarget> {
-        self.record
-            .targets()
-            .enumerate()
-            .filter(|(index, _target)| self.record.target_requires_runtime(*index))
-            .map(|(_index, target)| target.clone())
-            .collect()
+        self.stopped.runtime_targets()
     }
 
     #[must_use]
     pub fn needs_local_cleanup(&self) -> bool {
-        self.record.has_target_cleanup_pending()
-    }
-
-    #[must_use]
-    pub fn status(&self) -> orchbee_workbench_protocol::WorkbenchTabCloseStatus {
-        self.record.status()
+        self.stopped.needs_local_cleanup()
     }
 
     #[must_use]
@@ -104,57 +168,34 @@ impl<'a> WorkbenchTabCloseResumeAdmission<'a> {
     /// The Session first validates the exact dependencies required by the retained phase.
     #[must_use]
     pub fn finish(self, now: Instant) -> WorkbenchTabCloseResumePreparation<'a> {
-        let Some(generation) = self.record.generation.checked_next() else {
-            self.record.generation_exhausted();
-            return WorkbenchTabCloseResumePreparation::Ready(resume_result(
-                &self.request,
-                rejected(WorkbenchTabCloseResumeRejectionReason::GenerationExhausted),
-            ));
-        };
-        let Ok(continuations) = self.record.prepare_resumes(now) else {
-            return WorkbenchTabCloseResumePreparation::Ready(resume_result(&self.request, busy()));
-        };
-        let response = resume_result(
-            &self.request,
-            WorkbenchTabCloseResumeOutcome::Resumed {
-                attempt_generation: generation,
-            },
-        );
-        // Measure the real candidate receipt before any state changes: it
-        // must fit its reserved payload slot, and the retained record —
-        // existing receipt included — plus the candidate must stay inside
-        // the original reservation. Over budget is busy, never malformed.
-        // `reserved_bytes` is the wire-inclusive entry total, so the second
-        // check is looser than a heap-only bound — sound by induction: every
-        // candidate fits its slot, any stored receipt fit the same slot at
-        // its own admission, and every other heap cell (both Vec capacities,
-        // all identity buffers, the per-member seal count) is frozen after
-        // commit, so heap can never consume wire slack.
-        let Some(candidate_payload) =
-            super::reservation::tab_receipt_owned_bytes(&self.request, &response)
-        else {
-            return WorkbenchTabCloseResumePreparation::Ready(resume_result(&self.request, busy()));
-        };
-        if candidate_payload > self.record.receipt_slot_bytes {
-            return WorkbenchTabCloseResumePreparation::Ready(resume_result(&self.request, busy()));
+        let Self {
+            mut stopped,
+            request,
+        } = self;
+        let prepared = stopped.next_generation().and_then(|attempt_generation| {
+            let response = resume_result(
+                &request,
+                WorkbenchTabCloseResumeOutcome::Resumed { attempt_generation },
+            );
+            let receipt = AcceptedResumeReceipt::Tab {
+                request: request.clone(),
+                result: response.clone(),
+            };
+            let resume = stopped.prepare(now, receipt)?;
+            Ok(PreparedWorkbenchTabCloseResume { resume, response })
+        });
+        match prepared {
+            Ok(prepared) => WorkbenchTabCloseResumePreparation::Prepared(Box::new(prepared)),
+            Err(failure) => WorkbenchTabCloseResumePreparation::Ready(resume_result(
+                &request,
+                match failure {
+                    ResumeFailure::GenerationExhausted => {
+                        rejected(WorkbenchTabCloseResumeRejectionReason::GenerationExhausted)
+                    }
+                    ResumeFailure::Busy => busy(),
+                },
+            )),
         }
-        let within_reservation = super::reservation::record_controlled_heap(self.record)
-            .and_then(|retained| retained.checked_add(candidate_payload))
-            .is_some_and(|peak| peak <= self.record.reserved_bytes);
-        if !within_reservation {
-            return WorkbenchTabCloseResumePreparation::Ready(resume_result(&self.request, busy()));
-        }
-        let receipt = AcceptedResumeReceipt::Tab {
-            request: self.request,
-            result: response.clone(),
-        };
-        WorkbenchTabCloseResumePreparation::Prepared(Box::new(PreparedWorkbenchTabCloseResume {
-            record: self.record,
-            continuations,
-            generation,
-            receipt,
-            response,
-        }))
     }
 }
 
@@ -166,28 +207,22 @@ impl PreparedWorkbenchTabCloseResume<'_> {
 
     #[must_use]
     pub fn commit(self) -> WorkbenchTabCloseResumeResult {
-        self.record.commit_resumes(self.continuations);
-        self.record.generation = self.generation;
-        self.record.restore_automatic_renewals();
-        self.record.resume_receipt = Some(self.receipt);
+        self.resume.commit();
         self.response
     }
 }
 
 impl<'a> WorkbenchWorkspaceCloseResumeAdmission<'a> {
+    /// Every terminal whose lifecycle the Resume continues, those of the stopped Closes inside
+    /// this one included.
     #[must_use]
     pub fn runtime_targets(&self) -> Vec<WorkbenchTabCloseTarget> {
-        self.record
-            .targets()
-            .enumerate()
-            .filter(|(index, _target)| self.record.target_requires_runtime(*index))
-            .map(|(_index, target)| target.clone())
-            .collect()
+        self.stopped.runtime_targets()
     }
 
     #[must_use]
     pub fn needs_local_cleanup(&self) -> bool {
-        self.record.has_target_cleanup_pending()
+        self.stopped.needs_local_cleanup()
     }
 
     #[must_use]
@@ -198,71 +233,36 @@ impl<'a> WorkbenchWorkspaceCloseResumeAdmission<'a> {
     /// The Session first validates the exact dependencies required by the retained phase.
     #[must_use]
     pub fn finish(self, now: Instant) -> WorkbenchWorkspaceCloseResumePreparation<'a> {
-        let Some(generation) = self.record.generation.checked_next() else {
-            self.record.generation_exhausted();
-            return WorkbenchWorkspaceCloseResumePreparation::Ready(workspace_resume_result(
-                &self.request,
-                workspace_rejected(WorkbenchTabCloseResumeRejectionReason::GenerationExhausted),
-            ));
-        };
-        let Ok(continuations) = self.record.prepare_resumes(now) else {
-            return WorkbenchWorkspaceCloseResumePreparation::Ready(workspace_resume_result(
-                &self.request,
-                workspace_busy(),
-            ));
-        };
-        let response = workspace_resume_result(
-            &self.request,
-            WorkbenchWorkspaceCloseResumeOutcome::Resumed {
-                attempt_generation: generation,
-            },
-        );
-        // Measure the real candidate receipt before any state changes: it
-        // must fit its reserved payload slot, and the retained record —
-        // existing receipt included — plus the candidate must stay inside
-        // the original reservation. Over budget is busy, never malformed.
-        // `reserved_bytes` is the wire-inclusive entry total, so the second
-        // check is looser than a heap-only bound — sound by induction: every
-        // candidate fits its slot, any stored receipt fit the same slot at
-        // its own admission, and every other heap cell (both Vec capacities,
-        // all identity buffers, the per-member seal count) is frozen after
-        // commit, so heap can never consume wire slack.
-        let Some(candidate_payload) =
-            super::reservation::workspace_receipt_owned_bytes(&self.request, &response)
-        else {
-            return WorkbenchWorkspaceCloseResumePreparation::Ready(workspace_resume_result(
-                &self.request,
-                workspace_busy(),
-            ));
-        };
-        if candidate_payload > self.record.receipt_slot_bytes {
-            return WorkbenchWorkspaceCloseResumePreparation::Ready(workspace_resume_result(
-                &self.request,
-                workspace_busy(),
-            ));
+        let Self {
+            mut stopped,
+            request,
+        } = self;
+        let prepared = stopped.next_generation().and_then(|attempt_generation| {
+            let response = workspace_resume_result(
+                &request,
+                WorkbenchWorkspaceCloseResumeOutcome::Resumed { attempt_generation },
+            );
+            let receipt = AcceptedResumeReceipt::Workspace {
+                request: request.clone(),
+                result: response.clone(),
+            };
+            let resume = stopped.prepare(now, receipt)?;
+            Ok(PreparedWorkbenchWorkspaceCloseResume { resume, response })
+        });
+        match prepared {
+            Ok(prepared) => WorkbenchWorkspaceCloseResumePreparation::Prepared(Box::new(prepared)),
+            Err(failure) => {
+                WorkbenchWorkspaceCloseResumePreparation::Ready(workspace_resume_result(
+                    &request,
+                    match failure {
+                        ResumeFailure::GenerationExhausted => workspace_rejected(
+                            WorkbenchTabCloseResumeRejectionReason::GenerationExhausted,
+                        ),
+                        ResumeFailure::Busy => workspace_busy(),
+                    },
+                ))
+            }
         }
-        let within_reservation = super::reservation::record_controlled_heap(self.record)
-            .and_then(|retained| retained.checked_add(candidate_payload))
-            .is_some_and(|peak| peak <= self.record.reserved_bytes);
-        if !within_reservation {
-            return WorkbenchWorkspaceCloseResumePreparation::Ready(workspace_resume_result(
-                &self.request,
-                workspace_busy(),
-            ));
-        }
-        let receipt = AcceptedResumeReceipt::Workspace {
-            request: self.request,
-            result: response.clone(),
-        };
-        WorkbenchWorkspaceCloseResumePreparation::Prepared(Box::new(
-            PreparedWorkbenchWorkspaceCloseResume {
-                record: self.record,
-                continuations,
-                generation,
-                receipt,
-                response,
-            },
-        ))
     }
 }
 
@@ -274,15 +274,29 @@ impl PreparedWorkbenchWorkspaceCloseResume<'_> {
 
     #[must_use]
     pub fn commit(self) -> WorkbenchWorkspaceCloseResumeResult {
-        self.record.commit_resumes(self.continuations);
-        self.record.generation = self.generation;
-        self.record.restore_automatic_renewals();
-        self.record.resume_receipt = Some(self.receipt);
+        self.resume.commit();
         self.response
     }
 }
 
 impl WorkbenchAuthority {
+    /// Whether a Tab's address names `record`, a Close of the Tab or inside it: the Area of Tabs
+    /// the Close was accepted in, or the one a move has put the Tab in since.
+    fn tab_address_names(
+        &self,
+        record: &CloseRecord,
+        context_id: &WorkbenchTerminalContextId,
+        tab_id: &WorkbenchTabId,
+    ) -> bool {
+        !record.workspace_retained
+            && record.tab_id() == Some(tab_id)
+            && (record.terminal_context_id == *context_id
+                || self.snapshot().terminal_contexts.iter().any(|context| {
+                    context.terminal_context_id == *context_id
+                        && context.tabs.iter().any(|tab| tab.tab_id == *tab_id)
+                }))
+    }
+
     /// The status of the close of the addressed Tab, closed tombstones included. Only a close of
     /// the whole Tab answers; a leaf-scoped Panel close of the Tab is read by its operation. A Tab
     /// retains one such close, because a later close joins an open one and a closed Tab never
@@ -304,8 +318,12 @@ impl WorkbenchAuthority {
                 .requests()
                 .filter_map(|entry| match entry {
                     RetainedRequest::TabClose(record)
-                        if record
-                            .closes_context_tab(&request.terminal_context_id, &request.tab_id) =>
+                        if record.scope == CloseScope::Tab
+                            && self.tab_address_names(
+                                record,
+                                &request.terminal_context_id,
+                                &request.tab_id,
+                            ) =>
                     {
                         Some(record)
                     }
@@ -315,10 +333,10 @@ impl WorkbenchAuthority {
                 .map_or(WorkbenchTabCloseReadOutcome::NotClosing {}, |record| {
                     WorkbenchTabCloseReadOutcome::Available {
                         close_request_id: record.command.request_id.clone(),
-                        terminal_context_id: record.terminal_context_id.clone(),
+                        terminal_context_id: request.terminal_context_id.clone(),
                         tab_id: request.tab_id.clone(),
                         attempt_generation: record.generation,
-                        status: record.status(),
+                        status: self.shown_close_status(record),
                     }
                 })
         };
@@ -342,14 +360,14 @@ impl WorkbenchAuthority {
                 WorkbenchTabCloseResumeOutcome::Denied {},
             ));
         }
-        let Some(record) = self.close_record_mut(&request.close_request_id) else {
+        let Some(record) = self.close_record(&request.close_request_id) else {
             return WorkbenchTabCloseResumeBegin::Ready(resume_result(
                 &request,
                 rejected(WorkbenchTabCloseResumeRejectionReason::OperationUnavailable),
             ));
         };
         if request.session_id != record.command.session_id
-            || !record.matches_context_tab(&request.terminal_context_id, &request.tab_id)
+            || !self.tab_address_names(record, &request.terminal_context_id, &request.tab_id)
         {
             return WorkbenchTabCloseResumeBegin::Ready(resume_result(
                 &request,
@@ -385,14 +403,17 @@ impl WorkbenchAuthority {
                 rejected(WorkbenchTabCloseResumeRejectionReason::GenerationMismatch),
             ));
         }
-        if !record.is_resumable() || record.has_outstanding() {
+        if !self.close_is_resumable(record) {
             return WorkbenchTabCloseResumeBegin::Ready(resume_result(
                 &request,
                 rejected(WorkbenchTabCloseResumeRejectionReason::NotResumable),
             ));
         }
         WorkbenchTabCloseResumeBegin::Admitted(Box::new(WorkbenchTabCloseResumeAdmission {
-            record,
+            stopped: StoppedClose {
+                authority: self,
+                close: request.close_request_id.clone(),
+            },
             request,
         }))
     }
@@ -413,7 +434,7 @@ impl WorkbenchAuthority {
                 WorkbenchWorkspaceCloseResumeOutcome::Denied {},
             ));
         }
-        let Some(record) = self.close_record_mut(&request.close_request_id) else {
+        let Some(record) = self.close_record(&request.close_request_id) else {
             return WorkbenchWorkspaceCloseResumeBegin::Ready(workspace_resume_result(
                 &request,
                 workspace_rejected(WorkbenchTabCloseResumeRejectionReason::OperationUnavailable),
@@ -458,20 +479,27 @@ impl WorkbenchAuthority {
                 workspace_rejected(WorkbenchTabCloseResumeRejectionReason::GenerationMismatch),
             ));
         }
-        if !record.is_resumable() || record.has_outstanding() {
+        if !self.close_is_resumable(record) {
             return WorkbenchWorkspaceCloseResumeBegin::Ready(workspace_resume_result(
                 &request,
                 workspace_rejected(WorkbenchTabCloseResumeRejectionReason::NotResumable),
             ));
         }
         WorkbenchWorkspaceCloseResumeBegin::Admitted(Box::new(
-            WorkbenchWorkspaceCloseResumeAdmission { record, request },
+            WorkbenchWorkspaceCloseResumeAdmission {
+                stopped: StoppedClose {
+                    authority: self,
+                    close: request.close_request_id.clone(),
+                },
+                request,
+            },
         ))
     }
 
     /// Read the retained Workspace Close for the named `(project, workspace)`
     /// scope. The scope triple is the lookup identity — never the member set —
-    /// so an empty Workspace reports exactly like a populated one.
+    /// so an empty Workspace reports exactly like a populated one. The members
+    /// are its own; the Closes inside it show in its status.
     #[must_use]
     pub fn read_workspace_close(
         &self,
@@ -531,7 +559,7 @@ impl WorkbenchAuthority {
                             workspace_id: request.workspace_id.clone(),
                             terminal_context_id: record.terminal_context_id.clone(),
                             attempt_generation: record.generation,
-                            status: record.status(),
+                            status: self.shown_close_status(record),
                             counts,
                             members,
                         }

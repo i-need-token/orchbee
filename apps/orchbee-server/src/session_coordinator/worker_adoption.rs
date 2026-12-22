@@ -14,7 +14,7 @@ use crate::terminal_coordinator::{AdoptionImport, WorkerPlacement};
 
 impl SessionCoordinator {
     /// What a replacement of `lost` is asked to adopt: each settled binding of `lost`, with the
-    /// Close that issued a step to it in its current attempt.
+    /// Close that issued a step to it.
     pub(crate) fn adoption_bindings(&self, lost: WorkerPlacement) -> Vec<AdoptBinding> {
         let mut bindings = self.terminals.adoption_bindings(lost);
         if let Some(authority) = self.workbench.as_ref() {

@@ -5,18 +5,16 @@
 use std::time::Instant;
 
 use orchbee_workbench_protocol::{
-    WorkbenchAction, WorkbenchRequestId, WorkbenchRevision, WorkbenchTabClosePublicationReason,
-    WorkbenchTabCloseStatus,
+    PanelNode, Snapshot, TerminalPresentationId, WorkbenchAction, WorkbenchRequestId,
+    WorkbenchRevision, WorkbenchTabClosePublicationReason, WorkbenchTabCloseStatus,
+    WorkbenchWorkspaceId,
 };
 
-use super::super::terminal_membership::{WorkbenchTerminalInvariantError, workspace_membership};
-use super::super::{
-    RetainedRequest, WorkbenchAuthority, WorkbenchTerminalMembership, WorkbenchTerminalTab,
-};
+use super::super::terminal_membership::{presentation_membership, workspace_membership};
+use super::super::{RetainedRequest, WorkbenchAuthority, WorkbenchTerminalTab};
 use super::super::{layout_replace, panel_contents};
 use super::{CloseRecord, CloseScope};
 use crate::workbench_projection::{PreparedProjectionAdvance, WorkbenchProjectionStore};
-use orchbee_workbench_protocol::{PanelNode, TerminalPresentationId, WorkbenchPanelId};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum WorkbenchTabClosePublicationError {
@@ -27,34 +25,27 @@ pub enum WorkbenchTabClosePublicationError {
     PreparationFailed,
 }
 
+/// What a ready Close publishes.
+struct Removal {
+    /// The projection without what the Close removes; absent when the Closes inside it already
+    /// removed all of it.
+    candidate: Option<Snapshot>,
+    /// The last identity a layout replacement's new Areas take.
+    next_identity: Option<u128>,
+}
+
 pub struct PreparedWorkbenchTabClosePublication<'a> {
     projection: &'a mut WorkbenchProjectionStore,
     record: &'a mut CloseRecord,
     retired: &'a mut bool,
     last_identity: &'a mut u128,
-    /// The last identity a layout replacement's new Areas take.
     next_identity: Option<u128>,
-    prepared: PreparedProjectionAdvance,
-    before: WorkbenchTerminalMembership,
-    after: WorkbenchTerminalMembership,
-    removed_members: Vec<WorkbenchTerminalTab>,
+    prepared: Option<PreparedProjectionAdvance>,
     revision: WorkbenchRevision,
     status: WorkbenchTabCloseStatus,
 }
 
 impl PreparedWorkbenchTabClosePublication<'_> {
-    #[must_use]
-    pub fn before_membership(&self) -> &WorkbenchTerminalMembership {
-        &self.before
-    }
-    #[must_use]
-    pub fn after_membership(&self) -> &WorkbenchTerminalMembership {
-        &self.after
-    }
-    #[must_use]
-    pub fn exact_removed_members(&self) -> &[WorkbenchTerminalTab] {
-        &self.removed_members
-    }
     #[must_use]
     pub fn status(&self) -> &WorkbenchTabCloseStatus {
         &self.status
@@ -74,7 +65,9 @@ impl PreparedWorkbenchTabClosePublication<'_> {
     /// Commit together with Session's separately prepared reference update under the same gate.
     #[must_use]
     pub fn commit(self) -> WorkbenchTabCloseStatus {
-        self.projection.commit_prepared(self.prepared);
+        if let Some(prepared) = self.prepared {
+            self.projection.commit_prepared(prepared);
+        }
         if let Some(next_identity) = self.next_identity {
             *self.last_identity = next_identity;
         }
@@ -89,13 +82,13 @@ impl WorkbenchAuthority {
         close_request_id: &WorkbenchRequestId,
         now: Instant,
     ) -> Result<PreparedWorkbenchTabClosePublication<'_>, WorkbenchTabClosePublicationError> {
-        if self.worktree_holds_close(close_request_id) {
+        if self.close_waits(close_request_id) {
             return Err(WorkbenchTabClosePublicationError::NotReady);
         }
         let Some(record) = self.close_record_mut(close_request_id) else {
             return Err(WorkbenchTabClosePublicationError::OperationUnavailable);
         };
-        if record.next_step(now).next() != super::continuation::CloseContinuationNext::Publication
+        if record.step(false, now).next() != super::continuation::CloseContinuationNext::Publication
             || !record.publication_ready()
         {
             record.renew_if_parked(now);
@@ -104,315 +97,29 @@ impl WorkbenchAuthority {
         let record = self
             .close_record(close_request_id)
             .ok_or(WorkbenchTabClosePublicationError::OperationUnavailable)?;
-        if self.retired {
-            return self.fail_close_publication(
-                now,
-                close_request_id,
-                WorkbenchTabClosePublicationError::AuthorityRetired,
-            );
-        }
-        let targets: Vec<_> = record.targets().cloned().collect();
-        let scope = record.scope.clone();
-        let replacement = match &record.command.action {
-            WorkbenchAction::WorkspaceReplaceLayout { layout, .. } => Some(layout.clone()),
-            _ => None,
-        };
-        // The scope-level Context identity — never a member — is the
-        // publication address; a zero-member Context scope has no first leaf.
-        let context_id = record.terminal_context_id.clone();
-        let tab_id = record.tab_id().cloned();
-        let panel_id = record.panel_id().cloned();
-        let presentation_id = record.presentation_id().cloned();
-        if (matches!(
-            scope,
-            CloseScope::Tab | CloseScope::Panel | CloseScope::Child
-        ) && tab_id.is_none())
-            || (matches!(scope, CloseScope::Panel | CloseScope::Child) && panel_id.is_none())
-            || (matches!(scope, CloseScope::Child) && presentation_id.is_none())
-        {
-            return self.fail_close_publication(
-                now,
-                close_request_id,
-                WorkbenchTabClosePublicationError::CompositionMismatch,
-            );
-        }
-        // A Workspace Close re-proves every Area of Tabs of its Workspace.
-        let before = match &scope {
-            CloseScope::Context { workspace_id, .. } => {
-                let snapshot = self.projection.snapshot();
-                snapshot
-                    .navigation
-                    .workspace(workspace_id)
-                    .ok_or(WorkbenchTerminalInvariantError)
-                    .and_then(|workspace| workspace_membership(snapshot, workspace))
-            }
-            CloseScope::Tab | CloseScope::Panel | CloseScope::Child => {
-                self.presentation_membership(&context_id)
-            }
-        };
-        let before = match before {
-            Ok(membership) => membership,
-            Err(_error) => {
-                return self.fail_close_publication(
-                    now,
-                    close_request_id,
-                    WorkbenchTabClosePublicationError::CompositionMismatch,
-                );
-            }
-        };
-        // Compare every captured Presentation, not only the Panel's primary.
-        // Exact order also detects child reordering while disposal was in flight.
-        let actual_members = before.members().iter().filter(|member| match &scope {
-            CloseScope::Context { .. } => true,
-            CloseScope::Tab => Some(member.tab_id()) == tab_id.as_ref(),
-            CloseScope::Panel => {
-                Some(member.tab_id()) == tab_id.as_ref()
-                    && Some(member.panel_id()) == panel_id.as_ref()
-            }
-            CloseScope::Child => {
-                Some(member.tab_id()) == tab_id.as_ref()
-                    && Some(member.panel_id()) == panel_id.as_ref()
-                    && Some(member.presentation_id()) == presentation_id.as_ref()
-            }
-        });
-        if before.terminal_context_id() != &context_id
-            || !actual_members.eq(targets.iter().map(|target| &target.member))
-        {
-            return self.fail_close_publication(
-                now,
-                close_request_id,
-                WorkbenchTabClosePublicationError::CompositionMismatch,
-            );
-        }
-        let mut candidate = self.projection.snapshot().clone();
-        let mut next_identity = None;
-        let Some(revision) = candidate
-            .revision
-            .value()
-            .checked_add(1)
-            .map(WorkbenchRevision::new)
-        else {
-            return self.fail_close_publication(
-                now,
-                close_request_id,
-                WorkbenchTabClosePublicationError::CompositionMismatch,
-            );
-        };
-        match &scope {
-            // Strict membership proved the exact Tab/Panel/Presentation/binding tuple above.
-            CloseScope::Tab => {
-                let Some(context) = candidate
-                    .terminal_contexts
-                    .iter_mut()
-                    .find(|context| context.terminal_context_id == context_id)
-                else {
-                    return self.fail_close_publication(
-                        now,
-                        close_request_id,
-                        WorkbenchTabClosePublicationError::CompositionMismatch,
-                    );
-                };
-                let Some(index) = context
-                    .tabs
-                    .iter()
-                    .position(|tab| Some(&tab.tab_id) == tab_id.as_ref())
-                else {
-                    return self.fail_close_publication(
-                        now,
-                        close_request_id,
-                        WorkbenchTabClosePublicationError::CompositionMismatch,
-                    );
-                };
-                // Only the vacated source group belongs to this Close. Unrelated groups,
-                // including empty groups created by another Client, remain authoritative.
-                panel_contents::remove_tab(context, index);
-            }
-            CloseScope::Panel => {
-                let panel_id = panel_id
-                    .as_ref()
-                    .ok_or(WorkbenchTabClosePublicationError::CompositionMismatch)?;
-                let Some(context) = candidate
-                    .terminal_contexts
-                    .iter_mut()
-                    .find(|context| context.terminal_context_id == context_id)
-                else {
-                    return self.fail_close_publication(
-                        now,
-                        close_request_id,
-                        WorkbenchTabClosePublicationError::CompositionMismatch,
-                    );
-                };
-                let Some(tab_index) = context
-                    .tabs
-                    .iter()
-                    .position(|tab| Some(&tab.tab_id) == tab_id.as_ref())
-                else {
-                    return self.fail_close_publication(
-                        now,
-                        close_request_id,
-                        WorkbenchTabClosePublicationError::CompositionMismatch,
-                    );
-                };
-                // Every content of the Panel closes with it, files included. Sibling Closes may
-                // already have collapsed the tree, so the leaf can be the whole Tab.
-                if !panel_contents::close_panel(context, tab_index, panel_id) {
-                    return self.fail_close_publication(
-                        now,
-                        close_request_id,
-                        WorkbenchTabClosePublicationError::CompositionMismatch,
-                    );
-                }
-            }
-            CloseScope::Child => {
-                let (Some(panel_id), Some(presentation_id)) =
-                    (panel_id.as_ref(), presentation_id.as_ref())
-                else {
-                    return self.fail_close_publication(
-                        now,
-                        close_request_id,
-                        WorkbenchTabClosePublicationError::CompositionMismatch,
-                    );
-                };
-                // Only the child leaves; its Panel, primary, other children and Tab stay.
-                let removed = candidate
-                    .terminal_contexts
-                    .iter_mut()
-                    .find(|context| context.terminal_context_id == context_id)
-                    .and_then(|context| {
-                        context
-                            .tabs
-                            .iter_mut()
-                            .find(|tab| Some(&tab.tab_id) == tab_id.as_ref())
-                    })
-                    .is_some_and(|tab| remove_leaf_child(&mut tab.root, panel_id, presentation_id));
-                if !removed {
-                    return self.fail_close_publication(
-                        now,
-                        close_request_id,
-                        WorkbenchTabClosePublicationError::CompositionMismatch,
-                    );
-                }
-            }
-            CloseScope::Context { workspace_id, .. } if let Some(layout) = &replacement => {
-                // One authoritative projection commit replaces the Areas of the Workspace, which
-                // stays with its File Bar; the template's Areas take the identities free now.
-                if candidate
-                    .navigation
-                    .workspace(workspace_id)
-                    .is_none_or(|workspace| workspace.terminal_context_id != context_id)
-                {
-                    return self.fail_close_publication(
-                        now,
-                        close_request_id,
-                        WorkbenchTabClosePublicationError::CompositionMismatch,
-                    );
-                }
-                let mut cursor = self.last_identity;
-                let installed = layout_replace::admit_pages(
-                    &candidate,
-                    workspace_id,
-                    layout,
-                    self.peek_pages().count(),
-                )
-                .and_then(|()| {
-                    layout_replace::install(&mut candidate, workspace_id, layout, &mut cursor)
-                });
-                // The Session may hold more pages or Terminal Contexts than it did when the
-                // replacement was accepted; the old Areas then stay until it is resumed.
-                if installed.is_err() {
-                    return self.fail_close_publication(
-                        now,
-                        close_request_id,
-                        WorkbenchTabClosePublicationError::PreparationFailed,
-                    );
-                }
-                next_identity = Some(cursor);
-            }
-            CloseScope::Context { workspace_id, .. } => {
-                // One authoritative projection commit removes the Workspace
-                // with the Terminal Context of each of its Areas of Tabs;
-                // Project, Directories, checkout, and branch are not touched by
-                // construction.
-                let Some(workspace_index) =
-                    candidate
-                        .navigation
-                        .workspaces
-                        .iter()
-                        .position(|workspace| {
-                            workspace.workspace_id == *workspace_id
-                                && workspace.terminal_context_id == context_id
-                        })
-                else {
-                    return self.fail_close_publication(
-                        now,
-                        close_request_id,
-                        WorkbenchTabClosePublicationError::CompositionMismatch,
-                    );
-                };
-                let removed = candidate.navigation.workspaces.remove(workspace_index);
-                candidate
-                    .navigation
-                    .workspace_order
-                    .retain(|id| id != workspace_id);
-                let contexts = removed.terminal_contexts();
-                let remaining = candidate.terminal_contexts.len();
-                candidate
-                    .terminal_contexts
-                    .retain(|context| !contexts.contains(&&context.terminal_context_id));
-                if candidate.terminal_contexts.len() + contexts.len() != remaining {
-                    return self.fail_close_publication(
-                        now,
-                        close_request_id,
-                        WorkbenchTabClosePublicationError::CompositionMismatch,
-                    );
-                }
-            }
-        }
-        candidate.revision = revision;
-        let after = if let CloseScope::Context { workspace_id, .. } = &scope
-            && replacement.is_some()
-        {
-            // A replaced layout's terminals have not started, so none is a member yet.
-            match candidate
-                .navigation
-                .workspace(workspace_id)
-                .ok_or(WorkbenchTerminalInvariantError)
-                .and_then(|workspace| workspace_membership(&candidate, workspace))
-            {
-                Ok(membership) => membership,
-                Err(_error) => {
-                    return self.fail_close_publication(
-                        now,
-                        close_request_id,
-                        WorkbenchTabClosePublicationError::CompositionMismatch,
-                    );
-                }
-            }
-        } else if matches!(scope, CloseScope::Context { .. }) {
-            WorkbenchTerminalMembership::removed_workspace(context_id.clone())
+        let removal = if self.retired {
+            Err(WorkbenchTabClosePublicationError::AuthorityRetired)
         } else {
-            match super::super::terminal_membership::presentation_membership(
-                &candidate,
-                &context_id,
-            ) {
-                Ok(membership) => membership,
-                Err(_error) => {
-                    return self.fail_close_publication(
-                        now,
-                        close_request_id,
-                        WorkbenchTabClosePublicationError::CompositionMismatch,
-                    );
-                }
+            self.close_removal(record)
+        };
+        let removal = removal.and_then(|removal| {
+            // A Close whose removal the Closes inside it made is done at the present revision.
+            let Some(candidate) = removal.candidate else {
+                return Ok((None, self.projection.snapshot().revision, None));
+            };
+            let revision = candidate.revision;
+            self.projection
+                .prepare_candidate(candidate)
+                .map(|prepared| (Some(prepared), revision, removal.next_identity))
+                .map_err(|_error| WorkbenchTabClosePublicationError::PreparationFailed)
+        });
+        let (prepared, revision, next_identity) = match removal {
+            Ok(removal) => removal,
+            Err(failure) => {
+                self.fail_close_publication(now, close_request_id, failure);
+                return Err(failure);
             }
         };
-        let Ok(prepared) = self.projection.prepare_candidate(candidate) else {
-            return self.fail_close_publication(
-                now,
-                close_request_id,
-                WorkbenchTabClosePublicationError::PreparationFailed,
-            );
-        };
-        let status = WorkbenchTabCloseStatus::Closed { revision };
         let Some(RetainedRequest::TabClose(record)) = self.ledger.get_mut(close_request_id) else {
             return Err(WorkbenchTabClosePublicationError::OperationUnavailable);
         };
@@ -423,20 +130,155 @@ impl WorkbenchAuthority {
             last_identity: &mut self.last_identity,
             next_identity,
             prepared,
-            before,
-            after,
-            removed_members: targets.into_iter().map(|target| target.member).collect(),
             revision,
-            status,
+            status: WorkbenchTabCloseStatus::Closed { revision },
         })
     }
 
-    fn fail_close_publication<T>(
+    /// The projection without what `record` removes, wherever that stands now. Exactly the
+    /// terminals the Close ended must stand in it.
+    fn close_removal(
+        &self,
+        record: &CloseRecord,
+    ) -> Result<Removal, WorkbenchTabClosePublicationError> {
+        let mismatch = WorkbenchTabClosePublicationError::CompositionMismatch;
+        let snapshot = self.projection.snapshot();
+        let revision = snapshot
+            .revision
+            .value()
+            .checked_add(1)
+            .map(WorkbenchRevision::new)
+            .ok_or(mismatch)?;
+        let reach = record.reach();
+        if let CloseScope::Context { workspace_id, .. } = reach.scope {
+            return self.workspace_removal(record, workspace_id, revision);
+        }
+        let Some(standing) = reach.standing(snapshot) else {
+            // A Panel's Close takes the Tab it empties, so the Closes inside a Tab's own can leave
+            // it nothing to remove.
+            return if *reach.scope == CloseScope::Tab && record.target_count() == 0 {
+                Ok(Removal {
+                    candidate: None,
+                    next_identity: None,
+                })
+            } else {
+                Err(mismatch)
+            };
+        };
+        let present = presentation_membership(snapshot, standing.terminal_context_id)
+            .map_err(|_error| mismatch)?;
+        let present = present.members().iter().filter(|member| match reach.scope {
+            CloseScope::Panel => reach.panel_id == Some(member.panel_id()),
+            CloseScope::Child => reach.presentation_id == Some(member.presentation_id()),
+            CloseScope::Tab | CloseScope::Context { .. } => reach.tab_id == Some(member.tab_id()),
+        });
+        if !ended_exactly(record, present) {
+            return Err(mismatch);
+        }
+        let mut candidate = snapshot.clone();
+        candidate.revision = revision;
+        let context = candidate
+            .terminal_contexts
+            .iter_mut()
+            .find(|context| &context.terminal_context_id == standing.terminal_context_id)
+            .ok_or(mismatch)?;
+        let tab = context
+            .tabs
+            .iter()
+            .position(|tab| tab.tab_id == standing.tab.tab_id)
+            .ok_or(mismatch)?;
+        let removed = match reach.scope {
+            // Every content of the Panel closes with it, files included. Sibling Closes may
+            // already have collapsed the tree, so the leaf can be the whole Tab.
+            CloseScope::Panel => reach
+                .panel_id
+                .is_some_and(|panel_id| panel_contents::close_panel(context, tab, panel_id)),
+            // Only the child leaves; its Panel, primary, other children and Tab stay.
+            CloseScope::Child => reach.presentation_id.is_some_and(|presentation_id| {
+                remove_child(&mut context.tabs[tab].root, presentation_id)
+            }),
+            // Only the vacated source group belongs to this Close. Unrelated groups,
+            // including empty groups created by another Client, remain authoritative.
+            CloseScope::Tab | CloseScope::Context { .. } => {
+                panel_contents::remove_tab(context, tab);
+                true
+            }
+        };
+        removed
+            .then_some(Removal {
+                candidate: Some(candidate),
+                next_identity: None,
+            })
+            .ok_or(mismatch)
+    }
+
+    fn workspace_removal(
+        &self,
+        record: &CloseRecord,
+        workspace_id: &WorkbenchWorkspaceId,
+        revision: WorkbenchRevision,
+    ) -> Result<Removal, WorkbenchTabClosePublicationError> {
+        let mismatch = WorkbenchTabClosePublicationError::CompositionMismatch;
+        let snapshot = self.projection.snapshot();
+        let workspace = snapshot
+            .navigation
+            .workspace(workspace_id)
+            .ok_or(mismatch)?;
+        // Every Area of Tabs the Workspace has now: a Close inside it can have taken one along.
+        let present = workspace_membership(snapshot, workspace).map_err(|_error| mismatch)?;
+        if !ended_exactly(record, present.members().iter()) {
+            return Err(mismatch);
+        }
+        let mut candidate = snapshot.clone();
+        candidate.revision = revision;
+        if let WorkbenchAction::WorkspaceReplaceLayout { layout, .. } = &record.command.action {
+            // One authoritative projection commit replaces the Areas of the Workspace, which
+            // stays with its File Bar; the template's Areas take the identities free now.
+            let mut cursor = self.last_identity;
+            layout_replace::admit_pages(
+                &candidate,
+                workspace_id,
+                layout,
+                self.peek_pages().count(),
+            )
+            .and_then(|()| {
+                layout_replace::install(&mut candidate, workspace_id, layout, &mut cursor)
+            })
+            // The Session may hold more pages or Terminal Contexts than it did when the
+            // replacement was accepted; the old Areas then stay until it is resumed.
+            .map_err(|_error| WorkbenchTabClosePublicationError::PreparationFailed)?;
+            return Ok(Removal {
+                candidate: Some(candidate),
+                next_identity: Some(cursor),
+            });
+        }
+        // One authoritative projection commit removes the Workspace with the Terminal Context of
+        // each of its Areas of Tabs; Project, Directories, checkout, and branch are not touched by
+        // construction.
+        let contexts = workspace.terminal_contexts();
+        candidate
+            .terminal_contexts
+            .retain(|context| !contexts.contains(&&context.terminal_context_id));
+        candidate
+            .navigation
+            .workspaces
+            .retain(|workspace| &workspace.workspace_id != workspace_id);
+        candidate
+            .navigation
+            .workspace_order
+            .retain(|id| id != workspace_id);
+        Ok(Removal {
+            candidate: Some(candidate),
+            next_identity: None,
+        })
+    }
+
+    fn fail_close_publication(
         &mut self,
         now: Instant,
         close_request_id: &WorkbenchRequestId,
         failure: WorkbenchTabClosePublicationError,
-    ) -> Result<T, WorkbenchTabClosePublicationError> {
+    ) {
         if matches!(
             failure,
             WorkbenchTabClosePublicationError::CompositionMismatch
@@ -452,33 +294,36 @@ impl WorkbenchAuthority {
             record.publication_failed(reason);
             record.renew_if_parked(now);
         }
-        Err(failure)
     }
 }
 
-/// Removes the child Presentation `presentation_id` from the leaf Panel `panel_id`.
-fn remove_leaf_child(
-    node: &mut PanelNode,
-    panel_id: &WorkbenchPanelId,
-    presentation_id: &TerminalPresentationId,
+/// Whether the terminals `present` in what `record` removes are exactly the ones it ended. A move
+/// can have given them another Tab, Panel or place since.
+fn ended_exactly<'a>(
+    record: &'a CloseRecord,
+    present: impl Iterator<Item = &'a WorkbenchTerminalTab>,
 ) -> bool {
-    match node {
-        PanelNode::Panel(panel) if &panel.panel_id == panel_id => {
-            panel.terminals_mut().any(|terminal| {
-                let Some(index) = terminal
-                    .child_presentations
-                    .iter()
-                    .position(|child| &child.presentation_id == presentation_id)
-                else {
-                    return false;
-                };
-                terminal.child_presentations.remove(index);
-                true
-            })
+    let sorted = |members: &mut dyn Iterator<Item = &'a WorkbenchTerminalTab>| {
+        let mut members: Vec<_> = members
+            .map(|member| (member.presentation_id(), member.binding()))
+            .collect();
+        members.sort_unstable_by_key(|(presentation_id, _)| *presentation_id);
+        members
+    };
+    sorted(&mut { present }) == sorted(&mut record.members())
+}
+
+/// Removes the child terminal `presentation_id` from the Panel that holds it.
+fn remove_child(root: &mut PanelNode, presentation_id: &TerminalPresentationId) -> bool {
+    let mut removed = false;
+    root.visit_panels_mut(&mut |panel| {
+        for terminal in panel.terminals_mut() {
+            let children = terminal.child_presentations.len();
+            terminal
+                .child_presentations
+                .retain(|child| &child.presentation_id != presentation_id);
+            removed |= terminal.child_presentations.len() != children;
         }
-        PanelNode::Split { children, .. } => children
-            .iter_mut()
-            .any(|slot| remove_leaf_child(&mut slot.node, panel_id, presentation_id)),
-        PanelNode::Panel(_) => false,
-    }
+    });
+    removed
 }

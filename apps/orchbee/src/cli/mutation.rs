@@ -475,9 +475,12 @@ mod workflow {
     };
     use crate::localization::Locale;
 
+    mod busy_close;
+
     /// The resolved command base: session and expected revision come from the
     /// just-read snapshot, the action carries every resolved identity, and the
     /// request identity is fresh.
+    #[derive(Clone)]
     struct Resolved {
         session_id: SessionId,
         expected_revision: WorkbenchRevision,
@@ -716,9 +719,17 @@ mod workflow {
             return close_preview(command, format, locale);
         }
         let mut hint = None;
+        // A close held by another waits as long as it would for its own end.
+        let busy_until = started
+            + match wait {
+                Some(CloseWait::Wait { timeout_ms }) => {
+                    std::time::Duration::from_millis(u64::from(timeout_ms))
+                }
+                _ => busy_close::WAIT,
+            };
         // A change of machine names the machine as the person typed it in its text answer.
         let result = match command {
-            MutationCommand::SetMachine { level, to, .. } => execute(command)
+            MutationCommand::SetMachine { level, to, .. } => execute(command, busy_until)
                 .map(|receipt| Receipt {
                     machine_name: Some(to.clone()),
                     ..receipt
@@ -729,10 +740,11 @@ mod workflow {
                     }
                     _ => failure.machine_named(to),
                 }),
-            _ => execute(command),
+            _ => execute(command, busy_until),
         }
         .and_then(|receipt| match wait {
-            Some(CloseWait::Wait { timeout_ms }) => {
+            // Nothing is left to wait for once another close removed the target.
+            Some(CloseWait::Wait { timeout_ms }) if receipt.outcome != "unchanged" => {
                 settle_close(receipt, started, timeout_ms, locale).map_err(|boxed| {
                     let (failure, text) = *boxed;
                     hint = Some(text);
@@ -781,6 +793,7 @@ mod workflow {
                 &mut client,
                 &mut snapshot,
                 deadline,
+                deadline,
                 &mut Unarmed,
                 |_, snapshot, _| {
                     (|| {
@@ -811,7 +824,8 @@ mod workflow {
         }
     }
 
-    fn execute(command: &MutationCommand) -> Result<Receipt, Failure> {
+    /// `busy_until` is how long a close another operation holds is submitted again.
+    fn execute(command: &MutationCommand, busy_until: Instant) -> Result<Receipt, Failure> {
         if matches!(
             command,
             MutationCommand::TabMoveIndex { .. } | MutationCommand::WorkspaceMove { .. }
@@ -827,6 +841,7 @@ mod workflow {
             &mut client,
             &mut snapshot,
             deadline,
+            busy_until,
             &mut Unarmed,
             |client, snapshot, _| {
                 let resolved = resolve(command, snapshot)
@@ -863,16 +878,16 @@ mod workflow {
     /// read a fresh snapshot on the same session and prepare again under the original deadline;
     /// submit again, under a fresh request identity, only when the resolved action and every
     /// further value `prepare` derived from the snapshot are unchanged, at most
-    /// `stale_retry::RETRIES` times. A close refused `terminal-busy`, because another Close, such
-    /// as a detached `tab close`, or a starting terminal still holds one of its members, is
-    /// submitted again the same way after a short pause for as long as the deadline allows. Any
-    /// other end, including a preparation that now fails or differs or a fresh read that fails,
-    /// reports the last refusal. On success `snapshot` is the one the committed command was
-    /// prepared from.
+    /// `stale_retry::RETRIES` times. A close [another operation holds](busy_close) is submitted
+    /// again the same way after a short pause until `busy_until`, and ends unchanged once its
+    /// target is gone. Any other end, including a preparation that now fails or differs or a fresh
+    /// read that fails, reports the last refusal. On success `snapshot` is the one the committed
+    /// command was prepared from, or the one that no longer shows the target.
     fn submit_fresh<P, I: PartialEq, S: SignalWatch>(
         client: &mut LocalClient,
         snapshot: &mut Snapshot,
-        deadline: Instant,
+        mut deadline: Instant,
+        busy_until: Instant,
         signals: &mut S,
         mut prepare: impl FnMut(
             &mut LocalClient,
@@ -897,29 +912,38 @@ mod workflow {
                 resolved.request_id.as_str(),
                 resolved.expected_revision,
             );
-            let failure = match submit_with_wake(client, deadline, resolved, signals.poll_fd()) {
+            let submitted = submit_with_wake(client, deadline, resolved.clone(), signals.poll_fd());
+            let failure = match submitted {
                 Ok(receipt) => return Ok((prepared, receipt, action)),
                 Err(failure) => failure.source(source),
             };
-            if busy_close(&action, &failure) {
-                if Instant::now() + pause >= deadline
+            let held = busy_close::held(&action, &failure);
+            if held {
+                if Instant::now() + pause >= busy_until
                     || crate::agent_runtime::wait_backoff(signals.poll_fd(), pause)
                 {
                     return Err(failure);
                 }
                 pause = (pause * 2).min(BUSY_PAUSE_MAXIMUM);
+                deadline = deadline.max(busy_until);
             } else if !retry.reread(Ended::submission(&failure)) {
                 return Err(failure);
             }
-            match refresh_snapshot(
+            let Ok(fresh) = refresh_snapshot(
                 client,
                 &snapshot.session_id,
                 snapshot.revision,
                 deadline,
                 signals,
-            ) {
-                Ok(fresh) => *snapshot = fresh,
-                Err(_) => return Err(failure),
+            ) else {
+                return Err(failure);
+            };
+            let gone = held
+                .then(|| busy_close::gone(&resolved, snapshot, &fresh))
+                .flatten();
+            *snapshot = fresh;
+            if let Some(receipt) = gone {
+                return Ok((prepared, receipt, action));
             }
             refused = Some(failure);
         }
@@ -929,24 +953,6 @@ mod workflow {
     /// doubles up to `BUSY_PAUSE_MAXIMUM`.
     const BUSY_PAUSE: std::time::Duration = std::time::Duration::from_millis(50);
     const BUSY_PAUSE_MAXIMUM: std::time::Duration = std::time::Duration::from_millis(400);
-
-    /// A close the Server refused before any effect only because one of its members is still held
-    /// by another lifecycle operation, which settles by itself.
-    fn busy_close(action: &WorkbenchAction, failure: &Failure) -> bool {
-        matches!(
-            action,
-            WorkbenchAction::TabClose { .. }
-                | WorkbenchAction::WorkspaceClose { .. }
-                | WorkbenchAction::PanelClose { .. }
-                | WorkbenchAction::ContentClose { .. }
-        ) && failure.kind == FailureKind::ServiceUnavailable
-            && failure
-                .details
-                .as_ref()
-                .and_then(|details| details.get("reason"))
-                .and_then(serde_json::Value::as_str)
-                == Some("terminal-busy")
-    }
 
     /// The label and bound-terminal count a Tab or Workspace close ends.
     fn closing(action: &WorkbenchAction, snapshot: &Snapshot) -> Option<Closing> {
@@ -1917,6 +1923,7 @@ mod workflow {
             client,
             snapshot,
             deadline,
+            deadline,
             signals,
             |client, snapshot, signals| {
                 let (prepared, command, derived) = prepare(client, snapshot, signals)?;
@@ -1959,16 +1966,23 @@ mod workflow {
         signals: &mut S,
         mut prepare: impl FnMut(&Snapshot) -> Result<WorkbenchAction, Failure>,
     ) -> Result<Receipt, Failure> {
-        submit_fresh(client, snapshot, deadline, signals, |_, snapshot, _| {
-            let resolved = Resolved {
-                session_id: snapshot.session_id.clone(),
-                expected_revision: snapshot.revision,
-                request_id: request_id()?,
-                action: prepare(snapshot)
-                    .map_err(|failure| failure.source(results::snapshot_source(snapshot)))?,
-            };
-            Ok(((), resolved, ()))
-        })
+        submit_fresh(
+            client,
+            snapshot,
+            deadline,
+            deadline,
+            signals,
+            |_, snapshot, _| {
+                let resolved = Resolved {
+                    session_id: snapshot.session_id.clone(),
+                    expected_revision: snapshot.revision,
+                    request_id: request_id()?,
+                    action: prepare(snapshot)
+                        .map_err(|failure| failure.source(results::snapshot_source(snapshot)))?,
+                };
+                Ok(((), resolved, ()))
+            },
+        )
         .map(|((), receipt, _)| receipt)
     }
 

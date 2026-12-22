@@ -8,7 +8,7 @@ use std::{collections::BTreeSet, num::NonZeroU64, time::Instant};
 use orchbee_capability_node_protocol::{
     TERMINAL_LIFECYCLE_CAPABILITY_VERSION, TerminalLifecycleRequest,
 };
-use orchbee_workbench_protocol::{WorkbenchRequestId, WorkbenchTabCloseAttemptGeneration};
+use orchbee_workbench_protocol::WorkbenchRequestId;
 
 use super::super::{RetainedRequest, WorkbenchAuthority};
 use super::continuation::{
@@ -16,7 +16,7 @@ use super::continuation::{
     CloseStepTokenMismatch,
 };
 use super::{
-    CloseContinuation, CloseRecord, WorkbenchTabCloseRuntimeTarget, WorkbenchTabCloseStepTarget,
+    CloseContinuation, WorkbenchTabCloseRuntimeTarget, WorkbenchTabCloseStepTarget,
     WorkbenchTabCloseTarget,
 };
 
@@ -36,36 +36,30 @@ impl WorkbenchAuthority {
         self.close_record(close)
             .is_some_and(|record| !record.is_finished() && record.matches_context_scope(workspace))
     }
+    /// Whether every terminal this Close removes has ended, those of the Closes inside it included.
     pub(in crate::workbench_authority) fn terminal_close_publication_ready(
         &self,
         close: &WorkbenchRequestId,
     ) -> bool {
-        self.close_record(close)
-            .is_some_and(|record| !record.is_finished() && record.publication_ready())
-    }
-    /// Called once no Worktree operation holds this Close any longer.
-    pub(in crate::workbench_authority) fn renew_released_close_publication(
-        &mut self,
-        close: &WorkbenchRequestId,
-        now: Instant,
-    ) {
-        if let Some(record) = self.close_record_mut(close) {
-            record.renew_held_publication(now);
-        }
+        self.close_record(close).is_some_and(|record| {
+            !record.is_finished()
+                && record.publication_ready()
+                && !self.close_is_open_inside(record)
+        })
     }
     pub(in crate::workbench_authority) fn retain_quiescent_workspace(
         &mut self,
         close: &WorkbenchRequestId,
     ) -> bool {
-        let Some(record) = self.close_record_mut(close) else {
-            return false;
-        };
-        if record.is_finished()
-            || !record.publication_ready()
-            || !matches!(record.scope, super::CloseScope::Context { .. })
-        {
+        if !self.terminal_close_publication_ready(close) {
             return false;
         }
+        let Some(record) = self
+            .close_record_mut(close)
+            .filter(|record| matches!(record.scope, super::CloseScope::Context { .. }))
+        else {
+            return false;
+        };
         record.publication_failed(
             orchbee_workbench_protocol::WorkbenchTabClosePublicationReason::WorkspaceRetained,
         );
@@ -106,7 +100,8 @@ impl WorkbenchAuthority {
         &self,
         close_request_id: &WorkbenchRequestId,
     ) -> Option<orchbee_workbench_protocol::WorkbenchTabCloseStatus> {
-        self.close_record(close_request_id).map(CloseRecord::status)
+        self.close_record(close_request_id)
+            .map(|record| self.shown_close_status(record))
     }
 
     pub fn terminal_tab_close_operations(&self) -> impl Iterator<Item = &WorkbenchRequestId> {
@@ -217,11 +212,25 @@ impl WorkbenchAuthority {
         }
     }
 
+    /// The attempt the next step to one terminal of the Close belongs to. It is the terminal's own,
+    /// as a renewal continues only the terminals that stopped, and never passes the generation of
+    /// the Close, which each renewal advances.
     #[must_use]
-    pub fn terminal_tab_close_generation(
+    pub fn terminal_tab_close_target_attempt(
         &self,
         close_request_id: &WorkbenchRequestId,
-    ) -> Option<WorkbenchTabCloseAttemptGeneration> {
+        runtime: WorkbenchTabCloseRuntimeTarget,
+    ) -> Option<NonZeroU64> {
+        let record = self.close_record(close_request_id)?;
+        let index = record.target_index_for_runtime(runtime)?;
+        record.continuation(index).map(CloseContinuation::attempt)
+    }
+
+    #[cfg(test)]
+    pub(in crate::workbench_authority) fn terminal_tab_close_generation(
+        &self,
+        close_request_id: &WorkbenchRequestId,
+    ) -> Option<orchbee_workbench_protocol::WorkbenchTabCloseAttemptGeneration> {
         self.close_record(close_request_id)
             .map(|record| record.generation)
     }
@@ -240,21 +249,14 @@ impl WorkbenchAuthority {
         close_request_id: &WorkbenchRequestId,
         now: Instant,
     ) -> Result<WorkbenchTabCloseStepTarget, CloseStepTokenMismatch> {
-        let held = self.worktree_holds_close(close_request_id);
+        let waits = self.close_waits(close_request_id);
         let record = self
             .close_record_mut(close_request_id)
             .ok_or(CloseStepTokenMismatch)?;
-        let step = |record: &mut CloseRecord| {
-            if held {
-                record.held_step(now)
-            } else {
-                record.next_step(now)
-            }
-        };
-        let next = step(record);
+        let next = record.step(waits, now);
         // A renewed attempt has its next step at once.
         Ok(if record.renew_if_parked(now) {
-            step(record)
+            record.step(waits, now)
         } else {
             next
         })
@@ -290,12 +292,10 @@ impl WorkbenchAuthority {
         {
             return Err(CloseStepTokenMismatch);
         }
-        let generation =
-            NonZeroU64::new(record.generation.value()).ok_or(CloseStepTokenMismatch)?;
         let reserved = record
             .continuation_mut(index)
             .ok_or(CloseStepTokenMismatch)?
-            .reserve_step(now, generation, request);
+            .reserve_step(now, request);
         record.renew_if_parked(now);
         reserved
     }
@@ -312,12 +312,10 @@ impl WorkbenchAuthority {
         let index = record
             .target_index_for_request(&token.request())
             .ok_or(CloseStepTokenMismatch)?;
-        let generation =
-            NonZeroU64::new(record.generation.value()).ok_or(CloseStepTokenMismatch)?;
         record
             .continuation_mut(index)
             .ok_or(CloseStepTokenMismatch)?
-            .confirm_admitted(token, admitted_at, generation)
+            .confirm_admitted(token, admitted_at)
     }
 
     pub fn reject_terminal_tab_close_step_prequeue(
@@ -354,12 +352,10 @@ impl WorkbenchAuthority {
         let index = record
             .target_index_for_request(&token.request())
             .ok_or(CloseStepTokenMismatch)?;
-        let generation =
-            NonZeroU64::new(record.generation.value()).ok_or(CloseStepTokenMismatch)?;
         record
             .continuation_mut(index)
             .ok_or(CloseStepTokenMismatch)?
-            .settle_step(token, now, generation, observation)?;
+            .settle_step(token, now, observation)?;
         record.renew_if_parked(now);
         Ok(())
     }

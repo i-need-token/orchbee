@@ -1,4 +1,4 @@
-//! Real named-pipe receipts and loss cuts for one indexed Tab command.
+//! Real named-pipe receipts, loss cuts and resubmissions of one Tab command.
 #![cfg(windows)]
 use crate::peer_support;
 use orchbee_local_ipc::{LocalListener, LocalStream};
@@ -9,6 +9,7 @@ const TAB: &str = "00000000000000000000000000000002";
 const CONTEXT: &str = "00000000000000000000000000000001";
 const RESULT: &str = include_str!("../src/cli/schemas/orchbee.tab.move.json");
 const FAILURE: &str = include_str!("../src/cli/schemas/orchbee.cli.failure.tab-move.json");
+const MUTATION: &str = include_str!("../src/cli/schemas/orchbee.mutation.result.json");
 
 fn snapshot_reply(stream: &mut LocalStream) {
     snapshot_reply_at(stream, 9, 0);
@@ -19,6 +20,15 @@ fn snapshot_reply_at(stream: &mut LocalStream, revision: u64, shift: usize) {
     let WorkbenchRequest::SnapshotRead(intent) = read_workbench_request(stream).unwrap() else {
         panic!("snapshot")
     };
+    answer_snapshot(stream, intent, revision, shift);
+}
+
+fn answer_snapshot(
+    stream: &mut LocalStream,
+    intent: SnapshotReadIntent,
+    revision: u64,
+    shift: usize,
+) {
     let tabs: Vec<_> = (0..3).map(|i| (i, i + shift)).map(|(i, n)| json!({
         "tabId":format!("{:032x}",2 + n * 3),"label":format!("tab {i}"),"pinned":false,"groupId":null,
         "root":{"kind":"panel","panelId":format!("{:032x}",3 + n * 3),
@@ -330,6 +340,90 @@ fn a_revision_mismatch_is_resubmitted_only_to_the_same_tab_and_at_most_three_tim
             assert_eq!(output.status.code(), Some(3), "{case}: {doc}");
             assert_eq!(doc["failure"]["details"]["reason"], "revision-mismatch");
             assert_eq!(requests.len(), if case == "moved" { 1 } else { 4 });
+        }
+    }
+}
+
+/// A close refused `terminal-busy` applied nothing, so the CLI submits it again under a fresh
+/// request identity until the Session takes it or its `--timeout` passes, and answers `unchanged`
+/// once whatever held the Tab took it along, never closing the one that has its label now.
+#[test]
+fn a_held_tab_close_is_resubmitted_until_it_is_taken_or_its_tab_is_gone() {
+    for (case, options) in [
+        ("taken", ["--detach", "--format=json"].as_slice()),
+        ("gone", ["--format=json"].as_slice()),
+        ("held", ["--timeout=1000", "--format=json"].as_slice()),
+    ] {
+        let fixture = Fixture::new();
+        let listener = LocalListener::bind(fixture.rendezvous().client_socket_path()).unwrap();
+        let (sender, receiver) = std::sync::mpsc::channel();
+        let worker = peer(&fixture, listener, move |mut stream| {
+            let mut requests: Vec<WorkbenchRequestId> = Vec::new();
+            while let Ok(request) = read_workbench_request(&mut stream) {
+                let command = match request {
+                    WorkbenchRequest::SnapshotRead(intent) => {
+                        let gone = case == "gone" && !requests.is_empty();
+                        let (revision, shift) = if gone { (10, 1) } else { (9, 0) };
+                        answer_snapshot(&mut stream, intent, revision, shift);
+                        continue;
+                    }
+                    WorkbenchRequest::Command(command) => command,
+                    _ => panic!("{case}: a snapshot read or a close"),
+                };
+                assert!(
+                    matches!(&command.action, WorkbenchAction::TabClose { tab_id, .. } if tab_id.as_str() == TAB),
+                    "{case}: {:?}",
+                    command.action
+                );
+                assert!(
+                    !requests.contains(&command.request_id),
+                    "{case}: every attempt has a fresh request identity"
+                );
+                requests.push(command.request_id.clone());
+                let outcome = if case == "taken" && requests.len() == 2 {
+                    json!({"kind":"tab-close-accepted","closeRequestId":command.request_id.as_str(),
+                        "terminalContextId":CONTEXT,"tabId":TAB,"acceptedRevision":"9"})
+                } else {
+                    json!({"kind":"unavailable","reason":"terminal-busy"})
+                };
+                write_workbench_response(
+                    &mut stream,
+                    &WorkbenchResponse::Command(WorkbenchCommandResult {
+                        protocol_version: ProtocolVersion,
+                        request_id: command.request_id,
+                        outcome: serde_json::from_value(outcome).unwrap(),
+                    }),
+                )
+                .unwrap();
+            }
+            sender.send(requests).unwrap();
+        });
+        let mut arguments = vec!["tab", "close", "tab 0", "--confirm"];
+        arguments.extend(options);
+        let output = fixture.run(&arguments);
+        worker.join().unwrap();
+        let requests = receiver.recv().unwrap();
+        let doc: Value = serde_json::from_slice(&output.stdout).unwrap();
+        assert_eq!(
+            doc["source"]["requestId"],
+            requests.last().unwrap().as_str(),
+            "{case}: {doc}"
+        );
+        if case == "held" {
+            assert_eq!(output.status.code(), Some(4), "{doc}");
+            assert_eq!(doc["failure"]["details"]["reason"], "terminal-busy");
+            continue;
+        }
+        assert!(output.status.success(), "{case}: {doc}");
+        validate(&doc, MUTATION);
+        assert_eq!(doc["result"]["tabId"], TAB);
+        if case == "taken" {
+            assert_eq!(requests.len(), 2);
+            assert_eq!(doc["result"]["outcome"], "accepted");
+        } else {
+            assert_eq!(requests.len(), 1);
+            assert_eq!(doc["result"]["outcome"], "unchanged");
+            assert_eq!(doc["result"]["revision"], "10");
         }
     }
 }

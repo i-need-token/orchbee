@@ -23,8 +23,8 @@ naming that child's Presentation, which the Server removes while the Panel, its 
 its other children stay. The terminal closes even while its program runs, so `--confirm` is
 required. A Panel's main terminal is refused as `main-terminal` before any request, since it closes
 only with its Panel through `panel close`, and a Session that does not list `child-terminal-actions`
-is refused as incompatible. A refusal with `terminal-busy`, while another child of the Panel is
-still closing, is retried as `panel close` retries it.
+is refused as incompatible. A refusal with `terminal-busy`, while a close of its Panel, Tab or
+Workspace ends the terminal already, is retried as `panel close` retries it.
 
 Launch/profile are mutually exclusive. Geometry uses the existing columns/rows/cell-pixel flags.
 Arguments and environment values remain literal. Existing creation configuration and cwd policies
