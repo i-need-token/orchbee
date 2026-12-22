@@ -217,6 +217,14 @@ describe('what a live conversation says the Agent does', () => {
 		expect(state()).toBe('idle');
 	});
 
+	it('takes an Agent to rest whose screen read as at work for an instant as a page opened', () => {
+		const { feed } = opened(record(['one']));
+		feed.setInterface(inputBox());
+		feed.setInterface(inputBox({ busy: true }));
+		feed.setInterface(pageTitled('Settings'));
+		expect(feed.current().activity?.state).toBe('idle');
+	});
+
 	it('takes an Agent that waits for the person on a page of its own to rest once its turn is over', () => {
 		const { feed } = opened();
 		const state = () => feed.current().activity?.state;

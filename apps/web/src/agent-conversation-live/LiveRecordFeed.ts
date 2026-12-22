@@ -34,6 +34,7 @@ import type {
 } from './agent-conversation-live-contract';
 import { answerResult } from './answerResult';
 import { stepsAskedAbout, withAwaitedStep } from './awaited-step';
+import { endedInRecord } from './endedInRecord';
 import { endedWithEarlierRun } from './endedWithEarlierRun';
 import type {
 	LiveInterfaceMain,
@@ -686,15 +687,24 @@ export class LiveRecordFeed implements LiveConversationFeed {
 	#observedActivity(): LiveConversationActivity {
 		if (!this.#onPage || this.#observed === 'unknown') return this.#observed;
 		const last = this.#conversation.entries.at(-1);
-		const over =
-			last?.kind !== 'turn' || last.ending === 'completed' || last.ending === 'interrupted';
-		return over ? 'idle' : this.#observed;
+		return last?.kind !== 'turn' || endedInRecord(last) ? 'idle' : this.#observed;
+	}
+
+	/**
+	 * What the Agent's screen said last of a turn; null for nothing. As a page opens over its input
+	 * box, that may read as at work for an instant, which the page then leaves standing: with the last
+	 * turn over by its record, that was no turn.
+	 */
+	#activityOnScreen(): LiveConversationActivity | null {
+		const last = this.#conversation.entries.at(-1);
+		const over = this.#onPage && last?.kind === 'turn' && endedInRecord(last);
+		return over && this.#screenActivity !== null ? 'idle' : this.#screenActivity;
 	}
 
 	#settleActivity(): void {
 		const activity = agentAway(this.#observed)
 			? this.#observed
-			: (this.#screenActivity ?? this.#observedActivity());
+			: (this.#activityOnScreen() ?? this.#observedActivity());
 		this.#settleTurn(activity);
 		if (activity === this.#activity) return;
 		this.#activity = activity;

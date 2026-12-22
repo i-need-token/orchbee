@@ -1,4 +1,5 @@
 import type { ConversationTurn } from '../agent-conversation-model';
+import { endedInRecord } from './endedInRecord';
 
 /** How long a turn was at rest before the Agent's work is no more taken for the turn going on. */
 const RESTED_MS = 1_000;
@@ -9,11 +10,6 @@ interface AgentWork {
 	readonly busy: boolean;
 	/** Its screen says that it does nothing. */
 	readonly rests: boolean;
-}
-
-/** Whether the record itself says that a turn is over; an error in it may be tried again after. */
-function endedInRecord({ ending }: ConversationTurn): boolean {
-	return ending === 'completed' || ending === 'interrupted';
 }
 
 /**
