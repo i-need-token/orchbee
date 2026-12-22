@@ -661,14 +661,26 @@ impl Recognizers {
             }
             Kind::Question | Kind::WriteIn => {
                 let (mut options, marked) = options(&lines("options"), screen.columns)?;
-                let multiple = text("toggles").is_some();
                 // Every option but the one for one's own words has a box to check.
                 let boxes = options.len().saturating_sub(1);
+                let boxed = |option: &Choice| {
+                    let (checked, label) = option.label.split_at_checked(4)?;
+                    match checked {
+                        "[x] " => Some((true, label.to_owned())),
+                        "[ ] " => Some((false, label.to_owned())),
+                        _ => None,
+                    }
+                };
+                // The open field's hints leave out the key that checks.
+                let multiple = text("toggles").is_some()
+                    || (surface.kind == Kind::WriteIn
+                        && boxes > 0
+                        && options[..boxes]
+                            .iter()
+                            .all(|option| boxed(option).is_some()));
                 for option in options.iter_mut().take(boxes).filter(|_| multiple) {
-                    let checked = option.label.starts_with("[x] ");
-                    let label = (option.label.strip_prefix("[x] "))
-                        .or_else(|| option.label.strip_prefix("[ ] "))?;
-                    option.label = label.to_owned();
+                    let (checked, label) = boxed(option)?;
+                    option.label = label;
                     option.checked = Some(checked);
                 }
                 let answer = match surface.kind {
@@ -698,7 +710,9 @@ impl Recognizers {
                     multiple,
                     options,
                     marked,
-                    skip_key: text("skip_key").map(str::to_owned),
+                    skip_key: text("skip_key")
+                        .or_else(|| text("back_key"))
+                        .map(str::to_owned),
                     answer,
                     side,
                 })

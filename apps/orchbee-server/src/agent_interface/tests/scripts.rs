@@ -567,6 +567,189 @@ struct Case {
     settles: usize,
 }
 
+/// The world that leads to `after`, with the key each screen on the way takes.
+fn along(steps: Vec<(Capture, StepKey)>, after: Capture) -> (World, Vec<StepKey>) {
+    let mut keys = Vec::new();
+    let mut screens = Vec::new();
+    for (at, (shown, typed)) in steps.into_iter().enumerate() {
+        screens.push((format!("step {at}"), shown));
+        keys.push(typed);
+    }
+    screens.push(("after".to_owned(), after));
+    let world = World {
+        screens,
+        keys: (keys.iter().enumerate())
+            .map(|(at, typed)| (at, typed.clone(), at + 1))
+            .collect(),
+        redraws: Vec::new(),
+        intruders: Vec::new(),
+    };
+    (world, keys)
+}
+
+/// The recording `name` of a question with several choices, with the options at `on` checked and
+/// the one at `mark` marked.
+fn boxes(name: &str, on: &[usize], mark: usize) -> Capture {
+    let mut capture = recording(name);
+    let first = (capture.rows.iter())
+        .rposition(|row| row.get(2..).is_some_and(|row| row.starts_with("1. [")))
+        .expect("options");
+    for (at, label) in ["Apple", "Pear", "Plum"].into_iter().enumerate() {
+        let mark = if at == mark { '>' } else { ' ' };
+        let check = if on.contains(&at) { 'x' } else { ' ' };
+        capture.rows[first + at] = format!("{mark} {}. [{check}] {label}", at + 1);
+    }
+    capture
+}
+
+/// Answers to a question with several choices: agy sends what is checked along with a person's own
+/// words, and the open field for those takes every key.
+fn several() -> Vec<Case> {
+    const FRUITS: &str = "Which fruits do you like?";
+    // agy's hints say what Enter does on the marked option.
+    let shown = |on: &[usize], mark: usize| {
+        let marked = if mark == 3 { "-marked" } else { "" };
+        boxes(&format!("several{marked}-110-full"), on, mark)
+    };
+    let field =
+        |on: &[usize], text: &str| with_answer(&boxes("several-write-in-110-full", on, 3), text);
+    let escape = || key(SendRegionKey::Escape);
+    let enter = || key(SendRegionKey::Enter);
+    let choose = |chosen: &[(u8, &str)]| Intent::AnswerMany {
+        question: FRUITS.into(),
+        chosen: (chosen.iter())
+            .map(|(number, label)| (*number, (*label).to_owned()))
+            .collect(),
+    };
+    let own = || Intent::WriteIn {
+        question: FRUITS.into(),
+        text: ANSWER.into(),
+    };
+    let skip = Intent::Skip {
+        question: FRUITS.into(),
+    };
+    let ways = [
+        (
+            "choose several",
+            choose(&[(2, "Pear"), (3, "Plum")]),
+            vec![
+                (shown(&[], 0), key(digit(2))),
+                (shown(&[1], 1), key(digit(3))),
+                (shown(&[1, 2], 2), enter()),
+            ],
+        ),
+        (
+            "choose another with the field open",
+            choose(&[(2, "Pear")]),
+            vec![
+                (field(&[0], "mango"), escape()),
+                (shown(&[0], 3), key(digit(1))),
+                (shown(&[], 0), key(digit(2))),
+                (shown(&[1], 1), enter()),
+            ],
+        ),
+        (
+            "choose what is checked with the field open",
+            choose(&[(1, "Apple")]),
+            vec![
+                (field(&[0], ""), escape()),
+                (shown(&[0], 3), key(SendRegionKey::Up)),
+                (shown(&[0], 2), enter()),
+            ],
+        ),
+        (
+            "write in where options are checked",
+            own(),
+            vec![
+                (shown(&[0, 2], 2), key(digit(1))),
+                (shown(&[2], 0), key(digit(3))),
+                (shown(&[], 2), key(digit(4))),
+                (field(&[], ""), paste(ANSWER)),
+                (field(&[], ANSWER), enter()),
+            ],
+        ),
+        (
+            "write in over other words beside a check",
+            own(),
+            vec![
+                (field(&[0], "mango"), escape()),
+                (shown(&[0], 3), key(digit(1))),
+                (shown(&[], 0), key(digit(4))),
+                (field(&[], ""), paste(ANSWER)),
+                (field(&[], ANSWER), enter()),
+            ],
+        ),
+        (
+            "skip with the field open",
+            skip,
+            vec![(field(&[0], "mango"), escape()), (shown(&[0], 3), escape())],
+        ),
+    ];
+    let mut next = shown(&[], 0);
+    let asked = (next.rows.iter())
+        .rposition(|row| row.ends_with(FRUITS))
+        .expect("question");
+    next.rows[asked] = "Question 3/3: Which vegetables do you like?".into();
+    (ways.into_iter())
+        .map(|(name, intent, steps)| {
+            let (mut world, keys) = along(steps, next.clone());
+            world.intruder("answered elsewhere", next.clone());
+            world.intruder("a page", recording("page-request-left-110-full"));
+            Case {
+                name: name.to_owned(),
+                world,
+                intent,
+                settles: keys.len(),
+                keys,
+            }
+        })
+        .collect()
+}
+
+/// Answers to what a page asks about one of its choices, as whether to delete a conversation: they
+/// are about the choice the person saw it ask about and about no other.
+fn asked() -> Vec<Case> {
+    const NAME: &str = "Reply with the one word ok.";
+    const ASK: &str = " [Delete? (y/n)]";
+    let asks = recording("conversations-delete-110-full");
+    let listed = (asks.rows.iter())
+        .position(|row| row.contains(ASK))
+        .expect("question");
+    let mut rests = asks.clone();
+    rests.rows[listed] = rests.rows[listed].replace(ASK, &" ".repeat(ASK.len()));
+    let mut deleted = rests.clone();
+    deleted.rows.remove(listed);
+    deleted.rows[listed].replace_range(..1, ">");
+    deleted.rows.push(String::new());
+    let mut other = rests.clone();
+    other.rows[listed].replace_range(..1, " ");
+    other.rows[listed + 1] = format!("> Another conversation{ASK}");
+    let answer = |answer: &str| Intent::PressKey {
+        page: "Conversations".into(),
+        key: answer.into(),
+        row: Some((NAME.into(), 0)),
+    };
+    let letter = |letter: char| key(SendRegionKey::character(letter).expect("letter"));
+    [
+        ("delete a conversation", 'y', &deleted),
+        ("keep a conversation", 'n', &rests),
+    ]
+    .into_iter()
+    .map(|(name, typed, after)| {
+        let (mut world, keys) = along(vec![(asks.clone(), letter(typed))], after.clone());
+        world.intruder("the question taken back", rests.clone());
+        world.intruder("the question about another", other.clone());
+        Case {
+            name: name.to_owned(),
+            world,
+            intent: answer(&typed.to_string()),
+            settles: keys.len(),
+            keys,
+        }
+    })
+    .collect()
+}
+
 #[allow(clippy::too_many_lines)]
 fn cases(columns: u16, mode: &str, usage: bool) -> Vec<Case> {
     let full = mode == "full";
@@ -763,6 +946,61 @@ fn cases(columns: u16, mode: &str, usage: bool) -> Vec<Case> {
         );
     }
 
+    // The field for one's own words stands open, as a person left it in the terminal.
+    if has("write-in", columns, mode, usage) {
+        let field = |text: &str| with_answer(&at("write-in").1, text);
+        let asked = || at("question").1;
+        let escape = || key(SendRegionKey::Escape);
+        let enter = || key(SendRegionKey::Enter);
+        let own = || Intent::WriteIn {
+            question: question.into(),
+            text: ANSWER.into(),
+        };
+        for (name, intent, steps) in [
+            (
+                "answer with the field open",
+                Intent::Answer {
+                    question: question.into(),
+                    number: 1,
+                    label: label.into(),
+                },
+                vec![(field("mint"), escape()), (asked(), key(digit(1)))],
+            ),
+            (
+                "skip with the field open",
+                Intent::Skip {
+                    question: question.into(),
+                },
+                vec![(field("mint"), escape()), (asked(), escape())],
+            ),
+            (
+                "write in over other words",
+                own(),
+                vec![
+                    (field("mint"), escape()),
+                    (asked(), key(digit(3))),
+                    (field(""), paste(ANSWER)),
+                    (field(ANSWER), enter()),
+                ],
+            ),
+            (
+                "write in an open field",
+                own(),
+                vec![(field(""), paste(ANSWER)), (field(ANSWER), enter())],
+            ),
+            (
+                "write in what is written",
+                own(),
+                vec![(field(ANSWER), enter())],
+            ),
+        ] {
+            let (mut world, keys) = along(steps, at("working").1);
+            world.intruder("answered elsewhere", at("working").1);
+            world.intruder("command", at("command").1);
+            add(name, world, intent, keys);
+        }
+    }
+
     // Answer in one's own words in the lowest window that holds the question with its field, and
     // with more words than the field shows.
     if has("question-low", columns, mode, false) && !usage {
@@ -797,7 +1035,6 @@ fn cases(columns: u16, mode: &str, usage: bool) -> Vec<Case> {
         world.key(field, paste(&answer), half);
         world.redraws.push((half, whole));
         world.key(whole, key(SendRegionKey::Enter), working);
-        world.intruder("another answer", with_answer(&empty, "a loud parrot"));
         world.intruder("command", at("command").1);
         add(
             "write in a long answer",
@@ -1289,6 +1526,9 @@ fn every_case(run: impl Fn(&Recognizers, &Case)) {
             run(&recognizers, &case);
         }
     }
+    for case in several().into_iter().chain(asked()) {
+        run(&recognizers, &case);
+    }
 }
 
 /// Carries `intent` out on `agy`, and says how it ended.
@@ -1367,18 +1607,59 @@ fn a_person_typing_stops_the_script_where_it_stands() {
 }
 
 #[test]
-fn an_unknown_screen_takes_no_key() {
+fn an_unknown_screen_takes_only_an_esc_a_person_asks_for() {
     let recognizers = Recognizers::bundled().expect("bundled recognizers");
-    let world = World::new(("picker".into(), picker(&recording("idle-80-full"))));
-    for case in cases(80, "full", false) {
-        let mut agy = Agy::new(&world, 1, 0, None);
-        let outcome = carried(&recognizers, &case.intent, &mut agy);
-        let expected = Outcome::Refused {
-            typed: 0,
-            reason: Stop::UnknownScreen,
+    let left = picker(&recording("idle-80-full"));
+    let mut running = left.clone();
+    let foot = running.rows.len() - 1;
+    running.rows[foot] = "esc to cancel".into();
+    for (screen, cancels) in [(left, false), (running, true)] {
+        let mut world = World::new(("picker".into(), screen));
+        world.key(0, key(SendRegionKey::Escape), 0);
+        let mut intents: Vec<Intent> = (cases(80, "full", false).into_iter())
+            .map(|case| case.intent)
+            .collect();
+        intents.extend([Intent::Stop, Intent::ClosePage]);
+        for intent in intents {
+            let mut agy = Agy::new(&world, 1, 0, None);
+            let outcome = carried(&recognizers, &intent, &mut agy);
+            let asked = match intent {
+                Intent::Stop => cancels,
+                Intent::ClosePage | Intent::CloseModels => !cancels,
+                _ => false,
+            };
+            let refused = matches!(outcome, Outcome::Refused { .. });
+            assert!(refused, "{intent:?} ends as {outcome:?}");
+            assert_eq!(agy.typed.len(), usize::from(asked), "{intent:?}");
+        }
+    }
+}
+
+/// The field shows other words than those that went in, as when someone else writes there.
+#[test]
+fn an_answer_of_other_words_is_not_sent() {
+    let recognizers = Recognizers::bundled().expect("bundled recognizers");
+    for (columns, mode, usage) in screens() {
+        if !has("form-last-write-in", columns, mode, usage) {
+            continue;
+        }
+        let empty = named("form-last-write-in", columns, mode, usage).1;
+        let steps = vec![
+            (named("form-last", columns, mode, usage).1, key(digit(3))),
+            (empty.clone(), paste(ANSWER)),
+        ];
+        let (world, keys) = along(steps, with_answer(&empty, "a loud parrot"));
+        let mut agy = Agy::new(&world, 3, 0, None);
+        let own = Intent::WriteIn {
+            question: "Which pet do you prefer?".into(),
+            text: ANSWER.into(),
         };
-        assert_eq!(outcome, expected, "{}", case.name);
-        assert!(agy.typed.is_empty(), "{}", case.name);
+        let expected = Outcome::Refused {
+            typed: 2,
+            reason: Stop::StateChanged,
+        };
+        assert_eq!(carried(&recognizers, &own, &mut agy), expected, "{columns}");
+        assert_eq!(agy.typed, keys, "{columns} {mode}");
     }
 }
 
@@ -1495,7 +1776,7 @@ fn no_switch_begins_through_a_freer_mode_while_agy_works() {
                     }),
                     ..reading.clone()
                 };
-                let next = Script::new(Intent::Mode { mode: to }, Room::Keep).next(Some(&shown));
+                let next = Script::new(Intent::Mode { mode: to }, Room::Keep).next(&shown);
                 let waits = Next::Done(Outcome::Refused {
                     typed: 0,
                     reason: Stop::TurnRunning,

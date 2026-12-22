@@ -11,8 +11,8 @@ use std::ops::Range;
 
 use orchbee_terminal_protocol::TerminalTextStyle;
 use orchbee_workbench_protocol::{
-    AgentInterfaceField, AgentInterfacePage, AgentInterfacePageAction, AgentInterfaceRow,
-    AgentInterfaceRowKind as Kind, AgentInterfaceTab, AgentInterfaceWindow,
+    AgentInterfaceField, AgentInterfacePage, AgentInterfacePageAction, AgentInterfacePageAsk,
+    AgentInterfaceRow, AgentInterfaceRowKind as Kind, AgentInterfaceTab, AgentInterfaceWindow,
     MAXIMUM_AGENT_INTERFACE_PAGE_ACTIONS, MAXIMUM_AGENT_INTERFACE_PAGE_ROWS,
 };
 
@@ -60,6 +60,11 @@ const CLOSES: [&str; 8] = [
     "done",
     "clear search",
 ];
+/// What a page says of a key that lets the person type over its marked row: nothing on the screen
+/// then tells that the page's other keys do something else.
+const TYPES_OVER: [&str; 1] = ["rename"];
+/// The examples agy draws in an empty field as if they were typed there.
+const EXAMPLES: [&str; 2] = ["~/path/to/plugin", "authorization code..."];
 /// How the label of a key starts that acts on the page and not on its marked row.
 const WHOLE: [&str; 13] = [
     "add", "new", "create", "submit", "refresh", "next", "back", "switch", "confirm", "complete",
@@ -325,6 +330,18 @@ impl<'a> Line<'a> {
         self.drawn.len() - self.drawn.trim_start().len()
     }
 
+    /// Whether the row starts with its number in a list.
+    fn numbered(&self) -> bool {
+        (self.text.split_once(". "))
+            .is_some_and(|(number, _)| number.parse::<u8>().is_ok_and(|number| number < 100))
+    }
+
+    /// Whether the row is a part of agy's logo, drawn in blocks.
+    fn logo(&self) -> bool {
+        let block = |c: char| matches!(c, '\u{2580}'..='\u{259f}');
+        self.text.contains(block) && self.text.chars().all(|c| c == ' ' || block(c))
+    }
+
     /// Whether the row tells something of the rows around it, and no one chooses it.
     fn tells(&self) -> bool {
         let named = |name: &&str| {
@@ -332,7 +349,7 @@ impl<'a> Line<'a> {
                 .strip_prefix(*name)
                 .is_some_and(|rest| rest.starts_with(':'))
         };
-        FACTS.iter().any(|name| named(&name)) || self.text == "No hooks configured"
+        FACTS.iter().any(named) || self.text == "No hooks configured"
     }
 }
 
@@ -461,6 +478,7 @@ fn search(text: &str) -> Option<(AgentInterfaceField, bool)> {
 /// A field that takes a value, `label` over or beside it.
 fn value(label: &str, text: &str) -> AgentInterfaceField {
     let label = label.trim_end_matches(['*', ' ', ':']);
+    let text = if EXAMPLES.contains(&text) { "" } else { text };
     AgentInterfaceField {
         text: text.to_owned(),
         hint: Some(label.to_owned()).filter(|label| !label.is_empty()),
@@ -475,7 +493,7 @@ fn valued(lines: &mut Vec<Line<'_>>, completes: bool) -> Option<AgentInterfaceFi
     let marked = lines.iter().position(|line| line.marked);
     if let Some(at) = marked {
         let line = lines[at];
-        if at > 0 && lines[at - 1].text.ends_with(':') {
+        if at > 0 && lines[at - 1].text.ends_with(':') && !line.numbered() {
             let label = lines[at - 1].text;
             lines.drain(at - 1..=at);
             return Some(value(label, line.text));
@@ -489,11 +507,7 @@ fn valued(lines: &mut Vec<Line<'_>>, completes: bool) -> Option<AgentInterfaceFi
         if completes && let Some((label, text)) = line.text.split_once(':') {
             let (label, text) = (label.trim_start_matches("+ "), text.trim());
             lines.clear();
-            let mut field = value(label, text);
-            if text == "~/path/to/plugin" {
-                field.text.clear();
-            }
-            return Some(field);
+            return Some(value(label, text));
         }
         return None;
     }
@@ -766,7 +780,8 @@ fn actions(hints: &[Hint], choices: bool, valued: bool) -> Vec<AgentInterfacePag
         });
     };
     for hint in hints {
-        if hint.closes() || hint.says(&MOVES) || hint.cut && hint.label.len() < 3 {
+        let left = hint.closes() || hint.says(&MOVES) || hint.says(&TYPES_OVER);
+        if left || hint.cut && hint.label.len() < 3 {
             continue;
         }
         let labels: Vec<&str> = hint.label.split('/').collect();
@@ -797,6 +812,37 @@ fn back(hints: &[Hint], boxed: bool) -> Option<String> {
     (esc.or_else(|| hints.iter().find(closing)))
         .and_then(|hint| hint.keys.iter().find(|key| hinted(key).is_some()).cloned())
         .or_else(|| boxed.then(|| "esc".to_owned()))
+}
+
+/// What agy asks at the end of `text`, as in `name [Delete? (y/n)]`, with the text before it.
+fn ask(text: &str) -> Option<(&str, AgentInterfacePageAsk)> {
+    let (before, asked) = text.strip_suffix(")]")?.rsplit_once('[')?;
+    let (question, keys) = asked.rsplit_once(" (")?;
+    let (yes, no) = keys.split_once('/')?;
+    let ask = AgentInterfacePageAsk {
+        question: question.to_owned(),
+        about: None,
+        yes: yes.to_owned(),
+        no: no.to_owned(),
+    };
+    let answered = question.contains('?') && hinted(yes).is_some() && hinted(no).is_some();
+    answered.then(|| (before.trim_end(), ask))
+}
+
+/// Takes what agy asks about the choice `row` out of it.
+fn ask_about(row: &mut AgentInterfaceRow) -> Option<AgentInterfacePageAsk> {
+    let asked = if let Some((name, asked)) = ask(&row.text).filter(|(name, _)| !name.is_empty()) {
+        row.text = name.to_owned();
+        asked
+    } else {
+        let (beside, asked) = ask(row.value.as_deref()?)?;
+        row.value = Some(beside.to_owned()).filter(|beside| !beside.is_empty());
+        asked
+    };
+    Some(AgentInterfacePageAsk {
+        about: Some(row.text.clone()),
+        ..asked
+    })
 }
 
 /// The title of a page and what stands beside it in the same row.
@@ -846,7 +892,7 @@ pub(super) fn read(
     let looks = Looks(runs);
     let mut lines: Vec<Line<'_>> = (start..hint.start)
         .map(|row| Line::new(row, rows[row]))
-        .skip_while(Line::blank)
+        .skip_while(|line| line.blank() || line.logo())
         .collect();
     let mut view = AgentInterfacePage::default();
     let views = keys.iter().any(|hint| hint.turns() == Some(Turns::Arrows));
@@ -862,7 +908,12 @@ pub(super) fn read(
     let mut top = None;
     if view.title.is_empty() {
         let row = lines.remove(0);
-        (view.title, view.note) = titled(row.text);
+        if let Some((title, asked)) = ask(row.text) {
+            view.title = titled(title).0;
+            view.ask = Some(asked);
+        } else {
+            (view.title, view.note) = titled(row.text);
+        }
         top = Some(row);
         if let Some(found) = lines.first().and_then(|line| tabs(line, &looks, false)) {
             lines.remove(0);
@@ -880,6 +931,7 @@ pub(super) fn read(
     if scrolled && let Some(row) = top {
         view.title.clear();
         view.note = None;
+        view.ask = None;
         lines.insert(0, row);
     }
     let mut submits = false;
@@ -916,16 +968,20 @@ pub(super) fn read(
         view.note = Some(said.text.to_owned());
         lines.remove(0);
     }
-    let numbered = |line: &Line<'_>| {
-        (line.text.split_once(". "))
-            .is_some_and(|(number, _)| number.parse::<u8>().is_ok_and(|number| number < 100))
-    };
+    // While the page asks something its hints name the answers' keys alone.
+    let asks = |line: &Line<'_>| view.ask.is_some() || ask(line.text).is_some();
     let list = keys.is_empty()
         || keys.iter().any(|hint| hint.says(&["navigate"]))
-        || lines.iter().any(|line| line.marked && numbered(line));
+        || (lines.iter()).any(|line| line.marked && (line.numbered() || asks(line)));
     let aside = keys.iter().any(|hint| hint.says(&["action"]));
     let spaced = SPACED.contains(&view.title.as_str());
-    let Rows { shown, lines } = self::rows(&lines, &looks, list, spaced, aside);
+    let Rows { mut shown, lines } = self::rows(&lines, &looks, list, spaced, aside);
+    let mut back_key = back(&keys, under.is_some());
+    if view.ask.is_none() {
+        view.ask = shown.iter_mut().find(|row| row.marked).and_then(ask_about);
+        // What leaves the page answers this first.
+        back_key = view.ask.as_ref().map(|ask| ask.no.clone()).or(back_key);
+    }
     let choices = shown.iter().any(|row| row.kind == Kind::Choice);
     view.rows = shown;
     let valued = view.field.as_ref().is_some_and(|field| !field.search);
@@ -944,7 +1000,10 @@ pub(super) fn read(
         );
         view.actions.truncate(MAXIMUM_AGENT_INTERFACE_PAGE_ACTIONS);
     }
-    let back_key = back(&keys, under.is_some());
+    // The page names its other keys on, and one of them, such as Enter, may answer too.
+    if view.ask.is_some() {
+        view.actions.clear();
+    }
     view.closable = back_key.is_some();
     let page = AgentPage {
         back_key,

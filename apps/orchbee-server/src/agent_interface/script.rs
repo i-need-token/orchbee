@@ -33,6 +33,10 @@ const LOST: usize = 25;
 /// How many reads in a row no recognizer may read before the screen counts as one none knows: agy
 /// is at times read between two drawings.
 const UNREAD: usize = 25;
+/// How many before the one key that may go in there does.
+const DRAWN: usize = 5;
+/// What agy's footer says while Esc cancels its turn.
+const CANCELS: &str = "esc to cancel";
 
 /// What a person asked for, with what they saw when they decided.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -113,7 +117,8 @@ pub(crate) enum Intent {
     /// the key it names for going back.
     ClosePage,
     /// Presses the key `key` names on the open page `page`: on the choice with the words of `row`
-    /// and as many with the same words above it, or on the page.
+    /// and as many with the same words above it, or on the page. Where the page asks something, it
+    /// is an answer about that choice, or about the page.
     PressKey {
         page: String,
         key: String,
@@ -284,11 +289,11 @@ enum Ready {
 /// One intent on its way.
 enum Flow {
     Prompt(Box<Prompt>),
-    Turn(Turn),
+    Turn(Box<Turn>),
     Mode(Switch),
-    Leave(Leave),
-    Checks(Checks),
-    Pages(Pages),
+    Leave(Box<Leave>),
+    Checks(Box<Checks>),
+    Pages(Box<Pages>),
     Errands(Box<Errands>),
     Steps(Box<Steps>),
 }
@@ -402,6 +407,8 @@ impl Script {
             _ => None,
         };
         let errand = |errand, room| Flow::Errands(Box::new(Errands::new(errand, room)));
+        let pages = |page, deed| Flow::Pages(Box::new(Pages::new(page, deed)));
+        let turn = |aim| Flow::Turn(Box::new(Turn::new(aim, known)));
         let prompt =
             |text: String, then, room| Flow::Prompt(Box::new(Prompt::new(text, then, room)));
         let flow = match intent {
@@ -425,18 +432,18 @@ impl Script {
             Intent::Resume { conversation } => {
                 prompt(format!("/resume {conversation}"), Then::Move, room)
             }
-            Intent::Stop => Flow::Turn(Turn::new(Aim::Stop, known)),
-            Intent::SendNow => Flow::Turn(Turn::new(Aim::SendNow, known)),
-            Intent::TakeBack => Flow::Turn(Turn::new(Aim::TakeBack, known)),
-            Intent::ClearInput => Flow::Turn(Turn::new(Aim::Clear, known)),
+            Intent::Stop => turn(Aim::Stop),
+            Intent::SendNow => turn(Aim::SendNow),
+            Intent::TakeBack => turn(Aim::TakeBack),
+            Intent::ClearInput => turn(Aim::Clear),
             Intent::Mode { mode } => Flow::Mode(Switch::new(mode)),
-            Intent::ClosePage | Intent::CloseModels => Flow::Leave(Leave::new()),
-            Intent::AnswerMany { question, chosen } => Flow::Checks(Checks::new(question, chosen)),
-            Intent::PressKey { page, key, row } => {
-                Flow::Pages(Pages::new(page, Deed::Press { key, row }))
+            Intent::ClosePage | Intent::CloseModels => Flow::Leave(Box::new(Leave::new())),
+            Intent::AnswerMany { question, chosen } => {
+                Flow::Checks(Box::new(Checks::new(question, chosen)))
             }
-            Intent::OpenTab { page, tab } => Flow::Pages(Pages::new(page, Deed::Tab(tab))),
-            Intent::FillField { page, text } => Flow::Pages(Pages::new(page, Deed::Fill(text))),
+            Intent::PressKey { page, key, row } => pages(page, Deed::Press { key, row }),
+            Intent::OpenTab { page, tab } => pages(page, Deed::Tab(tab)),
+            Intent::FillField { page, text } => pages(page, Deed::Fill(text)),
             Intent::StopTask { command, above } => errand(Errand::Stop { command, above }, room),
             Intent::Review { name, approve } => errand(Errand::Review { name, approve }, room),
             intent => Flow::Steps(Box::new(Steps::new(intent))),
@@ -507,18 +514,44 @@ impl Script {
         }
     }
 
-    /// Decides from a fresh reading of the screen, `None` when no recognizer reads it whole.
-    pub(crate) fn next(&mut self, reading: Option<&Reading>) -> Next {
+    /// Decides on a screen with the rows `rows`, which no recognizer reads whole. Only Esc goes in
+    /// there, once: for a person who closes what stands there unseen, and for one who stops the
+    /// turn, each only as agy's footer says that Esc does.
+    pub(crate) fn unread(&mut self, rows: &[String]) -> Next {
+        self.reads += 1;
+        self.unread += 1;
+        let cancels = rows.iter().any(|row| row.contains(CANCELS));
+        let wanted = match &self.flow {
+            Flow::Leave(_) => Some(false),
+            Flow::Turn(turn) if turn.stops() => Some(true),
+            _ => None,
+        };
+        if let Some(wanted) = wanted.filter(|_| self.unread > DRAWN) {
+            if wanted && !cancels && self.typed > 0 {
+                return Next::Done(Outcome::Confirmed);
+            }
+            if !wanted && cancels {
+                return Next::Done(self.stopped(Stop::TurnRunning));
+            }
+            if wanted == cancels && self.typed == 0 {
+                self.settles = false;
+                return Next::Press {
+                    key: StepKey::Key(SendRegionKey::Escape),
+                    anchor: Anchor::Screen,
+                };
+            }
+        }
+        if self.unread > UNREAD && !self.settled {
+            Next::Done(self.stopped(Stop::UnknownScreen))
+        } else {
+            Next::Wait
+        }
+    }
+
+    /// Decides from a fresh reading of the screen.
+    pub(crate) fn next(&mut self, reading: &Reading) -> Next {
         let reads = self.reads;
         self.reads += 1;
-        let Some(reading) = reading else {
-            self.unread += 1;
-            return if self.unread > UNREAD && !self.settled {
-                Next::Done(self.stopped(Stop::UnknownScreen))
-            } else {
-                Next::Wait
-            };
-        };
         self.unread = 0;
         let shown = match &reading.surface {
             Surface::Main(main) => Some(&main.composer),
@@ -574,6 +607,7 @@ impl Script {
         self.typed += 1;
         self.settled |= self.settles;
         self.reads = 0;
+        self.unread = 0;
         self.shown = None;
         self.still = 0;
         self.inputs_before = self.inputs;

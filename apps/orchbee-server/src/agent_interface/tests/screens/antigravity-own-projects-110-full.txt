@@ -1,0 +1,45 @@
+size=110x44 cursor=109,41
+
+      ▄▀▀▄        Antigravity CLI 1.6.1
+     ▀▀▀▀▀▀       Gemini API key
+    ▀▀▀▀▀▀▀▀      example/model-flash-01
+   ▄▀▀    ▀▀▄     ~/demo-workspace
+  ▄▀▀      ▀▀▄
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+>
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  Projects
+  Type to search projects...
+  + New project...
+  ● CLI Project  current
+> ● projdemo [Switch? Starts a new conversation (y/n)]
+
+Keyboard: y Switch  n Cancel
+
+                                                                                        example/model-flash-01

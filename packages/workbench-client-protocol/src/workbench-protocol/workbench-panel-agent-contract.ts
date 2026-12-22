@@ -239,6 +239,10 @@ const AgentInterfaceIntentSchema = z.discriminatedUnion('kind', [
 	z.strictObject({ kind: z.literal('send-now') }).readonly(),
 	/** Takes the waiting messages back out of the queue; they come back in `displacedTexts`. */
 	z.strictObject({ kind: z.literal('take-back') }).readonly(),
+	/**
+	 * Cancels the running turn. On a screen the Server cannot read it presses Esc once, where the
+	 * Agent says there that Esc cancels.
+	 */
 	z.strictObject({ kind: z.literal('stop') }).readonly(),
 	z.strictObject({ kind: z.literal('compact') }).readonly(),
 	z
@@ -318,18 +322,25 @@ const AgentInterfaceIntentSchema = z.discriminatedUnion('kind', [
 				encodedBytes(given === null ? `/${name}` : `/${name} ${given}`) <= MESSAGE_BYTES,
 		)
 		.readonly(),
+	/**
+	 * Puts the text in the Agent's prompt box in the place of what it holds, which comes back in
+	 * `displacedTexts`, and sends nothing.
+	 */
+	z.strictObject({ kind: z.literal('draft'), text: interfaceText }).readonly(),
 	/** Empties the Agent's prompt box, whatever it holds. */
 	z.strictObject({ kind: z.literal('clear-input') }).readonly(),
 	/**
 	 * Leaves every page the Agent shows in its prompt box's place, each with the key it names for
-	 * going back.
+	 * going back. On a screen the Server cannot read it presses Esc once, unless the Agent says there
+	 * that Esc cancels its turn.
 	 */
 	z.strictObject({ kind: z.literal('close-page') }).readonly(),
 	/**
-	 * Presses a key of the open `page`, one of its actions: on the choice `row`, which the page's mark
-	 * moves to first, or, where null, on the page itself. `pgup` and `pgdown` show the rows before and
-	 * after those it shows, and `back` closes what was opened last on it. `above` counts the choices
-	 * with the same words above the row.
+	 * Presses a key of the open `page`, one of its actions: on the choice `row`, which the page's
+	 * mark moves to first, or, where null, on the page itself. `pgup` and `pgdown` show the rows
+	 * before and after those it shows, and `back` closes what was opened last on it. While the page
+	 * asks something only the keys of its `ask` go, with `row` the choice it asks about, or null where
+	 * it asks about itself. `above` counts the choices with the same words above the row.
 	 */
 	z
 		.strictObject({
@@ -534,7 +545,20 @@ const AgentInterfacePageSchema = z
 			)
 			.max(16)
 			.readonly(),
-		/** `close-page` closes it; else it asks something, and only an answer leaves it. */
+		/**
+		 * What the page asks before it goes on: about the choice of these words, or, where null, about
+		 * the page itself. `press-key` presses the keys that answer `yes` and `no`.
+		 */
+		ask: z
+			.strictObject({
+				question: interfaceField,
+				about: interfaceField.nullable(),
+				yes: interfaceKey,
+				no: interfaceKey,
+			})
+			.readonly()
+			.nullable(),
+		/** `close-page` closes it; else it takes an answer, and only that leaves it. */
 		closable: z.boolean(),
 	})
 	.readonly();
@@ -594,7 +618,14 @@ const AgentInterfaceSurfaceSchema = z.discriminatedUnion('kind', [
 			multiple: z.boolean(),
 			options: interfaceChoices.refine(numbered),
 			skippable: z.boolean(),
-			writing: z.boolean(),
+			/**
+			 * The open field for an answer of one's own, or null. Its text is empty where it holds
+			 * nothing, and null where the field shows it only in part.
+			 */
+			writing: z
+				.strictObject({ text: interfaceText.or(z.literal('')).nullable() })
+				.readonly()
+				.nullable(),
 			/**
 			 * The side question the Agent shows above its question, as on the main surface; an
 			 * `answer` leaves it open, and a `skip` or a `write-in` closes it first.

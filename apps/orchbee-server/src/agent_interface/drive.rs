@@ -2,7 +2,7 @@
 //! decide, type at most one gated key, and read again until the script ends.
 use std::ops::Range;
 
-use super::{Next, Open, Outcome, Recognizers, Runs, Screen, Script, StepKey, Stop};
+use super::{Anchor, Next, Open, Outcome, Recognizers, Runs, Screen, Script, StepKey, Stop};
 use crate::agent_screen::Version;
 
 /// One fresh read of the terminal's visible screen.
@@ -79,12 +79,20 @@ pub(crate) fn drive(
             script.opened(terminal.open());
         }
         script.inputs(terminal.inputs());
-        let late = match script.next(reading.as_ref()) {
+        let next = match &reading {
+            Some(reading) => script.next(reading),
+            None => script.unread(&capture.rows),
+        };
+        let late = match next {
             Next::Done(outcome) => return outcome,
             Next::Wait if reading.is_some() => Stop::NoEffect,
             Next::Wait => Stop::UnknownScreen,
             Next::Press { key, anchor } => {
-                let Some(rows) = reading.as_ref().and_then(|reading| reading.region(anchor)) else {
+                let rows = match &reading {
+                    Some(reading) => reading.region(anchor),
+                    None => (anchor == Anchor::Screen).then_some(0..capture.rows.len()),
+                };
+                let Some(rows) = rows else {
                     return script.stopped(Stop::StateChanged);
                 };
                 match terminal.press(&key, &capture, rows) {

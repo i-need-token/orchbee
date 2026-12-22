@@ -1547,29 +1547,32 @@ the actions, their outcomes, each reason, the bound and the rejected shapes.
 `interface-act` takes one Presentation ID, the binding the Client expects, one `intent` of a person,
 which carries what the person saw when they decided, and optional `knownTexts`. The intents are:
 
-- **Messages**: `send` a `text`; `send-now`, which sends the waiting messages into the running turn,
-   `take-back`, which takes them out of the queue again, `stop`, `compact` and `clear-input`, which
-   empties the Agent's prompt box, nothing.
+- **Messages**: `send` a `text`; `draft` a `text`, which takes the place of what the Agent's prompt
+  box holds and is not sent; `send-now`, which sends the waiting messages into the running turn,
+  `take-back`, which takes them out of the queue again, `stop`, `compact` and `clear-input`, which
+  empties the prompt box, nothing.
 - **What the Agent asks**: `answer` a `question`, an `option` from 1 to 9 and its `label`;
-   `answer-many` a `question` and the 1 to 9 options `chosen`, each an `option` and its `label`;
-   `write-in` a `question` and a `text`; `skip` a `question`; `choose` a `dialog`, one of `command`,
-   `file-write`, `file-edit`, `file-access`, `tool` and `other`, its `title`, its `subject` as 0 to
+  `answer-many` a `question` and the 1 to 9 options `chosen`, each an `option` and its `label`;
+  `write-in` a `question` and a `text`; `skip` a `question`; `choose` a `dialog`, one of `command`,
+  `file-write`, `file-edit`, `file-access`, `tool` and `other`, its `title`, its `subject` as 0 to
    128 rows, an `option` and its `label`; `approve`, `deny` and `open-request`, which opens the page of
-   a sub-agent whose request the prompt box shows only in part, that sub-agent's `name` and its
-   `call`; `review` the `name` of a file the Agent wrote for the person and whether to `approve` it.
+  a sub-agent whose request the prompt box shows only in part, that sub-agent's `name` and its
+  `call`; `review` the `name` of a file the Agent wrote for the person and whether to `approve` it.
 - **How the Agent works**: `mode` the `mode` to work in, `default`, `accept-edits`, `auto` or `plan`;
-   `open-models` and `close-models` nothing; `choose-model` the `label` of a model in the open list
-   and an `effort` it offers, or null for the one the list puts it at.
+  `open-models` and `close-models` nothing; `choose-model` the `label` of a model in the open list
+  and an `effort` it offers, or null for the one the list puts it at.
 - **Conversations**: `new-conversation` and `open-conversations` nothing; `resume` the
-   `conversationId` of an earlier conversation, as `conversation` names one.
+  `conversationId` of an earlier conversation, as `conversation` names one.
 - **Pages the Agent shows in its prompt box's place**: `press-key` the `page`, which is its title as
-   read or empty where it scrolled past it, a `key` the page names among its actions, `pgup` or
-   `pgdown` for the rows before and after those it shows, or `back` for what was opened last on it,
-   and the choice `row` the key acts on, its `text` and how many choices `above` it have the same
-   words, or null; `open-tab` the `page` and a `tab`; `fill-field` the `page` and the `text` its field
-   shall hold, which may be empty; `close-page`, which leaves every page, nothing.
+  read or empty where it scrolled past it, a `key` the page names among its actions, `pgup` or
+  `pgdown` for the rows before and after those it shows, or `back` for what was opened last on it,
+  and the choice `row` the key acts on, its `text` and how many choices `above` it have the same
+  words, or null. While the page asks something only the keys of its `ask` go, with `row` the choice
+  it asks about, or null where it asks about itself. `open-tab` the `page` and a `tab`; `fill-field`
+  the `page` and the `text` its field shall hold, which may be empty; `close-page`, which leaves
+  every page, nothing.
 - **Beside a turn**: `stop-task` the `command` a background task runs and how many running ones
-   `above` it run the same; `close-side-question` nothing.
+  `above` it run the same; `close-side-question` nothing.
 
 A text is 1 to 131,072 UTF-8 bytes, not blank, with no control character but a tab or a line break;
 every other string is 1 to 4,096 UTF-8 bytes, not blank, with no control character but the line
@@ -1619,16 +1622,18 @@ reading is at hand, or `absent` with a closed reason, `no-agent` or `unsupported
   as `detail`, each 0 to 128 rows, the `question` it asks and its `options`.
 - `question`, `index` of `total`, both from 1 to 255 and `index` at most `total`, with its `question`
   text, whether it takes several options (`multiple`), its `options`, whether it is `skippable`,
-  whether its field for an answer of one's own is open (`writing`), and a `sideQuestion` while one
-  shows above it.
+  its open field for an answer of one's own (`writing`) with its `text`, empty where it holds nothing
+  and null where it shows only part of it, or null, and a `sideQuestion` while one shows above it.
 - `trust`, with 1 to 128 rows of `subject` and its `options`, which a `trust` intent answers.
 - `page`, a page the Agent shows in its prompt box's place, one of its own that a command opened or
   its list of earlier conversations: its `title`, a `note` beside it or null, up to 16 `tabs`, one at
   most `current`, its `field` or null, with the `text` in it, its `hint` or null, whether it searches
   the page (`search`) and whether `fill-field` can fill it (`fillable`), up to 256 `rows`, the
   `window` of `first` to `last` of `total` rows it shows or null where it shows all, up to 16
-  `actions`, each a `key`, its `label` and whether it acts on the marked row (`onRow`), and whether
-  `close-page` closes it (`closable`), as it does unless the page asks something itself. A row is a
+  `actions`, each a `key`, its `label` and whether it acts on the marked row (`onRow`), what it asks
+  before it goes on (`ask`), with the `question`, the words of the choice it is `about` or null where
+  it is about the page, and the keys that answer `yes` and `no`, or null, and whether `close-page`
+  closes it (`closable`), as it does unless only an answer leaves the page. A row is a
   `text`, a `heading`, a `choice` or a `detail` of the choice above it; only a choice has a `value`
   beside it, is the one `marked`, is `checked` or not where it is on or off, or is `nested`, offered
   by the open one above it.

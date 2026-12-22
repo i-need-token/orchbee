@@ -80,11 +80,11 @@ pub struct AgentInterfaceQueued {
     pub sending: bool,
 }
 
-/// The draft in the Agent's prompt box.
+/// What the Agent's prompt box holds, or its field for an answer of one's own.
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct AgentInterfaceDraft {
-    /// The draft as it was typed; null where the box shows it only in part.
+    /// The text as it was typed; null where the Agent shows it only in part.
     #[serde(deserialize_with = "nullable")]
     pub text: Option<String>,
 }
@@ -271,6 +271,20 @@ pub struct AgentInterfacePageAction {
     pub on_row: bool,
 }
 
+/// What a page asks before it goes on, which takes only the answer's keys then.
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct AgentInterfacePageAsk {
+    /// The question, in the Agent's words.
+    pub question: String,
+    /// The words of the choice it asks about, or null where it asks about the page itself.
+    #[serde(deserialize_with = "nullable")]
+    pub about: Option<String>,
+    /// The keys that answer yes and no, as `press-key` presses them.
+    pub yes: String,
+    pub no: String,
+}
+
 /// A page of the Agent's own, as far as the terminal shows it.
 #[derive(Clone, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -289,7 +303,10 @@ pub struct AgentInterfacePage {
     #[serde(deserialize_with = "nullable")]
     pub window: Option<AgentInterfaceWindow>,
     pub actions: Vec<AgentInterfacePageAction>,
-    /// `close-page` closes it; else it asks something, and only an answer leaves it.
+    /// What the page asks now, or null.
+    #[serde(deserialize_with = "nullable")]
+    pub ask: Option<AgentInterfacePageAsk>,
+    /// `close-page` closes it; else it takes an answer, and only that leaves it.
     pub closable: bool,
 }
 
@@ -326,6 +343,12 @@ impl AgentInterfacePage {
                 .actions
                 .iter()
                 .all(|action| key_name(&action.key) && field(&action.label))
+            && self.ask.as_ref().is_none_or(|ask| {
+                field(&ask.question)
+                    && ask.about.as_deref().is_none_or(field)
+                    && key_name(&ask.yes)
+                    && key_name(&ask.no)
+            })
     }
 }
 
@@ -367,7 +390,7 @@ pub enum AgentInterfaceSurface {
         /// closes; absent while it shows none. The prompt box still takes messages and the other
         /// intents beside it.
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        side_question: Option<AgentInterfaceSideQuestion>,
+        side_question: Option<Box<AgentInterfaceSideQuestion>>,
     },
     /// A confirmation an intent may choose in, `title` as drawn, about `subject`, the rows the
     /// dialog shows it in, with `detail`, the rows it shows of it, such as the lines a file edit
@@ -390,13 +413,15 @@ pub enum AgentInterfaceSurface {
         options: Vec<AgentInterfaceOption>,
         /// The Agent offers to skip the question.
         skippable: bool,
-        /// The field for an answer of one's own is open.
-        writing: bool,
+        /// The open field for an answer of one's own, or null. A field that holds nothing has an
+        /// empty text.
+        #[serde(deserialize_with = "nullable")]
+        writing: Option<AgentInterfaceDraft>,
         /// The side question the Agent shows above the question, which `close-side-question`
         /// closes; absent while it shows none. An `answer` leaves it open, and a `skip` or a
         /// `write-in` closes it first.
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        side_question: Option<AgentInterfaceSideQuestion>,
+        side_question: Option<Box<AgentInterfaceSideQuestion>>,
     },
     /// The Agent asks whether to trust the folder `subject` names, which a `trust` answers.
     Trust {
@@ -504,9 +529,7 @@ impl AgentInterfaceSurface {
                     && model.as_deref().is_none_or(field)
                     && models.as_ref().is_none_or(|models| models.valid())
                     && (subagent.as_ref()).is_none_or(AgentInterfaceSubagent::valid)
-                    && side_question
-                        .as_ref()
-                        .is_none_or(AgentInterfaceSideQuestion::valid)
+                    && side_question.as_ref().is_none_or(|side| side.valid())
             }
             Self::Dialog {
                 title,
@@ -528,15 +551,18 @@ impl AgentInterfaceSurface {
                 question,
                 multiple,
                 options: drawn,
+                writing,
                 side_question,
                 ..
             } => {
                 (1..=*total).contains(index)
                     && field(question)
+                    && (writing.as_ref()).is_none_or(|written| {
+                        let whole = |shown: &str| shown.is_empty() || text(shown);
+                        written.text.as_deref().is_none_or(whole)
+                    })
                     && options(drawn, false, *multiple)
-                    && side_question
-                        .as_ref()
-                        .is_none_or(AgentInterfaceSideQuestion::valid)
+                    && side_question.as_ref().is_none_or(|side| side.valid())
             }
             Self::Trust {
                 subject,

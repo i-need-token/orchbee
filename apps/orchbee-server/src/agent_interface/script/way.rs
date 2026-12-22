@@ -10,6 +10,7 @@ use orchbee_workbench_protocol::{
 };
 
 use super::super::{Anchor, Draft, Main, Surface};
+use super::pages::leaving;
 use super::text::{Held, held};
 use super::{LOST, Move, Seen, StepKey, Stop, hinted};
 
@@ -33,7 +34,7 @@ pub(super) enum Whose {
 #[derive(Clone, Debug, Eq, PartialEq)]
 enum Key {
     /// One that leaves the page or list named.
-    Leave(Surface),
+    Leave(Box<Surface>),
     /// One that closes the prompt box's menu.
     Shut,
     /// One that puts the cursor after the draft.
@@ -61,7 +62,7 @@ pub(super) struct Way {
 fn way_back(surface: &Surface) -> Result<(SendRegionKey, Anchor), Stop> {
     let (name, anchor) = match surface {
         Surface::Models(list) => (Some(&list.close_key), Anchor::Composer),
-        Surface::AgentPage(page) => (page.back_key.as_ref(), Anchor::Hint),
+        Surface::AgentPage(page) => (page.back_key.as_ref(), leaving(page)),
         Surface::Page(page) => (page.back_key.as_ref(), Anchor::Hint),
         Surface::Survey(_) => return Ok((SendRegionKey::Escape, Anchor::Block)),
         Surface::Main(_) | Surface::Dialog(_) | Surface::Question(_) => (None, Anchor::Block),
@@ -142,7 +143,10 @@ impl Way {
             return Move::Refuse(Stop::StateChanged);
         }
         match way_back(surface) {
-            Ok((key, anchor)) => self.press(StepKey::Key(key), anchor, Key::Leave(surface.clone())),
+            Ok((key, anchor)) => {
+                let left = Key::Leave(Box::new(surface.clone()));
+                self.press(StepKey::Key(key), anchor, left)
+            }
             Err(stop) => Move::Refuse(stop),
         }
     }

@@ -423,6 +423,7 @@ fn intent(intent: &AgentInterfaceIntent) -> Intent {
         AgentInterfaceIntent::Command { name, arguments } => Intent::Command {
             line: orchbee_workbench_protocol::agent_command_line(&name, arguments.as_deref()),
         },
+        AgentInterfaceIntent::Draft { text } => Intent::Draft { text },
         AgentInterfaceIntent::ClearInput {} => Intent::ClearInput,
         AgentInterfaceIntent::ClosePage {} => Intent::ClosePage,
         AgentInterfaceIntent::PressKey { page, key, row } => Intent::PressKey {

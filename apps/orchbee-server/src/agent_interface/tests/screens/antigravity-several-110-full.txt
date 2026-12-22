@@ -1,0 +1,45 @@
+size=110x44 cursor=73,26
+
+      ▄▀▀▄        Antigravity CLI 1.6.1
+     ▀▀▀▀▀▀       Gemini API key
+    ▀▀▀▀▀▀▀▀      example/model-flash-01
+   ▄▀▀    ▀▀▄     ~/demo-workspace
+  ▄▀▀      ▀▀▄
+
+────────────────────────────────────────────────────────────
+> Use your ask_question tool once to ask me three questions: first which colour (Red, Green, Blue), single
+  choice; second which fruits I like (Apple, Pear, Plum), where I may choose several; third which pet (Cat,
+  Dog), single choice. After my answers repeat them to me word for word in one line.
+
+? Which colour?
+? Which fruits do you like?
+? Which pet?
+
+Question
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+Question 2/3: Which fruits do you like?
+
+> 1. [ ] Apple
+  2. [ ] Pear
+  3. [ ] Plum
+  4. Write-in...
+
+  ↑/↓ Navigate · ← Back · → Next · space Toggle · enter Submit · esc Skip
+esc to cancel                                            example/model-flash-01 · ⚑ 1 needs you · alt+[ agents
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

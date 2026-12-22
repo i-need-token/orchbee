@@ -213,8 +213,15 @@ impl AgentPage {
             &mine.tabs,
             &mine.field,
             &mine.actions,
-        ) == (&its.title, &its.note, &its.tabs, &its.field, &its.actions)
-            && lists(self) == lists(other)
+            &mine.ask,
+        ) == (
+            &its.title,
+            &its.note,
+            &its.tabs,
+            &its.field,
+            &its.actions,
+            &its.ask,
+        ) && lists(self) == lists(other)
     }
 }
 
@@ -402,6 +409,8 @@ pub(crate) struct Question {
     pub(crate) multiple: bool,
     pub(crate) options: Vec<Choice>,
     pub(crate) marked: usize,
+    /// The key agy names for skipping the question. With the answer field open the same key closes
+    /// that instead.
     pub(crate) skip_key: Option<String>,
     /// What the answer field shows, when it is open.
     pub(crate) answer: Option<Answer>,
@@ -497,6 +506,8 @@ pub(crate) enum Anchor {
     Side,
     /// The marked row of a page of agy's own, down to the page's key hints.
     Mark,
+    /// Every row, of a screen no recognizer reads.
+    Screen,
 }
 
 impl Reading {
@@ -537,7 +548,7 @@ impl Reading {
             Anchor::Subagent => self.subagent.clone()?,
             Anchor::Hint => self.hint.clone()?,
             Anchor::Side => self.side.clone()?,
-            Anchor::Mark => return None,
+            Anchor::Mark | Anchor::Screen => return None,
         };
         let mut start = core.start;
         while start > self.block.start && still(start - 1) {

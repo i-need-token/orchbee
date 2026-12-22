@@ -33,7 +33,7 @@ pub(super) enum Aim {
 #[derive(Clone, Debug, Eq, PartialEq)]
 enum Key {
     /// One that declines what agy asks on the surface named, or closes the side question there.
-    Decline(Surface),
+    Decline(Box<Surface>),
     /// The aim's own.
     Aim,
 }
@@ -58,6 +58,11 @@ impl Turn {
             keys: 0,
             returns: false,
         }
+    }
+
+    /// Whether the aim is to cancel the running turn.
+    pub(super) const fn stops(&self) -> bool {
+        matches!(self.aim, Aim::Stop)
     }
 
     /// The texts taken out of the box, which are the person's to have back.
@@ -112,7 +117,7 @@ impl Turn {
     /// Declines what agy asks, so that the turn can be cancelled: a question is skipped, and Esc
     /// cancels the turn with a dialog, except one about a file edit, which is refused.
     fn decline(&mut self, seen: &Seen) -> Move {
-        if matches!(&self.last, Some(Key::Decline(asked)) if asked == seen.surface)
+        if matches!(&self.last, Some(Key::Decline(asked)) if **asked == *seen.surface)
             && seen.reads < LOST
         {
             return Move::Wait;
@@ -130,7 +135,7 @@ impl Turn {
             },
             _ => Ready::Refuse(Stop::StateChanged),
         };
-        self.press(ready, Key::Decline(seen.surface.clone()))
+        self.press(ready, Key::Decline(Box::new(seen.surface.clone())))
     }
 
     fn stop(&mut self, main: &Main, seen: &Seen) -> Move {
@@ -149,7 +154,7 @@ impl Turn {
                 return Move::Wait;
             }
             let close = close_side(main.side.as_ref(), false);
-            return self.press(close, Key::Decline(seen.surface.clone()));
+            return self.press(close, Key::Decline(Box::new(seen.surface.clone())));
         }
         let waiting = !main.queued.is_empty();
         // With the turn agy puts the waiting messages into the box, in the place of a draft.

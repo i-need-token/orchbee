@@ -651,7 +651,7 @@
 								}
 							],
 							"skippable": true,
-							"writing": false
+							"writing": null
 						}
 					}
 				}
@@ -704,7 +704,7 @@
 								}
 							],
 							"skippable": true,
-							"writing": false
+							"writing": null
 						}
 					}
 				}
@@ -757,7 +757,7 @@
 								}
 							],
 							"skippable": true,
-							"writing": false
+							"writing": null
 						}
 					}
 				}
@@ -810,7 +810,119 @@
 								}
 							],
 							"skippable": true,
-							"writing": true
+							"writing": {
+								"text": "green tea please"
+							}
+						}
+					}
+				}
+			}
+		},
+		{
+			"name": "interface-question-writing-nothing-yet",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "interface",
+					"presentationId": "33333333333333333333333333333333",
+					"binding": {
+						"workerId": "44444444444444444444444444444444",
+						"terminalId": "66666666666666666666666666666666"
+					},
+					"interface": {
+						"kind": "read",
+						"surface": {
+							"kind": "question",
+							"index": 1,
+							"total": 1,
+							"question": "Which drink do you prefer?",
+							"multiple": false,
+							"options": [
+								{
+									"number": 1,
+									"label": "Tea",
+									"meaning": null,
+									"writesSettings": false,
+									"checked": null
+								},
+								{
+									"number": 2,
+									"label": "Coffee",
+									"meaning": null,
+									"writesSettings": false,
+									"checked": null
+								},
+								{
+									"number": 3,
+									"label": "Write-in...",
+									"meaning": "write-in",
+									"writesSettings": false,
+									"checked": null
+								}
+							],
+							"skippable": true,
+							"writing": {
+								"text": ""
+							}
+						}
+					}
+				}
+			}
+		},
+		{
+			"name": "interface-question-writing-shown-in-part",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "interface",
+					"presentationId": "33333333333333333333333333333333",
+					"binding": {
+						"workerId": "44444444444444444444444444444444",
+						"terminalId": "66666666666666666666666666666666"
+					},
+					"interface": {
+						"kind": "read",
+						"surface": {
+							"kind": "question",
+							"index": 1,
+							"total": 1,
+							"question": "Which drink do you prefer?",
+							"multiple": false,
+							"options": [
+								{
+									"number": 1,
+									"label": "Tea",
+									"meaning": null,
+									"writesSettings": false,
+									"checked": null
+								},
+								{
+									"number": 2,
+									"label": "Coffee",
+									"meaning": null,
+									"writesSettings": false,
+									"checked": null
+								},
+								{
+									"number": 3,
+									"label": "Write-in...",
+									"meaning": "write-in",
+									"writesSettings": false,
+									"checked": null
+								}
+							],
+							"skippable": true,
+							"writing": {
+								"text": null
+							}
 						}
 					}
 				}
@@ -940,6 +1052,7 @@
 										"onRow": true
 									}
 								],
+								"ask": null,
 								"closable": true
 							}
 						}
@@ -1019,6 +1132,7 @@
 										"onRow": false
 									}
 								],
+								"ask": null,
 								"closable": true
 							}
 						}
@@ -1066,6 +1180,7 @@
 									"total": 114
 								},
 								"actions": [],
+								"ask": null,
 								"closable": true
 							}
 						}
@@ -1093,14 +1208,14 @@
 						"surface": {
 							"kind": "page",
 							"page": {
-								"title": "Discard the new project?",
+								"title": "Conversations",
 								"note": null,
 								"tabs": [],
 								"field": null,
 								"rows": [
 									{
 										"kind": "choice",
-										"text": "Discard",
+										"text": "Plan the weekend",
 										"value": null,
 										"marked": true,
 										"checked": null,
@@ -1108,7 +1223,112 @@
 									},
 									{
 										"kind": "choice",
-										"text": "Keep editing",
+										"text": "Water the plants",
+										"value": null,
+										"marked": false,
+										"checked": null,
+										"nested": false
+									}
+								],
+								"window": null,
+								"actions": [],
+								"ask": {
+									"question": "Delete?",
+									"about": "Plan the weekend",
+									"yes": "y",
+									"no": "n"
+								},
+								"closable": true
+							}
+						}
+					}
+				}
+			}
+		},
+		{
+			"name": "interface-page-asking-about-itself",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "interface",
+					"presentationId": "33333333333333333333333333333333",
+					"binding": {
+						"workerId": "44444444444444444444444444444444",
+						"terminalId": "66666666666666666666666666666666"
+					},
+					"interface": {
+						"kind": "read",
+						"surface": {
+							"kind": "page",
+							"page": {
+								"title": "New Project",
+								"note": null,
+								"tabs": [],
+								"field": null,
+								"rows": [],
+								"window": null,
+								"actions": [],
+								"ask": {
+									"question": "Cancel project creation?",
+									"about": null,
+									"yes": "y",
+									"no": "n"
+								},
+								"closable": true
+							}
+						}
+					}
+				}
+			}
+		},
+		{
+			"name": "interface-page-that-only-an-answer-leaves",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "interface",
+					"presentationId": "33333333333333333333333333333333",
+					"binding": {
+						"workerId": "44444444444444444444444444444444",
+						"terminalId": "66666666666666666666666666666666"
+					},
+					"interface": {
+						"kind": "read",
+						"surface": {
+							"kind": "page",
+							"page": {
+								"title": "You are not signed in.",
+								"note": null,
+								"tabs": [],
+								"field": null,
+								"rows": [
+									{
+										"kind": "heading",
+										"text": "Select login method:",
+										"value": null,
+										"marked": false,
+										"checked": null,
+										"nested": false
+									},
+									{
+										"kind": "choice",
+										"text": "1. Continue with a browser",
+										"value": null,
+										"marked": true,
+										"checked": null,
+										"nested": false
+									},
+									{
+										"kind": "choice",
+										"text": "2. Use a company account",
 										"value": null,
 										"marked": false,
 										"checked": null,
@@ -1119,10 +1339,11 @@
 								"actions": [
 									{
 										"key": "enter",
-										"label": "Confirm",
+										"label": "Select",
 										"onRow": true
 									}
 								],
+								"ask": null,
 								"closable": false
 							}
 						}
@@ -2472,7 +2693,7 @@
 								}
 							],
 							"skippable": true,
-							"writing": false
+							"writing": null
 						}
 					}
 				}
@@ -2663,7 +2884,7 @@
 								}
 							],
 							"skippable": true,
-							"writing": false
+							"writing": null
 						}
 					}
 				}
@@ -2717,7 +2938,60 @@
 								}
 							],
 							"skippable": true,
-							"writing": false
+							"writing": null
+						}
+					}
+				}
+			}
+		},
+		{
+			"name": "interface-question-writing-as-a-flag",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "interface",
+					"presentationId": "33333333333333333333333333333333",
+					"binding": {
+						"workerId": "44444444444444444444444444444444",
+						"terminalId": "66666666666666666666666666666666"
+					},
+					"interface": {
+						"kind": "read",
+						"surface": {
+							"kind": "question",
+							"index": 1,
+							"total": 1,
+							"question": "Which drink do you prefer?",
+							"multiple": false,
+							"options": [
+								{
+									"number": 1,
+									"label": "Tea",
+									"meaning": null,
+									"writesSettings": false,
+									"checked": null
+								},
+								{
+									"number": 2,
+									"label": "Coffee",
+									"meaning": null,
+									"writesSettings": false,
+									"checked": null
+								},
+								{
+									"number": 3,
+									"label": "Write-in...",
+									"meaning": "write-in",
+									"writesSettings": false,
+									"checked": null
+								}
+							],
+							"skippable": true,
+							"writing": true
 						}
 					}
 				}
@@ -2883,7 +3157,8 @@
 										"label": "Select",
 										"onRow": true
 									}
-								]
+								],
+								"ask": null
 							}
 						}
 					}
@@ -2935,6 +3210,7 @@
 								],
 								"window": null,
 								"actions": [],
+								"ask": null,
 								"closable": true
 							}
 						}
@@ -2979,6 +3255,7 @@
 								],
 								"window": null,
 								"actions": [],
+								"ask": null,
 								"closable": true
 							}
 						}
@@ -3023,6 +3300,7 @@
 								],
 								"window": null,
 								"actions": [],
+								"ask": null,
 								"closable": true
 							}
 						}
@@ -3062,6 +3340,7 @@
 									"total": 30
 								},
 								"actions": [],
+								"ask": null,
 								"closable": true
 							}
 						}
@@ -3103,6 +3382,120 @@
 										"onRow": true
 									}
 								],
+								"ask": null,
+								"closable": true
+							}
+						}
+					}
+				}
+			}
+		},
+		{
+			"name": "interface-page-asking-without-about-member",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "interface",
+					"presentationId": "33333333333333333333333333333333",
+					"binding": {
+						"workerId": "44444444444444444444444444444444",
+						"terminalId": "66666666666666666666666666666666"
+					},
+					"interface": {
+						"kind": "read",
+						"surface": {
+							"kind": "page",
+							"page": {
+								"title": "Conversations",
+								"note": null,
+								"tabs": [],
+								"field": null,
+								"rows": [
+									{
+										"kind": "choice",
+										"text": "Plan the weekend",
+										"value": null,
+										"marked": true,
+										"checked": null,
+										"nested": false
+									},
+									{
+										"kind": "choice",
+										"text": "Water the plants",
+										"value": null,
+										"marked": false,
+										"checked": null,
+										"nested": false
+									}
+								],
+								"window": null,
+								"actions": [],
+								"ask": {
+									"question": "Delete?",
+									"yes": "y",
+									"no": "n"
+								},
+								"closable": true
+							}
+						}
+					}
+				}
+			}
+		},
+		{
+			"name": "interface-page-asking-without-a-key-for-no",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "interface",
+					"presentationId": "33333333333333333333333333333333",
+					"binding": {
+						"workerId": "44444444444444444444444444444444",
+						"terminalId": "66666666666666666666666666666666"
+					},
+					"interface": {
+						"kind": "read",
+						"surface": {
+							"kind": "page",
+							"page": {
+								"title": "Conversations",
+								"note": null,
+								"tabs": [],
+								"field": null,
+								"rows": [
+									{
+										"kind": "choice",
+										"text": "Plan the weekend",
+										"value": null,
+										"marked": true,
+										"checked": null,
+										"nested": false
+									},
+									{
+										"kind": "choice",
+										"text": "Water the plants",
+										"value": null,
+										"marked": false,
+										"checked": null,
+										"nested": false
+									}
+								],
+								"window": null,
+								"actions": [],
+								"ask": {
+									"question": "Delete?",
+									"about": "Plan the weekend",
+									"yes": "y",
+									"no": ""
+								},
 								"closable": true
 							}
 						}

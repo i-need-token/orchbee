@@ -73,7 +73,8 @@ pub enum AgentInterfaceIntent {
     /// stay in the Agent's prompt box where it shows them only in part.
     TakeBack {},
     /// Cancels the running turn, whatever the Agent asks or shows beside it. Messages that waited
-    /// for its end come back as those of `take-back` do.
+    /// for its end come back as those of `take-back` do. On a screen the Server cannot read it
+    /// presses Esc once, where the Agent says there that Esc cancels.
     Stop {},
     /// Answers `question` with its option `option`, labelled `label`.
     Answer {
@@ -140,15 +141,21 @@ pub enum AgentInterfaceIntent {
         #[serde(deserialize_with = "nullable")]
         arguments: Option<String>,
     },
+    /// Puts `text` in the Agent's prompt box in the place of what it holds, which comes back in
+    /// `displacedTexts`, and sends nothing.
+    Draft { text: String },
     /// Empties the Agent's prompt box, whatever it holds.
     ClearInput {},
     /// Leaves every page the Agent shows in its prompt box's place, a sub-agent's page, its own
-    /// pages or its list of earlier conversations, each with the key it names for going back.
+    /// pages or its list of earlier conversations, each with the key it names for going back. On a
+    /// screen the Server cannot read it presses Esc once, unless the Agent says there that Esc
+    /// cancels its turn.
     ClosePage {},
     /// Presses `key` of the open page `page`, one of its `actions`: on the choice `row`, which the
     /// page's mark moves to first, or, where null, on the page itself. `pgup` and `pgdown` show the
     /// rows before and after those it shows, and `back` closes what was opened last on it,
-    /// whichever keys the page takes for that.
+    /// whichever keys the page takes for that. While the page asks something only the keys of its
+    /// `ask` go, with `row` the choice it asks about, or null where it asks about itself.
     PressKey {
         page: String,
         key: String,
@@ -248,7 +255,7 @@ pub(super) fn key_name(value: &str) -> bool {
 impl AgentInterfaceIntent {
     pub(super) fn valid(&self) -> bool {
         match self {
-            Self::Send { text: value } => text(value),
+            Self::Send { text: value } | Self::Draft { text: value } => text(value),
             Self::SendNow {}
             | Self::TakeBack {}
             | Self::ClearInput {}

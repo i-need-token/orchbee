@@ -25,9 +25,11 @@ gate each key passes.
   message's keys are those of the Send that started the Agent. The
   [routine confirmations](agent-confirmation.md) the Server answers by itself are a separate rule
   set and still type only Enter.
-- **No key on a screen it cannot read.** A screen no recognizer reads whole takes no key, and an
-  intent that meets one for longer than agy is at times read between two drawings answers
-  `unknown-screen`.
+- **No key on a screen it cannot read, but for one Esc a person asked for.** A screen no recognizer
+  reads whole takes no key, and an intent that meets one for longer than agy is at times read
+  between two drawings answers `unknown-screen`. Only a person who closes what stands there, or
+  stops the turn, sends one Esc into it, gated on every row: `close-page` unless a row says
+  `esc to cancel`, since the Esc would stop the turn, and `stop` only where a row says so.
 - **Nothing sent twice.** The key that settles an intent, such as the Enter that sends a message,
   goes in again only where the screen shows that the Agent did not take it: the prompt box still
   holds the whole text, and no person typed since. Where the effect does not show and that is not
@@ -277,6 +279,9 @@ Measured under Windows on agy 1.5.32, and on agy 1.6.1 where a point names it:
   the end: `write-in` presses Enter once the field shows the end of its text. In a window too low
   for the question with its field open, agy draws only part of the two, so there `write-in` ends
   as `unsupported` before its first key.
+- The open field takes every key. Esc closes it and drops its text, and a second one skips the
+  question. So each answer closes a field a person left open first, whose text the surface carries
+  in `writing`; `write-in` goes on in one that is empty or holds exactly its text.
 - Questions asked together are one form, shown one at a time. An answer goes on to the next
   question, and the last one submits the form; Esc skips only the question shown. An option chosen
   before carries `✓ ` when a person goes back to its question.
@@ -335,7 +340,15 @@ Measured under Windows on agy 1.5.32, and on agy 1.6.1 where a point names it:
   own words for its options.
 - A question that takes several options checks each with its digit and moves the mark there; Enter
   submits them. `answer-many` changes only the checks that differ from the ones asked for and
-  presses Enter once they stand as asked.
+  presses Enter once they stand as asked. agy sends the checked options along with an answer in
+  one's own words, so `write-in` unchecks them first.
+- A page that asks before it goes on draws the question after the marked row or its title, as in
+  `name [Delete? (y/n)]`, and goes on naming its other keys in the hints, of which Enter may answer
+  yes. The surface gives such a page no actions, only the `ask` with its two keys, and what leaves
+  the page answers no first. An answer names the choice it is about: where agy asks about another
+  one by then, it ends as `state-changed`.
+- F2 in the list of earlier conversations turns the marked row into a field that nothing on the
+  screen tells from the row, so no surface offers that key.
 - A turn is over while a command it started still runs in the background. agy then draws no
   spinner, gives the command a row under the prompt box, counts it in the footer as `1 task(s)`,
   and takes every key and command as on any idle prompt box, so the surface is not `busy` and no

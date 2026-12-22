@@ -1,0 +1,45 @@
+size=110x44 cursor=109,14 tab=3,10,3
+
+      ▄▀▀▄        Antigravity CLI 1.6.1
+     ▀▀▀▀▀▀       Gemini API key
+    ▀▀▀▀▀▀▀▀      example/model-flash-01
+   ▄▀▀    ▀▀▄     ~/demo-workspace
+  ▄▀▀      ▀▀▄
+
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+>
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+   CLI    Other   (tab to cycle)
+
+  Conversations
+  Type to search conversations...  (type title:<query> to filter by title)
+> Reply with the one word ok. [Delete? (y/n)]                                            2 steps      just now
+  Start this command as a background task and then end your turn right away without…     5 steps        4h ago
+
+Keyboard: ↑/↓ Navigate  ←/→ Page  enter Select  f2 Rename  f4 Delete  tab Switch Tab
+  esc Go back / Clear search
+
+                                                                                        example/model-flash-01
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

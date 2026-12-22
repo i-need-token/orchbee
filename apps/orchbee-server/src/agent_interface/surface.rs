@@ -79,7 +79,7 @@ fn main(main: &Main, models: Option<Box<AgentInterfaceModels>>) -> AgentInterfac
         }),
         model: main.model.clone(),
         models,
-        side_question: main.side.as_ref().map(side_question),
+        side_question: main.side.as_ref().map(side_question).map(Box::new),
     }
 }
 
@@ -188,8 +188,11 @@ fn surface(reading: &Reading) -> AgentInterfaceSurface {
             multiple: question.multiple,
             options: options(&question.options, meanings),
             skippable: question.skip_key.is_some(),
-            writing: question.answer.is_some(),
-            side_question: question.side.as_ref().map(side_question),
+            writing: question.answer.as_ref().map(|answer| AgentInterfaceDraft {
+                // More of it may stand above the rows shown.
+                text: (!answer.full).then(|| answer.text.clone()),
+            }),
+            side_question: (question.side.as_ref()).map(side_question).map(Box::new),
         },
         Surface::Page(page) => subagent(page),
         Surface::AgentPage(page) => AgentInterfaceSurface::Page {

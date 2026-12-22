@@ -374,6 +374,28 @@
 			}
 		},
 		{
+			"name": "interface-act-draft",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.panel-agent",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"action": {
+					"kind": "interface-act",
+					"presentationId": "33333333333333333333333333333333",
+					"expectedBinding": {
+						"workerId": "44444444444444444444444444444444",
+						"terminalId": "66666666666666666666666666666666"
+					},
+					"intent": {
+						"kind": "draft",
+						"text": "pack the blue tent\nand the lantern"
+					}
+				}
+			}
+		},
+		{
 			"name": "interface-act-clear-input",
 			"direction": "request",
 			"document": {
@@ -1157,6 +1179,29 @@
 					},
 					"intent": {
 						"kind": "send",
+						"text": " \n\t "
+					}
+				}
+			}
+		},
+		{
+			"name": "interface-act-blank-draft",
+			"direction": "request",
+			"boundary": "schema",
+			"document": {
+				"kind": "workbench.panel-agent",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"action": {
+					"kind": "interface-act",
+					"presentationId": "33333333333333333333333333333333",
+					"expectedBinding": {
+						"workerId": "44444444444444444444444444444444",
+						"terminalId": "66666666666666666666666666666666"
+					},
+					"intent": {
+						"kind": "draft",
 						"text": " \n\t "
 					}
 				}

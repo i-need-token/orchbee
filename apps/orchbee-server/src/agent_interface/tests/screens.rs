@@ -10,8 +10,8 @@ use super::{
 };
 use crate::agent_screen::Version;
 use orchbee_workbench_protocol::{
-    AgentInterface, AgentInterfaceModel, AgentInterfaceModels, AgentInterfaceRowKind,
-    AgentInterfaceSurface,
+    AgentInterface, AgentInterfaceModel, AgentInterfaceModels, AgentInterfacePageAsk,
+    AgentInterfaceRowKind, AgentInterfaceSurface,
 };
 
 fn read(recognizers: &Recognizers, capture: &Capture, version: Option<&str>) -> Option<Reading> {
@@ -635,17 +635,46 @@ fn check(name: &str, capture: &Capture, reading: &Reading) {
                 "own-help" => ("Antigravity CLI", Some("general")),
                 "own-mcp" => ("MCP Servers", None),
                 "own-plugin" => ("Plugins", Some("Installed (1)")),
+                "own-projects" => ("Projects", None),
+                "own-sign-in" => (
+                    "Welcome to the Antigravity CLI. You are currently not signed in.",
+                    None,
+                ),
                 "own-usage" => ("Models & Quota", None),
                 _ => (
                     "Conversations",
-                    Some("CLI").filter(|_| surface != "conversations-low"),
+                    (surface != "conversations-low").then_some("CLI"),
                 ),
             };
             assert_eq!(page.view.title, title, "{name}");
             let current = page.view.tabs.iter().find(|tab| tab.current);
             assert_eq!(current.map(|tab| tab.label.as_str()), tab, "{name}");
-            assert_eq!(page.back_key.as_deref(), Some("esc"), "{name}");
-            assert!(page.view.closable, "{name}");
+            // What agy asks of the marked choice, which no other key may answer by accident.
+            let asks = |question: &str, about: &str| AgentInterfacePageAsk {
+                question: question.into(),
+                about: Some(about.into()),
+                yes: "y".into(),
+                no: "n".into(),
+            };
+            let (ask, back) = match surface {
+                "conversations-delete" => (
+                    Some(asks("Delete?", "Reply with the one word ok.")),
+                    Some("n"),
+                ),
+                "own-projects" => (
+                    Some(asks("Switch? Starts a new conversation", "projdemo")),
+                    Some("n"),
+                ),
+                "own-sign-in" => (None, None),
+                _ => (None, Some("esc")),
+            };
+            assert!(ask.is_none() || page.view.actions.is_empty(), "{name}");
+            assert_eq!(page.view.ask, ask, "{name}");
+            assert_eq!(page.back_key.as_deref(), back, "{name}");
+            assert_eq!(page.view.closable, back.is_some(), "{name}");
+            // It would open an editor that nothing on the screen tells from the list.
+            let renames = page.view.actions.iter().any(|action| action.key == "f2");
+            assert!(!renames, "{name}");
             assert_eq!(page.view.rows.len(), page.lines.len(), "{name}");
             let hint = gated(Anchor::Hint);
             assert!(hint.end <= footer + 1, "{name}");
@@ -738,14 +767,14 @@ fn check(name: &str, capture: &Capture, reading: &Reading) {
             assert_eq!(asked.options, choices(&labels), "{name}");
             let answered = asked.answer.as_ref();
             let (marked, skip, answer) = match surface {
-                "write-in" | "write-in-low" | "form-last-write-in" => (2, None, Some("")),
-                "write-in-typed" => (2, None, Some("green tea please")),
+                "write-in" | "write-in-low" | "form-last-write-in" => (2, Some("esc"), Some("")),
+                "write-in-typed" => (2, Some("esc"), Some("green tea please")),
                 // The field shows the end of an answer longer than its three rows.
                 "form-last-write-in-long" => {
                     let shown = answered.map_or("", |answer| answer.text.as_str());
                     assert_eq!(shown.split('\n').count(), 3, "{name}");
                     assert!(long_answer().ends_with(&shown.replace('\n', " ")), "{name}");
-                    (2, None, Some(shown))
+                    (2, Some("esc"), Some(shown))
                 }
                 // A person has the option marked that opens the field.
                 _ if surface.ends_with("-marked") => (2, Some("esc"), None),
@@ -764,6 +793,32 @@ fn check(name: &str, capture: &Capture, reading: &Reading) {
             assert_eq!(
                 reading.meanings(),
                 meanings(&[None, None, Some((Meaning::WriteIn, false))]),
+                "{name}"
+            );
+        }
+        // Several options may be chosen, which boxes show with the answer's field open too.
+        "several" | "several-marked" | "several-write-in" => {
+            let Surface::Question(asked) = &reading.surface else {
+                panic!("{name} reads {:?}", reading.surface)
+            };
+            assert_eq!(asked.text, "Which fruits do you like?", "{name}");
+            let apple = surface != "several";
+            let boxes: Vec<_> = (asked.options.iter())
+                .map(|option| (option.label.as_str(), option.checked))
+                .collect();
+            let expected = [
+                ("Apple", Some(apple)),
+                ("Pear", Some(false)),
+                ("Plum", Some(false)),
+                ("Write-in...", None),
+            ];
+            assert!(asked.multiple, "{name}");
+            assert_eq!(boxes, expected, "{name}");
+            assert_eq!(asked.marked, if apple { 3 } else { 0 }, "{name}");
+            assert_eq!(asked.skip_key.as_deref(), Some("esc"), "{name}");
+            assert_eq!(
+                asked.answer.as_ref().map(|answer| answer.text.as_str()),
+                (surface == "several-write-in").then_some(""),
                 "{name}"
             );
         }
@@ -1006,10 +1061,10 @@ fn a_screen_missing_a_mark_or_drawn_otherwise_reads_as_nothing() {
     for (case, capture) in &cases {
         assert_eq!(read(&recognizers, capture, None), None, "{case}");
     }
-    // A screen read at another width no longer has rules as wide as the screen; the trust prompt, a
-    // sub-agent's page and the list of conversations are read without one.
+    // A screen read at another width no longer has rules as wide as the screen; the trust prompt,
+    // the sign-in, a sub-agent's page and the list of conversations are read without one.
     let ruled = |name: &str| {
-        ["trust", "page-", "conversations-"]
+        ["trust", "sign-in", "page-", "conversations-"]
             .iter()
             .all(|part| !name.contains(part))
     };

@@ -4,12 +4,13 @@ use orchbee_capability_node_protocol::SendRegionKey;
 
 use super::super::{Anchor, Question, Surface};
 use super::steps::WRITE_IN;
-use super::{LOST, Move, Ready, Seen, StepKey, Stop, close_side, digit};
+use super::{LOST, Move, Ready, Seen, StepKey, Stop, close_side, digit, hint};
 
 /// A key of the flow.
 #[derive(Clone, Debug, Eq, PartialEq)]
 enum Key {
-    /// One that changes what the question shows: a check, the mark or the side question above it.
+    /// One that changes what the question shows: a check, the mark, the field for one's own words
+    /// or the side question above it.
     Change(Question),
     Submit,
 }
@@ -42,11 +43,7 @@ impl Checks {
 
     pub(super) fn next(&mut self, seen: &Seen) -> Move {
         let asked = match seen.surface {
-            Surface::Question(asked)
-                if asked.text == self.question && asked.multiple && asked.answer.is_none() =>
-            {
-                asked
-            }
+            Surface::Question(asked) if asked.text == self.question && asked.multiple => asked,
             // The form went on, or was submitted.
             _ if self.last == Some(Key::Submit) => return Move::Done,
             _ => return Move::Refuse(Stop::StateChanged),
@@ -95,6 +92,10 @@ impl Checks {
             .count();
         if known != self.wanted.len() {
             return Ready::Refuse(Stop::StateChanged);
+        }
+        // It would take every key.
+        if asked.answer.is_some() {
+            return hint(asked.skip_key.as_deref(), Anchor::Block);
         }
         // It would take the Enter.
         if asked.side.is_some() {

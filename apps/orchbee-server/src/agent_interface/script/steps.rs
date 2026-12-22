@@ -80,6 +80,26 @@ fn stands(asked: &Question, question: &str) -> bool {
     asked.text == question && asked.answer.is_none()
 }
 
+/// The number of the first option checked in `asked`.
+fn checked(asked: &Question) -> Option<u8> {
+    let mut checked = (asked.options.iter()).filter(|option| option.checked == Some(true));
+    checked.next()?.number
+}
+
+/// A key that only makes way for the first step. Each goes in once: agy may draw late what it did,
+/// and a second Esc would skip the question.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum Way {
+    /// Closes the field for one's own words.
+    Field,
+    /// Unchecks the option with this number.
+    Check(u8),
+    /// Closes the side question above a question.
+    Side,
+    /// Brings back the options a person put away on a sub-agent's page.
+    Options,
+}
+
 pub(super) struct Steps {
     intent: Intent,
     /// The step to take next, counted from zero.
@@ -87,10 +107,9 @@ pub(super) struct Steps {
     /// Whether the current step's key may have been typed, and whether it settles the intent.
     typed: bool,
     settles: bool,
-    /// The key named last closes the side question above a question first, or brings back the
-    /// options of a request on a sub-agent's page, and one did.
-    closing: bool,
-    closed: bool,
+    /// What the key named last makes way of, and what those before it did.
+    making: Option<Way>,
+    made: Vec<Way>,
     /// The way to the model to choose in agy's list.
     walk: Walk,
     /// The option a trust answer's last arrow key moves the mark to; none once Enter was pressed.
@@ -104,20 +123,18 @@ impl Steps {
             step: 0,
             typed: false,
             settles: false,
-            closing: false,
-            closed: false,
+            making: None,
+            made: Vec::new(),
             walk: Walk::default(),
             aim: None,
         }
     }
 
     /// The key named last may have gone in.
-    pub(super) const fn typed(&mut self) {
-        if self.closing {
-            self.closing = false;
-            self.closed = true;
-        } else {
-            self.typed = true;
+    pub(super) fn typed(&mut self) {
+        match self.making.take() {
+            Some(way) => self.made.push(way),
+            None => self.typed = true,
         }
     }
 
@@ -138,6 +155,21 @@ impl Steps {
         {
             self.step = 1;
         }
+        // The field is open already, empty or with these words, and nothing is checked beside it.
+        if let (Intent::WriteIn { question, text }, Surface::Question(asked)) =
+            (&self.intent, seen.surface)
+            && self.step == 0
+            && !self.typed
+            && asked.text == *question
+            && checked(asked).is_none()
+            && let Some(answer) = &asked.answer
+        {
+            self.step = match answered(answer, text) {
+                Held::Nothing => 1,
+                Held::Whole => 2,
+                Held::Part | Held::Other => 0,
+            };
+        }
         if self.typed {
             match self.effect(seen.surface) {
                 Effect::Pending => return Move::Wait,
@@ -153,8 +185,8 @@ impl Steps {
                 }
             }
         }
-        if let Some(first) = self.beside(seen).or_else(|| self.brought(seen)) {
-            return first;
+        if let Some((way, ready)) = self.way(seen.surface) {
+            return self.make(way, ready, seen);
         }
         let ready = match (&self.intent, seen.surface) {
             (Intent::ChooseModel { label, effort }, Surface::Models(list)) => {
@@ -195,68 +227,66 @@ impl Steps {
         }
     }
 
-    /// The key that closes the side question above the question a skip or an answer in one's own
-    /// words is for: it would take their Esc, or the field's Enter. It closes once, only for a key
-    /// that can follow.
-    fn beside(&mut self, seen: &Seen) -> Option<Move> {
-        let (Intent::Skip { question } | Intent::WriteIn { question, .. }) = &self.intent else {
-            return None;
-        };
-        let Surface::Question(asked) = seen.surface else {
-            return None;
-        };
-        if self.step > 0 || asked.side.is_none() || !stands(asked, question) {
-            return None;
-        }
-        if self.closed {
-            return Some(if seen.reads < LOST {
-                Move::Wait
-            } else {
-                Move::Refuse(Stop::StateChanged)
-            });
-        }
-        if let Ready::Refuse(stop) = self.ready(seen.surface) {
-            return Some(Move::Refuse(stop));
-        }
-        Some(match close_side(asked.side.as_ref(), false) {
-            Ready::Go(key, anchor) => {
-                self.closing = true;
-                Move::Press {
-                    key,
-                    anchor,
-                    settles: false,
+    /// What stands in the way of the first step on `surface`, with the key that makes way of it; none
+    /// where nothing does, or where the step cannot follow.
+    fn way(&self, surface: &Surface) -> Option<(Way, Ready)> {
+        match (&self.intent, surface) {
+            (
+                Intent::Answer { question, .. }
+                | Intent::Skip { question }
+                | Intent::WriteIn { question, .. },
+                Surface::Question(asked),
+            ) if self.step == 0 && asked.text == *question => {
+                let freed = Question {
+                    answer: None,
+                    side: None,
+                    ..asked.clone()
+                };
+                if matches!(self.ready(&Surface::Question(freed)), Ready::Refuse(_)) {
+                    return None;
+                }
+                let own = matches!(self.intent, Intent::WriteIn { .. });
+                if asked.answer.is_some() {
+                    // It would take every key.
+                    let close = hint(asked.skip_key.as_deref(), Anchor::Block);
+                    Some((Way::Field, close))
+                } else if let Some(number) = checked(asked).filter(|_| own) {
+                    // agy would send it along with the person's own words.
+                    Some((Way::Check(number), digit(number)))
+                } else if asked.side.is_some() && !matches!(self.intent, Intent::Answer { .. }) {
+                    // It would take the Esc, or the field's Enter.
+                    Some((Way::Side, close_side(asked.side.as_ref(), false)))
+                } else {
+                    None
                 }
             }
-            Ready::Refuse(stop) => Move::Refuse(stop),
-        })
+            (
+                Intent::Approve { name, call } | Intent::Deny { name, call },
+                Surface::Page(SubagentPage {
+                    name: Some(shown),
+                    request: Some(request),
+                    ..
+                }),
+            ) if !self.tidying() && shown == name && asks(request, call) => match &request.offers {
+                Offers::Key(key) => Some((Way::Options, hint(Some(key), Anchor::Hint))),
+                Offers::Options { .. } => None,
+            },
+            _ => None,
+        }
     }
 
-    /// The key that brings back the options a person put away on the sub-agent's page, for a
-    /// request the answer is meant for.
-    fn brought(&mut self, seen: &Seen) -> Option<Move> {
-        let (Intent::Approve { name, call } | Intent::Deny { name, call }) = &self.intent else {
-            return None;
-        };
-        let Surface::Page(page) = seen.surface else {
-            return None;
-        };
-        let request = page.request.as_ref()?;
-        let Offers::Key(key) = &request.offers else {
-            return None;
-        };
-        if self.tidying() || page.name.as_ref() != Some(name) || !asks(request, call) {
-            return None;
-        }
-        if self.closed {
-            return Some(if seen.reads < LOST {
+    /// Makes way of `way` with the key `ready`, or waits for the one that did to show.
+    fn make(&mut self, way: Way, ready: Ready, seen: &Seen) -> Move {
+        if self.made.contains(&way) {
+            return if seen.reads < LOST {
                 Move::Wait
             } else {
                 Move::Refuse(Stop::StateChanged)
-            });
+            };
         }
-        Some(match hint(Some(key), Anchor::Hint) {
+        match ready {
             Ready::Go(key, anchor) => {
-                self.closing = true;
+                self.making = Some(way);
                 Move::Press {
                     key,
                     anchor,
@@ -264,7 +294,7 @@ impl Steps {
                 }
             }
             Ready::Refuse(stop) => Move::Refuse(stop),
-        })
+        }
     }
 
     /// Whether nothing is left to type once the step before `self.step` had its effect on

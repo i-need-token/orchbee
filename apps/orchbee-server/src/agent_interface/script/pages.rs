@@ -100,6 +100,16 @@ fn turning(page: &AgentPage, down: bool) -> StepKey {
     }
 }
 
+/// The rows that decide on the key that leaves `page`: those that name its keys, and what it asks,
+/// which its hints may not show.
+pub(super) const fn leaving(page: &AgentPage) -> Anchor {
+    if page.view.ask.is_some() {
+        Anchor::Mark
+    } else {
+        Anchor::Hint
+    }
+}
+
 /// The key that brings the mark of `page` nearer to its row `target`.
 fn toward(page: &AgentPage, marked: usize, target: usize) -> StepKey {
     let between = |from: usize, to: usize| {
@@ -208,14 +218,30 @@ impl Pages {
     }
 
     fn press(&mut self, page: &AgentPage, key: &str, row: Option<(String, usize)>) -> Move {
-        if let Some((text, above)) = row {
-            let target = choices(page)
-                .into_iter()
-                .filter(|&at| page.view.rows[at].text == text)
-                .nth(above);
-            let Some(target) = target else {
-                return Move::Refuse(Stop::StateChanged);
+        let target = match row {
+            Some((text, above)) => {
+                let target = choices(page)
+                    .into_iter()
+                    .filter(|&at| page.view.rows[at].text == text)
+                    .nth(above);
+                if target.is_none() {
+                    return Move::Refuse(Stop::StateChanged);
+                }
+                target
+            }
+            None => None,
+        };
+        if let Some(ask) = &page.view.ask {
+            // Only an answer to what the person saw asked goes: about the same choice still.
+            let about = ask.about.as_ref().and_then(|_| page.marked());
+            return match hinted(key) {
+                Some(answer) if about == target && (key == ask.yes || key == ask.no) => {
+                    self.go(page, StepKey::Key(answer), Anchor::Mark, Key::Settle)
+                }
+                _ => Move::Refuse(Stop::StateChanged),
             };
+        }
+        if let Some(target) = target {
             // The mark moves among what an open choice offers until that one closes.
             if page.view.rows.iter().any(|row| row.nested) && !page.view.rows[target].nested {
                 return self.back(page, Key::Way);
@@ -252,7 +278,7 @@ impl Pages {
             return Move::Refuse(Stop::StateChanged);
         };
         match hinted(name) {
-            Some(key) => self.go(page, StepKey::Key(key), Anchor::Hint, going),
+            Some(key) => self.go(page, StepKey::Key(key), leaving(page), going),
             None => Move::Refuse(Stop::Unsupported),
         }
     }

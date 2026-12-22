@@ -2383,6 +2383,7 @@
 					"required": ["kind"]
 				},
 				{
+					"$comment": "Cancels the running turn. On a screen the Server cannot read it presses Esc once, where the Agent says there that Esc cancels.",
 					"type": "object",
 					"additionalProperties": false,
 					"properties": {
@@ -2693,6 +2694,20 @@
 					"required": ["kind", "name", "arguments"]
 				},
 				{
+					"$comment": "Puts the text in the Agent's prompt box in the place of what it holds, which comes back in displacedTexts, and sends nothing.",
+					"type": "object",
+					"additionalProperties": false,
+					"properties": {
+						"kind": {
+							"const": "draft"
+						},
+						"text": {
+							"$ref": "#/$defs/interfaceText"
+						}
+					},
+					"required": ["kind", "text"]
+				},
+				{
 					"$comment": "Empties the Agent's prompt box, whatever it holds.",
 					"type": "object",
 					"additionalProperties": false,
@@ -2704,7 +2719,7 @@
 					"required": ["kind"]
 				},
 				{
-					"$comment": "Leaves every page the Agent shows in its prompt box's place, each with the key it names for going back.",
+					"$comment": "Leaves every page the Agent shows in its prompt box's place, each with the key it names for going back. On a screen the Server cannot read it presses Esc once, unless the Agent says there that Esc cancels its turn.",
 					"type": "object",
 					"additionalProperties": false,
 					"properties": {
@@ -2715,7 +2730,7 @@
 					"required": ["kind"]
 				},
 				{
-					"$comment": "Presses a key of the open page, one of its actions, on the choice row, which the page's mark moves to first, or, where null, on the page itself. pgup and pgdown show the rows before and after those it shows, and back closes what was opened last on it, whichever keys the page takes for that. above counts the choices of the same words above the row.",
+					"$comment": "Presses a key of the open page, one of its actions or of the answers it asks for, on the choice row, which the page's mark moves to first, or, where null, on the page itself. pgup and pgdown show the rows before and after those it shows, and back closes what was opened last on it, whichever keys the page takes for that. above counts the choices of the same words above the row.",
 					"type": "object",
 					"additionalProperties": false,
 					"properties": {
@@ -3269,12 +3284,46 @@
 						"required": ["key", "label", "onRow"]
 					}
 				},
+				"ask": {
+					"$comment": "What the page asks before it goes on: about the choice of these words, or, where null, about the page itself. press-key presses the keys that answer.",
+					"anyOf": [
+						{
+							"type": "object",
+							"additionalProperties": false,
+							"properties": {
+								"question": {
+									"$ref": "#/$defs/interfaceField"
+								},
+								"about": {
+									"anyOf": [
+										{
+											"$ref": "#/$defs/interfaceField"
+										},
+										{
+											"type": "null"
+										}
+									]
+								},
+								"yes": {
+									"$ref": "#/$defs/interfaceKey"
+								},
+								"no": {
+									"$ref": "#/$defs/interfaceKey"
+								}
+							},
+							"required": ["question", "about", "yes", "no"]
+						},
+						{
+							"type": "null"
+						}
+					]
+				},
 				"closable": {
-					"$comment": "close-page closes it; else it asks something, and only an answer leaves it.",
+					"$comment": "close-page closes it; else it takes an answer, and only that leaves it.",
 					"type": "boolean"
 				}
 			},
-			"required": ["title", "note", "tabs", "field", "rows", "window", "actions", "closable"]
+			"required": ["title", "note", "tabs", "field", "rows", "window", "actions", "ask", "closable"]
 		},
 		"interfaceSurface": {
 			"oneOf": [
@@ -3456,7 +3505,32 @@
 							"type": "boolean"
 						},
 						"writing": {
-							"type": "boolean"
+							"$comment": "The open field for an answer of one's own, with its text as it was typed, or null text where the field shows it only in part.",
+							"anyOf": [
+								{
+									"type": "object",
+									"additionalProperties": false,
+									"properties": {
+										"text": {
+											"anyOf": [
+												{
+													"$ref": "#/$defs/interfaceText"
+												},
+												{
+													"const": ""
+												},
+												{
+													"type": "null"
+												}
+											]
+										}
+									},
+									"required": ["text"]
+								},
+								{
+									"type": "null"
+								}
+							]
 						},
 						"sideQuestion": {
 							"$comment": "Absent while the Agent shows no side question above the question. An answer leaves it open; close-side-question closes it, and a skip or a write-in closes it first.",
