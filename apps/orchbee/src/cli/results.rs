@@ -426,14 +426,20 @@ impl PanelProcessInfoDoc {
     }
 
     /// The provider input may reach ([`super::processes::input_provider`]), or the refusal reason
-    /// Agent input failures report.
-    pub(crate) fn input_provider(&self) -> Result<&'static str, &'static str> {
+    /// Agent input failures report. `interface_shown` is whether the Agent's own interface or
+    /// report gave the state its terminal shows.
+    pub(crate) fn input_provider(
+        &self,
+        interface_shown: bool,
+    ) -> Result<&'static str, &'static str> {
         use super::processes::InputRefusal;
-        super::processes::input_provider(&self.info, self.server).map_err(|refusal| match refusal {
-            InputRefusal::NotRunning => "agent-not-running",
-            InputRefusal::Ambiguous => "agent-runtime-ambiguous",
-            InputRefusal::Unidentified => "agent-identity-unknown",
-        })
+        super::processes::input_provider(&self.info, self.server, interface_shown).map_err(
+            |refusal| match refusal {
+                InputRefusal::NotRunning => "agent-not-running",
+                InputRefusal::Ambiguous => "agent-runtime-ambiguous",
+                InputRefusal::Unidentified => "agent-identity-unknown",
+            },
+        )
     }
 }
 

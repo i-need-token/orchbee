@@ -95,7 +95,8 @@ through the [prompt workflow](native-cli-query.md#agent-prompt-submission), with
 The task's delivery keeps the last 15 seconds of the deadline, or half of what is left when that is
 less. A task that was submitted without the Agent being seen to act on it is `reply-not-confirmed`
 (exit 8) with `task` `unconfirmed`, and is never sent again. In every other failure `task` is
-`not-given`, and `agent send` can give it once the Agent is ready.
+`not-given`, and `agent send` can give it once the Agent is ready. When the Agent runs and only the
+submission of its task failed, the reason is `task-not-delivered` and `cause` names that failure.
 
 A new Tab, split or child terminal is created with the TUI's Server operations, `tab.create`,
 `panel.split` or `panel.create-terminal`, under one stale-view-retried request identity. A start

@@ -477,6 +477,12 @@ impl super::CliText {
             (Locale::ZhCn, "input-not-accepted", true) => {
                 format!("已启动 {product}，但它的终端没有收下整个任务。")
             }
+            (Locale::EnUs, "task-not-delivered", _) => {
+                format!("Started {product}, but the task could not be given to it.")
+            }
+            (Locale::ZhCn, "task-not-delivered", _) => {
+                format!("已启动 {product}，但没能把任务交给它。")
+            }
             (Locale::EnUs, "reply-not-confirmed", _) if task == "unconfirmed" => format!(
                 "Started {product} and typed the task into its terminal, but it was not seen to start working on it."
             ),
@@ -504,6 +510,12 @@ impl super::CliText {
             (Locale::ZhCn, "start-deadline", true) => format!(
                 "等它就绪后再交给它任务，这条命令会等待：orchbee agent send {address} \"<任务>\""
             ),
+            (Locale::EnUs, "task-not-delivered", _) => {
+                format!("Give it the task: orchbee agent send {address} \"<task>\"")
+            }
+            (Locale::ZhCn, "task-not-delivered", _) => {
+                format!("把任务交给它：orchbee agent send {address} \"<任务>\"")
+            }
             (Locale::EnUs, "start-deadline", false) => {
                 format!("Wait for it: orchbee agent wait {address}")
             }

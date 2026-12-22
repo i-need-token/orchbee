@@ -148,7 +148,7 @@ pub(super) fn read(
         )
         && expected.is_some_and(|expected| {
             expected == agent.snapshot.provider_id.as_str()
-                && processes.input_provider() == Ok(expected)
+                && processes.input_provider(false) == Ok(expected)
         });
     Ok((
         canonical,

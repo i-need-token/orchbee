@@ -116,6 +116,17 @@ impl Report {
         )
     }
 
+    /// Present why an Agent that runs has no task, or no confirmed one. A reason the start does not
+    /// know is the cause of `task-not-delivered`: the start itself went well.
+    pub(crate) fn task_failed(&mut self, failure: Failure) {
+        self.replace_failure(failure);
+        if let Verdict::Failed { reason, cause, .. } = &mut self.verdict
+            && cause.is_some()
+        {
+            "task-not-delivered".clone_into(reason);
+        }
+    }
+
     /// Apply a CLI signal-boundary failure without replacing the recorded submission.
     /// Preserve a previous read cause only when it belonged to an Agent startup failure.
     pub(crate) fn replace_failure(&mut self, failure: Failure) {

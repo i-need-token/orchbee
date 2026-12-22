@@ -178,7 +178,27 @@ fn input_needs_the_servers_current_agent_and_its_anchor_alone_in_this_sample() {
     ] {
         let facts = sample(rows.into_iter().cloned().collect());
         let server = ServerIdentity { identity, anchor };
-        assert_eq!(input_provider(&facts, server), expected, "{case}");
+        assert_eq!(input_provider(&facts, server, false), expected, "{case}");
+    }
+    // An option no grammar lists leaves both answers open until the Agent's interface shows.
+    let unlisted = process(
+        20,
+        Some(10),
+        r"C:\bin\claude.exe",
+        "claude.exe --unlisted-flag",
+    );
+    let server = ServerIdentity {
+        identity: unknown(Reason::UnclassifiedArguments),
+        anchor: run(20),
+    };
+    for (rows, shown, expected) in [
+        (vec![&shell, &unlisted], false, Err(Unidentified)),
+        (vec![&shell, &unlisted], true, Ok("claude-code")),
+        (vec![&shell, &unlisted, &codex], true, Err(Ambiguous)),
+        (vec![&shell, &unlisted, &opaque], true, Err(Unidentified)),
+    ] {
+        let facts = sample(rows.into_iter().cloned().collect());
+        assert_eq!(input_provider(&facts, server, shown), expected, "{shown}");
     }
     // Display keeps the run that input refuses.
     let server = ServerIdentity {
@@ -221,7 +241,11 @@ fn an_agent_on_a_machine_of_either_system_receives_input() {
             process(10, None, shell, shell_line),
             process(20, Some(10), image, line),
         ]);
-        assert_eq!(input_provider(&facts, server), Ok("claude-code"), "{image}");
+        assert_eq!(
+            input_provider(&facts, server, false),
+            Ok("claude-code"),
+            "{image}"
+        );
     }
 }
 

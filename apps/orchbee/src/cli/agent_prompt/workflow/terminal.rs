@@ -58,7 +58,7 @@ pub(super) fn span(
         signals.poll_fd(),
     )?;
     let admitted = sample
-        .input_provider()
+        .input_provider(shows_interface(before.observation.view.state))
         .map_err(|reason| error(FailureKind::Rejected, reason))?;
     if admitted != expected {
         return Err(error(FailureKind::Rejected, "agent-provider-mismatch"));
@@ -127,6 +127,19 @@ pub(super) fn span(
             waited,
         },
     })
+}
+
+/// Whether an Agent's own interface or report gave `state`. A terminal without either shows its
+/// Agent as opening or unknown.
+const fn shows_interface(state: PanelAgentState) -> bool {
+    match state {
+        PanelAgentState::Idle
+        | PanelAgentState::Working
+        | PanelAgentState::Blocked
+        | PanelAgentState::Done
+        | PanelAgentState::Error => true,
+        PanelAgentState::Unknown | PanelAgentState::Opening => false,
+    }
 }
 
 fn provider(read: &TerminalAgentRead) -> Result<&'static str, Failure> {

@@ -971,6 +971,7 @@ fn terminal_observed_antigravity_accepts_all_selectors_and_reports_identity_unkn
         stream: &mut LocalStream,
         binding: &Value,
         after_sequence: Option<&str>,
+        state: &str,
     ) {
         use orchbee_workbench_protocol::*;
         let WorkbenchRequest::PanelAgent(request) = read_workbench_request(stream).unwrap() else {
@@ -996,7 +997,7 @@ fn terminal_observed_antigravity_accepts_all_selectors_and_reports_identity_unkn
                             "changes": [],
                             "view": {
                                 "agent": "agy",
-                                "state": "idle",
+                                "state": state,
                                 "authoritySource": null,
                                 "message": null,
                             },
@@ -1050,6 +1051,10 @@ fn terminal_observed_antigravity_accepts_all_selectors_and_reports_identity_unkn
             ],
         ),
         (
+            "unlisted option",
+            vec!["agent", "prompt", "agent:1", "fix it", "--format", "json"],
+        ),
+        (
             "unclassified",
             vec![
                 "agent",
@@ -1064,6 +1069,12 @@ fn terminal_observed_antigravity_accepts_all_selectors_and_reports_identity_unkn
     ] {
         let listener = LocalListener::bind(rendezvous.client_socket_path()).unwrap();
         let test_binding = binding.clone();
+        // Only the Agent's own interface tells that an option no grammar lists left it interactive.
+        let state = if case == "unclassified" {
+            "unknown"
+        } else {
+            "idle"
+        };
         let handler = peer(&fixture, listener, move |mut stream| {
             let projection = AgentProjectionFixture::canonical(bound_snapshot(9), 1, &[])
                 .with_state(
@@ -1074,18 +1085,18 @@ fn terminal_observed_antigravity_accepts_all_selectors_and_reports_identity_unkn
                         "66666666666666666666666666666666",
                         "77777777777777777777777777777777",
                         Some("agy"),
-                        "idle",
+                        state,
                     )),
                 );
             bound_snapshot_reply(&mut stream);
             projection.read(&mut stream, false);
             reply_terminal_resolve(&mut stream, &test_binding);
             snapshot_only_reply(&mut stream);
-            reply_terminal_observe(&mut stream, &test_binding, None);
+            reply_terminal_observe(&mut stream, &test_binding, None, state);
             projection.read(&mut stream, false);
             reply_terminal_resolve(&mut stream, &test_binding);
             let mut agy = process(20, Some(10), "agy.exe");
-            agy.command_line = Some(if case == "unclassified" {
+            agy.command_line = Some(if matches!(case, "unclassified" | "unlisted option") {
                 "agy.exe --unlisted-flag".into()
             } else {
                 "agy.exe --model gemini-2.5-pro -c --dangerously-skip-permissions --effort high"
@@ -1097,7 +1108,7 @@ fn terminal_observed_antigravity_accepts_all_selectors_and_reports_identity_unkn
                 return;
             }
             snapshot_only_reply(&mut stream);
-            reply_terminal_observe(&mut stream, &test_binding, Some("4"));
+            reply_terminal_observe(&mut stream, &test_binding, Some("4"), state);
             projection.read(&mut stream, false);
             reply_terminal_resolve(&mut stream, &test_binding);
             accept_prompt(&mut stream, "fix it");

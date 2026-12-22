@@ -95,6 +95,7 @@
 								"launch-exchange-failed",
 								"launch-refused",
 								"startup-failed",
+								"task-not-delivered",
 								"name-in-use",
 								"presentation-busy",
 								"capacity-exceeded",

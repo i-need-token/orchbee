@@ -131,6 +131,10 @@ pub(super) fn give(
                 failure(FailureKind::Rejected, "agent-exited"),
                 Task::NotGiven,
             ),
+            Undelivered::Failed(lost) if lost.kind == FailureKind::OutcomeUnknown => (
+                failure(FailureKind::OutcomeUnknown, "reply-not-confirmed"),
+                Task::Unconfirmed,
+            ),
             Undelivered::Failed(failure) => (failure, Task::NotGiven),
             Undelivered::Own | Undelivered::TooLong => {
                 (Failure::new(FailureKind::InternalFailure), Task::NotGiven)

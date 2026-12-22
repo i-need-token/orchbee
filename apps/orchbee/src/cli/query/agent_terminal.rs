@@ -54,8 +54,9 @@ pub(crate) fn verify_agent_terminal(
     if expected.is_none() {
         return Err(refusal("agent-provider-unsupported"));
     }
-    // The shown run's provider stays in the details; input needs current evidence of it.
-    let admitted = document.input_provider().map_err(refusal)?;
+    // The shown run's provider stays in the details; input needs current evidence of it. What an
+    // integration reported tells nothing about the interface: it reports one-shot runs as well.
+    let admitted = document.input_provider(false).map_err(refusal)?;
     if expected != Some(admitted) {
         return Err(refusal("agent-provider-mismatch"));
     }

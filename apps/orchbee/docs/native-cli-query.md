@@ -541,6 +541,12 @@ ends it, and keeps it under `unknown` results, so input requires current evidenc
    other unresolved verdict refuses as `agent-identity-unknown`.
 4. The expected canonical provider must match the admitted one.
 
+Steps 2 and 3 also admit `unclassified-arguments` for an Agent addressed by its terminal whose state
+is known. An option that no grammar lists, such as one a newer Agent brought, does not tell whether
+the run is interactive, but only the Agent's own interface, read by a
+[screen rule](../../orchbee-server/docs/agent-screen-model.md), or its own report gives it a state.
+Without this, such an Agent would show in every list and never take a message.
+
 `agent get` reports `promptReady` only when this preflight admits its sample.
 
 The anchor is the run Panel reports attribute to the Terminal, so `foreground`, Panel reports and

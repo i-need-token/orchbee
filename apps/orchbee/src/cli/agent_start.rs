@@ -266,7 +266,7 @@ pub(crate) fn run(command: &AgentStartCommand, format: OutputFormat, locale: Loc
         placed.task = match given {
             Ok(()) => Task::Given,
             Err((failure, became)) => {
-                report.replace_failure(failure);
+                report.task_failed(failure);
                 became
             }
         };
@@ -351,6 +351,7 @@ fn left(reason: &str, placed: &Placed, report: &Report) -> Option<AgentDisplay> 
                 | "launch-command-failed"
                 | "reply-not-confirmed"
                 | "start-deadline"
+                | "task-not-delivered"
         )
     })?;
     Some(AgentDisplay {
