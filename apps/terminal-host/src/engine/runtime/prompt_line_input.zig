@@ -61,6 +61,7 @@ pub fn prepare(
     if (process_io_ops.hasActiveCommand(self) catch true) return error.PromptBusy;
     // fish marks the prompt its `read` draws as its own, and `read` runs in the shell itself.
     if (self.process.launch_kind == .managed_fish and self.command_observation.running()) return error.PromptBusy;
+    self.prompt_gate.follow(&self.terminal);
     const ready = try self.prompt_gate.check(&self.terminal, inputFacts(self), 0);
     const marked_at = ready.marked_at_nanoseconds orelse return error.PromptChanged;
     const now = clock.monotonicTimeNanoseconds(self) orelse return error.PromptChanged;

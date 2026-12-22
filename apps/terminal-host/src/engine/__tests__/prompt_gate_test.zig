@@ -331,6 +331,26 @@ test "any input or screen change after the input start refuses" {
         try fixture.expectRefused(error.PromptChanged);
     }
     {
+        // A console host draws the prompt in another row after a resize, wrapped or not: the line
+        // it stands behind is the same, unless type-ahead or anything else is in it.
+        for ([_][]const u8{ "C:\\>", "C:\\" ++ "folder\\" ** 14 ++ ">" }) |shown| {
+            var fixture: Fixture = .{};
+            try fixture.init();
+            defer fixture.deinit();
+            try fixture.output("above\r\n\x1b]133;P\x1b\\");
+            try fixture.output(shown);
+            try fixture.output("\x1b]133;B\x1b\\");
+            for ([_][]const u8{ "dir", "" }) |typed_ahead| {
+                try fixture.output("\x1b[2J\x1b[3;1H");
+                try fixture.output(shown);
+                try fixture.output(typed_ahead);
+                fixture.after(100 * ms);
+                if (typed_ahead.len != 0) try fixture.expectRefused(error.PromptChanged);
+            }
+            try fixture.expectAccepted(line, "echo hi\r");
+        }
+    }
+    {
         // A focus report is not typed input.
         var fixture: Fixture = .{};
         try fixture.init();

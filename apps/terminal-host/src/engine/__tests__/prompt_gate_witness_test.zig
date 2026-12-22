@@ -58,10 +58,7 @@ test "prompt gate witness: cmd admits a line only at an idle prompt" {
     try session.expectAbsent(&.{ "wrong-2", "wrong-3", "wrong-4" });
 }
 
-// A resize adds or removes empty cells after an idle prompt; while the prompt
-// line fits both widths the prompt stays confirmable. Narrowing below the line
-// re-wraps it, and the console host and Ghostty may then disagree on the
-// cursor row, so that is not covered.
+// A resize adds or removes empty cells after an idle prompt, which stays confirmable.
 test "prompt gate witness: cmd keeps an idle prompt confirmable after a resize" {
     if (builtin.os.tag != .windows) return error.SkipZigTest;
     const comspec = try pty_process.environmentVariableOwned(allocator, "ComSpec");
@@ -147,6 +144,12 @@ fn witnessOnePowerShell(executable: []const u8) !void {
     try session.waitForRow("half-typed-4");
 
     try session.idle(run_marker ++ "'idle-' + 'ok-5'", "idle-ok-5");
+
+    // Below a row that fills the width, as a program's rule does, the console host and Ghostty put
+    // the prompt in different rows after a resize.
+    try session.idle(run_marker ++ "[Console]::Write('=' * 120 + \"`r`n\")", "=" ** 120);
+    try session.resize(160, 40);
+    try session.idle(run_marker ++ "'resize-' + 'ok-6'", "resize-ok-6");
     try session.expectAbsent(&.{ "wrong-2", "wrong-3", "wrong-4" });
 }
 

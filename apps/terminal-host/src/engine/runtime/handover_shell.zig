@@ -19,6 +19,7 @@ pub fn exportPromptGate(self: *state.State, now_ns: ?u64) shell.PromptGate {
         .right_prompt => return .{ .phase = .away, .serial = tracker.serial, .anchor = null },
         inline else => |tag| @field(shell.PromptPhase, @tagName(tag)),
     };
+    tracker.follow(&self.terminal);
     const anchor = tracker.anchor orelse return .{ .phase = phase, .serial = tracker.serial, .anchor = null };
     return .{
         .phase = phase,
@@ -73,6 +74,7 @@ pub fn importPromptGate(self: *state.State, gate: shell.PromptGate, now_ns: ?u64
         .screen_generation = tracked.generation,
         .screen_key = tracked.key,
     };
+    self.prompt_gate.readLine(&self.terminal);
 }
 
 pub fn importCommandObservation(self: *state.State, observation: shell.CommandObservation) Error!void {
