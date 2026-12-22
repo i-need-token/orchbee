@@ -57,6 +57,18 @@ interface WorkbenchActionMenuSubmenu {
 }
 
 /**
+ * A menu within the menu: whatever a menu holds, menus of its own included, read as it opens and kept
+ * until it closes, for a list that says where things stand right then.
+ */
+interface WorkbenchActionMenuNested {
+	readonly entries: () => readonly WorkbenchActionMenuEntry[];
+	readonly icon: ProductIconName;
+	readonly id: string;
+	readonly kind: 'menu';
+	readonly label: string;
+}
+
+/**
  * A whole catalog under a search field: the groups `groups` finds for a query, which leave out a group
  * with no row. A group's label heads its rows and a separator stands between groups.
  */
@@ -109,6 +121,7 @@ export type WorkbenchActionMenuEntry =
 	| WorkbenchActionMenuCatalogContent
 	| WorkbenchActionMenuCommand
 	| (WorkbenchActionMenuGroup & { readonly kind: 'group' })
+	| WorkbenchActionMenuNested
 	| WorkbenchActionMenuSearchSubmenu
 	| WorkbenchActionMenuSeparator
 	| WorkbenchActionMenuSubmenu;

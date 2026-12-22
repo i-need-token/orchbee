@@ -2673,35 +2673,35 @@ export const workbenchMessages = defineMessages({
 		description:
 			"Title of the Action that appends an Area's Tabs to another Area of Tabs, after which the first Area leaves.",
 	},
+	areasMergeInto: {
+		id: 'workbench.areas.mergeInto',
+		defaultMessage: enUSWorkbenchMessages['workbench.areas.mergeInto'],
+		description:
+			"Area menu row that appends the Area's Tabs to the Area of Tabs beside it on that {side}: right, below, left or above, or layout for the floating window, whose Tabs go back into the layout. The row's trailing slot names the Tab that other Area shows.",
+	},
 	areasSplitResize: {
 		id: 'workbench.areas.splitResize',
 		defaultMessage: enUSWorkbenchMessages['workbench.areas.splitResize'],
 		description:
 			'Title of the Action that sets the shares of two Areas of the layout, as dragging the divider between them does.',
 	},
-	areaPlace: {
-		id: 'workbench.areas.place',
-		defaultMessage: enUSWorkbenchMessages['workbench.areas.place'],
-		description:
-			"Detail after an Area's name in a Move to list, said only where another Area in the list has the same name: where the Area sits in the window's layout. {cell} is the third of the layout, across and down, that the Area's center falls in: left, right, top, bottom, topLeft, topRight, bottomLeft, bottomRight or middle.",
-	},
-	areaPlaceOrdered: {
-		id: 'workbench.areas.placeOrdered',
-		defaultMessage: enUSWorkbenchMessages['workbench.areas.placeOrdered'],
-		description:
-			"Detail after an Area's name in a Move to list, where another Area with the same name sits in the same third of the layout: {cell} is that third, as for the plain detail, and {order} the Area's place among them in reading order, top to bottom, then left to right, counted from 1.",
-	},
 	contentMoveMenu: {
 		id: 'workbench.contents.move.menu',
 		defaultMessage: enUSWorkbenchMessages['workbench.contents.move.menu'],
 		description:
-			"Name of the action that moves a Panel's content to one place of its Move to list; the rows of that list name each destination.",
+			"Name of the action that moves a Panel's content to one place of its Move to list, and label of that list's menu in a Panel's menu; its rows name each destination.",
 	},
 	contentMoveAction: {
 		id: 'workbench.contents.move.action',
 		defaultMessage: enUSWorkbenchMessages['workbench.contents.move.action'],
 		description:
 			'Action that opens the menu of destinations for the content the focused Panel shows, from Search or its shortcut.',
+	},
+	contentMoveSide: {
+		id: 'workbench.contents.move.side',
+		defaultMessage: enUSWorkbenchMessages['workbench.contents.move.side'],
+		description:
+			'Row of a Move to list that moves a Tab or a content to that {side} of its Area: right, below, left or above. It joins the Area of Tabs that stands there, whose shown Tab the trailing slot names, or makes a new one there, with an empty slot.',
 	},
 	contentMoveNewTab: {
 		id: 'workbench.contents.move.newTab',
@@ -2712,41 +2712,19 @@ export const workbenchMessages = defineMessages({
 		id: 'workbench.contents.move.float',
 		defaultMessage: enUSWorkbenchMessages['workbench.contents.move.float'],
 		description:
-			"Row of the Move to menu that moves the content into its Workspace's floating window, which opens for it where the Workspace has none.",
+			"Row of a Move to list that moves a Tab or a content into its Workspace's floating window, which opens for it where the Workspace has none.",
 	},
 	contentMoveIntoTab: {
 		id: 'workbench.contents.move.intoTab',
 		defaultMessage: enUSWorkbenchMessages['workbench.contents.move.intoTab'],
 		description:
-			"Heading of the Move to rows that each name another Tab of the same Area, whose rightmost Panel the content's new Panel stands beside.",
-	},
-	contentMoveArea: {
-		id: 'workbench.contents.move.area',
-		defaultMessage: enUSWorkbenchMessages['workbench.contents.move.area'],
-		description:
-			'Heading of the Move to rows that each name another Area of Tabs by the Tab it shows; the content becomes a new Tab there.',
+			'Label of the menu in a Move to list whose rows each name another Tab of the same Area, which what moves joins as a Panel right of all its Panels.',
 	},
 	contentMoveWorkspace: {
 		id: 'workbench.contents.move.workspace',
 		defaultMessage: enUSWorkbenchMessages['workbench.contents.move.workspace'],
 		description:
-			"Heading of the Move to rows that each name another Workspace, with its Project; the content becomes a new Tab of that Workspace's layout, keeping its machine and folder.",
-	},
-	contentMoveAloneInTab: {
-		id: 'workbench.contents.move.aloneInTab',
-		defaultMessage: enUSWorkbenchMessages['workbench.contents.move.aloneInTab'],
-		description: 'Why the New Tab row is unavailable: the content is the only content of its Tab.',
-	},
-	contentMoveInFloatingWindow: {
-		id: 'workbench.contents.move.inFloatingWindow',
-		defaultMessage: enUSWorkbenchMessages['workbench.contents.move.inFloatingWindow'],
-		description:
-			'Why the Floating window row is unavailable: the content is in that window already.',
-	},
-	contentMoveNoOtherTab: {
-		id: 'workbench.contents.move.noOtherTab',
-		defaultMessage: enUSWorkbenchMessages['workbench.contents.move.noOtherTab'],
-		description: 'Unavailable row under Into Tab when the Area has no other Tab.',
+			"Label of the menu in a Move to list whose rows each name another Workspace, with its Project; what moves becomes a Tab of that Workspace's layout, keeping its machine and folder.",
 	},
 	contentCloseUnsavedElsewhere: {
 		id: 'workbench.contents.close.unsavedElsewhere',
@@ -2770,7 +2748,7 @@ export const workbenchMessages = defineMessages({
 		id: 'workbench.contents.move.layout',
 		defaultMessage: enUSWorkbenchMessages['workbench.contents.move.layout'],
 		description:
-			"Row under New Tab in Area naming the layout's Area of Tabs while it holds no Tab, so the row has no Tab name to show.",
+			"The layout of docked Areas: first row of a Move to list opened in the floating window, whose trailing slot names the Tab shown where it goes, and name of the layout's Area of Tabs beside the pointer while that Area holds no Tab.",
 	},
 	panelMoveToNewTab: {
 		id: 'workbench.panels.actions.moveToNewTab',
@@ -2789,17 +2767,6 @@ export const workbenchMessages = defineMessages({
 		defaultMessage: enUSWorkbenchMessages['workbench.panels.actions.float'],
 		description:
 			"Panel menu row that moves the whole Panel into its Workspace's floating window as a Tab, which opens for it where the Workspace has none.",
-	},
-	panelAlreadyFloating: {
-		id: 'workbench.panels.actions.alreadyFloating',
-		defaultMessage: enUSWorkbenchMessages['workbench.panels.actions.alreadyFloating'],
-		description: 'Why Move to Floating Window is unavailable: the Panel is in that window already.',
-	},
-	floatingWindowMerge: {
-		id: 'workbench.floating.merge',
-		defaultMessage: enUSWorkbenchMessages['workbench.floating.merge'],
-		description:
-			"Area menu row that appends the Area's Tabs to another Area of Tabs; {name} is the Tab that other Area shows. Where two docked Areas show Tabs of the same name, the row's trailing slot says where that Area sits.",
 	},
 	floatingWindowPutBack: {
 		id: 'workbench.floating.putBack',

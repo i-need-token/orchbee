@@ -32,7 +32,6 @@ import type {
 } from '../../../types/workbench-authority';
 import type { WorkbenchDragGhost } from '../../../types/workbench-drag-ghost';
 import type { WorkbenchAgentStatusView } from '../../../utils/formatWorkbenchAgentStatus';
-import { formatWorkbenchAreaPlace } from '../../../utils/formatWorkbenchAreaPlace';
 import type { PanelWorkspaceStore } from '../model/PanelWorkspaceStore';
 import {
 	PANEL_ACTION_IDS,
@@ -76,7 +75,6 @@ import type {
 	WorkbenchChildTerminalClose,
 	WorkbenchTerminalMenuBuilder,
 } from '../types/panel-workspace-view';
-import { buildWorkbenchContentMoveGroups } from '../utils/buildWorkbenchContentMoveGroups';
 import type { WorkbenchContentMoveMenuTarget } from '../../../model/WorkbenchMoveMenu';
 import type { WorkbenchDragHover } from '../../../model/WorkbenchDragHover';
 import type { WorkbenchFloatDrop } from '../../../model/WorkbenchFloatDrop';
@@ -263,6 +261,7 @@ export function useWorkbenchPanelWorkspace({
 	const activeTab = state.tabs.find((tab) => tab.tabId === activeTabId) ?? null;
 	const panelCount = activeTab === null ? 0 : collectPanelLeaves(activeTab.root).length;
 	const moveMenu = contentMoves?.menu;
+	const moveEntries = contentMoves?.entries;
 	const openedMove = React.useSyncExternalStore(
 		moveMenu?.subscribe ?? subscribeToNothing,
 		moveMenu?.getSnapshot ?? noMoveTarget,
@@ -322,20 +321,7 @@ export function useWorkbenchPanelWorkspace({
 			newWebPage: intl.formatMessage(webPageMessages.newWebPage),
 			splitBelow: intl.formatMessage(workbenchMessages.panelSplitBelow),
 			splitRight: intl.formatMessage(workbenchMessages.panelSplitRight),
-			contentMoveRows: {
-				aloneInTab: intl.formatMessage(workbenchMessages.contentMoveAloneInTab),
-				area: intl.formatMessage(workbenchMessages.contentMoveArea),
-				float: intl.formatMessage(workbenchMessages.contentMoveFloat),
-				inFloatingWindow: intl.formatMessage(workbenchMessages.contentMoveInFloatingWindow),
-				intoTab: intl.formatMessage(workbenchMessages.contentMoveIntoTab),
-				layout: intl.formatMessage(workbenchMessages.contentMoveLayout),
-				workspace: intl.formatMessage(workbenchMessages.contentMoveWorkspace),
-				newTab: intl.formatMessage(workbenchMessages.contentMoveNewTab),
-				noOtherTab: intl.formatMessage(workbenchMessages.contentMoveNoOtherTab),
-				place: (place) => formatWorkbenchAreaPlace(intl, place),
-			},
-			floatPanel: intl.formatMessage(workbenchMessages.panelFloat),
-			panelAlreadyFloating: intl.formatMessage(workbenchMessages.panelAlreadyFloating),
+			moveTo: intl.formatMessage(workbenchMessages.contentMoveMenu),
 			visualSelectionFocusLabel: intl.formatMessage(
 				workbenchMessages.panelVisualSelectionFocusLabel,
 			),
@@ -1264,28 +1250,11 @@ export function useWorkbenchPanelWorkspace({
 				terminalContextId,
 			});
 		},
-		contentMoveGroups:
-			authority.changeAreas === undefined || contentMoves === undefined
+		contentMoveEntries:
+			moveEntries === undefined || activeTab === null
 				? undefined
-				: (panelId, contentId, source) => {
-						const panel = activeTab === null ? null : findPanel(activeTab.root, panelId);
-						const scene = contentMoves.scene(terminalContextId);
-						if (activeTab === null || panel === null || scene === null) return [];
-						return buildWorkbenchContentMoveGroups({
-							messages: messages.contentMoveRows,
-							move: (destination) => {
-								reportActionOutcome(source, () =>
-									actionRuntime.execute(
-										WORKBENCH_ACTION_IDS.moveContent,
-										{ contentId, destination, panelId, tabId: activeTab.tabId, terminalContextId },
-										{ scope: panelActions.scope, source },
-									),
-								);
-							},
-							scene,
-							tab: activeTab,
-						});
-					},
+				: (panelId, contentId, source) =>
+						moveEntries({ contentId, panelId, tabId: activeTab.tabId, terminalContextId }, source),
 		contentMoveTarget: openedMove?.terminalContextId === terminalContextId ? openedMove : null,
 		contentDrags:
 			authority.changeAreas === undefined || contentMoves === undefined
@@ -1299,22 +1268,6 @@ export function useWorkbenchPanelWorkspace({
 						terminalContextId,
 					},
 		closeContentMoveMenu: () => moveMenu?.close(),
-		floatPanel:
-			authority.changeAreas === undefined
-				? undefined
-				: {
-						inFloatingWindow: floating,
-						run: (panelId, source) => {
-							if (activeTab === null) return;
-							reportActionOutcome(source, () =>
-								actionRuntime.execute(
-									WORKBENCH_ACTION_IDS.floatPanel,
-									{ panelId, tabId: activeTab.tabId, terminalContextId },
-									{ scope: panelActions.scope, source },
-								),
-							);
-						},
-					},
 		renamePanel: (panelId, source: ActionInvocationSource = 'programmatic') => {
 			const tabId = store.getActiveTabId();
 			if (tabId === null) return;

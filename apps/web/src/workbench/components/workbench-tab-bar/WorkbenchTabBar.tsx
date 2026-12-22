@@ -32,10 +32,7 @@ import {
 
 import { useWorkbenchTabIcons } from '../../hooks/useWorkbenchTabIcons';
 import { useWorkbenchUnsavedTabs } from '../../hooks/useWorkbenchUnsavedTabs';
-import type {
-	WorkbenchActionMenuEntry,
-	WorkbenchActionMenuGroup,
-} from '../../types/workbench-action-menu';
+import type { WorkbenchActionMenuEntry } from '../../types/workbench-action-menu';
 import { subscribeToNothing } from '../../utils/subscribeToNothing';
 import { NameDialog } from '../name-dialog/NameDialog';
 import { WorkbenchActionContextMenuContent } from '../workbench-action-context-menu-content/WorkbenchActionContextMenuContent';
@@ -112,7 +109,7 @@ interface WorkbenchTabBarProps {
 	/** The keyboard's Move to menu of one of the row's Tabs, open below it; absent while closed. */
 	readonly moveMenu?:
 		| {
-				readonly groups: readonly WorkbenchActionMenuGroup[];
+				readonly entries: readonly WorkbenchActionMenuEntry[];
 				readonly onClose: () => void;
 				readonly tabId: string;
 		  }
@@ -335,7 +332,7 @@ export const WorkbenchTabBar = memo(function WorkbenchTabBar({
 			</div>
 			{moveMenu === undefined || root === null ? null : (
 				<TabMoveMenu
-					groups={moveMenu.groups}
+					entries={moveMenu.entries}
 					onClose={moveMenu.onClose}
 					row={root}
 					tabId={moveMenu.tabId}

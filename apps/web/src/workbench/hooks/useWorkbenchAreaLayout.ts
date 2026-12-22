@@ -10,12 +10,13 @@ import {
 } from '../../project-workspace';
 import { WORKBENCH_ACTION_IDS } from '../actions/workbench-action-ids';
 import { listWorkbenchAreaMergeTargets } from '../model/listWorkbenchAreaMergeTargets';
+import { nameWorkbenchArea } from '../model/workbench-neighbor-areas';
 import type { WorkbenchHiddenDockedAreas } from '../model/WorkbenchHiddenDockedAreas';
 import type { WorkbenchMaximizedAreas } from '../model/WorkbenchMaximizedAreas';
 import type { WorkbenchProjectWorkspaceRuntime } from '../model/WorkbenchProjectWorkspaceRuntime';
 import type { WorkbenchActionMenuEntry } from '../types/workbench-action-menu';
 import type { WorkbenchAuthority } from '../types/workbench-authority';
-import { formatWorkbenchAreaPlace } from '../utils/formatWorkbenchAreaPlace';
+import { WORKBENCH_AREA_SIDE_ICONS } from '../utils/workbench-area-sides';
 import type { useWorkbenchActions } from './useWorkbenchActions';
 
 /** What a window does with the whole Areas of the Workspace it shows. */
@@ -75,26 +76,15 @@ export function useWorkbenchAreaLayout({
 		projectWorkspaceRuntime
 			.getSnapshot()
 			.workspaces.find((workspace) => workspaceHoldsArea(workspace, terminalContextId));
-	/** An Area of Tabs by the Tab it shows, as its Tab row does. */
-	const shownTitle = (terminalContextId: string): string | null => {
-		const tabs = projectWorkspaceRuntime
-			.getTerminalContext(terminalContextId)
-			?.tabModel.getSnapshot();
-		const tab = tabs?.tabs.find(({ id }) => id === tabs.activeTabId) ?? tabs?.tabs[0];
-		return tab === undefined ? null : tab.title;
-	};
-	/**
-	 * A Merge into row for each docked Area of Tabs the Area merges into, by its name, and after it
-	 * where it sits where another row has the same name, as Move to's rows place an Area.
-	 */
+	/** A Merge into row for each docked Area of Tabs beside the Area, by its side, as Move to's rows. */
 	const mergeRows = (terminalContextId: string): WorkbenchActionMenuEntry[] =>
 		listWorkbenchAreaMergeTargets(projectWorkspaceRuntime, terminalContextId).map(
-			({ name, place, terminalContextId: target }) => ({
-				detail: place === null ? undefined : formatWorkbenchAreaPlace(intl, place),
-				icon: 'layout',
-				id: `merge-area-${target}`,
+			({ side, terminalContextId: target, title }) => ({
+				detail: title,
+				icon: side === 'layout' ? 'layout' : WORKBENCH_AREA_SIDE_ICONS[side],
+				id: `merge-area-${side}`,
 				kind: 'command',
-				label: intl.formatMessage(workbenchMessages.floatingWindowMerge, { name }),
+				label: intl.formatMessage(workbenchMessages.areasMergeInto, { side }),
 				onSelect: () =>
 					invoke(
 						WORKBENCH_ACTION_IDS.mergeArea,
@@ -140,7 +130,9 @@ export function useWorkbenchAreaLayout({
 			const docked = listWorkspaceDockedContexts(workspace);
 			// A Workspace whose only docked Area has no Tab takes the window's Tabs there instead.
 			const empty =
-				docked.length === 1 && docked[0] !== undefined && shownTitle(docked[0]) === null;
+				docked.length === 1 &&
+				docked[0] !== undefined &&
+				nameWorkbenchArea(projectWorkspaceRuntime, docked[0]).title === null;
 			return [
 				{
 					icon: 'layout',

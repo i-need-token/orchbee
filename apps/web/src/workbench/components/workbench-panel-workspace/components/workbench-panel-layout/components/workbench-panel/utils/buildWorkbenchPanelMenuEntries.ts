@@ -1,7 +1,7 @@
 import type { ActionInvocationSource } from '@orchbee/actions';
 
 import { WORKBENCH_ACTION_IDS } from '../../../../../../../actions/workbench-action-ids';
-import { findPanel } from '../../../../../model/panel-workspace-state';
+import { findPanel, panelContentId } from '../../../../../model/panel-workspace-state';
 import type {
 	WorkbenchActionMenuCommand,
 	WorkbenchActionMenuEntry,
@@ -34,9 +34,8 @@ interface WorkbenchPanelMenuOptions {
  * A panel's menu, composed as the TUI's pane menu with no GUI-only section: Rename only in the
  * panel header's menu, which names the panel, then Split right and Split below; the New child
  * terminal group, with New Web Page where this window opens pages; Maximize only beside another
- * panel, Move to Floating Window where the authority floats Panels, dimmed in that window, Take
- * control only while another Client holds the panel's size and Change machine where the Session offers
- * it; then the red Close. The other split directions, resizing and equalizing stay in Search and their
+ * panel, Move to where the authority moves contents, Take control only while another Client holds the
+ * panel's size and Change machine where the Session offers it; then the red Close. The other split directions, resizing and equalizing stay in Search and their
  * shortcuts. Opening the menu focuses its panel, so a row's active-panel shortcut does what the row
  * does, and Close shows the Close key only where that key closes what the row closes.
  */
@@ -51,7 +50,8 @@ export function buildWorkbenchPanelMenuEntries({
 }: WorkbenchPanelMenuOptions): readonly WorkbenchActionMenuEntry[] {
 	const isMaximized = view.maximizedPanelId === panelId;
 	const machine = view.panelMachineMenu(panelId);
-	const { floatPanel } = view;
+	const panel = view.activeTab === null ? null : findPanel(view.activeTab.root, panelId);
+	const { contentMoveEntries } = view;
 	const newWebPage = view.newWebPage(panelId, source);
 	const newEntries: readonly WorkbenchActionMenuEntry[] = [
 		...childTerminalEntries(panelId, source, view),
@@ -67,7 +67,6 @@ export function buildWorkbenchPanelMenuEntries({
 					} satisfies WorkbenchActionMenuCommand,
 				]),
 	];
-	const floatsAlready = floatPanel?.inFloatingWindow === true;
 	const panelActions: readonly WorkbenchActionMenuEntry[] = [
 		...(view.panelCount < 2
 			? []
@@ -83,18 +82,16 @@ export function buildWorkbenchPanelMenuEntries({
 						),
 					} satisfies WorkbenchActionMenuCommand,
 				]),
-		...(floatPanel === undefined
+		...(contentMoveEntries === undefined || panel === null
 			? []
 			: [
 					{
-						detail: floatsAlready ? view.messages.panelAlreadyFloating : undefined,
-						disabled: floatsAlready,
-						icon: 'open-in-window',
-						id: 'float-panel',
-						kind: 'command',
-						label: view.messages.floatPanel,
-						onSelect: () => floatPanel.run(panelId, source),
-					} satisfies WorkbenchActionMenuCommand,
+						entries: () => contentMoveEntries(panelId, panelContentId(panel.content), source),
+						icon: 'arrow-swap',
+						id: 'move-panel',
+						kind: 'menu',
+						label: view.messages.moveTo,
+					} as const,
 				]),
 		...(takeControl === undefined ? [] : [takeControl]),
 		...(machine === undefined ? [] : [machine]),

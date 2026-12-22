@@ -19,3 +19,9 @@
 	text-overflow: ellipsis;
 	white-space: nowrap;
 }
+
+/* Words, which a shortcut's wide spacing would pull apart. */
+.detail {
+	composes: trailing;
+	letter-spacing: normal;
+}

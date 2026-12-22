@@ -310,60 +310,6 @@ export const workbenchTabMessages = defineMessages({
 		description:
 			"Action that opens the menu of destinations for the Tab the keyboard stands on in a Tab row, else the focused Area's active Tab, from Search or its shortcut.",
 	},
-	tabMoveNewAreaRight: {
-		id: 'workbench.tabs.move.newAreaRight',
-		defaultMessage: enUSWorkbenchMessages['workbench.tabs.move.newAreaRight'],
-		description:
-			'Row of the Move to menu that moves the Tab into a new Area of Tabs on the right of its Area.',
-	},
-	tabMoveNewAreaBelow: {
-		id: 'workbench.tabs.move.newAreaBelow',
-		defaultMessage: enUSWorkbenchMessages['workbench.tabs.move.newAreaBelow'],
-		description:
-			'Row of the Move to menu that moves the Tab into a new Area of Tabs below its Area.',
-	},
-	tabMoveFloat: {
-		id: 'workbench.tabs.move.float',
-		defaultMessage: enUSWorkbenchMessages['workbench.tabs.move.float'],
-		description:
-			"Row of the Move to menu that moves the Tab into its Workspace's floating window, which opens for it where the Workspace has none.",
-	},
-	tabMoveIntoTab: {
-		id: 'workbench.tabs.move.intoTab',
-		defaultMessage: enUSWorkbenchMessages['workbench.tabs.move.intoTab'],
-		description:
-			"Heading of the Move to menu's rows, shown for a Tab of one Panel, that each name another Tab of the Area, which the Panel joins on the right of all its Panels.",
-	},
-	tabMoveArea: {
-		id: 'workbench.tabs.move.area',
-		defaultMessage: enUSWorkbenchMessages['workbench.tabs.move.area'],
-		description:
-			"Heading of the Move to menu's rows that each name another Area of Tabs of the Workspace by the Tab it shows; the Tab moves to its end.",
-	},
-	tabMoveWorkspace: {
-		id: 'workbench.tabs.move.workspace',
-		defaultMessage: enUSWorkbenchMessages['workbench.tabs.move.workspace'],
-		description:
-			"Heading of the Move to menu's rows that each name another Workspace, whose first Area of Tabs the Tab moves to the end of.",
-	},
-	tabMoveAloneInArea: {
-		id: 'workbench.tabs.move.aloneInArea',
-		defaultMessage: enUSWorkbenchMessages['workbench.tabs.move.aloneInArea'],
-		description:
-			'Why the New Area rows of the Move to menu are dimmed: the Tab is the only one in its Area.',
-	},
-	tabMoveInFloatingWindow: {
-		id: 'workbench.tabs.move.inFloatingWindow',
-		defaultMessage: enUSWorkbenchMessages['workbench.tabs.move.inFloatingWindow'],
-		description:
-			'Why the Floating window row of the Move to menu is dimmed: the Tab is in that window already.',
-	},
-	tabMoveNoOtherTab: {
-		id: 'workbench.tabs.move.noOtherTab',
-		defaultMessage: enUSWorkbenchMessages['workbench.tabs.move.noOtherTab'],
-		description:
-			"Dimmed row under the Move to menu's Into Tab heading when the Area holds no other Tab.",
-	},
 	tabOptions: {
 		id: 'workbench.tabs.menus.tab',
 		defaultMessage: enUSWorkbenchMessages['workbench.tabs.menus.tab'],

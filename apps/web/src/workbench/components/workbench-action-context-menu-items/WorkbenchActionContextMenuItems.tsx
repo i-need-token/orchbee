@@ -46,7 +46,9 @@ export function WorkbenchActionContextMenuItems({
 			{command.leadingMark ?? <ProductIcon name={command.icon} size='menu-leading' />}
 			<span className={styles['label']}>{command.label}</span>
 			{(command.shortcut ?? command.detail) === undefined ? null : (
-				<ContextMenuShortcut className={styles['trailing']}>
+				<ContextMenuShortcut
+					className={styles[command.shortcut === undefined ? 'detail' : 'trailing']}
+				>
 					{command.shortcut ?? command.detail}
 				</ContextMenuShortcut>
 			)}
@@ -123,6 +125,18 @@ export function WorkbenchActionContextMenuItems({
 								renderGroups={groupItems}
 							/>
 						);
+					case 'menu':
+						return (
+							<ContextMenuSub key={entry.id}>
+								<ContextMenuSubTrigger>
+									<ProductIcon name={entry.icon} size='menu-leading' />
+									<span className={styles['label']}>{entry.label}</span>
+								</ContextMenuSubTrigger>
+								<ContextMenuSubContent aria-label={entry.label}>
+									<NestedMenuItems read={entry.entries} />
+								</ContextMenuSubContent>
+							</ContextMenuSub>
+						);
 					case 'submenu':
 						return (
 							<ContextMenuSub key={entry.id} onOpenChange={entry.onOpenChange}>
@@ -139,4 +153,14 @@ export function WorkbenchActionContextMenuItems({
 			})}
 		</>
 	);
+}
+
+/** The rows of a menu within the menu, read as it opens. */
+function NestedMenuItems({
+	read,
+}: {
+	readonly read: () => WorkbenchActionContextMenuItemsProps['entries'];
+}): React.ReactNode {
+	const [entries] = React.useState(read);
+	return <WorkbenchActionContextMenuItems entries={entries} />;
 }

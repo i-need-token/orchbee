@@ -10,3 +10,7 @@
 .trailing {
 	composes: trailing from '../workbench-action-dropdown-menu-content/WorkbenchActionDropdownMenuContent.module.css';
 }
+
+.detail {
+	composes: detail from '../workbench-action-dropdown-menu-content/WorkbenchActionDropdownMenuContent.module.css';
+}

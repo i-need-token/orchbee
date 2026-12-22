@@ -3,12 +3,12 @@ import { DropdownMenu, DropdownMenuTrigger } from '@orchbee/ui/components';
 import * as React from 'react';
 import { createPortal } from 'react-dom';
 
-import type { WorkbenchActionMenuGroup } from '../../../../types/workbench-action-menu';
+import type { WorkbenchActionMenuEntry } from '../../../../types/workbench-action-menu';
 import { WorkbenchActionDropdownMenuContent } from '../../../workbench-action-dropdown-menu-content/WorkbenchActionDropdownMenuContent';
 import styles from './TabMoveMenu.module.css';
 
 interface TabMoveMenuProps {
-	readonly groups: readonly WorkbenchActionMenuGroup[];
+	readonly entries: readonly WorkbenchActionMenuEntry[];
 	readonly onClose: () => void;
 	/** The Tab row, whose Tab the menu opens below, or whose start while the Tab is out of sight. */
 	readonly row: HTMLElement;
@@ -25,7 +25,7 @@ interface TabMoveMenuProps {
  * Escape closes the menu and gives the keyboard back to the Tab, or to the row's focusable item.
  */
 export function TabMoveMenu({
-	groups,
+	entries,
 	onClose,
 	row,
 	tabId,
@@ -67,7 +67,7 @@ export function TabMoveMenu({
 			/>
 			<WorkbenchActionDropdownMenuContent
 				align='start'
-				entries={groups.map((group) => ({ ...group, kind: 'group' }))}
+				entries={entries}
 				finalFocus={false}
 				highlightFirst
 				side='bottom'

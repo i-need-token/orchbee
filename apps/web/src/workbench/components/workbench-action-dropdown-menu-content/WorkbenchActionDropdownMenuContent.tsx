@@ -65,6 +65,30 @@ export function WorkbenchActionDropdownMenuContent({
 			});
 		});
 	});
+	return (
+		<DropdownMenuContent
+			align={align}
+			alignOffset={alignOffset}
+			anchor={anchor}
+			className={styles['menu']}
+			finalFocus={finalFocus}
+			ref={attachPopup}
+			side={side}
+			sideOffset={sideOffset}
+		>
+			{leading}
+			{leading === null || entries.length === 0 ? null : <DropdownMenuSeparator />}
+			<DropdownMenuEntries entries={entries} />
+		</DropdownMenuContent>
+	);
+}
+
+interface DropdownMenuEntriesProps {
+	readonly entries: readonly WorkbenchActionMenuEntry[];
+}
+
+/** A dropdown menu's rows, the menu's own or those of a menu within it. */
+function DropdownMenuEntries({ entries }: DropdownMenuEntriesProps): React.ReactNode {
 	const commandItem = (command: WorkbenchActionMenuCommand) => (
 		<DropdownMenuItem
 			key={command.id}
@@ -75,7 +99,9 @@ export function WorkbenchActionDropdownMenuContent({
 			{command.leadingMark ?? <ProductIcon name={command.icon} size='menu-leading' />}
 			<span className={styles['label']}>{command.label}</span>
 			{(command.shortcut ?? command.detail) === undefined ? null : (
-				<DropdownMenuShortcut className={styles['trailing']}>
+				<DropdownMenuShortcut
+					className={styles[command.shortcut === undefined ? 'detail' : 'trailing']}
+				>
 					{command.shortcut ?? command.detail}
 				</DropdownMenuShortcut>
 			)}
@@ -103,18 +129,7 @@ export function WorkbenchActionDropdownMenuContent({
 			</React.Fragment>
 		));
 	return (
-		<DropdownMenuContent
-			align={align}
-			alignOffset={alignOffset}
-			anchor={anchor}
-			className={styles['menu']}
-			finalFocus={finalFocus}
-			ref={attachPopup}
-			side={side}
-			sideOffset={sideOffset}
-		>
-			{leading}
-			{leading === null || entries.length === 0 ? null : <DropdownMenuSeparator />}
+		<>
 			{entries.map((entry) => {
 				switch (entry.kind) {
 					case 'command':
@@ -140,6 +155,18 @@ export function WorkbenchActionDropdownMenuContent({
 								renderGroups={groupItems}
 							/>
 						);
+					case 'menu':
+						return (
+							<DropdownMenuSub key={entry.id}>
+								<DropdownMenuSubTrigger>
+									<ProductIcon name={entry.icon} size='menu-leading' />
+									<span className={styles['label']}>{entry.label}</span>
+								</DropdownMenuSubTrigger>
+								<DropdownMenuSubContent aria-label={entry.label}>
+									<NestedMenuEntries read={entry.entries} />
+								</DropdownMenuSubContent>
+							</DropdownMenuSub>
+						);
 					case 'submenu':
 						return (
 							<DropdownMenuSub key={entry.id} onOpenChange={entry.onOpenChange}>
@@ -154,6 +181,16 @@ export function WorkbenchActionDropdownMenuContent({
 						);
 				}
 			})}
-		</DropdownMenuContent>
+		</>
 	);
+}
+
+/** The rows of a menu within the menu, read as it opens. */
+function NestedMenuEntries({
+	read,
+}: {
+	readonly read: () => DropdownMenuEntriesProps['entries'];
+}): React.ReactNode {
+	const [entries] = React.useState(read);
+	return <DropdownMenuEntries entries={entries} />;
 }

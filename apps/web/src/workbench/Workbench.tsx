@@ -893,7 +893,7 @@ export function Workbench({
 	// the page's own rows, its Change machine and its Profile, which lists the profiles it can take;
 	// a new one and deleting one are the Profile button's. Each Area keeps its function while what the
 	// rows read stays the same, so its Tab row draws again only for its own reasons.
-	const tabMoveGroups = view.tabMoves?.groups;
+	const tabMoveEntries = view.moves?.tabEntries;
 	const previewTab = fileOverlay?.previewTab ?? undefined;
 	const pagesChangeMachine = authority.webContents !== undefined;
 	const tabMenuItemsOf = React.useMemo(() => {
@@ -973,14 +973,14 @@ export function Workbench({
 								} as const,
 							]
 						: []),
-					...(tabMoveGroups === undefined
+					...(tabMoveEntries === undefined
 						? []
 						: [
 								{
-									groups: tabMoveGroups(terminalContextId, tabId, 'context-menu'),
+									entries: () => tabMoveEntries(terminalContextId, tabId, 'context-menu'),
 									icon: 'arrow-swap',
 									id: 'move-tab',
-									kind: 'submenu',
+									kind: 'menu',
 									label: moveLabel,
 								} as const,
 							]),
@@ -988,7 +988,7 @@ export function Workbench({
 					...(pageRows.length === 0
 						? []
 						: [
-								...(tabMoveGroups === undefined
+								...(tabMoveEntries === undefined
 									? []
 									: [{ id: 'web-page-separator', kind: 'separator' } as const]),
 								...pageRows,
@@ -1006,17 +1006,17 @@ export function Workbench({
 		previewTab,
 		projectWorkspaceRuntime,
 		shortcutLabelForAction,
-		tabMoveGroups,
+		tabMoveEntries,
 		webPageMenu,
 		webPageProfiles,
 	]);
 	// The Workbench's own row of a Tab Group's menu, in the row of any Area: Move group to, which lists
 	// where the whole group can go. Each Area keeps its function, as for a Tab's rows.
-	const groupMoveGroups = view.tabMoves?.groupMoveGroups;
+	const groupMoveEntries = view.moves?.groupEntries;
 	const groupMenuItemsOf = React.useMemo((): ((
 		terminalContextId: string,
 	) => ((groupId: string) => React.ReactNode) | undefined) => {
-		if (groupMoveGroups === undefined) return () => undefined;
+		if (groupMoveEntries === undefined) return () => undefined;
 		const label = intl.formatMessage(workbenchTabMessages.tabMoveGroupMenu);
 		const byArea = new Map<string, (groupId: string) => React.ReactNode>();
 		return (terminalContextId) => {
@@ -1026,10 +1026,10 @@ export function Workbench({
 				<WorkbenchActionContextMenuItems
 					entries={[
 						{
-							groups: groupMoveGroups(terminalContextId, groupId, 'context-menu'),
+							entries: () => groupMoveEntries(terminalContextId, groupId, 'context-menu'),
 							icon: 'arrow-swap',
 							id: 'move-group',
-							kind: 'submenu',
+							kind: 'menu',
 							label,
 						},
 					]}
@@ -1038,7 +1038,7 @@ export function Workbench({
 			byArea.set(terminalContextId, items);
 			return items;
 		};
-	}, [groupMoveGroups, intl]);
+	}, [groupMoveEntries, intl]);
 	// The keyboard's Move to menu of a Tab of this Area, open below the Tab in its row; a Tab that left
 	// the Area closes it.
 	// Each docked Area's menu among several, the same function for an Area across renders.
@@ -1058,14 +1058,14 @@ export function Workbench({
 	const tabMoveMenuOf = (
 		context: WorkbenchTerminalContext,
 	): React.ComponentProps<typeof WorkbenchTabBar>['moveMenu'] => {
-		const { tabMoves } = view;
-		const target = tabMoves?.menuTarget;
-		if (tabMoves === undefined || target?.terminalContextId !== context.terminalContextId) {
+		const { moves } = view;
+		const target = moves?.tabMenuTarget;
+		if (moves === undefined || target?.terminalContextId !== context.terminalContextId) {
 			return undefined;
 		}
 		return {
-			groups: tabMoves.groups(target.terminalContextId, target.tabId, 'menu'),
-			onClose: tabMoves.closeMenu,
+			entries: moves.tabEntries(target.terminalContextId, target.tabId, 'menu'),
+			onClose: moves.closeTabMenu,
 			tabId: target.tabId,
 		};
 	};

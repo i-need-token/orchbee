@@ -130,7 +130,6 @@ import {
 import { WorkbenchDragHover } from '../model/WorkbenchDragHover';
 import { WorkbenchFloatDrop } from '../model/WorkbenchFloatDrop';
 import { WorkbenchTabRowDrag } from '../model/WorkbenchTabRowDrag';
-import { readWorkbenchMoveScene } from '../model/readWorkbenchMoveScene';
 import type { WorkbenchLayoutStop } from '../model/resolveWorkbenchAreaFocusTarget';
 import { listWorkbenchLayoutStops } from '../model/workbench-docked-layout';
 import type { WorkbenchContentMoves } from '../components/workbench-panel-workspace/types/panel-workspace-view';
@@ -158,6 +157,7 @@ import { resolveActiveTerminalPresentationId } from '../utils/resolveActiveTermi
 import { subscribeToNothing } from '../utils/subscribeToNothing';
 import { isUnclaimedEscape } from '../utils/isUnclaimedEscape';
 import { useWorkbenchMobileFocusRouter } from './useWorkbenchMobileFocusRouter';
+import { useWorkbenchMoves, type WorkbenchMoves } from './useWorkbenchMoves';
 import { useWorkbenchSidebarPresentation } from './useWorkbenchSidebarPresentation';
 import {
 	createSharedTab,
@@ -211,7 +211,6 @@ import {
 import { useWorkbenchAgentNavigation } from './useWorkbenchAgentNavigation';
 import { useWorkbenchAreaDrags, type WorkbenchAreaDrags } from './useWorkbenchAreaDrags';
 import { useWorkbenchAreaLayout, type WorkbenchAreaLayout } from './useWorkbenchAreaLayout';
-import { useWorkbenchTabMoves, type WorkbenchTabMoves } from './useWorkbenchTabMoves';
 import { useWorkbenchTabSelectionFocus } from './useWorkbenchTabSelectionFocus';
 import { useWorkbenchTerminalLocationActivation } from './useWorkbenchTerminalLocationActivation';
 import {
@@ -437,7 +436,7 @@ export interface WorkbenchView {
 	/** Drags of whole Tabs and Areas; absent without the Area commands. */
 	readonly areaDrags: WorkbenchAreaDrags | undefined;
 	/** Where whole Tabs move, by a Tab's menu and the keyboard; absent without the Area commands. */
-	readonly tabMoves: WorkbenchTabMoves | undefined;
+	readonly moves: WorkbenchMoves | undefined;
 	/** The keyboard's Move to menu, and where a content of an Area can move. */
 	readonly contentMoves: WorkbenchContentMoves;
 	/** The Area of Tabs in the active Workspace's floating window; null where none holds one. */
@@ -1218,21 +1217,6 @@ export function useWorkbench({
 	const [dragHover] = React.useState(
 		() => new WorkbenchDragHover(projectWorkspaceRuntime, floatingWindows, giveAreaKeys),
 	);
-	const contentMoves = React.useMemo<WorkbenchContentMoves>(
-		() => ({
-			float: floatDrop,
-			hover: dragHover,
-			rowDrag: tabRowDrag,
-			menu: contentMoveMenu,
-			placeInRow: (terminalContextId) => {
-				const context = projectWorkspaceRuntime.getTerminalContext(terminalContextId);
-				return context === null ? 0 : placeAfterShownTab(context.tabModel.getSnapshot(), true);
-			},
-			scene: (terminalContextId) =>
-				readWorkbenchMoveScene(projectWorkspaceRuntime, terminalContextId),
-		}),
-		[contentMoveMenu, dragHover, floatDrop, projectWorkspaceRuntime, tabRowDrag],
-	);
 	const floatingAreas = React.useMemo<WorkbenchFloatingAreas>(
 		() => ({ closeArea: closeFloatingArea, menu: floatingAreaMenu }),
 		[closeFloatingArea, floatingAreaMenu],
@@ -1328,12 +1312,34 @@ export function useWorkbench({
 		scope: actions.scope,
 		suppressFailureNotice: suppressClientUpdateFailureNotice,
 	});
-	const tabMoves = useWorkbenchTabMoves({
+	const moves = useWorkbenchMoves({
 		authority: authorityNotice.authority,
 		invoke: actions.invoke,
-		menu: tabMoveMenu,
 		projectWorkspaceRuntime,
+		tabMenu: tabMoveMenu,
 	});
+	const contentMoveEntries = moves?.contentEntries;
+	const contentMoves = React.useMemo<WorkbenchContentMoves>(
+		() => ({
+			entries: contentMoveEntries,
+			float: floatDrop,
+			hover: dragHover,
+			rowDrag: tabRowDrag,
+			menu: contentMoveMenu,
+			placeInRow: (terminalContextId) => {
+				const context = projectWorkspaceRuntime.getTerminalContext(terminalContextId);
+				return context === null ? 0 : placeAfterShownTab(context.tabModel.getSnapshot(), true);
+			},
+		}),
+		[
+			contentMoveEntries,
+			contentMoveMenu,
+			dragHover,
+			floatDrop,
+			projectWorkspaceRuntime,
+			tabRowDrag,
+		],
+	);
 	const areaLayout = useWorkbenchAreaLayout({
 		authority: authorityNotice.authority,
 		hiddenDockedAreas,
@@ -2169,7 +2175,7 @@ export function useWorkbench({
 		areaTabs,
 		areaDrags,
 		areaLayout,
-		tabMoves,
+		moves,
 		contentMoves,
 		floatingTerminalContext,
 		focusFileContent,

@@ -2,7 +2,6 @@ import { workbenchMessages, type IntlShape } from '@orchbee/i18n';
 
 import type { WorkbenchAreaMergeInput } from '../actions/workbench-action-ids';
 import type { WorkbenchSearchProviderArgumentPicker } from '../types/workbench-search-provider';
-import { formatWorkbenchAreaPlace } from '../utils/formatWorkbenchAreaPlace';
 import { listWorkbenchAreaMergeTargets } from './listWorkbenchAreaMergeTargets';
 import type { WorkbenchProjectWorkspaceRuntime } from './WorkbenchProjectWorkspaceRuntime';
 
@@ -27,15 +26,15 @@ export function createWorkbenchAreaMergePicker({
 			terminalContextId === undefined
 				? []
 				: listWorkbenchAreaMergeTargets(projectWorkspaceRuntime, terminalContextId).map(
-						({ name, place, terminalContextId: targetTerminalContextId }, index) => {
+						({ side, terminalContextId: targetTerminalContextId, title }, index) => {
 							const input: WorkbenchAreaMergeInput = { targetTerminalContextId, terminalContextId };
 							return {
-								description: place === null ? undefined : formatWorkbenchAreaPlace(intl, place),
+								description: title,
 								// The menu's order, kept when a query sorts the matches by identity.
 								id: String(index).padStart(4, '0'),
 								input,
 								keywords: [],
-								label: intl.formatMessage(workbenchMessages.floatingWindowMerge, { name }),
+								label: intl.formatMessage(workbenchMessages.areasMergeInto, { side }),
 							};
 						},
 					),

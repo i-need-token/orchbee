@@ -23,18 +23,15 @@ import type {
 import type {
 	WorkbenchActionMenuChoice,
 	WorkbenchActionMenuEntry,
-	WorkbenchActionMenuGroup,
 } from '../../../types/workbench-action-menu';
 import type {
 	WorkbenchContentMoveMenu,
 	WorkbenchContentMoveMenuTarget,
 } from '../../../model/WorkbenchMoveMenu';
-import type { WorkbenchMoveScene } from '../../../model/readWorkbenchMoveScene';
 import type { WorkbenchDragHover } from '../../../model/WorkbenchDragHover';
 import type { WorkbenchFloatDrop } from '../../../model/WorkbenchFloatDrop';
 import type { WorkbenchTabRowDrag } from '../../../model/WorkbenchTabRowDrag';
 import type { WorkbenchDragGhost } from '../../../types/workbench-drag-ghost';
-import type { WorkbenchContentMoveMessages } from '../utils/buildWorkbenchContentMoveGroups';
 import type { WorkbenchChildTerminalCreation } from '../../../types/workbench-child-terminal-creation';
 import type {
 	PanelLayoutNode,
@@ -91,11 +88,8 @@ export interface PanelWorkspaceMessages {
 	readonly overflowLabel: (count: number) => string;
 	readonly splitBelow: string;
 	readonly splitRight: string;
-	/** The rows of a content's Move to list. */
-	readonly contentMoveRows: WorkbenchContentMoveMessages;
-	/** The Panel menu's Move to Floating Window, and why a Panel of that window has none. */
-	readonly floatPanel: string;
-	readonly panelAlreadyFloating: string;
+	/** The Panel menu's Move to. */
+	readonly moveTo: string;
 	readonly visualSelectionFocusLabel: string;
 	readonly visualSelectionFocusTarget: (label: string) => string;
 	readonly visualSelectionSwapLabel: string;
@@ -162,7 +156,13 @@ export interface WorkbenchContentMoves {
 	 * Tabs before the move.
 	 */
 	readonly placeInRow: (terminalContextId: string) => number;
-	readonly scene: (terminalContextId: string) => WorkbenchMoveScene | null;
+	/** A content's Move to list, read as its menu opens; absent without the Area commands. */
+	readonly entries:
+		| ((
+				content: WorkbenchContentMoveMenuTarget,
+				source: Extract<ActionInvocationSource, 'context-menu' | 'menu'>,
+		  ) => readonly WorkbenchActionMenuEntry[])
+		| undefined;
 }
 
 /** Drops of a dragged whole Panel on this Area's Panels. */
@@ -236,34 +236,21 @@ export interface WorkbenchPanelWorkspaceView {
 	/** Closes one child terminal of a Panel of the active Tab, as its bottom bar item's close button. */
 	readonly closeChildTerminal: (panelId: string, presentationId: TerminalPresentationId) => void;
 	/**
-	 * A content's Move to list in the active Tab, for the keyboard's menu; absent where the authority
-	 * moves no content.
+	 * A content's Move to list in the active Tab, for its Panel's menus and the keyboard's; absent
+	 * where the authority moves no content.
 	 */
-	readonly contentMoveGroups:
+	readonly contentMoveEntries:
 		| ((
 				panelId: string,
 				contentId: string,
 				source: Extract<ActionInvocationSource, 'context-menu' | 'menu'>,
-		  ) => readonly WorkbenchActionMenuGroup[])
+		  ) => readonly WorkbenchActionMenuEntry[])
 		| undefined;
 	/** The content of this Area whose Move to menu the keyboard opened, until the menu closes. */
 	readonly contentMoveTarget: WorkbenchContentMoveMenuTarget | null;
 	/** Drops of whole Panels on Panels in the active Tab; absent where the authority moves none. */
 	readonly contentDrags: WorkbenchPanelContentDrags | undefined;
 	readonly closeContentMoveMenu: () => void;
-	/**
-	 * Moves a Panel of the active Tab into the Workspace's floating window, unless it is there already;
-	 * absent where the authority floats none.
-	 */
-	readonly floatPanel:
-		| {
-				readonly inFloatingWindow: boolean;
-				readonly run: (
-					panelId: string,
-					source: Extract<ActionInvocationSource, 'context-menu' | 'menu'>,
-				) => void;
-		  }
-		| undefined;
 	/** Gives the keyboard back to the focused Panel's shown terminal. */
 	readonly requestTerminalFocus: () => void;
 	readonly renamePanel: (panelId: string, source?: ActionInvocationSource) => void;

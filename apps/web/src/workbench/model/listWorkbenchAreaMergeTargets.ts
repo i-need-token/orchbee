@@ -1,25 +1,21 @@
 import { listWorkspaceDockedContexts, workspaceHoldsArea } from '../../project-workspace';
-import {
-	neighborDockedAreas,
-	placeDockedAreasAlike,
-	readWorkbenchDockedLayout,
-	type WorkbenchAreaPlace,
-} from './workbench-docked-layout';
+import type { WorkbenchAreaSide } from './workbench-area-drag';
+import { listWorkbenchNeighborAreas, nameWorkbenchArea } from './workbench-neighbor-areas';
 import type { WorkbenchProjectWorkspaceRuntime } from './WorkbenchProjectWorkspaceRuntime';
 
-/** A docked Area of Tabs another Area of Tabs merges into, named by the Tab it shows. */
+/** A docked Area of Tabs another Area of Tabs merges into. */
 export interface WorkbenchAreaMergeTarget {
-	readonly name: string;
-	/** Where it sits in the layout, while another target has its name; null otherwise. */
-	readonly place: WorkbenchAreaPlace | null;
+	/** The side of that Area it stands on, or the layout for the floating window's. */
+	readonly side: WorkbenchAreaSide | 'layout';
 	readonly terminalContextId: string;
+	/** The title of the Tab it shows. */
+	readonly title: string;
 }
 
 /**
- * The docked Areas of Tabs an Area of Tabs merges into, as its menu and Search list them: from a
- * docked Area among several, each that shares an edge with it, and from the floating window, each of
- * the layout's; of those, each that shows a Tab, by that Tab's title. None for a Workspace's only
- * docked Area, nor for the floating window while the Workspace's one docked Area holds no Tab, which
+ * The docked Areas of Tabs an Area of Tabs merges into, as its menu and Search list them: the ones
+ * beside a docked Area, and for the floating window the one this window's keys last acted on. None
+ * for a Workspace's only docked Area, nor for the floating window while that one holds no Tab, which
  * Put back in layout fills instead.
  */
 export function listWorkbenchAreaMergeTargets(
@@ -30,22 +26,13 @@ export function listWorkbenchAreaMergeTargets(
 		.getSnapshot()
 		.workspaces.find((each) => workspaceHoldsArea(each, terminalContextId));
 	if (workspace === undefined) return [];
-	const docked = listWorkspaceDockedContexts(workspace);
-	let reached: readonly string[] = docked;
-	if (docked.includes(terminalContextId)) {
-		reached =
-			docked.length < 2 || workspace.layout === undefined
-				? []
-				: neighborDockedAreas(workspace.layout, terminalContextId);
-	}
-	const named = reached.flatMap((target) => {
-		const tabs = runtime.getTerminalContext(target)?.tabModel.getSnapshot();
-		const tab = tabs?.tabs.find(({ id }) => id === tabs.activeTabId) ?? tabs?.tabs[0];
-		return tab === undefined ? [] : [{ name: tab.title, terminalContextId: target }];
-	});
-	const places = placeDockedAreasAlike(readWorkbenchDockedLayout(workspace), named);
-	return named.map((target) => ({
-		...target,
-		place: places.get(target.terminalContextId) ?? null,
-	}));
+	const reached = listWorkspaceDockedContexts(workspace).includes(terminalContextId)
+		? listWorkbenchNeighborAreas(runtime, workspace, terminalContextId)
+		: [
+				{
+					...nameWorkbenchArea(runtime, runtime.getCurrentDockedArea(workspace)),
+					side: 'layout' as const,
+				},
+			];
+	return reached.flatMap(({ title, ...target }) => (title === null ? [] : [{ ...target, title }]));
 }

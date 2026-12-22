@@ -22,7 +22,7 @@ export function ContentMoveMenu({
 	panelId,
 	view,
 }: ContentMoveMenuProps): React.ReactNode {
-	const groups = view.contentMoveGroups?.(panelId, contentId, 'menu') ?? [];
+	const entries = view.contentMoveEntries?.(panelId, contentId, 'menu') ?? [];
 	return (
 		<DropdownMenu
 			open
@@ -38,7 +38,7 @@ export function ContentMoveMenu({
 			/>
 			<WorkbenchActionDropdownMenuContent
 				align='start'
-				entries={groups.map((group) => ({ ...group, kind: 'group' }))}
+				entries={entries}
 				finalFocus={false}
 				highlightFirst
 				side='bottom'
