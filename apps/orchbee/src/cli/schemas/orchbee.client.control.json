@@ -83,6 +83,19 @@
 							"type": "object",
 							"properties": {
 								"kind": {
+									"const": "unchanged"
+								},
+								"reason": {
+									"enum": ["no-neighbor", "no-split"]
+								}
+							},
+							"required": ["kind", "reason"],
+							"additionalProperties": false
+						},
+						{
+							"type": "object",
+							"properties": {
+								"kind": {
 									"const": "unobserved"
 								}
 							},

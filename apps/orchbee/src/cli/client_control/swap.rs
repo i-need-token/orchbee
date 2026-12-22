@@ -1,5 +1,5 @@
 //! One canonical leaf exchange followed by independently acknowledged source focus.
-use super::{Answer, exchange, selection};
+use super::{Answer, direction, exchange, selection};
 use crate::{
     cli::{
         Failure, FailureKind, Output,
@@ -165,7 +165,11 @@ fn execute(
         &snapshot,
     )?;
     if selected.view.phase != ClientViewPhase::Ready {
-        return Err(Failure::new(FailureKind::ServiceUnavailable));
+        return Err(selection::refusal(
+            FailureKind::ServiceUnavailable,
+            "client-not-ready",
+            &[selected],
+        ));
     }
     let source = panel(&command.source, selected, caller.as_ref(), &snapshot)?;
     *output = Some(Receipt {
@@ -175,8 +179,6 @@ fn execute(
         source,
         target: None,
         direction: None,
-        layout_operation_id: None,
-        layout_revision: None,
         request_id: None,
         canonical: Canonical::NotSubmitted,
         focus: None,
@@ -204,16 +206,16 @@ fn execute(
         }
         PanelSwapDestination::Direction(direction) => {
             receipt.direction = Some(*direction);
-            if !resolve_neighbor(
-                &mut client,
-                selected,
-                *direction,
-                receipt,
-                deadline,
-                signals,
-            )? {
+            // The exchange names the revision this tree came from, so a changed one is refused.
+            let Some(panel_id) =
+                direction::neighbor(&snapshot, &receipt.source.panel_id, *direction)
+            else {
                 return unchanged(receipt, "no-neighbor");
-            }
+            };
+            receipt.target = Some(Panel {
+                panel_id,
+                ..receipt.source.clone()
+            });
         }
     }
     check_wait(signals, deadline)?;
@@ -296,8 +298,6 @@ fn execute_shared(
         source,
         target: Some(target),
         direction: None,
-        layout_operation_id: None,
-        layout_revision: None,
         request_id: None,
         canonical: Canonical::NotSubmitted,
         focus: None,
@@ -324,68 +324,6 @@ fn execute_shared(
         receipt.stage = "complete";
     }
     Ok(())
-}
-
-fn resolve_neighbor(
-    client: &mut LocalClient,
-    selected: &ClientViewRecord,
-    direction: ClientPanelDirection,
-    receipt: &mut Receipt,
-    deadline: Instant,
-    signals: &mut ArmedSignals,
-) -> Result<bool, Failure> {
-    let operation_id = query::request_id()?;
-    receipt.layout_operation_id = Some(operation_id.clone());
-    let control = ClientViewControl {
-        operation_id,
-        client_id: selected.client_id.clone(),
-        expected_view_revision: selected.view_revision,
-        minimum_workbench_revision: receipt.base_revision,
-        intent: ClientViewIntent::Layout {
-            terminal_context_id: receipt.source.terminal_context_id.clone(),
-            tab_id: receipt.source.tab_id.clone(),
-            panel_id: receipt.source.panel_id.clone(),
-        },
-    };
-    let answer = exchange::submit_control(client, &receipt.session_id, control, deadline, signals)?;
-    let layout = answer.reply.as_ref().and_then(|reply| {
-        let ClientViewOutcome::Operation { operation } = &reply.outcome else {
-            return None;
-        };
-        let ClientViewControlStatus::LayoutRead { layout, .. } = &operation.status else {
-            return None;
-        };
-        Some(layout)
-    });
-    let Some(layout) = layout.filter(|_| answer.exit_code() == 0) else {
-        receipt.reason = Some("layout-unconfirmed");
-        return Err(Failure::new(match answer.exit_code() {
-            130 => FailureKind::Cancelled,
-            7 => FailureKind::Timeout,
-            8 => FailureKind::OutcomeUnknown,
-            4 => FailureKind::ServiceUnavailable,
-            5 => FailureKind::TransportLoss,
-            _ => FailureKind::Denied,
-        }));
-    };
-    if layout.workbench_revision != receipt.base_revision {
-        receipt.reason = Some("layout-revision-changed");
-        return Err(Failure::new(FailureKind::Denied));
-    }
-    receipt.layout_revision = Some(layout.workbench_revision);
-    if !layout.source_available {
-        receipt.reason = Some("source-unavailable");
-        return Err(Failure::new(FailureKind::NotFound));
-    }
-    let Some(target) = layout.neighbors.get(direction) else {
-        return Ok(false);
-    };
-    receipt.target = Some(Panel {
-        terminal_context_id: receipt.source.terminal_context_id.clone(),
-        tab_id: receipt.source.tab_id.clone(),
-        panel_id: target.clone(),
-    });
-    Ok(true)
 }
 
 fn exchange(

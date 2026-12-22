@@ -40,7 +40,7 @@ All three reads reject `--request-id` and `--detach`. Parsing finishes before co
 
 Same-author checks do not constitute independent review.
 
-Directional focus uses this projection before navigation, as specified in [Client view control](windows-client-control.md#directional-panel-focus). Ratio mutation follows the contract below; swaps and layout import/apply remain separate capabilities. The extension is additive within exact cohort admission; shared ratios use the upgraded durable admission boundary; view/control observations and receipts remain volatile.
+A TUI resolves directional focus in this projection before navigation, as specified in [Client view control](windows-client-control.md#directional-panel-focus); for a Desktop window, which gives no cells, [the CLI resolves it and a resize](windows-client-control.md#direction-and-resize-in-a-desktop-window). Ratio mutation follows the contract below; swaps and layout import/apply remain separate capabilities. The extension is additive within exact cohort admission; shared ratios use the upgraded durable admission boundary; view/control observations and receipts remain volatile.
 
 ## Split ratio adjustment
 
@@ -48,15 +48,15 @@ Directional focus uses this projection before navigation, as specified in [Clien
 Explicit `layout set-split-ratio --tab/--panel` without `--client` uses the Server CAS directly,
 returning `orchbee.layout.ratio` v1 with shared scope and retained request/result. It requires no
 Client and preserves unknown mutation outcomes; it accepts neither `--request-id` nor `--detach`.
-Implicit/current targets or explicit `--client` retain the Client route and draw acknowledgment. Parsing precedes connection or effects. Missing paths and hidden resize sources fail explicitly. Setting a ratio may target a hidden split without inventing focus.
+Implicit/current targets or explicit `--client` retain the Client route and draw acknowledgment. Parsing precedes connection or effects. Missing paths and, in a TUI, hidden resize sources fail explicitly. Setting a ratio may target a hidden split without inventing focus.
 
 Server owns each split's nominal ratio in the canonical Workbench tree. Every Client projects the same ratio at its own viewport size; focus, the maximized state and terminal control remain local. New splits default to `0.5`; retained subtrees keep their ratios. See the [shared ratio contract](../../orchbee-server/docs/shared-split-ratios.md) for atomic mutation and current version 1 checkpoint/catalog admission.
 
 Drawing, terminal sizing, pointer regions and layout reads consume one weighted tree projection. Each split resolves its nominal ratio once against the axis extent minus the shared divider cell, rounds the first extent to the nearest cell (half upward), and clamps it so both children's documented minimums fit. Otherwise the existing active/first-leaf collapse applies. The nominal ratio remains observable even when minimums or integer rounding constrain the cell result. Border titles, maximization and chrome retain their existing owners.
 
-Resize uses visible unmaximized source cells. Eligible dividers share the requested axis, positively overlap the source on the perpendicular axis and lie within one cell of the requested edge. The nearest distance wins, with canonical traversal breaking ties; if none exists, inspect the opposite edge. Right/down adds the amount, left/up subtracts it, then clamp to the supported ratio range. No eligible split is an explicit no-op. Cell chrome, minimums and widened arithmetic follow the native contract. Ratios use finite f64.
+A TUI resizes by the source's visible unmaximized cells. Eligible dividers share the requested axis, positively overlap the source on the perpendicular axis and lie within one cell of the requested edge. The nearest distance wins, with canonical traversal breaking ties; if none exists, inspect the opposite edge. Right/down adds the amount, left/up subtracts it, then clamp to the supported ratio range. No eligible split is an explicit no-op. Cell chrome, minimums and widened arithmetic follow the native contract. Ratios use finite f64.
 
-The UI resolves one adjustment against its rendered cache and an admitted full Snapshot. Explicit paths and resize borders must address the same split, ordered slots and previous ratio. An optional `expectedSplit` additionally pins all three identities for creation workflows. The worker submits one canonical `layout.set-split-ratio` command with the exact revision and previous ratio. Server rejection is explicit; neither Client nor CLI retries automatically. No optimistic local ratio write occurs.
+The UI resolves one adjustment against its rendered cache and an admitted full Snapshot. Explicit paths and resize borders must address the same split, ordered slots and previous ratio. An optional `expectedSplit` additionally pins all three identities, for creation workflows and a resize in a Desktop window. The worker submits one canonical `layout.set-split-ratio` command with the exact revision and previous ratio. Server rejection is explicit; neither Client nor CLI retries automatically. No optimistic local ratio write occurs.
 
 `splitRevision` now reports the full-width canonical Workbench revision of the Client's projected cache. It advances when shared publications arrive, including unrelated metadata changes. It is neither a separate ratio counter nor evidence that an inactive target has been drawn. A retained completion keeps its captured observation.
 

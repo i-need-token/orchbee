@@ -28,6 +28,7 @@ pub(in crate::cli) fn submit_control(
         reply: None,
         unknown: false,
         wait: None,
+        unchanged: None,
     };
     if !interrupted(&mut answer, signals, deadline)? {
         let result = exchange_and_wait(
@@ -151,6 +152,7 @@ pub(in crate::cli) fn wait_submitted(
         reply: Some(reply),
         unknown: false,
         wait: None,
+        unchanged: None,
     };
     if answer.pending() {
         exchange_and_wait(

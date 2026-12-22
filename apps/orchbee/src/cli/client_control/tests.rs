@@ -41,6 +41,7 @@ fn physical_attention_receipt_uses_closed_client_control_schema() {
         reply: Some(reply),
         unknown: false,
         wait: None,
+        unchanged: None,
     };
     assert_eq!(answer.exit_code(), 0);
     let document = answer.document();
@@ -76,6 +77,7 @@ fn agent_focus_receipts_keep_current_control_shape_closed() {
             reply: Some(reply),
             unknown: false,
             wait: None,
+            unchanged: None,
         };
         let document = answer.document();
         assert_eq!(answer.exit_code(), 0);
@@ -482,6 +484,7 @@ fn client_control_documents_preserve_every_receipt_and_validate_exported_schemas
             reply: Some(reply),
             unknown: false,
             wait: None,
+            unchanged: None,
         };
         let output = emit(&answer, OutputFormat::Json, Locale::EnUs);
         let document: Value = serde_json::from_slice(&output.stdout).unwrap();
@@ -513,6 +516,7 @@ fn client_control_documents_preserve_every_receipt_and_validate_exported_schemas
             reply: None,
             unknown: true,
             wait,
+            unchanged: None,
         };
         assert_eq!(answer.exit_code(), exit);
         assert!(!answer.pending());
@@ -543,6 +547,7 @@ fn answer_without_reply(wait: Option<Wait>) -> Answer {
         reply: None,
         unknown: false,
         wait,
+        unchanged: None,
     }
 }
 
@@ -789,6 +794,7 @@ fn areas_beyond_and_a_move_across_areas_fit_the_closed_cli_documents() {
         reply: Some(moved),
         unknown: false,
         wait: None,
+        unchanged: None,
     };
     assert_eq!(answer.exit_code(), 0);
     control_validator
@@ -966,6 +972,7 @@ fn directional_focus_grammar_resolves_source_and_explicit_success_variants() {
             reply: Some(reply),
             unknown: false,
             wait: None,
+            unchanged: None,
         };
         assert_eq!(answer.exit_code(), 0);
         assert!(validator.is_valid(&crate::cli::output::public(&answer.document())));
@@ -1186,6 +1193,7 @@ fn layout_adjustment_receipts_have_closed_json_and_honest_bilingual_text() {
             reply: Some(reply),
             unknown: false,
             wait: None,
+            unchanged: None,
         };
         assert_eq!(answer.exit_code(), 0);
         validator
@@ -1219,6 +1227,7 @@ fn presentation_receipts_keep_bound_and_empty_shapes_closed() {
             reply: Some(reply),
             unknown: false,
             wait: None,
+            unchanged: None,
         };
         assert_eq!(answer.exit_code(), 0);
         let document = answer.document();
@@ -1260,6 +1269,7 @@ fn configured_popup_receipt_is_closed() {
         reply: Some(reply),
         unknown: false,
         wait: None,
+        unchanged: None,
     };
     let document = answer.document();
     assert_eq!(answer.exit_code(), 0);
@@ -1347,6 +1357,7 @@ fn only_a_stale_view_refusal_before_any_action_is_submitted_again() {
             reply: Some(reply),
             unknown,
             wait,
+            unchanged: None,
         }
     };
     let stale = ClientViewControlReason::StaleView;

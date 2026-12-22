@@ -15,8 +15,6 @@ fn receipt() -> Receipt {
         },
         target: None,
         direction: None,
-        layout_operation_id: None,
-        layout_revision: None,
         request_id: Some(WorkbenchRequestId::parse(&id(1)).unwrap()),
         canonical: Canonical::Committed {
             revision: WorkbenchRevision::new(13),
@@ -95,6 +93,7 @@ fn terminal_failure_cuts_preserve_canonical_and_focus_evidence_in_both_locales()
                     reply: Some(reply),
                     unknown: false,
                     wait: None,
+                    unchanged: None,
                 });
             }
             let document = receipt.document();
@@ -132,6 +131,7 @@ fn terminal_failure_cuts_preserve_canonical_and_focus_evidence_in_both_locales()
         reply: None,
         unknown: true,
         wait: None,
+        unchanged: None,
     });
     for wait in [
         None,

@@ -239,8 +239,10 @@ there and puts the layout's Areas and Tabs in their place, and nothing is taken 
 same two refusals leave the Workspace as it was. Run it from a terminal outside that Workspace
 (`own-workspace`), and raise `--timeout` when the layout starts many terminals. Add `--client` for
 Client geometry/observations, or `--focus` when applying a Tab layout to a
-Client. Directional neighbors, resize, and `panel maximize` require Client geometry. Only stop, close,
-and worktree commands accept `--request-id` or `--detach`. Inspect unknown mutation receipts before another submission.
+Client. Directional focus, resize, `panel swap --direction` and `panel maximize` need a Client, a
+Desktop window or a TUI; `panel neighbor` and `panel edges` need a TUI's cells. Only stop, close,
+and worktree commands accept `--request-id` or `--detach`. Inspect unknown mutation receipts before
+another submission.
 
 ## Consistent command vocabulary
 

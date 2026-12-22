@@ -4,7 +4,9 @@
 //! read-only list and get also run where Linux admits them.
 
 use super::{
-    Answer, Wait, emit,
+    Answer, Wait,
+    direction::{self, Exact},
+    emit,
     exchange::{exchange, exchange_and_wait, interrupted},
     selection,
 };
@@ -24,8 +26,8 @@ use crate::{
     localization::Locale,
 };
 use orchbee_workbench_protocol::{
-    ClientViewAction, ClientViewControl, ClientViewIntent, ClientViewOutcome, ClientViewPhase,
-    ClientViewSequence, Snapshot, WorkbenchClientId,
+    ClientKind, ClientViewAction, ClientViewControl, ClientViewIntent, ClientViewOutcome,
+    ClientViewPhase, ClientViewSequence, Snapshot, WorkbenchClientId,
 };
 use std::time::{Duration, Instant};
 
@@ -81,6 +83,7 @@ pub(super) fn run(command: &ClientCommand, format: OutputFormat, locale: Locale)
         reply: None,
         unknown: false,
         wait: None,
+        unchanged: None,
     };
     let result = observe(command, caller, deadline, &mut signals, &mut answer);
     let mut finalization = None;
@@ -90,7 +93,10 @@ pub(super) fn run(command: &ClientCommand, format: OutputFormat, locale: Locale)
             finalization: owed, ..
         }) => {
             finalization = Some(owed);
-            if result.is_err() || answer.pending() || answer.reply.is_none() {
+            if result.is_err()
+                || answer.pending()
+                || (answer.reply.is_none() && answer.unchanged.is_none())
+            {
                 answer.wait = Some(Wait::Cancelled);
             }
             Ok(())
@@ -251,6 +257,7 @@ fn navigate(
             reply: None,
             unknown: false,
             wait: None,
+            unchanged: None,
         };
         let resolution = resolve(
             client,
@@ -334,8 +341,8 @@ fn navigate(
     }
 }
 
-/// Resolve the Client and intent one navigation names against `snapshot`. `None` is an
-/// interruption that `answer` records.
+/// Resolve the Client and intent one navigation names against `snapshot`. `None` ends the command
+/// as `answer` records it: interrupted, or with nothing to ask the Client for.
 fn resolve(
     client: &mut LocalClient,
     snapshot: &Snapshot,
@@ -401,6 +408,19 @@ fn resolve(
         }
         intent
     };
+    if selected.client_kind == Some(ClientKind::Desktop) {
+        return Ok(
+            match direction::exact(client, snapshot, selected, intent, deadline, signals)? {
+                Exact::Control(view_revision, intent) => {
+                    Some((selected.client_id.clone(), view_revision, *intent))
+                }
+                Exact::Nothing(reason) => {
+                    answer.unchanged = Some(reason);
+                    None
+                }
+            },
+        );
+    }
     Ok(Some((
         selected.client_id.clone(),
         selected.view_revision,

@@ -723,8 +723,8 @@ Windows CLI Panel/Tab/Workspace Close captures and settles every bound primary a
 
 [Windows Client view control](docs/windows-client-control.md) owns `client list/get/status`,
 `workspace focus`, `tab focus`, `panel focus`, `terminal focus` and `panel maximize`. Navigation targets one current
-TUI via `--client` or unambiguous validated caller context. No operating-system window activation is
-added.
+TUI or Desktop window via `--client` or unambiguous validated caller context. No operating-system
+window activation is added.
 
 ## Schema export
 
@@ -791,8 +791,8 @@ no entry of its own: the command is one line in any terminal, and Desktop offers
 ## Windows Panel layout queries
 
 `panel layout <panel>` without `--client` reads canonical structure without a TUI. With `--client`,
-it reads that Client’s cell geometry; `panel neighbor --direction left|right|up|down` and `panel
-edges` also require Client geometry. See the [geometry contract](docs/windows-client-layout.md) for
+it reads that TUI’s cell geometry; `panel neighbor --direction left|right|up|down` and `panel
+edges` also require a TUI’s geometry. See the [geometry contract](docs/windows-client-layout.md) for
 structural and rendered receipts.
 
 Server owns shared ratios; Clients project them at their own viewport sizes and retain local focus,

@@ -20,8 +20,6 @@
 				"source",
 				"target",
 				"direction",
-				"layoutOperationId",
-				"layoutRevision",
 				"requestId",
 				"canonical",
 				"focus",
@@ -65,26 +63,6 @@
 					"anyOf": [
 						{
 							"enum": ["left", "right", "up", "down"]
-						},
-						{
-							"type": "null"
-						}
-					]
-				},
-				"layoutOperationId": {
-					"anyOf": [
-						{
-							"$ref": "#/$defs/requestId"
-						},
-						{
-							"type": "null"
-						}
-					]
-				},
-				"layoutRevision": {
-					"anyOf": [
-						{
-							"$ref": "#/$defs/revision"
 						},
 						{
 							"type": "null"
@@ -410,9 +388,6 @@
 								"same-panel",
 								"cross-tab",
 								"no-neighbor",
-								"layout-unconfirmed",
-								"layout-revision-changed",
-								"source-unavailable",
 								"client-unavailable",
 								"client-selection-changed"
 							]

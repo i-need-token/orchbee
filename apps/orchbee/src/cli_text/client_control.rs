@@ -290,17 +290,11 @@ impl super::CliText {
                 (Locale::ZhCn, "cross-tab") => "两个面板不在同一标签页",
                 (Locale::ZhCn, "same-panel") => "来源和目标是同一面板",
                 (Locale::ZhCn, "no-neighbor") => "该方向没有邻居",
-                (Locale::ZhCn, "layout-unconfirmed") => "尚未确认布局读取",
-                (Locale::ZhCn, "layout-revision-changed") => "布局修订已改变",
-                (Locale::ZhCn, "source-unavailable") => "来源面板不可用",
                 (Locale::ZhCn, "client-unavailable") => "客户端不可用",
                 (Locale::ZhCn, "client-selection-changed") => "客户端选择已改变",
                 (Locale::EnUs, "cross-tab") => "the Panels belong to different Tabs",
                 (Locale::EnUs, "same-panel") => "source and target are the same Panel",
                 (Locale::EnUs, "no-neighbor") => "no neighbor in that direction",
-                (Locale::EnUs, "layout-unconfirmed") => "layout read is unconfirmed",
-                (Locale::EnUs, "layout-revision-changed") => "layout revision changed",
-                (Locale::EnUs, "source-unavailable") => "source Panel is unavailable",
                 (Locale::EnUs, "client-unavailable") => "Client is unavailable",
                 (Locale::EnUs, "client-selection-changed") => "Client selection changed",
                 _ => value,
@@ -363,6 +357,12 @@ impl super::CliText {
             ],
         };
         let mut text = String::new();
+        // Nothing was asked of the Client, so there is no operation to name.
+        if let Some(reason) = body["observation"]["reason"].as_str() {
+            text.push_str(self.client_control_state(reason));
+            text.push('\n');
+            return text;
+        }
         if let Some(id) = body["operationId"].as_str() {
             text.push_str(&format!("{}: {}\n", labels[1], escape(id)));
         }
@@ -448,8 +448,7 @@ impl super::CliText {
             changed,
             adjustment["selected"] == true,
         ) {
-            (Locale::EnUs, true, _, _) => "No eligible split; unchanged",
-            (Locale::ZhCn, true, _, _) => "没有可调整的分割，保持不变",
+            (_, true, _, _) => self.client_control_state("no-split"),
             (Locale::EnUs, _, false, _) => "Ratio unchanged",
             (Locale::ZhCn, _, false, _) => "比例未改变",
             (Locale::EnUs, _, true, true) => "Ratio changed and drawn",
@@ -559,8 +558,14 @@ impl super::CliText {
             (Locale::ZhCn, "applied") => "已应用并绘制",
             (Locale::EnUs, "direction-focused") => "Neighbor focused and drawn",
             (Locale::ZhCn, "direction-focused") => "已聚焦相邻面板并绘制",
-            (Locale::EnUs, "direction-unchanged") => "No neighbor; selection unchanged",
-            (Locale::ZhCn, "direction-unchanged") => "该方向没有相邻面板，选择未改变",
+            (Locale::EnUs, "direction-unchanged" | "no-neighbor") => {
+                "No neighbor; selection unchanged"
+            }
+            (Locale::ZhCn, "direction-unchanged" | "no-neighbor") => {
+                "该方向没有相邻面板，选择未改变"
+            }
+            (Locale::EnUs, "no-split") => "No eligible split; unchanged",
+            (Locale::ZhCn, "no-split") => "没有可调整的分割，保持不变",
             (Locale::EnUs, "layout-adjusted") => "Layout adjustment completed",
             (Locale::ZhCn, "layout-adjusted") => "布局调整已完成",
             (Locale::EnUs, "layout-read") => "Layout observed",
@@ -668,13 +673,13 @@ pub(super) const HELP_TAB_FOCUS_ZH: crate::cli_text::HelpDetails =
 pub(super) const HELP_PANEL_FOCUS_EN: crate::cli_text::HelpDetails =
     crate::cli_text::HelpDetails::new(
         "orchbee panel focus [<panel>] [--current] [--direction left|right|up|down] [--client <client-id>] [--timeout <ms>] [--format text|json]",
-        "Select a Panel in one Client, including its owning Tab and Workspace. With --direction, resolve one neighbor from this source before navigation, preserving maximization. At the edge of the source's Area of Tabs the focus goes on into the Area beyond, as the TUI's keys do. No neighbor and no Area beyond return direction-unchanged without selecting the source; unavailable geometry fails. A found neighbor returns direction-focused after drawing.\n\nWithout --client, validated metadata of the calling terminal selects the unique Client focused on it, a Desktop window or a TUI, else the unique one showing its Tab in an Area; outside a caller, exactly one current Client is required. Partial or invalid caller metadata fails. Explicit --client ignores caller metadata. Default timeout: 30000ms (1..3600000). Focus success requires observed selection and a successful draw; no-neighbor succeeds without changing selection or drawing. Interruption ends waiting only; query operation status with the reported operation ID.",
+        "Select a Panel in one Client, including its owning Tab and Workspace. With --direction, resolve one neighbor from this source before navigation, preserving maximization. At the edge of the source's Area of Tabs the focus goes on into the Area beyond, as the TUI's keys do. No neighbor and no Area beyond return direction-unchanged without selecting the source; unavailable geometry fails. A found neighbor returns direction-focused after drawing. For a Desktop window the neighbor comes from the shared splits: a found one returns applied, and none succeeds as unchanged with nothing asked of the window.\n\nWithout --client, validated metadata of the calling terminal selects the unique Client focused on it, a Desktop window or a TUI, else the unique one showing its Tab in an Area; outside a caller, exactly one current Client is required. Partial or invalid caller metadata fails. Explicit --client ignores caller metadata. Default timeout: 30000ms (1..3600000). Focus success requires observed selection and a successful draw; no-neighbor succeeds without changing selection or drawing. Interruption ends waiting only; query operation status with the reported operation ID.",
     );
 
 pub(super) const HELP_PANEL_FOCUS_ZH: crate::cli_text::HelpDetails =
     crate::cli_text::HelpDetails::new(
         "orchbee panel focus [<panel>] [--current] [--direction left|right|up|down] [--client <client-id>] [--timeout <ms>] [--format text|json]",
-        "在一个客户端中选中面板及其所属标签页和工作区。--direction 在导航前从来源解析一个邻居，保留最大化。在来源所在标签页区域的边缘，焦点会像 TUI 按键那样进入边缘外的区域。既没有邻居也没有边缘外的区域时返回 direction-unchanged，不选择来源；几何不可用时失败。找到邻居则在绘制后返回 direction-focused。\n\n省略 --client 时，经校验的调用者终端信息选择聚焦于它的唯一客户端（桌面端窗口或 TUI），否则选择在某个区域显示其标签页的唯一客户端；外部调用要求恰好一个当前有效客户端。部分或无效调用者信息会失败；显式 --client 忽略调用者信息。默认超时 30000ms（1..3600000）。聚焦成功要求观测到目标选择且成功绘制；无邻居成功不改变选择，也不要求绘制。中断仅结束等待；使用输出中的操作标识查询 operation status。",
+        "在一个客户端中选中面板及其所属标签页和工作区。--direction 在导航前从来源解析一个邻居，保留最大化。在来源所在标签页区域的边缘，焦点会像 TUI 按键那样进入边缘外的区域。既没有邻居也没有边缘外的区域时返回 direction-unchanged，不选择来源；几何不可用时失败。找到邻居则在绘制后返回 direction-focused。对桌面端窗口，邻居由共享的分割得出：找到时返回 applied，没有时以 unchanged 成功，不向窗口发出请求。\n\n省略 --client 时，经校验的调用者终端信息选择聚焦于它的唯一客户端（桌面端窗口或 TUI），否则选择在某个区域显示其标签页的唯一客户端；外部调用要求恰好一个当前有效客户端。部分或无效调用者信息会失败；显式 --client 忽略调用者信息。默认超时 30000ms（1..3600000）。聚焦成功要求观测到目标选择且成功绘制；无邻居成功不改变选择，也不要求绘制。中断仅结束等待；使用输出中的操作标识查询 operation status。",
     );
 
 pub(super) const HELP_TERMINAL_FOCUS_EN: crate::cli_text::HelpDetails =
@@ -704,12 +709,12 @@ pub(super) const HELP_PANEL_MAXIMIZE_ZH: crate::cli_text::HelpDetails =
 pub(super) const HELP_PANEL_RESIZE_EN: crate::cli_text::HelpDetails =
     crate::cli_text::HelpDetails::new(
         "orchbee panel resize [<panel>] [--current] --direction left|right|up|down [--amount <number>] [--client <client-id>] [--timeout <ms>] [--format text|json]",
-        "Adjust the nearest eligible split around the source. The finite amount defaults to 0.05, becomes absolute and is capped at 0.5; the resulting ratio is clamped to 0.1..0.9. Requested edge wins, with opposite-edge fallback. No eligible split succeeds unchanged; hidden geometry fails. Focus and maximization are preserved.\n\nSelect one positional/--current target. Without a target, use the validated caller Panel or the selected Client's current Panel. Without --client, caller metadata selects the one Client focused on it, a Desktop window or a TUI, else the one showing its Tab in an Area; outside a caller exactly one current Client is required. Explicit --client ignores caller metadata. Selected changes require a successful draw; inactive changes store without selecting or attaching. Ratios are shared across windows and saved for restart. Concurrent or replaced-split changes fail explicitly; issue a new operation after inspecting the current layout. Default timeout: 30000ms (1..3600000). Interruption stops waiting only; query operation status with the reported operation ID.",
+        "Adjust the nearest eligible split around the source. The finite amount defaults to 0.05, becomes absolute and is capped at 0.5; the resulting ratio is clamped to 0.1..0.9. Requested edge wins, with opposite-edge fallback. No eligible split succeeds unchanged; geometry hidden in a TUI fails. Focus and maximization are preserved.\n\nSelect one positional/--current target. Without a target, use the validated caller Panel or the selected Client's current Panel. Without --client, caller metadata selects the one Client focused on it, a Desktop window or a TUI, else the one showing its Tab in an Area; outside a caller exactly one current Client is required. Explicit --client ignores caller metadata. Selected changes require a successful draw; inactive changes store without selecting or attaching. Ratios are shared across windows and saved for restart. Concurrent or replaced-split changes fail explicitly; issue a new operation after inspecting the current layout. Default timeout: 30000ms (1..3600000). Interruption stops waiting only; query operation status with the reported operation ID.",
     );
 pub(super) const HELP_PANEL_RESIZE_ZH: crate::cli_text::HelpDetails =
     crate::cli_text::HelpDetails::new(
         "orchbee panel resize [<panel>] [--current] --direction left|right|up|down [--amount <number>] [--client <client-id>] [--timeout <ms>] [--format text|json]",
-        "调整来源周围最近的可用分割。有限 amount 默认为 0.05，取绝对值并限制为至多 0.5；结果比例限制到 0.1..0.9。优先请求边缘，找不到则回退到对侧边缘。无可用分割成功返回不变；隐藏几何失败。保留焦点及最大化。\n\n位置参数与 --current 互斥。省略目标时使用经校验的调用者面板，或选中客户端的当前面板。省略 --client 时由调用者信息选择聚焦于它的唯一客户端（桌面端窗口或 TUI），否则选择在某个区域显示其标签页的唯一客户端；外部调用要求恰好一个有效客户端。显式 --client 忽略调用者信息。选中目标的改变要求成功绘制；非活动目标保存比例，不选择或附着。比例跨窗口共享，并保存在重启存档中。并发修改或分割被替换会明确失败；检查当前布局后发起新操作。默认超时 30000ms（1..3600000）。中断仅停止等待；使用输出中的操作标识查询 operation status。",
+        "调整来源周围最近的可用分割。有限 amount 默认为 0.05，取绝对值并限制为至多 0.5；结果比例限制到 0.1..0.9。优先请求边缘，找不到则回退到对侧边缘。无可用分割成功返回不变；TUI 中隐藏的几何失败。保留焦点及最大化。\n\n位置参数与 --current 互斥。省略目标时使用经校验的调用者面板，或选中客户端的当前面板。省略 --client 时由调用者信息选择聚焦于它的唯一客户端（桌面端窗口或 TUI），否则选择在某个区域显示其标签页的唯一客户端；外部调用要求恰好一个有效客户端。显式 --client 忽略调用者信息。选中目标的改变要求成功绘制；非活动目标保存比例，不选择或附着。比例跨窗口共享，并保存在重启存档中。并发修改或分割被替换会明确失败；检查当前布局后发起新操作。默认超时 30000ms（1..3600000）。中断仅停止等待；使用输出中的操作标识查询 operation status。",
     );
 pub(super) const HELP_LAYOUT_RATIO_EN: crate::cli_text::HelpDetails =
     crate::cli_text::HelpDetails::new(

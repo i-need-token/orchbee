@@ -1,4 +1,5 @@
-//! A Desktop window gives no cells, so the CLI takes what it shows from its view of the Workspace.
+//! A Desktop window gives no cells and takes exact targets alone, so the CLI names those from the
+//! shared trees and from how the window shows the Workspace.
 use super::{
     headless::{leaf, outcome, split_snapshot},
     *,
@@ -30,8 +31,8 @@ fn scene() -> Snapshot {
     serde_json::from_value(scene).unwrap()
 }
 
-/// Stands in for a Desktop window and its Session. Like the real one, the window takes a focus,
-/// says how it shows the Workspace, and refuses a read of its cells or its members.
+/// Stands in for a Desktop window and its Session. Like the real one, the window takes a focus and
+/// a ratio, says how it shows the Workspace, and refuses every other control.
 struct Window {
     scene: Snapshot,
     /// The Area, Tab and Panel with the window's focus.
@@ -109,6 +110,21 @@ impl Window {
                 ]
                 .map(|id| u64::from_str_radix(id, 16).unwrap());
                 json!({"kind":"applied","view":self.view()})
+            }
+            ClientViewIntent::SetSplitRatio {
+                terminal_context_id,
+                tab_id,
+                ratio,
+                expected_split: Some(split),
+                ..
+            } => {
+                self.asked.send(json!(intent)).unwrap();
+                self.scene.revision = WorkbenchRevision::new(13);
+                json!({"kind":"layout-adjusted","view":self.view(),"adjustment":{
+                    "terminalContextId":terminal_context_id,"tabId":tab_id,
+                    "workbenchRevision":"13","selected":true,"change":{"kind":"split","split":{
+                        "splitId":split.split_id,"firstSlotId":split.first_slot_id,
+                        "secondSlotId":split.second_slot_id,"previousRatio":0.3,"ratio":ratio}}}})
             }
             _ => json!({"kind":"rejected","reason":"unsupported"}),
         }
@@ -246,6 +262,52 @@ fn focused(context: u64, tab: u64, panel: u64) -> Value {
     json!({"kind":"panel","terminalContextId":id(context),"tabId":id(tab),"panelId":id(panel)})
 }
 
+/// A move and a resize reach the window as the Panel and the ratio they name. Past its Area's edge a
+/// move lands on the Panel focused beside it, which only the window's view of the Workspace names.
+#[test]
+fn a_direction_reaches_a_window_as_an_exact_target() {
+    let ratio = json!({"kind":"set-split-ratio","terminalContextId":id(4),"tabId":id(5),"path":[],
+        "ratio":0.35,"expectedSplit":{"splitId":id(50),"firstSlotId":id(51),"secondSlotId":id(52)}});
+    for (verb, source, direction, silent, expected) in [
+        ("focus", "@panel:0x6", "right", None, Ok(focused(4, 5, 8))),
+        (
+            "focus",
+            "@panel:0x8",
+            "right",
+            None,
+            Ok(focused(10, 11, 14)),
+        ),
+        (
+            "focus",
+            "@panel:0x8",
+            "right",
+            Some("unsupported"),
+            Err("no-neighbor"),
+        ),
+        ("focus", "@panel:0x6", "left", None, Err("no-neighbor")),
+        ("resize", "@panel:0x6", "right", None, Ok(ratio)),
+        ("resize", "@panel:0x6", "up", None, Err("no-split")),
+    ] {
+        let args = ["panel", verb, source, "--direction", direction];
+        let (code, document, effects) = run(silent, &args);
+        assert_eq!(code, Some(0), "{args:?}: {document}");
+        validate(
+            &document,
+            include_str!("../../src/cli/schemas/orchbee.client.control.json"),
+        );
+        match expected {
+            Ok(intent) => assert_eq!(effects, [intent], "{args:?}: {document}"),
+            Err(reason) => {
+                assert!(effects.is_empty(), "{args:?}: {effects:?}");
+                assert_eq!(
+                    document["result"]["observation"],
+                    json!({"kind":"unchanged","reason":reason})
+                );
+            }
+        }
+    }
+}
+
 /// The Panel a move lands beside is the one the window has focused in the target Tab.
 #[test]
 fn a_move_follows_the_focus_of_a_window_that_gives_no_layout() {
@@ -278,6 +340,7 @@ fn a_command_names_why_the_window_refused_its_read() {
     let moved = include_str!("../../src/cli/schemas/orchbee.cli.failure.panel-move.json");
     let applied = include_str!("../../src/cli/schemas/orchbee.cli.failure.layout-apply.json");
     let busy = Some("modal-open");
+    let focus = ["panel", "focus", "@panel:0x8", "--direction", "right"];
     let client = id(7);
     let apply = [
         "layout",
@@ -291,7 +354,8 @@ fn a_command_names_why_the_window_refused_its_read() {
         &client,
     ];
     for (args, silent, schema) in [
-        (&["panel", "current"][..], busy, control),
+        (&focus[..], busy, control),
+        (&["panel", "current"], busy, control),
         (&MOVE, busy, moved),
         (&apply, busy, applied),
         (&["command", "invoke", "cmd_profile_0"], None, control),

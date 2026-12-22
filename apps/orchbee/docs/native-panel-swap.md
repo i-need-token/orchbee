@@ -3,22 +3,24 @@
 ## Invocation and ownership
 
 `panel swap [source] --with <target>` exchanges two leaf Panels in one Tab. The alternative
-`panel swap [source] --direction left|right|up|down` resolves one neighbor using a Windows TUI's
-unmaximized cell geometry. `--with` and `--direction` are exclusive; one is required. `--panel`
-and `--current` are alternate source selectors and conflict with a positional source and each
-other. Panel operands use exact IDs or `@panel:0x<hex>`, never labels. Explicit source and `--with` without `--client` use the headless shared path. An omitted source uses
+`panel swap [source] --direction left|right|up|down` resolves one neighbor in the Tab's shared split
+tree, laid out unmaximized in a nominal square, so every Client that shows the Tab gives the same
+one. `--with` and `--direction` are exclusive; one is required. `--panel` and `--current` are
+alternate source selectors and conflict with a positional source and each other. Panel operands use
+exact IDs or `@panel:0x<hex>`, never labels. Explicit source and `--with` without `--client` use the headless shared path. An omitted source uses
 validated caller context, then the selected Client's current Panel. Explicit `--client` or the
-existing unique-Client resolver selects the TUI; ambiguous Clients are refused before mutation.
+existing unique-Client resolver selects the Client, a TUI or a Desktop window; ambiguous Clients are
+refused before mutation.
 
 This is an existing-Session Windows workflow. Its default total timeout is 30000 ms; `--timeout`
 admits 1 through 3600000 ms. There is no detached mode or caller-supplied workflow request ID.
 The CLI does not start a Session, create a terminal, or own durable workflow state.
 
-The Server owns canonical positions and ratios. The TUI owns focus and the maximized state. The CLI owns the finite
+The Server owns canonical positions and ratios. Each Client owns its focus and maximized state. The CLI owns the finite
 sequence connecting those operations and its receipts. `workbench::panel_placement` in
 [`orchbee-client-exchange`](../../../crates/client-exchange/README.md) owns one structural command exchange; the Server's `terminal_panel_placement` authority owns
-shared move/swap admission. The existing Client control protocol carries layout reads and focus.
-No new TUI mutation mailbox or global selection authority is introduced.
+shared move/swap admission. The existing Client control protocol carries the focus; no Client is asked
+for its layout, and no global selection authority is introduced.
 
 ## Canonical exchange
 
@@ -45,21 +47,20 @@ An explicit pair without `--client` resolves the snapshot and exchanges once wit
 lookup, control or focus. Known commit completes this shared workflow. The following table describes
 the Client workflow used by directional/implicit targets or explicit `--client`.
 
-| Phase          | Guard, effect and next result                                                                                                                                                                                                         |
-| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Preflight      | Validate all grammar, arm interruption, admit one existing session, read one canonical snapshot and select one current, ready Client. Freeze its selection and exact source.                                                          |
-| Resolve        | An explicit pair uses that snapshot. Direction reads the same Client's unmaximized layout without changing selection. Its canonical revision must equal the snapshot. Pin one exact neighbor; do not resolve it again after a change. |
-| No-op          | Same Panel, cross-Tab pair or no neighbor returns an explicit unchanged reason. No canonical command or focus is submitted. A missing or unavailable source is a refusal, not a no-neighbor success.                                  |
-| Exchange       | Submit exactly one `panel.swap` at the frozen revision. A definite refusal or unknown outcome stops the workflow. A known unchanged result does not focus.                                                                            |
-| Observe Client | After a known commit, read the original Client until it is ready at the committed revision. A changed selection, unavailable Client, cancellation or deadline stops here with the commit preserved.                                   |
-| Focus          | Submit source-Panel focus once using that freshly observed Client view revision. Existing UI admission, interruption, attachment convergence and draw acknowledgment apply.                                                           |
-| Finish         | Only a known canonical commit and applied focus are complete success. Preserve canonical and focus facts independently for every other result. Never compensate or retry.                                                             |
+| Phase          | Guard, effect and next result                                                                                                                                                                       |
+| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Preflight      | Validate all grammar, arm interruption, admit one existing session, read one canonical snapshot and select one current, ready Client. Freeze its selection and exact source.                        |
+| Resolve        | An explicit pair and a direction both use that snapshot alone. Pin one exact neighbor; do not resolve it again after a change.                                                                      |
+| No-op          | Same Panel, cross-Tab pair or no neighbor returns an explicit unchanged reason. No canonical command or focus is submitted. A missing source is a refusal, not a no-neighbor success.               |
+| Exchange       | Submit exactly one `panel.swap` at the frozen revision. A definite refusal or unknown outcome stops the workflow. A known unchanged result does not focus.                                          |
+| Observe Client | After a known commit, read the original Client until it is ready at the committed revision. A changed selection, unavailable Client, cancellation or deadline stops here with the commit preserved. |
+| Focus          | Submit source-Panel focus once using that freshly observed Client view revision. Existing UI admission, interruption, attachment convergence and draw acknowledgment apply.                         |
+| Finish         | Only a known canonical commit and applied focus are complete success. Preserve canonical and focus facts independently for every other result. Never compensate or retry.                           |
 
 All reads and submissions share the original absolute deadline. Polling never renews it. Signals
 stop this invocation's waiting and future phases; they do not undo an accepted swap or cancel an
 accepted focus command. Output is one complete bounded document, including known effects even
 when interruption determines the exit code. Each submitted phase has its own correlation identity.
-Read-only layout failure cannot be reported as an unknown canonical mutation.
 
 Focus uses the original Client and the existing Panel focus operation. It does not change another
 Client's selection. Same-Tab swap retains the local maximized state and shared ratios. Selecting an inactive target
@@ -70,7 +71,7 @@ uses the fresh view revision, and input during accepted control uses existing in
 
 ## Receipts and recovery
 
-`orchbee.panel.swap` v1 identifies headless exchange with `scope:shared` and null Client/focus/geometry
+`orchbee.panel.swap` v1 identifies headless exchange with `scope:shared` and null Client and focus
 fields. It preserves the canonical request and outcome, including unknown results, independently.
 The Client workflow uses v1, which separates target resolution, canonical submission and focus observation.
 It identifies the Session, selected Client, exact pair and submitted request IDs when known. Canonical

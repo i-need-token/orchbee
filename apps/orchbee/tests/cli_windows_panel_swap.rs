@@ -294,58 +294,17 @@ fn same_panel_and_cross_tab_are_effect_free_receipts() {
     }
 }
 
+/// The neighbor comes from the Tab's shared split tree, so the only requests to the Client are the
+/// ones that keep the focus with the Panel.
 #[test]
-fn directional_swap_uses_one_layout_and_refuses_to_retarget_after_revision_change() {
-    for mode in ["swap", "no-neighbor", "changed", "hidden", "lost"] {
+fn a_direction_names_the_neighbor_without_asking_the_client_for_its_layout() {
+    for direction in ["right", "left"] {
         let fixture = Fixture::new();
         let rendezvous = fixture.rendezvous();
         let listener = LocalListener::bind(rendezvous.client_socket_path()).unwrap();
         let handler = peer(&fixture, listener, move |mut stream| {
             setup(&mut stream);
-            let request = read_view(&mut stream);
-            let ClientViewAction::Submit { command } = &request.action else {
-                panic!("layout");
-            };
-            assert_eq!(
-                command.minimum_workbench_revision,
-                WorkbenchRevision::new(12)
-            );
-            assert!(matches!(command.intent, ClientViewIntent::Layout { .. }));
-            if mode == "lost" {
-                return;
-            }
-            let corpus: Value = serde_json::from_str(include_str!(
-                "../../../schemas/workbench/v1/workbench-client-view-conformance-v1.json"
-            ))
-            .unwrap();
-            let name = if mode == "hidden" {
-                "hidden-source-layout-read"
-            } else {
-                "layout-read"
-            };
-            let mut status = corpus["valid"]
-                .as_array()
-                .unwrap()
-                .iter()
-                .find(|e| e["name"] == name)
-                .unwrap()["document"]["outcome"]["operation"]["status"]
-                .clone();
-            if mode == "hidden" {
-                status["layout"]["sourcePanelId"] = json!(id(6));
-                status["layout"]["panels"][0]["panelId"] = json!(id(8));
-                status["layout"]["panels"][1]["panelId"] = json!(id(6));
-            }
-            status["view"] = client(if mode == "changed" { "13" } else { "12" }, 8)["view"].clone();
-            status["layout"]["focusedPanelId"] = json!(id(8));
-            if mode == "changed" {
-                status["layout"]["workbenchRevision"] = json!("13");
-            }
-            view_reply(
-                &mut stream,
-                &request,
-                json!({"kind":"operation","operation":{"command":command,"status":status}}),
-            );
-            if mode == "swap" {
+            if direction == "right" {
                 exchange_and_focus(&mut stream, Cut::Complete);
             } else {
                 eof(&mut stream);
@@ -356,18 +315,14 @@ fn directional_swap_uses_one_layout_and_refuses_to_retarget_after_revision_chang
             "swap",
             "@panel:0x6",
             "--direction",
-            if mode == "no-neighbor" {
-                "left"
-            } else {
-                "right"
-            },
+            direction,
             "--client",
             &id(7),
             "--format=json",
         ]);
         assert!(
             handler.join().is_ok(),
-            "{mode}: {}",
+            "{direction}: {}",
             String::from_utf8_lossy(&output.stdout)
         );
         let document: Value = serde_json::from_slice(&output.stdout).unwrap();
@@ -375,23 +330,19 @@ fn directional_swap_uses_one_layout_and_refuses_to_retarget_after_revision_chang
             &document,
             include_str!("../src/cli/schemas/orchbee.panel.swap.json"),
         );
-        let (exit, kind, reason) = match mode {
-            "swap" => (0, "committed", Value::Null),
-            "no-neighbor" => (0, "unchanged", json!("no-neighbor")),
-            "changed" => (3, "not-submitted", json!("layout-revision-changed")),
-            "hidden" => (3, "not-submitted", json!("source-unavailable")),
-            _ => (8, "not-submitted", json!("layout-unconfirmed")),
-        };
-        assert_eq!(output.status.code(), Some(exit), "{mode}: {document}");
-        assert_eq!(
-            document["result"]["canonical"]["kind"], kind,
-            "{mode}: {document}"
-        );
-        assert_eq!(document["result"]["reason"], reason);
-        assert!(document["result"]["layoutOperationId"].is_string());
-        if mode != "swap" {
-            assert!(document["result"]["requestId"].is_null());
-            assert!(document["result"]["focus"].is_null());
+        assert!(output.status.success(), "{direction}: {document}");
+        let result = &document["result"];
+        if direction == "right" {
+            assert_eq!(result["canonical"]["kind"], "committed", "{document}");
+            assert_eq!(result["reason"], Value::Null, "{document}");
+        } else {
+            assert_eq!(
+                result["canonical"],
+                json!({"kind":"unchanged","revision":"12"})
+            );
+            assert_eq!(result["reason"], "no-neighbor", "{document}");
+            assert_eq!(result["requestId"], Value::Null, "{document}");
+            assert_eq!(result["focus"], Value::Null, "{document}");
         }
     }
 }

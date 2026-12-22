@@ -13,6 +13,7 @@ use orchbee_workbench_protocol::{
 };
 use serde_json::json;
 
+mod direction;
 pub(super) mod exchange;
 mod layout;
 pub(super) mod selection;
@@ -36,6 +37,9 @@ pub(super) struct Answer {
     pub(super) reply: Option<WorkbenchClientViewResult>,
     unknown: bool,
     wait: Option<Wait>,
+    /// Why the Client was asked for nothing: no Panel, or no divider, stands where the command
+    /// points.
+    unchanged: Option<&'static str>,
 }
 impl Answer {
     pub(super) fn retain_matching_command(
@@ -94,6 +98,8 @@ impl Answer {
             json!({"kind":"unknown"})
         } else if let Some(reply) = &self.reply {
             json!({"kind":"server","reply":reply})
+        } else if let Some(reason) = self.unchanged {
+            json!({"kind":"unchanged","reason":reason})
         } else {
             json!({"kind": if self.status_only { "unobserved" } else { "not-submitted" }})
         };
@@ -111,9 +117,11 @@ impl Answer {
         if self.unknown {
             return 8;
         }
-        self.reply
-            .as_ref()
-            .map_or(4, |reply| outcome_exit(&reply.outcome))
+        match &self.reply {
+            Some(reply) => outcome_exit(&reply.outcome),
+            None if self.unchanged.is_some() => 0,
+            None => 4,
+        }
     }
 }
 fn outcome_exit(outcome: &ClientViewOutcome) -> u8 {
