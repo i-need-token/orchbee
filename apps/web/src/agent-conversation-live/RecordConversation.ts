@@ -100,7 +100,7 @@ export class RecordConversation implements LiveConversation {
 					if (this.#feed === null) {
 						this.#open(new LiveRecordFeed(conversation, unread, this.#activity, ways));
 					} else this.#feed.show(conversation, unread);
-					this.#subagents?.watch(conversation.background, this.#agentStartedAt);
+					this.#watchSubagents();
 					this.#watchCommand();
 				},
 				failed: () => {
@@ -146,7 +146,7 @@ export class RecordConversation implements LiveConversation {
 			const feed = this.#feed;
 			if (feed !== null) {
 				feed.setAgentStart(agentStartedAt);
-				this.#subagents?.watch(feed.recorded().background, agentStartedAt);
+				this.#watchSubagents();
 			}
 		}
 		this.#live.update(file, size);
@@ -155,6 +155,7 @@ export class RecordConversation implements LiveConversation {
 	setActivity(activity: LiveConversationActivity): void {
 		this.#activity = activity;
 		this.#feed?.setActivity(activity);
+		this.#watchSubagents();
 	}
 
 	leaving(): boolean {
@@ -164,6 +165,7 @@ export class RecordConversation implements LiveConversation {
 	setInterface(reading: LiveInterfaceReading): void {
 		this.#interface = reading;
 		this.#feed?.setInterface(reading);
+		this.#watchSubagents();
 		this.#watchCommand();
 	}
 
@@ -183,6 +185,12 @@ export class RecordConversation implements LiveConversation {
 		this.#client.dispose();
 		this.#feed?.dispose();
 		this.#listeners.clear();
+	}
+
+	/** Reads the records of the subagents whose states the conversation's leaves open now. */
+	#watchSubagents(): void {
+		const feed = this.#feed;
+		if (feed !== null) this.#subagents?.watch(feed.background(), this.#agentStartedAt);
 	}
 
 	/** Looks for the command the Agent's screen leaves out among the subagents as they stand now. */

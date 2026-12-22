@@ -184,7 +184,7 @@ function withLeftLines(turn: ConversationTurn, lines: readonly LeftLine[]): Conv
 }
 
 /**
- * The turn with the states known of the subagents whose states the record leaves open, and those the
+ * The turn with the states that the subagents' own records tell of those left open, and those the
  * record leaves at work stopped where they worked for an earlier run of the Agent.
  */
 function withSubagentStates(
@@ -195,9 +195,8 @@ function withSubagentStates(
 	let known = false;
 	const items = turn.items.map((item) => {
 		if (item.kind !== 'tool' || item.subagent === null) return item;
-		let state: ConversationSubagentState | undefined;
-		if (item.subagent.state === 'unknown') state = states.get(item.id);
-		else if (earlier.has(item.id)) state = 'stopped';
+		const open = item.subagent.state === 'unknown';
+		const state = !open && earlier.has(item.id) ? 'stopped' : states.get(item.id);
 		if (state === undefined) return item;
 		known = true;
 		return { ...item, subagent: { ...item.subagent, state } };
@@ -509,9 +508,22 @@ export class LiveRecordFeed implements LiveConversationFeed {
 		this.#terminal?.showAnswered(command);
 	}
 
-	/** The conversation as its record has it. */
-	recorded(): AgentConversation {
-		return this.#conversation;
+	/**
+	 * What goes on in the background by the record. It leaves open how the subagents stand that it has
+	 * at work in a turn it has no end of, once the Agent rests all the same, as after a stop.
+	 */
+	background(): readonly BackgroundTask[] {
+		const { background, entries } = this.#conversation;
+		const last = entries.at(-1);
+		const cutShort =
+			last?.kind === 'turn' &&
+			last.ending === 'unfinished' &&
+			this.#activity === 'idle' &&
+			this.#terminal?.startedTurn(this.#conversation) !== true;
+		if (!cutShort) return background;
+		return background.map((task) =>
+			task.kind === 'subagent' && task.state === 'running' ? { ...task, state: 'unknown' } : task,
+		);
 	}
 
 	/** More of the record is read; `unread` bytes at its start are still to read. */
@@ -788,8 +800,8 @@ export class LiveRecordFeed implements LiveConversationFeed {
 
 	/**
 	 * What goes on in the background now: nothing that ended with an earlier run of the Agent, was
-	 * stopped or is over by its own time, and a subagent whose state the record leaves open only where
-	 * its own record says it works.
+	 * stopped or is over by its own time, and a subagent by its own record where that is read, else
+	 * where the conversation's says it works.
 	 */
 	#tasks(): readonly BackgroundTask[] {
 		const now = this.now();
@@ -799,10 +811,12 @@ export class LiveRecordFeed implements LiveConversationFeed {
 			if (task.endsAt !== null && task.endsAt <= now) continue;
 			if (task.kind === 'command' && task.state === 'running') {
 				tasks.push({ ...task, canStop: this.#terminal !== null });
-			} else if (task.kind !== 'subagent' || task.state !== 'unknown') tasks.push(task);
-			else if (task.stepId !== null && this.#subagentStates.get(task.stepId) === 'running') {
-				tasks.push({ ...task, state: 'running' });
+				continue;
 			}
+			const own = task.stepId === null ? undefined : this.#subagentStates.get(task.stepId);
+			if (task.kind !== 'subagent' || (own === undefined && task.state !== 'unknown')) {
+				tasks.push(task);
+			} else if (own === 'running') tasks.push({ ...task, state: 'running' });
 		}
 		return tasks;
 	}
