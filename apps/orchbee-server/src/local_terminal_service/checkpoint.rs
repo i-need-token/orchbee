@@ -175,13 +175,18 @@ impl LocalTerminalService {
                 orchbee_capability_node_protocol::WorkerId::from_bytes(worker.to_be_bytes()).ok()
             })
             .ok_or_else(|| io::Error::other("invalid Worker"))?;
+        let nodes = self
+            .remote_nodes
+            .get()
+            .map(|nodes| nodes.node_workers())
+            .unwrap_or_default();
         let coordinator = self
             .coordinator
             .lock()
             .map_err(|_| io::Error::other("coordinator failed"))?;
         Ok((
             coordinator.binding_observation(),
-            coordinator.binding_capture(worker),
+            coordinator.binding_capture(worker, nodes),
         ))
     }
 

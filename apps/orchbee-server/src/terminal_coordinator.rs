@@ -1098,7 +1098,7 @@ impl TerminalCoordinator {
                 });
             }
         };
-        if target_fenced {
+        if target_fenced || binding.recorded_stop.is_some() {
             return ready(StartOutcome::Rejected {
                 reason: StartRejectedReason::TerminalCreateUnavailable,
             });

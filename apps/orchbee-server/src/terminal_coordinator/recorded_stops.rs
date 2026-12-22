@@ -1,9 +1,11 @@
 //! The stops recorded for terminals whose Close published while no Worker of their remote node
 //! served them, and for terminals a change of machine replaced: the binding stays, marked, until a
 //! Worker that serves the terminal carries the stop out, and then retires as a binding a Close
-//! disposed. Each Worker generation tries a stop once.
+//! disposed. One owner at a time carries a stop out on a Worker generation, each try as an attempt
+//! of the one Close that Worker takes its steps of; a stop it leaves unfinished is tried there again
+//! from a time that owner names on, and on a later generation at once.
 
-use std::num::NonZeroU64;
+use std::{num::NonZeroU64, time::Instant};
 
 use orchbee_capability_node_protocol::{
     LeaseExpiresAtUnixMilliseconds, LeaseId, LifecycleStepOrdinal, OperationId,
@@ -18,11 +20,35 @@ use super::{
     matches_placement, retirement::WorkerRetirement,
 };
 
-/// Whether a Worker generation tried a binding's recorded stop.
+/// How far a binding's recorded stop got with the Worker generation that tried it last, if any did.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub(super) struct RecordedStopState(Option<Tried>);
+
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub(super) enum RecordedStopState {
-    Untried,
-    TriedOn(WorkerGeneration),
+struct Tried {
+    on: WorkerGeneration,
+    /// The Close the steps there belong to; that Worker takes steps of no other for the terminal.
+    close: OperationId,
+    /// The attempt of that Close the next try makes. The Worker takes the first step of an attempt
+    /// once, and that of a later attempt only after it took one of an earlier.
+    attempt: NonZeroU64,
+    /// How often that Worker was tried.
+    tries: u32,
+    /// When it may be tried there again; `None` while it is being carried out.
+    again: Option<Instant>,
+}
+
+impl RecordedStopState {
+    /// What the generation `on` did with the stop, if it is the one that tried it last.
+    fn on(self, on: WorkerGeneration) -> Option<Tried> {
+        self.0.filter(|tried| tried.on == on)
+    }
+
+    /// Whether the stop may be tried on the generation `on` at `now`.
+    fn due(self, on: WorkerGeneration, now: Instant) -> bool {
+        self.on(on)
+            .is_none_or(|tried| tried.again.is_some_and(|again| again <= now))
+    }
 }
 
 /// A recorded stop that a Worker of the node carries out: the binding's create reference and its
@@ -33,12 +59,19 @@ pub(crate) struct RecordedStop {
     authorization: TerminalOperationAuthorization,
     target: BindingViewerTarget,
     close: OperationId,
+    attempt: NonZeroU64,
+    tries: u32,
 }
 
 impl RecordedStop {
     /// The Host terminal the stop ends, on the Worker that carries it out.
     pub(crate) const fn target(&self) -> BindingViewerTarget {
         self.target
+    }
+
+    /// How often its Worker was tried, this time included.
+    pub(crate) const fn tries(&self) -> u32 {
+        self.tries
     }
 }
 
@@ -74,9 +107,7 @@ impl TerminalCoordinator {
         }) else {
             return false;
         };
-        binding
-            .recorded_stop
-            .get_or_insert(RecordedStopState::Untried);
+        binding.recorded_stop.get_or_insert_default();
         true
     }
 
@@ -88,14 +119,15 @@ impl TerminalCoordinator {
         })
     }
 
-    /// The recorded stops of the bindings `held` holds, but those of `skip`, that `on`, the Worker
-    /// that adopted them or `held` itself, has not tried; each now marked tried on `on`'s
-    /// generation, with a fresh Close operation for its steps.
+    /// The recorded stops of the bindings `held` holds, but those of `skip`, that may be tried at
+    /// `now` on `on`, the Worker that adopted them or `held` itself; each is the caller's to carry
+    /// out from now on, until it is released or deferred.
     pub(crate) fn claim_recorded_stops(
         &mut self,
         held: WorkerPlacement,
         on: WorkerPlacement,
         skip: &[TerminalId],
+        now: Instant,
     ) -> Vec<RecordedStop> {
         let candidates: Vec<_> = self
             .bindings
@@ -105,7 +137,7 @@ impl TerminalCoordinator {
                     && !skip.contains(&binding.authorization.terminal_id())
                     && binding
                         .recorded_stop
-                        .is_some_and(|state| state != RecordedStopState::TriedOn(on.generation))
+                        .is_some_and(|state| state.due(on.generation, now))
             })
             .filter_map(|(reference, binding)| {
                 let identity = match binding.phase {
@@ -126,23 +158,75 @@ impl TerminalCoordinator {
             .collect();
         let mut claimed = Vec::with_capacity(candidates.len());
         for (reference, authorization, target) in candidates {
-            let Some(close) = self
-                .allocate_identity()
-                .and_then(|id| OperationId::from_bytes(id).ok())
-            else {
+            let tried = self
+                .bindings
+                .get(&reference)
+                .and_then(|binding| binding.recorded_stop?.on(on.generation));
+            let next = match tried {
+                Some(tried) => Some(Tried {
+                    tries: tried.tries.saturating_add(1),
+                    again: None,
+                    ..tried
+                }),
+                None => self
+                    .allocate_identity()
+                    .and_then(|id| OperationId::from_bytes(id).ok())
+                    .map(|close| Tried {
+                        on: on.generation,
+                        close,
+                        attempt: NonZeroU64::MIN,
+                        tries: 1,
+                        again: None,
+                    }),
+            };
+            let Some(next) = next else {
                 break;
             };
             if let Some(binding) = self.bindings.get_mut(&reference) {
-                binding.recorded_stop = Some(RecordedStopState::TriedOn(on.generation));
+                binding.recorded_stop = Some(RecordedStopState(Some(next)));
             }
             claimed.push(RecordedStop {
                 reference,
                 authorization,
                 target,
-                close,
+                close: next.close,
+                attempt: next.attempt,
+                tries: next.tries,
             });
         }
         claimed
+    }
+
+    /// Gives back `stop`, which the Worker it was claimed for did not finish, to be tried there
+    /// again from `again` on: as its Close's next attempt once that Worker took a step of this one,
+    /// which `taken` says, else as this one.
+    pub(crate) fn defer_recorded_stop(&mut self, stop: &RecordedStop, taken: bool, again: Instant) {
+        if !self.holds(stop) {
+            return;
+        }
+        let Some(state) = self
+            .bindings
+            .get_mut(&stop.reference)
+            .and_then(|binding| binding.recorded_stop.as_mut())
+        else {
+            return;
+        };
+        if let Some(tried) = state.on(stop.target.worker.generation) {
+            *state = RecordedStopState(Some(Tried {
+                attempt: tried.attempt.saturating_add(u64::from(taken)),
+                again: Some(again),
+                ..tried
+            }));
+        }
+    }
+
+    /// When the first of the deferred stops of the bindings `on` holds may be tried there again.
+    pub(crate) fn recorded_stop_due(&self, on: WorkerPlacement) -> Option<Instant> {
+        self.bindings
+            .values()
+            .filter(|binding| matches_placement(binding.authorization, on))
+            .filter_map(|binding| binding.recorded_stop?.on(on.generation)?.again)
+            .min()
     }
 
     /// Step `ordinal` of `stop`'s Close, while its binding still holds that stop.
@@ -169,7 +253,7 @@ impl TerminalCoordinator {
             },
             close_operation_id: stop.close,
             request_id,
-            attempt_generation: NonZeroU64::MIN,
+            attempt_generation: stop.attempt,
             step_ordinal: LifecycleStepOrdinal::new(ordinal).ok()?,
             target: stop.target.identity,
             action,

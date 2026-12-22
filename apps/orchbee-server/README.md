@@ -530,21 +530,22 @@ that slot, and a Keeper that runs but cannot be adopted fails the attempt as `re
 the Server retries. Before that
 Worker serves the Session, the Server carries out the recorded stop of each terminal it adopted as a
 Close ends one: asked to end, forced once 5 seconds pass, then disposed and forgotten by the Worker,
-all within 15 seconds. Each Worker tries a stop once; one it does not finish stays recorded for the
-node's next Worker while this one serves, since no Tab names that terminal any more. Then the
-bindings it imports move into its generation, and those its inventory lacks read unavailable, or
-retire when they hold a recorded stop. A stop recorded while that Worker adopted is carried out
-once it serves, before its machine reads served, and one recorded later by Close maintenance.
+all within 15 seconds. Then the bindings it imports move into its generation, and those its
+inventory lacks read unavailable, or retire when they hold a recorded stop. Close maintenance
+carries out every stop the Worker did not finish in that time and every one recorded later, one step
+at a time among the Closes. No Tab names such a terminal any more, so a stop is never given up: one
+that does not finish is tried again after 15 seconds, a wait that doubles up to 10 minutes, and at
+once by the node's next Worker.
 `host-gone`, a Host gone with no Keeper left running, leaves every binding of the lost Worker
-unavailable, as after the machine's restart,
-and retires those with a recorded stop; when that leaves terminals to start there again, a Worker
-with nothing to adopt starts at once, after the one that found the Host gone retired, since a node
-admits one Worker at a time. `host-unverified`, `host-mismatch` and `host-refused` end
-the attempts until placement next reaches the node. The
+unavailable, as after the machine's restart, and retires those with a recorded stop; when that
+leaves terminals to start there again, a Worker with nothing to adopt starts at once, after the one
+that found the Host gone retired, since a node admits one Worker at a time. `host-unverified`,
+`host-mismatch` and `host-refused` end the attempts until placement next reaches the node. The
 [binding record](docs/workbench-checkpoint.md#binding-record) keeps each node's terminals and
-recorded stops, and a Session stop keeps those it left running as recorded stops, so the Server of
-the Session's next start binds them again under a Worker generation no Worker is admitted with,
-names the machine `reconnecting`, and reaches the node as after a loss.
+recorded stops, also once nothing else in the Session names the machine, and a Session stop keeps
+those it left running as recorded stops, so the Server of the Session's next start binds them again
+under a Worker generation no Worker is admitted with, names the machine `reconnecting`, and reaches
+the node as after a loss.
 
 Once a Worker of the node serves, the Server starts there again each terminal of the Session that
 no longer runs there: each Presentation whose terminal runs on that machine left unbound, as the Session's
@@ -561,10 +562,11 @@ launch that fails stays failed on its Presentation. One that had ended or ran a 
 nothing: it is held [ended](docs/workbench-checkpoint.md#ended-terminals), and reopening it starts
 the machine's default shell there.
 Nothing starts again while a stop recorded for the node still waits, since that terminal may still
-run and no Presentation names it, nor while the Host the Worker adopted keeps a terminal no binding
-names, which a binding record written before that terminal settled leaves out: it may be the
-terminal an unbound Presentation showed. A start that keeps such a Presentation on a machine reaches
-that machine's node as after a loss, even when the binding record names none of its terminals.
+run and no Presentation names it; the last such stop to end starts them. Nor does anything while the
+Host the Worker adopted keeps a terminal no binding names, which a binding record written before
+that terminal settled leaves out: it may be the terminal an unbound Presentation showed. A start
+that keeps such a Presentation on a machine reaches that machine's node as after a loss, even when
+the binding record names none of its terminals.
 
 While no Worker of the node serves its terminals, the [terminal-runtime state](#terminal-runtime)
 names its machine: `reconnecting` from the loss, `disconnected` while a person disconnected the
@@ -583,10 +585,10 @@ named it, the name of the older Session whose update ends the hold, and while it
 `hub-elevated`, since an Orchbee running as administrator started the hub, such a node reads
 `hub-elevated` until that Orchbee ends and the hub closes after it; the next attach that is not so
 refused, which each attempt to reach the node makes, names them again as the hub's machine events
-say. A Worker that serves the node again removes the name once it carried out the recorded stops,
-and so does a node left with no terminal of the Session. Every change is made under one lock, and a
-loss or a give-up names the node only while the Worker it concerns is the one that served it last,
-so a late loss or event never names a node that serves again.
+say. A Worker that serves the node again removes the name, and so does a node left with no terminal
+of the Session. Every change is made under one lock, and a loss or a give-up names the node only
+while the Worker it concerns is the one that served it last, so a late loss or event never names a
+node that serves again.
 
 A machine whose person [reclaimed](../orchbee/docs/machines.md#lent) the node ended every terminal
 of the Session there, and refuses the node's starts with `reclaimed` until one says that the

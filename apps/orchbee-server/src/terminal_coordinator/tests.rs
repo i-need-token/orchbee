@@ -1,7 +1,9 @@
 use super::*;
 use orchbee_capability_node_protocol::{
     HostCreationId, HostEpoch, HostLaunchAccepted, HostTerminalId, TerminalLaunchResult,
+    TerminalLifecycleAction,
 };
+use std::time::{Duration, Instant};
 
 #[test]
 fn close_fence_refuses_only_new_start_effects_without_consuming_the_cursor() {
@@ -1208,6 +1210,63 @@ fn lifecycle_active_start_refusal_is_runtime_unavailable_not_host_failure() {
             reason: StartUnavailableReason::TerminalRuntimeUnavailable,
         }
     ));
+}
+
+#[test]
+fn an_unfinished_recorded_stop_is_tried_again_as_an_attempt_its_worker_takes() {
+    let mut coordinator = TerminalCoordinator::new();
+    let launch = dispatch(coordinator.prepare(
+        false,
+        create(1),
+        Some(worker(1)),
+        Some(expiry()),
+        &LaunchCapture::absent(),
+    ));
+    let authorization = launch.authorization();
+    let accepted = accepted_launch(&launch);
+    commit_completion(&mut coordinator, launch, accepted, Some(worker(1)));
+    assert!(coordinator.record_stop(authorization.terminal_id(), authorization.worker_id()));
+
+    let now = Instant::now();
+    let later = now + Duration::from_secs(15);
+    let claim = |coordinator: &mut TerminalCoordinator, on, at| {
+        coordinator
+            .claim_recorded_stops(worker(1), on, &[], at)
+            .pop()
+    };
+    let first_step = |coordinator: &mut TerminalCoordinator, stop: &RecordedStop| {
+        let request = coordinator
+            .recorded_stop_request(stop, 1, TerminalLifecycleAction::Terminate, expiry())
+            .unwrap();
+        (request.close_operation_id, request.attempt_generation.get())
+    };
+    let first = claim(&mut coordinator, worker(1), now).unwrap();
+    let (close, attempt) = first_step(&mut coordinator, &first);
+    assert_eq!(attempt, 1);
+    assert!(
+        claim(&mut coordinator, worker(1), later).is_none(),
+        "one owner at a time carries it out"
+    );
+
+    // The Worker took a step of the first try, so it takes only a later attempt of the same Close.
+    coordinator.defer_recorded_stop(&first, true, later);
+    assert_eq!(coordinator.recorded_stop_due(worker(1)), Some(later));
+    assert!(claim(&mut coordinator, worker(1), now).is_none());
+    let second = claim(&mut coordinator, worker(1), later).unwrap();
+    assert_eq!(first_step(&mut coordinator, &second), (close, 2));
+    assert_eq!(second.tries(), 2);
+    // Of the second it took none, so it still waits for that attempt.
+    coordinator.defer_recorded_stop(&second, false, later);
+    let third = claim(&mut coordinator, worker(1), later).unwrap();
+    assert_eq!(first_step(&mut coordinator, &third), (close, 2));
+
+    // The next Worker took no step of any, and tries it at once.
+    let next = claim(&mut coordinator, worker(2), now).unwrap();
+    let (other, attempt) = first_step(&mut coordinator, &next);
+    assert_ne!(other, close);
+    assert_eq!(attempt, 1);
+    assert!(coordinator.release_recorded_stop(&next, true));
+    assert!(!coordinator.holds_recorded_stop(worker(1).worker_id));
 }
 
 #[test]

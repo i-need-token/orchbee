@@ -56,11 +56,15 @@ impl SessionCoordinator {
 
     /// Each settled binding of the Session Worker `worker_id` that a Presentation shows, with the
     /// Close in flight on it, and the identity the coordinator allocates next; and for each remote
-    /// node the Session places a Workspace or terminal on, the same of its Worker id with each
-    /// binding holding a recorded stop. Any other binding no Presentation shows is left out: its
-    /// terminal was disposed and it stays only for replay.
-    pub(crate) fn binding_capture(&self, worker_id: WorkerId) -> Capture {
-        let (presentations, closes, machines) = match self.workbench.as_ref() {
+    /// node the Session places a Workspace or terminal on, and each of `nodes` that owes a recorded
+    /// stop, the same of its Worker id with each binding holding a recorded stop. Any other binding
+    /// no Presentation shows is left out: its terminal was disposed and it stays only for replay.
+    pub(crate) fn binding_capture(
+        &self,
+        worker_id: WorkerId,
+        nodes: Vec<(WorkbenchMachineId, orchbee_workbench_protocol::WorkerId)>,
+    ) -> Capture {
+        let (presentations, closes, mut machines) = match self.workbench.as_ref() {
             Some(workbench) => (
                 workbench.bound_presentations(),
                 workbench.terminal_tab_closes_in_flight(),
@@ -68,6 +72,13 @@ impl SessionCoordinator {
             ),
             None => (Vec::new(), Vec::new(), BTreeMap::new()),
         };
+        // Once the last Workspace and terminal on a machine closed while it was away, only its
+        // recorded stops still name its node.
+        for (machine, worker) in nodes {
+            if !machines.values().any(|named| *named == machine) {
+                machines.entry(worker).or_insert(machine);
+            }
+        }
         let mut shown = BTreeMap::new();
         for (binding, presentation_id, launch_program) in presentations {
             let (Ok(terminal), Ok(worker)) = (

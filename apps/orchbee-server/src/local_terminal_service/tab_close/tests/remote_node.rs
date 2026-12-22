@@ -1,7 +1,8 @@
 //! A Workspace whose Directory is on a remote node's Worker runs its terminals there: creation,
 //! each Close step and the Worker's retirement reach that node's carrier, never the local one. A
 //! Close made while no Worker of the node serves publishes at once, and the node's next Worker
-//! ends its terminal before it serves the Session, also after a Server that ended meanwhile. A
+//! ends its terminal before it serves the Session, or once it serves, also after a Server that
+//! ended meanwhile, when nothing but that stop names the machine any more. A
 //! Session stop made then leaves the terminal running, and the next start ends it the same way,
 //! then starts its Tab's terminal there again, with the shell it was created with, in the
 //! Workspace's folder; nothing starts in its place while its stop waits. A Tab whose terminal ran a
@@ -228,8 +229,21 @@ fn answer_launch(
 }
 
 /// Reaches `MACHINE`'s node as one that already serves is reached: the registry's carrier of its
-/// Worker. The machine reports a home of its own.
-struct ServingNode(Arc<Mutex<WorkerRegistry>>);
+/// Worker. The machine reports a home of its own. It keeps each Worker it was told no recorded
+/// stop waits on.
+struct ServingNode {
+    registry: Arc<Mutex<WorkerRegistry>>,
+    stopped: Mutex<Vec<WorkerPlacement>>,
+}
+
+impl ServingNode {
+    fn new(registry: &Arc<Mutex<WorkerRegistry>>) -> Arc<Self> {
+        Arc::new(Self {
+            registry: Arc::clone(registry),
+            stopped: Mutex::default(),
+        })
+    }
+}
 
 impl crate::local_terminal_service::RemoteNodes for ServingNode {
     fn reach(
@@ -241,7 +255,7 @@ impl crate::local_terminal_service::RemoteNodes for ServingNode {
         crate::local_terminal_service::NodeUnreached,
     > {
         assert_eq!(machine, &machine_id());
-        self.0
+        self.registry
             .lock()
             .unwrap()
             .handle_for_worker(
@@ -263,6 +277,20 @@ impl crate::local_terminal_service::RemoteNodes for ServingNode {
         Some("/home/remote".to_owned())
     }
 
+    fn node_workers(
+        &self,
+    ) -> Vec<(
+        orchbee_workbench_protocol::WorkbenchMachineId,
+        orchbee_workbench_protocol::WorkerId,
+    )> {
+        let worker = orchbee_workbench_protocol::WorkerId::parse(&"07".repeat(16)).unwrap();
+        vec![(machine_id(), worker)]
+    }
+
+    fn stops_ended(&self, worker: WorkerPlacement) {
+        self.stopped.lock().unwrap().push(worker);
+    }
+
     fn release(
         &self,
         _machine: &orchbee_workbench_protocol::WorkbenchMachineId,
@@ -281,14 +309,15 @@ fn closed(service: &LocalTerminalService, close: &WorkbenchCommand) -> bool {
     )
 }
 
-#[test]
-fn a_tab_that_names_another_machine_starts_there_and_records_it() {
+/// The Session's terminal service, whose one Workspace is on this computer, and a Tab there that
+/// names `MACHINE`, whose terminal the node's Worker on `peer` starts; the Tab's Close.
+fn service_with_a_tab_elsewhere(
+    registry: &Arc<Mutex<WorkerRegistry>>,
+    peer: &mut UnixStream,
+) -> (Arc<LocalTerminalService>, WorkbenchCommand) {
     use crate::test_support::WorkbenchFixture;
-    let registry = Arc::new(Mutex::new(WorkerRegistry::new()));
-    let local = local_wire(&registry);
-    let mut node = node_wire(&registry, true);
     let service = Arc::new(LocalTerminalService::from_identity(
-        Arc::clone(&registry),
+        Arc::clone(registry),
         Ok(orchbee_workbench_protocol::SessionId::parse(&format!("{:032x}", 1)).unwrap()),
     ));
     service
@@ -300,9 +329,11 @@ fn a_tab_that_names_another_machine_starts_there_and_records_it() {
         .seed_fixture_workspace(
             orchbee_workbench_protocol::WorkerId::parse(&"09".repeat(16)).unwrap(),
         );
-    service.configure_remote_nodes(Arc::new(ServingNode(Arc::clone(&registry))));
+    service.configure_remote_nodes(ServingNode::new(registry));
     let snapshot = read_snapshot(&service);
-    let machine = orchbee_workbench_protocol::WorkbenchPlacement::Machine(machine_id());
+    let terminal_context_id = snapshot.navigation.workspaces[0]
+        .terminal_context_id
+        .clone();
     let create = WorkbenchCommand {
         protocol_version: ProtocolVersion,
         request_id: id(10),
@@ -311,15 +342,15 @@ fn a_tab_that_names_another_machine_starts_there_and_records_it() {
         action: WorkbenchAction::TabCreate {
             placement: None,
             automatic_label: false,
-            terminal_context_id: snapshot.navigation.workspaces[0]
-                .terminal_context_id
-                .clone(),
+            terminal_context_id: terminal_context_id.clone(),
             label: WorkbenchLabel::parse("elsewhere").unwrap(),
             geometry: WorkbenchTerminalGeometry::new(80, 24, 8, 16).unwrap(),
             launch: None,
             profile: None,
             options: Box::new(orchbee_workbench_protocol::LaunchOptions {
-                machine: Some(machine.clone()),
+                machine: Some(orchbee_workbench_protocol::WorkbenchPlacement::Machine(
+                    machine_id(),
+                )),
                 ..Default::default()
             }),
         },
@@ -328,9 +359,9 @@ fn a_tab_that_names_another_machine_starts_there_and_records_it() {
     let creation = thread::spawn(move || creator.execute_terminal_tab_create(create));
     // The node has none of the Workspace's folders, so the terminal starts in its home.
     let launch = loop {
-        match read_message(&mut node.peer).unwrap() {
+        match read_message(peer).unwrap() {
             CapabilityNodeMessage::TerminalCwdValidationRequest(request) => write_message(
-                &mut node.peer,
+                peer,
                 &CapabilityNodeMessage::TerminalCwdValidationResult(TerminalCwdValidationResult {
                     request,
                     outcome: TerminalCwdValidationOutcome::DirectoryMissing,
@@ -342,12 +373,37 @@ fn a_tab_that_names_another_machine_starts_there_and_records_it() {
         }
     };
     assert_eq!(launch.cwd(), None);
-    answer_launch(&mut node.peer, &launch, 5);
+    answer_launch(peer, &launch, 5);
     let WorkbenchCommandOutcome::TabCreated { tab_id, .. } =
         creation.join().unwrap().unwrap().outcome
     else {
         panic!("the Tab starts on the node")
     };
+    let snapshot = read_snapshot(&service);
+    let close = WorkbenchCommand {
+        protocol_version: ProtocolVersion,
+        request_id: id(20),
+        session_id: snapshot.session_id,
+        expected_revision: snapshot.revision,
+        action: WorkbenchAction::TabClose {
+            terminal_context_id,
+            tab_id,
+            leave_confirmed: false,
+        },
+    };
+    (service, close)
+}
+
+#[test]
+fn a_tab_that_names_another_machine_starts_there_and_records_it() {
+    let registry = Arc::new(Mutex::new(WorkerRegistry::new()));
+    let local = local_wire(&registry);
+    let mut node = node_wire(&registry, true);
+    let (service, close) = service_with_a_tab_elsewhere(&registry, &mut node.peer);
+    let WorkbenchAction::TabClose { tab_id, .. } = close.action else {
+        panic!("the Tab's Close")
+    };
+    let machine = orchbee_workbench_protocol::WorkbenchPlacement::Machine(machine_id());
     let snapshot = read_snapshot(&service);
     let tab = snapshot.terminal_contexts[0]
         .tabs
@@ -461,6 +517,64 @@ fn a_stop_recorded_while_no_worker_serves_the_node_outlives_a_server_that_ends_m
 
     worker.end();
     next.local.end();
+}
+
+#[test]
+fn a_stop_on_a_machine_nothing_else_names_outlives_a_server_that_ends_meanwhile() {
+    let registry = Arc::new(Mutex::new(WorkerRegistry::new()));
+    let local = local_wire(&registry);
+    let mut node = node_wire(&registry, true);
+    let (service, close) = service_with_a_tab_elsewhere(&registry, &mut node.peer);
+    let lost = node_placement(node.generation);
+    node.end();
+    let binding = close_unreachable(&service, &close, lost);
+
+    let saved = kept(&service, None);
+    service.stop_close_maintenance();
+    local.end();
+    let next = Restarted::from(saved);
+    assert_eq!(
+        next.service.adoption_bindings(next.held).unwrap(),
+        [binding]
+    );
+    next.local.end();
+}
+
+#[test]
+fn a_stop_left_when_the_node_serves_again_is_carried_out_then_and_the_node_told_none_waits() {
+    let registry = Arc::new(Mutex::new(WorkerRegistry::new()));
+    let local = local_wire(&registry);
+    let mut first = node_wire(&registry, true);
+    let service = node_service(Arc::clone(&registry));
+    let nodes = ServingNode::new(&registry);
+    service.configure_remote_nodes(Arc::clone(&nodes) as Arc<_>);
+    let close = create_tab(&service, &mut first.peer);
+    let lost = node_placement(first.generation);
+    first.end();
+    let binding = close_unreachable(&service, &close, lost);
+
+    // The node's next Worker serves with the stop still waiting, as it does when the stops before
+    // it took too long.
+    let mut next = node_wire(&registry, false);
+    let serving = node_placement(next.generation);
+    assert!(matches!(
+        service.serve_replacement(lost, next.generation, &[binding.terminal_id], &[]),
+        Ok(Some(crate::terminal_coordinator::AdoptionImport {
+            imported: 1,
+            missing: 0
+        }))
+    ));
+    ends_the_stop(&mut next, binding.terminal_id);
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while *nodes.stopped.lock().unwrap() != [serving] {
+        assert!(Instant::now() < deadline, "the node was not told");
+        thread::sleep(Duration::from_millis(10));
+    }
+    assert!(service.adoption_bindings(serving).unwrap().is_empty());
+
+    service.stop_close_maintenance();
+    next.end();
+    local.end();
 }
 
 #[test]
@@ -854,6 +968,27 @@ fn ends_the_stop_before_serving(
         let service = Arc::clone(service);
         thread::spawn(move || service.carry_out_recorded_stops(&adopting, held, &[]))
     };
+    ends_the_stop(&mut next, terminal);
+    assert!(stopper.join().unwrap(), "the recorded stop ended");
+    assert!(matches!(
+        service.serve_replacement(held, next.generation, &[terminal], &[]),
+        Ok(Some(crate::terminal_coordinator::AdoptionImport {
+            imported: 0,
+            missing: 0
+        }))
+    ));
+    assert!(
+        service
+            .adoption_bindings(node_placement(next.generation))
+            .unwrap()
+            .is_empty()
+    );
+    next
+}
+
+/// Answers the steps that end `terminal`, whose stop is recorded, as the node's Worker on `wire`:
+/// asked to end, observed ended, disposed and forgotten.
+fn ends_the_stop(wire: &mut Wire, terminal: orchbee_capability_node_protocol::TerminalId) {
     let running = TerminalLifecycleOutcome::InventoryPage(LifecycleInventoryPage {
         inventory_generation: NonZeroU64::MIN,
         next_cursor: None,
@@ -888,28 +1023,13 @@ fn ends_the_stop_before_serving(
         ),
     ];
     for (action, outcome) in steps {
-        let step = lifecycle(&mut next.peer);
+        let step = lifecycle(&mut wire.peer);
         assert_eq!(step.action, action);
         assert_eq!(step.authorization.terminal_id, terminal);
         assert_eq!(
             step.authorization.worker_generation.get(),
-            next.generation.get()
+            wire.generation.get()
         );
-        reply(&mut next.peer, step, outcome);
+        reply(&mut wire.peer, step, outcome);
     }
-    assert!(stopper.join().unwrap(), "the recorded stop ended");
-    assert!(matches!(
-        service.serve_replacement(held, next.generation, &[terminal], &[]),
-        Ok(Some(crate::terminal_coordinator::AdoptionImport {
-            imported: 0,
-            missing: 0
-        }))
-    ));
-    assert!(
-        service
-            .adoption_bindings(node_placement(next.generation))
-            .unwrap()
-            .is_empty()
-    );
-    next
 }

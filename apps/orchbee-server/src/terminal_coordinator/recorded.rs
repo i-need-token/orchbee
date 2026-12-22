@@ -174,7 +174,7 @@ impl TerminalCoordinator {
                 popup_closing: false,
                 recorded_stop: recorded
                     .stop
-                    .then_some(super::recorded_stops::RecordedStopState::Untried),
+                    .then(super::recorded_stops::RecordedStopState::default),
                 machine_stopped: false,
                 authorization,
                 completion_seal: Arc::new(TerminalCompletionSeal),

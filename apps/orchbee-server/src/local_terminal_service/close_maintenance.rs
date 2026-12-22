@@ -12,7 +12,7 @@ use std::{
     time::Instant,
 };
 
-use super::LocalTerminalService;
+use super::{LocalTerminalService, recorded_stops::CarriedStops};
 
 #[derive(Default)]
 struct WakeState {
@@ -237,6 +237,7 @@ impl LocalTerminalService {
 fn run(service: Weak<LocalTerminalService>, wake: Arc<Wake>) {
     let _running = RunningOwner(Arc::clone(&wake));
     let mut cursor = None;
+    let mut carried_stops = CarriedStops::default();
     loop {
         {
             let Ok(mut state) = wake.state.lock() else {
@@ -252,12 +253,15 @@ fn run(service: Weak<LocalTerminalService>, wake: Arc<Wake>) {
             return;
         };
         let popup_due = service.popup_maintenance_turn();
-        service.recorded_stops_turn();
+        let stops_due = service.recorded_stops_turn(&mut carried_stops);
         let graphics_due = service.graphics_maintenance_turn();
         let Ok(due) = service.close_maintenance_turn(&mut cursor) else {
             return;
         };
-        let due = [due, popup_due, graphics_due].into_iter().flatten().min();
+        let due = [due, popup_due, stops_due, graphics_due]
+            .into_iter()
+            .flatten()
+            .min();
         #[cfg(test)]
         {
             let hook = service

@@ -457,7 +457,8 @@ terminals and recorded stops it holds, for a stopped Session's Delete confirmati
   it and the program name that Presentation displays, the creation request a Client's start names, the
   geometry it started at, whether its start was deferred, whether it is an interactive shell, and its
   Launch Profile provenance and explicit launch selection. `extensions.nodes` holds one entry for
-  each remote node that keeps a terminal of the Session: its machine, the Worker id each of the
+  each remote node that keeps a terminal of the Session, one that only waits to be stopped on a
+  machine nothing else names included: its machine, the Worker id each of the
   node's Workers connects with, an entry like a terminal entry for each of its terminals a
   Presentation shows, and one for each terminal whose stop is recorded, by a Close while no Worker
   of the node served or by a Session stop that left it running, with the `AdoptBinding` fields but a

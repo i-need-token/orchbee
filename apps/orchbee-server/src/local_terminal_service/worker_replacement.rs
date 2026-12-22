@@ -51,6 +51,8 @@ impl LocalTerminalService {
         if !workers.serve_adopted(generation) {
             return Ok(None);
         }
+        // What waits for a Worker of these terminals goes on.
+        self.close_maintenance.notify();
         Ok(Some(import))
     }
 

@@ -8,10 +8,11 @@
 //! Session's managed machines follow this computer's version through the same owner, which says
 //! how far they are and whether they still hold a move of the Session. A terminal on a node reports
 //! its directory as its own machine spells it, so the Server reads it by the rules of the platform
-//! that machine's link reported.
+//! that machine's link reported. The binding record names each node that owes a recorded stop by
+//! what the nodes know of its machine, and the nodes learn here when the last such stop ended.
 
 use super::LocalTerminalService;
-use crate::worker_obcn_carrier::WorkerRequestHandle;
+use crate::{terminal_coordinator::WorkerPlacement, worker_obcn_carrier::WorkerRequestHandle};
 use orchbee_machine_protocol::MachineId;
 use orchbee_workbench_protocol::{
     MachineReleaseOutcome, ProtocolVersion, WorkbenchAction, WorkbenchCommand,
@@ -180,6 +181,15 @@ pub(crate) trait RemoteNodes: Send + Sync {
     fn serving(&self, _machine: &WorkbenchMachineId) -> Option<WorkerRequestHandle> {
         None
     }
+
+    /// The machine of each node whose Worker id is known, with that id.
+    fn node_workers(&self) -> Vec<(WorkbenchMachineId, WorkerId)> {
+        Vec::new()
+    }
+
+    /// Tells that no recorded stop waits on `worker` any more, so what those stops held back on its
+    /// node may start. It never blocks.
+    fn stops_ended(&self, _worker: WorkerPlacement) {}
 
     /// Releases `machine` before a person removes it from the Session: every Presentation that ran
     /// there or would start there again is recorded stopped by the removal, the node's Worker, while

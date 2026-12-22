@@ -1,19 +1,22 @@
 //! The stops a person made while no Worker of a remote node served its terminals, and those of
 //! terminals a change of machine replaced. A Close published while no Worker served leaves its
 //! terminal running on the machine, and the Session records its stop; the node's next Worker ends
-//! each recorded terminal before it serves the Session, and a serving Worker ends those recorded
-//! since, as a Close ends one: asked to end, forced once its grace passes, then disposed and
-//! forgotten, and its binding retires. A stop a Worker does not finish stays recorded for the
-//! Worker that serves next.
+//! each recorded terminal before it serves the Session, for as long as that may keep it waiting,
+//! and the maintenance owner ends the rest and those recorded since on the serving Worker, a step
+//! at a time between those of Closes. Each ends as a Close ends one: asked to end, forced once its
+//! grace passes, then disposed and forgotten, and its binding retires. A stop a Worker does not
+//! finish stays recorded and is tried there again after a growing wait, and by the Worker that
+//! serves next at once.
 use std::{
     thread,
     time::{Duration, Instant},
 };
 
 use orchbee_capability_node_protocol::{
-    LifecycleHostFailure, LifecycleTerminalPhase, TerminalId, TerminalLifecycleAction as Action,
-    TerminalLifecycleOutcome as Outcome,
+    LifecycleHostFailure, LifecycleRejection, LifecycleTerminalPhase, TerminalId,
+    TerminalLifecycleAction as Action, TerminalLifecycleOutcome as Outcome, WorkerId,
 };
+use orchbee_local_runtime::{LogLevel, LogValue, log_event};
 
 use super::{LocalTerminalService, lease_expiry, placement};
 use crate::{
@@ -21,8 +24,12 @@ use crate::{
     worker_obcn_carrier::{WorkerOperationRequest, WorkerOperationResult, WorkerRequestHandle},
 };
 
-/// How long one turn may take to carry out the stops of a node's Worker.
+/// How long a node's Worker carries out the recorded stops before it serves.
 const CARRY_OUT: Duration = Duration::from_secs(15);
+/// The first wait before a stop a Worker did not finish is tried there again, doubling with each
+/// try up to [`RETRY_MOST`].
+const RETRY_FIRST: Duration = Duration::from_secs(15);
+const RETRY_MOST: Duration = Duration::from_secs(10 * 60);
 /// How long a terminal asked to end has before it is forced, as a Close allows it.
 const GRACE: Duration = Duration::from_secs(5);
 /// The first wait before a terminal asked to end is observed again, doubling up to
@@ -43,7 +50,7 @@ enum Stage {
     Forced,
     /// Disposed, and its binding retired.
     Ended,
-    /// Left recorded for the node's next Worker.
+    /// Left recorded, to be tried again.
     Unfinished,
 }
 
@@ -51,12 +58,30 @@ enum Stage {
 struct Carried {
     stop: RecordedStop,
     ordinal: u8,
+    /// Whether the Worker holds a step of this try, so the next one is a later attempt.
+    taken: bool,
     stage: Stage,
     next: Instant,
     wait: Duration,
 }
 
+/// The recorded stops the maintenance owner is carrying out, each on the Worker it was taken up
+/// for.
+#[derive(Default)]
+pub(super) struct CarriedStops(Vec<(WorkerRequestHandle, Carried)>);
+
 impl Carried {
+    const fn new(stop: RecordedStop, now: Instant) -> Self {
+        Self {
+            stop,
+            ordinal: 0,
+            taken: false,
+            stage: Stage::Observe,
+            next: now,
+            wait: OBSERVATION_FIRST,
+        }
+    }
+
     const fn waiting(&self) -> bool {
         matches!(
             self.stage,
@@ -66,10 +91,9 @@ impl Carried {
 }
 
 impl LocalTerminalService {
-    /// Carries out on `handle`'s Worker, within 15 seconds, the recorded stops of the terminals
-    /// whose bindings `held` holds, but those of `skip`, that no earlier turn tried on that Worker:
-    /// `held` is the Worker it adopted them from, before it serves, or that Worker itself. Returns
-    /// whether each stop it tried ended.
+    /// Carries out on `handle`'s Worker, before it serves, the recorded stops of the terminals whose
+    /// bindings it adopts from `held`, but those of `skip`, for up to 15 seconds. Returns whether
+    /// each ended; the maintenance owner goes on with the others once that Worker serves.
     pub(crate) fn carry_out_recorded_stops(
         &self,
         handle: &WorkerRequestHandle,
@@ -80,23 +104,17 @@ impl LocalTerminalService {
         let Some(worker) = placement(Some(handle)) else {
             return false;
         };
+        let now = Instant::now();
         let Ok(claimed) = self
             .coordinator
             .lock()
-            .map(|mut coordinator| coordinator.claim_recorded_stops(held, worker, skip))
+            .map(|mut coordinator| coordinator.claim_recorded_stops(held, worker, skip, now))
         else {
             return false;
         };
-        let now = Instant::now();
         let mut stops: Vec<Carried> = claimed
             .into_iter()
-            .map(|stop| Carried {
-                stop,
-                ordinal: 0,
-                stage: Stage::Observe,
-                next: now,
-                wait: OBSERVATION_FIRST,
-            })
+            .map(|stop| Carried::new(stop, now))
             .collect();
         // Every terminal is asked to end before any is waited on, so the stops share one grace.
         loop {
@@ -120,23 +138,94 @@ impl LocalTerminalService {
             }
             thread::sleep(next.saturating_duration_since(Instant::now()));
         }
-        stops
-            .iter()
-            .all(|carried| matches!(carried.stage, Stage::Ended))
+        let mut ended = true;
+        for carried in &stops {
+            if !matches!(carried.stage, Stage::Ended) {
+                self.defer(carried);
+                ended = false;
+            }
+        }
+        ended
     }
 
-    /// Carries out the recorded stops each serving Worker has not tried yet, such as one a Close
-    /// published while that Worker's node returned leaves, or one of a terminal a change of
-    /// machine replaced; a stop to carry out holds the maintenance turn up to 15 seconds.
-    pub(super) fn recorded_stops_turn(&self) {
-        let handles = match self.workers.lock() {
-            Ok(workers) => workers.serving_handles(),
-            Err(_) => return,
-        };
-        for handle in handles {
-            if let Some(worker) = placement(Some(&handle)) {
-                self.carry_out_recorded_stops(&handle, worker, &[]);
+    /// Whether a recorded stop still waits on the node Worker named `worker`.
+    pub(crate) fn recorded_stops_wait(&self, worker: WorkerId) -> bool {
+        self.coordinator
+            .lock()
+            .is_ok_and(|coordinator| coordinator.holds_recorded_stop(worker))
+    }
+
+    /// Takes up into `carried` the recorded stops due on each serving Worker, such as one of a
+    /// terminal a change of machine replaced, one that did not end before that Worker served, or
+    /// one tried before, and takes the next step of the one that waited longest. Returns when this
+    /// has more to do.
+    pub(super) fn recorded_stops_turn(&self, carried: &mut CarriedStops) -> Option<Instant> {
+        let handles = self.workers.lock().ok()?.serving_handles();
+        let now = Instant::now();
+        for handle in &handles {
+            let Some(worker) = placement(Some(handle)) else {
+                continue;
+            };
+            let claimed =
+                self.coordinator
+                    .lock()
+                    .ok()?
+                    .claim_recorded_stops(worker, worker, &[], now);
+            carried.0.extend(
+                claimed
+                    .into_iter()
+                    .map(|stop| (handle.clone(), Carried::new(stop, now))),
+            );
+        }
+        if let Some((handle, stop)) = carried
+            .0
+            .iter_mut()
+            .filter(|(_, stop)| stop.next <= now)
+            .min_by_key(|(_, stop)| stop.next)
+        {
+            self.advance(handle, stop);
+            match stop.stage {
+                Stage::Ended => self.release_held_back(stop.stop.target().worker),
+                Stage::Unfinished => self.defer(stop),
+                Stage::Observe | Stage::Asked { .. } | Stage::Forced => {}
             }
+        }
+        carried.0.retain(|(_, stop)| stop.waiting());
+        let coordinator = self.coordinator.lock().ok()?;
+        handles
+            .iter()
+            .filter_map(|handle| coordinator.recorded_stop_due(placement(Some(handle))?))
+            .chain(carried.0.iter().map(|(_, stop)| stop.next))
+            .min()
+    }
+
+    /// Tells the Session's nodes once no recorded stop waits on `worker` any more.
+    fn release_held_back(&self, worker: WorkerPlacement) {
+        if !self.recorded_stops_wait(worker.worker_id)
+            && let Some(nodes) = self.remote_nodes.get()
+        {
+            nodes.stops_ended(worker);
+        }
+    }
+
+    /// Leaves `carried`'s stop, which did not end, to be tried on its Worker again: at once when
+    /// only time ran out, else after a wait that grows with each try.
+    fn defer(&self, carried: &Carried) {
+        let tries = carried.stop.tries();
+        let wait = if carried.waiting() {
+            Duration::ZERO
+        } else {
+            log_event(
+                LogLevel::Warning,
+                "recorded-stop-unfinished",
+                &[("tries", LogValue::Count(tries.into()))],
+            );
+            RETRY_FIRST
+                .saturating_mul(1 << tries.saturating_sub(1).min(u32::BITS - 1))
+                .min(RETRY_MOST)
+        };
+        if let Ok(mut coordinator) = self.coordinator.lock() {
+            coordinator.defer_recorded_stop(&carried.stop, carried.taken, Instant::now() + wait);
         }
     }
 
@@ -245,7 +334,13 @@ impl LocalTerminalService {
         )?;
         match handle.request(WorkerOperationRequest::Lifecycle(request)) {
             Ok(WorkerOperationResult::Lifecycle(result)) if result.request() == request => {
-                Some(result.outcome())
+                let outcome = result.outcome();
+                // A step refused as a conflict is one the Worker took before.
+                carried.taken |= !matches!(
+                    outcome,
+                    Outcome::Rejected(reason) if reason != LifecycleRejection::LifecycleConflict
+                );
+                Some(outcome)
             }
             _ => None,
         }

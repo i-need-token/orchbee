@@ -15,13 +15,15 @@
 //! hub-elevated while an older Session or an Orchbee running as administrator keeps the hub from
 //! this Server, or given up once nothing reaches the node again until a terminal is created there.
 //! Before it serves, a returning node's Worker carries out the stops that Closes recorded while the
-//! machine was unreachable and those a Session stop left there; no terminal of a gone Host is
-//! restored. Once it serves, the Session starts there again each terminal its stop ended, unless
-//! the Host it adopted keeps a terminal no binding names, which may be one of them. A Server that starts after its predecessor ended, by
-//! the Session's stop or not, reaches each node whose terminals or recorded stops it restored from
-//! the binding record, or whose terminals it starts there again, as after a loss, since that
-//! predecessor's channel ended with it. While a node serves, the commands its terminals run reach
-//! the Session through `relay` channels. A machine whose person reclaimed the node ended all of its
+//! machine was unreachable and those a Session stop left there, for as long as they may keep it
+//! waiting; the terminal service goes on with the rest. No terminal of a gone Host is restored.
+//! Once it serves and none of those stops waits, the Session starts there again each terminal its
+//! stop ended, unless the Host it adopted keeps a terminal no binding names, which may be one of
+//! them. A Server that starts after its predecessor ended, by the Session's stop or not, reaches
+//! each node whose terminals or recorded stops it restored from the binding record, or whose
+//! terminals it starts there again, as after a loss, since that predecessor's channel ended with
+//! it. While a node serves, the commands its terminals run reach the Session through `relay`
+//! channels. A machine whose person reclaimed the node ended all of its
 //! terminals there and refuses to start it again until a start says the Session recorded that:
 //! every Presentation that would start there again is recorded stopped, nothing reaches the node
 //! again on its own, and once a saved checkpoint holds the stops the next start a terminal created
@@ -142,6 +144,9 @@ pub(super) struct Nodes {
     workers: Mutex<BTreeMap<MachineId, NodeWorkerId>>,
     /// The Worker each machine's node served last, whose terminals its next Worker adopts.
     served: Mutex<BTreeMap<MachineId, WorkerPlacement>>,
+    /// The Worker on which each machine's node still owes the Session its terminals that no longer
+    /// run there. Whoever takes one out starts them.
+    reopening: Mutex<BTreeMap<MachineId, WorkerPlacement>>,
     /// Each machine's home folder, as it last reported it to the hub.
     homes: Mutex<BTreeMap<MachineId, String>>,
     /// The path rules of each machine's platform, as its link last reported it to the hub.
@@ -402,6 +407,7 @@ impl Nodes {
             starts: Mutex::default(),
             workers: Mutex::default(),
             served: Mutex::default(),
+            reopening: Mutex::default(),
             homes: Mutex::default(),
             platforms: Mutex::default(),
             readings: Mutex::default(),
@@ -827,10 +833,6 @@ impl Nodes {
         if let Ok(mut channels) = self.channels.lock() {
             channels.insert(machine.clone(), Arc::clone(&stop));
         }
-        // A stop recorded while the Worker adopted is carried out before the machine reads served.
-        if !terminals.carry_out_recorded_stops(&adopting, placement, &[]) {
-            log_event(LogLevel::Warning, "remote-node-stop-unfinished", &[]);
-        }
         self.name(machine, RuntimeNaming::Unnamed);
         if began_serving(&life, placement) {
             Self::channel_ended(&self.own, machine.clone(), placement);
@@ -850,18 +852,13 @@ impl Nodes {
                 "remote-node-reopen-withheld",
                 &[("terminals", LogValue::Count(u64::from(outcome.quarantined)))],
             );
-        } else if !self.ending() {
-            let reopened = workbench_machine(machine)
-                .map_or(0, |id| terminals.reopen_node_terminals(&id, &handle));
-            if reopened > 0 {
-                log_event(
-                    LogLevel::Info,
-                    "remote-node-reopened",
-                    &[(
-                        "terminals",
-                        LogValue::Count(u64::try_from(reopened).unwrap_or(u64::MAX)),
-                    )],
-                );
+        } else {
+            if let Ok(mut reopening) = self.reopening.lock() {
+                reopening.insert(machine.clone(), placement);
+            }
+            // The last of the stops still waiting there to end starts them instead.
+            if !terminals.recorded_stops_wait(placement.worker_id) {
+                self.reopen(machine, placement);
             }
         }
         // A Host the Worker adopted may be older than it, as this computer's update leaves one, so
@@ -875,6 +872,36 @@ impl Nodes {
             );
         }
         Ok(handle)
+    }
+
+    /// Starts again on `machine`'s node each terminal of the Session that no longer runs there, if
+    /// it still owes them on `worker` and that Worker serves it.
+    fn reopen(&self, machine: &MachineId, worker: WorkerPlacement) {
+        let owed = self.reopening.lock().is_ok_and(|mut reopening| {
+            reopening.get(machine) == Some(&worker) && reopening.remove(machine).is_some()
+        });
+        let handle = self
+            .serving(machine)
+            .filter(|handle| WorkerPlacement::of(handle) == Some(worker));
+        let (true, Some(handle), Some(terminals), Some(id)) = (
+            owed && !self.ending(),
+            handle,
+            self.terminals.upgrade(),
+            workbench_machine(machine),
+        ) else {
+            return;
+        };
+        let reopened = terminals.reopen_node_terminals(&id, &handle);
+        if reopened > 0 {
+            log_event(
+                LogLevel::Info,
+                "remote-node-reopened",
+                &[(
+                    "terminals",
+                    LogValue::Count(u64::try_from(reopened).unwrap_or(u64::MAX)),
+                )],
+            );
+        }
     }
 
     /// Keeps `relay` channels waiting at `machine`'s node until the channel whose `life` this is
@@ -1491,6 +1518,46 @@ impl RemoteNodes for Nodes {
 
     fn serving(&self, machine: &WorkbenchMachineId) -> Option<WorkerRequestHandle> {
         Self::serving(self, &MachineId::new(machine.as_str()).ok()?)
+    }
+
+    fn node_workers(&self) -> Vec<(WorkbenchMachineId, WorkerId)> {
+        let workers = self
+            .workers
+            .lock()
+            .map_or_else(|_| BTreeMap::new(), |workers| workers.clone());
+        workers
+            .iter()
+            .filter(|(machine, _)| !self.removes(machine))
+            .filter_map(|(machine, worker)| {
+                Some((
+                    workbench_machine(machine)?,
+                    WorkerId::parse(worker.as_str()).ok()?,
+                ))
+            })
+            .collect()
+    }
+
+    fn stops_ended(&self, worker: WorkerPlacement) {
+        let owing = self.reopening.lock().ok().and_then(|reopening| {
+            reopening
+                .iter()
+                .find(|(_, owed)| **owed == worker)
+                .map(|(machine, _)| machine.clone())
+        });
+        let (Some(machine), Some(nodes)) = (owing, self.own.upgrade()) else {
+            return;
+        };
+        // Each launch waits for the node's Worker, which the caller cannot.
+        let spawned = thread::Builder::new()
+            .name("orchbee-node-reopen".to_owned())
+            .spawn(move || nodes.reopen(&machine, worker));
+        if spawned.is_err() {
+            log_event(
+                LogLevel::Warning,
+                "remote-node-not-reopened",
+                &[("failure", LogValue::Token("thread"))],
+            );
+        }
     }
 
     fn release(&self, machine: &WorkbenchMachineId) -> MachineReleased {
