@@ -728,7 +728,8 @@ export class WorkbenchAgentStarts {
 			pending: run?.cards?.pending() ?? NO_REQUESTS,
 			rows: place.rows,
 			starting: run !== null,
-			unread: run?.cards?.unread() ?? false,
+			// What an Agent draws as it starts reads as nothing here for a while, too.
+			unread: (run?.step === 'asking' || run?.step === 'taken') && (run.cards?.unread() ?? false),
 		};
 		if (
 			view.agentPage === last.agentPage &&

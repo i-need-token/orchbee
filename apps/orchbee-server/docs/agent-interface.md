@@ -96,8 +96,9 @@ writes the Agent's own settings; a Client words the rest by their labels.
   hold the question the screen shows, and reads the record again only when its files change. The
   answer comes from that record alone, never from the screen, and goes no further than the stream.
 - **Unknown says nothing of the screen.** A screen no recognizer reads whole, or one with words
-  longer than an intent names, reads `unknown`. `pending` stands until the first reading, and again
-  whenever the sampler has not read the terminal for a few seconds; `absent` says that no Agent runs
+  longer than an intent names, reads `unknown`. `pending` stands until the first reading, while the
+  screen of an Agent is blank, as before it first draws, and again whenever the sampler has not read
+  the terminal for a few seconds; `absent` says that no Agent runs
   there or that the Server reads none of its screens.
 
 ## Agent starts

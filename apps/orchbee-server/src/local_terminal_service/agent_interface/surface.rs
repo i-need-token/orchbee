@@ -255,6 +255,7 @@ impl LocalTerminalService {
                 };
                 let release = surfaces.release(key, run);
                 let rows: Vec<String> = text.split('\n').map(str::to_owned).collect();
+                let blank = rows.iter().all(|row| row.trim().is_empty());
                 let cursor = frame.cursor;
                 let screen = Screen {
                     rows: &rows,
@@ -263,13 +264,18 @@ impl LocalTerminalService {
                     cursor: cursor.visible.then_some((cursor.column, cursor.row)),
                 };
                 let cells = |count| NonZeroU16::new(count);
-                (
-                    Some(read),
-                    cells(frame.geometry.columns)
-                        .zip(cells(frame.geometry.rows))
-                        .map(|(columns, rows)| AgentInterfaceSize { columns, rows }),
-                    interface(recognizers, &screen, release.as_ref()),
-                )
+                if blank {
+                    // An Agent that has drawn nothing yet, as one that starts, shows nothing to read.
+                    (Some(read), None, AgentInterface::Pending {})
+                } else {
+                    (
+                        Some(read),
+                        cells(frame.geometry.columns)
+                            .zip(cells(frame.geometry.rows))
+                            .map(|(columns, rows)| AgentInterfaceSize { columns, rows }),
+                        interface(recognizers, &screen, release.as_ref()),
+                    )
+                }
             }
             // The process changed while the screen was read, or the read failed: the next turn
             // reads it again.

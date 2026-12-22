@@ -1609,7 +1609,7 @@ the rejected shapes.
 Client that draws it as cards while it shows that conversation. The `interface` outcome carries the
 Presentation ID, its binding or null while it has no terminal, and an `interface`: `read` with a
 `surface`, `unknown` when the screen is not one the Server reads whole, `pending` while no fresh
-reading is at hand, or `absent` with a closed reason, `no-agent` or `unsupported-agent`; `read` and
+reading is at hand or the screen is blank, or `absent` with a closed reason, `no-agent` or `unsupported-agent`; `read` and
 `unknown` need a binding, and carry the `size` of the terminal the screen was read in, its `columns`
 and `rows`. An Agent leaves out of a small window rows a person has to see, such as options of a
 question, so a Client whose person looks at the conversation instead of the terminal gives that

@@ -527,7 +527,16 @@ fn row_text(row: &TerminalTextRow) -> String {
 /// sample named a process of the started Agent, when that is known.
 fn next(held: &mut Held, interface: &AgentInterface, runs: Option<bool>, now: Instant) -> Next {
     let shown = match interface {
-        AgentInterface::Pending {} => return Next::Wait(held.state),
+        AgentInterface::Pending {} => {
+            // Its process runs before it draws anything.
+            if runs == Some(true) {
+                held.seen = true;
+                held.gone = None;
+                held.ready = None;
+                held.unread = None;
+            }
+            return Next::Wait(held.state);
+        }
         AgentInterface::Absent {
             reason: AgentInterfaceAbsence::NoAgent,
         } => {
