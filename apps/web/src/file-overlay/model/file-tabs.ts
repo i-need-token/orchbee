@@ -782,12 +782,15 @@ function open(draft: FileTabsDraft, input: FileTabInput, options: OpenOptions): 
 	const existing = draft.tabs[index];
 	if (existing !== undefined) {
 		// The tab takes the latest open's input: a change's title, the change a list reveals, or the file
-		// a Markdown preview shows, which the unlocked one reads where the open does. A change opened
-		// again as it is keeps its own, and its documents.
+		// a Markdown preview shows, which the unlocked one reads where the open does, as Git's output is
+		// that of the session it was last asked of. A change opened again as it is keeps its own, and its
+		// documents.
 		if (input.kind === 'markdown-preview') {
 			draft.tabs[index] = input.locked
 				? { ...existing, input }
 				: { ...existing, input, machine, terminal };
+		} else if (input.kind === 'git-output') {
+			draft.tabs[index] = { ...existing, terminal };
 		} else if (
 			input.kind === 'change'
 				? JSON.stringify(existing.input) !== JSON.stringify(input)

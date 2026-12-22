@@ -432,8 +432,7 @@ export class ScmDiscoveryNotices {
 		for (const repository of repositories) {
 			const result = await this.#session.grants.consentRepository(repository, signal);
 			if (result.kind === 'ok') continue;
-			const { workspaceId } = this.#session;
-			tellGitFailure(this.#notifications, this.#intl(), workspaceId, result.error);
+			tellGitFailure(this.#notifications, this.#intl(), this.#session, result.error);
 			return;
 		}
 	}
@@ -485,7 +484,7 @@ export class ScmDiscoveryNotices {
 		});
 		const error = await markRepositoriesSafe(this.#session, chosen, signal);
 		if (error !== null) {
-			tellGitFailure(this.#notifications, this.#intl(), this.#session.workspaceId, error);
+			tellGitFailure(this.#notifications, this.#intl(), this.#session, error);
 		}
 	}
 
@@ -576,8 +575,7 @@ export class ScmDiscoveryNotices {
 			{ paths: [path], repository, rules, session: this.#session, textFiles: this.#textFiles },
 		);
 		if (written.kind === 'ok') return;
-		const { workspaceId } = this.#session;
-		tellGitFailure(this.#notifications, this.#intl(), workspaceId, written.error);
+		tellGitFailure(this.#notifications, this.#intl(), this.#session, written.error);
 	}
 
 	/** What the run remembers of the repositories of the session's Workspace on its machine now. */

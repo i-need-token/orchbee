@@ -233,6 +233,6 @@ export interface SourceControlNotifications {
 	}): Promise<{ readonly index: number; readonly kind: 'chosen' } | { readonly kind: 'dismissed' }>;
 	/** Shows a Workspace's Source Control, with the keys. */
 	showChanges(workspaceId: string): void;
-	/** Opens what a Workspace's Git ran and wrote in the overlay, with the keys. */
-	showGitOutput(workspaceId: string): void;
+	/** Opens what a session's Git ran and wrote in its Workspace's overlay, with the keys. */
+	showGitOutput(session: Pick<FileWorkspaceSession, 'terminal' | 'workspaceId'>): void;
 }

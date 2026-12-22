@@ -198,7 +198,7 @@ export class ScmGitCommandContext {
 	 * and nobody is told.
 	 */
 	settle(error: FileError): ActionResult<void> {
-		tellGitFailure(this.#notifications, this.intl, this.session.workspaceId, error);
+		tellGitFailure(this.#notifications, this.intl, this.session, error);
 		return { failure: { code: error.code }, kind: 'failed' };
 	}
 

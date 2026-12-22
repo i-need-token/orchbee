@@ -251,7 +251,7 @@ export function useSourceControlActions({
 		const settle = (result: FileResult<unknown>): ActionResult<void> => {
 			if (result.kind === 'ok') return { kind: 'completed' };
 			if (session !== null) {
-				tellGitFailure(notifications, intl, session.workspaceId, result.error);
+				tellGitFailure(notifications, intl, session, result.error);
 			}
 			return { failure: { code: result.error.code }, kind: 'failed' };
 		};
@@ -539,7 +539,7 @@ export function useSourceControlActions({
 						execute: (context): ActionResult<void> => {
 							if (session === null) return { kind: 'unsupported' };
 							context.markCommitted();
-							notifications.showGitOutput(session.workspaceId);
+							notifications.showGitOutput(session);
 							return { kind: 'completed' };
 						},
 					},

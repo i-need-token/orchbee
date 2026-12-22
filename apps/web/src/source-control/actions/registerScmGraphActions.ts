@@ -121,7 +121,7 @@ export function registerScmGraphActions(
 	/** What a pick that ended without one reports: the failure that ended it, told. */
 	const ended = (error: FileError | null): ActionResult<void> => {
 		if (error === null || error.code === 'cancelled') return CANCELLED;
-		tellGitFailure(notifications, intl, session.workspaceId, error);
+		tellGitFailure(notifications, intl, session, error);
 		return { failure: { code: error.code }, kind: 'failed' };
 	};
 

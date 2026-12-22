@@ -40,7 +40,7 @@ export function useScmGraphModel({
 	const [model, setModel] = React.useState<ScmGraphModel | null>(null);
 	const active = React.useRef(activeRepository);
 	const onFailed = useMemoizedFn((error: FileError) => {
-		tellGitFailure(notifications, intl, sourceControl.session.workspaceId, error);
+		tellGitFailure(notifications, intl, sourceControl.session, error);
 	});
 	React.useEffect(() => {
 		active.current = activeRepository;

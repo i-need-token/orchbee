@@ -224,6 +224,7 @@ export function useWorkbenchFileBarHost({
 		openEditor,
 		showIn,
 		showSourceControl,
+		tabMachine,
 	});
 	// The overlay, which is built after the File Bar, shows editors that Source Control serves too.
 	const [editorsShown, setEditorsShown] = React.useState(false);

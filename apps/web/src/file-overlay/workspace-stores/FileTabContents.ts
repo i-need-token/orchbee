@@ -240,7 +240,7 @@ export class FileTabContents {
 	/** A retarget is moving tabs, whose documents are followed once it is through. */
 	private retargeting = false;
 	private readonly holds = new Map<string, CodeEditorOverlayHold>();
-	/** By tab: the documents its hold came from, which a preview that reads elsewhere leaves. */
+	/** By tab: the documents its hold came from, which a preview or Git's output that moves leaves. */
 	private readonly heldFrom = new Map<string, CodeEditorOverlayDocuments>();
 	/** By tab: the text on the left of its diff. */
 	private readonly lefts = new Map<string, FileTabLeft>();
@@ -1078,6 +1078,11 @@ export class FileTabContents {
 	private documentsOf(tab: FileTab | undefined): CodeEditorOverlayDocuments | null {
 		const { create } = this;
 		if (create === null) return null;
+		if (tab?.input.kind === 'git-output' && tab.terminal !== undefined) {
+			// Each session's Git writes an output of its own.
+			const scope = this.scopeOn(tab.terminal);
+			if (scope !== null) return scope;
+		}
 		const machine = tab?.machine ?? '';
 		const made = this.files.get(machine);
 		if (made !== undefined) return made.documents;
@@ -1170,12 +1175,13 @@ export class FileTabContents {
 		if (documents === null) return null;
 		const { id, input } = tab;
 		let held = this.holds.get(id);
-		if (
-			held !== undefined &&
-			input.kind === 'markdown-preview' &&
-			(held.viewStateKey !== input.resource.key || this.heldFrom.get(id) !== documents)
-		) {
-			// The preview moved to another file in its place, or to one on another machine.
+		// A preview moves to another file in its place, or to one on another machine, and Git's output
+		// to another session's.
+		const replaced = input.kind === 'markdown-preview' && held?.viewStateKey !== input.resource.key;
+		const elsewhere =
+			(input.kind === 'markdown-preview' || input.kind === 'git-output') &&
+			this.heldFrom.get(id) !== documents;
+		if (held !== undefined && (replaced || elsewhere)) {
 			const left = this.takeHold(id);
 			setTimeout(() => left?.release(), 0);
 			held = undefined;

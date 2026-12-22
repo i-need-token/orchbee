@@ -12,6 +12,8 @@ interface UseWorkbenchSourceControlNotificationsOptions {
 	readonly openEditor: WorkbenchFileOverlayView['openEditor'];
 	readonly showIn: WorkbenchShowIn;
 	readonly showSourceControl: WorkbenchFileBarView['showSourceControl'];
+	/** The machine a Workspace's tab of a terminal's files names: none for the Workspace's own. */
+	readonly tabMachine: (workspaceId: string, terminal: string | null) => string | undefined;
 }
 
 /**
@@ -23,10 +25,14 @@ export function useWorkbenchSourceControlNotifications({
 	openEditor,
 	showIn,
 	showSourceControl,
+	tabMachine,
 }: UseWorkbenchSourceControlNotificationsOptions): SourceControlNotifications {
 	const showChanges = useMemoizedFn((id: string) => showIn(id, showSourceControl));
-	const showGitOutput = useMemoizedFn((id: string) =>
-		showIn(id, () => openEditor(id, { kind: 'git-output' })),
+	const showGitOutput: SourceControlNotifications['showGitOutput'] = useMemoizedFn(
+		({ terminal, workspaceId: id }) => {
+			const place = { machine: tabMachine(id, terminal), terminal: terminal ?? undefined };
+			showIn(id, () => openEditor(id, { kind: 'git-output' }, false, place));
+		},
 	);
 	return React.useMemo(
 		() => ({

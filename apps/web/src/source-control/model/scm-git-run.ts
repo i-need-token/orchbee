@@ -52,7 +52,7 @@ export function scmGitRun({ intl, notifications, session }: ScmGitRunOptions): S
 		},
 		settle: (error) => {
 			if (error === null) return { kind: 'completed' };
-			tellGitFailure(notifications, intl, session.workspaceId, error);
+			tellGitFailure(notifications, intl, session, error);
 			return { failure: { code: error.code }, kind: 'failed' };
 		},
 	};
