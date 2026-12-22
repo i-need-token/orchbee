@@ -133,6 +133,8 @@ export const zhCNAgentConversationPageMessages = {
 	'agentConversationPage.tab.installed': '已安装',
 	'agentConversationPage.tab.name': '名称',
 	'agentConversationPage.tab.perTurn': '按轮次',
+	'agentConversationPage.tasks.ofAgent': 'Agent 放到后台的',
+	'agentConversationPage.tasks.ofPerson': '你放到后台的',
 	'agentConversationPage.title.addRule': '添加规则到“{list}” · {scope}',
 	'agentConversationPage.title.agents': 'Agent',
 	'agentConversationPage.title.changelog': '{agent} 的更新内容',

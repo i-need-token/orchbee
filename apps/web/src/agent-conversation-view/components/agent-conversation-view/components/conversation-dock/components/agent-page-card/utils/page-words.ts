@@ -1,4 +1,5 @@
 import {
+	agentConversationMessages,
 	agentConversationPageMessages,
 	agentConversationRequestsMessages,
 	type IntlShape,
@@ -311,9 +312,16 @@ export function choiceText(
 	return words === undefined ? said : intl.formatMessage(words);
 }
 
+/** The titles of some rows of a page. */
+const HEADINGS: ReadonlyMap<string, MessageDescriptor> = new Map([
+	['Agent Backgrounded', messages.tasksOfAgent],
+	['Select login method:', messages.signInWays],
+	['User Backgrounded', messages.tasksOfPerson],
+]);
+
 /** What the title of some rows says in Orchbee's words; null where it has none. */
 export function headingWords(text: string): MessageDescriptor | null {
-	return text === 'Select login method:' ? messages.signInWays : null;
+	return HEADINGS.get(text) ?? null;
 }
 
 /** What a page asks and its answers in Orchbee's words; null where it has none. */
@@ -376,11 +384,17 @@ export function markWords(state: NonNullable<PageChoice['state']>): MessageDescr
 }
 
 /** How a background task stands in Orchbee's words, as a page writes it; null for anything else. */
-export function stateWords(value: string): MessageDescriptor | null {
-	return STATES.get(value.replace(/^● /u, '')) ?? null;
+export function stateText(intl: IntlShape, value: string): string | null {
+	const [, name = '', code = '0'] = /^(?:● )?(\w+)(?: \(exit (-?\d+)\))?$/u.exec(value) ?? [];
+	const words = STATES.get(name);
+	if (words === undefined) return null;
+	return code === '0'
+		? intl.formatMessage(words)
+		: intl.formatMessage(agentConversationMessages.statusExitCode, { code });
 }
 
 /** What stands beside a choice in Orchbee's words; null where it has none. */
-export function valueWords(value: string): MessageDescriptor | null {
-	return MOMENTS.get(value) ?? stateWords(value);
+export function valueText(intl: IntlShape, value: string): string | null {
+	const moment = MOMENTS.get(value);
+	return moment === undefined ? stateText(intl, value) : intl.formatMessage(moment);
 }

@@ -22,6 +22,8 @@ const DESCRIPTION = 33;
 const REVIEWS = /^(?:Artifacts$|Action required\b)/u;
 /** The pages whose last text is about the choice their mark stands on. */
 const ABOUT_CHOICE = /^(?:Settings|Permission Config Editor)$/u;
+/** The title of the tasks the Agent sent to the background itself, as it does nearly all. */
+const OWN_TASKS = 'Agent Backgrounded';
 /** What the title of the page already asks in Orchbee's words. */
 const ASKED = 'Select a config scope to edit:';
 /** What a page says beside its title where it shows one file's changes. */
@@ -172,21 +174,22 @@ function textEntries(
 	return withFactsJoined(parts);
 }
 
-/** A background task: what it is, then what it printed as it printed it. */
-function taskEntries(rows: readonly string[], width: number): PageEntry[] {
+/**
+ * A background task: what it is, then what it printed as it printed it. `scrolled` past its first
+ * rows it may show only the latter.
+ */
+function taskEntries(rows: readonly string[], width: number, scrolled: boolean): PageEntry[] {
 	const at = rows.indexOf('Output');
-	const about = at === -1 ? rows : rows.slice(0, at);
-	const printed =
-		at === -1
-			? ''
-			: rows
-					.slice(at + 1)
-					.join('\n')
-					.trim();
+	const all = scrolled ? 0 : rows.length;
+	const printed = rows
+		.slice(at === -1 ? all : at + 1)
+		.join('\n')
+		.trim();
 	const facts = textEntries(
-		about.filter((row) => !row.startsWith('Type:')),
+		rows.slice(0, at === -1 ? all : at).filter((row) => !row.startsWith('Type:')),
 		'about',
 		width,
+		true,
 	);
 	return printed === '' ? facts : [...facts, { key: 'output', kind: 'output', text: printed }];
 }
@@ -197,7 +200,9 @@ function writtenEntries(page: AgentPage, rows: readonly string[], width: number)
 		const diff = editDiff(rows.map((row) => row.replace(/^>/u, ' ')));
 		if (diff !== null) return [{ diff, key: 'changes', kind: 'changes' }];
 	}
-	if (page.title === 'Task Details') return taskEntries(rows, width);
+	if (page.title === 'Task Details') {
+		return taskEntries(rows, width, page.window !== null && page.window.first > 1);
+	}
 	if (page.title === 'Context Usage') {
 		return usageEntries(rows.map((row) => row.replace(PICTURE, '')));
 	}
@@ -316,8 +321,10 @@ export function pageLayout(page: AgentPage, points: readonly (RewindPoint | null
 		title === 'Settings' ? part.options.length > 0 : part.choice.marked;
 	const listed: PageEntry[] = [];
 	const aside: PageEntry[] = [];
+	const [heading, other] = parts.filter(({ kind }) => kind === 'heading');
+	const untold = heading?.kind === 'heading' && heading.text === OWN_TASKS && other === undefined;
 	parts.forEach((part, index) => {
-		if (part === about) return;
+		if (part === about || (untold && part === heading)) return;
 		const key = `${part.kind}:${String(index)}`;
 		switch (part.kind) {
 			case 'heading':

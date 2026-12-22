@@ -10,13 +10,7 @@ import type {
 } from '../../../../../../../../../agent-conversation-model';
 import { choiceActions, isAt, opensMore } from '../../utils/page-actions';
 import type { PageChoice, PageMessage } from '../../types/page-layout';
-import {
-	actionWords,
-	addingWords,
-	choiceText,
-	markWords,
-	valueWords,
-} from '../../utils/page-words';
+import { actionWords, addingWords, choiceText, markWords, valueText } from '../../utils/page-words';
 import styles from './PageChoiceRow.module.css';
 
 interface PageChoiceRowProps {
@@ -100,8 +94,7 @@ export function PageChoiceRow({
 	if (choice.more !== null) text = intl.formatMessage(messages.more, { count: choice.more });
 	else if (adding !== null) text = intl.formatMessage(adding);
 	else if (text === '' && choice.current) text = intl.formatMessage(messages.current);
-	const said = value === null ? null : valueWords(value);
-	let shownValue = said === null ? value : intl.formatMessage(said);
+	let shownValue = value === null ? null : (valueText(intl, value) ?? value);
 	if (choice.message !== null) shownValue = messageWords(intl, choice.message);
 	// What is on its way shows at once.
 	const toggling = stepped && running?.kind === 'press' && running.key === toggle?.key;

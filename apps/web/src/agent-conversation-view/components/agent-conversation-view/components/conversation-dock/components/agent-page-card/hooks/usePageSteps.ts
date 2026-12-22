@@ -15,6 +15,8 @@ export interface PageSteps {
 	/** Whether that takes long enough to say so. */
 	readonly slow: boolean;
 	readonly trouble: PageTrouble | null;
+	/** The title of the page the person last did something on, as the Agent showed it; null for none. */
+	readonly stepped: string | null;
 	/** Does the steps one after another, once those before them are done; the first that fails ends them. */
 	readonly run: (...steps: AgentPageStep[]) => void;
 }
@@ -46,6 +48,7 @@ function sameStep(one: AgentPageStep, other: AgentPageStep): boolean {
 export function usePageSteps(act: ConversationActions['actOnPage'], title: string): PageSteps {
 	const [running, setRunning] = useState<AgentPageStep | null>(null);
 	const [slow, setSlow] = useState(false);
+	const [stepped, setStepped] = useState<string | null>(null);
 	const [trouble, setTrouble] = useState<PageTrouble | null>(null);
 	const waiting = useRef<readonly AgentPageStep[]>([]);
 	const last = useRef(Promise.resolve());
@@ -59,6 +62,7 @@ export function usePageSteps(act: ConversationActions['actOnPage'], title: strin
 		if (asked === undefined || waiting.current.some((step) => sameStep(step, asked))) return;
 		waiting.current = [...waiting.current, ...steps];
 		setRunning(waiting.current[0] ?? null);
+		setStepped(title);
 		setTrouble(null);
 		let ended = false;
 		for (const step of steps) {
@@ -82,5 +86,5 @@ export function usePageSteps(act: ConversationActions['actOnPage'], title: strin
 			setSlow(false);
 		};
 	}, [busy]);
-	return { run, running, slow, trouble };
+	return { run, running, slow, stepped, trouble };
 }

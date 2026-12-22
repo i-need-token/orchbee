@@ -492,6 +492,14 @@ export const agentConversationPageMessages = defineMessages({
 		'agentConversationPage.tab.perTurn',
 		"Tab of the Agent's page of changed files: the changes each of its turns made.",
 	),
+	tasksOfAgent: message(
+		'agentConversationPage.tasks.ofAgent',
+		'Title over the background tasks that the Agent sent to the background itself, on the page that lists them. Beside tasksOfPerson.',
+	),
+	tasksOfPerson: message(
+		'agentConversationPage.tasks.ofPerson',
+		'Title over the background tasks that the person sent to the background, on the page that lists them. Beside tasksOfAgent.',
+	),
 	titleAddRule: message(
 		'agentConversationPage.title.addRule',
 		'Title of the form that adds a permission rule; {list} is what the rule does, as Allowed, and {scope} is where it applies, as This project.',

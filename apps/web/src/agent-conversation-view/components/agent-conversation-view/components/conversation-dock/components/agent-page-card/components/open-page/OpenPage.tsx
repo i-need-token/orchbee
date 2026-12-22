@@ -122,17 +122,19 @@ export function OpenPage({
 	rewindLoss,
 }: OpenPageProps): ReactNode {
 	const intl = useOrchbeeIntl();
-	const { run, running, slow, trouble } = usePageSteps(act, page.title);
-	const trail = usePageTrail(page);
+	const { run, running, slow, stepped, trouble } = usePageSteps(act, page.title);
+	const trail = usePageTrail(page, stepped);
+	const shownTitle = trail.at(-1)?.title ?? page.title;
+	// The page with its title, also where the Agent shows it scrolled past that.
+	const titled = useMemo(() => ({ ...page, title: shownTitle }), [page, shownTitle]);
 	const typed = usePageField(page, run);
-	const { body, turn } = usePageScroll(page);
+	const { body, turn } = usePageScroll(titled);
 	const rewind = usePageRewind(page, body, rewindLoss, run);
 	const [filter, setFilter] = useState({ text: '', title: page.title });
-	const layout = useMemo(() => pageLayout(page, points), [page, points]);
+	const layout = useMemo(() => pageLayout(titled, points), [points, titled]);
 	const { ask, closable, field, tabs, window: shown } = page;
 	const asks = ask !== null || rewind.asked !== null;
 	const note = asks ? null : page.note;
-	const shownTitle = trail.at(-1)?.title ?? page.title;
 	const title =
 		titleText(intl, shownTitle, agent) ??
 		withoutDirectionControls(shownTitle === '' ? agent : shownTitle);

@@ -139,6 +139,8 @@ export const enUSAgentConversationPageMessages = {
 	'agentConversationPage.tab.installed': 'Installed',
 	'agentConversationPage.tab.name': 'Name',
 	'agentConversationPage.tab.perTurn': 'By turn',
+	'agentConversationPage.tasks.ofAgent': 'Sent to the background by the Agent',
+	'agentConversationPage.tasks.ofPerson': 'Sent to the background by you',
 	'agentConversationPage.title.addRule': 'Add rule to “{list}” · {scope}',
 	'agentConversationPage.title.agents': 'Agents',
 	'agentConversationPage.title.changelog': 'What’s new in {agent}',

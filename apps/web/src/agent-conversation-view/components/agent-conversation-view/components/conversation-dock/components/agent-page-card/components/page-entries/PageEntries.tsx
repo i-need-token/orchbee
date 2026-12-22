@@ -11,7 +11,7 @@ import type { EditDiff } from '../../../../../../../../../agent-conversation-pol
 import { ChangeDiff } from '../../../../../change-diff/ChangeDiff';
 import { LinkedText } from '../../../../../linked-text/LinkedText';
 import type { PageChoice, PageEntry, PageFact } from '../../types/page-layout';
-import { actionWords, factWords, headingWords, lineText, stateWords } from '../../utils/page-words';
+import { actionWords, factWords, headingWords, lineText, stateText } from '../../utils/page-words';
 import { PageChoiceRow } from '../page-choice-row/PageChoiceRow';
 import styles from './PageEntries.module.css';
 
@@ -53,12 +53,12 @@ function PageFacts({ facts }: { readonly facts: readonly PageFact[] }): ReactNod
 		<dl className={styles['facts']}>
 			{facts.map(({ label, value }) => {
 				const name = factWords(label);
-				const state = label === 'Status' ? stateWords(value) : null;
+				const state = label === 'Status' ? stateText(intl, value) : null;
 				return (
 					<div key={label} className={styles['fact']}>
 						<dt className={styles['label']}>{name === null ? label : intl.formatMessage(name)}</dt>
 						<dd className={styles['value']} data-code={label === 'Command' ? '' : undefined}>
-							{state === null ? value : intl.formatMessage(state)}
+							{state ?? value}
 						</dd>
 					</div>
 				);
