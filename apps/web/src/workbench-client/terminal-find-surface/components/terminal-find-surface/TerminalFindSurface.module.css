@@ -16,6 +16,7 @@
 	background: var(--ob-sys-color-surface-overlay);
 	box-shadow: var(--ob-sys-shadow-overlay);
 	color: var(--ob-sys-color-text-primary);
+	container-type: inline-size;
 	font: var(--ob-sys-typography-body-sm);
 }
 
@@ -87,6 +88,18 @@
 .previousIcon {
 	display: inline-flex;
 	transform: rotate(180deg);
+}
+
+/* In a narrow terminal the field takes a row of its own, so what is typed in it stays in sight. */
+@container (width < 24rem) {
+	.queryField {
+		grid-column: 1 / -1;
+	}
+
+	.resultCount {
+		grid-column: 1;
+		justify-self: start;
+	}
 }
 
 .message {
