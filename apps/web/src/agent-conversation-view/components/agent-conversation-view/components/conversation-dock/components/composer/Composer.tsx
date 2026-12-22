@@ -1362,6 +1362,7 @@ export const Composer = memo(function Composer({
 						/>
 						{start === null ? null : (
 							<StartChoices
+								focusAfter={input}
 								start={start}
 								onChoose={actions.chooseStart === undefined ? null : chooseStart}
 							/>
@@ -1371,6 +1372,7 @@ export const Composer = memo(function Composer({
 							autoAllow={autoAllow}
 							autoAllowPending={autoAllowPending}
 							controls={controls}
+							focusAfter={input}
 							list={controlList}
 							now={host.now}
 							source={source}

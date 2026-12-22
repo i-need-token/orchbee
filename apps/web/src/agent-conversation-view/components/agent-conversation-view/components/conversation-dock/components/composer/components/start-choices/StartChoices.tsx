@@ -10,7 +10,7 @@ import {
 	TooltipContent,
 	TooltipTrigger,
 } from '@orchbee/ui/components';
-import type { ReactNode } from 'react';
+import type { ReactNode, RefObject } from 'react';
 
 import type { AgentConversationSource } from '../../../../../../../../../agent-conversation-model';
 import { AgentProviderIcon } from '../../../../../../../../../agent-provider-icon';
@@ -20,12 +20,15 @@ import type {
 	ConversationStartFolder,
 } from '../../../../../../../../agent-conversation-view-ports';
 import { agentName } from '../../../../../../utils/agentName';
+import { useMenuFocus } from '../../hooks/useMenuFocus';
 import styles from './StartChoices.module.css';
 
 interface StartChoicesProps {
 	readonly start: ConversationStart;
 	/** Changes what the Agent starts with; null where nothing can change it. */
 	readonly onChoose: ((choice: ConversationStartChoice) => void) | null;
+	/** Where the keys go once one is chosen, as the person goes on writing the message. */
+	readonly focusAfter: RefObject<HTMLElement | null>;
 }
 
 const messages = agentConversationComposerMessages;
@@ -75,8 +78,9 @@ function ChoiceTrigger({
  * input box's row of controls: the folder, the workspace's own or a new worktree of it, and the Agent,
  * among those installed on the machine. Neither changes once the first message went.
  */
-export function StartChoices({ onChoose, start }: StartChoicesProps): ReactNode {
+export function StartChoices({ focusAfter, onChoose, start }: StartChoicesProps): ReactNode {
 	const intl = useOrchbeeIntl();
+	const focus = useMenuFocus(focusAfter);
 	const held = onChoose === null || start.progress !== null;
 	const folderLabel = intl.formatMessage(messages.startFolder);
 	const agentLabel = intl.formatMessage(messages.startAgent);
@@ -89,12 +93,12 @@ export function StartChoices({ onChoose, start }: StartChoicesProps): ReactNode 
 		: [start.agent, ...start.agents];
 	return (
 		<>
-			<DropdownMenu>
+			<DropdownMenu onOpenChange={focus.onOpenChange}>
 				<ChoiceTrigger disabled={held} label={folderLabel}>
 					<ProductIcon name='folder' size='menu-leading' />
 					<span className={styles['value']}>{folderShown(start.folder)}</span>
 				</ChoiceTrigger>
-				<DropdownMenuContent aria-label={folderLabel} side='top'>
+				<DropdownMenuContent aria-label={folderLabel} finalFocus={focus.finalFocus} side='top'>
 					<DropdownMenuRadioGroup
 						value={start.folder}
 						onValueChange={(folder: ConversationStartFolder) =>
@@ -118,14 +122,14 @@ export function StartChoices({ onChoose, start }: StartChoicesProps): ReactNode 
 					</DropdownMenuRadioGroup>
 				</DropdownMenuContent>
 			</DropdownMenu>
-			<DropdownMenu>
+			<DropdownMenu onOpenChange={focus.onOpenChange}>
 				<ChoiceTrigger disabled={held} label={agentLabel}>
 					<span className={styles['mark']}>
 						<AgentProviderIcon agents={[start.agent]} gradientPrefix='start-choice' />
 					</span>
 					<span className={styles['value']}>{agentName(intl, start.agent)}</span>
 				</ChoiceTrigger>
-				<DropdownMenuContent aria-label={agentLabel} side='top'>
+				<DropdownMenuContent aria-label={agentLabel} finalFocus={focus.finalFocus} side='top'>
 					<DropdownMenuRadioGroup
 						value={start.agent}
 						onValueChange={(agent: AgentConversationSource) => onChoose?.({ agent, kind: 'agent' })}

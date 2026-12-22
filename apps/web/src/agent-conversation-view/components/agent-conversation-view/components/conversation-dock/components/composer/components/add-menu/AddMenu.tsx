@@ -12,6 +12,7 @@ import {
 } from '@orchbee/ui/components';
 import { useRef, type ReactNode, type RefObject } from 'react';
 
+import { useMenuFocus } from '../../hooks/useMenuFocus';
 import styles from './AddMenu.module.css';
 
 interface AddMenuProps {
@@ -57,8 +58,7 @@ export function AddMenu({
 }: AddMenuProps): ReactNode {
 	const intl = useOrchbeeIntl();
 	const picker = useRef<HTMLInputElement>(null);
-	// Whether the menu closes on a way taken, which leaves the keys to the box rather than the button.
-	const took = useRef(false);
+	const focus = useMenuFocus(focusAfter);
 	const entries: AddEntry[] = [];
 	if (onPick !== null) {
 		entries.push({ icon: 'files', label: intl.formatMessage(messages.addFiles), run: onPick });
@@ -124,7 +124,7 @@ export function AddMenu({
 	}
 	return (
 		<>
-			<DropdownMenu>
+			<DropdownMenu onOpenChange={focus.onOpenChange}>
 				<Tooltip>
 					<TooltipTrigger
 						render={
@@ -144,23 +144,9 @@ export function AddMenu({
 					</TooltipTrigger>
 					<TooltipContent>{add}</TooltipContent>
 				</Tooltip>
-				<DropdownMenuContent
-					aria-label={add}
-					finalFocus={() => {
-						const to = took.current ? focusAfter.current : null;
-						took.current = false;
-						return to ?? true;
-					}}
-					side='top'
-				>
+				<DropdownMenuContent aria-label={add} finalFocus={focus.finalFocus} side='top'>
 					{entries.map((entry) => (
-						<DropdownMenuItem
-							key={entry.label}
-							onClick={() => {
-								took.current = true;
-								entry.run();
-							}}
-						>
+						<DropdownMenuItem key={entry.label} onClick={entry.run}>
 							<ProductIcon name={entry.icon} size='menu-leading' />
 							{entry.label}
 						</DropdownMenuItem>

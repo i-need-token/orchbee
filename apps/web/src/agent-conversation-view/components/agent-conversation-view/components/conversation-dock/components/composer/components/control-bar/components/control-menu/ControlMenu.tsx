@@ -4,19 +4,21 @@ import {
 	DropdownMenuSub,
 	DropdownMenuSubContent,
 } from '@orchbee/ui/components';
+import { useMemoizedFn } from '@orchbee/foundation/react';
 import { useImperativeHandle, type ReactNode, type Ref } from 'react';
 
 import type {
 	AgentConversationSource,
 	ConversationControl,
 } from '../../../../../../../../../../../agent-conversation-model';
+import type { MenuFocus } from '../../../../hooks/useMenuFocus';
 import type { ControlListActions, ShownControl } from '../../types/shown-control';
 import { ControlOptions } from '../control-options/ControlOptions';
 import { useControlMenu } from './hooks/useControlMenu';
 
 /** What a control's menu lets the bar do with it. */
 export interface ControlMenuHandle {
-	/** Opens the menu, as a press on its button would. */
+	/** Opens the menu for a command typed in the input box, which gets the keys back as it closes. */
 	readonly open: () => void;
 }
 
@@ -27,6 +29,8 @@ interface ControlMenuProps {
 	/** The button that opens the menu, or the row of the "More" menu that does where it is `nested`. */
 	readonly trigger: ReactNode;
 	readonly nested: boolean;
+	/** Hands the keys on as the menu closes. */
+	readonly focus: MenuFocus;
 	/** Opens and closes the Agent's own list of values; null where nothing can. */
 	readonly list: ControlListActions | null;
 	readonly onChoose: ((control: ConversationControl, optionId: string) => void) | null;
@@ -37,6 +41,7 @@ interface ControlMenuProps {
 /** One control's menu of values, opened by its button in the bar or from the bar's "More" menu. */
 export function ControlMenu({
 	children,
+	focus,
 	list,
 	nested,
 	onChoose,
@@ -46,9 +51,11 @@ export function ControlMenu({
 	trigger,
 }: ControlMenuProps): ReactNode {
 	const { change, content, open, retry } = useControlMenu(shown, list);
-	useImperativeHandle(ref, () => ({ open: () => change(true, { reason: 'trigger-press' }) }), [
-		change,
-	]);
+	const openFromBox = useMemoizedFn(() => {
+		focus.openedFromBox();
+		change(true, { reason: 'none' });
+	});
+	useImperativeHandle(ref, () => ({ open: openFromBox }), [openFromBox]);
 	const values = (
 		<>
 			<ControlOptions
@@ -68,9 +75,15 @@ export function ControlMenu({
 			<DropdownMenuSubContent aria-label={shown.group}>{values}</DropdownMenuSubContent>
 		</DropdownMenuSub>
 	) : (
-		<DropdownMenu open={open} onOpenChange={change}>
+		<DropdownMenu
+			open={open}
+			onOpenChange={(next, details) => {
+				focus.onOpenChange(next, details);
+				change(next, details);
+			}}
+		>
 			{trigger}
-			<DropdownMenuContent aria-label={shown.group} side='top'>
+			<DropdownMenuContent aria-label={shown.group} finalFocus={focus.finalFocus} side='top'>
 				{values}
 			</DropdownMenuContent>
 		</DropdownMenu>

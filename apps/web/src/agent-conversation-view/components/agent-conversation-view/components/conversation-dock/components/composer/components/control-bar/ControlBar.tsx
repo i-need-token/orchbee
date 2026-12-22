@@ -19,15 +19,14 @@ import {
 	ProductIcon,
 	type ProductIconName,
 } from '@orchbee/ui/components';
-import { useMemoizedFn } from '@orchbee/foundation/react';
 import {
 	memo,
 	useImperativeHandle,
-	useLayoutEffect,
 	useRef,
 	useState,
 	type ReactNode,
 	type Ref,
+	type RefObject,
 } from 'react';
 
 import type {
@@ -43,6 +42,7 @@ import {
 	isPlanMode,
 } from '../../../../../../utils/control-names';
 import { agentName } from '../../../../../../utils/agentName';
+import { useMenuFocus } from '../../hooks/useMenuFocus';
 import { contextLabel, quotaLabel } from '../../utils/usage-labels';
 import { ControlMenu, type ControlMenuHandle } from './components/control-menu/ControlMenu';
 import { ControlOptions } from './components/control-options/ControlOptions';
@@ -77,6 +77,8 @@ interface ControlBarProps {
 	readonly onChoose: ((control: ConversationControl, optionId: string) => void) | null;
 	readonly onChooseAutoAllow: ((choice: ConversationAutoAllow) => void) | null;
 	readonly onToggleUsage: () => void;
+	/** Where the keys go once a value is chosen, as the person goes on writing the message. */
+	readonly focusAfter: RefObject<HTMLElement | null>;
 }
 
 const messages = agentConversationComposerMessages;
@@ -220,6 +222,7 @@ export const ControlBar = memo(function ControlBar({
 	autoAllow,
 	autoAllowPending,
 	controls,
+	focusAfter,
 	list,
 	now,
 	onChoose,
@@ -235,9 +238,8 @@ export const ControlBar = memo(function ControlBar({
 	const intl = useOrchbeeIntl();
 	const bar = useRef<HTMLDivElement>(null);
 	const measure = useRef<HTMLDivElement>(null);
-	const chip = useRef<HTMLButtonElement>(null);
-	const refocus = useRef<HTMLElement | null>(null);
 	const menus = useRef(new Map<string, ControlMenuHandle>());
+	const focus = useMenuFocus(focusAfter);
 	const [moreOpen, setMoreOpen] = useState(false);
 	const shown = BAR_ORDER.flatMap((category) =>
 		controls
@@ -260,23 +262,6 @@ export const ControlBar = memo(function ControlBar({
 	];
 	const autoAllowValue = autoAllowPending ?? autoAllow;
 	const autoAllowOn = autoAllowValue !== null && autoAllowValue !== 'off';
-	// Turning auto-allow off from its chip takes the chip, and the focus in it, away; the button
-	// before it keeps the focus in the bar.
-	const chooseFromChip = useMemoizedFn((choice: ConversationAutoAllow) => {
-		if (choice === 'off') {
-			const buttons = [...(bar.current?.querySelectorAll<HTMLElement>(':scope > button') ?? [])];
-			const at = chip.current === null ? -1 : buttons.indexOf(chip.current);
-			refocus.current = at > 0 ? (buttons[at - 1] ?? null) : null;
-		}
-		onChooseAutoAllow?.(choice);
-	});
-	useLayoutEffect(() => {
-		if (autoAllowOn) return;
-		const target = refocus.current;
-		refocus.current = null;
-		const lost = document.activeElement === null || document.activeElement === document.body;
-		if (target !== null && lost) target.focus();
-	}, [autoAllowOn]);
 	const context = usage?.context ?? null;
 	const quota = usage?.quota ?? null;
 	const showsContext = context !== null && context >= CONVERSATION_LIMITS.contextShown;
@@ -337,16 +322,20 @@ export const ControlBar = memo(function ControlBar({
 				if (model === undefined) return false;
 				const menu = menus.current.get(model.control.id);
 				if (menu !== undefined && !hidden.has(model.control.id)) menu.open();
-				else setMoreOpen(true);
+				else {
+					focus.openedFromBox();
+					setMoreOpen(true);
+				}
 				return true;
 			},
 		}),
-		[hidden, model],
+		[focus, hidden, model],
 	);
 	const menuOf = (one: ShownControl, trigger: ReactNode, nested: boolean): ReactNode => (
 		<ControlMenu
 			key={one.control.id}
 			ref={nested ? undefined : register(one.control.id)}
+			focus={focus}
 			list={list}
 			nested={nested}
 			shown={one}
@@ -359,9 +348,9 @@ export const ControlBar = memo(function ControlBar({
 		</ControlMenu>
 	);
 	const autoAllowChip = autoAllowOn ? (
-		<DropdownMenu>
+		<DropdownMenu onOpenChange={focus.onOpenChange}>
 			<DropdownMenuTrigger
-				render={<button ref={chip} className={styles['trigger']} data-fixed='' type='button' />}
+				render={<button className={styles['trigger']} data-fixed='' type='button' />}
 			>
 				<TriggerFace
 					icon='keyboard'
@@ -372,15 +361,12 @@ export const ControlBar = memo(function ControlBar({
 			</DropdownMenuTrigger>
 			<DropdownMenuContent
 				aria-label={intl.formatMessage(workbenchMessages.agentConfirmationMenu)}
+				finalFocus={focus.finalFocus}
 				side='top'
 			>
 				<DropdownMenuGroup>
 					<DropdownMenuLabel>{intl.formatMessage(messages.autoAllowGroup)}</DropdownMenuLabel>
-					<AutoAllowChoices
-						source={source}
-						value={autoAllowValue}
-						onChoose={onChooseAutoAllow === null ? null : chooseFromChip}
-					/>
+					<AutoAllowChoices source={source} value={autoAllowValue} onChoose={onChooseAutoAllow} />
 				</DropdownMenuGroup>
 			</DropdownMenuContent>
 		</DropdownMenu>
@@ -427,13 +413,19 @@ export const ControlBar = memo(function ControlBar({
 			{autoAllowChip}
 			{rest.map(button)}
 			{folded.length === 0 ? null : (
-				<DropdownMenu open={moreOpen} onOpenChange={setMoreOpen}>
+				<DropdownMenu
+					open={moreOpen}
+					onOpenChange={(open, details) => {
+						focus.onOpenChange(open, details);
+						setMoreOpen(open);
+					}}
+				>
 					<DropdownMenuTrigger
 						render={<button aria-label={more} className={styles['trigger']} type='button' />}
 					>
 						<TriggerFace icon={null} label={more} />
 					</DropdownMenuTrigger>
-					<DropdownMenuContent aria-label={more} side='top'>
+					<DropdownMenuContent aria-label={more} finalFocus={focus.finalFocus} side='top'>
 						{folded.map((one) =>
 							menuOf(
 								one,
