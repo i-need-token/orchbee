@@ -73,7 +73,7 @@
 					}
 				},
 				"caller": {
-					"description": "True only for the terminal the command runs in, the one its ORCHBEE_TERMINAL_ID and ORCHBEE_WORKER_ID name; false for every row of a command run outside an Orchbee terminal.",
+					"description": "True only for the terminal the command runs in, the one its ORCHBEE_TERMINAL_ID and ORCHBEE_WORKER_ID name or, in a command Codex runs, the one that shows its conversation; false for every row of a command run outside an Orchbee terminal.",
 					"type": "boolean"
 				},
 				"customLabel": {

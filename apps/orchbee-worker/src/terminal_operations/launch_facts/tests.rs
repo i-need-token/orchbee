@@ -171,7 +171,7 @@ fn automatic_and_explicit_launches_reach_real_host_launch_preparation() -> Resul
 }
 
 #[test]
-fn plugin_launch_environment_removes_inherited_display_keys_and_keeps_routing_owned() {
+fn plugin_launch_environment_removes_what_names_another_caller_and_keeps_routing_owned() {
     let ordinary = LaunchEnvironment::new(vec![("MARKER".into(), "user".into())]).unwrap();
     let plugin = PluginTerminalEnvironment::new(
         PLUGIN_TERMINAL_ENVIRONMENT_NAMES[..7]
@@ -188,6 +188,7 @@ fn plugin_launch_environment_removes_inherited_display_keys_and_keeps_routing_ow
             "ORCHBEE_PLUGIN_LINK_HANDLER_ID",
             "ORCHBEE_PLUGIN_EVENT",
             "ORCHBEE_PLUGIN_EVENT_JSON",
+            orchbee_local_runtime::CODEX_CONVERSATION_VARIABLE,
         ] {
             assert!(
                 result

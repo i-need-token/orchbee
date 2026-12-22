@@ -67,7 +67,9 @@ the build `ORCHBEE_ENVIRONMENT` names.
 A process started in an Orchbee terminal keeps that terminal's variables after the terminal closes,
 so a long-running process started there should drop `ORCHBEE_TERMINAL_ID` and `ORCHBEE_WORKER_ID`
 or name its targets explicitly. A command that takes its Panel from them fails `not-found` for the
-closed terminal and says where it found it.
+closed terminal and says where it found it. Codex keeps such a process, one server that runs the
+commands of all its terminals, so there the CLI goes by
+[the command's conversation](native-cli-query.md#commands-of-codex).
 
 Build scripts also pass `ORCHBEE_ARTIFACT_STEM`, `ORCHBEE_ENVIRONMENT_STEM`, `ORCHBEE_CHECKOUT_NAME`
 and `ORCHBEE_SOURCE_COMMIT` to the compiler; a built program never reads them.

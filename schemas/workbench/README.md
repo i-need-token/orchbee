@@ -1402,7 +1402,8 @@ in `workbench-panel-agent-completion-conformance-v1.json` cover the action, both
 the rejected shapes.
 
 `conversation` takes one Presentation ID and names the record the Agent in that terminal writes
-now, which a Client follows while it shows that conversation. The `conversation` outcome carries
+now, which a Client follows while it shows that conversation, and by which the CLI tells the
+terminal a command of the Agent runs in. The `conversation` outcome carries
 the Presentation ID and either `located`, with the provider (`claude-code`, `codex` or
 `antigravity`) whose record format it follows, the Agent's own conversation ID of 1 to 128 ASCII
 letters, digits, `-` and `_`, the record's absolute path on the terminal's machine, the folder

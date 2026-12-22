@@ -227,10 +227,12 @@ fn launch_environment(
         value: agent_start,
     });
     // A Windows Server started by an announced TUI inherits the launcher's relaunch variable, which
-    // no terminal receives in either spelling.
+    // no terminal receives in either spelling. A Server a command of Codex started inherits that
+    // command's conversation, which would make every command typed in a terminal one of Codex.
     let relaunch = orchbee_local_runtime::RELAUNCH_PROTOCOL_VARIABLE;
+    let conversation = orchbee_local_runtime::CODEX_CONVERSATION_VARIABLE;
     entries.extend(
-        [relaunch.current, relaunch.earlier].map(|name| LaunchEnvironmentEntry {
+        [relaunch.current, relaunch.earlier, conversation].map(|name| LaunchEnvironmentEntry {
             name: name.into(),
             value: None,
         }),

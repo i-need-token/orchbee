@@ -6,35 +6,10 @@ use super::{
     Target, ViewerId, classify_viewer, classify_viewer_rejected, rows_details,
     viewer_protocol_invalid, viewer_unavailable,
 };
-use super::{NETWORK_BUDGET, Projection, deadline_after, snapshot_session_until};
-use crate::cli::caller_context::PanelTarget;
 use crate::cli::results;
 use crate::local_client::MetadataExchangeReason;
 use orchbee_workbench_protocol::PanelAgentFailure;
 use serde_json::{Value, json};
-
-pub(crate) fn panel_process_info(target: Option<&Target>) -> Result<(Value, Projection), Failure> {
-    crate::cli::execution::admit(crate::cli::execution::Capability::CanonicalPanelProcess)?;
-    let deadline = deadline_after(NETWORK_BUDGET)?;
-    let prepared = PanelTarget::prepare(target, |name| std::env::var_os(name))?;
-    let (mut client, deadline, snapshot) = snapshot_session_until(deadline)?;
-    let snapshot_source = results::snapshot_source(&snapshot);
-    let outcome = read_on_session(&mut client, deadline, &snapshot, prepared);
-    drop(client);
-    outcome.map_err(|error| error.source(snapshot_source))
-}
-
-fn read_on_session(
-    client: &mut LocalClient,
-    deadline: Instant,
-    snapshot: &Snapshot,
-    prepared: PanelTarget,
-) -> Result<(Value, Projection), Failure> {
-    let target = prepared.resolve(snapshot)?;
-    let terminal = primary_terminal(snapshot, &target)?;
-    let (source, document) = read_terminal_processes(client, deadline, snapshot, &terminal)?;
-    Ok((source, Projection::PanelProcessInfo(document)))
-}
 
 /// Read the Server's identity result and run anchor for the sampled Terminal after its process
 /// sample. The two are separate observations; a different Host Terminal fails. The reply's

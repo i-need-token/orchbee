@@ -136,8 +136,9 @@ pub use record_migration::{
 };
 mod environment;
 pub use environment::{
-    ENVIRONMENT_VARIABLE, EnvironmentKind, checkout_name, environment_kind, environment_name,
-    environment_stem, is_release, session_route_environment, valid_environment_stem,
+    CODEX_CONVERSATION_VARIABLE, ENVIRONMENT_VARIABLE, EnvironmentKind, checkout_name,
+    environment_kind, environment_name, environment_stem, is_release, session_route_environment,
+    valid_environment_stem,
 };
 mod diagnostic_bundle;
 pub use diagnostic_bundle::{

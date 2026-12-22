@@ -1,5 +1,7 @@
 //! A caller's environment identifies a product terminal, never its location or
-//! permissions. The single validated snapshot owns the current binding.
+//! permissions. The single validated snapshot owns the current binding. A command of Codex carries
+//! the environment of the server that runs the commands of all its terminals, so its conversation
+//! goes before that environment ([`codex`]).
 
 use std::ffi::OsString;
 
@@ -9,9 +11,24 @@ use serde_json::Value;
 use super::{Failure, FailureKind, results, stage_details, target_details};
 use crate::invocation::{Resource, Target, UsageReason};
 
+mod codex;
+
 struct Caller {
     terminal: TerminalId,
     worker: WorkerId,
+    basis: Basis,
+}
+
+/// Why the terminal of a [`Caller`] is taken for the one the command runs in.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum Basis {
+    /// The command's environment names it.
+    Environment,
+    /// The command is one of Codex, whose conversation names it or does not contradict the
+    /// environment.
+    Codex,
+    /// It is not: the command is one of Codex, and nothing tells which terminal that runs in.
+    Unknown,
 }
 
 pub(super) struct PanelTarget(PanelTargetKind);
@@ -35,14 +52,14 @@ impl CallerTerminal {
     /// Whether `row` binds the caller's exact terminal and Worker, so a caller from another
     /// Session, or one whose terminal is gone, matches no row.
     pub(super) fn binds(&self, row: &results::TerminalRow) -> bool {
-        row.terminal_id == self.0.terminal.as_str() && row.worker_id == self.0.worker.as_str()
+        self.0.basis != Basis::Unknown
+            && row.terminal_id == self.0.terminal.as_str()
+            && row.worker_id == self.0.worker.as_str()
     }
 
     /// The failure for a caller no row binds, where the caller chooses what a command reads.
     pub(super) fn stale(&self) -> Failure {
-        Failure::new(FailureKind::NotFound)
-            .details(target_details(Resource::Terminal, self.0.terminal.as_str()))
-            .stale_caller()
+        self.0.stale()
     }
 }
 
@@ -86,32 +103,51 @@ impl PanelTarget {
 }
 
 impl Caller {
-    /// Neither variable means no caller; any other combination must read as a whole caller.
+    /// Neither variable means no caller, unless Codex started the command; any other combination
+    /// must read as a whole caller.
     fn read_optional(
         mut environment: impl FnMut(&str) -> Option<OsString>,
     ) -> Result<Option<Self>, Failure> {
-        let terminal = environment("ORCHBEE_TERMINAL_ID");
-        let worker = environment("ORCHBEE_WORKER_ID");
-        if terminal.is_none() && worker.is_none() {
-            return Ok(None);
-        }
-        Self::read(|name| match name {
-            "ORCHBEE_TERMINAL_ID" => terminal.clone(),
-            "ORCHBEE_WORKER_ID" => worker.clone(),
-            _ => None,
+        let named = match (
+            environment("ORCHBEE_TERMINAL_ID"),
+            environment("ORCHBEE_WORKER_ID"),
+        ) {
+            (None, None) => None,
+            (Some(terminal), Some(worker)) => Some(Self {
+                terminal: TerminalId::parse(terminal.to_str().ok_or_else(invalid_context)?)
+                    .map_err(|_| invalid_context())?,
+                worker: WorkerId::parse(worker.to_str().ok_or_else(invalid_context)?)
+                    .map_err(|_| invalid_context())?,
+                basis: Basis::Environment,
+            }),
+            _ => return Err(invalid_context()),
+        };
+        let conversation = environment(codex::CONVERSATION).and_then(|id| id.into_string().ok());
+        Ok(match conversation {
+            Some(conversation) => Self::of_codex(&conversation, named),
+            None => named,
         })
-        .map(Some)
     }
 
-    fn read(mut environment: impl FnMut(&str) -> Option<OsString>) -> Result<Self, Failure> {
-        let terminal = environment("ORCHBEE_TERMINAL_ID").ok_or_else(invalid_context)?;
-        let worker = environment("ORCHBEE_WORKER_ID").ok_or_else(invalid_context)?;
-        Ok(Self {
-            terminal: TerminalId::parse(terminal.to_str().ok_or_else(invalid_context)?)
-                .map_err(|_| invalid_context())?,
-            worker: WorkerId::parse(worker.to_str().ok_or_else(invalid_context)?)
-                .map_err(|_| invalid_context())?,
-        })
+    fn read(environment: impl FnMut(&str) -> Option<OsString>) -> Result<Self, Failure> {
+        Self::read_optional(environment)?.ok_or_else(invalid_context)
+    }
+
+    /// The caller of a command of the Codex conversation `conversation` whose environment gives
+    /// `named`.
+    fn of_codex(conversation: &str, named: Option<Self>) -> Option<Self> {
+        let basis = match codex::decide(conversation, named.as_ref().map(|named| &named.terminal)) {
+            codex::Decision::On(binding) => {
+                return Some(Self {
+                    terminal: binding.terminal_id,
+                    worker: binding.worker_id,
+                    basis: Basis::Codex,
+                });
+            }
+            codex::Decision::Named => Basis::Codex,
+            codex::Decision::Unknown => Basis::Unknown,
+        };
+        named.map(|named| Self { basis, ..named })
     }
 
     fn panel(&self, snapshot: &Snapshot) -> Result<Target, Failure> {
@@ -126,13 +162,17 @@ impl Caller {
             );
         }
         match first {
-            Some(row) if row.worker_id == self.worker.as_str() => {
+            Some(row) if self.basis != Basis::Unknown && row.worker_id == self.worker.as_str() => {
                 Ok(Target::Id(row.panel_id.clone()))
             }
-            _ => Err(Failure::new(FailureKind::NotFound)
-                .details(target_details(Resource::Terminal, self.terminal.as_str()))
-                .stale_caller()),
+            _ => Err(self.stale()),
         }
+    }
+
+    fn stale(&self) -> Failure {
+        Failure::new(FailureKind::NotFound)
+            .details(target_details(Resource::Terminal, self.terminal.as_str()))
+            .stale_caller(self.basis != Basis::Environment)
     }
 }
 

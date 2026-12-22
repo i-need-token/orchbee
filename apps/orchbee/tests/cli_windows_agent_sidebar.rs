@@ -8,6 +8,10 @@
 //! The list's other end: once a Panel's close is accepted, its Agent leaves the list and cannot be
 //! addressed, although the Agent, a child of the Panel's shell, holds the console through the
 //! close's grace. Before the fix it stayed listed and addressable until the close finished.
+//!
+//! The Agents themselves are callers too: a command Codex runs acts on the Panel that shows its
+//! conversation, although its environment is that of another terminal. Before the fix it acted on
+//! that terminal's Panel, and failed once that one was closed.
 #![cfg(windows)]
 
 #[allow(dead_code)]
@@ -17,6 +21,7 @@ mod session;
 use session::Fixture;
 use std::{
     fs,
+    path::PathBuf,
     process::Command,
     time::{Duration, Instant},
 };
@@ -133,6 +138,77 @@ fn an_agent_leaves_the_list_once_its_panels_close_is_accepted() {
     );
 }
 
+#[test]
+fn a_command_of_codex_acts_on_the_panel_of_its_conversation() {
+    let fixture = Fixture::new("orchbee-agent-caller-", &["work/alpha", "work/beta"]);
+    fs::write(fixture.path("work/codex.ps1"), FAKE_CODEX).unwrap();
+    let conversations = [
+        ("work/alpha", "019f3d80-0000-7000-8000-000000000001"),
+        ("work/beta", "019f3d80-0000-7000-8000-000000000002"),
+    ];
+    let [alpha, beta] = conversations.map(|(directory, _)| start_codex(&fixture, "own", directory));
+    let started = Instant::now();
+    while items(&fixture.run(&["agent", "list"])).len() < conversations.len() {
+        assert!(
+            started.elapsed() < LISTED,
+            "the Agents were never listed: {}",
+            fixture.run(&["agent", "list"])
+        );
+    }
+    // Each Codex has a conversation in its own folder, which it files as Codex does.
+    let records = PathBuf::from(fixture.path("home/.codex/sessions/2026/12/22"));
+    fs::create_dir_all(&records).unwrap();
+    for (directory, conversation) in conversations {
+        let line = serde_json::json!({"type": "session_meta", "payload": {
+            "id": conversation, "cwd": fixture.path(directory), "thread_source": "user",
+        }});
+        fs::write(
+            records.join(format!("rollout-2026-12-22T10-00-00-{conversation}.jsonl")),
+            format!("{line}\n"),
+        )
+        .unwrap();
+    }
+
+    let listed = fixture.run(&["terminal", "list"]);
+    let terminals = listed.document["result"]["terminals"].as_array().unwrap();
+    let ids = |panel: &str| {
+        let bound = |terminal: &&serde_json::Value| terminal["boundTo"]["panelId"] == panel;
+        let terminal = terminals.iter().find(bound).unwrap();
+        ["terminalId", "workerId"].map(|id| terminal[id].as_str().unwrap().to_owned())
+    };
+    let (of_alpha, of_beta) = (ids(&alpha), ids(&beta));
+    // `panel current` of a command of `conversation` in the environment of the terminal `named`.
+    let current = |conversation: &str, named: &[String; 2]| {
+        let output = fixture
+            .command(&["panel", "current", "--format=json"])
+            .env("ORCHBEE_TERMINAL_ID", &named[0])
+            .env("ORCHBEE_WORKER_ID", &named[1])
+            .env("CODEX_SESSION_ID", conversation)
+            .output()
+            .unwrap();
+        let document: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+        let error = String::from_utf8(output.stderr).unwrap();
+        (document, error)
+    };
+    let panel = |(document, error): (serde_json::Value, String)| {
+        let panel = document["result"]["panel"]["panelId"].as_str();
+        panel
+            .unwrap_or_else(|| panic!("{document}\n{error}"))
+            .to_owned()
+    };
+    let [of_a, of_b] = conversations.map(|(_, conversation)| conversation);
+    assert_eq!(panel(current(of_a, &of_alpha)), alpha);
+    assert_eq!(panel(current(of_b, &of_alpha)), beta);
+    // A conversation no terminal shows is not that of the terminal the environment names.
+    let (refused, error) = current("019f3d80-0000-7000-8000-000000000003", &of_beta);
+    assert_eq!(refused["failure"]["kind"], "not-found", "{refused}");
+    assert!(error.contains("this Codex conversation"), "{error}");
+
+    let closed = fixture.run(&["panel", "close", &alpha, "--confirm"]);
+    assert_eq!(closed.code, Some(0), "{closed}");
+    assert_eq!(panel(current(of_b, &of_alpha)), beta);
+}
+
 fn items(run: &session::Run) -> Vec<serde_json::Value> {
     run.document["result"]["items"]
         .as_array()
@@ -239,8 +315,9 @@ fn repository(fixture: &Fixture, directory: &str) {
     }
 }
 
-/// Starts the fake Codex in a Workspace of its own, leaving the TUI's Workspace selected.
-fn start_codex(fixture: &Fixture, label: &str, directory: &str) {
+/// Starts the fake Codex in a Workspace of its own, leaving the TUI's Workspace selected; returns
+/// the Panel.
+fn start_codex(fixture: &Fixture, label: &str, directory: &str) -> String {
     let script = fixture.path("work/codex.ps1");
     let system = std::env::var("SystemRoot").unwrap();
     let powershell = format!("{system}\\System32\\WindowsPowerShell\\v1.0\\powershell.exe");
@@ -268,8 +345,7 @@ fn start_codex(fixture: &Fixture, label: &str, directory: &str) {
         &script,
     ];
     words.extend(environment.iter().map(String::as_str));
-    let created = fixture.run(&words);
-    assert_eq!(created.code, Some(0), "{created}");
+    created_panel(&fixture.run(&words))
 }
 
 /// Starts the fake Codex as a child of the Panel's shell, as a person starts an Agent, so ending
@@ -299,7 +375,10 @@ fn start_codex_under_shell(fixture: &Fixture) -> String {
         &child,
     ];
     words.extend(environment.iter().map(String::as_str));
-    let created = fixture.run(&words);
+    created_panel(&fixture.run(&words))
+}
+
+fn created_panel(created: &session::Run) -> String {
     assert_eq!(created.code, Some(0), "{created}");
     created.document["result"]["workspace"]["result"]["panelId"]
         .as_str()

@@ -17,6 +17,7 @@ fn environment(name: &str) -> Option<OsString> {
     Some(match name {
         "ORCHBEE_TERMINAL_ID" => TERMINAL.into(),
         "ORCHBEE_WORKER_ID" => WORKER.into(),
+        "CODEX_SESSION_ID" => return None,
         _ => panic!("undeclared environment read"),
     })
 }
@@ -207,7 +208,10 @@ fn optional_client_caller_requires_both_ids_or_neither_and_reads_each_once() {
                 None
             }
         });
-        assert_eq!(reads, ["ORCHBEE_TERMINAL_ID", "ORCHBEE_WORKER_ID"]);
+        assert_eq!(reads[..2], ["ORCHBEE_TERMINAL_ID", "ORCHBEE_WORKER_ID"]);
+        // Half a caller is refused before anything else is looked at.
+        let whole = mask == 0 || mask == 3;
+        assert_eq!(reads[2..], ["CODEX_SESSION_ID"][..usize::from(whole)]);
         match mask {
             0 => assert!(result.unwrap().is_none()),
             3 => assert_eq!(

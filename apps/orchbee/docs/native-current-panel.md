@@ -19,6 +19,9 @@ The grammar produces exactly one of `Current`, `Panel(target)`, or `Client(id)`:
 | Omitted target or `--current`, with both caller variables absent | Require exactly one current Client.                                                                           |
 | Omitted target or `--current`, with caller metadata present      | Validate both `ORCHBEE_TERMINAL_ID` and `ORCHBEE_WORKER_ID`, then resolve the caller's Panel in the snapshot. |
 
+In a command Codex runs, its conversation goes before the caller variables, present or absent, as
+[commands of Codex](native-cli-query.md#commands-of-codex) defines.
+
 Explicit Panel and Client selectors conflict. Partial, malformed, or stale caller metadata never
 falls back to Client selection. Multiple Clients are ambiguous; a missing or stale explicit Client
 fails. `panel current` accepts Ready or Busy observations (history reading is Busy);

@@ -100,7 +100,8 @@ On Windows, canonical provider `codex` uses one ordered paste, Right, Enter sequ
   `general.language` is `system`; on Windows, when none is set, the current user's display
   language in the registry does. `doctor` additionally reads the home folder and
   `PATH`. `panel current` in caller mode and `terminal list` additionally read
-  `ORCHBEE_TERMINAL_ID` and `ORCHBEE_WORKER_ID` as described below. Nothing else is consulted.
+  `ORCHBEE_TERMINAL_ID`, `ORCHBEE_WORKER_ID` and `CODEX_SESSION_ID` as described below. Nothing
+  else is consulted.
 - Filesystem: the settings file, for its `general.language`; the resolved runtime base, the
   Session scope directory (the Session name, `default`
   unless a managed terminal routes another), its Client and Worker sockets in the socket folder,
@@ -464,6 +465,25 @@ one Worker shares that ID across its terminals. Terminal IDs can repeat across S
 Worker matching rejects callers from a previous or different Session. No reconnect or adoption is
 introduced. Tab close acceptance is not removal: lookup reflects membership until the Server
 publishes removal, after which the old binding is not found.
+
+### Commands of Codex
+
+Codex runs the commands of all its terminals in one background server, which keeps the environment
+of the terminal it was first started in. A command's `ORCHBEE_TERMINAL_ID` is therefore often that of
+another terminal or of a closed one, or missing. Its conversation is its own: Codex names it in
+`CODEX_SESSION_ID`, which an older Codex does not set. With that variable, the CLI first asks the
+Session, for at most two seconds, which conversation the Codex in each terminal shows:
+
+- When exactly one terminal shows the command's conversation, that terminal is the caller.
+- When none does, the terminal the variables name is not the caller if its own Codex shows another
+  conversation, or if it is not known which one another terminal's Codex shows, as with two in the
+  same folder. When several do, it is the caller only if it is one of them. A caller nothing tells is
+  refused as a stale one, `not-found`, and the text says why and what to name instead.
+- Otherwise the two variables decide, as they do when the Session does not answer or does not list
+  the capability `agent-conversation`.
+
+A Session that a command of Codex started passes `CODEX_SESSION_ID` to no terminal, so a command
+typed in one is not taken for one of Codex.
 
 ## Panel process information
 

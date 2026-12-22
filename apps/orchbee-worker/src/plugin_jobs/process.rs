@@ -74,6 +74,7 @@ pub(super) fn context_removals() -> Vec<std::ffi::OsString> {
         "ORCHBEE_PANEL_ID",
         "ORCHBEE_TERMINAL_ID",
         "ORCHBEE_WORKER_ID",
+        orchbee_local_runtime::CODEX_CONVERSATION_VARIABLE,
         // A Server started by an announced TUI inherits its launcher's relaunch variable, in
         // either spelling.
         orchbee_local_runtime::RELAUNCH_PROTOCOL_VARIABLE.current,

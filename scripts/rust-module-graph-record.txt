@@ -8,7 +8,6 @@ cycle apps/orchbee bin cli -> relaunch
 cycle apps/orchbee bin cli::agent_manifests -> cli::operation
 cycle apps/orchbee bin cli::agent_projection -> cli::present
 cycle apps/orchbee bin cli::agent_projection -> cli::results
-cycle apps/orchbee bin cli::caller_context -> cli::results
 cycle apps/orchbee bin cli::client_control -> cli::operation
 cycle apps/orchbee bin cli::installation -> cli::update
 cycle apps/orchbee bin cli::machines::hub::carrier -> cli::machines::hub::state
@@ -25,7 +24,6 @@ cycle apps/orchbee bin cli::present -> cli::results
 cycle apps/orchbee bin cli::present -> cli::runtime_status
 cycle apps/orchbee bin cli::present -> cli::terminal_observation
 cycle apps/orchbee bin cli::query -> cli::agent_projection
-cycle apps/orchbee bin cli::query -> cli::caller_context
 cycle apps/orchbee bin cli::query -> cli::results
 cycle apps/orchbee bin cli::query -> cli::runtime_status
 cycle apps/orchbee bin cli::query -> cli::terminal_observation

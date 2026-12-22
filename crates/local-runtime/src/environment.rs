@@ -5,6 +5,10 @@ use std::ffi::OsString;
 
 /// The variable through which a managed terminal names the environment whose Session it routes to.
 pub const ENVIRONMENT_VARIABLE: &str = "ORCHBEE_ENVIRONMENT";
+/// The variable in which Codex names the conversation of each command it runs. The CLI finds the
+/// terminal of such a command by it, so nothing a Session starts receives it from what started the
+/// Session.
+pub const CODEX_CONVERSATION_VARIABLE: &str = "CODEX_SESSION_ID";
 /// Inherited Session routing that only the naming environment may follow.
 const ROUTE_VARIABLES: [&str; 2] = ["ORCHBEE_RUNTIME_BASE", "ORCHBEE_RUNTIME_SCOPE"];
 

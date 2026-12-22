@@ -18,21 +18,29 @@ impl super::CliText {
                 .into_owned();
         }
         // A caller terminal that is gone names where the command found it, since the caller never
-        // typed that ID.
-        if failure.is_stale_caller() {
+        // typed that ID, and what to name instead.
+        if let Some(codex) = failure.stale_caller_of_codex() {
             let terminal = failure
                 .details
                 .as_ref()
                 .and_then(|details| details.get("target"))
                 .and_then(serde_json::Value::as_str)
                 .unwrap_or_default();
-            return match self.locale {
-                Locale::EnUs => format!(
-                    "The caller terminal {terminal}, named by ORCHBEE_TERMINAL_ID, no longer exists. A process started in an Orchbee terminal keeps that terminal's ORCHBEE_* variables after it closes; name the Panel explicitly, or start a long-running process without ORCHBEE_TERMINAL_ID and ORCHBEE_WORKER_ID.
+            return match (self.locale, codex) {
+                (Locale::EnUs, false) => format!(
+                    "The caller terminal {terminal}, named by ORCHBEE_TERMINAL_ID, no longer exists. A process started in an Orchbee terminal keeps that terminal's ORCHBEE_* variables after it closes. Name the Panel explicitly, and pass --client <id> from `orchbee client list` to a command that acts in a window; start a long-running process without ORCHBEE_TERMINAL_ID and ORCHBEE_WORKER_ID.
 "
                 ),
-                Locale::ZhCn => format!(
-                    "ORCHBEE_TERMINAL_ID 指明的调用方终端 {terminal} 已不存在。从 Orchbee 终端启动的进程在该终端关闭后仍保留它的 ORCHBEE_* 变量；请显式指定面板，或在启动常驻进程时去掉 ORCHBEE_TERMINAL_ID 和 ORCHBEE_WORKER_ID。
+                (Locale::ZhCn, false) => format!(
+                    "ORCHBEE_TERMINAL_ID 指明的调用方终端 {terminal} 已不存在。从 Orchbee 终端启动的进程在该终端关闭后仍保留它的 ORCHBEE_* 变量。请显式指定面板；命令要在窗口中操作时，再从 `orchbee client list` 选一个传入 --client <id>；启动常驻进程时请去掉 ORCHBEE_TERMINAL_ID 和 ORCHBEE_WORKER_ID。
+"
+                ),
+                (Locale::EnUs, true) => format!(
+                    "Orchbee cannot tell which terminal this Codex conversation runs in. Codex runs the commands of all its terminals in one background server, so ORCHBEE_TERMINAL_ID names the terminal that server was first started in, {terminal}. Name the Panel explicitly, as `orchbee agent list` shows it, and pass --client <id> from `orchbee client list` to a command that acts in a window.
+"
+                ),
+                (Locale::ZhCn, true) => format!(
+                    "Orchbee 无法确定这个 Codex 对话在哪个终端中运行。Codex 用同一个后台服务执行它所有终端里的命令，所以 ORCHBEE_TERMINAL_ID 指明的是最先启动该服务的终端 {terminal}。请显式指定面板，用 `orchbee agent list` 可以查到；命令要在窗口中操作时，再从 `orchbee client list` 选一个传入 --client <id>。
 "
                 ),
             };
