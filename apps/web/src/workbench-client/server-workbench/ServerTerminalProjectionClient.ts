@@ -8,9 +8,7 @@ import {
 	type ServerTerminalProjection,
 	ServerTerminalProjectionError,
 	type ServerTerminalSettlement,
-	type ServerTerminalView,
 	openServerTerminalProjection,
-	openServerTerminalView,
 } from '../server-connection';
 import type { TerminalProjectionClient, TerminalProjectionRequest } from '../terminal-projection';
 import { findServerTerminalBinding, serverTerminalBindingKey } from './server-terminal-binding';
@@ -86,61 +84,18 @@ export class ServerTerminalProjectionClient implements TerminalProjectionClient 
 		presentationId: TerminalPresentationId,
 		geometry: TerminalGeometry,
 	): TerminalProjectionRequest {
-		return this.#request(
-			presentationId,
-			(binding, onSettled) =>
-				openServerTerminalProjection(
-					this.#connection,
-					binding,
-					geometry,
-					this.#hostColors,
-					onSettled,
-				),
-			(opened) => {
-				this.#opened.set(presentationId, opened);
-				this.#driveFocus();
-				return () => {
-					if (this.#opened.get(presentationId) === opened) this.#opened.delete(presentationId);
-				};
-			},
-		);
-	}
-
-	/**
-	 * A view opens in turn with the terminal's projections, so a Panel showing the terminal again
-	 * finds the input a view took already released. The Workbench's focus never activates a view.
-	 */
-	view(presentationId: TerminalPresentationId, takesInput: boolean): TerminalProjectionRequest {
-		return this.#request(
-			presentationId,
-			(binding, onSettled) =>
-				openServerTerminalView(this.#connection, binding, takesInput, onSettled),
-			null,
-		);
-	}
-
-	#request<Opened extends ServerTerminalView>(
-		presentationId: TerminalPresentationId,
-		openOne: (
-			binding: ServerTerminalBinding,
-			onSettled: (settlement: ServerTerminalSettlement) => void,
-		) => Promise<Opened>,
-		/** Makes an opened projection one the Workbench's focus reaches, until it is released. */
-		register: ((opened: Opened) => () => void) | null,
-	): TerminalProjectionRequest {
 		if (this.#disposed) return refusedRequest('terminal-projection-unavailable', true);
 		const binding = findServerTerminalBinding(this.#readSnapshot(), presentationId);
 		if (binding === null) return refusedRequest('terminal-presentation-not-ready', true);
 
 		const key = serverTerminalBindingKey(binding);
-		let projection: Opened | null = null;
-		let unregister: (() => void) | null = null;
+		let projection: ServerTerminalProjection | null = null;
 		let released = false;
 		const release = (): void => {
 			released = true;
 			this.#releases.delete(release);
 			if (projection === null) return;
-			unregister?.();
+			if (this.#opened.get(presentationId) === projection) this.#opened.delete(presentationId);
 			const closing = projection.close();
 			this.#closing.set(key, closing);
 			void closing.then(() => {
@@ -154,15 +109,20 @@ export class ServerTerminalProjectionClient implements TerminalProjectionClient 
 			// Read only now: the surface this one replaces may release in the same commit, after this.
 			await this.#closing.get(key);
 			if (released) throw new ServerTerminalProjectionError('terminal-projection-released', false);
-			const opened = await openOne(binding, (settlement) =>
-				this.#onSettled?.(presentationId, binding, settlement),
+			const opened = await openServerTerminalProjection(
+				this.#connection,
+				binding,
+				geometry,
+				this.#hostColors,
+				(settlement) => this.#onSettled?.(presentationId, binding, settlement),
 			);
 			if (released) {
 				await opened.close();
 				throw new ServerTerminalProjectionError('terminal-projection-released', false);
 			}
 			projection = opened;
-			unregister = register?.(opened) ?? null;
+			this.#opened.set(presentationId, opened);
+			this.#driveFocus();
 			return opened;
 		});
 		const settled = result.then(

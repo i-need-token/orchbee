@@ -8,7 +8,7 @@ import {
 import { describe, expect, it } from 'vitest';
 
 import type { ProjectedTerminalMetadata } from '../packed-terminal-store';
-import { trailingBlankRowsToTrim } from '../trailing-blank-rows';
+import { trailingBlankRowsToTrim } from '../trailingBlankRowsToTrim';
 
 const interaction: ProjectedTerminalMetadata['interaction'] = {
 	alternateScroll: false,

@@ -24,9 +24,7 @@ export {
 	type ServerTerminalProjection,
 	ServerTerminalProjectionError,
 	type ServerTerminalSettlement,
-	type ServerTerminalView,
 	openServerTerminalProjection,
-	openServerTerminalView,
 } from './server-terminal-projection';
 export type { ServerHostColors, ServerHostColorsSource } from './ServerHostColorsReport';
 export { decodeWorkbenchResponse, encodeWorkbenchRequest } from './workbench-carrier';

@@ -165,25 +165,13 @@ export interface ProjectedTerminalSurfaceCapability {
 	 * Workbench would focus.
 	 */
 	readonly focusPresentation?: 'document' | 'workbench' | undefined;
-	/**
-	 * Set by a terminal shown inside another view: while the cursor is hidden, a surface smaller than
-	 * the terminal shows the rows up to the last one with content, not the bottom rows, so a prompt
-	 * above blank rows stays in view.
-	 */
-	readonly hiddenCursorCrop?: 'bottom' | 'content' | undefined;
-	/**
-	 * Set by a terminal shown inside another view: each number larger than the last asks the surface to
-	 * take the terminal's input and the keys, as the person's own request for them.
-	 */
-	readonly inputRequest?: number | undefined;
 	/** The updates a terminal's status row offers; a window without it offers none. */
 	readonly machineUpdates?: ProjectedTerminalMachineUpdates | undefined;
 	/** The Session switcher a terminal's status row offers; a window without one offers no switch. */
 	readonly sessionSwitch?: ProjectedTerminalSessionSwitch | undefined;
 	readonly preferredLocales: readonly string[];
 	readonly platformEffects: ProjectedTerminalPlatformEffects;
-	/** Opens a surface's terminal; a window that can show a terminal inside another view opens views. */
-	readonly projectionClient: Pick<TerminalProjectionClient, 'open' | 'view'>;
+	readonly projectionClient: Pick<TerminalProjectionClient, 'open'>;
 	/**
 	 * The recorded failure of a terminal whose creation failed or whose restore was held, or null when
 	 * nothing launched it. A Client without this record reports every failed creation without its
