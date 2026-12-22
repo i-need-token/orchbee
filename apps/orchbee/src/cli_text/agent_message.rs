@@ -6,12 +6,12 @@ use crate::cli_outcome::{AgentDisplay, Failure};
 
 pub(super) const HELP_AGENT_SEND_EN: HelpDetails = HelpDetails::new(
     "orchbee agent send (<agent> | --panel <panel> | --terminal <terminal>) (<text> | --file <path> | --stdin) [--format text|json]",
-    "Send a message to another Agent of this Session, on any machine. It gets the\nmessage as a new prompt, also while it works. When an Agent runs this command, a\nline in front of the message names that Agent and the command that answers it;\nan answer arrives in its own terminal the same way.\n\nAn Agent that does not run yet is waited for, up to 30 seconds. One that asks a\nquestion in its terminal takes no message: answer it with 'agent send-keys'\nfirst. 'agent prompt' types a text exactly as it is, such as a slash command.\n\nPut the whole text in one pair of quotes. Use '--file' or '--stdin' for a text\nthat holds quotes or line breaks. JSON uses orchbee.agent.send v1.",
+    "Send a message to another Agent of this Session, on any machine. It gets the\nmessage as a new prompt, also while it works. When an Agent runs this command, a\nline in front of the message names that Agent and the command that answers it;\nan answer arrives in its own terminal the same way.\n\nAn Agent that does not run yet, or that asks a question in its terminal, is\nwaited for, up to 30 seconds. While the question stays open nothing is sent:\nanswer it with 'agent send-keys' first. 'agent prompt' types a text exactly as\nit is, such as a slash command.\n\nPut the whole text in one pair of quotes. Use '--file' or '--stdin' for a text\nthat holds quotes or line breaks. JSON uses orchbee.agent.send v1.",
 );
 
 pub(super) const HELP_AGENT_SEND_ZH: HelpDetails = HelpDetails::new(
     "orchbee agent send (<agent> | --panel <panel> | --terminal <terminal>) (<text> | --file <path> | --stdin) [--format text|json]",
-    "给本会话中的另一个 Agent 发送消息，它在哪台机器上都可以。对方会把它当作一条新提示收到，正在工作时也一样。由 Agent 运行本命令时，消息前会有一行写明是哪个 Agent 发的、用什么命令回复；回复也会这样出现在它自己的终端里。\n\n对方还没有运行时，最多等待 30 秒。对方正在终端里提问时不接收消息：请先用 'agent send-keys' 回答。要原样输入文字，例如斜杠命令，请用 'agent prompt'。\n\n把整段文字放进一对引号。文字里有引号或换行时，用 '--file' 或 '--stdin'。JSON 使用 orchbee.agent.send v1。",
+    "给本会话中的另一个 Agent 发送消息，它在哪台机器上都可以。对方会把它当作一条新提示收到，正在工作时也一样。由 Agent 运行本命令时，消息前会有一行写明是哪个 Agent 发的、用什么命令回复；回复也会这样出现在它自己的终端里。\n\n对方还没有运行，或正在终端里提问时，最多等待 30 秒。提问一直没有回答时不会发送：请先用 'agent send-keys' 回答。要原样输入文字，例如斜杠命令，请用 'agent prompt'。\n\n把整段文字放进一对引号。文字里有引号或换行时，用 '--file' 或 '--stdin'。JSON 使用 orchbee.agent.send v1。",
 );
 
 /// The sender of a message, as the line in front of it names the sender.
