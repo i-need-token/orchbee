@@ -65,12 +65,13 @@ export class LiveTurnEnds {
 
 	/**
 	 * Until when a turn that is over still shows as going on at `now`: the Agent's screen says that it
-	 * is over a moment before the record has its last answer. Null for one whose record says how it
-	 * ended, and once that moment has passed.
+	 * is over a moment before the record has its last answer, whose last word may be an error until
+	 * then that the Agent got over. Null for one whose record says how it ended, and once that moment
+	 * has passed.
 	 */
-	heldUntil({ ending, id }: ConversationTurn, now: number): number | null {
-		const at = this.#ends.get(id);
-		if (ending !== 'unfinished' || at === undefined || now - at >= RESTED_MS) return null;
+	heldUntil(turn: ConversationTurn, now: number): number | null {
+		const at = this.#ends.get(turn.id);
+		if (endedInRecord(turn) || at === undefined || now - at >= RESTED_MS) return null;
 		return at + RESTED_MS;
 	}
 

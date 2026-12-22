@@ -229,11 +229,14 @@ describe('what a live conversation says the Agent does', () => {
 });
 
 describe('a turn whose record does not say how it ended', () => {
-	/** `texts` as a record that says of none of its turns how it ended. */
-	function open(texts: readonly string[]): AgentConversation {
+	/** `texts` as a record that says of none of its turns how it ended, or an error last in each. */
+	function open(
+		texts: readonly string[],
+		ending: 'failed' | 'unfinished' = 'unfinished',
+	): AgentConversation {
 		const whole = record(texts);
 		const entries = whole.entries.map((entry) =>
-			entry.kind === 'turn' ? { ...entry, ending: 'unfinished' as const } : entry,
+			entry.kind === 'turn' ? { ...entry, ending } : entry,
 		);
 		return { ...whole, entries };
 	}
@@ -282,12 +285,12 @@ describe('a turn whose record does not say how it ended', () => {
 		feed.setInterface(inputBox({ ended: { kind: 'interrupted' } }));
 		expect(endings()).toEqual([expect.anything(), 'interrupted']);
 
-		feed.show(open(['one', 'two', 'three']), 0);
+		feed.show(open(['one', 'two', 'three'], 'failed'), 0);
 		feed.setInterface(inputBox({ busy: true }));
 		feed.setInterface(inputBox());
 		expect(endings()).toEqual([expect.anything(), 'interrupted', null]);
 		await vi.advanceTimersByTimeAsync(1_000);
-		expect(endings()).toEqual([expect.anything(), 'interrupted', 'unfinished']);
+		expect(endings()).toEqual([expect.anything(), 'interrupted', 'failed']);
 	});
 
 	it('ends as the Agent’s screen said of that turn, whichever of the two comes first', () => {
