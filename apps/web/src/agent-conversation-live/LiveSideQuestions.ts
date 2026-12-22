@@ -41,7 +41,8 @@ interface Asked {
 	question: string;
 	/** The words the Agent's screen showed for it last; null before it showed it. */
 	onScreen: string | null;
-	readonly time: number;
+	/** Null for one the screen showed answered already when it was first seen. */
+	readonly time: number | null;
 	readonly after: string | null;
 	/** Whether the person asked it here, which keeps their words whatever the screen shows of them. */
 	readonly own: boolean;
@@ -139,7 +140,7 @@ export class LiveSideQuestions {
 	ask(message: ConversationOutgoingMessage): Promise<LiveSendResult> | null {
 		const question = sideQuestionIn(message.text);
 		if (question === null) return null;
-		const asked = this.#add(question, message.localId);
+		const asked = this.#add(question, message.localId, Date.now());
 		this.#publish();
 		return this.#send(asked);
 	}
@@ -214,7 +215,7 @@ export class LiveSideQuestions {
 		return DONE;
 	}
 
-	#add(question: string, id: string | null): Asked {
+	#add(question: string, id: string | null, time: number | null): Asked {
 		const asked: Asked = {
 			after: this.#lastEntry(),
 			answer: null,
@@ -225,7 +226,7 @@ export class LiveSideQuestions {
 			shown: null,
 			state: 'asking',
 			takenAt: null,
-			time: Date.now(),
+			time,
 			typing: false,
 		};
 		this.#asked = [...this.#asked, asked];
@@ -241,7 +242,8 @@ export class LiveSideQuestions {
 
 	/** Takes `side` as the question the Agent's screen shows now. */
 	#show(side: LiveInterfaceSideQuestion): void {
-		const asked = this.#find(side) ?? this.#add(side.question, null);
+		const seenAt = side.state === 'answering' ? Date.now() : null;
+		const asked = this.#find(side) ?? this.#add(side.question, null, seenAt);
 		if (this.#onScreen !== asked) {
 			if (this.#onScreen !== null) this.#leave(this.#onScreen);
 			this.#onScreen = asked;

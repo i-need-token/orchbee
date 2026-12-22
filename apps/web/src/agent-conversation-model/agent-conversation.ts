@@ -151,8 +151,11 @@ export interface ConversationSideQuestion {
 	/** The view's own id for it. */
 	readonly id: string;
 	readonly question: string;
-	/** When it was asked, or first seen asked, where the person asked it in the Agent's terminal. */
-	readonly time: number;
+	/**
+	 * When it was asked, or first seen asked, where the person asked it in the Agent's terminal; null
+	 * for one first seen once it was answered, as after the window opened again.
+	 */
+	readonly time: number | null;
 	/**
 	 * The entry the Agent's record ended with when it was asked, the turn under way or the last one,
 	 * which it shows after; null where the record held nothing yet.
