@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type {
+	AgentConversationSource,
 	BackgroundTask,
 	ConversationSubagentState,
 	ConversationTurn,
@@ -28,7 +29,7 @@ function open(id: string, startedAt: number): BackgroundTask {
 const RUN = 0;
 
 /** The states of a conversation's subagents, whose own records say what `says` hands them. */
-function watched() {
+function watched(source: AgentConversationSource = 'antigravity') {
 	const { followed, reader, reads, says } = subagentRecords(RUN);
 	let told: ReadonlyMap<string, ConversationSubagentState> = new Map();
 	const states = new SubagentStates(reader, (next) => {
@@ -37,7 +38,8 @@ function watched() {
 	return {
 		followed,
 		reads,
-		says: (id: string, ending: ConversationTurn['ending']) => says(id, ownRecord(ending)),
+		says: (id: string, ending: ConversationTurn['ending']) =>
+			says(id, { ...ownRecord(ending), source }),
 		states,
 		told: () => Object.fromEntries(told),
 	};
@@ -45,7 +47,7 @@ function watched() {
 
 describe('subagents whose states their conversation leaves open', () => {
 	it('reads each one’s own record until it says how the subagent ended, and again once it is set to work', () => {
-		const { followed, reads, says, states, told } = watched();
+		const { followed, reads, says, states, told } = watched('codex');
 		states.watch([open('a', 1), open('b', 2), { ...open('c', 3), state: 'running' }], RUN);
 		// The conversation tells of the last itself.
 		expect(followed).toEqual(new Set(['a', 'b']));
@@ -65,6 +67,16 @@ describe('subagents whose states their conversation leaves open', () => {
 
 		states.watch([open('a', 10)], RUN);
 		states.dispose();
+		expect(followed.size).toBe(0);
+	});
+
+	it('goes on with one after an error that Antigravity tries again after', () => {
+		const { followed, says, states, told } = watched();
+		states.watch([open('a', 1)], RUN);
+		says('a', 'failed');
+		expect(told()).toEqual({ 'step-a': 'running' });
+		says('a', 'completed');
+		expect(told()).toEqual({ 'step-a': 'idle' });
 		expect(followed.size).toBe(0);
 	});
 
