@@ -526,8 +526,23 @@ pub fn build(builder: *std.Build) void {
             .root_module = descendant_module,
         });
         platform_test_options.addOptionPath("retained_descendant_fixture", descendant.getEmittedBin());
+        const typed_input_module = builder.createModule(.{
+            .target = target,
+            .optimize = optimize,
+            .link_libc = true,
+        });
+        typed_input_module.addCSourceFile(.{
+            .file = builder.path("src/platform/__tests__/typed_input_windows.c"),
+            .flags = authored_c_flags,
+        });
+        const typed_input = builder.addExecutable(.{
+            .name = "terminal-host-typed-input-fixture",
+            .root_module = typed_input_module,
+        });
+        platform_test_options.addOptionPath("typed_input_fixture", typed_input.getEmittedBin());
     } else {
         platform_test_options.addOption([]const u8, "retained_descendant_fixture", "");
+        platform_test_options.addOption([]const u8, "typed_input_fixture", "");
     }
     if (target.result.os.tag == .linux or target.result.os.tag == .macos) {
         const waiting_module = builder.createModule(.{

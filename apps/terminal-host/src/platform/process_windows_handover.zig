@@ -62,6 +62,8 @@ pub fn adopt(allocator: std.mem.Allocator, held: Held) !Process {
         .stop_event = stop_event,
     };
     process.console.adoptReference(held.console_pid, tree_host);
+    // The Host it leaves may have resized it since its last input.
+    process.pending_resize.note();
     return process;
 }
 

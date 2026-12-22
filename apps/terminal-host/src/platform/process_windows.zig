@@ -1,6 +1,7 @@
 const std = @import("std");
 const builtin = @import("builtin");
 
+const bash_resize = @import("bash_resize_windows.zig");
 const process_common = @import("process_common.zig");
 const process_types = @import("process_types.zig");
 const pty_module = @import("pty.zig");
@@ -36,6 +37,7 @@ pub const Process = if (builtin.os.tag != .windows) void else struct {
     interactive_shell: bool = false,
     launch_kind: process_types.LaunchKind = .other,
     pty: pty_module.Pty,
+    pending_resize: bash_resize.Pending = .{},
     termination: termination_module.Termination = .{},
     console: ConsoleTree = .{},
     /// Manual-reset: wakes the wait thread without the program's end, so a terminal that moved to
@@ -213,7 +215,12 @@ pub const Process = if (builtin.os.tag != .windows) void else struct {
         self.pty.registerReaderThread(thread);
     }
 
-    pub fn write(self: *const Process, bytes: []const u8) !usize {
+    pub fn write(self: *Process, bytes: []const u8) !usize {
+        if (self.pending_resize.precedes(self.signalsIdle()) and
+            bash_resize.holdsConsole(self.job_handle, self.process_handle))
+        {
+            _ = try self.pty.write(bash_resize.filler);
+        }
         return self.pty.write(bytes);
     }
 
@@ -233,6 +240,7 @@ pub const Process = if (builtin.os.tag != .windows) void else struct {
         cell_pixel_width: u16,
         cell_pixel_height: u16,
     ) !void {
+        self.pending_resize.note();
         try self.pty.setSize(.{
             .columns = columns,
             .pixel_height = try process_common.pixelExtent(rows, cell_pixel_height),

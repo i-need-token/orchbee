@@ -37,6 +37,7 @@ extern fn ob_windows_console_host(process: windows.HANDLE) u32;
 extern fn ob_windows_process_identities(pids: [*]const u32, count: u32, creation: [*]u64, parent: [*]u32) windows.BOOL;
 extern fn ob_windows_terminate_job_process(pid: u32, exit_code: windows.UINT) windows.BOOL;
 extern "kernel32" fn GetProcessId(process: windows.HANDLE) callconv(.winapi) u32;
+extern "kernel32" fn QueryFullProcessImageNameW(process: windows.HANDLE, flags: u32, name: [*]u16, length: *u32) callconv(.winapi) windows.BOOL;
 
 fn enumerate(job: windows.HANDLE, buffer: *[sample.maximum_processes]u32) ![]u32 {
     var count: u32 = 0;
@@ -254,6 +255,37 @@ pub fn consoleMembers(job: windows.HANDLE, root: windows.HANDLE, reference: ?u32
             return error.ProcessSampleUnavailable;
     }
     return members;
+}
+
+/// Whether `matches` holds for the image of every live member that holds the Terminal console, by
+/// the rule of `consoleMembers`. A holder or an image that cannot be read does not match.
+pub fn consoleImagesMatch(
+    job: windows.HANDLE,
+    root: windows.HANDLE,
+    matches: *const fn (image: []const u16) bool,
+) bool {
+    const reference = consoleReference(root) orelse return false;
+    var buffer: [sample.maximum_processes]u32 = undefined;
+    const ids = enumerate(job, &buffer) catch return false;
+    for (ids) |pid| {
+        var handle: ?windows.HANDLE = null;
+        switch (ob_windows_open_job_process(job, pid, &handle)) {
+            open_member => {},
+            open_denied => return false,
+            else => continue,
+        }
+        defer _ = windows.CloseHandle(handle.?);
+        switch (console(ob_windows_console_host(handle.?), reference)) {
+            .attached => {},
+            .detached, .none => continue,
+            .unknown => return false,
+        }
+        var image: [sample.maximum_text_code_units]u16 = undefined;
+        var length: u32 = image.len;
+        if (!QueryFullProcessImageNameW(handle.?, 0, &image, &length).toBool()) return false;
+        if (!matches(image[0..length])) return false;
+    }
+    return true;
 }
 
 pub const testing = if (@import("builtin").is_test) struct {
