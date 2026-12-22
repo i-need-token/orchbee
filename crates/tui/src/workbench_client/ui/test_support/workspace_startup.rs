@@ -89,18 +89,21 @@ pub fn workspace_snapshot_does_not_complete_or_reset_the_startup_deadline(
     expired.store(true, Ordering::SeqCst);
     release.send(())?;
     spin(workbench_client, |workbench_client| {
-        workbench_client.ui().status() == TerminalStatus::OutcomeUnknown
+        workbench_client.ui().status() == TerminalStatus::Unavailable
     });
     assert!(!workbench_client.startup_draw_ready());
-    workbench_client.ui_mut().close(CarrierFailure::Protocol);
+    // The first failure stays: only a Poll was in flight, so nothing is in doubt.
+    workbench_client
+        .ui_mut()
+        .close(CarrierFailure::OutcomeUnknown);
     assert_eq!(
         workbench_client.ui().view().retirement(),
-        Some(DisplayRetirement::OutcomeUnknown)
+        Some(DisplayRetirement::Unavailable)
     );
     workbench_client.ui_mut().close(CarrierFailure::Closed);
     assert_eq!(
         workbench_client.ui().view().retirement(),
-        Some(DisplayRetirement::OutcomeUnknown)
+        Some(DisplayRetirement::Unavailable)
     );
     Ok(())
 }
