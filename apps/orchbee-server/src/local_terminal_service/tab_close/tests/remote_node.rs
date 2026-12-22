@@ -696,7 +696,7 @@ fn a_command_a_node_ran_is_held_ended_after_a_restart_and_reopens_as_a_shell_the
     );
 
     next.service
-        .configure_remote_nodes(Arc::new(ServingNode(Arc::clone(&next.registry))));
+        .configure_remote_nodes(ServingNode::new(&next.registry));
     let reopening = {
         let service = Arc::clone(&next.service);
         let command = WorkbenchCommand {
