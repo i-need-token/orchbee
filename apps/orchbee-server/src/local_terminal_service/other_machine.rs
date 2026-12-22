@@ -104,6 +104,39 @@ impl LocalTerminalService {
         }
     }
 
+    /// Gives `then` what [`Self::reach_placement`] would, without waiting here while a node starts:
+    /// where none serves yet, `then` runs on a thread of its own once it does or cannot. An error
+    /// means that no thread started and `then` never runs.
+    pub(super) fn when_reached(
+        &self,
+        placement: &WorkbenchPlacement,
+        then: impl FnOnce(Result<WorkerRequestHandle, WorkbenchCommandUnavailableReason>)
+        + Send
+        + 'static,
+    ) -> std::io::Result<()> {
+        let nodes = self.remote_nodes.get();
+        let (Some(machine), Some(nodes)) = (placement.machine(), nodes) else {
+            then(self.reach_placement(placement));
+            return Ok(());
+        };
+        if let Some(handle) = nodes.serving(machine) {
+            then(Ok(handle));
+            return Ok(());
+        }
+        let (machine, nodes) = (machine.clone(), std::sync::Arc::clone(nodes));
+        let known = self.machine_worker(&machine);
+        std::thread::Builder::new()
+            .name("orchbee-reach-machine".into())
+            .spawn(move || {
+                then(
+                    nodes
+                        .reach(&machine, known.as_ref())
+                        .map_err(super::NodeUnreached::reason),
+                );
+            })
+            .map(drop)
+    }
+
     /// `folder`, a folder on the machine `from` names, as the machine `to` names has it, which
     /// `handle` serves as `worker`: at the same place under `to`'s home, else the same folder,
     /// whichever `to` has; none for neither.

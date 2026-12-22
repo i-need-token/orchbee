@@ -6,7 +6,8 @@
 //! Server. A draft's start whose sent message failed before it went in, because its Agent did not
 //! start or exited while nobody typed, goes back to its draft: its terminal ends, and the
 //! Presentation's streams then read how the start ended, with the last screen it left after an
-//! exit, held in memory only. Nothing here logs either.
+//! exit, held in memory only, as is what the Agent printed for a first message that was one of its
+//! commands. Nothing here logs any of them.
 //! `../../../docs/agent-interface.md#agent-starts` owns the rules.
 use std::collections::BTreeMap;
 use std::sync::{Mutex, MutexGuard, PoisonError};
@@ -76,6 +77,8 @@ struct Held {
     /// The start went back to its draft, and the terminal's last screen when its Agent exited.
     returned: bool,
     rows: Option<Vec<String>>,
+    /// What the Agent printed for a delivered command that opened nothing.
+    answer: Option<String>,
 }
 
 impl Held {
@@ -178,6 +181,7 @@ impl LocalTerminalService {
                 .filter(|_| message.kind == AgentMessageKind::Send),
             returned: false,
             rows: None,
+            answer: None,
         };
         if !started {
             held.end(State::Failed, Some(Reason::Exited));
@@ -237,6 +241,7 @@ impl LocalTerminalService {
             state: held.state,
             reason: held.reason,
             rows: None,
+            answer: held.answer.clone(),
         })
     }
 
@@ -259,6 +264,7 @@ impl LocalTerminalService {
             state: held.state,
             reason: held.reason,
             rows: held.rows.clone().filter(|_| rows),
+            answer: None,
         })
     }
 
@@ -415,22 +421,27 @@ impl LocalTerminalService {
             return;
         };
         // A text already in the prompt box stays there, and a person's typing ends the message.
-        let acted = self
-            .carry_out(
-                &session,
-                &presentation,
-                &binding,
-                (intent, Room::Keep),
-                began,
-                None,
-            )
-            .map(|acted| acted.outcome);
+        let acted = self.carry_out(
+            &session,
+            &presentation,
+            &binding,
+            (intent, Room::Keep),
+            began,
+            None,
+        );
+        let (acted, answer) = match acted {
+            Ok(acted) => (Ok(acted.outcome), acted.answer),
+            Err(failure) => (Err(failure), None),
+        };
         let mut guard = messages.held();
         let Some(held) = guard.get_mut(&terminal).filter(|held| held.ended.is_none()) else {
             return;
         };
         match settled(acted) {
-            Some((state, reason)) => held.end(state, reason),
+            Some((state, reason)) => {
+                held.end(state, reason);
+                held.answer = answer.filter(|_| state == State::Delivered);
+            }
             None if held.attempts + 1 < ATTEMPTS => {
                 held.attempts += 1;
                 held.text = Some(text);

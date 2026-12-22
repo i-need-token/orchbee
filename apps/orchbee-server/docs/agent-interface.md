@@ -137,6 +137,9 @@ typed, once it fails, and when the Agent exits, its Panel closes or the Server s
   ends the message as `person-typed`, whenever it happens before the message went in. A `send`
   text that starts with `/` goes in as the `command` intent types a command; a `draft` one is
   `unsupported`.
+- **What a command answered.** What agy printed for a first message that was a command and opened
+  nothing comes with the `delivered` start as its `answer`. It stays in memory beside the start, and
+  goes nowhere but into the stream.
 - **First on its terminal.** Until the message went in or failed, the terminal takes the intents
   that answer what the Agent asks, `trust`, `choose`, `answer`, `answer-many`, `write-in`, `skip`,
   `approve`, `deny` and `open-request`, and those that act on a page in the prompt box's place,

@@ -1333,7 +1333,9 @@ and nullable, the [`agentChoices`](#agent-start-choices-and-first-message) its s
 `directory`, the absolute folder it starts in, or null for the folder a new Tab of its Workspace
 starts in; and `machine`, where it starts, which the creation names or takes from its parent as a
 terminal would. A draft never holds what a person writes for it; that text stays in the window that
-typed it. `agentDraft` requires a null `binding` on a Panel's primary Presentation and stands
+typed it. The files that go with that text are stored on the draft's machine before the start, by a
+[terminal file transfer](../client-server/README.md#terminal-file-transfer) that names the
+Presentation. `agentDraft` requires a null `binding` on a Panel's primary Presentation and stands
 beside no `launchFailure`, `launchProgram`, `agentNotResumed`, `agentStartFailure` or `machine` of
 the Presentation. A Server sends it only to a Client whose answer lists `agent-drafts`; any other
 Client sees an unbound Presentation. The TUI shows a draft and closes it, and starting one needs a
@@ -1695,9 +1697,9 @@ character. Where shell integration marks the shell's prompts, the rows start aft
 prompt above the Agent's output and end before the prompt the shell showed after it; without marks
 they may include the shell's own prompt. The Server holds them in memory only, for a bounded number
 of recent starts, sends them only on an open `interface` stream of that Presentation while it holds
-the draft, and drops them at the draft's next start or a restart. Until the message went in or
-failed, `interface-act`
-answers `busy` to every intent but those that answer what the Agent asks, `trust`, `choose`,
+the draft, and drops them at the draft's next start or a restart. A `delivered` `send` message that
+was one of the Agent's commands and opened nothing also carries `answer`, what the Agent printed for
+it, as `interface-acted` does. Until the message went in or failed, `interface-act` answers `busy` to every intent but those that answer what the Agent asks, `trust`, `choose`,
 `answer`, `answer-many`, `write-in`, `skip`, `approve`, `deny` and `open-request`, and those that act
 on a page it shows, `press-key`, `open-tab`, `fill-field` and `close-page`. The
 capability also admits the intent `trust`, which
@@ -1709,7 +1711,7 @@ text or null; the slash, the name, a space and the arguments come to at most 131
 command named `btw` with arguments asks those arguments as a side question, which the Agent answers
 at once beside a running turn; one the Agent does not know is refused `unknown-command`.
 Shared conformance cases in `workbench-panel-agent-start-conformance-v1.json` cover the `start`
-member, its rows, the two intents, the bounds and the rejected shapes.
+member, its rows and answer, the two intents, the bounds and the rejected shapes.
 
 ## Workspace Git status reads
 

@@ -386,6 +386,11 @@ at most 64 MiB, the chunk lies within it, and only an empty file has an empty ch
 ends the file completes it, and only its name and media type count. A Client sends a file's chunks
 in order, one at a time, with a fresh transfer ID for each file.
 
+Where the Server also lists `agent-drafts`, the attachment ID may instead be that of the
+Presentation that holds an [Agent draft](../workbench/README.md#agent-drafts), which has no terminal
+to view yet: the Worker on the machine the draft starts on stores the file, for the first message of
+that start. A Presentation without a draft answers `viewer-unavailable`.
+
 `terminal.file.result` uses the ordinary correlated JSON envelope. Outcomes are fieldless `accepted`
 (the chunk is stored and the file is not complete), `stored` with the absolute `path` (1 through
 4,096 UTF-8 bytes without NUL) and its `pathStyle`, `posix` or `windows`, which decides how the

@@ -595,6 +595,44 @@
 					}
 				}
 			}
+		},
+		{
+			"name": "start-command-answered",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "interface",
+					"presentationId": "33333333333333333333333333333333",
+					"binding": {
+						"workerId": "44444444444444444444444444444444",
+						"terminalId": "66666666666666666666666666666666"
+					},
+					"interface": {
+						"kind": "read",
+						"surface": {
+							"kind": "main",
+							"busy": false,
+							"draft": null,
+							"queued": [],
+							"subagent": null,
+							"mode": "default",
+							"model": "Example Model",
+							"models": null,
+							"reviews": 0
+						}
+					},
+					"start": {
+						"kind": "send",
+						"state": "delivered",
+						"reason": null,
+						"answer": "Added ../shared to the workspace.\nIt reads files there from now on."
+					}
+				}
+			}
 		}
 	],
 	"invalid": [
@@ -1179,6 +1217,120 @@
 						"rows": [
 							"ééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé"
 						]
+					}
+				}
+			}
+		},
+		{
+			"name": "start-answer-while-typing",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "interface",
+					"presentationId": "33333333333333333333333333333333",
+					"binding": {
+						"workerId": "44444444444444444444444444444444",
+						"terminalId": "66666666666666666666666666666666"
+					},
+					"interface": {
+						"kind": "read",
+						"surface": {
+							"kind": "main",
+							"busy": false,
+							"draft": null,
+							"queued": [],
+							"subagent": null,
+							"mode": "default",
+							"model": "Example Model",
+							"models": null,
+							"reviews": 0
+						}
+					},
+					"start": {
+						"kind": "send",
+						"state": "typing",
+						"reason": null,
+						"answer": "Added ../shared to the workspace.\nIt reads files there from now on."
+					}
+				}
+			}
+		},
+		{
+			"name": "start-answer-for-draft",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "interface",
+					"presentationId": "33333333333333333333333333333333",
+					"binding": {
+						"workerId": "44444444444444444444444444444444",
+						"terminalId": "66666666666666666666666666666666"
+					},
+					"interface": {
+						"kind": "read",
+						"surface": {
+							"kind": "main",
+							"busy": false,
+							"draft": null,
+							"queued": [],
+							"subagent": null,
+							"mode": "default",
+							"model": "Example Model",
+							"models": null,
+							"reviews": 0
+						}
+					},
+					"start": {
+						"kind": "draft",
+						"state": "delivered",
+						"reason": null,
+						"answer": "Added ../shared to the workspace.\nIt reads files there from now on."
+					}
+				}
+			}
+		},
+		{
+			"name": "start-answer-blank",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "interface",
+					"presentationId": "33333333333333333333333333333333",
+					"binding": {
+						"workerId": "44444444444444444444444444444444",
+						"terminalId": "66666666666666666666666666666666"
+					},
+					"interface": {
+						"kind": "read",
+						"surface": {
+							"kind": "main",
+							"busy": false,
+							"draft": null,
+							"queued": [],
+							"subagent": null,
+							"mode": "default",
+							"model": "Example Model",
+							"models": null,
+							"reviews": 0
+						}
+					},
+					"start": {
+						"kind": "send",
+						"state": "delivered",
+						"reason": null,
+						"answer": " \n"
 					}
 				}
 			}

@@ -1,6 +1,6 @@
 //! How the first message of an Agent's start stands, as the `interface` stream tells it to a
 //! Client whose handshake answer lists `agent-start-message`. It never carries the text.
-use super::nullable;
+use super::{interface::answer, nullable};
 use crate::AgentMessageKind;
 use serde::{Deserialize, Serialize};
 
@@ -67,6 +67,9 @@ pub struct AgentInterfaceStart {
     /// them. Held in memory only, until the draft starts again.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub rows: Option<Vec<String>>,
+    /// Only after a sent command that opened nothing was delivered: what the Agent printed for it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub answer: Option<String>,
 }
 
 impl AgentInterfaceStart {
@@ -79,6 +82,11 @@ impl AgentInterfaceStart {
                         row.len() <= MAXIMUM_AGENT_START_ROW_BYTES
                             && !row.chars().any(char::is_control)
                     })
+            })
+            && self.answer.as_deref().is_none_or(|printed| {
+                self.kind == AgentMessageKind::Send
+                    && self.state == AgentStartState::Delivered
+                    && answer(printed)
             })
     }
 }

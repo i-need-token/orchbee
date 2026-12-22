@@ -26,6 +26,7 @@ fn held(now: Instant) -> Held {
         draft: None,
         returned: false,
         rows: None,
+        answer: None,
     }
 }
 

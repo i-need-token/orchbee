@@ -3005,6 +3005,10 @@
 						"maxLength": 1024,
 						"pattern": "^[^\\u0000-\\u001f\\u007f-\\u009f]*$"
 					}
+				},
+				"answer": {
+					"$comment": "Sent only with kind send and state delivered, after a first message that was one of the Agent's commands and opened nothing: what the Agent printed for it.",
+					"$ref": "#/$defs/interfaceAnswer"
 				}
 			},
 			"required": ["kind", "state", "reason"],
@@ -3048,6 +3052,26 @@
 							},
 							"reason": {
 								"const": "exited"
+							}
+						}
+					}
+				},
+				{
+					"if": {
+						"required": ["answer"],
+						"properties": {
+							"answer": {
+								"type": "string"
+							}
+						}
+					},
+					"then": {
+						"properties": {
+							"kind": {
+								"const": "send"
+							},
+							"state": {
+								"const": "delivered"
 							}
 						}
 					}

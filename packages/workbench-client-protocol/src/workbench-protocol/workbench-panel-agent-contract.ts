@@ -745,8 +745,16 @@ const AgentInterfaceStartSchema = z
 			.max(100)
 			.readonly()
 			.optional(),
+		/** What the Agent printed for a delivered message that was a command and opened nothing. */
+		answer: z
+			.string()
+			.refine((value) => isWrittenText(value, 16 * 1024))
+			.optional(),
 	})
 	.refine(({ reason, state }) => (state === 'failed') === (reason !== null))
+	.refine(
+		({ answer, kind, state }) => answer === undefined || (kind === 'send' && state === 'delivered'),
+	)
 	.refine(
 		({ reason, rows, state }) => rows === undefined || (state === 'failed' && reason === 'exited'),
 	)

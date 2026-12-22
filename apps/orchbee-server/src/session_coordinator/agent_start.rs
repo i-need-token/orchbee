@@ -10,7 +10,7 @@ use orchbee_capability_node_protocol::{
 };
 use orchbee_workbench_protocol::{
     AgentChoices, AgentDraft, AgentMessage, AgentStartFailureReason, AgentStartSelector,
-    PresentationBinding, TerminalPresentationId,
+    PresentationBinding, TerminalPresentationId, WorkbenchPlacement,
 };
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -58,6 +58,26 @@ pub(super) fn launch_of(
 }
 
 impl SessionCoordinator {
+    /// The machine the draft of an Agent's start that `presentation` holds begins on; none where it
+    /// holds no draft.
+    pub(crate) fn agent_draft_machine(
+        &self,
+        presentation: &TerminalPresentationId,
+    ) -> Option<WorkbenchPlacement> {
+        self.workbench
+            .as_ref()?
+            .snapshot()
+            .terminal_contexts
+            .iter()
+            .flat_map(|context| &context.tabs)
+            .flat_map(|tab| tab.root.panels())
+            .flat_map(|panel| panel.presentations())
+            .find(|held| &held.presentation_id == presentation)?
+            .agent_draft
+            .as_ref()
+            .map(|draft| draft.machine.clone())
+    }
+
     /// Returns the start of a draft whose Agent did not start to `draft`: the Presentation
     /// `presentation`, still bound as `binding`, holds the draft again in one Workbench revision,
     /// and the terminal it started either stops through its Worker or no longer needs to. Returns

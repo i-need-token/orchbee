@@ -1,9 +1,10 @@
 //! Hands one chunk of a file a Client sends for the terminal one of its viewers shows to the Worker
 //! that runs that terminal, which stores it on its own machine. The viewer admits it: the chunk
 //! reaches only the Worker incarnation that viewer's binding names, the Worker chooses the folder
-//! and the name, and the Server keeps nothing of the file. The chunk goes in pieces, behind
-//! everything else on that Worker's wire, and the connection serves on meanwhile, so a file on a
-//! slow link holds back no terminal.
+//! and the name, and the Server keeps nothing of the file. A file for the first message of an Agent
+//! that has no terminal yet goes the same way to the Worker of the machine its draft starts on. The
+//! chunk goes in pieces, behind everything else on that Worker's wire, and the connection serves on
+//! meanwhile, so a file on a slow link holds back no terminal.
 
 use std::sync::{Arc, Mutex, PoisonError};
 
@@ -17,9 +18,11 @@ use orchbee_client_server_protocol::{
     TerminalFileResult, TerminalFileUnavailableReason as Unavailable,
 };
 
+use orchbee_workbench_protocol::{TerminalPresentationId, WorkbenchCommandUnavailableReason};
+
 use super::{LocalTerminalService, placement};
-use crate::session_coordinator::TargetLifecycle;
-use crate::terminal_coordinator::BindingViewerTarget;
+use crate::session_coordinator::{SessionCoordinator, TargetLifecycle};
+use crate::terminal_coordinator::{BindingViewerTarget, WorkerPlacement};
 use crate::worker_obcn_carrier::{
     CompletionEffect, FILE_PIECE_BYTES, WorkerOperationResult, WorkerRequestError,
     WorkerRequestHandle,
@@ -34,9 +37,10 @@ pub(super) struct ChunkViewer<'viewer> {
 }
 
 /// Stores `request`'s chunk through `viewer`, the one the request's attachment names among the
-/// connection's viewers, and gives the outcome to `answer`, once: before this returns when nothing
-/// was sent, else on the thread that reads the Worker's answers, which `answer` must not hold up.
-/// The Client sends a file's next chunk only after this one's answer.
+/// connection's viewers, or without one on the machine of the draft it names, and gives the outcome
+/// to `answer`, once: before this returns when nothing was sent, else on the thread that reads the
+/// Worker's answers, which `answer` must not hold up. The Client sends a file's next chunk only
+/// after this one's answer.
 pub(super) fn store(
     service: &LocalTerminalService,
     viewer: Option<ChunkViewer<'_>>,
@@ -44,7 +48,11 @@ pub(super) fn store(
     answer: impl FnOnce(Outcome) + Send + 'static,
 ) {
     let answer = Arc::new(ChunkAnswer(Mutex::new(Some(Box::new(answer)))));
-    if let Err(outcome) = send(service, viewer, request, &answer) {
+    let sent = match viewer {
+        Some(viewer) => send(service, &viewer, request, &answer),
+        None => send_for_draft(service, request, &answer),
+    };
+    if let Err(outcome) = sent {
         answer.give(outcome);
     }
 }
@@ -64,19 +72,20 @@ impl ChunkAnswer {
     }
 }
 
-/// Sends the pieces of `request`'s chunk, whose answers go to `answer`, or states why none was.
+/// Sends the pieces of `request`'s chunk through `viewer`, whose answers go to `answer`, or states
+/// why none was.
 fn send(
     service: &LocalTerminalService,
-    viewer: Option<ChunkViewer<'_>>,
+    viewer: &ChunkViewer<'_>,
     request: TerminalFileRequest,
     answer: &Arc<ChunkAnswer>,
 ) -> Result<(), Outcome> {
-    let (viewer, template) = viewer
-        .and_then(|viewer| viewer.cleanup.map(|template| (viewer, template)))
+    let template = viewer
+        .cleanup
         .ok_or(rejected(Rejected::ViewerUnavailable))?;
     let pieces =
         worker_pieces(request).ok_or(unavailable(Unavailable::TerminalRuntimeUnavailable))?;
-    let pieces: Vec<_> = {
+    let pieces = {
         let Ok(workers) = service.workers.lock() else {
             return Err(unavailable(Unavailable::ServerBusy));
         };
@@ -92,22 +101,91 @@ fn send(
         {
             return Err(rejected(Rejected::ViewerUnavailable));
         }
-        pieces
-            .into_iter()
-            .map(|chunk| {
-                let request_id = OperationId::from_bytes(coordinator.allocate_identity()?).ok()?;
-                Some(TerminalFileStageRequest {
-                    request_id,
-                    worker_id: template.worker_id,
-                    worker_generation: template.worker_generation,
-                    chunk,
-                })
-            })
-            .collect::<Option<_>>()
-            .ok_or(unavailable(Unavailable::ServerBusy))?
+        named(&mut coordinator, pieces)?
     };
+    // Admission above fixes the Worker incarnation; a later binding change never redirects it.
+    let worker = WorkerPlacement {
+        worker_id: template.worker_id,
+        generation: template.worker_generation,
+    };
+    carry(viewer.handle, worker, pieces, answer)
+}
+
+/// Sends the pieces of `request`'s chunk to the machine the draft of an Agent's start begins on,
+/// whose Presentation the request's attachment names in a viewer's place. Each chunk finds the draft
+/// again, so a file ends with the draft, or with its start, whose terminal then takes files.
+fn send_for_draft(
+    service: &LocalTerminalService,
+    request: TerminalFileRequest,
+    answer: &Arc<ChunkAnswer>,
+) -> Result<(), Outcome> {
+    let presentation = TerminalPresentationId::parse(request.attachment_id().as_str())
+        .map_err(|_| rejected(Rejected::ViewerUnavailable))?;
+    let pieces =
+        worker_pieces(request).ok_or(unavailable(Unavailable::TerminalRuntimeUnavailable))?;
+    let (machine, pieces) = {
+        let Ok(mut coordinator) = service.coordinator.lock() else {
+            return Err(unavailable(Unavailable::ServerBusy));
+        };
+        let machine = coordinator
+            .agent_draft_machine(&presentation)
+            .ok_or(rejected(Rejected::ViewerUnavailable))?;
+        (machine, named(&mut coordinator, pieces)?)
+    };
+    let reached = Arc::clone(answer);
+    service
+        .when_reached(&machine, move |handle| {
+            let sent = handle
+                .map_err(|reason| match reason {
+                    WorkbenchCommandUnavailableReason::ServerBusy => {
+                        unavailable(Unavailable::ServerBusy)
+                    }
+                    _ => unavailable(Unavailable::TerminalRuntimeUnavailable),
+                })
+                .and_then(|handle| {
+                    let worker = placement(Some(&handle))
+                        .ok_or(unavailable(Unavailable::TerminalRuntimeUnavailable))?;
+                    carry(&handle, worker, pieces, &reached)
+                });
+            if let Err(outcome) = sent {
+                reached.give(outcome);
+            }
+        })
+        .map_err(|_| unavailable(Unavailable::ServerBusy))
+}
+
+/// Each of `pieces` with the id of the request that carries it.
+fn named(
+    coordinator: &mut SessionCoordinator,
+    pieces: Vec<FileStageChunk>,
+) -> Result<Vec<(OperationId, FileStageChunk)>, Outcome> {
+    pieces
+        .into_iter()
+        .map(|piece| {
+            let id = OperationId::from_bytes(coordinator.allocate_identity()?).ok()?;
+            Some((id, piece))
+        })
+        .collect::<Option<_>>()
+        .ok_or(unavailable(Unavailable::ServerBusy))
+}
+
+/// Has `handle`'s Worker, which is `worker`, store `pieces`, the whole of one chunk, whose answers
+/// go to `answer`.
+fn carry(
+    handle: &WorkerRequestHandle,
+    worker: WorkerPlacement,
+    pieces: Vec<(OperationId, FileStageChunk)>,
+    answer: &Arc<ChunkAnswer>,
+) -> Result<(), Outcome> {
     let last = pieces.len() - 1;
     let pieces = pieces.into_iter().enumerate().map(|(index, piece)| {
+        let (request_id, chunk) = piece;
+        let piece = TerminalFileStageRequest {
+            request_id,
+            worker_id: worker.worker_id,
+            worker_generation: worker.generation,
+            chunk,
+        };
         let answer = Arc::clone(answer);
         let effect = CompletionEffect::new(move |result| {
             let outcome = outcome(result);
@@ -117,9 +195,7 @@ fn send(
         });
         (piece, effect)
     });
-    // Admission above fixes the Worker incarnation; a later binding change never redirects it.
-    viewer
-        .handle
+    handle
         .file_in_background(pieces)
         .map_err(|error| failure(&error))
 }
