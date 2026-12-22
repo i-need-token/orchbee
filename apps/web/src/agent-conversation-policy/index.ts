@@ -24,6 +24,7 @@ export {
 export {
 	awaitingSubject,
 	conversationWaits,
+	declinedSubject,
 	landingOption,
 	markedInvisibles,
 	outsideFolder,

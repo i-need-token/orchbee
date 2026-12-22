@@ -8,6 +8,7 @@ import type { ReactNode } from 'react';
 
 import {
 	awaitingSubject,
+	declinedSubject,
 	type PathParts,
 	type StepPresentation,
 } from '../../../../../agent-conversation-policy';
@@ -429,6 +430,16 @@ export function StepTitle({ presentation }: StepTitleProps): ReactNode {
 				emphasis={false}
 				frame={agentConversationRequestsMessages.stepAwaiting}
 				subject={awaitingSubject(presentation)}
+			/>
+		);
+	}
+	const declined = declinedSubject(presentation);
+	if (declined !== null) {
+		return (
+			<RequestSubject
+				emphasis={false}
+				frame={agentConversationRequestsMessages.recordDeclined}
+				subject={declined}
 			/>
 		);
 	}

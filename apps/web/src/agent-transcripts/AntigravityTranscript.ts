@@ -271,6 +271,8 @@ const TASKS_LISTED =
 const COMPACT_COMMAND = '/compact';
 /** The error of a response the person stopped. */
 const STOPPED = 'context canceled by user';
+/** What the error of a call says that the person did not allow, before it tells the model what not to try. */
+const DECLINED = /(?:^|: )user denied permission (?:for|to) /u;
 /** What the system says once it started again, which ended all that the conversation had running. */
 const RESTARTED = /^\[Notice\] All your subagents and background tasks have been stopped/u;
 /** What the system says as the Agent was about to stop and a hook had it go on, before the hook's words. */
@@ -1294,7 +1296,10 @@ export class AntigravityTranscript implements TranscriptReader {
 			return [mediaImage(uri, mediaType, line, index)];
 		});
 		const error = record.error;
-		if (status === 'failed' && error !== undefined && error !== '') {
+		if (status === 'failed' && error !== undefined && DECLINED.test(error)) {
+			status = 'denied';
+			step.output = null;
+		} else if (status === 'failed' && error !== undefined && error !== '') {
 			step.output = lineText(line, error, ['error'], 'text', TEXT_LIMITS.output);
 		} else {
 			step.output =

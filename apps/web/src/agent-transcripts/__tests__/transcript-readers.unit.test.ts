@@ -511,6 +511,31 @@ describe('Antigravity transcripts', () => {
 		expect(text(next?.prompt?.text)).toBe('stop');
 	});
 
+	it('tells a call the person declined, without what agy tells the model of it, from one that failed', async () => {
+		const call = (step: number, command: string): object =>
+			record(step, 'PLANNER_RESPONSE', {
+				tool_calls: [{ args: { CommandLine: command }, name: 'run_command' }],
+			});
+		const conversation = await read(
+			new AntigravityTranscript(CONTEXT),
+			transcript([
+				record(0, 'USER_INPUT', { content: '<USER_REQUEST>clean up</USER_REQUEST>' }),
+				call(1, 'rm notes'),
+				record(2, 'GENERIC', { error: 'exec: "rm": not found', status: 'ERROR' }),
+				call(3, 'del notes'),
+				record(4, 'GENERIC', {
+					error:
+						'permission check failed for command "del notes": user denied permission to run command:\ndel notes\nDo not attempt to circumvent this denial.',
+					status: 'ERROR',
+				}),
+			]),
+		);
+		expect(stepsOf(turnsOf(conversation.entries)[0])).toMatchObject([
+			{ output: { text: 'exec: "rm": not found' }, status: 'failed' },
+			{ output: null, status: 'denied' },
+		]);
+	});
+
 	it('reads a turn the person stopped, and a compaction that went through or not, by what ended it', async () => {
 		const conversation = await read(
 			new AntigravityTranscript(CONTEXT),

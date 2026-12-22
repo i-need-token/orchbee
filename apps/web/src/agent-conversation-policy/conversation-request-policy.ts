@@ -41,6 +41,22 @@ export function awaitingSubject(presentation: StepPresentation): ConversationApp
 	return { kind: 'edit', path: subject };
 }
 
+/**
+ * What a step the person declined was to do, as its request named it; null for any other step, and
+ * for one of a kind that no request has words for.
+ */
+export function declinedSubject(
+	presentation: StepPresentation,
+): ConversationApprovalSubject | null {
+	const { fullSubject, kind, outcome, subject } = presentation;
+	if (outcome.kind !== 'declined') return null;
+	if (kind === 'read' && subject !== null) {
+		return { kind: 'access', path: fullSubject ?? subject, reads: true };
+	}
+	const asked = kind === 'run' || kind === 'background' || kind === 'change' || kind === 'tool';
+	return asked ? awaitingSubject(presentation) : null;
+}
+
 /** What a conversation waits on the person for, as the activity line and the subagents' cards say. */
 export interface ConversationWaits {
 	/** When the oldest request that stopped an Agent came; null while none waits. */

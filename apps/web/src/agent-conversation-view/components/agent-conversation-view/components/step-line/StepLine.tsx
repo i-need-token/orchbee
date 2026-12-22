@@ -12,6 +12,7 @@ import type {
 } from '../../../../../agent-conversation-model';
 import {
 	CONVERSATION_LIMITS,
+	declinedSubject,
 	type StepPresentation,
 	type StepRow,
 } from '../../../../../agent-conversation-policy';
@@ -85,7 +86,10 @@ function stepStatus(intl: IntlShape, presentation: StepPresentation): ReactNode 
 						});
 			break;
 		case 'declined':
-			note = intl.formatMessage(agentConversationMessages.statusDeclined);
+			// Its title says so where it has words for what the step was to do.
+			if (declinedSubject(presentation) === null) {
+				note = intl.formatMessage(agentConversationMessages.statusDeclined);
+			}
 			break;
 		case 'interrupted':
 			note = intl.formatMessage(agentConversationMessages.statusInterrupted);

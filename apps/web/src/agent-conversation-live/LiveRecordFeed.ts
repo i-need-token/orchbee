@@ -154,13 +154,23 @@ interface LeftLine {
 	readonly turn: string;
 }
 
-/** The turn with the lines left in it, each where it was left. */
+/** Whether the person declined what `record` says they were asked. */
+function declined({ request }: ConversationRequestRecord): boolean {
+	return request.kind === 'approval' && request.option?.kind.startsWith('reject') === true;
+}
+
+/**
+ * The turn with the lines left in it, each where it was left. That the person declined a step needs
+ * no line once the step itself says so.
+ */
 function withLeftLines(turn: ConversationTurn, lines: readonly LeftLine[]): ConversationTurn {
 	let items = turn.items;
 	for (const line of lines) {
 		if (line.turn !== turn.id) continue;
 		const after =
 			line.afterItem === null ? -1 : items.findIndex((item) => item.id === line.afterItem);
+		const asked = items[after];
+		if (asked?.kind === 'tool' && asked.status === 'denied' && declined(line.record)) continue;
 		const at = line.afterItem !== null && after === -1 ? items.length : after + 1;
 		items = [...items.slice(0, at), line.record, ...items.slice(at)];
 	}

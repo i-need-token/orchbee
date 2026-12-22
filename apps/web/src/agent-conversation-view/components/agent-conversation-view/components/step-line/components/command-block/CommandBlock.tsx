@@ -62,7 +62,8 @@ export function CommandBlock({ row }: CommandBlockProps): ReactNode {
 			</span>,
 		);
 	}
-	if (step.durationMs !== null && row.presentation.outcome.kind !== 'running') {
+	const ran = !['declined', 'running'].includes(row.presentation.outcome.kind);
+	if (step.durationMs !== null && ran) {
 		facts.push(
 			<span key='took'>
 				{intl.formatMessage(agentConversationMessages.took, {

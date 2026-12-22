@@ -601,9 +601,12 @@ function stepPresentation(
 	// A step without its result in a turn under way is on its way, where a record would not tell.
 	const outcome: StepOutcome =
 		live && step.status === 'running' ? { kind: 'running', since: step.time } : stepOutcome(step);
+	// A step the person declined changed nothing, and lasted only as long as it waited for them.
+	const declined = outcome.kind === 'declined';
 	// A wait's title says how long it lasted.
 	const durationMs =
 		kind !== 'wait' &&
+		!declined &&
 		step.durationMs !== null &&
 		step.durationMs > CONVERSATION_LIMITS.stepDurationMs
 			? step.durationMs
@@ -662,7 +665,7 @@ function stepPresentation(
 					name: step.target.name === null ? null : withoutDirectionControls(step.target.name),
 				};
 	return {
-		added,
+		added: declined ? null : added,
 		change:
 			kind === 'change' && step.changes.length === 1 ? (step.changes[0]?.change ?? null) : null,
 		commandLines,
@@ -678,7 +681,7 @@ function stepPresentation(
 		outcome,
 		plan,
 		readRange: kind === 'read' ? step.readRange : null,
-		removed,
+		removed: declined ? null : removed,
 		schedule: step.schedule,
 		scope:
 			(kind === 'search' || kind === 'find') && step.scope !== null
