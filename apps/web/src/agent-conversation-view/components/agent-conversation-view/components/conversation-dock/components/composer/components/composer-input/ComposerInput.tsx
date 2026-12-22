@@ -16,7 +16,8 @@ interface ComposerInputProps {
 	readonly value: string;
 	readonly label: string;
 	readonly placeholder: string;
-	readonly disabled: boolean;
+	/** Whether the box takes no text now. It keeps the keys it has, for when it does again. */
+	readonly readOnly: boolean;
 	/** The ids of what says why the message cannot go now, which describes the box. */
 	readonly describedBy: string | undefined;
 	/** The menu of suggestions the box controls while it shows, and the suggestion highlighted in it. */
@@ -106,7 +107,6 @@ function outsideMention(
  */
 export function ComposerInput({
 	describedBy,
-	disabled,
 	hint,
 	inputRef,
 	label,
@@ -117,6 +117,7 @@ export function ComposerInput({
 	onKeyDown,
 	onPaste,
 	placeholder,
+	readOnly,
 	value,
 }: ComposerInputProps): ReactNode {
 	const replica = useRef<HTMLDivElement>(null);
@@ -153,8 +154,8 @@ export function ComposerInput({
 				aria-describedby={describedBy}
 				aria-label={label}
 				className={styles['input']}
-				disabled={disabled}
 				placeholder={placeholder}
+				readOnly={readOnly}
 				rows={1}
 				value={value}
 				onChange={(event) => {

@@ -896,7 +896,7 @@ export const Composer = memo(function Composer({
 
 	const keyDown = useMemoizedFn((event: KeyboardEvent<HTMLTextAreaElement>) => {
 		// A key that finishes composing text in an input method belongs to the input method.
-		if (event.nativeEvent.isComposing || event.keyCode === 229) return;
+		if (!canType || event.nativeEvent.isComposing || event.keyCode === 229) return;
 		const element = event.currentTarget;
 		const at = element.selectionStart;
 		const collapsed = at === element.selectionEnd;
@@ -944,6 +944,7 @@ export const Composer = memo(function Composer({
 	});
 
 	const paste = useMemoizedFn((event: ClipboardEvent<HTMLTextAreaElement>) => {
+		if (!canType) return;
 		const files = [...event.clipboardData.files];
 		const words = event.clipboardData.getData('text/plain');
 		// Cells of a sheet come with a picture of themselves, and files with their names.
@@ -1157,7 +1158,8 @@ export const Composer = memo(function Composer({
 	});
 
 	const focus = useMemoizedFn((): boolean => {
-		if (!canType) return false;
+		// The box of an Agent that exited keeps the keys until it runs again.
+		if (!canType && !away) return false;
 		input.current?.focus();
 		return true;
 	});
@@ -1324,7 +1326,6 @@ export const Composer = memo(function Composer({
 					) : null}
 					<ComposerInput
 						describedBy={reason === null ? undefined : reasonId}
-						disabled={!canType}
 						hint={hint}
 						inputRef={input}
 						label={intl.formatMessage(messages.inputLabel, { agent })}
@@ -1335,6 +1336,7 @@ export const Composer = memo(function Composer({
 								: { active: highlight === null ? null : elementId(highlight.id), id: menuId }
 						}
 						placeholder={placeholder}
+						readOnly={!canType}
 						value={text}
 						onCaret={setCaret}
 						onChange={change}

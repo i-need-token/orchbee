@@ -41,7 +41,7 @@
 	pointer-events: auto;
 }
 
-.root:has(.input:disabled) .mention {
+.root:has(.input:read-only) .mention {
 	color: var(--ob-sys-color-text-disabled);
 }
 
@@ -80,7 +80,7 @@
 	color: var(--ob-sys-color-text-placeholder);
 }
 
-.input:disabled {
+.input:read-only {
 	color: var(--ob-sys-color-text-disabled);
 }
 

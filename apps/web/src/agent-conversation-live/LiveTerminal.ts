@@ -207,12 +207,12 @@ function shownMessage(sent: Outgoing): ConversationUserMessage {
 	};
 }
 
-function shownTurn(sent: Outgoing): ConversationTurn {
+function shownTurn(sent: Outgoing, runs: boolean): ConversationTurn {
 	return {
 		continued: false,
 		durationMs: null,
-		// A command the Agent answered at once is done, with nothing under way.
-		ending: sent.answer === null ? null : 'completed',
+		// Nothing is under way for a command the Agent answered at once, nor once it runs no more.
+		ending: sent.answer === null && runs ? null : 'completed',
 		id: `sent-turn-${sent.localId}`,
 		items: [],
 		kind: 'turn',
@@ -462,7 +462,7 @@ export class LiveTerminal implements Pick<
 	 * is not yet seen working on it: a turn under way, which reads otherwise as one cut short.
 	 */
 	startedTurn(conversation: AgentConversation): boolean {
-		if (this.#startedBy === null) return false;
+		if (this.#startedBy === null || agentAway(this.#activity)) return false;
 		const last = conversation.entries.at(-1);
 		return (
 			last?.kind === 'turn' && last.ending === 'unfinished' && last.prompt?.id === this.#startedBy
@@ -474,11 +474,12 @@ export class LiveTerminal implements Pick<
 		let { entries } = conversation;
 		/** The last of the answers that stand after one entry or item, which the next comes after. */
 		const last = new Map<string | null, string>();
+		const runs = !agentAway(this.#activity);
 		for (const sent of this.#messages) {
 			if (sent.place === 'queue' || !sent.shows) continue;
 			const { anchor } = sent;
 			if (anchor?.kind === 'entry') {
-				const turn = shownTurn(sent);
+				const turn = shownTurn(sent, runs);
 				entries = insertedAfter(entries, last.get(anchor.entry) ?? anchor.entry, turn);
 				last.set(anchor.entry, turn.id);
 				continue;
@@ -486,7 +487,7 @@ export class LiveTerminal implements Pick<
 			const message = shownMessage(sent);
 			const into = anchor === null ? entries.at(-1) : entries.find(({ id }) => id === anchor.turn);
 			if (into?.kind !== 'turn' || (anchor === null && sent.place === 'turn')) {
-				if (anchor === null) entries = [...entries, shownTurn(sent)];
+				if (anchor === null) entries = [...entries, shownTurn(sent, runs)];
 				continue;
 			}
 			const after = anchor === null ? (into.items.at(-1)?.id ?? null) : anchor.item;
@@ -595,9 +596,7 @@ export class LiveTerminal implements Pick<
 		if (left.length === 0) return;
 		this.#messages = this.#messages.filter((sent) => !left.includes(sent));
 		this.#changed();
-		this.#driver.handBack(
-			left.filter((sent) => viaOf(sent) !== 'command').map(({ text }) => text),
-		);
+		this.#driver.handBack(left.filter((sent) => viaOf(sent) !== 'command').map(({ text }) => text));
 	}
 
 	/** Has the Agent take `sent` from its queue into the turn under way, where nothing else waits. */

@@ -12,7 +12,7 @@ import type {
 	ConversationText,
 	ConversationTurn,
 } from '../../../../agent-conversation-model';
-import { textAtHand } from '../../../../agent-conversation-policy';
+import { agentAway, textAtHand } from '../../../../agent-conversation-policy';
 import { agentName } from '../utils/agentName';
 import { errorSummary, toldByWords } from '../utils/error-summary';
 
@@ -89,7 +89,7 @@ export function useConversationAnnouncement(
 						text: spoken(words),
 					})
 				: errorSummary(intl, cause);
-		} else if (now.ended && !before.ended) {
+		} else if (now.ended && !before.ended && !agentAway(state)) {
 			text =
 				now.answer ?? intl.formatMessage(agentConversationNavigationMessages.announceTurnEnded);
 		}
@@ -97,9 +97,9 @@ export function useConversationAnnouncement(
 			const said = text;
 			setAnnouncement((previous) => ({ serial: previous.serial + 1, text: said }));
 		}
-	}, [conversation, intl]);
+	}, [conversation, intl, state]);
 	const stood = useRef(state);
-	// After the end of the turn the Agent exited in, which says less.
+	// The Agent's exit says more than the end of the turn it exited in, which goes unsaid then.
 	useEffect(() => {
 		if (stood.current === state) return;
 		stood.current = state;
