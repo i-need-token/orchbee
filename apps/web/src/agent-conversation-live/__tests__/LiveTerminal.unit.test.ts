@@ -1,10 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import type {
-	AgentConversation,
-	ConversationTurn,
-	ConversationUserMessage,
-} from '../../agent-conversation-model';
+import type { AgentConversation } from '../../agent-conversation-model';
 import type { ConversationOutgoingMessage } from '../../agent-conversation-view';
 import type { LiveConversationActivity } from '../agent-conversation-live-contract';
 import type {
@@ -15,51 +11,8 @@ import type {
 } from '../live-interface-contract';
 import { LiveDriver } from '../LiveDriver';
 import { LiveTerminal } from '../LiveTerminal';
+import { record, shownMessages } from './live-record-harness';
 import { CONFIRMED, inputBox, reply } from './live-screen-harness';
-
-function userMessage(id: string, text: string): ConversationUserMessage {
-	return {
-		files: [],
-		id,
-		images: [],
-		kind: 'user-message',
-		output: null,
-		parts: [],
-		sending: null,
-		text: { kind: 'inline', text },
-		time: null,
-		via: 'typed',
-	};
-}
-
-function turn(id: string, text: string): ConversationTurn {
-	return {
-		continued: false,
-		durationMs: null,
-		ending: 'completed',
-		id: `t${id}`,
-		items: [],
-		kind: 'turn',
-		prompt: userMessage(id, text),
-		startedAt: null,
-		unrecognized: [],
-	};
-}
-
-/** A record whose turns each start with one of `texts`, ids by position, as a record's lines are. */
-function record(texts: readonly string[], truncatedStart = false): AgentConversation {
-	return {
-		background: [],
-		entries: texts.map((text, index) => turn(String(index), text)),
-		id: 'conversation',
-		parent: null,
-		pullRequest: null,
-		source: 'antigravity',
-		title: null,
-		truncatedStart,
-		workspace: null,
-	};
-}
 
 /** `conversation` with its last turn still open, as a record shows a turn the Agent works on. */
 function stillOpen(conversation: AgentConversation): AgentConversation {
@@ -69,19 +22,6 @@ function stillOpen(conversation: AgentConversation): AgentConversation {
 		...conversation,
 		entries: [...conversation.entries.slice(0, -1), { ...last, ending: 'unfinished' }],
 	};
-}
-
-/** The person's messages the conversation shows, in order, those not confirmed yet marked. */
-function shownMessages(conversation: AgentConversation): string[] {
-	const shown: string[] = [];
-	for (const entry of conversation.entries) {
-		if (entry.kind !== 'turn') continue;
-		for (const item of [entry.prompt, ...entry.items]) {
-			if (item?.kind !== 'user-message' || item.text.kind !== 'inline') continue;
-			shown.push(item.sending === null ? item.text.text : `${item.text.text} (sending)`);
-		}
-	}
-	return shown;
 }
 
 function outgoing(

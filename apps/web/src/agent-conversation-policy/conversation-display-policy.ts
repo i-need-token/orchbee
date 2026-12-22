@@ -408,7 +408,7 @@ function shownFileNames(paths: Iterable<string>, workspace: string | null): Map<
 }
 
 /** What kind of step a step is, as its row says it. */
-function stepKind(step: ConversationToolStep): StepKind {
+export function stepKind(step: ConversationToolStep): StepKind {
 	switch (step.action) {
 		case 'create':
 		case 'delete':
@@ -488,7 +488,7 @@ function foldCategory(kind: StepKind): FoldCategory | null {
 }
 
 /** How a step ended, as far as its record tells. A command's exit code counts apart from a failure. */
-function stepOutcome(step: ConversationToolStep): StepOutcome {
+export function stepOutcome(step: ConversationToolStep): StepOutcome {
 	const exitCode = step.command?.exitCode ?? null;
 	switch (step.status) {
 		case 'succeeded':
@@ -1838,7 +1838,7 @@ export function startedSubagents(conversation: AgentConversation): number {
  * The files a turn changed with its editing tools, one entry a file however often it changed:
  * its changes in order, lines summed, and marked new, deleted or renamed as the turn left it.
  */
-function changedFiles(
+export function changedFiles(
 	steps: readonly ConversationToolStep[],
 	workspace: string | null,
 ): { readonly base: string | null; readonly files: ChangedFile[] } {

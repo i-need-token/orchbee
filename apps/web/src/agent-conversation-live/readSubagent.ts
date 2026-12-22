@@ -40,6 +40,8 @@ export function readSubagent(
 		subagents: opened ? subagents : null,
 		handBack: () => undefined,
 		inAgentBox: null,
+		noteRewind: () => undefined,
+		rewinds: [],
 		takes: { commands: false, trust: false },
 	});
 	const stopReading = conversation.subscribe(() => {

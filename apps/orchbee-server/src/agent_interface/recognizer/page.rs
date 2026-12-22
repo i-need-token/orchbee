@@ -24,8 +24,10 @@ use super::strays::width;
 const HINTS: &str = "Keyboard: ";
 /// The most rows that follow a page: the footer and agy's usage row.
 const AFTER: usize = 2;
-/// The pages whose rows a blank one sets apart, each of them a choice all the same.
-const SPACED: [&str; 2] = ["Rewind Conversation", "Diff (git)"];
+/// The page whose rows a blank one sets apart, each of them a choice all the same.
+const SPACED: &str = "Diff (git)";
+/// How the titles start of the pages that list what the person wrote in a conversation.
+const WRITTEN: &str = "Rewind Conversation";
 /// The pages whose search takes typed letters only, not a text put in whole.
 const TYPED: [&str; 2] = ["Settings", "Switch Model"];
 /// The marks agy draws before a choice that has a state.
@@ -330,6 +332,20 @@ impl<'a> Line<'a> {
         self.drawn.len() - self.drawn.trim_start().len()
     }
 
+    /// The row in a list of what the person wrote: the page's mark stands at the edge there, and one
+    /// further in is a quote of theirs.
+    fn written(self) -> Self {
+        if !self.marked || self.indent() == 0 {
+            return self;
+        }
+        Self {
+            column: self.indent(),
+            text: self.drawn.trim_start(),
+            marked: false,
+            ..self
+        }
+    }
+
     /// Whether the row starts with its number in a list.
     fn numbered(&self) -> bool {
         (self.text.split_once(". "))
@@ -546,6 +562,17 @@ fn split_at_column(text: &str, at: usize) -> Option<(&str, &str)> {
     (name.ends_with(' ') && !value.starts_with(' ')).then(|| (name.trim_end(), value))
 }
 
+/// How a page lists its choices.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum List {
+    /// One under the other, up to a blank row.
+    Close,
+    /// With blank rows between them.
+    Spaced,
+    /// Spaced too, each a message of the person's, which may look like anything else on a page.
+    Written,
+}
+
 /// What a choice says: its name, what stands beside it, in the column `at` of the screen where it
 /// shares one with the others of its list, and whether it is on.
 fn choice(line: &Line<'_>, looks: &Looks<'_>, at: Option<usize>) -> AgentInterfaceRow {
@@ -631,10 +658,10 @@ impl Rows {
 
     fn text(&mut self, line: &Line<'_>, kind: Kind, text: String) {
         let row = AgentInterfaceRow {
+            marked: kind == Kind::Choice && line.marked,
             kind,
             text,
             value: None,
-            marked: false,
             checked: None,
             nested: false,
         };
@@ -670,12 +697,15 @@ impl Rows {
     }
 }
 
-/// The rows `lines` show. In a list, `list`, the marked row and those that start in the same column
-/// are choices; `spaced` says that a blank row ends none.
-fn rows(lines: &[Line<'_>], looks: &Looks<'_>, list: bool, spaced: bool, aside: bool) -> Rows {
+/// The rows `lines` show. In a `list` the marked row and those that start in the same column are
+/// choices.
+fn rows(lines: &[Line<'_>], looks: &Looks<'_>, list: Option<List>, aside: bool) -> Rows {
     let mut out = Rows::default();
+    let written = list == Some(List::Written);
     let mut marks = lines.iter().filter(|line| line.marked);
-    let mark = marks.next().filter(|_| list && marks.next().is_none());
+    let mark = marks
+        .next()
+        .filter(|_| list.is_some() && marks.next().is_none());
     let base = (lines.iter().filter(|line| !line.blank()))
         .map(Line::indent)
         .min()
@@ -686,10 +716,11 @@ fn rows(lines: &[Line<'_>], looks: &Looks<'_>, list: bool, spaced: bool, aside: 
             continue;
         };
         let column = mark.map_or(usize::MAX, |mark| mark.column);
-        let chosen = |line: &Line<'_>| line.marked || (line.column == column && !line.tells());
+        let chosen =
+            |line: &Line<'_>| line.marked || (line.column == column && (written || !line.tells()));
         let bulleted = |line: &Line<'_>| line.text.starts_with(BULLETS);
         let listed = mark.is_some()
-            && (spaced
+            && (list != Some(List::Close)
                 || run.iter().any(|line| line.marked)
                 || run
                     .iter()
@@ -712,7 +743,9 @@ fn rows(lines: &[Line<'_>], looks: &Looks<'_>, list: bool, spaced: bool, aside: 
             .collect();
         let values = valued_at(&siblings);
         for (at, line) in run.iter().enumerate() {
-            if let Some(title) = shelf(line.text) {
+            if written && listed && chosen(line) {
+                out.text(line, Kind::Choice, line.text.to_owned());
+            } else if let Some(title) = shelf(line.text) {
                 out.text(line, Kind::Heading, title.to_owned());
             } else if listed && chosen(line) {
                 let mut row = choice(line, looks, values.filter(|_| outer.is_none()));
@@ -934,10 +967,15 @@ pub(super) fn read(
         view.ask = None;
         lines.insert(0, row);
     }
+    let written = view.title.starts_with(WRITTEN);
+    if written {
+        lines.iter_mut().for_each(|line| *line = line.written());
+    }
     let mut submits = false;
     let typed = TYPED.contains(&view.title.as_str());
     lines.retain_mut(|line| {
-        if let Some((mut field, waits)) = search(line.text).filter(|_| view.field.is_none()) {
+        let field = search(line.text).filter(|_| !written && view.field.is_none());
+        if let Some((mut field, waits)) = field {
             field.fillable = !typed;
             submits = waits;
             view.field = Some(field);
@@ -970,12 +1008,16 @@ pub(super) fn read(
     }
     // While the page asks something its hints name the answers' keys alone.
     let asks = |line: &Line<'_>| view.ask.is_some() || ask(line.text).is_some();
-    let list = keys.is_empty()
+    let lists = keys.is_empty()
         || keys.iter().any(|hint| hint.says(&["navigate"]))
         || (lines.iter()).any(|line| line.marked && (line.numbered() || asks(line)));
+    let list = lists.then_some(match view.title.as_str() {
+        _ if written => List::Written,
+        SPACED => List::Spaced,
+        _ => List::Close,
+    });
     let aside = keys.iter().any(|hint| hint.says(&["action"]));
-    let spaced = SPACED.contains(&view.title.as_str());
-    let Rows { mut shown, lines } = self::rows(&lines, &looks, list, spaced, aside);
+    let Rows { mut shown, lines } = self::rows(&lines, &looks, list, aside);
     let mut back_key = back(&keys, under.is_some());
     if view.ask.is_none() {
         view.ask = shown.iter_mut().find(|row| row.marked).and_then(ask_about);

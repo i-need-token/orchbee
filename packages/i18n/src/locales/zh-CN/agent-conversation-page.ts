@@ -61,6 +61,8 @@ export const zhCNAgentConversationPageMessages = {
 	'agentConversationPage.field.rule': '规则，例如 command(git status)',
 	'agentConversationPage.filter': '筛选这个列表',
 	'agentConversationPage.label': '{agent}：{title}',
+	'agentConversationPage.message.changed': '改了 {files} 个文件 +{added} −{removed}',
+	'agentConversationPage.message.cleared': '为了省空间清理掉了，回不到这里',
 	'agentConversationPage.more': '再显示 {count} 项',
 	'agentConversationPage.noMatch': '没有对得上的',
 	'agentConversationPage.note.rewind': '磁盘上的文件保持现在的样子。',
@@ -68,6 +70,14 @@ export const zhCNAgentConversationPageMessages = {
 	'agentConversationPage.reviews': '{count} 个文件等你审阅',
 	'agentConversationPage.reviews.failed': '没能打开要审阅的文件',
 	'agentConversationPage.reviews.open': '审阅',
+	'agentConversationPage.rewind.commands': '{agent} 用命令改过的文件不会变。',
+	'agentConversationPage.rewind.deletes': '会删掉',
+	'agentConversationPage.rewind.files':
+		'这条消息和它后面的对话会撤掉。下面的文件会变回那时的样子，你后来自己在里面改的内容也会一起丢掉：',
+	'agentConversationPage.rewind.question': '回到发这条消息之前？',
+	'agentConversationPage.rewind.restores': '会恢复',
+	'agentConversationPage.rewind.someFiles':
+		'这条消息和它后面的对话会撤掉。{agent} 从那时起改过的文件也会变回去，你后来自己在里面改的内容也会一起丢掉。',
 	'agentConversationPage.rows': '第 {first}–{last} 行，共 {total} 行',
 	'agentConversationPage.rows.next': '下一页',
 	'agentConversationPage.rows.previous': '上一页',

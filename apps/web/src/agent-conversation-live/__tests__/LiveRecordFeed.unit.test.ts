@@ -4,9 +4,15 @@ import type {
 	AgentConversation,
 	AgentConversationSource,
 	BackgroundTask,
+	ConversationSeparator,
 } from '../../agent-conversation-model';
-import type { LiveInterfaceAct, LiveInterfaceReply } from '../live-interface-contract';
+import type {
+	LiveInterfaceAct,
+	LiveInterfaceReading,
+	LiveInterfaceReply,
+} from '../live-interface-contract';
 import { LiveRecordFeed } from '../LiveRecordFeed';
+import { record, shownMessages, turn } from './live-record-harness';
 import { CONFIRMED, inputBox, pageTitled, reply } from './live-screen-harness';
 
 const TAKES = { commands: true, trust: false };
@@ -55,6 +61,8 @@ function shown(source: AgentConversationSource, agentStartedAt: number | null): 
 		act: null,
 		handBack: () => undefined,
 		inAgentBox: null,
+		noteRewind: () => undefined,
+		rewinds: [],
 		takes: TAKES,
 	});
 	feed.setAgentStart(agentStartedAt);
@@ -62,14 +70,16 @@ function shown(source: AgentConversationSource, agentStartedAt: number | null): 
 }
 
 /** An idle Agent's conversation, whose intents the test answers in the order they went. */
-function opened() {
+function opened(recorded = conversationWith('antigravity', [])) {
 	const waiting: ((reply: LiveInterfaceReply) => void)[] = [];
 	const act = vi.fn<LiveInterfaceAct>(() => new Promise((resolve) => waiting.push(resolve)));
 	const draft: string[] = [];
-	const feed = new LiveRecordFeed(conversationWith('antigravity', []), 0, 'idle', {
+	const feed = new LiveRecordFeed(recorded, 0, 'idle', {
 		act,
 		handBack: (text) => draft.push(text),
 		inAgentBox: null,
+		noteRewind: () => undefined,
+		rewinds: [],
 		takes: TAKES,
 	});
 	feed.setInterface(inputBox());
@@ -93,6 +103,43 @@ function opened() {
 				return [[text.text, output?.kind === 'inline' ? output.text : null]];
 			}),
 		terminal,
+	};
+}
+
+/** Antigravity CLI's list of the messages the conversation can go back to, which are `texts`. */
+function messageList(texts: readonly string[]): LiveInterfaceReading {
+	const reading = pageTitled('Rewind Conversation');
+	if (reading.kind !== 'read' || reading.surface.kind !== 'page') return reading;
+	const rows = [...texts, '(current)'].map((text) => ({
+		checked: null,
+		kind: 'choice' as const,
+		marked: text === '(current)',
+		nested: false,
+		text,
+		value: null,
+	}));
+	return {
+		...reading,
+		surface: { ...reading.surface, page: { ...reading.surface.page, rows } },
+	};
+}
+
+/** `texts` as a conversation that went back to the message at `to` before the last of them went. */
+function wentBack(texts: readonly string[], to: number): AgentConversation {
+	const whole = record(texts);
+	const turns = texts.slice(to, -1).map((text, index) => turn(String(to + index), text));
+	const separator: ConversationSeparator = {
+		compaction: null,
+		id: 'rewind',
+		kind: 'separator',
+		separator: 'rewind',
+		settings: [],
+		time: null,
+		turns,
+	};
+	return {
+		...whole,
+		entries: [...whole.entries.slice(0, to), separator, ...whole.entries.slice(-1)],
 	};
 }
 
@@ -192,6 +239,51 @@ describe('what the Agent shows in the place of its input box', () => {
 		await vi.advanceTimersByTimeAsync(5000);
 		await stopping;
 		expect(title()).toBe('Tasks');
+	});
+});
+
+describe('a conversation the person goes back in', () => {
+	const texts = ['one', 'two', 'three'];
+
+	async function backToTwo() {
+		const { answer, feed, send, terminal } = opened(record(texts));
+		feed.setInterface(messageList(texts));
+		void terminal.actOnPage({
+			key: 'enter',
+			kind: 'press',
+			page: 'Rewind Conversation',
+			row: { above: 0, text: 'two' },
+		});
+		await answer(reply(CONFIRMED));
+		feed.setInterface(inputBox({ draft: { text: 'two' } }));
+		return { answer, feed, messages: () => shownMessages(feed.current().conversation), send };
+	}
+
+	it('leaves out at once what came after, and shows the next message once when the record has it too', async () => {
+		const { answer, feed, messages, send } = await backToTwo();
+		expect(messages()).toEqual(['one']);
+
+		void send('another');
+		await answer(reply(CONFIRMED));
+		await vi.advanceTimersByTimeAsync(1000);
+		expect(messages()).toEqual(['one', 'another']);
+		feed.show(wentBack([...texts, 'another'], 1), 0);
+		expect(messages()).toEqual(['one', 'another']);
+	});
+
+	it('shows the next message once where another window went back, which only the record tells', async () => {
+		const { answer, feed, send } = opened(record(texts));
+		void send('another');
+		await answer(reply(CONFIRMED));
+		await vi.advanceTimersByTimeAsync(1000);
+		feed.show(wentBack([...texts, 'another'], 1), 0);
+		expect(shownMessages(feed.current().conversation)).toEqual(['one', 'another']);
+	});
+
+	it('shows all of it again where the Agent’s record goes on without having gone back', async () => {
+		const { feed, messages } = await backToTwo();
+		feed.show(record([...texts, 'four']), 0);
+		expect(messages()).toEqual([...texts, 'four']);
 	});
 });
 

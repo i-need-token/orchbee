@@ -6,6 +6,7 @@ import type {
 	ConversationRequestRecord,
 	ConversationSubagentState,
 	ConversationTurn,
+	ConversationUserMessage,
 } from '../agent-conversation-model';
 import { COMPACT_COMMAND } from '../agent-conversation-policy';
 import {
@@ -29,6 +30,7 @@ import { LiveDriver } from './LiveDriver';
 import { LiveModelList } from './LiveModelList';
 import { LivePageWatch } from './LivePageWatch';
 import { LiveRequests } from './LiveRequests';
+import { LiveRewinds } from './LiveRewinds';
 import { LiveSettingsLines } from './LiveSettingsLines';
 import { LiveSideQuestions } from './LiveSideQuestions';
 import { LiveTerminal } from './LiveTerminal';
@@ -235,6 +237,7 @@ export class LiveRecordFeed implements LiveConversationFeed {
 	#agentDraft: LiveInterfaceMain['draft'] | undefined;
 	readonly #background: LiveBackground | null;
 	readonly #controls: LiveControls | null;
+	/** The conversation its record holds, without what the person went back past. */
 	#conversation: AgentConversation;
 	#disposed = false;
 	readonly #driver: LiveDriver | null;
@@ -254,6 +257,7 @@ export class LiveRecordFeed implements LiveConversationFeed {
 	/** What stands in the place of the Agent's input box. */
 	readonly #pages: LivePageWatch | null;
 	readonly #requests: LiveRequests | null;
+	readonly #rewinds: LiveRewinds;
 	/** What the Agent does by its screen as last read; null where no reading says. */
 	#screenActivity: LiveConversationActivity | null = null;
 	/** Whether the last reading said what the Agent does. */
@@ -270,18 +274,26 @@ export class LiveRecordFeed implements LiveConversationFeed {
 	#unread: number;
 
 	constructor(
-		conversation: AgentConversation,
+		recorded: AgentConversation,
 		unread: number,
 		activity: LiveConversationActivity,
 		{
 			act,
 			handBack,
 			inAgentBox,
+			noteRewind,
+			rewinds: known,
 			takes,
-		}: Pick<LiveConversationOptions, 'act' | 'handBack' | 'inAgentBox' | 'takes'>,
+		}: Pick<
+			LiveConversationOptions,
+			'act' | 'handBack' | 'inAgentBox' | 'noteRewind' | 'rewinds' | 'takes'
+		>,
 	) {
+		const rewinds = new LiveRewinds(recorded, known, noteRewind);
+		const conversation = rewinds.conversation();
 		this.#activity = activity;
 		this.#conversation = conversation;
+		this.#rewinds = rewinds;
 		this.#inAgentBox = inAgentBox;
 		this.#observed = activity;
 		this.#unread = unread;
@@ -340,7 +352,12 @@ export class LiveRecordFeed implements LiveConversationFeed {
 			this.#switch = conversations;
 			this.#terminal = terminal;
 			this.terminal = {
-				actOnPage: async (step) => answerResult(await driver.act(pageIntent(step))),
+				actOnPage: async (step) => {
+					const message = rewinds.target(pages.page(), step);
+					const outcome = await driver.act(pageIntent(step));
+					if (outcome.kind === 'confirmed' && message !== null) this.#wentBackTo(message);
+					return answerResult(outcome);
+				},
 				answer: (answer) => requests.answer(answer),
 				cancelSideQuestion: sides === null ? null : (questionId) => sides.cancel(questionId),
 				clearInput: async () => answerResult(await driver.act({ kind: 'clear-input' })),
@@ -393,10 +410,11 @@ export class LiveRecordFeed implements LiveConversationFeed {
 	}
 
 	/** More of the record is read; `unread` bytes at its start are still to read. */
-	show(conversation: AgentConversation, unread: number): void {
-		this.#conversation = conversation;
+	show(recorded: AgentConversation, unread: number): void {
+		this.#rewinds.read(recorded);
+		this.#conversation = this.#rewinds.conversation();
 		this.#unread = unread;
-		this.#terminal?.recorded(conversation);
+		this.#terminal?.recorded(this.#conversation);
 		this.#readEarlier();
 		this.#changed();
 	}
@@ -502,6 +520,16 @@ export class LiveRecordFeed implements LiveConversationFeed {
 		}
 		this.#inAgentBox = null;
 		return shown;
+	}
+
+	/** The Agent went back to `message`, whose text it put into its input box. */
+	#wentBackTo(message: ConversationUserMessage): void {
+		if (this.#disposed) return;
+		this.#rewinds.wentTo(message);
+		this.#conversation = this.#rewinds.conversation();
+		this.#terminal?.recorded(this.#conversation);
+		if (message.text.kind === 'inline') this.#inAgentBox = message.text.text;
+		this.#changed();
 	}
 
 	/** The commands the Agent runs in the background now. */

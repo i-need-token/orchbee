@@ -50,6 +50,8 @@ function opened(
 			},
 			handBack: () => undefined,
 			inAgentBox: null,
+			noteRewind: () => undefined,
+			rewinds: [],
 			takes: { commands: false, trust: false },
 		},
 	);

@@ -15,6 +15,7 @@ import {
 	type LiveReturnedMessage,
 	type LiveSubagentRecords,
 } from '../../agent-conversation-live';
+import type { ConversationRewind } from '../../agent-conversation-policy';
 import type {
 	ConversationSnapshot,
 	ConversationViewKeep,
@@ -145,6 +146,8 @@ class ConversationChunk {
 interface ConversationMemory extends WorkbenchConversationDraftMemory {
 	/** The ID of the last conversation seen in each terminal whose Agent can be sent back to it. */
 	readonly last: Map<TerminalPresentationId, string>;
+	/** Where the person went back to in each conversation, by `conversationKey`, the last one last. */
+	readonly rewinds: Map<string, readonly ConversationRewind[]>;
 	/**
 	 * What the views of the conversations shown last remember of where the person reads each, by
 	 * `conversationKey`, the latest last.
@@ -471,12 +474,18 @@ class WorkbenchConversationSession {
 				this.#presentationId,
 				conversationKey(this.#presentationId, id),
 			);
+			const { rewinds } = this.#memory;
 			const live = module.openLiveConversation({
 				act: this.#act,
 				activity: this.#activity,
 				context: { id, workspace: this.#workspace },
 				handBack: (text) => draft.putBefore(text),
 				inAgentBox: this.#memory.inAgentBox.get(this.#presentationId) ?? null,
+				noteRewind: (rewind) => {
+					const key = conversationKey(this.#presentationId, conversation?.id ?? id);
+					rewinds.set(key, [...(rewinds.get(key) ?? []), rewind]);
+				},
+				rewinds: rewinds.get(conversationKey(this.#presentationId, id)) ?? [],
 				source: followed.kind === 'located' ? followed.provider : 'antigravity',
 				subagents: this.#subagents,
 				takes: this.#takes,
@@ -586,6 +595,7 @@ export class WorkbenchConversationSessions {
 		last: new Map(),
 		leaving: new Map(),
 		returned: new Map(),
+		rewinds: new Map(),
 		views: new Map(),
 	};
 	readonly #ports: ConversationPorts;

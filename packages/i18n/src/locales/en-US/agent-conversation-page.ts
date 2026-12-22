@@ -59,6 +59,9 @@ export const enUSAgentConversationPageMessages = {
 	'agentConversationPage.field.rule': 'Rule, such as command(git status)',
 	'agentConversationPage.filter': 'Filter this list',
 	'agentConversationPage.label': '{agent}: {title}',
+	'agentConversationPage.message.changed':
+		'{files, plural, one {# file} other {# files}} changed +{added} −{removed}',
+	'agentConversationPage.message.cleared': 'Cleared to save space, so there is no going back to it',
 	'agentConversationPage.more': '{count, plural, one {Show # more} other {Show # more}}',
 	'agentConversationPage.noMatch': 'Nothing matches',
 	'agentConversationPage.note.rewind': 'Files on the disk stay as they are now.',
@@ -67,6 +70,15 @@ export const enUSAgentConversationPageMessages = {
 		'{count, plural, one {# file is waiting for your review} other {# files are waiting for your review}}',
 	'agentConversationPage.reviews.failed': 'The files to review didn’t open',
 	'agentConversationPage.reviews.open': 'Review',
+	'agentConversationPage.rewind.commands':
+		'Files {agent} changed by running commands stay as they are.',
+	'agentConversationPage.rewind.deletes': 'will be deleted',
+	'agentConversationPage.rewind.files':
+		'This message and what came after it go from the conversation. These files change back to what they were then, with anything you changed in them yourself since:',
+	'agentConversationPage.rewind.question': 'Go back to before this message?',
+	'agentConversationPage.rewind.restores': 'will come back',
+	'agentConversationPage.rewind.someFiles':
+		'This message and what came after it go from the conversation. The files {agent} has edited since then change back too, with anything you changed in them yourself.',
 	'agentConversationPage.rows': '{first}–{last} of {total}',
 	'agentConversationPage.rows.next': 'Next',
 	'agentConversationPage.rows.previous': 'Previous',

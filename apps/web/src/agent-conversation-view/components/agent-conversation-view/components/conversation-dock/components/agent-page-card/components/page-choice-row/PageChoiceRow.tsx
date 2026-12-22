@@ -1,4 +1,4 @@
-import { agentConversationPageMessages, useOrchbeeIntl } from '@orchbee/i18n';
+import { agentConversationPageMessages, useOrchbeeIntl, type IntlShape } from '@orchbee/i18n';
 import { Button, Checkbox, ProductIcon, Switch } from '@orchbee/ui/components';
 import type { ReactNode } from 'react';
 
@@ -10,7 +10,7 @@ import type {
 } from '../../../../../../../../../agent-conversation-model';
 import { withoutDirectionControls } from '../../../../../../../../../agent-conversation-policy';
 import { choiceActions, opensMore } from '../../utils/page-actions';
-import type { PageChoice } from '../../utils/pageLayout';
+import type { PageChoice, PageMessage } from '../../types/page-layout';
 import {
 	actionWords,
 	addingWords,
@@ -43,6 +43,18 @@ function steppedOn(step: AgentPageStep | null): AgentPageChoice | null {
 
 function isAt(one: AgentPageChoice | null, other: AgentPageChoice): boolean {
 	return one !== null && one.text === other.text && one.above === other.above;
+}
+
+/** What the page tells of a message of the person's: when it went, and what was changed for it. */
+function messageWords(intl: IntlShape, { age, changed, kept }: PageMessage): string {
+	const words: string[] = [];
+	if (age !== null) {
+		const numeric = age.count === 0 ? 'auto' : 'always';
+		words.push(intl.formatRelativeTime(-age.count, age.unit, { numeric }));
+	}
+	if (changed !== null) words.push(intl.formatMessage(messages.messageChanged, changed));
+	if (!kept) words.push(intl.formatMessage(messages.messageCleared));
+	return words.join(' · ');
 }
 
 /** What became of a file to review, or whether a server runs, as an icon before its name. */
@@ -94,7 +106,8 @@ export function PageChoiceRow({
 	else if (worded !== null) text = intl.formatMessage(worded);
 	else if (text === '' && choice.current) text = intl.formatMessage(messages.current);
 	const state = value === null ? null : stateWords(value);
-	const shownValue = state === null ? value : intl.formatMessage(state);
+	let shownValue = state === null ? value : intl.formatMessage(state);
+	if (choice.message !== null) shownValue = messageWords(intl, choice.message);
 	// What is on its way shows at once.
 	const toggling = stepped && running?.kind === 'press' && running.key === toggle?.key;
 	const on = toggling ? checked !== true : checked === true;
@@ -169,8 +182,15 @@ export function PageChoiceRow({
 				)}
 				{beside.length === 0 ? null : (
 					<span className={styles['actions']}>
-						{beside.map((action) => (
-							<Button key={action.key} size='xs' variant='ghost' onClick={() => take(action)}>
+						{beside.map((action, index) => (
+							<Button
+								key={action.key}
+								// Without a press of its own the row is reached by its first button.
+								data-page-stop={press === null && index === 0 ? '' : undefined}
+								size='xs'
+								variant='ghost'
+								onClick={() => take(action)}
+							>
 								{word(action)}
 							</Button>
 						))}

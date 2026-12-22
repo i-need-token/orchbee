@@ -15,6 +15,8 @@ function opened(outcome: LiveInterfaceOutcome = CONFIRMED) {
 		},
 		handBack: () => undefined,
 		inAgentBox: null,
+		noteRewind: () => undefined,
+		rewinds: [],
 		takes: { commands: false, trust: false },
 	});
 	feed.setInterface(inputBox());

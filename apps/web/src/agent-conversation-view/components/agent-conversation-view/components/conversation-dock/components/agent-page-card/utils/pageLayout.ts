@@ -3,58 +3,9 @@ import type {
 	AgentPageChoice,
 	AgentPageRow,
 } from '../../../../../../../../agent-conversation-model';
-import { editDiff, type EditDiff } from '../../../../../../../../agent-conversation-policy';
-
-/** Something a page tells by a name for it, as what a background task ran. */
-export interface PageFact {
-	readonly label: string;
-	readonly value: string;
-}
-
-/** A choice of a page without the marks Antigravity CLI draws beside its words. */
-export interface PageChoice {
-	readonly key: string;
-	/** How a step names it. */
-	readonly at: AgentPageChoice;
-	readonly text: string;
-	/** The title of the rows it stands under; null for none. */
-	readonly heading: string | null;
-	/** Whether it adds something to the page. */
-	readonly adds: boolean;
-	/** How many more choices it shows once chosen; null for one that shows none. */
-	readonly more: number | null;
-	/** The time of day it is from; null for one that has none. */
-	readonly time: string | null;
-	/** What it is set to, or what it is; null for neither. */
-	readonly value: string | null;
-	readonly checked: boolean | null;
-	/** Whether it is the one that applies now. */
-	readonly current: boolean;
-	/** Whether the page's mark stands on it, or on what it offers. */
-	readonly marked: boolean;
-	/** What became of a file to review, or whether a server runs; null for any other choice. */
-	readonly state: 'approved' | 'down' | 'rejected' | 'up' | null;
-	/** More on it, once it is open. */
-	readonly details: readonly PageEntry[];
-	/** What it offers, once it is open. */
-	readonly options: readonly PageChoice[];
-}
-
-/** One part of a page, which the card draws in one way. */
-export type PageEntry =
-	| { readonly kind: 'changes'; readonly key: string; readonly diff: EditDiff }
-	| { readonly kind: 'choice'; readonly key: string; readonly choice: PageChoice }
-	| { readonly kind: 'facts'; readonly key: string; readonly facts: readonly PageFact[] }
-	| { readonly kind: 'heading'; readonly key: string; readonly text: string }
-	/** Lines whose places matter, as a program's output or a table. */
-	| { readonly kind: 'output'; readonly key: string; readonly text: string }
-	| { readonly kind: 'text'; readonly key: string; readonly lines: readonly string[] };
-
-export interface PageLayout {
-	readonly entries: readonly PageEntry[];
-	/** Whether what stands beside the choices describes them, rather than what they are set to. */
-	readonly described: boolean;
-}
+import { editDiff, listsMessages } from '../../../../../../../../agent-conversation-policy';
+import type { PageChoice, PageEntry, PageFact, PageLayout } from '../types/page-layout';
+import { messageEntries } from './messageEntries';
 
 /** A page's text is never taken to be broken to fewer characters a line than this. */
 const NARROWEST = 40;
@@ -283,6 +234,7 @@ function choiceOf(
 		heading,
 		key: `${at.text}\n${String(at.above)}`,
 		marked: row.marked,
+		message: null,
 		more: more === undefined ? null : Number(more),
 		options: [],
 		state: stateOf(mark, reviews),
@@ -335,6 +287,7 @@ function partsOf(rows: readonly AgentPageRow[], reviews: boolean): PagePart[] {
 
 /** A page's rows as the card draws them, by how Antigravity CLI writes its pages. */
 export function pageLayout(page: AgentPage): PageLayout {
+	if (listsMessages(page)) return { described: true, entries: messageEntries(page) };
 	const { rows, title } = page;
 	const texts = rows.flatMap(({ kind, text }) => (kind === 'text' ? [text] : []));
 	const width = Math.max(NARROWEST, ...texts.map(({ length }) => length));

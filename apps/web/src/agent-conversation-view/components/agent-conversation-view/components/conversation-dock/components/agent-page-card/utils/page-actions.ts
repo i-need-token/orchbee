@@ -3,7 +3,8 @@ import type {
 	AgentPageAction,
 	AgentPageChoice,
 } from '../../../../../../../../agent-conversation-model';
-import type { PageChoice } from './pageLayout';
+import { listsMessages } from '../../../../../../../../agent-conversation-policy';
+import type { PageChoice } from '../types/page-layout';
 
 /** What the person can do on a page as a whole. */
 export interface PageActions {
@@ -32,7 +33,6 @@ const OPENS =
 	/^(?:actions|enter local path|expand details|new project|view|view diff|view output)$/iu;
 
 const NOTHING: ChoiceActions = { beside: [], press: null, toggle: null };
-const REWIND = /^Rewind Conversation\b/u;
 const TOGGLES = /^toggle\b/iu;
 const ENDED = /\bdone\)$/u;
 
@@ -105,8 +105,8 @@ export function choiceActions(page: AgentPage, choice: PageChoice): ChoiceAction
 	const others = actions.filter((action) => action !== enter && applies(action, choice));
 	// Going back in the conversation takes away what came after, so that a press that only looks at a
 	// message never does it.
-	if (REWIND.test(page.title)) {
-		if (enter === null || choice.current) return NOTHING;
+	if (listsMessages(page)) {
+		if (enter === null || choice.message?.kept !== true) return NOTHING;
 		return { ...NOTHING, beside: [{ ...enter, label: 'Rewind' }] };
 	}
 	const press = enter ?? others.find(({ label }) => label === 'Preview') ?? null;

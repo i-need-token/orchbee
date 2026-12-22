@@ -18,6 +18,7 @@ import { withoutDirectionControls } from '../../../../../../../../../agent-conve
 import type { ConversationActions } from '../../../../../../../../agent-conversation-view-ports';
 import { leavesCard } from '../../../../utils/card-keys';
 import { usePageField } from '../../hooks/usePageField';
+import { usePageRewind, type RewindLossOf } from '../../hooks/usePageRewind';
 import { usePageScroll } from '../../hooks/usePageScroll';
 import { usePageSteps, type PageTrouble } from '../../hooks/usePageSteps';
 import { usePageTrail } from '../../hooks/usePageTrail';
@@ -28,6 +29,7 @@ import { actionWords, fieldWords, noteWords, tabWords, titleWords } from '../../
 import { PageAsk } from '../page-ask/PageAsk';
 import { PageEntries } from '../page-entries/PageEntries';
 import { PageField } from '../page-field/PageField';
+import { PageRewind } from '../page-rewind/PageRewind';
 import styles from './OpenPage.module.css';
 
 interface OpenPageProps {
@@ -35,6 +37,7 @@ interface OpenPageProps {
 	/** The Agent's name, as the product writes it. */
 	readonly agent: string;
 	readonly act: ConversationActions['actOnPage'];
+	readonly rewindLoss: RewindLossOf;
 	readonly openLink: (href: string) => void;
 	/** Hands the keys back to the input box. */
 	readonly onLeave: () => void;
@@ -44,7 +47,10 @@ const messages = agentConversationPageMessages;
 /** A list this long can be narrowed by typing. */
 const LONG_LIST = 9;
 
-/** Moves focus to the row before or after the one it is on, or from the box to the first one. */
+/**
+ * Moves focus to the row before or after the one it is on, from the box to the first one, or from
+ * what holds them all to the first or the last.
+ */
 function moveFocus(event: KeyboardEvent<HTMLElement>): void {
 	if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
 	if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
@@ -52,16 +58,18 @@ function moveFocus(event: KeyboardEvent<HTMLElement>): void {
 	const { target } = event;
 	const stops = [
 		...event.currentTarget.querySelectorAll<HTMLElement>(
-			'[data-page-field]:not(:disabled), [data-page-row]',
+			'[data-page-field]:not(:disabled), [data-page-row], [data-page-stop]',
 		),
 	];
 	// From another control of a row, the way goes on from that row.
-	const from = target.closest('li')?.querySelector('[data-page-row]') ?? target;
+	const from = target.closest('li')?.querySelector('[data-page-row], [data-page-stop]') ?? target;
 	const at = stops.findIndex((stop) => stop === from);
-	const next = stops[event.key === 'ArrowDown' ? at + 1 : at - 1];
-	if (next === undefined || (at === -1 && event.key === 'ArrowUp')) return;
+	const up = event.key === 'ArrowUp';
+	const next = up && at === -1 && target.matches('[data-page-body]') ? stops.at(-1) : null;
+	const other = next ?? (up ? stops[at - 1] : stops[at + 1]);
+	if (other === undefined) return;
 	event.preventDefault();
-	next.focus();
+	other.focus();
 }
 
 /** What came of the last step on a page that is not simply done. */
@@ -92,16 +100,24 @@ function PageStatus({
  * takes as a whole. Each press goes to the Agent, one after another, and the card shows the page as
  * the Agent shows it then.
  */
-export function OpenPage({ act, agent, onLeave, openLink, page }: OpenPageProps): ReactNode {
+export function OpenPage({
+	act,
+	agent,
+	onLeave,
+	openLink,
+	page,
+	rewindLoss,
+}: OpenPageProps): ReactNode {
 	const intl = useOrchbeeIntl();
 	const { run, running, slow, trouble } = usePageSteps(act, page.title);
 	const trail = usePageTrail(page);
 	const typed = usePageField(page, run);
 	const { body, turn } = usePageScroll(page);
+	const rewind = usePageRewind(page, body, rewindLoss, run);
 	const [filter, setFilter] = useState({ text: '', title: page.title });
 	const layout = useMemo(() => pageLayout(page), [page]);
 	const { ask, closable, field, tabs, window: shown } = page;
-	const asks = ask !== null;
+	const asks = ask !== null || rewind.asked !== null;
 	const note = asks ? null : page.note;
 	const shownTitle = trail.at(-1)?.title ?? page.title;
 	const titled = titleWords(shownTitle);
@@ -135,6 +151,7 @@ export function OpenPage({ act, agent, onLeave, openLink, page }: OpenPageProps)
 		}
 		event.preventDefault();
 		if (ask !== null) answer(ask.no);
+		else if (rewind.asked !== null) rewind.answer(false);
 		else if (goesBack) goBack();
 		else if (closable) close();
 		else onLeave();
@@ -187,6 +204,17 @@ export function OpenPage({ act, agent, onLeave, openLink, page }: OpenPageProps)
 	let content: ReactNode;
 	if (ask !== null) {
 		content = <PageAsk ask={ask} busy={running !== null} onAnswer={answer} />;
+	} else if (rewind.asked !== null) {
+		const { loss, message } = rewind.asked;
+		content = (
+			<PageRewind
+				agent={agent}
+				busy={running !== null}
+				loss={loss}
+				message={message}
+				onAnswer={rewind.answer}
+			/>
+		);
 	} else if (page.rows.length === 0 && field === null && tabs.length === 0) {
 		content = <p className={styles['said']}>{intl.formatMessage(messages.subagentBody)}</p>;
 	} else if (narrows && narrowed !== '' && entries.length === 0) {
@@ -198,7 +226,7 @@ export function OpenPage({ act, agent, onLeave, openLink, page }: OpenPageProps)
 				entries={entries}
 				openLink={openLink}
 				page={page}
-				run={run}
+				run={rewind.take}
 				running={running}
 			/>
 		);

@@ -30,6 +30,15 @@ export {
 	type ConversationWaits,
 } from './conversation-request-policy';
 export { editDiff, type EditDiff } from './editDiff';
+export {
+	listedMessage,
+	listsMessages,
+	rewindLoss,
+	rewindTo,
+	rewound,
+	type ConversationRewind,
+	type RewindLoss,
+} from './rewinds';
 export { sideQuestionIn, sideQuestionPlaces } from './side-questions';
 export type {
 	ActivityPresentation,

@@ -1006,6 +1006,10 @@ export const agentConversationPreviewMessages = defineMessages({
 		'agentConversationPreview.scenario.page.signIn',
 		'Scenario: the Agent asks the person to sign in and how.',
 	),
+	scenarioPageRewind: message(
+		'agentConversationPreview.scenario.page.rewind',
+		"Scenario: the Agent's list of the person's messages, which the conversation can go back to.",
+	),
 	scenarioPageUnread: message(
 		'agentConversationPreview.scenario.page.unread',
 		"Scenario: the Agent shows a screen in its input box's place that the conversation cannot read.",

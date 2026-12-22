@@ -1,0 +1,49 @@
+/* What goes where the conversation goes back: the message it goes back to on one line, then what
+   changes back with it. */
+.message {
+	margin: 0;
+	padding-inline-start: var(--ob-ref-space-2);
+	border-inline-start: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-default);
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-body-sm);
+	overflow-wrap: anywhere;
+}
+
+.said {
+	margin: 0;
+	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-body-sm);
+}
+
+.files {
+	display: flex;
+	flex-direction: column;
+	gap: var(--ob-ref-space-1);
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.file {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	column-gap: var(--ob-ref-space-2);
+	min-inline-size: 0;
+}
+
+.path {
+	min-inline-size: 0;
+	color: var(--ob-sys-color-text-primary);
+	font: var(--ob-sys-typography-code-md);
+	overflow-wrap: anywhere;
+}
+
+.directory,
+.fate {
+	color: var(--ob-sys-color-text-muted);
+}
+
+.fate {
+	font: var(--ob-sys-typography-label-sm);
+}

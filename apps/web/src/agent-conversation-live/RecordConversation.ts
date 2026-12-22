@@ -49,6 +49,8 @@ export class RecordConversation implements LiveConversation {
 		context,
 		handBack,
 		inAgentBox,
+		noteRewind,
+		rewinds,
 		source,
 		subagents,
 		takes,
@@ -56,7 +58,7 @@ export class RecordConversation implements LiveConversation {
 		this.#activity = activity;
 		// Antigravity CLI is the one Agent whose screen the Session acts on.
 		const acts = source === 'antigravity' ? act : null;
-		const ways = { act: acts, handBack, inAgentBox, takes };
+		const ways = { act: acts, handBack, inAgentBox, noteRewind, rewinds, takes };
 		const reader =
 			subagents === null
 				? null

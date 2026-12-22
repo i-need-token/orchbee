@@ -4,15 +4,20 @@ import {
 } from '@orchbee/i18n';
 
 import type {
+	AgentConversation,
 	AgentPage,
 	AgentPageAction,
 	AgentPageChoice,
 	AgentPageRow,
 	AgentPageStep,
+	ConversationFileChange,
+	ConversationToolStep,
 } from '../agent-conversation-model';
+import { listedMessage, rewindTo, rewound, textAtHand } from '../agent-conversation-policy';
 import type { ConversationActionResult, ConversationActions } from '../agent-conversation-view';
 import { CAPABLE, antigravityControls, cartConversation } from './composer-scenario-data';
 import type { PreviewScenario, ScenarioStage } from './preview-scenario';
+import { commandStep, scenarioStep } from './request-scenario-kit';
 import { DONE, scenarioActivity, scenarioSnapshot } from './scenario-builders';
 
 /** How long the made-up Agent takes to do what the person does on a page. */
@@ -192,6 +197,45 @@ const FILE_CHANGES = agentPage('cart/totals.ts', {
 	),
 });
 
+const REWIND = agentPage('Rewind Conversation', {
+	actions: takes('enter=Select*'),
+	rows: [
+		choice('Find why the cart total is off by a cent.'),
+		row('detail', '(24m ago)'),
+		choice('Add a test for the rounding.'),
+		row('detail', '(9m ago) · 2 files changed +31 -2'),
+		choice('(current)'),
+	],
+});
+
+function changed(
+	path: string,
+	change: ConversationFileChange['change'],
+	added: number,
+	removed: number,
+): ConversationToolStep {
+	return scenarioStep({
+		action: change === 'created' ? 'create' : 'edit',
+		changes: [{ added, change, diff: null, movedTo: null, path, removed }],
+		id: `change-${path}`,
+		status: 'succeeded',
+		subject: path,
+		toolName: change === 'created' ? 'write_file' : 'edit_file',
+	});
+}
+
+/** The conversation of the scenarios, whose second turn changed files and ran a command. */
+function pageConversation(id: string, stage: ScenarioStage): AgentConversation {
+	return cartConversation(id, stage, {
+		extra: [
+			changed('cart/totals.test.ts', 'created', 28, 0),
+			changed('cart/totals.ts', 'edited', 3, 2),
+			commandStep('run-tests', stage.now() - 8.5 * 60_000, 'npm test -- cart', 'succeeded'),
+		],
+		source: 'antigravity',
+	});
+}
+
 function isAt(rows: readonly AgentPageRow[], index: number, at: AgentPageChoice): boolean {
 	const same = (one: AgentPageRow | undefined): boolean =>
 		one?.kind === 'choice' && one.text === at.text;
@@ -264,11 +308,28 @@ function stepped(page: AgentPage, step: AgentPageStep): AgentPage | null {
 function onPage(stage: ScenarioStage): ConversationActions['actOnPage'] {
 	return (step): Promise<ConversationActionResult> =>
 		stage.reply(STEP_MS, DONE).then((result) => {
-			stage.update((snapshot) => ({
-				...snapshot,
-				agentPage: snapshot.agentPage ? stepped(snapshot.agentPage, step) : null,
-				agentScreenUnread: false,
-			}));
+			stage.update((snapshot) => {
+				const { agentPage: page, conversation } = snapshot;
+				const chosen = step.kind === 'press' && step.key === 'enter' ? step.row : null;
+				const message =
+					page?.title === REWIND.title && chosen !== null
+						? listedMessage(conversation, page, chosen)
+						: null;
+				const rewind = message === null ? null : rewindTo(conversation, message, stage.now());
+				if (message !== null && rewind !== null) {
+					return {
+						...snapshot,
+						agentDraft: { text: textAtHand(message.text) },
+						agentPage: null,
+						conversation: rewound(conversation, [rewind]),
+					};
+				}
+				return {
+					...snapshot,
+					agentPage: page ? stepped(page, step) : null,
+					agentScreenUnread: false,
+				};
+			});
 			return result;
 		});
 }
@@ -283,17 +344,13 @@ function pageScenario(
 		id,
 		start: (stage) => ({
 			actions: { actOnPage: onPage(stage) },
-			snapshot: scenarioSnapshot(
-				cartConversation(id, stage, { source: 'antigravity' }),
-				scenarioActivity('idle', null),
-				{
-					agentPage: page,
-					agentScreenUnread: page === null,
-					autoAllow: 'off',
-					capabilities: CAPABLE,
-					controls: antigravityControls('default', {}),
-				},
-			),
+			snapshot: scenarioSnapshot(pageConversation(id, stage), scenarioActivity('idle', null), {
+				agentPage: page,
+				agentScreenUnread: page === null,
+				autoAllow: 'off',
+				capabilities: CAPABLE,
+				controls: antigravityControls('default', {}),
+			}),
 		}),
 		title,
 	};
@@ -311,6 +368,7 @@ export const agentPageScenarios: readonly PreviewScenario[] = [
 	pageScenario('page-task', messages.scenarioPageTask, TASK),
 	pageScenario('page-changes', messages.scenarioPageChanges, FILE_CHANGES),
 	pageScenario('page-ask', messages.scenarioPageAsk, CONVERSATIONS),
+	pageScenario('page-rewind', messages.scenarioPageRewind, REWIND),
 	pageScenario('page-sign-in', messages.scenarioPageSignIn, SIGN_IN),
 	pageScenario('page-unread', messages.scenarioPageUnread, null),
 ];

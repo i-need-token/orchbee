@@ -10,7 +10,7 @@ import type {
 import type { EditDiff } from '../../../../../../../../../agent-conversation-policy';
 import { ChangeDiff } from '../../../../../change-diff/ChangeDiff';
 import { LinkedText } from '../../../../../linked-text/LinkedText';
-import type { PageChoice, PageEntry, PageFact } from '../../utils/pageLayout';
+import type { PageChoice, PageEntry, PageFact } from '../../types/page-layout';
 import { actionWords, factWords, headingWords, stateWords } from '../../utils/page-words';
 import { PageChoiceRow } from '../page-choice-row/PageChoiceRow';
 import styles from './PageEntries.module.css';

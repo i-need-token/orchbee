@@ -52,6 +52,8 @@ function opened(refused: LiveInterfaceIntent['kind'] | null = null) {
 		},
 		handBack: () => undefined,
 		inAgentBox: null,
+		noteRewind: () => undefined,
+		rewinds: [],
 		takes: { commands: false, trust: false },
 	});
 	feed.setInterface(screen(null));

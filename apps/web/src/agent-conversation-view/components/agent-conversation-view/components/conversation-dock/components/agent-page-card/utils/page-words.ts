@@ -1,6 +1,6 @@
 import { agentConversationPageMessages, type MessageDescriptor } from '@orchbee/i18n';
 
-import type { PageChoice } from './pageLayout';
+import type { PageChoice } from '../types/page-layout';
 
 const messages = agentConversationPageMessages;
 

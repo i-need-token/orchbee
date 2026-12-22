@@ -126,25 +126,33 @@ function busy(activity: LiveConversationActivity): boolean {
 	return activity === 'working' || activity === 'waiting';
 }
 
-/** The record's messages from the person after the one with id `since`, oldest first; null where it is gone. */
+/** The person's messages in a turn, the last one first. */
+function messagesBackwards({ items, prompt }: ConversationTurn): ConversationUserMessage[] {
+	const sent = items.filter((item) => item.kind === 'user-message').reverse();
+	return prompt === null ? sent : [...sent, prompt];
+}
+
+/**
+ * The record's messages from the person after the one with id `since`, oldest first; null where it is
+ * gone. One they went back past stands where they did.
+ */
 function userMessagesAfter(
 	conversation: AgentConversation,
 	since: string | null,
 ): ConversationUserMessage[] | null {
 	const after: ConversationUserMessage[] = [];
 	const { entries } = conversation;
+	const isSince = ({ id }: ConversationUserMessage): boolean => id === since;
 	for (let index = entries.length - 1; index >= 0; index -= 1) {
 		const entry = entries[index];
-		if (entry?.kind !== 'turn') continue;
-		for (let at = entry.items.length - 1; at >= 0; at -= 1) {
-			const item = entry.items[at];
-			if (item?.kind !== 'user-message') continue;
-			if (item.id === since) return after.reverse();
-			after.push(item);
+		if (entry?.kind === 'separator') {
+			if (entry.turns.some((turn) => messagesBackwards(turn).some(isSince))) return after.reverse();
+		} else if (entry !== undefined) {
+			for (const message of messagesBackwards(entry)) {
+				if (isSince(message)) return after.reverse();
+				after.push(message);
+			}
 		}
-		if (entry.prompt === null) continue;
-		if (entry.prompt.id === since) return after.reverse();
-		after.push(entry.prompt);
 	}
 	return since === null ? after.reverse() : null;
 }
@@ -153,12 +161,8 @@ function lastUserMessage(conversation: AgentConversation): string | null {
 	const { entries } = conversation;
 	for (let index = entries.length - 1; index >= 0; index -= 1) {
 		const entry = entries[index];
-		if (entry?.kind !== 'turn') continue;
-		for (let at = entry.items.length - 1; at >= 0; at -= 1) {
-			const item = entry.items[at];
-			if (item?.kind === 'user-message') return item.id;
-		}
-		if (entry.prompt !== null) return entry.prompt.id;
+		const last = entry?.kind === 'turn' ? messagesBackwards(entry)[0] : undefined;
+		if (last !== undefined) return last.id;
 	}
 	return null;
 }

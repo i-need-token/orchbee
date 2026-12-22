@@ -1,4 +1,4 @@
-import type { PageChoice, PageEntry } from './pageLayout';
+import type { PageChoice, PageEntry } from '../types/page-layout';
 
 function matches({ text, value }: PageChoice, words: string): boolean {
 	return `${text}\n${value ?? ''}`.toLowerCase().includes(words);

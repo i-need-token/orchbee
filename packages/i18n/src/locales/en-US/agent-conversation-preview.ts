@@ -256,6 +256,7 @@ export const enUSAgentConversationPreviewMessages = {
 	'agentConversationPreview.scenario.page.ask':
 		'Earlier conversations, one of which can be deleted',
 	'agentConversationPreview.scenario.page.signIn': 'Not signed in yet',
+	'agentConversationPreview.scenario.page.rewind': 'Going back to an earlier message',
 	'agentConversationPreview.scenario.page.unread': 'A screen the conversation can’t read',
 	'agentConversationPreview.scenario.composer.earlierList': 'Earlier conversations listed here',
 	'agentConversationPreview.scenario.composer.newConversation':

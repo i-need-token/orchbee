@@ -2,6 +2,8 @@ import { useMemoizedFn } from '@orchbee/foundation/react';
 import { agentConversationPageMessages, useOrchbeeIntl } from '@orchbee/i18n';
 import { memo, useImperativeHandle, useMemo, useRef, type ReactNode, type Ref } from 'react';
 
+import type { AgentPage, AgentPageChoice } from '../../../../../agent-conversation-model';
+import { rewindLoss } from '../../../../../agent-conversation-policy';
 import type {
 	ConversationActions,
 	ConversationHandedBack,
@@ -145,6 +147,9 @@ export const ConversationDock = memo(function ConversationDock({
 		if (agentState === 'working' || agentState === 'waiting') standing.add('turn');
 		return standing;
 	}, [agentScreenUnread, agentState, draftUnread]);
+	const lossAt = useMemoizedFn((shown: AgentPage, row: AgentPageChoice) =>
+		rewindLoss(snapshot.conversation, shown, row),
+	);
 	const openReviews = useMemoizedFn(() => {
 		const failed = (reason: string | null, cause?: ConversationHindrance): void => {
 			noteFailure(intl.formatMessage(agentConversationPageMessages.reviewsFailed), reason, cause);
@@ -173,6 +178,7 @@ export const ConversationDock = memo(function ConversationDock({
 					ref={page}
 					act={actOnPage}
 					page={agentPage}
+					rewindLoss={lossAt}
 					source={snapshot.conversation.source}
 					takesFocus={inputRests}
 					unread={agentScreenUnread}

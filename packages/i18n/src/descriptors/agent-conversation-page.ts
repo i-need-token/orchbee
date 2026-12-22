@@ -199,6 +199,14 @@ export const agentConversationPageMessages = defineMessages({
 		'agentConversationPage.label',
 		"Accessible name of the card that shows a page of the Agent's; {title} is the page's title.",
 	),
+	messageChanged: message(
+		'agentConversationPage.message.changed',
+		"In the Agent's list of the person's messages to go back to, under one: how many files the Agent changed for it, with the lines added and removed.",
+	),
+	messageCleared: message(
+		'agentConversationPage.message.cleared',
+		"In the Agent's list of the person's messages to go back to, under one the Agent no longer keeps enough of.",
+	),
 	more: message(
 		'agentConversationPage.more',
 		"Row of a long list on a page of the Agent's that shows the rest of its part.",
@@ -254,6 +262,30 @@ export const agentConversationPageMessages = defineMessages({
 	reviewsOpen: message(
 		'agentConversationPage.reviews.open',
 		'Button on the line that says files wait for review: shows them.',
+	),
+	rewindCommands: message(
+		'agentConversationPage.rewind.commands',
+		'Under the question whether to go back to an earlier message, where the Agent ran commands since then.',
+	),
+	rewindDeletes: message(
+		'agentConversationPage.rewind.deletes',
+		'Beside a file the Agent created since the message the conversation goes back to.',
+	),
+	rewindFiles: message(
+		'agentConversationPage.rewind.files',
+		'Under the question whether to go back to an earlier message, above the files that change back.',
+	),
+	rewindQuestion: message(
+		'agentConversationPage.rewind.question',
+		'Asked once the person chose an earlier message of theirs to go back to, after which the Agent changed files. The message stands under it.',
+	),
+	rewindRestores: message(
+		'agentConversationPage.rewind.restores',
+		'Beside a file the Agent deleted since the message the conversation goes back to.',
+	),
+	rewindSomeFiles: message(
+		'agentConversationPage.rewind.someFiles',
+		'Like rewindFiles, where it is not known which files those are.',
 	),
 	rows: message(
 		'agentConversationPage.rows',

@@ -21,6 +21,7 @@ import { useFocusKept } from '../../hooks/useFocusKept';
 import type { DockCardHandle } from '../../types/dock-parts';
 import { OpenPage } from './components/open-page/OpenPage';
 import { UnreadPage } from './components/unread-page/UnreadPage';
+import type { RewindLossOf } from './hooks/usePageRewind';
 import styles from './AgentPageCard.module.css';
 
 interface AgentPageCardProps {
@@ -32,6 +33,8 @@ interface AgentPageCardProps {
 	readonly source: AgentConversationSource;
 	/** Does on the page what the person does in the card. */
 	readonly act: ConversationActions['actOnPage'];
+	/** What going back to a message of the person's takes with it besides the conversation. */
+	readonly rewindLoss: RewindLossOf;
 	/** Whether focus is free to move into a page as it opens: in an input box that holds nothing. */
 	readonly takesFocus: () => boolean;
 	/** Hands focus back to the input box. */
@@ -61,6 +64,7 @@ export const AgentPageCard = memo(function AgentPageCard({
 	onLeave,
 	page,
 	ref,
+	rewindLoss,
 	source,
 	takesFocus,
 	unread,
@@ -92,6 +96,7 @@ export const AgentPageCard = memo(function AgentPageCard({
 				agent={agent}
 				openLink={capabilities.messagePorts.openLink}
 				page={page}
+				rewindLoss={rewindLoss}
 				onLeave={onLeave}
 			/>
 		);

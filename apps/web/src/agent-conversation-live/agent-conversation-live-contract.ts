@@ -9,6 +9,7 @@ import type {
 	ConversationLink,
 	PendingRequest,
 } from '../agent-conversation-model';
+import type { ConversationRewind } from '../agent-conversation-policy';
 import type {
 	AgentConversationViewPorts,
 	AgentConversationViewProps,
@@ -105,6 +106,12 @@ export interface LiveConversationOptions {
 	 * of which that box may show only a part; null where the window knows none.
 	 */
 	readonly inAgentBox: string | null;
+	/**
+	 * Where the person went back to in the conversation since the window opened, the last one last,
+	 * which the record may not say yet; `noteRewind` takes each new one, for the next time it opens.
+	 */
+	readonly rewinds: readonly ConversationRewind[];
+	readonly noteRewind: (rewind: ConversationRewind) => void;
 }
 
 /** What became of what the person asked through the Agent's terminal: done, or refused and why. */
