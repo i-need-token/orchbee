@@ -97,11 +97,13 @@ export function PanelConversation({
 }: PanelConversationProps): React.ReactNode {
 	const intl = useOrchbeeIntl();
 	const { presentationId } = presentation;
-	const { sessions } = conversations;
+	const { sessions, terminalFolder } = conversations;
 	const activity = ACTIVITIES[agent.state];
 	const opening = useMemoizedFn(() => ({
 		activity,
 		provider: agent.provider,
+		readWorkspace:
+			terminalFolder === undefined ? undefined : () => terminalFolder(panelId, presentationId),
 		workspace: presentation.currentCwd,
 	}));
 	const [hold, setHold] = React.useState<WorkbenchConversationHold | null>(null);

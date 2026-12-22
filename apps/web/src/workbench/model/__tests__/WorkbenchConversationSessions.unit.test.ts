@@ -20,13 +20,16 @@ import { WorkbenchConversationSessions } from '../WorkbenchConversationSessions'
 const person = vi.hoisted(() => ({ leaving: false }));
 /** What the Agent's own input box holds. */
 const agentBox = vi.hoisted((): { text: string | null } => ({ text: null }));
+/** The folders the conversations opened so far name their files from. */
+const folders = vi.hoisted((): (string | null)[] => []);
 
 vi.mock('../../../agent-conversation-live', () => ({
 	loadAgentConversationLive: (): Promise<
 		Pick<AgentConversationLiveModule, 'openLiveConversation'>
 	> =>
 		Promise.resolve({
-			openLiveConversation: (): LiveConversation => {
+			openLiveConversation: ({ context }): LiveConversation => {
+				folders.push(context.workspace);
 				const agentDraft = agentBox.text === null ? null : { text: agentBox.text };
 				const feed = { current: () => ({ agentDraft }) } as LiveConversationFeed;
 				const reading = { feed, kind: 'shown' } as const;
@@ -85,8 +88,14 @@ function located(conversationId: string): WorkbenchAgentConversationState {
 	};
 }
 
-/** A terminal whose Agent is in the conversation `goTo` names last, and the Panel that shows it. */
-async function shownIn(start: WorkbenchAgentConversationState) {
+/**
+ * A terminal whose Agent is in the conversation `goTo` names last, and the Panel that shows it, where
+ * the window does not know its folder and `readWorkspace` asks the Session for it.
+ */
+async function shownIn(
+	start: WorkbenchAgentConversationState,
+	readWorkspace?: () => Promise<string | null>,
+) {
 	let state = start;
 	let changed = (): void => undefined;
 	const conversations: WorkbenchAgentConversations = {
@@ -111,7 +120,12 @@ async function shownIn(start: WorkbenchAgentConversationState) {
 		}),
 	});
 	const hold = (activity: LiveConversationActivity = 'idle') =>
-		sessions.hold(TERMINAL, { activity, provider: 'antigravity', workspace: null });
+		sessions.hold(TERMINAL, {
+			activity,
+			provider: 'antigravity',
+			readWorkspace,
+			workspace: null,
+		});
 	let held = hold();
 	await vi.waitFor(() => {
 		if (held.getSnapshot().kind !== 'shown') throw new Error('The conversation does not show yet.');
@@ -262,6 +276,15 @@ describe('the conversation before an empty one', () => {
 		expect(shown().previous).toBe('first');
 		goTo(located('second'), 'in the terminal');
 		expect(shown().previous).toBeNull();
+	});
+});
+
+describe('a conversation whose terminal the window never showed', () => {
+	it('names its files from where the Session says the terminal stands, and opens without that too', async () => {
+		await shownIn(EMPTY, () => Promise.resolve('C:\\work\\demo'));
+		expect(folders.at(-1)).toBe('C:\\work\\demo');
+		await shownIn(EMPTY, () => Promise.reject(new Error('The Session does not answer.')));
+		expect(folders.at(-1)).toBeNull();
 	});
 });
 

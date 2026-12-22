@@ -84,6 +84,20 @@ export type WorkbenchConversationShown =
 			readonly subagents: LiveSubagentRecords;
 	  };
 
+/** The Agent in a Panel's main terminal as its conversation starts to show. */
+interface WorkbenchConversationStart {
+	/** What it does now. */
+	readonly activity: LiveConversationActivity;
+	readonly provider: WorkbenchConversationProvider;
+	/**
+	 * Asks the Session for the folder the terminal stands in, where the window does not know it, as
+	 * the terminal tells it only while it shows.
+	 */
+	readonly readWorkspace?: (() => Promise<string | null>) | undefined;
+	/** The folder its files are named from; null while the window knows none. */
+	readonly workspace: string | null;
+}
+
 /** One Panel's hold of its conversation, which ends with `release`. */
 export interface WorkbenchConversationHold {
 	readonly getSnapshot: () => WorkbenchConversationShown;
@@ -350,18 +364,15 @@ class WorkbenchConversationSession {
 	/** Whether the person went to the Agent's terminal from the conversation. */
 	#toTerminal = false;
 	#watch: { readonly watch: WorkbenchAgentInterfaceWatch; readonly stop: () => void } | null = null;
-	readonly #workspace: string | null;
+	/** The folder the conversation names its files from; undefined until the Session tells it. */
+	#workspace: string | null | undefined;
 
 	constructor(
 		ports: ConversationPorts,
 		chunk: ConversationChunk,
 		memory: ConversationMemory,
 		presentationId: TerminalPresentationId,
-		start: {
-			readonly activity: LiveConversationActivity;
-			readonly provider: WorkbenchConversationProvider;
-			readonly workspace: string | null;
-		},
+		start: WorkbenchConversationStart,
 	) {
 		const { act } = ports;
 		this.#act = act === undefined ? null : (intent, known) => act(presentationId, intent, known);
@@ -374,7 +385,9 @@ class WorkbenchConversationSession {
 		this.#memory = memory;
 		this.#presentationId = presentationId;
 		this.#provider = start.provider;
-		this.#workspace = start.workspace;
+		if (start.workspace !== null || start.readWorkspace === undefined) {
+			this.#workspace = start.workspace;
+		} else this.#findWorkspace(start.readWorkspace);
 		this.#follow = ports.conversations.follow(presentationId, null);
 		this.#subagents = {
 			follow: ({ id }) => {
@@ -519,6 +532,15 @@ class WorkbenchConversationSession {
 		this.#conversation?.live.setInterface(NO_SCREEN);
 	}
 
+	/** Finds the folder the conversation names its files from, and opens it then, also without one. */
+	#findWorkspace(read: () => Promise<string | null>): void {
+		const found = (workspace: string | null): void => {
+			this.#workspace = workspace;
+			this.#refresh();
+		};
+		read().then(found, () => found(null));
+	}
+
 	#refresh(): void {
 		// Reading on can tell this session again before it returns.
 		if (this.#closed || this.#refreshing) return;
@@ -567,6 +589,7 @@ class WorkbenchConversationSession {
 			conversation.live.setActivity(this.#observed());
 		}
 		if (conversation === null) {
+			if (this.#workspace === undefined) return OPENING;
 			const draft = new WorkbenchConversationDraft(
 				this.#memory,
 				this.#presentationId,
@@ -773,17 +796,10 @@ export class WorkbenchConversationSessions {
 		this.#ports = { act, conversations, interfaces, takes };
 	}
 
-	/**
-	 * Holds the conversation of the Agent in a Panel's main terminal: `provider` is the Agent that
-	 * runs there, `workspace` the folder its files are named from, and `activity` what it does now.
-	 */
+	/** Holds the conversation of the Agent in a Panel's main terminal. */
 	hold(
 		presentationId: TerminalPresentationId,
-		start: {
-			readonly activity: LiveConversationActivity;
-			readonly provider: WorkbenchConversationProvider;
-			readonly workspace: string | null;
-		},
+		start: WorkbenchConversationStart,
 	): WorkbenchConversationHold {
 		let session = this.#sessions.get(presentationId);
 		if (session === undefined) {
