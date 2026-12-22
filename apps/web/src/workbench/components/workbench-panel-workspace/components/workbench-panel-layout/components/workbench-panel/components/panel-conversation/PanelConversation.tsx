@@ -26,6 +26,7 @@ import { ReadOnlyLine } from './components/read-only-line/ReadOnlyLine';
 import { ReopenAgent } from './components/reopen-agent/ReopenAgent';
 import { useConversationMessagePorts } from '../../hooks/useConversationMessagePorts';
 import { useConversationSources } from '../../hooks/useConversationSources';
+import { useTitledHeading } from '../../hooks/useTitledHeading';
 import { conversationStatusText } from '../../utils/conversationStatusText';
 import styles from './PanelConversation.module.css';
 
@@ -169,12 +170,7 @@ export function PanelConversation({
 		takeKeys();
 	}, [autoFocus, focusRequest, layer.mode, presentationId, starts, takeKeys]);
 
-	// The conversation's title names the Panel's Tab until the Session sends it; a subagent's names
-	// only what shows.
-	const showTitled = useMemoizedFn((heading: ConversationHeading | null) => {
-		if (heading?.trail === null) conversations.views.setTitle(presentationId, heading.title);
-		showHeading(heading);
-	});
+	const showTitled = useTitledHeading(conversations.views, presentationId, showHeading);
 	const ports = useConversationMessagePorts(
 		conversations,
 		panelId,

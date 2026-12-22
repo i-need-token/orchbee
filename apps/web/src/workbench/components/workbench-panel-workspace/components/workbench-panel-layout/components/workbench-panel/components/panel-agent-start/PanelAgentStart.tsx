@@ -39,6 +39,7 @@ import type { WorkbenchPanelWorkspaceView } from '../../../../../../types/panel-
 import type { TerminalTabPresentationLayer } from '../../../../../../types/terminal-tab-presentation-layer';
 import { useConversationMessagePorts } from '../../hooks/useConversationMessagePorts';
 import { useConversationSources } from '../../hooks/useConversationSources';
+import { useTitledHeading } from '../../hooks/useTitledHeading';
 import { conversationStatusText } from '../../utils/conversationStatusText';
 import { StartConversation } from './components/start-conversation/StartConversation';
 import { useLiveModule } from './hooks/useLiveModule';
@@ -395,7 +396,7 @@ export function PanelAgentStart({
 		view,
 		workspaceFolder,
 		conversations.recentCommands.of(source ?? 'antigravity'),
-		showHeading,
+		useTitledHeading(conversations.views, presentationId, showHeading),
 	);
 	const ports = React.useMemo(
 		(): AgentConversationViewPorts => ({
