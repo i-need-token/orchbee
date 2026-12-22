@@ -1,9 +1,15 @@
-//! A subagent's record goes only with the conversation the Agent's own files tie it to.
-use super::antigravity_subagent;
+//! A subagent's record goes only with the conversation the Agent's own files tie it to, and an
+//! Antigravity run stays in its conversation while it exits.
+use super::super::super::RunAnchor;
+use super::{LEAVING, LastOpen, antigravity_subagent};
 use orchbee_workbench_protocol::{
     AgentConversation, AgentConversationAbsence as Absence, AgentConversationProvider as Provider,
 };
-use std::{fs, path::PathBuf};
+use std::{
+    fs,
+    path::PathBuf,
+    time::{Duration, Instant},
+};
 
 const MINE: &str = "0f8fad5b-d9cb-469f-a165-70867728950e";
 const SUBAGENT: &str = "1f8fad5b-d9cb-469f-a165-70867728950e";
@@ -107,4 +113,30 @@ fn an_antigravity_subagent_record_goes_only_with_the_conversation_whose_notes_le
             "{subagent}"
         );
     }
+}
+
+#[test]
+fn an_antigravity_run_that_exits_stays_in_its_conversation_until_its_process_ends() {
+    let run = RunAnchor { pid: 7, created: 1 };
+    let none = || Err(Absence::NotStarted);
+    let start = Instant::now();
+    let mut last = LastOpen::default();
+    assert_eq!(last.conversation(run, none(), start), none());
+    for id in [MINE, THEIRS] {
+        assert_eq!(
+            last.conversation(run, Ok(id.to_owned()), start),
+            Ok(id.to_owned())
+        );
+    }
+    // It let go of its lock and still runs, for a while.
+    let gone = start + Duration::from_secs(1);
+    for at in [gone, gone + LEAVING / 2] {
+        assert_eq!(last.conversation(run, none(), at), Ok(THEIRS.to_owned()));
+    }
+    assert_eq!(last.conversation(run, none(), gone + LEAVING), none());
+    // Another run in its terminal is in no conversation of its.
+    let mut last = LastOpen::default();
+    last.conversation(run, Ok(MINE.to_owned()), start).unwrap();
+    let next = RunAnchor { pid: 8, created: 2 };
+    assert_eq!(last.conversation(next, none(), gone), none());
 }

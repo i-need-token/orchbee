@@ -28,14 +28,16 @@
 //!   older one. Every Antigravity process of the account shares these folders, so the conversation
 //!   is the one whose lock the run's own processes hold open, as session resume reads it: none
 //!   before the first message or side question, and nothing while they hold several; one a side
-//!   question started has no record until the first message. As a subagent starts, Antigravity notes it in its
-//!   conversation's folder as `.system_generated/subagents/<id>.json` and gives it a folder of its
-//!   own beside the conversation's, whose transcript is the subagent's record and which notes the
-//!   subagents it starts itself in the same way. A conversation forked from another comes with the
-//!   parts of the other's transcript it goes on from, as `forks` finds them, before its own first
-//!   message too, and the other's subagents are its own.
+//!   question started has no record until the first message. A run that exits lets go of its lock a
+//!   few seconds before its process ends, and still counts as in that conversation until then. As a
+//!   subagent starts, Antigravity notes it in its conversation's folder as
+//!   `.system_generated/subagents/<id>.json` and gives it a folder of its own beside the
+//!   conversation's, whose transcript is the subagent's record and which notes the subagents it
+//!   starts itself in the same way. A conversation forked from another comes with the parts of the
+//!   other's transcript it goes on from, as `forks` finds them, before its own first message too, and
+//!   the other's subagents are its own.
 
-use super::super::RunProbe;
+use super::super::{RunAnchor, RunProbe};
 use super::forks::{self, Earlier, Forks};
 use super::{claude, codex, identity, listed, unix_milliseconds};
 use orchbee_agent_records::{Unnamed, antigravity::open_conversation};
@@ -44,7 +46,11 @@ use orchbee_workbench_protocol::{
     AgentConversation, AgentConversationAbsence as Absence, AgentConversationEarlier,
     AgentConversationProvider as Provider, MAXIMUM_AGENT_CONVERSATION_PATH_BYTES,
 };
-use std::{collections::HashSet, path::Path};
+use std::{
+    collections::HashSet,
+    path::Path,
+    time::{Duration, Instant},
+};
 
 #[cfg(test)]
 mod tests;
@@ -52,12 +58,52 @@ mod tests;
 /// How far below a conversation its Antigravity subagents are followed: those it started itself are
 /// one step down.
 const MAXIMUM_SUBAGENT_DEPTH: usize = 8;
+/// How long an Antigravity run that let go of its conversation's lock still counts as in it. One
+/// that exits needs a few seconds until its process ends.
+const LEAVING: Duration = Duration::from_secs(10);
 
 /// What one conversation stream keeps between two locations.
 #[derive(Debug, Default)]
 pub(crate) struct RecordMemory {
     codex: codex::Headers,
     forks: Forks,
+    antigravity: LastOpen,
+}
+
+/// The conversation an Antigravity run was last found in.
+#[derive(Debug, Default)]
+struct LastOpen {
+    held: Option<(RunAnchor, String)>,
+    /// Since when the run holds no conversation's lock.
+    let_go: Option<Instant>,
+}
+
+impl LastOpen {
+    /// The conversation `run` is in at `now`, when it holds the lock of `open`.
+    fn conversation(
+        &mut self,
+        run: RunAnchor,
+        open: Result<String, Absence>,
+        now: Instant,
+    ) -> Result<String, Absence> {
+        match (open, &self.held) {
+            (Err(Absence::NotStarted), Some((held, last))) if *held == run => {
+                let since = *self.let_go.get_or_insert(now);
+                if now.saturating_duration_since(since) < LEAVING {
+                    Ok(last.clone())
+                } else {
+                    Err(Absence::NotStarted)
+                }
+            }
+            (open, _) => {
+                self.let_go = None;
+                if let Ok(id) = &open {
+                    self.held = Some((run, id.clone()));
+                }
+                open
+            }
+        }
+    }
 }
 
 /// The record the published run `probe` writes now, or that of the subagent `subagent` of its
@@ -89,7 +135,7 @@ fn find(probe: &RunProbe, subagent: Option<&str>, memory: &mut RecordMemory) -> 
                 Err(reason) => absent(absence(reason)),
             }
         }
-        AgentResumeProvider::Antigravity => antigravity(&home, probe, &mut memory.forks),
+        AgentResumeProvider::Antigravity => antigravity(&home, probe, memory),
         _ => absent(Absence::UnsupportedAgent),
     };
     let Some(subagent) = subagent else {
@@ -210,14 +256,15 @@ fn claude_code(probe: &RunProbe) -> AgentConversation {
     }
 }
 
-fn antigravity(home: &Path, probe: &RunProbe, forks: &mut Forks) -> AgentConversation {
+fn antigravity(home: &Path, probe: &RunProbe, memory: &mut RecordMemory) -> AgentConversation {
     let root = home.join(".gemini").join("antigravity-cli");
-    let id = match antigravity_conversation(&root, probe) {
+    let open = antigravity_conversation(&root, probe);
+    let id = match (memory.antigravity).conversation(probe.anchor, open, Instant::now()) {
         Ok(id) => id,
         Err(reason) => return absent(reason),
     };
     let record = forks::transcript(&root, &id);
-    let earlier = forks.before(&root, &id, record.as_deref());
+    let earlier = memory.forks.before(&root, &id, record.as_deref());
     if record.is_none() && earlier.is_empty() {
         return absent(Absence::NotStarted);
     }
