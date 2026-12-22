@@ -10,6 +10,7 @@ import {
 	WebContentsView,
 	type BrowserWindow,
 	type BrowserWindowConstructorOptions,
+	type ContextMenuParams,
 	type DownloadItem,
 	type HandlerDetails,
 	type Input,
@@ -80,6 +81,8 @@ export interface PageSurfaceOwner {
 		opener: PageSurface,
 		url: string,
 	): ((guest: WebContents | undefined) => WebContents) | null;
+	/** The person right-clicked in the surface, or asked for its menu by the keys, as `params` say. */
+	menuRequested(surface: PageSurface, params: ContextMenuParams): void;
 	/** The surface's page left its document, which takes what that document asked with it. */
 	navigationStarted(surface: PageSurface): void;
 	askPermission(
@@ -455,6 +458,13 @@ export class PageSurface {
 		else this.#contents.openDevTools({ mode: 'detach' });
 	}
 
+	/** Shows what stands at `x`, `y` of the surface in DevTools. */
+	inspect(x: number, y: number): void {
+		if (!this.#live) return;
+		if (!this.#contents.isDevToolsOpened()) this.#contents.openDevTools({ mode: 'detach' });
+		this.#contents.inspectElement(x, y);
+	}
+
 	/** Accepts the certificate question `promptId` when it is this surface's, and loads its address again. */
 	acceptCertificate(promptId: number): boolean {
 		const certificate = this.#certificate;
@@ -601,6 +611,7 @@ export class PageSurface {
 			if (input.type !== 'keyDown' || input.isComposing) return;
 			if (this.#owner.keyPressed(input)) event.preventDefault();
 		});
+		contents.on('context-menu', (_event, params) => this.#owner.menuRequested(this, params));
 		contents.setWindowOpenHandler((details) => this.#windowOpen(details));
 		contents.on('will-frame-navigate', (details) => {
 			if (!mayNavigate(details.url, details.isMainFrame)) details.preventDefault();

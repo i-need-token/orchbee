@@ -68,6 +68,7 @@ export type {
 } from './createCodeEditorFileDocuments';
 export { inStickyScroll } from './inStickyScroll';
 export { loadCodeEditor } from './loadCodeEditor';
+export { offerEditorContextMenu } from './offerEditorContextMenu';
 export { fileSizeText } from './fileSizeText';
 export type { ImagePreviewHandle } from './image-preview-handle';
 export { imagePreviewMimeType } from './imagePreviewMimeType';

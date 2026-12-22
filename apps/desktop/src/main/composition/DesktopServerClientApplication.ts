@@ -37,6 +37,7 @@ import {
 	type DesktopBackgroundStatusSink,
 	type DesktopWindowBackground,
 } from '../background-tray';
+import { WindowContextMenus } from '../context-menus';
 import { isSameDesktopRendererOrigin } from '../desktop-renderer-protocol';
 import {
 	admitsFileName,
@@ -524,7 +525,12 @@ export class DesktopServerClientApplication {
 			if (!isSameDesktopRendererOrigin(navigationUrl, options.rendererUrl)) event.preventDefault();
 		});
 		withholdPageCredentials(window.webContents);
-		const webPages = new DesktopWebPages(window, options.recordEvent);
+		const webPages = new DesktopWebPages(
+			window,
+			new WindowContextMenus(window, options.recordEvent),
+			openExternalLink,
+			options.recordEvent,
+		);
 		this.#webPages = webPages;
 		const endDocumentConnection = this.#serveDocuments(window, webPages);
 		options.machines?.setWindow(true);

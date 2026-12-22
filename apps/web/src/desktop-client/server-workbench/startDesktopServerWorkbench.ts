@@ -94,6 +94,7 @@ import { DesktopSessionsClient, sessionsAskingToLeave } from '../sessions';
 import { WorkbenchFailure } from '../workbench-failure';
 import { followDesktopWindowCaption } from '../window-caption';
 import { forwardDesktopWindowFaults } from '../window-fault';
+import { followDesktopWindowLanguage } from '../window-language';
 import { desktopWebPageCatalog, DesktopWebPagesClient } from '../web-pages';
 import { DesktopBackgroundStatusSource } from './DesktopBackgroundStatusSource';
 import { DesktopWorkbenchSurfaces } from './DesktopWorkbenchSurfaces';
@@ -791,8 +792,10 @@ export function startDesktopServerWorkbench(
 	// Before anything renders, so every fault this document meets reaches Main's log.
 	forwardDesktopWindowFaults(targetWindow);
 	const reactRoot = createRoot(rootElement);
-	// Whatever this document shows, the Windows caption buttons draw in its theme.
+	// Whatever this document shows, the Windows caption buttons draw in its theme, and the menus Main
+	// opens speak its language.
 	followDesktopWindowCaption(targetWindow);
+	followDesktopWindowLanguage(targetWindow);
 	void run(
 		targetWindow,
 		reactRoot,

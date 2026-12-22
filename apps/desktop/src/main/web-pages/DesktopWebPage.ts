@@ -7,6 +7,7 @@ import type {
 } from '@orchbee/desktop-client-protocol';
 import type {
 	BrowserWindow,
+	ContextMenuParams,
 	DownloadItem,
 	Input,
 	NativeImage,
@@ -31,6 +32,8 @@ import {
 	type DesktopWebPagePermission,
 	type DesktopWebPageProfile,
 } from './page-partitions';
+import { isLoopbackAddress } from './isLoopbackAddress';
+import type { PageMenuAddresses } from './pageMenuRows';
 import { routePartition } from './routePartition';
 import { PageOperations } from './PageOperations';
 import type { MachinePort } from './PageRelay';
@@ -86,6 +89,12 @@ export interface DesktopWebPageHost {
 	focused(page: DesktopWebPage): void;
 	/** Whether `input` is one of the document's keys, which the page then never sees. */
 	keyPressed(page: DesktopWebPage, input: Input): boolean;
+	/** Opens the menu of a right click in `surface` of the page, whose addresses open as `addresses` say. */
+	openMenu(
+		surface: PageSurface,
+		params: ContextMenuParams,
+		addresses: Omit<PageMenuAddresses, 'openInSystemBrowser'>,
+	): void;
 	/** The page started or stopped taking input. */
 	inputChanged(page: DesktopWebPage): void;
 	/**
@@ -680,6 +689,13 @@ export class DesktopWebPage {
 				});
 			},
 			keyPressed: (input) => this.#operations.pickKey(input) || this.#host.keyPressed(this, input),
+			menuRequested: (surface, params) => {
+				if (!this.shown) return;
+				this.#host.openMenu(surface, params, {
+					openInNewTab: this.#peek ? null : (url) => this.#requestPage(url, true),
+					reachableHere: (url) => this.machine === 'local' || !isLoopbackAddress(url),
+				});
+			},
 			navigationStarted: (surface) => {
 				if (surface === this.#surface) this.#started = true;
 				this.#dropPrompts(surface);
@@ -687,13 +703,7 @@ export class DesktopWebPage {
 			newPageRequested: (url, background) => {
 				// A page asks for a new page beside it, which only the document can place; a page the
 				// person does not see asks for none, and none asks for many.
-				if (!this.shown || !this.#mayOpen()) return;
-				this.#host.send({
-					background,
-					contentId: this.contentId,
-					type: 'desktop-web-page-open-requested',
-					url,
-				});
+				if (this.shown && this.#mayOpen()) this.#requestPage(url, background);
 			},
 			nextPromptId: () => {
 				this.#promptIds += 1;
@@ -709,6 +719,16 @@ export class DesktopWebPage {
 			shows: (surface) => this.shown && this.#top() === surface,
 			stacksNewPages: () => this.#peek,
 		};
+	}
+
+	/** Asks the document for a new page beside this one, which the window shows unless `background`. */
+	#requestPage(url: string, background: boolean): void {
+		this.#host.send({
+			background,
+			contentId: this.contentId,
+			type: 'desktop-web-page-open-requested',
+			url,
+		});
 	}
 
 	/** What the page shows: its last popup, else its own surface. */

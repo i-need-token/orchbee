@@ -6,7 +6,7 @@ import {
 } from '@orchbee/keyboard-shortcuts';
 import * as React from 'react';
 
-import { loadCodeEditor } from '../../../code-editor';
+import { loadCodeEditor, offerEditorContextMenu } from '../../../code-editor';
 import type { ScmCommitInput } from '../../model/ScmCommitInput';
 import { SCM_INPUT_FIND_KEYS } from './constants/scm-input-find-keys';
 import { scmInputTextModel } from './utils/scmInputTextModel';
@@ -122,6 +122,10 @@ interface ScmInputEditor {
 	readonly validationAnchor: ScmInputValidationAnchor | null;
 	/** VS Code's Close on the message, or Escape: hides it until the cursor or text moves. */
 	readonly dismissValidation: () => void;
+	/** Gives the editor the keys; nothing happens until it exists. */
+	readonly focus: () => void;
+	/** Runs one of Monaco's commands in the editor, as its key would. */
+	readonly run: (id: string) => void;
 }
 
 /**
@@ -132,7 +136,8 @@ interface ScmInputEditor {
  * cancel a selection, and otherwise clears the message; it never leaves the input. Up at the start
  * and Down at the end walk the message history, and Alt+Up and Alt+Down walk it from anywhere. The
  * validation message shows while the text has focus, until Escape, its Close button or a scroll of
- * the tree hides it; moving the cursor or editing shows it again.
+ * the tree hides it; moving the cursor or editing shows it again. A right click on the text reaches
+ * the input's owner, whose menu runs its rows through `run`.
  */
 export function useScmInputEditor({
 	box,
@@ -223,6 +228,7 @@ export function useScmInputEditor({
 			created.onDidChangeCursorPosition(() => setDismissed(false)),
 			created.onDidFocusEditorText(() => setFocused(true)),
 			created.onDidBlurEditorText(() => setFocused(false)),
+			offerEditorContextMenu(created, runtime.editor),
 		];
 		// The text has taken the change by now.
 		const unsubscribe = input.subscribe((change) => {
@@ -338,5 +344,7 @@ export function useScmInputEditor({
 		};
 	}, [box, dismissValidation, height, validationShown]);
 
-	return { dismissValidation, height, validation, validationAnchor };
+	const focus = useMemoizedFn(() => instance?.focus());
+	const run = useMemoizedFn((id: string) => instance?.trigger('orchbee', id, null));
+	return { dismissValidation, focus, height, run, validation, validationAnchor };
 }

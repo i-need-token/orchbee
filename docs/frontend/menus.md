@@ -31,7 +31,11 @@ not implement parallel mutations for those invocation paths.
   explicitly requires inline-start alignment. Collision handling may flip or shift the surface to
   keep it visible.
 - A Context Menu opens at the pointer or long-press location. Suppress the platform menu only
-  inside a trigger that owns a product Context Menu.
+  inside a trigger that owns a product Context Menu, and leave it to a text field in such a trigger,
+  whose text it cuts, copies and pastes: stop the field's `contextmenu` event before the trigger
+  hears it. On Desktop the platform menu is the one Main opens for text fields, selected text and
+  web pages. A code editor used as a field, which the platform does not take for one, shows its own
+  menu with the same commands.
 - Opening a Context Menu does not activate, select, expand, or navigate the owning object unless
   that change is an explicit action.
 - React passes a portaled menu's events through the component that renders it, so an owning row,

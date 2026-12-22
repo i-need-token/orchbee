@@ -494,6 +494,13 @@ state then leaves out. Pages have no spellchecker, so no dictionary is downloade
 Chromium's own user agent, without Orchbee's and Electron's names, which lead some sites to refuse to
 sign the person in.
 
+A right click in a page opens a menu of the system's own, which lies over the page without a still and
+leaves it the keyboard: what the link, image, text field or selected text under the pointer offers, or
+else Back, Forward and Reload, and last Inspect, which opens the page's developer tools at that
+element. A link or an image opens in a new Tab, which leaves this page shown; the Peek, which leads no
+Tabs, offers that not at all. An address in the machine's own loopback cannot open in the person's
+browser from a remote machine's page, since that browser would reach this computer's.
+
 A page or its popup shows a card instead of itself, drawn by the document, when its load failed, for a
 certificate or a sign-in, when its process ended or stopped answering, when it closed itself, as a page may while it has been at one address only, until a reload opens it again at that address, and, for a page of a
 remote machine, while that machine cannot carry it. The port's first message says whether
@@ -640,6 +647,11 @@ its process and reloads it once that process is gone.
   `prefers-color-scheme`, from which the page resolves a theme that follows the system.
 - The window's title is its page's, which the taskbar and window switcher show; the page follows the
   Session's title policy as the TUI's outer title does.
+- A right click in a text field of the page opens the system's menu with Cut, Copy, Paste and Select
+  All, and one on selected text with Copy, wherever the page opens no menu of its own; Electron shows
+  none by itself. A menu the page drew would take the focus from the field, which ends a rename and
+  drops a typed address. These menus and those of the web pages are in the page's language, which it
+  posts to its own window and the preload forwards.
 - Files and folders dropped on a terminal paste their paths into it as ordinary paste, the terminal
   under the pointer taking focus first. Only the preload can read a dropped file's path
   (`webUtils.getPathForFile`), so it listens for the drop before the page does and posts the text to

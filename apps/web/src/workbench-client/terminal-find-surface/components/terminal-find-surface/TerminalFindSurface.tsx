@@ -32,6 +32,8 @@ export function TerminalFindSurface(props: TerminalFindSurfaceProps): React.Reac
 			aria-label={view.findLabel}
 			className={styles['root']}
 			data-search-state={view.snapshot.searchState}
+			// The terminal's menu, whose trigger holds this box, copies from and pastes into the terminal.
+			onContextMenu={(event) => event.stopPropagation()}
 			onKeyDown={view.onSurfaceKeyDown}
 			role='search'
 		>

@@ -13,6 +13,7 @@ import {
 	type View,
 } from 'electron';
 
+import type { WindowContextMenus } from '../context-menus';
 import { containListenerFault, type DesktopDiagnosticRecorder } from '../diagnostics';
 import {
 	DesktopWebPage,
@@ -34,6 +35,7 @@ import {
 	pagePartition,
 	type DesktopWebPageProfile,
 } from './page-partitions';
+import { pageMenuRows } from './pageMenuRows';
 
 type LayoutMessage = Extract<
 	DesktopWebPagesRendererMessage,
@@ -203,7 +205,13 @@ export class DesktopWebPages {
 	#machines: readonly string[] = [];
 	#machinesListener: ((machines: readonly string[]) => void) | null = null;
 
-	constructor(window: BrowserWindow, recordEvent: DesktopDiagnosticRecorder) {
+	/** `menus` opens a right click's menu in a page, and `openExternal` an address in the person's browser. */
+	constructor(
+		window: BrowserWindow,
+		menus: WindowContextMenus,
+		openExternal: (url: string) => void,
+		recordEvent: DesktopDiagnosticRecorder,
+	) {
 		this.#window = window;
 		this.#recordEvent = recordEvent;
 		this.#host = {
@@ -248,6 +256,15 @@ export class DesktopWebPages {
 			},
 			machinePort: (machine, near, ended) =>
 				this.#openPort?.(machine, near, ended) ?? Promise.resolve(null),
+			openMenu: (surface, params, addresses) =>
+				menus.open(
+					pageMenuRows(menus, surface, params, {
+						...addresses,
+						openInSystemBrowser: openExternal,
+					}),
+					params,
+					surface.view.getBounds(),
+				),
 			recordEvent,
 			reportChanged: (page) => {
 				if (this.#page(page.contentId) === page) this.#report(page.contentId);

@@ -49,6 +49,7 @@ type DesktopListenerSite =
 	| 'ipc-server-connection-request'
 	| 'ipc-window-caption'
 	| 'ipc-window-fault'
+	| 'ipc-window-language'
 	| 'port-background-status'
 	| 'port-server-connection'
 	| 'port-web-pages'

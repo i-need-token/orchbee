@@ -1,12 +1,13 @@
 import type { ActionScope } from '@orchbee/actions';
 import { sourceControlMessages, useOrchbeeIntl } from '@orchbee/i18n';
 import type { KeyboardShortcutChord, KeyboardShortcutPlatform } from '@orchbee/keyboard-shortcuts';
-import { ProductIcon } from '@orchbee/ui/components';
+import { ContextMenu, ContextMenuTrigger, ProductIcon } from '@orchbee/ui/components';
 import * as React from 'react';
 import { createPortal } from 'react-dom';
 
 import { useWorkbenchKeyboardScope } from '../../../workbench-keyboard-scopes';
 import type { ScmCommitInput } from '../../model/ScmCommitInput';
+import { ScmInputMenu } from './components/scm-input-menu/ScmInputMenu';
 import { SCM_INPUT_FIND_KEYS } from './constants/scm-input-find-keys';
 import styles from './ScmInputEditor.module.css';
 import { useScmInputEditor } from './useScmInputEditor';
@@ -72,7 +73,7 @@ interface ScmInputEditorProps {
 
 /**
  * A repository's commit input, VS Code's SCM input box: the message in a code editor that grows with
- * it, with VS Code's validation message hanging below it.
+ * it, with the menu of a text field and VS Code's validation message hanging below it.
  */
 export function ScmInputEditor({
 	actionScope,
@@ -93,34 +94,39 @@ export function ScmInputEditor({
 		kind: 'code-editor',
 		yields: INPUT_YIELDS[platform],
 	});
-	const { dismissValidation, height, validation, validationAnchor } = useScmInputEditor({
-		box: boxReference,
-		host: hostReference,
-		input,
-		onAccept,
-		onFocusTarget,
-		onHeight,
-		overflowClass: styles['overflow'] ?? '',
-		placeholder,
-		platform,
-		readOnly,
-		validate,
-	});
+	const { dismissValidation, focus, height, run, validation, validationAnchor } = useScmInputEditor(
+		{
+			box: boxReference,
+			host: hostReference,
+			input,
+			onAccept,
+			onFocusTarget,
+			onHeight,
+			overflowClass: styles['overflow'] ?? '',
+			placeholder,
+			platform,
+			readOnly,
+			validate,
+		},
+	);
 	const close = intl.formatMessage(sourceControlMessages.inputValidationClose);
 	return (
 		<div className={styles['root']} data-slot='scm-input'>
-			<div
-				className={styles['box']}
-				data-validation={validationAnchor === null ? undefined : ''}
-				data-warning={validation === null ? undefined : ''}
-				ref={boxReference}
-			>
-				<div
-					className={styles['editor']}
-					ref={hostReference}
-					style={{ '--ob-comp-source-control-input-height': `${height}px` }}
-				/>
-			</div>
+			<ContextMenu>
+				<ContextMenuTrigger
+					className={styles['box']}
+					data-validation={validationAnchor === null ? undefined : ''}
+					data-warning={validation === null ? undefined : ''}
+					ref={boxReference}
+				>
+					<div
+						className={styles['editor']}
+						ref={hostReference}
+						style={{ '--ob-comp-source-control-input-height': `${height}px` }}
+					/>
+				</ContextMenuTrigger>
+				<ScmInputMenu focus={focus} platform={platform} readOnly={readOnly} run={run} />
+			</ContextMenu>
 			{validation === null || validationAnchor === null
 				? null
 				: createPortal(

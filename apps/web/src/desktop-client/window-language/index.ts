@@ -1,0 +1,1 @@
+export { followDesktopWindowLanguage } from './followDesktopWindowLanguage';
