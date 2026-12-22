@@ -5,6 +5,7 @@
 use std::time::{Duration, Instant};
 
 use orchbee_agent_observation_protocol::AgentReportProvider;
+use orchbee_client_server_protocol::SendPromptState;
 use orchbee_server::AgentResumeProvider;
 use orchbee_workbench_protocol::{
     AgentInterfaceResult, AgentInterfaceStatus as Status, AgentInterfaceStop as Reason,
@@ -148,6 +149,9 @@ impl LocalTerminalService {
         let message = self.deliver_send(&request, |_, sent| *sent == place.target.target);
         match prompt_line::answer(&message) {
             Answer::Accepted => Try::Typed,
+            // Only the person can say what becomes of what they typed there.
+            Answer::Refused(SendPromptState::InputPending) => Try::Later(Reason::DraftPresent),
+            Answer::Refused(SendPromptState::Unmarked) => Try::Later(Reason::Unsupported),
             Answer::Refused(_) => Try::Later(Reason::NotDelivered),
             Answer::GateUnsupported => Try::Never(refused(Reason::Unsupported)),
             Answer::Failed => Try::Never(unknown(Reason::NotDelivered)),

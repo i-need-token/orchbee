@@ -179,7 +179,8 @@ on no screen of the Agent's.
 - **Only at a prompt.** The line goes in through the Host's prompt gate as a
   [resume's](agent-session-resume.md) does, so never beside text a person typed there, into another
   program, or into a shell whose prompt the Host does not mark. The Server tries for a few seconds,
-  since what the Agent started may outlive it for a moment.
+  since what the Agent started may outlive it for a moment. `draft-present` says that something was
+  typed at that prompt, which only the person can run or clear.
 - **Typed once.** After the Host took the line nothing goes in again. The answer is `confirmed` once
   the Agent runs there, which it also is where the Agent ran already, and `no-effect` once the shell
   has waited for the next line for a few seconds with no Agent running.
