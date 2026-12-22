@@ -75,6 +75,8 @@ export type FollowServerAgentRecord = (
 
 /** A stream the Server closed for capacity is opened again after this long. */
 const CAPACITY_RETRY_MILLISECONDS = 5000;
+/** How long a Session that lost its Worker may take to see again which Agents run in its terminals. */
+const SEES_AGAIN_MILLISECONDS = 5000;
 
 /** The ID of one of Claude Code's subagents, which names a file and never a way to another folder. */
 const CLAUDE_CODE_SUBAGENT = /^[\w-]{1,128}$/u;
@@ -123,6 +125,8 @@ function claudeCodeRecord(directory: string | null, id: string): string | null {
  * record's file as the files process follows it. Nothing here keeps any of the record.
  */
 class ServerConversationFollow implements WorkbenchAgentConversationFollow {
+	/** Whether the answer was opened again and has yet to see an Agent in the terminal. */
+	#anew = false;
 	#closed = false;
 	readonly #connection: ConversationConnection;
 	readonly #followRecord: FollowServerAgentRecord;
@@ -133,6 +137,8 @@ class ServerConversationFollow implements WorkbenchAgentConversationFollow {
 	readonly #remote: boolean;
 	#requestId = '';
 	#retry: ReturnType<typeof setTimeout> | null = null;
+	/** Runs out where the Session goes on seeing no Agent after the answer was opened again. */
+	#seesNone: ReturnType<typeof setTimeout> | null = null;
 	readonly #session: Pick<ServerWorkbenchSession, 'snapshot'>;
 	#state = LOCATING;
 	/** The subagent whose conversation this follows instead of the Agent's own; null for none. */
@@ -174,6 +180,7 @@ class ServerConversationFollow implements WorkbenchAgentConversationFollow {
 		this.#subscription = null;
 		if (this.#retry !== null) clearTimeout(this.#retry);
 		this.#retry = null;
+		this.#endSeesNone();
 		this.#endRecord();
 		this.#listeners.clear();
 		this.#onClose();
@@ -181,7 +188,9 @@ class ServerConversationFollow implements WorkbenchAgentConversationFollow {
 
 	/** Opens the Session's answer again where the Server closed it, as after replacing a Worker. */
 	reopenClosed(): void {
-		if (!this.#closed && this.#subscription === null && this.#retry === null) this.#open();
+		if (this.#closed || this.#subscription !== null || this.#retry !== null) return;
+		this.#anew = true;
+		this.#open();
 	}
 
 	#open(): void {
@@ -242,6 +251,7 @@ class ServerConversationFollow implements WorkbenchAgentConversationFollow {
 	#closedBy(requestId: string, reason: string): void {
 		if (this.#closed || requestId !== this.#requestId) return;
 		this.#subscription = null;
+		this.#endSeesNone();
 		if (reason === 'capacity') {
 			this.#retry = setTimeout(() => {
 				this.#retry = null;
@@ -254,11 +264,19 @@ class ServerConversationFollow implements WorkbenchAgentConversationFollow {
 	}
 
 	#answer(conversation: AgentConversation): void {
+		this.#endSeesNone();
 		if (conversation.kind === 'absent') {
-			this.#endRecord();
-			this.#publish({ kind: 'absent', reason: conversation.reason });
+			const { reason } = conversation;
+			// It says so of an Agent that went on running too, until it sees that one again.
+			if (this.#anew && reason === 'no-agent') {
+				this.#seesNone = setTimeout(() => {
+					this.#seesNone = null;
+					this.#absent(reason);
+				}, SEES_AGAIN_MILLISECONDS);
+			} else this.#absent(reason);
 			return;
 		}
+		this.#anew = false;
 		const { agentStartedAt, conversationId, directory, provider, record: own } = conversation;
 		const subagent = this.#subagent;
 		const path =
@@ -327,9 +345,21 @@ class ServerConversationFollow implements WorkbenchAgentConversationFollow {
 		this.#record = followed.record;
 	}
 
+	#absent(reason: Extract<AgentConversation, { readonly kind: 'absent' }>['reason']): void {
+		this.#anew = false;
+		this.#endRecord();
+		this.#publish({ kind: 'absent', reason });
+	}
+
 	#fail(): void {
+		this.#endSeesNone();
 		this.#endRecord();
 		this.#publish(UNAVAILABLE);
+	}
+
+	#endSeesNone(): void {
+		if (this.#seesNone !== null) clearTimeout(this.#seesNone);
+		this.#seesNone = null;
 	}
 
 	#endRecord(): void {
