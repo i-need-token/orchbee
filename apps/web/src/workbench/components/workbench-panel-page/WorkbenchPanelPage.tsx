@@ -190,7 +190,8 @@ export function WorkbenchPanelPage({
 		if (event.defaultPrevented || event.nativeEvent.isComposing) return;
 		const command = matchWebPageKey(event.nativeEvent, host.platform);
 		if (command === null) return;
-		if (command === 'find' || command === 'focus-address') onCommand(command);
+		if (command === 'close') host.closeByKey(contentId);
+		else if (command === 'find' || command === 'focus-address') onCommand(command);
 		else if (!host.commands.run(command, contentId, 'keyboard')) return;
 		event.preventDefault();
 		event.stopPropagation();

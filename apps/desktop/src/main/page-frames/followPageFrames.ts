@@ -19,10 +19,10 @@ interface PageFrameHost {
 }
 
 /**
- * Does for the frames of the window's page what the page cannot: hands it the keys it keeps, so that
- * they neither stay in the frame nor reach the window's menu, whose Close would take Ctrl+W; keeps a
- * page that an HTML file shows from leaving for another; and gives Chromium's PDF viewer, which knows a
- * file by its address alone, the file's name, and its links to the person's browser.
+ * Does for the frames of the window's page what the page cannot: hands it the keys it keeps, which
+ * would stay in the frame or reach the window's menu; keeps a page that an HTML file shows from leaving
+ * for another; and gives Chromium's PDF viewer, which knows a file by its address alone, the file's
+ * name, and its links to the person's browser.
  */
 export function followPageFrames(page: WebContents, host: PageFrameHost): void {
 	page.on('before-input-event', (event, input) => {

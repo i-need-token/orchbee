@@ -28,6 +28,8 @@ import { readWebPageKey, webPageKeys } from './web-page-shortcuts';
 import { WebPageSlots } from './WebPageSlots';
 
 interface UseWorkbenchWebPagesOptions {
+	/** Closes what the window's close key closes now. */
+	readonly closeShown: (source: 'keyboard') => boolean;
 	readonly commands: WorkbenchWebPageCommands;
 	readonly configuredCommandKeys: WorkbenchConfiguredCommandKeys;
 	/** The saved machines' connections, where the window reads them. */
@@ -99,6 +101,7 @@ function pressInWindow(ownerDocument: Document, key: WorkbenchWebPageKey): void 
  * has no Desktop pages, as the website's demo does, and until Desktop says it shows them.
  */
 export function useWorkbenchWebPages({
+	closeShown,
 	commands,
 	configuredCommandKeys,
 	machines,
@@ -133,6 +136,11 @@ export function useWorkbenchWebPages({
 		writeWebPageSandboxWarningDismissed(storage, true);
 	});
 	const sandboxWarning = sandboxed === false && !sandboxWarningDismissed;
+	const closeByKey = useMemoizedFn((contentId: string): void => {
+		const popup = webPages?.getSnapshot().pages.get(contentId)?.popup ?? null;
+		if (popup === null) closeShown('keyboard');
+		else webPages?.closePopup(contentId, popup.popupId);
+	});
 	const keys = React.useMemo(() => {
 		const chords: KeyboardShortcutChord[] = [];
 		for (const bound of Object.values(shortcutBindings)) if (bound !== null) chords.push(bound);
@@ -170,24 +178,31 @@ export function useWorkbenchWebPages({
 						pressInWindow(document, pressed.key);
 						return;
 					}
-					if (pressed.command === 'find' || pressed.command === 'focus-address') {
-						slots.command(event.contentId, pressed.command);
-						return;
+					switch (pressed.command) {
+						case 'close':
+							closeByKey(event.contentId);
+							return;
+						case 'find':
+						case 'focus-address':
+							slots.command(event.contentId, pressed.command);
+							return;
+						default:
+							commands.run(pressed.command, event.contentId, 'keyboard');
+							return;
 					}
-					commands.run(pressed.command, event.contentId, 'keyboard');
-					return;
 				}
 				// The page's request to open an address is the opening's, which listens for it itself.
 				case 'open-requested':
 					return;
 			}
 		});
-	}, [commands, keys, projectWorkspaceRuntime, slots, webPages]);
+	}, [closeByKey, commands, keys, projectWorkspaceRuntime, slots, webPages]);
 	return React.useMemo(
 		() =>
 			webPages === undefined || slots === null || !ready
 				? null
 				: {
+						closeByKey,
 						commands,
 						dismissSandboxWarning,
 						focus: slots.focus,
@@ -204,6 +219,7 @@ export function useWorkbenchWebPages({
 						system,
 					},
 		[
+			closeByKey,
 			commands,
 			dismissSandboxWarning,
 			machines,

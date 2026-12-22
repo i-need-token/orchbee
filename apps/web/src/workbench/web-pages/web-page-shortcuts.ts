@@ -9,10 +9,10 @@ import type { WorkbenchShortcutPlatform } from '../types/workbench-shortcut-plat
 import type { WorkbenchWebPageCommand, WorkbenchWebPageKey } from '../types/workbench-web-pages';
 
 /**
- * What a page key does: a command of the running page, or taking the person into the page's own find
- * or address field.
+ * What a page key does: a command of the running page, closing it, or taking the person into the
+ * page's own find or address field.
  */
-type WebPageKeyCommand = WorkbenchWebPageCommand | 'find' | 'focus-address';
+type WebPageKeyCommand = WorkbenchWebPageCommand | 'close' | 'find' | 'focus-address';
 
 interface WebPageKeyBinding {
 	readonly chord: KeyboardShortcutChord;
@@ -26,8 +26,9 @@ function chord(
 	return { code, modifiers };
 }
 
-/** The zoom and find keys, which Chrome binds the same on every platform. */
+/** The keys Chrome binds the same on every platform. */
 const SHARED_PAGE_KEYS: readonly WebPageKeyBinding[] = [
+	{ chord: chord('KeyW'), command: 'close' },
 	{ chord: chord('KeyL'), command: 'focus-address' },
 	{ chord: chord('KeyR'), command: 'reload' },
 	{ chord: chord('KeyF'), command: 'find' },
@@ -52,6 +53,7 @@ const WEB_PAGE_KEYS: Readonly<Record<WorkbenchShortcutPlatform, readonly WebPage
 		{ chord: chord('ArrowLeft', ['alt']), command: 'back' },
 		{ chord: chord('ArrowRight', ['alt']), command: 'forward' },
 		{ chord: chord('F5', []), command: 'reload' },
+		{ chord: chord('F4'), command: 'close' },
 	],
 };
 
@@ -129,10 +131,19 @@ function leavesTyping({ alt, code, control, meta }: KeyFlags): boolean {
 const MAXIMUM_KEYS = 512;
 
 /**
+ * The page keys that give the keyboard back to the window: those that take the person into the page's
+ * find or address field, and the one after which the page no longer holds it.
+ */
+const GIVES_KEYBOARD_BACK: ReadonlySet<WebPageKeyCommand> = new Set([
+	'close',
+	'find',
+	'focus-address',
+]);
+
+/**
  * The keys the window keeps while a page has the keyboard: the page keys, which act on that page,
  * then each of the window's own chords no page key holds, which give the keyboard back to the window
- * and act there as pressed in it. A page key that takes the person into the page's find or address
- * field gives the keyboard back too.
+ * and act there as pressed in it.
  */
 export function webPageKeys(
 	platform: WorkbenchShortcutPlatform,
@@ -148,7 +159,7 @@ export function webPageKeys(
 		keys.push({
 			...flags,
 			keyId: `${PAGE_KEY_PREFIX}${command}`,
-			takesKeyboard: command === 'find' || command === 'focus-address',
+			takesKeyboard: GIVES_KEYBOARD_BACK.has(command),
 		});
 	}
 	for (const bound of windowChords) {

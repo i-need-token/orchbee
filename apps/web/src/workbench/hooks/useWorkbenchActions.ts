@@ -172,6 +172,11 @@ interface WorkbenchActions {
 		binding: WorkbenchShortcutBinding,
 		source: ActionInvocationSource,
 	) => boolean;
+	/**
+	 * Does what the close key does: closes the window's Peek, wherever the keys are, else what the
+	 * Area with the window's keys shows; whether there was anything to close.
+	 */
+	readonly closeShown: (source: ActionInvocationSource) => boolean;
 	readonly scope: ActionScope;
 }
 
@@ -714,6 +719,26 @@ export function useWorkbenchActions({
 				workbenchActionNotAppliedDescriptor(actionId),
 			),
 	);
+	const closeShown = useMemoizedFn((source: ActionInvocationSource): boolean => {
+		const invocation = { scope, source };
+		const available = (
+			actionId:
+				| typeof WORKBENCH_ACTION_IDS.closeActiveTerminal
+				| typeof WORKBENCH_ACTION_IDS.closeWebPeek,
+		): boolean =>
+			typedRuntime.resolveAction(actionId, undefined, invocation)?.availability.kind === 'enabled';
+		const actionId = [
+			WORKBENCH_ACTION_IDS.closeWebPeek,
+			WORKBENCH_ACTION_IDS.closeActiveTerminal,
+		].find((each) => available(each));
+		if (actionId === undefined) return false;
+		reportActionOutcome(
+			source,
+			() => typedRuntime.execute(actionId, undefined, invocation),
+			workbenchActionNotAppliedDescriptor(actionId),
+		);
+		return true;
+	});
 	const invokeShortcut = useMemoizedFn(
 		(binding: WorkbenchShortcutBinding, source: ActionInvocationSource) => {
 			const invocation = { scope, source };
@@ -814,27 +839,8 @@ export function useWorkbenchActions({
 					);
 					return true;
 				}
-				case 'closeActiveTerminal': {
-					// The window's Peek closes first, wherever the keys are.
-					const closePeek = WORKBENCH_ACTION_IDS.closeWebPeek;
-					const closesPeek =
-						typedRuntime.resolveAction(closePeek, undefined, invocation)?.availability.kind ===
-						'enabled';
-					const actionId = closesPeek ? closePeek : WORKBENCH_SHORTCUTS.closeActiveTerminal.id;
-					if (
-						!closesPeek &&
-						typedRuntime.resolveAction(actionId, undefined, invocation)?.availability.kind !==
-							'enabled'
-					) {
-						return false;
-					}
-					reportActionOutcome(
-						source,
-						() => typedRuntime.execute(actionId, undefined, invocation),
-						workbenchActionNotAppliedDescriptor(actionId),
-					);
-					return true;
-				}
+				case 'closeActiveTerminal':
+					return closeShown(source);
 				case 'newWorkspace':
 				case 'settings':
 				case 'shortcuts':
@@ -893,5 +899,5 @@ export function useWorkbenchActions({
 		},
 	);
 
-	return { focusAfterTabClose, invoke, invokeSelfReporting, invokeShortcut, scope };
+	return { closeShown, focusAfterTabClose, invoke, invokeSelfReporting, invokeShortcut, scope };
 }

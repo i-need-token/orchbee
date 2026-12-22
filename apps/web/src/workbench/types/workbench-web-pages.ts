@@ -392,6 +392,11 @@ export interface WorkbenchWebPageReferences {
 }
 
 export interface WorkbenchWebPageHost {
+	/**
+	 * Does what a page's close key does: closes the popup over the page, else what the window's close
+	 * key closes, which is its Peek first and then the page.
+	 */
+	readonly closeByKey: (contentId: string) => void;
 	readonly commands: WorkbenchWebPageCommands;
 	/** Ends the sandbox warning on every page of this install until the sandbox state changes. */
 	readonly dismissSandboxWarning: () => void;

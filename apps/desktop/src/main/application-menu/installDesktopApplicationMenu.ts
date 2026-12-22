@@ -110,6 +110,14 @@ export function installDesktopApplicationMenu(
 	const diagnostics = actions.saveDiagnosticBundle;
 
 	const separator = (): MenuItemConstructorOptions => ({ type: 'separator' });
+	// The item registers no key: Workbench closes a terminal, a file or a web page with the key it
+	// would take, which must not close the window where nothing else takes it.
+	const closeWindow = (descriptor: MessageDescriptor): MenuItemConstructorOptions => ({
+		id: DESKTOP_APPLICATION_MENU_ITEM_IDS.closeWindow,
+		label: format(descriptor),
+		registerAccelerator: false,
+		role: 'close',
+	});
 	const root = (
 		id: string,
 		label: string,
@@ -153,16 +161,7 @@ export function installDesktopApplicationMenu(
 			]
 		: [];
 	const fileMenu: MenuItemConstructorOptions[] = darwin
-		? [
-				// Workbench owns Command-W as Close Terminal; the item registers no key, so that key
-				// cannot fall through and close the window.
-				{
-					id: DESKTOP_APPLICATION_MENU_ITEM_IDS.closeWindow,
-					label: format(desktopMenuMessages.closeWindow),
-					registerAccelerator: false,
-					role: 'close',
-				},
-			]
+		? [closeWindow(desktopMenuMessages.closeWindow)]
 		: [
 				platform === 'win32'
 					? standard('quit', desktopMenuMessages.exit)
@@ -238,7 +237,7 @@ export function installDesktopApplicationMenu(
 		},
 		...(darwin
 			? [separator(), standard('front', desktopMenuMessages.bringAllToFront)]
-			: [standard('close', desktopMenuMessages.close)]),
+			: [closeWindow(desktopMenuMessages.close)]),
 		...(background === undefined
 			? []
 			: [

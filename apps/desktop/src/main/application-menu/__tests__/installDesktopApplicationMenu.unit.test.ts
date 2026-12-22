@@ -71,7 +71,6 @@ describe('installDesktopApplicationMenu', () => {
 		for (const [id, role] of [
 			[ITEM_IDS.reload, 'reload'],
 			[ITEM_IDS.forceReload, 'forceReload'],
-			[ITEM_IDS.closeWindow, 'close'],
 		] as const) {
 			expect(installedMenu?.getMenuItemById(id)).toMatchObject({
 				registerAccelerator: false,
@@ -94,6 +93,18 @@ describe('installDesktopApplicationMenu', () => {
 
 		installation.dispose();
 		expect(menuApi.setApplicationMenu).toHaveBeenLastCalledWith(previousMenu);
+	});
+
+	it('gives no key to what closes the window', () => {
+		for (const platform of ['darwin', 'linux', 'win32'] as const) {
+			const menuApi = createMenuApi(null);
+			installDesktopApplicationMenu(createActions(), englishText, platform, menuApi);
+			const installedMenu = menuApi.setApplicationMenu.mock.calls[0]?.[0];
+			expect(installedMenu?.getMenuItemById(ITEM_IDS.closeWindow)).toMatchObject({
+				registerAccelerator: false,
+				role: 'close',
+			});
+		}
 	});
 
 	it('omits Secure Keyboard Entry outside macOS', () => {

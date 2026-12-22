@@ -536,6 +536,8 @@ export interface WorkbenchView {
 	readonly sidebarFocusRequest: number;
 	/** Adds the File Bar or the file overlay to the region cycle while it shows. */
 	readonly supplyFocusRegion: WorkbenchFocusRouting['supplyRegion'];
+	/** Closes what the close key closes now, as a web page's own key does; whether it did. */
+	readonly closeShown: ReturnType<typeof useWorkbenchActions>['closeShown'];
 	/** Marks the terminal covered while the file overlay lies over it. */
 	readonly coverTerminal: WorkbenchFocusRouting['coverTerminal'];
 	/** Holds the keyboard's place for what the person asks to open, which takes it once it is there. */
@@ -2329,6 +2331,7 @@ export function useWorkbench({
 		),
 		sidebarFocusRequest: focusRouting.sidebarFocusRequest,
 		supplyFocusRegion: focusRouting.supplyRegion,
+		closeShown: actions.closeShown,
 		coverTerminal: focusRouting.coverTerminal,
 		beginTerminalHandover: focusRouting.beginTerminalHandover,
 		returnKeyboard: focusRouting.returnKeyboard,
