@@ -5,6 +5,9 @@ import {
 	type WorkbenchLayoutStorage,
 } from '../../workbench-layout-storage';
 
+/** Hears that a person switched the Panel whose main Presentation this is to `view`. */
+type PanelSwitchListener = (presentationId: string, view: WorkbenchAgentPanelView) => void;
+
 /**
  * What each Panel running an Agent shows, its conversation or its terminal, by the Panel's main
  * Presentation, as this window keeps it. A Panel shows first what the person last switched one to on
@@ -19,6 +22,7 @@ export class WorkbenchAgentPanelViews {
 	/** The Panels whose Agents are starting, which keep what they show until their Agents run. */
 	readonly #starting = new Set<string>();
 	readonly #storage: WorkbenchLayoutStorage | undefined;
+	readonly #switched = new Set<PanelSwitchListener>();
 	#version = 0;
 	readonly #views = new Map<string, WorkbenchAgentPanelView>();
 
@@ -35,6 +39,14 @@ export class WorkbenchAgentPanelViews {
 		this.#listeners.add(listener);
 		return () => {
 			this.#listeners.delete(listener);
+		};
+	};
+
+	/** Hears each switch a person makes, before the Panel shows what they switched it to. */
+	readonly subscribeSwitches = (listener: PanelSwitchListener): (() => void) => {
+		this.#switched.add(listener);
+		return () => {
+			this.#switched.delete(listener);
 		};
 	};
 
@@ -62,6 +74,7 @@ export class WorkbenchAgentPanelViews {
 			writeWorkbenchAgentPanelView(this.#storage, view);
 		}
 		if (!changed) return;
+		for (const listener of this.#switched) listener(presentationId, view);
 		this.#version += 1;
 		for (const listener of this.#listeners) listener();
 	}

@@ -47,7 +47,7 @@ export class LiveDriver {
 	#going = 0;
 	readonly #handBack: (text: string) => void;
 	#handed: readonly HandedBackText[] = [];
-	#known: () => readonly string[] = () => [];
+	readonly #known: (() => readonly string[])[] = [];
 	#passing = 0;
 	#serial = 0;
 	readonly #settled: () => void;
@@ -82,9 +82,12 @@ export class LiveDriver {
 		return this.#passing > 0;
 	}
 
-	/** Takes what tells the texts the conversation holds that the Agent's box or queue may hold too. */
+	/**
+	 * Takes what tells texts the conversation holds that the Agent's box or queue may hold too, those
+	 * of the one taken first ahead of the others.
+	 */
 	knows(known: () => readonly string[]): void {
-		this.#known = known;
+		this.#known.push(known);
 	}
 
 	/** Carries out `intent`; the texts that made room for it come back to the person. */
@@ -104,7 +107,7 @@ export class LiveDriver {
 		if (this.#settling !== null) clearTimeout(this.#settling);
 		this.#settling = null;
 		try {
-			return await this.#act(intent, this.#known());
+			return await this.#act(intent, [...new Set(this.#known.flatMap((known) => known()))]);
 		} finally {
 			this.#going -= 1;
 			if (this.#going === 0 && !this.#disposed) {

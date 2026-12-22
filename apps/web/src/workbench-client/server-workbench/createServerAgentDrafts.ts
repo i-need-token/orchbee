@@ -23,6 +23,12 @@ interface DraftPlace {
 }
 
 const GONE = { kind: 'gone' } as const;
+/**
+ * The size of a terminal whose Agent's conversation shows in its place, until a person shows the
+ * terminal: large enough that the Agent draws the rows of its pages and lists whole, which the
+ * conversation reads them from.
+ */
+const UNSHOWN_TERMINAL_GEOMETRY = { ...DEFAULT_TERMINAL_GEOMETRY, columns: 160, rows: 50 };
 
 /**
  * The Session's drafts of Agent starts, each named by the Presentation that holds it. A change sends
@@ -59,7 +65,7 @@ export function createServerAgentDrafts(session: DraftSession): WorkbenchAgentDr
 							...place,
 							agentMessage: message,
 							draft,
-							geometry: DEFAULT_TERMINAL_GEOMETRY,
+							geometry: UNSHOWN_TERMINAL_GEOMETRY,
 							kind: 'panel.start-agent-draft',
 							presentationId,
 						});

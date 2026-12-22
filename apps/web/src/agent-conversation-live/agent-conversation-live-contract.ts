@@ -17,6 +17,7 @@ import type {
 	ConversationEarlierList,
 	ConversationOutgoingMessage,
 	ConversationRecentCommands,
+	ConversationUnsentDraft,
 	ConversationViewKeep,
 	PendingAnswer,
 } from '../agent-conversation-view';
@@ -99,6 +100,11 @@ export interface LiveConversationOptions {
 	 * longer shows, for the draft of its input box, so that it is not lost.
 	 */
 	readonly handBack: (text: string) => void;
+	/**
+	 * The text the Agent's own input box held whole when the window last knew it, as one it put there,
+	 * of which that box may show only a part; null where the window knows none.
+	 */
+	readonly inAgentBox: string | null;
 }
 
 /** What became of what the person asked through the Agent's terminal: done, or refused and why. */
@@ -214,9 +220,9 @@ export interface LiveSubagentRecords {
  * memory while the conversation does not show, as while its Panel shows the terminal; nothing stores it.
  */
 export interface LiveConversationDraft {
-	read(): string;
-	/** Keeps `text` as the draft; empty text leaves none. */
-	write(text: string): void;
+	read(): ConversationUnsentDraft;
+	/** Keeps `draft`, which stands for nothing without a text and none it took the place of. */
+	write(draft: ConversationUnsentDraft): void;
 	/** Takes, once, a message that came back before the conversation showed; null for none. */
 	takeReturned(): LiveReturnedMessage | null;
 }

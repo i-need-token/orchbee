@@ -14,6 +14,7 @@ function opened(outcome: LiveInterfaceOutcome = CONFIRMED) {
 			return reply(outcome);
 		},
 		handBack: () => undefined,
+		inAgentBox: null,
 		takes: { commands: false, trust: false },
 	});
 	feed.setInterface(inputBox());

@@ -4,8 +4,9 @@ import { useEffect, useRef, useState } from 'react';
 import type {
 	ConversationHandedBack,
 	ConversationSnapshot,
+	ConversationUnsentDraft,
 } from '../../../../../../../agent-conversation-view-ports';
-import { draftKey, followAgentDraft, NO_DRAFT_COPY } from '../utils/agent-draft';
+import { draftKey, followAgentDraft, keptCopy, type AgentDraftCopy } from '../utils/agent-draft';
 import { joinBefore } from '../utils/composer-text';
 
 interface AgentDraftBox {
@@ -13,8 +14,8 @@ interface AgentDraftBox {
 	readonly agentDraft: ConversationSnapshot['agentDraft'];
 	/** The texts that came out of the Agent's box and queue, which the box takes. */
 	readonly handedBack: readonly ConversationHandedBack[];
-	/** Whether the box takes text, and holds what the conversation kept for it. */
-	readonly ready: boolean;
+	/** What the conversation kept for the box, once it holds that and takes text; null before. */
+	readonly kept: ConversationUnsentDraft | null;
 	readonly text: string;
 	/** Whether the box holds nothing at all: no text, no piece pasted, and no file. */
 	readonly empty: boolean;
@@ -38,7 +39,7 @@ export function useAgentDraft({
 	cameBack,
 	empty,
 	handedBack,
-	ready,
+	kept,
 	restore,
 	show,
 	taken,
@@ -46,20 +47,25 @@ export function useAgentDraft({
 }: AgentDraftBox): {
 	/** Whether the box shows the Agent's text as it stands there, untouched by the person. */
 	readonly copied: boolean;
+	/** The Agent's text the box had last, which the person may have gone on with or dropped since. */
+	readonly over: string | null;
 } {
-	const [copy, setCopy] = useState(NO_DRAFT_COPY);
+	const [followed, setFollowed] = useState<AgentDraftCopy | null>(null);
+	const copy = followed ?? keptCopy(kept?.over ?? null);
+	const ready = kept !== null;
 	if (ready) {
 		const next = followAgentDraft(copy, agentDraft, { empty, text });
-		if (next.copy !== copy) setCopy(next.copy);
+		if (next.copy !== copy) setFollowed(next.copy);
 		if (next.text !== null) show(next.text);
 	}
-	const had = useRef<ReadonlySet<string>>(new Set());
+	const seen = useRef<ReadonlySet<string>>(new Set());
 	const take = useMemoizedFn(() => {
-		const fresh = handedBack.filter(({ id }) => !had.current.has(id));
+		const fresh = handedBack.filter(({ id }) => !seen.current.has(id));
 		if (fresh.length === 0) return;
-		had.current = new Set(handedBack.map(({ id }) => id));
+		seen.current = new Set(handedBack.map(({ id }) => id));
 		const inBox = draftKey(text);
-		const back = fresh.filter((one) => draftKey(one.text) !== copy.had);
+		const had = copy.had === null ? null : draftKey(copy.had);
+		const back = fresh.filter((one) => draftKey(one.text) !== had);
 		const lost = back.filter((one) => draftKey(one.text) !== inBox);
 		if (lost.length > 0) restore(lost.map((one) => one.text).reduce(joinBefore));
 		// One the box shows again already, as a message that never went, is still worth its word.
@@ -70,5 +76,5 @@ export function useAgentDraft({
 	useEffect(() => {
 		if (ready && handedBack.length > 0) take();
 	}, [handedBack, ready, take]);
-	return { copied: copy.copied !== null && copy.copied === text };
+	return { copied: copy.copied !== null && copy.copied === text, over: copy.had };
 }

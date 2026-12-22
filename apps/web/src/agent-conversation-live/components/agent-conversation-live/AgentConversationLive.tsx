@@ -139,7 +139,7 @@ function terminalActions(
 		removeQueued: async (messageId) => acted(await terminal.removeQueued(messageId)),
 		send: async (message) => {
 			// The input box puts a message that is not sent back into the draft.
-			draft.write('');
+			draft.write({ over: null, text: '' });
 			const result = await terminal.send(message);
 			switch (result.kind) {
 				case 'done':
@@ -171,8 +171,8 @@ function terminalActions(
 		...(cancelSideQuestion === null
 			? {}
 			: { cancelSideQuestion: async (questionId) => acted(await cancelSideQuestion(questionId)) }),
-		writeDraft: (text) => {
-			draft.write(text);
+		writeDraft: (unsent) => {
+			draft.write(unsent);
 			return Promise.resolve(DONE);
 		},
 	};

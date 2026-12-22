@@ -5,15 +5,20 @@ import type {
 	AgentConversationLiveModule,
 	LiveConversation,
 	LiveConversationFeed,
+	LiveInterfaceReading,
 } from '../../../agent-conversation-live';
+import type { ConversationUnsentDraft } from '../../../agent-conversation-view';
 import type {
 	WorkbenchAgentConversations,
 	WorkbenchAgentConversationState,
 } from '../../types/workbench-agent-conversations';
+import type { WorkbenchAuthority } from '../../types/workbench-authority';
 import { WorkbenchConversationSessions } from '../WorkbenchConversationSessions';
 
 /** Whether the person is on the way to another conversation from the one that shows. */
 const person = vi.hoisted(() => ({ leaving: false }));
+/** What the Agent's own input box holds. */
+const agentBox = vi.hoisted((): { text: string | null } => ({ text: null }));
 
 vi.mock('../../../agent-conversation-live', () => ({
 	loadAgentConversationLive: (): Promise<
@@ -21,7 +26,9 @@ vi.mock('../../../agent-conversation-live', () => ({
 	> =>
 		Promise.resolve({
 			openLiveConversation: (): LiveConversation => {
-				const reading = { feed: {} as LiveConversationFeed, kind: 'shown' } as const;
+				const agentDraft = agentBox.text === null ? null : { text: agentBox.text };
+				const feed = { current: () => ({ agentDraft }) } as LiveConversationFeed;
+				const reading = { feed, kind: 'shown' } as const;
 				return {
 					dispose: () => undefined,
 					getSnapshot: () => reading,
@@ -38,6 +45,28 @@ vi.mock('../../../agent-conversation-live', () => ({
 
 const TERMINAL = 'terminal' as TerminalPresentationId;
 const EMPTY: WorkbenchAgentConversationState = { kind: 'absent', reason: 'not-started' };
+/** The Agent's screen with its input box, whose text the conversation reads. */
+const INPUT_BOX: LiveInterfaceReading = {
+	kind: 'read',
+	surface: {
+		busy: false,
+		draft: null,
+		kind: 'main',
+		mode: null,
+		model: null,
+		models: null,
+		queued: [],
+		reviews: 0,
+		subagent: null,
+	},
+};
+
+type Act = NonNullable<WorkbenchAuthority['actOnAgentInterface']>;
+
+/** Words of the person's own that stand for none of the Agent's box. */
+function typed(text: string): ConversationUnsentDraft {
+	return { over: null, text };
+}
 
 function located(conversationId: string): WorkbenchAgentConversationState {
 	return {
@@ -63,11 +92,17 @@ async function shownIn(start: WorkbenchAgentConversationState) {
 			},
 		}),
 	};
-	const sessions = new WorkbenchConversationSessions(
-		conversations,
-		() => Promise.resolve({ displaced: [], outcome: { answer: null, kind: 'confirmed' } }),
-		undefined,
+	const act = vi.fn<Act>(() =>
+		Promise.resolve({ displaced: [], outcome: { answer: null, kind: 'confirmed' } }),
 	);
+	const sessions = new WorkbenchConversationSessions(conversations, act, {
+		watch: () => ({
+			close: () => undefined,
+			getSnapshot: () => INPUT_BOX,
+			getStart: () => null,
+			subscribe: () => () => undefined,
+		}),
+	});
 	const hold = () =>
 		sessions.hold(TERMINAL, { activity: 'idle', provider: 'antigravity', workspace: null });
 	let held = hold();
@@ -80,6 +115,7 @@ async function shownIn(start: WorkbenchAgentConversationState) {
 		return snapshot;
 	};
 	return {
+		act,
 		goTo: (next: WorkbenchAgentConversationState, how: 'from here' | 'in the terminal') => {
 			person.leaving = how === 'from here';
 			state = next;
@@ -90,12 +126,18 @@ async function shownIn(start: WorkbenchAgentConversationState) {
 		handDraft: (text: string) => sessions.handDraft(TERMINAL, text),
 		/** What a view that takes the conversation over shows first. */
 		peek: () => sessions.peek(TERMINAL),
-		/** The Panel no longer shows the conversation. */
-		release: () => held.release(),
+		/** The Panel no longer shows the conversation, as the person switched it to the terminal or not. */
+		release: (how: 'to the terminal' | 'as its Tab closes') => {
+			sessions.switched(TERMINAL, how === 'to the terminal');
+			held.release();
+		},
 		/** The Panel shows the terminal for a while, and then the conversation again. */
 		reopen: async () => {
 			held.release();
 			await Promise.resolve();
+			held = hold();
+		},
+		show: () => {
 			held = hold();
 		},
 		shown,
@@ -111,33 +153,33 @@ describe('what the person typed in a conversation and has not sent', () => {
 	it('goes along where they go to another conversation, with what their input box writes as it leaves', async () => {
 		const { goTo, reopen, shown } = await shownIn(located('first'));
 		const { draft } = shown();
-		draft.write('half a');
+		draft.write(typed('half a'));
 
 		goTo(EMPTY, 'from here');
 		// The view of the first conversation goes after its place is taken, and writes its last words then.
-		draft.write('half a thought');
-		expect(shown().draft.read()).toBe('half a thought');
+		draft.write(typed('half a thought'));
+		expect(shown().draft.read().text).toBe('half a thought');
 		await reopen();
-		expect(shown().draft.read()).toBe('half a thought');
+		expect(shown().draft.read().text).toBe('half a thought');
 
 		goTo(located('first'), 'from here');
-		expect(shown().draft.read()).toBe('half a thought');
+		expect(shown().draft.read().text).toBe('half a thought');
 		goTo(EMPTY, 'in the terminal');
-		expect(shown().draft.read()).toBe('');
+		expect(shown().draft.read().text).toBe('');
 	});
 
 	it('stays with its conversation where the Agent went from its terminal, and joins what it comes to', async () => {
 		const { goTo, shown } = await shownIn(located('first'));
-		shown().draft.write('for the first');
+		shown().draft.write(typed('for the first'));
 		goTo(located('second'), 'in the terminal');
-		expect(shown().draft.read()).toBe('');
-		shown().draft.write('for the second');
+		expect(shown().draft.read().text).toBe('');
+		shown().draft.write(typed('for the second'));
 
 		goTo(located('first'), 'from here');
 
-		expect(shown().draft.read()).toBe('for the first\n\nfor the second');
+		expect(shown().draft.read().text).toBe('for the first\n\nfor the second');
 		goTo(located('second'), 'in the terminal');
-		expect(shown().draft.read()).toBe('');
+		expect(shown().draft.read().text).toBe('');
 	});
 
 	it('goes on in the conversation its first message starts, then with what they typed as it started', async () => {
@@ -145,13 +187,59 @@ describe('what the person typed in a conversation and has not sent', () => {
 		const { conversation, draft } = shown();
 		goTo(located('first'), 'in the terminal');
 		expect(shown().conversation).toBe(conversation);
-		draft.write('and then');
+		draft.write(typed('and then'));
 		goTo(located('second'), 'in the terminal');
 		goTo(located('first'), 'in the terminal');
-		expect(shown().draft.read()).toBe('and then');
+		expect(shown().draft.read().text).toBe('and then');
 		// What they typed on the page the Agent started from goes after it, for the box that shows next.
 		handDraft('and the tax line');
-		expect(shown().draft.read()).toBe('and then\n\nand the tax line');
+		expect(shown().draft.read().text).toBe('and then\n\nand the tax line');
+	});
+
+	it.each([
+		['their own words', null, typed('mine'), { kind: 'draft', text: 'mine' }],
+		[
+			'words changed there',
+			'theirs',
+			{ over: 'theirs', text: 'mine' },
+			{ kind: 'draft', text: 'mine' },
+		],
+		['words after unseen ones', 'unseen', typed('mine'), { kind: 'draft', text: 'unseen\n\nmine' }],
+		['words dropped there', 'theirs', { over: 'theirs', text: '' }, { kind: 'clear-input' }],
+		['nothing, over unseen ones', 'unseen', typed(''), null],
+	])(
+		'goes into the Agent’s own box as they go to its terminal: %s',
+		async (_, held, draft, intent) => {
+			agentBox.text = held;
+			const { act, release, shown } = await shownIn(located('first'));
+			agentBox.text = null;
+			shown().draft.write(draft);
+
+			release('to the terminal');
+			await Promise.resolve();
+
+			expect(act.mock.calls.map(([, given]) => given)).toEqual(intent === null ? [] : [intent]);
+		},
+	);
+
+	it('is here again where it did not get into the Agent’s box, with what had to leave that unseen', async () => {
+		const { act, release, show, shown } = await shownIn(located('first'));
+		act.mockResolvedValue({
+			displaced: ['typed on another device'],
+			outcome: { kind: 'refused', reason: 'person-typed' },
+		});
+		shown().draft.write(typed('mine'));
+
+		release('as its Tab closes');
+		await Promise.resolve();
+		expect(act).not.toHaveBeenCalled();
+		show();
+		release('to the terminal');
+		await vi.waitFor(() => expect(act).toHaveBeenCalledOnce());
+		await Promise.resolve();
+		show();
+
+		expect(shown().draft.read().text).toBe('typed on another device\n\nmine');
 	});
 });
 
@@ -177,7 +265,7 @@ describe('a conversation one view takes over from another', () => {
 		await Promise.resolve();
 		expect(shown()).toBe(before);
 
-		release();
+		release('as its Tab closes');
 		await Promise.resolve();
 		expect(peek()).toBeNull();
 	});

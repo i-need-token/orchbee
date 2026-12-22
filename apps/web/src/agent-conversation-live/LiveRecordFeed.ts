@@ -34,6 +34,7 @@ import { LiveSideQuestions } from './LiveSideQuestions';
 import { LiveTerminal } from './LiveTerminal';
 import type { UnshownCommand } from './SubagentCommand';
 import { pageIntent } from './pageIntent';
+import { withoutSpace } from './withoutSpace';
 
 const MEGABYTE = 1024 * 1024;
 
@@ -227,8 +228,11 @@ export class LiveRecordFeed implements LiveConversationFeed {
 	 */
 	#activity: LiveConversationActivity;
 	#agentStartedAt: number | null = null;
-	/** What the Agent's own input box holds, as its screen read last once it settled; null for nothing. */
-	#agentDraft: LiveInterfaceMain['draft'] = null;
+	/**
+	 * What the Agent's own input box holds, as its screen read last once it settled; null for nothing,
+	 * and undefined before the first reading.
+	 */
+	#agentDraft: LiveInterfaceMain['draft'] | undefined;
 	readonly #background: LiveBackground | null;
 	readonly #controls: LiveControls | null;
 	#conversation: AgentConversation;
@@ -238,6 +242,8 @@ export class LiveRecordFeed implements LiveConversationFeed {
 	#earlier: ReadonlySet<string> = new Set();
 	/** When the next background task is over by itself, and the timer that takes it off the list then. */
 	#ending: { readonly at: number; readonly timer: ReturnType<typeof setTimeout> } | null = null;
+	/** The text the window knows the Agent's own input box to hold whole; null for none. */
+	#inAgentBox: string | null;
 	#lines: readonly LeftLine[] = [];
 	readonly #listeners = new Set<() => void>();
 	/** The Agent's input box and what stands around it, as read last; null before, and once gone. */
@@ -267,10 +273,16 @@ export class LiveRecordFeed implements LiveConversationFeed {
 		conversation: AgentConversation,
 		unread: number,
 		activity: LiveConversationActivity,
-		{ act, handBack, takes }: Pick<LiveConversationOptions, 'act' | 'handBack' | 'takes'>,
+		{
+			act,
+			handBack,
+			inAgentBox,
+			takes,
+		}: Pick<LiveConversationOptions, 'act' | 'handBack' | 'inAgentBox' | 'takes'>,
 	) {
 		this.#activity = activity;
 		this.#conversation = conversation;
+		this.#inAgentBox = inAgentBox;
 		this.#observed = activity;
 		this.#unread = unread;
 		const changed = (): void => this.#changed();
@@ -287,6 +299,7 @@ export class LiveRecordFeed implements LiveConversationFeed {
 			this.terminal = null;
 		} else {
 			const driver = new LiveDriver(act, { changed, handBack, settled: () => this.#settle() });
+			driver.knows(() => (this.#inAgentBox === null ? [] : [this.#inAgentBox]));
 			const models = new LiveModelList(driver, changed);
 			const controls = new LiveControls(driver, models, changed, (setting, before, value) => {
 				this.#settingsLines.changed(this.#conversation, setting, before, value);
@@ -405,11 +418,13 @@ export class LiveRecordFeed implements LiveConversationFeed {
 		this.#screenSays = said !== null;
 		// A screen that says nothing of a turn, as a page the Agent shows over one, leaves what it said
 		// last, until the Session observes another.
-		if (reading.kind === 'none') this.#screenActivity = null;
-		else if (said !== null) this.#screenActivity = said;
-		if (reading.kind === 'none') this.#main = null;
+		if (reading.kind === 'none') {
+			this.#agentDraft = undefined;
+			this.#main = null;
+			this.#screenActivity = null;
+		} else if (said !== null) this.#screenActivity = said;
 		// The Agent's list of its models takes the place of its input box.
-		else if (reading.kind === 'read' && reading.surface.kind === 'main') {
+		if (reading.kind === 'read' && reading.surface.kind === 'main') {
 			if (reading.surface.models === null) this.#main = reading.surface;
 		}
 		this.#settleActivity();
@@ -467,10 +482,26 @@ export class LiveRecordFeed implements LiveConversationFeed {
 	 */
 	#settle(): void {
 		this.#pages?.look();
-		const draft = this.#main?.draft ?? null;
-		this.#agentDraft = draft;
-		this.#terminal?.settle(draft?.text ?? null);
+		if (this.#main !== null) this.#agentDraft = this.#wholeDraft(this.#main.draft);
+		this.#terminal?.settle(this.#agentDraft?.text ?? null);
 		this.#changed();
+	}
+
+	/**
+	 * `shown`, what the Agent's input box shows, with the whole of the text the window knows it to hold
+	 * where it shows only a part, for as long as it shows no other text.
+	 */
+	#wholeDraft(shown: LiveInterfaceMain['draft']): LiveInterfaceMain['draft'] {
+		const known = this.#inAgentBox;
+		if (known === null || shown === null) {
+			this.#inAgentBox = null;
+			return shown;
+		}
+		if (shown.text === null || withoutSpace(shown.text) === withoutSpace(known)) {
+			return { text: known };
+		}
+		this.#inAgentBox = null;
+		return shown;
 	}
 
 	/** The commands the Agent runs in the background now. */

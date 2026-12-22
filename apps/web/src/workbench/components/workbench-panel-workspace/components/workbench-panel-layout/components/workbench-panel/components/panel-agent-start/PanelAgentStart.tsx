@@ -296,8 +296,11 @@ export function PanelAgentStart({
 	const actOnPage = useMemoizedFn(async (step: Parameters<Actions['actOnPage']>[0]) =>
 		answered(intl, module, await store.actOnPage(presentationId, step), agentName),
 	);
-	const readDraft = useMemoizedFn(() => Promise.resolve(store.readText(presentationId)));
-	const writeDraft = useMemoizedFn((text: string) => {
+	// No Agent runs yet whose own input box could hold anything.
+	const readDraft = useMemoizedFn(() =>
+		Promise.resolve({ over: null, text: store.readText(presentationId) }),
+	);
+	const writeDraft = useMemoizedFn(({ text }: Parameters<Actions['writeDraft']>[0]) => {
 		store.writeText(presentationId, text);
 		return Promise.resolve(DONE);
 	});

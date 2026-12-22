@@ -54,6 +54,7 @@ function shown(source: AgentConversationSource, agentStartedAt: number | null): 
 	const feed = new LiveRecordFeed(conversation, 0, 'idle', {
 		act: null,
 		handBack: () => undefined,
+		inAgentBox: null,
 		takes: TAKES,
 	});
 	feed.setAgentStart(agentStartedAt);
@@ -68,6 +69,7 @@ function opened() {
 	const feed = new LiveRecordFeed(conversationWith('antigravity', []), 0, 'idle', {
 		act,
 		handBack: (text) => draft.push(text),
+		inAgentBox: null,
 		takes: TAKES,
 	});
 	feed.setInterface(inputBox());

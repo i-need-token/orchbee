@@ -7,6 +7,7 @@ import {
 	type LiveConversationActivity,
 	type LiveConversationDraft,
 	type LiveConversationFeed,
+	type LiveInterfaceReading,
 	type LiveIntentsTaken,
 	type LiveInterfaceAct,
 	type LiveRecordFollow,
@@ -14,7 +15,11 @@ import {
 	type LiveReturnedMessage,
 	type LiveSubagentRecords,
 } from '../../agent-conversation-live';
-import type { ConversationViewKeep, ConversationViewMemory } from '../../agent-conversation-view';
+import type {
+	ConversationSnapshot,
+	ConversationViewKeep,
+	ConversationViewMemory,
+} from '../../agent-conversation-view';
 import type {
 	WorkbenchAgentConversationFollow,
 	WorkbenchAgentConversationState,
@@ -25,6 +30,10 @@ import type {
 	WorkbenchConversationProvider,
 } from '../types/workbench-agent-conversations';
 import type { WorkbenchAuthority } from '../types/workbench-authority';
+import {
+	WorkbenchConversationDraft,
+	type WorkbenchConversationDraftMemory,
+} from './WorkbenchConversationDraft';
 
 /** What carries out the person's intents on the screens of the Agents in the Session's terminals. */
 type AgentInterfaceAct = NonNullable<WorkbenchAuthority['actOnAgentInterface']>;
@@ -133,21 +142,9 @@ class ConversationChunk {
  * What the window remembers of the conversations in its terminals while no Panel shows them, so that
  * it is there again when one does. It is in memory only: nothing stores it, and it goes with the window.
  */
-interface ConversationMemory {
-	/**
-	 * What the person typed in each conversation's input box and has not sent, by
-	 * `conversationKey`.
-	 */
-	readonly drafts: Map<string, string>;
-	/**
-	 * What the person typed and has not sent on the page each terminal's Agent started from, which
-	 * the conversation that next shows there takes into its draft.
-	 */
-	readonly handed: Map<TerminalPresentationId, string>;
+interface ConversationMemory extends WorkbenchConversationDraftMemory {
 	/** The ID of the last conversation seen in each terminal whose Agent can be sent back to it. */
 	readonly last: Map<TerminalPresentationId, string>;
-	/** A message that came back in each terminal before its conversation showed, until one takes it. */
-	readonly returned: Map<TerminalPresentationId, LiveReturnedMessage>;
 	/**
 	 * What the views of the conversations shown last remember of where the person reads each, by
 	 * `conversationKey`, the latest last.
@@ -161,68 +158,6 @@ const VIEWS_KEPT = 64;
 /** The key of the conversation `id` in a terminal, or of its conversation before one. */
 function conversationKey(presentationId: TerminalPresentationId, id: string | null): string {
 	return id === null ? `${presentationId}\n` : `${presentationId}\n${id}`;
-}
-
-/** `first`, a blank line, and `rest`, or whichever of them is not empty. */
-function joined(first: string, rest: string): string {
-	return first === '' || rest === '' ? first + rest : `${first}\n\n${rest}`;
-}
-
-/** The draft of one conversation's input box, which can go along to another conversation. */
-class ConversationDraft implements LiveConversationDraft {
-	/** What the draft this one went along to held already and the input box does not show. */
-	#before = '';
-	#key: string;
-	readonly #memory: ConversationMemory;
-	readonly #presentationId: TerminalPresentationId;
-
-	constructor(memory: ConversationMemory, presentationId: TerminalPresentationId, key: string) {
-		this.#memory = memory;
-		this.#presentationId = presentationId;
-		this.#key = key;
-	}
-
-	takeReturned(): LiveReturnedMessage | null {
-		const { returned } = this.#memory;
-		const message = returned.get(this.#presentationId) ?? null;
-		returned.delete(this.#presentationId);
-		return message;
-	}
-
-	read(): string {
-		// An input box that shows all of it writes all of it.
-		this.#before = '';
-		// What the person typed on the page the Agent started from goes after what the draft held.
-		const { drafts, handed } = this.#memory;
-		const typed = handed.get(this.#presentationId);
-		if (typed !== undefined) {
-			handed.delete(this.#presentationId);
-			this.write(joined(drafts.get(this.#key) ?? '', typed));
-		}
-		return drafts.get(this.#key) ?? '';
-	}
-
-	write(text: string): void {
-		const whole = joined(this.#before, text);
-		if (whole === '') this.#memory.drafts.delete(this.#key);
-		else this.#memory.drafts.set(this.#key, whole);
-	}
-
-	/** Puts a text that came back before what the draft holds, for an input box that shows later. */
-	putBefore(text: string): void {
-		const { drafts } = this.#memory;
-		drafts.set(this.#key, joined(text, drafts.get(this.#key) ?? ''));
-	}
-
-	/** Goes on as the draft `key` names, after what that one holds, as does what is written later. */
-	moveTo(key: string): void {
-		const text = this.read();
-		const { drafts } = this.#memory;
-		drafts.delete(this.#key);
-		this.#key = key;
-		this.#before = drafts.get(key) ?? '';
-		this.write(text);
-	}
 }
 
 /**
@@ -303,7 +238,7 @@ interface OpenConversation {
 	/** Whether the person went to it from the conversation that showed before. */
 	readonly arrived: boolean;
 	/** Its draft, which a view gone with the conversation still writes as the view goes. */
-	readonly draft: ConversationDraft;
+	readonly draft: WorkbenchConversationDraft;
 	readonly keep: ConversationViewKeeping;
 	readonly live: LiveConversation;
 	readonly stop: () => void;
@@ -319,6 +254,13 @@ interface ConversationPorts {
 }
 
 const TAKES_NOTHING_MORE: LiveIntentsTaken = { commands: false, trust: false };
+
+/** Whether the Agent's screen shows its own input box, with nothing of its own in that one's place. */
+function showsInputBox(reading: LiveInterfaceReading | undefined): boolean {
+	return (
+		reading?.kind === 'read' && reading.surface.kind === 'main' && reading.surface.models === null
+	);
+}
 
 /**
  * The conversation of the Agent in one terminal, shared by the Panels that show it at once, as the
@@ -349,6 +291,8 @@ class WorkbenchConversationSession {
 	readonly #subagents: LiveSubagentRecords;
 	readonly #stopFollow: () => void;
 	readonly #takes: LiveIntentsTaken;
+	/** Whether the person went to the Agent's terminal from the conversation. */
+	#toTerminal = false;
 	#watch: { readonly watch: WorkbenchAgentInterfaceWatch; readonly stop: () => void } | null = null;
 	readonly #workspace: string | null;
 
@@ -423,6 +367,11 @@ class WorkbenchConversationSession {
 		this.#refresh();
 	}
 
+	/** Whether the person went to the Agent's terminal from the conversation, or came back from it. */
+	setToTerminal(toTerminal: boolean): void {
+		this.#toTerminal = toTerminal;
+	}
+
 	retry(): void {
 		if (this.#shown.kind === 'load-failed') {
 			this.#chunk.retry();
@@ -439,9 +388,21 @@ class WorkbenchConversationSession {
 		this.#stopFollow();
 		this.#stopChunk();
 		this.#follow.close();
-		this.#endWatch();
+		const act =
+			this.#toTerminal && showsInputBox(this.#watch?.watch.getSnapshot()) ? this.#act : null;
+		const draft = this.#conversation?.draft;
+		const held = this.#agentDraft();
 		this.#endConversation();
+		this.#endWatch();
+		// Only now does the draft hold what the conversation gave back as it ended.
+		if (act !== null) void draft?.handOver(act, held?.text ?? null);
 		this.#listeners.clear();
+	}
+
+	/** What the Agent's own input box holds, as the conversation reads it; undefined for unread. */
+	#agentDraft(): ConversationSnapshot['agentDraft'] {
+		const reading = this.#conversation?.live.getSnapshot();
+		return reading?.kind === 'shown' ? reading.feed.current().agentDraft : undefined;
 	}
 
 	/** Whether Orchbee acts on the screen of the Agent in this terminal for the person. */
@@ -505,7 +466,7 @@ class WorkbenchConversationSession {
 		if (module === null) return this.#chunk.failed ? LOAD_FAILED : OPENING;
 		let conversation = this.#conversation;
 		if (conversation === null) {
-			const draft = new ConversationDraft(
+			const draft = new WorkbenchConversationDraft(
 				this.#memory,
 				this.#presentationId,
 				conversationKey(this.#presentationId, id),
@@ -515,6 +476,7 @@ class WorkbenchConversationSession {
 				activity: this.#activity,
 				context: { id, workspace: this.#workspace },
 				handBack: (text) => draft.putBefore(text),
+				inAgentBox: this.#memory.inAgentBox.get(this.#presentationId) ?? null,
 				source: followed.kind === 'located' ? followed.provider : 'antigravity',
 				subagents: this.#subagents,
 				takes: this.#takes,
@@ -590,8 +552,12 @@ class WorkbenchConversationSession {
 
 	#endConversation(): void {
 		const conversation = this.#conversation;
+		const held = this.#agentDraft();
 		this.#conversation = null;
 		if (conversation === null) return;
+		const { inAgentBox } = this.#memory;
+		if (typeof held?.text === 'string') inAgentBox.set(this.#presentationId, held.text);
+		else if (held !== undefined) inAgentBox.delete(this.#presentationId);
 		conversation.stop();
 		conversation.live.dispose();
 	}
@@ -616,7 +582,9 @@ export class WorkbenchConversationSessions {
 	readonly #memory: ConversationMemory = {
 		drafts: new Map(),
 		handed: new Map(),
+		inAgentBox: new Map(),
 		last: new Map(),
+		leaving: new Map(),
 		returned: new Map(),
 		views: new Map(),
 	};
@@ -693,6 +661,14 @@ export class WorkbenchConversationSessions {
 	}
 
 	/**
+	 * The person switched the Panel of a terminal between its Agent's conversation and the terminal,
+	 * where what they typed and have not sent goes along with them into the Agent's own input box.
+	 */
+	switched(presentationId: string, toTerminal: boolean): void {
+		this.#sessions.get(presentationId)?.setToTerminal(toTerminal);
+	}
+
+	/**
 	 * Gives the conversation that next shows in a terminal a message that came back before it showed,
 	 * as the first message of its Agent's start that the Agent did not take.
 	 */
@@ -713,10 +689,6 @@ export class WorkbenchConversationSessions {
 	dispose(): void {
 		for (const session of this.#sessions.values()) session.close();
 		this.#sessions.clear();
-		this.#memory.drafts.clear();
-		this.#memory.handed.clear();
-		this.#memory.last.clear();
-		this.#memory.returned.clear();
-		this.#memory.views.clear();
+		for (const remembered of Object.values(this.#memory)) remembered.clear();
 	}
 }

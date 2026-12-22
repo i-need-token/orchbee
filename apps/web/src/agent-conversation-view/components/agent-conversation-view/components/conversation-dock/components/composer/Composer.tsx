@@ -431,7 +431,12 @@ export const Composer = memo(function Composer({
 		const next = putBack(back, text, caretNow());
 		place(next.text, next.caret);
 	});
-	const draft = useComposerDraft(actions, restoreText, (back) => tookBack(back));
+	const draft = useComposerDraft(
+		actions,
+		() => over,
+		restoreText,
+		(back) => tookBack(back),
+	);
 	// Files the Agent reads by their paths come from the system's dialog where it runs on this
 	// computer.
 	const pickFiles = capabilities.readsPaths ? host.ports.pickFiles : undefined;
@@ -462,7 +467,7 @@ export const Composer = memo(function Composer({
 	const attachments = useComposerAttachments(actions.attach, capabilities, note, agent);
 	const withPieces = attachments.items.length > 0 || pasted.length > 0 || picks.items.length > 0;
 	const filled = text.trim() !== '' || withPieces;
-	const { copied } = useAgentDraft({
+	const { copied, over } = useAgentDraft({
 		agentDraft,
 		cameBack: (asked) => {
 			if (asked) focus();
@@ -470,7 +475,7 @@ export const Composer = memo(function Composer({
 		},
 		empty: text === '' && !withPieces,
 		handedBack,
-		ready: canType && draft.read,
+		kept: canType ? draft.kept : null,
 		restore: restoreText,
 		show: (held) => {
 			setText(held);

@@ -49,6 +49,7 @@ function opened(
 				return Promise.resolve(reply(outcome));
 			},
 			handBack: () => undefined,
+			inAgentBox: null,
 			takes: { commands: false, trust: false },
 		},
 	);

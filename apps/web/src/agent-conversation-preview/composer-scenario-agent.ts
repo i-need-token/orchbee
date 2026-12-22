@@ -17,6 +17,7 @@ import type {
 	ConversationAttachResult,
 	ConversationOutgoingMessage,
 	ConversationSnapshot,
+	ConversationUnsentDraft,
 } from '../agent-conversation-view';
 import type { ScenarioStage } from './preview-scenario';
 import { DONE, scenarioAnswer, scenarioUserMessage } from './scenario-builders';
@@ -456,11 +457,11 @@ export function scenarioEarlier(
 export function scenarioDraft(
 	initial: string,
 ): Pick<ConversationActions, 'readDraft' | 'writeDraft'> {
-	let draft = initial;
+	let draft: ConversationUnsentDraft = { over: null, text: initial };
 	return {
 		readDraft: () => Promise.resolve(draft),
-		writeDraft: (text) => {
-			draft = text;
+		writeDraft: (written) => {
+			draft = written;
 			return Promise.resolve(DONE);
 		},
 	};

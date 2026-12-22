@@ -10,11 +10,9 @@ export interface AgentDraftCopy {
 	 * person's own words, so that it comes into the box once.
 	 */
 	readonly met: string | null;
-	/** The Agent's text the box had last, likewise, which the person has gone on with or dropped. */
+	/** The Agent's text the box had last, which the person has gone on with or dropped since. */
 	readonly had: string | null;
 }
-
-export const NO_DRAFT_COPY: AgentDraftCopy = { copied: null, had: null, met: null };
 
 /** What the view's input box holds. */
 interface Box {
@@ -26,6 +24,11 @@ interface Box {
 /** Two texts are the same where only their white space differs, as the Agent's screen wraps its own. */
 export function draftKey(text: string): string {
 	return text.replace(/\s+/gu, '');
+}
+
+/** How a box stands that comes back with what it kept, which took the place of `over`. */
+export function keptCopy(over: string | null): AgentDraftCopy {
+	return { copied: null, had: over, met: over === null ? null : draftKey(over) };
 }
 
 function next(copy: AgentDraftCopy, changed: Partial<AgentDraftCopy>): AgentDraftCopy {
@@ -57,10 +60,10 @@ export function followAgentDraft(
 	const key = draftKey(held.text);
 	if (follows && box.text === held.text) return { copy, text: null };
 	if (!follows && draftKey(box.text) === key) {
-		return { copy: next(copy, { copied: null, had: key, met: key }), text: null };
+		return { copy: next(copy, { copied: null, had: held.text, met: key }), text: null };
 	}
 	if (follows || (box.empty && copy.met !== key)) {
-		return { copy: { copied: held.text, had: key, met: key }, text: held.text };
+		return { copy: { copied: held.text, had: held.text, met: key }, text: held.text };
 	}
 	return { copy: next(copy, { copied: null, met: key }), text: null };
 }

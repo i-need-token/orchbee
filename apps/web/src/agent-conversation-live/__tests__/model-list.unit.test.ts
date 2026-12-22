@@ -51,6 +51,7 @@ function opened(refused: LiveInterfaceIntent['kind'] | null = null) {
 			return reply(CONFIRMED);
 		},
 		handBack: () => undefined,
+		inAgentBox: null,
 		takes: { commands: false, trust: false },
 	});
 	feed.setInterface(screen(null));

@@ -19,6 +19,7 @@ export type {
 	ConversationSnapshot,
 	ConversationStart,
 	ConversationTrail,
+	ConversationUnsentDraft,
 	ConversationViewKeep,
 	ConversationWay,
 	PendingAnswer,

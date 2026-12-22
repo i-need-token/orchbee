@@ -48,6 +48,7 @@ function untypable(text: string, bytes: number): LiveInterfaceRefusal | null {
  */
 function untaken(intent: LiveInterfaceIntent): LiveInterfaceRefusal | null {
 	switch (intent.kind) {
+		case 'draft':
 		case 'send':
 		case 'write-in':
 			return untypable(intent.text, TEXT_BYTES);

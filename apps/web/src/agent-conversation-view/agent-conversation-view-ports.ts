@@ -148,6 +148,16 @@ export interface ConversationStart {
 	readonly progress: 'asking' | 'starting' | 'taken' | 'taking' | null;
 }
 
+/** What stands in the view's input box that the person has not sent. */
+export interface ConversationUnsentDraft {
+	readonly text: string;
+	/**
+	 * The text of the Agent's own input box this one took the place of: the person had it in the view's
+	 * box, and went on with it or dropped it; null for none.
+	 */
+	readonly over: string | null;
+}
+
 /**
  * A message the Agent did not take that comes back as the input box shows, from where it went before
  * the box showed: into the box with why, or, where it may have reached the Agent all the same, out of
@@ -286,12 +296,9 @@ export interface ConversationActions {
 	readonly stopBackground: (taskId: string) => Promise<ConversationActionResult>;
 	/** Shows what the task with this id printed, on a page of the Agent's. */
 	readonly showBackground: (taskId: string) => Promise<ConversationActionResult>;
-	/**
-	 * The draft of the view's input box, which the conversation keeps while the box does not show: the
-	 * Agent's own input box where the Agent shares it, else the client's memory.
-	 */
-	readonly readDraft: () => Promise<string>;
-	readonly writeDraft: (text: string) => Promise<ConversationActionResult>;
+	/** The draft of the view's input box, which the conversation keeps while the box does not show. */
+	readonly readDraft: () => Promise<ConversationUnsentDraft>;
+	readonly writeDraft: (draft: ConversationUnsentDraft) => Promise<ConversationActionResult>;
 	/** Takes, once, the message that came back before the input box showed; null for none. */
 	readonly takeReturned: () => ConversationReturnedMessage | null;
 	readonly openFile: (path: string, line: number | null) => Promise<ConversationActionResult>;
