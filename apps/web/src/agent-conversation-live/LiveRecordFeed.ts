@@ -384,7 +384,7 @@ export class LiveRecordFeed implements LiveConversationFeed {
 			);
 			plans.recorded(conversation);
 			const conversations = new LiveConversationSwitch(driver);
-			const background = new LiveBackground(driver, pages);
+			const background = new LiveBackground(driver, pages, changed);
 			const goingBack = takes.commands
 				? new LiveGoingBack(driver, (point) => this.#wentBackTo(point))
 				: null;
@@ -411,7 +411,8 @@ export class LiveRecordFeed implements LiveConversationFeed {
 			this.#terminal = terminal;
 			this.terminal = {
 				actOnPage: async (step) => {
-					const point = rewinds.target(pages.page(), step);
+					const page = pages.page();
+					const point = rewinds.target(page, step);
 					// The Agent's own list refuses a message from before the conversation was copied.
 					const alone =
 						step.kind === 'go-back' ||
@@ -421,9 +422,12 @@ export class LiveRecordFeed implements LiveConversationFeed {
 					}
 					if (step.kind === 'go-back') return { kind: 'refused', reason: 'state-changed' };
 					const outcome = await driver.act(pageIntent(step));
-					if (outcome.kind === 'confirmed' && point !== null) {
-						this.#wentBackTo(point);
-						await goingBack?.words(point);
+					if (outcome.kind === 'confirmed') {
+						background.stepped(step, page, this.#commandsRunning());
+						if (point !== null) {
+							this.#wentBackTo(point);
+							await goingBack?.words(point);
+						}
 					}
 					return answerResult(outcome);
 				},
@@ -737,16 +741,16 @@ export class LiveRecordFeed implements LiveConversationFeed {
 	}
 
 	/**
-	 * What goes on in the background now: nothing that ended with an earlier run of the Agent or is
-	 * over by its own time, and a subagent whose state the record leaves open only where its own
-	 * record says it works.
+	 * What goes on in the background now: nothing that ended with an earlier run of the Agent, was
+	 * stopped or is over by its own time, and a subagent whose state the record leaves open only where
+	 * its own record says it works.
 	 */
 	#tasks(): readonly BackgroundTask[] {
 		const now = this.now();
 		const tasks: BackgroundTask[] = [];
 		let next: number | null = null;
 		for (const task of this.#conversation.background) {
-			if (this.#endedEarlier(task)) continue;
+			if (this.#endedEarlier(task) || this.#background?.stopped(task.id) === true) continue;
 			if (task.endsAt !== null) {
 				if (task.endsAt <= now) continue;
 				next = Math.min(next ?? task.endsAt, task.endsAt);

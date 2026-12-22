@@ -174,6 +174,20 @@ describe('what a live conversation shows in the background', () => {
 		expect(shown('claude-code', 20)).toEqual(['old schedule', 'untimed', 'new command']);
 		expect(shown('antigravity', null)).toHaveLength(4);
 	});
+
+	it('stops the one of two equal commands that was chosen, which the record says only later', async () => {
+		const twice = (id: string) => ({ ...task(id, 'command', null), title: 'npm run dev' });
+		const { act, answer, feed, terminal } = opened(
+			conversationWith('antigravity', [twice('earlier'), twice('later')]),
+		);
+		const stopping = terminal.stopBackground('earlier');
+		// The Agent lists the latest first.
+		const intent = { above: 1, command: 'npm run dev', kind: 'stop-task' };
+		expect(act.mock.calls[0]?.[0]).toEqual(intent);
+		await answer(reply(CONFIRMED));
+		await expect(stopping).resolves.toEqual({ kind: 'done' });
+		expect(feed.current().background.map(({ id }) => id)).toEqual(['later']);
+	});
 });
 
 describe('what a live conversation says the Agent does', () => {

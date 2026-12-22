@@ -1230,6 +1230,7 @@ export const Composer = memo(function Composer({
 					showOutput={showOutput}
 					stopTask={actions.stopBackground ?? null}
 					tasks={background}
+					onFocusLost={focus}
 					onShowFailed={showOutputFailed}
 					onStopFailed={stopTaskFailed}
 				/>

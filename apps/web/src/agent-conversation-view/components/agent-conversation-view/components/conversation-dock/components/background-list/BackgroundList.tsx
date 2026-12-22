@@ -37,6 +37,8 @@ interface BackgroundListProps {
 	readonly onShowFailed?: TaskFailed | undefined;
 	/** A task the person asked to stop did not, likewise. */
 	readonly onStopFailed?: TaskFailed | undefined;
+	/** The button that stopped a task left with the focus. */
+	readonly onFocusLost?: (() => void) | undefined;
 }
 
 type TaskFailed = (task: BackgroundTask, reason: string | null) => void;
@@ -125,6 +127,7 @@ function TaskTitle({
  */
 export const BackgroundList = memo(function BackgroundList({
 	host: { clock, ports },
+	onFocusLost,
 	onShowFailed,
 	onStopFailed,
 	revealItem,
@@ -143,6 +146,7 @@ export const BackgroundList = memo(function BackgroundList({
 		const settle = (result: ConversationActionResult): void => {
 			setStopping((current) => new Set([...current].filter((id) => id !== task.id)));
 			if (result.kind === 'failed') onStopFailed?.(task, result.reason);
+			if (document.activeElement === document.body) onFocusLost?.();
 		};
 		stopTask(task.id)
 			.then(settle)
