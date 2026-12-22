@@ -10,6 +10,7 @@ use super::interface::{
 use super::nullable;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
+use std::num::NonZeroU16;
 
 /// The most options a dialog or a question draws; an intent names one by a digit.
 pub const MAXIMUM_AGENT_INTERFACE_OPTIONS: usize = 9;
@@ -352,6 +353,40 @@ impl AgentInterfacePage {
     }
 }
 
+/// How the Agent says above its prompt box that its last turn ended without finishing.
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(
+    tag = "kind",
+    rename_all = "kebab-case",
+    rename_all_fields = "camelCase",
+    deny_unknown_fields
+)]
+pub enum AgentInterfaceEnding {
+    /// A person stopped it.
+    Interrupted {},
+    /// An error ended it.
+    Failed {
+        /// The error in the Agent's words. Line breaks are `\n`.
+        text: String,
+        /// The step it ended the turn at, as the Agent's own record of the conversation counts
+        /// steps, or null where the Agent does not tell it.
+        #[serde(deserialize_with = "nullable")]
+        step: Option<u32>,
+    },
+}
+
+/// The Agent waits to ask its model again, whose service failed the last time.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct AgentInterfaceRetry {
+    /// How many times the service has failed, of the `attempts` after which the Agent gives up.
+    pub attempt: u32,
+    pub attempts: u32,
+    /// The seconds until the next try, or null where the Agent's screen has no room for them.
+    #[serde(deserialize_with = "nullable")]
+    pub seconds: Option<u32>,
+}
+
 /// What the screen shows, read whole.
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(
@@ -391,6 +426,15 @@ pub enum AgentInterfaceSurface {
         /// intents beside it.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         side_question: Option<Box<AgentInterfaceSideQuestion>>,
+        /// How the last turn ended without finishing, absent where it finished and once the Agent
+        /// shows something else above its prompt box. The Agent may keep this out of its own record
+        /// of the conversation.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        ended: Option<Box<AgentInterfaceEnding>>,
+        /// The next try at a request the model's service failed, absent while the Agent waits for
+        /// none.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        retry: Option<AgentInterfaceRetry>,
     },
     /// A confirmation an intent may choose in, `title` as drawn, about `subject`, the rows the
     /// dialog shows it in, with `detail`, the rows it shows of it, such as the lines a file edit
@@ -440,6 +484,14 @@ pub enum AgentInterfaceSurface {
         #[serde(deserialize_with = "nullable")]
         request: Option<AgentInterfaceSubagent>,
     },
+}
+
+/// The size of the terminal whose screen the Server read, in cells.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AgentInterfaceSize {
+    pub columns: NonZeroU16,
+    pub rows: NonZeroU16,
 }
 
 /// What the Server reads of the Agent's interface, or why it reads nothing.
@@ -521,6 +573,8 @@ impl AgentInterfaceSurface {
                 model,
                 models,
                 side_question,
+                ended,
+                retry,
                 ..
             } => {
                 queued.len() <= MAXIMUM_AGENT_INTERFACE_QUEUED
@@ -530,6 +584,11 @@ impl AgentInterfaceSurface {
                     && models.as_ref().is_none_or(|models| models.valid())
                     && (subagent.as_ref()).is_none_or(AgentInterfaceSubagent::valid)
                     && side_question.as_ref().is_none_or(|side| side.valid())
+                    && ended.as_ref().is_none_or(|ended| match ended.as_ref() {
+                        AgentInterfaceEnding::Interrupted {} => true,
+                        AgentInterfaceEnding::Failed { text: error, .. } => text(error),
+                    })
+                    && retry.is_none_or(|retry| (1..=retry.attempts).contains(&retry.attempt))
             }
             Self::Dialog {
                 title,
@@ -591,7 +650,8 @@ impl AgentInterface {
         }
     }
 
-    /// Whether the answer rests on a terminal the Presentation shows, which it then names.
+    /// Whether the answer rests on a screen the Server read in a terminal the Presentation shows,
+    /// which it then names.
     pub(super) const fn needs_terminal(&self) -> bool {
         matches!(self, Self::Read { .. } | Self::Unknown {})
     }

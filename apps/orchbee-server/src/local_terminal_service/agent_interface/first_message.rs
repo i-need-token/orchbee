@@ -383,7 +383,7 @@ impl LocalTerminalService {
                     return;
                 }
             };
-            let (binding, interface) = stream.read();
+            let (binding, interface, _) = stream.read();
             let runs = stream.runs(held.provider);
             held.stream = Some(stream);
             held.due = now + PAUSE;

@@ -10,7 +10,8 @@
 //! draws the same in both modes. The `own-` recordings show pages of agy 1.6.0's own, each named by
 //! the command that opens it, with their titles and key hints as agy draws them in both modes and
 //! what each page shows made up. The `side-` recordings show a side question agy 1.6.1 answers above
-//! the prompt box in full mode, with made-up questions and agy's own answers to them.
+//! the prompt box in full mode, with made-up questions and agy's own answers to them. `retrying` and
+//! `error-wrapped` show what agy 1.6.2 says of a model's service that answers with errors.
 mod prompt;
 mod screens;
 mod scripts;
@@ -89,6 +90,7 @@ const RECORDED: &[(&str, &str)] = recorded![
     "draft-long-low-80-normal",
     "draft-long-words-48-normal",
     "error-120-normal",
+    "error-wrapped-48-full",
     "form-first-marked-80-full",
     "form-last-marked-80-full",
     "form-last-write-in-long-48-full",
@@ -128,6 +130,7 @@ const RECORDED: &[(&str, &str)] = recorded![
     "own-mcp-80-full",
     "own-plugin-80-full",
     "own-projects-110-full",
+    "own-reviews-160-full",
     "own-sign-in-110-full",
     "own-usage-120-full",
     "page-folded-48-full",
@@ -174,6 +177,8 @@ const RECORDED: &[(&str, &str)] = recorded![
     "resume-menu-80-normal",
     "resume-typed-48-full",
     "resume-typed-80-normal",
+    "retrying-160-full",
+    "retrying-48-full",
     "rewind-armed-120-normal",
     "rewind-armed-200-normal",
     "rewind-armed-80-normal",

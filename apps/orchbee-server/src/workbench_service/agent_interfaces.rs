@@ -10,12 +10,12 @@
 //! the record does not hold the question the screen shows, and reads the record only as its files
 //! change. What it read goes with the stream; nothing here keeps or logs it.
 
-use crate::local_terminal_service::InterfaceStream;
+use crate::local_terminal_service::{InterfaceStream, StreamReading};
 use crate::session_coordinator::SideReader;
 use orchbee_workbench_protocol::{
     AgentInterface, AgentInterfaceSideQuestion, AgentInterfaceSideState, AgentInterfaceSurface,
-    PanelAgentFailure, PresentationBinding, TerminalPresentationId, WorkbenchRequestId,
-    agent_message_text, agent_side_answer,
+    PanelAgentFailure, TerminalPresentationId, WorkbenchRequestId, agent_message_text,
+    agent_side_answer,
 };
 use std::{
     collections::HashMap,
@@ -111,7 +111,7 @@ impl AgentInterfaces {
         records: bool,
         locate: impl FnOnce(Option<InterfaceStream>) -> Result<InterfaceStream, PanelAgentFailure>,
         open: impl FnOnce() -> Option<String>,
-    ) -> Result<(Option<PresentationBinding>, AgentInterface), PanelAgentFailure> {
+    ) -> Result<StreamReading, PanelAgentFailure> {
         let now = Instant::now();
         let held = self.streams().remove(request);
         let held = held.filter(|held| held.presentation == *presentation);
@@ -127,7 +127,7 @@ impl AgentInterfaces {
                 }
             }
         };
-        let (binding, mut interface) = stream.stream.read();
+        let (binding, mut interface, size) = stream.stream.read();
         if records
             && let AgentInterface::Read {
                 surface:
@@ -144,7 +144,7 @@ impl AgentInterfaces {
             stream.side.fill(asked, now, open);
         }
         self.streams().insert(request.clone(), stream);
-        Ok((binding, interface))
+        Ok((binding, interface, size))
     }
 
     /// Releases the terminal the stream `request` held, which closed.

@@ -26,12 +26,12 @@ pub use conversation::{
 };
 pub use directories::PresentationDirectoryRow;
 pub use interface::{
-    AgentInterfaceChoice, AgentInterfaceDialog, AgentInterfaceIntent, AgentInterfaceMode,
-    AgentInterfaceResult, AgentInterfaceRowName, AgentInterfaceStatus, AgentInterfaceStop,
-    MAXIMUM_AGENT_COMMAND_NAME_BYTES, MAXIMUM_AGENT_INTERFACE_ANSWER_BYTES,
-    MAXIMUM_AGENT_INTERFACE_FIELD_BYTES, MAXIMUM_AGENT_INTERFACE_SUBJECT_ROWS,
-    MAXIMUM_AGENT_INTERFACE_TEXT_BYTES, MAXIMUM_AGENT_INTERFACE_TEXTS, agent_command_line,
-    agent_command_name,
+    AgentInterfaceChoice, AgentInterfaceDecision, AgentInterfaceDialog, AgentInterfaceIntent,
+    AgentInterfaceMode, AgentInterfaceResult, AgentInterfaceRowName, AgentInterfaceStatus,
+    AgentInterfaceStop, MAXIMUM_AGENT_COMMAND_NAME_BYTES, MAXIMUM_AGENT_INTERFACE_ANSWER_BYTES,
+    MAXIMUM_AGENT_INTERFACE_DECISIONS, MAXIMUM_AGENT_INTERFACE_FIELD_BYTES,
+    MAXIMUM_AGENT_INTERFACE_SUBJECT_ROWS, MAXIMUM_AGENT_INTERFACE_TEXT_BYTES,
+    MAXIMUM_AGENT_INTERFACE_TEXTS, agent_command_line, agent_command_name,
 };
 pub use last_answer::{AgentLastAnswer, AgentLastAnswerAbsence, MAXIMUM_AGENT_ANSWER_BYTES};
 pub use manifest::{
@@ -42,10 +42,11 @@ pub use start::{
     MAXIMUM_AGENT_START_ROWS,
 };
 pub use surface::{
-    AgentInterface, AgentInterfaceAbsence, AgentInterfaceDraft, AgentInterfaceField,
-    AgentInterfaceMeaning, AgentInterfaceModel, AgentInterfaceModels, AgentInterfaceOption,
-    AgentInterfacePage, AgentInterfacePageAction, AgentInterfacePageAsk, AgentInterfaceQueued,
-    AgentInterfaceRow, AgentInterfaceRowKind, AgentInterfaceSideQuestion, AgentInterfaceSideState,
+    AgentInterface, AgentInterfaceAbsence, AgentInterfaceDraft, AgentInterfaceEnding,
+    AgentInterfaceField, AgentInterfaceMeaning, AgentInterfaceModel, AgentInterfaceModels,
+    AgentInterfaceOption, AgentInterfacePage, AgentInterfacePageAction, AgentInterfacePageAsk,
+    AgentInterfaceQueued, AgentInterfaceRetry, AgentInterfaceRow, AgentInterfaceRowKind,
+    AgentInterfaceSideQuestion, AgentInterfaceSideState, AgentInterfaceSize,
     AgentInterfaceSubagent, AgentInterfaceSurface, AgentInterfaceTab, AgentInterfaceWindow,
     MAXIMUM_AGENT_INTERFACE_EFFORTS, MAXIMUM_AGENT_INTERFACE_MODELS,
     MAXIMUM_AGENT_INTERFACE_OPTIONS, MAXIMUM_AGENT_INTERFACE_PAGE_ACTIONS,
@@ -610,6 +611,10 @@ pub enum PanelAgentOutcome {
         #[serde(deserialize_with = "nullable")]
         binding: Option<PresentationBinding>,
         interface: Box<AgentInterface>,
+        /// The size of the terminal whose screen was read, with what was read of it; absent or null
+        /// where none was.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        size: Option<AgentInterfaceSize>,
         /// The first message of the Agent's start in that terminal, sent only to a Client whose
         /// handshake answer lists `agent-start-message`; absent or null while the terminal holds
         /// none.
@@ -754,11 +759,13 @@ impl PanelAgentResult {
             PanelAgentOutcome::Interface {
                 binding,
                 interface,
+                size,
                 start,
                 ..
             } => {
                 interface.valid()
                     && (binding.is_some() || !interface.needs_terminal())
+                    && (size.is_none() || interface.needs_terminal())
                     && start.as_ref().is_none_or(AgentInterfaceStart::valid)
             }
             PanelAgentOutcome::LastAnswer { answer, .. } => answer.valid(),

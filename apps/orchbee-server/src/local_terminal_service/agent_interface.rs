@@ -21,10 +21,11 @@ use orchbee_capability_node_protocol::{
 };
 use orchbee_server::TerminalAgentBinding;
 use orchbee_workbench_protocol::{
-    AgentInterfaceDialog, AgentInterfaceIntent, AgentInterfaceMode, AgentInterfaceResult,
-    AgentInterfaceStatus, AgentInterfaceStop, MAXIMUM_AGENT_INTERFACE_ANSWER_BYTES,
-    PanelAgentAction, PanelAgentFailure as Failure, PanelAgentOutcome, PanelAgentRequest,
-    PanelAgentResult, PresentationBinding, ProtocolVersion, SessionId, TerminalPresentationId,
+    AgentInterfaceDecision, AgentInterfaceDialog, AgentInterfaceIntent, AgentInterfaceMode,
+    AgentInterfaceResult, AgentInterfaceStatus, AgentInterfaceStop,
+    MAXIMUM_AGENT_INTERFACE_ANSWER_BYTES, PanelAgentAction, PanelAgentFailure as Failure,
+    PanelAgentOutcome, PanelAgentRequest, PanelAgentResult, PresentationBinding, ProtocolVersion,
+    SessionId, TerminalPresentationId,
 };
 use sha2::{Digest, Sha256};
 
@@ -39,7 +40,7 @@ use crate::session_coordinator::{
 };
 use crate::terminal_coordinator::BindingViewerTarget;
 use crate::worker_obcn_carrier::{WorkerOperationResult, WorkerRequestError, WorkerRequestHandle};
-pub(crate) use surface::InterfaceStream;
+pub(crate) use surface::{InterfaceStream, StreamReading};
 
 /// How long one step waits for a screen it can decide on, or for the effect of its key.
 const STEP_TIME: Duration = Duration::from_secs(5);
@@ -100,6 +101,14 @@ impl AgentInterfaces {
         self.recognizers
             .get_or_init(|| Recognizers::bundled().ok())
             .as_ref()
+    }
+
+    /// Whether an intent is under way in `terminal`.
+    fn acts(&self, terminal: [u8; 16]) -> bool {
+        self.running
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .contains_key(&terminal)
     }
 
     /// The claim to `terminal`, once no other intent is under way there; none where one takes
@@ -437,7 +446,12 @@ fn intent(intent: &AgentInterfaceIntent) -> Intent {
             command,
             above: usize::from(above),
         },
-        AgentInterfaceIntent::Review { name, approve } => Intent::Review { name, approve },
+        AgentInterfaceIntent::Review { decisions } => Intent::Review {
+            decisions: decisions
+                .into_iter()
+                .map(|AgentInterfaceDecision { name, approve }| (name, approve))
+                .collect(),
+        },
         AgentInterfaceIntent::CloseSideQuestion {} => Intent::CloseSideQuestion,
     }
 }

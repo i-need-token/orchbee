@@ -361,9 +361,20 @@ const AgentInterfaceIntentSchema = z.discriminatedUnion('kind', [
 	z
 		.strictObject({ kind: z.literal('stop-task'), command: interfaceText, above: interfaceAbove })
 		.readonly(),
-	/** Approves or rejects the file `name` the Agent wrote for the person to review. */
+	/**
+	 * Gives the person's decisions on files the Agent wrote for them to review, which the Agent takes
+	 * together. It asks no more about any other file that waits.
+	 */
 	z
-		.strictObject({ kind: z.literal('review'), name: interfaceField, approve: z.boolean() })
+		.strictObject({
+			kind: z.literal('review'),
+			decisions: z
+				.array(z.strictObject({ name: interfaceField, approve: z.boolean() }).readonly())
+				.min(1)
+				.max(16)
+				.refine((decisions) => new Set(decisions.map(({ name }) => name)).size === decisions.length)
+				.readonly(),
+		})
 		.readonly(),
 	/**
 	 * Closes the side question the Agent shows above its prompt box, with the key it names for that,
@@ -501,7 +512,8 @@ const AgentInterfaceRowSchema = z
 				(row.value === null && !row.marked && row.checked === null && !row.nested)),
 	)
 	.readonly();
-const interfaceRowNumber = z.number().int().min(1).max(4_294_967_295);
+const interfaceNumber = z.number().int().min(0).max(4_294_967_295);
+const interfaceRowNumber = interfaceNumber.min(1);
 /** A page of the Agent's own, as far as its terminal shows it. */
 const AgentInterfacePageSchema = z
 	.strictObject({
@@ -594,6 +606,37 @@ const AgentInterfaceSurfaceSchema = z.discriminatedUnion('kind', [
 			 * models hides.
 			 */
 			sideQuestion: AgentInterfaceSideQuestionSchema.optional(),
+			/**
+			 * How the Agent says above its prompt box that its last turn ended without finishing, which
+			 * its own record may leave out: a person stopped it, or an error in the Agent's words, with
+			 * the step it ended the turn at, as that record counts them. Absent where the turn finished
+			 * and once the Agent shows something else there.
+			 */
+			ended: z
+				.discriminatedUnion('kind', [
+					z.strictObject({ kind: z.literal('interrupted') }).readonly(),
+					z
+						.strictObject({
+							kind: z.literal('failed'),
+							text: interfaceText,
+							step: interfaceNumber.nullable(),
+						})
+						.readonly(),
+				])
+				.optional(),
+			/**
+			 * The Agent waits to ask its model again, whose service has failed `attempt` times and may
+			 * `attempts` times; the seconds are null where the Agent's screen has no room for them.
+			 */
+			retry: z
+				.strictObject({
+					attempt: interfaceRowNumber,
+					attempts: interfaceRowNumber,
+					seconds: interfaceNumber.nullable(),
+				})
+				.refine(({ attempt, attempts }) => attempt <= attempts)
+				.readonly()
+				.optional(),
 		})
 		.readonly(),
 	z
@@ -712,6 +755,13 @@ const AgentInterfaceStartSchema = z
  * What the Server reads of an Agent's interface: a surface; `unknown`, where the terminal itself
  * takes over; `pending` while no fresh reading is at hand; or why there is none.
  */
+/** A terminal's size, in cells. */
+const AgentInterfaceSizeSchema = z
+	.strictObject({
+		columns: z.number().int().min(1).max(65_535),
+		rows: z.number().int().min(1).max(65_535),
+	})
+	.readonly();
 const AgentInterfaceSchema = z.discriminatedUnion('kind', [
 	z.strictObject({ kind: z.literal('read'), surface: AgentInterfaceSurfaceSchema }).readonly(),
 	z.strictObject({ kind: z.literal('unknown') }).readonly(),
@@ -1464,15 +1514,16 @@ const PanelAgentOutcomeSchema = z.discriminatedUnion('kind', [
 			presentationId: TerminalPresentationIdSchema,
 			binding: WorkbenchPresentationBindingSchema.nullable(),
 			interface: AgentInterfaceSchema,
+			/** The size of the terminal whose screen was read, or null where none was. */
+			size: AgentInterfaceSizeSchema.nullable().optional(),
 			/**
 			 * The first message of the Agent's start in that terminal, or null while it holds none; only
 			 * where the handshake lists `agent-start-message`.
 			 */
 			start: AgentInterfaceStartSchema.nullable().optional(),
 		})
-		.refine(
-			({ binding, interface: read }) =>
-				binding !== null || (read.kind !== 'read' && read.kind !== 'unknown'),
+		.refine(({ binding, interface: read, size }) =>
+			read.kind === 'read' || read.kind === 'unknown' ? binding !== null : (size ?? null) === null,
 		)
 		.readonly(),
 	z

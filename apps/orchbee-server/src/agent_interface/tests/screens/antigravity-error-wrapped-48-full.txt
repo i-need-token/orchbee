@@ -1,0 +1,37 @@
+size=48x36 cursor=2,33
+
+      ▄▀▀▄
+     ▀▀▀▀▀▀
+    ▀▀▀▀▀▀▀▀
+   ▄▀▀    ▀▀▄
+  ▄▀▀      ▀▀▄
+
+  Antigravity CLI 1.6.2
+  Gemini API key
+  example/model-flash-01
+  C:/Users/user/project
+
+─────────────────────────────────────────────
+> say the word done
+
+  Done.
+
+─────────────────────────────────────────────
+> say the word done
+
+⚠ agent executor error: generating and
+executing: Error 401, Message: API key not
+valid. Please pass a valid API key., Status:
+UNAUTHENTICATED, Details: []
+Error ID: 00000000-0000-4000-8000-000000000001-
+5
+
+
+
+
+
+
+────────────────────────────────────────────────
+>
+────────────────────────────────────────────────
+? for shortcuts           example/model-flash-01

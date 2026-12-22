@@ -48,6 +48,42 @@
 			}
 		},
 		{
+			"name": "interface-with-the-size-of-its-terminal",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "interface",
+					"presentationId": "33333333333333333333333333333333",
+					"binding": {
+						"workerId": "44444444444444444444444444444444",
+						"terminalId": "66666666666666666666666666666666"
+					},
+					"interface": {
+						"kind": "read",
+						"surface": {
+							"kind": "main",
+							"busy": false,
+							"draft": null,
+							"queued": [],
+							"reviews": 0,
+							"subagent": null,
+							"mode": "default",
+							"model": "Example Model",
+							"models": null
+						}
+					},
+					"size": {
+						"columns": 160,
+						"rows": 50
+					}
+				}
+			}
+		},
+		{
 			"name": "interface-working-with-queued-messages",
 			"direction": "response",
 			"document": {
@@ -221,6 +257,152 @@
 								"question": "Name a fruit that is yellow.",
 								"state": "answered",
 								"answer": "Banana"
+							}
+						}
+					}
+				}
+			}
+		},
+		{
+			"name": "interface-turn-stopped",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "interface",
+					"presentationId": "33333333333333333333333333333333",
+					"binding": {
+						"workerId": "44444444444444444444444444444444",
+						"terminalId": "66666666666666666666666666666666"
+					},
+					"interface": {
+						"kind": "read",
+						"surface": {
+							"kind": "main",
+							"busy": false,
+							"draft": null,
+							"queued": [],
+							"reviews": 0,
+							"subagent": null,
+							"mode": "default",
+							"model": "Example Model",
+							"models": null,
+							"ended": {
+								"kind": "interrupted"
+							}
+						}
+					}
+				}
+			}
+		},
+		{
+			"name": "interface-turn-ended-by-an-error",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "interface",
+					"presentationId": "33333333333333333333333333333333",
+					"binding": {
+						"workerId": "44444444444444444444444444444444",
+						"terminalId": "66666666666666666666666666666666"
+					},
+					"interface": {
+						"kind": "read",
+						"surface": {
+							"kind": "main",
+							"busy": false,
+							"draft": null,
+							"queued": [],
+							"reviews": 0,
+							"subagent": null,
+							"mode": "default",
+							"model": "Example Model",
+							"models": null,
+							"ended": {
+								"kind": "failed",
+								"text": "agent executor error: Error 401, Message: API key not valid.",
+								"step": 8
+							}
+						}
+					}
+				}
+			}
+		},
+		{
+			"name": "interface-waiting-to-try-again",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "interface",
+					"presentationId": "33333333333333333333333333333333",
+					"binding": {
+						"workerId": "44444444444444444444444444444444",
+						"terminalId": "66666666666666666666666666666666"
+					},
+					"interface": {
+						"kind": "read",
+						"surface": {
+							"kind": "main",
+							"busy": true,
+							"draft": null,
+							"queued": [],
+							"reviews": 0,
+							"subagent": null,
+							"mode": "default",
+							"model": "Example Model",
+							"models": null,
+							"retry": {
+								"attempt": 1,
+								"attempts": 9,
+								"seconds": 3
+							}
+						}
+					}
+				}
+			}
+		},
+		{
+			"name": "interface-waiting-in-a-narrow-window",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "interface",
+					"presentationId": "33333333333333333333333333333333",
+					"binding": {
+						"workerId": "44444444444444444444444444444444",
+						"terminalId": "66666666666666666666666666666666"
+					},
+					"interface": {
+						"kind": "read",
+						"surface": {
+							"kind": "main",
+							"busy": true,
+							"draft": null,
+							"queued": [],
+							"reviews": 0,
+							"subagent": null,
+							"mode": "default",
+							"model": "Example Model",
+							"models": null,
+							"retry": {
+								"attempt": 1,
+								"attempts": 9,
+								"seconds": null
 							}
 						}
 					}
@@ -1593,6 +1775,67 @@
 			"boundary": "semantic"
 		},
 		{
+			"name": "interface-size-of-a-screen-not-read",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "interface",
+					"presentationId": "33333333333333333333333333333333",
+					"binding": null,
+					"interface": {
+						"kind": "absent",
+						"reason": "no-agent"
+					},
+					"size": {
+						"columns": 160,
+						"rows": 50
+					}
+				}
+			},
+			"boundary": "semantic"
+		},
+		{
+			"name": "interface-size-without-rows-to-draw-in",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "interface",
+					"presentationId": "33333333333333333333333333333333",
+					"binding": {
+						"workerId": "44444444444444444444444444444444",
+						"terminalId": "66666666666666666666666666666666"
+					},
+					"interface": {
+						"kind": "read",
+						"surface": {
+							"kind": "main",
+							"busy": false,
+							"draft": null,
+							"queued": [],
+							"reviews": 0,
+							"subagent": null,
+							"mode": "default",
+							"model": "Example Model",
+							"models": null
+						}
+					},
+					"size": {
+						"columns": 160,
+						"rows": 0
+					}
+				}
+			},
+			"boundary": "schema"
+		},
+		{
 			"name": "interface-absent-on-another-machine",
 			"direction": "response",
 			"document": {
@@ -1806,6 +2049,152 @@
 							"mode": "default",
 							"model": "Example Model",
 							"models": null
+						}
+					}
+				}
+			}
+		},
+		{
+			"name": "interface-turn-stopped-with-a-text",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "interface",
+					"presentationId": "33333333333333333333333333333333",
+					"binding": {
+						"workerId": "44444444444444444444444444444444",
+						"terminalId": "66666666666666666666666666666666"
+					},
+					"interface": {
+						"kind": "read",
+						"surface": {
+							"kind": "main",
+							"busy": false,
+							"draft": null,
+							"queued": [],
+							"reviews": 0,
+							"subagent": null,
+							"mode": "default",
+							"model": "Example Model",
+							"models": null,
+							"ended": {
+								"kind": "interrupted",
+								"text": "Interrupted"
+							}
+						}
+					}
+				}
+			}
+		},
+		{
+			"name": "interface-turn-ended-by-a-blank-error",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "interface",
+					"presentationId": "33333333333333333333333333333333",
+					"binding": {
+						"workerId": "44444444444444444444444444444444",
+						"terminalId": "66666666666666666666666666666666"
+					},
+					"interface": {
+						"kind": "read",
+						"surface": {
+							"kind": "main",
+							"busy": false,
+							"draft": null,
+							"queued": [],
+							"reviews": 0,
+							"subagent": null,
+							"mode": "default",
+							"model": "Example Model",
+							"models": null,
+							"ended": {
+								"kind": "failed",
+								"text": " ",
+								"step": 8
+							}
+						}
+					}
+				}
+			}
+		},
+		{
+			"name": "interface-turn-ended-by-an-error-without-step-member",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "interface",
+					"presentationId": "33333333333333333333333333333333",
+					"binding": {
+						"workerId": "44444444444444444444444444444444",
+						"terminalId": "66666666666666666666666666666666"
+					},
+					"interface": {
+						"kind": "read",
+						"surface": {
+							"kind": "main",
+							"busy": false,
+							"draft": null,
+							"queued": [],
+							"reviews": 0,
+							"subagent": null,
+							"mode": "default",
+							"model": "Example Model",
+							"models": null,
+							"ended": {
+								"kind": "failed",
+								"text": "agent executor error"
+							}
+						}
+					}
+				}
+			}
+		},
+		{
+			"name": "interface-try-past-the-last",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "interface",
+					"presentationId": "33333333333333333333333333333333",
+					"binding": {
+						"workerId": "44444444444444444444444444444444",
+						"terminalId": "66666666666666666666666666666666"
+					},
+					"interface": {
+						"kind": "read",
+						"surface": {
+							"kind": "main",
+							"busy": true,
+							"draft": null,
+							"queued": [],
+							"reviews": 0,
+							"subagent": null,
+							"mode": "default",
+							"model": "Example Model",
+							"models": null,
+							"retry": {
+								"attempt": 10,
+								"attempts": 9,
+								"seconds": 3
+							}
 						}
 					}
 				}

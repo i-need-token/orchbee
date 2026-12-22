@@ -87,6 +87,9 @@ writes the Agent's own settings; a Client words the rest by their labels.
 - **Nothing logged.** A surface carries words from the Agent's screen, which is conversation
   content: it stays in memory, reaches only the connection that holds the stream, and no
   diagnostic names it.
+- **An intent's own typing is no draft.** While an intent is under way in the terminal, the streams
+  give the draft the prompt box held before it: what the box shows meanwhile may be a command or a
+  message the script types, which a Client would otherwise take for words the person left there.
 - **A side question's record.** For a Client that may follow the Agent's record, a stream
   that reads a side question also reads the Agent's own record of it:
   it locates the conversation the Agent has open at most once a second while the record does not
@@ -266,7 +269,7 @@ after a compatibility check:
 
 ## Antigravity CLI
 
-Measured under Windows on agy 1.5.32, and on agy 1.6.1 where a point names it:
+Measured under Windows on agy 1.5.32, and on agy 1.6.1 or 1.6.2 where a point names it:
 
 - Every run writes a log of its own as it starts, in `~/.gemini/antigravity-cli/log`, and names its
   process id and its version in the first lines. The Server opens only the logs made as the run
@@ -302,6 +305,15 @@ Measured under Windows on agy 1.5.32, and on agy 1.6.1 where a point names it:
   compaction leaves the same line. While the notice of either stands above the box, the box reads
   without that line, and a box holding nothing else reads empty only with the cursor where text
   would start.
+- A turn that an error ends leaves `⚠ <error>` above the box, wrapped at the screen's width, and under
+  it `Error ID: <UUID>-<step>`. agy's record of the conversation holds neither that error nor that a
+  person stopped a turn, which the row `⎿  Interrupted · …` says; the error uses up the number of a
+  step there, so the record goes on with one step left out. The surface carries both as `ended`,
+  while they are the last thing above the box.
+- When the model's service is overloaded, out of quota or cannot be reached, agy 1.6.1 asks again,
+  eight times at most, after a wait that grows to half a minute. The spinner then counts down,
+  `Model unavailable (attempt 1/9), retrying in 3s...`, cut at the screen's right edge, which the
+  surface carries as `retry`. The record holds each failure but the last, which ends the turn.
 - The prompt box grows to about half the window. A taller draft scrolls in it: the box then starts
   with `↑ N more lines`, counts with it the rows above those shown, and Enter still sends the whole
   text. `send` presses Enter once the rows shown are the end of its message and there are as many
@@ -421,8 +433,13 @@ Measured under Windows on agy 1.5.32, and on agy 1.6.1 where a point names it:
   `answer` of the intent that ran it.
 - `/tasks` lists the commands in the background, and `k` there ends the marked one without asking.
   `stop-task` opens the page, marks the running one that has the same words, ends it and leaves.
-- A file agy wrote for the person shows as `N artifacts` above the box, and Ctrl+R opens the list of
-  those that wait, where `y` approves the marked one and `n` rejects it; `review` does so and leaves.
+- A file agy wrote for the person shows as `N artifacts` above the box once the turn is over, and
+  Ctrl+R opens the list of those that wait, where `y` approves the marked one and `n` rejects it. A
+  message passes over those that wait: they no longer count above the box and stay on the list. agy
+  submits what was decided once no file on the list waits, as a message of the person's that starts a
+  turn. Where one does, Esc brings up the buttons `Submit` and `Dismiss`, and another Esc forgets
+  what was decided. `review` marks every file it names and submits, and so does every way out of the
+  list on which a person decided something.
 - On agy 1.6.1, Ctrl+U deletes from the cursor back to the start of its line, and at the start of a
   line joins it to the line above; a line agy wraps over several rows goes at once, and so does a
   folded paste. Ctrl+End puts the cursor after the draft. Both work while a turn runs, and with the

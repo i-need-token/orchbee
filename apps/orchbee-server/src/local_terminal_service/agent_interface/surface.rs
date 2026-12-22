@@ -3,6 +3,7 @@
 //! the sampler reads it every turn, and the reading goes with the last stream. A reading holds
 //! words the Agent's screen shows, so nothing here is logged.
 use std::collections::BTreeMap;
+use std::num::NonZeroU16;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
@@ -10,8 +11,9 @@ use orchbee_agent_observation_protocol::AgentReportProvider;
 use orchbee_capability_node_protocol::{HostTerminalIdentity, WorkerGeneration};
 use orchbee_terminal_protocol::TerminalTextFrame;
 use orchbee_workbench_protocol::{
-    AgentInterface, AgentInterfaceAbsence, PanelAgentFailure as Failure, PresentationBinding,
-    SessionId, TerminalPresentationId,
+    AgentInterface, AgentInterfaceAbsence, AgentInterfaceDraft, AgentInterfaceSize,
+    AgentInterfaceSurface, PanelAgentFailure as Failure, PresentationBinding, SessionId,
+    TerminalPresentationId,
 };
 
 use super::super::{LocalTerminalService, agent_confirmation::terminal_key};
@@ -40,6 +42,26 @@ struct Watched {
     here: bool,
     /// The run whose files were read, and the release they name.
     release: Option<(HostAgentRun, Option<Version>)>,
+    /// What the prompt box last held with no intent under way in the terminal.
+    draft: Option<AgentInterfaceDraft>,
+}
+
+impl Watched {
+    /// `interface` as the streams give it. What an intent types into the prompt box is not the
+    /// person's draft, so while one is under way the box holds what it held before.
+    fn given(&mut self, mut interface: AgentInterface, acting: bool) -> AgentInterface {
+        if let AgentInterface::Read {
+            surface: AgentInterfaceSurface::Main { draft, .. },
+        } = &mut interface
+        {
+            if acting {
+                draft.clone_from(&self.draft);
+            } else {
+                self.draft.clone_from(draft);
+            }
+        }
+        interface
+    }
 }
 
 /// The last reading of a terminal, the physical terminal and frame it was read from, and when
@@ -52,7 +74,19 @@ struct Read {
     /// when a row could hide one.
     named: Option<Vec<&'static str>>,
     observed: Instant,
+    /// The size of the terminal as its screen was read; none where none was.
+    size: Option<AgentInterfaceSize>,
+    /// Whether an intent was under way in the terminal as it was read.
+    acting: bool,
 }
+
+/// What an `interface` stream reads: the binding its Presentation has, what the terminal's last
+/// reading found, and the size of the terminal it was read in.
+pub(crate) type StreamReading = (
+    Option<PresentationBinding>,
+    AgentInterface,
+    Option<AgentInterfaceSize>,
+);
 
 impl Surfaces {
     fn watched(&self) -> MutexGuard<'_, BTreeMap<[u8; 16], Watched>> {
@@ -122,17 +156,19 @@ pub(crate) struct InterfaceStream {
 }
 
 impl InterfaceStream {
-    /// The binding, and what the terminal's last reading found.
-    pub(crate) fn read(&self) -> (Option<PresentationBinding>, AgentInterface) {
-        let interface = match &self.terminal {
-            None => AgentInterface::Absent {
-                reason: AgentInterfaceAbsence::NoAgent,
-            },
+    pub(crate) fn read(&self) -> StreamReading {
+        let (interface, size) = match &self.terminal {
+            None => (
+                AgentInterface::Absent {
+                    reason: AgentInterfaceAbsence::NoAgent,
+                },
+                None,
+            ),
             Some(watch) => watch
-                .current(|read| read.interface.clone())
-                .unwrap_or(AgentInterface::Pending {}),
+                .current(|read| (read.interface.clone(), read.size))
+                .unwrap_or((AgentInterface::Pending {}, None)),
         };
-        (self.binding.clone(), interface)
+        (self.binding.clone(), interface, size)
     }
 
     /// Whether the terminal's last reading found a process of `provider` running, read row by
@@ -184,8 +220,10 @@ impl LocalTerminalService {
         let key = target.terminal_id.as_bytes();
         let physical = (target.worker.generation, target.identity);
         let observed = Instant::now();
-        let (frame, interface) = match (selected, screen) {
+        let acting = self.agent_interfaces.acts(key);
+        let (frame, size, interface) = match (selected, screen) {
             (None, _) => (
+                None,
                 None,
                 AgentInterface::Absent {
                     reason: AgentInterfaceAbsence::NoAgent,
@@ -193,18 +231,20 @@ impl LocalTerminalService {
             ),
             (Some(run), _) if run.provider != AgentReportProvider::Antigravity => (
                 None,
+                None,
                 AgentInterface::Absent {
                     reason: AgentInterfaceAbsence::UnsupportedAgent,
                 },
             ),
             (Some(run), Some((agent, text, frame))) if agent == run => {
                 let read = (frame.route.generation.get(), frame.route.revision);
-                // A frame already read reads the same again.
+                // A frame already read reads the same again, unless an intent under way then has ended.
                 if let Some(last) = surfaces
                     .watched()
                     .get_mut(&key)
                     .and_then(|entry| entry.read.as_mut())
                     .filter(|last| last.physical == physical && last.frame == Some(read))
+                    .filter(|last| acting || !last.acting)
                 {
                     last.observed = observed;
                     last.named = named;
@@ -222,8 +262,12 @@ impl LocalTerminalService {
                     columns: frame.geometry.columns,
                     cursor: cursor.visible.then_some((cursor.column, cursor.row)),
                 };
+                let cells = |count| NonZeroU16::new(count);
                 (
                     Some(read),
+                    cells(frame.geometry.columns)
+                        .zip(cells(frame.geometry.rows))
+                        .map(|(columns, rows)| AgentInterfaceSize { columns, rows }),
                     interface(recognizers, &screen, release.as_ref()),
                 )
             }
@@ -232,12 +276,15 @@ impl LocalTerminalService {
             (Some(_), _) => return,
         };
         if let Some(entry) = surfaces.watched().get_mut(&key) {
+            let interface = entry.given(interface, acting);
             entry.read = Some(Read {
                 physical,
                 frame,
                 interface,
                 named,
                 observed,
+                size,
+                acting,
             });
         }
     }

@@ -22,6 +22,9 @@ const BEFORE: &str = "pgup";
 const AFTER: &str = "pgdown";
 const BACK: &str = "back";
 
+/// The key that puts the focus on the button that submits what was decided on a page.
+pub(super) const TO_SUBMIT: SendRegionKey = SendRegionKey::Left;
+
 pub(super) enum Deed {
     /// Presses the key, as the page names it: on the choice with these words and as many with the
     /// same words above it, or on the page.
@@ -235,6 +238,9 @@ impl Pages {
             // Only an answer to what the person saw asked goes: about the same choice still.
             let about = ask.about.as_ref().and_then(|_| page.marked());
             return match hinted(key) {
+                Some(_) if key == ask.yes && page.submit_focused == Some(false) => {
+                    self.go(page, StepKey::Key(TO_SUBMIT), Anchor::Mark, Key::Way)
+                }
                 Some(answer) if about == target && (key == ask.yes || key == ask.no) => {
                     self.go(page, StepKey::Key(answer), Anchor::Mark, Key::Settle)
                 }

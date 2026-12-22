@@ -60,7 +60,11 @@ enum Over {
     Conversations,
     Models,
     Tasks,
-    Reviews,
+    /// The files to review, and once they are left with some undecided, whether the focus stands on
+    /// the button that submits what was decided.
+    Reviews {
+        submits: Option<bool>,
+    },
     Survey,
     Question,
     Command,
@@ -86,8 +90,10 @@ struct Agy {
     side: Option<bool>,
     over: Option<Over>,
     tasks: Vec<Task>,
-    /// Each file that waits for a review, and the answers given.
+    /// Each file on the list of those to review, and what is decided there.
     reviews: Vec<(&'static str, Option<bool>)>,
+    /// What agy took of it.
+    reviewed: Vec<(&'static str, bool)>,
     marked: usize,
     said: Option<(String, &'static str)>,
     conversation: String,
@@ -112,6 +118,7 @@ impl Agy {
             over: None,
             tasks: Vec::new(),
             reviews: Vec::new(),
+            reviewed: Vec::new(),
             marked: 0,
             said: None,
             conversation: "the first".to_owned(),
@@ -230,6 +237,19 @@ impl Agy {
                 self.over = None;
                 self.busy = false;
             }
+            Some(Over::Reviews { submits: None })
+                if self.reviews.iter().any(|(_, answer)| answer.is_some()) =>
+            {
+                self.over = Some(Over::Reviews {
+                    submits: Some(true),
+                });
+            }
+            Some(Over::Reviews { .. }) => {
+                self.reviews
+                    .iter_mut()
+                    .for_each(|(_, answer)| *answer = None);
+                self.over = None;
+            }
             Some(_) => self.over = None,
             None if self.menu.is_some() => self.menu = None,
             None if self.side.is_some() => self.side = None,
@@ -258,13 +278,41 @@ impl Agy {
             (_, SendRegionKey::Down) => self.marked = (self.marked + times).min(last),
             (_, SendRegionKey::Up) => self.marked = self.marked.saturating_sub(times),
             (Over::Tasks, _) if letter('k') => self.tasks[self.marked].2 = false,
-            (Over::Reviews, _) if letter('y') || letter('n') => {
+            (Over::Reviews { submits: None }, _) if letter('y') || letter('n') => {
                 self.reviews[self.marked].1 = Some(letter('y'));
-                self.busy = true;
-                self.over = None;
+                match self.reviews.iter().position(|(_, answer)| answer.is_none()) {
+                    Some(next) => self.marked = next,
+                    None => self.submit(),
+                }
+            }
+            (
+                Over::Reviews {
+                    submits: Some(true),
+                },
+                SendRegionKey::Enter,
+            ) => self.submit(),
+            (
+                Over::Reviews {
+                    submits: Some(false),
+                },
+                SendRegionKey::Left,
+            ) => {
+                self.over = Some(Over::Reviews {
+                    submits: Some(true),
+                });
             }
             _ => panic!("{key:?} on {over:?}"),
         }
+    }
+
+    /// Takes what was decided on the files, which starts a turn, and asks about no other.
+    fn submit(&mut self) {
+        let decided = |(name, answer): &(&'static str, Option<bool>)| Some((*name, (*answer)?));
+        self.reviewed
+            .extend(self.reviews.iter().filter_map(decided));
+        self.reviews.retain(|(_, answer)| answer.is_none());
+        self.busy = true;
+        self.over = None;
     }
 
     fn take(&mut self, key: &StepKey, late: u64) {
@@ -295,7 +343,7 @@ impl Agy {
                 self.changed(late);
             }
             SendRegionKey::ControlR => {
-                self.over = Some(Over::Reviews);
+                self.over = Some(Over::Reviews { submits: None });
                 self.marked = 0;
             }
             SendRegionKey::AltM => {
@@ -463,7 +511,7 @@ impl Agy {
                 ));
                 rows.push(right(""));
             }
-            Some(Over::Reviews) => {
+            Some(Over::Reviews { submits }) => {
                 let left = self.reviews.iter().filter(|(_, answer)| answer.is_none());
                 rows.push(format!("Action required ({} left)", left.count()));
                 for (at, (name, answer)) in self.reviews.iter().enumerate() {
@@ -473,6 +521,10 @@ impl Agy {
                         Some(true) => format!("{mark} ✓ approved {name}"),
                         Some(false) => format!("{mark} ✗ rejected {name}"),
                     });
+                }
+                if let Some(submits) = submits {
+                    let buttons = ["  Submit Dismiss", "   Submit  Dismiss"][usize::from(submits)];
+                    rows.extend([String::new(), buttons.to_owned()]);
                 }
                 rows.extend(list(
                     "↑/↓ Navigate  y/n Approve/reject  shift+a Approve all  p Preview  esc Done",
@@ -1112,10 +1164,10 @@ fn a_conversation_is_left_only_at_rest() {
 }
 
 /// What agy does only on a page of its own is done there, and the page is left again: the task the
-/// person chose is stopped, one of two with the same command too, and the file they judged is
-/// answered.
+/// person chose is stopped, one of two with the same command too, and agy takes every decision on
+/// the files they judged, also where others on its list still wait.
 #[test]
-fn a_task_stops_and_a_file_is_answered_without_a_page_left_open() {
+fn a_task_stops_and_files_are_reviewed_without_a_page_left_open() {
     let bench = Bench::new();
     let tasks: Vec<Task> = vec![
         ("16:53:10", "ping -t 127.0.0.1", true),
@@ -1150,17 +1202,60 @@ fn a_task_stops_and_a_file_is_answered_without_a_page_left_open() {
             assert_eq!(end.agy.tasks, expected, "{name}");
             assert!(end.keeps(&agy.text), "{name}");
         }
-        let intent = Intent::Review {
-            name: "plan_one.md".into(),
-            approve: false,
+        for decisions in [
+            vec![("plan_one.md", false)],
+            vec![("plan_one.md", true), ("plan_two.md", false)],
+        ] {
+            let intent = review(&decisions);
+            let end = bench.run(&agy, intent, make(), 4, Trouble::None);
+            assert_eq!(end.outcome, Outcome::Confirmed, "{name}");
+            let mut reviewed = end.agy.reviewed.clone();
+            reviewed.sort_unstable();
+            assert_eq!(reviewed, decisions, "{name}");
+            assert_eq!(end.agy.over, None, "{name}");
+            assert!(end.keeps(&agy.text), "{name}");
+        }
+    }
+}
+
+fn review(decisions: &[(&str, bool)]) -> Intent {
+    let owned = |(name, approve): &(&str, bool)| ((*name).to_owned(), *approve);
+    Intent::Review {
+        decisions: decisions.iter().map(owned).collect(),
+    }
+}
+
+/// A file that waits no more keeps the others from being decided behind the person's back, and what
+/// they decided on the list by hand is submitted on every way out of it, wherever the focus stands.
+#[test]
+fn what_was_decided_on_files_is_never_forgotten() {
+    let bench = Bench::new();
+    let gone = review(&[("plan_one.md", true), ("plan_none.md", true)]);
+    let left = Agy {
+        reviews: vec![("plan_two.md", None), ("plan_one.md", None)],
+        ..Agy::idle()
+    };
+    let end = bench.run(&left, gone, make(), 4, Trouble::None);
+    let changed = Outcome::Refused {
+        typed: 1,
+        reason: Stop::StateChanged,
+    };
+    assert_eq!(end.outcome, changed);
+    assert_eq!(end.agy.reviews, left.reviews);
+    for submits in [None, Some(true), Some(false)] {
+        let agy = Agy {
+            reviews: vec![("plan_two.md", None), ("plan_one.md", Some(true))],
+            over: Some(Over::Reviews { submits }),
+            ..Agy::idle()
         };
-        let end = bench.run(&agy, intent, make(), 4, Trouble::None);
-        assert_eq!(end.outcome, Outcome::Confirmed, "{name}");
-        assert_eq!(
-            end.agy.reviews,
-            [("plan_two.md", None), ("plan_one.md", Some(false))]
-        );
-        assert_eq!(end.agy.over, None, "{name}");
-        assert!(end.keeps(&agy.text), "{name}");
+        let send = Intent::Send {
+            text: "go on".into(),
+        };
+        for intent in [Intent::ClosePage, send] {
+            let end = bench.run(&agy, intent.clone(), make(), 4, Trouble::None);
+            assert_eq!(end.outcome, Outcome::Confirmed, "{submits:?} {intent:?}");
+            assert_eq!(end.agy.reviewed, [("plan_one.md", true)], "{intent:?}");
+            assert_eq!(end.agy.over, None, "{intent:?}");
+        }
     }
 }

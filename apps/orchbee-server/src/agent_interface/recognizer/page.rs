@@ -32,6 +32,9 @@ const WRITTEN: &str = "Rewind Conversation";
 const TYPED: [&str; 2] = ["Settings", "Switch Model"];
 /// The marks agy draws before a choice that has a state.
 const BULLETS: [char; 8] = ['●', '○', '▸', '▾', '✓', '✗', '□', '+'];
+/// The buttons under a list left with some of its files undecided: agy sets the one the focus stands
+/// on apart by a space at either side.
+const SUBMITS: [&str; 2] = ["Submit", "Dismiss"];
 /// What agy tells of a list in rows like those of its choices.
 const FACTS: [&str; 5] = ["Workspace", "Global", "Shared", "Path", "Description"];
 /// What a page says a key does that only moves about in it. The conversation view does that itself.
@@ -862,6 +865,13 @@ fn ask(text: &str) -> Option<(&str, AgentInterfacePageAsk)> {
     answered.then(|| (before.trim_end(), ask))
 }
 
+/// Whether the focus stands on the first of the [`SUBMITS`], where the row of the screen `drawn`
+/// shows these.
+fn submit_focused(drawn: &str) -> Option<bool> {
+    let shown = drawn.trim().split_ascii_whitespace();
+    shown.eq(SUBMITS).then(|| drawn.contains("Submit  "))
+}
+
 /// Takes what agy asks about the choice `row` out of it.
 fn ask_about(row: &mut AgentInterfaceRow) -> Option<AgentInterfacePageAsk> {
     let asked = if let Some((name, asked)) = ask(&row.text).filter(|(name, _)| !name.is_empty()) {
@@ -967,6 +977,19 @@ pub(super) fn read(
         view.ask = None;
         lines.insert(0, row);
     }
+    let submit = (lines.iter().enumerate())
+        .find_map(|(at, line)| Some((at, submit_focused(line.drawn)?)))
+        .filter(|_| view.ask.is_none());
+    if let Some((at, _)) = submit {
+        lines.remove(at);
+        let [yes, no] = ["enter", "esc"].map(str::to_owned);
+        view.ask = Some(AgentInterfacePageAsk {
+            question: SUBMITS[0].to_owned(),
+            about: None,
+            yes,
+            no,
+        });
+    }
     let written = view.title.starts_with(WRITTEN);
     if written {
         lines.iter_mut().for_each(|line| *line = line.written());
@@ -1019,7 +1042,10 @@ pub(super) fn read(
     let aside = keys.iter().any(|hint| hint.says(&["action"]));
     let Rows { mut shown, lines } = self::rows(&lines, &looks, list, aside);
     let mut back_key = back(&keys, under.is_some());
-    if view.ask.is_none() {
+    if submit.is_some() {
+        // What was decided is not for the way out to forget.
+        back_key = view.ask.as_ref().map(|ask| ask.yes.clone());
+    } else if view.ask.is_none() {
         view.ask = shown.iter_mut().find(|row| row.marked).and_then(ask_about);
         // What leaves the page answers this first.
         back_key = view.ask.as_ref().map(|ask| ask.no.clone()).or(back_key);
@@ -1061,6 +1087,7 @@ pub(super) fn read(
         },
         turns: turns.unwrap_or(Turns::Tab),
         submits,
+        submit_focused: submit.map(|(_, focused)| focused),
         lines,
         view,
     };

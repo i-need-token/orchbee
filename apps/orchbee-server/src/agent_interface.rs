@@ -121,11 +121,31 @@ pub(crate) struct Queued {
     pub(crate) sending: bool,
 }
 
-/// The last row of history when agy drew it itself.
+/// How agy says, right above the block it draws around the prompt box, that its last turn ended
+/// without finishing.
 #[derive(Clone, Debug, Eq, PartialEq)]
-pub(crate) enum Notice {
+pub(crate) enum Ended {
     Interrupted,
-    Error,
+    Failed(Failure),
+}
+
+/// The error agy says ended a turn.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(crate) struct Failure {
+    /// The error in agy's words, without the number agy gives it.
+    pub(crate) text: String,
+    /// The number of the step it ended at, by which agy's record of the conversation counts.
+    pub(crate) step: Option<u32>,
+}
+
+/// agy waits to ask the model again, as its service failed the last time.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) struct Retry {
+    /// How many times the service has failed, of how many agy bears.
+    pub(crate) attempt: u32,
+    pub(crate) attempts: u32,
+    /// The seconds until the next try, where the row has room for them.
+    pub(crate) seconds: Option<u32>,
 }
 
 /// A sub-agent's request for approval above the prompt box.
@@ -189,6 +209,9 @@ pub(crate) struct AgentPage {
     pub(crate) paging: Paging,
     /// Its search looks only once Enter is pressed.
     pub(crate) submits: bool,
+    /// Whether the focus stands on the button that submits what was decided on it, and not on the
+    /// one that forgets it; none where it shows no such buttons.
+    pub(crate) submit_focused: Option<bool>,
 }
 
 impl AgentPage {
@@ -214,6 +237,7 @@ impl AgentPage {
             &mine.field,
             &mine.actions,
             &mine.ask,
+            self.submit_focused,
         ) == (
             &its.title,
             &its.note,
@@ -221,6 +245,7 @@ impl AgentPage {
             &its.field,
             &its.actions,
             &its.ask,
+            other.submit_focused,
         ) && lists(self) == lists(other)
     }
 }
@@ -261,12 +286,15 @@ pub(crate) struct Main {
     pub(crate) refused: bool,
     /// The spinner's text while a turn runs, such as `Generating...`.
     pub(crate) activity: Option<String>,
+    /// The next try at the model, which the spinner's text counts down to.
+    pub(crate) retry: Option<Retry>,
     /// The key the footer names for cancelling the running turn.
     pub(crate) cancel_key: Option<String>,
     pub(crate) queued: Vec<Queued>,
     /// The key agy names for sending the waiting messages into the running turn at once.
     pub(crate) send_key: Option<String>,
-    pub(crate) notice: Option<Notice>,
+    /// How the last turn ended, while none runs; none where agy says nothing of it there.
+    pub(crate) ended: Option<Ended>,
     pub(crate) subagent: Option<SubagentRequest>,
     /// The open `/` menu.
     pub(crate) menu: Option<Menu>,

@@ -130,8 +130,9 @@ pub(crate) enum Intent {
     FillField { page: String, text: String },
     /// Stops the background task that runs `command`, below `above` running ones with the same.
     StopTask { command: String, above: usize },
-    /// Approves the file `name` the agent wrote for the person to review, or rejects it.
-    Review { name: String, approve: bool },
+    /// Approves or rejects files the agent wrote for the person to review, by their names, and
+    /// submits it all together.
+    Review { decisions: Vec<(String, bool)> },
     /// Closes the side question agy shows above the prompt box, with the key it names for that,
     /// which is Esc: one agy still answers is cancelled.
     CloseSideQuestion,
@@ -445,7 +446,7 @@ impl Script {
             Intent::OpenTab { page, tab } => pages(page, Deed::Tab(tab)),
             Intent::FillField { page, text } => pages(page, Deed::Fill(text)),
             Intent::StopTask { command, above } => errand(Errand::Stop { command, above }, room),
-            Intent::Review { name, approve } => errand(Errand::Review { name, approve }, room),
+            Intent::Review { decisions } => errand(Errand::Review { decisions }, room),
             intent => Flow::Steps(Box::new(Steps::new(intent))),
         };
         Self {

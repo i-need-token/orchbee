@@ -1,0 +1,51 @@
+size=160x50 cursor=159,45
+
+      ▄▀▀▄        Antigravity CLI 1.6.2
+     ▀▀▀▀▀▀       Gemini API key
+    ▀▀▀▀▀▀▀▀      example/model-flash-01
+   ▄▀▀    ▀▀▄     C:/Users/user/project
+  ▄▀▀      ▀▀▄
+
+────────────────────────────────────────────────────────────
+> Create two artifacts with your file writing tool in your artifacts directory, alpha_plan.md and beta_plan.md, two short lines each, both with artifact
+  metadata that requests my feedback. Then stop and wait for my review.
+
+  I’ll create the two short plan artifacts with feedback requested, then stop for your review.
+
+● Edited 2 files (alpha_plan.md, beta_plan.md) (ctrl+o to expand)
+
+  Created both artifacts with feedback requested:
+
+  • ~/.gemini/antigravity-cli/brain/0b7c1f52-3a7e-4c39-9d43-5f1e2a6b7c8d/alpha_plan.md
+  • ~/.gemini/antigravity-cli/brain/0b7c1f52-3a7e-4c39-9d43-5f1e2a6b7c8d/beta_plan.md
+
+  I’ll wait for your review.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+                                                                                                                                1 artifact · /artifact to review
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+>
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+Action required (1 left)
+  ✓ approved alpha_plan.md
+› □ new beta_plan.md   open  approve reject
+
+   Submit  Dismiss
+
+Keyboard: ↑/↓ Navigate  y/n Approve/reject  shift+a Approve all  p Preview  ctrl+g open in editor  esc Done
+
+                                                                                                                                          example/model-flash-01

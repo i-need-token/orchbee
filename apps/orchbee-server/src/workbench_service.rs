@@ -1570,9 +1570,10 @@ impl WorkbenchClientConnection<'_> {
             request_id: request.request_id.clone(),
             session_id: request.session_id.clone(),
             outcome: match answer {
-                Ok((binding, interface)) => Outcome::Interface {
+                Ok((binding, interface, size)) => Outcome::Interface {
                     interface: Box::new(interface),
                     presentation_id: presentation.clone(),
+                    size,
                     start: match &binding {
                         _ if !self.named.agent_start_message => None,
                         Some(binding) => self.service.terminals.first_message(binding),

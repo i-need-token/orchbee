@@ -18,6 +18,8 @@ pub const MAXIMUM_AGENT_INTERFACE_SUBJECT_ROWS: usize = 128;
 /// The most texts a Client names as those it knows the Agent's prompt box or queue to hold, and
 /// the most an intent hands back. Together either holds no more than one message may.
 pub const MAXIMUM_AGENT_INTERFACE_TEXTS: usize = 16;
+/// The most files one intent decides on.
+pub const MAXIMUM_AGENT_INTERFACE_DECISIONS: usize = 16;
 /// The most UTF-8 bytes of what the Agent printed for a command. Line breaks are `\n`.
 pub const MAXIMUM_AGENT_INTERFACE_ANSWER_BYTES: usize = 16 * 1024;
 
@@ -168,9 +170,11 @@ pub enum AgentInterfaceIntent {
     FillField { page: String, text: String },
     /// Stops the background task that runs `command`, below `above` running ones that run the same.
     StopTask { command: String, above: u16 },
-    /// Approves the file `name` the Agent wrote for the person to review, or with `approve` false
-    /// rejects it.
-    Review { name: String, approve: bool },
+    /// Gives the person's decisions on files the Agent wrote for them to review, which the Agent
+    /// takes together. It asks no more about any other file that waits.
+    Review {
+        decisions: Vec<AgentInterfaceDecision>,
+    },
     /// Closes the side question the Agent shows above its prompt box, with the key it names for
     /// that: one still answered is cancelled.
     CloseSideQuestion {},
@@ -182,6 +186,14 @@ pub enum AgentInterfaceIntent {
 pub struct AgentInterfaceChoice {
     pub option: u8,
     pub label: String,
+}
+
+/// Whether the person approves the file `name` the Agent wrote for them to review.
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct AgentInterfaceDecision {
+    pub name: String,
+    pub approve: bool,
 }
 
 /// One choice of a page, by its words and by how many choices of the page with the same words
@@ -276,7 +288,14 @@ impl AgentInterfaceIntent {
             Self::OpenTab { page, tab } => words(page) && field(tab),
             Self::FillField { page, text: value } => words(page) && words(value),
             Self::StopTask { command, .. } => text(command),
-            Self::Review { name, .. } => field(name),
+            Self::Review { decisions } => {
+                (1..=MAXIMUM_AGENT_INTERFACE_DECISIONS).contains(&decisions.len())
+                    && decisions.iter().enumerate().all(
+                        |(at, AgentInterfaceDecision { name, .. })| {
+                            field(name) && decisions[..at].iter().all(|other| other.name != *name)
+                        },
+                    )
+            }
             Self::Command { name, arguments } => {
                 agent_command_name(name)
                     && arguments.as_deref().is_none_or(text)

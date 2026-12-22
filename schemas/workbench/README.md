@@ -1557,7 +1557,9 @@ which carries what the person saw when they decided, and optional `knownTexts`. 
   `file-write`, `file-edit`, `file-access`, `tool` and `other`, its `title`, its `subject` as 0 to
    128 rows, an `option` and its `label`; `approve`, `deny` and `open-request`, which opens the page of
   a sub-agent whose request the prompt box shows only in part, that sub-agent's `name` and its
-  `call`; `review` the `name` of a file the Agent wrote for the person and whether to `approve` it.
+  `call`; `review` 1 to 16 `decisions`, each the `name` of another file the Agent wrote for the
+  person and whether to `approve` it, which the Agent takes together; it asks no more about any
+  other that waits.
 - **How the Agent works**: `mode` the `mode` to work in, `default`, `accept-edits`, `auto` or `plan`;
   `open-models` and `close-models` nothing; `choose-model` the `label` of a model in the open list
   and an `effort` it offers, or null for the one the list puts it at.
@@ -1606,18 +1608,27 @@ Client that draws it as cards while it shows that conversation. The `interface` 
 Presentation ID, its binding or null while it has no terminal, and an `interface`: `read` with a
 `surface`, `unknown` when the screen is not one the Server reads whole, `pending` while no fresh
 reading is at hand, or `absent` with a closed reason, `no-agent` or `unsupported-agent`; `read` and
-`unknown` need a binding. A surface is one of:
+`unknown` need a binding, and carry the `size` of the terminal the screen was read in, its `columns`
+and `rows`. An Agent leaves out of a small window rows a person has to see, such as options of a
+question, so a Client whose person looks at the conversation instead of the terminal gives that
+terminal room while no other Client controls it. A surface is one of:
 
 - `main`, the prompt box: whether the Agent is `busy`; the `draft` in the box, or null, with its
-  `text`, null where the box shows only part of it; up to 16 `queued` messages, each the `text` of
-  its first line as far as it is drawn, whether the message is `cut` there and whether the Agent is
-  `sending` it now; `reviews`, how many files wait for the person's review; a `subagent`'s request as
-  its `name`, `tool` and `call`, or null; the Agent's `mode` and its `model` as drawn, each null where
-  the screen does not tell it; its list of `models` while that is open, else null: 1 to 64 `choices`
-  in the order drawn, each with a `label` of its own, a `description` or null, whether it is
-  `current` and whether it is the one `marked`, whether the list holds `more` than the terminal
-  shows, up to 9 `efforts` the marked model offers and the `effort` it stands at, null exactly when
-  it offers none, and `writesSettings`; and a `sideQuestion` while one shows.
+  `text`, null where the box shows only part of it, and the one from before while an intent is under
+  way there, whose own typing is none; up to 16 `queued` messages, each the `text` of its first line
+  as far as it is drawn, whether the message is `cut` there and whether the Agent is `sending` it
+  now; `reviews`, how many files wait for the person's review; a `subagent`'s request as its `name`,
+  `tool` and `call`, or null; the Agent's `mode` and its `model` as drawn, each null where the
+  screen does not tell it; its list of `models` while that is open, else null: 1 to 64 `choices` in
+  the order drawn, each with a `label` of its own, a `description` or null, whether it is `current`
+  and whether it is the one `marked`, whether the list holds `more` than the terminal shows, up to 9
+  `efforts` the marked model offers and the `effort` it stands at, null exactly when it offers none,
+  and `writesSettings`; a `sideQuestion` while one shows; how the last turn `ended`, while the Agent
+  says above the box that it did not finish, `interrupted` by a person or `failed` with the `text`
+  of an error and the `step` it ended the turn at, as the Agent's own record of the conversation
+  counts steps, or null; and a `retry` while the Agent waits to ask its model again, whose service
+  failed, with the `attempt` that failed last, the `attempts` after which it gives up, and the
+  `seconds` until the next, null where the screen has no room for them.
 - `dialog`, one of the kinds `choose` names, with its `title`, its `subject` and what it shows of it
   as `detail`, each 0 to 128 rows, the `question` it asks and its `options`.
 - `question`, `index` of `total`, both from 1 to 255 and `index` at most `total`, with its `question`

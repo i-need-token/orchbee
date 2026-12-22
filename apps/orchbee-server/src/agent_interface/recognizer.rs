@@ -16,9 +16,9 @@ use regex::{Regex, RegexBuilder};
 use serde::Deserialize;
 
 use super::{
-    Answer, Choice, Composer, Dialog, DialogKind, Draft, Efforts, Main, Meaning, Menu, Mode, Model,
-    ModelList, Notice, Offers, OptionMeaning, PageRequest, Question, Queued, Reading, Said, Screen,
-    Side, SubagentPage, SubagentRequest, Surface,
+    Answer, Choice, Composer, Dialog, DialogKind, Draft, Efforts, Ended, Failure, Main, Meaning,
+    Menu, Mode, Model, ModelList, Offers, OptionMeaning, PageRequest, Question, Queued, Reading,
+    Retry, Said, Screen, Side, SubagentPage, SubagentRequest, Surface,
 };
 use crate::agent_screen::Version;
 
@@ -42,6 +42,13 @@ const UNKNOWN_COMMAND: &str = "Unknown command: ";
 /// How the first row starts that agy prints for a command, and the ones that continue it.
 const SAID: &str = "  ⎿  ";
 const SAID_ON: &str = "     ";
+/// How the row starts that agy prints for a turn the person stopped.
+const INTERRUPTED: &str = "  ⎿  Interrupted · ";
+/// How an error starts that agy prints for a turn it ended, and the row that numbers it.
+const ERROR: &str = "⚠ ";
+const ERROR_NUMBER: &str = "Error ID: ";
+/// The characters of a UUID.
+const UUID: usize = 36;
 /// How the row of a message starts that waits for the turn.
 const QUEUED: &str = "▸ ";
 /// The row under the messages agy is sending into the running turn.
@@ -545,16 +552,20 @@ impl Recognizers {
                     composer: drawn.composer,
                     refused: drawn.refused,
                     activity: text("activity").map(str::to_owned),
+                    retry: match text("retry_attempt") {
+                        Some(attempt) => Some(Retry {
+                            attempt: attempt.parse().ok()?,
+                            attempts: text("retry_attempts")?.parse().ok()?,
+                            seconds: match text("retry_seconds") {
+                                Some(seconds) => Some(seconds.parse().ok()?),
+                                None => None,
+                            },
+                        }),
+                        None => None,
+                    },
                     cancel_key: text("cancel_key").map(str::to_owned),
                     queued: queued(&lines("queued"))?,
                     send_key: text("send_key").map(str::to_owned),
-                    notice: text("notice").map(|notice| {
-                        if notice.starts_with('⚠') {
-                            Notice::Error
-                        } else {
-                            Notice::Interrupted
-                        }
-                    }),
                     subagent: match text("subagent") {
                         Some(_) => Some(SubagentRequest {
                             name: text("subagent_name")?.to_owned(),
@@ -574,6 +585,7 @@ impl Recognizers {
                     },
                     completing: matches!(surface.kind, Kind::SlashMenu | Kind::Completion),
                     artifacts: text("artifacts").map_or(Some(0), |count| count.parse().ok())?,
+                    ended: ended(block, start, screen.columns),
                     said: said(block, start, screen.columns),
                     // The footer and the hint agree, unless agy is between two drawings.
                     mode: named
@@ -1281,6 +1293,43 @@ fn queued(rows: &[String]) -> Option<Vec<Queued>> {
     Some(out)
 }
 
+/// How agy says right above the block that starts at row `start` that its last turn ended without
+/// finishing. An error starts in the first column and wraps at the screen's edge. The row with its
+/// number closes it, whose last part, the step, stands in a second row on a narrow screen.
+fn ended(block: &Block, start: usize, columns: u16) -> Option<Ended> {
+    let last = (0..start).rposition(|row| !block.row(row).is_empty())?;
+    if block.row(last).starts_with(INTERRUPTED) {
+        return Some(Ended::Interrupted);
+    }
+    let number = (last.saturating_sub(1)..=last)
+        .rev()
+        .find(|&row| block.row(row).starts_with(ERROR_NUMBER))?;
+    // The start of one longer than the window has scrolled off.
+    let first = (0..number)
+        .rev()
+        .find(|&row| block.row(row).starts_with(ERROR))
+        .unwrap_or(0);
+    let rows: Vec<String> = (first..number)
+        .map(|row| block.row(row).to_owned())
+        .collect();
+    let error = rejoined(&rows, usize::from(columns));
+    let error = error.strip_prefix(ERROR).unwrap_or(&error).trim();
+    let number: String = (number..=last).map(|row| block.row(row)).collect();
+    (!error.is_empty()).then(|| {
+        Ended::Failed(Failure {
+            text: error.to_owned(),
+            step: failed_step(&number),
+        })
+    })
+}
+
+/// The step an error's number names, `Error ID: <UUID>-<step>`, after which agy 1.5.32 still names
+/// a code of its own.
+fn failed_step(number: &str) -> Option<u32> {
+    let step = number.strip_prefix(ERROR_NUMBER)?.get(UUID..)?;
+    step.strip_prefix('-')?.split('-').next()?.parse().ok()
+}
+
 /// What agy printed for a command right above the block that starts at row `start`: the command's
 /// echo, and under it the text, whose rows are indented and wrap at the screen's edge. That a
 /// command's page closed answers nothing.
@@ -1288,7 +1337,8 @@ fn said(block: &Block, start: usize, columns: u16) -> Option<Said> {
     let last = (0..start).rposition(|row| !block.row(row).is_empty())?;
     let first = (0..=last)
         .rev()
-        .find(|&row| block.row(row).starts_with(SAID))?;
+        .find(|&row| block.row(row).starts_with(SAID))
+        .filter(|&row| !block.row(row).starts_with(INTERRUPTED))?;
     let command = block.row(first.checked_sub(1)?).strip_prefix("> ")?;
     if !command.starts_with('/') {
         return None;

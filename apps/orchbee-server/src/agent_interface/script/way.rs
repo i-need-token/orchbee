@@ -10,7 +10,7 @@ use orchbee_workbench_protocol::{
 };
 
 use super::super::{Anchor, Draft, Main, Surface};
-use super::pages::leaving;
+use super::pages::{TO_SUBMIT, leaving};
 use super::text::{Held, held};
 use super::{LOST, Move, Seen, StepKey, Stop, hinted};
 
@@ -62,6 +62,9 @@ pub(super) struct Way {
 fn way_back(surface: &Surface) -> Result<(SendRegionKey, Anchor), Stop> {
     let (name, anchor) = match surface {
         Surface::Models(list) => (Some(&list.close_key), Anchor::Composer),
+        Surface::AgentPage(page) if page.submit_focused == Some(false) => {
+            return Ok((TO_SUBMIT, leaving(page)));
+        }
         Surface::AgentPage(page) => (page.back_key.as_ref(), leaving(page)),
         Surface::Page(page) => (page.back_key.as_ref(), Anchor::Hint),
         Surface::Survey(_) => return Ok((SendRegionKey::Escape, Anchor::Block)),

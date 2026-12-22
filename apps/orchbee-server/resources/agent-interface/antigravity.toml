@@ -56,13 +56,13 @@ line = '####/##/## ##:##:## Error context canceled by user'
 above = ['  ⎿  Interrupted · ', '  ⎿  Compaction cancelled. ']
 
 [fragments]
-# The last row of history when it is agy's own interruption notice or an error it printed.
-notice = '(?P<notice>  ⎿  Interrupted · [^\n]*\n|⚠ [^\n]*\n(?:[^\n]+\n)*?Error ID: [^\n]*\n\n)?'
 # A sub-agent's request for approval, with the key that approves it and the one that opens the
 # sub-agent's own page. The call wraps two cells short of the frame's rule; a word longer than a
 # row leaves the first row empty after the mark.
 subagent = '(?P<subagent> ┃ (?P<subagent_name>[^\n]+?) needs approval for (?P<subagent_tool>[^\n]+)\n ┃ ─+\n ┃\n ┃ ●(?P<subagent_call>(?: [^\n]+)?\n(?: ┃ [^\n]+\n)*) ┃\n ┃ (?P<approve_key>\S+) approve(?: · (?P<manage_key>\S+) manage)?\n)?'
-spinner = '(?:(?P<spinner>[\x{2800}-\x{28FF}]  (?P<activity>[^\n]*))\n)?'
+# The spinner's row, whose mark one or two spaces follow. While agy waits to ask the model again after
+# its service failed, the row counts down to the next try, as far as the screen's width shows it.
+spinner = '(?:(?P<spinner>[\x{2800}-\x{28FF}] {1,2}(?P<activity>[^\n]*?(?: \(attempt (?P<retry_attempt>[0-9]{1,4})/(?P<retry_attempts>[0-9]{1,4})\)(?:, retrying in (?P<retry_seconds>[0-9]{1,6})s)?[^\n]*)?))\n)?'
 tips = '(?P<tips>(?:└ [^\n]*\n)*)'
 # A side question that `/btw` asked, framed above the prompt box and above the messages waiting
 # for the turn: the question, wrapped onto framed rows, and under a framed blank row the answer
@@ -71,7 +71,7 @@ tips = '(?P<tips>(?:└ [^\n]*\n)*)'
 # it. An answer longer than twelve rows is cut until Tab expands it, and one longer than the
 # window scrolls. agy keeps one blank row above it, and draws none of it while a page or a list
 # takes the prompt box's place. Above a question from the agent it stands right on the question.
-side = '(?:(?P<side>\n?(?P<side_question> ┃ /btw [^\n]*\n(?: ┃ [^\n]+\n)*?) ┃\n(?P<side_answer>(?: ┃(?:   [^\n]*)?\n)*?)(?:(?P<side_spinner> ┃ [\x{2800}-\x{28FF}]  [^\n]+ \((?P<side_cancel_key>\S+) to cancel\)\n)|(?P<side_hint> ┃ (?:\.\.\.(?: |\n ┃ )\(truncated\)(?: |\n ┃ )—(?: |\n ┃ )|↑/↓(?: |\n ┃ )to(?: |\n ┃ )scroll(?: |\n ┃ )\([0-9]+[-–][0-9]+(?: |\n ┃ )of(?: |\n ┃ )[0-9]+\)(?: |\n ┃ )—(?: |\n ┃ ))?(?:Tab(?: |\n ┃ )to(?: |\n ┃ )(?:expand|collapse)(?: |\n ┃ )·(?: |\n ┃ ))?(?:←/→(?: |\n ┃ )to(?: |\n ┃ )navigate(?: |\n ┃ )·(?: |\n ┃ ))?(?P<side_dismiss_key>\S+)(?: |\n ┃ )to(?: |\n ┃ )dismiss\n))))?'
+side = '(?:(?P<side>\n?(?P<side_question> ┃ /btw [^\n]*\n(?: ┃ [^\n]+\n)*?) ┃\n(?P<side_answer>(?: ┃(?:   [^\n]*)?\n)*?)(?:(?P<side_spinner> ┃ [\x{2800}-\x{28FF}] {1,2}[^\n]+ \((?P<side_cancel_key>\S+) to cancel\)\n)|(?P<side_hint> ┃ (?:\.\.\.(?: |\n ┃ )\(truncated\)(?: |\n ┃ )—(?: |\n ┃ )|↑/↓(?: |\n ┃ )to(?: |\n ┃ )scroll(?: |\n ┃ )\([0-9]+[-–][0-9]+(?: |\n ┃ )of(?: |\n ┃ )[0-9]+\)(?: |\n ┃ )—(?: |\n ┃ ))?(?:Tab(?: |\n ┃ )to(?: |\n ┃ )(?:expand|collapse)(?: |\n ┃ )·(?: |\n ┃ ))?(?:←/→(?: |\n ┃ )to(?: |\n ┃ )navigate(?: |\n ┃ )·(?: |\n ┃ ))?(?P<side_dismiss_key>\S+)(?: |\n ┃ )to(?: |\n ┃ )dismiss\n))))?'
 # Messages waiting for the turn to end, each in one row, and those agy is sending into it. The last
 # waiting one names the key that sends them all at once.
 queued = '(?P<queued>(?:(?:▸ [^\n]*\n)*▸ [^\n]* \((?P<send_key>\S+) to send immediately\)\n|(?:▸ [^\n]*\n)+  ⎿  Sending to agent\.\.\.\n)*)'
@@ -99,7 +99,6 @@ name = "main"
 versions = { from = "1.5.32" }
 volatile = ["spinner", "tips", "side", "status", "usage"]
 rows = [
-	'{notice}',
 	'{subagent}',
 	'{spinner}',
 	'{tips}',
@@ -118,7 +117,6 @@ name = "slash-menu"
 versions = { from = "1.5.32" }
 volatile = ["spinner", "tips", "side", "usage"]
 rows = [
-	'{notice}',
 	'{subagent}',
 	'{spinner}',
 	'{tips}',
@@ -146,14 +144,13 @@ versions = { from = "1.6.0" }
 fallback = true
 volatile = ["spinner", "tips", "side", "lookup", "usage"]
 rows = [
-	'{notice}',
 	'{subagent}',
 	'{spinner}',
 	'{tips}',
 	'{side}',
 	'{queued}',
 	'{composer}',
-	'(?:(?P<lookup>  [\x{2800}-\x{28FF}]  [^\n]*\n)\n+(?P<lookup_hint>  \S+ Cancel\n)',
+	'(?:(?P<lookup>  [\x{2800}-\x{28FF}] {1,2}[^\n]*\n)\n+(?P<lookup_hint>  \S+ Cancel\n)',
 	'|(?:   ↑ [0-9]+ more\n)?(?:   No matches\n|(?:[> ] [^ \n][^\n]*\n)+)(?:   ↓ [0-9]+ more\n)?',
 	'\n+(?P<hint>{cut:  ↑/↓ Navigate · enter Select · tab Complete}\n))',
 	'(?:\S+ to cancel(?: +(?P<setup>\S[^\n]*))?| +(?P<setup_alone>\S[^\n]*))\n',
@@ -184,7 +181,6 @@ name = "models"
 versions = { from = "1.5.32" }
 volatile = ["spinner", "tips", "usage"]
 rows = [
-	'{notice}',
 	'{subagent}',
 	'{spinner}',
 	'{tips}',

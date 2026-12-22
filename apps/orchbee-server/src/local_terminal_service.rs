@@ -41,7 +41,7 @@ mod agent_drain_read;
 mod agent_integration;
 mod agent_interface;
 mod agent_lookup;
-pub(crate) use agent_interface::InterfaceStream;
+pub(crate) use agent_interface::{InterfaceStream, StreamReading};
 mod agent_names;
 mod agent_quota_resume;
 mod agent_resume;

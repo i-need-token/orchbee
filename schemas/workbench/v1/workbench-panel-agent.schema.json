@@ -1073,6 +1073,31 @@
 						"interface": {
 							"$ref": "#/$defs/interface"
 						},
+						"size": {
+							"$comment": "The size of the terminal whose screen was read, in cells, or null where none was.",
+							"anyOf": [
+								{
+									"type": "object",
+									"additionalProperties": false,
+									"properties": {
+										"columns": {
+											"type": "integer",
+											"minimum": 1,
+											"maximum": 65535
+										},
+										"rows": {
+											"type": "integer",
+											"minimum": 1,
+											"maximum": 65535
+										}
+									},
+									"required": ["columns", "rows"]
+								},
+								{
+									"type": "null"
+								}
+							]
+						},
 						"start": {
 							"$comment": "Sent only to a Client whose handshake answer lists agent-start-message: the first message of the Agent's start, or null while the terminal holds none.",
 							"anyOf": [
@@ -2297,6 +2322,76 @@
 			},
 			"required": ["question", "state", "answer"]
 		},
+		"interfaceEnding": {
+			"$comment": "How the Agent says that its last turn ended without finishing, absent where it finished and once the Agent shows something else above its prompt box. The text is the error in the Agent's words. The step is the one it ended the turn at, as the Agent's own record of the conversation counts steps, and null where the Agent does not tell it.",
+			"oneOf": [
+				{
+					"type": "object",
+					"additionalProperties": false,
+					"properties": {
+						"kind": {
+							"const": "interrupted"
+						}
+					},
+					"required": ["kind"]
+				},
+				{
+					"type": "object",
+					"additionalProperties": false,
+					"properties": {
+						"kind": {
+							"const": "failed"
+						},
+						"text": {
+							"$ref": "#/$defs/interfaceText"
+						},
+						"step": {
+							"anyOf": [
+								{
+									"type": "integer",
+									"minimum": 0,
+									"maximum": 4294967295
+								},
+								{
+									"type": "null"
+								}
+							]
+						}
+					},
+					"required": ["kind", "text", "step"]
+				}
+			]
+		},
+		"interfaceRetry": {
+			"$comment": "The Agent waits to ask its model again, whose service failed the last time; absent while it waits for no try. The attempt is how many times the service has failed, and Rust and TypeScript enforce that it is at most the attempts after which the Agent gives up. The seconds until the next try are null where the Agent's screen has no room for them.",
+			"type": "object",
+			"additionalProperties": false,
+			"properties": {
+				"attempt": {
+					"type": "integer",
+					"minimum": 1,
+					"maximum": 4294967295
+				},
+				"attempts": {
+					"type": "integer",
+					"minimum": 1,
+					"maximum": 4294967295
+				},
+				"seconds": {
+					"anyOf": [
+						{
+							"type": "integer",
+							"minimum": 0,
+							"maximum": 4294967295
+						},
+						{
+							"type": "null"
+						}
+					]
+				}
+			},
+			"required": ["attempt", "attempts", "seconds"]
+		},
 		"interfaceField": {
 			"type": "string",
 			"minLength": 1,
@@ -2821,21 +2916,33 @@
 					"required": ["kind", "command", "above"]
 				},
 				{
-					"$comment": "Approves or rejects the file the Agent wrote for the person to review.",
+					"$comment": "Gives the person's decisions on files the Agent wrote for them to review, each file named once, which the Agent takes together.",
 					"type": "object",
 					"additionalProperties": false,
 					"properties": {
 						"kind": {
 							"const": "review"
 						},
-						"name": {
-							"$ref": "#/$defs/interfaceField"
-						},
-						"approve": {
-							"type": "boolean"
+						"decisions": {
+							"type": "array",
+							"minItems": 1,
+							"maxItems": 16,
+							"items": {
+								"type": "object",
+								"additionalProperties": false,
+								"properties": {
+									"name": {
+										"$ref": "#/$defs/interfaceField"
+									},
+									"approve": {
+										"type": "boolean"
+									}
+								},
+								"required": ["name", "approve"]
+							}
 						}
 					},
-					"required": ["kind", "name", "approve"]
+					"required": ["kind", "decisions"]
 				},
 				{
 					"$comment": "Closes the side question the Agent shows above its prompt box, with the key it names for that, which cancels one it still answers.",
@@ -3432,6 +3539,12 @@
 						"sideQuestion": {
 							"$comment": "Absent while the Agent shows no side question. The prompt box still takes messages and the other intents beside it.",
 							"$ref": "#/$defs/interfaceSideQuestion"
+						},
+						"ended": {
+							"$ref": "#/$defs/interfaceEnding"
+						},
+						"retry": {
+							"$ref": "#/$defs/interfaceRetry"
 						}
 					},
 					"required": [

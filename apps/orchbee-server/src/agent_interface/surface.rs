@@ -1,15 +1,15 @@
 //! A recognized screen as the Panel Agent contract carries it to a conversation view.
 use orchbee_workbench_protocol::{
-    AgentInterface, AgentInterfaceDialog, AgentInterfaceDraft, AgentInterfaceMeaning,
-    AgentInterfaceMode, AgentInterfaceModel, AgentInterfaceModels, AgentInterfaceOption,
-    AgentInterfaceQueued, AgentInterfaceSideQuestion, AgentInterfaceSideState,
-    AgentInterfaceSubagent, AgentInterfaceSurface, MAXIMUM_AGENT_INTERFACE_QUEUED,
-    MAXIMUM_AGENT_INTERFACE_TEXT_BYTES,
+    AgentInterface, AgentInterfaceDialog, AgentInterfaceDraft, AgentInterfaceEnding,
+    AgentInterfaceMeaning, AgentInterfaceMode, AgentInterfaceModel, AgentInterfaceModels,
+    AgentInterfaceOption, AgentInterfaceQueued, AgentInterfaceRetry, AgentInterfaceSideQuestion,
+    AgentInterfaceSideState, AgentInterfaceSubagent, AgentInterfaceSurface,
+    MAXIMUM_AGENT_INTERFACE_QUEUED, MAXIMUM_AGENT_INTERFACE_TEXT_BYTES,
 };
 
 use super::{
-    Choice, Composer, DialogKind, Efforts, Main, Meaning, Mode, ModelList, OptionMeaning, Reading,
-    Recognizers, Screen, Side, SubagentPage, Surface,
+    Choice, Composer, DialogKind, Efforts, Ended, Main, Meaning, Mode, ModelList, OptionMeaning,
+    Reading, Recognizers, Screen, Side, SubagentPage, Surface,
 };
 use crate::agent_screen::Version;
 
@@ -80,6 +80,22 @@ fn main(main: &Main, models: Option<Box<AgentInterfaceModels>>) -> AgentInterfac
         model: main.model.clone(),
         models,
         side_question: main.side.as_ref().map(side_question).map(Box::new),
+        ended: main.ended.as_ref().map(ending).map(Box::new),
+        retry: main.retry.map(|retry| AgentInterfaceRetry {
+            attempt: retry.attempt,
+            attempts: retry.attempts,
+            seconds: retry.seconds,
+        }),
+    }
+}
+
+fn ending(ended: &Ended) -> AgentInterfaceEnding {
+    match ended {
+        Ended::Interrupted => AgentInterfaceEnding::Interrupted {},
+        Ended::Failed(failure) => AgentInterfaceEnding::Failed {
+            text: within(&failure.text, MAXIMUM_AGENT_INTERFACE_TEXT_BYTES).to_owned(),
+            step: failure.step,
+        },
     }
 }
 

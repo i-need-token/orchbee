@@ -1,9 +1,9 @@
 //! Each recording reads as the one surface it shows, with what it shows; a screen missing one
 //! of a surface's marks, or drawn for another width or agy version, reads as nothing.
 use super::super::{
-    Anchor, Choice, Composer, DialogKind, Draft, Efforts, Main, Meaning, Mode, Notice, Offers,
-    OptionMeaning, PageRequest, Queued, Reading, Recognizers, Side, SubagentPage, SubagentRequest,
-    Surface, interface,
+    Anchor, Choice, Composer, DialogKind, Draft, Efforts, Ended, Failure, Main, Meaning, Mode,
+    Offers, OptionMeaning, PageRequest, Queued, Reading, Recognizers, Retry, Side, SubagentPage,
+    SubagentRequest, Surface, interface,
 };
 use super::{
     Capture, EARLIER, RECORDED, STOP_LINE, capture, long_answer, recording, screen, tall_message,
@@ -24,10 +24,11 @@ fn idle() -> Main {
         composer: Composer::Empty,
         refused: false,
         activity: None,
+        retry: None,
         cancel_key: None,
         queued: Vec::new(),
         send_key: None,
-        notice: None,
+        ended: None,
         subagent: None,
         menu: None,
         completing: false,
@@ -334,6 +335,23 @@ fn check(name: &str, capture: &Capture, reading: &Reading) {
                 "{name}"
             );
         }
+        // The service failed, and the row counts down to the next try, cut in a narrow window.
+        "retrying" => {
+            let Surface::Main(read) = &reading.surface else {
+                panic!("{name} reads {:?}", reading.surface)
+            };
+            assert!(read.activity.is_some(), "{name}");
+            main(Main {
+                activity: read.activity.clone(),
+                retry: Some(Retry {
+                    attempt: if narrow { 1 } else { 5 },
+                    attempts: 9,
+                    seconds: (!narrow).then_some(27),
+                }),
+                cancel_key: Some("esc".into()),
+                ..idle()
+            });
+        }
         "compacting" => {
             let Surface::Main(read) = &reading.surface else {
                 panic!("{name} reads {:?}", reading.surface)
@@ -380,11 +398,30 @@ fn check(name: &str, capture: &Capture, reading: &Reading) {
             } else {
                 Composer::Empty
             },
-            notice: Some(Notice::Interrupted),
+            ended: Some(Ended::Interrupted),
             ..idle()
         }),
         "error" => main(Main {
-            notice: Some(Notice::Error),
+            ended: Some(Ended::Failed(Failure {
+                text: concat!(
+                    "Your current account is not eligible for Gemini Code Assist for individuals ",
+                    "because it is not currently available in your location."
+                )
+                .into(),
+                step: Some(1),
+            })),
+            ..idle()
+        }),
+        // Its number takes two rows here.
+        "error-wrapped" => main(Main {
+            ended: Some(Ended::Failed(Failure {
+                text: concat!(
+                    "agent executor error: generating and executing: Error 401, Message: API key ",
+                    "not valid. Please pass a valid API key., Status: UNAUTHENTICATED, Details: []"
+                )
+                .into(),
+                step: Some(5),
+            })),
             ..idle()
         }),
         "subagent-working" => main(Main {
@@ -636,6 +673,7 @@ fn check(name: &str, capture: &Capture, reading: &Reading) {
                 "own-mcp" => ("MCP Servers", None),
                 "own-plugin" => ("Plugins", Some("Installed (1)")),
                 "own-projects" => ("Projects", None),
+                "own-reviews" => ("Action required (1 left)", None),
                 "own-sign-in" => (
                     "Welcome to the Antigravity CLI. You are currently not signed in.",
                     None,
@@ -664,6 +702,16 @@ fn check(name: &str, capture: &Capture, reading: &Reading) {
                 "own-projects" => (
                     Some(asks("Switch? Starts a new conversation", "projdemo")),
                     Some("n"),
+                ),
+                // What was decided there is submitted on the way out, and not forgotten.
+                "own-reviews" => (
+                    Some(AgentInterfacePageAsk {
+                        question: "Submit".into(),
+                        about: None,
+                        yes: "enter".into(),
+                        no: "esc".into(),
+                    }),
+                    Some("enter"),
                 ),
                 "own-sign-in" => (None, None),
                 _ => (None, Some("esc")),
@@ -1293,7 +1341,7 @@ fn a_log_line_agy_printed_into_the_prompt_box_reads_as_no_part_of_it() {
             capture.cursor = cursor;
             match read(&recognizers, &capture, None).map(|reading| reading.surface) {
                 Some(Surface::Main(main)) => {
-                    assert_eq!(main.notice, Some(Notice::Interrupted), "{name}");
+                    assert_eq!(main.ended, Some(Ended::Interrupted), "{name}");
                     main.composer
                 }
                 other => panic!("{name} reads {other:?}"),

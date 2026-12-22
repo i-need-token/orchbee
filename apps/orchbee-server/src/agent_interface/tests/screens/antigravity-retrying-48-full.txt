@@ -1,0 +1,37 @@
+size=48x36 cursor=2,33
+
+      ▄▀▀▄
+     ▀▀▀▀▀▀
+    ▀▀▀▀▀▀▀▀
+   ▄▀▀    ▀▀▄
+  ▄▀▀      ▀▀▄
+
+  Antigravity CLI 1.6.2
+  Gemini API key
+  example/model-flash-01
+  C:/Users/user/project
+
+─────────────────────────────────────────────
+> say the word done
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+⣟ Model unavailable (attempt 1/9), retrying i...
+────────────────────────────────────────────────
+>
+────────────────────────────────────────────────
+esc to cancel             example/model-flash-01
