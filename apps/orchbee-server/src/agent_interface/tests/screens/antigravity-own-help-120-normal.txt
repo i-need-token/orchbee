@@ -1,4 +1,4 @@
-size=120x40 cursor=0,39
+size=120x40 cursor=0,39 tab=18,16,7
 
   notes.txt lists three errands for the weekend.
 

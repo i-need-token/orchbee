@@ -1,0 +1,308 @@
+//! What a person does on a page of agy's own: a key on one of its choices or on the page itself, a
+//! tab, or a text in its field. The page's mark goes to the choice first, and is seen there before
+//! the key goes in.
+use std::num::NonZeroU8;
+
+use orchbee_capability_node_protocol::SendRegionKey;
+use orchbee_terminal_protocol::MAXIMUM_REGION_GATED_PRESSES;
+use orchbee_workbench_protocol::AgentInterfaceRowKind;
+
+use super::super::{AgentPage, Anchor, Paging, Surface, Turns};
+use super::text::compact;
+use super::{LOST, Move, Seen, StepKey, Stop, hinted};
+
+/// How often the mark, a tab or the field takes a key at most on the way.
+const KEYS: usize = 24;
+/// How many reads a key may take that changes nothing to see.
+const QUIET: usize = 10;
+
+/// The names of the keys that show the rows before and after those the page shows, and of the one
+/// that closes what was opened last on it, whichever keys the page itself takes for that.
+const BEFORE: &str = "pgup";
+const AFTER: &str = "pgdown";
+const BACK: &str = "back";
+
+pub(super) enum Deed {
+    /// Presses the key, as the page names it: on the choice with these words and as many with the
+    /// same words above it, or on the page.
+    Press {
+        key: String,
+        row: Option<(String, usize)>,
+    },
+    /// Shows the tab.
+    Tab(String),
+    /// Puts the text in the field.
+    Fill(String),
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum Key {
+    /// One on the way: to the row, to the tab, or to an empty field.
+    Way,
+    Paste,
+    /// The one that settles the deed.
+    Settle,
+}
+
+pub(super) struct Pages {
+    title: String,
+    deed: Deed,
+    last: Option<Key>,
+    going: Option<Key>,
+    keys: usize,
+    /// The page as the key named last was decided on it.
+    before: Option<Box<AgentPage>>,
+}
+
+/// `key`, as often as it takes to pass `steps` rows.
+fn times(key: SendRegionKey, steps: usize) -> StepKey {
+    let presses = u8::try_from(steps).map_or(MAXIMUM_REGION_GATED_PRESSES, |steps| {
+        steps.min(MAXIMUM_REGION_GATED_PRESSES)
+    });
+    match NonZeroU8::new(presses).filter(|presses| presses.get() > 1) {
+        Some(presses) => StepKey::Times(key, presses),
+        None => StepKey::Key(key),
+    }
+}
+
+/// The choices of `page`, by their index in its rows.
+fn choices(page: &AgentPage) -> Vec<usize> {
+    (page.view.rows.iter().enumerate())
+        .filter(|(_, row)| row.kind == AgentInterfaceRowKind::Choice)
+        .map(|(at, _)| at)
+        .collect()
+}
+
+/// The key that shows the rows after those `page` shows, or with `down` false the ones before.
+fn turning(page: &AgentPage, down: bool) -> StepKey {
+    let key = |forth, back| if down { forth } else { back };
+    match page.paging {
+        Paging::Arrows => StepKey::Key(key(SendRegionKey::Right, SendRegionKey::Left)),
+        Paging::Keys => StepKey::Key(key(SendRegionKey::PageDown, SendRegionKey::PageUp)),
+        Paging::Rows => {
+            let choices = choices(page);
+            let marked = (page.marked()).and_then(|row| choices.iter().position(|at| *at == row));
+            let row = |row: u32| usize::try_from(row).unwrap_or(usize::MAX);
+            let (first, last, total) = (page.view.window)
+                .map_or((1, choices.len(), choices.len()), |window| {
+                    (row(window.first), row(window.last), row(window.total))
+                });
+            // The mark leaves the rows shown at their end and goes on by as many, and not past the
+            // last one, from where it may go on to the first.
+            let shown = last - first + 1;
+            let on = marked.map_or(0, |at| if down { choices.len() - 1 - at } else { at });
+            let left = if down { total - last } else { first - 1 };
+            times(
+                key(SendRegionKey::Down, SendRegionKey::Up),
+                on.saturating_add(shown.min(left)).max(1),
+            )
+        }
+    }
+}
+
+/// The key that brings the mark of `page` nearer to its row `target`.
+fn toward(page: &AgentPage, marked: usize, target: usize) -> StepKey {
+    let between = |from: usize, to: usize| {
+        (page.view.rows[from..to].iter())
+            .filter(|row| row.kind == AgentInterfaceRowKind::Choice)
+            .count()
+    };
+    let beside = page.lines.get(marked) == page.lines.get(target);
+    if target > marked {
+        let key = if beside {
+            SendRegionKey::Right
+        } else {
+            SendRegionKey::Down
+        };
+        times(key, between(marked, target))
+    } else {
+        let key = if beside {
+            SendRegionKey::Left
+        } else {
+            SendRegionKey::Up
+        };
+        times(key, between(target, marked))
+    }
+}
+
+impl Pages {
+    pub(super) const fn new(title: String, deed: Deed) -> Self {
+        Self {
+            title,
+            deed,
+            last: None,
+            going: None,
+            keys: 0,
+            before: None,
+        }
+    }
+
+    /// The key named last may have gone in.
+    pub(super) const fn typed(&mut self) {
+        self.last = self.going.take();
+        self.keys += 1;
+    }
+
+    fn go(&mut self, page: &AgentPage, key: StepKey, anchor: Anchor, going: Key) -> Move {
+        if self.keys >= KEYS {
+            return Move::Refuse(Stop::Unsupported);
+        }
+        self.going = Some(going);
+        self.before = Some(Box::new(page.clone()));
+        Move::Press {
+            key,
+            anchor,
+            settles: going != Key::Way,
+        }
+    }
+
+    /// Whether `page` is the one the person acts on. A page may name itself after its tab.
+    fn here(&self, page: &AgentPage) -> bool {
+        let turned = matches!(self.deed, Deed::Tab(_))
+            && self.before.as_ref().is_some_and(|before| {
+                let labels = |page: &AgentPage| -> Vec<String> {
+                    page.view.tabs.iter().map(|tab| tab.label.clone()).collect()
+                };
+                labels(before) == labels(page)
+            });
+        page.view.title == self.title || turned
+    }
+
+    pub(super) fn next(&mut self, seen: &Seen) -> Move {
+        let Surface::AgentPage(page) = seen.surface else {
+            return if self.last == Some(Key::Settle) {
+                Move::Done
+            } else {
+                Move::Refuse(Stop::StateChanged)
+            };
+        };
+        if let Some(before) = &self.before {
+            if self.last == Some(Key::Settle) {
+                return if before == page && seen.reads < QUIET {
+                    Move::Wait
+                } else {
+                    Move::Done
+                };
+            }
+            if self.last.is_some() && before.stands(page) && seen.reads < LOST {
+                return Move::Wait;
+            }
+        }
+        if !self.here(page) {
+            return Move::Refuse(Stop::StateChanged);
+        }
+        match &self.deed {
+            Deed::Press { key, row } => {
+                let (key, row) = (key.clone(), row.clone());
+                self.press(page, &key, row)
+            }
+            Deed::Tab(tab) => {
+                let tab = tab.clone();
+                self.turn(page, &tab)
+            }
+            Deed::Fill(text) => {
+                let text = text.clone();
+                self.fill(page, text, seen)
+            }
+        }
+    }
+
+    fn press(&mut self, page: &AgentPage, key: &str, row: Option<(String, usize)>) -> Move {
+        if let Some((text, above)) = row {
+            let target = choices(page)
+                .into_iter()
+                .filter(|&at| page.view.rows[at].text == text)
+                .nth(above);
+            let Some(target) = target else {
+                return Move::Refuse(Stop::StateChanged);
+            };
+            // The mark moves among what an open choice offers until that one closes.
+            if page.view.rows.iter().any(|row| row.nested) && !page.view.rows[target].nested {
+                return self.back(page, Key::Way);
+            }
+            match page.marked() {
+                None => return Move::Refuse(Stop::Unsupported),
+                Some(marked) if marked != target => {
+                    let key = toward(page, marked, target);
+                    return self.go(page, key, Anchor::Mark, Key::Way);
+                }
+                Some(_) => {}
+            }
+        }
+        if key == BEFORE || key == AFTER {
+            let key = turning(page, key == AFTER);
+            return self.go(page, key, Anchor::Hint, Key::Settle);
+        }
+        if key == BACK {
+            return self.back(page, Key::Settle);
+        }
+        // The page still offers what the person chose.
+        if !page.view.actions.iter().any(|action| action.key == key) {
+            return Move::Refuse(Stop::StateChanged);
+        }
+        match hinted(key) {
+            Some(key) => self.go(page, StepKey::Key(key), Anchor::Mark, Key::Settle),
+            None => Move::Refuse(Stop::Unsupported),
+        }
+    }
+
+    /// Closes what was opened last on `page`, or `page` itself.
+    fn back(&mut self, page: &AgentPage, going: Key) -> Move {
+        let Some(name) = &page.back_key else {
+            return Move::Refuse(Stop::StateChanged);
+        };
+        match hinted(name) {
+            Some(key) => self.go(page, StepKey::Key(key), Anchor::Hint, going),
+            None => Move::Refuse(Stop::Unsupported),
+        }
+    }
+
+    fn turn(&mut self, page: &AgentPage, tab: &str) -> Move {
+        let tabs = &page.view.tabs;
+        let wanted = tabs.iter().position(|shown| shown.label == tab);
+        let current = tabs.iter().position(|shown| shown.current);
+        let key = match (wanted, current) {
+            (None, _) => return Move::Refuse(Stop::StateChanged),
+            (_, None) => return Move::Refuse(Stop::Unsupported),
+            (Some(wanted), Some(current)) if wanted == current => return Move::Done,
+            (Some(wanted), Some(current)) => match page.turns {
+                Turns::Tab => SendRegionKey::Tab,
+                Turns::Arrows if wanted > current => SendRegionKey::Right,
+                Turns::Arrows => SendRegionKey::Left,
+            },
+        };
+        self.go(page, StepKey::Key(key), Anchor::Hint, Key::Way)
+    }
+
+    fn fill(&mut self, page: &AgentPage, text: String, seen: &Seen) -> Move {
+        let Some(field) = page.view.field.as_ref().filter(|field| field.fillable) else {
+            return Move::Refuse(Stop::Unsupported);
+        };
+        let holds = compact(&field.text) == compact(&text);
+        if holds || self.last == Some(Key::Paste) {
+            // A field may show a long text in part.
+            return if field.text.is_empty() && !text.is_empty() {
+                Move::Lose(Stop::NoEffect)
+            } else if page.submits && seen.surface == &Surface::AgentPage(Box::new(page.clone())) {
+                self.go(
+                    page,
+                    StepKey::Key(SendRegionKey::Enter),
+                    Anchor::Hint,
+                    Key::Settle,
+                )
+            } else {
+                Move::Done
+            };
+        }
+        if field.text.is_empty() {
+            self.go(page, StepKey::Paste(text), Anchor::Hint, Key::Paste)
+        } else {
+            self.go(
+                page,
+                StepKey::Key(SendRegionKey::ControlU),
+                Anchor::Hint,
+                Key::Way,
+            )
+        }
+    }
+}

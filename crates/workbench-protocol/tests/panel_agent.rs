@@ -131,7 +131,7 @@ fn panel_agent_shared_corpus_and_carrier_bounds() {
         }
     }
     for (kind, maximum) in [
-        (35_u16, MAXIMUM_ENCODED_INTENT_BYTES),
+        (35_u16, MAXIMUM_ENCODED_PANEL_AGENT_REQUEST_BYTES),
         (36, MAXIMUM_ENCODED_PANEL_AGENT_RESULT_BYTES),
     ] {
         let mut header = b"OBWP\0\x01".to_vec();

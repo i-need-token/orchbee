@@ -91,6 +91,7 @@ import {
 import {
 	PanelAgentRequestSchema,
 	PanelAgentResultSchema,
+	WORKBENCH_MAXIMUM_ENCODED_PANEL_AGENT_REQUEST_BYTES,
 	WORKBENCH_MAXIMUM_ENCODED_PANEL_AGENT_RESULT_BYTES,
 } from './workbench-panel-agent-contract';
 import {
@@ -1201,6 +1202,8 @@ export const WorkbenchRequestSchema = z
 			maximum = WORKBENCH_MAXIMUM_CONFIGURED_COMMAND_BYTES;
 		if (value.kind === 'workbench.events') maximum = WORKBENCH_MAXIMUM_EVENTS_BYTES;
 		if (value.kind === 'workbench.panel-graphics') maximum = GRAPHICS_REQUEST_BYTES;
+		if (value.kind === 'workbench.panel-agent')
+			maximum = WORKBENCH_MAXIMUM_ENCODED_PANEL_AGENT_REQUEST_BYTES;
 		if (value.kind === 'workbench.agent-integration')
 			maximum = WORKBENCH_MAXIMUM_ENCODED_AGENT_INTEGRATION_REQUEST_BYTES;
 		if (
@@ -1214,7 +1217,8 @@ export const WorkbenchRequestSchema = z
 			(value.action.kind === 'panel.create-terminal' ||
 				value.action.kind === 'workspace.launch' ||
 				value.action.kind === 'tab.create' ||
-				value.action.kind === 'panel.split')
+				value.action.kind === 'panel.split' ||
+				value.action.kind === 'panel.start-agent-draft')
 		)
 			maximum = WORKBENCH_MAXIMUM_ENCODED_LAUNCH_COMMAND_BYTES;
 		if (

@@ -80,7 +80,7 @@ it('bounds grouped and ungrouped membership independently and preserves display 
 	).toBe(false);
 });
 
-it('admits the worst escaped Workspace launch under the dedicated 96 KiB class', () => {
+it('admits the worst escaped Workspace launch under the dedicated launch bound', () => {
 	const label = '\u0001'.repeat(512);
 	const environment = Array.from({ length: 32 }, (_, index) => [`K${index}`, '']);
 	const names = environment.reduce((total, entry) => total + (entry[0]?.length ?? 0), 0);

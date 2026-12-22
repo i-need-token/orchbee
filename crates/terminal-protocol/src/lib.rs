@@ -213,14 +213,15 @@ pub use selection_export_chunk::{
 };
 pub use semantic_input::{
     FOCUS_INPUT_BYTES, FocusInput, KEY_INPUT_HEADER_BYTES, KeyAction, KeyInput,
-    MAXIMUM_PASTE_FILE_PATH_BYTES, MOUSE_INPUT_BYTES, MouseAction, MouseButton, MouseInput,
-    PASTE_AUTO_INPUT_HEADER_BYTES, PASTE_FILE_INPUT_HEADER_BYTES, PASTE_FILE_MEDIA_TYPES,
-    PASTE_INPUT_HEADER_BYTES, PROMPT_LINE_INPUT_HEADER_BYTES, PasteAutoInput, PasteFileInput,
-    PasteInput, PromptLineInput, REGION_GATED_KEY_INPUT_HEADER_BYTES, RegionGatedAction,
-    RegionGatedKey, RegionGatedKeyInput, RegionGatedRequest, SCREEN_GATED_KEY_INPUT_BYTES,
-    SCREEN_REGION_DIGEST_BYTES, ScreenGatedAction, ScreenGatedKey, ScreenGatedKeyInput,
-    ScreenGatedKeyRequest, ScreenGatedProcess, ScreenRegion, TEXT_INPUT_HEADER_BYTES,
-    TerminalKeyCode, TerminalModifiers, TextInput,
+    MAXIMUM_PASTE_FILE_PATH_BYTES, MAXIMUM_REGION_GATED_PRESSES, MOUSE_INPUT_BYTES, MouseAction,
+    MouseButton, MouseInput, PASTE_AUTO_INPUT_HEADER_BYTES, PASTE_FILE_INPUT_HEADER_BYTES,
+    PASTE_FILE_MEDIA_TYPES, PASTE_INPUT_HEADER_BYTES, PROMPT_LINE_INPUT_HEADER_BYTES,
+    PasteAutoInput, PasteFileInput, PasteInput, PromptLineInput,
+    REGION_GATED_KEY_INPUT_HEADER_BYTES, RegionGatedAction, RegionGatedKey, RegionGatedKeyInput,
+    RegionGatedRequest, SCREEN_GATED_KEY_INPUT_BYTES, SCREEN_REGION_DIGEST_BYTES,
+    ScreenGatedAction, ScreenGatedKey, ScreenGatedKeyInput, ScreenGatedKeyRequest,
+    ScreenGatedProcess, ScreenRegion, TEXT_INPUT_HEADER_BYTES, TerminalKeyCode, TerminalModifiers,
+    TextInput,
 };
 pub use terminal_configuration::{
     EncodedTerminalConfigurationControl, SetTerminalDefaults, TerminalConfiguration,

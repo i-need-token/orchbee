@@ -3,7 +3,8 @@
 The conversation view lets a person act on an Agent through the Agent's own interface: send a
 message, stop a turn, answer a question, choose an option of a confirmation, approve or refuse a
 sub-agent's request, compact the conversation, switch the Agent's mode or its model, start a new
-conversation or go back to an earlier one. It also starts an Agent with what a person chose for
+conversation or go back to an earlier one, run any of its commands and use the page one opens, stop
+a background task and review a file. It also starts an Agent with what a person chose for
 the run and hands it the person's first message, and it asks an Agent what it offers before a run:
 its models, its commands and its earlier conversations. The Server carries out each such intent by
 typing the Agent's own keys into its terminal, and reads what the Agent shows into surfaces the view
@@ -19,20 +20,25 @@ gate each key passes.
 ## What it never does
 
 - **No key without a person.** A key is typed only for an intent a person chose, and only that
-  intent's keys: one key from the Host's fixed table or one paste of the person's own text. A first
+  intent's keys: one key from the Host's table, some of them several times in one input, or one
+  paste of the person's own text. A first
   message's keys are those of the Send that started the Agent. The
   [routine confirmations](agent-confirmation.md) the Server answers by itself are a separate rule
   set and still type only Enter.
-- **No key on a screen it cannot read.** A screen no surface matches whole takes no key and
-  answers `unknown-screen`; the Client then shows the person the Agent's own screen, whose keys
-  are then the person's.
-- **No second try.** The key that settles an intent, such as the Enter that sends a message, is
-  typed at most once. When its effect does not show, the answer is `unknown`, and nothing types
-  it again.
-- **No change to a draft.** A draft in the prompt box is the person's: an intent that would
-  have to type over it answers `draft-present`. Only `clear-input` changes one: the draft that
-  refusal showed the person, while the box still holds just that. The refusal names the draft to
-  the connection that sent the intent alone, and the Server keeps nothing of it.
+- **No key on a screen it cannot read.** A screen no recognizer reads whole takes no key, and an
+  intent that meets one for longer than agy is at times read between two drawings answers
+  `unknown-screen`.
+- **Nothing sent twice.** The key that settles an intent, such as the Enter that sends a message,
+  goes in again only where the screen shows that the Agent did not take it: the prompt box still
+  holds the whole text, and no person typed since. Where the effect does not show and that is not
+  certain either, the answer is `unknown`.
+- **No text of a person lost.** A draft in the prompt box makes room for what the person sends from
+  the conversation view: it is read back whole, taken out and returned in `displacedTexts`, as are
+  the waiting messages a stop or a `take-back` puts back into the box. A text the box shows only in
+  part is told by the one of the Client's `knownTexts` that starts, or ends, as the box shows it;
+  where none does, the intent refuses as `draft-present` with the box as it was. Only `clear-input`
+  empties a box without reading it, which the person asked for. The texts go to the connection that
+  sent the intent alone, and the Server keeps none of them.
 - **No change to the Agent.** It adds no launch argument but the choices a person made for that
   one run, writes no Agent setting and changes no keybinding. Each key is the one the Agent's own
   hint names, so a person's bindings are followed; where no hint names a key, as for agy's modes,
@@ -41,31 +47,27 @@ gate each key passes.
 
 ## Keys and gates
 
-An intent is a short script of steps. Before each step the runner reads a fresh frame of the
-whole screen, confirms the Agent process is the one the intent began with, reads the screen into
-a surface, and decides the step's key from that surface. The key goes to the Host with a region
-gate: the Host types it only while the rows the step was decided on still hash to what the runner
-read, in the same geometry and frame generation, for the same process, with no key typed by a
-person since the intent began and none in the last moments before it. An older key never stops an
-intent, however still the screen has been since: a person may type in the terminal and answer from
-a conversation view a few seconds later. The rows are the surface's block; a key decided on the
-prompt box or a sub-agent's request leaves out the rows that change on their own, such as the
-spinner and tips, and no key is gated on such rows at the foot of a block, such as a usage row, so
-the Agent's own animation does not refuse it.
+An intent is a script that decides one key at a time. Before each key the runner reads a fresh frame
+of the whole screen, confirms the Agent process is the one the intent began with, reads the screen
+into a surface, and decides from that surface alone what is next on the way: leave a page, close a
+menu, take a draft out, paste, press Enter. So a script goes on from whatever it finds, and an effect
+that shows late, or a screen another client changed, needs no case of its own. The key goes to the
+Host with a region gate: the Host types it only while the rows the key was decided on still hash to
+what the runner read, in the same geometry and frame generation, for the same process, with no key
+typed by a person since the intent began and none in the last moments before it. The rows are the
+surface's block; a key decided on the prompt box or a sub-agent's request leaves out the rows that
+change on their own, such as the spinner and tips, and no key is gated on such rows at the foot of a
+block, such as a usage row, so the Agent's own animation does not refuse it.
 
-- A step whose key went in waits for its effect: the next screen must show it, such as the draft
-  holding the pasted text or the dialog gone. A screen that shows another state ends the intent
-  as `state-changed`, before any later key.
-- A refused gate is read before a retry: a person's input ends the intent as `person-typed`; a
-  changed screen is read again and decided again, a bounded number of times.
-- What a person types shows on the screen before the next key is decided, so the runner usually
-  finds only a changed screen. When a Client's typing, paste or send reached the terminal while
-  the intent ran, a stop for a changed screen, a draft or a missing effect is named
-  `person-typed`; a screen no recognizer reads still ends it as `unknown-screen`.
-- One intent runs on a terminal at a time; a second one answers `busy` without a key, because
-  two scripts would each gate on a screen the other is changing.
-- The runner never waits longer than a few seconds on one step, and the whole intent is bounded by
-  its steps.
+- A key that went in is given time to show its effect. One whose effect never shows counts as lost,
+  and the script decides anew on the screen as it is.
+- A key the Host refuses is decided again on the next screen for as long as its step has time.
+- A person who types in the terminal has the terminal: the runner waits for them to pause, reads what
+  they left and goes on where the intent still stands. Where their typing changed what the person in
+  the conversation view decided on, the intent ends as `person-typed`.
+- One intent runs on a terminal at a time, because two scripts would each gate on a screen the other
+  is changing. Another one waits a few seconds for it and only then answers `busy`.
+- One step waits a few seconds at most, and each kind of key goes in a bounded number of times.
 
 ## Surface streams
 
@@ -83,16 +85,15 @@ writes the Agent's own settings; a Client words the rest by their labels.
 - **Nothing logged.** A surface carries words from the Agent's screen, which is conversation
   content: it stays in memory, reaches only the connection that holds the stream, and no
   diagnostic names it.
-- **A side question's record.** For a Client that lists `agent-side-question` and may follow the
-  Agent's record, a stream that reads a side question also reads the Agent's own record of it:
+- **A side question's record.** For a Client that may follow the Agent's record, a stream
+  that reads a side question also reads the Agent's own record of it:
   it locates the conversation the Agent has open at most once a second while the record does not
   hold the question the screen shows, and reads the record again only when its files change. The
   answer comes from that record alone, never from the screen, and goes no further than the stream.
-- **Unknown hands over.** A screen no surface matches whole, or one with words longer than an
-  intent names, reads `unknown`, and the Client shows the person the Agent's own screen. `pending`
-  stands until the first reading, and again whenever the sampler has not read the terminal for a
-  few seconds; `absent` says that no Agent runs there or that the Server reads none of its
-  screens.
+- **Unknown says nothing of the screen.** A screen no recognizer reads whole, or one with words
+  longer than an intent names, reads `unknown`. `pending` stands until the first reading, and again
+  whenever the sampler has not read the terminal for a few seconds; `absent` says that no Agent runs
+  there or that the Server reads none of its screens.
 
 ## Agent starts
 
@@ -125,14 +126,17 @@ typed, once it fails, and when the Agent exits, its Panel closes or the Server s
   waits for a person, such as agy's trust prompt, or for two seconds one the Server does not read,
   such as a sign-in.
 - **Typed as the Send's keys.** Then `send` runs the script of the `send` intent, and `draft` the
-  same script without its Enter, so a draft already in the prompt box fails it as `draft-present`.
+  same script without its Enter. No Client waits for a text to come back, so a draft already in the
+  prompt box stays there and fails the message as `draft-present`.
   Every gate holds, and no key goes in once a person typed in the terminal since the start: that
   ends the message as `person-typed`, whenever it happens before the message went in. A `send`
   text that starts with `/` goes in as the `command` intent types a command; a `draft` one is
   `unsupported`.
 - **First on its terminal.** Until the message went in or failed, the terminal takes the intents
-  that answer what the Agent asks, `trust`, `choose`, `answer`, `write-in`, `skip`, `approve` and
-  `deny`, and answers every other one `busy`, so no other message can overtake it.
+  that answer what the Agent asks, `trust`, `choose`, `answer`, `answer-many`, `write-in`, `skip`,
+  `approve`, `deny` and `open-request`, and those that act on a page in the prompt box's place,
+  `press-key`, `open-tab`, `fill-field` and `close-page`. It answers every other one `busy`, so no
+  other message can overtake it.
 - **Failed for good.** A start that fails gives its own reason, and an Agent that exits before the
   message went in gives `exited`, once its terminal has run no process of it for a second and a
   half. A script that stopped before its first key tries again on a later read, at most eight times
@@ -232,6 +236,12 @@ with line breaks in place of spaces. A row that names the key of an intent is ne
 the edge takes the key, the surface reads `unknown`. The words a person sees are joined again by
 the Agent's own wrapping, so a label reads the same at every width.
 
+A page of the Agent's own that no surface names is read by the drawing they share instead: agy gives
+every page a title, tabs, a field, rows with a mark and a row of key hints in the same places, so a
+page a new release adds or changes still reads as rows and keys. Such a page never answers a request:
+what a key does there is what the page itself says beside it, and a screen that breaks the shared
+drawing, such as one drawn for another width a moment before, reads `unknown`.
+
 The Server takes the version from the run's own files, as [below](#antigravity-cli) for agy, and
 never from the screen. Only surfaces whose range holds a known version are read. A version no file
 tells is unknown and is read only by surfaces whose range has no upper bound; the whole-match rule
@@ -254,7 +264,7 @@ after a compatibility check:
 
 ## Antigravity CLI
 
-Measured on agy 1.5.32 under Windows:
+Measured under Windows on agy 1.5.32, and on agy 1.6.1 where a point names it:
 
 - Every run writes a log of its own as it starts, in `~/.gemini/antigravity-cli/log`, and names its
   process id and its version in the first lines. The Server opens only the logs made as the run
@@ -272,9 +282,14 @@ Measured on agy 1.5.32 under Windows:
   before carries `✓ ` when a person goes back to its question.
 - agy wraps a text at a space, which the break drops, or after a hyphen, which stays. A word longer
   than the row starts a row of its own and breaks where that row ends.
-- Esc while a turn works interrupts it and prints `⎿  Interrupted · …`. Esc on an idle prompt box
-  starts a rewind instead, so a stop waits for a working turn whose hint names the cancel key and
-  no dialog on the screen.
+- Esc while a turn works interrupts it and prints `⎿  Interrupted · …`, with a draft in the box too,
+  which stays. With a menu open over the box it closes only the menu, and with a side question only
+  that. Esc on an idle, empty prompt box starts a rewind instead, so a `stop` presses it only while
+  the footer names it for cancelling, and is confirmed without a key where no turn runs.
+- Esc while messages wait cancels the turn and puts all of them into the box, joined by line breaks.
+  A draft that stood there is lost to it, so a `stop` first takes the draft out, and then the
+  messages, and hands both back. In a dialog or a question Esc cancels the turn as well, except in
+  the dialog about a pending edit, which takes none: there a `stop` chooses its `No`.
 - When a stopped turn's request ends, agy's runtime may print a log line,
   `<date> <time> Error context canceled by user`, where the cursor stands, often into the prompt
   box, and agy never erases it: it draws a row again only as far as its own text reached, so the
@@ -286,26 +301,41 @@ Measured on agy 1.5.32 under Windows:
   with `↑ N more lines`, counts with it the rows above those shown, and Enter still sends the whole
   text. `send` presses Enter once the rows shown are the end of its message and there are as many
   rows as the message takes.
+- agy wraps a draft at a space, which stays at the end of its row, and a pasted tab shows as four
+  spaces. A draft is read back by that rule from the box's width.
 - A paste of 16 lines or more, or with a line of more than 1,000 characters, shows in the prompt
   box as one mark with its size, `[Pasted text #N +M lines]` or `[Pasted text #N M chars]`, which
   leaves out line breaks at its end. Enter sends the whole text. `send` takes a mark for its
   message when the size is that of the message. The `Your answer:` field shows every paste as it
   is.
-- Enter while a turn works queues the message as `▸ text (alt+m to send immediately)`; Alt+M
-  sends a queued message into the running turn as `⎿  Sending to agent...`.
+- Enter while a turn works queues the message as `▸ text`, its first line only, and the last one
+  names Alt+M, which sends all of them into the running turn as `⎿  Sending to agent...`. With a draft
+  in the box Alt+M sends that too, so `send-now` first takes it out. ↑ in an empty box takes every
+  waiting message back into it, which `take-back` presses.
+- A message that ends in the name of a file after `@`, or whose words stand for a command, opens a
+  menu that takes the Enter: `send` closes the menu with Esc first. agy goes on to send exactly the
+  text typed.
 - A sub-agent's request for approval names its approve key; Ctrl+K approves it. No key there
   refuses it, so `deny` opens the sub-agent's page with the manage key the request names, Alt+J,
   presses the digit of `No, deny` while the page asks about the same call, and goes back with Esc.
+- Esc on a page that asks about a call only puts its options away, and the request keeps waiting: the
+  hint then names a key, `a`, that brings them back, and a second Esc leaves the page. So
+  `close-page` leaves the request as it is, and an answer brings the options back first.
 - The request wraps a long call and keeps the call's own line breaks. The page cuts each line at
   the edge instead, so the two match line by line up to each cut. agy sometimes draws a command
-  without its text, as `RunCommand()`: no one can tell what it would run, so `approve` and `deny`
-  refuse it as `unsupported`.
+  without its text, as `RunCommand()`, as it does once the main turn was cancelled: no one can tell
+  what it would run, so `approve` refuses it as `unsupported`. The page still shows the call, which
+  `open-request` opens, and there it can be approved or denied.
 - A sub-agent's page longer than the window shows only its first rows, and its arrow keys do not
-  scroll it. A request below them cannot be read, so `deny` ends as `unknown-screen` with the page
-  open, and the person answers in the terminal.
+  scroll it. A request below them cannot be read, so `deny` ends as `unknown-screen`.
 - Under `toolPermission: strict`, file writes ask too, and a command dialog has two options;
   otherwise a command dialog has four, and the third writes the setting that allows the command
-  from then on.
+  from then on. A dialog has a title in a row of its own above a rule, its subject, a question,
+  numbered options and hints, so one about something no surface names reads as `other`, with agy's
+  own words for its options.
+- A question that takes several options checks each with its digit and moves the mark there; Enter
+  submits them. `answer-many` changes only the checks that differ from the ones asked for and
+  presses Enter once they stand as asked.
 - A turn is over while a command it started still runs in the background. agy then draws no
   spinner, gives the command a row under the prompt box, counts it in the footer as `1 task(s)`,
   and takes every key and command as on any idle prompt box, so the surface is not `busy` and no
@@ -313,8 +343,8 @@ Measured on agy 1.5.32 under Windows:
 - agy draws every key hint from the person's keybindings.
 - In some sessions agy draws a usage row, `Ctx: …`, under the footer of every surface, and its
   numbers move on their own.
-- A message that starts with `/` opens the command menu instead of sending text, so `send`
-  refuses one as `unsupported`.
+- A message that starts with `/` opens the command menu instead of sending text, so `send` runs one
+  as `command` does.
 - Shift+Tab goes from the default mode to `accept-edits`, `auto` where the account has it, `plan`
   and back, while a turn runs too. The footer names every mode but the default one, before the
   model, and leaves both out where the row has no room; the hint in an empty prompt box then still
@@ -331,15 +361,13 @@ Measured on agy 1.5.32 under Windows:
   `~/.gemini/antigravity-cli/keybindings.json` is absent, or gives Shift+Tab to `cli.cycle_mode`
   alone and was last written before the run began, because agy reads it only as it starts.
   Otherwise the intent is `unsupported` before any key.
-- `compact` pastes `/compact` into an idle, empty prompt box, which opens the command menu with
-  `/compact` marked, and presses Enter only while the menu still marks it. agy then shows
-  `Compacting conversation…` with the cancel key in its footer, and `stop` cancels the compaction
-  as it cancels a turn. While a turn runs, `compact` ends as `turn-running`.
+- `compact` runs `/compact`. agy shows `Compacting conversation…` with the cancel key in its footer,
+  and `stop` cancels the compaction as it cancels a turn. While a turn runs, agy queues the command.
 - `/model` opens agy's list of models under the prompt box, beside a running turn and waiting
   messages too. `open-models` opens it the way `compact` runs its command, the surface of the
   prompt box then carries it as `models`, and `close-models` closes it with the key it names. The
-  list takes every key while it is open, so every other intent ends as `state-changed` until
-  then. A list narrowed by a search is read only as one of agy's own pages.
+  list takes every key while it is open, so an intent that needs the prompt box closes it first. A
+  list narrowed by a search is read only as one of agy's own pages.
 - A window too low for every model shows those around the marked one and counts them, which the
   surface tells as `more`; only the models shown can be chosen. The thinking efforts of the
   marked model take rows of their own under the list, and in a window too low for them they push
@@ -351,58 +379,53 @@ Measured on agy 1.5.32 under Windows:
 - agy saves every model chosen in its list as the one it starts with, in its own `settings.json`
   and also when it was started with another settings file, so the list is marked as writing the
   Agent's settings.
-- `new-conversation` and `resume` run `/clear` and `/resume <id>` the way `compact` runs its
-  command; a command with its argument opens no menu. They end as `turn-running` while a turn
-  runs, a message waits or a sub-agent works, and not because of a command in the background,
-  which goes on in the conversation that is left.
+- `new-conversation` and `resume` run `/clear` and `/resume <id>`. They end as `turn-running` while
+  a turn runs, a message waits or a sub-agent works, and not because of a command in the
+  background, which goes on in the conversation that is left.
 - The screen does not tell which conversation agy has open, and agy answers an ID it does not
   know with a line in the conversation. So these two read, at every screen, whose presence lock
   the run holds, and are confirmed once that is the conversation asked for, or another one than
   before. Where that cannot be told, as for a run on another machine, they end as `unsupported`
   before any key, and `resume` of the open conversation ends as `state-changed`.
-- `open-conversations` runs `/resume`, which opens agy's own list of earlier conversations, and
-  is confirmed once the list shows. It refuses beside work like `resume`, and need not know which
-  conversation is open. Of the list only that it is open is read, as the `conversations` surface,
-  with the key its hint names for going back, so a Client shows its own list in its place.
-- The list takes every key while it is open. Esc there first clears a search typed into it, which
-  agy 1.6.0 does not draw while the list is empty, and only then leaves the list. `resume` on the
-  list presses Esc once, and goes on as from the prompt box once the box shows; where the list
-  stays open, it ends as `no-effect` after that key, since a second Esc could reach the prompt box
-  and start a rewind. A window too low for the list's hint shows no such key, and there `resume`
-  ends as `unsupported` before any key.
-- From 1.6.0, agy's own commands open pages of its own under the prompt box, which take every key
-  while open: `/help`, `/config`, `/mcp`, `/permissions`, `/skills`, `/agents`, `/plugin`,
-  `/projects`, `/credits`, `/artifact`, `/effort`, `/theme` and `/rewind` end in a `Keyboard:`
-  hint row, and `/context` and `/usage` scroll themselves under a title starting with `└`. Such a
-  page is read only as open, with the key its hint names for closing it, and only where no other
-  surface reads the screen; the `page` surface carries it, and a sub-agent's page too, with
-  whether that page is asking about a call. Pages whose hint names no such key, as for `/tasks`
-  and `/hooks`, or leaves it out in a narrow window, as for `/config`, read `unknown`, and so do
-  `/changelog` and `/diff`, drawn without the prompt box, and the editor `/keybindings` opens.
-- `close-page` presses Esc where a sub-agent's page, one of agy's own or the list names it for
-  going back, and is confirmed once the prompt box shows; a page that stays open after it ends the
-  intent as `unknown`, and no second Esc goes in. The Host types no key twice on a screen that has
-  not changed since, so until agy draws anew a later `close-page` or `resume` there ends as
-  `state-changed`, and the person leaves the page in the terminal. A sub-agent's page that asks
-  about a call names Esc for cancelling instead, so there `close-page` is `unsupported`.
-- On agy 1.6.0, Ctrl+U deletes from the cursor back to the start of its line, and at the start of a line joins
-  it to the line above; a line agy wraps over several rows goes at once, and so does a folded
-  paste. It works while a turn runs too, and with the command menu open, which closes. `clear-input`
-  presses it until the box is empty, each press only once the last one's effect shows and the box
-  holds just what is left of the draft, with the cursor after it, as typing or a paste leaves it,
-  and at most 64 times.
+- `open-conversations` runs `/resume`, which opens agy's own list of earlier conversations, and is
+  confirmed once the list shows. It refuses beside work like `resume`, and need not know which
+  conversation is open.
+- agy's own commands open pages of its own, most of them in the prompt box's place, a few, such as
+  `/changelog` and `/diff`, over the whole screen, and every one takes each key while it is open. The
+  row that names a page's keys tells which of them act on the marked row, which leave and which only
+  move the mark; the last kind a surface leaves out, since a Client moves among the rows by itself.
+  The hint is left out or cut in a narrow window, and `/tasks` and `/hooks` name no key for leaving,
+  where Esc leaves all the same.
+- A page's mark moves to a choice before its key goes in, and is read there first. The choices an open
+  one offers hold the mark until it closes, so a key on another choice closes it first. A page that
+  shows only some of its rows shows the next ones by the keys its hint names or by the mark going past
+  its last row; the search field of `/config` takes no paste and filters nothing here.
+- Esc on a page may first close what was opened last on it, clear a search or ask whether to drop
+  what was typed. `close-page` presses the key for going back, each time only once the page shows
+  what the last one did, until the prompt box shows, and stops before a page that asks something.
+- agy prints `Exited <command>` in the conversation when a page closes. What it prints for a command
+  that opens nothing, such as `/copy`, stands only on the screen, under the command, and is the
+  `answer` of the intent that ran it.
+- `/tasks` lists the commands in the background, and `k` there ends the marked one without asking.
+  `stop-task` opens the page, marks the running one that has the same words, ends it and leaves.
+- A file agy wrote for the person shows as `N artifacts` above the box, and Ctrl+R opens the list of
+  those that wait, where `y` approves the marked one and `n` rejects it; `review` does so and leaves.
+- On agy 1.6.1, Ctrl+U deletes from the cursor back to the start of its line, and at the start of a
+  line joins it to the line above; a line agy wraps over several rows goes at once, and so does a
+  folded paste. Ctrl+End puts the cursor after the draft. Both work while a turn runs, and with the
+  command menu open, which closes. A draft is taken out with them, as many presses in one input as it
+  has lines.
 - A conversation `/clear` opened has no record until its first message.
 - In a folder it does not trust, agy asks `Do you trust the contents of this project?` before its
   first screen, with `Yes, I trust this folder`, which adds the folder to `trustedWorkspaces` in
   its `settings.json`, and `No, exit`, which ends agy. The options carry no digits: `trust` moves
   the mark with the arrow keys, each key only once the prompt shows what the last one did, presses
   Enter on the option of its label, and is confirmed once the prompt is gone.
-- `command` pastes `/name`, and a space and its arguments where there are any, into an idle, empty
-  prompt box, and presses Enter only while that can run nothing else: agy's command menu marks
-  exactly that name, or no menu shows. A command agy does not know goes in as typed, and agy
-  answers it. While a turn runs, `command` ends as `turn-running`, except `btw` with arguments for
-  a Client that lists `agent-side-question`, which agy answers at once beside the turn, without
-  queueing it.
+- `command` pastes `/name`, and a space and its arguments where there are any, into the empty prompt
+  box, closes the menu that opens and presses Enter, which runs exactly the text typed. A name agy
+  does not know stays in the box as `Unknown command: /name` in the draft's place, so the script
+  empties the box again and ends as `unknown-command`. A command runs beside a turn as agy takes it:
+  most run at once, some are queued as a message is.
 - On agy 1.6.1, `/btw` asks a side question, which agy answers in a conversation of its own beside
   the open one, while a turn runs too. It draws the question in a frame of `┃` rows above the
   prompt box and any waiting message, then a spinner with `Enter/Esc to cancel` while it answers,
@@ -415,8 +438,7 @@ Measured on agy 1.5.32 under Windows:
   or Esc on an empty box closes it, and so does Esc while the box holds a draft, which stays, or
   while a turn runs, which goes on. So `close-side-question` presses Esc, gated on the question,
   and is confirmed once the side question is gone; a sub-agent's request beside it could take the
-  key, so there it ends as `turn-running`. `stop` first closes a side question the same way, and
-  only where its own Esc can follow.
+  key, so there it ends as `turn-running`. `stop` first closes a side question the same way.
 - Above a question, the side question takes Enter and Esc, and the question the digits and arrow
   keys. So `answer` leaves it, gated on the question alone, while `skip` and `write-in` first close
   it, only where their own keys can follow, and `close-side-question` closes it there too.

@@ -31,7 +31,7 @@ pub const worker_host = struct {
     /// leaves no person's input, which the Hosts of 0.1.0-beta.22 recorded; a Worker sends a gated
     /// key only under this name.
     /// `screen-gated-prompt`: applies the screen gate to a bracketed paste and Enter together.
-    /// `region-gated-input`: types a `RegionGatedKeyInput`, one key of its fixed table or one
+    /// `region-gated-input`: types a `RegionGatedKeyInput`, one key of its fixed set or one
     /// bracketed paste, only while the rows it names still hash to its digest.
     /// `terminal-lifecycle-read`: looks up the current state of one terminal.
     /// `terminal-processes`, on Windows, macOS and Linux: reads the processes and listening ports of

@@ -1,16 +1,16 @@
 use std::{
     error::Error,
     io,
-    num::{NonZeroU32, NonZeroU64},
+    num::{NonZeroU8, NonZeroU32, NonZeroU64},
 };
 
 use orchbee_terminal_protocol::{
     EncodedInputMessage, Envelope, FOCUS_INPUT_BYTES, InputMessage, KEY_INPUT_HEADER_BYTES,
     KeyAction, MAXIMUM_INPUT_BYTES, MAXIMUM_KEY_TEXT_BYTES, MAXIMUM_PASTE_AUTO_INPUT_BYTES,
-    MAXIMUM_PASTE_AUTO_INPUT_PAYLOAD_BYTES, MAXIMUM_SEMANTIC_INPUT_PAYLOAD_BYTES,
-    MOUSE_INPUT_BYTES, MessageRole, MouseAction, MouseButton, PASTE_AUTO_INPUT_HEADER_BYTES,
-    PASTE_INPUT_HEADER_BYTES, PROMPT_LINE_INPUT_HEADER_BYTES, PasteAutoInput, PasteInput,
-    PayloadEncoding, PromptLineInput, ProtocolError, ProtocolErrorCode,
+    MAXIMUM_PASTE_AUTO_INPUT_PAYLOAD_BYTES, MAXIMUM_REGION_GATED_PRESSES,
+    MAXIMUM_SEMANTIC_INPUT_PAYLOAD_BYTES, MOUSE_INPUT_BYTES, MessageRole, MouseAction, MouseButton,
+    PASTE_AUTO_INPUT_HEADER_BYTES, PASTE_INPUT_HEADER_BYTES, PROMPT_LINE_INPUT_HEADER_BYTES,
+    PasteAutoInput, PasteInput, PayloadEncoding, PromptLineInput, ProtocolError, ProtocolErrorCode,
     REGION_GATED_KEY_INPUT_HEADER_BYTES, RegionGatedAction, RegionGatedKey, RegionGatedKeyInput,
     SCREEN_GATED_KEY_INPUT_BYTES, ScreenGatedAction, ScreenGatedKey, ScreenGatedKeyInput,
     ScreenGatedKeyRequest, ScreenGatedProcess, TEXT_INPUT_HEADER_BYTES, TerminalKeyCode, TextInput,
@@ -150,10 +150,12 @@ fn canonical_payloads_retain_complete_semantic_input_facts() -> Result<(), Box<d
         return Err(fixture_error("region-gated fixture decoded to the wrong variant").into());
     };
     assert_authority(region.attachment_id.to_text(), region.capability_revision);
-    assert_eq!(
-        region.action,
-        RegionGatedAction::Key(RegionGatedKey::Digit2)
-    );
+    let pressed = |key: u8, count: u8| {
+        RegionGatedKey::from_code(key)
+            .zip(NonZeroU8::new(count))
+            .map(|(key, count)| RegionGatedAction::Key { key, count })
+    };
+    assert_eq!(Some(region.action), pressed(b'2', 1));
     let request = region.request;
     assert_eq!(
         (
@@ -795,10 +797,11 @@ fn screen_gated_input_checks_each_admitted_shape() -> Result<(), Box<dyn Error>>
     Ok(())
 }
 
-/// A region-gated input names one key of its table, or one paste, and rows inside its geometry.
+/// A region-gated input names one key of its set, pressed more than once only where that moves or
+/// deletes, or one paste, and rows inside its geometry.
 #[test]
 fn region_gated_input_checks_each_admitted_shape() -> Result<(), Box<dyn Error>> {
-    for (offset, value) in [(25, 1), (26, 1), (27, 1)] {
+    for (offset, value) in [(26, 1), (27, 1)] {
         let mut flagged = REGION_GATED_KEY_FIXTURE.to_vec();
         flagged[offset] = value;
         assert_payload_code(88, &flagged, ProtocolErrorCode::UnknownRequiredFlag);
@@ -811,10 +814,17 @@ fn region_gated_input_checks_each_admitted_shape() -> Result<(), Box<dyn Error>>
     let mut longer = REGION_GATED_KEY_FIXTURE.to_vec();
     longer.push(b'x');
     assert_payload_code(88, &longer, ProtocolErrorCode::LengthMismatch);
-    for key in [24, 0x7f, 0xff] {
+    for key in [22, b' ', b'/', 0x7f, 0xff] {
         let mut other_key = REGION_GATED_KEY_FIXTURE.to_vec();
         other_key[24] = key;
         assert_payload_code(88, &other_key, ProtocolErrorCode::InvalidField);
+    }
+    // Only a key that moves or deletes is pressed more than once.
+    let down = RegionGatedKey::ARROW_DOWN.code();
+    for (key, count) in [(b'2', 0), (b'2', 2), (down, 0), (down, 65)] {
+        let mut pressed = REGION_GATED_KEY_FIXTURE.to_vec();
+        pressed[24..26].copy_from_slice(&[key, count]);
+        assert_payload_code(88, &pressed, ProtocolErrorCode::InvalidField);
     }
     for (offset, width) in [(28, 4), (32, 8), (56, 8), (64, 2), (66, 2), (70, 2)] {
         let mut zero = REGION_GATED_KEY_FIXTURE.to_vec();
@@ -837,7 +847,7 @@ fn region_gated_input_checks_each_admitted_shape() -> Result<(), Box<dyn Error>>
         })
     };
     let pasted = encode_input_message(&paste("第一行\n\tsecond"))?;
-    assert_eq!(pasted.payload[24], 0);
+    assert_eq!(pasted.payload[24..26], [0, 0]);
     assert_eq!(
         &pasted.payload[REGION_GATED_KEY_INPUT_HEADER_BYTES..],
         "第一行\n\tsecond".as_bytes()
@@ -865,13 +875,19 @@ fn region_gated_input_checks_each_admitted_shape() -> Result<(), Box<dyn Error>>
         b'x',
     );
     assert_payload_code(88, &invalid_utf8, ProtocolErrorCode::LimitExceeded);
-    for key in RegionGatedKey::ALL {
+    for key in (0..=u8::MAX).filter_map(RegionGatedKey::from_code) {
+        let most = if key.repeats() {
+            MAXIMUM_REGION_GATED_PRESSES
+        } else {
+            1
+        };
+        let count = NonZeroU8::new(most).ok_or("a key is pressed at least once")?;
         let typed = InputMessage::RegionGatedKeyInput(RegionGatedKeyInput {
-            action: RegionGatedAction::Key(key),
+            action: RegionGatedAction::Key { key, count },
             ..fixture.clone()
         });
         let encoded = encode_input_message(&typed)?;
-        assert_eq!(encoded.payload[24], key.code());
+        assert_eq!(encoded.payload[24..26], [key.code(), count.get()]);
         assert_eq!(
             decode_input_message(88, MessageRole::Request, &encoded.payload)?,
             typed

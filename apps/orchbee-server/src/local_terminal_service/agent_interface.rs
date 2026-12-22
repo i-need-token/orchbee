@@ -1,8 +1,8 @@
 //! Carries out a person's intent on the interface of the Agent in one Presentation's terminal.
 //! Each key is decided on a screen read just before it and goes through the Terminal Host's region
 //! gate, so it is typed only while the rows it was decided on still hold, the Agent process is the
-//! one the intent began with, and nobody has typed since. `../../docs/agent-interface.md` owns the
-//! rules.
+//! one the intent began with, and nobody has typed since the screen was read or just before.
+//! `../../docs/agent-interface.md` owns the rules.
 mod first_message;
 mod surface;
 
@@ -11,7 +11,7 @@ pub(in crate::local_terminal_service) use first_message::exit_rows;
 use std::collections::BTreeMap;
 use std::num::{NonZeroU16, NonZeroU32, NonZeroU64};
 use std::ops::Range;
-use std::sync::{Arc, Mutex, OnceLock, PoisonError};
+use std::sync::{Arc, Condvar, Mutex, OnceLock, PoisonError};
 use std::time::{Duration, Instant};
 
 use orchbee_agent_observation_protocol::AgentReportProvider;
@@ -22,15 +22,15 @@ use orchbee_capability_node_protocol::{
 use orchbee_server::TerminalAgentBinding;
 use orchbee_workbench_protocol::{
     AgentInterfaceDialog, AgentInterfaceIntent, AgentInterfaceMode, AgentInterfaceResult,
-    AgentInterfaceStatus, AgentInterfaceStop, PanelAgentAction, PanelAgentFailure as Failure,
-    PanelAgentOutcome, PanelAgentRequest, PanelAgentResult, PresentationBinding, ProtocolVersion,
-    SessionId, TerminalPresentationId,
+    AgentInterfaceStatus, AgentInterfaceStop, MAXIMUM_AGENT_INTERFACE_ANSWER_BYTES,
+    PanelAgentAction, PanelAgentFailure as Failure, PanelAgentOutcome, PanelAgentRequest,
+    PanelAgentResult, PresentationBinding, ProtocolVersion, SessionId, TerminalPresentationId,
 };
 use sha2::{Digest, Sha256};
 
 use super::{LocalTerminalService, agent_confirmation::terminal_key, serving_placement};
 use crate::agent_interface::{
-    Capture, DialogKind, Draft, Intent, Mode, Open, Outcome, Recognizers, SIDE_QUESTION_COMMAND,
+    Capture, DialogKind, Intent, Mode, Open, Outcome, Recognizers, Room, SIDE_QUESTION_COMMAND,
     Script, StepKey, Stop, Terminal, Typed, drive,
 };
 use crate::session_coordinator::{
@@ -45,42 +45,53 @@ pub(crate) use surface::InterfaceStream;
 const STEP_TIME: Duration = Duration::from_secs(5);
 /// The wait between two reads of the same step.
 const READ_PAUSE: Duration = Duration::from_millis(60);
+/// How long an intent waits for another one under way in its terminal.
+const CLAIM_TIME: Duration = Duration::from_secs(8);
+/// How long an intent waits in all for a person who types or points in its terminal to pause, and
+/// the wait before it looks again.
+const PATIENCE: Duration = Duration::from_secs(12);
+const PERSON_PAUSE: Duration = Duration::from_millis(250);
 
-/// The bundled recognizers, the terminals an intent is under way in, each with whether a
-/// Client's input has reached it since, those whose interface a stream reads, and the first
-/// messages of Agent starts.
+/// The bundled recognizers, the terminals an intent is under way in, each with how many inputs of
+/// a Client's have reached it since, those whose interface a stream reads, and the first messages
+/// of Agent starts.
 #[derive(Default)]
 pub(super) struct AgentInterfaces {
     recognizers: OnceLock<Option<Recognizers>>,
-    running: Mutex<BTreeMap<[u8; 16], bool>>,
+    running: Mutex<BTreeMap<[u8; 16], usize>>,
+    /// An intent ended.
+    ended: Condvar,
     surfaces: Arc<surface::Surfaces>,
     first_messages: first_message::FirstMessages,
 }
 
 /// One terminal's claim to an intent, released when dropped.
 struct Claim<'a> {
-    running: &'a Mutex<BTreeMap<[u8; 16], bool>>,
+    interfaces: &'a AgentInterfaces,
     terminal: [u8; 16],
 }
 
 impl Claim<'_> {
-    /// Whether a Client's input reached the terminal since the claim.
-    fn input_arrived(&self) -> bool {
-        self.running
+    /// How many inputs of a Client's reached the terminal since the claim.
+    fn inputs(&self) -> usize {
+        self.interfaces
+            .running
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .get(&self.terminal)
             .copied()
-            .unwrap_or(false)
+            .unwrap_or(0)
     }
 }
 
 impl Drop for Claim<'_> {
     fn drop(&mut self) {
-        self.running
+        self.interfaces
+            .running
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .remove(&self.terminal);
+        self.interfaces.ended.notify_all();
     }
 }
 
@@ -91,15 +102,22 @@ impl AgentInterfaces {
             .as_ref()
     }
 
-    /// The claim to `terminal`; none while another intent is under way there.
+    /// The claim to `terminal`, once no other intent is under way there; none where one takes
+    /// longer than [`CLAIM_TIME`].
     fn claim(&self, terminal: [u8; 16]) -> Option<Claim<'_>> {
-        let mut running = self.running.lock().ok()?;
-        if running.contains_key(&terminal) {
+        let running = self.running.lock().ok()?;
+        let (mut running, waited) = self
+            .ended
+            .wait_timeout_while(running, CLAIM_TIME, |running| {
+                running.contains_key(&terminal)
+            })
+            .ok()?;
+        if waited.timed_out() {
             return None;
         }
-        running.insert(terminal, false);
+        running.insert(terminal, 0);
         Some(Claim {
-            running: &self.running,
+            interfaces: self,
             terminal,
         })
     }
@@ -128,8 +146,12 @@ struct HostTerminal<'a> {
     service: &'a LocalTerminalService,
     target: ProcessObservationTarget,
     handle: WorkerRequestHandle,
-    /// When the intent began: the Host types no key once a person has typed since.
+    claim: &'a Claim<'a>,
+    /// Since when the Host counts a person's typing against a key: since the intent began, or
+    /// since it last waited for them to pause.
     began: Instant,
+    /// Until when it waits for that; none where a person's typing ends the intent.
+    patience: Option<Instant>,
     /// The Agent run whose files were read, else the one the first read showed: every later read
     /// must show it too.
     agent: Option<HostAgentRun>,
@@ -184,6 +206,20 @@ impl Terminal for HostTerminal<'_> {
         typed
     }
 
+    fn inputs(&self) -> usize {
+        self.claim.inputs()
+    }
+
+    fn quiet(&mut self) -> bool {
+        if self.patience.is_none_or(|until| Instant::now() >= until) {
+            return false;
+        }
+        std::thread::sleep(PERSON_PAUSE);
+        self.began = Instant::now();
+        self.deadline = self.began + STEP_TIME;
+        true
+    }
+
     fn open(&mut self) -> Open {
         match self.probe.as_ref().map(antigravity_open) {
             Some(Ok(Some(id))) => Open::Conversation(id),
@@ -230,13 +266,14 @@ fn gate(
 }
 
 fn records(key: &StepKey) -> Option<SendRecords> {
-    let record = match key {
-        StepKey::Key(key) => key.record(),
-        StepKey::Paste(text) => SendRecord::Paste {
+    let records = match key {
+        StepKey::Key(key) => vec![key.record()],
+        StepKey::Times(key, times) => vec![key.record(); usize::from(times.get())],
+        StepKey::Paste(text) => vec![SendRecord::Paste {
             content: SendPasteContent::new(text.as_bytes().to_vec()).ok()?,
-        },
+        }],
     };
-    let records = SendRecords::new(vec![record]).ok()?;
+    let records = SendRecords::new(records).ok()?;
     records.region_input().is_some().then_some(records)
 }
 
@@ -290,28 +327,34 @@ fn typed(result: Result<WorkerOperationResult, WorkerRequestError>) -> Typed {
     }
 }
 
-/// Whether `intent` answers what the Agent asks, which may go in while a start's first message
-/// waits for it.
+/// Whether `intent` answers what the Agent asks, or acts on a page it shows in its prompt box's
+/// place, which may go in while a start's first message waits for that box.
 const fn answers(intent: &AgentInterfaceIntent) -> bool {
     matches!(
         intent,
         AgentInterfaceIntent::Trust { .. }
             | AgentInterfaceIntent::Choose { .. }
             | AgentInterfaceIntent::Answer { .. }
+            | AgentInterfaceIntent::AnswerMany { .. }
             | AgentInterfaceIntent::WriteIn { .. }
             | AgentInterfaceIntent::Skip { .. }
             | AgentInterfaceIntent::Approve { .. }
             | AgentInterfaceIntent::Deny { .. }
+            | AgentInterfaceIntent::OpenRequest { .. }
+            | AgentInterfaceIntent::PressKey { .. }
+            | AgentInterfaceIntent::OpenTab { .. }
+            | AgentInterfaceIntent::FillField { .. }
+            | AgentInterfaceIntent::ClosePage {}
     )
 }
 
-/// The script's intent for `intent`. With `side_questions`, the Client reads the side questions
-/// agy shows, and agy's own command for one asks it as a side question, which goes in beside a
-/// running turn too.
-fn intent(intent: &AgentInterfaceIntent, side_questions: bool) -> Intent {
+/// The script's intent for `intent`. agy's own command for a side question asks it as one, which
+/// goes in beside a running turn too.
+fn intent(intent: &AgentInterfaceIntent) -> Intent {
     match intent.clone() {
         AgentInterfaceIntent::Send { text } => Intent::Send { text },
-        AgentInterfaceIntent::SendNow { text } => Intent::SendNow { text },
+        AgentInterfaceIntent::SendNow {} => Intent::SendNow,
+        AgentInterfaceIntent::TakeBack {} => Intent::TakeBack,
         AgentInterfaceIntent::Stop {} => Intent::Stop,
         AgentInterfaceIntent::Answer {
             question,
@@ -322,10 +365,17 @@ fn intent(intent: &AgentInterfaceIntent, side_questions: bool) -> Intent {
             number: option,
             label,
         },
+        AgentInterfaceIntent::AnswerMany { question, chosen } => Intent::AnswerMany {
+            question,
+            chosen: (chosen.into_iter())
+                .map(|choice| (choice.option, choice.label))
+                .collect(),
+        },
         AgentInterfaceIntent::WriteIn { question, text } => Intent::WriteIn { question, text },
         AgentInterfaceIntent::Skip { question } => Intent::Skip { question },
         AgentInterfaceIntent::Choose {
             dialog,
+            title,
             subject,
             option,
             label,
@@ -333,13 +383,19 @@ fn intent(intent: &AgentInterfaceIntent, side_questions: bool) -> Intent {
             kind: match dialog {
                 AgentInterfaceDialog::Command => DialogKind::Command,
                 AgentInterfaceDialog::FileWrite => DialogKind::FileWrite,
+                AgentInterfaceDialog::FileEdit => DialogKind::FileEdit,
+                AgentInterfaceDialog::FileAccess => DialogKind::FileAccess,
+                AgentInterfaceDialog::Tool => DialogKind::Tool,
+                AgentInterfaceDialog::Other => DialogKind::Other,
             },
+            title,
             subject,
             number: option,
             label,
         },
         AgentInterfaceIntent::Approve { name, call } => Intent::Approve { name, call },
         AgentInterfaceIntent::Deny { name, call } => Intent::Deny { name, call },
+        AgentInterfaceIntent::OpenRequest { name, call } => Intent::OpenRequest { name, call },
         AgentInterfaceIntent::Compact {} => Intent::Compact,
         AgentInterfaceIntent::Mode { mode } => Intent::Mode {
             mode: match mode {
@@ -363,12 +419,24 @@ fn intent(intent: &AgentInterfaceIntent, side_questions: bool) -> Intent {
         AgentInterfaceIntent::Command {
             name,
             arguments: Some(question),
-        } if side_questions && name == SIDE_QUESTION_COMMAND => Intent::SideQuestion { question },
+        } if name == SIDE_QUESTION_COMMAND => Intent::SideQuestion { question },
         AgentInterfaceIntent::Command { name, arguments } => Intent::Command {
             line: orchbee_workbench_protocol::agent_command_line(&name, arguments.as_deref()),
         },
-        AgentInterfaceIntent::ClearInput { text } => Intent::ClearInput { text },
+        AgentInterfaceIntent::ClearInput {} => Intent::ClearInput,
         AgentInterfaceIntent::ClosePage {} => Intent::ClosePage,
+        AgentInterfaceIntent::PressKey { page, key, row } => Intent::PressKey {
+            page,
+            key,
+            row: row.map(|row| (row.text, usize::from(row.above))),
+        },
+        AgentInterfaceIntent::OpenTab { page, tab } => Intent::OpenTab { page, tab },
+        AgentInterfaceIntent::FillField { page, text } => Intent::FillField { page, text },
+        AgentInterfaceIntent::StopTask { command, above } => Intent::StopTask {
+            command,
+            above: usize::from(above),
+        },
+        AgentInterfaceIntent::Review { name, approve } => Intent::Review { name, approve },
         AgentInterfaceIntent::CloseSideQuestion {} => Intent::CloseSideQuestion,
     }
 }
@@ -379,6 +447,7 @@ fn stop(reason: Stop) -> AgentInterfaceStop {
         Stop::StateChanged => AgentInterfaceStop::StateChanged,
         Stop::DraftPresent => AgentInterfaceStop::DraftPresent,
         Stop::Unsupported => AgentInterfaceStop::Unsupported,
+        Stop::UnknownCommand => AgentInterfaceStop::UnknownCommand,
         Stop::PersonTyped => AgentInterfaceStop::PersonTyped,
         Stop::AgentGone => AgentInterfaceStop::AgentGone,
         Stop::NotDelivered => AgentInterfaceStop::NotDelivered,
@@ -388,58 +457,66 @@ fn stop(reason: Stop) -> AgentInterfaceStop {
     }
 }
 
-/// The draft as a refusal names it, its rows joined by line breaks; none where the prompt box
-/// shows only its last rows.
-fn drawn(draft: &Draft) -> Option<String> {
-    (draft.above == 0)
-        .then(|| draft.rows.join("\n"))
-        .filter(|text| orchbee_workbench_protocol::agent_message_text(text))
-}
-
-fn result(outcome: Outcome, steps: usize) -> AgentInterfaceResult {
-    let count = |n: usize| u8::try_from(n).unwrap_or(u8::MAX);
-    let (status, step, typed, reason) = match outcome {
-        Outcome::Confirmed { steps } => (AgentInterfaceStatus::Confirmed, steps, steps, None),
-        Outcome::Refused {
-            step,
-            typed,
-            reason,
-        } => (
-            AgentInterfaceStatus::Refused,
-            step,
-            typed,
-            Some(stop(reason)),
-        ),
-        Outcome::Unknown { step, reason } => (
-            AgentInterfaceStatus::Unknown,
-            step,
-            step,
-            Some(stop(reason)),
-        ),
+fn result(outcome: Outcome) -> AgentInterfaceResult {
+    let (status, reason) = match outcome {
+        Outcome::Confirmed => (AgentInterfaceStatus::Confirmed, None),
+        Outcome::Refused { reason, .. } => (AgentInterfaceStatus::Refused, Some(reason)),
+        Outcome::Unknown { reason } => (AgentInterfaceStatus::Unknown, Some(reason)),
     };
     AgentInterfaceResult {
         status,
-        step: count(step),
-        // A switch that stopped before its next key needs at least that one more.
-        steps: count(steps.max(step)),
-        typed: count(typed),
-        reason,
+        reason: reason.map(stop),
+    }
+}
+
+/// What agy printed for a command, as far as an answer carries it.
+fn printed(answer: &str) -> Option<String> {
+    let mut text: String = answer
+        .chars()
+        .filter(|c| matches!(c, '\n' | '\t') || !c.is_control())
+        .collect();
+    let mut cut = text.len().min(MAXIMUM_AGENT_INTERFACE_ANSWER_BYTES);
+    while !text.is_char_boundary(cut) {
+        cut -= 1;
+    }
+    text.truncate(cut);
+    (!text.trim().is_empty()).then_some(text)
+}
+
+/// What came of one intent. Its texts are the person's: only the answer to them names those, and
+/// the Server keeps them nowhere.
+struct Acted {
+    outcome: Outcome,
+    /// The texts taken out of the prompt box.
+    displaced: Vec<String>,
+    /// What agy printed for a command.
+    answer: Option<String>,
+}
+
+impl Acted {
+    const fn stopped(outcome: Outcome) -> Self {
+        Self {
+            outcome,
+            displaced: Vec::new(),
+            answer: None,
+        }
     }
 }
 
 impl LocalTerminalService {
-    /// A Client's typing, paste or send reached `target`: an intent under way there names the
-    /// stop it causes `person-typed`.
+    /// A Client's typing, paste or send reached `target`: an intent under way there takes no text
+    /// it finds in the prompt box for its own any more, and names the stop it causes
+    /// `person-typed`.
     pub(super) fn note_interface_input(&self, target: BindingViewerTarget) {
         let terminal = target.terminal_id.as_bytes();
-        if let Some(arrived) = self
+        if let Some(inputs) = self
             .agent_interfaces
             .running
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .get_mut(&terminal)
         {
-            *arrived = true;
+            *inputs += 1;
         }
         self.agent_interfaces.first_messages.note_input(terminal);
     }
@@ -501,41 +578,56 @@ impl LocalTerminalService {
         presentation_id: &TerminalPresentationId,
         expected: &PresentationBinding,
         requested: &AgentInterfaceIntent,
-        side_questions: bool,
+        known_texts: &[String],
     ) -> Result<PanelAgentOutcome, Failure> {
         let began = Instant::now();
-        // A start's first message goes in before anything but an answer to what the Agent asks.
-        let waits = terminal_key(expected)
-            .is_some_and(|terminal| self.agent_interfaces.first_messages.waits(terminal));
-        let (result, draft) = if waits && !answers(requested) {
-            let script = Script::new(intent(requested, side_questions));
-            (result(script.stopped(Stop::Busy), script.steps()), None)
-        } else {
-            let intent = intent(requested, side_questions);
-            self.carry_out(session, presentation_id, expected, intent, began)?
+        let room = Room::Make {
+            known: known_texts.to_vec(),
         };
-        // Only this answer names the draft, which the Server keeps nowhere.
-        let refused = result.status == AgentInterfaceStatus::Refused
-            && result.reason == Some(AgentInterfaceStop::DraftPresent);
+        // A start's first message goes in before anything but an answer to what the Agent asks.
+        let waits = || {
+            terminal_key(expected)
+                .is_some_and(|terminal| self.agent_interfaces.first_messages.waits(terminal))
+        };
+        let acted = loop {
+            if answers(requested) || !waits() {
+                let patience = Some(began + CLAIM_TIME + PATIENCE);
+                let intent = intent(requested);
+                break self.carry_out(
+                    session,
+                    presentation_id,
+                    expected,
+                    (intent, room),
+                    began,
+                    patience,
+                )?;
+            }
+            if began.elapsed() >= CLAIM_TIME {
+                break Acted::stopped(Script::new(intent(requested), room).stopped(Stop::Busy));
+            }
+            std::thread::sleep(PERSON_PAUSE);
+        };
         Ok(PanelAgentOutcome::InterfaceActed {
             presentation_id: presentation_id.clone(),
             binding: expected.clone(),
-            result,
-            draft_text: refused.then(|| draft.as_ref().and_then(drawn)),
+            result: result(acted.outcome),
+            displaced_texts: acted.displaced,
+            answer: acted.answer,
         })
     }
 
-    /// Carries `intent` out on the Presentation's terminal while it shows `expected`, no key going
-    /// in once a person typed there since `began`, with the draft it stopped for, where one stood
-    /// in the way.
+    /// Carries out an intent on the Presentation's terminal while it shows `expected`, in the room
+    /// it makes. A person's typing there since `began` holds the next key back until they pause,
+    /// as long as `patience` lasts, and ends the intent where there is none.
     fn carry_out(
         &self,
         session: &SessionId,
         presentation_id: &TerminalPresentationId,
         expected: &PresentationBinding,
-        intent: Intent,
+        (intent, room): (Intent, Room),
         began: Instant,
-    ) -> Result<(AgentInterfaceResult, Option<Draft>), Failure> {
+        patience: Option<Instant>,
+    ) -> Result<Acted, Failure> {
         match self.workbench_session_matches(session) {
             None => return Err(Failure::Unavailable),
             Some(false) => return Err(Failure::SessionMismatch),
@@ -548,56 +640,52 @@ impl LocalTerminalService {
             .ok_or(Failure::Unavailable)?;
         let (agent, files) = place.files().unzip();
         let switches_mode = matches!(intent, Intent::Mode { .. });
-        let mut script = Script::new(intent);
-        let outcome = match self
-            .agent_interfaces
-            .claim(place.target.target.terminal_id.as_bytes())
-        {
-            None => script.stopped(Stop::Busy),
-            // agy shows its mode but not the key that goes on to the next one.
-            Some(_) if switches_mode && !files.as_ref().is_some_and(|files| files.cycles_modes) => {
-                script.stopped(Stop::Unsupported)
-            }
-            Some(claim) => {
-                let probe = || {
-                    let coordinator = self.coordinator.lock().ok()?;
-                    coordinator.conversation_probe(presentation_id).ok()
-                };
-                let mut terminal = HostTerminal {
-                    service: self,
-                    target: place.target,
-                    handle: place.handle,
-                    began,
-                    agent,
-                    probe: script.moves().then(probe).flatten(),
-                    deadline: Instant::now() + STEP_TIME,
-                };
-                let version = files.as_ref().map(|files| &files.version);
-                let outcome = drive(&mut script, recognizers, version, &mut terminal);
-                // What a person types shows on the screen before the next key is decided, so the
-                // script sees only a changed screen.
-                if claim.input_arrived() {
-                    outcome.after_input()
-                } else {
-                    outcome
-                }
-            }
+        let mut script = Script::new(intent, room);
+        let terminal_id = place.target.target.terminal_id.as_bytes();
+        let Some(claim) = self.agent_interfaces.claim(terminal_id) else {
+            return Ok(Acted::stopped(script.stopped(Stop::Busy)));
         };
-        let draft = script.draft().cloned();
-        Ok((result(outcome, script.steps()), draft))
+        // agy shows its mode but not the key that goes on to the next one.
+        if switches_mode && !files.as_ref().is_some_and(|files| files.cycles_modes) {
+            return Ok(Acted::stopped(script.stopped(Stop::Unsupported)));
+        }
+        let probe = || {
+            let coordinator = self.coordinator.lock().ok()?;
+            coordinator.conversation_probe(presentation_id).ok()
+        };
+        let mut terminal = HostTerminal {
+            service: self,
+            target: place.target,
+            handle: place.handle,
+            claim: &claim,
+            began,
+            patience,
+            agent,
+            probe: script.moves().then(probe).flatten(),
+            deadline: Instant::now() + STEP_TIME,
+        };
+        let version = files.as_ref().map(|files| &files.version);
+        let outcome = drive(&mut script, recognizers, version, &mut terminal);
+        Ok(Acted {
+            // What a person types shows on the screen before the next key is decided, so the
+            // script sees only a changed screen.
+            outcome: if claim.inputs() > 0 {
+                outcome.after_input()
+            } else {
+                outcome
+            },
+            displaced: script.displaced().to_vec(),
+            answer: script.answer().and_then(printed),
+        })
     }
 
-    /// Carries out the intent `request` names, for a Client that reads the side questions agy
-    /// shows where `side_questions` says so.
-    pub(crate) fn execute_agent_interface(
-        &self,
-        request: &PanelAgentRequest,
-        side_questions: bool,
-    ) -> PanelAgentResult {
+    /// Carries out the intent `request` names.
+    pub(crate) fn execute_agent_interface(&self, request: &PanelAgentRequest) -> PanelAgentResult {
         let outcome = if let PanelAgentAction::InterfaceAct {
             presentation_id,
             expected_binding,
             intent,
+            known_texts,
         } = &request.action
         {
             self.act_on_agent_interface(
@@ -605,7 +693,7 @@ impl LocalTerminalService {
                 presentation_id,
                 expected_binding,
                 intent,
-                side_questions,
+                known_texts,
             )
         } else {
             Err(Failure::InvalidRequest)

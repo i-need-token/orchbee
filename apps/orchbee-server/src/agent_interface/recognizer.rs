@@ -1,9 +1,11 @@
 //! Bundled surface recognizers. A surface describes one block of an Agent's screen exactly as the
 //! Agent draws it, from its first row to its last row that is not blank; whatever it does not
 //! describe is a mismatch, and a screen no surface matches whole, or two match, is unknown. A
-//! fallback surface reads only a screen no other surface matches.
+//! fallback surface reads only a screen no other surface matches, and a page of the Agent's own,
+//! which [`page`] reads by what all of them share, one that no surface matches at all.
 //! Recognizers are compiled in and never read from a file a person or a download can change: a
 //! rule a key may follow ships only inside a release.
+mod page;
 mod strays;
 
 use std::collections::BTreeMap;
@@ -14,9 +16,9 @@ use regex::{Regex, RegexBuilder};
 use serde::Deserialize;
 
 use super::{
-    AgentPage, Answer, Choice, Composer, ConversationList, Dialog, DialogKind, Draft, Efforts,
-    Main, Menu, Mode, Model, ModelList, Notice, OptionMeaning, PageRequest, Question, Queued,
-    Reading, Screen, Side, SubagentPage, SubagentRequest, Surface,
+    Answer, Choice, Composer, Dialog, DialogKind, Draft, Efforts, Main, Meaning, Menu, Mode, Model,
+    ModelList, Notice, Offers, OptionMeaning, PageRequest, Question, Queued, Reading, Said, Screen,
+    Side, SubagentPage, SubagentRequest, Surface,
 };
 use crate::agent_screen::Version;
 
@@ -35,6 +37,15 @@ const SUBAGENT: &str = "  ● Agent(";
 const SIDE_QUESTION: &str = "/btw ";
 /// The frame agy draws a side question's rows in.
 const SIDE_FRAME: &str = " ┃ ";
+/// What agy says in the prompt box, before the draft it keeps, when it knows no such command.
+const UNKNOWN_COMMAND: &str = "Unknown command: ";
+/// How the first row starts that agy prints for a command, and the ones that continue it.
+const SAID: &str = "  ⎿  ";
+const SAID_ON: &str = "     ";
+/// How the row of a message starts that waits for the turn.
+const QUEUED: &str = "▸ ";
+/// The row under the messages agy is sending into the running turn.
+const SENDING: &str = "  ⎿  Sending to agent...";
 /// The rows agy's list of models takes from its first model on where the window has room for only
 /// one, and that one offers efforts: the model, a blank row, three rows of efforts, the count of
 /// models, a blank row and the key hints, with two more rows agy keeps above the prompt box or
@@ -88,7 +99,23 @@ struct RawSurface {
     /// What the last option does, for a list whose other options the Agent words.
     #[serde(default)]
     last_option: Option<OptionMeaning>,
+    /// What an option does by its words, the first that fits, for a list no pattern spells out.
+    #[serde(default)]
+    worded: Vec<RawWorded>,
+    /// The dialog each title names.
+    #[serde(default)]
+    titles: BTreeMap<String, DialogKind>,
     rows: Vec<String>,
+}
+
+/// The words of an option, whole, and what choosing it does.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RawWorded {
+    label: String,
+    meaning: Meaning,
+    #[serde(default)]
+    settings: bool,
 }
 
 #[derive(Deserialize)]
@@ -103,17 +130,19 @@ struct RawVersions {
 enum Kind {
     Main,
     SlashMenu,
+    /// The prompt box with another menu that completes its draft.
+    Completion,
+    Survey,
     Models,
-    Conversations,
     Command,
     FileWrite,
+    /// Any other permission agy asks for.
+    Request,
     Question,
     WriteIn,
     Trust,
     SubagentPage,
     SubagentPageEnd,
-    /// A page of agy's own.
-    Page,
 }
 
 struct SurfaceSpec {
@@ -127,6 +156,8 @@ struct SurfaceSpec {
     fallback: bool,
     options: Vec<OptionMeaning>,
     last_option: Option<OptionMeaning>,
+    worded: Vec<(Regex, OptionMeaning)>,
+    titles: BTreeMap<String, DialogKind>,
 }
 
 /// Every pattern of one width, compiled.
@@ -218,16 +249,17 @@ fn parse(source: &str) -> Result<Parsed, String> {
         let kind = match surface.name.as_str() {
             "main" => Kind::Main,
             "slash-menu" => Kind::SlashMenu,
+            "completion" => Kind::Completion,
+            "survey" => Kind::Survey,
             "models" => Kind::Models,
-            "conversations" => Kind::Conversations,
             "command" | "command-strict" => Kind::Command,
             "create-file" => Kind::FileWrite,
+            "request" => Kind::Request,
             "question" => Kind::Question,
             "question-write-in" => Kind::WriteIn,
             "trust" => Kind::Trust,
             "subagent-page" => Kind::SubagentPage,
             "subagent-page-end" => Kind::SubagentPageEnd,
-            "page" | "scrolling-page" => Kind::Page,
             _ => {
                 return Err(format!(
                     "Agent interface surface {} is unknown",
@@ -274,6 +306,17 @@ fn parse(source: &str) -> Result<Parsed, String> {
             .as_deref()
             .map(|top| build(&format!("^(?:{top})$")))
             .transpose()?;
+        let worded = surface
+            .worded
+            .iter()
+            .map(|worded| {
+                let known = OptionMeaning {
+                    meaning: worded.meaning,
+                    settings: worded.settings,
+                };
+                build(&format!("^(?:{})$", worded.label)).map(|label| (label, known))
+            })
+            .collect::<Result<_, _>>()?;
         // Every pattern must compile at some width before any screen meets it.
         let probe = build(&anchored(&pattern, 80))?;
         for name in &surface.volatile {
@@ -298,6 +341,8 @@ fn parse(source: &str) -> Result<Parsed, String> {
             fallback: surface.fallback,
             options: surface.options,
             last_option: surface.last_option,
+            worded,
+            titles: surface.titles,
         });
     }
     Ok(Parsed {
@@ -393,8 +438,8 @@ impl Recognizers {
     }
 
     /// The one surface `screen` shows whole, read for an agy of `version`, which is `None` when
-    /// Orchbee cannot read it. A screen that matches no surface, or more than one, reads `None`;
-    /// a fallback surface counts only where no other surface matches.
+    /// Orchbee cannot read it. A screen that matches more than one, or none and shows no page of
+    /// agy's own, reads `None`; a fallback surface counts only where no other surface matches.
     pub(crate) fn read(&self, screen: &Screen<'_>, version: Option<&Version>) -> Option<Reading> {
         if screen.rows.len() > SCREEN_ROWS
             || screen.rows.iter().map(String::len).sum::<usize>() > SCREEN_BYTES
@@ -439,7 +484,19 @@ impl Recognizers {
                 return None;
             }
         }
-        found.or(fallback)
+        found.or(fallback).or_else(|| {
+            let (page, block, hint) = page::read(&rows[..=last], screen.columns, screen.looks)?;
+            Some(Reading {
+                surface: Surface::AgentPage(Box::new(page)),
+                meanings: Vec::new(),
+                block,
+                composer: None,
+                subagent: None,
+                hint: Some(hint),
+                side: None,
+                volatile: Vec::new(),
+            })
+        })
     }
 
     fn reading(
@@ -475,19 +532,22 @@ impl Recognizers {
             None => None,
         };
         let surface_read = match surface.kind {
-            Kind::Main | Kind::SlashMenu | Kind::Models => {
-                let composer_rows = range("composer")?;
-                let (composer, hinted) =
-                    self.composer(&lines("composer"), composer_rows.start, screen)?;
+            Kind::Main | Kind::SlashMenu | Kind::Completion | Kind::Survey | Kind::Models => {
+                let drawn = match surface.kind {
+                    Kind::Survey => Drawn::empty(),
+                    _ => self.composer(&lines("composer"), range("composer")?.start, screen)?,
+                };
                 let (named, model) = text("setup")
                     .or_else(|| text("setup_alone"))
                     .and_then(|drawn| self.setup(drawn))
                     .unzip();
                 let main = Main {
-                    composer,
+                    composer: drawn.composer,
+                    refused: drawn.refused,
                     activity: text("activity").map(str::to_owned),
                     cancel_key: text("cancel_key").map(str::to_owned),
                     queued: queued(&lines("queued"))?,
+                    send_key: text("send_key").map(str::to_owned),
                     notice: text("notice").map(|notice| {
                         if notice.starts_with('⚠') {
                             Notice::Error
@@ -512,10 +572,13 @@ impl Recognizers {
                         }
                         _ => None,
                     },
+                    completing: matches!(surface.kind, Kind::SlashMenu | Kind::Completion),
+                    artifacts: text("artifacts").map_or(Some(0), |count| count.parse().ok())?,
+                    said: said(block, start, screen.columns),
                     // The footer and the hint agree, unless agy is between two drawings.
                     mode: named
-                        .or(hinted)
-                        .filter(|mode| hinted.is_none_or(|hinted| hinted == *mode)),
+                        .or(drawn.mode)
+                        .filter(|mode| drawn.mode.is_none_or(|hinted| hinted == *mode)),
                     model,
                     background: lines("status").iter().any(|row| row.starts_with(SUBAGENT)),
                     side,
@@ -539,13 +602,39 @@ impl Recognizers {
                         efforts: self.offered(&lines("offered"), keyed),
                         close_key: text("close_key")?.to_owned(),
                     })
+                } else if surface.kind == Kind::Survey {
+                    Surface::Survey(main)
                 } else {
                     Surface::Main(main)
                 }
             }
-            Kind::Conversations => Surface::Conversations(ConversationList {
-                back_key: text("back_key").map(str::to_owned),
-            }),
+            Kind::Request => {
+                let (options, marked) = options(&lines("options"), screen.columns)?;
+                let title = text("title")?;
+                let kind = surface.titles.get(title).copied();
+                let kind = kind.unwrap_or(DialogKind::Other);
+                let mut subject = lines("subject");
+                while subject.last().is_some_and(String::is_empty) {
+                    subject.pop();
+                }
+                // Under what the dialog is about stand the lines a file edit changes.
+                let detail = match kind {
+                    DialogKind::FileEdit if !subject.is_empty() => subject.split_off(1),
+                    _ => Vec::new(),
+                };
+                if let (DialogKind::FileEdit, Some(path)) = (kind, subject.first_mut()) {
+                    path.truncate(counted_path(path).len());
+                }
+                Surface::Dialog(Dialog {
+                    kind,
+                    title: title.to_owned(),
+                    question: unwrapped(&lines("asked"), usize::from(screen.columns))?,
+                    subject,
+                    detail,
+                    options,
+                    marked,
+                })
+            }
             Kind::Command | Kind::FileWrite | Kind::Trust => {
                 let (options, marked) = options(&lines("options"), screen.columns)?;
                 let subject = match surface.kind {
@@ -553,15 +642,7 @@ impl Recognizers {
                         .iter()
                         .map(|row| row.strip_prefix("   ").unwrap_or(row).to_owned())
                         .collect(),
-                    Kind::FileWrite => {
-                        let row = text("subject")?;
-                        // The change count follows the path unless the width cut it off.
-                        let path = row
-                            .rsplit_once("  +")
-                            .filter(|(_, count)| count.bytes().all(|b| b.is_ascii_digit()))
-                            .map_or(row, |(path, _)| path);
-                        vec![path.to_owned()]
-                    }
+                    Kind::FileWrite => vec![counted_path(text("subject")?).to_owned()],
                     _ => lines("subject"),
                 };
                 Surface::Dialog(Dialog {
@@ -570,13 +651,26 @@ impl Recognizers {
                         Kind::FileWrite => DialogKind::FileWrite,
                         _ => DialogKind::Trust,
                     },
+                    title: block.row(start).to_owned(),
+                    question: lines("asked").join(" "),
                     subject,
+                    detail: lines("diff"),
                     options,
                     marked,
                 })
             }
             Kind::Question | Kind::WriteIn => {
-                let (options, marked) = options(&lines("options"), screen.columns)?;
+                let (mut options, marked) = options(&lines("options"), screen.columns)?;
+                let multiple = text("toggles").is_some();
+                // Every option but the one for one's own words has a box to check.
+                let boxes = options.len().saturating_sub(1);
+                for option in options.iter_mut().take(boxes).filter(|_| multiple) {
+                    let checked = option.label.starts_with("[x] ");
+                    let label = (option.label.strip_prefix("[x] "))
+                        .or_else(|| option.label.strip_prefix("[ ] "))?;
+                    option.label = label.to_owned();
+                    option.checked = Some(checked);
+                }
                 let answer = match surface.kind {
                     Kind::WriteIn => {
                         let rows = lines("answer");
@@ -601,6 +695,7 @@ impl Recognizers {
                     index: text("index")?.parse().ok()?,
                     total: text("total")?.parse().ok()?,
                     text: unwrapped(&lines("question"), usize::from(screen.columns))?,
+                    multiple,
                     options,
                     marked,
                     skip_key: text("skip_key").map(str::to_owned),
@@ -609,10 +704,16 @@ impl Recognizers {
                 })
             }
             Kind::SubagentPage | Kind::SubagentPageEnd => {
+                let put_away = text("respond_key");
+                let (tool, call) = if put_away.is_some() {
+                    ("left_tool", "left_call")
+                } else {
+                    ("subagent_tool", "subagent_call")
+                };
                 let request = match text("subagent") {
                     Some(_) => Some(PageRequest {
-                        tool: text("subagent_tool")?.to_owned(),
-                        rows: lines("subagent_call")
+                        tool: text(tool)?.to_owned(),
+                        rows: lines(call)
                             .iter()
                             .map(|row| {
                                 // A character two cells wide may leave the last one free.
@@ -620,7 +721,12 @@ impl Recognizers {
                                 (row.trim_start().to_owned(), cut)
                             })
                             .collect(),
-                        deny: text("deny_number")?.parse().ok()?,
+                        offers: match put_away {
+                            Some(key) => Offers::Key(key.to_owned()),
+                            None => Offers::Options {
+                                deny: text("deny_number")?.parse().ok()?,
+                            },
+                        },
                     }),
                     None => None,
                 };
@@ -634,12 +740,12 @@ impl Recognizers {
                 Surface::Page(SubagentPage {
                     name: text("page_name").map(str::to_owned),
                     request,
-                    back_key: text("back_key").map(str::to_owned),
+                    asks: text("cancel_key").is_some(),
+                    back_key: text("back_key")
+                        .or_else(|| text("cancel_key"))
+                        .map(str::to_owned),
                 })
             }
-            Kind::Page => Surface::AgentPage(AgentPage {
-                back_key: text("back_key")?.to_owned(),
-            }),
         };
         // A side question shows only beside the prompt box or above a question, inside its block.
         // One above a block, drawn otherwise than the surface reads it or beside anything else,
@@ -654,8 +760,8 @@ impl Recognizers {
         }
         let drawn = match &surface_read {
             Surface::Main(_)
+            | Surface::Survey(_)
             | Surface::Models(_)
-            | Surface::Conversations(_)
             | Surface::Page(_)
             | Surface::AgentPage(_) => 0,
             Surface::Dialog(dialog) => dialog.options.len(),
@@ -667,6 +773,16 @@ impl Recognizers {
                 return None;
             }
             surface.options.iter().copied().map(Some).collect()
+        } else if let (false, Surface::Dialog(dialog)) = (surface.worded.is_empty(), &surface_read)
+        {
+            let meaning = |label: &str| {
+                (surface.worded.iter())
+                    .find(|(words, _)| words.is_match(label))
+                    .map(|(_, meaning)| *meaning)
+            };
+            (dialog.options.iter())
+                .map(|option| meaning(&option.label))
+                .collect()
         } else {
             let mut meanings = vec![None; drawn];
             if let (Some(last), Some(meaning)) = (meanings.last_mut(), surface.last_option) {
@@ -680,7 +796,7 @@ impl Recognizers {
             block: start..block.len(),
             composer: range("composer"),
             subagent: range("subagent").filter(|range| !range.is_empty()),
-            hint: range("hint"),
+            hint: range("hint").or_else(|| range("lookup_hint")),
             side: range("side_question"),
             volatile,
         })
@@ -690,10 +806,23 @@ impl Recognizers {
     /// effort could be taken for one, so such a part tells neither.
     fn setup(&self, drawn: &str) -> Option<(Mode, String)> {
         let counts = |part: &str| {
-            part == "/tasks"
-                || [" subagent(s)", " task(s)"].iter().any(|what| {
-                    part.strip_suffix(what)
-                        .is_some_and(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()))
+            let number = |n: &str| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit());
+            let counted = [
+                " subagent(s)",
+                " subagent",
+                " subagents",
+                " task(s)",
+                " needs you",
+                " need you",
+            ];
+            matches!(part, "/tasks" | "/agents")
+                || part
+                    .strip_suffix(" agents")
+                    .is_some_and(|key| key.contains('+'))
+                || counted.iter().any(|what| {
+                    part.trim_start_matches("⚑ ")
+                        .strip_suffix(what)
+                        .is_some_and(number)
                 })
         };
         let mode = |part: &str| match part {
@@ -754,19 +883,31 @@ impl Recognizers {
 
     /// The prompt box's rows read as empty, a placeholder or a draft, and the mode a placeholder
     /// names. A placeholder is one of agy's hints, whole or cut with `...`, with the cursor where
-    /// the text would start.
-    fn composer(
-        &self,
-        raw: &[String],
-        row: usize,
-        screen: &Screen<'_>,
-    ) -> Option<(Composer, Option<Mode>)> {
+    /// the text would start. While the box says that agy knows no such command it shows no cursor,
+    /// and holds the command still.
+    fn composer(&self, raw: &[String], row: usize, screen: &Screen<'_>) -> Option<Drawn> {
         let (first, rest) = raw.split_first()?;
         let first = first.strip_prefix('>')?;
         if rest.is_empty() && first.is_empty() {
-            return Some((Composer::Empty, None));
+            return Some(Drawn::empty());
         }
         let first = first.strip_prefix(' ')?;
+        let width = usize::from(screen.columns).saturating_sub(2);
+        if screen.cursor.is_none()
+            && let Some(command) = first.strip_prefix(UNKNOWN_COMMAND)
+        {
+            let rest = rest.iter().map(|row| row.trim_start().to_owned());
+            return Some(Drawn {
+                composer: Composer::Draft(Draft {
+                    above: 0,
+                    rows: std::iter::once(command.to_owned()).chain(rest).collect(),
+                    width,
+                    end: true,
+                }),
+                refused: true,
+                mode: None,
+            });
+        }
         let cursor_at_start = screen
             .cursor
             .is_some_and(|(x, y)| x == 2 && usize::from(y) == row);
@@ -782,8 +923,11 @@ impl Recognizers {
             && let Some(mode) = hinted.next()
         {
             // A hint cut so short that it could be another one names no mode.
-            let mode = hinted.next().is_none().then_some(mode);
-            return Some((Composer::Placeholder, mode));
+            return Some(Drawn {
+                composer: Composer::Placeholder,
+                refused: false,
+                mode: hinted.next().is_none().then_some(mode),
+            });
         }
         let rest = rest
             .iter()
@@ -799,13 +943,34 @@ impl Recognizers {
                     .last()
                     .is_some_and(|drawn| usize::from(x) >= strays::width(drawn))
         });
-        let draft = Draft {
-            above,
-            rows,
-            width: usize::from(screen.columns).saturating_sub(2),
-            end,
-        };
-        Some((Composer::Draft(draft), None))
+        Some(Drawn {
+            composer: Composer::Draft(Draft {
+                above,
+                rows,
+                width,
+                end,
+            }),
+            refused: false,
+            mode: None,
+        })
+    }
+}
+
+/// The prompt box as its rows read.
+struct Drawn {
+    composer: Composer,
+    refused: bool,
+    /// The mode a placeholder names.
+    mode: Option<Mode>,
+}
+
+impl Drawn {
+    const fn empty() -> Self {
+        Self {
+            composer: Composer::Empty,
+            refused: false,
+            mode: None,
+        }
     }
 }
 
@@ -829,6 +994,8 @@ fn block_start(surface: &SurfaceSpec, pattern: &Regex, block: &Block) -> Option<
             let start = starts.next()?;
             starts.next().is_none().then_some(start)
         }
+        // A line of history over the rule of another block could pass for the title.
+        None if surface.kind == Kind::Request => (0..block.len()).rfind(|&start| matches(start)),
         None => (0..block.len()).find(|&start| matches(start)),
     }
 }
@@ -951,9 +1118,7 @@ fn broke_at_space(above: &str, below: &str, width: usize) -> bool {
         .strip_suffix('-')
         .and_then(|word| word.chars().last())
         .is_some_and(|before| !before.is_whitespace());
-    let next = below.chars().next().map_or(0, strays::char_width);
-    let inside_word = !above.contains(' ') && strays::width(above) + next > width;
-    !after_hyphen && !inside_word
+    !after_hyphen && !inside_word(above, below, width)
 }
 
 /// The options of a list, each starting at a row marked `> ` or indented two spaces, with its
@@ -995,6 +1160,7 @@ fn options(rows: &[String], columns: u16) -> Option<(Vec<Choice>, usize)> {
         options.push(Choice {
             number,
             label: label.to_owned(),
+            checked: None,
         });
     }
     let numbered = options.iter().all(|option| option.number.is_some());
@@ -1006,6 +1172,18 @@ fn options(rows: &[String], columns: u16) -> Option<(Vec<Choice>, usize)> {
     ((numbered || unnumbered) && counted && !options.is_empty())
         .then_some(())
         .and(marked.map(|marked| (options, marked)))
+}
+
+/// A file's path as the row `row` of a dialog names it, without the counts of the lines the change
+/// adds and takes away, which follow it unless the width cut them off.
+fn counted_path(row: &str) -> &str {
+    let count = |part: &str| {
+        part.strip_prefix(['+', '-'])
+            .is_some_and(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()))
+    };
+    row.rsplit_once("  ")
+        .filter(|(_, counts)| counts.split(' ').all(count))
+        .map_or(row, |(path, _)| path)
 }
 
 /// The models of agy's list on a screen `columns` wide, and the index of the marked one. A row is
@@ -1055,29 +1233,96 @@ fn models(rows: &[String], columns: u16) -> Option<(Vec<Model>, usize)> {
         .map(|marked| (models, marked))
 }
 
-/// The queue's rows: a message waiting with its key for sending it now, or one being sent.
+/// The queue's rows, a message each: those waiting, the last of which names the key that sends
+/// them all, or those agy is sending, over the row that says so.
 fn queued(rows: &[String]) -> Option<Vec<Queued>> {
-    let mut out = Vec::new();
-    let mut rows = rows.iter().filter(|row| !row.is_empty()).peekable();
-    while let Some(row) = rows.next() {
-        let text = row.strip_prefix("▸ ")?;
-        if rows
-            .peek()
-            .is_some_and(|next| next.as_str() == "  ⎿  Sending to agent...")
-        {
-            rows.next();
-            out.push(Queued {
-                text: text.to_owned(),
-                send_key: None,
-            });
+    let mut out: Vec<Queued> = Vec::new();
+    let mut waiting = 0;
+    for row in rows.iter().filter(|row| !row.is_empty()) {
+        if row == SENDING {
+            out[waiting..]
+                .iter_mut()
+                .for_each(|sent| sent.sending = true);
+            waiting = out.len();
             continue;
         }
-        let (text, hint) = text.rsplit_once(" (")?;
-        let key = hint.strip_suffix(" to send immediately)")?;
+        let row = row.strip_prefix(QUEUED)?;
+        let (text, last) = match row.rsplit_once(" (") {
+            Some((text, hint)) if hint.ends_with(" to send immediately)") => (text, true),
+            _ => (row, false),
+        };
+        let (text, cut) = match text.strip_suffix("...") {
+            Some(text) => (text.trim_end(), true),
+            None => (text, false),
+        };
         out.push(Queued {
             text: text.to_owned(),
-            send_key: Some(key.to_owned()),
+            cut,
+            sending: false,
         });
+        if last {
+            waiting = out.len();
+        }
     }
     Some(out)
+}
+
+/// What agy printed for a command right above the block that starts at row `start`: the command's
+/// echo, and under it the text, whose rows are indented and wrap at the screen's edge. That a
+/// command's page closed answers nothing.
+fn said(block: &Block, start: usize, columns: u16) -> Option<Said> {
+    let last = (0..start).rposition(|row| !block.row(row).is_empty())?;
+    let first = (0..=last)
+        .rev()
+        .find(|&row| block.row(row).starts_with(SAID))?;
+    let command = block.row(first.checked_sub(1)?).strip_prefix("> ")?;
+    if !command.starts_with('/') {
+        return None;
+    }
+    let mut rows = vec![block.row(first).strip_prefix(SAID)?.to_owned()];
+    for row in first + 1..=last {
+        let row = block.row(row);
+        rows.push(match row {
+            "" => String::new(),
+            row => row.strip_prefix(SAID_ON)?.to_owned(),
+        });
+    }
+    let width = usize::from(columns).saturating_sub(strays::width(SAID));
+    let text = rejoined(&rows, width);
+    let closed = (text.strip_prefix("Exited "))
+        .and_then(|text| text.strip_suffix(" command"))
+        .is_some_and(|name| command.split(' ').next() == Some(name));
+    (!closed).then(|| Said {
+        command: command.to_owned(),
+        text,
+    })
+}
+
+/// Rows of a text agy wraps at spaces in `width` cells, as the text was written: a break stays one
+/// where the next word still had room, or where either row is blank.
+pub(super) fn rejoined(rows: &[String], width: usize) -> String {
+    let mut text = String::new();
+    let mut above: Option<&String> = None;
+    for row in rows {
+        if let Some(above) = above {
+            let word = row.split(' ').next().unwrap_or_default();
+            // A wrapped word takes its place with the space after it.
+            let room = strays::width(above) + strays::width(word) + 2 <= width;
+            if above.is_empty() || row.is_empty() || room {
+                text.push('\n');
+            } else if !inside_word(above, row, width) {
+                text.push(' ');
+            }
+        }
+        text.push_str(row);
+        above = Some(row);
+    }
+    text
+}
+
+/// Whether a text wrapped in `width` cells breaks between the rows `above` and `below` inside a
+/// word too long for a row: such a word starts a row of its own and fills it.
+fn inside_word(above: &str, below: &str, width: usize) -> bool {
+    let next = below.chars().next().map_or(0, strays::char_width);
+    !above.contains(' ') && strays::width(above) + next > width
 }

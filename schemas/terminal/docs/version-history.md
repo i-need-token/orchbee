@@ -91,8 +91,8 @@ fixtures, not a compatibility artifact.
   [semantic input](../references/protocol.md#runtime-binding) describes, and the optional `OBTF`
   [paste events extension](../references/protocol.md#paste-events-extension), kind 8. Generations
   stay at 1.
-- 0.1.0-beta.34: the wire protocol declares the capability `region-gated-input`, which every Host
-  offers: `RegionGatedKeyInput` (88) types one key of a fixed table, or one paste, a person asked
+- 0.1.0-beta.35: the wire protocol declares the capability `region-gated-input`, which every Host
+  offers: `RegionGatedKeyInput` (88) types one key of a fixed set, or one paste, a person asked
   for while the rows its sender decided on still read as they did, as
   [semantic input](../references/protocol.md#runtime-binding) describes. Generations stay at 1.
 - 0.1.0-beta.35: the wire protocol declares the capability `terminal-processes`, which Hosts on

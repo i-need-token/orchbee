@@ -124,31 +124,30 @@ fn shifted(value: char) -> char {
 #[cfg(test)]
 mod tests;
 
-/// The terminal wire key that types one key of the region table.
-pub(super) const fn region_key(key: SendRegionKey) -> RegionGatedKey {
-    match key {
-        SendRegionKey::Digit1 => RegionGatedKey::Digit1,
-        SendRegionKey::Digit2 => RegionGatedKey::Digit2,
-        SendRegionKey::Digit3 => RegionGatedKey::Digit3,
-        SendRegionKey::Digit4 => RegionGatedKey::Digit4,
-        SendRegionKey::Digit5 => RegionGatedKey::Digit5,
-        SendRegionKey::Digit6 => RegionGatedKey::Digit6,
-        SendRegionKey::Digit7 => RegionGatedKey::Digit7,
-        SendRegionKey::Digit8 => RegionGatedKey::Digit8,
-        SendRegionKey::Digit9 => RegionGatedKey::Digit9,
-        SendRegionKey::Enter => RegionGatedKey::Enter,
-        SendRegionKey::Escape => RegionGatedKey::Escape,
-        SendRegionKey::Tab => RegionGatedKey::Tab,
-        SendRegionKey::ShiftTab => RegionGatedKey::ShiftTab,
-        SendRegionKey::Space => RegionGatedKey::Space,
-        SendRegionKey::Up => RegionGatedKey::ArrowUp,
-        SendRegionKey::Down => RegionGatedKey::ArrowDown,
-        SendRegionKey::Left => RegionGatedKey::ArrowLeft,
-        SendRegionKey::Right => RegionGatedKey::ArrowRight,
-        SendRegionKey::AltM => RegionGatedKey::AltM,
-        SendRegionKey::ControlK => RegionGatedKey::ControlK,
-        SendRegionKey::AltJ => RegionGatedKey::AltJ,
-        SendRegionKey::ControlR => RegionGatedKey::ControlR,
-        SendRegionKey::ControlU => RegionGatedKey::ControlU,
-    }
+/// The terminal wire key that types one key of a region-gated send.
+pub(super) fn region_key(key: SendRegionKey) -> Result<RegionGatedKey, ProtocolError> {
+    Ok(match key {
+        SendRegionKey::Enter => RegionGatedKey::ENTER,
+        SendRegionKey::Escape => RegionGatedKey::ESCAPE,
+        SendRegionKey::Tab => RegionGatedKey::TAB,
+        SendRegionKey::ShiftTab => RegionGatedKey::SHIFT_TAB,
+        SendRegionKey::Space => RegionGatedKey::SPACE,
+        SendRegionKey::Up => RegionGatedKey::ARROW_UP,
+        SendRegionKey::Down => RegionGatedKey::ARROW_DOWN,
+        SendRegionKey::Left => RegionGatedKey::ARROW_LEFT,
+        SendRegionKey::Right => RegionGatedKey::ARROW_RIGHT,
+        SendRegionKey::Backspace => RegionGatedKey::BACKSPACE,
+        SendRegionKey::PageUp => RegionGatedKey::PAGE_UP,
+        SendRegionKey::PageDown => RegionGatedKey::PAGE_DOWN,
+        SendRegionKey::ControlEnd => RegionGatedKey::CONTROL_END,
+        SendRegionKey::F2 => RegionGatedKey::F2,
+        SendRegionKey::F4 => RegionGatedKey::F4,
+        SendRegionKey::AltJ => RegionGatedKey::ALT_J,
+        SendRegionKey::AltM => RegionGatedKey::ALT_M,
+        SendRegionKey::ControlK => RegionGatedKey::CONTROL_K,
+        SendRegionKey::ControlR => RegionGatedKey::CONTROL_R,
+        SendRegionKey::ControlS => RegionGatedKey::CONTROL_S,
+        SendRegionKey::ControlU => RegionGatedKey::CONTROL_U,
+        SendRegionKey::Character(value) => RegionGatedKey::character(value.get())?,
+    })
 }

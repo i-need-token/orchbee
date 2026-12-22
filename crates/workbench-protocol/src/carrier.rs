@@ -354,6 +354,8 @@ fn read_frame(reader: &mut impl Read, request: bool) -> Result<(u16, Vec<u8>), W
         crate::MAXIMUM_CONFIGURATION_BYTES
     } else if kind == 38 {
         crate::MAXIMUM_ENCODED_AGENT_MANIFESTS_BYTES
+    } else if kind == 35 {
+        crate::MAXIMUM_ENCODED_PANEL_AGENT_REQUEST_BYTES
     } else if kind == 36 {
         crate::MAXIMUM_ENCODED_PANEL_AGENT_RESULT_BYTES
     } else if kind == 34 {

@@ -1,0 +1,45 @@
+size=110x44 cursor=0,43
+  main › self
+  ● running · 10s · 3 steps
+  ID: 00000000-0000-4000-8000-000000000001
+  ────────────────────────────────────────────────────────────
+
+  Prompt
+  Run the command `echo lantern` in the workspace and report exactly what it prints.
+  Do nothing else.
+  ────────────────────────────────────────────────────────────
+
+  Tools
+    Bash
+  ────────────────────────────────────────────────────────────
+
+  ⚠ Approval Required
+    RunCommand
+      echo lantern
+  ────────────────────────────────────────────────────────────
+
+  Trajectory — self (3 steps)
+
+  ● Bash(echo lantern) (ctrl+o to expand)
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  ↑/↓ scroll · pgup/pgdown page · ctrl+end bottom · ctrl+home top · ctrl+o expand · a respond · shift+k kill
+  esc back
+            example/model-flash-01 · 1 subagent · /agents · 1 task(s) · /tasks · ⚑ 1 needs you · alt+[ agents

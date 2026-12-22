@@ -101,8 +101,8 @@ const checkOnly = process.argv.includes('--check');
 
 /**
  * ScreenGatedKeyInput has no TypeScript codec: only the Worker sends it. This writes the reference
- * layout of a key request directly: attachment ID, capability revision, key, flags, two reserved
- * zero bytes, process ID, generation, revision, first-seen revision, process creation time.
+ * layout of a key request directly: attachment ID, capability revision, key, here a character's
+ * ASCII code, how often it is pressed, two reserved zero bytes, process ID, generation, revision, first-seen revision, process creation time.
  */
 function screenGatedKeyInputFixture(record) {
 	const keys = { enter: 1 };
@@ -121,17 +121,18 @@ function screenGatedKeyInputFixture(record) {
 
 /**
  * RegionGatedKeyInput has no TypeScript codec: only the Worker sends it. This writes the reference
- * layout of a key request directly: attachment ID, capability revision, key, flags, two reserved
- * zero bytes, process ID, generation, revision, request age in milliseconds, process creation time,
- * the region's columns, rows, first row and row count, then the SHA-256 of its rows.
+ * layout of a key request directly: attachment ID, capability revision, key, here a character's
+ * ASCII code, how often it is pressed, two reserved zero bytes, process ID, generation, revision,
+ * request age in milliseconds, process creation time, the region's columns, rows, first row and row
+ * count, then the SHA-256 of its rows.
  */
 function regionGatedKeyInputFixture(record) {
-	const keys = { digit2: 2 };
 	const bytes = new Uint8Array(104);
 	const view = new DataView(bytes.buffer);
 	bytes.set(Buffer.from(record.attachmentId, 'hex'), 0);
 	view.setBigUint64(16, BigInt(record.capabilityRevision), true);
-	view.setUint8(24, keys[record.key]);
+	view.setUint8(24, record.key.charCodeAt(0));
+	view.setUint8(25, record.count);
 	view.setUint32(28, record.processId, true);
 	view.setBigUint64(32, BigInt(record.generation), true);
 	view.setBigUint64(40, BigInt(record.revision), true);

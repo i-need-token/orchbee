@@ -6,15 +6,18 @@
 //! message agy put back; `usage-stop-line-120-full` is `usage-interrupted-120-full` with the prompt
 //! row a live run showed when agy drew that message over the line, printed first; and
 //! `usage-compact-stop-line-120-full` keeps that line after a cancelled compaction. The `page-`
-//! recordings show a sub-agent's own page and the `models` ones agy's list of models, which agy
+//! recordings show a sub-agent's own page, `page-request-left` as agy 1.6.1 draws it, and the `models` ones agy's list of models, which agy
 //! draws the same in both modes. The `own-` recordings show pages of agy 1.6.0's own, each named by
 //! the command that opens it, with their titles and key hints as agy draws them in both modes and
 //! what each page shows made up. The `side-` recordings show a side question agy 1.6.1 answers above
 //! the prompt box in full mode, with made-up questions and agy's own answers to them.
+mod prompt;
 mod screens;
 mod scripts;
 
-use super::Capture;
+use orchbee_terminal_protocol::TerminalTextStyle;
+
+use super::{Capture, Screen};
 
 macro_rules! recorded {
     ($($name:literal),* $(,)?) => {
@@ -63,7 +66,6 @@ const RECORDED: &[(&str, &str)] = recorded![
     "conversations-48-full",
     "conversations-80-normal",
     "conversations-grouped-80-full",
-    "conversations-low-80-full",
     "conversations-low-80-normal",
     "conversations-none-80-full",
     "create-file-120-full",
@@ -140,6 +142,7 @@ const RECORDED: &[(&str, &str)] = recorded![
     "page-request-cut-48-full",
     "page-request-cut-80-full",
     "page-request-file-80-full",
+    "page-request-left-110-full",
     "page-request-lines-80-full",
     "plan-120-full",
     "plan-120-normal",
@@ -376,6 +379,15 @@ fn tall_message(paragraph: bool) -> String {
     }
 }
 
+/// How agy draws the current one of a page's tabs: bold, underlined and in a color of its own.
+const CURRENT: TerminalTextStyle = TerminalTextStyle {
+    foreground: 0x0300_000c,
+    background: 0x0200_0000,
+    underline_color: 0x0100_0000,
+    flags: 1,
+    underline: 1,
+};
+
 /// The conversation the `resume-typed` recordings name.
 const EARLIER: &str = "8c1f0a52-3f0e-4a8e-9a53-0d2b7c5e6f10";
 
@@ -384,29 +396,45 @@ fn long_answer() -> String {
     ["a quiet parrot that likes the window seat"; 12].join(", ")
 }
 
-/// A recording's screen: its first line is `size=CxR cursor=X,Y`, then one line per row.
+/// A recording's screen: its first line is `size=CxR cursor=X,Y`, with `tab=X,Y,LENGTH` where a page
+/// draws the current one of its tabs, then one line per row.
 fn capture(text: &str) -> Capture {
     let mut lines = text.lines();
     let head = lines.next().unwrap_or_default();
-    let number = |key: &str, at: usize| -> u16 {
-        head.split(' ')
-            .find_map(|part| part.strip_prefix(key))
-            .and_then(|value| value.split([',', 'x']).nth(at))
-            .and_then(|value| value.parse().ok())
-            .unwrap_or_else(|| panic!("recording header {head}"))
+    let told = |key: &str, at: usize| -> Option<u16> {
+        let value = head.split(' ').find_map(|part| part.strip_prefix(key))?;
+        value.split([',', 'x']).nth(at)?.parse().ok()
     };
+    let number =
+        |key: &str, at: usize| told(key, at).unwrap_or_else(|| panic!("recording header {head}"));
     let rows: Vec<String> = lines.map(str::to_owned).collect();
     assert_eq!(
         rows.len(),
         usize::from(number("size=", 1)),
         "rows of {head}"
     );
+    let mut looks = vec![Vec::new(); rows.len()];
+    if let Some(column) = told("tab=", 0) {
+        let run = usize::from(column)..usize::from(column + number("tab=", 2));
+        looks[usize::from(number("tab=", 1))].push((run, CURRENT));
+    }
     Capture {
         generation: 1,
         revision: 1,
         columns: number("size=", 0),
+        looks,
         rows,
         cursor: Some((number("cursor=", 0), number("cursor=", 1))),
+    }
+}
+
+/// The screen `capture` shows.
+fn screen(capture: &Capture) -> Screen<'_> {
+    Screen {
+        rows: &capture.rows,
+        looks: &capture.looks,
+        columns: capture.columns,
+        cursor: capture.cursor,
     }
 }
 

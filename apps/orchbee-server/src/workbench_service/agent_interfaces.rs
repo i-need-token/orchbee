@@ -4,11 +4,11 @@
 //! the connection ends. The Server reads a terminal's screen into a surface only while a stream
 //! holds it.
 //!
-//! For a Client that lists `agent-side-question`, a stream that reads a side question beside the
-//! prompt box also reads the Agent's own record of it, which holds the question as the person wrote
-//! it and the answer as Markdown: it locates the conversation the Agent has open at most once a
-//! second while the record does not hold the question the screen shows, and reads the record only
-//! as its files change. What it read goes with the stream; nothing here keeps or logs it.
+//! For a Client that may read the Agent's records, a stream that reads a side question beside the
+//! prompt box also reads the record of it, which holds the question as the person wrote it and the
+//! answer as Markdown: it locates the conversation the Agent has open at most once a second while
+//! the record does not hold the question the screen shows, and reads the record only as its files
+//! change. What it read goes with the stream; nothing here keeps or logs it.
 
 use crate::local_terminal_service::InterfaceStream;
 use crate::session_coordinator::SideReader;
@@ -101,14 +101,14 @@ impl AgentInterfaces {
 
     /// What the stream `request` of `presentation` reads now, from the terminal it held when that
     /// was located within the last second, else from where `locate`, which runs without the lock,
-    /// finds the Presentation's terminal now. With `side`, a side question comes with what the
+    /// finds the Presentation's terminal now. With `records`, a side question comes with what the
     /// Agent's record holds of it, beside the conversation `open` names, which runs without the
     /// lock too.
     pub(crate) fn answer(
         &self,
         request: &WorkbenchRequestId,
         presentation: &TerminalPresentationId,
-        side: bool,
+        records: bool,
         locate: impl FnOnce(Option<InterfaceStream>) -> Result<InterfaceStream, PanelAgentFailure>,
         open: impl FnOnce() -> Option<String>,
     ) -> Result<(Option<PresentationBinding>, AgentInterface), PanelAgentFailure> {
@@ -128,7 +128,7 @@ impl AgentInterfaces {
             }
         };
         let (binding, mut interface) = stream.stream.read();
-        if side
+        if records
             && let AgentInterface::Read {
                 surface:
                     AgentInterfaceSurface::Main {

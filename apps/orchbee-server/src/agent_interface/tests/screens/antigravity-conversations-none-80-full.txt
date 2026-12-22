@@ -1,4 +1,4 @@
-size=80x40 cursor=0,39
+size=80x40 cursor=0,39 tab=3,31,3
 
   Added "buy bread" as the fourth errand in notes.txt.
 

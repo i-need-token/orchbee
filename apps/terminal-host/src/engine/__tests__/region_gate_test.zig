@@ -1,4 +1,4 @@
-//! Decision table for region-gated input: a key of the fixed table, or a
+//! Decision table for region-gated input: a key of the fixed set, or a
 //! bracketed paste, is typed only while the decided rows hash to the sender's
 //! digest in its geometry, on a frame drawn after the last gated key, for a
 //! process still in the terminal, and with no person acting since the request
@@ -23,6 +23,14 @@ const agent: protocol.ProcessIdentity = .{ .pid = 4242, .creation_time = 77 };
 /// The dialog's two rows as a text row window carries them, each ended by a
 /// line feed: the digest the sender computes from what it read.
 const dialog_rows = "Run this command?\n> 1. Yes, run command\n";
+
+/// The key that types an ASCII digit or letter.
+fn character(value: u8) protocol.RegionGatedKey {
+    return @enumFromInt(value);
+}
+
+const one = character('1');
+const two = character('2');
 
 const Probe = struct {
     gone: bool = false,
@@ -98,7 +106,7 @@ const Fixture = struct {
     }
 
     fn key(self: *Fixture, value: protocol.RegionGatedKey) protocol.RegionGatedKeyInput {
-        return .{ .gate = self.request(dialog_rows), .action = .{ .key = value } };
+        return .{ .gate = self.request(dialog_rows), .action = .{ .key = .{ .key = value } } };
     }
 
     /// The same key for a request that began `age` milliseconds ago.
@@ -146,37 +154,37 @@ test "screen gate: region keys are typed while the decided rows hold, whatever t
     try fixture.init();
     defer fixture.deinit();
 
-    const decided = fixture.key(.digit_1);
+    const decided = fixture.key(one);
     // Output below the region, such as a spinner, leaves the decision standing.
     try fixture.output("\x1b[10;1H⣷  Working...");
     try fixture.expectTyped("1", decided);
     // That frame was on screen when the key was typed, so it cannot show what
     // the key did; the next key needs a frame drawn after it.
-    try fixture.expectRefused(error.ScreenAlreadyTyped, fixture.key(.digit_1));
+    try fixture.expectRefused(error.ScreenAlreadyTyped, fixture.key(one));
     try fixture.output("\x1b[11;1H⣯");
-    try fixture.expectTyped("2", fixture.key(.digit_2));
+    try fixture.expectTyped("2", fixture.key(two));
 
     // Output inside the region refuses a key decided before it.
     try fixture.output("\x1b[12;1Hx");
-    const stale = fixture.key(.digit_1);
+    const stale = fixture.key(one);
     try fixture.output("\x1b[2;1H  1. Yes, run command\x1b[3;1H> 2. No, cancel");
     try fixture.expectRefused(error.ScreenChanged, stale);
     // A digest of other text, or rows read in another geometry, never holds.
-    var other_text = fixture.key(.digit_1);
+    var other_text = fixture.key(one);
     other_text.gate = fixture.request("Run this command?\n> 2. No, cancel\n");
     try fixture.expectRefused(error.ScreenChanged, other_text);
-    var other_width = fixture.key(.digit_1);
+    var other_width = fixture.key(one);
     other_width.gate.region.columns = 81;
     try fixture.expectRefused(error.ScreenChanged, other_width);
-    var other_generation = fixture.key(.digit_1);
+    var other_generation = fixture.key(one);
     other_generation.gate.generation += 1;
     try fixture.expectRefused(error.ScreenChanged, other_generation);
-    var future = fixture.key(.digit_1);
+    var future = fixture.key(one);
     future.gate.revision += 1;
     try fixture.expectRefused(error.ScreenChanged, future);
 
     fixture.probe.probe.gone = true;
-    try fixture.expectRefused(error.ScreenAgentGone, fixture.key(.digit_1));
+    try fixture.expectRefused(error.ScreenAgentGone, fixture.key(one));
 }
 
 test "screen gate: region keys stop for a person who acted since the request began or just before it, and for no older input" {
@@ -228,21 +236,29 @@ test "screen gate: region keys type what a person's keyboard types in the termin
     defer fixture.deinit();
 
     const legacy = [_]struct { protocol.RegionGatedKey, []const u8 }{
-        .{ .digit_1, "1" },          .{ .digit_9, "9" },         .{ .enter, "\r" },
-        .{ .escape, "\x1b" },        .{ .tab, "\t" },            .{ .shift_tab, "\x1b[Z" },
-        .{ .space, " " },            .{ .arrow_up, "\x1b[A" },   .{ .arrow_down, "\x1b[B" },
-        .{ .arrow_right, "\x1b[C" }, .{ .arrow_left, "\x1b[D" }, .{ .alt_m, "\x1bm" },
-        .{ .control_k, "\x0b" },     .{ .alt_j, "\x1bj" },       .{ .control_r, "\x12" },
-        .{ .control_u, "\x15" },
+        .{ one, "1" },              .{ .enter, "\r" },              .{ .escape, "\x1b" },
+        .{ .tab, "\t" },            .{ .shift_tab, "\x1b[Z" },      .{ .space, " " },
+        .{ .arrow_up, "\x1b[A" },   .{ .arrow_down, "\x1b[B" },     .{ .arrow_right, "\x1b[C" },
+        .{ .arrow_left, "\x1b[D" }, .{ .backspace, "\x7f" },        .{ .page_up, "\x1b[5~" },
+        .{ .page_down, "\x1b[6~" }, .{ .control_end, "\x1b[1;5F" }, .{ .f2, "\x1bOQ" },
+        .{ .f4, "\x1bOS" },         .{ .alt_j, "\x1bj" },           .{ .alt_m, "\x1bm" },
+        .{ .control_k, "\x0b" },    .{ .control_r, "\x12" },        .{ .control_s, "\x13" },
+        .{ .control_u, "\x15" },    .{ character('0'), "0" },       .{ character('z'), "z" },
+        .{ character('A'), "A" },
     };
     for (legacy) |case| {
         try fixture.output("\x1b[20;1H.");
         try fixture.expectTyped(case[1], fixture.key(case[0]));
     }
+    // A key that only moves goes in as often as asked, as one input.
+    try fixture.output("\x1b[20;1H,");
+    var down = fixture.key(.arrow_down);
+    down.action.key.count = 3;
+    try fixture.expectTyped("\x1b[B\x1b[B\x1b[B", down);
     // Under the Kitty keyboard protocol the chords are reported as such, press
     // and release alike, exactly as a person's would be.
     try fixture.output("\x1b[>11u");
-    try fixture.output("\x1b[20;1H,");
+    try fixture.output("\x1b[20;1H.");
     try fixture.expectTyped("\x1b[107;5u\x1b[107;5:3u", fixture.key(.control_k));
 }
 
@@ -250,7 +266,7 @@ test "screen gate: region publication repeats the rules against output after pre
     var fixture: Fixture = .{};
     try fixture.init();
     defer fixture.deinit();
-    var prepared = try fixture.runtime.prepareSemanticInput(.{ .region_gated_key = fixture.key(.digit_1) }, std.math.maxInt(usize));
+    var prepared = try fixture.runtime.prepareSemanticInput(.{ .region_gated_key = fixture.key(one) }, std.math.maxInt(usize));
     defer prepared.deinit();
     try fixture.output("\x1b[2;1H> 2. No, cancel     ");
     try std.testing.expectError(error.ScreenChanged, prepared.commit());
@@ -259,7 +275,7 @@ test "screen gate: region publication repeats the rules against output after pre
     // A person's input that reaches the terminal meanwhile refuses the key,
     // even one published long after it.
     try fixture.output("\x1b[2;1H> 1. Yes, run command");
-    var overtaken = try fixture.runtime.prepareSemanticInput(.{ .region_gated_key = fixture.key(.digit_1) }, std.math.maxInt(usize));
+    var overtaken = try fixture.runtime.prepareSemanticInput(.{ .region_gated_key = fixture.key(one) }, std.math.maxInt(usize));
     defer overtaken.deinit();
     fixture.after(std.time.ns_per_ms);
     var click = try fixture.runtime.prepareSemanticInput(.{ .screen_gated_key = .hold }, std.math.maxInt(usize));

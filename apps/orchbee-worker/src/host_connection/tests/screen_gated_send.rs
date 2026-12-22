@@ -23,7 +23,7 @@ use std::{
     cell::RefCell,
     error::Error,
     io::{Read, Write},
-    num::{NonZeroU16, NonZeroU32, NonZeroU64},
+    num::{NonZeroU8, NonZeroU16, NonZeroU32, NonZeroU64},
     rc::Rc,
     thread,
 };
@@ -437,7 +437,7 @@ fn region_send_types_one_region_key_and_needs_the_host_gate() -> TestResult {
         digest: [7; 32],
     };
     let mut request = screen_request(40, SendPrecondition::Region(gate))?;
-    request.records = SendRecords::new(vec![SendRegionKey::AltM.record()])?;
+    request.records = SendRecords::new(vec![SendRegionKey::Down.record(); 3])?;
     {
         let (old_host, mut peer) = host(true)?;
         assert_eq!(
@@ -460,7 +460,7 @@ fn region_send_types_one_region_key_and_needs_the_host_gate() -> TestResult {
     assert_eq!(
         execute(request, &host)?,
         TerminalSendOutcome::Accepted {
-            progress: SendProgress::complete(1, 2),
+            progress: SendProgress::complete(3, 2),
             cleanup: SendCleanupStatus::Confirmed,
         }
     );
@@ -471,7 +471,13 @@ fn region_send_types_one_region_key_and_needs_the_host_gate() -> TestResult {
     let InputMessage::RegionGatedKeyInput(key) = input else {
         return Err("the scripted Host received a non-region input".into());
     };
-    assert_eq!(key.action, RegionGatedAction::Key(RegionGatedKey::AltM));
+    assert_eq!(
+        key.action,
+        RegionGatedAction::Key {
+            key: RegionGatedKey::ARROW_DOWN,
+            count: NonZeroU8::MIN.saturating_add(2),
+        }
+    );
     let sent = key.request;
     assert_eq!((sent.pid.get(), sent.creation_time.get()), (4242, 77));
     assert_eq!((sent.revision, sent.age_milliseconds), (12, 250));

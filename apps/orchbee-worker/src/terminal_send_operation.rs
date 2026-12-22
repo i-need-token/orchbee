@@ -6,7 +6,7 @@
 //! as is; the Worker never waits for a settling prompt and never falls back to an ungated send.
 //! A screen-gated send also uses one exchange. The Host `ScreenGatedKeyInput` names the frame
 //! and submits Enter or a whole prompt line. A hold records human input and queues no bytes. A
-//! region-gated send is one `RegionGatedKeyInput`: one key of its table, or one paste, typed only
+//! region-gated send is one `RegionGatedKeyInput`: one key of its set, or one paste, typed only
 //! while the rows it names still read as they did.
 
 mod stroke;
@@ -833,9 +833,10 @@ fn step_command(
                         },
                     },
                     action: match input {
-                        SendRegionInput::Key(key) => {
-                            RegionGatedAction::Key(stroke::region_key(key))
-                        }
+                        SendRegionInput::Key { key, count } => RegionGatedAction::Key {
+                            key: stroke::region_key(key)?,
+                            count,
+                        },
                         SendRegionInput::Paste(content) => {
                             RegionGatedAction::Paste(content.to_owned())
                         }

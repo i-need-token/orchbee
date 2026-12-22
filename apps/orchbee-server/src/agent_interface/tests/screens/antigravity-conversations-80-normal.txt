@@ -1,4 +1,4 @@
-size=80x40 cursor=0,39
+size=80x40 cursor=0,39 tab=3,15,3
   The first errand is to return two library books.
 
 ─────────────────────────────────────────────────────────────────────────────

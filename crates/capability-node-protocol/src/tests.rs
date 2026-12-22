@@ -1691,10 +1691,18 @@ fn region_send_carries_its_flag_gate_and_one_table_input() -> Result<(), Box<dyn
     // Every table key and an admissible paste round-trip under flag 8, and the gate closes the
     // body: pid, creation time, generation, revision, age, columns, rows, first row, row count,
     // digest.
-    for key in SendRegionKey::ALL {
-        let records = SendRecords::new(vec![key.record()])?;
-        assert_eq!(records.region_input(), Some(SendRegionInput::Key(key)));
-        let message = request(vec![key.record()], gate)?;
+    let characters = ('0'..='z').filter_map(SendRegionKey::character);
+    for key in SendRegionKey::TABLE.into_iter().chain(characters) {
+        // A key that only moves or deletes goes in as often as there are records of it.
+        let count = if key.repeats() { 3 } else { 1 };
+        let pressed = vec![key.record(); usize::from(count)];
+        let records = SendRecords::new(pressed.clone())?;
+        let count = std::num::NonZeroU8::new(count).expect("nonzero");
+        assert_eq!(
+            records.region_input(),
+            Some(SendRegionInput::Key { key, count })
+        );
+        let message = request(pressed, gate)?;
         let encoded = encode_message(&message)?;
         assert_eq!(u16::from_be_bytes([encoded[6], encoded[7]]), 8);
         assert_eq!(decode_message(&encoded)?, message);
@@ -1712,28 +1720,27 @@ fn region_send_carries_its_flag_gate_and_one_table_input() -> Result<(), Box<dyn
     }
     gate_bytes.extend_from_slice(&[0xa5; 32]);
     assert_eq!(&pasted[end - 76..], gate_bytes.as_slice());
-    assert_eq!(SendRegionKey::digit(1), Some(SendRegionKey::Digit1));
-    assert_eq!(SendRegionKey::digit(9), Some(SendRegionKey::Digit9));
+    assert_eq!(SendRegionKey::digit(1), SendRegionKey::character('1'));
+    assert_eq!(SendRegionKey::digit(9), SendRegionKey::character('9'));
     assert_eq!(SendRegionKey::digit(0), None);
     assert_eq!(SendRegionKey::digit(10), None);
 
-    // Any other record shape fails to encode: a stroke outside the table, two records, a paste
-    // with another control character, and an empty-looking region or one past the frame's rows.
+    // Any other record shape fails to encode: a stroke outside the set, two keys, a key pressed
+    // twice that may not repeat, a paste with another control character, and an empty-looking
+    // region or one past the frame's rows.
     let character = |value, modifiers| {
         crate::SendRecord::Stroke(
             crate::SendKeyStroke::new(SendStrokeKey::Character(value), modifiers).expect("stroke"),
         )
     };
     for records in [
-        vec![character('0', 0)],
-        vec![character('m', 0)],
+        vec![character('/', 0)],
+        vec![character('m', 1)],
         vec![character('k', 2)],
         vec![stroke(crate::SendKey::Enter, 4)],
         vec![stroke(crate::SendKey::Home, 0)],
-        vec![
-            SendRegionKey::Digit1.record(),
-            SendRegionKey::Enter.record(),
-        ],
+        vec![SendRegionKey::Down.record(), SendRegionKey::Enter.record()],
+        vec![SendRegionKey::Enter.record(); 2],
         vec![paste(b"a\rb")],
         vec![paste(b"a\x1bb")],
         vec![paste(&[0xff])],

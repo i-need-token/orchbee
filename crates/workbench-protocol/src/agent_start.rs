@@ -42,7 +42,7 @@ impl From<AgentStartSelector> for String {
 /// The most UTF-8 bytes of a model id an Agent lists.
 pub const MAXIMUM_AGENT_MODEL_ID_BYTES: usize = 128;
 /// The most UTF-8 bytes of a first message: those of a text the Agent interface types.
-pub const MAXIMUM_AGENT_MESSAGE_BYTES: usize = 6 * 1024;
+pub const MAXIMUM_AGENT_MESSAGE_BYTES: usize = 128 * 1024;
 /// The most bytes of an Agent's own conversation id.
 const MAXIMUM_CHOSEN_CONVERSATION_BYTES: usize = 128;
 

@@ -22,7 +22,7 @@ use orchbee_workbench_protocol::{
 };
 use std::time::{Duration, Instant};
 
-/// Every step waits at most a few seconds on its screen, and an intent takes at most three steps.
+/// Each key waits at most a few seconds for its effect, and an intent takes a few of them.
 const BUDGET: Duration = Duration::from_secs(60);
 /// How long a watch keeps the stream open.
 const WATCH: Duration = Duration::from_secs(30);
@@ -352,6 +352,7 @@ fn submit(target: &str, intent: &str) -> Result<PanelAgentResult, Failure> {
             presentation_id,
             expected_binding: binding,
             intent,
+            known_texts: Vec::new(),
         },
     };
     // An intent outside the contract's bounds, such as a blank question, is the caller's mistake.

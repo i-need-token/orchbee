@@ -1,7 +1,7 @@
 //! Defines the region gate of a send a person asked for: the rows of one frame the Server decided
-//! on, and the one key of a fixed table, or the one paste, the records may carry under it.
+//! on, and the one key of a fixed set, or the one paste, the records may carry under it.
 
-use std::num::{NonZeroU16, NonZeroU32, NonZeroU64};
+use std::num::{NonZeroU8, NonZeroU16, NonZeroU32, NonZeroU64};
 
 use crate::{SendKey, SendKeyStroke, SendRecord, SendStrokeKey};
 
@@ -35,19 +35,11 @@ impl SendRegionGate {
     }
 }
 
-/// One key of the fixed table a region-gated input may type. Each is one stroke a person's
-/// keyboard makes; no other stroke is admitted under a region gate.
+/// One key a region-gated input may type: a key or a chord of a fixed table, or an ASCII digit or
+/// letter, a capital with Shift. Each is one stroke a person's keyboard makes; no other stroke is
+/// admitted under a region gate.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum SendRegionKey {
-    Digit1,
-    Digit2,
-    Digit3,
-    Digit4,
-    Digit5,
-    Digit6,
-    Digit7,
-    Digit8,
-    Digit9,
     Enter,
     Escape,
     Tab,
@@ -57,11 +49,30 @@ pub enum SendRegionKey {
     Down,
     Left,
     Right,
+    Backspace,
+    PageUp,
+    PageDown,
+    ControlEnd,
+    F2,
+    F4,
+    AltJ,
     AltM,
     ControlK,
-    AltJ,
     ControlR,
+    ControlS,
     ControlU,
+    Character(SendRegionCharacter),
+}
+
+/// An ASCII digit or letter.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct SendRegionCharacter(char);
+
+impl SendRegionCharacter {
+    #[must_use]
+    pub const fn get(self) -> char {
+        self.0
+    }
 }
 
 const CONTROL: u8 = 1;
@@ -69,16 +80,8 @@ const ALT: u8 = 2;
 const SHIFT: u8 = 4;
 
 impl SendRegionKey {
-    pub const ALL: [Self; 23] = [
-        Self::Digit1,
-        Self::Digit2,
-        Self::Digit3,
-        Self::Digit4,
-        Self::Digit5,
-        Self::Digit6,
-        Self::Digit7,
-        Self::Digit8,
-        Self::Digit9,
+    /// Every key of the fixed table, which leaves out the digits and letters.
+    pub const TABLE: [Self; 21] = [
         Self::Enter,
         Self::Escape,
         Self::Tab,
@@ -88,34 +91,58 @@ impl SendRegionKey {
         Self::Down,
         Self::Left,
         Self::Right,
+        Self::Backspace,
+        Self::PageUp,
+        Self::PageDown,
+        Self::ControlEnd,
+        Self::F2,
+        Self::F4,
+        Self::AltJ,
         Self::AltM,
         Self::ControlK,
-        Self::AltJ,
         Self::ControlR,
+        Self::ControlS,
         Self::ControlU,
     ];
+
+    /// The key that types `value`, an ASCII digit or letter.
+    #[must_use]
+    pub const fn character(value: char) -> Option<Self> {
+        if value.is_ascii_alphanumeric() {
+            Some(Self::Character(SendRegionCharacter(value)))
+        } else {
+            None
+        }
+    }
 
     /// The digit key that chooses option `number`, one to nine.
     #[must_use]
     pub fn digit(number: u8) -> Option<Self> {
-        Self::ALL
-            .get(usize::from(number.checked_sub(1)?))
-            .copied()
-            .filter(|_| number <= 9)
+        (1..=9)
+            .contains(&number)
+            .then(|| Self::character(char::from(b'0' + number)))
+            .flatten()
+    }
+
+    /// Whether one input may press the key more than once: a key that only moves or deletes.
+    #[must_use]
+    pub const fn repeats(self) -> bool {
+        matches!(
+            self,
+            Self::Up
+                | Self::Down
+                | Self::Left
+                | Self::Right
+                | Self::Backspace
+                | Self::PageUp
+                | Self::PageDown
+                | Self::ControlU
+        )
     }
 
     /// The stroke identity and modifiers (Control 1, Alt 2, Shift 4) a person's keyboard sends.
     const fn parts(self) -> (SendStrokeKey, u8) {
         match self {
-            Self::Digit1 => (SendStrokeKey::Character('1'), 0),
-            Self::Digit2 => (SendStrokeKey::Character('2'), 0),
-            Self::Digit3 => (SendStrokeKey::Character('3'), 0),
-            Self::Digit4 => (SendStrokeKey::Character('4'), 0),
-            Self::Digit5 => (SendStrokeKey::Character('5'), 0),
-            Self::Digit6 => (SendStrokeKey::Character('6'), 0),
-            Self::Digit7 => (SendStrokeKey::Character('7'), 0),
-            Self::Digit8 => (SendStrokeKey::Character('8'), 0),
-            Self::Digit9 => (SendStrokeKey::Character('9'), 0),
             Self::Enter => (SendStrokeKey::Named(SendKey::Enter), 0),
             Self::Escape => (SendStrokeKey::Named(SendKey::Escape), 0),
             Self::Tab => (SendStrokeKey::Named(SendKey::Tab), 0),
@@ -125,45 +152,58 @@ impl SendRegionKey {
             Self::Down => (SendStrokeKey::Named(SendKey::Down), 0),
             Self::Left => (SendStrokeKey::Named(SendKey::Left), 0),
             Self::Right => (SendStrokeKey::Named(SendKey::Right), 0),
+            Self::Backspace => (SendStrokeKey::Named(SendKey::Backspace), 0),
+            Self::PageUp => (SendStrokeKey::Named(SendKey::PageUp), 0),
+            Self::PageDown => (SendStrokeKey::Named(SendKey::PageDown), 0),
+            Self::ControlEnd => (SendStrokeKey::Named(SendKey::End), CONTROL),
+            Self::F2 => (SendStrokeKey::Function(2), 0),
+            Self::F4 => (SendStrokeKey::Function(4), 0),
+            Self::AltJ => (SendStrokeKey::Character('j'), ALT),
             Self::AltM => (SendStrokeKey::Character('m'), ALT),
             Self::ControlK => (SendStrokeKey::Character('k'), CONTROL),
-            Self::AltJ => (SendStrokeKey::Character('j'), ALT),
             Self::ControlR => (SendStrokeKey::Character('r'), CONTROL),
+            Self::ControlS => (SendStrokeKey::Character('s'), CONTROL),
             Self::ControlU => (SendStrokeKey::Character('u'), CONTROL),
+            Self::Character(value) => (SendStrokeKey::Character(value.0), 0),
         }
     }
 
-    /// The one record that types this key under a region gate.
+    /// The one record that types this key under a region gate; as many of them as records may
+    /// follow one another press it that often, where it [repeats](Self::repeats).
     #[must_use]
     pub fn record(self) -> SendRecord {
         let (key, modifiers) = self.parts();
         SendRecord::Stroke(SendKeyStroke::table(key, modifiers))
     }
 
-    /// The table key `stroke` types, if any.
+    /// The key `stroke` types, if a region gate admits it.
     #[must_use]
     pub fn from_stroke(stroke: SendKeyStroke) -> Option<Self> {
-        Self::ALL
-            .into_iter()
-            .find(|key| key.parts() == (stroke.key(), stroke.modifiers()))
+        let parts = (stroke.key(), stroke.modifiers());
+        match parts {
+            (SendStrokeKey::Character(value), 0) if value != ' ' => Self::character(value),
+            _ => Self::TABLE.into_iter().find(|key| key.parts() == parts),
+        }
     }
 }
 
 /// The single input a region-gated send carries.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum SendRegionInput<'a> {
-    Key(SendRegionKey),
+    /// `key` pressed `count` times.
+    Key {
+        key: SendRegionKey,
+        count: NonZeroU8,
+    },
     /// Nonempty UTF-8 with no DEL and no C0 control but tab and line feed, which the Host types
     /// as one bracketed paste.
     Paste(&'a str),
 }
 
-/// The region input `records` form: exactly one table stroke or exactly one admissible paste.
+/// The region input `records` form: exactly one admitted stroke, the same one several times where
+/// its key repeats, or exactly one admissible paste.
 pub(super) fn region_input(records: &[SendRecord]) -> Option<SendRegionInput<'_>> {
     match records {
-        [SendRecord::Stroke(stroke)] => {
-            SendRegionKey::from_stroke(*stroke).map(SendRegionInput::Key)
-        }
         [SendRecord::Paste { content }] => {
             let text = std::str::from_utf8(content.as_bytes()).ok()?;
             let admissible = !text.is_empty()
@@ -171,6 +211,13 @@ pub(super) fn region_input(records: &[SendRecord]) -> Option<SendRegionInput<'_>
                     .bytes()
                     .any(|byte| (byte < 0x20 && byte != b'\t' && byte != b'\n') || byte == 0x7f);
             admissible.then_some(SendRegionInput::Paste(text))
+        }
+        [first @ SendRecord::Stroke(stroke), more @ ..] => {
+            let key = SendRegionKey::from_stroke(*stroke)?;
+            let count = NonZeroU8::new(u8::try_from(records.len()).ok()?)?;
+            let same = more.iter().all(|record| record == first);
+            (more.is_empty() || (same && key.repeats()))
+                .then_some(SendRegionInput::Key { key, count })
         }
         _ => None,
     }

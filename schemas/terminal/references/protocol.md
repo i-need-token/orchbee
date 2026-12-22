@@ -532,27 +532,27 @@ rule 6 refuses it however late it arrives, a key retried after `terminal-quiesce
 prompt first seen after the arrival is answered once the quiet time since the arrival has passed.
 
 `RegionGatedKeyInput` (kind 88, raw-bytes request answered by `InputAccepted`) types one key a
-person asked for, from a fixed table, or one paste, while the rows the sender decided on still read
+person asked for, from a fixed set, or one paste, while the rows the sender decided on still read
 as they did. It names a region of the screen instead of a whole frame, so output elsewhere, such as
 an animated progress row, does not refuse it. The 104-byte header starts with the 24-byte
 authority.
 
-| Bytes    | Field                                                                                                                                                                                                                      |
-| -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `24`     | Key: `0` pastes. `1` to `9` are the digits 1 to 9, `10` Enter, `11` Escape, `12` Tab, `13` Shift+Tab, `14` Space, `15` to `18` Up, Down, Left and Right, `19` Alt+M, `20` Ctrl+K, `21` Alt+J, `22` Ctrl+R and `23` Ctrl+U. |
-| `25`     | Flags, zero.                                                                                                                                                                                                               |
-| `26-27`  | Reserved zero.                                                                                                                                                                                                             |
-| `28-31`  | Process ID of the program the key is for.                                                                                                                                                                                  |
-| `32-39`  | Generation of the frame the sender decided on.                                                                                                                                                                             |
-| `40-47`  | Content revision of that frame.                                                                                                                                                                                            |
-| `48-55`  | Age: whole milliseconds between the beginning of the person's request and this message, on the sender's clock.                                                                                                             |
-| `56-63`  | Creation time of that process, as the Host's process sample reports it.                                                                                                                                                    |
-| `64-67`  | Columns, then rows, of the frame the sender read.                                                                                                                                                                          |
-| `68-71`  | First row of the region, counted from the top of the visible screen, then its row count. The region ends inside the frame's rows.                                                                                          |
-| `72-103` | SHA-256 of the region's text.                                                                                                                                                                                              |
-| `104+`   | For key `0`, one nonempty UTF-8 text without DEL or C0 controls other than tab and line feed, within the `PasteAutoInput` content bound. A key carries nothing.                                                            |
+| Bytes    | Field                                                                                                                                                                                                                                                                                                                                               |
+| -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `24`     | Key: `0` pastes. `1` Enter, `2` Escape, `3` Tab, `4` Shift+Tab, `5` Space, `6` to `9` Up, Down, Left and Right, `10` Backspace, `11` Page Up, `12` Page Down, `13` Ctrl+End, `14` F2, `15` F4, `16` Alt+J, `17` Alt+M, `18` Ctrl+K, `19` Ctrl+R, `20` Ctrl+S and `21` Ctrl+U. An ASCII digit or letter is its own code, a capital typed with Shift. |
+| `25`     | How often the key is pressed, 1 to 64, more than once only for the arrow keys, Backspace, Page Up, Page Down and Ctrl+U; zero for a paste.                                                                                                                                                                                                          |
+| `26-27`  | Reserved zero.                                                                                                                                                                                                                                                                                                                                      |
+| `28-31`  | Process ID of the program the key is for.                                                                                                                                                                                                                                                                                                           |
+| `32-39`  | Generation of the frame the sender decided on.                                                                                                                                                                                                                                                                                                      |
+| `40-47`  | Content revision of that frame.                                                                                                                                                                                                                                                                                                                     |
+| `48-55`  | Age: whole milliseconds between the beginning of the person's request and this message, on the sender's clock.                                                                                                                                                                                                                                      |
+| `56-63`  | Creation time of that process, as the Host's process sample reports it.                                                                                                                                                                                                                                                                             |
+| `64-67`  | Columns, then rows, of the frame the sender read.                                                                                                                                                                                                                                                                                                   |
+| `68-71`  | First row of the region, counted from the top of the visible screen, then its row count. The region ends inside the frame's rows.                                                                                                                                                                                                                   |
+| `72-103` | SHA-256 of the region's text.                                                                                                                                                                                                                                                                                                                       |
+| `104+`   | For key `0`, one nonempty UTF-8 text without DEL or C0 controls other than tab and line feed, within the `PasteAutoInput` content bound. A key carries nothing.                                                                                                                                                                                     |
 
-Nonzero flags or reserved bytes, an undefined key, and a zero process ID, creation time, generation,
+Nonzero reserved bytes, an undefined key or count, and a zero process ID, creation time, generation,
 column count, row count or region row count are rejected. The region's text is each of its rows as
 a text [row window](#current-packed-terminal-row-window) carries the active screen's text, the
 cells up to the last that holds text with a blank cell as one space and wide-character spacers
@@ -584,7 +584,7 @@ way.
 A paste also requires bracketed-paste mode, and fails rule 3 without it. Rules 3 to 7 and the mode
 are checked at preparation and again at publication under the same locks as a screen-gated key,
 after one process sample taken before them. An admitted key is queued as one client entry holding
-the key's press and release as a person's keyboard sends them in the terminal's current keyboard
+each press and release as a person's keyboard sends them in the terminal's current keyboard
 mode; a paste is queued as one bracketed paste. `acceptedBytes` reports the length. Either gated
 kind records the content revision the screen showed when it was typed. Like a screen-gated key, a
 region-gated input is not a person's input, and a refusal is the same non-retryable `TypedFailure`

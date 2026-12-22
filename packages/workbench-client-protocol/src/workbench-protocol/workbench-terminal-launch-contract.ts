@@ -16,7 +16,7 @@ import {
 	workbenchAgentTakesMessage,
 } from './workbench-semantic-contract';
 
-export const WORKBENCH_MAXIMUM_ENCODED_LAUNCH_COMMAND_BYTES = 96 * 1024;
+export const WORKBENCH_MAXIMUM_ENCODED_LAUNCH_COMMAND_BYTES = 384 * 1024;
 
 const utf8 = new TextEncoder();
 /** A literal program and its arguments, as a command that starts a terminal carries them. */
@@ -88,7 +88,7 @@ export const WorkbenchAgentMessageSchema = z
 				(value) =>
 					value.replace(/^\p{White_Space}+|\p{White_Space}+$/gu, '').length > 0 &&
 					!/[\p{Cc}\uD800-\uDFFF]/u.test(value.replace(/[\t\n]/gu, '')) &&
-					utf8.encode(value).length <= 6 * 1024,
+					utf8.encode(value).length <= 128 * 1024,
 			),
 	})
 	.readonly();

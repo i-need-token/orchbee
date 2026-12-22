@@ -1,14 +1,15 @@
 //! A recognized screen as the Panel Agent contract carries it to a conversation view.
 use orchbee_workbench_protocol::{
-    AgentInterface, AgentInterfaceDialog, AgentInterfaceMeaning, AgentInterfaceMode,
-    AgentInterfaceModel, AgentInterfaceModels, AgentInterfaceOption, AgentInterfaceQueued,
-    AgentInterfaceSideQuestion, AgentInterfaceSideState, AgentInterfaceSubagent,
-    AgentInterfaceSurface, MAXIMUM_AGENT_INTERFACE_TEXT_BYTES,
+    AgentInterface, AgentInterfaceDialog, AgentInterfaceDraft, AgentInterfaceMeaning,
+    AgentInterfaceMode, AgentInterfaceModel, AgentInterfaceModels, AgentInterfaceOption,
+    AgentInterfaceQueued, AgentInterfaceSideQuestion, AgentInterfaceSideState,
+    AgentInterfaceSubagent, AgentInterfaceSurface, MAXIMUM_AGENT_INTERFACE_QUEUED,
+    MAXIMUM_AGENT_INTERFACE_TEXT_BYTES,
 };
 
 use super::{
     Choice, Composer, DialogKind, Efforts, Main, Meaning, Mode, ModelList, OptionMeaning, Reading,
-    Recognizers, Screen, Side, Surface,
+    Recognizers, Screen, Side, SubagentPage, Surface,
 };
 use crate::agent_screen::Version;
 
@@ -27,11 +28,14 @@ fn options(choices: &[Choice], meanings: &[Option<OptionMeaning>]) -> Vec<AgentI
                     Meaning::AllowInConversation => AgentInterfaceMeaning::AllowInConversation,
                     Meaning::AllowAlways => AgentInterfaceMeaning::AllowAlways,
                     Meaning::Deny => AgentInterfaceMeaning::Deny,
+                    Meaning::DenyInConversation => AgentInterfaceMeaning::DenyInConversation,
+                    Meaning::DenyAlways => AgentInterfaceMeaning::DenyAlways,
                     Meaning::WriteIn => AgentInterfaceMeaning::WriteIn,
                     Meaning::Trust => AgentInterfaceMeaning::Trust,
                     Meaning::Exit => AgentInterfaceMeaning::Exit,
                 }),
                 writes_settings: known.is_some_and(|known| known.settings),
+                checked: choice.checked,
             }
         })
         .collect()
@@ -41,16 +45,24 @@ fn options(choices: &[Choice], meanings: &[Option<OptionMeaning>]) -> Vec<AgentI
 fn main(main: &Main, models: Option<Box<AgentInterfaceModels>>) -> AgentInterfaceSurface {
     AgentInterfaceSurface::Main {
         busy: main.busy(),
-        draft: matches!(main.composer, Composer::Draft(_)),
-        menu: main.menu.is_some(),
+        draft: match &main.composer {
+            // What agy says there of a command it does not know is no draft.
+            Composer::Draft(draft) if !main.refused => {
+                Some(AgentInterfaceDraft { text: draft.text() })
+            }
+            Composer::Draft(_) | Composer::Empty | Composer::Placeholder => None,
+        },
         queued: main
             .queued
             .iter()
+            .take(MAXIMUM_AGENT_INTERFACE_QUEUED)
             .map(|queued| AgentInterfaceQueued {
                 text: queued.text.clone(),
-                sendable: queued.send_key.is_some(),
+                cut: queued.cut,
+                sending: queued.sending,
             })
             .collect(),
+        reviews: u16::try_from(main.artifacts).unwrap_or(u16::MAX),
         subagent: main
             .subagent
             .as_ref()
@@ -120,44 +132,69 @@ fn models(list: &ModelList) -> AgentInterfaceModels {
     }
 }
 
+/// A sub-agent's own page as the contract carries it: its request reads as the one above the
+/// prompt box does, the tool with what it is to do in parentheses.
+fn subagent(page: &SubagentPage) -> AgentInterfaceSurface {
+    let request = page.request.as_ref().zip(page.name.as_ref());
+    AgentInterfaceSurface::Subagent {
+        name: page.name.clone(),
+        request: request.map(|(request, name)| {
+            let rows: Vec<&str> = request.rows.iter().map(|(row, _)| row.as_str()).collect();
+            AgentInterfaceSubagent {
+                name: name.clone(),
+                tool: request.tool.clone(),
+                call: format!("{}({})", request.tool, rows.join("\n")),
+            }
+        }),
+    }
+}
+
 /// A recognized screen as the contract carries it.
 fn surface(reading: &Reading) -> AgentInterfaceSurface {
     let meanings = reading.meanings();
     match &reading.surface {
-        Surface::Main(shown) => main(shown, None),
+        // Any message closes the survey agy shows by itself in the prompt box's place.
+        Surface::Main(shown) | Surface::Survey(shown) => main(shown, None),
         Surface::Models(list) => main(&list.main, Some(Box::new(models(list)))),
         Surface::Dialog(dialog) => {
-            let subject = dialog.subject.clone();
             let options = options(&dialog.options, meanings);
-            match dialog.kind {
-                DialogKind::Command => AgentInterfaceSurface::Dialog {
-                    dialog: AgentInterfaceDialog::Command,
-                    subject,
-                    options,
-                },
-                DialogKind::FileWrite => AgentInterfaceSurface::Dialog {
-                    dialog: AgentInterfaceDialog::FileWrite,
-                    subject,
-                    options,
-                },
-                DialogKind::Trust => AgentInterfaceSurface::Trust { subject, options },
+            let kind = match dialog.kind {
+                DialogKind::Command => AgentInterfaceDialog::Command,
+                DialogKind::FileWrite => AgentInterfaceDialog::FileWrite,
+                DialogKind::FileEdit => AgentInterfaceDialog::FileEdit,
+                DialogKind::FileAccess => AgentInterfaceDialog::FileAccess,
+                DialogKind::Tool => AgentInterfaceDialog::Tool,
+                DialogKind::Other => AgentInterfaceDialog::Other,
+                DialogKind::Trust => {
+                    return AgentInterfaceSurface::Trust {
+                        subject: dialog.subject.clone(),
+                        options,
+                    };
+                }
+            };
+            AgentInterfaceSurface::Dialog {
+                dialog: kind,
+                title: dialog.title.clone(),
+                subject: dialog.subject.clone(),
+                detail: dialog.detail.clone(),
+                question: dialog.question.clone(),
+                options,
             }
         }
         Surface::Question(question) => AgentInterfaceSurface::Question {
             index: question.index,
             total: question.total,
             question: question.text.clone(),
+            multiple: question.multiple,
             options: options(&question.options, meanings),
             skippable: question.skip_key.is_some(),
             writing: question.answer.is_some(),
             side_question: question.side.as_ref().map(side_question),
         },
-        Surface::Conversations(_) => AgentInterfaceSurface::Conversations {},
-        // A sub-agent's page that asks about a call names no key for going back: Esc answers it.
-        Surface::Page(page) => AgentInterfaceSurface::Page {
-            asking: page.back_key.is_none(),
+        Surface::Page(page) => subagent(page),
+        Surface::AgentPage(page) => AgentInterfaceSurface::Page {
+            page: Box::new(page.view.clone()),
         },
-        Surface::AgentPage(_) => AgentInterfaceSurface::Page { asking: false },
     }
 }
 

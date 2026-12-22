@@ -2,7 +2,7 @@
 //! decide, type at most one gated key, and read again until the script ends.
 use std::ops::Range;
 
-use super::{Next, Open, Outcome, Recognizers, Screen, Script, StepKey, Stop};
+use super::{Next, Open, Outcome, Recognizers, Runs, Screen, Script, StepKey, Stop};
 use crate::agent_screen::Version;
 
 /// One fresh read of the terminal's visible screen.
@@ -13,6 +13,7 @@ pub(crate) struct Capture {
     pub(crate) columns: u16,
     /// Each visible row's text exactly as the Host draws it.
     pub(crate) rows: Vec<String>,
+    pub(crate) looks: Vec<Runs>,
     pub(crate) cursor: Option<(u16, u16)>,
 }
 
@@ -40,33 +41,36 @@ pub(crate) trait Terminal {
     /// A fresh read of the screen, or why there is none.
     fn read(&mut self) -> Result<Capture, Stop>;
     /// Types `key` only while `rows` of `capture` still hold, the process is the one `capture`
-    /// was read from, and no person has typed since the intent began or shortly before it.
+    /// was read from, and no person has typed since the last quiet moment or shortly before it.
     fn press(&mut self, key: &StepKey, capture: &Capture, rows: Range<usize>) -> Typed;
+    /// How many inputs of a person reached the terminal since the intent began.
+    fn inputs(&self) -> usize;
+    /// Waits for a person who types in the terminal to pause, so that a key decided on what they
+    /// left there may go in: false where the intent ends for them instead.
+    fn quiet(&mut self) -> bool;
     /// Which conversation agy has open now.
     fn open(&mut self) -> Open;
     /// Waits before the next read: false once the current step has had its time.
     fn pause(&mut self) -> bool;
 }
 
-/// How often one step is decided again after the Host found its rows changed.
-const RETRIES: usize = 3;
-
 /// Carries `script` out on `terminal`, reading screens with `recognizers` for an agy of
-/// `version`.
+/// `version`. A key the Host refuses because its rows changed, or because a person types, is
+/// decided again on the next screen, as long as its step has time.
 pub(crate) fn drive(
     script: &mut Script,
     recognizers: &Recognizers,
     version: Option<&Version>,
     terminal: &mut impl Terminal,
 ) -> Outcome {
-    let mut capture = match terminal.read() {
-        Ok(capture) => capture,
-        Err(reason) => return script.stopped(reason),
-    };
-    let mut retries = 0;
     loop {
+        let capture = match terminal.read() {
+            Ok(capture) => capture,
+            Err(reason) => return script.stopped(reason),
+        };
         let screen = Screen {
             rows: &capture.rows,
+            looks: &capture.looks,
             columns: capture.columns,
             cursor: capture.cursor,
         };
@@ -74,16 +78,11 @@ pub(crate) fn drive(
         if script.moves() {
             script.opened(terminal.open());
         }
-        match script.next(reading.as_ref().map(|reading| &reading.surface)) {
+        script.inputs(terminal.inputs());
+        let late = match script.next(reading.as_ref()) {
             Next::Done(outcome) => return outcome,
-            Next::Wait => {
-                if !terminal.pause() {
-                    return script.stopped(match reading {
-                        Some(_) => Stop::NoEffect,
-                        None => Stop::UnknownScreen,
-                    });
-                }
-            }
+            Next::Wait if reading.is_some() => Stop::NoEffect,
+            Next::Wait => Stop::UnknownScreen,
             Next::Press { key, anchor } => {
                 let Some(rows) = reading.as_ref().and_then(|reading| reading.region(anchor)) else {
                     return script.stopped(Stop::StateChanged);
@@ -91,25 +90,19 @@ pub(crate) fn drive(
                 match terminal.press(&key, &capture, rows) {
                     Typed::Written | Typed::Uncertain => {
                         script.typed();
-                        retries = 0;
+                        continue;
                     }
-                    Typed::Changed if retries < RETRIES => {
-                        retries += 1;
-                        if !terminal.pause() {
-                            return script.stopped(Stop::StateChanged);
-                        }
-                    }
-                    Typed::Changed => return script.stopped(Stop::StateChanged),
+                    Typed::Changed => Stop::StateChanged,
+                    Typed::Person if terminal.quiet() => Stop::PersonTyped,
                     Typed::Person => return script.stopped(Stop::PersonTyped),
                     Typed::Unsupported => return script.stopped(Stop::Unsupported),
                     Typed::Gone => return script.stopped(Stop::AgentGone),
                     Typed::NotSent => return script.stopped(Stop::NotDelivered),
                 }
             }
-        }
-        capture = match terminal.read() {
-            Ok(capture) => capture,
-            Err(reason) => return script.stopped(reason),
         };
+        if !terminal.pause() {
+            return script.stopped(late);
+        }
     }
 }

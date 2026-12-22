@@ -42,8 +42,9 @@ const MAXIMUM_UNICODE_CODEPOINT: u32 = 0x10_ffff;
 
 mod region_gated;
 pub use region_gated::{
-    REGION_GATED_KEY_INPUT_HEADER_BYTES, RegionGatedAction, RegionGatedKey, RegionGatedKeyInput,
-    RegionGatedRequest, SCREEN_REGION_DIGEST_BYTES, ScreenRegion,
+    MAXIMUM_REGION_GATED_PRESSES, REGION_GATED_KEY_INPUT_HEADER_BYTES, RegionGatedAction,
+    RegionGatedKey, RegionGatedKeyInput, RegionGatedRequest, SCREEN_REGION_DIGEST_BYTES,
+    ScreenRegion,
 };
 pub(crate) use region_gated::{decode_region_gated_key_input, encode_region_gated_key_input};
 

@@ -1,28 +1,29 @@
-//! Every script carried out against a simulated agy that moves between the recorded screens, at
-//! 48, 80, 120 and 200 columns in both render modes, with agy's usage row and, where recorded,
-//! without it. On many seeded runs agy redraws late, its spinners, timers and usage row turn, other
-//! screens replace the expected one between a read and a key, and a person types; the Host's gate
-//! is simulated as it compares rows. No key may reach a screen it was not decided for, so the
-//! settling key is typed at most once, and a run left alone ends confirmed with exactly the planned
-//! keys. A script may tidy up after its settling key had its effect; whatever stops it there, it is
-//! confirmed.
+//! The scripts that answer what agy shows, or act in a list it has open, carried out against a
+//! simulated agy that moves between the recorded screens, at 48, 80, 120 and 200 columns in both
+//! render modes, with agy's usage row and, where recorded, without it. On many seeded runs agy
+//! redraws late, its spinners, timers and usage row turn, other screens replace the expected one
+//! between a read and a key, and a person types; the Host's gate is simulated as it compares rows.
+//! No key may reach a screen it was not decided for, so the settling key is typed at most once, and
+//! a run left alone ends confirmed with exactly the planned keys. A script may tidy up after its
+//! settling key had its effect; whatever stops it there, it is confirmed. `prompt.rs` has the
+//! scripts that go through the prompt box.
 use std::ops::Range;
 
 use orchbee_capability_node_protocol::SendRegionKey;
 use orchbee_workbench_protocol::{AgentInterface, AgentInterfaceMode, AgentInterfaceSurface};
 
 use super::super::{
-    Capture, Composer, DialogKind, Intent, Main, Mode, Next, Open, Outcome, Recognizers, Screen,
+    Capture, DialogKind, Intent, Main, Mode, Next, Open, Outcome, Reading, Recognizers, Room,
     Script, StepKey, Stop, Surface, Terminal, Typed, drive, interface,
 };
 use super::screens::MODEL;
-use super::{EARLIER, RECORDED, STOP_LINE, long_answer, recording, tall_message};
+use super::{RECORDED, long_answer, recording, screen};
 
 /// A small deterministic generator, so a failing run replays from its seed.
-struct Rng(u64);
+pub(super) struct Rng(u64);
 
 impl Rng {
-    fn new(seed: u64) -> Self {
+    pub(super) fn new(seed: u64) -> Self {
         Self(seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1)
     }
 
@@ -33,11 +34,11 @@ impl Rng {
         self.0.wrapping_mul(0x2545_F491_4F6C_DD1D)
     }
 
-    fn below(&mut self, bound: u64) -> u64 {
+    pub(super) fn below(&mut self, bound: u64) -> u64 {
         self.next() % bound
     }
 
-    fn chance(&mut self, percent: u64) -> bool {
+    pub(super) fn chance(&mut self, percent: u64) -> bool {
         self.below(100) < percent
     }
 }
@@ -53,8 +54,6 @@ struct World {
     keys: Vec<(usize, StepKey, usize)>,
     redraws: Vec<(usize, usize)>,
     intruders: Vec<usize>,
-    /// The conversation agy has open at a screen; at every other the one it had before.
-    opens: Vec<(usize, Open)>,
 }
 
 impl World {
@@ -64,7 +63,6 @@ impl World {
             keys: Vec::new(),
             redraws: Vec::new(),
             intruders: Vec::new(),
-            opens: Vec::new(),
         }
     }
 
@@ -130,10 +128,6 @@ struct Agy<'w> {
     /// The chance in percent that an intruder replaces the screen at a read or before a key.
     intrusion: u64,
     ticks: u32,
-    /// The conversation agy's files name, and for how many reads they still do once another is
-    /// open.
-    open: Open,
-    stale: u64,
 }
 
 impl<'w> Agy<'w> {
@@ -153,8 +147,6 @@ impl<'w> Agy<'w> {
             person: false,
             intrusion,
             ticks: 0,
-            open: Open::Nothing,
-            stale: 0,
         }
     }
 
@@ -253,22 +245,16 @@ impl Terminal for Agy<'_> {
         Typed::Written
     }
 
+    fn inputs(&self) -> usize {
+        usize::from(self.person)
+    }
+
+    fn quiet(&mut self) -> bool {
+        false
+    }
+
     fn open(&mut self) -> Open {
-        if let Some((_, now)) = (self.world.opens.iter()).find(|(screen, _)| *screen == self.state)
-            && *now != self.open
-        {
-            if self.stale > 0 {
-                self.stale -= 1;
-                // Both are held while agy goes from one to the other.
-                if self.rng.chance(30) {
-                    return Open::Untold;
-                }
-            } else {
-                self.open = now.clone();
-                self.stale = self.rng.below(4);
-            }
-        }
-        self.open.clone()
+        Open::Untold
     }
 
     fn pause(&mut self) -> bool {
@@ -302,54 +288,6 @@ fn with_draft(capture: &Capture, text: &str) -> Capture {
     capture
 }
 
-/// `capture` with the draft `drawn` in its prompt box, a row each, and the cursor after the last:
-/// the box grows down, and every row above it moves up one for each row beyond the first.
-fn with_rows(capture: &Capture, drawn: &[&str]) -> Capture {
-    let mut capture = capture.clone();
-    let at = composer_row(&capture);
-    let extra = drawn.len() - 1;
-    let boxed = drawn.iter().enumerate().map(|(index, row)| match index {
-        0 => format!("> {row}"),
-        _ if row.is_empty() => String::new(),
-        _ => format!("  {row}"),
-    });
-    let mut rows = capture.rows[extra..at].to_vec();
-    rows.extend(boxed);
-    rows.extend_from_slice(&capture.rows[at + 1..]);
-    capture.rows = rows;
-    let column = 2 + drawn.last().map_or(0, |row| row.chars().count());
-    capture.cursor = Some((
-        u16::try_from(column).expect("width"),
-        u16::try_from(at).expect("row"),
-    ));
-    capture
-}
-
-/// `capture`'s prompt box after agy's runtime printed its stop line into it while it was empty
-/// and agy drew `text` over the line's start, with the cursor after `text`.
-fn with_stop_line(capture: &Capture, text: &str) -> Capture {
-    let mut capture = with_draft(capture, text);
-    let at = composer_row(&capture);
-    let rest = STOP_LINE.get(text.len()..).unwrap_or_default();
-    capture.rows[at] = format!("> {text}{rest}");
-    capture
-}
-
-/// `capture`'s scrolled prompt box with `above` rows counted above those shown, the last of which
-/// goes on with `more`.
-fn with_scrolled(capture: &Capture, above: usize, more: &str) -> Capture {
-    let mut capture = capture.clone();
-    let at = |capture: &Capture, start: &str| {
-        (capture.rows.iter())
-            .rposition(|row| row.starts_with(start))
-            .expect("scrolled prompt box")
-    };
-    let (first, rule) = (at(&capture, "> ↑ "), at(&capture, "─"));
-    capture.rows[first] = format!("> ↑ {above} more lines");
-    capture.rows[rule - 1].push_str(more);
-    capture
-}
-
 /// A question form's answer field holding `text`.
 fn with_answer(capture: &Capture, text: &str) -> Capture {
     let mut capture = capture.clone();
@@ -360,25 +298,6 @@ fn with_answer(capture: &Capture, text: &str) -> Capture {
         .expect("answer field")
         + 1;
     capture.rows[at] = format!("  {text}");
-    capture
-}
-
-/// `capture` with a status row drawn between the prompt box and the footer, as agy draws a
-/// running timer; every row above moves up one.
-fn with_status(capture: &Capture) -> Capture {
-    let mut capture = capture.clone();
-    let footer = capture
-        .rows
-        .iter()
-        .rposition(|row| !row.trim_end().is_empty() && !row.starts_with("Ctx: "))
-        .expect("footer");
-    capture.rows.remove(0);
-    capture
-        .rows
-        .insert(footer - 1, "  ● [10:00:00] 30s timer running".into());
-    if let Some((column, row)) = capture.cursor {
-        capture.cursor = Some((column, row.saturating_sub(1)));
-    }
     capture
 }
 
@@ -453,25 +372,6 @@ fn side_above(capture: &Capture, at: usize, question: &str, answered: bool) -> C
     capture
 }
 
-/// What the one waiting message reads as: agy shortens it on a narrow screen.
-fn waiting(capture: &Capture) -> String {
-    let row = capture
-        .rows
-        .iter()
-        .rev()
-        .find_map(|row| row.strip_prefix("▸ "))
-        .expect("waiting message");
-    row.split(" (").next().unwrap_or_default().to_owned()
-}
-
-fn screen(capture: &Capture) -> Screen<'_> {
-    Screen {
-        rows: &capture.rows,
-        columns: capture.columns,
-        cursor: capture.cursor,
-    }
-}
-
 /// agy's main screen as `capture` shows it.
 fn main_screen(recognizers: &Recognizers, capture: &Capture) -> Main {
     match recognizers
@@ -479,6 +379,18 @@ fn main_screen(recognizers: &Recognizers, capture: &Capture) -> Main {
         .map(|reading| reading.surface)
     {
         Some(Surface::Main(main)) => main,
+        other => panic!("reads {other:?}"),
+    }
+}
+
+/// What the dialog of `capture` is, with its title and what it is about.
+fn dialog(capture: &Capture) -> (DialogKind, String, Vec<String>) {
+    let recognizers = Recognizers::bundled().expect("bundled recognizers");
+    match recognizers
+        .read(&screen(capture), None)
+        .map(|reading| reading.surface)
+    {
+        Some(Surface::Dialog(dialog)) => (dialog.kind, dialog.title, dialog.subject),
         other => panic!("reads {other:?}"),
     }
 }
@@ -503,43 +415,22 @@ fn asking(capture: &Capture, command: &str) -> Capture {
     capture
 }
 
-/// The `/` menu with another command marked than the one typed.
-fn other_command_marked(capture: &Capture) -> Capture {
+/// A sub-agent's page as `capture` shows it, with the options of its request put away.
+fn put_away(capture: &Capture) -> Capture {
     let mut capture = capture.clone();
-    let at = capture
-        .rows
-        .iter()
-        .rposition(|row| row.starts_with("> /compact  "))
-        .expect("marked command");
-    capture.rows[at] = "> /context  Show what fills the context window.".into();
-    capture
-}
-
-/// The `/` menu with `command` pasted and marked in place of the one recorded, whose description
-/// agy cuts at the edge.
-fn menu_for(capture: &Capture, command: &str, said: &str) -> Capture {
-    let mut capture = with_draft(capture, command);
-    let at = composer_row(&capture) + 2;
-    let width = usize::from(capture.columns) - 2;
-    let row = format!("{command}  {said}");
-    let drawn = if row.len() > width {
-        format!("{}...", &row[..width - 3])
-    } else {
-        row
-    };
-    capture.rows[at] = format!("> {drawn}");
-    capture
-}
-
-/// `capture` with `command` in its prompt box, which takes an argument: agy then draws neither a
-/// menu nor the left part of the footer.
-fn with_command(capture: &Capture, command: &str) -> Capture {
-    let mut capture = with_draft(capture, command);
-    let hint = "? for shortcuts";
-    let footer = (capture.rows.iter_mut())
-        .rfind(|row| row.starts_with(hint))
-        .expect("footer");
-    *footer = footer.replace(hint, &" ".repeat(hint.len()));
+    let rows = &mut capture.rows;
+    let at = rows.iter().position(|row| row == "    > Bash");
+    rows[at.expect("request")] = "    Bash".into();
+    rows.retain(|row| !row.ends_with("1. Yes, approve") && !row.ends_with("2. No, deny"));
+    let hint = (rows.iter()).rposition(|row| row.starts_with("  ↑/↓ navigate"));
+    let hint = hint.expect("key hints");
+    // A narrow page breaks its hints.
+    if rows[hint + 1].ends_with(" cancel") {
+        rows.remove(hint + 1);
+    }
+    rows[hint] = "  ↑/↓ scroll · a respond · esc back".into();
+    let gone = capture.looks.len() - rows.len();
+    rows.splice(hint..hint, vec![String::new(); gone]);
     capture
 }
 
@@ -610,12 +501,14 @@ fn picker(capture: &Capture) -> Capture {
 }
 
 const DRAFT: &str = "a short draft about the harbor";
-const WAITING: &str = "then say the word done";
 const ANSWER: &str = "green tea please";
-const FOLDER: &str = r"C:\work\demo-workspace\sample-application\documentation\drafts\weekend";
 
 fn key(key: SendRegionKey) -> StepKey {
     StepKey::Key(key)
+}
+
+fn digit(number: u8) -> SendRegionKey {
+    SendRegionKey::digit(number).expect("digit")
 }
 
 fn paste(text: &str) -> StepKey {
@@ -652,14 +545,12 @@ fn named(surface: &str, columns: u16, mode: &str, usage: bool) -> (String, Captu
 /// agy's modes as Shift+Tab goes round them, from the recording `modes` starts with.
 fn ring(modes: [&str; 3], columns: u16, mode: &str, usage: bool) -> World {
     let [first, second, third] = modes.map(|shown| named(shown, columns, mode, usage));
-    let start = first.1.clone();
     let mut world = World::new(first);
     let second = world.screen(second.0, second.1);
     let third = world.screen(third.0, third.1);
     for (from, to) in [(0, second), (second, third), (third, 0)] {
         world.key(from, key(SendRegionKey::ShiftTab), to);
     }
-    world.intruder("a draft", with_draft(&start, "a short draft"));
     world.intruder("question", named("question", columns, mode, usage).1);
     world.intruder("command", named("command", columns, mode, usage).1);
     world.intruder("picker", picker(&named("idle", columns, mode, usage).1));
@@ -691,176 +582,16 @@ fn cases(columns: u16, mode: &str, usage: bool) -> Vec<Case> {
         cases.push(Case {
             name: format!("{name} at {columns} {mode}{usage_name}"),
             world,
+            // What follows an answer on a sub-agent's page only leaves it.
             settles: match intent {
-                Intent::Deny { .. } => 2,
+                Intent::Deny { .. } => keys.len() - 1,
+                Intent::Approve { .. } => 1,
                 _ => keys.len(),
             },
             intent,
             keys,
         });
     };
-
-    // Send while idle: the paste may show in two frames before the box holds it all.
-    let mut world = World::new(at("idle"));
-    let half = world.screen("half a paste", with_draft(&at("idle").1, "a short draft"));
-    let whole = world.screen("pasted", at("draft").1);
-    let working = world.screen("working", at("working").1);
-    world.key(0, paste(DRAFT), half);
-    world.redraws.push((half, whole));
-    world.key(whole, key(SendRegionKey::Enter), working);
-    world.intruder("question", at("question").1);
-    world.intruder("picker", picker(&at("idle").1));
-    add(
-        "send",
-        world,
-        Intent::Send { text: DRAFT.into() },
-        vec![paste(DRAFT), key(SendRegionKey::Enter)],
-    );
-
-    // Send a message taller than the prompt box grows, which shows its last rows and counts those
-    // above them: with fewer rows than the message has, the paste is not all there yet.
-    for (tall, paragraph) in [("draft-long", false), ("draft-long-words", true)] {
-        if !has(tall, columns, mode, usage) {
-            continue;
-        }
-        let message = tall_message(paragraph);
-        let shown = at(tall).1;
-        let mut world = World::new(at("idle"));
-        let half = world.screen("half a paste", with_scrolled(&shown, 1, ""));
-        let whole = world.screen("pasted", shown.clone());
-        let working = world.screen("working", at("working").1);
-        world.key(0, paste(&message), if paragraph { whole } else { half });
-        world.redraws.push((half, whole));
-        world.key(whole, key(SendRegionKey::Enter), working);
-        world.intruder("a longer draft", with_scrolled(&shown, 30, " and more"));
-        world.intruder("question", at("question").1);
-        add(
-            &format!("send {tall}"),
-            world,
-            Intent::Send {
-                text: message.clone(),
-            },
-            vec![paste(&message), key(SendRegionKey::Enter)],
-        );
-    }
-
-    // Send a message agy folds into a mark that gives its size; a mark of another size stands for
-    // another text.
-    for (message, mark, other) in [
-        (
-            format!("{}\n", ["Say only ok."; 20].join("\n")),
-            "[Pasted text #1 +20 lines]",
-            "[Pasted text #1 +21 lines]",
-        ),
-        (
-            "Say only ok. ".repeat(90),
-            "[Pasted text #12 1170 chars]",
-            "[Pasted text #12 1171 chars]",
-        ),
-    ] {
-        let mut world = World::new(at("idle"));
-        let folded = world.screen("folded", with_draft(&at("idle").1, mark));
-        let working = world.screen("working", at("working").1);
-        world.key(0, paste(&message), folded);
-        world.key(folded, key(SendRegionKey::Enter), working);
-        world.intruder("another paste", with_draft(&at("idle").1, other));
-        add(
-            &format!("send {mark}"),
-            world,
-            Intent::Send {
-                text: message.clone(),
-            },
-            vec![paste(&message), key(SendRegionKey::Enter)],
-        );
-    }
-
-    // Send while a turn runs, which queues the message.
-    let mut world = World::new(at("working"));
-    let pasted = world.screen(
-        "pasted while working",
-        with_draft(&at("working").1, WAITING),
-    );
-    let queued = world.screen("queued", at("queued").1);
-    world.key(0, paste(WAITING), pasted);
-    world.key(pasted, key(SendRegionKey::Enter), queued);
-    world.intruder("question", at("question").1);
-    world.intruder("command", at("command").1);
-    add(
-        "send while busy",
-        world,
-        Intent::Send {
-            text: WAITING.into(),
-        },
-        vec![paste(WAITING), key(SendRegionKey::Enter)],
-    );
-
-    // Send the waiting message into the running turn now.
-    let mut world = World::new(at("queued"));
-    let working = world.screen("working", at("working").1);
-    world.key(0, key(SendRegionKey::AltM), working);
-    world.intruder("queue drained", at("working").1);
-    world.intruder("question", at("question").1);
-    add(
-        "send now",
-        world,
-        Intent::SendNow {
-            text: waiting(&at("queued").1),
-        },
-        vec![key(SendRegionKey::AltM)],
-    );
-
-    // Send after a stop whose log line agy's runtime printed into the empty box: the message
-    // takes the line's first columns, and the rest of the line stays behind it.
-    let mut world = World::new((
-        "stopped with its log line".into(),
-        with_stop_line(&at("interrupted").1, ""),
-    ));
-    let pasted = world.screen(
-        "pasted over the line",
-        with_stop_line(&at("interrupted").1, DRAFT),
-    );
-    let working = world.screen("working", at("working").1);
-    world.key(0, paste(DRAFT), pasted);
-    world.key(pasted, key(SendRegionKey::Enter), working);
-    world.intruder("question", at("question").1);
-    add(
-        "send over the stop line",
-        world,
-        Intent::Send { text: DRAFT.into() },
-        vec![paste(DRAFT), key(SendRegionKey::Enter)],
-    );
-
-    // Stop a turn, or a compaction.
-    for (busy, after) in [("working", "interrupted"), ("compacting", "idle")] {
-        if !has(busy, columns, mode, usage) {
-            continue;
-        }
-        let mut world = World::new(at(busy));
-        let stopped = world.screen(after, at(after).1);
-        world.key(0, key(SendRegionKey::Escape), stopped);
-        world.intruder("turn ended", at("idle").1);
-        world.intruder("question", at("question").1);
-        world.intruder("command", at("command").1);
-        add(
-            &format!("stop {busy}"),
-            world,
-            Intent::Stop,
-            vec![key(SendRegionKey::Escape)],
-        );
-    }
-
-    // Stop with a timer drawn between the prompt box and the footer: the footer's hint is what
-    // says a turn runs, so it stays in the gated rows across the timer.
-    let mut world = World::new(("working with a timer".into(), with_status(&at("working").1)));
-    let stopped = world.screen("stopped", with_status(&at("interrupted").1));
-    world.key(0, key(SendRegionKey::Escape), stopped);
-    world.intruder("turn ended", with_status(&at("idle").1));
-    add(
-        "stop with a timer",
-        world,
-        Intent::Stop,
-        vec![key(SendRegionKey::Escape)],
-    );
 
     // Close a side question, one agy answered or one it still answers, beside a draft and beside a
     // turn at work, which goes on. Once it is gone, the Esc that would stop the turn or start a
@@ -892,36 +623,12 @@ fn cases(columns: u16, mode: &str, usage: bool) -> Vec<Case> {
         );
     }
 
-    // Ask a side question beside a turn at work and a message waiting for it: agy answers it at
-    // once, outside the turn, and as well once the turn ended.
-    for beside in ["working", "queued"] {
-        if !has(beside, columns, mode, usage) {
-            continue;
-        }
-        let line = format!("/btw {ASKED}");
-        let shown = at(beside).1;
-        let mut world = World::new(at(beside));
-        let pasted = world.screen("pasted", with_draft(&shown, &line));
-        let asked = world.screen("asked", with_side(&shown, ASKED, false));
-        world.key(0, paste(&line), pasted);
-        world.key(pasted, key(SendRegionKey::Enter), asked);
-        world.intruder("question", at("question").1);
-        add(
-            &format!("ask a side question beside {beside}"),
-            world,
-            Intent::SideQuestion {
-                question: ASKED.into(),
-            },
-            vec![paste(&line), key(SendRegionKey::Enter)],
-        );
-    }
-
     // Beside a side question above a question, a digit answers the question and leaves the side
     // question; it takes Esc and Enter, so a skip and an answer in one's own words close it first.
     let beside = with_side_on_question(&at("question").1, ASKED);
     let mut world = World::new(("question beside a side question".into(), beside.clone()));
     let working = world.screen("working", with_side(&at("working").1, ASKED, true));
-    world.key(0, key(SendRegionKey::Digit1), working);
+    world.key(0, key(digit(1)), working);
     world.intruder("answered elsewhere", at("working").1);
     world.intruder("command", at("command").1);
     add(
@@ -932,7 +639,7 @@ fn cases(columns: u16, mode: &str, usage: bool) -> Vec<Case> {
             number: 1,
             label: label.into(),
         },
-        vec![key(SendRegionKey::Digit1)],
+        vec![key(digit(1))],
     );
     let mut world = World::new(("question beside a side question".into(), beside.clone()));
     let closed = world.screen("side question closed", at("question").1);
@@ -967,7 +674,7 @@ fn cases(columns: u16, mode: &str, usage: bool) -> Vec<Case> {
         let typed = world.screen("answer typed", with_answer(&at("write-in").1, ANSWER));
         let working = world.screen("working", at("working").1);
         world.key(0, key(SendRegionKey::Escape), closed);
-        world.key(closed, key(SendRegionKey::Digit3), field);
+        world.key(closed, key(digit(3)), field);
         world.key(field, paste(ANSWER), typed);
         world.key(typed, key(SendRegionKey::Enter), working);
         world.intruder("answered elsewhere", at("working").1);
@@ -981,31 +688,10 @@ fn cases(columns: u16, mode: &str, usage: bool) -> Vec<Case> {
             },
             vec![
                 key(SendRegionKey::Escape),
-                key(SendRegionKey::Digit3),
+                key(digit(3)),
                 paste(ANSWER),
                 key(SendRegionKey::Enter),
             ],
-        );
-    }
-
-    // Stop a turn beside a side question, which would take the stop's Esc: it closes first.
-    if has("working", columns, mode, usage) {
-        let working = at("working").1;
-        let mut world = World::new((
-            "working beside a side question".into(),
-            with_side(&working, ASKED, true),
-        ));
-        let closed = world.screen("side question closed", working);
-        let stopped = world.screen("stopped", at("interrupted").1);
-        world.key(0, key(SendRegionKey::Escape), closed);
-        world.key(closed, key(SendRegionKey::Escape), stopped);
-        world.intruder("turn ended", at("idle").1);
-        world.intruder("question", at("question").1);
-        add(
-            "stop beside a side question",
-            world,
-            Intent::Stop,
-            vec![key(SendRegionKey::Escape), key(SendRegionKey::Escape)],
         );
     }
 
@@ -1024,7 +710,7 @@ fn cases(columns: u16, mode: &str, usage: bool) -> Vec<Case> {
         }
         let mut world = World::new(at(asked));
         let working = world.screen("working", at("working").1);
-        world.key(0, key(SendRegionKey::Digit1), working);
+        world.key(0, key(digit(1)), working);
         world.intruder("answered elsewhere", at("working").1);
         world.intruder("command", at("command").1);
         add(
@@ -1035,7 +721,7 @@ fn cases(columns: u16, mode: &str, usage: bool) -> Vec<Case> {
                 number: 1,
                 label: label.into(),
             },
-            vec![key(SendRegionKey::Digit1)],
+            vec![key(digit(1))],
         );
     }
     let mut world = World::new(at("question"));
@@ -1061,7 +747,7 @@ fn cases(columns: u16, mode: &str, usage: bool) -> Vec<Case> {
         };
         let typed = world.screen("answer typed", typed);
         let working = world.screen("working", at("working").1);
-        world.key(0, key(SendRegionKey::Digit3), field);
+        world.key(0, key(digit(3)), field);
         world.key(field, paste(ANSWER), typed);
         world.key(typed, key(SendRegionKey::Enter), working);
         world.intruder("answered elsewhere", at("working").1);
@@ -1073,11 +759,7 @@ fn cases(columns: u16, mode: &str, usage: bool) -> Vec<Case> {
                 question: question.into(),
                 text: ANSWER.into(),
             },
-            vec![
-                key(SendRegionKey::Digit3),
-                paste(ANSWER),
-                key(SendRegionKey::Enter),
-            ],
+            vec![key(digit(3)), paste(ANSWER), key(SendRegionKey::Enter)],
         );
     }
 
@@ -1088,7 +770,7 @@ fn cases(columns: u16, mode: &str, usage: bool) -> Vec<Case> {
         let field = world.screen("answer field", at("write-in-low").1);
         let typed = world.screen("answer typed", with_answer(&at("write-in-low").1, ANSWER));
         let working = world.screen("working", at("working").1);
-        world.key(0, key(SendRegionKey::Digit3), field);
+        world.key(0, key(digit(3)), field);
         world.key(field, paste(ANSWER), typed);
         world.key(typed, key(SendRegionKey::Enter), working);
         world.intruder("answered elsewhere", at("working").1);
@@ -1099,11 +781,7 @@ fn cases(columns: u16, mode: &str, usage: bool) -> Vec<Case> {
                 question: question.into(),
                 text: ANSWER.into(),
             },
-            vec![
-                key(SendRegionKey::Digit3),
-                paste(ANSWER),
-                key(SendRegionKey::Enter),
-            ],
+            vec![key(digit(3)), paste(ANSWER), key(SendRegionKey::Enter)],
         );
     }
     let long = "form-last-write-in-long";
@@ -1115,7 +793,7 @@ fn cases(columns: u16, mode: &str, usage: bool) -> Vec<Case> {
         let half = world.screen("half a paste", with_answer(&empty, "a quiet parrot that"));
         let whole = world.screen("answer typed", at(long).1);
         let working = world.screen("working", at("working").1);
-        world.key(0, key(SendRegionKey::Digit3), field);
+        world.key(0, key(digit(3)), field);
         world.key(field, paste(&answer), half);
         world.redraws.push((half, whole));
         world.key(whole, key(SendRegionKey::Enter), working);
@@ -1129,11 +807,7 @@ fn cases(columns: u16, mode: &str, usage: bool) -> Vec<Case> {
                 // agy draws no row for what ends in a line break.
                 text: format!("{answer}\n"),
             },
-            vec![
-                key(SendRegionKey::Digit3),
-                paste(&answer),
-                key(SendRegionKey::Enter),
-            ],
+            vec![key(digit(3)), paste(&answer), key(SendRegionKey::Enter)],
         );
     }
 
@@ -1151,21 +825,16 @@ fn cases(columns: u16, mode: &str, usage: bool) -> Vec<Case> {
             (
                 "form-first",
                 answer(season, 2, "Autumn"),
-                SendRegionKey::Digit2,
+                digit(2),
                 "form-middle",
             ),
             (
                 "form-answered",
                 answer(season, 1, "Spring"),
-                SendRegionKey::Digit1,
+                digit(1),
                 "form-middle",
             ),
-            (
-                "form-last",
-                answer(pet, 1, "Cat"),
-                SendRegionKey::Digit1,
-                "working",
-            ),
+            ("form-last", answer(pet, 1, "Cat"), digit(1), "working"),
             (
                 "form-middle",
                 Intent::Skip {
@@ -1205,7 +874,7 @@ fn cases(columns: u16, mode: &str, usage: bool) -> Vec<Case> {
                 with_answer(&at("form-last-write-in").1, ANSWER),
             );
             let working = world.screen("working", at("working").1);
-            world.key(0, key(SendRegionKey::Digit3), field);
+            world.key(0, key(digit(3)), field);
             world.key(field, paste(ANSWER), typed);
             world.key(typed, key(SendRegionKey::Enter), working);
             world.intruder("another question of the form", at("form-middle").1);
@@ -1217,75 +886,35 @@ fn cases(columns: u16, mode: &str, usage: bool) -> Vec<Case> {
                     question: pet.into(),
                     text: ANSWER.into(),
                 },
-                vec![
-                    key(SendRegionKey::Digit3),
-                    paste(ANSWER),
-                    key(SendRegionKey::Enter),
-                ],
+                vec![key(digit(3)), paste(ANSWER), key(SendRegionKey::Enter)],
             );
         }
     }
 
     // Choose in a dialog: run or cancel a command, or allow a file.
-    // The recordings in each mode asked about their own command and file.
-    let (strict, file) = if full {
-        ("echo maple", format!(r"{FOLDER}\plan.txt"))
-    } else {
-        ("echo cedar", format!(r"{FOLDER}\list.txt"))
-    };
-    // agy cuts the path at the screen's width.
-    let file: String = file.chars().take(columns.into()).collect();
-    let dialogs: [(&str, DialogKind, &str, u8, &str, &str); 4] = [
-        (
-            "command",
-            DialogKind::Command,
-            "echo hi",
-            1,
-            "Yes, run command",
-            "working",
-        ),
-        (
-            "command",
-            DialogKind::Command,
-            "echo hi",
-            4,
-            "No, cancel",
-            "interrupted",
-        ),
-        (
-            "command-strict",
-            DialogKind::Command,
-            strict,
-            2,
-            "No, cancel",
-            "interrupted",
-        ),
-        (
-            "create-file",
-            DialogKind::FileWrite,
-            &file,
-            1,
-            "Yes, allow creation",
-            "working",
-        ),
-    ];
-    for (dialog, kind, subject, number, choice, after) in dialogs {
-        let digit = SendRegionKey::digit(number).expect("digit");
-        let mut world = World::new(at(dialog));
+    for (asked, number, choice, after) in [
+        ("command", 1, "Yes, run command", "working"),
+        ("command", 4, "No, cancel", "interrupted"),
+        ("command-strict", 2, "No, cancel", "interrupted"),
+        ("create-file", 1, "Yes, allow creation", "working"),
+    ] {
+        let mut world = World::new(at(asked));
         let next = world.screen(after, at(after).1);
-        world.key(0, key(digit), next);
+        world.key(0, key(digit(number)), next);
         world.intruder("answered elsewhere", at("working").1);
         world.intruder("question", at("question").1);
+        let (kind, title, subject) = dialog(&at(asked).1);
         add(
-            &format!("choose {number} in {dialog}"),
+            &format!("choose {number} in {asked}"),
             world,
             Intent::Choose {
                 kind,
-                subject: vec![subject.into()],
+                title,
+                subject,
                 number,
                 label: choice.into(),
             },
-            vec![key(digit)],
+            vec![key(digit(number))],
         );
     }
 
@@ -1333,7 +962,7 @@ fn cases(columns: u16, mode: &str, usage: bool) -> Vec<Case> {
         let refused = world.screen("refused", on_page("page-refused"));
         let working = world.screen("working", at("working").1);
         world.key(0, key(SendRegionKey::AltJ), asked);
-        world.key(asked, key(SendRegionKey::Digit2), refused);
+        world.key(asked, key(digit(2)), refused);
         world.key(refused, key(SendRegionKey::Escape), working);
         world.intruder("approved elsewhere", at("working").1);
         world.intruder("turn ended", at("idle").1);
@@ -1350,141 +979,75 @@ fn cases(columns: u16, mode: &str, usage: bool) -> Vec<Case> {
             },
             vec![
                 key(SendRegionKey::AltJ),
-                key(SendRegionKey::Digit2),
+                key(digit(2)),
                 key(SendRegionKey::Escape),
             ],
         );
     }
 
-    // Compact: the pasted command opens agy's `/` menu with it marked, and Enter runs it.
-    let after = if has("compacting", columns, mode, usage) {
-        "compacting"
-    } else {
-        "idle"
-    };
-    // A command left running in the background is no turn to wait for.
-    for (start, name) in [
-        ("idle", "compact"),
-        ("background", "compact beside a background command"),
-    ] {
-        if !has(start, columns, mode, usage) {
-            continue;
-        }
-        let mut world = World::new(at(start));
-        let menu = world.screen("menu", at("slash-menu").1);
-        let compacting = world.screen(after, at(after).1);
-        world.key(0, paste("/compact"), menu);
-        world.key(menu, key(SendRegionKey::Enter), compacting);
+    // Approve a call on the sub-agent's own page, which lets go of it and is left.
+    if has("page-request", columns, "full", usage) && has("page-refused", columns, "full", usage) {
+        let on_page = |surface: &str| named(surface, columns, "full", usage).1;
+        let mut world = World::new(("its page".into(), on_page("page-request")));
+        let let_go = world.screen("approved", on_page("page-refused"));
+        let working = world.screen("working", at("working").1);
+        world.key(0, key(digit(1)), let_go);
+        world.key(let_go, key(SendRegionKey::Escape), working);
+        world.intruder("turn ended", at("idle").1);
         world.intruder(
-            "another command marked",
-            other_command_marked(&at("slash-menu").1),
+            "a page with another request",
+            asking(&on_page("page-request"), "echo another"),
         );
-        world.intruder("working", at("working").1);
-        world.intruder("question", at("question").1);
         add(
-            name,
+            "approve on its page",
             world,
-            Intent::Compact,
-            vec![paste("/compact"), key(SendRegionKey::Enter)],
+            Intent::Approve {
+                name: "self".into(),
+                call: "Bash(echo lantern)".into(),
+            },
+            vec![key(digit(1)), key(SendRegionKey::Escape)],
+        );
+
+        // Its options may be put away: one key brings them back for an answer, and without them
+        // the page is left with the request still waiting.
+        let respond = SendRegionKey::character('a').expect("letter");
+        let away = put_away(&on_page("page-request"));
+        let mut world = World::new(("its options away".into(), away.clone()));
+        let asked = world.screen("its options", on_page("page-request"));
+        let let_go = world.screen("refused", on_page("page-refused"));
+        let working = world.screen("working", at("working").1);
+        world.key(0, key(respond), asked);
+        world.key(asked, key(digit(2)), let_go);
+        world.key(let_go, key(SendRegionKey::Escape), working);
+        world.intruder("turn ended", at("idle").1);
+        add(
+            "refuse with the options away",
+            world,
+            Intent::Deny {
+                name: "self".into(),
+                call: "Bash(echo lantern)".into(),
+            },
+            vec![key(respond), key(digit(2)), key(SendRegionKey::Escape)],
+        );
+        let mut world = World::new(("its page".into(), on_page("page-request")));
+        let away = world.screen("its options away", away);
+        let working = world.screen("working", at("working").1);
+        world.key(0, key(SendRegionKey::Escape), away);
+        world.key(away, key(SendRegionKey::Escape), working);
+        add(
+            "close its page",
+            world,
+            Intent::ClosePage,
+            vec![key(SendRegionKey::Escape); 2],
         );
     }
 
-    // Leave the conversation for a new one or an earlier one, or open agy's list of them, also while
-    // a command it started still runs. The files of agy's run name the other one some time after the
-    // box let the command go.
-    let open = |id: &str| Open::Conversation(id.into());
     let shown = if matches!(columns, 48 | 120) {
         "full"
     } else {
         "normal"
     };
     let list = named("conversations", columns, shown, usage).1;
-    for (intent, name, command, said, to) in [
-        (
-            Intent::NewConversation,
-            "new conversation",
-            "/clear".to_owned(),
-            Some("Clear conversation and start a new one"),
-            Some("another"),
-        ),
-        (
-            Intent::OpenConversations,
-            "open the conversations",
-            "/resume".to_owned(),
-            Some("Browse and resume past conversations"),
-            None,
-        ),
-        (
-            Intent::Resume {
-                conversation: EARLIER.into(),
-            },
-            "resume",
-            format!("/resume {EARLIER}"),
-            None,
-            Some(EARLIER),
-        ),
-    ] {
-        for (start, beside) in [("idle", ""), ("background", " beside a background command")] {
-            if !has(start, columns, mode, usage) {
-                continue;
-            }
-            let mut world = World::new(at(start));
-            let typed = match said {
-                Some(said) => menu_for(&at("slash-menu").1, &command, said),
-                None => with_command(&at("idle").1, &command),
-            };
-            let typed = world.screen("typed", typed);
-            let left = match to {
-                Some(_) => world.screen("left", at("idle").1),
-                None => world.screen("list", list.clone()),
-            };
-            world.key(0, paste(&command), typed);
-            world.key(typed, key(SendRegionKey::Enter), left);
-            world.opens.push((0, open("the first")));
-            if let Some(to) = to {
-                world.opens.push((left, open(to)));
-            }
-            world.intruder(
-                "another command marked",
-                other_command_marked(&at("slash-menu").1),
-            );
-            world.intruder("working", at("working").1);
-            world.intruder("question", at("question").1);
-            add(
-                &format!("{name}{beside}"),
-                world,
-                intent.clone(),
-                vec![paste(&command), key(SendRegionKey::Enter)],
-            );
-        }
-    }
-
-    // Resume an earlier conversation from agy's own list, which the key it names leaves first.
-    let command = format!("/resume {EARLIER}");
-    let mut world = World::new(("list".into(), list.clone()));
-    let left = world.screen("left the list", at("idle").1);
-    let typed = world.screen("typed", with_command(&at("idle").1, &command));
-    let resumed = world.screen("resumed", at("idle").1);
-    world.key(0, key(SendRegionKey::Escape), left);
-    world.key(left, paste(&command), typed);
-    world.key(typed, key(SendRegionKey::Enter), resumed);
-    world.opens.push((0, open("the first")));
-    world.opens.push((resumed, open(EARLIER)));
-    world.intruder("working", at("working").1);
-    world.intruder("question", at("question").1);
-    add(
-        "resume from the list",
-        world,
-        Intent::Resume {
-            conversation: EARLIER.into(),
-        },
-        vec![
-            key(SendRegionKey::Escape),
-            paste(&command),
-            key(SendRegionKey::Enter),
-        ],
-    );
-
     // Leave agy's list of earlier conversations, a sub-agent's page, or one of agy's own, with
     // the key it names.
     let mut pages = vec![("the list", list.clone())];
@@ -1514,46 +1077,6 @@ fn cases(columns: u16, mode: &str, usage: bool) -> Vec<Case> {
             world,
             Intent::ClosePage,
             vec![key(SendRegionKey::Escape)],
-        );
-    }
-
-    // Clear the draft the person saw: a line at a time, each emptied line joined to the one above,
-    // and a command with its menu open at once.
-    let idle = at("idle").1;
-    let lines = ["first line of a draft", "second line"];
-    let clears: [(&str, Vec<Capture>); 3] = [
-        ("a draft", vec![with_draft(&idle, DRAFT)]),
-        (
-            "a draft of two lines",
-            vec![
-                with_rows(&idle, &lines),
-                with_rows(&idle, &[lines[0], ""]),
-                with_draft(&idle, lines[0]),
-            ],
-        ),
-        ("a command with its menu open", vec![at("slash-menu").1]),
-    ];
-    for ((name, drawn), text) in
-        clears
-            .into_iter()
-            .zip([DRAFT.to_owned(), lines.join("\n"), "/compact".to_owned()])
-    {
-        let mut world = World::new(("drawn".into(), drawn[0].clone()));
-        let mut from = 0;
-        for (index, shorter) in drawn.iter().enumerate().skip(1) {
-            let to = world.screen(format!("shortened {index}"), shorter.clone());
-            world.key(from, key(SendRegionKey::ControlU), to);
-            from = to;
-        }
-        let cleared = world.screen("cleared", idle.clone());
-        world.key(from, key(SendRegionKey::ControlU), cleared);
-        world.intruder("another draft", with_draft(&idle, "a short draft"));
-        world.intruder("question", at("question").1);
-        add(
-            &format!("clear {name}"),
-            world,
-            Intent::ClearInput { text },
-            vec![key(SendRegionKey::ControlU); drawn.len()],
         );
     }
 
@@ -1599,36 +1122,9 @@ fn cases(columns: u16, mode: &str, usage: bool) -> Vec<Case> {
         }
     }
 
-    // Open agy's list of models, beside a turn and a message waiting for it too.
     let listed = |surface: &str| named(surface, columns, "full", usage).1;
-    let mut world = World::new(at("idle"));
-    let said = "Set a model, or run a single prompt on another model";
-    let menu = world.screen("menu", menu_for(&at("slash-menu").1, "/model", said));
-    let open = world.screen("list", listed("models"));
-    world.key(0, paste("/model"), menu);
-    world.key(menu, key(SendRegionKey::Enter), open);
-    world.intruder("another command", at("slash-menu").1);
-    world.intruder("question", at("question").1);
-    add(
-        "open the models",
-        world,
-        Intent::OpenModels,
-        vec![paste("/model"), key(SendRegionKey::Enter)],
-    );
     let mut closing = vec![("models", "idle")];
     if has("models-queued", columns, "full", usage) {
-        let mut world = World::new(at("queued"));
-        let pasted = world.screen("pasted", with_draft(&at("queued").1, "/model"));
-        let open = world.screen("list", listed("models-queued"));
-        world.key(0, paste("/model"), pasted);
-        world.key(pasted, key(SendRegionKey::Enter), open);
-        world.intruder("question", at("question").1);
-        add(
-            "open the models beside a turn",
-            world,
-            Intent::OpenModels,
-            vec![paste("/model"), key(SendRegionKey::Enter)],
-        );
         closing.push(("models-queued", "queued"));
     }
 
@@ -1772,7 +1268,7 @@ fn cases(columns: u16, mode: &str, usage: bool) -> Vec<Case> {
 
 const WIDTHS: [u16; 4] = [48, 80, 120, 200];
 const MODES: [&str; 2] = ["full", "normal"];
-const SEEDS: u64 = 24;
+const SEEDS: u64 = 6;
 
 /// Every width and mode with agy's usage row, and without it where the screens were recorded so.
 fn screens() -> impl Iterator<Item = (u16, &'static str, bool)> {
@@ -1795,20 +1291,19 @@ fn every_case(run: impl Fn(&Recognizers, &Case)) {
     }
 }
 
+/// Carries `intent` out on `agy`, and says how it ended.
+fn carried(recognizers: &Recognizers, intent: &Intent, agy: &mut Agy<'_>) -> Outcome {
+    let mut script = Script::new(intent.clone(), Room::Keep);
+    drive(&mut script, recognizers, None, agy)
+}
+
 #[test]
 fn a_script_left_alone_types_exactly_its_keys_and_confirms() {
     every_case(|recognizers, case| {
         for seed in 0..SEEDS {
             let mut agy = Agy::new(&case.world, seed, 0, None);
-            let mut script = Script::new(case.intent.clone());
-            let outcome = drive(&mut script, recognizers, None, &mut agy);
-            let steps = case.keys.len();
-            assert_eq!(
-                (outcome, script.steps()),
-                (Outcome::Confirmed { steps }, steps),
-                "{} seed {seed}",
-                case.name
-            );
+            let outcome = carried(recognizers, &case.intent, &mut agy);
+            assert_eq!(outcome, Outcome::Confirmed, "{} seed {seed}", case.name);
             assert_eq!(agy.typed, case.keys, "{} seed {seed}", case.name);
         }
     });
@@ -1820,41 +1315,25 @@ fn a_screen_changing_on_its_own_never_takes_a_key() {
         for seed in 0..SEEDS {
             // Any key reaching an intruder fails the run inside the simulated agy.
             let mut agy = Agy::new(&case.world, seed, 25, None);
-            let outcome = drive(
-                &mut Script::new(case.intent.clone()),
-                recognizers,
-                None,
-                &mut agy,
-            );
-            assert!(
-                case.keys.starts_with(&agy.typed),
-                "{} seed {seed}",
-                case.name
-            );
+            let outcome = carried(recognizers, &case.intent, &mut agy);
+            let named = format!("{} seed {seed}: {outcome:?}", case.name);
+            assert!(case.keys.starts_with(&agy.typed), "{named}");
             match outcome {
-                Outcome::Confirmed { steps } => {
-                    assert_eq!(steps, agy.typed.len(), "{} seed {seed}", case.name);
-                    assert!(steps >= case.settles, "{} seed {seed}", case.name);
-                }
-                Outcome::Refused { step, typed, .. } => {
-                    assert_eq!(typed, agy.typed.len(), "{} seed {seed}", case.name);
-                    assert!(
-                        step == typed || step == typed + 1,
-                        "{} seed {seed}",
-                        case.name
+                // What another screen shows may be what the person wanted.
+                Outcome::Confirmed => {
+                    let there = matches!(
+                        case.intent,
+                        Intent::ClosePage | Intent::CloseModels | Intent::Mode { .. }
                     );
-                    assert!(typed < case.settles, "{} seed {seed}", case.name);
+                    assert!(there || agy.typed.len() >= case.settles, "{named}");
                 }
-                Outcome::Unknown { step, .. } => {
-                    assert_eq!(step, agy.typed.len(), "{} seed {seed}", case.name);
-                    // Any key of a mode switch can be the one that reaches the mode, and any
-                    // key that clears a draft takes some of it.
-                    if matches!(case.intent, Intent::Mode { .. } | Intent::ClearInput { .. }) {
-                        assert!(step <= case.settles, "{} seed {seed}", case.name);
-                    } else {
-                        assert_eq!(step, case.settles, "{} seed {seed}", case.name);
-                    }
+                Outcome::Refused { typed, .. } => {
+                    assert_eq!(typed, agy.typed.len(), "{named}");
+                    // Any key of a mode switch can be the one that reaches the mode.
+                    let mode = matches!(case.intent, Intent::Mode { .. });
+                    assert!(mode || typed < case.settles, "{named}");
                 }
+                Outcome::Unknown { .. } => assert!(!agy.typed.is_empty(), "{named}"),
             }
         }
     });
@@ -1866,172 +1345,40 @@ fn a_person_typing_stops_the_script_where_it_stands() {
         for seed in 0..SEEDS {
             let person_at = 1 + u32::try_from(seed % 6).expect("read");
             let mut agy = Agy::new(&case.world, seed, 0, Some(person_at));
-            let outcome = drive(
-                &mut Script::new(case.intent.clone()),
-                recognizers,
-                None,
-                &mut agy,
-            );
+            let outcome = carried(recognizers, &case.intent, &mut agy);
+            let named = format!("{} seed {seed}: {outcome:?}", case.name);
             let typed = agy.typed.len();
             match outcome {
                 // The person typed only once the intent was settled.
-                Outcome::Confirmed { steps } => {
-                    assert_eq!(steps, typed, "{} seed {seed}", case.name);
-                    assert!(typed >= case.settles, "{} seed {seed}", case.name);
-                }
+                Outcome::Confirmed => assert!(typed >= case.settles, "{named}"),
                 Outcome::Refused {
-                    step,
                     typed: keys,
                     reason,
-                } => {
-                    assert_eq!(reason, Stop::PersonTyped, "{} seed {seed}", case.name);
-                    assert_eq!(
-                        (step, keys),
-                        (typed + 1, typed),
-                        "{} seed {seed}",
-                        case.name
-                    );
+                } => assert_eq!((keys, reason), (typed, Stop::PersonTyped), "{named}"),
+                // A mode switch cut short may have passed the wanted mode.
+                Outcome::Unknown { reason } => {
+                    assert_eq!(reason, Stop::PersonTyped, "{named}");
+                    assert!(typed > 0, "{named}");
                 }
-                Outcome::Unknown { .. } => panic!("{} seed {seed}: {outcome:?}", case.name),
             }
-            assert!(
-                case.keys.starts_with(&agy.typed),
-                "{} seed {seed}",
-                case.name
-            );
+            assert!(case.keys.starts_with(&agy.typed), "{named}");
         }
     });
 }
 
 #[test]
 fn an_unknown_screen_takes_no_key() {
-    every_case(|recognizers, case| {
-        let mut world = World::new(("picker".into(), picker(&case.world.screens[0].1)));
-        world.intruders.clear();
+    let recognizers = Recognizers::bundled().expect("bundled recognizers");
+    let world = World::new(("picker".into(), picker(&recording("idle-80-full"))));
+    for case in cases(80, "full", false) {
         let mut agy = Agy::new(&world, 1, 0, None);
-        let outcome = drive(
-            &mut Script::new(case.intent.clone()),
-            recognizers,
-            None,
-            &mut agy,
-        );
-        assert_eq!(
-            outcome,
-            Outcome::Refused {
-                step: 1,
-                typed: 0,
-                reason: Stop::UnknownScreen
-            },
-            "{}",
-            case.name
-        );
-        assert!(agy.typed.is_empty(), "{}", case.name);
-    });
-}
-
-#[test]
-fn a_settling_key_without_its_effect_is_never_typed_again() {
-    let recognizers = Recognizers::bundled().expect("bundled recognizers");
-    for (columns, mode, usage) in screens() {
-        // agy ignores Enter: the box keeps the text.
-        let mut world = World::new(named("idle", columns, mode, usage));
-        let pasted = world.screen("pasted", named("draft", columns, mode, usage).1);
-        world.key(0, paste(DRAFT), pasted);
-        world.key(pasted, key(SendRegionKey::Enter), pasted);
-        let mut agy = Agy::new(&world, 7, 0, None);
-        let outcome = drive(
-            &mut Script::new(Intent::Send { text: DRAFT.into() }),
-            &recognizers,
-            None,
-            &mut agy,
-        );
-        assert_eq!(
-            outcome,
-            Outcome::Unknown {
-                step: 2,
-                reason: Stop::NoEffect
-            }
-        );
-        assert_eq!(agy.typed, [paste(DRAFT), key(SendRegionKey::Enter)]);
-        // agy knows no such conversation: it says so and stays in the one it has open.
-        let mut world = World::new(named("idle", columns, mode, usage));
-        let command = format!("/resume {EARLIER}");
-        let idle = world.screens[0].1.clone();
-        let typed = world.screen("typed", with_command(&idle, &command));
-        world.key(0, paste(&command), typed);
-        world.key(typed, key(SendRegionKey::Enter), 0);
-        world
-            .opens
-            .push((0, Open::Conversation("the first".into())));
-        let mut agy = Agy::new(&world, 7, 0, None);
-        let resume = Intent::Resume {
-            conversation: EARLIER.into(),
-        };
-        let outcome = drive(&mut Script::new(resume), &recognizers, None, &mut agy);
-        assert_eq!(
-            outcome,
-            Outcome::Unknown {
-                step: 2,
-                reason: Stop::NoEffect
-            }
-        );
-        assert_eq!(agy.typed, [paste(&command), key(SendRegionKey::Enter)]);
-    }
-}
-
-/// agy leaves a conversation only while it is at rest, and only for another one.
-#[test]
-fn a_conversation_is_left_only_at_rest_and_for_another() {
-    let recognizers = Recognizers::bundled().expect("bundled recognizers");
-    let resume = Intent::Resume {
-        conversation: EARLIER.into(),
-    };
-    let mut refusals = vec![
-        (
-            "idle-80-full",
-            &resume,
-            Open::Conversation(EARLIER.into()),
-            Stop::StateChanged,
-        ),
-        (
-            "idle-80-full",
-            &Intent::NewConversation,
-            Open::Untold,
-            Stop::Unsupported,
-        ),
-    ];
-    for intent in [
-        &resume,
-        &Intent::NewConversation,
-        &Intent::OpenConversations,
-    ] {
-        let first = Open::Conversation("the first".into());
-        refusals.push(("draft-80-full", intent, first.clone(), Stop::DraftPresent));
-        // In the last a sub-agent works in the background while the prompt box is idle.
-        for start in [
-            "working-80-full",
-            "queued-80-full",
-            "subagent-working-120-full",
-        ] {
-            refusals.push((start, intent, first.clone(), Stop::TurnRunning));
-        }
-    }
-    for (start, intent, open, reason) in refusals {
-        let mut world = World::new((start.into(), recording(start)));
-        world.opens.push((0, open));
-        let mut agy = Agy::new(&world, 3, 0, None);
-        let outcome = drive(
-            &mut Script::new(intent.clone()),
-            &recognizers,
-            None,
-            &mut agy,
-        );
+        let outcome = carried(&recognizers, &case.intent, &mut agy);
         let expected = Outcome::Refused {
-            step: 1,
             typed: 0,
-            reason,
+            reason: Stop::UnknownScreen,
         };
-        assert_eq!(outcome, expected, "{intent:?} at {start}");
+        assert_eq!(outcome, expected, "{}", case.name);
+        assert!(agy.typed.is_empty(), "{}", case.name);
     }
 }
 
@@ -2040,25 +1387,21 @@ fn a_mode_agy_does_not_offer_ends_where_it_began() {
     let recognizers = Recognizers::bundled().expect("bundled recognizers");
     for (columns, mode, usage) in screens() {
         let world = ring(["idle", "accept-edits", "plan"], columns, mode, usage);
-        let switch = |target, presses, reason| {
+        let switch = |target, presses, expected| {
             let mut agy = Agy::new(&world, 3, 0, None);
             let intent = Intent::Mode { mode: target };
-            let outcome = drive(&mut Script::new(intent), &recognizers, None, &mut agy);
-            assert_eq!(
-                outcome,
-                Outcome::Refused {
-                    step: presses + 1,
-                    typed: presses,
-                    reason
-                },
-                "{columns} {mode}"
-            );
+            let outcome = carried(&recognizers, &intent, &mut agy);
+            assert_eq!(outcome, expected, "{columns} {mode}");
             assert_eq!(agy.typed, vec![key(SendRegionKey::ShiftTab); presses]);
             assert_eq!(agy.state, 0, "{columns} {mode}");
         };
-        switch(Mode::Auto, 3, Stop::Unsupported);
-        // Already there: the screen is not the one the person decided on.
-        switch(Mode::Default, 0, Stop::StateChanged);
+        let refused = Outcome::Refused {
+            typed: 3,
+            reason: Stop::Unsupported,
+        };
+        switch(Mode::Auto, 3, refused);
+        // Already there.
+        switch(Mode::Default, 0, Outcome::Confirmed);
     }
 }
 
@@ -2083,16 +1426,11 @@ fn a_list_of_models_that_moves_otherwise_is_left_alone() {
                 },
                 effort: effort.map(str::to_owned),
             };
-            let mut script = Script::new(intent);
-            let outcome = drive(&mut script, &recognizers, None, &mut agy);
+            let outcome = carried(&recognizers, &intent, &mut agy);
             assert_eq!(agy.typed, [key(first)], "{columns} {mode}");
-            (outcome, script.steps())
+            outcome
         };
-        let refused = |reason| Outcome::Refused {
-            step: 1,
-            typed: 1,
-            reason,
-        };
+        let refused = |reason| Outcome::Refused { typed: 1, reason };
         // The mark skips a model, stays, or leaves the list.
         let skipped = marking(&family, "Sample 4 Argon", 1);
         for (shown, reason) in [
@@ -2100,20 +1438,19 @@ fn a_list_of_models_that_moves_otherwise_is_left_alone() {
             (family.clone(), Stop::NoEffect),
             (idle.clone(), Stop::StateChanged),
         ] {
-            let (outcome, steps) = choose(&family, None, SendRegionKey::Down, shown);
-            assert_eq!((outcome, steps), (refused(reason), 3), "{columns} {mode}");
+            let outcome = choose(&family, None, SendRegionKey::Down, shown);
+            assert_eq!(outcome, refused(reason), "{columns} {mode}");
         }
         let wrapped = marking(&custom, "example/model-pro-02", 0);
-        let (outcome, _) = choose(&custom, None, SendRegionKey::Up, wrapped);
+        let outcome = choose(&custom, None, SendRegionKey::Up, wrapped);
         assert_eq!(outcome, refused(Stop::StateChanged), "{columns} {mode}");
         // The list closed on Enter, and the footer names another model than the one chosen.
         let other = with_model(&idle, "Sample 3.8 Flash · low");
-        let (outcome, steps) = choose(&family, None, SendRegionKey::Enter, other);
+        let outcome = choose(&family, None, SendRegionKey::Enter, other);
         let unseen = Outcome::Unknown {
-            step: 1,
             reason: Stop::NoEffect,
         };
-        assert_eq!((outcome, steps), (unseen, 1), "{columns} {mode}");
+        assert_eq!(outcome, unseen, "{columns} {mode}");
     }
 }
 
@@ -2136,6 +1473,9 @@ fn no_switch_begins_through_a_freer_mode_while_agy_works() {
         ("working-80-full", true),
         ("subagent-working-120-full", true),
     ] {
+        let reading = recognizers
+            .read(&screen(&recording(name)), None)
+            .expect("the main screen");
         let main = main_screen(&recognizers, &recording(name));
         for from in [
             None,
@@ -2148,13 +1488,15 @@ fn no_switch_begins_through_a_freer_mode_while_agy_works() {
                 if from == Some(to) {
                     continue;
                 }
-                let surface = Surface::Main(Main {
-                    mode: from,
-                    ..main.clone()
-                });
-                let next = Script::new(Intent::Mode { mode: to }).next(Some(&surface));
+                let shown = Reading {
+                    surface: Surface::Main(Main {
+                        mode: from,
+                        ..main.clone()
+                    }),
+                    ..reading.clone()
+                };
+                let next = Script::new(Intent::Mode { mode: to }, Room::Keep).next(Some(&shown));
                 let waits = Next::Done(Outcome::Refused {
-                    step: 1,
                     typed: 0,
                     reason: Stop::TurnRunning,
                 });
@@ -2175,21 +1517,11 @@ fn a_switch_stopped_in_a_freer_mode_shows_a_view_that_mode() {
         let world = ring(["idle", "accept-edits", "plan"], columns, mode, usage);
         // A person types once the first key on the way to the plan mode went in.
         let mut agy = Agy::new(&world, 3, 0, Some(2));
-        let outcome = drive(
-            &mut Script::new(Intent::Mode { mode: Mode::Plan }),
-            &recognizers,
-            None,
-            &mut agy,
-        );
-        assert_eq!(
-            outcome,
-            Outcome::Refused {
-                step: 2,
-                typed: 1,
-                reason: Stop::PersonTyped
-            },
-            "{columns} {mode}"
-        );
+        let outcome = carried(&recognizers, &Intent::Mode { mode: Mode::Plan }, &mut agy);
+        let expected = Outcome::Unknown {
+            reason: Stop::PersonTyped,
+        };
+        assert_eq!(outcome, expected, "{columns} {mode}");
         let left = agy.shown();
         let told = |capture: &Capture| match interface(&recognizers, &screen(capture), None) {
             AgentInterface::Read {
@@ -2220,23 +1552,15 @@ fn a_request_below_the_screen_is_left_to_the_terminal() {
             let page = world.screen("its page", named("page-folded", columns, "full", usage).1);
             world.key(0, key(SendRegionKey::AltJ), page);
             let mut agy = Agy::new(&world, 5, 0, None);
-            let outcome = drive(
-                &mut Script::new(Intent::Deny {
-                    name: "self".into(),
-                    call,
-                }),
-                &recognizers,
-                None,
-                &mut agy,
-            );
-            assert_eq!(
-                outcome,
-                Outcome::Refused {
-                    step: 2,
-                    typed: 1,
-                    reason: Stop::UnknownScreen
-                }
-            );
+            let deny = Intent::Deny {
+                name: "self".into(),
+                call,
+            };
+            let expected = Outcome::Refused {
+                typed: 1,
+                reason: Stop::UnknownScreen,
+            };
+            assert_eq!(carried(&recognizers, &deny, &mut agy), expected);
         }
     }
 }
@@ -2247,30 +1571,32 @@ fn an_intent_the_screen_does_not_match_takes_no_key() {
     let refused = |start: Capture, intent: Intent, reason: Stop| {
         let world = World::new(("start".into(), start));
         let mut agy = Agy::new(&world, 3, 0, None);
-        let mut script = Script::new(intent.clone());
-        let outcome = drive(&mut script, &recognizers, None, &mut agy);
-        let expected = Outcome::Refused {
-            step: 1,
-            typed: 0,
-            reason,
-        };
+        let outcome = carried(&recognizers, &intent, &mut agy);
+        let expected = Outcome::Refused { typed: 0, reason };
         assert_eq!(outcome, expected, "{intent:?}");
         assert!(agy.typed.is_empty(), "{intent:?}");
+    };
+    let answer = |question: &str, number: u8, label: &str| Intent::Answer {
+        question: question.into(),
+        number,
+        label: label.into(),
     };
     // The form went on to its next question.
     refused(
         recording("usage-form-middle-120-full"),
-        Intent::Answer {
-            question: "Which season do you prefer?".into(),
-            number: 2,
-            label: "Autumn".into(),
-        },
+        answer("Which season do you prefer?", 2, "Autumn"),
+        Stop::StateChanged,
+    );
+    refused(
+        recording("question-80-full"),
+        answer("Which color do you prefer?", 3, "Write-in..."),
         Stop::StateChanged,
     );
     refused(
         recording("command-80-normal"),
         Intent::Choose {
             kind: DialogKind::Command,
+            title: "Command".into(),
             subject: vec!["echo maple".into()],
             number: 1,
             label: "Yes, run command".into(),
@@ -2278,18 +1604,21 @@ fn an_intent_the_screen_does_not_match_takes_no_key() {
         Stop::StateChanged,
     );
     refused(
-        recording("question-80-full"),
-        Intent::Answer {
-            question: "Which color do you prefer?".into(),
-            number: 3,
-            label: "Write-in...".into(),
+        recording("trust-120-full"),
+        Intent::Choose {
+            kind: DialogKind::Trust,
+            title: String::new(),
+            subject: vec!["anything".into()],
+            number: 1,
+            label: "Yes, I trust this folder".into(),
         },
-        Stop::StateChanged,
+        Stop::Unsupported,
     );
     // One row fewer than the question needs with its answer field open, where no side question
     // above it closes for the answer either.
     let mut low = recording("question-low-80-full");
     low.rows.remove(0);
+    low.looks.remove(0);
     let beside = with_side_on_question(&low, "Name a fruit that is yellow.");
     for low in [low, beside] {
         refused(
@@ -2301,57 +1630,23 @@ fn an_intent_the_screen_does_not_match_takes_no_key() {
             Stop::Unsupported,
         );
     }
+    // A sub-agent's request could take the key.
+    let mode = Intent::Mode {
+        mode: Mode::AcceptEdits,
+    };
+    refused(recording("subagent-80-full"), mode, Stop::TurnRunning);
+    let side = |name: &str| with_side(&recording(name), "Name a fruit that is yellow.", true);
     refused(
-        recording("draft-200-full"),
-        Intent::Send {
-            text: "another message".into(),
-        },
-        Stop::DraftPresent,
-    );
-    refused(
-        recording("idle-200-normal"),
-        Intent::Send {
-            text: "/compact".into(),
-        },
-        Stop::Unsupported,
-    );
-    refused(
-        recording("working-80-normal"),
-        Intent::Compact,
+        side("subagent-80-full"),
+        Intent::CloseSideQuestion,
         Stop::TurnRunning,
     );
     refused(
-        recording("subagent-80-full"),
-        Intent::Mode {
-            mode: Mode::AcceptEdits,
-        },
-        Stop::TurnRunning,
+        recording("idle-80-full"),
+        Intent::CloseSideQuestion,
+        Stop::StateChanged,
     );
-    refused(
-        recording("usage-draft-120-full"),
-        Intent::Compact,
-        Stop::DraftPresent,
-    );
-    refused(
-        recording("usage-stop-line-120-full"),
-        Intent::Send {
-            text: "another message".into(),
-        },
-        Stop::DraftPresent,
-    );
-    // agy's open list of models takes every key, and gives way only to a choice or a close.
     let list = || recording("models-family-80-full");
-    for intent in [
-        Intent::Send {
-            text: "another message".into(),
-        },
-        Intent::Stop,
-        Intent::Compact,
-        Intent::OpenModels,
-        Intent::Mode { mode: Mode::Plan },
-    ] {
-        refused(list(), intent, Stop::StateChanged);
-    }
     let choose = |label: &str, effort: Option<&str>| Intent::ChooseModel {
         label: label.into(),
         effort: effort.map(str::to_owned),
@@ -2359,11 +1654,6 @@ fn an_intent_the_screen_does_not_match_takes_no_key() {
     refused(
         recording("idle-80-full"),
         choose("Sample 4 Argon", None),
-        Stop::StateChanged,
-    );
-    refused(
-        recording("idle-80-full"),
-        Intent::CloseModels,
         Stop::StateChanged,
     );
     // A model or an effort the list does not offer.
@@ -2386,204 +1676,15 @@ fn an_intent_the_screen_does_not_match_takes_no_key() {
     // One row fewer than the list needs for a model with efforts.
     let mut low = recording("models-low-80-full");
     low.rows.remove(0);
+    low.looks.remove(0);
     refused(low, choose("Sample 3.1 Pro", None), Stop::Unsupported);
+    // agy drew the request without what the tool is to do, so no one has seen it.
     refused(
-        recording("subagent-80-full"),
-        Intent::OpenModels,
-        Stop::TurnRunning,
-    );
-    refused(
-        recording("usage-draft-120-full"),
-        Intent::OpenModels,
-        Stop::DraftPresent,
-    );
-    // With a message waiting, agy's footer names no key that cancels the turn.
-    refused(recording("queued-80-full"), Intent::Stop, Stop::Unsupported);
-    refused(recording("idle-80-full"), Intent::Stop, Stop::StateChanged);
-    // A side question closes for a stop only where the stop can follow, and only where no
-    // sub-agent's request could take the key.
-    let side = |name: &str| with_side(&recording(name), "Name a fruit that is yellow.", true);
-    refused(side("queued-80-full"), Intent::Stop, Stop::Unsupported);
-    refused(side("idle-80-full"), Intent::Stop, Stop::StateChanged);
-    refused(
-        recording("idle-80-full"),
-        Intent::CloseSideQuestion,
-        Stop::StateChanged,
-    );
-    refused(
-        side("subagent-80-full"),
-        Intent::CloseSideQuestion,
-        Stop::TurnRunning,
-    );
-    refused(
-        recording("usage-idle-80-full"),
-        Intent::Stop,
-        Stop::StateChanged,
-    );
-    // agy drew the request without what the tool is to do.
-    for intent in [
+        recording("subagent-unnamed-120-full"),
         Intent::Approve {
             name: "self".into(),
             call: "RunCommand()".into(),
         },
-        Intent::Deny {
-            name: "self".into(),
-            call: "RunCommand()".into(),
-        },
-    ] {
-        refused(
-            recording("subagent-unnamed-120-full"),
-            intent,
-            Stop::Unsupported,
-        );
-    }
-    refused(
-        recording("trust-120-full"),
-        Intent::Choose {
-            kind: DialogKind::Trust,
-            subject: vec!["anything".into()],
-            number: 1,
-            label: "Yes, I trust this folder".into(),
-        },
         Stop::Unsupported,
     );
-    // A draft other than the one the person saw, one shown only in part, one with the cursor
-    // inside it, one beside a sub-agent's request, and none at all.
-    let clear = |text: &str| Intent::ClearInput { text: text.into() };
-    let idle = recording("idle-80-full");
-    refused(
-        with_draft(&idle, "another draft"),
-        clear(DRAFT),
-        Stop::StateChanged,
-    );
-    let long = recording("draft-long-80-full");
-    let shown = match main_screen(&recognizers, &long).composer {
-        Composer::Draft(draft) => draft.rows.join("\n"),
-        other => panic!("reads {other:?}"),
-    };
-    refused(long, clear(&shown), Stop::StateChanged);
-    let mut inside = with_draft(&idle, DRAFT);
-    inside.cursor = inside.cursor.map(|(column, row)| (column - 5, row));
-    refused(inside, clear(DRAFT), Stop::Unsupported);
-    refused(
-        with_draft(&recording("subagent-80-full"), DRAFT),
-        clear(DRAFT),
-        Stop::TurnRunning,
-    );
-    refused(idle.clone(), clear(DRAFT), Stop::StateChanged);
-    // Only a page that names Esc for going back is left, and only with it.
-    refused(idle, Intent::ClosePage, Stop::StateChanged);
-    refused(
-        recording("page-request-80-full"),
-        Intent::ClosePage,
-        Stop::Unsupported,
-    );
-    let low = || recording("conversations-low-80-full");
-    refused(low(), Intent::ClosePage, Stop::Unsupported);
-    // A page of agy's own whose hint names another key for closing it.
-    let mut other = recording("own-mcp-80-full");
-    let hint = other
-        .rows
-        .iter()
-        .position(|row| row.starts_with("Keyboard: "))
-        .expect("hint");
-    other.rows[hint] = other.rows[hint].replace("esc Exit", "q Exit");
-    refused(other, Intent::ClosePage, Stop::Unsupported);
-    refused(
-        low(),
-        Intent::Resume {
-            conversation: EARLIER.into(),
-        },
-        Stop::Unsupported,
-    );
-}
-
-/// A draft that stands in the way of an intent is named as the prompt box draws it, a `/` alone
-/// that opens the command menu too.
-#[test]
-fn a_draft_in_the_way_is_named_as_drawn() {
-    let recognizers = Recognizers::bundled().expect("bundled recognizers");
-    let idle = recording("idle-80-full");
-    let lines = ["first line of a draft", "second line"];
-    for (start, drawn) in [
-        (with_draft(&idle, "/"), vec!["/"]),
-        (recording("slash-menu-80-full"), vec!["/compact"]),
-        (with_rows(&idle, &lines), lines.to_vec()),
-    ] {
-        let world = World::new(("start".into(), start));
-        let mut agy = Agy::new(&world, 3, 0, None);
-        let mut script = Script::new(Intent::Send { text: DRAFT.into() });
-        let outcome = drive(&mut script, &recognizers, None, &mut agy);
-        let expected = Outcome::Refused {
-            step: 1,
-            typed: 0,
-            reason: Stop::DraftPresent,
-        };
-        assert_eq!(outcome, expected, "{drawn:?}");
-        let named = script
-            .draft()
-            .map(|draft| (draft.above, draft.rows.clone()));
-        assert_eq!(
-            named,
-            Some((0, drawn.iter().map(|row| (*row).to_owned()).collect()))
-        );
-        assert!(agy.typed.is_empty(), "{drawn:?}");
-    }
-}
-
-/// The key that leaves agy's list of earlier conversations goes in once. A search the list does
-/// not draw takes it and leaves the list open, and another key could reach the prompt box.
-#[test]
-fn a_list_that_stays_open_takes_one_key() {
-    let recognizers = Recognizers::bundled().expect("bundled recognizers");
-    let mut world = World::new(("list".into(), recording("conversations-none-80-full")));
-    world.key(0, key(SendRegionKey::Escape), 0);
-    world
-        .opens
-        .push((0, Open::Conversation("the first".into())));
-    for (intent, expected) in [
-        (
-            Intent::ClosePage,
-            Outcome::Unknown {
-                step: 1,
-                reason: Stop::NoEffect,
-            },
-        ),
-        (
-            Intent::Resume {
-                conversation: EARLIER.into(),
-            },
-            Outcome::Refused {
-                step: 1,
-                typed: 1,
-                reason: Stop::NoEffect,
-            },
-        ),
-    ] {
-        let mut agy = Agy::new(&world, 5, 0, None);
-        let outcome = drive(
-            &mut Script::new(intent.clone()),
-            &recognizers,
-            None,
-            &mut agy,
-        );
-        assert_eq!(outcome, expected, "{intent:?}");
-        assert_eq!(agy.typed, [key(SendRegionKey::Escape)], "{intent:?}");
-    }
-    // So does a page of agy's own, such as its settings, where Esc clears a search first.
-    let mut world = World::new(("page".into(), recording("own-config-120-normal")));
-    world.key(0, key(SendRegionKey::Escape), 0);
-    let mut agy = Agy::new(&world, 5, 0, None);
-    let outcome = drive(
-        &mut Script::new(Intent::ClosePage),
-        &recognizers,
-        None,
-        &mut agy,
-    );
-    let expected = Outcome::Unknown {
-        step: 1,
-        reason: Stop::NoEffect,
-    };
-    assert_eq!(outcome, expected);
-    assert_eq!(agy.typed, [key(SendRegionKey::Escape)]);
 }

@@ -10,18 +10,51 @@ mod script;
 mod surface;
 
 pub(crate) use drive::{Capture, Terminal, Typed, drive};
+use orchbee_terminal_protocol::{TerminalTextFrame, TerminalTextStyle};
+use orchbee_workbench_protocol::{AgentInterfacePage, AgentInterfaceRowKind};
 pub(crate) use recognizer::Recognizers;
 use script::Next;
-pub(crate) use script::{Intent, Open, Outcome, SIDE_QUESTION_COMMAND, Script, StepKey, Stop};
+pub(crate) use script::{
+    Intent, Open, Outcome, Room, SIDE_QUESTION_COMMAND, Script, StepKey, Stop,
+};
 use serde::Deserialize;
 pub(crate) use surface::interface;
 
-/// One screen as the Terminal Host draws it: the text of each visible row, top to bottom, and
-/// where the cursor stands, if it is shown.
+/// The stretches of a row that are drawn otherwise than plain text, by the columns they take.
+pub(crate) type Runs = Vec<(std::ops::Range<usize>, TerminalTextStyle)>;
+
+/// One screen as the Terminal Host draws it: the text of each visible row, top to bottom, how the
+/// rows are drawn, where that is known, and where the cursor stands, if it is shown.
 pub(crate) struct Screen<'a> {
     pub(crate) rows: &'a [String],
+    pub(crate) looks: &'a [Runs],
     pub(crate) columns: u16,
     pub(crate) cursor: Option<(u16, u16)>,
+}
+
+/// How each visible row of `frame` is drawn.
+pub(crate) fn looks(frame: &TerminalTextFrame) -> Vec<Runs> {
+    /// The codes of a cell without a colour of its own.
+    const PLAIN: [u32; 2] = [0x0100_0000, 0x0200_0000];
+    let mut rows = vec![Runs::new(); usize::from(frame.geometry.rows)];
+    for row in &frame.rows {
+        let Some(runs) = rows.get_mut(usize::from(row.index)) else {
+            continue;
+        };
+        for (column, cell) in row.cells.iter().enumerate() {
+            let style = cell.style;
+            let plain = style.flags == 0
+                && style.underline == 0
+                && PLAIN.contains(&style.foreground)
+                && PLAIN.contains(&style.background);
+            match runs.last_mut() {
+                _ if plain => {}
+                Some((run, last)) if run.end == column && *last == style => run.end += 1,
+                _ => runs.push((column..column + 1, style)),
+            }
+        }
+    }
+    rows
 }
 
 /// One option of a dialog, a question or a menu, as drawn.
@@ -30,6 +63,8 @@ pub(crate) struct Choice {
     /// The number agy draws before the label, which types that option directly.
     pub(crate) number: Option<u8>,
     pub(crate) label: String,
+    /// Whether it is checked, in a question that takes several of its options.
+    pub(crate) checked: Option<bool>,
 }
 
 /// What the prompt box holds.
@@ -54,11 +89,14 @@ pub(crate) struct Draft {
     pub(crate) end: bool,
 }
 
-/// agy's list of earlier conversations, open under the prompt box.
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub(crate) struct ConversationList {
-    /// The key the list's hint names for going back, none where the window cuts the hint off.
-    pub(crate) back_key: Option<String>,
+impl Draft {
+    /// The draft as it was typed, its wrapped rows joined again: none where the box shows only its
+    /// last rows, or a mark in the place of a paste or a picture.
+    pub(crate) fn text(&self) -> Option<String> {
+        let marked = |row: &String| row.contains("[Pasted text #") || row.contains("[Image #");
+        (self.above == 0 && !self.rows.iter().any(marked))
+            .then(|| recognizer::rejoined(&self.rows, self.width))
+    }
 }
 
 /// What agy does without asking, which its mode key cycles through.
@@ -72,13 +110,15 @@ pub(crate) enum Mode {
     Plan,
 }
 
-/// A message waiting in agy's queue, or one agy is sending into the running turn.
+/// A message waiting in agy's queue, or one agy is sending into the running turn, each in one row.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) struct Queued {
+    /// The message's first line as far as the row holds it.
     pub(crate) text: String,
-    /// The key agy names for sending the waiting message into the turn at once; `None` once
-    /// agy is sending it.
-    pub(crate) send_key: Option<String>,
+    /// The row ends in the mark agy leaves for more of the message.
+    pub(crate) cut: bool,
+    /// agy is sending it into the running turn.
+    pub(crate) sending: bool,
 }
 
 /// The last row of history when agy drew it itself.
@@ -106,8 +146,10 @@ pub(crate) struct SubagentPage {
     pub(crate) name: Option<String>,
     /// The request the page waits on; none also while it lies below the screen's last row.
     pub(crate) request: Option<PageRequest>,
-    /// The key the page names for going back; none while a request waits, when that key would
-    /// answer it.
+    /// The page takes keys for the request's options, which may lie below its last row.
+    pub(crate) asks: bool,
+    /// The key the page names for going back, which first only puts the request's options away
+    /// while they are up. Neither answers it.
     pub(crate) back_key: Option<String>,
 }
 
@@ -118,31 +160,115 @@ pub(crate) struct PageRequest {
     /// What the tool is to do, each line in one row, with whether that row reaches the screen's
     /// edge, where agy cuts it.
     pub(crate) rows: Vec<(String, bool)>,
-    /// The number of the option that refuses it.
-    pub(crate) deny: u8,
+    pub(crate) offers: Offers,
 }
 
-/// A page of agy's own, such as its settings or its help, which a command opened under the prompt
-/// box.
+/// How a request on a sub-agent's page is answered.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(crate) enum Offers {
+    /// By a digit: the number of the option that refuses it.
+    Options { deny: u8 },
+    /// Its options are put away, and this key brings them back.
+    Key(String),
+}
+
+/// A page of agy's own, such as its settings or its list of earlier conversations, which a command
+/// opened.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) struct AgentPage {
-    /// The key the page's hint names for closing it.
-    pub(crate) back_key: String,
+    /// What it shows.
+    pub(crate) view: AgentInterfacePage,
+    /// The row of the screen each row of `view` stands in.
+    pub(crate) lines: Vec<usize>,
+    /// The key that leaves it, Esc where its hints name none; none on a page that asks something,
+    /// where every key answers.
+    pub(crate) back_key: Option<String>,
+    /// The key that goes on to its next tab.
+    pub(crate) turns: Turns,
+    /// The keys that show the rows before and after those it shows.
+    pub(crate) paging: Paging,
+    /// Its search looks only once Enter is pressed.
+    pub(crate) submits: bool,
+}
+
+impl AgentPage {
+    /// The index in `view.rows` of the row the page's mark stands on.
+    pub(crate) fn marked(&self) -> Option<usize> {
+        self.view.rows.iter().position(|row| row.marked)
+    }
+
+    /// Whether `other` is this page as far as a key could have changed it: what it only shows, such
+    /// as the output of a task, may go on by itself.
+    pub(crate) fn stands(&self, other: &Self) -> bool {
+        let lists = |page: &Self| -> Vec<_> {
+            (page.view.rows.iter())
+                .filter(|row| row.kind == AgentInterfaceRowKind::Choice)
+                .map(|row| (row.text.clone(), row.marked, row.checked))
+                .collect()
+        };
+        let (mine, its) = (&self.view, &other.view);
+        (
+            &mine.title,
+            &mine.note,
+            &mine.tabs,
+            &mine.field,
+            &mine.actions,
+        ) == (&its.title, &its.note, &its.tabs, &its.field, &its.actions)
+            && lists(self) == lists(other)
+    }
+}
+
+/// The keys that show the rows of a page before and after those it shows.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum Paging {
+    /// The left and right arrow keys.
+    Arrows,
+    /// Page Up and Page Down.
+    Keys,
+    /// Only as the up and down arrow keys go on past them.
+    Rows,
+}
+
+/// The keys that go from one tab of a page to the next.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum Turns {
+    /// Tab, round and round.
+    Tab,
+    /// The left and right arrow keys.
+    Arrows,
+}
+
+/// What agy printed for a command of its own that opens no page.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(crate) struct Said {
+    /// The command as it was typed, with its slash and arguments, as far as one row shows it.
+    pub(crate) command: String,
+    pub(crate) text: String,
 }
 
 /// agy's main screen: the prompt box and what agy draws around it.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) struct Main {
     pub(crate) composer: Composer,
+    /// agy says in the prompt box that it knows no command such as the draft, which it keeps.
+    pub(crate) refused: bool,
     /// The spinner's text while a turn runs, such as `Generating...`.
     pub(crate) activity: Option<String>,
     /// The key the footer names for cancelling the running turn.
     pub(crate) cancel_key: Option<String>,
     pub(crate) queued: Vec<Queued>,
+    /// The key agy names for sending the waiting messages into the running turn at once.
+    pub(crate) send_key: Option<String>,
     pub(crate) notice: Option<Notice>,
     pub(crate) subagent: Option<SubagentRequest>,
     /// The open `/` menu.
     pub(crate) menu: Option<Menu>,
+    /// A menu that completes the draft is open, the `/` one or another: it takes Enter and Esc.
+    pub(crate) completing: bool,
+    /// How many files the agent wrote for the person to review and has no answer about.
+    pub(crate) artifacts: usize,
+    /// The last thing above the prompt box, where agy printed it for a command.
+    pub(crate) said: Option<Said>,
     /// The mode agy works in; none where the screen does not tell it.
     pub(crate) mode: Option<Mode>,
     /// The model agy answers with, and its effort where it has one, as drawn; none where the
@@ -183,9 +309,9 @@ impl Menu {
 }
 
 impl Main {
-    /// A turn runs: the spinner turns, or the footer offers to cancel.
+    /// A turn runs: the spinner turns, the footer offers to cancel, or messages wait for its end.
     pub(crate) fn busy(&self) -> bool {
-        self.activity.is_some() || self.cancel_key.is_some()
+        self.activity.is_some() || self.cancel_key.is_some() || !self.queued.is_empty()
     }
 
     /// The agent or one of its sub-agents works.
@@ -235,19 +361,32 @@ pub(crate) enum Efforts {
     Unread,
 }
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Deserialize)]
+#[serde(rename_all = "kebab-case")]
 pub(crate) enum DialogKind {
     Command,
     FileWrite,
+    FileEdit,
+    FileAccess,
+    /// A tool of an MCP server's.
+    Tool,
     Trust,
+    /// Any other permission, which only the dialog's own words tell.
+    Other,
 }
 
 /// A dialog that replaces the prompt box until it is answered.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) struct Dialog {
     pub(crate) kind: DialogKind,
-    /// The command's rows, the path as drawn, or the folder's rows.
+    /// The dialog's title and the question it asks, as drawn.
+    pub(crate) title: String,
+    pub(crate) question: String,
+    /// What the dialog is about: the command's rows, the path as drawn, the tool's name, or the
+    /// folder's rows.
     pub(crate) subject: Vec<String>,
+    /// What the dialog shows of it, such as the lines a file edit changes.
+    pub(crate) detail: Vec<String>,
     pub(crate) options: Vec<Choice>,
     /// The index in `options` of the option marked `> `.
     pub(crate) marked: usize,
@@ -259,6 +398,8 @@ pub(crate) struct Question {
     pub(crate) index: u8,
     pub(crate) total: u8,
     pub(crate) text: String,
+    /// The question takes several of its options, each checked or not.
+    pub(crate) multiple: bool,
     pub(crate) options: Vec<Choice>,
     pub(crate) marked: usize,
     pub(crate) skip_key: Option<String>,
@@ -283,13 +424,13 @@ pub(crate) struct Answer {
 pub(crate) enum Surface {
     Main(Main),
     Models(ModelList),
-    /// agy's list of earlier conversations, which takes every key until it closes.
-    Conversations(ConversationList),
     Dialog(Dialog),
     Question(Question),
     Page(SubagentPage),
     /// A page of agy's own, which takes every key until it closes.
-    AgentPage(AgentPage),
+    AgentPage(Box<AgentPage>),
+    /// The main screen with a survey of agy's in the prompt box's place, where a digit rates agy.
+    Survey(Main),
 }
 
 /// What choosing an option does, as the conversation view words it.
@@ -300,6 +441,8 @@ pub(crate) enum Meaning {
     AllowInConversation,
     AllowAlways,
     Deny,
+    DenyInConversation,
+    DenyAlways,
     WriteIn,
     Trust,
     Exit,
@@ -326,7 +469,7 @@ pub(crate) struct Reading {
     /// The rows of the main screen's prompt box and of its sub-agent request.
     composer: Option<std::ops::Range<usize>>,
     subagent: Option<std::ops::Range<usize>>,
-    /// The rows of a sub-agent's page that name its keys.
+    /// The rows of a page or of the prompt box's menu that name its keys.
     hint: Option<std::ops::Range<usize>>,
     /// The rows of the question of the side question above the prompt box or a question.
     side: Option<std::ops::Range<usize>>,
@@ -346,11 +489,14 @@ pub(crate) enum Anchor {
     ComposerFooter,
     /// A sub-agent's request and the rows joined to it.
     Subagent,
-    /// The rows of a sub-agent's page that name its keys.
+    /// The rows of a page or of the prompt box's menu that name its keys, and the rows joined to
+    /// them.
     Hint,
     /// The question of the side question above the prompt box or a question, and the rows joined
     /// to it.
     Side,
+    /// The marked row of a page of agy's own, down to the page's key hints.
+    Mark,
 }
 
 impl Reading {
@@ -365,6 +511,15 @@ impl Reading {
     /// at the block's head or foot, such as a side question above a question and agy's usage
     /// row, are never gated.
     pub(crate) fn region(&self, anchor: Anchor) -> Option<std::ops::Range<usize>> {
+        // Any row of a page of agy's own may go on by itself, so a key there rests on its hints.
+        if let (Surface::AgentPage(page), Anchor::Hint | Anchor::Mark) = (&self.surface, anchor) {
+            let hint = self.hint.clone()?;
+            let marked = page.marked().and_then(|row| page.lines.get(row).copied());
+            return Some(match marked {
+                Some(marked) if anchor == Anchor::Mark => marked.min(hint.start)..hint.end,
+                _ => hint,
+            });
+        }
         let still = |row: usize| !self.volatile.iter().any(|range| range.contains(&row));
         let mut foot = self.block.end;
         while foot > self.block.start && !still(foot - 1) {
@@ -382,6 +537,7 @@ impl Reading {
             Anchor::Subagent => self.subagent.clone()?,
             Anchor::Hint => self.hint.clone()?,
             Anchor::Side => self.side.clone()?,
+            Anchor::Mark => return None,
         };
         let mut start = core.start;
         while start > self.block.start && still(start - 1) {

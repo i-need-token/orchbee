@@ -72,10 +72,12 @@ tips = '(?P<tips>(?:└ [^\n]*\n)*)'
 # window scrolls. agy keeps one blank row above it, and draws none of it while a page or a list
 # takes the prompt box's place. Above a question from the agent it stands right on the question.
 side = '(?:(?P<side>\n?(?P<side_question> ┃ /btw [^\n]*\n(?: ┃ [^\n]+\n)*?) ┃\n(?P<side_answer>(?: ┃(?:   [^\n]*)?\n)*?)(?:(?P<side_spinner> ┃ [\x{2800}-\x{28FF}]  [^\n]+ \((?P<side_cancel_key>\S+) to cancel\)\n)|(?P<side_hint> ┃ (?:\.\.\.(?: |\n ┃ )\(truncated\)(?: |\n ┃ )—(?: |\n ┃ )|↑/↓(?: |\n ┃ )to(?: |\n ┃ )scroll(?: |\n ┃ )\([0-9]+[-–][0-9]+(?: |\n ┃ )of(?: |\n ┃ )[0-9]+\)(?: |\n ┃ )—(?: |\n ┃ ))?(?:Tab(?: |\n ┃ )to(?: |\n ┃ )(?:expand|collapse)(?: |\n ┃ )·(?: |\n ┃ ))?(?:←/→(?: |\n ┃ )to(?: |\n ┃ )navigate(?: |\n ┃ )·(?: |\n ┃ ))?(?P<side_dismiss_key>\S+)(?: |\n ┃ )to(?: |\n ┃ )dismiss\n))))?'
-# Messages waiting for the turn to end, and one agy is sending into it.
-queued = '(?P<queued>(?:▸ [^\n]* \(\S+ to send immediately\)\n|▸ [^\n]*\n  ⎿  Sending to agent\.\.\.\n)*)'
-composer = '{rule}\n(?P<composer>>(?: [^\n]*)?\n(?:(?:  [^\n]*)?\n)*){rule}\n'
-footer = '(?:(?:(?P<shortcuts_key>\S+) for shortcuts|(?P<cancel_key>\S+) to cancel|  Press up to edit queued messages)(?: +(?P<setup>\S[^\n]*))?| +(?P<setup_alone>\S[^\n]*))\n'
+# Messages waiting for the turn to end, each in one row, and those agy is sending into it. The last
+# waiting one names the key that sends them all at once.
+queued = '(?P<queued>(?:(?:▸ [^\n]*\n)*▸ [^\n]* \((?P<send_key>\S+) to send immediately\)\n|(?:▸ [^\n]*\n)+  ⎿  Sending to agent\.\.\.\n)*)'
+# The prompt box, under a row that counts the files the agent wrote for the person to review.
+composer = '(?: +(?P<artifacts>[0-9]+) artifacts? · /artifact to review\n)?{rule}\n(?P<composer>>(?: [^\n]*)?\n(?:(?:  [^\n]*)?\n)*){rule}\n'
+footer = '(?:(?:(?P<shortcuts_key>\S+) for shortcuts|(?P<cancel_key>\S+) to cancel|  Press up to edit queued messages|press \S+ again to exit)(?: +(?P<setup>\S[^\n]*))?| +(?P<setup_alone>\S[^\n]*))\n'
 dialog_footer = '(?P<cancel_key>\S+) to cancel(?: +\S[^\n]*)?\n'
 # Between two key hints: a hint that does not fit starts the next row.
 then = '(?: · |\n  )'
@@ -90,7 +92,8 @@ usage = '(?:(?P<usage>Ctx: [^\n]*)\n)?'
 question = 'Question\n{rule}\n\nQuestion (?P<index>[1-9][0-9]?)/(?P<total>[1-9][0-9]?):(?P<question>(?: [^\n]+)?(?:\n[^\n]+)*)\n\n(?P<options>(?:[> ] [1-9]\.(?: [^\n]+)?\n(?:[^ >\n][^\n]*\n)*)*[> ] [1-9]\. Write-in\.\.\.\n)\n'
 
 # The prompt box with what agy draws around it: idle, working, with queued messages, after an
-# interruption, with a sub-agent waiting for approval, or with a side question.
+# interruption, with a sub-agent waiting for approval, or with a side question. Esc on an empty
+# idle box, and Ctrl+C, ask to be pressed again under it.
 [[surface]]
 name = "main"
 versions = { from = "1.5.32" }
@@ -104,7 +107,7 @@ rows = [
 	'{queued}',
 	'{composer}',
 	'(?P<status>(?:  [^\n]*\n)*)',
-	'(?:{rule}\n)?',
+	'(?:{rule}\n(?:  press \S+ again to [^\n]*\n)?)?',
 	'{footer}',
 	'{usage}',
 ]
@@ -127,9 +130,47 @@ rows = [
 	'(?P<menu>(?:[> ] /[^\n]*\n)+)',
 	'(?:   ↓ [0-9]+ more\n)?',
 	'\n',
-	'{cut:  ↑/↓ Navigate · enter Select · tab Complete}\n',
+	'(?P<hint>{cut:  ↑/↓ Navigate · enter Select · tab Complete}\n)',
 	# Here the footer's key closes the menu rather than cancelling a turn.
 	'(?:\S+ to cancel(?: +(?P<setup>\S[^\n]*))?| +(?P<setup_alone>\S[^\n]*))\n',
+	'{usage}',
+]
+
+# The prompt box while another menu that completes the draft is open: files after an `@`, folders
+# after `/add-dir`, or no match, where Enter chooses the marked one if there is one. Esc closes it
+# and leaves the draft, while a turn runs too. agy may first look the matches up, under a spinner,
+# and keeps the height of the menu as its matches grow fewer.
+[[surface]]
+name = "completion"
+versions = { from = "1.6.0" }
+fallback = true
+volatile = ["spinner", "tips", "side", "lookup", "usage"]
+rows = [
+	'{notice}',
+	'{subagent}',
+	'{spinner}',
+	'{tips}',
+	'{side}',
+	'{queued}',
+	'{composer}',
+	'(?:(?P<lookup>  [\x{2800}-\x{28FF}]  [^\n]*\n)\n+(?P<lookup_hint>  \S+ Cancel\n)',
+	'|(?:   ↑ [0-9]+ more\n)?(?:   No matches\n|(?:[> ] [^ \n][^\n]*\n)+)(?:   ↓ [0-9]+ more\n)?',
+	'\n+(?P<hint>{cut:  ↑/↓ Navigate · enter Select · tab Complete}\n))',
+	'(?:\S+ to cancel(?: +(?P<setup>\S[^\n]*))?| +(?P<setup_alone>\S[^\n]*))\n',
+	'{usage}',
+]
+
+# A survey agy shows by itself in the prompt box's place after some turns, where a digit rates agy
+# and Esc closes it.
+[[surface]]
+name = "survey"
+versions = { from = "1.5.32" }
+volatile = ["usage"]
+rows = [
+	" How's the CLI experience so far\\? Help us improve:\n",
+	' (?:\[[0-9]\] \S+(?:  )?)+\n',
+	'(?:\n)?',
+	'{footer}',
 	'{usage}',
 ]
 
@@ -163,72 +204,6 @@ rows = [
 	'{usage}',
 ]
 
-# agy's list of earlier conversations, which `/resume` opens under the prompt box, flat or grouped
-# by workspace. A person picks there, so only that it is open is read, and the key its hint names
-# for going back. A low window cuts the list's end off, the hint with it, and in normal mode what
-# stands above it, so the block starts at the title. Every row but the hint's starts with a space or
-# the mark: a text that spells the title above a live prompt box is no list, and neither is one
-# with a picker drawn over its end.
-[[surface]]
-name = "conversations"
-versions = { from = "1.5.32" }
-top = '  Conversations'
-rows = [
-	'  Conversations\n',
-	'  (?:Type to search|Loading|No) conversations[^\n]*\n',
-	'(?:(?:[ >][^\n]*)?\n)*?',
-	'(?:Keyboard: (?:(?:[^\n]*\n  )*[^\n]*  |(?:[^\n]*\n  )+)?(?P<back_key>\S+) Go back[^\n]*\n(?:(?: [^\n]*)?\n)*',
-	'|Keyboard: [^\n]*\n(?:(?: [^\n]*)?\n)*)?',
-	'{usage}',
-]
-
-# A page of agy's own, which a command such as `/help`, `/config`, `/mcp` or `/permissions` opens
-# under the prompt box, where it takes every key until it closes: a title, what the page shows,
-# and its key hints, which wrap like those of the list of models and name last the key that closes
-# the page. Of the page only that it is open is read, and that key. agy draws its lists of models
-# and of conversations the same way, and each of them reads as its own surface. A page whose hints
-# name no such key, as those of `/tasks` and `/hooks` do, or leave it out where the window is too
-# narrow for it, as `/config` does at 48 columns, is not read.
-[[surface]]
-name = "page"
-versions = { from = "1.6.0" }
-fallback = true
-volatile = ["spinner", "tips", "usage"]
-rows = [
-	'{notice}',
-	'{subagent}',
-	'{spinner}',
-	'{tips}',
-	'{queued}',
-	'{composer}',
-	'(?:[^\n]*\n)*?',
-	'\n',
-	'(?P<hint>Keyboard: (?:(?:[^\n]*\n  )*[^\n]*  |(?:[^\n]*\n  )+)?(?P<back_key>\S+) (?:Close|Exit|Cancel|Dismiss|Go Back|Clear Search/Exit)\n)',
-	'(?:\n{footer})?',
-	'{usage}',
-]
-
-# The same for a page that scrolls itself, such as `/context` or `/usage`: its title starts with
-# `└`, and its key hints, `·` apart, follow its last row without a blank one.
-[[surface]]
-name = "scrolling-page"
-versions = { from = "1.6.0" }
-fallback = true
-volatile = ["spinner", "tips", "usage"]
-rows = [
-	'{notice}',
-	'{subagent}',
-	'{spinner}',
-	'{tips}',
-	'{queued}',
-	'{composer}',
-	'└ [^\n]+\n',
-	'(?:[^\n]*\n)*?',
-	'(?P<hint>  ↑/↓ Scroll(?:{then}[^\n·]+)*{then}(?P<back_key>\S+) Close\n)',
-	'(?:{footer})?',
-	'{usage}',
-]
-
 # A command to run, with agy's default permissions. Options 2 and 3 wrap where the width asks for
 # it, with their continuation in the first column; option 3 writes agy's `settings.json`.
 [[surface]]
@@ -243,7 +218,7 @@ rows = [
 	'Requesting permission for:\n',
 	'(?P<subject>(?:   [^\n]*\n)+)',
 	'\n',
-	'Run this command\?\n',
+	'(?P<asked>Run this command\?)\n',
 	'(?P<options>[> ] 1\. Yes, run command\n',
 	'[> ] 2\. {wrap:Yes, and always allow in this conversation for commands that start with}(?: [^\n]*)?\n(?:[^ >\n][^\n]*\n)*',
 	'[> ] 3\. {wrap:Yes, and always allow for commands that start with}(?: [^\n]*)?\n(?:[^ >\n][^\n]*\n)*',
@@ -273,7 +248,7 @@ rows = [
 	'Requesting permission for:\n',
 	'(?P<subject>(?:   [^\n]*\n)+)',
 	'\n',
-	'Run this command\?\n',
+	'(?P<asked>Run this command\?)\n',
 	'(?P<options>[> ] 1\. Yes, run command\n[> ] 2\. No, cancel\n)',
 	'\n',
 	'{cut:  ↑/↓ Navigate · tab Amend · ctrl+g edit/expand command}\n',
@@ -295,7 +270,7 @@ rows = [
 	'\n',
 	'(?P<subject>[^\n]+)\n',
 	'(?P<diff>(?:(?:  [^\n]*|…[^\n]*)?\n)*?)',
-	'Allow creation of this file\?\n',
+	'(?P<asked>Allow creation of this file\?)\n',
 	'(?P<options>[> ] 1\. Yes, allow creation\n[> ] 2\. No, deny creation\n)',
 	'\n',
 	'  ↑/↓ Navigate · f full diff\n',
@@ -304,8 +279,42 @@ rows = [
 ]
 options = [{ meaning = "allow" }, { meaning = "deny" }]
 
+# Any other permission agy asks for, each drawn the same way: a title over a rule, what the call is
+# about, the question and its numbered answers. A file edit shows the lines it changes under the
+# path, and takes no Esc, which it says once Esc was pressed.
+[[surface]]
+name = "request"
+versions = { from = "1.6.0" }
+fallback = true
+volatile = ["usage"]
+rows = [
+	'(?P<title>[^ >\n][^\n]*)\n',
+	'{rule}\n',
+	'(?:\n)?',
+	'(?P<subject>(?:[^\n]*\n)*?)',
+	'(?P<asked>[^ >\n][^\n]*(?:\n[^ >\n][^\n]*)*\?)\n',
+	'(?P<options>(?:[> ] [1-9]\. [^\n]+\n(?:[^ >\n][^\n]*\n)*)+)',
+	'\n',
+	'  ↑/↓ Navigate[^\n]*\n',
+	'(?:Esc disabled [^\n]*\n)?',
+	'{dialog_footer}',
+	'{usage}',
+]
+titles = { "Pending edit" = "file-edit", "File access" = "file-access", "MCP" = "tool" }
+worded = [
+	{ label = 'Yes\b.*\(Persist to [^)]*\)', meaning = "allow-always", settings = true },
+	{ label = 'Yes\b.*\balways\b.*\bin this conversation\b.*', meaning = "allow-in-conversation" },
+	{ label = 'Yes\b.*\balways\b.*', meaning = "allow-always", settings = true },
+	{ label = 'Yes\b.*', meaning = "allow" },
+	{ label = 'No\b.*\(Persist to [^)]*\)', meaning = "deny-always", settings = true },
+	{ label = 'No\b.*\balways\b.*\bin this conversation\b.*', meaning = "deny-in-conversation" },
+	{ label = 'No\b.*\balways\b.*', meaning = "deny-always", settings = true },
+	{ label = 'No\b.*', meaning = "deny" },
+]
+
 # A question from the agent, alone or one of a form that moves on with each answer and is submitted
-# with its last one; an option chosen before carries a check mark. Its last option opens a field for
+# with its last one; an option chosen before carries a check mark. One that takes several of its
+# options draws a box before each, which the option's digit checks. Its last option opens a field for
 # an answer of one's own, and while it is marked the hint words Enter for it. A side question above
 # it takes Enter and Esc, and the question the digits and arrow keys.
 [[surface]]
@@ -315,7 +324,7 @@ volatile = ["side", "usage"]
 rows = [
 	'{side}',
 	'{question}',
-	'  ↑/↓ Navigate · (?:(?:← Back · )?(?:→ Next · )?enter (?:Select|Write-in)|← Back · enter Submit All) · (?P<skip_key>\S+) Skip\n',
+	'  ↑/↓ Navigate · (?:← Back · )?(?:→ Next · )?(?:(?P<toggles>space Toggle) · )?enter (?:Select|Write-in|Next|Submit|Submit All) · (?P<skip_key>\S+) Skip\n',
 	'{dialog_footer}',
 	'{usage}',
 ]
@@ -340,7 +349,8 @@ last_option = { meaning = "write-in" }
 
 # A sub-agent's own page in agy's manager, which the second key of its request opens: the path of
 # names down to it, its state, its task and tools, the request it waits on, and what it did. While
-# a request waits, a digit answers it; after that the page names the key that goes back. agy cuts
+# a request waits, a digit answers it, or a key puts its options away, and then one brings them
+# back; after that the page names the key that goes back. agy cuts
 # each line of the call at the screen's edge. A page longer than the screen shows its first rows
 # and how many there are, so its request may lie below them.
 [[surface]]
@@ -363,13 +373,15 @@ rows = [
 	'  ─+\n',
 	'\n',
 	'(?P<subagent>  ⚠ Approval Required\n',
-	'    > (?P<subagent_tool>[^\n]+)\n',
+	'(?:    > (?P<subagent_tool>[^\n]+)\n',
 	'(?P<subagent_call>(?:      [^\n]+\n)+?)',
 	'      [> ] 1\. Yes, approve\n',
-	'      [> ] (?P<deny_number>2)\. No, deny\n)?',
+	'      [> ] (?P<deny_number>2)\. No, deny\n',
+	'|    (?P<left_tool>[^\n >][^\n]*)\n',
+	'(?P<left_call>(?:      [^\n]+\n)+)))?',
 	'(?P<history>(?:(?:  [^\n]*)?\n)*?)',
 	'|(?:(?:  [^\n]*)?\n)*?  \(1–[0-9]+ of [0-9]+ lines\)\n)',
-	'(?P<hint>  ↑/↓ (?:navigate{then}/ select{then}enter confirm{then}\S+ cancel|scroll(?:{then}[^\n·]+)*{then}(?P<back_key>\S+) back)\n)',
+	'(?P<hint>  ↑/↓ (?:navigate{then}/ select{then}enter confirm{then}(?P<cancel_key>\S+) cancel|scroll(?:{then}(?:(?P<respond_key>\S+) respond|[^\n·]+))*(?:{then}|\n  )(?P<back_key>\S+) back)\n)',
 	'(?:(?:\S+ to cancel(?: +\S[^\n]*)?| +\S[^\n]*)?\n)?',
 	'{usage}',
 ]
@@ -397,7 +409,7 @@ rows = [
 	'\n',
 	'(?P<subject>(?:[^\n]+\n)+)',
 	'\n',
-	'{wrap:Do you trust the contents of this project?}\n',
+	'(?P<asked>{wrap:Do you trust the contents of this project?})\n',
 	'\n',
 	'{wrap:Antigravity CLI requires permission to read, edit, and execute files here.}\n',
 	'\n',

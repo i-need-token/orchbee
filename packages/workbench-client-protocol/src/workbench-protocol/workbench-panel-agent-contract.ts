@@ -12,6 +12,7 @@ import {
 } from './workbench-semantic-contract';
 
 export const WORKBENCH_MAXIMUM_ENCODED_PANEL_AGENT_RESULT_BYTES = 512 * 1024;
+export const WORKBENCH_MAXIMUM_ENCODED_PANEL_AGENT_REQUEST_BYTES = 640 * 1024;
 /** `opening`: the Agent process is seen and its screen is not yet recognised; only the Server publishes it. */
 export const PanelAgentStateSchema = z.enum([
 	'idle',
@@ -186,16 +187,39 @@ const isWrittenText = (value: string, bytes: number) =>
 	trim(value).length > 0 &&
 	!/[\p{Cc}\uD800-\uDFFF]/u.test(value.replace(/[\t\n]/gu, '')) &&
 	encodedBytes(value) <= bytes;
-/** Text an intent sends or writes in, 6 KiB at most. */
-const interfaceText = z.string().refine((value) => isWrittenText(value, 6 * 1024));
+/** The most UTF-8 bytes of one message, and of the texts an answer hands back together. */
+const MESSAGE_BYTES = 128 * 1024;
+/** Text an intent sends or writes in. */
+const interfaceText = z.string().refine((value) => isWrittenText(value, MESSAGE_BYTES));
+/** The person's own texts: those the prompt box or the queue holds, or that came out of them. */
+const interfaceTexts = z
+	.array(interfaceText)
+	.max(16)
+	.refine((texts) => texts.reduce((sum, text) => sum + encodedBytes(text), 0) <= MESSAGE_BYTES)
+	.readonly();
 const isInterfaceField = (value: string) =>
-	trim(value).length > 0 && !/[\p{Cc}\uD800-\uDFFF]/u.test(value) && encodedBytes(value) <= 512;
-/** A question, label, name or subject row an intent names, as the Agent shows it. */
+	trim(value).length > 0 && !/[\p{Cc}\uD800-\uDFFF]/u.test(value) && encodedBytes(value) <= 4096;
+/** A question, label, name or row an intent names, as the Agent shows it. */
 const interfaceField = z.string().refine(isInterfaceField);
+/** Words that may be missing. */
+const interfaceWords = z.string().refine((value) => value === '' || isInterfaceField(value));
+/** The rows a dialog shows its subject in, blank ones between them included. */
+const interfaceRows = z.array(interfaceWords).max(128).readonly();
 /** A call an intent names, which keeps the line breaks the Agent draws in it. */
 const interfaceCall = z.string().refine((value) => isInterfaceField(value.replaceAll('\n', ' ')));
 const interfaceOption = z.number().int().min(1).max(9);
-const interfaceSubject = z.array(interfaceField).min(1).max(8).readonly();
+const interfaceTrusted = interfaceRows.refine((rows) => rows.length > 0);
+/** A key as the Agent names it in a hint, such as `k` or `shift+a`. */
+const interfaceKey = z.string().regex(/^[!-~]{1,16}$/u);
+const interfaceAbove = z.number().int().min(0).max(65_535);
+const AgentInterfaceDialogKindSchema = z.enum([
+	'command',
+	'file-write',
+	'file-edit',
+	'file-access',
+	'tool',
+	'other',
+]);
 /**
  * What the Agent does without asking: what its own settings allow, file edits, edits and the
  * commands it takes for safe, which not every account has, or nothing but a plan.
@@ -206,8 +230,15 @@ const AgentInterfaceModeSchema = z.enum(['default', 'accept-edits', 'auto', 'pla
  * Agent still shows exactly that.
  */
 const AgentInterfaceIntentSchema = z.discriminatedUnion('kind', [
+	/**
+	 * Sends the text as typing it and pressing Enter would. A draft in the prompt box makes room for
+	 * it and comes back in `displacedTexts`.
+	 */
 	z.strictObject({ kind: z.literal('send'), text: interfaceText }).readonly(),
-	z.strictObject({ kind: z.literal('send-now'), text: interfaceText }).readonly(),
+	/** Sends the waiting messages into the running turn at once. */
+	z.strictObject({ kind: z.literal('send-now') }).readonly(),
+	/** Takes the waiting messages back out of the queue; they come back in `displacedTexts`. */
+	z.strictObject({ kind: z.literal('take-back') }).readonly(),
 	z.strictObject({ kind: z.literal('stop') }).readonly(),
 	z.strictObject({ kind: z.literal('compact') }).readonly(),
 	z
@@ -218,6 +249,18 @@ const AgentInterfaceIntentSchema = z.discriminatedUnion('kind', [
 			label: interfaceField,
 		})
 		.readonly(),
+	/** Answers a question that takes several options with exactly the `chosen` ones. */
+	z
+		.strictObject({
+			kind: z.literal('answer-many'),
+			question: interfaceField,
+			chosen: z
+				.array(z.strictObject({ option: interfaceOption, label: interfaceField }).readonly())
+				.min(1)
+				.max(9)
+				.readonly(),
+		})
+		.readonly(),
 	z
 		.strictObject({ kind: z.literal('write-in'), question: interfaceField, text: interfaceText })
 		.readonly(),
@@ -225,8 +268,9 @@ const AgentInterfaceIntentSchema = z.discriminatedUnion('kind', [
 	z
 		.strictObject({
 			kind: z.literal('choose'),
-			dialog: z.enum(['command', 'file-write']),
-			subject: z.array(interfaceField).min(1).max(8).readonly(),
+			dialog: AgentInterfaceDialogKindSchema,
+			title: interfaceField,
+			subject: interfaceRows,
 			option: interfaceOption,
 			label: interfaceField,
 		})
@@ -235,6 +279,10 @@ const AgentInterfaceIntentSchema = z.discriminatedUnion('kind', [
 		.strictObject({ kind: z.literal('approve'), name: interfaceField, call: interfaceCall })
 		.readonly(),
 	z.strictObject({ kind: z.literal('deny'), name: interfaceField, call: interfaceCall }).readonly(),
+	/** Opens the page of the sub-agent whose request the prompt box shows only in part. */
+	z
+		.strictObject({ kind: z.literal('open-request'), name: interfaceField, call: interfaceCall })
+		.readonly(),
 	z.strictObject({ kind: z.literal('mode'), mode: AgentInterfaceModeSchema }).readonly(),
 	z.strictObject({ kind: z.literal('open-models') }).readonly(),
 	/** `effort` is null for the one the list puts the model at. */
@@ -253,7 +301,7 @@ const AgentInterfaceIntentSchema = z.discriminatedUnion('kind', [
 		.readonly(),
 	/** Answers the trust prompt with the option of `label` while it still shows `subject`. */
 	z
-		.strictObject({ kind: z.literal('trust'), subject: interfaceSubject, label: interfaceField })
+		.strictObject({ kind: z.literal('trust'), subject: interfaceTrusted, label: interfaceField })
 		.readonly(),
 	/**
 	 * Runs the Agent's command of `name`, as its `commands` lookup lists it without the slash, with
@@ -267,35 +315,56 @@ const AgentInterfaceIntentSchema = z.discriminatedUnion('kind', [
 		})
 		.refine(
 			({ arguments: given, name }) =>
-				encodedBytes(given === null ? `/${name}` : `/${name} ${given}`) <= 6 * 1024,
+				encodedBytes(given === null ? `/${name}` : `/${name} ${given}`) <= MESSAGE_BYTES,
 		)
 		.readonly(),
+	/** Empties the Agent's prompt box, whatever it holds. */
+	z.strictObject({ kind: z.literal('clear-input') }).readonly(),
 	/**
-	 * Clears the draft `text` from the Agent's prompt box, as a refusal's `draftText` named it,
-	 * while the box still holds exactly that, and nothing else; only where the handshake lists
-	 * `agent-clear-input`.
-	 */
-	z.strictObject({ kind: z.literal('clear-input'), text: interfaceText }).readonly(),
-	/**
-	 * Leaves the page the Agent shows in its prompt box's place, a sub-agent's page, one of its own
-	 * pages or its list of earlier conversations, with the key the page names for going back; only
-	 * where the handshake lists `agent-close-page`.
+	 * Leaves every page the Agent shows in its prompt box's place, each with the key it names for
+	 * going back.
 	 */
 	z.strictObject({ kind: z.literal('close-page') }).readonly(),
 	/**
+	 * Presses a key of the open `page`, one of its actions: on the choice `row`, which the page's mark
+	 * moves to first, or, where null, on the page itself. `pgup` and `pgdown` show the rows before and
+	 * after those it shows, and `back` closes what was opened last on it. `above` counts the choices
+	 * with the same words above the row.
+	 */
+	z
+		.strictObject({
+			kind: z.literal('press-key'),
+			page: interfaceWords,
+			key: interfaceKey,
+			row: z.strictObject({ text: interfaceField, above: interfaceAbove }).readonly().nullable(),
+		})
+		.readonly(),
+	z
+		.strictObject({ kind: z.literal('open-tab'), page: interfaceWords, tab: interfaceField })
+		.readonly(),
+	/** Puts `text` in the field of the open `page` in the place of what it holds. */
+	z
+		.strictObject({ kind: z.literal('fill-field'), page: interfaceWords, text: interfaceWords })
+		.readonly(),
+	/** Stops the background task that runs `command`, below `above` running ones that run the same. */
+	z
+		.strictObject({ kind: z.literal('stop-task'), command: interfaceText, above: interfaceAbove })
+		.readonly(),
+	/** Approves or rejects the file `name` the Agent wrote for the person to review. */
+	z
+		.strictObject({ kind: z.literal('review'), name: interfaceField, approve: z.boolean() })
+		.readonly(),
+	/**
 	 * Closes the side question the Agent shows above its prompt box, with the key it names for that,
-	 * which cancels one it still answers; only where the handshake lists `agent-side-question`.
+	 * which cancels one it still answers.
 	 */
 	z.strictObject({ kind: z.literal('close-side-question') }).readonly(),
 ]);
 const interfaceCount = z.number().int().min(0).max(255);
-/** How far an intent got, never what the screen showed; `reason` is null exactly when it was confirmed. */
+/** How an intent ended, never what the screen showed; `reason` is null exactly when it was confirmed. */
 const AgentInterfaceResultSchema = z
 	.strictObject({
 		status: z.enum(['confirmed', 'refused', 'unknown']),
-		step: interfaceCount.min(1),
-		steps: interfaceCount.min(1),
-		typed: interfaceCount,
 		reason: z
 			.enum([
 				'unknown-screen',
@@ -308,22 +377,11 @@ const AgentInterfaceResultSchema = z
 				'no-effect',
 				'busy',
 				'turn-running',
+				'unknown-command',
 			])
 			.nullable(),
 	})
-	.refine(({ status, step, steps, typed, reason }) => {
-		if (step > steps) {
-			return false;
-		}
-		switch (status) {
-			case 'confirmed':
-				return reason === null && step === steps && typed === steps;
-			case 'refused':
-				return reason !== null && typed < steps && (typed === step || typed + 1 === step);
-			case 'unknown':
-				return reason !== null && step === steps && typed === steps;
-		}
-	})
+	.refine(({ status, reason }) => (status === 'confirmed') === (reason === null))
 	.readonly();
 /** One option as the Agent draws it: its number, unless none is drawn, and its label, as an intent names them. */
 const AgentInterfaceChoiceSchema = z
@@ -331,15 +389,29 @@ const AgentInterfaceChoiceSchema = z
 		number: interfaceOption.nullable(),
 		label: interfaceField,
 		meaning: z
-			.enum(['allow', 'allow-in-conversation', 'allow-always', 'deny', 'write-in', 'trust', 'exit'])
+			.enum([
+				'allow',
+				'allow-in-conversation',
+				'allow-always',
+				'deny',
+				'deny-in-conversation',
+				'deny-always',
+				'write-in',
+				'trust',
+				'exit',
+			])
 			.nullable(),
 		writesSettings: z.boolean(),
+		/** Whether it is checked, in a question that takes several options; null everywhere else. */
+		checked: z.boolean().nullable(),
 	})
 	.readonly();
 const interfaceChoices = z.array(AgentInterfaceChoiceSchema).min(1).max(9).readonly();
 /** Options numbered from one in the order drawn, as a digit chooses them. */
 const numbered = (options: readonly { readonly number: number | null }[]) =>
 	options.every((option, index) => option.number === index + 1);
+const unchecked = (options: readonly { readonly checked: boolean | null }[]) =>
+	options.every((option) => option.checked === null);
 const distinct = (values: readonly string[]) => new Set(values).size === values.length;
 /** One model of the Agent's open list; `description` is null where none is drawn whole. */
 const AgentInterfaceModelSchema = z
@@ -394,22 +466,98 @@ const AgentInterfaceSideQuestionSchema = z
 	})
 	.refine(({ answer, state }) => state === 'answered' || answer === null)
 	.readonly();
+const AgentInterfaceSubagentSchema = z
+	.strictObject({ name: interfaceField, tool: interfaceField, call: interfaceCall })
+	.readonly();
+/**
+ * One row of a page: a line of text, which may be empty between two paragraphs, the title of the rows
+ * under it, a choice the page's mark can stand on, or more on the choice above it. Only a choice has
+ * a value beside it, is marked, on or off, or `nested`, offered by the open one above it.
+ */
+const AgentInterfaceRowSchema = z
+	.strictObject({
+		kind: z.enum(['text', 'heading', 'choice', 'detail']),
+		text: interfaceWords,
+		value: interfaceField.nullable(),
+		marked: z.boolean(),
+		checked: z.boolean().nullable(),
+		nested: z.boolean(),
+	})
+	.refine(
+		(row) =>
+			(row.kind === 'text' || row.text !== '') &&
+			(row.kind === 'choice' ||
+				(row.value === null && !row.marked && row.checked === null && !row.nested)),
+	)
+	.readonly();
+const interfaceRowNumber = z.number().int().min(1).max(4_294_967_295);
+/** A page of the Agent's own, as far as its terminal shows it. */
+const AgentInterfacePageSchema = z
+	.strictObject({
+		/** The title, which the intents that act on the page name; empty where it scrolled past it. */
+		title: interfaceWords,
+		note: interfaceField.nullable(),
+		tabs: z
+			.array(z.strictObject({ label: interfaceField, current: z.boolean() }).readonly())
+			.max(16)
+			.refine((tabs) => tabs.filter((tab) => tab.current).length <= 1)
+			.readonly(),
+		/** The field that searches the page or takes a value; `fillable` where `fill-field` fills it. */
+		field: z
+			.strictObject({
+				text: interfaceWords,
+				hint: interfaceField.nullable(),
+				search: z.boolean(),
+				fillable: z.boolean(),
+			})
+			.readonly()
+			.nullable(),
+		rows: z
+			.array(AgentInterfaceRowSchema)
+			.max(256)
+			.refine((rows) => rows.filter((row) => row.marked).length <= 1)
+			.readonly(),
+		/** Which part of all its rows the page shows, where it shows only a part. */
+		window: z
+			.strictObject({
+				first: interfaceRowNumber,
+				last: interfaceRowNumber,
+				total: interfaceRowNumber,
+			})
+			.refine(({ first, last, total }) => first <= last && last <= total)
+			.readonly()
+			.nullable(),
+		/** The keys the page names, on the marked choice or on the page, which `press-key` presses. */
+		actions: z
+			.array(
+				z.strictObject({ key: interfaceKey, label: interfaceField, onRow: z.boolean() }).readonly(),
+			)
+			.max(16)
+			.readonly(),
+		/** `close-page` closes it; else it asks something, and only an answer leaves it. */
+		closable: z.boolean(),
+	})
+	.readonly();
 /** What the Agent's screen shows, read whole. */
 const AgentInterfaceSurfaceSchema = z.discriminatedUnion('kind', [
 	z
 		.strictObject({
 			kind: z.literal('main'),
 			busy: z.boolean(),
-			draft: z.boolean(),
-			menu: z.boolean(),
+			/** The draft in the prompt box; its text is null where the box shows it only in part. */
+			draft: z.strictObject({ text: interfaceText.nullable() }).readonly().nullable(),
+			/** The waiting messages, each by the start of its first line, `cut` where it goes on. */
 			queued: z
-				.array(z.strictObject({ text: interfaceText, sendable: z.boolean() }).readonly())
+				.array(
+					z
+						.strictObject({ text: interfaceText, cut: z.boolean(), sending: z.boolean() })
+						.readonly(),
+				)
 				.max(16)
 				.readonly(),
-			subagent: z
-				.strictObject({ name: interfaceField, tool: interfaceField, call: interfaceCall })
-				.readonly()
-				.nullable(),
+			/** How many files the Agent wrote for the person to review and has no answer about. */
+			reviews: interfaceAbove,
+			subagent: AgentInterfaceSubagentSchema.nullable(),
 			/** Null where the Agent's screen does not tell it, as a narrow one may not. */
 			mode: AgentInterfaceModeSchema.nullable(),
 			/** The model and its effort as drawn, or null where the Agent's screen does not tell it. */
@@ -419,7 +567,7 @@ const AgentInterfaceSurfaceSchema = z.discriminatedUnion('kind', [
 			/**
 			 * The side question the Agent shows above its prompt box, which still takes messages and
 			 * the other intents beside it; absent while it shows none, which a page or the list of
-			 * models hides, and wherever the handshake does not list `agent-side-question`.
+			 * models hides.
 			 */
 			sideQuestion: AgentInterfaceSideQuestionSchema.optional(),
 		})
@@ -427,9 +575,13 @@ const AgentInterfaceSurfaceSchema = z.discriminatedUnion('kind', [
 	z
 		.strictObject({
 			kind: z.literal('dialog'),
-			dialog: z.enum(['command', 'file-write']),
-			subject: interfaceSubject,
-			options: interfaceChoices.refine(numbered),
+			dialog: AgentInterfaceDialogKindSchema,
+			title: interfaceField,
+			subject: interfaceRows,
+			/** What it shows of the subject, such as the lines a file edit changes. */
+			detail: interfaceRows,
+			question: interfaceField,
+			options: interfaceChoices.refine(numbered).refine(unchecked),
 		})
 		.readonly(),
 	z
@@ -438,6 +590,8 @@ const AgentInterfaceSurfaceSchema = z.discriminatedUnion('kind', [
 			index: interfaceCount.min(1),
 			total: interfaceCount.min(1),
 			question: interfaceField,
+			/** It takes several of its options, as an `answer-many` names them. */
+			multiple: z.boolean(),
 			options: interfaceChoices.refine(numbered),
 			skippable: z.boolean(),
 			writing: z.boolean(),
@@ -447,30 +601,36 @@ const AgentInterfaceSurfaceSchema = z.discriminatedUnion('kind', [
 			 */
 			sideQuestion: AgentInterfaceSideQuestionSchema.optional(),
 		})
-		.refine(({ index, total }) => index <= total)
+		.refine(
+			({ index, multiple, options, total }) => index <= total && (multiple || unchecked(options)),
+		)
 		.readonly(),
-	/** The Agent asks whether to trust its folder; no intent answers it, so the terminal takes over. */
+	/** The Agent asks whether to trust its folder, which a `trust` answers. */
 	z
 		.strictObject({
 			kind: z.literal('trust'),
-			subject: interfaceSubject,
-			options: interfaceChoices.refine(
-				(options) => numbered(options) || options.every((option) => option.number === null),
-			),
+			subject: interfaceTrusted,
+			options: interfaceChoices
+				.refine(unchecked)
+				.refine(
+					(options) => numbered(options) || options.every((option) => option.number === null),
+				),
 		})
 		.readonly(),
 	/**
-	 * The Agent's own list of earlier conversations is open; a `resume` leaves it first. Only where
-	 * the handshake lists `agent-earlier-conversations`; elsewhere it reads as `unknown`.
+	 * A page the Agent shows in its prompt box's place, one of its own that a command opened or its
+	 * list of earlier conversations. It takes every key until it closes, and any intent that needs the
+	 * prompt box closes it first.
 	 */
-	z.strictObject({ kind: z.literal('conversations') }).readonly(),
-	/**
-	 * A page the Agent shows in its prompt box's place, a sub-agent's page or one of its own that a
-	 * command opened, takes every key until it closes; `close-page` closes it. One that is
-	 * `asking` about a call names no key for that: its Esc answers the call. Only where the
-	 * handshake lists `agent-close-page`; elsewhere it reads as `unknown`.
-	 */
-	z.strictObject({ kind: z.literal('page'), asking: z.boolean() }).readonly(),
+	z.strictObject({ kind: z.literal('page'), page: AgentInterfacePageSchema }).readonly(),
+	/** A sub-agent's own page, with the request it waits on. */
+	z
+		.strictObject({
+			kind: z.literal('subagent'),
+			name: interfaceField.nullable(),
+			request: AgentInterfaceSubagentSchema.nullable(),
+		})
+		.readonly(),
 ]);
 /**
  * Where the first message of the Agent's start stands: `starting` until the Agent takes a message,
@@ -665,6 +825,11 @@ const PanelAgentActionSchema = z.discriminatedUnion('kind', [
 			presentationId: TerminalPresentationIdSchema,
 			expectedBinding: WorkbenchPresentationBindingSchema,
 			intent: AgentInterfaceIntentSchema,
+			/**
+			 * The texts this Client holds itself and knows the prompt box or the queue to hold, by which
+			 * one shown only in part is told.
+			 */
+			knownTexts: interfaceTexts.optional(),
 		})
 		.readonly(),
 	/** The interface the Agent in the Presentation's terminal shows, read only while it is shown. */
@@ -1242,7 +1407,7 @@ const PanelAgentOutcomeSchema = z.discriminatedUnion('kind', [
 			conversation: AgentConversationSchema,
 		})
 		.readonly(),
-	/** How far an intent on the Presentation's Agent got. */
+	/** How an intent on the Presentation's Agent ended. */
 	z
 		.strictObject({
 			kind: z.literal('interface-acted'),
@@ -1250,17 +1415,16 @@ const PanelAgentOutcomeSchema = z.discriminatedUnion('kind', [
 			binding: WorkbenchPresentationBindingSchema,
 			result: AgentInterfaceResultSchema,
 			/**
-			 * The draft that refused the intent, as the prompt box draws it with its rows joined by line
-			 * breaks, which a `clear-input` names; null where the box shows only part of it. Only with a
-			 * `draft-present` refusal, and only where the handshake lists `agent-clear-input`.
+			 * The person's own texts the intent took out of the prompt box or the queue, whatever its
+			 * result. One the request names among its `knownTexts` comes back as it stands there.
 			 */
-			draftText: interfaceText.nullable().optional(),
+			displacedTexts: interfaceTexts,
+			/** What the Agent printed for a command that opened nothing. */
+			answer: z
+				.string()
+				.refine((value) => isWrittenText(value, 16 * 1024))
+				.nullable(),
 		})
-		.refine(
-			({ draftText, result }) =>
-				draftText === undefined ||
-				(result.status === 'refused' && result.reason === 'draft-present'),
-		)
 		.readonly(),
 	/** The interface the Presentation's Agent shows; `binding` is null only while it has no terminal. */
 	z

@@ -69,31 +69,35 @@ pub use panel_agent::{
     AgentConfirmationView, AgentConfirmationWait, AgentConversation, AgentConversationAbsence,
     AgentConversationProvider, AgentDetectionEvaluation, AgentDetectionEvidence,
     AgentDetectionManifest, AgentDetectionRule, AgentDetectionSample, AgentInterface,
-    AgentInterfaceAbsence, AgentInterfaceDialog, AgentInterfaceIntent, AgentInterfaceMeaning,
-    AgentInterfaceMode, AgentInterfaceModel, AgentInterfaceModels, AgentInterfaceOption,
-    AgentInterfaceQueued, AgentInterfaceResult, AgentInterfaceSideQuestion,
+    AgentInterfaceAbsence, AgentInterfaceChoice, AgentInterfaceDialog, AgentInterfaceDraft,
+    AgentInterfaceField, AgentInterfaceIntent, AgentInterfaceMeaning, AgentInterfaceMode,
+    AgentInterfaceModel, AgentInterfaceModels, AgentInterfaceOption, AgentInterfacePage,
+    AgentInterfacePageAction, AgentInterfaceQueued, AgentInterfaceResult, AgentInterfaceRow,
+    AgentInterfaceRowKind, AgentInterfaceRowName, AgentInterfaceSideQuestion,
     AgentInterfaceSideState, AgentInterfaceStart, AgentInterfaceStatus, AgentInterfaceStop,
-    AgentInterfaceSubagent, AgentInterfaceSurface, AgentLastAnswer, AgentLastAnswerAbsence,
-    AgentManifestSource, AgentManifestWarning, AgentManifestWarningKind, AgentScreenExplanation,
-    AgentStartState, AgentStartStop, MAXIMUM_AGENT_ANSWER_BYTES, MAXIMUM_AGENT_COMMAND_NAME_BYTES,
-    MAXIMUM_AGENT_CONFIRMATION_ROWS, MAXIMUM_AGENT_CONFIRMATION_TEXT_BYTES,
-    MAXIMUM_AGENT_CONVERSATION_ID_BYTES, MAXIMUM_AGENT_CONVERSATION_PATH_BYTES,
+    AgentInterfaceSubagent, AgentInterfaceSurface, AgentInterfaceTab, AgentInterfaceWindow,
+    AgentLastAnswer, AgentLastAnswerAbsence, AgentManifestSource, AgentManifestWarning,
+    AgentManifestWarningKind, AgentScreenExplanation, AgentStartState, AgentStartStop,
+    MAXIMUM_AGENT_ANSWER_BYTES, MAXIMUM_AGENT_COMMAND_NAME_BYTES, MAXIMUM_AGENT_CONFIRMATION_ROWS,
+    MAXIMUM_AGENT_CONFIRMATION_TEXT_BYTES, MAXIMUM_AGENT_CONVERSATION_ID_BYTES,
+    MAXIMUM_AGENT_CONVERSATION_PATH_BYTES, MAXIMUM_AGENT_INTERFACE_ANSWER_BYTES,
     MAXIMUM_AGENT_INTERFACE_EFFORTS, MAXIMUM_AGENT_INTERFACE_FIELD_BYTES,
     MAXIMUM_AGENT_INTERFACE_MODELS, MAXIMUM_AGENT_INTERFACE_OPTIONS,
+    MAXIMUM_AGENT_INTERFACE_PAGE_ACTIONS, MAXIMUM_AGENT_INTERFACE_PAGE_ROWS,
     MAXIMUM_AGENT_INTERFACE_QUEUED, MAXIMUM_AGENT_INTERFACE_SUBJECT_ROWS,
-    MAXIMUM_AGENT_INTERFACE_TEXT_BYTES, MAXIMUM_AGENT_SIDE_ANSWER_BYTES,
-    MAXIMUM_AGENT_START_ROW_BYTES, MAXIMUM_AGENT_START_ROWS,
-    MAXIMUM_ENCODED_PANEL_AGENT_RESULT_BYTES, MAXIMUM_PANEL_AGENT_READ_ROWS,
-    MAXIMUM_PRESENTATION_TITLE_BYTES, MAXIMUM_PRESENTATION_TITLE_ROWS,
-    MAXIMUM_TERMINAL_AGENT_CHANGES, MAXIMUM_TERMINAL_AGENT_STATE_ROWS,
-    MAXIMUM_TERMINAL_TITLE_BYTES, MAXIMUM_TERMINAL_TITLE_ROWS, PanelAgentAction,
-    PanelAgentDisposition, PanelAgentFailure, PanelAgentOutcome, PanelAgentReport,
-    PanelAgentRequest, PanelAgentResult, PanelAgentRow, PanelAgentState, PanelAgentView,
-    PresentationAgentRow, PresentationConfirmationRow, PresentationDirectoryRow, PresentationTitle,
-    PresentationTitleRow, TerminalAgentChange, TerminalAgentExplanation, TerminalAgentObservation,
-    TerminalAgentStateRow, TerminalAgentStateSnapshot, TerminalTitleObservation, TerminalTitleRow,
-    agent_command_line, agent_command_name, agent_side_answer, project_terminal_title,
-    strip_terminal_title,
+    MAXIMUM_AGENT_INTERFACE_TEXT_BYTES, MAXIMUM_AGENT_INTERFACE_TEXTS,
+    MAXIMUM_AGENT_SIDE_ANSWER_BYTES, MAXIMUM_AGENT_START_ROW_BYTES, MAXIMUM_AGENT_START_ROWS,
+    MAXIMUM_ENCODED_PANEL_AGENT_REQUEST_BYTES, MAXIMUM_ENCODED_PANEL_AGENT_RESULT_BYTES,
+    MAXIMUM_PANEL_AGENT_READ_ROWS, MAXIMUM_PRESENTATION_TITLE_BYTES,
+    MAXIMUM_PRESENTATION_TITLE_ROWS, MAXIMUM_TERMINAL_AGENT_CHANGES,
+    MAXIMUM_TERMINAL_AGENT_STATE_ROWS, MAXIMUM_TERMINAL_TITLE_BYTES, MAXIMUM_TERMINAL_TITLE_ROWS,
+    PanelAgentAction, PanelAgentDisposition, PanelAgentFailure, PanelAgentOutcome,
+    PanelAgentReport, PanelAgentRequest, PanelAgentResult, PanelAgentRow, PanelAgentState,
+    PanelAgentView, PresentationAgentRow, PresentationConfirmationRow, PresentationDirectoryRow,
+    PresentationTitle, PresentationTitleRow, TerminalAgentChange, TerminalAgentExplanation,
+    TerminalAgentObservation, TerminalAgentStateRow, TerminalAgentStateSnapshot,
+    TerminalTitleObservation, TerminalTitleRow, agent_command_line, agent_command_name,
+    agent_side_answer, project_terminal_title, strip_terminal_title,
 };
 mod panel_metadata;
 pub use panel_metadata::{
@@ -384,7 +388,7 @@ use crate::{
 };
 
 /// Worst-case escaped cwd, argv, label and environment for native launch commands.
-pub const MAXIMUM_ENCODED_LAUNCH_COMMAND_BYTES: usize = 96 * 1024;
+pub const MAXIMUM_ENCODED_LAUNCH_COMMAND_BYTES: usize = 384 * 1024;
 
 pub const MAXIMUM_ENCODED_SNAPSHOT_RESULT_BYTES: usize = MAXIMUM_ENCODED_PROJECTION_BYTES + 1024;
 const MAXIMUM_BINARY64_SAFE_INTEGER: u64 = 9_007_199_254_740_991;
@@ -2602,6 +2606,9 @@ fn request_byte_limit(request: &WorkbenchRequest) -> usize {
     if matches!(request, WorkbenchRequest::AgentView(_)) {
         return crate::MAXIMUM_AGENT_VIEW_BYTES;
     }
+    if matches!(request, WorkbenchRequest::PanelAgent(_)) {
+        return MAXIMUM_ENCODED_PANEL_AGENT_REQUEST_BYTES;
+    }
     if matches!(request, WorkbenchRequest::Plugin(_)) {
         return MAXIMUM_ENCODED_PLUGIN_REQUEST_BYTES;
     }
@@ -2659,6 +2666,7 @@ fn request_byte_limit(request: &WorkbenchRequest) -> usize {
             action: WorkbenchAction::TabCreate { .. }
                 | WorkbenchAction::PanelSplit { .. }
                 | WorkbenchAction::PanelCreateTerminal { .. }
+                | WorkbenchAction::PanelStartAgentDraft { .. }
                 | WorkbenchAction::WorkspaceLaunch { .. },
             ..
         })

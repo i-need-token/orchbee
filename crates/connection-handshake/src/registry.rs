@@ -50,7 +50,7 @@ pub const PASTE_EVENTS: &str = "paste-events";
 pub const SCREEN_GATED_PROMPT: &str = "screen-gated-prompt";
 
 /// The `worker-host` capability before a Worker may send a `RegionGatedKeyInput`: the Host types
-/// one key of its fixed table, or one bracketed paste, only while the rows it names still read as
+/// one key of its fixed set, or one bracketed paste, only while the rows it names still read as
 /// they did, on a frame drawn after the last gated key, for the same process, and with no person's
 /// input since the request began. A Host without it gets no such key and no ungated fallback.
 pub const REGION_GATED_INPUT: &str = "region-gated-input";
@@ -90,29 +90,8 @@ pub const AGENT_COMMAND_LIST: &str = "agent-command-list";
 /// The `client-server` capability before a Client may send the `conversations`
 /// `workbench.agent-lookup`, which lists the Agent's earlier conversations in a folder from the
 /// Agent's own records: each by its id, its title and when it was last active, the newest first.
-/// The `interface` stream then also reads the Agent's own list open in its terminal as the
-/// `conversations` surface, so the Client can show its own list there. A Client without it offers
-/// no list of its own, and reads the Agent's open list as `unknown`.
+/// A Client without it offers no list of its own.
 pub const AGENT_EARLIER_CONVERSATIONS: &str = "agent-earlier-conversations";
-
-/// The `client-server` capability before a Client may send the `clear-input` intent, which clears
-/// the draft that stood in the way of another intent and nothing else. The answer to an intent the
-/// draft refused then names it as `draftText`, which only the Client that sent the intent reads.
-/// Any other Client reads the refusal without it and offers no such action.
-pub const AGENT_CLEAR_INPUT: &str = "agent-clear-input";
-
-/// The `client-server` capability before a Client may send the `close-page` intent, which leaves a
-/// page the Agent shows in its prompt box's place, such as a sub-agent's page, one of the Agent's
-/// own pages or its list of earlier conversations, and before the Server reads such a page to it
-/// as the `interface` stream's `page` surface. A Client without it reads that screen as `unknown`
-/// and offers no such action.
-pub const AGENT_CLOSE_PAGE: &str = "agent-close-page";
-
-/// The `client-server` capability before the Server reads the side question an Agent shows above
-/// its prompt box, with its answer, to a Client as the `interface` stream's `sideQuestion`, and
-/// before a Client may send the `close-side-question` intent, which closes it. Any other Client
-/// reads the prompt box without it and offers no such action.
-pub const AGENT_SIDE_QUESTION: &str = "agent-side-question";
 
 /// The `client-server` capability before a Client may create an Agent draft, a Tab or split whose
 /// Presentation holds an Agent's start until a person starts it, and send
@@ -553,8 +532,6 @@ impl ConnectionKind {
     pub fn capabilities(self) -> CapabilitySet {
         let names: &[&str] = match self {
             Self::ClientServer => &[
-                AGENT_CLEAR_INPUT,
-                AGENT_CLOSE_PAGE,
                 AGENT_COMMAND_LIST,
                 AGENT_COMPLETION_ACKNOWLEDGE,
                 AGENT_CONFIRMATION,
@@ -568,7 +545,6 @@ impl ConnectionKind {
                 AGENT_NEW_CONVERSATION,
                 AGENT_ORCHESTRATION,
                 AGENT_PROVIDER_DOUBAO,
-                AGENT_SIDE_QUESTION,
                 AGENT_START_CHOICES,
                 AGENT_START_MESSAGE,
                 AGENT_STATE_SINCE,
@@ -645,8 +621,6 @@ impl ConnectionKind {
     pub fn declared_capabilities(self) -> CapabilitySet {
         match self {
             Self::ClientServer => capability_set(&[
-                AGENT_CLEAR_INPUT,
-                AGENT_CLOSE_PAGE,
                 AGENT_COMMAND_LIST,
                 AGENT_COMPLETION_ACKNOWLEDGE,
                 AGENT_CONFIRMATION,
@@ -660,7 +634,6 @@ impl ConnectionKind {
                 AGENT_NEW_CONVERSATION,
                 AGENT_ORCHESTRATION,
                 AGENT_PROVIDER_DOUBAO,
-                AGENT_SIDE_QUESTION,
                 AGENT_START_CHOICES,
                 AGENT_START_MESSAGE,
                 AGENT_STATE_SINCE,

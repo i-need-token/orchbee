@@ -15,7 +15,7 @@ use orchbee_workbench_protocol::{
 };
 
 use super::super::{LocalTerminalService, agent_confirmation::terminal_key};
-use crate::agent_interface::{Screen, interface};
+use crate::agent_interface::{Screen, interface, looks};
 use crate::agent_screen::Version;
 use crate::session_coordinator::{HostAgentRun, antigravity_run, antigravity_starting};
 use crate::terminal_coordinator::BindingViewerTarget;
@@ -218,6 +218,7 @@ impl LocalTerminalService {
                 let cursor = frame.cursor;
                 let screen = Screen {
                     rows: &rows,
+                    looks: &looks(frame),
                     columns: frame.geometry.columns,
                     cursor: cursor.visible.then_some((cursor.column, cursor.row)),
                 };

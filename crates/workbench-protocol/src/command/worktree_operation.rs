@@ -7,7 +7,7 @@ use crate::{
 };
 use serde::{Deserialize, Deserializer, Serialize, de};
 
-pub const MAXIMUM_ENCODED_WORKTREE_OPERATION_BYTES: usize = 96 * 1024;
+pub const MAXIMUM_ENCODED_WORKTREE_OPERATION_BYTES: usize = 384 * 1024;
 pub const MAXIMUM_WORKTREE_OPERATION_ATTEMPTS: u32 = 64;
 /// The longest path below a checkout that `WorktreeOperationFailure::FileInUse` names, in UTF-8
 /// bytes.

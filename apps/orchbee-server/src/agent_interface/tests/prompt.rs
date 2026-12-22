@@ -1,0 +1,1166 @@
+//! What a person asks for through agy's prompt box, against a simulated agy that does with each key
+//! what agy 1.6.1 was recorded doing, and draws itself as it was recorded: whatever it shows as the
+//! person asks, a message reaches it once and whole, a command runs once, a stop ends the turn, and
+//! no text of the person's is lost on the way. It takes its keys late, turns its spinner, opens its
+//! menus a moment after the text that opens them, and on some runs loses a key, ends its turn, asks
+//! a question of its own or has a person typing into it.
+use std::collections::VecDeque;
+use std::ops::Range;
+
+use orchbee_capability_node_protocol::SendRegionKey;
+
+use super::super::{
+    Capture, Intent, Open, Outcome, Recognizers, Room, Script, StepKey, Stop, Terminal, Typed,
+    drive,
+};
+use super::screens::MODEL;
+use super::scripts::Rng;
+use super::{EARLIER, recording};
+
+const COLUMNS: u16 = 120;
+const ROWS: usize = 40;
+const SPINNER: [char; 8] = ['⣾', '⣽', '⣻', '⢿', '⡿', '⣟', '⣯', '⣷'];
+
+const DRAFT: &str = "a short draft about the harbor";
+const WAITING: &str = "then say the word done";
+const ASKED: &str = "Name a fruit that is yellow.";
+
+/// The commands the simulated agy knows, and what each says in its menu.
+const COMMANDS: [(&str, &str); 8] = [
+    (
+        "/btw",
+        "Ask a side question without interrupting the main conversation",
+    ),
+    ("/clear", "Clear conversation and start a new one"),
+    ("/compact", "Compact the conversation now"),
+    ("/config", "Open the settings"),
+    ("/copy", "Copy the last response to the clipboard"),
+    (
+        "/model",
+        "Set a model, or run a single prompt on another model",
+    ),
+    ("/resume", "Browse and resume past conversations"),
+    ("/tasks", "Manage background tasks"),
+];
+
+/// A menu that completes the draft.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum Menu {
+    Command,
+    File,
+}
+
+/// What agy shows in the prompt box's place or under it.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum Over {
+    /// Its settings, with a search that Esc clears first.
+    Settings {
+        searched: bool,
+    },
+    Conversations,
+    Models,
+    Tasks,
+    Reviews,
+    Survey,
+    Question,
+    Command,
+}
+
+/// A background task: when it started, its command and whether it still runs.
+type Task = (&'static str, &'static str, bool);
+
+#[derive(Clone, Debug)]
+struct Agy {
+    text: String,
+    /// The text is one long paste, which agy draws as a mark.
+    folded: bool,
+    /// The cursor stands after the text.
+    end: bool,
+    /// The command the box says agy does not know.
+    refused: Option<String>,
+    menu: Option<Menu>,
+    /// How many reads until the menu opens that the text asks for.
+    opening: Option<u64>,
+    busy: bool,
+    queued: Vec<String>,
+    side: Option<bool>,
+    over: Option<Over>,
+    tasks: Vec<Task>,
+    /// Each file that waits for a review, and the answers given.
+    reviews: Vec<(&'static str, Option<bool>)>,
+    marked: usize,
+    said: Option<(String, &'static str)>,
+    conversation: String,
+    /// What agy got: the messages, the commands it ran, and the texts it lost.
+    sent: Vec<String>,
+    ran: Vec<String>,
+    lost: Vec<String>,
+}
+
+impl Agy {
+    fn idle() -> Self {
+        Self {
+            text: String::new(),
+            folded: false,
+            end: true,
+            refused: None,
+            menu: None,
+            opening: None,
+            busy: false,
+            queued: Vec::new(),
+            side: None,
+            over: None,
+            tasks: Vec::new(),
+            reviews: Vec::new(),
+            marked: 0,
+            said: None,
+            conversation: "the first".to_owned(),
+            sent: Vec::new(),
+            ran: Vec::new(),
+            lost: Vec::new(),
+        }
+    }
+
+    /// The menu the text asks for.
+    fn asks(&self) -> Option<Menu> {
+        if self.folded || self.refused.is_some() {
+            None
+        } else if self.text.starts_with('/') && !self.text.contains([' ', '\n']) {
+            Some(Menu::Command)
+        } else {
+            let word = self.text.rsplit([' ', '\n']).next().unwrap_or_default();
+            word.starts_with('@').then_some(Menu::File)
+        }
+    }
+
+    /// The box's text changed: its menu opens after `late` reads.
+    fn changed(&mut self, late: u64) {
+        self.menu = None;
+        self.opening = self.asks().map(|_| late);
+    }
+
+    /// The person's letter, which a page or a request ignores.
+    fn letter(&mut self, late: u64) {
+        if self.over.is_none() && self.refused.is_none() {
+            self.text.push('x');
+            self.end = true;
+            self.changed(late);
+        }
+    }
+
+    fn receive(&mut self, text: String) {
+        if self.busy {
+            self.queued.push(text);
+        } else {
+            self.sent.push(text);
+            self.busy = true;
+        }
+    }
+
+    /// One press of the key that empties the cursor's line, or joins an empty one to the one above.
+    fn clear_line(&mut self) {
+        if self.refused.take().is_some() || self.folded {
+            self.text.clear();
+            self.folded = false;
+        } else if self.text.ends_with('\n') {
+            self.text.pop();
+        } else {
+            let line = self.text.rfind('\n').map_or(0, |at| at + 1);
+            self.text.truncate(line);
+        }
+    }
+
+    fn enter(&mut self) {
+        if self.menu == Some(Menu::File) {
+            // It completes the word the menu is for, and sends nothing.
+            self.text.push_str("-the-first-match ");
+            self.menu = None;
+            return;
+        }
+        let text = std::mem::take(&mut self.text);
+        self.menu = None;
+        self.opening = None;
+        assert!(
+            !text.is_empty() && self.refused.is_none(),
+            "Enter in an empty box"
+        );
+        self.folded = false;
+        let name = text.split(' ').next().unwrap_or_default().to_owned();
+        let known = COMMANDS.iter().any(|(command, _)| *command == name);
+        if !known && name.starts_with('/') && name == text {
+            self.refused = Some(text);
+        } else if known {
+            self.run(&name, text);
+        } else {
+            self.receive(text);
+        }
+    }
+
+    fn run(&mut self, name: &str, line: String) {
+        let argument = line
+            .split_once(' ')
+            .map(|(_, argument)| argument.to_owned());
+        match name {
+            "/compact" if self.busy => self.queued.push(line.clone()),
+            "/compact" => self.busy = true,
+            "/clear" => "another".clone_into(&mut self.conversation),
+            "/resume" => match argument {
+                Some(conversation) => self.conversation = conversation,
+                None => self.over = Some(Over::Conversations),
+            },
+            "/config" => self.over = Some(Over::Settings { searched: false }),
+            "/model" => self.over = Some(Over::Models),
+            "/tasks" => {
+                self.over = Some(Over::Tasks);
+                self.marked = 0;
+            }
+            "/btw" => self.side = Some(false),
+            _ => self.said = Some((line.clone(), "Copied last response to clipboard.")),
+        }
+        self.ran.push(line);
+    }
+
+    fn escape(&mut self) {
+        match self.over {
+            Some(Over::Settings { searched: true }) => {
+                self.over = Some(Over::Settings { searched: false });
+            }
+            // It cancels the turn with the dialog, and skips the question.
+            Some(Over::Command) => {
+                self.over = None;
+                self.busy = false;
+            }
+            Some(_) => self.over = None,
+            None if self.menu.is_some() => self.menu = None,
+            None if self.side.is_some() => self.side = None,
+            None if !self.queued.is_empty() => {
+                if !self.text.is_empty() {
+                    self.lost.push(std::mem::take(&mut self.text));
+                }
+                self.text = std::mem::take(&mut self.queued).join("\n");
+                self.busy = false;
+                self.end = true;
+            }
+            None if self.busy => self.busy = false,
+            None => panic!("Esc at rest, which would arm a rewind"),
+        }
+    }
+
+    /// Presses the key of a page with choices.
+    fn pick(&mut self, over: Over, key: SendRegionKey, times: usize) {
+        let last = match over {
+            Over::Tasks => self.tasks.len(),
+            _ => self.reviews.len(),
+        }
+        .saturating_sub(1);
+        let letter = |letter| SendRegionKey::character(letter) == Some(key);
+        match (over, key) {
+            (_, SendRegionKey::Down) => self.marked = (self.marked + times).min(last),
+            (_, SendRegionKey::Up) => self.marked = self.marked.saturating_sub(times),
+            (Over::Tasks, _) if letter('k') => self.tasks[self.marked].2 = false,
+            (Over::Reviews, _) if letter('y') || letter('n') => {
+                self.reviews[self.marked].1 = Some(letter('y'));
+                self.busy = true;
+                self.over = None;
+            }
+            _ => panic!("{key:?} on {over:?}"),
+        }
+    }
+
+    fn take(&mut self, key: &StepKey, late: u64) {
+        let (key, times) = match key {
+            StepKey::Paste(text) => {
+                assert_eq!(self.over, None, "pasted into {:?}", self.over);
+                assert!(self.refused.is_none(), "pasted over a refused command");
+                self.text.push_str(text);
+                self.folded = text.lines().count() > 9;
+                self.end = true;
+                return self.changed(late);
+            }
+            StepKey::Key(key) => (*key, 1),
+            StepKey::Times(key, times) => (*key, usize::from(times.get())),
+        };
+        if key == SendRegionKey::Escape {
+            return self.escape();
+        }
+        if let Some(over) = self.over {
+            return self.pick(over, key, times);
+        }
+        match key {
+            SendRegionKey::Enter => self.enter(),
+            SendRegionKey::ControlEnd => self.end = true,
+            SendRegionKey::ControlU => {
+                assert!(self.end, "the text after the cursor would stay");
+                (0..times).for_each(|_| self.clear_line());
+                self.changed(late);
+            }
+            SendRegionKey::ControlR => {
+                self.over = Some(Over::Reviews);
+                self.marked = 0;
+            }
+            SendRegionKey::AltM => {
+                assert!(
+                    self.text.is_empty(),
+                    "a draft would go with the waiting messages"
+                );
+                self.sent.append(&mut self.queued);
+            }
+            SendRegionKey::Up => {
+                assert!(self.text.is_empty(), "the key would move the cursor");
+                self.text = std::mem::take(&mut self.queued).join("\n");
+            }
+            key => panic!("{key:?} in the prompt box"),
+        }
+    }
+
+    /// The rows of the prompt box, wrapped by words.
+    fn boxed(&self) -> Vec<String> {
+        if let Some(command) = &self.refused {
+            return vec![format!("Unknown command: {command}")];
+        }
+        if self.folded {
+            return vec![format!(
+                "[Pasted text #1 +{} lines]",
+                self.text.lines().count()
+            )];
+        }
+        let width = usize::from(COLUMNS) - 2;
+        let mut rows = Vec::new();
+        for line in self.text.split('\n') {
+            let mut row = String::new();
+            for word in line.split(' ') {
+                if !row.is_empty() && row.len() + 1 + word.len() > width {
+                    rows.push(std::mem::take(&mut row));
+                } else if !row.is_empty() {
+                    row.push(' ');
+                }
+                row.push_str(word);
+            }
+            rows.push(row);
+        }
+        rows
+    }
+
+    /// The screen in rows, with the cursor's place where it shows.
+    fn draw(&self, spin: usize) -> (Vec<String>, Option<(u16, u16)>) {
+        let recorded = |name| {
+            let capture = recording(name);
+            (capture.rows, capture.cursor)
+        };
+        match self.over {
+            Some(Over::Models) => return recorded("models-120-full"),
+            Some(Over::Conversations) => return recorded("conversations-120-full"),
+            Some(Over::Question) => return recorded("question-120-full"),
+            Some(Over::Command) => return recorded("command-120-full"),
+            _ => {}
+        }
+        let rule = "─".repeat(COLUMNS.into());
+        let right = |left: &str| {
+            let room = usize::from(COLUMNS) - left.len();
+            format!("{left}{MODEL:>room$}")
+        };
+        let mut rows = vec!["  The first errand is to return two library books.".to_owned()];
+        if let Some((command, text)) = &self.said {
+            rows.extend([
+                String::new(),
+                format!("> {command}"),
+                format!("  ⎿  {text}"),
+            ]);
+        }
+        rows.push(String::new());
+        if self.busy {
+            rows.push(format!("{}  Generating...", SPINNER[spin % SPINNER.len()]));
+        }
+        if self.over == Some(Over::Survey) {
+            rows.extend([
+                " How's the CLI experience so far? Help us improve:".to_owned(),
+                " [1] Good  [2] Fine  [3] Bad  [0] Skip".to_owned(),
+                right("? for shortcuts"),
+            ]);
+            return (filled(rows), None);
+        }
+        if let Some(answered) = self.side {
+            rows.extend([String::new(), format!(" ┃ /btw {ASKED}"), " ┃".to_owned()]);
+            if answered {
+                rows.push(" ┃   Banana".to_owned());
+                rows.push(" ┃ Tab to expand · Enter/Esc to dismiss".to_owned());
+            } else {
+                rows.push(" ┃ ⣯  Working... (Enter/Esc to cancel)".to_owned());
+            }
+        }
+        for (at, message) in self.queued.iter().enumerate() {
+            let line = message.lines().next().unwrap_or_default();
+            let more = if message.contains('\n') { "..." } else { "" };
+            let hint = if at + 1 == self.queued.len() {
+                " (alt+m to send immediately)"
+            } else {
+                ""
+            };
+            rows.push(format!("▸ {line}{more}{hint}"));
+        }
+        let waiting = self.reviews.iter().filter(|(_, answer)| answer.is_none());
+        let waiting = waiting.count();
+        if waiting > 0 {
+            let s = if waiting == 1 { "" } else { "s" };
+            let count = format!("{waiting} artifact{s} · /artifact to review");
+            let room = usize::from(COLUMNS);
+            rows.push(format!("{count:>room$}"));
+        }
+        rows.push(rule.clone());
+        let drawn = self.boxed();
+        let below = drawn.len();
+        for (at, row) in drawn.iter().enumerate() {
+            let mark = if at == 0 { "> " } else { "  " };
+            rows.push(format!("{mark}{row}").trim_end().to_owned());
+        }
+        rows.push(rule);
+        let under = rows.len();
+        self.draw_under(&mut rows, &right);
+        let under = rows.len() - under + 1;
+        let shown = self.over.is_none() && self.refused.is_none();
+        let last = drawn.last().map_or(0, |row| row.chars().count());
+        let column = if self.end { 2 + last } else { 2 };
+        let row = if self.end { under + 1 } else { under + below };
+        let cursor = shown.then(|| {
+            let row = ROWS - row;
+            (
+                u16::try_from(column).expect("column"),
+                u16::try_from(row).expect("row"),
+            )
+        });
+        (filled(rows), cursor)
+    }
+
+    /// The rows under the prompt box.
+    fn draw_under(&self, rows: &mut Vec<String>, right: &impl Fn(&str) -> String) {
+        let list = |hints: &str| [String::new(), format!("Keyboard: {hints}"), String::new()];
+        let mark = |at: usize| if at == self.marked { ">" } else { " " };
+        match self.over {
+            Some(Over::Settings { searched }) => {
+                let search = if searched { "zzz" } else { "type to filter..." };
+                rows.extend([
+                    "Settings".to_owned(),
+                    String::new(),
+                    format!("  Search: {search}"),
+                    format!("          {}", "─".repeat(20)),
+                    String::new(),
+                    "> Agent Mode                   default".to_owned(),
+                    "  Show Tips                    off".to_owned(),
+                ]);
+                rows.extend(list("↑/↓ Navigate  enter Select  esc Clear Search/Exit"));
+                rows.push(right(""));
+            }
+            Some(Over::Tasks) => {
+                rows.extend(["Tasks".to_owned(), "Agent Backgrounded".to_owned()]);
+                for (at, (started, command, running)) in self.tasks.iter().enumerate() {
+                    let state = if *running { "running" } else { "cancelled" };
+                    let name = format!("{} ● [{started}] {command}", mark(at));
+                    let room = usize::from(COLUMNS) - name.chars().count();
+                    rows.push(format!("{name}{state:>room$}"));
+                }
+                rows.extend(list(
+                    "↑/↓ Navigate  ←/→ Page  enter View output  k Kill Task  x Remove Task From List",
+                ));
+                rows.push(right(""));
+            }
+            Some(Over::Reviews) => {
+                let left = self.reviews.iter().filter(|(_, answer)| answer.is_none());
+                rows.push(format!("Action required ({} left)", left.count()));
+                for (at, (name, answer)) in self.reviews.iter().enumerate() {
+                    let mark = if at == self.marked { "›" } else { " " };
+                    rows.push(match answer {
+                        None => format!("{mark} □ new {name}   open  approve reject"),
+                        Some(true) => format!("{mark} ✓ approved {name}"),
+                        Some(false) => format!("{mark} ✗ rejected {name}"),
+                    });
+                }
+                rows.extend(list(
+                    "↑/↓ Navigate  y/n Approve/reject  shift+a Approve all  p Preview  esc Done",
+                ));
+                rows.push(right(""));
+            }
+            _ if self.menu.is_some() => {
+                let known = COMMANDS.iter().find(|(command, _)| *command == self.text);
+                match (self.menu, known) {
+                    (Some(Menu::Command), Some((command, said))) => {
+                        rows.push(format!("> {command}  {said}"));
+                    }
+                    (Some(Menu::Command), None) => rows.push("   No matches".to_owned()),
+                    _ => rows.push("> list.txt  File        C:/work/demo/list.txt".to_owned()),
+                }
+                rows.extend([
+                    String::new(),
+                    "  ↑/↓ Navigate · enter Select · tab Complete".to_owned(),
+                    right(if self.busy { "esc to cancel" } else { "" }),
+                ]);
+            }
+            _ if !self.queued.is_empty() => rows.push(right("  Press up to edit queued messages")),
+            _ if self.busy => rows.push(right("esc to cancel")),
+            _ if self.text.is_empty() && self.refused.is_none() => {
+                rows.push(right("? for shortcuts"));
+            }
+            _ => rows.push(right("")),
+        }
+    }
+}
+
+/// `rows` at the foot of a screen of its own.
+fn filled(mut rows: Vec<String>) -> Vec<String> {
+    let rest = ROWS.checked_sub(rows.len()).expect("rows");
+    rows.splice(..0, vec![String::new(); rest]);
+    rows
+}
+
+/// What else happens while a script runs.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum Trouble {
+    None,
+    /// agy ends its turn, and then sends the first waiting message itself.
+    Ends,
+    /// agy asks a question.
+    Asks,
+    /// A person types a letter into the terminal.
+    Person,
+    /// agy, at work, loses the first key of the ones that carry the message.
+    Loses,
+}
+
+/// The simulated agy behind the simulated Host's gate.
+struct Host {
+    agy: Agy,
+    rng: Rng,
+    trouble: Trouble,
+    /// The read at which the trouble comes.
+    at: u64,
+    /// What went into the terminal and agy has not taken yet, in order: a key of the script's, or
+    /// a letter of the person's.
+    keys: VecDeque<(Option<StepKey>, u64)>,
+    revision: u64,
+    drawn: (Vec<String>, Option<(u16, u16)>),
+    typed_at: Option<u64>,
+    spin: usize,
+    reads: u64,
+    waits: u32,
+    inputs: usize,
+    /// How many reads the Host still takes a person to be typing for.
+    recent: u32,
+}
+
+impl Host {
+    fn new(agy: Agy, seed: u64, trouble: Trouble) -> Self {
+        let mut rng = Rng::new(seed);
+        let at = rng.below(12);
+        Self {
+            agy,
+            rng,
+            trouble,
+            at,
+            keys: VecDeque::new(),
+            revision: 1,
+            drawn: (Vec::new(), None),
+            typed_at: None,
+            spin: 0,
+            reads: 0,
+            waits: 0,
+            inputs: 0,
+            recent: 0,
+        }
+    }
+
+    fn capture(&mut self) -> Capture {
+        let drawn = self.agy.draw(self.spin);
+        if self.drawn != drawn {
+            self.revision += 1;
+            self.drawn.clone_from(&drawn);
+        }
+        let (rows, cursor) = drawn;
+        Capture {
+            generation: 1,
+            revision: self.revision,
+            columns: COLUMNS,
+            looks: vec![Vec::new(); rows.len()],
+            rows,
+            cursor,
+        }
+    }
+
+    fn happens(&mut self) {
+        match self.trouble {
+            Trouble::Ends if self.agy.busy && self.agy.over.is_none() => {
+                self.agy.busy = false;
+                if !self.agy.queued.is_empty() {
+                    let next = self.agy.queued.remove(0);
+                    self.agy.receive(next);
+                }
+            }
+            Trouble::Asks if self.agy.over.is_none() && self.agy.busy => {
+                self.agy.over = Some(Over::Question);
+            }
+            Trouble::Person => {
+                self.keys.push_back((None, 0));
+                self.inputs += 1;
+                self.recent = 3;
+            }
+            _ => {}
+        }
+    }
+}
+
+impl Terminal for Host {
+    fn read(&mut self) -> Result<Capture, Stop> {
+        self.reads += 1;
+        self.recent = self.recent.saturating_sub(1);
+        if let Some(opening) = &mut self.agy.opening {
+            match opening.checked_sub(1) {
+                Some(left) => *opening = left,
+                None => {
+                    self.agy.opening = None;
+                    self.agy.menu = self.agy.asks();
+                }
+            }
+        }
+        while let Some((_, left)) = self.keys.front_mut() {
+            if *left > 0 {
+                *left -= 1;
+                break;
+            }
+            let late = self.rng.below(4);
+            match self.keys.pop_front() {
+                Some((Some(key), _)) => self.agy.take(&key, late),
+                _ => self.agy.letter(late),
+            }
+        }
+        if self.reads == self.at {
+            self.happens();
+        }
+        if self.agy.busy && self.rng.chance(50) {
+            self.spin += 1;
+        }
+        Ok(self.capture())
+    }
+
+    fn press(&mut self, key: &StepKey, capture: &Capture, rows: Range<usize>) -> Typed {
+        if self.recent > 0 {
+            return Typed::Person;
+        }
+        if self.agy.busy && self.rng.chance(30) {
+            self.spin += 1;
+        }
+        let now = self.capture();
+        if now.rows.get(rows.clone()) != capture.rows.get(rows)
+            || self.typed_at.is_some_and(|typed| typed >= capture.revision)
+            || !self.keys.is_empty()
+        {
+            return Typed::Changed;
+        }
+        self.typed_at = Some(self.revision);
+        self.waits = 0;
+        let lost = self.trouble == Trouble::Loses
+            && matches!(key, StepKey::Paste(_) | StepKey::Key(SendRegionKey::Enter))
+            && self.rng.chance(50);
+        if lost {
+            self.trouble = Trouble::None;
+        } else {
+            self.keys.push_back((Some(key.clone()), self.rng.below(3)));
+        }
+        Typed::Written
+    }
+
+    fn inputs(&self) -> usize {
+        self.inputs
+    }
+
+    fn quiet(&mut self) -> bool {
+        true
+    }
+
+    fn open(&mut self) -> Open {
+        Open::Conversation(self.agy.conversation.clone())
+    }
+
+    fn pause(&mut self) -> bool {
+        self.waits += 1;
+        self.waits < 60
+    }
+}
+
+/// How one run ended: with what outcome, what agy holds then, the texts handed back and what agy
+/// printed.
+struct End {
+    outcome: Outcome,
+    agy: Agy,
+    displaced: Vec<String>,
+    answer: Option<String>,
+}
+
+impl End {
+    /// How often agy got `text`, as a message, waiting or not, or as a command.
+    fn got(&self, text: &str) -> usize {
+        let agy = &self.agy;
+        (agy.sent.iter().chain(&agy.queued).chain(&agy.ran))
+            .filter(|got| *got == text)
+            .count()
+    }
+
+    /// Whether every line of `text` still is somewhere the person can find it: in the prompt box,
+    /// with agy, or handed back.
+    fn keeps(&self, text: &str) -> bool {
+        let agy = &self.agy;
+        let kept: Vec<&str> = (agy.sent.iter())
+            .chain(&agy.queued)
+            .chain(&self.displaced)
+            .chain([&agy.text])
+            .flat_map(|text| text.split('\n'))
+            .collect();
+        (text.split('\n')).all(|line| kept.iter().any(|kept| kept.contains(line)))
+    }
+}
+
+struct Bench(Recognizers);
+
+impl Bench {
+    fn new() -> Self {
+        Self(Recognizers::bundled().expect("bundled recognizers"))
+    }
+
+    fn run(&self, agy: &Agy, intent: Intent, room: Room, seed: u64, trouble: Trouble) -> End {
+        let mut host = Host::new(agy.clone(), seed, trouble);
+        let mut script = Script::new(intent, room);
+        let outcome = drive(&mut script, &self.0, None, &mut host);
+        // agy takes the last keys that went in.
+        for _ in 0..8 {
+            host.at = 0;
+            host.read().expect("a read");
+        }
+        End {
+            outcome,
+            agy: host.agy,
+            displaced: script.displaced().to_vec(),
+            answer: script.answer().map(str::to_owned),
+        }
+    }
+}
+
+fn make() -> Room {
+    Room::Make { known: Vec::new() }
+}
+
+/// Everything agy may show as a person sends a message, and whether it asks them something.
+fn starts() -> Vec<(&'static str, Agy, bool)> {
+    let idle = Agy::idle;
+    let busy = || Agy {
+        busy: true,
+        ..idle()
+    };
+    let queued = |messages: &[&str]| Agy {
+        queued: messages.iter().map(|text| (*text).to_owned()).collect(),
+        ..busy()
+    };
+    let over = |over| Agy {
+        over: Some(over),
+        ..idle()
+    };
+    let draft = |agy: Agy, text: &str| {
+        let mut agy = Agy {
+            text: text.to_owned(),
+            ..agy
+        };
+        agy.menu = agy.asks();
+        agy
+    };
+    let long = "a draft of many words that agy wraps over some rows of its box ".repeat(4);
+    vec![
+        ("idle", idle(), false),
+        ("busy", busy(), false),
+        ("a message waiting", queued(&[WAITING]), false),
+        (
+            "two messages waiting",
+            queued(&[WAITING, "one\ntwo"]),
+            false,
+        ),
+        ("a draft", draft(idle(), DRAFT), false),
+        ("a draft beside a turn", draft(busy(), DRAFT), false),
+        (
+            "a draft beside a waiting message",
+            draft(queued(&[WAITING]), DRAFT),
+            false,
+        ),
+        (
+            "a draft of lines",
+            draft(idle(), "one line\n\nand another\n"),
+            false,
+        ),
+        ("a long draft", draft(idle(), long.trim_end()), false),
+        (
+            "a draft with the cursor inside",
+            Agy {
+                end: false,
+                ..draft(idle(), DRAFT)
+            },
+            false,
+        ),
+        ("a command with its menu", draft(idle(), "/compact"), false),
+        (
+            "a command agy has no match for",
+            draft(idle(), "/nothing"),
+            false,
+        ),
+        ("a slash", draft(idle(), "/"), false),
+        (
+            "a file with its menu",
+            draft(busy(), "look at @list"),
+            false,
+        ),
+        (
+            "a command agy refused",
+            Agy {
+                refused: Some("/nothing-here".into()),
+                ..idle()
+            },
+            false,
+        ),
+        (
+            "a side question",
+            Agy {
+                side: Some(true),
+                ..idle()
+            },
+            false,
+        ),
+        (
+            "a side question beside a turn",
+            Agy {
+                side: Some(false),
+                ..busy()
+            },
+            false,
+        ),
+        (
+            "the settings",
+            over(Over::Settings { searched: false }),
+            false,
+        ),
+        (
+            "a search in the settings",
+            over(Over::Settings { searched: true }),
+            false,
+        ),
+        ("the conversations", over(Over::Conversations), false),
+        ("the models", over(Over::Models), false),
+        ("the survey", over(Over::Survey), false),
+        (
+            "a question",
+            Agy {
+                over: Some(Over::Question),
+                ..busy()
+            },
+            true,
+        ),
+        (
+            "a command to allow",
+            Agy {
+                over: Some(Over::Command),
+                ..busy()
+            },
+            true,
+        ),
+    ]
+}
+
+/// What a person may send: a line, lines, one that ends in a file's name, a long paste, and one
+/// that only looks like a command.
+fn messages() -> Vec<String> {
+    vec![
+        "say the word done".into(),
+        "first\n\nsecond line".into(),
+        "read @notes and @list".into(),
+        ["Say only ok."; 20].join("\n"),
+        "/not-a-command, but a message".into(),
+    ]
+}
+
+/// Whatever agy shows, a message reaches it once and whole, and a text that was in its box or
+/// waited there is not lost. Only what agy asks the person holds a message back.
+#[test]
+fn a_message_reaches_agy_once_whatever_it_shows() {
+    let bench = Bench::new();
+    for (name, agy, asks) in starts() {
+        for message in messages() {
+            for seed in 0..3 {
+                let intent = Intent::Send {
+                    text: message.clone(),
+                };
+                let end = bench.run(&agy, intent, make(), seed, Trouble::None);
+                let named = format!("{message:?} at {name}, seed {seed}: {:?}", end.outcome);
+                if asks {
+                    let expected = Outcome::Refused {
+                        typed: 0,
+                        reason: Stop::StateChanged,
+                    };
+                    assert_eq!(end.outcome, expected, "{named}");
+                    assert_eq!(end.got(&message), 0, "{named}");
+                } else {
+                    assert_eq!(end.outcome, Outcome::Confirmed, "{named}");
+                    assert_eq!(end.got(&message), 1, "{named}");
+                    assert_eq!(end.agy.text, "", "{named}");
+                }
+                assert!(
+                    end.keeps(&agy.text),
+                    "{named} hands back {:?}",
+                    end.displaced
+                );
+                assert!(agy.queued.iter().all(|text| end.got(text) == 1), "{named}");
+                assert_eq!(end.agy.lost, [""; 0], "{named}");
+            }
+        }
+    }
+}
+
+/// While agy ends its turn, asks something, loses a key or has a person typing into it, a message
+/// still reaches it at most once and only whole, no text is lost, and nothing else is sent.
+#[test]
+fn a_message_never_goes_twice_or_changed_whatever_happens() {
+    let bench = Bench::new();
+    let troubles = [
+        Trouble::Ends,
+        Trouble::Asks,
+        Trouble::Person,
+        Trouble::Loses,
+    ];
+    for (name, agy, _) in starts() {
+        for (at, message) in messages().into_iter().enumerate() {
+            for trouble in troubles {
+                let seed = 10 + u64::try_from(at).expect("seed");
+                let intent = Intent::Send {
+                    text: message.clone(),
+                };
+                let end = bench.run(&agy, intent, make(), seed, trouble);
+                let named = format!("{message:?} at {name}, {trouble:?}: {:?}", end.outcome);
+                let got = end.got(&message);
+                match end.outcome {
+                    Outcome::Confirmed => assert_eq!(got, 1, "{named}"),
+                    Outcome::Refused { .. } => assert_eq!(got, 0, "{named}"),
+                    Outcome::Unknown { .. } => assert!(got <= 1, "{named}"),
+                }
+                assert!(
+                    end.keeps(&agy.text),
+                    "{named} hands back {:?}",
+                    end.displaced
+                );
+                assert!(agy.queued.iter().all(|text| end.keeps(text)), "{named}");
+                let others = (end.agy.sent.iter().chain(&end.agy.ran))
+                    .filter(|sent| **sent != message && !agy.queued.contains(sent));
+                assert_eq!(others.count(), 0, "{named}: {:?}", end.agy.sent);
+                assert_eq!(end.agy.lost, [""; 0], "{named}");
+            }
+        }
+    }
+}
+
+/// A draft no one could hand back stays in the box, whole: one for which no Client waits, and one
+/// agy draws only as a mark that no Client knows.
+#[test]
+fn a_draft_no_one_can_hand_back_stays_whole() {
+    let bench = Bench::new();
+    let pasted = Agy {
+        text: ["Say only ok."; 20].join("\n"),
+        folded: true,
+        ..Agy::idle()
+    };
+    let drafted = Agy {
+        text: DRAFT.into(),
+        ..Agy::idle()
+    };
+    let send = || Intent::Send {
+        text: "another".into(),
+    };
+    for (agy, room) in [(&drafted, Room::Keep), (&pasted, make())] {
+        let end = bench.run(agy, send(), room, 1, Trouble::None);
+        let expected = Outcome::Refused {
+            typed: 0,
+            reason: Stop::DraftPresent,
+        };
+        assert_eq!((end.outcome, &end.agy.text), (expected, &agy.text));
+    }
+    // The Client that pasted it knows it.
+    let room = Room::Make {
+        known: vec![DRAFT.into(), pasted.text.clone()],
+    };
+    let end = bench.run(&pasted, send(), room, 1, Trouble::None);
+    assert_eq!(end.outcome, Outcome::Confirmed);
+    assert_eq!(end.displaced, [pasted.text]);
+}
+
+/// A stop ends the turn whatever stands in its way, and hands back what waited for its end.
+#[test]
+fn a_stop_ends_the_turn_and_loses_nothing() {
+    let bench = Bench::new();
+    for (name, agy, _) in starts() {
+        for seed in 0..3 {
+            let end = bench.run(&agy, Intent::Stop, make(), seed, Trouble::None);
+            let named = format!("{name}, seed {seed}: {:?}", end.outcome);
+            assert_eq!(end.outcome, Outcome::Confirmed, "{named}");
+            assert!(!end.agy.busy, "{named}");
+            assert_eq!(
+                (&end.agy.sent, &end.agy.lost),
+                (&vec![], &vec![]),
+                "{named}"
+            );
+            assert!(end.keeps(&agy.text), "{named}");
+            assert!(agy.queued.iter().all(|text| end.keeps(text)), "{named}");
+            assert_eq!(end.agy.queued, [""; 0], "{named}");
+        }
+    }
+}
+
+#[test]
+fn the_waiting_messages_go_at_once_or_come_back() {
+    let bench = Bench::new();
+    for (name, agy, asks) in starts() {
+        if agy.queued.is_empty() || asks {
+            continue;
+        }
+        let sent = bench.run(&agy, Intent::SendNow, make(), 1, Trouble::None);
+        assert_eq!(sent.outcome, Outcome::Confirmed, "{name}");
+        assert_eq!(sent.agy.sent, agy.queued, "{name}");
+        assert!(sent.keeps(&agy.text), "{name}");
+        let back = bench.run(&agy, Intent::TakeBack, make(), 1, Trouble::None);
+        assert_eq!(back.outcome, Outcome::Confirmed, "{name}");
+        assert_eq!(
+            (back.agy.sent.len(), back.agy.queued.len()),
+            (0, 0),
+            "{name}"
+        );
+        let taken = agy.queued.join("\n");
+        assert!(
+            back.displaced.contains(&taken),
+            "{name}: {:?}",
+            back.displaced
+        );
+        assert!(back.keeps(&agy.text), "{name}");
+    }
+}
+
+/// agy's commands run once, whatever agy shows, and what one prints is handed on. One agy does not
+/// know leaves nothing behind that would stand in the way of the next message.
+#[test]
+fn a_command_runs_once_and_an_unknown_one_leaves_nothing() {
+    let bench = Bench::new();
+    let command = |line: &str| Intent::Command { line: line.into() };
+    for (name, agy, asks) in starts().into_iter().filter(|(_, _, asks)| !asks) {
+        let end = bench.run(&agy, command("/copy"), make(), 2, Trouble::None);
+        assert_eq!(end.outcome, Outcome::Confirmed, "{name} {asks}");
+        assert_eq!(end.got("/copy"), 1, "{name}");
+        let printed = Some("Copied last response to clipboard.");
+        assert_eq!(end.answer.as_deref(), printed, "{name}");
+        let end = bench.run(&agy, command("/config"), make(), 2, Trouble::None);
+        assert_eq!(end.outcome, Outcome::Confirmed, "{name}");
+        assert_eq!(
+            end.agy.over,
+            Some(Over::Settings { searched: false }),
+            "{name}"
+        );
+        let end = bench.run(&agy, command("/nothing"), make(), 2, Trouble::None);
+        assert!(
+            matches!(
+                end.outcome,
+                Outcome::Refused {
+                    reason: Stop::UnknownCommand,
+                    ..
+                }
+            ),
+            "{name}: {:?}",
+            end.outcome
+        );
+        assert_eq!(
+            (end.agy.text.as_str(), &end.agy.refused),
+            ("", &None),
+            "{name}"
+        );
+        assert!(end.keeps(&agy.text) || agy.text == "/nothing", "{name}");
+    }
+}
+
+/// agy leaves a conversation only at rest, and only for the one the person chose.
+#[test]
+fn a_conversation_is_left_only_at_rest() {
+    let bench = Bench::new();
+    let resume = Intent::Resume {
+        conversation: EARLIER.into(),
+    };
+    for (name, agy, asks) in starts() {
+        for (intent, to) in [(&resume, EARLIER), (&Intent::NewConversation, "another")] {
+            let end = bench.run(&agy, intent.clone(), make(), 3, Trouble::None);
+            if agy.busy || asks {
+                let Outcome::Refused { reason, .. } = end.outcome else {
+                    panic!("{name}: {:?}", end.outcome)
+                };
+                let expected = if asks {
+                    Stop::StateChanged
+                } else {
+                    Stop::TurnRunning
+                };
+                assert_eq!(reason, expected, "{name}");
+                assert_eq!(end.agy.conversation, "the first", "{name}");
+            } else {
+                assert_eq!(end.outcome, Outcome::Confirmed, "{name}");
+                assert_eq!(end.agy.conversation, to, "{name}");
+            }
+            assert!(end.keeps(&agy.text), "{name}");
+        }
+    }
+}
+
+/// What agy does only on a page of its own is done there, and the page is left again: the task the
+/// person chose is stopped, one of two with the same command too, and the file they judged is
+/// answered.
+#[test]
+fn a_task_stops_and_a_file_is_answered_without_a_page_left_open() {
+    let bench = Bench::new();
+    let tasks: Vec<Task> = vec![
+        ("16:53:10", "ping -t 127.0.0.1", true),
+        ("16:55:02", "npm run dev", true),
+        ("16:56:41", "ping -t 127.0.0.1", false),
+        ("16:58:00", "ping -t 127.0.0.1", true),
+    ];
+    let reviews = vec![("plan_two.md", None), ("plan_one.md", None)];
+    for (name, agy, asks) in starts().into_iter().filter(|(_, _, asks)| !asks) {
+        let agy = Agy {
+            tasks: tasks.clone(),
+            reviews: reviews.clone(),
+            ..agy
+        };
+        for (command, above, stopped) in [
+            ("npm run dev", 0, Some(1)),
+            ("ping -t 127.0.0.1", 1, Some(3)),
+            // It ended by itself.
+            ("make", 0, None),
+        ] {
+            let intent = Intent::StopTask {
+                command: command.into(),
+                above,
+            };
+            let end = bench.run(&agy, intent, make(), 4, Trouble::None);
+            assert_eq!(end.outcome, Outcome::Confirmed, "{name} {asks}");
+            assert_eq!(end.agy.over, None, "{name}");
+            let mut expected = tasks.clone();
+            if let Some(stopped) = stopped {
+                expected[stopped].2 = false;
+            }
+            assert_eq!(end.agy.tasks, expected, "{name}");
+            assert!(end.keeps(&agy.text), "{name}");
+        }
+        let intent = Intent::Review {
+            name: "plan_one.md".into(),
+            approve: false,
+        };
+        let end = bench.run(&agy, intent, make(), 4, Trouble::None);
+        assert_eq!(end.outcome, Outcome::Confirmed, "{name}");
+        assert_eq!(
+            end.agy.reviews,
+            [("plan_two.md", None), ("plan_one.md", Some(false))]
+        );
+        assert_eq!(end.agy.over, None, "{name}");
+        assert!(end.keeps(&agy.text), "{name}");
+    }
+}

@@ -384,8 +384,9 @@ and big-endian u32 payload length. Kinds 1/2/9 are snapshot.read/command/publica
 requests; kinds 3/4/10 are snapshot.result/command.result/publication.result responses. JSON kind
 must match the header. Readers reject the wrong
 version, direction, kind or payload bound before body allocation. Ordinary requests and command
-results are at most 16 KiB. Launch requests (`workspace.launch`, `tab.create`, `panel.split` and
-`panel.create-terminal`) use a 96 KiB bound; other extensions retain their dedicated bounds.
+results are at most 16 KiB. Launch requests (`workspace.launch`, `tab.create`, `panel.split`,
+`panel.create-terminal` and `panel.start-agent-draft`) use a 384 KiB bound, Panel Agent requests a
+640 KiB one; other extensions retain their dedicated bounds.
 Raw snapshot and publication results are at most 1 MiB + 1,024 bytes, and each
 published document retains its standalone canonical bound. The complete nested snapshot
 is additionally limited to 1 MiB in canonical JSON; whitespace and alternate escapes inside the
@@ -672,7 +673,7 @@ Absolute wire paths accept a POSIX leading slash or an ASCII drive letter follow
 
 ## Retained Worktree operations
 
-[`workbench-worktree.schema.json`](v1/workbench-worktree.schema.json) owns the separate `workbench.worktree.operation` request and `workbench.worktree.operation.result` reply. OBWP kinds 19/20 carry these directions with independent 96 KiB pre-allocation bounds. Operation IDs remain distinct from exchange request IDs; Start retains optional requested Project membership and intent, Read observes, and Resume fences the prior attempt (1–64). Outcomes preserve Git facts and Workspace disposition independently, including closed-before-remove failures. A Remove intent's optional `leaveConfirmed` and the unavailable reason `page-unsaved` follow [Web page commands](#web-page-commands). A progress's `files`, the `done` and `total` files a pending step writes or deletes, and the failure `file-in-use`, with the nullable `path` below the checkout and `program` that keeps it open, go only to a Client whose `client-server` handshake lists the [`worktree-progress` capability](../connection/README.md#generation-registry); the [progress corpus](v1/workbench-worktree-progress-conformance-v1.json) covers them. The [shared corpus](v1/workbench-worktree-conformance-v1.json) is consumed by both Rust and TypeScript, with structural JSON Schema checks and explicit semantic byte/cross-field checks. These wire contracts do not themselves grant mutation authority or imply Desktop support. Runtime and CLI lifecycle belong to the [Windows Worktree owner](../../apps/orchbee/docs/windows-worktrees.md).
+[`workbench-worktree.schema.json`](v1/workbench-worktree.schema.json) owns the separate `workbench.worktree.operation` request and `workbench.worktree.operation.result` reply. OBWP kinds 19/20 carry these directions with independent 384 KiB pre-allocation bounds. Operation IDs remain distinct from exchange request IDs; Start retains optional requested Project membership and intent, Read observes, and Resume fences the prior attempt (1–64). Outcomes preserve Git facts and Workspace disposition independently, including closed-before-remove failures. A Remove intent's optional `leaveConfirmed` and the unavailable reason `page-unsaved` follow [Web page commands](#web-page-commands). A progress's `files`, the `done` and `total` files a pending step writes or deletes, and the failure `file-in-use`, with the nullable `path` below the checkout and `program` that keeps it open, go only to a Client whose `client-server` handshake lists the [`worktree-progress` capability](../connection/README.md#generation-registry); the [progress corpus](v1/workbench-worktree-progress-conformance-v1.json) covers them. The [shared corpus](v1/workbench-worktree-conformance-v1.json) is consumed by both Rust and TypeScript, with structural JSON Schema checks and explicit semantic byte/cross-field checks. These wire contracts do not themselves grant mutation authority or imply Desktop support. Runtime and CLI lifecycle belong to the [Windows Worktree owner](../../apps/orchbee/docs/windows-worktrees.md).
 
 ## Source-based Worktree queries
 
@@ -1164,11 +1165,11 @@ are mutually exclusive when non-null. Optional `options` supplies an absolute `c
 program selection, byte bounds, environment restrictions and normalization. Null selectors and
 empty options normalize to absent fields. Launch has 128 arguments and 30 KiB combined UTF-8 and
 worst-case escaped content; profile is 512 UTF-8 bytes; environment is 32 ASCII-case-unique entries,
-1024 combined bytes, and excludes managed names. This request uses the existing 96 KiB native launch
+1024 combined bytes, and excludes managed names. This request uses the existing 384 KiB native launch
 envelope. JSON Schema marks aggregate byte/uniqueness rules that bindings enforce semantically.
 
 `tab.create` and `panel.split` use the same optional launch/profile/options fields, closed
-nested shapes, normalization and 96 KiB command envelope as `panel.create-terminal`. All three
+nested shapes, normalization and 384 KiB command envelope as `panel.create-terminal`. All three
 preserve literal arguments and environment values; supplying both a non-null launch and profile
 is invalid. Default `automaticLabel:false` on Tab creation
 normalizes to omission, matching Rust serialization. Null `options` and null environment arrays
@@ -1543,61 +1544,122 @@ capability `agent-orchestration`. Rust and TypeScript enforce the byte bound in 
 Schema. Shared conformance cases in `workbench-panel-agent-orchestration-conformance-v1.json` cover
 the actions, their outcomes, each reason, the bound and the rejected shapes.
 
-`interface-act` takes one Presentation ID, the binding the Client expects and one `intent` of a
-person, which carries what the person saw when they decided: `send` and `send-now` a `text`, `stop`
-and `compact` nothing, `answer` a `question`, an `option` from 1 to 9 and its `label`, `write-in` a
-`question` and a `text`, `skip` a `question`, `choose` a `dialog` of `command` or `file-write`, its
-`subject` as 1 to 8 rows, an `option` and its `label`, `approve` and `deny` a sub-agent's `name` and
-its `call`, `mode` the `mode` to work in, `default`, `accept-edits`, `auto` or `plan`,
-`open-models`, `close-models`, `new-conversation` and `open-conversations` nothing, `choose-model`
-the `label` of a model in the open list and an `effort` it offers, or null for the one the list puts
-it at, and `resume` the `conversationId` of an earlier conversation, as `conversation` names one. A
-text is 1 to 6,144 UTF-8 bytes, not blank, with no control character but a tab or a line break;
-every other string is 1 to 512 UTF-8 bytes, not blank, with no control character but the line breaks
-of a `call`. The Server types the intent's keys into the Agent one at a time, each only while the
-screen still shows what it was decided on, and the `interface-acted` outcome carries the
-Presentation ID, its binding and a `result`: a `status` of `confirmed`, `refused` (the key that
-settles the intent was not typed) or `unknown` (it may have been typed and its effect did not show),
-the `step` it ended at and the `steps` the intent takes, both from 1 to 255, `typed`, the keys that
-went in, and a closed `reason` that is null exactly when the intent was confirmed: `unknown-screen`,
-`state-changed`, `draft-present`, `unsupported`, `person-typed`, `agent-gone`, `not-delivered`,
-`no-effect`, `busy` or `turn-running`. A confirmed intent typed every key; a refused one typed
-`step` or one fewer keys; an unknown one ended at its last step with every key typed. The result
-never carries screen content, and the outcome only the draft a refusal names, as below. A Presentation without a terminal fails `unbound`, and another
-terminal than the expected one `binding-changed`. A Client sends it only after the Server's
-handshake answer lists the `client-server` capability `agent-interface-actions`. Rust and TypeScript
-enforce the byte bounds and the result's agreement with its status in addition to JSON Schema.
-Shared conformance cases in `workbench-panel-agent-interface-conformance-v1.json` cover each intent,
-each status, the bounds and the rejected shapes.
+`interface-act` takes one Presentation ID, the binding the Client expects, one `intent` of a person,
+which carries what the person saw when they decided, and optional `knownTexts`. The intents are:
+
+- **Messages**: `send` a `text`; `send-now`, which sends the waiting messages into the running turn,
+   `take-back`, which takes them out of the queue again, `stop`, `compact` and `clear-input`, which
+   empties the Agent's prompt box, nothing.
+- **What the Agent asks**: `answer` a `question`, an `option` from 1 to 9 and its `label`;
+   `answer-many` a `question` and the 1 to 9 options `chosen`, each an `option` and its `label`;
+   `write-in` a `question` and a `text`; `skip` a `question`; `choose` a `dialog`, one of `command`,
+   `file-write`, `file-edit`, `file-access`, `tool` and `other`, its `title`, its `subject` as 0 to
+   128 rows, an `option` and its `label`; `approve`, `deny` and `open-request`, which opens the page of
+   a sub-agent whose request the prompt box shows only in part, that sub-agent's `name` and its
+   `call`; `review` the `name` of a file the Agent wrote for the person and whether to `approve` it.
+- **How the Agent works**: `mode` the `mode` to work in, `default`, `accept-edits`, `auto` or `plan`;
+   `open-models` and `close-models` nothing; `choose-model` the `label` of a model in the open list
+   and an `effort` it offers, or null for the one the list puts it at.
+- **Conversations**: `new-conversation` and `open-conversations` nothing; `resume` the
+   `conversationId` of an earlier conversation, as `conversation` names one.
+- **Pages the Agent shows in its prompt box's place**: `press-key` the `page`, which is its title as
+   read or empty where it scrolled past it, a `key` the page names among its actions, `pgup` or
+   `pgdown` for the rows before and after those it shows, or `back` for what was opened last on it,
+   and the choice `row` the key acts on, its `text` and how many choices `above` it have the same
+   words, or null; `open-tab` the `page` and a `tab`; `fill-field` the `page` and the `text` its field
+   shall hold, which may be empty; `close-page`, which leaves every page, nothing.
+- **Beside a turn**: `stop-task` the `command` a background task runs and how many running ones
+   `above` it run the same; `close-side-question` nothing.
+
+A text is 1 to 131,072 UTF-8 bytes, not blank, with no control character but a tab or a line break;
+every other string is 1 to 4,096 UTF-8 bytes, not blank, with no control character but the line
+breaks of a `call`, and a key 1 to 16 printable ASCII characters. `knownTexts` are up to 16 texts the
+Client holds itself and knows the prompt box or the queue to hold, which come to at most 131,072
+bytes together, by which the Server tells one the screen shows only in part.
+
+The Server types the intent's keys into the Agent one at a time, each only while the screen still
+shows what it was decided on, and the `interface-acted` outcome carries the Presentation ID, its
+binding and a `result`: a `status` of `confirmed`, `refused` (the key that settles the intent was not
+typed) or `unknown` (it may have been typed and its effect did not show), and a closed `reason` that
+is null exactly when the intent was confirmed: `unknown-screen`, `state-changed`, `draft-present`,
+`unsupported`, `person-typed`, `agent-gone`, `not-delivered`, `no-effect`, `busy`, `turn-running` or
+`unknown-command`. It also carries `displacedTexts`, the person's own texts the intent took out of
+the prompt box or the queue, whatever its result, under the bounds of `knownTexts`, and `answer`,
+what the Agent printed for a command that opened nothing, 1 to 16,384 UTF-8 bytes, or null. A draft
+in the prompt box makes room for a message that way, so it refuses one as `draft-present` only where
+the box shows it in part and no known text tells the rest. Where the box shows a message only in
+part, `take-back` leaves it there. The Server puts these texts only into the answer to the Client
+that sent the intent, keeps them nowhere and logs none of them.
+
+A Presentation without a terminal fails `unbound`, and another terminal than the expected one
+`binding-changed`. A Client sends the action only after the Server's handshake answer lists the
+`client-server` capability `agent-interface-actions`. Rust and TypeScript enforce the byte bounds and
+the result's agreement with its status in addition to JSON Schema. Shared conformance cases in
+`workbench-panel-agent-interface-conformance-v1.json` cover each intent, each status, the bounds and
+the rejected shapes.
 
 `interface` takes one Presentation ID and reads what the Agent in that terminal shows now, for a
 Client that draws it as cards while it shows that conversation. The `interface` outcome carries the
 Presentation ID, its binding or null while it has no terminal, and an `interface`: `read` with a
-`surface`, `unknown` when the screen is not one the Server reads whole and the terminal itself takes
-over, `pending` while no fresh reading is at hand, or `absent` with a closed reason, `no-agent` or
-`unsupported-agent`; `read` and `unknown` need a binding. A surface is `main`, with `busy`, `draft`
-and `menu` flags, up to 16 `queued` messages, each a `text` and whether it is `sendable` now, a
-sub-agent's `name`, `tool` and `call` or null, the Agent's `mode` and its `model` as drawn, each
-null where the screen does not tell it, and its list of `models` while that is open, else null: 1 to
-64 `choices` in the order drawn, each with a `label` of its own, a `description` or null, whether it
-is `current` and whether it is the one `marked`, whether the list holds `more` than the terminal
-shows, up to 9 `efforts` the marked model offers and the `effort` it stands at, null exactly when it
-offers none, and `writesSettings`; a `dialog` of `command` or `file-write`, with its `subject` as 1
-to 8 rows and its `options`; a `question`, `index` of `total`, both from 1 to 255 and `index` at
-most `total`, with its `question` text, its `options`, and whether it is `skippable` and its field
-for an answer of one's own open (`writing`); or `trust`, with its `subject` and `options`, which no
-intent answers. Each surface has 1 to 9 options in the order drawn, each with a `number`, null only
-where the Agent draws none, a `label`, a `meaning` of `allow`, `allow-in-conversation`,
-`allow-always`, `deny`, `write-in`, `trust` or `exit`, or null where the Server does not know it,
-and `writesSettings`, true for an option that writes the Agent's own settings. Options of a dialog
-or a question are numbered from 1 in order; a trust prompt's are all numbered or all not. Texts and
-other strings follow `interface-act`'s bounds, so each word can name an intent. The answer carries
-words from the Agent's screen: the Server answers it only on a stream that stays open, only to a
-Client whose handshake answer lists the `client-server` capability `agent-interface-surface`, reads
-the screen only while such a stream is open and logs none of it. Rust and TypeScript enforce the
-byte bounds, the numbering, the one mark of a list and the binding rule in addition to JSON Schema.
-Shared conformance cases in `workbench-panel-agent-interface-surface-conformance-v1.json` cover the
-action, each surface and reading, the bounds and the rejected shapes.
+`surface`, `unknown` when the screen is not one the Server reads whole, `pending` while no fresh
+reading is at hand, or `absent` with a closed reason, `no-agent` or `unsupported-agent`; `read` and
+`unknown` need a binding. A surface is one of:
+
+- `main`, the prompt box: whether the Agent is `busy`; the `draft` in the box, or null, with its
+  `text`, null where the box shows only part of it; up to 16 `queued` messages, each the `text` of
+  its first line as far as it is drawn, whether the message is `cut` there and whether the Agent is
+  `sending` it now; `reviews`, how many files wait for the person's review; a `subagent`'s request as
+  its `name`, `tool` and `call`, or null; the Agent's `mode` and its `model` as drawn, each null where
+  the screen does not tell it; its list of `models` while that is open, else null: 1 to 64 `choices`
+  in the order drawn, each with a `label` of its own, a `description` or null, whether it is
+  `current` and whether it is the one `marked`, whether the list holds `more` than the terminal
+  shows, up to 9 `efforts` the marked model offers and the `effort` it stands at, null exactly when
+  it offers none, and `writesSettings`; and a `sideQuestion` while one shows.
+- `dialog`, one of the kinds `choose` names, with its `title`, its `subject` and what it shows of it
+  as `detail`, each 0 to 128 rows, the `question` it asks and its `options`.
+- `question`, `index` of `total`, both from 1 to 255 and `index` at most `total`, with its `question`
+  text, whether it takes several options (`multiple`), its `options`, whether it is `skippable`,
+  whether its field for an answer of one's own is open (`writing`), and a `sideQuestion` while one
+  shows above it.
+- `trust`, with 1 to 128 rows of `subject` and its `options`, which a `trust` intent answers.
+- `page`, a page the Agent shows in its prompt box's place, one of its own that a command opened or
+  its list of earlier conversations: its `title`, a `note` beside it or null, up to 16 `tabs`, one at
+  most `current`, its `field` or null, with the `text` in it, its `hint` or null, whether it searches
+  the page (`search`) and whether `fill-field` can fill it (`fillable`), up to 256 `rows`, the
+  `window` of `first` to `last` of `total` rows it shows or null where it shows all, up to 16
+  `actions`, each a `key`, its `label` and whether it acts on the marked row (`onRow`), and whether
+  `close-page` closes it (`closable`), as it does unless the page asks something itself. A row is a
+  `text`, a `heading`, a `choice` or a `detail` of the choice above it; only a choice has a `value`
+  beside it, is the one `marked`, is `checked` or not where it is on or off, or is `nested`, offered
+  by the open one above it.
+- `subagent`, a sub-agent's own page, with its `name` or null and the `request` it waits on or null.
+
+Each surface that asks has 1 to 9 options in the order drawn, each with a `number`, null only where
+the Agent draws none, a `label`, a `meaning` of `allow`, `allow-in-conversation`, `allow-always`,
+`deny`, `deny-in-conversation`, `deny-always`, `write-in`, `trust` or `exit`, or null where the
+Server does not know it, `writesSettings`, true for an option that writes the Agent's own settings,
+and `checked`, null but in a question that takes several. Options of a dialog or a question are
+numbered from 1 in order; a trust prompt's are all numbered or all not. Texts and other strings
+follow `interface-act`'s bounds, so each word can name an intent.
+
+A `sideQuestion` is one the person asked beside the conversation and the Agent answers outside it, so
+that no turn holds it and later turns do not take it into account; it is absent otherwise. It has the
+`question` the person wrote, without the command that asked it, an interface text, as the Agent's own
+record holds it where that record holds the question the screen shows, else as the screen draws it;
+its `state`, `answering` while the Agent works on the answer and `answered` once it shows it; and the
+`answer` as that record's Markdown, 1 to 65,536 UTF-8 bytes with no control character but tabs and
+line breaks, or null: while the Agent answers, and wherever the Server does not read the answer whole
+from the record, as on another machine, before the record holds it, past that bound, or for a Client
+the `conversation` action denies. The Server reads that record only for a stream of such a Client
+while it stays open, keeps nothing of it and logs none of it.
+
+The answer carries words from the Agent's screen: the Server answers it only on a stream that stays
+open, only to a Client whose handshake answer lists the `client-server` capability
+`agent-interface-surface`, reads the screen only while such a stream is open and logs none of it.
+Rust and TypeScript enforce the byte bounds, the numbering, the one mark of a list or a page and the
+binding rule in addition to JSON Schema. Shared conformance cases in
+`workbench-panel-agent-interface-surface-conformance-v1.json` cover the action, each surface and
+reading, the bounds and the rejected shapes.
 
 With the `client-server` capability `agent-start-message`, an `interface` outcome also carries
 `start`: the first message of the Agent's [start](#agent-start-choices-and-first-message) in that
@@ -1619,69 +1681,19 @@ they may include the shell's own prompt. The Server holds them in memory only, f
 of recent starts, sends them only on an open `interface` stream of that Presentation while it holds
 the draft, and drops them at the draft's next start or a restart. Until the message went in or
 failed, `interface-act`
-answers `busy` to every intent but those that answer what the Agent asks: `trust`, `choose`,
-`answer`, `write-in`, `skip`, `approve` and `deny`. The capability also admits the intent `trust`, which
+answers `busy` to every intent but those that answer what the Agent asks, `trust`, `choose`,
+`answer`, `answer-many`, `write-in`, `skip`, `approve`, `deny` and `open-request`, and those that act
+on a page it shows, `press-key`, `open-tab`, `fill-field` and `close-page`. The
+capability also admits the intent `trust`, which
 answers a `trust` surface with the option of its `label` while the prompt still shows its
 `subject`. With the capability `agent-command-list`, `interface-act` also takes `command`, which
 runs the Agent's command of that `name`, as its `commands` lookup lists it without the slash, 1 to
 64 letters, digits and `_:.-`, the first a letter or a digit, with its `arguments`, an interface
-text or null; the slash, the name, a space and the arguments come to at most 6,144 UTF-8 bytes.
+text or null; the slash, the name, a space and the arguments come to at most 131,072 UTF-8 bytes. A
+command named `btw` with arguments asks those arguments as a side question, which the Agent answers
+at once beside a running turn; one the Agent does not know is refused `unknown-command`.
 Shared conformance cases in `workbench-panel-agent-start-conformance-v1.json` cover the `start`
 member, its rows, the two intents, the bounds and the rejected shapes.
-
-With the `client-server` capability `agent-clear-input`, an `interface-acted` outcome whose `result`
-is a `draft-present` refusal also carries `draftText`: the draft that refused the intent, as the
-Agent's prompt box draws it with its rows joined by line breaks, or null where the box shows only
-its last rows. The Server puts it only into the answer to the Client that sent the intent, keeps it
-nowhere and logs none of it. The capability also admits the intent `clear-input`, whose `text`
-names such a draft: the Server clears it one line at a time with the key that deletes back to a
-line's start, each key only while the box holds whole what is left of that text with the cursor
-after it, and nothing else. It is refused `state-changed` where the box holds anything else or
-nothing, `unsupported` where the cursor stands inside the draft or clearing it could take more than
-64 keys, and `turn-running` while a sub-agent's request waits above the box. How many keys it
-takes shows only as they go: a key whose effect does not show ends it as `unknown`, and a stop
-before a later key as `refused` with the keys typed so far. With the capability
-`agent-close-page`, `interface-act` also takes `close-page`, which carries nothing: on a page the
-Agent shows in its prompt box's place, a sub-agent's page, one of its own pages or its list of
-earlier conversations, the Server presses Esc where the page names it for going back, and the
-intent is confirmed once the prompt box is back. It is refused `state-changed` on any other screen
-and `unsupported` where the page names no such key. A page that stays open after the key, as the
-list does when the key only clears a search the list does not draw, ends `unknown` with
-`no-effect`; no second key goes in. The capability also lets a surface be `page` while a
-sub-agent's page or one of the Agent's own is open, with whether it is `asking` about a call: such
-a page names no key for going back, as its Esc answers the call, so `close-page` there is
-`unsupported`. Any other Client reads that screen as `unknown`.
-
-With the capability `agent-earlier-conversations`, a surface may also be `conversations`, which
-carries nothing, while the Agent's own list of earlier conversations is open, so the Client can
-show its own list in its place; any other Client reads that screen as `unknown`. A `resume` there
-first leaves the list with the Esc it names for going back, then types the Agent's command once the
-prompt box is back, so it takes three keys. It presses Esc once only: where the list stays open, the
-intent is refused `no-effect` after that key.
-
-With the capability `agent-side-question`, a `main` surface also carries `sideQuestion` while the
-Agent shows a side question above its prompt box, and a `question` surface while it shows one above
-the question: one the person asked beside the conversation and the Agent answers outside it, so
-that no turn holds it and later turns do not take it into account; it is absent otherwise. It has the `question` the person wrote, without the command that asked it,
-an interface text, as the Agent's own record holds it where that record holds the question the
-screen shows, else as the screen draws it; its `state`, `answering` while the Agent works on the
-answer and `answered` once it shows it; and the `answer` as that record's Markdown, 1 to 65,536
-UTF-8 bytes with no control character but tabs and line breaks, or null: while the Agent answers,
-and wherever the Server does not read the answer whole from the record, as on another machine,
-before the record holds it, past that bound, or for a Client the `conversation` action denies. The
-Server reads that record only for a stream of such a Client while it stays open, keeps nothing of
-it and logs none of it. Beside a side question the prompt box still takes messages and the other
-intents, and a `stop` first closes it with the Esc it would take, so the stop takes two keys. Above
-a question, the side question takes Enter and Esc: an `answer` leaves it open, while a `skip` and a
-`write-in` first close it, so each takes one key more. The capability also admits the intent
-`close-side-question`, which carries nothing: the Server presses Esc, which the side question names
-for closing it and which cancels one the Agent still answers, and the intent is confirmed once the
-side question is gone. It is refused `state-changed` where the screen shows none, `turn-running`
-while a sub-agent's request waits above the box, and `unsupported` where the side question names no
-Esc. For a Client that lists the capability, a `command` intent named `btw` with arguments asks
-those arguments as a side question, which the Agent answers at once beside a running turn: it is
-typed while a turn runs and messages wait for it too, where any other command is refused
-`turn-running`, and refused as any other command otherwise.
 
 ## Workspace Git status reads
 

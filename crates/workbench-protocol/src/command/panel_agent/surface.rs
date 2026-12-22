@@ -4,7 +4,9 @@
 //! `interface` action only a Server whose handshake answer lists `agent-interface-surface`, and
 //! only on a stream it keeps open while it shows that conversation, since the answer carries words
 //! the Agent's screen shows.
-use super::interface::{AgentInterfaceDialog, AgentInterfaceMode, call_text, field, text};
+use super::interface::{
+    AgentInterfaceDialog, AgentInterfaceMode, call_text, field, key_name, rows, text, words,
+};
 use super::nullable;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
@@ -17,6 +19,9 @@ pub const MAXIMUM_AGENT_INTERFACE_QUEUED: usize = 16;
 pub const MAXIMUM_AGENT_INTERFACE_MODELS: usize = 64;
 /// The most efforts a model offers.
 pub const MAXIMUM_AGENT_INTERFACE_EFFORTS: usize = 9;
+/// The most rows a page shows, and the most tabs and actions it offers.
+pub const MAXIMUM_AGENT_INTERFACE_PAGE_ROWS: usize = 256;
+pub const MAXIMUM_AGENT_INTERFACE_PAGE_ACTIONS: usize = 16;
 /// The most UTF-8 bytes of a side question's answer. Line breaks are `\n`.
 pub const MAXIMUM_AGENT_SIDE_ANSWER_BYTES: usize = 64 * 1024;
 
@@ -32,6 +37,10 @@ pub enum AgentInterfaceMeaning {
     AllowAlways,
     /// Refuses what the Agent asks.
     Deny,
+    /// Refuses it, and the same for the rest of the conversation.
+    DenyInConversation,
+    /// Refuses it, and the same from now on.
+    DenyAlways,
     /// Opens a field for an answer in the person's own words.
     WriteIn,
     /// Trusts the folder the Agent works in.
@@ -54,16 +63,30 @@ pub struct AgentInterfaceOption {
     pub meaning: Option<AgentInterfaceMeaning>,
     /// Choosing it writes the Agent's own settings.
     pub writes_settings: bool,
+    /// Whether it is checked, in a question that takes several options; null everywhere else.
+    #[serde(deserialize_with = "nullable")]
+    pub checked: Option<bool>,
 }
 
 /// A message that waits for the running turn to end.
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct AgentInterfaceQueued {
-    /// The message as drawn, which a `send-now` intent names.
+    /// The start of the message as far as the Agent shows it: of its first line only.
     pub text: String,
-    /// The Agent offers to send it into the running turn at once; false while it is doing so.
-    pub sendable: bool,
+    /// The message goes on after `text`.
+    pub cut: bool,
+    /// The Agent is sending it into the running turn.
+    pub sending: bool,
+}
+
+/// The draft in the Agent's prompt box.
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct AgentInterfaceDraft {
+    /// The draft as it was typed; null where the box shows it only in part.
+    #[serde(deserialize_with = "nullable")]
+    pub text: Option<String>,
 }
 
 /// A sub-agent's request for approval.
@@ -76,6 +99,12 @@ pub struct AgentInterfaceSubagent {
     pub tool: String,
     /// The call it asks to make, with its own line breaks, which the intent names too.
     pub call: String,
+}
+
+impl AgentInterfaceSubagent {
+    fn valid(&self) -> bool {
+        field(&self.name) && field(&self.tool) && call_text(&self.call)
+    }
 }
 
 /// Where the Agent stands with a side question.
@@ -164,6 +193,142 @@ impl AgentInterfaceModels {
     }
 }
 
+/// A tab of a page.
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct AgentInterfaceTab {
+    pub label: String,
+    /// The page shows it now.
+    pub current: bool,
+}
+
+/// The field of a page, which searches it or takes a value.
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct AgentInterfaceField {
+    /// What the field holds, empty where nothing.
+    pub text: String,
+    /// What the page says of an empty field, or null.
+    #[serde(deserialize_with = "nullable")]
+    pub hint: Option<String>,
+    /// The field searches the page's rows.
+    pub search: bool,
+    /// The field takes a text whole, as `fill-field` puts it in.
+    pub fillable: bool,
+}
+
+/// What a row of a page is.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum AgentInterfaceRowKind {
+    /// A line of text, empty between two paragraphs.
+    Text,
+    /// The title of the rows under it.
+    Heading,
+    /// One the page's mark can stand on.
+    Choice,
+    /// More on the choice above it.
+    Detail,
+}
+
+/// One row of a page.
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct AgentInterfaceRow {
+    pub kind: AgentInterfaceRowKind,
+    pub text: String,
+    /// What stands beside a choice, such as a setting's value, or null.
+    #[serde(deserialize_with = "nullable")]
+    pub value: Option<String>,
+    /// The page's mark stands on it.
+    pub marked: bool,
+    /// Whether it is on, for a choice that is on or off; null everywhere else.
+    #[serde(deserialize_with = "nullable")]
+    pub checked: Option<bool>,
+    /// A choice the open one above it offers, such as a value of a setting. While a page shows
+    /// such ones, the mark moves among them alone; `press-key` on another choice closes the open
+    /// one first.
+    pub nested: bool,
+}
+
+/// The part of a page its rows show.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct AgentInterfaceWindow {
+    pub first: u32,
+    pub last: u32,
+    pub total: u32,
+}
+
+/// A key a page names, which `press-key` presses.
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct AgentInterfacePageAction {
+    pub key: String,
+    /// What the page says the key does.
+    pub label: String,
+    /// It acts on the marked choice rather than on the page.
+    pub on_row: bool,
+}
+
+/// A page of the Agent's own, as far as the terminal shows it.
+#[derive(Clone, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct AgentInterfacePage {
+    /// The page's title, which the intents that act on it name; empty where the page has scrolled
+    /// past it.
+    pub title: String,
+    /// What the page says beside its title, or null.
+    #[serde(deserialize_with = "nullable")]
+    pub note: Option<String>,
+    pub tabs: Vec<AgentInterfaceTab>,
+    #[serde(deserialize_with = "nullable")]
+    pub field: Option<AgentInterfaceField>,
+    pub rows: Vec<AgentInterfaceRow>,
+    /// Which part of all its rows the page shows, where it shows only a part.
+    #[serde(deserialize_with = "nullable")]
+    pub window: Option<AgentInterfaceWindow>,
+    pub actions: Vec<AgentInterfacePageAction>,
+    /// `close-page` closes it; else it asks something, and only an answer leaves it.
+    pub closable: bool,
+}
+
+impl AgentInterfacePage {
+    fn valid(&self) -> bool {
+        words(&self.title)
+            && self.note.as_deref().is_none_or(field)
+            && self.tabs.len() <= MAXIMUM_AGENT_INTERFACE_PAGE_ACTIONS
+            && self.tabs.iter().all(|tab| field(&tab.label))
+            && self.tabs.iter().filter(|tab| tab.current).count() <= 1
+            && self
+                .field
+                .as_ref()
+                .is_none_or(|shown| words(&shown.text) && shown.hint.as_deref().is_none_or(field))
+            && self.rows.len() <= MAXIMUM_AGENT_INTERFACE_PAGE_ROWS
+            && self.rows.iter().all(|row| {
+                let choice = row.kind == AgentInterfaceRowKind::Choice;
+                let named = row.kind == AgentInterfaceRowKind::Text || !row.text.is_empty();
+                words(&row.text)
+                    && named
+                    && row.value.as_deref().is_none_or(field)
+                    && (choice
+                        || (row.value.is_none()
+                            && !row.marked
+                            && row.checked.is_none()
+                            && !row.nested))
+            })
+            && self.rows.iter().filter(|row| row.marked).count() <= 1
+            && self.window.is_none_or(|window| {
+                (1..=window.last).contains(&window.first) && window.last <= window.total
+            })
+            && self.actions.len() <= MAXIMUM_AGENT_INTERFACE_PAGE_ACTIONS
+            && self
+                .actions
+                .iter()
+                .all(|action| key_name(&action.key) && field(&action.label))
+    }
+}
+
 /// What the screen shows, read whole.
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(
@@ -177,12 +342,13 @@ pub enum AgentInterfaceSurface {
     Main {
         /// A turn runs.
         busy: bool,
-        /// The prompt box holds a draft, which a `send` would have to type over.
-        draft: bool,
-        /// The prompt box's command menu is open.
-        menu: bool,
+        /// The draft in the prompt box, or null.
+        #[serde(deserialize_with = "nullable")]
+        draft: Option<AgentInterfaceDraft>,
         /// The messages waiting for the running turn, in the order drawn.
         queued: Vec<AgentInterfaceQueued>,
+        /// How many files the Agent wrote for the person to review and has no answer about.
+        reviews: u16,
         /// A sub-agent's request for approval, or null.
         #[serde(deserialize_with = "nullable")]
         subagent: Option<AgentInterfaceSubagent>,
@@ -199,15 +365,19 @@ pub enum AgentInterfaceSurface {
         models: Option<Box<AgentInterfaceModels>>,
         /// The side question the Agent shows above its prompt box, which `close-side-question`
         /// closes; absent while it shows none. The prompt box still takes messages and the other
-        /// intents beside it. Sent only to a Client whose handshake answer lists
-        /// `agent-side-question`.
+        /// intents beside it.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         side_question: Option<AgentInterfaceSideQuestion>,
     },
-    /// A confirmation an intent may choose in, about `subject`, the rows the dialog shows it in.
+    /// A confirmation an intent may choose in, `title` as drawn, about `subject`, the rows the
+    /// dialog shows it in, with `detail`, the rows it shows of it, such as the lines a file edit
+    /// changes, and the `question` it asks.
     Dialog {
         dialog: AgentInterfaceDialog,
+        title: String,
         subject: Vec<String>,
+        detail: Vec<String>,
+        question: String,
         options: Vec<AgentInterfaceOption>,
     },
     /// A question from the Agent, `index` of the `total` its form asks.
@@ -215,6 +385,8 @@ pub enum AgentInterfaceSurface {
         index: u8,
         total: u8,
         question: String,
+        /// The question takes several of its options, as an `answer-many` names them.
+        multiple: bool,
         options: Vec<AgentInterfaceOption>,
         /// The Agent offers to skip the question.
         skippable: bool,
@@ -222,27 +394,27 @@ pub enum AgentInterfaceSurface {
         writing: bool,
         /// The side question the Agent shows above the question, which `close-side-question`
         /// closes; absent while it shows none. An `answer` leaves it open, and a `skip` or a
-        /// `write-in` closes it first. Sent only to a Client whose handshake answer lists
-        /// `agent-side-question`.
+        /// `write-in` closes it first.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         side_question: Option<AgentInterfaceSideQuestion>,
     },
-    /// The Agent asks whether to trust the folder `subject` names. No intent answers it: the
-    /// terminal itself takes over.
+    /// The Agent asks whether to trust the folder `subject` names, which a `trust` answers.
     Trust {
         subject: Vec<String>,
         options: Vec<AgentInterfaceOption>,
     },
-    /// The Agent's own list of earlier conversations is open, where a person picks one; a
-    /// `resume` leaves it first. Sent only to a Client whose handshake answer lists
-    /// `agent-earlier-conversations`; any other Client reads the interface as `unknown`.
-    Conversations {},
-    /// A page the Agent shows in its prompt box's place, a sub-agent's page or one of its own
-    /// that a command opened, which takes every key until it closes; `close-page` closes it.
-    /// One that is `asking` about a call names no key for that: its Esc answers the call. Sent
-    /// only to a Client whose handshake answer lists `agent-close-page`; any other Client reads
-    /// the interface as `unknown`.
-    Page { asking: bool },
+    /// A page the Agent shows in its prompt box's place, one of its own that a command opened or
+    /// its list of earlier conversations, which takes every key until it closes; `close-page`
+    /// closes one that is `closable`, and so does any intent that needs the prompt box.
+    Page { page: Box<AgentInterfacePage> },
+    /// A sub-agent's own page, with the `request` it waits on, which `approve` and `deny` answer.
+    /// `close-page` leaves the page, and the request keeps waiting.
+    Subagent {
+        #[serde(deserialize_with = "nullable")]
+        name: Option<String>,
+        #[serde(deserialize_with = "nullable")]
+        request: Option<AgentInterfaceSubagent>,
+    },
 }
 
 /// What the Server reads of the Agent's interface, or why it reads nothing.
@@ -257,7 +429,7 @@ pub enum AgentInterface {
     /// The screen reads whole as `surface`.
     Read { surface: AgentInterfaceSurface },
     /// The Agent is one the Server acts on, and its screen is not one it reads whole, or holds
-    /// words longer than an intent names: the terminal itself takes over.
+    /// words longer than an intent names.
     Unknown {},
     /// No fresh reading is at hand: the stream has just opened, the Presentation's terminal
     /// changed, or its screen could not be read lately. A reading follows.
@@ -278,10 +450,11 @@ pub enum AgentInterfaceAbsence {
 
 /// Options numbered from one in the order drawn, as a digit chooses them, or, with `unnumbered`,
 /// drawn without numbers; each with a label an intent can name.
-fn options(options: &[AgentInterfaceOption], unnumbered: bool) -> bool {
+fn options(options: &[AgentInterfaceOption], unnumbered: bool, multiple: bool) -> bool {
     (1..=MAXIMUM_AGENT_INTERFACE_OPTIONS).contains(&options.len())
         && options.iter().zip(1..).all(|(option, number)| {
             field(&option.label)
+                && (multiple || option.checked.is_none())
                 && if unnumbered {
                     option.number.is_none()
                 } else {
@@ -313,16 +486,11 @@ pub fn agent_side_answer(value: &str) -> bool {
             .all(|c| c == '\t' || c == '\n' || !c.is_control())
 }
 
-fn subject(rows: &[String]) -> bool {
-    !rows.is_empty()
-        && rows.len() <= super::interface::MAXIMUM_AGENT_INTERFACE_SUBJECT_ROWS
-        && rows.iter().all(|row| field(row))
-}
-
 impl AgentInterfaceSurface {
     fn valid(&self) -> bool {
         match self {
             Self::Main {
+                draft,
                 queued,
                 subagent,
                 model,
@@ -332,40 +500,57 @@ impl AgentInterfaceSurface {
             } => {
                 queued.len() <= MAXIMUM_AGENT_INTERFACE_QUEUED
                     && queued.iter().all(|queued| text(&queued.text))
+                    && (draft.as_ref()).is_none_or(|draft| draft.text.as_deref().is_none_or(text))
                     && model.as_deref().is_none_or(field)
                     && models.as_ref().is_none_or(|models| models.valid())
-                    && subagent.as_ref().is_none_or(|subagent| {
-                        field(&subagent.name) && field(&subagent.tool) && call_text(&subagent.call)
-                    })
+                    && (subagent.as_ref()).is_none_or(AgentInterfaceSubagent::valid)
                     && side_question
                         .as_ref()
                         .is_none_or(AgentInterfaceSideQuestion::valid)
             }
             Self::Dialog {
-                subject: rows,
+                title,
+                subject,
+                detail,
+                question,
                 options: drawn,
                 ..
-            } => subject(rows) && options(drawn, false),
+            } => {
+                field(title)
+                    && rows(subject)
+                    && rows(detail)
+                    && field(question)
+                    && options(drawn, false, false)
+            }
             Self::Question {
                 index,
                 total,
                 question,
+                multiple,
                 options: drawn,
                 side_question,
                 ..
             } => {
                 (1..=*total).contains(index)
                     && field(question)
-                    && options(drawn, false)
+                    && options(drawn, false, *multiple)
                     && side_question
                         .as_ref()
                         .is_none_or(AgentInterfaceSideQuestion::valid)
             }
             Self::Trust {
-                subject: rows,
+                subject,
                 options: drawn,
-            } => subject(rows) && (options(drawn, true) || options(drawn, false)),
-            Self::Conversations {} | Self::Page { .. } => true,
+            } => {
+                !subject.is_empty()
+                    && rows(subject)
+                    && (options(drawn, true, false) || options(drawn, false, false))
+            }
+            Self::Page { page } => page.valid(),
+            Self::Subagent { name, request } => {
+                name.as_deref().is_none_or(field)
+                    && (request.as_ref()).is_none_or(AgentInterfaceSubagent::valid)
+            }
         }
     }
 }

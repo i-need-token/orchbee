@@ -1,8 +1,8 @@
-//! Encodes and validates the `RegionGatedKeyInput` payload: one key of a fixed table, or one
-//! paste, that a person asked for, with the rows and frame the sender decided on. Whether the
-//! rows still hold is the Host's check.
+//! Encodes and validates the `RegionGatedKeyInput` payload: one key of a fixed set, pressed once or,
+//! where it only moves or deletes, several times, or one paste, that a person asked for, with the
+//! rows and frame the sender decided on. Whether the rows still hold is the Host's check.
 
-use std::num::{NonZeroU16, NonZeroU32, NonZeroU64};
+use std::num::{NonZeroU8, NonZeroU16, NonZeroU32, NonZeroU64};
 
 use super::{
     append_authority, append_u16, append_u32, append_u64, bytes_at, decode_utf8, invalid_field,
@@ -19,80 +19,75 @@ pub const REGION_GATED_KEY_INPUT_HEADER_BYTES: usize = 104;
 /// A region's digest is the SHA-256 of its rows' text, each row followed by one line feed.
 pub const SCREEN_REGION_DIGEST_BYTES: usize = 32;
 
-/// The fixed table of keys a region-gated input may type, each as a person's keyboard sends it.
+/// How often one region-gated input presses its key at most.
+pub const MAXIMUM_REGION_GATED_PRESSES: u8 = 64;
+
+/// One key a region-gated input may type, as a person's keyboard sends it: a key or a chord of the
+/// fixed table, or an ASCII digit or letter, a capital with Shift.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-#[repr(u8)]
-pub enum RegionGatedKey {
-    Digit1 = 1,
-    Digit2 = 2,
-    Digit3 = 3,
-    Digit4 = 4,
-    Digit5 = 5,
-    Digit6 = 6,
-    Digit7 = 7,
-    Digit8 = 8,
-    Digit9 = 9,
-    Enter = 10,
-    Escape = 11,
-    Tab = 12,
-    ShiftTab = 13,
-    Space = 14,
-    ArrowUp = 15,
-    ArrowDown = 16,
-    ArrowLeft = 17,
-    ArrowRight = 18,
-    AltM = 19,
-    ControlK = 20,
-    AltJ = 21,
-    ControlR = 22,
-    ControlU = 23,
-}
+pub struct RegionGatedKey(u8);
 
 impl RegionGatedKey {
-    pub const ALL: [Self; 23] = [
-        Self::Digit1,
-        Self::Digit2,
-        Self::Digit3,
-        Self::Digit4,
-        Self::Digit5,
-        Self::Digit6,
-        Self::Digit7,
-        Self::Digit8,
-        Self::Digit9,
-        Self::Enter,
-        Self::Escape,
-        Self::Tab,
-        Self::ShiftTab,
-        Self::Space,
-        Self::ArrowUp,
-        Self::ArrowDown,
-        Self::ArrowLeft,
-        Self::ArrowRight,
-        Self::AltM,
-        Self::ControlK,
-        Self::AltJ,
-        Self::ControlR,
-        Self::ControlU,
-    ];
+    pub const ENTER: Self = Self(1);
+    pub const ESCAPE: Self = Self(2);
+    pub const TAB: Self = Self(3);
+    pub const SHIFT_TAB: Self = Self(4);
+    pub const SPACE: Self = Self(5);
+    pub const ARROW_UP: Self = Self(6);
+    pub const ARROW_DOWN: Self = Self(7);
+    pub const ARROW_LEFT: Self = Self(8);
+    pub const ARROW_RIGHT: Self = Self(9);
+    pub const BACKSPACE: Self = Self(10);
+    pub const PAGE_UP: Self = Self(11);
+    pub const PAGE_DOWN: Self = Self(12);
+    pub const CONTROL_END: Self = Self(13);
+    pub const F2: Self = Self(14);
+    pub const F4: Self = Self(15);
+    pub const ALT_J: Self = Self(16);
+    pub const ALT_M: Self = Self(17);
+    pub const CONTROL_K: Self = Self(18);
+    pub const CONTROL_R: Self = Self(19);
+    pub const CONTROL_S: Self = Self(20);
+    pub const CONTROL_U: Self = Self(21);
 
-    /// The wire code; zero is a paste.
+    /// The wire code, which for a digit or a letter is its ASCII code; zero is a paste.
     #[must_use]
     pub const fn code(self) -> u8 {
-        self as u8
+        self.0
     }
 
     #[must_use]
-    pub fn from_code(code: u8) -> Option<Self> {
-        Self::ALL.into_iter().find(|key| key.code() == code)
+    pub const fn from_code(code: u8) -> Option<Self> {
+        if matches!(code, 1..=21) || code.is_ascii_alphanumeric() {
+            Some(Self(code))
+        } else {
+            None
+        }
     }
 
-    /// The digit key that chooses option `number`, one to nine.
+    /// The key that types `value`, an ASCII digit or letter.
+    pub fn character(value: char) -> Result<Self, ProtocolError> {
+        u8::try_from(value)
+            .ok()
+            .filter(u8::is_ascii_alphanumeric)
+            .map(Self)
+            .ok_or_else(|| invalid_field("RegionGatedKeyInput types only digits and letters"))
+    }
+
+    /// Whether one input may press the key more than once: a key that only moves or deletes.
     #[must_use]
-    pub fn digit(number: u8) -> Option<Self> {
-        (1..=9)
-            .contains(&number)
-            .then(|| Self::from_code(number))
-            .flatten()
+    pub fn repeats(self) -> bool {
+        [
+            Self::ARROW_UP,
+            Self::ARROW_DOWN,
+            Self::ARROW_LEFT,
+            Self::ARROW_RIGHT,
+            Self::BACKSPACE,
+            Self::PAGE_UP,
+            Self::PAGE_DOWN,
+            Self::CONTROL_U,
+        ]
+        .contains(&self)
     }
 }
 
@@ -121,7 +116,11 @@ pub struct RegionGatedRequest {
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum RegionGatedAction {
-    Key(RegionGatedKey),
+    /// `key` pressed `count` times, more than once only where it [repeats](RegionGatedKey::repeats).
+    Key {
+        key: RegionGatedKey,
+        count: NonZeroU8,
+    },
     /// UTF-8 with no control character but tab and line feed, typed as a bracketed paste.
     Paste(String),
 }
@@ -147,9 +146,10 @@ pub(crate) fn decode_region_gated_key_input(
     }
     let authority = decode_input_authority(payload)?;
     let key = read_u8(payload, 24)?;
-    if read_u8(payload, 25)? != 0 || read_u16(payload, 26)? != 0 {
+    let count = read_u8(payload, 25)?;
+    if read_u16(payload, 26)? != 0 {
         return Err(unknown_required_flag(
-            "RegionGatedKeyInput has unknown flags or reserved bytes",
+            "RegionGatedKeyInput has reserved bytes",
         ));
     }
     let (Some(pid), Some(generation), Some(creation_time)) = (
@@ -177,6 +177,9 @@ pub(crate) fn decode_region_gated_key_input(
     let action = if key == 0 {
         let content = decode_utf8(content, "RegionGatedKeyInput paste needs UTF-8")?;
         validate_paste(&content)?;
+        if count != 0 {
+            return Err(invalid_field("RegionGatedKeyInput pastes once"));
+        }
         RegionGatedAction::Paste(content)
     } else {
         let key = RegionGatedKey::from_code(key)
@@ -186,7 +189,10 @@ pub(crate) fn decode_region_gated_key_input(
                 "RegionGatedKeyInput key carries no content",
             ));
         }
-        RegionGatedAction::Key(key)
+        RegionGatedAction::Key {
+            key,
+            count: validate_count(key, count)?,
+        }
     };
     Ok(RegionGatedKeyInput {
         attachment_id: authority.attachment_id,
@@ -222,17 +228,20 @@ pub(crate) fn encode_region_gated_key_input(
     value: &RegionGatedKeyInput,
 ) -> Result<Vec<u8>, ProtocolError> {
     validate_request(&value.request)?;
-    let (key, content) = match &value.action {
-        RegionGatedAction::Key(key) => (key.code(), ""),
+    let (key, count, content) = match &value.action {
+        RegionGatedAction::Key { key, count } => {
+            validate_count(*key, count.get())?;
+            (key.code(), count.get(), "")
+        }
         RegionGatedAction::Paste(content) => {
             validate_paste(content)?;
-            (0, content.as_str())
+            (0, 0, content.as_str())
         }
     };
     let mut payload = Vec::with_capacity(REGION_GATED_KEY_INPUT_HEADER_BYTES + content.len());
     append_authority(&mut payload, value.attachment_id, value.capability_revision);
     let request = &value.request;
-    payload.extend_from_slice(&[key, 0, 0, 0]);
+    payload.extend_from_slice(&[key, count, 0, 0]);
     append_u32(&mut payload, request.pid.get());
     append_u64(&mut payload, request.generation.get());
     append_u64(&mut payload, request.revision);
@@ -257,6 +266,14 @@ fn validate_request(request: &RegionGatedRequest) -> Result<(), ProtocolError> {
         ));
     }
     Ok(())
+}
+
+fn validate_count(key: RegionGatedKey, count: u8) -> Result<NonZeroU8, ProtocolError> {
+    NonZeroU8::new(count)
+        .filter(|count| {
+            count.get() == 1 || (key.repeats() && count.get() <= MAXIMUM_REGION_GATED_PRESSES)
+        })
+        .ok_or_else(|| invalid_field("RegionGatedKeyInput key cannot be pressed that often"))
 }
 
 fn validate_paste(content: &str) -> Result<(), ProtocolError> {

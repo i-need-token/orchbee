@@ -240,7 +240,7 @@ the same way, and the Worker's offer does not list it. The Host's `screen-*` ref
 still detached. Evidence is the in-crate scripted Host (`host_connection::tests::screen_gated_send`):
 the one-exchange key and prompt, the six refusals, the hold, and the fence refusals with no Host bytes.
 
-A region-gated request carries one key of its table or one paste, and the Worker sends it as one
+A region-gated request carries one key of its set, as one record for each time it is pressed, or one paste, and the Worker sends it as one
 Host `RegionGatedKeyInput` carrying the gate's process, frame, request age and rows. It follows the screen-gated
 rules above: a Host whose handshake lacked `region-gated-input` is refused in the fence as
 `HostScreenGateUnsupported` with no Host bytes, and the same `screen-*` refusals map to

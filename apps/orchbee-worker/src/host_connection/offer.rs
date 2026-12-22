@@ -43,7 +43,7 @@ pub(super) struct Answer {
     pub(super) screen_gated_send: bool,
     /// The Host can queue a whole prompt with the screen gate (`screen-gated-prompt`).
     pub(super) screen_gated_prompt: bool,
-    /// The Host types one key of a fixed table, or one paste, only while the rows its sender read
+    /// The Host types one key of a fixed set, or one paste, only while the rows its sender read
     /// still read as they did (`region-gated-input`). Without it such a key is refused, never
     /// sent ungated.
     pub(super) region_gated_input: bool,

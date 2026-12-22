@@ -1,4 +1,4 @@
-size=48x40 cursor=0,39
+size=48x40 cursor=0,39 tab=3,20,3
 > what is the first errand
 
   The first errand is to return two library

@@ -1,37 +1,38 @@
 //! Each recording reads as the one surface it shows, with what it shows; a screen missing one
 //! of a surface's marks, or drawn for another width or agy version, reads as nothing.
 use super::super::{
-    AgentPage, Anchor, Choice, Composer, ConversationList, DialogKind, Draft, Efforts, Main,
-    Meaning, Mode, Notice, OptionMeaning, PageRequest, Queued, Reading, Recognizers, Screen, Side,
-    SubagentPage, SubagentRequest, Surface, interface,
+    Anchor, Choice, Composer, DialogKind, Draft, Efforts, Main, Meaning, Mode, Notice, Offers,
+    OptionMeaning, PageRequest, Queued, Reading, Recognizers, Side, SubagentPage, SubagentRequest,
+    Surface, interface,
 };
-use super::{Capture, EARLIER, RECORDED, STOP_LINE, capture, long_answer, recording, tall_message};
+use super::{
+    Capture, EARLIER, RECORDED, STOP_LINE, capture, long_answer, recording, screen, tall_message,
+};
 use crate::agent_screen::Version;
 use orchbee_workbench_protocol::{
-    AgentInterface, AgentInterfaceModel, AgentInterfaceModels, AgentInterfaceSurface,
+    AgentInterface, AgentInterfaceModel, AgentInterfaceModels, AgentInterfaceRowKind,
+    AgentInterfaceSurface,
 };
 
 fn read(recognizers: &Recognizers, capture: &Capture, version: Option<&str>) -> Option<Reading> {
     let version = version.map(|version| Version::parse(version).expect("version"));
-    recognizers.read(
-        &Screen {
-            rows: &capture.rows,
-            columns: capture.columns,
-            cursor: capture.cursor,
-        },
-        version.as_ref(),
-    )
+    recognizers.read(&screen(capture), version.as_ref())
 }
 
 fn idle() -> Main {
     Main {
         composer: Composer::Empty,
+        refused: false,
         activity: None,
         cancel_key: None,
         queued: Vec::new(),
+        send_key: None,
         notice: None,
         subagent: None,
         menu: None,
+        completing: false,
+        artifacts: 0,
+        said: None,
         mode: None,
         model: None,
         background: false,
@@ -66,6 +67,7 @@ fn choices(labels: &[&str]) -> Vec<Choice> {
         .map(|(label, number)| Choice {
             number: Some(number),
             label: (*label).to_owned(),
+            checked: None,
         })
         .collect()
 }
@@ -353,12 +355,14 @@ fn check(name: &str, capture: &Capture, reading: &Reading) {
                 activity: read.activity.clone(),
                 queued: vec![Queued {
                     text: if narrow {
-                        "then say the wo...".into()
+                        "then say the wo".into()
                     } else {
                         "then say the word done".into()
                     },
-                    send_key: Some("alt+m".into()),
+                    cut: narrow,
+                    sending: false,
                 }],
+                send_key: Some("alt+m".into()),
                 ..idle()
             });
             assert!(read.busy(), "{name}");
@@ -422,7 +426,8 @@ fn check(name: &str, capture: &Capture, reading: &Reading) {
             }
             assert!(!rows.contains(&timer), "{name}");
         }
-        "page-request" | "page-request-cut" | "page-request-lines" | "page-request-file" => {
+        "page-request" | "page-request-cut" | "page-request-lines" | "page-request-file"
+        | "page-request-left" => {
             let cut = |text: &str| {
                 let room = usize::from(capture.columns) - 6;
                 (text[..text.len().min(room)].to_owned(), text.len() >= room)
@@ -434,30 +439,35 @@ fn check(name: &str, capture: &Capture, reading: &Reading) {
                     "Edit",
                     vec![cut(&format!("Write: {}", EDITED.replace('/', r"\")))],
                 ),
+                "page-request-left" => ("RunCommand", vec![cut("echo lantern")]),
                 _ => ("Bash", vec![cut("echo lantern")]),
             };
             let request = PageRequest {
                 tool: tool.into(),
                 rows,
-                deny: 2,
+                offers: if surface == "page-request-left" {
+                    Offers::Key("a".into())
+                } else {
+                    Offers::Options { deny: 2 }
+                },
             };
             assert_eq!(
                 reading.surface,
                 Surface::Page(SubagentPage {
                     name: Some("self".into()),
                     request: Some(request),
-                    back_key: None,
+                    asks: surface != "page-request-left",
+                    back_key: Some("esc".into()),
                 }),
                 "{name}"
             );
             // The page's timer and its history move on their own.
             let rows = gated(Anchor::Subagent);
             let request = row(capture, "  ⚠ Approval Required");
-            let deny = (capture.rows.iter()).rposition(|row| row.ends_with(" 2. No, deny"));
-            assert!(
-                (request..=deny.expect("option")).all(|at| rows.contains(&at)),
-                "{name}"
-            );
+            let last = (capture.rows.iter())
+                .rposition(|row| row.ends_with(" 2. No, deny"))
+                .unwrap_or(request + 2);
+            assert!((request..=last).all(|at| rows.contains(&at)), "{name}");
             assert!(!rows.contains(&row(capture, "  ● running")), "{name}");
             assert!(!rows.contains(&row(capture, "  Trajectory — ")), "{name}");
         }
@@ -467,7 +477,8 @@ fn check(name: &str, capture: &Capture, reading: &Reading) {
                 Surface::Page(SubagentPage {
                     name: (surface != "page-refused-end").then(|| "self".into()),
                     request: None,
-                    back_key: (surface != "page-folded").then(|| "esc".into()),
+                    asks: surface == "page-folded",
+                    back_key: Some("esc".into()),
                 }),
                 "{name}"
             );
@@ -499,6 +510,7 @@ fn check(name: &str, capture: &Capture, reading: &Reading) {
             main(Main {
                 composer: draft(command, capture.columns),
                 menu: read.menu.clone(),
+                completing: true,
                 ..idle()
             });
         }
@@ -579,11 +591,14 @@ fn check(name: &str, capture: &Capture, reading: &Reading) {
                 queued: if surface.ends_with("-queued") {
                     vec![Queued {
                         text: "Say ok in one word.".into(),
-                        send_key: Some("alt+m".into()),
+                        cut: false,
+                        sending: false,
                     }]
                 } else {
                     Vec::new()
                 },
+                send_key: surface.ends_with("-queued").then(|| "alt+m".into()),
+                completing: menu.is_some(),
                 menu,
                 side: Some(Side {
                     question: question.into(),
@@ -601,35 +616,52 @@ fn check(name: &str, capture: &Capture, reading: &Reading) {
             let composer = gated(Anchor::Composer);
             assert!(framed.iter().all(|at| !composer.contains(at)), "{name}");
         }
-        // Flat, grouped by workspace, empty, and cut at either end by a low window, which in
-        // full mode cuts off the hint that names the key going back.
-        _ if surface.starts_with("conversations") => {
-            let back_key = (surface != "conversations-low" || !full).then(|| "esc".to_owned());
-            assert_eq!(
-                reading.surface,
-                Surface::Conversations(ConversationList { back_key }),
-                "{name}"
-            );
-        }
-        // A page of agy's own reads only as open, with the key that closes it, which rests on the
-        // whole page from the prompt box to its hints and the footer.
-        _ if surface.starts_with("own-") => {
-            assert_eq!(
-                reading.surface,
-                Surface::AgentPage(AgentPage {
-                    back_key: "esc".into()
-                }),
-                "{name}"
-            );
-            let rule = "─".repeat(capture.columns.into());
-            let box_top = capture
-                .rows
-                .iter()
-                .rposition(|row| *row == rule)
-                .and_then(|bottom| bottom.checked_sub(2))
-                .expect("prompt box");
-            let decided = gated(Anchor::Hint);
-            assert!(decided.start <= box_top && decided.end > footer, "{name}");
+        // A page of agy's own, such as its list of earlier conversations: its key hints tell what
+        // its keys do, and a key decided on them rests on them alone, since anything else on the
+        // page may go on by itself.
+        _ if surface.starts_with("conversations") || surface.starts_with("own-") => {
+            let Surface::AgentPage(page) = &reading.surface else {
+                panic!("{name} reads {:?}", reading.surface)
+            };
+            // `/help` and `/plugin` start with their tabs, which agy names the page after or not.
+            let (title, tab) = match surface {
+                "own-config" => ("Settings", None),
+                "own-context" => ("Context Usage", None),
+                "own-credits" => ("Antigravity CLI", None),
+                "own-help" if full => (
+                    "Antigravity CLI understands your codebase, makes",
+                    Some("general"),
+                ),
+                "own-help" => ("Antigravity CLI", Some("general")),
+                "own-mcp" => ("MCP Servers", None),
+                "own-plugin" => ("Plugins", Some("Installed (1)")),
+                "own-usage" => ("Models & Quota", None),
+                _ => (
+                    "Conversations",
+                    Some("CLI").filter(|_| surface != "conversations-low"),
+                ),
+            };
+            assert_eq!(page.view.title, title, "{name}");
+            let current = page.view.tabs.iter().find(|tab| tab.current);
+            assert_eq!(current.map(|tab| tab.label.as_str()), tab, "{name}");
+            assert_eq!(page.back_key.as_deref(), Some("esc"), "{name}");
+            assert!(page.view.closable, "{name}");
+            assert_eq!(page.view.rows.len(), page.lines.len(), "{name}");
+            let hint = gated(Anchor::Hint);
+            assert!(hint.end <= footer + 1, "{name}");
+            if let Some(marked) = page.marked() {
+                assert_eq!(
+                    page.view.rows[marked].kind,
+                    AgentInterfaceRowKind::Choice,
+                    "{name}"
+                );
+                let rows = gated(Anchor::Mark);
+                assert_eq!(
+                    (rows.start, rows.end),
+                    (page.lines[marked], hint.end),
+                    "{name}"
+                );
+            }
         }
         // A command with its argument shows no menu.
         "resume-typed" => main(Main {
@@ -768,6 +800,7 @@ fn check(name: &str, capture: &Capture, reading: &Reading) {
                         .map(|label| Choice {
                             number: None,
                             label: (*label).to_owned(),
+                            checked: None,
                         })
                         .collect(),
                 ),
@@ -811,20 +844,19 @@ fn every_recording_reads_as_the_surface_it_shows() {
         if let Surface::Main(_) = reading.surface {
             assert!(reading.meanings().is_empty(), "{name}");
         }
-        // A conversation view is given the whole surface. A page tells whether it asks about a
-        // call, where its Esc answers the call instead of closing the page.
-        let screen = Screen {
-            rows: &capture.rows,
-            columns: capture.columns,
-            cursor: capture.cursor,
-        };
-        let AgentInterface::Read { surface: carried } = interface(&recognizers, &screen, None)
+        // A conversation view is given the whole surface, a sub-agent's request as the one above
+        // the prompt box reads.
+        let AgentInterface::Read { surface: carried } =
+            interface(&recognizers, &screen(&capture), None)
         else {
             panic!("{name} reads no surface")
         };
-        if name.starts_with("page-") || name.starts_with("own-") {
-            let asking = name.starts_with("page-request") || name.starts_with("page-folded");
-            assert_eq!(carried, AgentInterfaceSurface::Page { asking }, "{name}");
+        if let AgentInterfaceSurface::Subagent { request, .. } = carried {
+            assert_eq!(
+                request.is_some(),
+                name.starts_with("page-request"),
+                "{name}"
+            );
         }
         // The version Orchbee read covers the same surfaces: agy's own pages from 1.6.0 and side
         // questions from 1.6.1, where they were recorded.
@@ -862,51 +894,14 @@ fn a_screen_missing_a_mark_or_drawn_otherwise_reads_as_nothing() {
     };
     let cases: Vec<(&str, Capture)> = vec![
         (
-            "a dialog question worded otherwise",
-            edited(
-                "command-80-full",
-                &replace("Run this command?", "Run this command now?"),
-            ),
-        ),
-        (
             "two marked options",
             edited("question-120-full", &replace("  2. Blue", "> 2. Blue")),
-        ),
-        (
-            "an option the dialog never offers",
-            edited("command-strict-120-normal", &|rows| {
-                let at = rows
-                    .iter()
-                    .position(|row| row == "  2. No, cancel")
-                    .expect("row");
-                rows[at + 1] = "  3. Yes, and remember".into();
-            }),
         ),
         (
             "a file dialog without its hint",
             edited(
                 "create-file-200-full",
                 &replace("  ↑/↓ Navigate · f full diff", ""),
-            ),
-        ),
-        (
-            "a hint cut short of the screen's edge",
-            edited(
-                "usage-command-strict-48-full",
-                &replace(
-                    "  ↑/↓ Navigate · tab Amend · ctrl+g edit/expand",
-                    "  ↑/↓ Navigate · tab Amend · ctrl+g edit/ex",
-                ),
-            ),
-        ),
-        (
-            "a form whose skip key the edge cut off",
-            edited(
-                "usage-form-middle-80-full",
-                &replace(
-                    "  ↑/↓ Navigate · ← Back · → Next · enter Select · esc Skip",
-                    "  ↑/↓ Navigate · ← Back · → Next · enter Select",
-                ),
             ),
         ),
         (
@@ -931,29 +926,6 @@ fn a_screen_missing_a_mark_or_drawn_otherwise_reads_as_nothing() {
             edited("page-request-120-full", &|rows| {
                 rows[6] = "  ⚠ Approval Required".into();
             }),
-        ),
-        (
-            "a question with its answer field in a window one row too low",
-            edited("write-in-low-80-full", &|rows| {
-                rows.pop();
-            }),
-        ),
-        (
-            "a page whose hints name no key that closes it",
-            edited(
-                "own-help-120-normal",
-                &replace(
-                    "Keyboard: ↑/↓ Navigate  ←/→ Switch View  esc Close",
-                    "Keyboard: ↑/↓ Navigate  ←/→ Page  enter View output  k Kill Task",
-                ),
-            ),
-        ),
-        (
-            "a page that scrolls itself without its title",
-            edited(
-                "own-usage-120-full",
-                &replace("└ Models & Quota", "Models & Quota"),
-            ),
         ),
         (
             "a list of models with two marked",
@@ -1054,18 +1026,12 @@ fn a_screen_missing_a_mark_or_drawn_otherwise_reads_as_nothing() {
     let idle = recording("idle-120-full");
     assert_eq!(read(&recognizers, &idle, Some("1.5.31")), None);
     assert!(read(&recognizers, &idle, Some("1.6.0")).is_some());
-    assert_eq!(
-        read(&recognizers, &recording("own-mcp-80-full"), Some("1.5.32")),
-        None
-    );
-    // A list of models narrowed by a search is not read as one, only as a page agy closes with
-    // the key it names.
+    // A list of models narrowed by a search is read as a page like any other.
     let narrowed = edited("models-80-full", &replace("  Search:", "  Search: sam"));
-    assert_eq!(
-        read(&recognizers, &narrowed, None).map(|reading| reading.surface),
-        Some(Surface::AgentPage(AgentPage {
-            back_key: "esc".into()
-        }))
+    let narrowed = read(&recognizers, &narrowed, None).map(|reading| reading.surface);
+    assert!(
+        matches!(&narrowed, Some(Surface::AgentPage(page)) if page.view.title == "Switch Model"),
+        "{narrowed:?}"
     );
     // A text that spells the list of conversations above the prompt box opens none.
     let mut spelled = idle.clone();
@@ -1075,22 +1041,67 @@ fn a_screen_missing_a_mark_or_drawn_otherwise_reads_as_nothing() {
     assert_eq!(read(&recognizers, &spelled, None), unspelled);
 }
 
+/// A request agy words otherwise than any recorded one still reads as one, in agy's own words, and
+/// nothing takes it for a page that a script may leave.
+#[test]
+fn a_request_worded_otherwise_reads_in_the_words_of_agy() {
+    let recognizers = Recognizers::bundled().expect("bundled recognizers");
+    let edited = |name: &str, from: &str, to: &str| {
+        let mut capture = recording(name);
+        let at = row(&capture, from);
+        to.clone_into(&mut capture.rows[at]);
+        read(&recognizers, &capture, None).map(|reading| reading.surface)
+    };
+    match edited(
+        "command-80-full",
+        "Run this command?",
+        "Run this command now?",
+    ) {
+        Some(Surface::Dialog(dialog)) => {
+            assert_eq!(dialog.kind, DialogKind::Other);
+            assert_eq!(dialog.title, "Command");
+            assert_eq!(dialog.question, "Run this command now?");
+            assert_eq!(dialog.options.len(), 4);
+        }
+        other => panic!("reads {other:?}"),
+    }
+    let skip = "  ↑/↓ Navigate · ← Back · → Next · enter Select";
+    for (name, from, to, title) in [
+        (
+            "command-strict-120-normal",
+            "  2. No, cancel",
+            "  2. Another",
+            "Command",
+        ),
+        (
+            "usage-form-middle-80-full",
+            "  ↑/↓ Navigate · ",
+            skip,
+            "Question",
+        ),
+    ] {
+        match edited(name, from, to) {
+            Some(Surface::Dialog(dialog)) => assert_eq!(dialog.title, title, "{name}"),
+            Some(Surface::AgentPage(page)) => {
+                assert_eq!(
+                    (page.view.title.as_str(), page.back_key),
+                    (title, None),
+                    "{name}"
+                );
+            }
+            other => panic!("{name} reads {other:?}"),
+        }
+    }
+}
+
 #[test]
 fn a_view_is_given_the_open_list_of_models() {
     let recognizers = Recognizers::bundled().expect("bundled recognizers");
-    let given = |name: &str| {
-        let capture = recording(name);
-        let screen = Screen {
-            rows: &capture.rows,
-            columns: capture.columns,
-            cursor: capture.cursor,
-        };
-        match interface(&recognizers, &screen, None) {
-            AgentInterface::Read {
-                surface: AgentInterfaceSurface::Main { busy, models, .. },
-            } => (busy, models.map(|models| *models)),
-            other => panic!("{name}: {other:?}"),
-        }
+    let given = |name: &str| match interface(&recognizers, &screen(&recording(name)), None) {
+        AgentInterface::Read {
+            surface: AgentInterfaceSurface::Main { busy, models, .. },
+        } => (busy, models.map(|models| *models)),
+        other => panic!("{name}: {other:?}"),
     };
     assert_eq!(given("idle-80-full"), (false, None));
     let (busy, models) = given("models-low-80-full");

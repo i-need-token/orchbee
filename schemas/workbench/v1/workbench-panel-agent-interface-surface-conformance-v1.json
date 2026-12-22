@@ -35,9 +35,9 @@
 						"surface": {
 							"kind": "main",
 							"busy": false,
-							"draft": false,
-							"menu": false,
+							"draft": null,
 							"queued": [],
+							"reviews": 0,
 							"subagent": null,
 							"mode": "default",
 							"model": "Example Model",
@@ -67,18 +67,20 @@
 						"surface": {
 							"kind": "main",
 							"busy": true,
-							"draft": false,
-							"menu": false,
+							"draft": null,
 							"queued": [
 								{
 									"text": "Also add a short title.",
-									"sendable": true
+									"cut": true,
+									"sending": false
 								},
 								{
 									"text": "Then list the open steps.",
-									"sendable": false
+									"cut": false,
+									"sending": false
 								}
 							],
+							"reviews": 0,
 							"subagent": null,
 							"mode": "plan",
 							"model": "Example Model · high",
@@ -89,7 +91,7 @@
 			}
 		},
 		{
-			"name": "interface-draft-and-menu",
+			"name": "interface-draft",
 			"direction": "response",
 			"document": {
 				"kind": "workbench.panel-agent.result",
@@ -108,13 +110,118 @@
 						"surface": {
 							"kind": "main",
 							"busy": false,
-							"draft": true,
-							"menu": true,
+							"draft": {
+								"text": "Rename the tax helper\nand its tests"
+							},
 							"queued": [],
+							"reviews": 0,
 							"subagent": null,
 							"mode": null,
 							"model": null,
 							"models": null
+						}
+					}
+				}
+			}
+		},
+		{
+			"name": "interface-draft-partly-shown",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "interface",
+					"presentationId": "33333333333333333333333333333333",
+					"binding": {
+						"workerId": "44444444444444444444444444444444",
+						"terminalId": "66666666666666666666666666666666"
+					},
+					"interface": {
+						"kind": "read",
+						"surface": {
+							"kind": "main",
+							"busy": false,
+							"draft": {
+								"text": null
+							},
+							"queued": [],
+							"reviews": 0,
+							"subagent": null,
+							"mode": "default",
+							"model": "Example Model",
+							"models": null
+						}
+					}
+				}
+			}
+		},
+		{
+			"name": "interface-files-to-review",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "interface",
+					"presentationId": "33333333333333333333333333333333",
+					"binding": {
+						"workerId": "44444444444444444444444444444444",
+						"terminalId": "66666666666666666666666666666666"
+					},
+					"interface": {
+						"kind": "read",
+						"surface": {
+							"kind": "main",
+							"busy": false,
+							"draft": null,
+							"queued": [],
+							"reviews": 2,
+							"subagent": null,
+							"mode": "default",
+							"model": "Example Model",
+							"models": null
+						}
+					}
+				}
+			}
+		},
+		{
+			"name": "interface-side-question",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "interface",
+					"presentationId": "33333333333333333333333333333333",
+					"binding": {
+						"workerId": "44444444444444444444444444444444",
+						"terminalId": "66666666666666666666666666666666"
+					},
+					"interface": {
+						"kind": "read",
+						"surface": {
+							"kind": "main",
+							"busy": false,
+							"draft": null,
+							"queued": [],
+							"reviews": 0,
+							"subagent": null,
+							"mode": "default",
+							"model": "Example Model",
+							"models": null,
+							"sideQuestion": {
+								"question": "Name a fruit that is yellow.",
+								"state": "answered",
+								"answer": "Banana"
+							}
 						}
 					}
 				}
@@ -140,9 +247,9 @@
 						"surface": {
 							"kind": "main",
 							"busy": true,
-							"draft": false,
-							"menu": false,
+							"draft": null,
 							"queued": [],
+							"reviews": 0,
 							"subagent": {
 								"name": "self",
 								"tool": "Bash",
@@ -176,9 +283,9 @@
 						"surface": {
 							"kind": "main",
 							"busy": false,
-							"draft": false,
-							"menu": false,
+							"draft": null,
 							"queued": [],
+							"reviews": 0,
 							"subagent": null,
 							"mode": "default",
 							"model": "Example Model",
@@ -191,7 +298,7 @@
 										"marked": true
 									},
 									{
-										"label": "Example Model 2",
+										"label": "Example Model Large",
 										"description": null,
 										"current": false,
 										"marked": false
@@ -227,9 +334,9 @@
 						"surface": {
 							"kind": "main",
 							"busy": false,
-							"draft": false,
-							"menu": false,
+							"draft": null,
 							"queued": [],
+							"reviews": 0,
 							"subagent": null,
 							"mode": "default",
 							"model": "Example Model",
@@ -242,8 +349,8 @@
 										"marked": false
 									},
 									{
-										"label": "Example Model 2",
-										"description": null,
+										"label": "Example Model Large",
+										"description": "Thinks longer",
 										"current": false,
 										"marked": true
 									}
@@ -278,31 +385,38 @@
 						"surface": {
 							"kind": "dialog",
 							"dialog": "command",
+							"title": "Command",
 							"subject": ["npm test"],
+							"detail": [],
+							"question": "Do you want to proceed?",
 							"options": [
 								{
 									"number": 1,
 									"label": "Yes, run command",
 									"meaning": "allow",
-									"writesSettings": false
+									"writesSettings": false,
+									"checked": null
 								},
 								{
 									"number": 2,
 									"label": "Yes, and always allow in this conversation for commands that start with npm",
 									"meaning": "allow-in-conversation",
-									"writesSettings": false
+									"writesSettings": false,
+									"checked": null
 								},
 								{
 									"number": 3,
-									"label": "Yes, and always allow for commands that start with npm",
+									"label": "Yes, and always allow for commands that start with npm (Persist to settings.json)",
 									"meaning": "allow-always",
-									"writesSettings": true
+									"writesSettings": true,
+									"checked": null
 								},
 								{
 									"number": 4,
 									"label": "No, cancel",
 									"meaning": "deny",
-									"writesSettings": false
+									"writesSettings": false,
+									"checked": null
 								}
 							]
 						}
@@ -330,19 +444,24 @@
 						"surface": {
 							"kind": "dialog",
 							"dialog": "command",
-							"subject": ["git status", "  --short"],
+							"title": "Command",
+							"subject": ["git status", "", "  --short"],
+							"detail": [],
+							"question": "Do you want to proceed?",
 							"options": [
 								{
 									"number": 1,
 									"label": "Yes, run command",
 									"meaning": null,
-									"writesSettings": false
+									"writesSettings": false,
+									"checked": null
 								},
 								{
 									"number": 2,
 									"label": "No, cancel",
 									"meaning": null,
-									"writesSettings": false
+									"writesSettings": false,
+									"checked": null
 								}
 							]
 						}
@@ -370,19 +489,114 @@
 						"surface": {
 							"kind": "dialog",
 							"dialog": "file-write",
+							"title": "Create file",
 							"subject": ["C:\\work\\demo-workspace\\notes\\plan.txt"],
+							"detail": [],
+							"question": "Allow creation of this file?",
 							"options": [
 								{
 									"number": 1,
 									"label": "Yes, allow creation",
 									"meaning": "allow",
-									"writesSettings": false
+									"writesSettings": false,
+									"checked": null
 								},
 								{
 									"number": 2,
 									"label": "No, deny creation",
 									"meaning": "deny",
-									"writesSettings": false
+									"writesSettings": false,
+									"checked": null
+								}
+							]
+						}
+					}
+				}
+			}
+		},
+		{
+			"name": "interface-file-edit",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "interface",
+					"presentationId": "33333333333333333333333333333333",
+					"binding": {
+						"workerId": "44444444444444444444444444444444",
+						"terminalId": "66666666666666666666666666666666"
+					},
+					"interface": {
+						"kind": "read",
+						"surface": {
+							"kind": "dialog",
+							"dialog": "file-edit",
+							"title": "Pending edit",
+							"subject": ["notes/plan.txt  +1 -1"],
+							"detail": ["  1 - two lines", "  1 + three lines"],
+							"question": "Accept this file edit?",
+							"options": [
+								{
+									"number": 1,
+									"label": "Yes, accept",
+									"meaning": null,
+									"writesSettings": false,
+									"checked": null
+								},
+								{
+									"number": 2,
+									"label": "No, reject",
+									"meaning": "deny",
+									"writesSettings": false,
+									"checked": null
+								}
+							]
+						}
+					}
+				}
+			}
+		},
+		{
+			"name": "interface-dialog-without-subject",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "interface",
+					"presentationId": "33333333333333333333333333333333",
+					"binding": {
+						"workerId": "44444444444444444444444444444444",
+						"terminalId": "66666666666666666666666666666666"
+					},
+					"interface": {
+						"kind": "read",
+						"surface": {
+							"kind": "dialog",
+							"dialog": "other",
+							"title": "Overwrite settings?",
+							"subject": [],
+							"detail": [],
+							"question": "Do you want to proceed?",
+							"options": [
+								{
+									"number": 1,
+									"label": "Yes",
+									"meaning": null,
+									"writesSettings": false,
+									"checked": null
+								},
+								{
+									"number": 2,
+									"label": "No",
+									"meaning": null,
+									"writesSettings": false,
+									"checked": null
 								}
 							]
 						}
@@ -412,24 +626,28 @@
 							"index": 1,
 							"total": 1,
 							"question": "Which drink do you prefer?",
+							"multiple": false,
 							"options": [
 								{
 									"number": 1,
 									"label": "Tea",
 									"meaning": null,
-									"writesSettings": false
+									"writesSettings": false,
+									"checked": null
 								},
 								{
 									"number": 2,
 									"label": "Coffee",
 									"meaning": null,
-									"writesSettings": false
+									"writesSettings": false,
+									"checked": null
 								},
 								{
 									"number": 3,
 									"label": "Write-in...",
 									"meaning": "write-in",
-									"writesSettings": false
+									"writesSettings": false,
+									"checked": null
 								}
 							],
 							"skippable": true,
@@ -461,27 +679,84 @@
 							"index": 2,
 							"total": 3,
 							"question": "Which drink do you prefer?",
+							"multiple": false,
 							"options": [
 								{
 									"number": 1,
 									"label": "Tea",
 									"meaning": null,
-									"writesSettings": false
+									"writesSettings": false,
+									"checked": null
 								},
 								{
 									"number": 2,
 									"label": "Coffee",
 									"meaning": null,
-									"writesSettings": false
+									"writesSettings": false,
+									"checked": null
 								},
 								{
 									"number": 3,
 									"label": "Write-in...",
 									"meaning": "write-in",
-									"writesSettings": false
+									"writesSettings": false,
+									"checked": null
 								}
 							],
-							"skippable": false,
+							"skippable": true,
+							"writing": false
+						}
+					}
+				}
+			}
+		},
+		{
+			"name": "interface-question-of-several-options",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "interface",
+					"presentationId": "33333333333333333333333333333333",
+					"binding": {
+						"workerId": "44444444444444444444444444444444",
+						"terminalId": "66666666666666666666666666666666"
+					},
+					"interface": {
+						"kind": "read",
+						"surface": {
+							"kind": "question",
+							"index": 1,
+							"total": 1,
+							"question": "Which drink do you prefer?",
+							"multiple": true,
+							"options": [
+								{
+									"number": 1,
+									"label": "Tea",
+									"meaning": null,
+									"writesSettings": false,
+									"checked": true
+								},
+								{
+									"number": 2,
+									"label": "Coffee",
+									"meaning": null,
+									"writesSettings": false,
+									"checked": false
+								},
+								{
+									"number": 3,
+									"label": "Write-in...",
+									"meaning": "write-in",
+									"writesSettings": false,
+									"checked": null
+								}
+							],
+							"skippable": true,
 							"writing": false
 						}
 					}
@@ -510,24 +785,28 @@
 							"index": 1,
 							"total": 1,
 							"question": "Which drink do you prefer?",
+							"multiple": false,
 							"options": [
 								{
 									"number": 1,
 									"label": "Tea",
 									"meaning": null,
-									"writesSettings": false
+									"writesSettings": false,
+									"checked": null
 								},
 								{
 									"number": 2,
 									"label": "Coffee",
 									"meaning": null,
-									"writesSettings": false
+									"writesSettings": false,
+									"checked": null
 								},
 								{
 									"number": 3,
 									"label": "Write-in...",
 									"meaning": "write-in",
-									"writesSettings": false
+									"writesSettings": false,
+									"checked": null
 								}
 							],
 							"skippable": true,
@@ -562,39 +841,17 @@
 									"number": null,
 									"label": "Yes, I trust this folder",
 									"meaning": "trust",
-									"writesSettings": true
+									"writesSettings": true,
+									"checked": null
 								},
 								{
 									"number": null,
 									"label": "No, exit",
 									"meaning": "exit",
-									"writesSettings": false
+									"writesSettings": false,
+									"checked": null
 								}
 							]
-						}
-					}
-				}
-			}
-		},
-		{
-			"name": "interface-conversations",
-			"direction": "response",
-			"document": {
-				"kind": "workbench.panel-agent.result",
-				"protocolVersion": 1,
-				"requestId": "11111111111111111111111111111111",
-				"sessionId": "22222222222222222222222222222222",
-				"outcome": {
-					"kind": "interface",
-					"presentationId": "33333333333333333333333333333333",
-					"binding": {
-						"workerId": "44444444444444444444444444444444",
-						"terminalId": "66666666666666666666666666666666"
-					},
-					"interface": {
-						"kind": "read",
-						"surface": {
-							"kind": "conversations"
 						}
 					}
 				}
@@ -619,7 +876,198 @@
 						"kind": "read",
 						"surface": {
 							"kind": "page",
-							"asking": false
+							"page": {
+								"title": "Settings",
+								"note": null,
+								"tabs": [],
+								"field": {
+									"text": "",
+									"hint": "type to filter...",
+									"search": true,
+									"fillable": false
+								},
+								"rows": [
+									{
+										"kind": "choice",
+										"text": "Agent Mode",
+										"value": "default",
+										"marked": true,
+										"checked": null,
+										"nested": false
+									},
+									{
+										"kind": "choice",
+										"text": "default",
+										"value": null,
+										"marked": false,
+										"checked": null,
+										"nested": true
+									},
+									{
+										"kind": "choice",
+										"text": "Show Tips",
+										"value": "off",
+										"marked": false,
+										"checked": null,
+										"nested": false
+									},
+									{
+										"kind": "text",
+										"text": "",
+										"value": null,
+										"marked": false,
+										"checked": null,
+										"nested": false
+									},
+									{
+										"kind": "text",
+										"text": "Which edits the Agent makes without asking.",
+										"value": null,
+										"marked": false,
+										"checked": null,
+										"nested": false
+									}
+								],
+								"window": {
+									"first": 1,
+									"last": 2,
+									"total": 23
+								},
+								"actions": [
+									{
+										"key": "enter",
+										"label": "Select",
+										"onRow": true
+									}
+								],
+								"closable": true
+							}
+						}
+					}
+				}
+			}
+		},
+		{
+			"name": "interface-page-with-tabs",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "interface",
+					"presentationId": "33333333333333333333333333333333",
+					"binding": {
+						"workerId": "44444444444444444444444444444444",
+						"terminalId": "66666666666666666666666666666666"
+					},
+					"interface": {
+						"kind": "read",
+						"surface": {
+							"kind": "page",
+							"page": {
+								"title": "Plugins",
+								"note": "1 installed",
+								"tabs": [
+									{
+										"label": "Installed (1)",
+										"current": true
+									},
+									{
+										"label": "Marketplace",
+										"current": false
+									}
+								],
+								"field": null,
+								"rows": [
+									{
+										"kind": "heading",
+										"text": "Installed",
+										"value": null,
+										"marked": false,
+										"checked": null,
+										"nested": false
+									},
+									{
+										"kind": "choice",
+										"text": "charts",
+										"value": null,
+										"marked": true,
+										"checked": true,
+										"nested": false
+									},
+									{
+										"kind": "detail",
+										"text": "Draws charts.",
+										"value": null,
+										"marked": false,
+										"checked": null,
+										"nested": false
+									}
+								],
+								"window": null,
+								"actions": [
+									{
+										"key": "space",
+										"label": "Toggle",
+										"onRow": true
+									},
+									{
+										"key": "ctrl+s",
+										"label": "Refresh",
+										"onRow": false
+									}
+								],
+								"closable": true
+							}
+						}
+					}
+				}
+			}
+		},
+		{
+			"name": "interface-page-scrolled-past-its-title",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "interface",
+					"presentationId": "33333333333333333333333333333333",
+					"binding": {
+						"workerId": "44444444444444444444444444444444",
+						"terminalId": "66666666666666666666666666666666"
+					},
+					"interface": {
+						"kind": "read",
+						"surface": {
+							"kind": "page",
+							"page": {
+								"title": "",
+								"note": null,
+								"tabs": [],
+								"field": null,
+								"rows": [
+									{
+										"kind": "text",
+										"text": "What changed",
+										"value": null,
+										"marked": false,
+										"checked": null,
+										"nested": false
+									}
+								],
+								"window": {
+									"first": 20,
+									"last": 40,
+									"total": 114
+								},
+								"actions": [],
+								"closable": true
+							}
 						}
 					}
 				}
@@ -644,7 +1092,95 @@
 						"kind": "read",
 						"surface": {
 							"kind": "page",
-							"asking": true
+							"page": {
+								"title": "Discard the new project?",
+								"note": null,
+								"tabs": [],
+								"field": null,
+								"rows": [
+									{
+										"kind": "choice",
+										"text": "Discard",
+										"value": null,
+										"marked": true,
+										"checked": null,
+										"nested": false
+									},
+									{
+										"kind": "choice",
+										"text": "Keep editing",
+										"value": null,
+										"marked": false,
+										"checked": null,
+										"nested": false
+									}
+								],
+								"window": null,
+								"actions": [
+									{
+										"key": "enter",
+										"label": "Confirm",
+										"onRow": true
+									}
+								],
+								"closable": false
+							}
+						}
+					}
+				}
+			}
+		},
+		{
+			"name": "interface-subagent-page-asking",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "interface",
+					"presentationId": "33333333333333333333333333333333",
+					"binding": {
+						"workerId": "44444444444444444444444444444444",
+						"terminalId": "66666666666666666666666666666666"
+					},
+					"interface": {
+						"kind": "read",
+						"surface": {
+							"kind": "subagent",
+							"name": "self",
+							"request": {
+								"name": "self",
+								"tool": "Bash",
+								"call": "Bash(echo maple\necho cedar)"
+							}
+						}
+					}
+				}
+			}
+		},
+		{
+			"name": "interface-subagent-page",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "interface",
+					"presentationId": "33333333333333333333333333333333",
+					"binding": {
+						"workerId": "44444444444444444444444444444444",
+						"terminalId": "66666666666666666666666666666666"
+					},
+					"interface": {
+						"kind": "read",
+						"surface": {
+							"kind": "subagent",
+							"name": null,
+							"request": null
 						}
 					}
 				}
@@ -803,12 +1339,12 @@
 						"surface": {
 							"kind": "main",
 							"busy": false,
-							"draft": false,
-							"menu": false,
+							"draft": null,
 							"queued": [],
+							"reviews": 0,
 							"subagent": null,
-							"mode": null,
-							"model": null,
+							"mode": "default",
+							"model": "Example Model",
 							"models": null
 						}
 					}
@@ -858,6 +1394,7 @@
 		{
 			"name": "interface-raw-screen",
 			"direction": "response",
+			"boundary": "schema",
 			"document": {
 				"kind": "workbench.panel-agent.result",
 				"protocolVersion": 1,
@@ -875,152 +1412,21 @@
 						"surface": {
 							"kind": "main",
 							"busy": false,
-							"draft": false,
-							"menu": false,
+							"draft": null,
 							"queued": [],
+							"reviews": 0,
 							"subagent": null,
-							"rows": ["> hello"],
-							"mode": null,
-							"model": null,
-							"models": null
+							"mode": "default",
+							"model": "Example Model",
+							"models": null,
+							"rows": ["> hello"]
 						}
 					}
 				}
-			},
-			"boundary": "schema"
+			}
 		},
 		{
 			"name": "interface-main-without-subagent-member",
-			"direction": "response",
-			"document": {
-				"kind": "workbench.panel-agent.result",
-				"protocolVersion": 1,
-				"requestId": "11111111111111111111111111111111",
-				"sessionId": "22222222222222222222222222222222",
-				"outcome": {
-					"kind": "interface",
-					"presentationId": "33333333333333333333333333333333",
-					"binding": {
-						"workerId": "44444444444444444444444444444444",
-						"terminalId": "66666666666666666666666666666666"
-					},
-					"interface": {
-						"kind": "read",
-						"surface": {
-							"kind": "main",
-							"busy": false,
-							"draft": false,
-							"menu": false,
-							"queued": [],
-							"mode": null,
-							"model": null,
-							"models": null
-						}
-					}
-				}
-			},
-			"boundary": "schema"
-		},
-		{
-			"name": "interface-main-without-mode-member",
-			"direction": "response",
-			"document": {
-				"kind": "workbench.panel-agent.result",
-				"protocolVersion": 1,
-				"requestId": "11111111111111111111111111111111",
-				"sessionId": "22222222222222222222222222222222",
-				"outcome": {
-					"kind": "interface",
-					"presentationId": "33333333333333333333333333333333",
-					"binding": {
-						"workerId": "44444444444444444444444444444444",
-						"terminalId": "66666666666666666666666666666666"
-					},
-					"interface": {
-						"kind": "read",
-						"surface": {
-							"kind": "main",
-							"busy": false,
-							"draft": false,
-							"menu": false,
-							"queued": [],
-							"subagent": null,
-							"model": "Example Model",
-							"models": null
-						}
-					}
-				}
-			},
-			"boundary": "schema"
-		},
-		{
-			"name": "interface-main-of-unknown-mode",
-			"direction": "response",
-			"document": {
-				"kind": "workbench.panel-agent.result",
-				"protocolVersion": 1,
-				"requestId": "11111111111111111111111111111111",
-				"sessionId": "22222222222222222222222222222222",
-				"outcome": {
-					"kind": "interface",
-					"presentationId": "33333333333333333333333333333333",
-					"binding": {
-						"workerId": "44444444444444444444444444444444",
-						"terminalId": "66666666666666666666666666666666"
-					},
-					"interface": {
-						"kind": "read",
-						"surface": {
-							"kind": "main",
-							"busy": false,
-							"draft": false,
-							"menu": false,
-							"queued": [],
-							"subagent": null,
-							"mode": "bypass",
-							"model": "Example Model",
-							"models": null
-						}
-					}
-				}
-			},
-			"boundary": "schema"
-		},
-		{
-			"name": "interface-main-of-blank-model",
-			"direction": "response",
-			"document": {
-				"kind": "workbench.panel-agent.result",
-				"protocolVersion": 1,
-				"requestId": "11111111111111111111111111111111",
-				"sessionId": "22222222222222222222222222222222",
-				"outcome": {
-					"kind": "interface",
-					"presentationId": "33333333333333333333333333333333",
-					"binding": {
-						"workerId": "44444444444444444444444444444444",
-						"terminalId": "66666666666666666666666666666666"
-					},
-					"interface": {
-						"kind": "read",
-						"surface": {
-							"kind": "main",
-							"busy": false,
-							"draft": false,
-							"menu": false,
-							"queued": [],
-							"subagent": null,
-							"mode": "default",
-							"model": " ",
-							"models": null
-						}
-					}
-				}
-			},
-			"boundary": "schema"
-		},
-		{
-			"name": "interface-main-without-models-member",
 			"direction": "response",
 			"boundary": "schema",
 			"document": {
@@ -1040,12 +1446,145 @@
 						"surface": {
 							"kind": "main",
 							"busy": false,
-							"draft": false,
-							"menu": false,
+							"draft": null,
 							"queued": [],
+							"reviews": 0,
+							"mode": "default",
+							"model": "Example Model",
+							"models": null
+						}
+					}
+				}
+			}
+		},
+		{
+			"name": "interface-main-without-mode-member",
+			"direction": "response",
+			"boundary": "schema",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "interface",
+					"presentationId": "33333333333333333333333333333333",
+					"binding": {
+						"workerId": "44444444444444444444444444444444",
+						"terminalId": "66666666666666666666666666666666"
+					},
+					"interface": {
+						"kind": "read",
+						"surface": {
+							"kind": "main",
+							"busy": false,
+							"draft": null,
+							"queued": [],
+							"reviews": 0,
+							"subagent": null,
+							"model": "Example Model",
+							"models": null
+						}
+					}
+				}
+			}
+		},
+		{
+			"name": "interface-main-of-unknown-mode",
+			"direction": "response",
+			"boundary": "schema",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "interface",
+					"presentationId": "33333333333333333333333333333333",
+					"binding": {
+						"workerId": "44444444444444444444444444444444",
+						"terminalId": "66666666666666666666666666666666"
+					},
+					"interface": {
+						"kind": "read",
+						"surface": {
+							"kind": "main",
+							"busy": false,
+							"draft": null,
+							"queued": [],
+							"reviews": 0,
+							"subagent": null,
+							"mode": "bypass",
+							"model": "Example Model",
+							"models": null
+						}
+					}
+				}
+			}
+		},
+		{
+			"name": "interface-main-of-blank-model",
+			"direction": "response",
+			"boundary": "schema",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "interface",
+					"presentationId": "33333333333333333333333333333333",
+					"binding": {
+						"workerId": "44444444444444444444444444444444",
+						"terminalId": "66666666666666666666666666666666"
+					},
+					"interface": {
+						"kind": "read",
+						"surface": {
+							"kind": "main",
+							"busy": false,
+							"draft": null,
+							"queued": [],
+							"reviews": 0,
 							"subagent": null,
 							"mode": "default",
-							"model": "Example Model"
+							"model": " ",
+							"models": null
+						}
+					}
+				}
+			}
+		},
+		{
+			"name": "interface-main-of-a-blank-draft",
+			"direction": "response",
+			"boundary": "schema",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "interface",
+					"presentationId": "33333333333333333333333333333333",
+					"binding": {
+						"workerId": "44444444444444444444444444444444",
+						"terminalId": "66666666666666666666666666666666"
+					},
+					"interface": {
+						"kind": "read",
+						"surface": {
+							"kind": "main",
+							"busy": false,
+							"draft": {
+								"text": " "
+							},
+							"queued": [],
+							"reviews": 0,
+							"subagent": null,
+							"mode": "default",
+							"model": "Example Model",
+							"models": null
 						}
 					}
 				}
@@ -1072,9 +1611,9 @@
 						"surface": {
 							"kind": "main",
 							"busy": false,
-							"draft": false,
-							"menu": false,
+							"draft": null,
 							"queued": [],
+							"reviews": 0,
 							"subagent": null,
 							"mode": "default",
 							"model": "Example Model",
@@ -1111,9 +1650,9 @@
 						"surface": {
 							"kind": "main",
 							"busy": false,
-							"draft": false,
-							"menu": false,
+							"draft": null,
 							"queued": [],
+							"reviews": 0,
 							"subagent": null,
 							"mode": "default",
 							"model": "Example Model",
@@ -1126,7 +1665,7 @@
 										"marked": false
 									},
 									{
-										"label": "Example Model 2",
+										"label": "Example Model Large",
 										"description": null,
 										"current": false,
 										"marked": false
@@ -1163,9 +1702,9 @@
 						"surface": {
 							"kind": "main",
 							"busy": false,
-							"draft": false,
-							"menu": false,
+							"draft": null,
 							"queued": [],
+							"reviews": 0,
 							"subagent": null,
 							"mode": "default",
 							"model": "Example Model",
@@ -1215,9 +1754,9 @@
 						"surface": {
 							"kind": "main",
 							"busy": false,
-							"draft": false,
-							"menu": false,
+							"draft": null,
 							"queued": [],
+							"reviews": 0,
 							"subagent": null,
 							"mode": "default",
 							"model": "Example Model",
@@ -1230,7 +1769,7 @@
 										"marked": true
 									},
 									{
-										"label": "Example Model 2",
+										"label": "Example Model Large",
 										"description": null,
 										"current": false,
 										"marked": false
@@ -1267,9 +1806,9 @@
 						"surface": {
 							"kind": "main",
 							"busy": false,
-							"draft": false,
-							"menu": false,
+							"draft": null,
 							"queued": [],
+							"reviews": 0,
 							"subagent": null,
 							"mode": "default",
 							"model": "Example Model",
@@ -1282,7 +1821,7 @@
 										"marked": true
 									},
 									{
-										"label": "Example Model 2",
+										"label": "Example Model Large",
 										"description": null,
 										"current": false,
 										"marked": false
@@ -1319,9 +1858,9 @@
 						"surface": {
 							"kind": "main",
 							"busy": false,
-							"draft": false,
-							"menu": false,
+							"draft": null,
 							"queued": [],
+							"reviews": 0,
 							"subagent": null,
 							"mode": "default",
 							"model": "Example Model",
@@ -1334,7 +1873,7 @@
 										"marked": true
 									},
 									{
-										"label": "Example Model 2",
+										"label": "Example Model Large",
 										"description": null,
 										"current": false,
 										"marked": false
@@ -1353,6 +1892,7 @@
 		{
 			"name": "interface-blank-queued-message",
 			"direction": "response",
+			"boundary": "schema",
 			"document": {
 				"kind": "workbench.panel-agent.result",
 				"protocolVersion": 1,
@@ -1370,65 +1910,28 @@
 						"surface": {
 							"kind": "main",
 							"busy": true,
-							"draft": false,
-							"menu": false,
+							"draft": null,
 							"queued": [
 								{
 									"text": "   ",
-									"sendable": true
+									"cut": false,
+									"sending": false
 								}
 							],
+							"reviews": 0,
 							"subagent": null,
-							"mode": null,
-							"model": null,
+							"mode": "default",
+							"model": "Example Model",
 							"models": null
 						}
 					}
 				}
-			},
-			"boundary": "schema"
-		},
-		{
-			"name": "interface-queued-message-over-its-bytes",
-			"direction": "response",
-			"document": {
-				"kind": "workbench.panel-agent.result",
-				"protocolVersion": 1,
-				"requestId": "11111111111111111111111111111111",
-				"sessionId": "22222222222222222222222222222222",
-				"outcome": {
-					"kind": "interface",
-					"presentationId": "33333333333333333333333333333333",
-					"binding": {
-						"workerId": "44444444444444444444444444444444",
-						"terminalId": "66666666666666666666666666666666"
-					},
-					"interface": {
-						"kind": "read",
-						"surface": {
-							"kind": "main",
-							"busy": true,
-							"draft": false,
-							"menu": false,
-							"queued": [
-								{
-									"text": "ééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé",
-									"sendable": true
-								}
-							],
-							"subagent": null,
-							"mode": null,
-							"model": null,
-							"models": null
-						}
-					}
-				}
-			},
-			"boundary": "semantic"
+			}
 		},
 		{
 			"name": "interface-dialog-of-trust",
 			"direction": "response",
+			"boundary": "schema",
 			"document": {
 				"kind": "workbench.panel-agent.result",
 				"protocolVersion": 1,
@@ -1446,42 +1949,49 @@
 						"surface": {
 							"kind": "dialog",
 							"dialog": "trust",
+							"title": "Command",
 							"subject": ["npm test"],
+							"detail": [],
+							"question": "Do you want to proceed?",
 							"options": [
 								{
 									"number": 1,
 									"label": "Yes, run command",
 									"meaning": "allow",
-									"writesSettings": false
+									"writesSettings": false,
+									"checked": null
 								},
 								{
 									"number": 2,
 									"label": "Yes, and always allow in this conversation for commands that start with npm",
 									"meaning": "allow-in-conversation",
-									"writesSettings": false
+									"writesSettings": false,
+									"checked": null
 								},
 								{
 									"number": 3,
-									"label": "Yes, and always allow for commands that start with npm",
+									"label": "Yes, and always allow for commands that start with npm (Persist to settings.json)",
 									"meaning": "allow-always",
-									"writesSettings": true
+									"writesSettings": true,
+									"checked": null
 								},
 								{
 									"number": 4,
 									"label": "No, cancel",
 									"meaning": "deny",
-									"writesSettings": false
+									"writesSettings": false,
+									"checked": null
 								}
 							]
 						}
 					}
 				}
-			},
-			"boundary": "schema"
+			}
 		},
 		{
-			"name": "interface-dialog-without-subject",
+			"name": "interface-dialog-without-title",
 			"direction": "response",
+			"boundary": "schema",
 			"document": {
 				"kind": "workbench.panel-agent.result",
 				"protocolVersion": 1,
@@ -1499,42 +2009,48 @@
 						"surface": {
 							"kind": "dialog",
 							"dialog": "command",
-							"subject": [],
+							"subject": ["npm test"],
+							"detail": [],
+							"question": "Do you want to proceed?",
 							"options": [
 								{
 									"number": 1,
 									"label": "Yes, run command",
 									"meaning": "allow",
-									"writesSettings": false
+									"writesSettings": false,
+									"checked": null
 								},
 								{
 									"number": 2,
 									"label": "Yes, and always allow in this conversation for commands that start with npm",
 									"meaning": "allow-in-conversation",
-									"writesSettings": false
+									"writesSettings": false,
+									"checked": null
 								},
 								{
 									"number": 3,
-									"label": "Yes, and always allow for commands that start with npm",
+									"label": "Yes, and always allow for commands that start with npm (Persist to settings.json)",
 									"meaning": "allow-always",
-									"writesSettings": true
+									"writesSettings": true,
+									"checked": null
 								},
 								{
 									"number": 4,
 									"label": "No, cancel",
 									"meaning": "deny",
-									"writesSettings": false
+									"writesSettings": false,
+									"checked": null
 								}
 							]
 						}
 					}
 				}
-			},
-			"boundary": "schema"
+			}
 		},
 		{
 			"name": "interface-dialog-long-subject",
 			"direction": "response",
+			"boundary": "schema",
 			"document": {
 				"kind": "workbench.panel-agent.result",
 				"protocolVersion": 1,
@@ -1552,6 +2068,7 @@
 						"surface": {
 							"kind": "dialog",
 							"dialog": "command",
+							"title": "Command",
 							"subject": [
 								"echo 0",
 								"echo 1",
@@ -1561,43 +2078,169 @@
 								"echo 5",
 								"echo 6",
 								"echo 7",
-								"echo 8"
+								"echo 8",
+								"echo 9",
+								"echo 10",
+								"echo 11",
+								"echo 12",
+								"echo 13",
+								"echo 14",
+								"echo 15",
+								"echo 16",
+								"echo 17",
+								"echo 18",
+								"echo 19",
+								"echo 20",
+								"echo 21",
+								"echo 22",
+								"echo 23",
+								"echo 24",
+								"echo 25",
+								"echo 26",
+								"echo 27",
+								"echo 28",
+								"echo 29",
+								"echo 30",
+								"echo 31",
+								"echo 32",
+								"echo 33",
+								"echo 34",
+								"echo 35",
+								"echo 36",
+								"echo 37",
+								"echo 38",
+								"echo 39",
+								"echo 40",
+								"echo 41",
+								"echo 42",
+								"echo 43",
+								"echo 44",
+								"echo 45",
+								"echo 46",
+								"echo 47",
+								"echo 48",
+								"echo 49",
+								"echo 50",
+								"echo 51",
+								"echo 52",
+								"echo 53",
+								"echo 54",
+								"echo 55",
+								"echo 56",
+								"echo 57",
+								"echo 58",
+								"echo 59",
+								"echo 60",
+								"echo 61",
+								"echo 62",
+								"echo 63",
+								"echo 64",
+								"echo 65",
+								"echo 66",
+								"echo 67",
+								"echo 68",
+								"echo 69",
+								"echo 70",
+								"echo 71",
+								"echo 72",
+								"echo 73",
+								"echo 74",
+								"echo 75",
+								"echo 76",
+								"echo 77",
+								"echo 78",
+								"echo 79",
+								"echo 80",
+								"echo 81",
+								"echo 82",
+								"echo 83",
+								"echo 84",
+								"echo 85",
+								"echo 86",
+								"echo 87",
+								"echo 88",
+								"echo 89",
+								"echo 90",
+								"echo 91",
+								"echo 92",
+								"echo 93",
+								"echo 94",
+								"echo 95",
+								"echo 96",
+								"echo 97",
+								"echo 98",
+								"echo 99",
+								"echo 100",
+								"echo 101",
+								"echo 102",
+								"echo 103",
+								"echo 104",
+								"echo 105",
+								"echo 106",
+								"echo 107",
+								"echo 108",
+								"echo 109",
+								"echo 110",
+								"echo 111",
+								"echo 112",
+								"echo 113",
+								"echo 114",
+								"echo 115",
+								"echo 116",
+								"echo 117",
+								"echo 118",
+								"echo 119",
+								"echo 120",
+								"echo 121",
+								"echo 122",
+								"echo 123",
+								"echo 124",
+								"echo 125",
+								"echo 126",
+								"echo 127",
+								"echo 128"
 							],
+							"detail": [],
+							"question": "Do you want to proceed?",
 							"options": [
 								{
 									"number": 1,
 									"label": "Yes, run command",
 									"meaning": "allow",
-									"writesSettings": false
+									"writesSettings": false,
+									"checked": null
 								},
 								{
 									"number": 2,
 									"label": "Yes, and always allow in this conversation for commands that start with npm",
 									"meaning": "allow-in-conversation",
-									"writesSettings": false
+									"writesSettings": false,
+									"checked": null
 								},
 								{
 									"number": 3,
-									"label": "Yes, and always allow for commands that start with npm",
+									"label": "Yes, and always allow for commands that start with npm (Persist to settings.json)",
 									"meaning": "allow-always",
-									"writesSettings": true
+									"writesSettings": true,
+									"checked": null
 								},
 								{
 									"number": 4,
 									"label": "No, cancel",
 									"meaning": "deny",
-									"writesSettings": false
+									"writesSettings": false,
+									"checked": null
 								}
 							]
 						}
 					}
 				}
-			},
-			"boundary": "schema"
+			}
 		},
 		{
 			"name": "interface-dialog-options-out-of-order",
 			"direction": "response",
+			"boundary": "semantic",
 			"document": {
 				"kind": "workbench.panel-agent.result",
 				"protocolVersion": 1,
@@ -1615,30 +2258,35 @@
 						"surface": {
 							"kind": "dialog",
 							"dialog": "file-write",
-							"subject": ["C:\\work\\demo-workspace\\notes\\plan.txt"],
+							"title": "Create file",
+							"subject": ["plan.txt"],
+							"detail": [],
+							"question": "Do you want to proceed?",
 							"options": [
 								{
 									"number": 2,
 									"label": "No, deny creation",
 									"meaning": "deny",
-									"writesSettings": false
+									"writesSettings": false,
+									"checked": null
 								},
 								{
 									"number": 1,
 									"label": "Yes, allow creation",
 									"meaning": "allow",
-									"writesSettings": false
+									"writesSettings": false,
+									"checked": null
 								}
 							]
 						}
 					}
 				}
-			},
-			"boundary": "semantic"
+			}
 		},
 		{
 			"name": "interface-dialog-option-without-number",
 			"direction": "response",
+			"boundary": "semantic",
 			"document": {
 				"kind": "workbench.panel-agent.result",
 				"protocolVersion": 1,
@@ -1656,30 +2304,81 @@
 						"surface": {
 							"kind": "dialog",
 							"dialog": "file-write",
-							"subject": ["C:\\work\\demo-workspace\\notes\\plan.txt"],
+							"title": "Create file",
+							"subject": ["plan.txt"],
+							"detail": [],
+							"question": "Do you want to proceed?",
 							"options": [
 								{
 									"number": 1,
 									"label": "Yes, allow creation",
 									"meaning": "allow",
-									"writesSettings": false
+									"writesSettings": false,
+									"checked": null
 								},
 								{
 									"number": null,
 									"label": "No, deny creation",
 									"meaning": "deny",
-									"writesSettings": false
+									"writesSettings": false,
+									"checked": null
 								}
 							]
 						}
 					}
 				}
-			},
-			"boundary": "semantic"
+			}
+		},
+		{
+			"name": "interface-dialog-option-checked",
+			"direction": "response",
+			"boundary": "semantic",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "interface",
+					"presentationId": "33333333333333333333333333333333",
+					"binding": {
+						"workerId": "44444444444444444444444444444444",
+						"terminalId": "66666666666666666666666666666666"
+					},
+					"interface": {
+						"kind": "read",
+						"surface": {
+							"kind": "dialog",
+							"dialog": "file-write",
+							"title": "Create file",
+							"subject": ["plan.txt"],
+							"detail": [],
+							"question": "Do you want to proceed?",
+							"options": [
+								{
+									"number": 1,
+									"label": "Yes, allow creation",
+									"meaning": "allow",
+									"writesSettings": false,
+									"checked": true
+								},
+								{
+									"number": 2,
+									"label": "No, deny creation",
+									"meaning": "deny",
+									"writesSettings": false,
+									"checked": null
+								}
+							]
+						}
+					}
+				}
+			}
 		},
 		{
 			"name": "interface-question-ten-options",
 			"direction": "response",
+			"boundary": "schema",
 			"document": {
 				"kind": "workbench.panel-agent.result",
 				"protocolVersion": 1,
@@ -1699,66 +2398,77 @@
 							"index": 1,
 							"total": 1,
 							"question": "Which drink do you prefer?",
+							"multiple": false,
 							"options": [
 								{
 									"number": 1,
 									"label": "Choice 1",
 									"meaning": null,
-									"writesSettings": false
+									"writesSettings": false,
+									"checked": null
 								},
 								{
 									"number": 2,
 									"label": "Choice 2",
 									"meaning": null,
-									"writesSettings": false
+									"writesSettings": false,
+									"checked": null
 								},
 								{
 									"number": 3,
 									"label": "Choice 3",
 									"meaning": null,
-									"writesSettings": false
+									"writesSettings": false,
+									"checked": null
 								},
 								{
 									"number": 4,
 									"label": "Choice 4",
 									"meaning": null,
-									"writesSettings": false
+									"writesSettings": false,
+									"checked": null
 								},
 								{
 									"number": 5,
 									"label": "Choice 5",
 									"meaning": null,
-									"writesSettings": false
+									"writesSettings": false,
+									"checked": null
 								},
 								{
 									"number": 6,
 									"label": "Choice 6",
 									"meaning": null,
-									"writesSettings": false
+									"writesSettings": false,
+									"checked": null
 								},
 								{
 									"number": 7,
 									"label": "Choice 7",
 									"meaning": null,
-									"writesSettings": false
+									"writesSettings": false,
+									"checked": null
 								},
 								{
 									"number": 8,
 									"label": "Choice 8",
 									"meaning": null,
-									"writesSettings": false
+									"writesSettings": false,
+									"checked": null
 								},
 								{
 									"number": 9,
 									"label": "Choice 9",
 									"meaning": null,
-									"writesSettings": false
+									"writesSettings": false,
+									"checked": null
 								},
 								{
-									"number": 10,
+									"number": 9,
 									"label": "Choice 10",
 									"meaning": null,
-									"writesSettings": false
+									"writesSettings": false,
+									"checked": null
 								}
 							],
 							"skippable": true,
@@ -1766,12 +2476,12 @@
 						}
 					}
 				}
-			},
-			"boundary": "schema"
+			}
 		},
 		{
 			"name": "interface-option-label-with-line-break",
 			"direction": "response",
+			"boundary": "schema",
 			"document": {
 				"kind": "workbench.panel-agent.result",
 				"protocolVersion": 1,
@@ -1789,30 +2499,35 @@
 						"surface": {
 							"kind": "dialog",
 							"dialog": "file-write",
-							"subject": ["C:\\work\\demo-workspace\\notes\\plan.txt"],
+							"title": "Create file",
+							"subject": ["plan.txt"],
+							"detail": [],
+							"question": "Do you want to proceed?",
 							"options": [
 								{
 									"number": 1,
 									"label": "Yes,\nallow",
 									"meaning": "allow",
-									"writesSettings": false
+									"writesSettings": false,
+									"checked": null
 								},
 								{
 									"number": 2,
 									"label": "No, deny creation",
 									"meaning": "deny",
-									"writesSettings": false
+									"writesSettings": false,
+									"checked": null
 								}
 							]
 						}
 					}
 				}
-			},
-			"boundary": "schema"
+			}
 		},
 		{
 			"name": "interface-option-of-unknown-meaning",
 			"direction": "response",
+			"boundary": "schema",
 			"document": {
 				"kind": "workbench.panel-agent.result",
 				"protocolVersion": 1,
@@ -1830,30 +2545,35 @@
 						"surface": {
 							"kind": "dialog",
 							"dialog": "file-write",
-							"subject": ["C:\\work\\demo-workspace\\notes\\plan.txt"],
+							"title": "Create file",
+							"subject": ["plan.txt"],
+							"detail": [],
+							"question": "Do you want to proceed?",
 							"options": [
 								{
 									"number": 1,
 									"label": "Yes, allow creation",
 									"meaning": "maybe",
-									"writesSettings": false
+									"writesSettings": false,
+									"checked": null
 								},
 								{
 									"number": 2,
 									"label": "No, deny creation",
 									"meaning": "deny",
-									"writesSettings": false
+									"writesSettings": false,
+									"checked": null
 								}
 							]
 						}
 					}
 				}
-			},
-			"boundary": "schema"
+			}
 		},
 		{
 			"name": "interface-option-without-settings-member",
 			"direction": "response",
+			"boundary": "schema",
 			"document": {
 				"kind": "workbench.panel-agent.result",
 				"protocolVersion": 1,
@@ -1871,29 +2591,34 @@
 						"surface": {
 							"kind": "dialog",
 							"dialog": "file-write",
-							"subject": ["C:\\work\\demo-workspace\\notes\\plan.txt"],
+							"title": "Create file",
+							"subject": ["plan.txt"],
+							"detail": [],
+							"question": "Do you want to proceed?",
 							"options": [
 								{
 									"number": 1,
 									"label": "Yes, allow creation",
-									"meaning": "allow"
+									"meaning": "allow",
+									"checked": null
 								},
 								{
 									"number": 2,
 									"label": "No, deny creation",
 									"meaning": "deny",
-									"writesSettings": false
+									"writesSettings": false,
+									"checked": null
 								}
 							]
 						}
 					}
 				}
-			},
-			"boundary": "schema"
+			}
 		},
 		{
 			"name": "interface-question-past-its-form",
 			"direction": "response",
+			"boundary": "semantic",
 			"document": {
 				"kind": "workbench.panel-agent.result",
 				"protocolVersion": 1,
@@ -1913,24 +2638,28 @@
 							"index": 2,
 							"total": 1,
 							"question": "Which drink do you prefer?",
+							"multiple": false,
 							"options": [
 								{
 									"number": 1,
 									"label": "Tea",
 									"meaning": null,
-									"writesSettings": false
+									"writesSettings": false,
+									"checked": null
 								},
 								{
 									"number": 2,
 									"label": "Coffee",
 									"meaning": null,
-									"writesSettings": false
+									"writesSettings": false,
+									"checked": null
 								},
 								{
 									"number": 3,
 									"label": "Write-in...",
 									"meaning": "write-in",
-									"writesSettings": false
+									"writesSettings": false,
+									"checked": null
 								}
 							],
 							"skippable": true,
@@ -1938,12 +2667,12 @@
 						}
 					}
 				}
-			},
-			"boundary": "semantic"
+			}
 		},
 		{
 			"name": "interface-question-zero",
 			"direction": "response",
+			"boundary": "schema",
 			"document": {
 				"kind": "workbench.panel-agent.result",
 				"protocolVersion": 1,
@@ -1963,24 +2692,28 @@
 							"index": 0,
 							"total": 1,
 							"question": "Which drink do you prefer?",
+							"multiple": false,
 							"options": [
 								{
 									"number": 1,
 									"label": "Tea",
 									"meaning": null,
-									"writesSettings": false
+									"writesSettings": false,
+									"checked": null
 								},
 								{
 									"number": 2,
 									"label": "Coffee",
 									"meaning": null,
-									"writesSettings": false
+									"writesSettings": false,
+									"checked": null
 								},
 								{
 									"number": 3,
 									"label": "Write-in...",
 									"meaning": "write-in",
-									"writesSettings": false
+									"writesSettings": false,
+									"checked": null
 								}
 							],
 							"skippable": true,
@@ -1988,12 +2721,12 @@
 						}
 					}
 				}
-			},
-			"boundary": "schema"
+			}
 		},
 		{
 			"name": "interface-trust-of-mixed-numbers",
 			"direction": "response",
+			"boundary": "semantic",
 			"document": {
 				"kind": "workbench.panel-agent.result",
 				"protocolVersion": 1,
@@ -2016,23 +2749,24 @@
 									"number": 1,
 									"label": "Yes, I trust this folder",
 									"meaning": "trust",
-									"writesSettings": true
+									"writesSettings": true,
+									"checked": null
 								},
 								{
 									"number": null,
 									"label": "No, exit",
 									"meaning": "exit",
-									"writesSettings": false
+									"writesSettings": false,
+									"checked": null
 								}
 							]
 						}
 					}
 				}
-			},
-			"boundary": "semantic"
+			}
 		},
 		{
-			"name": "interface-conversations-with-rows",
+			"name": "interface-trust-without-subject",
 			"direction": "response",
 			"boundary": "schema",
 			"document": {
@@ -2050,40 +2784,24 @@
 					"interface": {
 						"kind": "read",
 						"surface": {
-							"kind": "conversations",
-							"rows": ["Fix the cart total"]
+							"kind": "trust",
+							"subject": [],
+							"options": [
+								{
+									"number": null,
+									"label": "Yes, I trust this folder",
+									"meaning": "trust",
+									"writesSettings": true,
+									"checked": null
+								}
+							]
 						}
 					}
 				}
 			}
 		},
 		{
-			"name": "interface-page-without-asking",
-			"direction": "response",
-			"boundary": "schema",
-			"document": {
-				"kind": "workbench.panel-agent.result",
-				"protocolVersion": 1,
-				"requestId": "11111111111111111111111111111111",
-				"sessionId": "22222222222222222222222222222222",
-				"outcome": {
-					"kind": "interface",
-					"presentationId": "33333333333333333333333333333333",
-					"binding": {
-						"workerId": "44444444444444444444444444444444",
-						"terminalId": "66666666666666666666666666666666"
-					},
-					"interface": {
-						"kind": "read",
-						"surface": {
-							"kind": "page"
-						}
-					}
-				}
-			}
-		},
-		{
-			"name": "interface-page-with-key",
+			"name": "interface-page-without-closable-member",
 			"direction": "response",
 			"boundary": "schema",
 			"document": {
@@ -2102,8 +2820,291 @@
 						"kind": "read",
 						"surface": {
 							"kind": "page",
-							"asking": false,
-							"key": "Esc"
+							"page": {
+								"title": "Settings",
+								"note": null,
+								"tabs": [],
+								"field": {
+									"text": "",
+									"hint": "type to filter...",
+									"search": true,
+									"fillable": false
+								},
+								"rows": [
+									{
+										"kind": "choice",
+										"text": "Agent Mode",
+										"value": "default",
+										"marked": true,
+										"checked": null,
+										"nested": false
+									},
+									{
+										"kind": "choice",
+										"text": "default",
+										"value": null,
+										"marked": false,
+										"checked": null,
+										"nested": true
+									},
+									{
+										"kind": "choice",
+										"text": "Show Tips",
+										"value": "off",
+										"marked": false,
+										"checked": null,
+										"nested": false
+									},
+									{
+										"kind": "text",
+										"text": "",
+										"value": null,
+										"marked": false,
+										"checked": null,
+										"nested": false
+									},
+									{
+										"kind": "text",
+										"text": "Which edits the Agent makes without asking.",
+										"value": null,
+										"marked": false,
+										"checked": null,
+										"nested": false
+									}
+								],
+								"window": {
+									"first": 1,
+									"last": 2,
+									"total": 23
+								},
+								"actions": [
+									{
+										"key": "enter",
+										"label": "Select",
+										"onRow": true
+									}
+								]
+							}
+						}
+					}
+				}
+			}
+		},
+		{
+			"name": "interface-page-with-two-marks",
+			"direction": "response",
+			"boundary": "semantic",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "interface",
+					"presentationId": "33333333333333333333333333333333",
+					"binding": {
+						"workerId": "44444444444444444444444444444444",
+						"terminalId": "66666666666666666666666666666666"
+					},
+					"interface": {
+						"kind": "read",
+						"surface": {
+							"kind": "page",
+							"page": {
+								"title": "Settings",
+								"note": null,
+								"tabs": [],
+								"field": null,
+								"rows": [
+									{
+										"kind": "choice",
+										"text": "Agent Mode",
+										"value": null,
+										"marked": true,
+										"checked": null,
+										"nested": false
+									},
+									{
+										"kind": "choice",
+										"text": "Show Tips",
+										"value": null,
+										"marked": true,
+										"checked": null,
+										"nested": false
+									}
+								],
+								"window": null,
+								"actions": [],
+								"closable": true
+							}
+						}
+					}
+				}
+			}
+		},
+		{
+			"name": "interface-page-with-a-marked-text",
+			"direction": "response",
+			"boundary": "semantic",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "interface",
+					"presentationId": "33333333333333333333333333333333",
+					"binding": {
+						"workerId": "44444444444444444444444444444444",
+						"terminalId": "66666666666666666666666666666666"
+					},
+					"interface": {
+						"kind": "read",
+						"surface": {
+							"kind": "page",
+							"page": {
+								"title": "Settings",
+								"note": null,
+								"tabs": [],
+								"field": null,
+								"rows": [
+									{
+										"kind": "text",
+										"text": "Agent Mode",
+										"value": null,
+										"marked": true,
+										"checked": null,
+										"nested": false
+									}
+								],
+								"window": null,
+								"actions": [],
+								"closable": true
+							}
+						}
+					}
+				}
+			}
+		},
+		{
+			"name": "interface-page-with-a-choice-of-no-words",
+			"direction": "response",
+			"boundary": "semantic",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "interface",
+					"presentationId": "33333333333333333333333333333333",
+					"binding": {
+						"workerId": "44444444444444444444444444444444",
+						"terminalId": "66666666666666666666666666666666"
+					},
+					"interface": {
+						"kind": "read",
+						"surface": {
+							"kind": "page",
+							"page": {
+								"title": "Settings",
+								"note": null,
+								"tabs": [],
+								"field": null,
+								"rows": [
+									{
+										"kind": "choice",
+										"text": "",
+										"value": null,
+										"marked": false,
+										"checked": null,
+										"nested": false
+									}
+								],
+								"window": null,
+								"actions": [],
+								"closable": true
+							}
+						}
+					}
+				}
+			}
+		},
+		{
+			"name": "interface-page-window-past-its-rows",
+			"direction": "response",
+			"boundary": "semantic",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "interface",
+					"presentationId": "33333333333333333333333333333333",
+					"binding": {
+						"workerId": "44444444444444444444444444444444",
+						"terminalId": "66666666666666666666666666666666"
+					},
+					"interface": {
+						"kind": "read",
+						"surface": {
+							"kind": "page",
+							"page": {
+								"title": "Settings",
+								"note": null,
+								"tabs": [],
+								"field": null,
+								"rows": [],
+								"window": {
+									"first": 20,
+									"last": 40,
+									"total": 30
+								},
+								"actions": [],
+								"closable": true
+							}
+						}
+					}
+				}
+			}
+		},
+		{
+			"name": "interface-page-action-of-no-label",
+			"direction": "response",
+			"boundary": "schema",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "interface",
+					"presentationId": "33333333333333333333333333333333",
+					"binding": {
+						"workerId": "44444444444444444444444444444444",
+						"terminalId": "66666666666666666666666666666666"
+					},
+					"interface": {
+						"kind": "read",
+						"surface": {
+							"kind": "page",
+							"page": {
+								"title": "Settings",
+								"note": null,
+								"tabs": [],
+								"field": null,
+								"rows": [],
+								"window": null,
+								"actions": [
+									{
+										"key": "enter",
+										"label": "",
+										"onRow": true
+									}
+								],
+								"closable": true
+							}
 						}
 					}
 				}

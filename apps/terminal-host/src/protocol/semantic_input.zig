@@ -1,6 +1,7 @@
 //! Normalized semantic input shared by protocol decoding and terminal encoding.
 //! Wire validation happens before these values are constructed, so adapters can
 //! work with domain types instead of repeating numeric tag and bit-mask checks.
+const std = @import("std");
 
 pub const KeyAction = enum(u8) {
     release = 0,
@@ -201,33 +202,50 @@ pub const ScreenGatedKeyInput = union(enum) {
     hold,
 };
 
-/// The fixed table of keys a region-gated input may type, each as a person's
-/// keyboard sends it. No other key, and no text but a paste, can be asked for.
+/// The keys a region-gated input may type, each as a person's keyboard sends
+/// it: the named ones, and every ASCII digit and letter under its own code, a
+/// capital with Shift. No other key, and no text but a paste, can be asked for.
 pub const RegionGatedKey = enum(u8) {
-    digit_1 = 1,
-    digit_2 = 2,
-    digit_3 = 3,
-    digit_4 = 4,
-    digit_5 = 5,
-    digit_6 = 6,
-    digit_7 = 7,
-    digit_8 = 8,
-    digit_9 = 9,
-    enter = 10,
-    escape = 11,
-    tab = 12,
-    shift_tab = 13,
-    space = 14,
-    arrow_up = 15,
-    arrow_down = 16,
-    arrow_left = 17,
-    arrow_right = 18,
-    alt_m = 19,
-    control_k = 20,
-    alt_j = 21,
-    control_r = 22,
-    control_u = 23,
+    enter = 1,
+    escape = 2,
+    tab = 3,
+    shift_tab = 4,
+    space = 5,
+    arrow_up = 6,
+    arrow_down = 7,
+    arrow_left = 8,
+    arrow_right = 9,
+    backspace = 10,
+    page_up = 11,
+    page_down = 12,
+    control_end = 13,
+    f2 = 14,
+    f4 = 15,
+    alt_j = 16,
+    alt_m = 17,
+    control_k = 18,
+    control_r = 19,
+    control_s = 20,
+    control_u = 21,
+    _,
+
+    pub fn fromCode(code: u8) ?RegionGatedKey {
+        return if ((code >= 1 and code <= 21) or std.ascii.isAlphanumeric(code)) @enumFromInt(code) else null;
+    }
+
+    /// Whether one input may press the key more than once: a key that only
+    /// moves or deletes.
+    pub fn repeats(self: RegionGatedKey) bool {
+        return switch (self) {
+            .arrow_up, .arrow_down, .arrow_left, .arrow_right => true,
+            .backspace, .page_up, .page_down, .control_u => true,
+            else => false,
+        };
+    }
 };
+
+/// How often one region-gated input presses its key at most.
+pub const maximum_region_gated_presses = 64;
 
 /// SHA-256 of the region's rows.
 pub const region_digest_bytes = 32;
@@ -257,12 +275,13 @@ pub const RegionGatedRequest = struct {
     region: ScreenRegion,
 };
 
-/// One key of the fixed table, or one paste, that a person asked for. The Host
-/// types it only while the region still shows what the sender read.
+/// One key, or one paste, that a person asked for. The Host types it only while
+/// the region still shows what the sender read.
 pub const RegionGatedKeyInput = struct {
     gate: RegionGatedRequest,
     action: union(enum) {
-        key: RegionGatedKey,
+        /// `key` pressed `count` times, more than once only where it repeats.
+        key: struct { key: RegionGatedKey, count: u8 = 1 },
         /// UTF-8 without control characters other than tab and line feed,
         /// typed as a bracketed paste.
         paste: []const u8,

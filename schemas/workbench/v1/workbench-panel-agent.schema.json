@@ -1,7 +1,7 @@
 {
 	"$schema": "https://json-schema.org/draft/2020-12/schema",
 	"$id": "urn:orchbee:schema:workbench-panel-agent:v1",
-	"$comment": "Bindings additionally enforce normalized Agent labels, view consistency, unique Panel IDs and encoded limits. Title bindings additionally enforce unique presentation IDs and 64 KiB UTF-8 title bytes. Presentation title bindings additionally enforce unique presentation IDs, 1 KiB UTF-8 title bytes, a binding naming its row's Presentation, and an unavailable title for a null binding. Confirmation bindings additionally enforce unique presentation IDs in an outcome, the 512 UTF-8 byte bound of a pressed text and the 64 UTF-8 byte bound of an agent label. Interface bindings additionally enforce the 6 KiB UTF-8 byte bound of an intent's text, the 512 UTF-8 byte bound of its other strings, a result whose step, typed count and reason agree with its status, the 6 KiB UTF-8 byte bound of a side question and the 64 KiB UTF-8 byte bound of its answer, which is null while the Agent answers.",
+	"$comment": "Bindings additionally enforce normalized Agent labels, view consistency, unique Panel IDs and encoded limits. Title bindings additionally enforce unique presentation IDs and 64 KiB UTF-8 title bytes. Presentation title bindings additionally enforce unique presentation IDs, 1 KiB UTF-8 title bytes, a binding naming its row's Presentation, and an unavailable title for a null binding. Confirmation bindings additionally enforce unique presentation IDs in an outcome, the 512 UTF-8 byte bound of a pressed text and the 64 UTF-8 byte bound of an agent label. Interface bindings additionally enforce the 128 KiB UTF-8 byte bound of an intent's text and of the known or displaced texts together, the 4 KiB UTF-8 byte bound of its other strings, a reason exactly where a result is not confirmed, the 16 KiB UTF-8 byte bound of what the Agent printed, options numbered from one in their order, a mark on one row at most, and the 64 KiB UTF-8 byte bound of a side question's answer, which is null while the Agent answers.",
 	"oneOf": [
 		{
 			"$ref": "#/$defs/request"
@@ -481,6 +481,10 @@
 						},
 						"intent": {
 							"$ref": "#/$defs/interfaceIntent"
+						},
+						"knownTexts": {
+							"$comment": "The texts the Client holds itself and knows the prompt box or the queue to hold, by which one shown only in part is told.",
+							"$ref": "#/$defs/interfaceTexts"
 						}
 					},
 					"required": ["kind", "presentationId", "expectedBinding", "intent"]
@@ -1028,11 +1032,15 @@
 						"result": {
 							"$ref": "#/$defs/interfaceResult"
 						},
-						"draftText": {
-							"$comment": "Sent only in the answer to a Client that lists agent-clear-input: the draft that refused the intent, as the prompt box draws it with its rows joined by line breaks, or null where the box shows only part of it. Present exactly with a draft-present refusal, which Rust and TypeScript enforce.",
+						"displacedTexts": {
+							"$comment": "The person's own texts the intent took out of the prompt box or the queue, whatever its result.",
+							"$ref": "#/$defs/interfaceTexts"
+						},
+						"answer": {
+							"$comment": "What the Agent printed for a command that opened nothing.",
 							"anyOf": [
 								{
-									"$ref": "#/$defs/interfaceText"
+									"$ref": "#/$defs/interfaceAnswer"
 								},
 								{
 									"type": "null"
@@ -1040,7 +1048,7 @@
 							]
 						}
 					},
-					"required": ["kind", "presentationId", "binding", "result"]
+					"required": ["kind", "presentationId", "binding", "result", "displacedTexts", "answer"]
 				},
 				{
 					"type": "object",
@@ -2233,7 +2241,24 @@
 		"interfaceText": {
 			"type": "string",
 			"minLength": 1,
-			"maxLength": 6144,
+			"maxLength": 131072,
+			"pattern": "^[^\\u0000-\\u0008\\u000b-\\u001f\\u007f-\\u009f]*$",
+			"not": {
+				"pattern": "^[\\u0009-\\u000d\\u0020\\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000]*$"
+			}
+		},
+		"interfaceTexts": {
+			"$comment": "Rust and TypeScript enforce that the texts come to at most 128 KiB together.",
+			"type": "array",
+			"maxItems": 16,
+			"items": {
+				"$ref": "#/$defs/interfaceText"
+			}
+		},
+		"interfaceAnswer": {
+			"type": "string",
+			"minLength": 1,
+			"maxLength": 16384,
 			"pattern": "^[^\\u0000-\\u0008\\u000b-\\u001f\\u007f-\\u009f]*$",
 			"not": {
 				"pattern": "^[\\u0009-\\u000d\\u0020\\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000]*$"
@@ -2275,16 +2300,37 @@
 		"interfaceField": {
 			"type": "string",
 			"minLength": 1,
-			"maxLength": 512,
+			"maxLength": 4096,
 			"pattern": "^[^\\u0000-\\u001f\\u007f-\\u009f]*$",
 			"not": {
 				"pattern": "^[\\u0009-\\u000d\\u0020\\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000]*$"
 			}
 		},
+		"interfaceWords": {
+			"$comment": "Words that may be empty, never blank otherwise.",
+			"type": "string",
+			"maxLength": 4096,
+			"pattern": "^[^\\u0000-\\u001f\\u007f-\\u009f]*$",
+			"not": {
+				"pattern": "^[\\u0009-\\u000d\\u0020\\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000]+$"
+			}
+		},
+		"interfaceRows": {
+			"type": "array",
+			"maxItems": 128,
+			"items": {
+				"$ref": "#/$defs/interfaceWords"
+			}
+		},
+		"interfaceKey": {
+			"$comment": "A key as the Agent names it in a hint, such as k or shift+a.",
+			"type": "string",
+			"pattern": "^[!-~]{1,16}$"
+		},
 		"interfaceCall": {
 			"type": "string",
 			"minLength": 1,
-			"maxLength": 512,
+			"maxLength": 4096,
 			"pattern": "^[^\\u0000-\\u0009\\u000b-\\u001f\\u007f-\\u009f]*$",
 			"not": {
 				"pattern": "^[\\u0009-\\u000d\\u0020\\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000]*$"
@@ -2301,6 +2347,7 @@
 		"interfaceIntent": {
 			"oneOf": [
 				{
+					"$comment": "Sends the text as typing it and pressing Enter would. A draft in the prompt box makes room for it and comes back in displacedTexts.",
 					"type": "object",
 					"additionalProperties": false,
 					"properties": {
@@ -2314,17 +2361,26 @@
 					"required": ["kind", "text"]
 				},
 				{
+					"$comment": "Sends the waiting messages into the running turn at once.",
 					"type": "object",
 					"additionalProperties": false,
 					"properties": {
 						"kind": {
 							"const": "send-now"
-						},
-						"text": {
-							"$ref": "#/$defs/interfaceText"
 						}
 					},
-					"required": ["kind", "text"]
+					"required": ["kind"]
+				},
+				{
+					"$comment": "Takes the waiting messages back out of the queue: they come back in displacedTexts, or stay in the prompt box where it shows them only in part.",
+					"type": "object",
+					"additionalProperties": false,
+					"properties": {
+						"kind": {
+							"const": "take-back"
+						}
+					},
+					"required": ["kind"]
 				},
 				{
 					"type": "object",
@@ -2366,6 +2422,38 @@
 					"required": ["kind", "question", "option", "label"]
 				},
 				{
+					"$comment": "Answers a question that takes several options with exactly these.",
+					"type": "object",
+					"additionalProperties": false,
+					"properties": {
+						"kind": {
+							"const": "answer-many"
+						},
+						"question": {
+							"$ref": "#/$defs/interfaceField"
+						},
+						"chosen": {
+							"type": "array",
+							"minItems": 1,
+							"maxItems": 9,
+							"items": {
+								"type": "object",
+								"additionalProperties": false,
+								"properties": {
+									"option": {
+										"$ref": "#/$defs/interfaceOption"
+									},
+									"label": {
+										"$ref": "#/$defs/interfaceField"
+									}
+								},
+								"required": ["option", "label"]
+							}
+						}
+					},
+					"required": ["kind", "question", "chosen"]
+				},
+				{
 					"type": "object",
 					"additionalProperties": false,
 					"properties": {
@@ -2402,15 +2490,13 @@
 							"const": "choose"
 						},
 						"dialog": {
-							"enum": ["command", "file-write"]
+							"enum": ["command", "file-write", "file-edit", "file-access", "tool", "other"]
+						},
+						"title": {
+							"$ref": "#/$defs/interfaceField"
 						},
 						"subject": {
-							"type": "array",
-							"minItems": 1,
-							"maxItems": 8,
-							"items": {
-								"$ref": "#/$defs/interfaceField"
-							}
+							"$ref": "#/$defs/interfaceRows"
 						},
 						"option": {
 							"$ref": "#/$defs/interfaceOption"
@@ -2419,7 +2505,7 @@
 							"$ref": "#/$defs/interfaceField"
 						}
 					},
-					"required": ["kind", "dialog", "subject", "option", "label"]
+					"required": ["kind", "dialog", "title", "subject", "option", "label"]
 				},
 				{
 					"type": "object",
@@ -2443,6 +2529,23 @@
 					"properties": {
 						"kind": {
 							"const": "deny"
+						},
+						"name": {
+							"$ref": "#/$defs/interfaceField"
+						},
+						"call": {
+							"$ref": "#/$defs/interfaceCall"
+						}
+					},
+					"required": ["kind", "name", "call"]
+				},
+				{
+					"$comment": "Opens the page of the sub-agent whose request the prompt box shows only in part.",
+					"type": "object",
+					"additionalProperties": false,
+					"properties": {
+						"kind": {
+							"const": "open-request"
 						},
 						"name": {
 							"$ref": "#/$defs/interfaceField"
@@ -2552,7 +2655,12 @@
 							"const": "trust"
 						},
 						"subject": {
-							"$ref": "#/$defs/interfaceSubject"
+							"type": "array",
+							"minItems": 1,
+							"maxItems": 128,
+							"items": {
+								"$ref": "#/$defs/interfaceWords"
+							}
 						},
 						"label": {
 							"$ref": "#/$defs/interfaceField"
@@ -2561,7 +2669,7 @@
 					"required": ["kind", "subject", "label"]
 				},
 				{
-					"$comment": "Sent only to a Server that lists agent-command-list: runs the Agent's command of this name, with its arguments or none. Rust and TypeScript enforce that the slash, the name, a space and the arguments come to at most 6,144 UTF-8 bytes.",
+					"$comment": "Sent only to a Server that lists agent-command-list: runs the Agent's command of this name, with its arguments or none. Rust and TypeScript enforce that the slash, the name, a space and the arguments come to at most 128 KiB.",
 					"type": "object",
 					"additionalProperties": false,
 					"properties": {
@@ -2585,21 +2693,18 @@
 					"required": ["kind", "name", "arguments"]
 				},
 				{
-					"$comment": "Sent only to a Server that lists agent-clear-input: clears the draft a refusal's draftText named from the prompt box, while the box still holds exactly that, and nothing else.",
+					"$comment": "Empties the Agent's prompt box, whatever it holds.",
 					"type": "object",
 					"additionalProperties": false,
 					"properties": {
 						"kind": {
 							"const": "clear-input"
-						},
-						"text": {
-							"$ref": "#/$defs/interfaceText"
 						}
 					},
-					"required": ["kind", "text"]
+					"required": ["kind"]
 				},
 				{
-					"$comment": "Sent only to a Server that lists agent-close-page: leaves the page the Agent shows in its prompt box's place, a sub-agent's page, one of its own pages or its list of earlier conversations, with the key the page names for going back.",
+					"$comment": "Leaves every page the Agent shows in its prompt box's place, each with the key it names for going back.",
 					"type": "object",
 					"additionalProperties": false,
 					"properties": {
@@ -2610,7 +2715,115 @@
 					"required": ["kind"]
 				},
 				{
-					"$comment": "Sent only to a Server that lists agent-side-question: closes the side question the Agent shows above its prompt box, with the key it names for that, which cancels one it still answers.",
+					"$comment": "Presses a key of the open page, one of its actions, on the choice row, which the page's mark moves to first, or, where null, on the page itself. pgup and pgdown show the rows before and after those it shows, and back closes what was opened last on it, whichever keys the page takes for that. above counts the choices of the same words above the row.",
+					"type": "object",
+					"additionalProperties": false,
+					"properties": {
+						"kind": {
+							"const": "press-key"
+						},
+						"page": {
+							"$ref": "#/$defs/interfaceWords"
+						},
+						"key": {
+							"$ref": "#/$defs/interfaceKey"
+						},
+						"row": {
+							"anyOf": [
+								{
+									"type": "object",
+									"additionalProperties": false,
+									"properties": {
+										"text": {
+											"$ref": "#/$defs/interfaceField"
+										},
+										"above": {
+											"type": "integer",
+											"minimum": 0,
+											"maximum": 65535
+										}
+									},
+									"required": ["text", "above"]
+								},
+								{
+									"type": "null"
+								}
+							]
+						}
+					},
+					"required": ["kind", "page", "key", "row"]
+				},
+				{
+					"type": "object",
+					"additionalProperties": false,
+					"properties": {
+						"kind": {
+							"const": "open-tab"
+						},
+						"page": {
+							"$ref": "#/$defs/interfaceWords"
+						},
+						"tab": {
+							"$ref": "#/$defs/interfaceField"
+						}
+					},
+					"required": ["kind", "page", "tab"]
+				},
+				{
+					"$comment": "Puts the text in the open page's field in the place of what it holds.",
+					"type": "object",
+					"additionalProperties": false,
+					"properties": {
+						"kind": {
+							"const": "fill-field"
+						},
+						"page": {
+							"$ref": "#/$defs/interfaceWords"
+						},
+						"text": {
+							"$ref": "#/$defs/interfaceWords"
+						}
+					},
+					"required": ["kind", "page", "text"]
+				},
+				{
+					"$comment": "Stops the background task that runs the command, below that many running ones that run the same.",
+					"type": "object",
+					"additionalProperties": false,
+					"properties": {
+						"kind": {
+							"const": "stop-task"
+						},
+						"command": {
+							"$ref": "#/$defs/interfaceText"
+						},
+						"above": {
+							"type": "integer",
+							"minimum": 0,
+							"maximum": 65535
+						}
+					},
+					"required": ["kind", "command", "above"]
+				},
+				{
+					"$comment": "Approves or rejects the file the Agent wrote for the person to review.",
+					"type": "object",
+					"additionalProperties": false,
+					"properties": {
+						"kind": {
+							"const": "review"
+						},
+						"name": {
+							"$ref": "#/$defs/interfaceField"
+						},
+						"approve": {
+							"type": "boolean"
+						}
+					},
+					"required": ["kind", "name", "approve"]
+				},
+				{
+					"$comment": "Closes the side question the Agent shows above its prompt box, with the key it names for that, which cancels one it still answers.",
 					"type": "object",
 					"additionalProperties": false,
 					"properties": {
@@ -2726,22 +2939,8 @@
 				"status": {
 					"enum": ["confirmed", "refused", "unknown"]
 				},
-				"step": {
-					"type": "integer",
-					"minimum": 1,
-					"maximum": 255
-				},
-				"steps": {
-					"type": "integer",
-					"minimum": 1,
-					"maximum": 255
-				},
-				"typed": {
-					"type": "integer",
-					"minimum": 0,
-					"maximum": 255
-				},
 				"reason": {
+					"$comment": "Null exactly when status is confirmed.",
 					"anyOf": [
 						{
 							"enum": [
@@ -2754,7 +2953,8 @@
 								"not-delivered",
 								"no-effect",
 								"busy",
-								"turn-running"
+								"turn-running",
+								"unknown-command"
 							]
 						},
 						{
@@ -2763,15 +2963,7 @@
 					]
 				}
 			},
-			"required": ["status", "step", "steps", "typed", "reason"]
-		},
-		"interfaceSubject": {
-			"type": "array",
-			"minItems": 1,
-			"maxItems": 8,
-			"items": {
-				"$ref": "#/$defs/interfaceField"
-			}
+			"required": ["status", "reason"]
 		},
 		"interfaceChoice": {
 			"type": "object",
@@ -2798,6 +2990,8 @@
 								"allow-in-conversation",
 								"allow-always",
 								"deny",
+								"deny-in-conversation",
+								"deny-always",
 								"write-in",
 								"trust",
 								"exit"
@@ -2810,9 +3004,20 @@
 				},
 				"writesSettings": {
 					"type": "boolean"
+				},
+				"checked": {
+					"$comment": "Whether it is checked, in a question that takes several options, and null everywhere else.",
+					"anyOf": [
+						{
+							"type": "boolean"
+						},
+						{
+							"type": "null"
+						}
+					]
 				}
 			},
-			"required": ["number", "label", "meaning", "writesSettings"]
+			"required": ["number", "label", "meaning", "writesSettings", "checked"]
 		},
 		"interfaceChoices": {
 			"type": "array",
@@ -2884,6 +3089,193 @@
 			},
 			"required": ["choices", "more", "efforts", "effort", "writesSettings"]
 		},
+		"interfaceSubagent": {
+			"type": "object",
+			"additionalProperties": false,
+			"properties": {
+				"name": {
+					"$ref": "#/$defs/interfaceField"
+				},
+				"tool": {
+					"$ref": "#/$defs/interfaceField"
+				},
+				"call": {
+					"$ref": "#/$defs/interfaceCall"
+				}
+			},
+			"required": ["name", "tool", "call"]
+		},
+		"interfacePage": {
+			"$comment": "A page of the Agent's own, as far as its terminal shows it.",
+			"type": "object",
+			"additionalProperties": false,
+			"properties": {
+				"title": {
+					"$comment": "Empty where the page has scrolled past it.",
+					"$ref": "#/$defs/interfaceWords"
+				},
+				"note": {
+					"anyOf": [
+						{
+							"$ref": "#/$defs/interfaceField"
+						},
+						{
+							"type": "null"
+						}
+					]
+				},
+				"tabs": {
+					"type": "array",
+					"maxItems": 16,
+					"items": {
+						"type": "object",
+						"additionalProperties": false,
+						"properties": {
+							"label": {
+								"$ref": "#/$defs/interfaceField"
+							},
+							"current": {
+								"type": "boolean"
+							}
+						},
+						"required": ["label", "current"]
+					}
+				},
+				"field": {
+					"anyOf": [
+						{
+							"type": "object",
+							"additionalProperties": false,
+							"properties": {
+								"text": {
+									"$ref": "#/$defs/interfaceWords"
+								},
+								"hint": {
+									"anyOf": [
+										{
+											"$ref": "#/$defs/interfaceField"
+										},
+										{
+											"type": "null"
+										}
+									]
+								},
+								"search": {
+									"type": "boolean"
+								},
+								"fillable": {
+									"type": "boolean"
+								}
+							},
+							"required": ["text", "hint", "search", "fillable"]
+						},
+						{
+							"type": "null"
+						}
+					]
+				},
+				"rows": {
+					"type": "array",
+					"maxItems": 256,
+					"items": {
+						"$comment": "Only a choice has a value, a mark or a state, or is nested, which Rust and TypeScript enforce.",
+						"type": "object",
+						"additionalProperties": false,
+						"properties": {
+							"kind": {
+								"$comment": "A line of text, which may be empty between two paragraphs, the title of the rows under it, one the page's mark can stand on, or more on the choice above it.",
+								"enum": ["text", "heading", "choice", "detail"]
+							},
+							"text": {
+								"$ref": "#/$defs/interfaceWords"
+							},
+							"value": {
+								"anyOf": [
+									{
+										"$ref": "#/$defs/interfaceField"
+									},
+									{
+										"type": "null"
+									}
+								]
+							},
+							"marked": {
+								"type": "boolean"
+							},
+							"checked": {
+								"anyOf": [
+									{
+										"type": "boolean"
+									},
+									{
+										"type": "null"
+									}
+								]
+							},
+							"nested": {
+								"$comment": "A choice the open one above it offers. While a page shows such ones the mark moves among them alone.",
+								"type": "boolean"
+							}
+						},
+						"required": ["kind", "text", "value", "marked", "checked", "nested"]
+					}
+				},
+				"window": {
+					"anyOf": [
+						{
+							"type": "object",
+							"additionalProperties": false,
+							"properties": {
+								"first": {
+									"type": "integer",
+									"minimum": 1,
+									"maximum": 4294967295
+								},
+								"last": {
+									"type": "integer",
+									"minimum": 1,
+									"maximum": 4294967295
+								},
+								"total": {
+									"type": "integer",
+									"minimum": 1,
+									"maximum": 4294967295
+								}
+							},
+							"required": ["first", "last", "total"]
+						},
+						{
+							"type": "null"
+						}
+					]
+				},
+				"actions": {
+					"type": "array",
+					"maxItems": 16,
+					"items": {
+						"type": "object",
+						"additionalProperties": false,
+						"properties": {
+							"key": {
+								"$ref": "#/$defs/interfaceKey"
+							},
+							"label": {
+								"$ref": "#/$defs/interfaceField"
+							},
+							"onRow": {
+								"type": "boolean"
+							}
+						},
+						"required": ["key", "label", "onRow"]
+					}
+				},
+				"closable": {
+					"$comment": "close-page closes it; else it asks something, and only an answer leaves it.",
+					"type": "boolean"
+				}
+			},
+			"required": ["title", "note", "tabs", "field", "rows", "window", "actions", "closable"]
+		},
 		"interfaceSurface": {
 			"oneOf": [
 				{
@@ -2897,10 +3289,29 @@
 							"type": "boolean"
 						},
 						"draft": {
-							"type": "boolean"
-						},
-						"menu": {
-							"type": "boolean"
+							"$comment": "The draft in the prompt box, with its text as it was typed, or null text where the box shows it only in part.",
+							"anyOf": [
+								{
+									"type": "object",
+									"additionalProperties": false,
+									"properties": {
+										"text": {
+											"anyOf": [
+												{
+													"$ref": "#/$defs/interfaceText"
+												},
+												{
+													"type": "null"
+												}
+											]
+										}
+									},
+									"required": ["text"]
+								},
+								{
+									"type": "null"
+								}
+							]
 						},
 						"queued": {
 							"type": "array",
@@ -2910,32 +3321,29 @@
 								"additionalProperties": false,
 								"properties": {
 									"text": {
+										"$comment": "The start of the message, of its first line only.",
 										"$ref": "#/$defs/interfaceText"
 									},
-									"sendable": {
+									"cut": {
+										"type": "boolean"
+									},
+									"sending": {
 										"type": "boolean"
 									}
 								},
-								"required": ["text", "sendable"]
+								"required": ["text", "cut", "sending"]
 							}
+						},
+						"reviews": {
+							"$comment": "How many files the Agent wrote for the person to review and has no answer about.",
+							"type": "integer",
+							"minimum": 0,
+							"maximum": 65535
 						},
 						"subagent": {
 							"anyOf": [
 								{
-									"type": "object",
-									"additionalProperties": false,
-									"properties": {
-										"name": {
-											"$ref": "#/$defs/interfaceField"
-										},
-										"tool": {
-											"$ref": "#/$defs/interfaceField"
-										},
-										"call": {
-											"$ref": "#/$defs/interfaceCall"
-										}
-									},
-									"required": ["name", "tool", "call"]
+									"$ref": "#/$defs/interfaceSubagent"
 								},
 								{
 									"type": "null"
@@ -2973,7 +3381,7 @@
 							]
 						},
 						"sideQuestion": {
-							"$comment": "Sent only to a Client that lists agent-side-question, and absent while the Agent shows no side question. The prompt box still takes messages and the other intents beside it; close-side-question closes it, and a stop closes it first.",
+							"$comment": "Absent while the Agent shows no side question. The prompt box still takes messages and the other intents beside it.",
 							"$ref": "#/$defs/interfaceSideQuestion"
 						}
 					},
@@ -2981,8 +3389,8 @@
 						"kind",
 						"busy",
 						"draft",
-						"menu",
 						"queued",
+						"reviews",
 						"subagent",
 						"mode",
 						"model",
@@ -2997,16 +3405,25 @@
 							"const": "dialog"
 						},
 						"dialog": {
-							"enum": ["command", "file-write"]
+							"enum": ["command", "file-write", "file-edit", "file-access", "tool", "other"]
+						},
+						"title": {
+							"$ref": "#/$defs/interfaceField"
 						},
 						"subject": {
-							"$ref": "#/$defs/interfaceSubject"
+							"$ref": "#/$defs/interfaceRows"
+						},
+						"detail": {
+							"$ref": "#/$defs/interfaceRows"
+						},
+						"question": {
+							"$ref": "#/$defs/interfaceField"
 						},
 						"options": {
 							"$ref": "#/$defs/interfaceChoices"
 						}
 					},
-					"required": ["kind", "dialog", "subject", "options"]
+					"required": ["kind", "dialog", "title", "subject", "detail", "question", "options"]
 				},
 				{
 					"type": "object",
@@ -3028,6 +3445,10 @@
 						"question": {
 							"$ref": "#/$defs/interfaceField"
 						},
+						"multiple": {
+							"$comment": "The question takes several of its options, as an answer-many names them.",
+							"type": "boolean"
+						},
 						"options": {
 							"$ref": "#/$defs/interfaceChoices"
 						},
@@ -3038,11 +3459,20 @@
 							"type": "boolean"
 						},
 						"sideQuestion": {
-							"$comment": "Sent only to a Client that lists agent-side-question, and absent while the Agent shows no side question above the question. An answer leaves it open; close-side-question closes it, and a skip or a write-in closes it first.",
+							"$comment": "Absent while the Agent shows no side question above the question. An answer leaves it open; close-side-question closes it, and a skip or a write-in closes it first.",
 							"$ref": "#/$defs/interfaceSideQuestion"
 						}
 					},
-					"required": ["kind", "index", "total", "question", "options", "skippable", "writing"]
+					"required": [
+						"kind",
+						"index",
+						"total",
+						"question",
+						"multiple",
+						"options",
+						"skippable",
+						"writing"
+					]
 				},
 				{
 					"type": "object",
@@ -3052,7 +3482,12 @@
 							"const": "trust"
 						},
 						"subject": {
-							"$ref": "#/$defs/interfaceSubject"
+							"type": "array",
+							"minItems": 1,
+							"maxItems": 128,
+							"items": {
+								"$ref": "#/$defs/interfaceWords"
+							}
 						},
 						"options": {
 							"$ref": "#/$defs/interfaceChoices"
@@ -3061,29 +3496,49 @@
 					"required": ["kind", "subject", "options"]
 				},
 				{
-					"$comment": "Sent only to a Client that lists agent-earlier-conversations: the Agent's own list of earlier conversations is open. A resume leaves it first.",
-					"type": "object",
-					"additionalProperties": false,
-					"properties": {
-						"kind": {
-							"const": "conversations"
-						}
-					},
-					"required": ["kind"]
-				},
-				{
-					"$comment": "Sent only to a Client that lists agent-close-page: a page the Agent shows in its prompt box's place, a sub-agent's page or one of its own, is open. One asking about a call names no key for going back, since its Esc answers the call.",
+					"$comment": "A page the Agent shows in its prompt box's place takes every key until it closes, and any intent that needs the prompt box closes it first.",
 					"type": "object",
 					"additionalProperties": false,
 					"properties": {
 						"kind": {
 							"const": "page"
 						},
-						"asking": {
-							"type": "boolean"
+						"page": {
+							"$ref": "#/$defs/interfacePage"
 						}
 					},
-					"required": ["kind", "asking"]
+					"required": ["kind", "page"]
+				},
+				{
+					"$comment": "A sub-agent's own page, which shows the request it waits on.",
+					"type": "object",
+					"additionalProperties": false,
+					"properties": {
+						"kind": {
+							"const": "subagent"
+						},
+						"name": {
+							"anyOf": [
+								{
+									"$ref": "#/$defs/interfaceField"
+								},
+								{
+									"type": "null"
+								}
+							]
+						},
+						"request": {
+							"anyOf": [
+								{
+									"$ref": "#/$defs/interfaceSubagent"
+								},
+								{
+									"type": "null"
+								}
+							]
+						}
+					},
+					"required": ["kind", "name", "request"]
 				}
 			]
 		},

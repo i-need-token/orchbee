@@ -1,4 +1,4 @@
-//! Region-gated input types one key of the fixed table, or one bracketed paste,
+//! Region-gated input types one key of a fixed set, or one bracketed paste,
 //! that a person asked for. It is typed only while the rows the sender decided
 //! on still show what it read, the process it answers still runs here, and no
 //! person has acted since the request began, nor shortly before it.
@@ -59,7 +59,7 @@ pub fn prepare(
         try input_commit_ops.checkScreenGateLocked(self, gate, 0);
     }
     const encoded = switch (input.action) {
-        .key => |key| try encodeKey(self, key, maximum_bytes),
+        .key => |pressed| try encodeKey(self, pressed.key, pressed.count, maximum_bytes),
         .paste => |content| try terminal_input_encoding.encodePaste(
             self.allocator,
             &self.terminal,
@@ -72,26 +72,26 @@ pub fn prepare(
     return prepared;
 }
 
-fn encodeKey(self: *state.State, key: terminal_input.RegionGatedKey, maximum_bytes: usize) ![]u8 {
+fn encodeKey(
+    self: *state.State,
+    key: terminal_input.RegionGatedKey,
+    count: u8,
+    maximum_bytes: usize,
+) ![]u8 {
     var line: std.ArrayList(u8) = .empty;
     errdefer line.deinit(self.allocator);
-    if (try key_tap.appendStroke(self, &line, stroke(key)) == 0) return error.InvalidKey;
+    const pressed = stroke(&key);
+    for (0..count) |_| {
+        if (try key_tap.appendStroke(self, &line, pressed) == 0) return error.InvalidKey;
+    }
     if (line.items.len > maximum_bytes) return error.InputLimitExceeded;
     return line.toOwnedSlice(self.allocator);
 }
 
-/// Each key exactly as a person's keyboard delivers it to the Host.
-pub fn stroke(key: terminal_input.RegionGatedKey) key_tap.Stroke {
-    return switch (key) {
-        .digit_1 => digit("Digit1", "1"),
-        .digit_2 => digit("Digit2", "2"),
-        .digit_3 => digit("Digit3", "3"),
-        .digit_4 => digit("Digit4", "4"),
-        .digit_5 => digit("Digit5", "5"),
-        .digit_6 => digit("Digit6", "6"),
-        .digit_7 => digit("Digit7", "7"),
-        .digit_8 => digit("Digit8", "8"),
-        .digit_9 => digit("Digit9", "9"),
+/// Each key exactly as a person's keyboard delivers it to the Host. A digit's
+/// or letter's text is the byte of `key` itself, its ASCII code.
+pub fn stroke(key: *const terminal_input.RegionGatedKey) key_tap.Stroke {
+    return switch (key.*) {
         .enter => .{ .name = "Enter" },
         .escape => .{ .name = "Escape" },
         .tab => .{ .name = "Tab" },
@@ -101,18 +101,46 @@ pub fn stroke(key: terminal_input.RegionGatedKey) key_tap.Stroke {
         .arrow_down => .{ .name = "ArrowDown" },
         .arrow_left => .{ .name = "ArrowLeft" },
         .arrow_right => .{ .name = "ArrowRight" },
-        .alt_m => letter("KeyM", "m", .{ .alt = true }),
-        .control_k => letter("KeyK", "k", .{ .control = true }),
-        .alt_j => letter("KeyJ", "j", .{ .alt = true }),
-        .control_r => letter("KeyR", "r", .{ .control = true }),
-        .control_u => letter("KeyU", "u", .{ .control = true }),
+        .backspace => .{ .name = "Backspace" },
+        .page_up => .{ .name = "PageUp" },
+        .page_down => .{ .name = "PageDown" },
+        .control_end => .{ .name = "End", .modifiers = .{ .control = true } },
+        .f2 => .{ .name = "F2" },
+        .f4 => .{ .name = "F4" },
+        .alt_j => chord("j", .{ .alt = true }),
+        .alt_m => chord("m", .{ .alt = true }),
+        .control_k => chord("k", .{ .control = true }),
+        .control_r => chord("r", .{ .control = true }),
+        .control_s => chord("s", .{ .control = true }),
+        .control_u => chord("u", .{ .control = true }),
+        _ => character(std.mem.asBytes(key)),
     };
 }
 
-fn digit(name: []const u8, text: []const u8) key_tap.Stroke {
-    return .{ .name = name, .text = text, .unshifted_codepoint = text[0] };
+fn character(text: *const [1]u8) key_tap.Stroke {
+    const shift: terminal_input.Modifiers = .{ .shift = std.ascii.isUpper(text[0]) };
+    return .{
+        .name = codeName(text[0]),
+        .text = text,
+        .modifiers = shift,
+        .consumed_modifiers = shift,
+        .unshifted_codepoint = std.ascii.toLower(text[0]),
+    };
 }
 
-fn letter(name: []const u8, text: []const u8, modifiers: terminal_input.Modifiers) key_tap.Stroke {
-    return .{ .name = name, .text = text, .modifiers = modifiers, .unshifted_codepoint = text[0] };
+fn chord(text: *const [1]u8, modifiers: terminal_input.Modifiers) key_tap.Stroke {
+    return .{
+        .name = codeName(text[0]),
+        .text = text,
+        .modifiers = modifiers,
+        .unshifted_codepoint = text[0],
+    };
+}
+
+/// The W3C code of the key that types an ASCII digit or letter.
+fn codeName(value: u8) []const u8 {
+    const digits = "Digit0Digit1Digit2Digit3Digit4Digit5Digit6Digit7Digit8Digit9";
+    const letters = "KeyAKeyBKeyCKeyDKeyEKeyFKeyGKeyHKeyIKeyJKeyKKeyLKeyMKeyNKeyOKeyPKeyQKeyRKeySKeyTKeyUKeyVKeyWKeyXKeyYKeyZ";
+    if (std.ascii.isDigit(value)) return digits[@as(usize, value - '0') * 6 ..][0..6];
+    return letters[@as(usize, std.ascii.toUpper(value) - 'A') * 4 ..][0..4];
 }

@@ -11,10 +11,11 @@ const ProtocolError = contract.ProtocolError;
 const Reader = wire.Reader;
 const copyIdentifier = wire.copyIdentifier;
 
-/// The fixed 104-byte region gate header: the authority, a key of the fixed
-/// table or zero for a paste, zero flags and reserved bytes, the process ID,
-/// generation, revision, request age and process creation time, then the
-/// region's geometry and its SHA-256. A paste's UTF-8 follows; a key has none.
+/// The fixed 104-byte region gate header: the authority, a key or zero for a
+/// paste, how often the key is pressed, zero for a paste, reserved bytes, the
+/// process ID, generation, revision, request age and process creation time,
+/// then the region's geometry and its SHA-256. A paste's UTF-8 follows; a key
+/// has none.
 pub const header_bytes = 104;
 
 pub fn validate(bytes: []const u8) ProtocolError!DecodedSemanticInput {
@@ -27,7 +28,7 @@ pub fn validate(bytes: []const u8) ProtocolError!DecodedSemanticInput {
     const capability_revision = try reader.readInt(u64);
     if (capability_revision == 0) return error.InvalidField;
     const key_code = try reader.readInt(u8);
-    const flags = try reader.readInt(u8);
+    const count = try reader.readInt(u8);
     const reserved = try reader.readInt(u16);
     const pid = try reader.readInt(u32);
     const generation = try reader.readInt(u64);
@@ -39,7 +40,7 @@ pub fn validate(bytes: []const u8) ProtocolError!DecodedSemanticInput {
     const first_row = try reader.readInt(u16);
     const row_count = try reader.readInt(u16);
     const digest = try reader.readBytes(terminal_input.region_digest_bytes);
-    if (flags != 0 or reserved != 0) return error.UnknownRequiredFlag;
+    if (reserved != 0) return error.UnknownRequiredFlag;
     if (pid == 0 or creation_time == 0 or generation == 0) return error.InvalidField;
     if (columns == 0 or rows == 0 or row_count == 0 or
         @as(u32, first_row) + row_count > rows) return error.InvalidField;
@@ -60,12 +61,15 @@ pub fn validate(bytes: []const u8) ProtocolError!DecodedSemanticInput {
     @memcpy(&gate.region.digest, digest);
     const input: terminal_input.RegionGatedKeyInput = if (key_code == 0) paste: {
         try validateRegionPaste(content);
+        if (count != 0) return error.InvalidField;
         break :paste .{ .gate = gate, .action = .{ .paste = content } };
     } else key: {
-        const key = std.enums.fromInt(terminal_input.RegionGatedKey, key_code) orelse
+        const key = terminal_input.RegionGatedKey.fromCode(key_code) orelse
             return error.InvalidField;
         if (content.len != 0) return error.LengthMismatch;
-        break :key .{ .gate = gate, .action = .{ .key = key } };
+        const most: u8 = if (key.repeats()) terminal_input.maximum_region_gated_presses else 1;
+        if (count == 0 or count > most) return error.InvalidField;
+        break :key .{ .gate = gate, .action = .{ .key = .{ .key = key, .count = count } } };
     };
     return .{
         .attachment_id = attachment_id,

@@ -26,10 +26,12 @@ pub use conversation::{
 };
 pub use directories::PresentationDirectoryRow;
 pub use interface::{
-    AgentInterfaceDialog, AgentInterfaceIntent, AgentInterfaceMode, AgentInterfaceResult,
-    AgentInterfaceStatus, AgentInterfaceStop, MAXIMUM_AGENT_COMMAND_NAME_BYTES,
+    AgentInterfaceChoice, AgentInterfaceDialog, AgentInterfaceIntent, AgentInterfaceMode,
+    AgentInterfaceResult, AgentInterfaceRowName, AgentInterfaceStatus, AgentInterfaceStop,
+    MAXIMUM_AGENT_COMMAND_NAME_BYTES, MAXIMUM_AGENT_INTERFACE_ANSWER_BYTES,
     MAXIMUM_AGENT_INTERFACE_FIELD_BYTES, MAXIMUM_AGENT_INTERFACE_SUBJECT_ROWS,
-    MAXIMUM_AGENT_INTERFACE_TEXT_BYTES, agent_command_line, agent_command_name,
+    MAXIMUM_AGENT_INTERFACE_TEXT_BYTES, MAXIMUM_AGENT_INTERFACE_TEXTS, agent_command_line,
+    agent_command_name,
 };
 pub use last_answer::{AgentLastAnswer, AgentLastAnswerAbsence, MAXIMUM_AGENT_ANSWER_BYTES};
 pub use manifest::{
@@ -40,11 +42,14 @@ pub use start::{
     MAXIMUM_AGENT_START_ROWS,
 };
 pub use surface::{
-    AgentInterface, AgentInterfaceAbsence, AgentInterfaceMeaning, AgentInterfaceModel,
-    AgentInterfaceModels, AgentInterfaceOption, AgentInterfaceQueued, AgentInterfaceSideQuestion,
-    AgentInterfaceSideState, AgentInterfaceSubagent, AgentInterfaceSurface,
+    AgentInterface, AgentInterfaceAbsence, AgentInterfaceDraft, AgentInterfaceField,
+    AgentInterfaceMeaning, AgentInterfaceModel, AgentInterfaceModels, AgentInterfaceOption,
+    AgentInterfacePage, AgentInterfacePageAction, AgentInterfaceQueued, AgentInterfaceRow,
+    AgentInterfaceRowKind, AgentInterfaceSideQuestion, AgentInterfaceSideState,
+    AgentInterfaceSubagent, AgentInterfaceSurface, AgentInterfaceTab, AgentInterfaceWindow,
     MAXIMUM_AGENT_INTERFACE_EFFORTS, MAXIMUM_AGENT_INTERFACE_MODELS,
-    MAXIMUM_AGENT_INTERFACE_OPTIONS, MAXIMUM_AGENT_INTERFACE_QUEUED,
+    MAXIMUM_AGENT_INTERFACE_OPTIONS, MAXIMUM_AGENT_INTERFACE_PAGE_ACTIONS,
+    MAXIMUM_AGENT_INTERFACE_PAGE_ROWS, MAXIMUM_AGENT_INTERFACE_QUEUED,
     MAXIMUM_AGENT_SIDE_ANSWER_BYTES, agent_side_answer,
 };
 mod observation;
@@ -68,15 +73,11 @@ pub use titles::{
 };
 
 pub const MAXIMUM_PANEL_AGENT_READ_ROWS: usize = 4;
+/// A request that carries a message and the texts its Client knows, each JSON escape included.
+pub const MAXIMUM_ENCODED_PANEL_AGENT_REQUEST_BYTES: usize = 640 * 1024;
 pub const MAXIMUM_ENCODED_PANEL_AGENT_RESULT_BYTES: usize = 512 * 1024;
 fn nullable<'de, D: Deserializer<'de>, T: Deserialize<'de>>(d: D) -> Result<Option<T>, D::Error> {
     Option::<T>::deserialize(d)
-}
-/// A member that may be absent, or present as null: `Some(None)` is a present null.
-fn present_nullable<'de, D: Deserializer<'de>, T: Deserialize<'de>>(
-    d: D,
-) -> Result<Option<Option<T>>, D::Error> {
-    Option::<T>::deserialize(d).map(Some)
 }
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -241,6 +242,10 @@ pub enum PanelAgentAction {
         presentation_id: TerminalPresentationId,
         expected_binding: PresentationBinding,
         intent: AgentInterfaceIntent,
+        /// The texts the Client holds itself and knows the Agent's prompt box or queue to hold:
+        /// one the box shows only in part is told by them.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        known_texts: Vec<String>,
     },
     /// The interface the Agent in the Presentation's terminal shows now, which a Client draws
     /// while it shows that conversation: a read the Server answers only while such a stream stays
@@ -375,8 +380,12 @@ impl PanelAgentRequest {
             | PanelAgentAction::Interface { .. }
             | PanelAgentAction::MessageArrived { .. }
             | PanelAgentAction::TypedStart { .. } => Ok(()),
-            PanelAgentAction::InterfaceAct { intent, .. } => {
-                if intent.valid() {
+            PanelAgentAction::InterfaceAct {
+                intent,
+                known_texts,
+                ..
+            } => {
+                if intent.valid() && interface::texts(known_texts) {
                     Ok(())
                 } else {
                     Err(ContractError::InvalidDocument)
@@ -580,21 +589,18 @@ pub enum PanelAgentOutcome {
         presentation_id: TerminalPresentationId,
         conversation: AgentConversation,
     },
-    /// How far an intent on the Presentation's Agent got.
+    /// How an intent on the Presentation's Agent ended.
     InterfaceActed {
         presentation_id: TerminalPresentationId,
         binding: PresentationBinding,
         result: AgentInterfaceResult,
-        /// The draft that refused the intent, as the prompt box draws it with its rows joined by
-        /// line breaks, which a `clear-input` names; null where the box shows only part of it.
-        /// Present exactly with a `draft-present` refusal, and sent only in the answer to a Client
-        /// whose handshake answer lists `agent-clear-input`.
-        #[serde(
-            default,
-            skip_serializing_if = "Option::is_none",
-            deserialize_with = "present_nullable"
-        )]
-        draft_text: Option<Option<String>>,
+        /// The texts the intent took out of the Agent's prompt box or its queue, whatever its
+        /// result: they are the person's to have back, and the Server keeps them nowhere. One the
+        /// request names among its `knownTexts` comes back as it stands there.
+        displaced_texts: Vec<String>,
+        /// What the Agent printed for a `command` that opened nothing, or null.
+        #[serde(deserialize_with = "nullable")]
+        answer: Option<String>,
     },
     /// The interface the requested Presentation's Agent shows. It carries no Workbench revision,
     /// so a State stream of it changes only when what the screen shows does. `binding` names the
@@ -736,14 +742,14 @@ impl PanelAgentResult {
             PanelAgentOutcome::ConfirmationChosen { presentation } => presentation.valid(),
             PanelAgentOutcome::Conversation { conversation, .. } => conversation.valid(),
             PanelAgentOutcome::InterfaceActed {
-                result, draft_text, ..
+                result,
+                displaced_texts,
+                answer,
+                ..
             } => {
                 result.valid()
-                    && draft_text.as_ref().is_none_or(|drawn| {
-                        result.status == AgentInterfaceStatus::Refused
-                            && result.reason == Some(AgentInterfaceStop::DraftPresent)
-                            && drawn.as_deref().is_none_or(crate::agent_message_text)
-                    })
+                    && interface::texts(displaced_texts)
+                    && answer.as_deref().is_none_or(interface::answer)
             }
             PanelAgentOutcome::Interface {
                 binding,

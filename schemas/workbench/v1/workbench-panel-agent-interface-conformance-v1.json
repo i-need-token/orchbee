@@ -46,6 +46,29 @@
 			}
 		},
 		{
+			"name": "interface-act-send-beside-a-known-text",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.panel-agent",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"action": {
+					"kind": "interface-act",
+					"presentationId": "33333333333333333333333333333333",
+					"expectedBinding": {
+						"workerId": "44444444444444444444444444444444",
+						"terminalId": "66666666666666666666666666666666"
+					},
+					"intent": {
+						"kind": "send",
+						"text": "Then list the open steps."
+					},
+					"knownTexts": ["A long text the prompt box shows only in part.\nIts second line."]
+				}
+			}
+		},
+		{
 			"name": "interface-act-send-now",
 			"direction": "request",
 			"document": {
@@ -61,9 +84,30 @@
 						"terminalId": "66666666666666666666666666666666"
 					},
 					"intent": {
-						"kind": "send-now",
-						"text": "Also add a short title."
+						"kind": "send-now"
 					}
+				}
+			}
+		},
+		{
+			"name": "interface-act-take-back",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.panel-agent",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"action": {
+					"kind": "interface-act",
+					"presentationId": "33333333333333333333333333333333",
+					"expectedBinding": {
+						"workerId": "44444444444444444444444444444444",
+						"terminalId": "66666666666666666666666666666666"
+					},
+					"intent": {
+						"kind": "take-back"
+					},
+					"knownTexts": ["Also add a short title.\nAnd a date."]
 				}
 			}
 		},
@@ -284,6 +328,52 @@
 			}
 		},
 		{
+			"name": "interface-act-command",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.panel-agent",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"action": {
+					"kind": "interface-act",
+					"presentationId": "33333333333333333333333333333333",
+					"expectedBinding": {
+						"workerId": "44444444444444444444444444444444",
+						"terminalId": "66666666666666666666666666666666"
+					},
+					"intent": {
+						"kind": "command",
+						"name": "usage",
+						"arguments": null
+					}
+				}
+			}
+		},
+		{
+			"name": "interface-act-command-with-arguments",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.panel-agent",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"action": {
+					"kind": "interface-act",
+					"presentationId": "33333333333333333333333333333333",
+					"expectedBinding": {
+						"workerId": "44444444444444444444444444444444",
+						"terminalId": "66666666666666666666666666666666"
+					},
+					"intent": {
+						"kind": "command",
+						"name": "rename",
+						"arguments": "Weekend plan"
+					}
+				}
+			}
+		},
+		{
 			"name": "interface-act-clear-input",
 			"direction": "request",
 			"document": {
@@ -299,30 +389,7 @@
 						"terminalId": "66666666666666666666666666666666"
 					},
 					"intent": {
-						"kind": "clear-input",
-						"text": "Rename the tax helper"
-					}
-				}
-			}
-		},
-		{
-			"name": "interface-act-clear-input-several-rows",
-			"direction": "request",
-			"document": {
-				"kind": "workbench.panel-agent",
-				"protocolVersion": 1,
-				"requestId": "11111111111111111111111111111111",
-				"sessionId": "22222222222222222222222222222222",
-				"action": {
-					"kind": "interface-act",
-					"presentationId": "33333333333333333333333333333333",
-					"expectedBinding": {
-						"workerId": "44444444444444444444444444444444",
-						"terminalId": "66666666666666666666666666666666"
-					},
-					"intent": {
-						"kind": "clear-input",
-						"text": "Rename the tax helper\nand its tests"
+						"kind": "clear-input"
 					}
 				}
 			}
@@ -349,6 +416,217 @@
 			}
 		},
 		{
+			"name": "interface-act-press-key-on-a-row",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.panel-agent",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"action": {
+					"kind": "interface-act",
+					"presentationId": "33333333333333333333333333333333",
+					"expectedBinding": {
+						"workerId": "44444444444444444444444444444444",
+						"terminalId": "66666666666666666666666666666666"
+					},
+					"intent": {
+						"kind": "press-key",
+						"page": "Settings",
+						"key": "enter",
+						"row": {
+							"text": "Agent Mode",
+							"above": 0
+						}
+					}
+				}
+			}
+		},
+		{
+			"name": "interface-act-press-key-on-the-page",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.panel-agent",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"action": {
+					"kind": "interface-act",
+					"presentationId": "33333333333333333333333333333333",
+					"expectedBinding": {
+						"workerId": "44444444444444444444444444444444",
+						"terminalId": "66666666666666666666666666666666"
+					},
+					"intent": {
+						"kind": "press-key",
+						"page": "Action required (2 left)",
+						"key": "shift+a",
+						"row": null
+					}
+				}
+			}
+		},
+		{
+			"name": "interface-act-press-key-on-a-scrolled-page",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.panel-agent",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"action": {
+					"kind": "interface-act",
+					"presentationId": "33333333333333333333333333333333",
+					"expectedBinding": {
+						"workerId": "44444444444444444444444444444444",
+						"terminalId": "66666666666666666666666666666666"
+					},
+					"intent": {
+						"kind": "press-key",
+						"page": "",
+						"key": "pgdown",
+						"row": null
+					}
+				}
+			}
+		},
+		{
+			"name": "interface-act-open-tab",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.panel-agent",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"action": {
+					"kind": "interface-act",
+					"presentationId": "33333333333333333333333333333333",
+					"expectedBinding": {
+						"workerId": "44444444444444444444444444444444",
+						"terminalId": "66666666666666666666666666666666"
+					},
+					"intent": {
+						"kind": "open-tab",
+						"page": "Plugins",
+						"tab": "Marketplace"
+					}
+				}
+			}
+		},
+		{
+			"name": "interface-act-fill-field",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.panel-agent",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"action": {
+					"kind": "interface-act",
+					"presentationId": "33333333333333333333333333333333",
+					"expectedBinding": {
+						"workerId": "44444444444444444444444444444444",
+						"terminalId": "66666666666666666666666666666666"
+					},
+					"intent": {
+						"kind": "fill-field",
+						"page": "Plugins",
+						"text": "charts"
+					}
+				}
+			}
+		},
+		{
+			"name": "interface-act-empty-a-field",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.panel-agent",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"action": {
+					"kind": "interface-act",
+					"presentationId": "33333333333333333333333333333333",
+					"expectedBinding": {
+						"workerId": "44444444444444444444444444444444",
+						"terminalId": "66666666666666666666666666666666"
+					},
+					"intent": {
+						"kind": "fill-field",
+						"page": "Plugins",
+						"text": ""
+					}
+				}
+			}
+		},
+		{
+			"name": "interface-act-stop-task",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.panel-agent",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"action": {
+					"kind": "interface-act",
+					"presentationId": "33333333333333333333333333333333",
+					"expectedBinding": {
+						"workerId": "44444444444444444444444444444444",
+						"terminalId": "66666666666666666666666666666666"
+					},
+					"intent": {
+						"kind": "stop-task",
+						"command": "npm run dev",
+						"above": 1
+					}
+				}
+			}
+		},
+		{
+			"name": "interface-act-review",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.panel-agent",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"action": {
+					"kind": "interface-act",
+					"presentationId": "33333333333333333333333333333333",
+					"expectedBinding": {
+						"workerId": "44444444444444444444444444444444",
+						"terminalId": "66666666666666666666666666666666"
+					},
+					"intent": {
+						"kind": "review",
+						"name": "plan.md",
+						"approve": true
+					}
+				}
+			}
+		},
+		{
+			"name": "interface-act-close-side-question",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.panel-agent",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"action": {
+					"kind": "interface-act",
+					"presentationId": "33333333333333333333333333333333",
+					"expectedBinding": {
+						"workerId": "44444444444444444444444444444444",
+						"terminalId": "66666666666666666666666666666666"
+					},
+					"intent": {
+						"kind": "close-side-question"
+					}
+				}
+			}
+		},
+		{
 			"name": "interface-act-answer",
 			"direction": "request",
 			"document": {
@@ -368,6 +646,38 @@
 						"question": "Which color do you prefer?",
 						"option": 2,
 						"label": "Blue"
+					}
+				}
+			}
+		},
+		{
+			"name": "interface-act-answer-many",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.panel-agent",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"action": {
+					"kind": "interface-act",
+					"presentationId": "33333333333333333333333333333333",
+					"expectedBinding": {
+						"workerId": "44444444444444444444444444444444",
+						"terminalId": "66666666666666666666666666666666"
+					},
+					"intent": {
+						"kind": "answer-many",
+						"question": "Which color do you prefer?",
+						"chosen": [
+							{
+								"option": 1,
+								"label": "Red"
+							},
+							{
+								"option": 3,
+								"label": "Green"
+							}
+						]
 					}
 				}
 			}
@@ -435,6 +745,7 @@
 					"intent": {
 						"kind": "choose",
 						"dialog": "command",
+						"title": "Command",
 						"subject": ["echo hi"],
 						"option": 1,
 						"label": "Yes"
@@ -460,9 +771,36 @@
 					"intent": {
 						"kind": "choose",
 						"dialog": "file-write",
+						"title": "Create file",
 						"subject": ["C:\\work\\demo-workspace\\notes\\", "plan.txt"],
 						"option": 2,
 						"label": "No"
+					}
+				}
+			}
+		},
+		{
+			"name": "interface-act-choose-without-subject",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.panel-agent",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"action": {
+					"kind": "interface-act",
+					"presentationId": "33333333333333333333333333333333",
+					"expectedBinding": {
+						"workerId": "44444444444444444444444444444444",
+						"terminalId": "66666666666666666666666666666666"
+					},
+					"intent": {
+						"kind": "choose",
+						"dialog": "other",
+						"title": "Overwrite settings?",
+						"subject": [],
+						"option": 1,
+						"label": "Yes"
 					}
 				}
 			}
@@ -514,6 +852,52 @@
 			}
 		},
 		{
+			"name": "interface-act-open-request",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.panel-agent",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"action": {
+					"kind": "interface-act",
+					"presentationId": "33333333333333333333333333333333",
+					"expectedBinding": {
+						"workerId": "44444444444444444444444444444444",
+						"terminalId": "66666666666666666666666666666666"
+					},
+					"intent": {
+						"kind": "open-request",
+						"name": "researcher",
+						"call": "RunCommand()"
+					}
+				}
+			}
+		},
+		{
+			"name": "interface-act-trust",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.panel-agent",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"action": {
+					"kind": "interface-act",
+					"presentationId": "33333333333333333333333333333333",
+					"expectedBinding": {
+						"workerId": "44444444444444444444444444444444",
+						"terminalId": "66666666666666666666666666666666"
+					},
+					"intent": {
+						"kind": "trust",
+						"subject": ["C:\\work\\demo-workspace"],
+						"label": "Yes, I trust this folder"
+					}
+				}
+			}
+		},
+		{
 			"name": "interface-acted-confirmed",
 			"direction": "response",
 			"document": {
@@ -530,16 +914,63 @@
 					},
 					"result": {
 						"status": "confirmed",
-						"step": 2,
-						"steps": 2,
-						"typed": 2,
 						"reason": null
-					}
+					},
+					"displacedTexts": [],
+					"answer": null
 				}
 			}
 		},
 		{
-			"name": "interface-acted-refused-before-any-key",
+			"name": "interface-acted-confirmed-with-texts-to-hand-back",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "interface-acted",
+					"presentationId": "33333333333333333333333333333333",
+					"binding": {
+						"workerId": "44444444444444444444444444444444",
+						"terminalId": "66666666666666666666666666666666"
+					},
+					"result": {
+						"status": "confirmed",
+						"reason": null
+					},
+					"displacedTexts": ["Rename the tax helper\nand its tests", "Then list the open steps."],
+					"answer": null
+				}
+			}
+		},
+		{
+			"name": "interface-acted-confirmed-with-an-answer",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "interface-acted",
+					"presentationId": "33333333333333333333333333333333",
+					"binding": {
+						"workerId": "44444444444444444444444444444444",
+						"terminalId": "66666666666666666666666666666666"
+					},
+					"result": {
+						"status": "confirmed",
+						"reason": null
+					},
+					"displacedTexts": [],
+					"answer": "Copied last response to clipboard."
+				}
+			}
+		},
+		{
+			"name": "interface-acted-refused-for-a-draft",
 			"direction": "response",
 			"document": {
 				"kind": "workbench.panel-agent.result",
@@ -555,68 +986,15 @@
 					},
 					"result": {
 						"status": "refused",
-						"step": 1,
-						"steps": 2,
-						"typed": 0,
-						"reason": "draft-present"
-					}
-				}
-			}
-		},
-		{
-			"name": "interface-acted-refused-for-a-draft-it-names",
-			"direction": "response",
-			"document": {
-				"kind": "workbench.panel-agent.result",
-				"protocolVersion": 1,
-				"requestId": "11111111111111111111111111111111",
-				"sessionId": "22222222222222222222222222222222",
-				"outcome": {
-					"kind": "interface-acted",
-					"presentationId": "33333333333333333333333333333333",
-					"binding": {
-						"workerId": "44444444444444444444444444444444",
-						"terminalId": "66666666666666666666666666666666"
-					},
-					"result": {
-						"status": "refused",
-						"step": 1,
-						"steps": 2,
-						"typed": 0,
-						"reason": "draft-present"
-					},
-					"draftText": "Rename the tax helper\nand its tests"
-				}
-			}
-		},
-		{
-			"name": "interface-acted-refused-for-a-draft-partly-shown",
-			"direction": "response",
-			"document": {
-				"kind": "workbench.panel-agent.result",
-				"protocolVersion": 1,
-				"requestId": "11111111111111111111111111111111",
-				"sessionId": "22222222222222222222222222222222",
-				"outcome": {
-					"kind": "interface-acted",
-					"presentationId": "33333333333333333333333333333333",
-					"binding": {
-						"workerId": "44444444444444444444444444444444",
-						"terminalId": "66666666666666666666666666666666"
-					},
-					"result": {
-						"status": "refused",
-						"step": 1,
-						"steps": 2,
-						"typed": 0,
 						"reason": "draft-present"
 					},
-					"draftText": null
+					"displacedTexts": [],
+					"answer": null
 				}
 			}
 		},
 		{
-			"name": "interface-acted-refused-after-its-key",
+			"name": "interface-acted-refused-with-a-text-to-hand-back",
 			"direction": "response",
 			"document": {
 				"kind": "workbench.panel-agent.result",
@@ -632,11 +1010,10 @@
 					},
 					"result": {
 						"status": "refused",
-						"step": 1,
-						"steps": 2,
-						"typed": 1,
 						"reason": "state-changed"
-					}
+					},
+					"displacedTexts": ["Rename the tax helper"],
+					"answer": null
 				}
 			}
 		},
@@ -657,11 +1034,34 @@
 					},
 					"result": {
 						"status": "refused",
-						"step": 3,
-						"steps": 3,
-						"typed": 2,
 						"reason": "person-typed"
-					}
+					},
+					"displacedTexts": [],
+					"answer": null
+				}
+			}
+		},
+		{
+			"name": "interface-acted-refused-for-an-unknown-command",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "interface-acted",
+					"presentationId": "33333333333333333333333333333333",
+					"binding": {
+						"workerId": "44444444444444444444444444444444",
+						"terminalId": "66666666666666666666666666666666"
+					},
+					"result": {
+						"status": "refused",
+						"reason": "unknown-command"
+					},
+					"displacedTexts": [],
+					"answer": null
 				}
 			}
 		},
@@ -682,11 +1082,10 @@
 					},
 					"result": {
 						"status": "unknown",
-						"step": 1,
-						"steps": 1,
-						"typed": 1,
 						"reason": "no-effect"
-					}
+					},
+					"displacedTexts": [],
+					"answer": null
 				}
 			}
 		},
@@ -707,11 +1106,10 @@
 					},
 					"result": {
 						"status": "refused",
-						"step": 1,
-						"steps": 1,
-						"typed": 0,
 						"reason": "busy"
-					}
+					},
+					"displacedTexts": [],
+					"answer": null
 				}
 			}
 		},
@@ -732,11 +1130,10 @@
 					},
 					"result": {
 						"status": "refused",
-						"step": 1,
-						"steps": 1,
-						"typed": 0,
 						"reason": "turn-running"
-					}
+					},
+					"displacedTexts": [],
+					"answer": null
 				}
 			}
 		}
@@ -789,29 +1186,6 @@
 			}
 		},
 		{
-			"name": "interface-act-text-over-its-bytes",
-			"direction": "request",
-			"boundary": "semantic",
-			"document": {
-				"kind": "workbench.panel-agent",
-				"protocolVersion": 1,
-				"requestId": "11111111111111111111111111111111",
-				"sessionId": "22222222222222222222222222222222",
-				"action": {
-					"kind": "interface-act",
-					"presentationId": "33333333333333333333333333333333",
-					"expectedBinding": {
-						"workerId": "44444444444444444444444444444444",
-						"terminalId": "66666666666666666666666666666666"
-					},
-					"intent": {
-						"kind": "send",
-						"text": "éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé"
-					}
-				}
-			}
-		},
-		{
 			"name": "interface-act-field-with-line-break",
 			"direction": "request",
 			"boundary": "schema",
@@ -852,7 +1226,7 @@
 					},
 					"intent": {
 						"kind": "skip",
-						"question": "éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé"
+						"question": "ééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé"
 					}
 				}
 			}
@@ -908,6 +1282,30 @@
 			}
 		},
 		{
+			"name": "interface-act-answer-many-of-none",
+			"direction": "request",
+			"boundary": "schema",
+			"document": {
+				"kind": "workbench.panel-agent",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"action": {
+					"kind": "interface-act",
+					"presentationId": "33333333333333333333333333333333",
+					"expectedBinding": {
+						"workerId": "44444444444444444444444444444444",
+						"terminalId": "66666666666666666666666666666666"
+					},
+					"intent": {
+						"kind": "answer-many",
+						"question": "Which color do you prefer?",
+						"chosen": []
+					}
+				}
+			}
+		},
+		{
 			"name": "interface-act-choose-trust",
 			"direction": "request",
 			"boundary": "schema",
@@ -926,6 +1324,7 @@
 					"intent": {
 						"kind": "choose",
 						"dialog": "trust",
+						"title": "Command",
 						"subject": ["C:\\work"],
 						"option": 1,
 						"label": "Yes"
@@ -934,7 +1333,7 @@
 			}
 		},
 		{
-			"name": "interface-act-choose-without-subject",
+			"name": "interface-act-choose-without-title",
 			"direction": "request",
 			"boundary": "schema",
 			"document": {
@@ -952,7 +1351,7 @@
 					"intent": {
 						"kind": "choose",
 						"dialog": "command",
-						"subject": [],
+						"subject": ["echo hi"],
 						"option": 1,
 						"label": "Yes"
 					}
@@ -978,6 +1377,7 @@
 					"intent": {
 						"kind": "choose",
 						"dialog": "command",
+						"title": "Command",
 						"subject": [
 							"echo 0",
 							"echo 1",
@@ -987,7 +1387,127 @@
 							"echo 5",
 							"echo 6",
 							"echo 7",
-							"echo 8"
+							"echo 8",
+							"echo 9",
+							"echo 10",
+							"echo 11",
+							"echo 12",
+							"echo 13",
+							"echo 14",
+							"echo 15",
+							"echo 16",
+							"echo 17",
+							"echo 18",
+							"echo 19",
+							"echo 20",
+							"echo 21",
+							"echo 22",
+							"echo 23",
+							"echo 24",
+							"echo 25",
+							"echo 26",
+							"echo 27",
+							"echo 28",
+							"echo 29",
+							"echo 30",
+							"echo 31",
+							"echo 32",
+							"echo 33",
+							"echo 34",
+							"echo 35",
+							"echo 36",
+							"echo 37",
+							"echo 38",
+							"echo 39",
+							"echo 40",
+							"echo 41",
+							"echo 42",
+							"echo 43",
+							"echo 44",
+							"echo 45",
+							"echo 46",
+							"echo 47",
+							"echo 48",
+							"echo 49",
+							"echo 50",
+							"echo 51",
+							"echo 52",
+							"echo 53",
+							"echo 54",
+							"echo 55",
+							"echo 56",
+							"echo 57",
+							"echo 58",
+							"echo 59",
+							"echo 60",
+							"echo 61",
+							"echo 62",
+							"echo 63",
+							"echo 64",
+							"echo 65",
+							"echo 66",
+							"echo 67",
+							"echo 68",
+							"echo 69",
+							"echo 70",
+							"echo 71",
+							"echo 72",
+							"echo 73",
+							"echo 74",
+							"echo 75",
+							"echo 76",
+							"echo 77",
+							"echo 78",
+							"echo 79",
+							"echo 80",
+							"echo 81",
+							"echo 82",
+							"echo 83",
+							"echo 84",
+							"echo 85",
+							"echo 86",
+							"echo 87",
+							"echo 88",
+							"echo 89",
+							"echo 90",
+							"echo 91",
+							"echo 92",
+							"echo 93",
+							"echo 94",
+							"echo 95",
+							"echo 96",
+							"echo 97",
+							"echo 98",
+							"echo 99",
+							"echo 100",
+							"echo 101",
+							"echo 102",
+							"echo 103",
+							"echo 104",
+							"echo 105",
+							"echo 106",
+							"echo 107",
+							"echo 108",
+							"echo 109",
+							"echo 110",
+							"echo 111",
+							"echo 112",
+							"echo 113",
+							"echo 114",
+							"echo 115",
+							"echo 116",
+							"echo 117",
+							"echo 118",
+							"echo 119",
+							"echo 120",
+							"echo 121",
+							"echo 122",
+							"echo 123",
+							"echo 124",
+							"echo 125",
+							"echo 126",
+							"echo 127",
+							"echo 128"
 						],
 						"option": 1,
 						"label": "Yes"
@@ -1226,29 +1746,7 @@
 			}
 		},
 		{
-			"name": "interface-act-clear-input-without-text",
-			"direction": "request",
-			"boundary": "schema",
-			"document": {
-				"kind": "workbench.panel-agent",
-				"protocolVersion": 1,
-				"requestId": "11111111111111111111111111111111",
-				"sessionId": "22222222222222222222222222222222",
-				"action": {
-					"kind": "interface-act",
-					"presentationId": "33333333333333333333333333333333",
-					"expectedBinding": {
-						"workerId": "44444444444444444444444444444444",
-						"terminalId": "66666666666666666666666666666666"
-					},
-					"intent": {
-						"kind": "clear-input"
-					}
-				}
-			}
-		},
-		{
-			"name": "interface-act-clear-input-with-escape",
+			"name": "interface-act-clear-input-with-text",
 			"direction": "request",
 			"boundary": "schema",
 			"document": {
@@ -1265,7 +1763,7 @@
 					},
 					"intent": {
 						"kind": "clear-input",
-						"text": "draft\u001b[2K"
+						"text": "Rename the tax helper"
 					}
 				}
 			}
@@ -1290,6 +1788,125 @@
 						"kind": "close-page",
 						"text": "Esc"
 					}
+				}
+			}
+		},
+		{
+			"name": "interface-act-press-key-without-row-member",
+			"direction": "request",
+			"boundary": "schema",
+			"document": {
+				"kind": "workbench.panel-agent",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"action": {
+					"kind": "interface-act",
+					"presentationId": "33333333333333333333333333333333",
+					"expectedBinding": {
+						"workerId": "44444444444444444444444444444444",
+						"terminalId": "66666666666666666666666666666666"
+					},
+					"intent": {
+						"kind": "press-key",
+						"page": "Settings",
+						"key": "enter"
+					}
+				}
+			}
+		},
+		{
+			"name": "interface-act-press-key-of-two-words",
+			"direction": "request",
+			"boundary": "schema",
+			"document": {
+				"kind": "workbench.panel-agent",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"action": {
+					"kind": "interface-act",
+					"presentationId": "33333333333333333333333333333333",
+					"expectedBinding": {
+						"workerId": "44444444444444444444444444444444",
+						"terminalId": "66666666666666666666666666666666"
+					},
+					"intent": {
+						"kind": "press-key",
+						"page": "Settings",
+						"key": "enter k",
+						"row": null
+					}
+				}
+			}
+		},
+		{
+			"name": "interface-act-stop-task-above-none",
+			"direction": "request",
+			"boundary": "schema",
+			"document": {
+				"kind": "workbench.panel-agent",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"action": {
+					"kind": "interface-act",
+					"presentationId": "33333333333333333333333333333333",
+					"expectedBinding": {
+						"workerId": "44444444444444444444444444444444",
+						"terminalId": "66666666666666666666666666666666"
+					},
+					"intent": {
+						"kind": "stop-task",
+						"command": "npm run dev",
+						"above": -1
+					}
+				}
+			}
+		},
+		{
+			"name": "interface-act-review-without-an-answer",
+			"direction": "request",
+			"boundary": "schema",
+			"document": {
+				"kind": "workbench.panel-agent",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"action": {
+					"kind": "interface-act",
+					"presentationId": "33333333333333333333333333333333",
+					"expectedBinding": {
+						"workerId": "44444444444444444444444444444444",
+						"terminalId": "66666666666666666666666666666666"
+					},
+					"intent": {
+						"kind": "review",
+						"name": "plan.md"
+					}
+				}
+			}
+		},
+		{
+			"name": "interface-act-blank-known-text",
+			"direction": "request",
+			"boundary": "schema",
+			"document": {
+				"kind": "workbench.panel-agent",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"action": {
+					"kind": "interface-act",
+					"presentationId": "33333333333333333333333333333333",
+					"expectedBinding": {
+						"workerId": "44444444444444444444444444444444",
+						"terminalId": "66666666666666666666666666666666"
+					},
+					"intent": {
+						"kind": "stop"
+					},
+					"knownTexts": [" "]
 				}
 			}
 		},
@@ -1329,37 +1946,10 @@
 					},
 					"result": {
 						"status": "confirmed",
-						"step": 1,
-						"steps": 1,
-						"typed": 1,
 						"reason": "no-effect"
-					}
-				}
-			}
-		},
-		{
-			"name": "interface-acted-confirmed-short",
-			"direction": "response",
-			"boundary": "semantic",
-			"document": {
-				"kind": "workbench.panel-agent.result",
-				"protocolVersion": 1,
-				"requestId": "11111111111111111111111111111111",
-				"sessionId": "22222222222222222222222222222222",
-				"outcome": {
-					"kind": "interface-acted",
-					"presentationId": "33333333333333333333333333333333",
-					"binding": {
-						"workerId": "44444444444444444444444444444444",
-						"terminalId": "66666666666666666666666666666666"
 					},
-					"result": {
-						"status": "confirmed",
-						"step": 1,
-						"steps": 2,
-						"typed": 1,
-						"reason": null
-					}
+					"displacedTexts": [],
+					"answer": null
 				}
 			}
 		},
@@ -1381,89 +1971,10 @@
 					},
 					"result": {
 						"status": "refused",
-						"step": 1,
-						"steps": 2,
-						"typed": 0,
 						"reason": null
-					}
-				}
-			}
-		},
-		{
-			"name": "interface-acted-refused-every-key",
-			"direction": "response",
-			"boundary": "semantic",
-			"document": {
-				"kind": "workbench.panel-agent.result",
-				"protocolVersion": 1,
-				"requestId": "11111111111111111111111111111111",
-				"sessionId": "22222222222222222222222222222222",
-				"outcome": {
-					"kind": "interface-acted",
-					"presentationId": "33333333333333333333333333333333",
-					"binding": {
-						"workerId": "44444444444444444444444444444444",
-						"terminalId": "66666666666666666666666666666666"
 					},
-					"result": {
-						"status": "refused",
-						"step": 2,
-						"steps": 2,
-						"typed": 2,
-						"reason": "state-changed"
-					}
-				}
-			}
-		},
-		{
-			"name": "interface-acted-unknown-before-its-last-step",
-			"direction": "response",
-			"boundary": "semantic",
-			"document": {
-				"kind": "workbench.panel-agent.result",
-				"protocolVersion": 1,
-				"requestId": "11111111111111111111111111111111",
-				"sessionId": "22222222222222222222222222222222",
-				"outcome": {
-					"kind": "interface-acted",
-					"presentationId": "33333333333333333333333333333333",
-					"binding": {
-						"workerId": "44444444444444444444444444444444",
-						"terminalId": "66666666666666666666666666666666"
-					},
-					"result": {
-						"status": "unknown",
-						"step": 1,
-						"steps": 2,
-						"typed": 1,
-						"reason": "no-effect"
-					}
-				}
-			}
-		},
-		{
-			"name": "interface-acted-step-past-steps",
-			"direction": "response",
-			"boundary": "semantic",
-			"document": {
-				"kind": "workbench.panel-agent.result",
-				"protocolVersion": 1,
-				"requestId": "11111111111111111111111111111111",
-				"sessionId": "22222222222222222222222222222222",
-				"outcome": {
-					"kind": "interface-acted",
-					"presentationId": "33333333333333333333333333333333",
-					"binding": {
-						"workerId": "44444444444444444444444444444444",
-						"terminalId": "66666666666666666666666666666666"
-					},
-					"result": {
-						"status": "refused",
-						"step": 3,
-						"steps": 2,
-						"typed": 1,
-						"reason": "busy"
-					}
+					"displacedTexts": [],
+					"answer": null
 				}
 			}
 		},
@@ -1484,11 +1995,10 @@
 						"terminalId": "66666666666666666666666666666666"
 					},
 					"result": {
-						"status": "refused",
-						"step": 1,
-						"steps": 1,
-						"typed": 0
-					}
+						"status": "refused"
+					},
+					"displacedTexts": [],
+					"answer": null
 				}
 			}
 		},
@@ -1510,16 +2020,15 @@
 					},
 					"result": {
 						"status": "refused",
-						"step": 1,
-						"steps": 1,
-						"typed": 0,
 						"reason": "timeout"
-					}
+					},
+					"displacedTexts": [],
+					"answer": null
 				}
 			}
 		},
 		{
-			"name": "interface-acted-negative-typed",
+			"name": "interface-acted-with-steps",
 			"direction": "response",
 			"boundary": "schema",
 			"document": {
@@ -1536,45 +2045,18 @@
 					},
 					"result": {
 						"status": "refused",
-						"step": 1,
-						"steps": 1,
-						"typed": -1,
-						"reason": "busy"
-					}
+						"reason": "busy",
+						"steps": 2
+					},
+					"displacedTexts": [],
+					"answer": null
 				}
 			}
 		},
 		{
-			"name": "interface-acted-draft-text-for-another-refusal",
+			"name": "interface-acted-displaced-text-with-escape",
 			"direction": "response",
-			"boundary": "semantic",
-			"document": {
-				"kind": "workbench.panel-agent.result",
-				"protocolVersion": 1,
-				"requestId": "11111111111111111111111111111111",
-				"sessionId": "22222222222222222222222222222222",
-				"outcome": {
-					"kind": "interface-acted",
-					"presentationId": "33333333333333333333333333333333",
-					"binding": {
-						"workerId": "44444444444444444444444444444444",
-						"terminalId": "66666666666666666666666666666666"
-					},
-					"result": {
-						"status": "refused",
-						"step": 2,
-						"steps": 2,
-						"typed": 1,
-						"reason": "state-changed"
-					},
-					"draftText": "Rename the tax helper"
-				}
-			}
-		},
-		{
-			"name": "interface-acted-draft-text-when-confirmed",
-			"direction": "response",
-			"boundary": "semantic",
+			"boundary": "schema",
 			"document": {
 				"kind": "workbench.panel-agent.result",
 				"protocolVersion": 1,
@@ -1589,17 +2071,15 @@
 					},
 					"result": {
 						"status": "confirmed",
-						"step": 1,
-						"steps": 1,
-						"typed": 1,
 						"reason": null
 					},
-					"draftText": null
+					"displacedTexts": ["draft\u001b[2K"],
+					"answer": null
 				}
 			}
 		},
 		{
-			"name": "interface-acted-draft-text-with-escape",
+			"name": "interface-acted-blank-answer",
 			"direction": "response",
 			"boundary": "schema",
 			"document": {
@@ -1615,13 +2095,11 @@
 						"terminalId": "66666666666666666666666666666666"
 					},
 					"result": {
-						"status": "refused",
-						"step": 1,
-						"steps": 2,
-						"typed": 0,
-						"reason": "draft-present"
+						"status": "confirmed",
+						"reason": null
 					},
-					"draftText": "draft\u001b[2K"
+					"displacedTexts": [],
+					"answer": " \n"
 				}
 			}
 		}

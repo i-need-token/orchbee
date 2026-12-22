@@ -380,7 +380,7 @@ fn layout_command_has_a_bounded_large_carrier_without_widening_ordinary_commands
         "label":"Layout","automaticLabel":false,"layout":root}});
     let request = parse_workbench_request(&serde_json::to_vec(&value).unwrap()).unwrap();
     let encoded = serialize_workbench_request(&request).unwrap();
-    assert!(encoded.len() > MAXIMUM_ENCODED_LAUNCH_COMMAND_BYTES);
+    assert!(encoded.len() > MAXIMUM_ENCODED_INTENT_BYTES);
     let mut wire = Vec::new();
     crate::write_workbench_request(&mut wire, &request).unwrap();
     assert_eq!(

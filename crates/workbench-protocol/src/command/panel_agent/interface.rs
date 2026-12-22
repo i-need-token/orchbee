@@ -1,7 +1,8 @@
 //! One intent a person acts on through an Agent's own interface, and what came of it. The Server
 //! turns the intent into keys typed one at a time, each only while the screen still shows what it
-//! was decided on, and answers how far it got; the result carries no screen content. A Client
-//! sends this action only to a Server whose handshake answer lists `agent-interface-actions`.
+//! was decided on, and answers how it ended, with the person's own texts it took out of the
+//! Agent's prompt box and what the Agent printed for a command. A Client sends this action only to
+//! a Server whose handshake answer lists `agent-interface-actions`.
 use super::conversation::valid_id;
 use super::nullable;
 use serde::{Deserialize, Serialize};
@@ -10,10 +11,15 @@ use serde::{Deserialize, Serialize};
 pub const MAXIMUM_AGENT_INTERFACE_TEXT_BYTES: usize = crate::MAXIMUM_AGENT_MESSAGE_BYTES;
 /// The most UTF-8 bytes of a command's name, without its slash.
 pub const MAXIMUM_AGENT_COMMAND_NAME_BYTES: usize = 64;
-/// The most UTF-8 bytes of a question, label, name, call or subject row an intent names.
-pub const MAXIMUM_AGENT_INTERFACE_FIELD_BYTES: usize = 512;
+/// The most UTF-8 bytes of a question, label, name, call or row an intent names.
+pub const MAXIMUM_AGENT_INTERFACE_FIELD_BYTES: usize = 4096;
 /// The most rows of a dialog's subject an intent names.
-pub const MAXIMUM_AGENT_INTERFACE_SUBJECT_ROWS: usize = 8;
+pub const MAXIMUM_AGENT_INTERFACE_SUBJECT_ROWS: usize = 128;
+/// The most texts a Client names as those it knows the Agent's prompt box or queue to hold, and
+/// the most an intent hands back. Together either holds no more than one message may.
+pub const MAXIMUM_AGENT_INTERFACE_TEXTS: usize = 16;
+/// The most UTF-8 bytes of what the Agent printed for a command. Line breaks are `\n`.
+pub const MAXIMUM_AGENT_INTERFACE_ANSWER_BYTES: usize = 16 * 1024;
 
 /// A dialog an intent chooses in.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
@@ -23,6 +29,14 @@ pub enum AgentInterfaceDialog {
     Command,
     /// A file the Agent asks to create or replace.
     FileWrite,
+    /// A change to a file.
+    FileEdit,
+    /// A file or a folder the Agent asks to read.
+    FileAccess,
+    /// A call of an MCP server's tool.
+    Tool,
+    /// Any other permission: only the dialog's title and question tell which.
+    Other,
 }
 
 /// What the Agent does without asking.
@@ -50,11 +64,16 @@ pub enum AgentInterfaceMode {
 )]
 pub enum AgentInterfaceIntent {
     /// Sends `text` as typing it and pressing Enter would: while a turn runs, the Agent queues it
-    /// or sends it at once, as the person's own setting says.
+    /// or sends it at once, as the person's own setting says. A text in the Agent's prompt box
+    /// makes room for it and comes back in `displacedTexts`.
     Send { text: String },
-    /// Sends the waiting message `text` into the running turn at once.
-    SendNow { text: String },
-    /// Cancels the running turn.
+    /// Sends the waiting messages into the running turn at once.
+    SendNow {},
+    /// Takes the waiting messages back out of the queue: they come back in `displacedTexts`, or
+    /// stay in the Agent's prompt box where it shows them only in part.
+    TakeBack {},
+    /// Cancels the running turn, whatever the Agent asks or shows beside it. Messages that waited
+    /// for its end come back as those of `take-back` do.
     Stop {},
     /// Answers `question` with its option `option`, labelled `label`.
     Answer {
@@ -62,24 +81,32 @@ pub enum AgentInterfaceIntent {
         option: u8,
         label: String,
     },
+    /// Answers `question`, which takes several options, with exactly the options `chosen`.
+    AnswerMany {
+        question: String,
+        chosen: Vec<AgentInterfaceChoice>,
+    },
     /// Answers `question` in the person's own words.
     WriteIn { question: String, text: String },
     /// Skips `question`.
     Skip { question: String },
-    /// Chooses option `option`, labelled `label`, in the dialog about `subject`, the rows the
-    /// dialog shows it in.
+    /// Chooses option `option`, labelled `label`, in the dialog `title` about `subject`, the rows
+    /// the dialog shows it in.
     Choose {
         dialog: AgentInterfaceDialog,
+        title: String,
         subject: Vec<String>,
         option: u8,
         label: String,
     },
     /// Approves the request of sub-agent `name` to make the call `call`, which keeps its own line
-    /// breaks.
+    /// breaks, above the prompt box or on the sub-agent's page.
     Approve { name: String, call: String },
     /// Refuses the request of sub-agent `name` to make the call `call`.
     Deny { name: String, call: String },
-    /// Compacts the idle conversation: the Agent summarizes it to free its context.
+    /// Opens the page of sub-agent `name`, whose request `call` the Agent shows only in part.
+    OpenRequest { name: String, call: String },
+    /// Compacts the conversation: the Agent summarizes it to free its context.
     Compact {},
     /// Puts the Agent in `mode`, going through the modes between; an Agent that does not offer it
     /// ends in the mode it was in.
@@ -97,8 +124,7 @@ pub enum AgentInterfaceIntent {
     CloseModels {},
     /// Leaves the conversation and starts a new one.
     NewConversation {},
-    /// Opens the Agent's own list of earlier conversations. The person picks one, or leaves the
-    /// list, in the terminal.
+    /// Opens the Agent's own list of earlier conversations, a page of its own.
     OpenConversations {},
     /// Leaves the conversation and goes on with the Agent's conversation `conversation_id`.
     Resume { conversation_id: String },
@@ -107,25 +133,57 @@ pub enum AgentInterfaceIntent {
     /// `agent-start-message`.
     Trust { subject: Vec<String>, label: String },
     /// Runs the Agent's command `name`, without its slash, with `arguments` or none. Sent only to
-    /// a Server that lists `agent-command-list`. Between a Client and a Server that both list
-    /// `agent-side-question`, `btw` with arguments asks a side question, beside a running turn too.
+    /// a Server that lists `agent-command-list`. `btw` with arguments asks a side question, beside
+    /// a running turn too.
     Command {
         name: String,
         #[serde(deserialize_with = "nullable")]
         arguments: Option<String>,
     },
-    /// Clears the draft `text` from the Agent's prompt box, as the `draftText` of a refusal
-    /// named it, while the box still holds exactly that, and nothing else. Sent only to a Server
-    /// that lists `agent-clear-input`.
-    ClearInput { text: String },
-    /// Leaves the page the Agent shows in its prompt box's place, a sub-agent's page, one of its
-    /// own pages or its list of earlier conversations, with the key the page names for going back.
-    /// Sent only to a Server that lists `agent-close-page`.
+    /// Empties the Agent's prompt box, whatever it holds.
+    ClearInput {},
+    /// Leaves every page the Agent shows in its prompt box's place, a sub-agent's page, its own
+    /// pages or its list of earlier conversations, each with the key it names for going back.
     ClosePage {},
+    /// Presses `key` of the open page `page`, one of its `actions`: on the choice `row`, which the
+    /// page's mark moves to first, or, where null, on the page itself. `pgup` and `pgdown` show the
+    /// rows before and after those it shows, and `back` closes what was opened last on it,
+    /// whichever keys the page takes for that.
+    PressKey {
+        page: String,
+        key: String,
+        #[serde(deserialize_with = "nullable")]
+        row: Option<AgentInterfaceRowName>,
+    },
+    /// Shows the tab `tab` of the open page `page`.
+    OpenTab { page: String, tab: String },
+    /// Puts `text` in the field of the open page `page` in the place of what it holds.
+    FillField { page: String, text: String },
+    /// Stops the background task that runs `command`, below `above` running ones that run the same.
+    StopTask { command: String, above: u16 },
+    /// Approves the file `name` the Agent wrote for the person to review, or with `approve` false
+    /// rejects it.
+    Review { name: String, approve: bool },
     /// Closes the side question the Agent shows above its prompt box, with the key it names for
-    /// that: one still answered is cancelled. Sent only to a Server that lists
-    /// `agent-side-question`.
+    /// that: one still answered is cancelled.
     CloseSideQuestion {},
+}
+
+/// One option an intent names, by its number and its label.
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct AgentInterfaceChoice {
+    pub option: u8,
+    pub label: String,
+}
+
+/// One choice of a page, by its words and by how many choices of the page with the same words
+/// stand above it.
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct AgentInterfaceRowName {
+    pub text: String,
+    pub above: u16,
 }
 
 pub(super) fn text(value: &str) -> bool {
@@ -159,18 +217,42 @@ pub(super) fn field(value: &str) -> bool {
         && !value.chars().any(char::is_control)
 }
 
+/// Whether `value` is a [`field`] or empty.
+pub(super) fn words(value: &str) -> bool {
+    value.is_empty() || field(value)
+}
+
 /// Whether `value` is a call as the Agent draws it, which keeps its own line breaks.
 pub(super) fn call_text(value: &str) -> bool {
     field(&value.replace('\n', " "))
 }
 
+/// Whether `values` are texts of a person's, as many and as long together as the contract carries.
+pub(super) fn texts(values: &[String]) -> bool {
+    values.len() <= MAXIMUM_AGENT_INTERFACE_TEXTS
+        && values.iter().map(String::len).sum::<usize>() <= crate::MAXIMUM_AGENT_MESSAGE_BYTES
+        && values.iter().all(|value| text(value))
+}
+
+/// Whether `value` holds the rows of a dialog's subject, blank ones between them included.
+pub(super) fn rows(value: &[String]) -> bool {
+    value.len() <= MAXIMUM_AGENT_INTERFACE_SUBJECT_ROWS
+        && value.iter().all(|row| row.is_empty() || field(row))
+}
+
+/// Whether `value` is a key as the Agent names it in a hint, such as `k` or `shift+a`.
+pub(super) fn key_name(value: &str) -> bool {
+    (1..=16).contains(&value.len()) && value.bytes().all(|byte| byte.is_ascii_graphic())
+}
+
 impl AgentInterfaceIntent {
     pub(super) fn valid(&self) -> bool {
         match self {
-            Self::Send { text: value }
-            | Self::SendNow { text: value }
-            | Self::ClearInput { text: value } => text(value),
-            Self::Stop {}
+            Self::Send { text: value } => text(value),
+            Self::SendNow {}
+            | Self::TakeBack {}
+            | Self::ClearInput {}
+            | Self::Stop {}
             | Self::Compact {}
             | Self::Mode { .. }
             | Self::OpenModels {}
@@ -180,12 +262,14 @@ impl AgentInterfaceIntent {
             | Self::ClosePage {}
             | Self::CloseSideQuestion {} => true,
             Self::Resume { conversation_id } => valid_id(conversation_id),
-            Self::Trust { subject, label } => {
-                !subject.is_empty()
-                    && subject.len() <= MAXIMUM_AGENT_INTERFACE_SUBJECT_ROWS
-                    && subject.iter().all(|row| field(row))
-                    && field(label)
+            Self::Trust { subject, label } => !subject.is_empty() && rows(subject) && field(label),
+            Self::PressKey { page, key, row } => {
+                words(page) && key_name(key) && row.as_ref().is_none_or(|row| field(&row.text))
             }
+            Self::OpenTab { page, tab } => words(page) && field(tab),
+            Self::FillField { page, text: value } => words(page) && words(value),
+            Self::StopTask { command, .. } => text(command),
+            Self::Review { name, .. } => field(name),
             Self::Command { name, arguments } => {
                 agent_command_name(name)
                     && arguments.as_deref().is_none_or(text)
@@ -199,26 +283,28 @@ impl AgentInterfaceIntent {
                 option,
                 label,
             } => field(question) && (1..=9).contains(option) && field(label),
+            Self::AnswerMany { question, chosen } => {
+                field(question)
+                    && (1..=9).contains(&chosen.len())
+                    && chosen
+                        .iter()
+                        .all(|choice| (1..=9).contains(&choice.option) && field(&choice.label))
+            }
             Self::WriteIn {
                 question,
                 text: value,
             } => field(question) && text(value),
             Self::Skip { question } => field(question),
             Self::Choose {
+                title,
                 subject,
                 option,
                 label,
                 ..
-            } => {
-                !subject.is_empty()
-                    && subject.len() <= MAXIMUM_AGENT_INTERFACE_SUBJECT_ROWS
-                    && subject.iter().all(|row| field(row))
-                    && (1..=9).contains(option)
-                    && field(label)
-            }
-            Self::Approve { name, call } | Self::Deny { name, call } => {
-                field(name) && call_text(call)
-            }
+            } => field(title) && rows(subject) && (1..=9).contains(option) && field(label),
+            Self::Approve { name, call }
+            | Self::Deny { name, call }
+            | Self::OpenRequest { name, call } => field(name) && call_text(call),
         }
     }
 }
@@ -239,13 +325,13 @@ pub enum AgentInterfaceStatus {
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum AgentInterfaceStop {
-    /// Orchbee does not recognize the screen: the terminal itself takes over.
+    /// Orchbee does not recognize the screen.
     UnknownScreen,
     /// The screen no longer shows what the intent was decided on.
     StateChanged,
-    /// The Agent's prompt box holds a draft the intent would have to change.
+    /// The Agent's prompt box holds a draft that would be lost: it shows it only in part.
     DraftPresent,
-    /// Orchbee cannot carry this intent out on this screen: the terminal itself takes over.
+    /// Orchbee cannot carry this intent out on this screen.
     Unsupported,
     /// A person typed or moved the pointer into the terminal.
     PersonTyped,
@@ -259,19 +345,15 @@ pub enum AgentInterfaceStop {
     Busy,
     /// The Agent or one of its sub-agents works: the intent has to wait until it is done.
     TurnRunning,
+    /// The Agent knows no such command.
+    UnknownCommand,
 }
 
-/// What came of an intent: how far it got, never what the screen showed.
+/// How an intent ended.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct AgentInterfaceResult {
     pub status: AgentInterfaceStatus,
-    /// The step the intent ended at, counted from 1.
-    pub step: u8,
-    /// The keys the intent takes when every step goes as planned.
-    pub steps: u8,
-    /// The keys that went in, the last possibly unconfirmed when `status` is `unknown`.
-    pub typed: u8,
     /// Absent exactly when `status` is `confirmed`.
     #[serde(deserialize_with = "nullable")]
     pub reason: Option<AgentInterfaceStop>,
@@ -279,24 +361,17 @@ pub struct AgentInterfaceResult {
 
 impl AgentInterfaceResult {
     pub(super) fn valid(&self) -> bool {
-        let Self {
-            status,
-            step,
-            steps,
-            typed,
-            reason,
-        } = *self;
-        (1..=steps).contains(&step)
-            && match status {
-                AgentInterfaceStatus::Confirmed => {
-                    reason.is_none() && step == steps && typed == steps
-                }
-                AgentInterfaceStatus::Refused => {
-                    reason.is_some() && typed < steps && (typed == step || typed + 1 == step)
-                }
-                AgentInterfaceStatus::Unknown => {
-                    reason.is_some() && step == steps && typed == steps
-                }
-            }
+        self.reason.is_none() == (self.status == AgentInterfaceStatus::Confirmed)
     }
+}
+
+/// Whether `value` is what the Agent printed for a command as the contract carries it: not blank,
+/// within [`MAXIMUM_AGENT_INTERFACE_ANSWER_BYTES`], and without control characters but tabs and
+/// line breaks.
+pub(super) fn answer(value: &str) -> bool {
+    !value.trim().is_empty()
+        && value.len() <= MAXIMUM_AGENT_INTERFACE_ANSWER_BYTES
+        && value
+            .chars()
+            .all(|c| c == '\t' || c == '\n' || !c.is_control())
 }

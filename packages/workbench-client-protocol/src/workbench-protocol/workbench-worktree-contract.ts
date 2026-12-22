@@ -20,7 +20,7 @@ import {
 	WorkbenchTerminalOutcomeSchema,
 } from './workbench-terminal-launch-contract';
 
-export const WORKBENCH_MAXIMUM_ENCODED_WORKTREE_OPERATION_BYTES = 96 * 1024;
+export const WORKBENCH_MAXIMUM_ENCODED_WORKTREE_OPERATION_BYTES = 384 * 1024;
 const WORKBENCH_MAXIMUM_WORKTREE_OPERATION_ATTEMPTS = 64;
 
 /** A commit's full object name: 40 lowercase hexadecimal digits for SHA-1, 64 for SHA-256. */

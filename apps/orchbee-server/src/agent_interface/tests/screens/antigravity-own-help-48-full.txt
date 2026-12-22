@@ -1,4 +1,4 @@
-size=48x40 cursor=0,39
+size=48x40 cursor=0,39 tab=1,14,7
 > add a fourth errand to buy bread
 
   Added "buy bread" as the fourth errand in

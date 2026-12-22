@@ -1,0 +1,324 @@
+//! The way a text of the person's goes through agy's prompt box, whatever agy shows and the box
+//! holds now: the box is emptied, the text goes in and is seen there whole, a menu that would take
+//! Enter is closed, and Enter goes in until the box lets the text go. No state a person can meet
+//! stops it for good but one that asks them something, or a draft that would be lost.
+use orchbee_capability_node_protocol::SendRegionKey;
+
+use super::super::{Anchor, Composer, Main, Said, Surface};
+use super::text::{Held, begins, held};
+use super::way::{Way, Whose};
+use super::{LOST, Move, Room, Seen, StepKey, Stop};
+
+/// How many reads in a row the box must stay as it is before what a paste left in it counts as the
+/// whole of it: agy may draw a text otherwise than it was written.
+const SETTLED: usize = 8;
+/// How many reads what agy prints for a command may take, and how many until something that reads
+/// like what it printed last is taken for new.
+const PRINTED: usize = 12;
+const REPRINTED: usize = 5;
+/// How many reads agy may take to open a menu for what went in: Enter must not meet it unseen.
+const OPENED: usize = 4;
+/// How often the text and Enter go in at most.
+const TRIES: usize = 2;
+/// agy's commands that leave the conversation, or let the person leave it.
+const LEAVING: [&str; 4] = ["/clear", "/resume", "/rewind", "/fork"];
+
+/// What follows once the box holds the text.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(super) enum Then {
+    /// Nothing: the text stays in the box.
+    Stay,
+    /// It is sent as a message.
+    Send,
+    /// It runs as a command, whose printed answer the person is shown.
+    Run,
+    /// It runs as the command that opens agy's list of models, or the page with this title.
+    Models,
+    Page(&'static str),
+    /// It runs as the command that goes on in the conversation the intent asks for.
+    Move,
+}
+
+/// The key of the flow's own named last, or the one that went in last.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum Key {
+    Paste,
+    Enter,
+}
+
+pub(super) struct Prompt {
+    text: String,
+    then: Then,
+    /// agy leaves the conversation with the text, so nothing may work for it.
+    leaves: bool,
+    /// Another text in the box stops the way.
+    keeps: bool,
+    way: Way,
+    last: Option<Key>,
+    going: Option<Key>,
+    pastes: usize,
+    /// How many inputs of a person had reached the terminal when the box last held the text alone.
+    held_at: usize,
+    enters: usize,
+    /// The text as agy draws it, where that reads otherwise than it was written.
+    drawn: Option<Composer>,
+    /// The box let the text go, and what agy had printed last before.
+    gone: bool,
+    before: Option<Said>,
+    /// A turn ran as the text went.
+    beside: bool,
+    answer: Option<String>,
+    /// Why the way ends, once the box no longer holds the text.
+    ending: Option<Stop>,
+}
+
+impl Prompt {
+    pub(super) fn new(text: String, then: Then, room: Room) -> Self {
+        let name = text.split_whitespace().next().unwrap_or_default();
+        let (keeps, known) = match room {
+            Room::Keep => (true, Vec::new()),
+            Room::Make { known } => (false, known),
+        };
+        Self {
+            leaves: LEAVING.contains(&name),
+            text,
+            then,
+            keeps,
+            way: Way::new(known),
+            last: None,
+            going: None,
+            pastes: 0,
+            held_at: 0,
+            enters: 0,
+            drawn: None,
+            gone: false,
+            before: None,
+            beside: false,
+            answer: None,
+            ending: None,
+        }
+    }
+
+    /// The texts taken out of the box, which are the person's to have back.
+    pub(super) fn displaced(&self) -> &[String] {
+        self.way.displaced()
+    }
+
+    /// What agy printed for the command.
+    pub(super) fn answer(&self) -> Option<&str> {
+        self.answer.as_deref()
+    }
+
+    /// The box let the text go, and nothing else has to follow.
+    pub(super) fn went_through(&self) -> bool {
+        self.gone && matches!(self.then, Then::Send | Then::Run)
+    }
+
+    /// The key named last may have gone in, after `inputs` of a person.
+    pub(super) fn typed(&mut self, inputs: usize) {
+        self.last = self.going.take();
+        match self.last {
+            Some(Key::Paste) => self.pastes += 1,
+            Some(Key::Enter) => self.enters += 1,
+            None => {}
+        }
+        if self.last.is_some() {
+            self.held_at = inputs;
+        }
+        self.way.typed();
+    }
+
+    pub(super) fn next(&mut self, seen: &Seen) -> Move {
+        if let Some(stop) = self.ending {
+            return self.end(stop, seen);
+        }
+        if self.gone || (self.then == Then::Move && seen.there) {
+            return self.went(seen);
+        }
+        match (seen.surface, self.last) {
+            (Surface::Main(main), Some(Key::Enter)) => self.entered(main, seen),
+            // agy already shows what the text led to.
+            (_, Some(Key::Enter)) => {
+                self.gone = true;
+                self.went(seen)
+            }
+            (Surface::Main(main), Some(Key::Paste)) => self.pasted(main, seen),
+            (Surface::Main(main), None) => self.room(main, seen),
+            // agy asks the person something first.
+            (Surface::Dialog(_) | Surface::Question(_), _) => Move::Refuse(Stop::StateChanged),
+            (Surface::Survey(_), _) => self.way.leave(seen.surface, seen),
+            _ if self.keeps => Move::Refuse(Stop::StateChanged),
+            (surface, _) => self.way.leave(surface, seen),
+        }
+    }
+
+    /// Ends the way for `stop`, and takes the script's own text out of the box first: it would stand
+    /// in the way of the next one.
+    fn end(&mut self, stop: Stop, seen: &Seen) -> Move {
+        self.ending = Some(stop);
+        match seen.surface {
+            Surface::Main(main) if self.ours(seen) => match &main.composer {
+                Composer::Draft(draft) => match self.way.clear(main, draft, Whose::NoOne, seen) {
+                    Move::Refuse(_) => Move::Refuse(stop),
+                    next => next,
+                },
+                Composer::Empty | Composer::Placeholder => Move::Refuse(stop),
+            },
+            _ => Move::Refuse(stop),
+        }
+    }
+
+    /// Whether what the box holds is all the script's: the text went in, or stood there alone as
+    /// Enter went in, and no input of a person came after it.
+    const fn ours(&self, seen: &Seen) -> bool {
+        self.pastes + self.enters > 0 && self.held_at == seen.inputs
+    }
+
+    /// Whether agy works for the conversation the text would leave.
+    fn waits(&self, main: &Main) -> bool {
+        self.leaves && (main.working() || main.subagent.is_some())
+    }
+
+    const fn press(&mut self, key: StepKey, going: Key) -> Move {
+        self.going = Some(going);
+        Move::Press {
+            key,
+            anchor: Anchor::Composer,
+            settles: matches!(going, Key::Enter),
+        }
+    }
+
+    /// Makes room for the text, and puts it in.
+    fn room(&mut self, main: &Main, seen: &Seen) -> Move {
+        if self.waits(main) {
+            return Move::Refuse(Stop::TurnRunning);
+        }
+        if self.then == Then::Move && seen.untold {
+            return Move::Refuse(Stop::Unsupported);
+        }
+        let draft = match &main.composer {
+            Composer::Empty | Composer::Placeholder if self.pastes >= TRIES => {
+                return Move::Refuse(Stop::NoEffect);
+            }
+            Composer::Empty | Composer::Placeholder => {
+                return self.press(StepKey::Paste(self.text.clone()), Key::Paste);
+            }
+            Composer::Draft(draft) => draft,
+        };
+        match held(main, &self.text) {
+            // agy keeps the command it refused last, which this one is again.
+            Held::Whole if main.refused => self.end(Stop::UnknownCommand, seen),
+            Held::Whole => self.enter(main, seen),
+            _ if self.ours(seen) => self.way.clear(main, draft, Whose::NoOne, seen),
+            _ if self.keeps => Move::Refuse(Stop::DraftPresent),
+            _ => self.way.clear(main, draft, Whose::Person, seen),
+        }
+    }
+
+    /// Waits until the box holds the whole text.
+    fn pasted(&mut self, main: &Main, seen: &Seen) -> Move {
+        match held(main, &self.text) {
+            Held::Whole => self.enter(main, seen),
+            Held::Nothing if seen.reads < LOST => Move::Wait,
+            Held::Nothing => self.room(main, seen),
+            // Someone typed into the text.
+            Held::Other if !self.ours(seen) => Move::Refuse(Stop::PersonTyped),
+            Held::Part | Held::Other if seen.still < SETTLED => Move::Wait,
+            // Only the start of it went in, or both times something else: it is never sent so.
+            Held::Part => self.room(main, seen),
+            Held::Other if self.pastes >= TRIES => self.room(main, seen),
+            Held::Other => {
+                self.drawn = Some(main.composer.clone());
+                self.enter(main, seen)
+            }
+        }
+    }
+
+    /// Lets the text go that the box holds whole.
+    fn enter(&mut self, main: &Main, seen: &Seen) -> Move {
+        if self.then == Then::Stay {
+            return Move::Done;
+        }
+        if self.waits(main) {
+            return self.end(Stop::TurnRunning, seen);
+        }
+        let opens = self.text.starts_with('/') || self.text.contains('@');
+        if opens && !main.completing && seen.still < OPENED {
+            return Move::Wait;
+        }
+        // Enter would choose what the menu marks: only the command itself, marked, runs with it.
+        let marked = main.menu.as_ref().and_then(|menu| menu.marked_command());
+        if main.completing && marked != Some(self.text.trim()) {
+            return self.way.shut(seen);
+        }
+        if self.enters == 0 {
+            self.before.clone_from(&main.said);
+            self.beside = main.busy();
+        }
+        self.press(StepKey::Key(SendRegionKey::Enter), Key::Enter)
+    }
+
+    /// Waits until the box lets the text go.
+    fn entered(&mut self, main: &Main, seen: &Seen) -> Move {
+        if main.refused {
+            return self.end(Stop::UnknownCommand, seen);
+        }
+        let whole =
+            held(main, &self.text) == Held::Whole || self.drawn.as_ref() == Some(&main.composer);
+        let again = self.enters < TRIES;
+        match &main.composer {
+            // The key was lost, or went to a menu that opened as it came.
+            Composer::Draft(_) if whole && again && (main.completing || seen.reads >= LOST) => {
+                self.enter(main, seen)
+            }
+            Composer::Draft(_) if whole => Move::Wait,
+            // A menu that opened as the key came took it and changed the text.
+            Composer::Draft(draft) if again && self.ours(seen) => {
+                self.last = None;
+                self.way.clear(main, draft, Whose::NoOne, seen)
+            }
+            Composer::Draft(_) if self.ours(seen) => self.end(Stop::NoEffect, seen),
+            // Someone typed, into the text or after it went.
+            Composer::Draft(draft) if begins(draft, &self.text) => Move::Lose(Stop::PersonTyped),
+            _ => {
+                self.gone = true;
+                self.went(seen)
+            }
+        }
+    }
+
+    /// Waits for what the text leads to once the box let it go.
+    fn went(&mut self, seen: &Seen) -> Move {
+        match (self.then, seen.surface) {
+            (Then::Stay | Then::Send, _) | (Then::Models, Surface::Models(_)) => Move::Done,
+            (Then::Page(title), Surface::AgentPage(page)) if page.view.title == title => Move::Done,
+            (Then::Move, _) if seen.there => Move::Done,
+            (Then::Run, Surface::Main(main)) => self.printed(main, seen),
+            (Then::Run, _) => Move::Done,
+            (_, Surface::Main(_)) => Move::Wait,
+            _ => Move::Lose(Stop::StateChanged),
+        }
+    }
+
+    /// Waits for what agy prints for the command, unless it started a turn.
+    fn printed(&mut self, main: &Main, seen: &Seen) -> Move {
+        let told = main.said.as_ref().filter(|said| {
+            echoes(&self.text, &said.command)
+                && (self.before.as_ref() != Some(*said) || seen.reads >= REPRINTED)
+        });
+        if let Some(said) = told {
+            self.answer = Some(said.text.clone());
+            Move::Done
+        } else if seen.reads < PRINTED && (self.beside || !main.busy()) {
+            Move::Wait
+        } else {
+            Move::Done
+        }
+    }
+}
+
+/// Whether the echo `shown` stands for the command `text`: its first line, which agy may cut.
+fn echoes(text: &str, shown: &str) -> bool {
+    let line = text.trim().lines().next().unwrap_or_default().trim_end();
+    line == shown || (shown.strip_suffix("...")).is_some_and(|cut| line.starts_with(cut.trim_end()))
+}

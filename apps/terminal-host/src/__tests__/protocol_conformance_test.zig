@@ -2315,7 +2315,8 @@ test "canonical TypeScript semantic-input fixtures conform in Zig" {
         else => return error.TestUnexpectedResult,
     };
     try std.testing.expectEqual(@as(u64, 7), decoded_region_gated.capability_revision);
-    try std.testing.expectEqual(protocol.RegionGatedKey.digit_2, region_gated.action.key);
+    try std.testing.expectEqual(@as(u8, '2'), @intFromEnum(region_gated.action.key.key));
+    try std.testing.expectEqual(@as(u8, 1), region_gated.action.key.count);
     var region_digest: [32]u8 = undefined;
     std.crypto.hash.sha2.Sha256.hash("Run this command?\n> 1. Yes, run command\n", &region_digest, .{});
     try std.testing.expectEqualDeep(protocol.RegionGatedRequest{

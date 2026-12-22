@@ -14,8 +14,7 @@ use std::time::{Duration, Instant};
 
 use orchbee_terminal_protocol::{TerminalTextFrame, TerminalTextRow};
 use orchbee_workbench_protocol::{
-    AgentDraft, AgentInterface, AgentInterfaceAbsence, AgentInterfaceResult, AgentInterfaceStart,
-    AgentInterfaceStatus as Status, AgentInterfaceStop as Stop, AgentInterfaceSurface,
+    AgentDraft, AgentInterface, AgentInterfaceAbsence, AgentInterfaceStart, AgentInterfaceSurface,
     AgentMessage, AgentMessageKind, AgentStartState as State, AgentStartStop as Reason,
     MAXIMUM_AGENT_START_ROW_BYTES, MAXIMUM_AGENT_START_ROWS, PanelAgentFailure as Failure,
     PresentationBinding, SessionId, TerminalPresentationId, agent_command_name,
@@ -23,7 +22,7 @@ use orchbee_workbench_protocol::{
 
 use super::super::{LocalTerminalService, agent_confirmation::terminal_key, serving_placement};
 use super::InterfaceStream;
-use crate::agent_interface::Intent;
+use crate::agent_interface::{Intent, Outcome, Room, Stop};
 use crate::session_coordinator::{AgentStartLaunch, ResumeTarget};
 
 /// How often a waiting message reads its terminal again.
@@ -415,9 +414,17 @@ impl LocalTerminalService {
             }
             return;
         };
+        // A text already in the prompt box stays there, and a person's typing ends the message.
         let acted = self
-            .carry_out(&session, &presentation, &binding, intent, began)
-            .map(|(acted, _)| acted);
+            .carry_out(
+                &session,
+                &presentation,
+                &binding,
+                (intent, Room::Keep),
+                began,
+                None,
+            )
+            .map(|acted| acted.outcome);
         let mut guard = messages.held();
         let Some(held) = guard.get_mut(&terminal).filter(|held| held.ended.is_none()) else {
             return;
@@ -551,7 +558,6 @@ fn next(held: &mut Held, interface: &AgentInterface, runs: Option<bool>, now: In
         // A draft already in the prompt box is the intent's to refuse.
         AgentInterfaceSurface::Main {
             busy: false,
-            menu: false,
             subagent: None,
             ..
         } => {
@@ -566,13 +572,12 @@ fn next(held: &mut Held, interface: &AgentInterface, runs: Option<bool>, now: In
             held.ready = None;
             Next::Wait(State::Starting)
         }
-        // The person opened the Agent's own list of conversations, or a page, which takes every
-        // key.
+        // A page the person opened takes every key.
         AgentInterfaceSurface::Trust { .. }
         | AgentInterfaceSurface::Dialog { .. }
         | AgentInterfaceSurface::Question { .. }
-        | AgentInterfaceSurface::Conversations {}
-        | AgentInterfaceSurface::Page { .. } => {
+        | AgentInterfaceSurface::Page { .. }
+        | AgentInterfaceSurface::Subagent { .. } => {
             held.ready = None;
             Next::Wait(State::Waiting)
         }
@@ -605,28 +610,31 @@ fn intent(kind: AgentMessageKind, text: &str) -> Option<(Intent, String)> {
 }
 
 /// The state an attempt leaves the message in, or none when it typed nothing and may try again.
-fn settled(acted: Result<AgentInterfaceResult, Failure>) -> Option<(State, Option<Reason>)> {
-    let result = match acted {
-        Ok(result) => result,
+fn settled(acted: Result<Outcome, Failure>) -> Option<(State, Option<Reason>)> {
+    let outcome = match acted {
+        Ok(outcome) => outcome,
         Err(Failure::Unbound | Failure::BindingChanged | Failure::NotFound) => {
             return Some((State::Failed, Some(Reason::Exited)));
         }
         Err(_) => return None,
     };
-    let failed = |reason| Some((State::Failed, Some(reason)));
-    match (result.status, result.reason) {
-        (Status::Confirmed, _) => Some((State::Delivered, None)),
-        (Status::Unknown, _) => Some((State::Unsure, None)),
-        (Status::Refused, Some(Stop::PersonTyped)) => failed(Reason::PersonTyped),
-        (Status::Refused, Some(Stop::DraftPresent)) => failed(Reason::DraftPresent),
-        (Status::Refused, Some(Stop::Unsupported)) => failed(Reason::Unsupported),
-        (Status::Refused, Some(Stop::AgentGone)) => failed(Reason::Exited),
-        (Status::Refused, Some(Stop::NotDelivered)) => failed(Reason::NotDelivered),
+    let (typed, reason) = match outcome {
+        Outcome::Confirmed => return Some((State::Delivered, None)),
+        Outcome::Unknown { .. } => return Some((State::Unsure, None)),
+        Outcome::Refused { typed, reason } => (typed, reason),
+    };
+    let reason = match reason {
+        Stop::PersonTyped => Reason::PersonTyped,
+        Stop::DraftPresent => Reason::DraftPresent,
+        Stop::Unsupported | Stop::UnknownCommand => Reason::Unsupported,
+        Stop::AgentGone => Reason::Exited,
+        Stop::NotDelivered => Reason::NotDelivered,
         // Nothing went in yet: the screen moved on before the first key, which the next read
         // shows.
-        (Status::Refused, _) if result.typed == 0 => None,
-        (Status::Refused, _) => failed(Reason::StateChanged),
-    }
+        _ if typed == 0 => return None,
+        _ => Reason::StateChanged,
+    };
+    Some((State::Failed, Some(reason)))
 }
 
 #[cfg(test)]
