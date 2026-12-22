@@ -315,6 +315,11 @@ export interface TabStripOptions {
 	onTabsChange?: TabStripChangeCallback | undefined;
 	onSetTabTitle?: ((tabId: string) => void) | undefined;
 	/**
+	 * Whether a Tab's menu offers to rename it while `onSetTabTitle` is present; absent, every Tab's
+	 * does.
+	 */
+	offersTabTitle?: ((tabId: string) => boolean) | undefined;
+	/**
 	 * The host's own rows for the Tab a Tab menu opened on, which the menu shows after its group rows
 	 * and before its close rows; a choice among them closes the menu as any row does.
 	 */

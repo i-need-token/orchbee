@@ -995,6 +995,30 @@ describe('TabStrip', () => {
 		expect(screen.queryByRole('menu')).toBeNull();
 	});
 
+	it('leaves out Rename and Duplicate for a Tab whose host offers neither', () => {
+		render(
+			<TabStrip
+				getTabCreationAvailability={(intent) =>
+					intent.kind === 'duplicate' && intent.tabIds.includes('loose')
+						? { kind: 'hidden' }
+						: { kind: 'enabled' }
+				}
+				model={createModel()}
+				offersTabTitle={(tabId) => tabId !== 'loose'}
+				onSetTabTitle={() => undefined}
+			/>,
+		);
+		const rowsOf = (name: RegExp) => {
+			fireEvent.contextMenu(screen.getByRole('tab', { name }), { clientX: 50, clientY: 30 });
+			const rows = screen.getAllByRole('menuitem').map((row) => row.textContent);
+			fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
+			return rows.filter((row) => row === 'Rename' || row === 'Duplicate');
+		};
+
+		expect(rowsOf(/^Loose/)).toEqual([]);
+		expect(rowsOf(/^Research A/)).toEqual(['Rename', 'Duplicate']);
+	});
+
 	it('runs group membership commands from the tab context menu', () => {
 		const model = createModel();
 		const onNameGroup = vi.fn<(request: TabStripGroupNameRequest) => void>();

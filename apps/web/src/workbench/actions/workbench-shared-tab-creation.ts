@@ -3,6 +3,8 @@ import type { TabStripTabCreationIntent } from '@orchbee/tab-strip';
 
 import { findWorkbenchWorkspace } from '../../project-workspace';
 import type { WorkbenchTerminalCreateInput } from './workbench-action-ids';
+import { collectPanelLeaves } from '../components/workbench-panel-workspace/model/panel-workspace-state';
+import { findWorkbenchTabArea } from '../model/findWorkbenchTabArea';
 import { workbenchActiveLocationsEqual } from '../model/workbench-terminal-location-activation';
 import type {
 	WorkbenchProjectWorkspaceRuntime,
@@ -43,6 +45,26 @@ const WORKSPACE_REQUIRED: ActionAvailability = {
 const ACTIVE_TAB_UNAVAILABLE = { code: 'active-tab-unavailable', kind: 'blocked' } as const;
 
 /**
+ * A copy is a new terminal, so Duplicate shows only for Tabs that each hold one: beside a file or a page
+ * it would open a terminal under the file's or the page's name.
+ */
+function getSharedTabDuplicationAvailability(
+	runtime: WorkbenchProjectWorkspaceRuntime,
+	tabIds: readonly string[],
+): ActionAvailability {
+	const holdsTerminal = (tabId: string): boolean => {
+		const root = findWorkbenchTabArea(runtime, tabId)
+			?.panelWorkspaceStore.getSnapshot()
+			.tabs.find((tab) => tab.tabId === tabId)?.root;
+		return (
+			root !== undefined &&
+			collectPanelLeaves(root).some(({ content }) => content.kind === 'terminal')
+		);
+	};
+	return tabIds.every(holdsTerminal) ? { kind: 'enabled' } : { kind: 'hidden' };
+}
+
+/**
  * Without a Workspace, only a plain New Tab means anything: as the TUI's does, it starts a Workspace,
  * while a Tab placed in a group or at a position waits for one.
  */
@@ -50,6 +72,9 @@ export function getSharedTabCreationAvailability(
 	runtime: WorkbenchProjectWorkspaceRuntime,
 	intent: TabStripTabCreationIntent,
 ): ActionAvailability {
+	if (intent.kind === 'duplicate') {
+		return getSharedTabDuplicationAvailability(runtime, intent.tabIds);
+	}
 	const terminalContext = runtime.getFocusedTerminalContext();
 	if (terminalContext === null) {
 		return intent.kind === 'new-tab' && intent.groupId === null && intent.index === undefined
@@ -202,8 +227,8 @@ export function createSharedTerminal(
 }
 
 /**
- * As in the TUI, one Tab is an ordinary creation and several are one operation that copies them in
- * the order the strip shows them, each right after itself. The person stays where they are. Anything
+ * Copies Tabs of one Area, whichever the keys act on. As in the TUI, one Tab is an ordinary creation and
+ * several are one operation that copies them in the order the strip shows them, each right after itself. The person stays where they are. Anything
  * uncertain stops the rest, because it is never repeated.
  */
 export async function duplicateSharedTabs(
@@ -211,9 +236,10 @@ export async function duplicateSharedTabs(
 	tabIds: readonly string[],
 	{ authority, onStopped, runtime }: SharedTabDuplicationOptions,
 ): Promise<ActionResult<void>> {
-	const active = runtime.getFocusedTerminalContext();
-	if (active === null) return ACTIVE_TAB_UNAVAILABLE;
-	const { tabModel, terminalContextId } = active;
+	const [first] = tabIds;
+	const area = first === undefined ? null : findWorkbenchTabArea(runtime, first);
+	if (area === null) return ACTIVE_TAB_UNAVAILABLE;
+	const { tabModel, terminalContextId } = area;
 	const requested = new Set(tabIds);
 	const sources = tabModel
 		.getSnapshot()

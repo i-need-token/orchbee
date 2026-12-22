@@ -86,6 +86,8 @@ import {
 	buildFileTabMenuEntries,
 	buildFileTabRowMenuEntries,
 } from './file-overlay-menus';
+import { buildPanelFileTabRows } from './buildPanelFileTabRows';
+import type { WorkbenchActionMenuCommand } from '../types/workbench-action-menu';
 import { resolveWorkbenchFocusRegionFromTarget } from '../utils/workbench-focus-dom';
 import type { WorkbenchScopedShortcutBinding } from '../utils/workbench-shortcuts';
 import type { WorkbenchAuthorityNoticeView } from '../hooks/useWorkbenchAuthorityNotice';
@@ -291,6 +293,8 @@ export interface WorkbenchFileOverlayView {
 	readonly newUntitledFile: (source: FileOverlayCommandSource) => void;
 	/** Opens a file in the shown Workspace's overlay, for the File Bar's views and terminal links. */
 	readonly openFile: FileOverlayOpenFile;
+	/** The rows the menu of a Tab of the shown Workspace adds for the file its one Panel shows. */
+	readonly panelTabRows: (tabId: string) => readonly WorkbenchActionMenuCommand[];
 	/** The Panels that show file contents, as they tell of themselves, with where their views rest. */
 	readonly panelFiles: WorkbenchPanelFiles;
 	/** A Workspace's overlay once anything asked for it, even of one that is gone; null without one. */
@@ -719,6 +723,13 @@ export function useWorkbenchFileOverlay({
 	const tabMenu = useMemoizedFn((tabId: string): readonly FileOverlayMenuEntry[] =>
 		workspaceId === null ? [] : buildFileTabMenuEntries(menuOptions(tabId, workspaceId)),
 	);
+	const panelTabRows = useMemoizedFn((tabId: string): readonly WorkbenchActionMenuCommand[] => {
+		if (workspaceId === null) return [];
+		const file = [...fileContents.placesOf(workspaceId)].find(([, place]) => place.tabId === tabId);
+		return file === undefined
+			? []
+			: buildPanelFileTabRows({ ...menuOptions(file[0], workspaceId), others: [] });
+	});
 	const rowMenu = useMemoizedFn((): readonly FileOverlayMenuEntry[] =>
 		workspaceId === null ? [] : buildFileTabRowMenuEntries(menuOptions(null, workspaceId)),
 	);
@@ -1069,6 +1080,7 @@ export function useWorkbenchFileOverlay({
 		openEditor,
 		openFile,
 		panelFiles: fileContents.panelFiles,
+		panelTabRows,
 		peekWorkspace: registry.peek,
 		previewTab,
 		SaveQuestion: load.kind === 'ready' ? load.module.FileSaveQuestion : null,

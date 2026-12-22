@@ -57,6 +57,7 @@ export function TabStripView({
 		onRovingFocusExited,
 		rovingFocusKey,
 		onSetTabTitle,
+		offersTabTitle,
 		tabMenuItems,
 		groupMenuItems,
 		onNameGroup,
@@ -293,6 +294,7 @@ export function TabStripView({
 					orientation={orientation}
 					closeAllowed
 					onSetTabTitle={onSetTabTitle}
+					offersTabTitle={offersTabTitle}
 					tabMenuItems={tabMenuItems}
 					groupMenuItems={groupMenuItems}
 					onNameGroup={onNameGroup}

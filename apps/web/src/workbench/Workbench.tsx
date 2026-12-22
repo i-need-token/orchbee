@@ -168,7 +168,10 @@ import { useWorkbenchWebPageReferences } from './web-pages/useWorkbenchWebPageRe
 import { useWorkbenchWebPages } from './web-pages/useWorkbenchWebPages';
 import { useWorkbenchWebPeek } from './web-pages/useWorkbenchWebPeek';
 import type { WorkbenchTerminalMenuTarget } from './components/workbench-panel-workspace/types/panel-workspace-view';
-import type { PanelWebContent } from './components/workbench-panel-workspace/model/panel-workspace-state';
+import type {
+	PanelContent,
+	PanelWebContent,
+} from './components/workbench-panel-workspace/model/panel-workspace-state';
 import styles from './Workbench.module.css';
 
 const NO_CONFIGURED_COMMAND_KEYS: WorkbenchConfiguredCommandKeysView = {
@@ -915,12 +918,14 @@ export function Workbench({
 		webPages: webPageHost?.pages ?? null,
 	});
 	// The Workbench's own rows of a Tab's menu, in the row of any Area, docked or floating: Move to,
-	// which lists where the whole Tab can go, then Change machine, or for a Tab that is one web page,
-	// the page's own rows, its Change machine and its Profile, which lists the profiles it can take;
-	// a new one and deleting one are the Profile button's. Each Area keeps its function while what the
-	// rows read stays the same, so its Tab row draws again only for its own reasons.
+	// which lists where the whole Tab can go, then Change machine, or for a Tab that is one file, where
+	// the file is, or for one that is a web page, the page's own rows, its Change machine and its
+	// Profile, which lists the profiles it can take; a new one and deleting one are the Profile button's.
+	// Each Area keeps its function while what the rows read stays the same, so its Tab row draws again
+	// only for its own reasons.
 	const tabMoveEntries = view.moves?.tabEntries;
 	const previewTab = fileOverlay?.previewTab ?? undefined;
+	const fileTabRows = fileOverlay?.panelTabRows;
 	const pagesChangeMachine = authority.webContents !== undefined;
 	const tabMenuItemsOf = React.useMemo(() => {
 		const moveLabel = intl.formatMessage(workbenchTabMessages.tabMoveMenu);
@@ -956,20 +961,24 @@ export function Workbench({
 				value: profile.kind === 'named' ? `named:${profile.profileId}` : profile.kind,
 			};
 		};
-		const pageOf = (terminalContextId: string, tabId: string): PanelWebContent | null => {
+		// What a Tab of one Panel shows; null for a Tab of several.
+		const contentOf = (terminalContextId: string, tabId: string): PanelContent | null => {
 			const root = projectWorkspaceRuntime
 				.getTerminalContext(terminalContextId)
 				?.panelWorkspaceStore.getSnapshot()
 				.tabs.find((tab) => tab.tabId === tabId)?.root;
-			return root?.kind === 'panel' && root.content.kind === 'web' ? root.content : null;
+			return root?.kind === 'panel' ? root.content : null;
 		};
 		return (terminalContextId: string): ((tabId: string) => React.ReactNode) => {
 			const known = byArea.get(terminalContextId);
 			if (known !== undefined) return known;
 			const items = (tabId: string): React.ReactNode => {
-				const page = pageOf(terminalContextId, tabId);
+				const content = contentOf(terminalContextId, tabId);
+				const page = content?.kind === 'web' ? content : null;
 				const machine =
-					page === null ? machineMenu?.({ kind: 'tab', tabId, terminalContextId }) : undefined;
+					page === null && content?.kind !== 'file'
+						? machineMenu?.({ kind: 'tab', tabId, terminalContextId })
+						: undefined;
 				const pageMachine =
 					page === null || !pagesChangeMachine
 						? undefined
@@ -978,9 +987,10 @@ export function Workbench({
 					page === null || webPageProfiles === undefined
 						? undefined
 						: webPageProfileChoice(page, webPageProfiles);
-				const pageRows: readonly (WorkbenchActionMenuChoice | WorkbenchActionMenuEntry)[] =
+				const fileRows = content?.kind === 'file' ? (fileTabRows?.(tabId) ?? []) : [];
+				const contentRows: readonly (WorkbenchActionMenuChoice | WorkbenchActionMenuEntry)[] =
 					page === null
-						? []
+						? fileRows
 						: [
 								...webPageMenu(page.contentId, 'context-menu'),
 								...(pageMachine === undefined ? [] : [pageMachine]),
@@ -1011,13 +1021,13 @@ export function Workbench({
 								} as const,
 							]),
 					...(machine === undefined ? [] : [machine]),
-					...(pageRows.length === 0
+					...(contentRows.length === 0
 						? []
 						: [
 								...(tabMoveEntries === undefined
 									? []
-									: [{ id: 'web-page-separator', kind: 'separator' } as const]),
-								...pageRows,
+									: [{ id: 'content-separator', kind: 'separator' } as const]),
+								...contentRows,
 							]),
 				];
 				return entries.length === 0 ? null : <WorkbenchActionContextMenuItems entries={entries} />;
@@ -1026,6 +1036,7 @@ export function Workbench({
 			return items;
 		};
 	}, [
+		fileTabRows,
 		intl,
 		machineMenu,
 		pagesChangeMachine,

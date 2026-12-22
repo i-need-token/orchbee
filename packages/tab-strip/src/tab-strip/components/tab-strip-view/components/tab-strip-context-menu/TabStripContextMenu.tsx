@@ -34,6 +34,7 @@ interface TabStripContextMenuProps {
 	onNameGroup: TabStripOptions['onNameGroup'];
 	offerGroups: boolean;
 	onSetTabTitle: ((tabId: string) => void) | undefined;
+	offersTabTitle: TabStripOptions['offersTabTitle'];
 	tabMenuItems: TabStripOptions['tabMenuItems'];
 	groupMenuItems: TabStripOptions['groupMenuItems'];
 	newTabSections: TabStripOptions['newTabSections'];
@@ -71,6 +72,7 @@ export function TabStripContextMenu({
 	onNameGroup,
 	offerGroups,
 	onSetTabTitle,
+	offersTabTitle,
 	tabMenuItems,
 	groupMenuItems,
 	newTabSections,
@@ -210,10 +212,11 @@ export function TabStripContextMenu({
 						title: tab.title,
 					});
 	const groupChoices = offerGroups && (otherGroups.length > 0 || nameNewGroup !== null);
+	const duplication = actions.getCreationAvailability({ kind: 'duplicate', tabIds: targetIds });
 
 	return (
 		<ContextMenuContent aria-label={messages.tabOptions}>
-			{onSetTabTitle === undefined ? null : (
+			{onSetTabTitle === undefined || offersTabTitle?.(tab.id) === false ? null : (
 				<ContextMenuItem onClick={run(() => onSetTabTitle(tab.id))}>
 					<ProductIcon name='edit' size='menu-leading' />
 					{messages.rename}
@@ -231,22 +234,21 @@ export function TabStripContextMenu({
 				<ProductIcon name='pin' size='menu-leading' />
 				{willPin ? messages.formatPinTabs(count) : messages.formatUnpinTabs(count)}
 			</ContextMenuItem>
-			<ContextMenuItem
-				disabled={
-					actions.getCreationAvailability({ kind: 'duplicate', tabIds: targetIds }).kind !==
-					'enabled'
-				}
-				onClick={run(() =>
-					actions.execute(
-						TAB_STRIP_ACTION_IDS.duplicateTabs,
-						{ tabIds: targetIds },
-						'context-menu',
-					),
-				)}
-			>
-				<ProductIcon name='copy' size='menu-leading' />
-				{messages.formatDuplicateTabs(count)}
-			</ContextMenuItem>
+			{duplication.kind === 'hidden' ? null : (
+				<ContextMenuItem
+					disabled={duplication.kind !== 'enabled'}
+					onClick={run(() =>
+						actions.execute(
+							TAB_STRIP_ACTION_IDS.duplicateTabs,
+							{ tabIds: targetIds },
+							'context-menu',
+						),
+					)}
+				>
+					<ProductIcon name='copy' size='menu-leading' />
+					{messages.formatDuplicateTabs(count)}
+				</ContextMenuItem>
+			)}
 			{groupChoices || grouped ? <ContextMenuSeparator /> : null}
 			{groupChoices ? (
 				<ContextMenuSub>

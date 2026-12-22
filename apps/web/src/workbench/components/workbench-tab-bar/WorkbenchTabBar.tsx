@@ -43,6 +43,7 @@ import { TabMoveMenu } from './components/tab-move-menu/TabMoveMenu';
 import { TabRowAreaMenu } from './components/tab-row-area-menu/TabRowAreaMenu';
 import type { PanelWorkspaceStore } from '../workbench-panel-workspace/model/PanelWorkspaceStore';
 import { useRowSparesSession } from './hooks/useRowSparesSession';
+import { tabTakesTitle } from '../../utils/tabTakesTitle';
 import { useTabGroupNameDialog } from './hooks/useTabGroupNameDialog';
 import { useWorkbenchTabRowDrop, type WorkbenchTabRowDrops } from './hooks/useWorkbenchTabRowDrop';
 import styles from './WorkbenchTabBar.module.css';
@@ -342,6 +343,9 @@ export const WorkbenchTabBar = memo(function WorkbenchTabBar({
 					offerGroups={false}
 					onSelectTab={onSelectTab}
 					onSetTabTitle={onSetTabTitle}
+					offersTabTitle={(tabId) =>
+						panelWorkspaceStore === undefined || tabTakesTitle(panelWorkspaceStore, tabId)
+					}
 					tabMenuItems={tabMenuItems}
 					groupMenuItems={groupMenuItems}
 					onTabsChange={onTabsChange}

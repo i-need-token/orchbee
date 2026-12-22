@@ -1693,8 +1693,9 @@ export function useWorkbench({
 	>((terminalContextId, context, change) => {
 		switch (change.kind) {
 			case 'tab-created-in-new-group':
-			case 'tabs-duplicated':
 				projectWorkspaceRuntime.focusArea(terminalContextId);
+				return changeSharedTabs(context, change);
+			case 'tabs-duplicated':
 				return changeSharedTabs(context, change);
 			default:
 				return authorityNotice.authority.change(context, {
