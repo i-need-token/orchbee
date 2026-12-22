@@ -716,7 +716,8 @@ export const enUSWorkbenchMessages = {
 	'workbench.panels.actions.moveToNewTab': 'Move Panel to New Tab',
 	'workbench.panels.actions.moveToTab': 'Move Panel to Tab',
 	'workbench.panels.actions.float': 'Move to Floating Window',
-	'workbench.floating.putBack': 'Put back in layout',
+	'workbench.floating.dock.right': 'Move to the right',
+	'workbench.floating.dock.layout': 'Move to layout',
 	'workbench.floating.newTerminal': 'New terminal in floating window',
 	'workbench.workspaces.agents.actions.foldSubAgents':
 		'Hide {count, plural, one {# sub-Agent} other {# sub-Agents}} of {agent}',

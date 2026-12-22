@@ -616,6 +616,10 @@ export function Workbench({
 			view.floatingAreas.closeArea(floatingContext.terminalContextId);
 		}
 	});
+	const floatingDock =
+		floatingContext === null
+			? null
+			: view.areaLayout.floatingDock(floatingContext.terminalContextId);
 	const focusOwnViews = useMemoizedFn(() => fileOverlay?.focusRow());
 	const rowContentActions = useWorkbenchRowContentActions();
 	const webPeek = useWorkbenchWebPeek({
@@ -1878,6 +1882,7 @@ export function Workbench({
 				agentStatuses={agentPresentation.presentationAgentStatuses}
 				close={closeFloatingWindow}
 				context={floatingContext}
+				dock={floatingDock}
 				floatDrop={contentFloat}
 				focusArea={view.requestTerminalFocus}
 				focusOwnViews={focusOwnViews}

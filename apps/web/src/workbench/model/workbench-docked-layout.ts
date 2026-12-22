@@ -174,6 +174,15 @@ function edgeAreas(node: WorkbenchDockedArea, edge: DockedEdge): readonly string
 }
 
 /**
+ * The Areas of Tabs on a layout's right, in its order: the ones that reach its right edge past others
+ * on their left, the File Bar left out. None in a layout of one column.
+ */
+export function rightDockedAreas(layout: WorkbenchDockedArea): readonly string[] {
+	const left = new Set(edgeAreas(layout, 'left'));
+	return edgeAreas(layout, 'right').filter((terminalContextId) => !left.has(terminalContextId));
+}
+
+/**
  * The Areas of Tabs that share an edge with one Area of the layout, on any side: for each side, the
  * nearest split that has the Area on its other side holds them, at the edge they face.
  */

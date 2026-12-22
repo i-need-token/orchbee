@@ -102,6 +102,8 @@ interface UseWorkbenchActionsOptions {
 	readonly contentMoveMenu: WorkbenchContentMoveMenu;
 	/** Which Tab's Move to menu the keyboard opened. */
 	readonly tabMoveMenu: WorkbenchTabMoveMenu;
+	/** Whether this window shows a layout's first Area of Tabs alone; keep it stable across renders. */
+	readonly showsOneArea: () => boolean;
 	/** How this window shows each Workspace's floating window. */
 	readonly floatingWindows: WorkbenchFloatingWindows;
 	/** The docked Area each Workspace shows over its whole layout in this window. */
@@ -208,6 +210,7 @@ export function useWorkbenchActions({
 	requestWorktreeRemoval,
 	runtime,
 	searchFilters,
+	showsOneArea,
 	tabMoveMenu,
 	tabStripOrientation,
 	toggleSidebar,
@@ -366,6 +369,7 @@ export function useWorkbenchActions({
 				maximizedAreas,
 				projectWorkspaceRuntime,
 				scope,
+				showsOneArea,
 				tabMoveMenu,
 				typedRuntime,
 			}),
@@ -667,6 +671,7 @@ export function useWorkbenchActions({
 		runtime,
 		searchFilters,
 		scope,
+		showsOneArea,
 		tabMoveMenu,
 		tabStripOrientation,
 		toggleSidebar,

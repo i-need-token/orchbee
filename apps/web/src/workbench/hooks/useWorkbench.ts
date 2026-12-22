@@ -1170,21 +1170,34 @@ export function useWorkbench({
 		);
 	});
 	const floatingAreaMenu = useMemoizedFn(
-		(terminalContextId: string): readonly WorkbenchActionMenuEntry[] => [
-			...areaLayout.floatingRows(terminalContextId),
-			{
-				icon: 'add',
-				id: 'new-floating-terminal',
-				kind: 'command',
-				label: intl.formatMessage(workbenchMessages.floatingWindowNewTerminal),
-				onSelect: () =>
-					actions.invoke(
-						WORKBENCH_ACTION_IDS.createTerminal,
-						{ groupId: null, terminalContextId },
-						'menu',
-					),
-			},
-		],
+		(terminalContextId: string): readonly WorkbenchActionMenuEntry[] => {
+			const dock = areaLayout.floatingDock(terminalContextId);
+			return [
+				...(dock === null
+					? []
+					: [
+							{
+								icon: 'panels',
+								id: 'dock-floating-window',
+								kind: 'command',
+								label: dock.label,
+								onSelect: () => dock.run('menu'),
+							} as const,
+						]),
+				{
+					icon: 'add',
+					id: 'new-floating-terminal',
+					kind: 'command',
+					label: intl.formatMessage(workbenchMessages.floatingWindowNewTerminal),
+					onSelect: () =>
+						actions.invoke(
+							WORKBENCH_ACTION_IDS.createTerminal,
+							{ groupId: null, terminalContextId },
+							'menu',
+						),
+				},
+			];
+		},
 	);
 	const [contentMoveMenu] = React.useState(
 		() => new WorkbenchMoveMenu<WorkbenchContentMoveMenuTarget>(),
@@ -1194,6 +1207,7 @@ export function useWorkbench({
 	// The mobile layout at the moment a Panel first shows its Agent, which then keeps its view.
 	const mobileLayout = React.useRef(sidebar.mobile);
 	mobileLayout.current = sidebar.mobile;
+	const showsOneArea = useMemoizedFn(() => sidebar.mobile);
 	const [agentPanelViews] = React.useState(
 		() => new WorkbenchAgentPanelViews(storage, () => mobileLayout.current),
 	);
@@ -1293,6 +1307,7 @@ export function useWorkbench({
 		requestWorktreeRemoval: worktreeRemoval.request,
 		runtime: actionRuntime,
 		searchFilters,
+		showsOneArea,
 		tabMoveMenu,
 		tabStripOrientation,
 		toggleSidebar,
@@ -1347,6 +1362,7 @@ export function useWorkbench({
 		invokeSelfReporting: actions.invokeSelfReporting,
 		maximizedAreas,
 		projectWorkspaceRuntime,
+		showsOneArea,
 	});
 	const areaDrags = useWorkbenchAreaDrags({
 		authority: authorityNotice.authority,

@@ -9,6 +9,7 @@ import {
 	type FloatingFrameClose,
 	type FloatingFrameFocusRequest,
 } from '../../../floating-frame';
+import type { WorkbenchFloatingDockCommand } from '../../hooks/useWorkbenchAreaLayout';
 import type {
 	WorkbenchFloatingWindowFront,
 	WorkbenchFloatingWindows,
@@ -44,6 +45,8 @@ interface WorkbenchFloatingWindowProps {
 	readonly close: () => void;
 	/** The window's Area of Tabs; null while it holds only this Client's own views. */
 	readonly context: WorkbenchTerminalContext | null;
+	/** Moves the window's Area into the layout; null where the authority moves none. */
+	readonly dock: WorkbenchFloatingDockCommand | null;
 	/** Gives the keys to what the window's Area shows. */
 	readonly focusArea: () => void;
 	/** Gives the keys to the tab of the own view the window shows. */
@@ -141,6 +144,7 @@ export function WorkbenchFloatingWindow({
 	agentStatuses,
 	close,
 	context,
+	dock,
 	focusArea,
 	focusOwnViews,
 	floatDrop,
@@ -345,6 +349,11 @@ export function WorkbenchFloatingWindow({
 					<FloatingFrameTitleActions
 						close={frameClose}
 						contentActions={setTitleActions}
+						dock={
+							areaInFront && dock !== null
+								? { label: dock.label, run: () => dock.run('button') }
+								: undefined
+						}
 						full={mode.tier === 'full'}
 						onToggleFull={() => {
 							frame.dispatch({ type: 'full-toggled' });

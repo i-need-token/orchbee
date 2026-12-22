@@ -11,6 +11,8 @@ interface FloatingFrameTitleActionsProps {
 	readonly close: FloatingFrameClose;
 	/** The place of the title actions of what the frame shows, for what draws them there itself. */
 	readonly contentActions?: Ref<HTMLDivElement> | undefined;
+	/** Moves what the frame holds into the layout; absent where none of it can go there. */
+	readonly dock?: { readonly label: string; readonly run: () => void } | undefined;
 	/** Whether the frame covers the whole width, so that Restore shows in place of Expand. */
 	readonly full: boolean;
 	/** Covers the whole width, or goes back to what the frame covered before. */
@@ -21,14 +23,15 @@ interface FloatingFrameTitleActionsProps {
 
 /**
  * The end of a floating frame's row. As VS Code's editor title, it has the title actions of what the
- * frame shows, then, past a divider, the frame's own, as VS Code's modal editor ends with them:
- * Expand, or Restore while the frame covers the whole width, then Close, which closes everything it
- * holds.
+ * frame shows, then, past a divider, the frame's own, as VS Code's modal editor ends with them: the
+ * move into the layout, Expand, or Restore while the frame covers the whole width, then Close, which
+ * closes everything it holds.
  */
 export function FloatingFrameTitleActions({
 	children,
 	close,
 	contentActions,
+	dock,
 	full,
 	onToggleFull,
 	toggleFullShortcut,
@@ -40,6 +43,16 @@ export function FloatingFrameTitleActions({
 				{children}
 			</div>
 			<div className={styles['frameActions']}>
+				{dock === undefined ? null : (
+					<TitleActionButton
+						icon='panels'
+						label={dock.label}
+						shortcut={undefined}
+						size='icon-sm'
+						slot='floating-frame-dock'
+						onPress={dock.run}
+					/>
+				)}
 				<TitleActionButton
 					icon={full ? 'screen-normal' : 'screen-full'}
 					label={intl.formatMessage(

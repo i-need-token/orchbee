@@ -2768,11 +2768,17 @@ export const workbenchMessages = defineMessages({
 		description:
 			"Panel menu row that moves the whole Panel into its Workspace's floating window as a Tab, which opens for it where the Workspace has none.",
 	},
-	floatingWindowPutBack: {
-		id: 'workbench.floating.putBack',
-		defaultMessage: enUSWorkbenchMessages['workbench.floating.putBack'],
+	floatingWindowDockRight: {
+		id: 'workbench.floating.dock.right',
+		defaultMessage: enUSWorkbenchMessages['workbench.floating.dock.right'],
 		description:
-			"Row of the floating window's menu that puts the window back into the layout as an Area of its own, right of the docked Areas; a window of a Workspace whose layout's Area has no Tab gives that Area its Tabs instead.",
+			"Button of the floating window and row of its menu that move all its Tabs to the layout's right, into the Area there or a new one, beside what the person works in.",
+	},
+	floatingWindowDockLayout: {
+		id: 'workbench.floating.dock.layout',
+		defaultMessage: enUSWorkbenchMessages['workbench.floating.dock.layout'],
+		description:
+			"The same button and row for a layout that holds no Tab, or shows a single Area as on a phone: all the window's Tabs move into it as it is.",
 	},
 	floatingWindowNewTerminal: {
 		id: 'workbench.floating.newTerminal',

@@ -144,6 +144,7 @@ function WorkbenchActionsHarness({
 		requestWorktreeRemoval: () => Promise.resolve(null),
 		runtime,
 		searchFilters: WORKBENCH_SEARCH_FILTERS,
+		showsOneArea: () => false,
 		tabMoveMenu,
 		tabStripOrientation: 'horizontal',
 		toggleSidebar: () => setIsSidebarVisible((visible) => !visible),

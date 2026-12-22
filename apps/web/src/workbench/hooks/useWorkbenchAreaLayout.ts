@@ -10,7 +10,7 @@ import {
 } from '../../project-workspace';
 import { WORKBENCH_ACTION_IDS } from '../actions/workbench-action-ids';
 import { listWorkbenchAreaMergeTargets } from '../model/listWorkbenchAreaMergeTargets';
-import { nameWorkbenchArea } from '../model/workbench-neighbor-areas';
+import { resolveWorkbenchFloatingDock } from '../model/resolveWorkbenchFloatingDock';
 import type { WorkbenchHiddenDockedAreas } from '../model/WorkbenchHiddenDockedAreas';
 import type { WorkbenchMaximizedAreas } from '../model/WorkbenchMaximizedAreas';
 import type { WorkbenchProjectWorkspaceRuntime } from '../model/WorkbenchProjectWorkspaceRuntime';
@@ -18,6 +18,12 @@ import type { WorkbenchActionMenuEntry } from '../types/workbench-action-menu';
 import type { WorkbenchAuthority } from '../types/workbench-authority';
 import { WORKBENCH_AREA_SIDE_ICONS } from '../utils/workbench-area-sides';
 import type { useWorkbenchActions } from './useWorkbenchActions';
+
+/** The floating window's move into the layout, as its button and its menu run it. */
+export interface WorkbenchFloatingDockCommand {
+	readonly label: string;
+	readonly run: (source: Extract<ActionInvocationSource, 'button' | 'menu'>) => void;
+}
 
 /** What a window does with the whole Areas of the Workspace it shows. */
 export interface WorkbenchAreaLayout {
@@ -27,10 +33,10 @@ export interface WorkbenchAreaLayout {
 	 */
 	readonly dockedMenu: (terminalContextId: string) => readonly WorkbenchActionMenuEntry[];
 	/**
-	 * The floating window's row that moves its Tabs as a whole: Put back in layout; empty without the
-	 * Area commands.
+	 * How the floating window's Tabs all move into the layout, on its right, with the words for it;
+	 * null without the Area commands.
 	 */
-	readonly floatingRows: (terminalContextId: string) => readonly WorkbenchActionMenuEntry[];
+	readonly floatingDock: (terminalContextId: string) => WorkbenchFloatingDockCommand | null;
 	/** The docked Areas the window keeps out of view, which its layout tells as it lays them out. */
 	readonly hiddenDockedAreas: WorkbenchHiddenDockedAreas;
 	/** The docked Area each Workspace shows over its whole layout in this window. */
@@ -56,6 +62,8 @@ interface UseWorkbenchAreaLayoutOptions {
 	readonly hiddenDockedAreas: WorkbenchHiddenDockedAreas;
 	readonly maximizedAreas: WorkbenchMaximizedAreas;
 	readonly projectWorkspaceRuntime: WorkbenchProjectWorkspaceRuntime;
+	/** Whether this window shows a layout's first Area of Tabs alone, as the mobile layout does. */
+	readonly showsOneArea: () => boolean;
 }
 
 type MenuSource = Extract<ActionInvocationSource, 'menu'>;
@@ -68,6 +76,7 @@ export function useWorkbenchAreaLayout({
 	invokeSelfReporting,
 	maximizedAreas,
 	projectWorkspaceRuntime,
+	showsOneArea,
 }: UseWorkbenchAreaLayoutOptions): WorkbenchAreaLayout {
 	const intl = useOrchbeeIntl();
 	const source: MenuSource = 'menu';
@@ -123,36 +132,23 @@ export function useWorkbenchAreaLayout({
 			];
 		},
 	);
-	const floatingRows = useMemoizedFn(
-		(terminalContextId: string): readonly WorkbenchActionMenuEntry[] => {
+	const floatingDock = useMemoizedFn(
+		(terminalContextId: string): WorkbenchFloatingDockCommand | null => {
 			const workspace = holderOf(terminalContextId);
-			if (!serves || workspace === undefined) return [];
-			const docked = listWorkspaceDockedContexts(workspace);
-			// A Workspace whose only docked Area has no Tab takes the window's Tabs there instead.
-			const empty =
-				docked.length === 1 &&
-				docked[0] !== undefined &&
-				nameWorkbenchArea(projectWorkspaceRuntime, docked[0]).title === null;
-			return [
-				{
-					icon: 'layout',
-					id: 'put-back-floating-window',
-					kind: 'command',
-					label: intl.formatMessage(workbenchMessages.floatingWindowPutBack),
-					onSelect: () =>
-						empty
-							? invoke(WORKBENCH_ACTION_IDS.mergeFloatingArea, { terminalContextId }, source)
-							: invoke(
-									WORKBENCH_ACTION_IDS.relocateArea,
-									{
-										area: { kind: 'tabs', terminalContextId },
-										destination: { kind: 'layout' },
-										workspaceId: workspace.id,
-									},
-									source,
-								),
-				},
-			];
+			if (!serves || workspace === undefined) return null;
+			const { place } = resolveWorkbenchFloatingDock(
+				projectWorkspaceRuntime,
+				workspace,
+				showsOneArea(),
+			);
+			return {
+				label: intl.formatMessage(
+					place === 'right'
+						? workbenchMessages.floatingWindowDockRight
+						: workbenchMessages.floatingWindowDockLayout,
+				),
+				run: (from) => invoke(WORKBENCH_ACTION_IDS.mergeFloatingArea, { terminalContextId }, from),
+			};
 		},
 	);
 	const shownWorkspaceId = (): string | null => {
@@ -186,13 +182,13 @@ export function useWorkbenchAreaLayout({
 	return React.useMemo(
 		() => ({
 			dockedMenu,
-			floatingRows,
+			floatingDock,
 			hiddenDockedAreas,
 			maximizedAreas,
 			moveFileBar: serves ? moveFileBar : undefined,
 			resizeSplit: serves ? resizeSplit : undefined,
 			serves,
 		}),
-		[dockedMenu, floatingRows, hiddenDockedAreas, maximizedAreas, moveFileBar, resizeSplit, serves],
+		[dockedMenu, floatingDock, hiddenDockedAreas, maximizedAreas, moveFileBar, resizeSplit, serves],
 	);
 }

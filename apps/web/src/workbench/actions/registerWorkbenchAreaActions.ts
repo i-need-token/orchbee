@@ -17,6 +17,7 @@ import {
 	panelContentId,
 	type PanelLeaf,
 } from '../components/workbench-panel-workspace/model/panel-workspace-state';
+import { resolveWorkbenchFloatingDock } from '../model/resolveWorkbenchFloatingDock';
 import { showWorkbenchClientTarget } from '../model/workbench-client-selection';
 import { workbenchActiveLocationsEqual } from '../model/workbench-terminal-location-activation';
 import type { WorkbenchContentMoveMenu, WorkbenchTabMoveMenu } from '../model/WorkbenchMoveMenu';
@@ -53,6 +54,8 @@ interface RegisterWorkbenchAreaActionsOptions {
 	readonly maximizedAreas: WorkbenchMaximizedAreas;
 	readonly projectWorkspaceRuntime: WorkbenchProjectWorkspaceRuntime;
 	readonly scope: ActionScope;
+	/** Whether this window shows a layout's first Area of Tabs alone, as the mobile layout does. */
+	readonly showsOneArea: () => boolean;
 	readonly tabMoveMenu: WorkbenchTabMoveMenu;
 	readonly typedRuntime: TypedActionRuntime<WorkbenchActionCatalog>;
 }
@@ -102,6 +105,7 @@ export function registerWorkbenchAreaActions({
 	maximizedAreas,
 	projectWorkspaceRuntime,
 	scope,
+	showsOneArea,
 	tabMoveMenu,
 	typedRuntime,
 }: RegisterWorkbenchAreaActionsOptions): readonly ActionDisposable[] {
@@ -473,27 +477,44 @@ export function registerWorkbenchAreaActions({
 				getAvailability: (_context, input) => floatingAvailability(input),
 				handler: {
 					execute: (context, input) => {
-						const area = areaOf(input.terminalContextId);
+						const { terminalContextId } = input;
+						const area = areaOf(terminalContextId);
 						if (area?.floating !== true) return { code: 'area-unavailable', kind: 'blocked' };
-						// The Tab the window showed shows in the Area it joins.
-						const tabId =
-							projectWorkspaceRuntime
-								.getTerminalContext(input.terminalContextId)
-								?.tabModel.getSnapshot().activeTabId ?? null;
-						return change(
-							context,
-							{
-								targetTerminalContextId: area.workspace.terminalContextId,
-								terminalContextId: input.terminalContextId,
-								type: 'area-merge',
-							},
-							{ place: (receipt) => (tabId === null ? receipt : { ...receipt, tabId }) },
+						const { workspace } = area;
+						const dock = resolveWorkbenchFloatingDock(
+							projectWorkspaceRuntime,
+							workspace,
+							showsOneArea(),
 						);
+						// The Tab the window showed shows in the Area it joins or becomes.
+						const tabId =
+							projectWorkspaceRuntime.getTerminalContext(terminalContextId)?.tabModel.getSnapshot()
+								.activeTabId ?? null;
+						return dock.kind === 'join'
+							? change(
+									context,
+									{
+										targetTerminalContextId: dock.terminalContextId,
+										terminalContextId,
+										type: 'area-merge',
+									},
+									{ place: (receipt) => (tabId === null ? receipt : { ...receipt, tabId }) },
+								)
+							: change(
+									context,
+									{
+										area: { kind: 'tabs', terminalContextId },
+										destination: dock.destination,
+										type: 'area-relocate',
+										workspaceId: workspace.id,
+									},
+									{ shows: () => (tabId === null ? null : { tabId, terminalContextId }) },
+								);
 					},
 				},
 				id: WORKBENCH_ACTION_IDS.mergeFloatingArea,
 				input: workbenchFloatingAreaInput,
-				title: workbenchMessages.floatingWindowPutBack,
+				title: workbenchMessages.floatingWindowDockLayout,
 			}),
 		),
 		typedRuntime.register(
