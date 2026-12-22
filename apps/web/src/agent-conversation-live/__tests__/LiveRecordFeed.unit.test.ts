@@ -15,7 +15,8 @@ import type {
 } from '../live-interface-contract';
 import { LiveRecordFeed } from '../LiveRecordFeed';
 import { record, shownMessages, turn } from './live-record-harness';
-import { CONFIRMED, inputBox, pageTitled, reply } from './live-screen-harness';
+import { confirmation, CONFIRMED, inputBox, pageTitled, reply } from './live-screen-harness';
+import { ownRecord, runs } from './subagent-record-harness';
 
 const TAKES = { commands: true, trust: false };
 
@@ -318,6 +319,25 @@ describe('a turn whose record does not say how it ended', () => {
 		expect(endings()).toEqual(['interrupted', 'failed']);
 		feed.show(open(['one', 'two', 'three']), 0);
 		expect(endings()).toEqual(['interrupted', 'failed', 'failed']);
+	});
+});
+
+describe('the call a confirmation asks about', () => {
+	it('waits for the person instead of being under way, and has what became of it after it', () => {
+		const { feed } = opened(ownRecord('unfinished', [runs('npm test'), runs('npm run build')]));
+		const items = () =>
+			feed
+				.current()
+				.conversation.entries.flatMap((entry) => (entry.kind === 'turn' ? entry.items : []))
+				.map((item) => (item.kind === 'tool' ? item.status : item.kind));
+		feed.setInterface(inputBox({ busy: true }));
+		expect(items()).toEqual(['running', 'running']);
+		feed.setInterface(confirmation('npm test'));
+		expect(items()).toEqual(['awaiting-approval', 'running']);
+		feed.setInterface(confirmation('npm run\nbuild'));
+		expect(items()).toEqual(['running', 'request', 'awaiting-approval']);
+		feed.setInterface(inputBox({ busy: true }));
+		expect(items()).toEqual(['running', 'request', 'running', 'request']);
 	});
 });
 

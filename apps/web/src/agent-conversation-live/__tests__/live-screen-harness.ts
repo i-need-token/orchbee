@@ -31,6 +31,37 @@ export function inputBox(about: Partial<LiveInterfaceMain> = {}): LiveInterfaceR
 	};
 }
 
+/** A confirmation of `command`, offering to run it once or not, as Antigravity CLI draws one. */
+export function confirmation(command: string): LiveInterfaceReading {
+	return {
+		kind: 'read',
+		surface: {
+			detail: [],
+			dialog: 'command',
+			kind: 'dialog',
+			options: [
+				{
+					checked: null,
+					label: 'Yes, run command',
+					meaning: 'allow',
+					number: 1,
+					writesSettings: false,
+				},
+				{
+					checked: null,
+					label: 'No, cancel',
+					meaning: 'deny',
+					number: 2,
+					writesSettings: false,
+				},
+			],
+			question: 'Do you want to run this command?',
+			subject: [command],
+			title: 'Command',
+		},
+	};
+}
+
 /** A page of the Agent's own in its input box's place, with nothing on it but its title. */
 export function pageTitled(title: string): LiveInterfaceReading {
 	const page: AgentPage = {

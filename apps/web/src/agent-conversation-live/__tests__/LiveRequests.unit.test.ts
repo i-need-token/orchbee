@@ -9,39 +9,8 @@ import type {
 import { LiveDriver } from '../LiveDriver';
 import { LivePageWatch } from '../LivePageWatch';
 import { LiveRequests } from '../LiveRequests';
-import { CONFIRMED, inputBox, pageTitled, reply } from './live-screen-harness';
+import { confirmation, CONFIRMED, inputBox, pageTitled, reply } from './live-screen-harness';
 import { ownRecord, runs } from './subagent-record-harness';
-
-/** A confirmation of `command`, offering to run it once or not, as Antigravity CLI draws one. */
-function confirmation(command: string): LiveInterfaceReading {
-	return {
-		kind: 'read',
-		surface: {
-			detail: [],
-			dialog: 'command',
-			kind: 'dialog',
-			options: [
-				{
-					checked: null,
-					label: 'Yes, run command',
-					meaning: 'allow',
-					number: 1,
-					writesSettings: false,
-				},
-				{
-					checked: null,
-					label: 'No, cancel',
-					meaning: 'deny',
-					number: 2,
-					writesSettings: false,
-				},
-			],
-			question: 'Do you want to run this command?',
-			subject: [command],
-			title: 'Command',
-		},
-	};
-}
 
 /** A question asked alone, whose last option opens a box for an answer of one's own. */
 function question(writing: { readonly text: string } | null): LiveInterfaceReading {

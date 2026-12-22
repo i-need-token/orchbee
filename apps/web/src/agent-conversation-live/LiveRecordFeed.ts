@@ -2,6 +2,7 @@ import type {
 	AgentConversation,
 	BackgroundTask,
 	ConversationActivity,
+	ConversationItem,
 	ConversationRequestRecord,
 	ConversationRetry,
 	ConversationSubagentState,
@@ -32,6 +33,7 @@ import type {
 	LiveTerminalActions,
 } from './agent-conversation-live-contract';
 import { answerResult } from './answerResult';
+import { stepsAskedAbout, withAwaitedStep } from './awaited-step';
 import { endedWithEarlierRun } from './endedWithEarlierRun';
 import type {
 	LiveInterfaceMain,
@@ -148,7 +150,7 @@ function nextTry(
  * Agent's record keeps nothing of, where it stood then.
  */
 interface LeftLine {
-	/** The turn it stands in, after the item of it that was last then, or at its start for null. */
+	/** The turn it stands in, after the item it was about or that was last then; at its start for null. */
 	readonly afterItem: string | null;
 	readonly record: ConversationRequestRecord;
 	readonly turn: string;
@@ -160,21 +162,24 @@ function declined({ request }: ConversationRequestRecord): boolean {
 }
 
 /**
- * The turn with the lines left in it, each where it was left. That the person declined a step needs
- * no line once the step itself says so.
+ * The turn with the lines left in it, each where it was left, in the order they were. That the person
+ * declined a step needs no line once the step itself says so.
  */
 function withLeftLines(turn: ConversationTurn, lines: readonly LeftLine[]): ConversationTurn {
-	let items = turn.items;
-	for (const line of lines) {
-		if (line.turn !== turn.id) continue;
-		const after =
-			line.afterItem === null ? -1 : items.findIndex((item) => item.id === line.afterItem);
-		const asked = items[after];
-		if (asked?.kind === 'tool' && asked.status === 'denied' && declined(line.record)) continue;
-		const at = line.afterItem !== null && after === -1 ? items.length : after + 1;
-		items = [...items.slice(0, at), line.record, ...items.slice(at)];
+	const left = lines.filter((line) => line.turn === turn.id);
+	if (left.length === 0) return turn;
+	const held = new Set(turn.items.map(({ id }) => id));
+	const after = (item: ConversationItem | null): ConversationItem[] => {
+		const told = item?.kind === 'tool' && item.status === 'denied';
+		return left.flatMap(({ afterItem, record }) =>
+			afterItem === (item?.id ?? null) && !(told && declined(record)) ? [record] : [],
+		);
+	};
+	const items = [...after(null), ...turn.items.flatMap((item) => [item, ...after(item)])];
+	for (const { afterItem, record } of left) {
+		if (afterItem !== null && !held.has(afterItem)) items.push(record);
 	}
-	return items === turn.items ? turn : { ...turn, items };
+	return items.length === turn.items.length ? turn : { ...turn, items };
 }
 
 /**
@@ -711,14 +716,18 @@ export class LiveRecordFeed implements LiveConversationFeed {
 		return this.#switch?.leaving() === true;
 	}
 
-	/** Leaves `record` in the conversation after what it holds now; a conversation without a turn has nowhere. */
+	/**
+	 * Leaves `record` in the conversation after the call it was about, or after what the conversation
+	 * holds now where that names none; a conversation without a turn has nowhere.
+	 */
 	#leave(record: ConversationRequestRecord): void {
 		const turn = this.#conversation.entries.filter((entry) => entry.kind === 'turn').at(-1);
 		if (turn === undefined) return;
-		this.#lines = [
-			...this.#lines,
-			{ afterItem: turn.items.at(-1)?.id ?? null, record, turn: turn.id },
-		];
+		const { origin, request } = record;
+		const own = request.kind === 'approval' && origin.kind === 'main';
+		const asked = own ? stepsAskedAbout(turn, request.subject).at(-1) : undefined;
+		const afterItem = (asked ?? turn.items.at(-1))?.id ?? null;
+		this.#lines = [...this.#lines, { afterItem, record, turn: turn.id }];
 		this.#changed();
 	}
 
@@ -816,7 +825,15 @@ export class LiveRecordFeed implements LiveConversationFeed {
 			goesOn ? lastTurn : null,
 			(turn, underWay) => this.#shownTurn(turn, underWay),
 		);
-		const conversation = terminal === null ? recorded : terminal.placed(recorded);
+		// An Agent that does not run asks and shows nothing.
+		const runs = !agentAway(activity);
+		const requests = runs
+			? [...(this.#requests?.pending() ?? []), ...(this.#plans?.pending() ?? [])]
+			: [];
+		const conversation = withAwaitedStep(
+			terminal === null ? recorded : terminal.placed(recorded),
+			requests,
+		);
 		const snapshot: ConversationSnapshot = {
 			...recordedSnapshot(
 				conversation,
@@ -830,8 +847,6 @@ export class LiveRecordFeed implements LiveConversationFeed {
 		};
 		if (terminal === null) return snapshot;
 		const last = conversation.entries.at(-1);
-		// An Agent that does not run asks and shows nothing.
-		const runs = !agentAway(activity);
 		return {
 			...snapshot,
 			agentDraft: runs ? this.#agentDraft : undefined,
@@ -843,9 +858,7 @@ export class LiveRecordFeed implements LiveConversationFeed {
 				snapshot.controls,
 			conversation: this.#settingsLines.placed(conversation),
 			handedBack: this.#driver?.handedBack(),
-			pending: runs
-				? [...(this.#requests?.pending() ?? []), ...(this.#plans?.pending() ?? [])]
-				: [],
+			pending: requests,
 			queue: terminal.queued(),
 			reviews: runs ? (this.#plans?.untold() ?? 0) : 0,
 			sideQuestions: this.#sides?.asked(),
