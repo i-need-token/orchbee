@@ -77,6 +77,8 @@ export function QuestionCard({
 	const armed = useArmed(content);
 	const seen = useSeenToEnd(`${content}:${String(page)}`);
 	const [confirming, setConfirming] = useState(false);
+	/** Whether the person submitted before there was an answer. */
+	const [early, setEarly] = useState(false);
 	const form = useRef<HTMLFormElement>(null);
 	const titleId = useId();
 	const busy = request.state === 'submitting' || draft.sent !== null;
@@ -95,6 +97,7 @@ export function QuestionCard({
 	);
 	const show = useMemoizedFn((next: number) => {
 		setConfirming(false);
+		setEarly(false);
 		change((current) => ({ ...current, question: next }));
 	});
 	const turnTo = useMemoizedFn((next: number) => {
@@ -104,6 +107,7 @@ export function QuestionCard({
 	const answer = useMemoizedFn((update: (current: QuestionDraft) => QuestionDraft) => {
 		if (question === undefined) return;
 		setConfirming(false);
+		setEarly(false);
 		change((current) => ({
 			...current,
 			answers: { ...current.answers, [question.id]: update(questionDraftOf(current, question)) },
@@ -123,6 +127,7 @@ export function QuestionCard({
 		if (first !== undefined && !set.allowsPartial) {
 			// It takes the person to what is left to answer, which may be where they are.
 			turnTo(first);
+			setEarly(true);
 			return;
 		}
 		if (first !== undefined && !confirming) {
@@ -183,7 +188,7 @@ export function QuestionCard({
 		note = intl.formatMessage(confirming ? messages.unansweredConfirm : messages.unanswered, {
 			count: unanswered.length,
 		});
-	}
+	} else if (early) note = intl.formatMessage(messages.answerFirst);
 	return (
 		<RequestCard
 			actions={

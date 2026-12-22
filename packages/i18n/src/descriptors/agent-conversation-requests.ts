@@ -22,6 +22,10 @@ export const agentConversationRequestsMessages = defineMessages({
 		'agentConversationRequests.dock.announceAsked',
 		"Announced to a screen reader when the Agent asks a question without waiting; {title} is the question; agent is the Agent's name.",
 	),
+	answerFirst: message(
+		'agentConversationRequests.question.answerFirst',
+		"Beside the submit button of a card with one question of the Agent's, once the person pressed it with nothing chosen or written.",
+	),
 	answerPlaceholder: message(
 		'agentConversationRequests.question.answerPlaceholder',
 		'Placeholder of the box of a question the person answers only in words.',

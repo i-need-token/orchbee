@@ -73,6 +73,7 @@ export const enUSAgentConversationRequestsMessages = {
 	'agentConversationRequests.progress.skipped': 'Skipped',
 	'agentConversationRequests.progress.todo': 'Not started',
 	'agentConversationRequests.question.addNote': 'Add a note',
+	'agentConversationRequests.question.answerFirst': 'Choose an answer first',
 	'agentConversationRequests.question.answerPlaceholder': 'Your answer',
 	'agentConversationRequests.question.answered': 'Answered',
 	'agentConversationRequests.question.countdown': '{time} left; then {agent} decides',

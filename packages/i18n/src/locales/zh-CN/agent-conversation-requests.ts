@@ -72,6 +72,7 @@ export const zhCNAgentConversationRequestsMessages = {
 	'agentConversationRequests.progress.skipped': '跳过了',
 	'agentConversationRequests.progress.todo': '没做',
 	'agentConversationRequests.question.addNote': '加一句说明',
+	'agentConversationRequests.question.answerFirst': '先选一个答案',
 	'agentConversationRequests.question.answerPlaceholder': '你的回答',
 	'agentConversationRequests.question.answered': '已答',
 	'agentConversationRequests.question.countdown': '还剩 {time}，到时间 {agent} 会自己决定',
