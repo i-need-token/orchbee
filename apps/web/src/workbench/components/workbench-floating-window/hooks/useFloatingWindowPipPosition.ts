@@ -16,14 +16,15 @@ import { beginsAtTopOf } from '../../../utils/workbench-pip-corners';
  */
 export function useFloatingWindowPipPosition(
 	{ pipPosition, regions }: Pick<WorkbenchFloatingFrameLayout, 'pipPosition' | 'regions'>,
-	pip: boolean,
+	/** Whether it shows, or offers its place to a drag. */
+	stands: boolean,
 	workspaceId: string,
 ): FloatingFramePipPosition | null {
 	const { terminalArea } = regions;
 	const [lower, setLower] = React.useState(false);
 	const beginsAtTop = useMemoizedFn(() => beginsAtTopOf(regions, 'right'));
 	React.useLayoutEffect(() => {
-		if (pip && terminalArea !== null) setLower(beginsAtTop());
-	}, [beginsAtTop, pip, terminalArea, workspaceId]);
+		if (stands && terminalArea !== null) setLower(beginsAtTop());
+	}, [beginsAtTop, stands, terminalArea, workspaceId]);
 	return pipPosition ?? (lower ? FLOATING_FRAME_PIP_LOWER_POSITION : null);
 }

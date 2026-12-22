@@ -25,7 +25,7 @@ import type { WorkbenchFocusRouting } from '../../types/workbench-focus-routing'
 import type { WorkbenchRowContentPlace } from '../../types/workbench-panel-file';
 import type { WorkbenchTerminalLastLines } from '../../types/workbench-terminal-last-lines';
 import type { WorkbenchAgentStatusView } from '../../utils/formatWorkbenchAgentStatus';
-import { WorkbenchDropBox } from '../workbench-drop-box/WorkbenchDropBox';
+import { WorkbenchFloatDropPlace } from '../workbench-float-drop-place/WorkbenchFloatDropPlace';
 import { WorkbenchFloatDropZone } from '../workbench-float-drop-zone/WorkbenchFloatDropZone';
 import { FloatingWindowAreaTitle } from './components/floating-window-area-title/FloatingWindowAreaTitle';
 import { useFloatingAreaSummary } from './hooks/useFloatingAreaSummary';
@@ -54,8 +54,8 @@ interface WorkbenchFloatingWindowProps {
 	/** Gives the keys to the tab of the own view the window shows. */
 	readonly focusOwnViews: () => void;
 	/**
-	 * Where a drag of a Panel or a whole Tab drops into the window: over picture in picture, which
-	 * then lights up, or, while the window is closed, at the place it would open.
+	 * Where a drag of a Panel, a whole Tab or a whole Area drops into the window: over picture in
+	 * picture, which then lights up, or, while the window is closed, at the place it offers there.
 	 */
 	readonly floatDrop: WorkbenchFloatDrop;
 	readonly frame: WorkbenchFloatingFrame;
@@ -189,13 +189,22 @@ export function WorkbenchFloatingWindow({
 		floatDrop.getSnapshot,
 	);
 	const takesDrag = pip && floatDropState.shown;
+	const offersPlace = kind === 'closed' && floatDropState.shown;
+	const { ghost, lit } = floatDropState;
+	const dropPlace = React.useMemo(
+		() =>
+			offersPlace
+				? { content: <WorkbenchFloatDropPlace float={floatDrop} ghost={lit ? ghost : null} />, lit }
+				: null,
+		[floatDrop, ghost, lit, offersPlace],
+	);
 	const summary = useFloatingAreaSummary(context);
 	const areaInFront = context !== null && front === 'area';
 	// Everything its row holds, whichever of it shows.
 	const count = (summary?.count ?? 0) + ownViewCount;
 	const fileAlone = summary?.fileAlone === true;
 	const picture = pip && !fileAlone;
-	const pipPosition = useFloatingWindowPipPosition(layout, pip, workspaceId);
+	const pipPosition = useFloatingWindowPipPosition(layout, pip || offersPlace, workspaceId);
 	const bodyReference = React.useRef<HTMLDivElement | null>(null);
 	const [body, setBody] = React.useState<HTMLDivElement | null>(null);
 	const attachBody = useMemoizedFn((element: HTMLDivElement | null) => {
@@ -286,12 +295,8 @@ export function WorkbenchFloatingWindow({
 				close={frameClose}
 				contentReference={areaInFront && !fileAlone ? null : bodyReference}
 				dispatch={frame.dispatch}
-				dropLit={takesDrag && floatDropState.lit}
-				dropPreview={
-					floatDropState.lit && floatDropState.ghost !== null ? (
-						<WorkbenchDropBox ghost={floatDropState.ghost} head='tab-row' />
-					) : null
-				}
+				dropLit={takesDrag && lit}
+				dropPlace={dropPlace}
 				focusContent={focusContent}
 				focusRequest={request}
 				focusTerminal={returnToTerminal}

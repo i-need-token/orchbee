@@ -66,10 +66,8 @@ export interface UseWorkbenchAreaDropOptions {
  * Lets a whole Tab, or a Tab Group, dragged out of its Tab row drop on `element`, an Area, past the
  * Area's own Tab row: in a docked Area, the quarter at an edge makes a new Area of Tabs on that side;
  * the middle, and the whole of a floating window's, joins the Area right after the Tab it shows, a
- * pinned Tab after the pinned ones. Over its own docked Area, away from an edge that takes it, a Tab
- * goes to the floating window, as a Tab dragged off a browser's row becomes a window. The File Bar's
- * middle refuses it with the no-drop pointer, as do the edges of an Area of another Workspace and its
- * own Area in the floating window. A whole docked Area dragged here moves to the side whose edge the
+ * pinned Tab after the pinned ones. Its own Area away from an edge that takes it, the File Bar's
+ * middle and the edges of an Area of another Workspace refuse it with the no-drop pointer. A whole docked Area dragged here moves to the side whose edge the
  * pointer is at, and over the middle of another Area of Tabs merges into it; the File Bar on a left or
  * right edge that is the layout's own docks along that side of the whole layout instead, as Move File
  * Bar Left or Right does. Its own Area, a move that leaves the layout as it is, and the File Bar's
@@ -134,8 +132,7 @@ export function useWorkbenchAreaDrop(
 					side,
 				};
 			}
-			if (own) return floats(payload);
-			if (tabsId === null || tabModel === null) return REFUSED;
+			if (own || tabsId === null || tabModel === null) return REFUSED;
 			const tabs = tabModel.getSnapshot();
 			const { pinned } = payload;
 			const index = pinned

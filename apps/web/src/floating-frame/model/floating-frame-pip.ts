@@ -140,6 +140,30 @@ export function floatingFramePipBox(
 	});
 }
 
+/** How large the place that offers itself to a drag is, of picture-in-picture's own size. */
+const PIP_OFFER_SHARE = 0.5;
+
+/**
+ * Where a drag finds the closed frame: a smaller box in picture-in-picture's, in the corner that one
+ * keeps to, so that it hides less of what else the drag could reach.
+ */
+export function floatingFramePipOfferBox(
+	pipBox: FloatingFrameBox,
+	position: FloatingFramePipPosition | null,
+): FloatingFrameBox {
+	const { corner } = position ?? PIP_FIRST_POSITION;
+	const height = Math.round(pipBox.height * PIP_OFFER_SHARE);
+	const width = Math.round(pipBox.width * PIP_OFFER_SHARE);
+	const fromLeft = corner === 'bottom-left' || corner === 'top-left';
+	const fromTop = corner === 'top-left' || corner === 'top-right';
+	return {
+		height,
+		left: fromLeft ? pipBox.left : pipBox.left + pipBox.width - width,
+		top: fromTop ? pipBox.top : pipBox.top + pipBox.height - height,
+		width,
+	};
+}
+
 /**
  * Where picture-in-picture goes to make room for something under it, of which `shareLeft` says how
  * much each box leaves: into the first of `corners` that leaves it whole, else the first that leaves

@@ -176,18 +176,23 @@
 	}
 }
 
-/* What a drag would open the closed frame with, at the frame's box and in its shape. It lets the
-   pointer through, so the drag stays on the place that says so. */
-.preview {
+/* Where a drag finds the closed frame: small until a release would drop there, then as large as the
+   picture-in-picture it becomes. */
+.dropPlace {
 	position: absolute;
 	top: var(--ob-comp-floating-frame-block-start);
 	left: var(--ob-comp-floating-frame-inline-start);
 	width: var(--ob-comp-floating-frame-inline-size);
 	height: var(--ob-comp-floating-frame-block-size);
-	border-radius: var(--ob-ref-radius-2xl);
-	box-shadow: var(--ob-comp-floating-frame-shadow);
-	animation: floating-frame-show var(--ob-sys-motion-duration-fast)
+	border-radius: var(--ob-ref-radius-xl);
+	box-shadow: var(--ob-comp-floating-frame-pip-shadow);
+	animation: floating-frame-show var(--ob-sys-motion-duration-normal)
 		var(--ob-sys-motion-easing-enter);
+	transition:
+		top var(--ob-sys-motion-duration-fast) var(--ob-sys-motion-easing-standard),
+		left var(--ob-sys-motion-duration-fast) var(--ob-sys-motion-easing-standard),
+		width var(--ob-sys-motion-duration-fast) var(--ob-sys-motion-easing-standard),
+		height var(--ob-sys-motion-duration-fast) var(--ob-sys-motion-easing-standard);
 }
 
 /* Picture-in-picture: the same frame at its own box, a card with a title above the content instead

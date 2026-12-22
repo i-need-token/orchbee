@@ -11,8 +11,8 @@ export interface WorkbenchFloatDropState {
 const HIDDEN: WorkbenchFloatDropState = Object.freeze({ ghost: null, lit: false, shown: false });
 
 /**
- * The place where a drag of a whole Tab or a Panel in the layout drops into the Workspace's floating
- * window. It shows while such a drag runs, and lights up while a release would move what the drag
+ * The place where a drag of a whole Tab, a Panel or a whole Area in the layout drops into the
+ * Workspace's floating window. It shows while such a drag runs, and lights up while a release would move what the drag
  * carries into that window: over the place itself, or anywhere with Alt held.
  */
 export class WorkbenchFloatDrop {

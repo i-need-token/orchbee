@@ -7,6 +7,7 @@ import {
 	floatingFrameInsets,
 	floatingFrameOpenBox,
 	floatingFramePipBox,
+	floatingFramePipOfferBox,
 	floatingFramePipPosition,
 	floatingFramePipSize,
 	resizeFloatingFrame,
@@ -46,10 +47,11 @@ interface FloatingFrameProps {
 	/** Whether a drag over the frame would drop on the whole of it, which lights it up. */
 	readonly dropLit?: boolean | undefined;
 	/**
-	 * What a release of the running drag would open the closed frame with, which shows at the box the
-	 * frame would open at; null for nothing.
+	 * The place of the closed frame that a running drag can drop into, with what it shows there and
+	 * whether a release now would: half of picture-in-picture, which grows to the whole of it for that.
+	 * Null while no such drag runs.
 	 */
-	readonly dropPreview?: React.ReactNode;
+	readonly dropPlace?: { readonly content: React.ReactNode; readonly lit: boolean } | null;
 	/**
 	 * The box picture-in-picture last left by itself, as it does to make room for what it lay over: it
 	 * glides from there to where it now shows. Each new one glides once.
@@ -120,8 +122,8 @@ interface FloatingFrameProps {
  * inside the window runs, picture-in-picture fades and lets it through to the places beneath; files
  * dragged in from outside, which nothing beneath takes, still drop on it. A File Bar shown over the
  * terminal area covers it, and picture-in-picture shows again where it was once that File Bar closes.
- * Esc that nothing inside took shrinks the open frame. Closed, it shows nothing but what a running
- * drag would open it with.
+ * Esc that nothing inside took shrinks the open frame. Closed, it shows nothing but the place where a
+ * running drag can drop into it, which opens it as picture-in-picture there.
  */
 export function FloatingFrame({
 	children,
@@ -129,7 +131,7 @@ export function FloatingFrame({
 	contentReference,
 	dispatch,
 	dropLit = false,
-	dropPreview = null,
+	dropPlace = null,
 	focusContent,
 	focusRequest,
 	focusTerminal,
@@ -155,13 +157,13 @@ export function FloatingFrame({
 }: FloatingFrameProps): React.ReactNode {
 	const { kind, tier } = mode;
 	const shown = kind !== 'closed';
-	const previews = !shown && dropPreview !== null;
-	// What a drag opened the frame with showed the frame there already, so it stands there at once.
+	const offers = !shown && dropPlace !== null;
+	// The place a drag dropped into showed the frame there already, so it stands there at once.
 	const [foreshown, setForeshown] = React.useState(false);
-	const standsForeshown = kind === 'open' ? foreshown : previews;
+	const standsForeshown = shown ? foreshown : offers;
 	if (standsForeshown !== foreshown) setForeshown(standsForeshown);
 	const { end: endMotion, motion } = useFloatingFrameMotion(frameId, kind, pipGlideFrom);
-	const measured = useFloatingFrameRegions(regions, shown || previews);
+	const measured = useFloatingFrameRegions(regions, shown || offers);
 	// An ask the frame does not show for lapses, so that it cannot move the keys when it shows later.
 	// While the frame shows, its content or picture-in-picture takes the ask.
 	React.useLayoutEffect(() => {
@@ -203,30 +205,33 @@ export function FloatingFrame({
 		resizePip(floatingFramePipPosition(current, landed), floatingFramePipSize(landed));
 	});
 	const putBack = useMemoizedFn(() => resizeOpen(null));
-	if (measured === null || (!shown && !previews)) return null;
-	const cover = floatingFrameCover(measured, tier);
-	const openBox = floatingFrameOpenBox(measured, tier, openInsets);
-	if (previews) {
+	if (measured === null) return null;
+	const pipBox = floatingFramePipBox(measured, pipPosition, pipSize);
+	if (!shown) {
+		if (dropPlace === null) return null;
+		const place = dropPlace.lit ? pipBox : floatingFramePipOfferBox(pipBox, pipPosition);
 		return (
 			<div className={styles['layer']} data-slot='floating-frame-layer'>
 				<div
-					className={styles['preview']}
-					key='preview'
+					className={styles['dropPlace']}
+					data-lit={dropPlace.lit || undefined}
+					key='drop-place'
 					style={
 						{
-							'--ob-comp-floating-frame-block-size': `${openBox.height}px`,
-							'--ob-comp-floating-frame-block-start': `${openBox.top}px`,
-							'--ob-comp-floating-frame-inline-size': `${openBox.width}px`,
-							'--ob-comp-floating-frame-inline-start': `${openBox.left}px`,
+							'--ob-comp-floating-frame-block-size': `${place.height}px`,
+							'--ob-comp-floating-frame-block-start': `${place.top}px`,
+							'--ob-comp-floating-frame-inline-size': `${place.width}px`,
+							'--ob-comp-floating-frame-inline-start': `${place.left}px`,
 						} satisfies React.CSSProperties
 					}
 				>
-					{dropPreview}
+					{dropPlace.content}
 				</div>
 			</div>
 		);
 	}
-	const pipBox = floatingFramePipBox(measured, pipPosition, pipSize);
+	const cover = floatingFrameCover(measured, tier);
+	const openBox = floatingFrameOpenBox(measured, tier, openInsets);
 	const gap = cover.gap ?? { height: 0, left: cover.left, top: cover.top, width: 0 };
 	const overSidebar = !pip && tier !== 'full' && openBox.left < measured.sidebar;
 	const box = pip ? pipBox : openBox;

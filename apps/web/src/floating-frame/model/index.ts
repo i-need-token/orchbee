@@ -21,6 +21,7 @@ export {
 	FLOATING_FRAME_PIP_LOWER_POSITION,
 	floatingFramePipAside,
 	floatingFramePipBox,
+	floatingFramePipOfferBox,
 	floatingFramePipPosition,
 	floatingFramePipSize,
 	moveFloatingFramePip,

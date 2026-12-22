@@ -63,6 +63,11 @@ export interface WorkbenchAreaDragPayload {
 		target: WorkbenchAreaReference,
 		side: WorkbenchAreaSide,
 	) => WorkbenchAreaEdgeDrop | null;
+	/**
+	 * Moves it into the floating window with all its Tabs, as its Area menu does, and settles with it;
+	 * null for the File Bar and for a layout's only Area of Tabs, which stay docked.
+	 */
+	readonly float: (() => Promise<unknown>) | null;
 	/** The Tab an Area of Tabs shows; null for the File Bar. */
 	readonly ghost: WorkbenchDragGhost | null;
 	/**

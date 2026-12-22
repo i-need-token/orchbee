@@ -5,7 +5,11 @@ import type { TabStripDragDetach } from '@orchbee/tab-strip';
 import * as React from 'react';
 
 import { carryPointerDrag, PointerDragCarrier, startPointerDrag } from '../../pointer-drag';
-import { findWorkbenchWorkspace, workspaceHoldsArea } from '../../project-workspace';
+import {
+	findWorkbenchWorkspace,
+	listWorkspaceDockedContexts,
+	workspaceHoldsArea,
+} from '../../project-workspace';
 import { WORKBENCH_ACTION_IDS } from '../actions/workbench-action-ids';
 import {
 	WORKBENCH_AREA_DRAG,
@@ -24,7 +28,11 @@ import type { WorkbenchFloatDrop } from '../model/WorkbenchFloatDrop';
 import type { WorkbenchHiddenDockedAreas } from '../model/WorkbenchHiddenDockedAreas';
 import type { WorkbenchProjectWorkspaceRuntime } from '../model/WorkbenchProjectWorkspaceRuntime';
 import type { WorkbenchTabRowDrag } from '../model/WorkbenchTabRowDrag';
-import type { WorkbenchAreaReference, WorkbenchAuthority } from '../types/workbench-authority';
+import type {
+	WorkbenchAreaDestination,
+	WorkbenchAreaReference,
+	WorkbenchAuthority,
+} from '../types/workbench-authority';
 import type { useWorkbenchActions } from './useWorkbenchActions';
 
 /** What the place a whole Area's drag starts from hears of it, to step out of the drag's way. */
@@ -118,6 +126,7 @@ export function useWorkbenchAreaDrags({
 		): void => {
 			let move: Promise<ActionResult<unknown>> | null = null;
 			let endCarry: (() => void) | null = null;
+			let endFloat: (() => void) | null = null;
 			const start = () => {
 				const workspace = workspaceOf(area);
 				if (workspace === undefined) return null;
@@ -135,6 +144,16 @@ export function useWorkbenchAreaDrags({
 						intl.formatMessage(workbenchMessages.contentMoveLayout);
 					tabIds = shown.map((tab) => tab.id);
 				}
+				const ghost = area.kind === 'tabs' ? { icon, title: label } : null;
+				const relocate = (destination: WorkbenchAreaDestination) => {
+					move = invoke(
+						WORKBENCH_ACTION_IDS.relocateArea,
+						{ area, destination, workspaceId },
+						'pointer',
+					).completion;
+					return move;
+				};
+				const floats = ghost !== null && listWorkspaceDockedContexts(workspace).length > 1;
 				const payload: WorkbenchAreaDragPayload = {
 					area,
 					edgeDrop: (target, side) => {
@@ -158,7 +177,8 @@ export function useWorkbenchAreaDrags({
 							? { kind: 'beside', side, target }
 							: null;
 					},
-					ghost: area.kind === 'tabs' ? { icon, title: label } : null,
+					float: floats ? () => relocate({ kind: 'float' }) : null,
+					ghost,
 					merge: (targetTerminalContextId) => {
 						if (area.kind !== 'tabs') return undefined;
 						move = invoke(
@@ -168,23 +188,18 @@ export function useWorkbenchAreaDrags({
 						).completion;
 						return move;
 					},
-					relocate: (destination) => {
-						move = invoke(
-							WORKBENCH_ACTION_IDS.relocateArea,
-							{ area, destination, workspaceId },
-							'pointer',
-						).completion;
-						return move;
-					},
+					relocate,
 					workspaceId,
 				};
 				endCarry = rowDrag.carry(tabIds);
+				if (floats) endFloat = float.begin(ghost);
 				watch?.started();
 				return WORKBENCH_AREA_DRAG.carry(payload, label);
 			};
 			startPointerDrag(event.nativeEvent, event.currentTarget, start, (_dropped, settled) => {
 				void settled.then(() => {
 					endCarry?.();
+					endFloat?.();
 					giveKeysBack();
 				});
 				watch?.ended(move);
