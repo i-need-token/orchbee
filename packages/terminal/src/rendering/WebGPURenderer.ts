@@ -265,6 +265,13 @@ interface WebGPUShapingInputs {
 	readonly textBlinkVisible: boolean;
 }
 
+interface HoveredLinkRange {
+	readonly endX: number;
+	readonly endY: number;
+	readonly startX: number;
+	readonly startY: number;
+}
+
 interface PreparedWebGPURow {
 	readonly atlasGeneration: number;
 	readonly backgroundData: readonly number[];
@@ -894,8 +901,8 @@ export class WebGPURenderer {
 	private currentAbsoluteTop = 0;
 
 	// Link hover
-	private hoveredLinkRange: { startX: number; startY: number; endX: number; endY: number } | null =
-		null;
+	private hoveredLinkRange: HoveredLinkRange | null = null;
+	private lastHoveredLinkRange: HoveredLinkRange | null = null;
 
 	// Glyph atlas (Canvas 2D for rasterization, uploaded as WebGPU texture)
 	private atlasCanvas: HTMLCanvasElement;
@@ -2419,6 +2426,7 @@ export class WebGPURenderer {
 				previous.shaping !== shaping ||
 				previous.atlasGeneration !== this.atlasGeneration ||
 				previous.cursorKey !== cursorKey ||
+				this.hoveredLinkChangedIn(y) ||
 				previous.defaultColorsKey !== defaultColorsKey;
 			let prepared = previous;
 			if (rebuild) {
@@ -2485,6 +2493,7 @@ export class WebGPURenderer {
 		);
 		this.lastCursorPosition = { x: cursor.column, y: cursor.row };
 		this.lastCursorEnabled = cursorEnabled;
+		this.lastHoveredLinkRange = this.hoveredLinkRange;
 		this.preeditDirty = false;
 		this.textBlinkDirty = false;
 		buffer.markRendered();
@@ -3023,7 +3032,7 @@ export class WebGPURenderer {
 			cursor.visible && (!this.focused || this.cursorVisible) && preeditLayout === null;
 		const rowsToRender = new Set<number>();
 		for (let y = 0; y < rows; y++) {
-			if (forceAll || buffer.rows[y]?.dirty === true) {
+			if (forceAll || buffer.rows[y]?.dirty === true || this.hoveredLinkChangedIn(y)) {
 				rowsToRender.add(y);
 				if (y > 0) rowsToRender.add(y - 1);
 				if (y + 1 < rows) rowsToRender.add(y + 1);
@@ -3229,6 +3238,7 @@ export class WebGPURenderer {
 		}
 		this.lastCursorPosition = { x: cursor.column, y: cursor.row };
 		this.lastCursorEnabled = cursorEnabled;
+		this.lastHoveredLinkRange = this.hoveredLinkRange;
 		this.preeditDirty = false;
 		this.textBlinkDirty = false;
 		buffer.markRendered();
@@ -3891,9 +3901,7 @@ export class WebGPURenderer {
 		return this.lastTelemetry;
 	}
 
-	setHoveredLinkRange(
-		range: { startX: number; startY: number; endX: number; endY: number } | null,
-	): void {
+	setHoveredLinkRange(range: HoveredLinkRange | null): void {
 		const current = this.hoveredLinkRange;
 		if (
 			current === range ||
@@ -3906,8 +3914,17 @@ export class WebGPURenderer {
 		)
 			return;
 		this.hoveredLinkRange = range;
-		this.searchDirty = true;
 		this.requestRenderCallback?.();
+	}
+
+	/** Whether a row holds part of the hovered link now or held one in the last frame, and it changed. */
+	private hoveredLinkChangedIn(row: number): boolean {
+		return (
+			this.hoveredLinkRange !== this.lastHoveredLinkRange &&
+			[this.hoveredLinkRange, this.lastHoveredLinkRange].some(
+				(range) => range !== null && row >= range.startY && row <= range.endY,
+			)
+		);
 	}
 
 	get charWidth(): number {

@@ -836,12 +836,12 @@ reconstructible shaping and background, text, and overlay instance segments for 
 grid. An entry is reusable only while its packed row is not dirty and its source identity, shaping
 inputs, resolved default colors, atlas generation, and row-local cursor projection still agree, and
 no global presentation invalidation is pending.
-Dirty rows rebuild from the packed source; moving the cursor rebuilds its previous and current rows.
-A complete Host redraw, surface or font geometry change, theme publication, device-pixel change,
-selection, search, preedit, text-blink, or link-hover change conservatively invalidates every
-affected prepared segment. Atlas reset or growth invalidates every cached text UV. The cache is
-bounded by the visible rows and their current compact instance payload and never participates in
-`markRendered()` ownership.
+Dirty rows rebuild from the packed source; moving the cursor or the hovered link rebuilds its
+previous and current rows. A complete Host redraw, surface or font geometry change, theme
+publication, device-pixel change, selection, search, preedit, or text-blink change conservatively
+invalidates every affected prepared segment. Atlas reset or growth invalidates every cached text UV.
+The cache is bounded by the visible rows and their current compact instance payload and never
+participates in `markRendered()` ownership.
 
 Each WebGPU instance stream retains the row-segment identities and lengths, one geometrically grown
 `Float32Array` mirror, and one geometrically grown GPU vertex buffer. When changed row segments keep

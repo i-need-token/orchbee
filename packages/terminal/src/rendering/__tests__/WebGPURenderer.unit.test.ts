@@ -2401,7 +2401,7 @@ describe('projected terminal renderer', () => {
 		renderer.dispose();
 	});
 
-	it('underlines every visible cell of a multi-row packed link range', async () => {
+	it('underlines every visible cell of a multi-row packed link range and only while hovered', async () => {
 		vi.stubGlobal('window', { devicePixelRatio: 1 });
 		vi.stubGlobal('navigator', {});
 		const stroke = vi.fn<() => void>();
@@ -2410,11 +2410,19 @@ describe('projected terminal renderer', () => {
 		});
 		const renderer = new WebGPURenderer(createCanvas(undefined, {}, undefined, undefined, stroke));
 		await renderer.initGPU();
+		const source = createPackedSource(['AAAAA', 'BBBBB', 'CCCCC', 'DDDDD']);
+		renderer.renderPacked(source);
+
 		renderer.setHoveredLinkRange({ startX: 1, startY: 0, endX: 1, endY: 1 });
-
-		renderer.renderPacked(createPackedSource(['AAAAA', 'BBBBB']), true);
-
+		renderer.renderPacked(source);
 		expect(stroke).toHaveBeenCalledTimes(6);
+		expect(renderer.getLastFrameTelemetry()?.rowsRendered).toBeLessThan(4);
+
+		stroke.mockClear();
+		renderer.setHoveredLinkRange(null);
+		renderer.renderPacked(source);
+		expect(stroke).not.toHaveBeenCalled();
+		expect(renderer.getLastFrameTelemetry()?.rowsRendered).toBeGreaterThanOrEqual(2);
 		renderer.dispose();
 	});
 
@@ -2620,7 +2628,7 @@ describe('projected terminal renderer', () => {
 		renderer.dispose();
 	});
 
-	it('rebuilds only the cursor row when a block cursor moves within it', async () => {
+	it('rebuilds only the rows in which a block cursor or a hovered link moves', async () => {
 		vi.stubGlobal('window', { devicePixelRatio: 1 });
 		vi.stubGlobal('document', { createElement: () => createCanvas() });
 		vi.stubGlobal('GPUTextureUsage', { TEXTURE_BINDING: 1, COPY_DST: 2, RENDER_ATTACHMENT: 4 });
@@ -2656,6 +2664,13 @@ describe('projected terminal renderer', () => {
 			rowsRendered: 1,
 		});
 		expect(renderer.getLastFrameTelemetry()?.vertexUploadBytes).toBeGreaterThan(16);
+
+		for (const range of [{ endX: 1, endY: 2, startX: 0, startY: 2 }, null]) {
+			renderer.setHoveredLinkRange(range);
+			renderer.renderPacked(source);
+			expect(renderer.getLastFrameTelemetry()).toMatchObject({ cellsVisited: 2, rowsRendered: 1 });
+			expect(renderer.getLastFrameTelemetry()?.vertexUploadBytes).toBeGreaterThan(16);
+		}
 		renderer.dispose();
 	});
 
