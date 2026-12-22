@@ -7,9 +7,12 @@ const UNREAD_MS = 600;
 /** How soon after the person's command went in a page that came counts as one it opened. */
 const OPENS_WITHIN_MS = 5000;
 
-/** The Agent's screen as far as the watch asks: whether Orchbee is on its way through pages there. */
+/** What the watch asks of the way to the Agent's screen. */
 interface Passage {
+	/** Whether what is under way goes through pages of the Agent's by itself. */
 	readonly passing: boolean;
+	/** Whether nothing the person asked is under way there, and the screen reads as that left it. */
+	readonly quiet: boolean;
 }
 
 /** The page the screen shows in the input box's place; null for a screen that shows none. */
@@ -36,9 +39,10 @@ function pageOn(reading: LiveInterfaceReading): AgentPage | null {
  * What the Agent shows in its input box's place: a page of its own, which the conversation shows as a
  * card, or a screen nothing here can read. A page counts as soon as it reads, but not one Orchbee
  * passes on its way to what the person asked; a screen that cannot be read counts once it stays so a
- * little while, since the Agent's screen reads so for a moment as it draws. A page that came soon
- * after a command of the person's went in is the one the command opened, which the conversation then
- * need not show as a message.
+ * little while, since the Agent's screen reads so for a moment as it draws, and only once what the
+ * person asked is over, which until then shows as under way. A page that came soon after a command of
+ * the person's went in is the one the command opened, which the conversation then need not show as a
+ * message.
  */
 export class LivePageWatch implements CommandWatch {
 	readonly #changed: () => void;
@@ -47,8 +51,11 @@ export class LivePageWatch implements CommandWatch {
 	readonly #driver: Passage;
 	#page: AgentPage | null = null;
 	#reading: LiveInterfaceReading = { kind: 'pending' };
+	/** Looks at a screen that cannot be read once more when it has stayed so long enough. */
 	#settling: ReturnType<typeof setTimeout> | null = null;
 	#unread = false;
+	/** Since when the screen cannot be read; null while it reads. */
+	#unreadSince: number | null = null;
 
 	constructor(driver: Passage, changed: () => void) {
 		this.#changed = changed;
@@ -80,7 +87,7 @@ export class LivePageWatch implements CommandWatch {
 		this.look();
 	}
 
-	/** Takes the screen as it read last anew, as once Orchbee is no longer on its way through pages. */
+	/** Takes the screen as it read last anew, as once what the person asked there is over. */
 	look(): void {
 		const reading = this.#reading;
 		if (reading.kind === 'unknown') {
@@ -110,17 +117,24 @@ export class LivePageWatch implements CommandWatch {
 
 	#awaitUnread(): void {
 		if (this.#unread || this.#settling !== null) return;
-		this.#settling = setTimeout(() => {
-			this.#settling = null;
-			if (this.#driver.passing) return;
-			this.#openedBy();
-			this.#page = null;
-			this.#unread = true;
-			this.#changed();
-		}, UNREAD_MS);
+		this.#unreadSince ??= Date.now();
+		const left = this.#unreadSince + UNREAD_MS - Date.now();
+		if (left > 0) {
+			this.#settling = setTimeout(() => {
+				this.#settling = null;
+				this.#awaitUnread();
+			}, left);
+			return;
+		}
+		if (!this.#driver.quiet) return;
+		this.#openedBy();
+		this.#page = null;
+		this.#unread = true;
+		this.#changed();
 	}
 
 	#endSettling(): void {
+		this.#unreadSince = null;
 		if (this.#settling === null) return;
 		clearTimeout(this.#settling);
 		this.#settling = null;
