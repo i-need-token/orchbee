@@ -14,6 +14,10 @@
 //! handles stay open, so its link may read them; the first try wakes each active slot's link
 //! through the event the link registered, and the gate passes once no slot is active. A link never
 //! touches a gate whose slot it has settled, since the terminal may then end at once.
+//!
+//! A link whose Keeper missed its deadline settles its slots and leaves the holdings there, where
+//! they keep the terminal's console or PTY open. The next attachment holds a running terminal again
+//! under the same id, and releases that id for one that is ending (`leave`).
 
 const std = @import("std");
 const builtin = @import("builtin");
@@ -101,7 +105,7 @@ pub const Gate = if (!supported) void else struct {
         defer self.mutex.unlock();
         std.debug.assert(self.slots[index].state == .queued);
         if (self.ending) {
-            self.settleLocked(index);
+            self.cancelLocked(index);
             return false;
         }
         self.slots[index].state = .holding;
@@ -114,8 +118,34 @@ pub const Gate = if (!supported) void else struct {
         self.mutex.lock();
         defer self.mutex.unlock();
         if (!self.ending or self.slots[index].state != .queued) return false;
-        self.settleLocked(index);
+        self.cancelLocked(index);
         return true;
+    }
+
+    /// Settles a queued hold its link never made, so its attachment did not try the terminal.
+    fn cancelLocked(self: *Gate, index: usize) void {
+        self.slots[index].serial = 0;
+        self.settleLocked(index);
+    }
+
+    /// The holding id under which an earlier attachment may have left the terminal with its Keeper,
+    /// for the attachment `serial` in slot `index` to release now that the terminal is ending. Null
+    /// for one that is not, that no Keeper ever held, or that this attachment held or released.
+    pub fn leave(self: *Gate, index: usize, serial: u64) ?[16]u8 {
+        self.mutex.lock();
+        defer self.mutex.unlock();
+        const slot = &self.slots[index];
+        if (!self.ending or slot.active() or slot.serial == serial) return null;
+        const holding = self.holding_id orelse return null;
+        slot.serial = serial;
+        return holding;
+    }
+
+    /// Whether the terminal is ending, so no attachment holds it again.
+    pub fn isEnding(self: *Gate) bool {
+        self.mutex.lock();
+        defer self.mutex.unlock();
+        return self.ending;
     }
 
     /// Records a hold the Keeper answered. True when the slot must release now, because the

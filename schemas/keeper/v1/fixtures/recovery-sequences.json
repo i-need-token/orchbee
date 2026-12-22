@@ -565,7 +565,7 @@
 			]
 		},
 		{
-			"name": "assign-while-a-live-target-may-claim",
+			"name": "assign-replacing-the-mark-of-a-live-target",
 			"hosts": [
 				{
 					"name": "H",
@@ -662,27 +662,31 @@
 						"mark": "a1b2c3d4e5f60718293a4b5c6d7e8f90"
 					},
 					"reply": {
-						"type": "refused",
-						"id": 1,
-						"reason": "marked"
+						"type": "assign-result",
+						"id": 1
 					}
 				},
 				{
-					"worker": true,
+					"host": "N",
 					"request": {
-						"type": "assign",
+						"type": "claim",
 						"id": 1,
 						"holding": "5f0c2d6e8a9b4c3d2e1f0a9b8c7d6e5f",
-						"for": {
-							"pid": 4300,
-							"created": "01db3f0e5c7a1b30"
+						"mark": "0d1e2f3a4b5c6d7e8f9a0b1c2d3e4f5a",
+						"program": {
+							"pid": 5120,
+							"created": "01db3f0e5c7a2b40"
 						},
-						"mark": "a1b2c3d4e5f60718293a4b5c6d7e8f90"
+						"terminal": {
+							"creationId": "55555555555555555555555555555555",
+							"hostEpoch": "66666666666666666666666666666666",
+							"terminalId": "77777777777777777777777777777777"
+						}
 					},
 					"reply": {
 						"type": "refused",
 						"id": 1,
-						"reason": "marked"
+						"reason": "stale-mark"
 					}
 				}
 			],
@@ -691,7 +695,7 @@
 					"holding": "5f0c2d6e8a9b4c3d2e1f0a9b8c7d6e5f",
 					"owner": "H",
 					"state": "orphaned",
-					"for": "N"
+					"for": "R"
 				}
 			]
 		},

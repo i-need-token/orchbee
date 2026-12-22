@@ -306,12 +306,16 @@ pub const Programs = struct {
         }
     }
 
-    /// Each attachment tries each program once; a Keeper without `programs` takes none.
+    /// Each attachment tries each running program once, and releases what a failed one left of an
+    /// ended program; a Keeper without `programs` takes none.
     fn offer(self: *Programs, attachments: *keeper_link.Attachments) void {
         if (comptime !is_windows and !posix_keeper) return;
         if (!attachments.any()) return;
         for (self.entries.items) |entry| {
-            if (entry.outcome() != null) continue;
+            if (entry.outcome() != null) {
+                attachments.offerEnded(entry.gateOf());
+                continue;
+            }
             const facts: @FieldType(keeper_link.Program, "facts") = .{
                 .process = .{ .pid = entry.spawned.pid, .created = entry.spawned.created },
                 .program_id = entry.id,

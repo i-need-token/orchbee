@@ -42,3 +42,12 @@ pub fn gate(target: *process.Process) ?*Gate {
         else => null,
     };
 }
+
+/// Whether a Keeper holds the terminal until it is disposed, also once its leader ended, as on macOS and
+/// Linux one that ever held it does: an attachment holds it again, and so brings its leader's status.
+pub fn heldUntilDisposed(target: *process.Process) bool {
+    return switch (builtin.os.tag) {
+        .linux, .macos => !target.inert and target.keeper.gate.knownId() != null,
+        else => false,
+    };
+}

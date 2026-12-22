@@ -2,15 +2,14 @@
 //! a runtime root the test owns, with the test as the Worker of all three and real programs on the
 //! pinned conpty, which the runner stages beside this executable. A move keeps its program's
 //! processes, screen, and history; after it, typed input and a resize reach the program through
-//! the new Host, and closing the terminal there ends the program and its OpenConsole. Moves during
-//! output whose sequences cross reads park only at ground, and one while a program stops inside
-//! its own sequence is refused as passing and leaves the terminal on its old Host. A failure forced
-//! at every step of a move leaves the terminal reading on its old Host with every handle count back
-//! at its baseline, and ending the old Host after the quiesce, or the Keeper at any step, leaves
-//! the program running. A run that asks for it reports the pause from the quiesce to the claim
-//! during a flood, at the default scrollback, and at 100 MB of history. The test reads screens and
-//! history only as a Worker does: through attachments, their snapshot frames, and the plain export
-//! of select-all.
+//! the new Host, and closing the terminal there ends the program and its OpenConsole. A program
+//! that stopped inside its own sequence completes it on the new Host. A failure forced at every
+//! step of a move leaves the terminal reading on its old Host with every handle count back at its
+//! baseline, and ending the old Host after the quiesce, or the Keeper at any step, leaves the
+//! program running. A run that asks for it reports the pause from the quiesce to the claim during a
+//! flood, at the default scrollback, and at 100 MB of history. The test reads screens and history
+//! only as a Worker does: through attachments, their snapshot frames, and the plain export of
+//! select-all.
 
 const std = @import("std");
 const moves = @import("handover-move-support");
@@ -265,7 +264,7 @@ test "a numbered-line probe and a full-screen program move with their processes,
     try f.expectCounts(before.all(), 10_000);
 }
 
-test "moves during output whose sequences cross reads park only at ground and lose or repeat no line" {
+test "moves during output whose sequences cross reads lose, repeat, and damage no line" {
     var f = try Fixture.createWith(.process);
     defer f.destroy();
     const before = try f.counts();
@@ -283,7 +282,7 @@ test "moves during output whose sequences cross reads park only at ground and lo
         const answer = try f.quiesce(owner, id, f.identity(owner.other()), 30);
         if (answer.kind == MessageKind.typed_failure) {
             f.spin = false;
-            // Output that reaches no ground within the bound refuses the quiesce as passing.
+            // A quiesce refused as passing leaves the terminal reading.
             try expectFailure(answer, "move-passing", null);
             passed += 1;
             if (passed > 30) return error.FloodNeverParked;
@@ -318,7 +317,7 @@ test "moves during output whose sequences cross reads park only at ground and lo
     try f.expectCounts(before.all(), 10_000);
 }
 
-test "a move while a program stops inside its own sequence is refused as passing and leaves the terminal on its old Host" {
+test "a program that stops inside its own sequence moves and completes it on its new Host" {
     var f = try Fixture.createWith(.process);
     defer f.destroy();
     const before = try f.counts();
@@ -327,33 +326,20 @@ test "a move while a program stops inside its own sequence is refused as passing
     _ = try f.awaitTitle(.a, id, "stall-begin", false, 10_000);
     try f.idle(300);
     // The pinned conpty passes the program's partial sequence through, so the reader stops inside
-    // it, and no quiesce parks while the program waits for a key.
-    const refusals = 3;
-    for (0..refusals) |_| {
-        try expectFailure(try f.quiesce(.a, id, f.identity(.b), 30), "move-passing", "mid-sequence");
-        try f.awaitHandoverState(.a, id, null, 1000);
-        try f.idle(200);
-    }
-    try expectProcesses(f, id, .a, processes);
-    try f.expectCounts(.{ .b = before.b }, 5000);
+    // it while the program waits for a key.
+    const copy = try move(f, .a, id);
+    try expectProcesses(f, copy, .b, processes);
 
-    // The terminal reads on its old Host, where the key completes the sequence.
-    _ = try f.typeAndAwait(.a, id, "g", "stall-end", false);
+    _ = try f.typeAndAwait(.b, copy, "g", "stall-end", false);
     try f.idle(200);
-    const completed = try capture(f, .a, id, true);
+    const completed = try capture(f, .b, copy, true);
     if (!try hasLines(f, completed.text, &.{ "stall-begin", "stall-red", "stall-end" }) or
         std.mem.indexOf(u8, completed.text, "[3") != null or std.mem.indexOf(u8, completed.text, "1mstall") != null)
     {
         report("the completed sequence shows as \"{s}\"", .{completed.text});
         return error.SequenceDamaged;
     }
-
-    // At ground again, the terminal moves with its screen and history.
-    const copy = try move(f, .a, id);
-    try expectProcesses(f, copy, .b, processes);
-    try expectSameView(completed, try capture(f, .b, copy, true));
     try close(f, .b, copy);
-    report("{d} quiesces while the program stopped inside its sequence refused as mid-sequence; the terminal read on, completed the sequence, and moved at ground", .{refusals});
     try f.expectCounts(before.all(), 10_000);
 }
 

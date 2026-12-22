@@ -213,20 +213,20 @@ test "a resume left unanswered keeps the terminal stopped until the Worker resum
     try expectReadOn(f, id);
 }
 
-test "a quiesce held inside a sequence is refused as mid-sequence and the terminal reads on" {
+test "a quiesce held inside a sequence too long to carry is refused as mid-sequence and the terminal reads on" {
     var f = try Fixture.create();
     defer f.destroy();
     // Once it has shown `lines-end`, the probe writes nothing until a key arrives, while the witness
-    // leaves Host A's parser inside a sequence; the black-box run refuses a program stopped inside
+    // leaves Host A's parser inside a sequence; the black-box run moves a program stopped inside
     // its own.
     const id = try f.createTerminal(.a);
     const printed = try support.titleNumber(try f.typeAndAwait(.a, id, "x", "lines-end ", true));
     _ = try f.awaitLine(id, try std.fmt.allocPrint(f.arena(), "lines-end {d}", .{printed}), 10_000);
     const held = try f.counts();
-    try f.feed(id, "\x1b[3");
+    try f.feed(id, "\x1bP" ++ "x" ** (64 * 1024));
     try expectFailure(try f.quiesce(.a, id, f.identity(.b), 30), "move-passing", "mid-sequence");
     try f.awaitHandoverState(.a, id, null, 1000);
-    try f.feed(id, "1m");
+    try f.feed(id, "\x1b\\");
     try f.expectCounts(held.all(), 5000);
     // The terminal reads on: the probe shows the next key, below every line it printed.
     _ = try f.typeAndAwait(.a, id, "k", "key-k", false);

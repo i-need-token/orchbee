@@ -136,8 +136,8 @@ pub fn exchange(connection: *Connection, arena: std.mem.Allocator, request: mess
     return .{ .reply = reply };
 }
 
-pub fn breakOff(connection: *Connection) void {
-    connection.closePipe();
+pub fn breakOff(link: *Link) void {
+    link.connection.?.closePipe();
 }
 
 /// After a detach, an unanswered `hold` named values the Keeper may still pull; they stay open

@@ -1,5 +1,7 @@
+const std = @import("std");
 const target_builtin = @import("builtin");
-const fatal_record = @import("terminal-host-platform").fatal_record;
+const platform = @import("terminal-host-platform");
+const fatal_record = platform.fatal_record;
 const contracts = @import("contracts.zig");
 const state = @import("state.zig");
 const failure_ops = @import("failure.zig");
@@ -104,6 +106,40 @@ pub fn stopWriterAfterOwnershipLoss(self: *state.State) void {
     if (won) failure_ops.finishFailureFence(self);
 }
 
+/// How often a pause interrupts a write again that had not started when it last did.
+const interrupt_interval_ns: u64 = 2 * std.time.ns_per_ms;
+
+/// Stops the writer between two writes, also one that a program leaves blocked, and returns whether
+/// it stopped within `timeout_ns`. What it has not written stays queued. False, with the writer
+/// writing on, where the platform cannot end a blocked write.
+pub fn pause(self: *state.State, timeout_ns: u64) bool {
+    if (!process_io_ops.writeInterruptible(self)) return false;
+    var timer = platform.monotonic.Timer.start() catch return false;
+    self.input_mutex.lock();
+    defer self.input_mutex.unlock();
+    if (self.writer_pause == .none) self.writer_pause = .requested;
+    self.input_condition.broadcast();
+    while (self.writer_pause != .parked) {
+        const elapsed = timer.read();
+        if (elapsed >= timeout_ns or self.writer_stopped.load(.acquire)) {
+            self.writer_pause = .none;
+            self.input_condition.broadcast();
+            return false;
+        }
+        process_io_ops.interruptWrite(self);
+        self.input_condition.timedWait(&self.input_mutex, @min(interrupt_interval_ns, timeout_ns - elapsed)) catch {};
+    }
+    return true;
+}
+
+/// Lets a paused writer write on from the byte it stopped at.
+pub fn writeOn(self: *state.State) void {
+    self.input_mutex.lock();
+    defer self.input_mutex.unlock();
+    self.writer_pause = .none;
+    self.input_condition.broadcast();
+}
+
 pub fn writerThread(self: *state.State) void {
     fatal_record.markThread(.@"terminal-input");
     defer {
@@ -117,8 +153,12 @@ pub fn writerThread(self: *state.State) void {
     while (true) {
         self.input_mutex.lock();
         while (!self.writer_stop and !self.failure_fenced and
-            !self.input_queue.hasWritableEntry())
+            (self.writer_pause != .none or !self.input_queue.hasWritableEntry()))
         {
+            if (self.writer_pause == .requested) {
+                self.writer_pause = .parked;
+                self.input_condition.broadcast();
+            }
             notifyWriterWaitingForInput(self);
             self.input_condition.wait(&self.input_mutex);
         }
@@ -148,7 +188,9 @@ pub fn writerThread(self: *state.State) void {
             },
         }
         notifyWriterSliceStarted(self);
-        const written = process_io_ops.writePtySlice(self, batch[0..slice.length]) catch {
+        const written = process_io_ops.writePtySlice(self, batch[0..slice.length]) catch |err| {
+            // A pause ended the write before it wrote anything.
+            if (err == error.WriteInterrupted) continue;
             failure_ops.recordWriterFailure(self);
             return;
         };

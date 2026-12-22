@@ -180,6 +180,10 @@ or `unsupported` with `request`, the requested type. One request is outstanding 
   and `capacity` while another Worker connection is open. `hello` with role `host` is admitted only
   from a registered Host that has not ended; any other peer gets `refused` with `not-registered`.
   An unknown role gets `refused` with `wrong-role`. A refused `hello` closes the connection.
+- A Host has one admitted connection. It opens another once that one failed and is closed at its end,
+  so the Keeper first applies what it had sent there, then admits the new one; an earlier connection
+  still open 500 milliseconds after the new `hello` closes. Nothing sent on an earlier connection
+  follows a request on a later one.
 - After `hello`, a request that the connection's role does not send, a second `hello` included,
   gets `refused` with `wrong-role`, and an unknown request gets `unsupported`; the connection stays
   open.
@@ -190,7 +194,9 @@ or `unsupported` with `request`, the requested type. One request is outstanding 
 - `unregister-host` of a Host that owns a holding or is the target of a current mark gets `refused`
   with `holding-exists`. Otherwise it forgets the Host and closes that Host's connections.
 - A Host's end orphans the holdings it owns, clears what holdings remember of claims from it, and
-  leaves it registered, as ended, until no holding names it as owner.
+  leaves it registered, as ended, until no holding names it as owner. The Keeper may read what a Host
+  sent only after that Host ended: `release` then applies, and every other request gets `refused`
+  with `not-registered`, so no holding passes to a process that is gone.
 - A failed check, a refused request, and a connection that closes change nothing else: nothing a
   peer sends or does ends the Keeper or a holding.
 
@@ -215,16 +221,23 @@ that has not taken its reply within 2 seconds loses its connection.
 | `decline` of M by N                                                                     | Orphaned, H for N under M                     | Orphaned                                      |
 | `release` by H                                                                          | Held by H                                     | Absent                                        |
 | `exit`                                                                                  | Any                                           | The Keeper closes every duplicate and ends    |
-| `assign` of M by the Worker for registered Host N                                       | Orphaned, unmarked or for an ended Host       | Orphaned, H for N under M                     |
+| `assign` of M by the Worker for registered Host N                                       | Orphaned                                      | Orphaned, H for N under M                     |
 | `discard` by the Worker                                                                 | Orphaned, unmarked or for an ended Host       | Absent; the Keeper closes its duplicates      |
+| A repeated `hold` by H                                                                  | Quiesced, H for N under M                     | Held by H                                     |
+| A repeated `hold` by H                                                                  | Owned by N, claimed from H under M            | Held by H                                     |
 
 - `hold` duplicates the seven handles from the requesting Host with `DUPLICATE_SAME_ACCESS` and no
   inheritance, then checks its own duplicates: each object's type, the program's and OpenConsole's
   identities against `facts`, and the program's membership in the Job. It records the Host as owner
   only when every step succeeds and otherwise closes what it made: a failed duplication gets
   `handle-failed` and a failed check `identity-mismatch`. A 1,025th holding gets `capacity`, and a
-  draining Keeper `draining`. A holding id that exists gets `holding-exists`, except a repeat by the
-  owner of a held holding, which gets `hold-result` and duplicates nothing.
+  draining Keeper `draining`. A holding id that exists gets `holding-exists`, except a repeat for the
+  same program by its owner or by the Host it was claimed from, which gets `hold-result`, replaces
+  the terminal identity in `facts`, and duplicates nothing.
+- Rows 16 and 17 settle a move whose outcome a failed connection hid from a Host. A Host holds only
+  what it runs, so once it repeats a `hold` it gave the move up, and it does so only after the other
+  Host confirmed that it runs no copy: a mark the Keeper applied too late is dropped, and a claim it
+  applied too late is undone.
 - `hold-program` does the same with a program's handles: it checks that the Job is a Job, that the
   process is a process the Keeper may query and wait on whose identity matches `facts` and which
   runs in the Job, and that each stream is a file it may read. A program holding then moves through
@@ -238,10 +251,10 @@ that has not taken its reply within 2 seconds loses its connection.
   than the current mark's target get `not-target`.
 - `release` of a quiesced holding gets `marked`, and from another Host `not-owner`.
 - Rows 14 and 15 come with `recovery`. `assign` and `discard` need an orphaned holding
-  (`not-orphaned`) that no live Host may still claim: a current mark whose target has not ended gets
-  `marked`. `assign` needs a `for` that names a registered Host that has not ended
-  (`not-registered`). `discard` ends the program once no other process holds its Job, since its
-  owner has ended.
+  (`not-orphaned`). `assign` needs a `for` that names a registered Host that has not ended
+  (`not-registered`) and replaces a current mark, whose target can then no longer claim under it.
+  `discard` gets `marked` while a live Host may still claim: a current mark's target has not ended.
+  It ends the program once no other process holds its Job, since its owner has ended.
 - A request naming a holding id that does not exist gets `unknown-holding`, except `release` and
   `discard`.
 - A repeated request whose effect already holds gets the same answer: a `hold` of the same holding
@@ -250,8 +263,10 @@ that has not taken its reply within 2 seconds loses its connection.
   mark that is neither current nor consumed (`declined`), a `release` or `discard` of an absent
   holding, and an `assign` of the current mark for the same target.
 - A holding remembers the Host it was claimed from, and the mark that claim consumed, until that
-  Host ends or is unregistered, or the holding is released. So once the new Host released a terminal
-  that ended there, a `resume` by the old Host gets `unknown-holding`.
+  Host ends or is unregistered or holds it again, or the holding is released. So once the new Host
+  released a terminal that ended there, a `resume` by the old Host gets `unknown-holding`.
+- A Host whose connection failed may have left holdings of terminals that ended since. It releases
+  each on its next connection, since the Keeper's duplicates keep that terminal's console open.
 - Only a mark's target claims an orphaned holding. Without `recovery` an unmarked orphan keeps its
   program running until `exit`; with it the Worker assigns the orphan to the Host that recovers it,
   or discards it.
@@ -279,7 +294,7 @@ kernel truncated, fails the request as `handle-failed` and closes what arrived.
   macOS and a pidfd on Linux; a process gone before the watch is armed gets `handle-failed`.
 - `hold-pty` checks the master it received: a PTY master whose slave name equals `slave`, and a
   leader that runs with the recorded start time. A failed check gets `identity-mismatch` and closes
-  the descriptor. The holding is not parented.
+  the descriptor. The holding is not parented, and a repeated `hold-pty` leaves a parented one so.
 - `spawn` starts the leader as a Host does: in the directory, in a new session with the slave as
   its controlling terminal and standard streams, the standard input in place of the slave's when
   sent, default signal dispositions, and no other descriptor; it runs the executable, or each
@@ -289,7 +304,7 @@ kernel truncated, fails the request as `handle-failed` and closes what arrived.
 - The Keeper watches a parented leader from its fork, with `EVFILT_PROC` and `NOTE_EXIT` on macOS
   and a pidfd on Linux, and polls it once a second with a `waitid` that never reaps. When the leader ends, the Keeper records the
   status that `waitid(P_PID, …, WEXITED | WNOWAIT)` reads and sends `exited` once for that end on a
-  connection of its owner that negotiated `parent`; a claim makes it due again to the claimant. A PTY holding's status
+  connection of its owner that negotiated `parent`; a claim, and a repeated hold, make it due again. A PTY holding's status
   entry and `inspect-result` carry `parented` and, once a parented leader ended, `ended`.
 - `reap` by the owner reaps an ended parented leader; a running one gets `running`. A repeat, and a
   `reap` of a holding the Keeper does not parent, gets `reap-result`. `release` reaps an ended
@@ -311,7 +326,7 @@ On macOS and Linux a program holding keeps the read end of each stream its Host 
 
 - `hold-pipes` carries each captured stream's read end. The Keeper checks that each is a pipe's read
   end and that the program runs with the recorded start time; a failed check gets
-  `identity-mismatch`. The holding is not parented.
+  `identity-mismatch`. The holding is not parented; a repeat is answered as a `hold-pty`'s.
 - `spawn-program` carries, for each captured stream, its read end and then its write end. The Keeper
   checks each and starts the program as a Host does: in the directory, in a new session without a
   controlling terminal, with the null device as its standard input, each captured stream's write

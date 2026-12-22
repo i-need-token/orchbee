@@ -174,7 +174,8 @@ pub const Keepers = struct {
         }
     }
 
-    /// Offers every running terminal to the attached Keepers, at most once per interval.
+    /// Offers every running terminal to the attached Keepers, at most once per interval, and every
+    /// ending one, which an attachment that failed may have left with them.
     pub fn offer(self: *Keepers, aggregate: *host_runtime_aggregate.HostRuntimeAggregate) void {
         if (comptime !platform.keeper.supported) return;
         if (self.stopped or !self.attachments.any()) return;
@@ -186,9 +187,14 @@ pub const Keepers = struct {
         const epoch = aggregate.hostEpoch();
         for (aggregate.coreRead().terminalValues()) |session| {
             // A moving terminal's holding belongs to its move.
-            if (session.phase() != .running or session.terminateRequested() or session.handover != .none) continue;
+            if (session.handover != .none) continue;
             const runtime = aggregate.runtimeFor(session.terminal_id) orelse continue;
-            self.attachments.offer(runtime.keeperSubject(), .{
+            const process = runtime.keeperSubject();
+            if (session.phase() != .running or session.terminateRequested()) {
+                if (platform.keeper.gate(process)) |gate| self.attachments.offerEnded(gate);
+                if (!platform.keeper.heldUntilDisposed(process)) continue;
+            }
+            self.attachments.offer(process, .{
                 .creation_id = session.creation_id.bytes,
                 .host_epoch = epoch.bytes,
                 .terminal_id = session.terminal_id.bytes,

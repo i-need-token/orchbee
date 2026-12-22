@@ -3,6 +3,9 @@
 //! build gives the private HPCON layout, because a Host reads only pseudoconsoles its own conpty
 //! created or packed. A conpty pin whose OpenConsole is missing here, or lacks its layout, fails the
 //! build, so every pin bump repeats prototype 1 and records what it found.
+//!
+//! An entry never goes: a terminal keeps the OpenConsole it started with across every update, and a
+//! Host that does not know that build cannot take it over, so it would stay on its old Host.
 
 const std = @import("std");
 const pins = @import("windows-conpty-options");

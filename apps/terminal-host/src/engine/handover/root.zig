@@ -6,6 +6,7 @@ pub const host_sections = @import("host_sections.zig");
 pub const engine_section = @import("engine_section.zig");
 pub const screen_pages = @import("screen_pages.zig");
 pub const image_section = @import("image_section.zig");
+pub const unwritten_input = @import("unwritten_input.zig");
 
 pub const generation = envelope.generation;
 pub const max_record_bytes = envelope.max_record_bytes;
@@ -21,13 +22,16 @@ pub const Content = struct {
     pin: []const u8,
     terminal: TerminalFacts,
     configuration: ConfigurationFacts,
-    /// Ghostty's binary snapshot, version 1, with its continuation record.
+    /// Ghostty's binary snapshot, version 1, with its continuation record empty.
     screen: []const u8,
     engine: EngineState,
     /// Present on Windows.
     console: ?ConsoleFacts,
     /// Each screen's Kitty images; none leaves the section out.
     images: []const image_section.Screen = &.{},
+    /// Accepted input a running program left unread, in the queue's order; none leaves the section
+    /// out.
+    unwritten_input: []const unwritten_input.Entry = &.{},
 };
 
 pub const EncodeError = error{ InvalidRecord, RecordTooLarge } || std.mem.Allocator.Error;
@@ -69,8 +73,13 @@ fn encodeSections(allocator: std.mem.Allocator, content: Content) EncodeError![]
     if (content.images.len != 0) {
         try image_section.encode(.{ .allocator = allocator, .list = &images }, content.images);
     }
+    var input: std.ArrayList(u8) = .empty;
+    defer input.deinit(allocator);
+    if (content.unwritten_input.len != 0) {
+        try unwritten_input.encode(.{ .allocator = allocator, .list = &input }, content.unwritten_input);
+    }
 
-    var sections: [6]envelope.Section = undefined;
+    var sections: [7]envelope.Section = undefined;
     var count: usize = 0;
     for ([_]struct { envelope.Tag, []const u8 }{
         .{ .terminal, terminal.items },
@@ -90,6 +99,11 @@ fn encodeSections(allocator: std.mem.Allocator, content: Content) EncodeError![]
         sections[count] = .{ .tag = .images, .required = true, .payload = images.items };
         count += 1;
     }
+    // An import that cannot write the rest of the input must refuse it rather than lose it.
+    if (content.unwritten_input.len != 0) {
+        sections[count] = .{ .tag = .input, .required = true, .payload = input.items };
+        count += 1;
+    }
     return envelope.encode(allocator, .{
         .product_version = content.product_version,
         .pin = content.pin,
@@ -97,8 +111,6 @@ fn encodeSections(allocator: std.mem.Allocator, content: Content) EncodeError![]
 }
 
 pub const DecodeError = envelope.DecodeError || std.mem.Allocator.Error || error{
-    /// The Host's scanners were inside a sequence; H1 tracks no continuation.
-    ContinuationPending,
     /// ConPTY signals were queued; H1 moves a terminal only once its signal sender is idle.
     SignalPending,
 };
@@ -113,8 +125,8 @@ pub const Unreadable = error{
     RecordTooLarge,
 };
 
-/// A validated record. Its screen, console, and image pixels borrow the record's bytes; the engine
-/// state and the image lists live in its own arena.
+/// A validated record. Its screen, console, image pixels, and unwritten input borrow the record's
+/// bytes; the engine state and the lists live in its own arena.
 pub const Decoded = struct {
     arena: std.heap.ArenaAllocator,
     product_version: []const u8,
@@ -130,6 +142,8 @@ pub const Decoded = struct {
     images: []const image_section.Screen,
     /// Whether the record's image section did not decode.
     images_unreadable: bool,
+    /// Empty when the record has no input section.
+    unwritten_input: []const unwritten_input.Entry,
 
     pub fn deinit(self: *Decoded) void {
         self.arena.deinit();
@@ -153,8 +167,14 @@ pub fn decode(allocator: std.mem.Allocator, bytes: []const u8, expected_pin: []c
         error.InvalidRecord => error.InvalidRecord,
         error.OutOfMemory => error.OutOfMemory,
     };
-    if (engine_state.scanner_partial_state.len != 0) return error.ContinuationPending;
     if (!engine_state.conpty.empty()) return error.SignalPending;
+    const facts = try host_sections.decodeTerminal(terminal);
+    const unwritten: []const unwritten_input.Entry = if (framed.find(.input)) |section|
+        try unwritten_input.decode(arena.allocator(), section)
+    else
+        &.{};
+    // Only a running program reads.
+    if (unwritten.len != 0 and facts.inputs.lifecycle != .running) return error.InvalidRecord;
     // Decoded before the arena is copied into the result.
     var images_unreadable = false;
     const images: []const image_section.Screen = if (framed.find(.images)) |section|
@@ -170,7 +190,7 @@ pub fn decode(allocator: std.mem.Allocator, bytes: []const u8, expected_pin: []c
     return .{
         .arena = arena,
         .product_version = framed.header.product_version,
-        .terminal = try host_sections.decodeTerminal(terminal),
+        .terminal = facts,
         .configuration = try host_sections.decodeConfiguration(configuration),
         .screen = screen,
         .screen_unreadable = unreadable(framed.header.pin, expected_pin, screen),
@@ -178,6 +198,7 @@ pub fn decode(allocator: std.mem.Allocator, bytes: []const u8, expected_pin: []c
         .console = if (framed.find(.console)) |console| try host_sections.decodeConsole(console) else null,
         .images = images,
         .images_unreadable = images_unreadable,
+        .unwritten_input = unwritten,
     };
 }
 

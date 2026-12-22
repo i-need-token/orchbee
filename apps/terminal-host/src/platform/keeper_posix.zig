@@ -19,7 +19,7 @@ pub const maximum_slave_bytes = 128;
 extern "c" fn orchbee_send_with_descriptors(socket: c_int, bytes: [*]const u8, length: usize, descriptors: [*]const c_int, count: usize, sent: *usize) c_int;
 extern "c" fn orchbee_receive_with_descriptors(socket: c_int, bytes: [*]u8, capacity: usize, descriptors: [*]c_int, descriptor_capacity: usize, read_length: *usize, descriptor_count: *usize, truncated: *c_int) c_int;
 extern "c" fn orchbee_peer_process_id(socket: c_int, pid: *i32) c_int;
-extern "c" fn orchbee_process_start(pid: i32, start: *u64) c_int;
+extern "c" fn orchbee_process_start(pid: i32, start: *u64, ended: *c_int) c_int;
 extern "c" fn orchbee_pty_slave_name(master: c_int, name: *[maximum_slave_bytes]u8) c_int;
 extern "c" fn orchbee_raise_descriptor_limit() void;
 extern "c" fn orchbee_connect_local(path: [*:0]const u8, socket: *c_int) c_int;
@@ -45,10 +45,29 @@ pub fn peerProcessId(socket: posix.fd_t) ?u32 {
 /// unreadable: on macOS its start time in microseconds since 1970, on Linux its start in clock ticks
 /// since boot under this boot's tag, as the local runtime registers it.
 pub fn processStart(pid: u32) ?u64 {
+    return if (observe(pid)) |seen| seen.start else null;
+}
+
+pub const ProcessState = enum {
+    running,
+    /// It ended, and its parent has not reaped it.
+    ended,
+    /// No process has its id and start any more, or its start cannot be read.
+    gone,
+};
+
+pub fn processState(pid: u32, start: u64) ProcessState {
+    const seen = observe(pid) orelse return .gone;
+    if (seen.start != start) return .gone;
+    return if (seen.ended) .ended else .running;
+}
+
+fn observe(pid: u32) ?struct { start: u64, ended: bool } {
     if (pid == 0 or pid > std.math.maxInt(i32)) return null;
     var start: u64 = 0;
-    if (orchbee_process_start(@intCast(pid), &start) != 0) return null;
-    return start;
+    var ended: c_int = 0;
+    if (orchbee_process_start(@intCast(pid), &start, &ended) != 0) return null;
+    return .{ .start = start, .ended = ended != 0 };
 }
 
 /// Whether `master` is a PTY master whose slave is named `slave`.

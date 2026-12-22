@@ -107,7 +107,12 @@ pub fn spawn(self: *Link, call: *SpawnCall) parent_module.Outcome {
     const reply = switch (self.callSending(body, descriptors[0..count])) {
         .reply => |reply| reply,
         .failed => return .refused,
-        .unanswered, .keeper_ended => return .unanswered,
+        // The Keeper may start the leader yet, for a start that failed here.
+        .unanswered => {
+            self.left.add(self.allocator, holding);
+            return .unanswered;
+        },
+        .keeper_ended => return .unanswered,
     };
     const leader = switch (reply) {
         .spawn => |leader| if (body == .spawn) leader else return .refused,
@@ -115,7 +120,7 @@ pub fn spawn(self: *Link, call: *SpawnCall) parent_module.Outcome {
         .refused => |reason| return if (reason == .spawn_failed) .spawn_failed else .refused,
         else => return .refused,
     };
-    record.parentedBy(self.serial, leader.created);
+    record.parentedBy(self.serial, .{ .pid = self.keeper.pid, .created = self.keeper.created }, leader.created);
     record.gate.adopt(self.index, self.serial, self.wake, holding);
     self.held.appendAssumeCapacity(.{ .gate = &record.gate, .holding = holding });
     return .{ .started = @intCast(leader.pid) };

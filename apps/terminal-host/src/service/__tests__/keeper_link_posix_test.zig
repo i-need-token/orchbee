@@ -53,6 +53,11 @@ const Keeper = struct {
         return .{ .child = child, .identity = try processOf(@intCast(child.id.?)), .endpoint = endpoint };
     }
 
+    /// Stops the Keeper's process, as a computer under load does for a while, or lets it go on.
+    fn signal(self: *Keeper, number: std.posix.SIG) !void {
+        try std.posix.kill(self.child.id.?, number);
+    }
+
     /// Ends the Keeper this test started, if it still runs.
     fn end(self: *Keeper, io: std.Io) void {
         if (!self.running) return;
@@ -246,6 +251,17 @@ const Fixture = struct {
         }
     }
 
+    fn detach(self: *Fixture) !void {
+        var buffer: [128]u8 = undefined;
+        const keeper = self.keeper.identity;
+        const payload = try std.fmt.bufPrint(&buffer, "{{\"keeper\":{{\"creationTime\":\"{d}\",\"pid\":{d}}}}}", .{ keeper.created, keeper.pid });
+        const record = try self.awaitAnswer(try self.request(MessageKind.detach_keeper, payload), 5000);
+        if (record.kind != MessageKind.detach_keeper) {
+            report("DetachKeeper failed: {s}", .{record.payload});
+            return error.DetachFailed;
+        }
+    }
+
     fn createTerminal(self: *Fixture, executable: []const u8, arguments: []const []const u8) !TerminalId {
         const creation = std.fmt.bytesToHex(harness.testIdentifier(0xc7, self.next_creation), .lower);
         self.next_creation += 1;
@@ -305,6 +321,27 @@ const Fixture = struct {
                 if (std.mem.eql(u8, &facts.facts.terminal.terminal_id, &id.bytes) and entry.state == .held) return facts;
             }
             after = page.next orelse return null;
+        }
+    }
+
+    /// How many holdings the Keeper keeps, whatever terminal each names.
+    fn holdingCount(self: *Fixture) !usize {
+        return switch (try self.call(.{ .status = null })) {
+            .status => |page| page.holdings.len,
+            else => error.StatusRefused,
+        };
+    }
+
+    fn awaitHoldingCount(self: *Fixture, count: usize) !void {
+        const deadline = self.timer.read() + 5000 * ms;
+        while (true) {
+            const kept = try self.holdingCount();
+            if (kept == count) return;
+            if (self.timer.read() > deadline) {
+                report("the Keeper keeps {d} holdings, expected {d}", .{ kept, count });
+                return error.UnexpectedHoldings;
+            }
+            try self.tick();
         }
     }
 
@@ -431,4 +468,44 @@ test "a Keeper updated in place keeps its holdings, the Worker's connection, and
     for (fixture.records.items) |record| {
         if (record.event and record.kind == MessageKind.keeper_lost) return error.KeeperLost;
     }
+}
+
+// Production: a Keeper that did not answer for seconds while a terminal opened started its shell once
+// it went on, though that terminal had failed; no exit of a program it had started before was
+// reported any more, and a Host that closed such a terminal waited for its end for good.
+test "a Keeper that was slow gives up what it started late and reports exits again once attached again" {
+    const fixture = try Fixture.create();
+    defer fixture.destroy();
+    try fixture.attach();
+    const meanwhile = try fixture.createTerminal("/bin/sh", &.{ "-c", "trap 'exit 5' TERM; while :; do sleep 0.1; done" });
+    const later = try fixture.createTerminal("/bin/sh", &.{ "-c", "trap 'exit 7' TERM; while :; do sleep 0.1; done" });
+    const closed = try fixture.createTerminal("/bin/sleep", &.{"300"});
+    const ending = (try fixture.awaitHeld(meanwhile)).facts.leader;
+    const going = (try fixture.awaitHeld(later)).facts.leader;
+    try std.testing.expect((try fixture.awaitHeld(closed)).parented);
+
+    try fixture.keeper.signal(.STOP);
+    {
+        defer fixture.keeper.signal(.CONT) catch {};
+        const failing = try harness.testCreatePayload("0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f", "/bin/sleep", &.{"300"});
+        defer fixture.allocator.free(failing);
+        _ = try fixture.request(MessageKind.create_terminal, failing);
+        _ = try fixture.awaitEvent(MessageKind.keeper_unresponsive, "", 10000);
+    }
+    // It reads what it missed: the start of a terminal that failed meanwhile.
+    try fixture.awaitHoldingCount(4);
+    try fixture.end(closed);
+    try fixture.awaitSettled(closed, 5000);
+    try std.posix.kill(@intCast(ending.pid), .TERM);
+    while (native.processState(ending.pid, ending.created) == .running) try fixture.tick();
+
+    try fixture.detach();
+    try fixture.attach();
+    try fixture.awaitHoldingCount(3);
+    try fixture.awaitSettled(meanwhile, 5000);
+    _ = try fixture.awaitEvent(MessageKind.terminal_exited, "\"code\":5", 1000);
+    try std.posix.kill(@intCast(going.pid), .TERM);
+    try fixture.awaitSettled(later, 5000);
+    _ = try fixture.awaitEvent(MessageKind.terminal_exited, "\"code\":7", 1000);
+    try fixture.disposeReleased(closed);
 }

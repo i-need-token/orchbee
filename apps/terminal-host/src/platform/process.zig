@@ -116,6 +116,16 @@ pub fn waitStopped(err: anyerror) bool {
     return err == error.Stopped;
 }
 
+/// Whether `interruptWrite` ends a write that a program leaves blocked. A Windows console takes every
+/// byte whether or not its program reads, so no write to it stays blocked.
+pub const write_interruptible = recovery_supported and builtin.os.tag != .windows;
+
+/// Ends the write that `thread` is blocked in; one it has not started yet blocks all the same.
+pub fn interruptWrite(thread: std.Thread) void {
+    if (comptime !write_interruptible) unreachable;
+    @import("posix_compat.zig").interrupt(thread);
+}
+
 /// Whether the writer may stop: the signal sender holds no resize the console has not taken.
 pub fn signalsIdle(process: *Process) bool {
     if (comptime builtin.os.tag != .windows) return true;

@@ -231,34 +231,3 @@ test "reader pause during a flood parks within the quiesce bound and loses nothi
     // A number counts once the line end after it is read; a title names none.
     try output.awaitNumberedLines("flood-", flood_lines);
 }
-
-test "a pause while the program stops inside a sequence never parks, and withdrawing it loses nothing" {
-    // The program is a POSIX shell; `handover_black_box_test.zig` witnesses one on the pinned bundle.
-    if (builtin.os.tag == .windows) return error.SkipZigTest;
-    var output: RecordedOutput = .{};
-    defer output.deinit();
-    const runtime = try startProbe(&output, "/bin/sh", &.{
-        "-c",
-        "stty -echo; printf 'stop\\033[3'; read reply; printf '1mmid\\033[0m\\n'; exec sleep 600",
-    });
-    defer harness.destroyRuntimeWithIdentityRetry(runtime);
-
-    try output.awaitText("stop\x1b[3");
-    try runtime.pauseReader();
-    try std.testing.expectEqual(ReaderParkWait.mid_sequence, runtime.awaitReaderParked(park_timeout_ns));
-    try runtime.resumeReader();
-    _ = try runtime.enqueueRawInput("go\n");
-    try output.awaitText("1mmid");
-
-    var timer = try monotonic.Timer.start();
-    while (true) {
-        var capture = try screen_text.read(runtime, allocator, capture_limit_bytes);
-        defer capture.deinit();
-        if (std.mem.indexOf(u8, capture.text(), "stopmid") != null) {
-            try std.testing.expect(std.mem.indexOf(u8, capture.text(), "[3") == null);
-            break;
-        }
-        if (timer.read() >= output_timeout_ns) return error.ProbeOutputTimedOut;
-        monotonic.sleep(10 * std.time.ns_per_ms);
-    }
-}

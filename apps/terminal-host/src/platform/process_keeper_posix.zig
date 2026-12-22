@@ -6,7 +6,8 @@
 //! A parented leader's exit reaches the Host as the Keeper's `exited`, and its reap is the Keeper's
 //! `reap`; both run on the link that parents it, which the terminal's threads wake through the
 //! gate. Once that link released the holding or ended, the Keeper or `launchd` reaps the leader
-//! and the Host sees its end only by its start time.
+//! and the Host sees its end only by its start time. A link that failed leaves its leaders with a
+//! Keeper that may go on: it keeps each that ends, whose status the next link to it brings.
 
 const std = @import("std");
 const keeper_posix = @import("keeper_posix.zig");
@@ -27,6 +28,8 @@ extern "c" fn orchbee_observe_process_exit_until_stopped(
 
 /// How often a leader no link parents any more is checked for its end.
 const end_poll_ns = 50 * std.time.ns_per_ms;
+/// How long an ended leader whose Keeper's link failed waits for the next link to bring its status.
+const status_patience_ns = 10 * std.time.ns_per_s;
 
 /// A recovered terminal's PTY master and leader, which the claim checks passed: the leader is not
 /// this Host's child. `Process.adopt` owns the master once it returns.
@@ -38,6 +41,9 @@ pub const Held = struct {
     launch_kind: process_types.LaunchKind,
     interactive_shell: bool,
 };
+
+/// A Keeper's process: its id and start time.
+pub const Keeper = struct { pid: u32, created: u64 };
 
 /// A Keeper that starts a terminal's leader for the Host and parents it.
 pub const Spawn = struct {
@@ -115,10 +121,14 @@ pub const Record = struct {
     parent: Parent = .none,
     /// The attachment whose Keeper parents the leader; only its link reaps it or ends the parent.
     parent_serial: u64 = 0,
+    /// The Keeper that parents the leader, or did for a link that failed.
+    parent_keeper: ?Keeper = null,
     exit: ?ExitResult = null,
     reap: enum { idle, requested, done } = .idle,
     /// Set when the terminal leaves this Host: the wait for the leader's end returns.
     stopped: bool = false,
+    /// The terminal or program was asked to end or is shut down: nobody waits for its status.
+    status_unwanted: bool = false,
     /// The write end of the pipe a wait for a forked leader watches, while one waits.
     stop_signal: ?std.posix.fd_t = null,
     /// A recovered leader the Keeper parents, until the link that claims its holding becomes its
@@ -150,14 +160,27 @@ pub const Record = struct {
         return self.slave[0..self.slave_length];
     }
 
-    /// The link thread of attachment `serial`: its Keeper started this leader, which it parents.
-    pub fn parentedBy(self: *Record, serial: u64, created: u64) void {
+    /// The link thread of attachment `serial`: `keeper` started this leader, which it parents.
+    pub fn parentedBy(self: *Record, serial: u64, keeper: Keeper, created: u64) void {
         self.mutex.lock();
         defer self.mutex.unlock();
         self.leader_created = created;
         self.parent = .parented;
         self.parent_serial = serial;
+        self.parent_keeper = keeper;
         self.claims_parent = false;
+        self.condition.broadcast();
+    }
+
+    /// The link thread of attachment `serial`: `keeper` holds the terminal or program again. It
+    /// parents the leader still when it did for a link that failed, and sends the end of one that
+    /// ended meanwhile after this hold.
+    pub fn regainedBy(self: *Record, serial: u64, keeper: Keeper) void {
+        self.mutex.lock();
+        defer self.mutex.unlock();
+        if (self.parent != .lost or !std.meta.eql(self.parent_keeper, keeper)) return;
+        self.parent = .parented;
+        self.parent_serial = serial;
         self.condition.broadcast();
     }
 
@@ -173,7 +196,16 @@ pub const Record = struct {
         };
     }
 
-    /// Whether the leader still runs with its recorded start time.
+    /// The terminal or program was asked to end or is shut down, so the leader's end is enough for
+    /// the wait where no link brings its status.
+    pub fn dropStatus(self: *Record) void {
+        self.mutex.lock();
+        defer self.mutex.unlock();
+        self.status_unwanted = true;
+        self.condition.broadcast();
+    }
+
+    /// Whether the leader, running or not yet reaped, still has its id and recorded start time.
     pub fn leaderRuns(self: *const Record, leader: std.posix.pid_t) bool {
         return self.leader_created != 0 and keeper_posix.processStart(@intCast(leader)) == self.leader_created;
     }
@@ -275,23 +307,39 @@ pub const Record = struct {
 
     /// The wait thread: the parented leader's exit, once the parent sent it. A leader no link
     /// parents, such as a recovered one its Host forked, is watched by its start time and ends with
-    /// an unknown status. Null once the terminal leaves this Host.
+    /// an unknown status, at once unless a failed link's Keeper keeps it with its status. Null once
+    /// the terminal leaves this Host.
     pub fn awaitExit(self: *Record, leader: std.posix.pid_t) ?ExitResult {
         self.mutex.lock();
         defer self.mutex.unlock();
+        var patience: u64 = status_patience_ns / end_poll_ns;
         while (true) {
             if (self.stopped) return null;
             if (self.exit) |status| return status;
-            if (self.parent == .parented or (self.parent == .none and self.claims_parent)) {
+            const claimed_soon = self.parent == .none and self.claims_parent and !self.status_unwanted;
+            if (self.parent == .parented or claimed_soon) {
                 self.condition.wait(&self.mutex);
                 continue;
             }
+            const patient = self.parent == .lost and !self.status_unwanted and patience > 0;
             self.mutex.unlock();
-            const runs = self.leaderRuns(leader);
-            if (runs) monotonic.sleep(end_poll_ns);
+            const waits = switch (self.leaderState(leader)) {
+                .running => true,
+                .ended => ended: {
+                    patience -|= 1;
+                    break :ended patient;
+                },
+                .gone => false,
+            };
+            if (waits) monotonic.sleep(end_poll_ns);
             self.mutex.lock();
-            if (!runs and !self.stopped and self.exit == null and self.parent != .parented) return .{ .unknown = 0 };
+            if (!waits and !self.stopped and self.exit == null and self.parent != .parented) self.exit = .{ .unknown = 0 };
         }
+    }
+
+    fn leaderState(self: *const Record, leader: std.posix.pid_t) keeper_posix.ProcessState {
+        if (self.leader_created == 0) return .gone;
+        return keeper_posix.processState(@intCast(leader), self.leader_created);
     }
 
     /// The identity release: asks the parent to reap the leader and waits until it did, or until

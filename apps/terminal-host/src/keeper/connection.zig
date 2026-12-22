@@ -35,6 +35,8 @@ pub const frame_deadline_ns = handshake.frame.candidate_deadline_ns;
 const reply_linger_ns = std.time.ns_per_s;
 /// The longest single readiness wait; the connection's wake event ends it sooner.
 const wait_slice_ms = 1000;
+/// How long a Host's `hello` waits for its earlier connection to end, well inside the reply deadline.
+const earlier_wait_ns = 500 * std.time.ns_per_ms;
 
 pub const Context = struct {
     allocator: std.mem.Allocator,
@@ -241,6 +243,7 @@ const Connection = struct {
             .hello => |role| role,
             else => return,
         };
+        if (role == .host) self.awaitEarlier();
         self.table.lock();
         const admission = self.table.admit(self.slot, role);
         self.table.unlock();
@@ -262,6 +265,20 @@ const Connection = struct {
                 _ = arena_state.reset(.retain_capacity);
                 return self.requests(arena, arena_state, peer, &used);
             },
+        }
+    }
+
+    /// Waits for the end of the connection this Host had before. A Host connects anew only once that
+    /// one failed and was closed at its end, so it ends here once what the Host had sent on it is
+    /// applied, and nothing of that follows what this connection sends.
+    fn awaitEarlier(self: *Connection) void {
+        var timer = monotonic.Timer.start() catch return;
+        while (timer.read() < earlier_wait_ns) {
+            self.table.lock();
+            const waits = self.table.connectedBefore(self.slot) and !self.table.closing(self.slot);
+            self.table.unlock();
+            if (!waits) return;
+            monotonic.sleep(5 * std.time.ns_per_ms);
         }
     }
 

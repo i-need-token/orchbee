@@ -471,6 +471,6 @@ fn adopt(link: *Link, gate: *Gate, holding: [16]u8) void {
     // A claimed leader the Keeper parents is reaped through this link from now on.
     if (comptime posix_keeper) {
         const record: *platform.keeper.parent.Record = @fieldParentPtr("gate", gate);
-        if (record.claims_parent) record.parentedBy(link.serial, record.leader_created);
+        if (record.claims_parent) record.parentedBy(link.serial, .{ .pid = link.keeper.pid, .created = link.keeper.created }, record.leader_created);
     }
 }

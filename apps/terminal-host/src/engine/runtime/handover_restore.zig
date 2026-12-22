@@ -136,6 +136,8 @@ pub fn prepare(allocator: std.mem.Allocator, record: []const u8, cause: ?*handov
         } else try handover_images.restore(&self.terminal, decoded.images);
     }
     try install(self, if (screen.kept == .whole) engine else unpinned(engine), held_attachments);
+    try handover_input.importUnwritten(&self.input_queue, decoded.unwritten_input, self.input_ownership.repairCharge());
+    try reenter(self, engine.unfinished_output);
     handover_screen.restoreScrollbackLimits(&lifted);
     return .{
         .runtime = self,
@@ -148,6 +150,16 @@ pub fn prepare(allocator: std.mem.Allocator, record: []const u8, cause: ?*handov
             .screen = screen,
         },
     };
+}
+
+/// Puts the fresh parsers inside the sequence or character the record's output ends inside, so the
+/// program's next byte goes on where the old Host stopped. Refuses bytes that would do anything
+/// else.
+fn reenter(self: *state.State, unfinished: []const u8) error{InvalidRecord}!void {
+    ghostty_vt.snapshot.continuation.validate(.{ .bytes = unfinished }) catch return error.InvalidRecord;
+    if (unfinished.len == 0) return;
+    if (self.program_status_scanner.scan(unfinished).sequence != null) return error.InvalidRecord;
+    self.stream.nextSlice(unfinished);
 }
 
 /// The engine state with each pin into a row the restore did not keep traveling as a row Ghostty

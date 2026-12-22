@@ -120,6 +120,7 @@ pub fn awaitExit(spawned: Spawned, adopted: bool) ?u32 {
 /// its Keeper keeps the ended root unreaped, or the root still runs with its start time.
 pub fn endMembers(spawned: Spawned, adopted: bool) void {
     const record = spawned.record;
+    record.dropStatus();
     const pid: posix.pid_t = @intCast(spawned.pid);
     if (!record.keepsLeader(adopted) and !record.leaderRuns(pid)) return;
     process_session.forceTerminateSession(pid, process_session.NativeSessionSignaler{}) catch {};

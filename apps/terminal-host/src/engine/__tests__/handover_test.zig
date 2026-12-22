@@ -1,11 +1,14 @@
 //! Exact export and import of one terminal within one Host (TH-030): prototype 2's corpus and a
 //! busy shell restore identical state, and a corpus cut at every byte exports only where every
-//! parser is at ground and, imported and fed the rest, ends identical to its source. A restored
-//! terminal's screen gate refuses every key decided before the move.
+//! parser is at ground and, imported and fed the rest, ends identical to its source. Input a program
+//! leaves unread moves with it. A restored terminal's screen gate refuses every key decided before
+//! the move.
 const harness = @import("runtime_harness.zig");
 const fixture = @import("handover_fixture.zig");
 const screen_text = @import("screen_text.zig");
-const ScriptedOutput = @import("scripted_output.zig").ScriptedOutput;
+const scripted_output = @import("scripted_output.zig");
+const ScriptedInput = scripted_output.ScriptedInput;
+const ScriptedOutput = scripted_output.ScriptedOutput;
 const std = harness.std;
 const builtin = harness.target_builtin;
 const monotonic = harness.platform_boundary.monotonic;
@@ -63,69 +66,43 @@ const alternate_screen = alternate: {
         "\x1b]8;id=alt;https://example.com/alt\x1b\\active link";
 };
 
-const Segment = struct {
-    bytes: []const u8,
-    /// A cut inside leaves Ghostty's parser or one of the Host's scanners inside a sequence.
-    sequence: bool,
-};
-
 /// Prototype 2's corpus in miniature, one of each kind of sequence a parser keeps across reads,
 /// so the cut at every byte stays affordable in the debug build.
-const cut_segments = [_]Segment{
-    .{ .bytes = "a", .sequence = false },
-    .{ .bytes = "\x1b[1;31m", .sequence = true },
-    .{ .bytes = "b", .sequence = false },
-    .{ .bytes = "\x1b[38;2;1;2;3m", .sequence = true },
-    .{ .bytes = "中", .sequence = true },
-    .{ .bytes = "😀", .sequence = true },
-    .{ .bytes = "e", .sequence = false },
-    .{ .bytes = "\u{301}", .sequence = true },
-    .{ .bytes = "\x1b[0m", .sequence = true },
-    .{ .bytes = "\x1b]8;id=x;https://e.x/\x1b\\", .sequence = true },
-    .{ .bytes = "L", .sequence = false },
-    .{ .bytes = "\x1b]8;;\x1b\\", .sequence = true },
-    .{ .bytes = "\x1b]8;;https://i.x/\x07", .sequence = true },
-    .{ .bytes = "I", .sequence = false },
-    .{ .bytes = "\x1b]8;;\x07", .sequence = true },
-    .{ .bytes = "\x1b]2;cut-title\x07", .sequence = true },
-    .{ .bytes = "\x1b]7;file://h/w\x1b\\", .sequence = true },
-    .{ .bytes = "\x1b]7501;state=idle\x1b\\", .sequence = true },
-    .{ .bytes = "\x1b_orchbee.agent.v1;eyJraW5kIjoiY29ycmVsYXRpb24iLCJ2ZXJzaW9uIjoxfQ\x1b\\", .sequence = true },
-    .{ .bytes = "\x1b_orchbee.command.v1;ready\x1b\\", .sequence = true },
-    .{ .bytes = "\x1bPzz\x1b\\", .sequence = true },
-    .{ .bytes = "\x1b[?1002h", .sequence = true },
-    .{ .bytes = "\x1b[>4;2m", .sequence = true },
-    .{ .bytes = "\x1b[5 q", .sequence = true },
-    .{ .bytes = "\x1b7", .sequence = true },
-    .{ .bytes = "\x07", .sequence = false },
-    .{ .bytes = "\x1b]133;P\x1b\\", .sequence = true },
-    .{ .bytes = "$ ", .sequence = false },
-    .{ .bytes = "\x1b]133;B\x1b\\", .sequence = true },
-    .{ .bytes = "\x1b[?1049h", .sequence = true },
-    .{ .bytes = "alt", .sequence = false },
-    .{ .bytes = "\x1b[>1u", .sequence = true },
-    .{ .bytes = "\x1b[?1049l", .sequence = true },
-    .{ .bytes = "\x1b8", .sequence = true },
-    .{ .bytes = "g\r\n", .sequence = false },
-};
-
-const cut_corpus = blk: {
-    var bytes: []const u8 = "";
-    for (cut_segments) |segment| bytes = bytes ++ segment.bytes;
-    break :blk bytes;
-};
-
-/// Whether the cut corpus cut at `offset` leaves every parser and scanner at ground.
-fn groundAt(offset: usize) bool {
-    var start: usize = 0;
-    for (cut_segments) |segment| {
-        const end = start + segment.bytes.len;
-        if (offset == start or offset == end) return true;
-        if (offset < end) return !segment.sequence;
-        start = end;
-    }
-    unreachable;
-}
+const cut_corpus = "a" ++
+    "\x1b[1;31m" ++
+    "b" ++
+    "\x1b[38;2;1;2;3m" ++
+    "中" ++
+    "😀" ++
+    "e" ++
+    "\u{301}" ++
+    "\x1b[0m" ++
+    "\x1b]8;id=x;https://e.x/\x1b\\" ++
+    "L" ++
+    "\x1b]8;;\x1b\\" ++
+    "\x1b]8;;https://i.x/\x07" ++
+    "I" ++
+    "\x1b]8;;\x07" ++
+    "\x1b]2;cut-title\x07" ++
+    "\x1b]7;file://h/w\x1b\\" ++
+    "\x1b]7501;state=idle\x1b\\" ++
+    "\x1b_orchbee.agent.v1;eyJraW5kIjoiY29ycmVsYXRpb24iLCJ2ZXJzaW9uIjoxfQ\x1b\\" ++
+    "\x1b_orchbee.command.v1;ready\x1b\\" ++
+    "\x1bPzz\x1b\\" ++
+    "\x1b[?1002h" ++
+    "\x1b[>4;2m" ++
+    "\x1b[5 q" ++
+    "\x1b7" ++
+    "\x07" ++
+    "\x1b]133;P\x1b\\" ++
+    "$ " ++
+    "\x1b]133;B\x1b\\" ++
+    "\x1b[?1049h" ++
+    "alt" ++
+    "\x1b[>1u" ++
+    "\x1b[?1049l" ++
+    "\x1b8" ++
+    "g\r\n";
 
 /// Gives the terminal an attachment that holds focus, a key, and a button, then waits until the
 /// writer has written what they sent.
@@ -179,7 +156,7 @@ test "export then import restores prototype 2's corpus exactly in every section"
     try std.testing.expectEqual(@as(usize, 1), imported.facts.held_attachments.len);
     var decoded = try fixture.handover.decode(allocator, record, subject.handover_pin);
     defer decoded.deinit();
-    // Every section is present, and nothing in the record waits for a continuation.
+    // Every section is present, and the output ends outside every sequence.
     const engine = decoded.engine;
     try std.testing.expect(engine.prompt_gate.anchor != null);
     try std.testing.expect(engine.command_observation.committed.command != null);
@@ -187,7 +164,7 @@ test "export then import restores prototype 2's corpus exactly in every section"
     try std.testing.expect(engine.application_signals.len == 1);
     try std.testing.expect(engine.progress.state == .set and engine.program_status != null and engine.command_completion != null);
     try std.testing.expect(engine.bell_sequence == 1 and engine.held_input.len == 1);
-    try std.testing.expectEqual(@as(usize, 0), engine.scanner_partial_state.len);
+    try std.testing.expectEqual(@as(usize, 0), engine.unfinished_output.len);
     try std.testing.expect(engine.conpty.empty());
 
     // Both go on identically.
@@ -497,13 +474,7 @@ test "export then import restores a busy shell exactly" {
         try source.pauseReader();
         switch (source.awaitReaderParked(fixture.park_timeout_ns)) {
             .parked => {},
-            // Output that reaches no ground within the bound refuses a quiesce as passing; this
-            // test needs only exports, so it tries again.
-            .mid_sequence => {
-                try source.resumeReader();
-                continue;
-            },
-            .timed_out, .stopped => |outcome| {
+            .mid_sequence, .timed_out, .stopped => |outcome| {
                 std.debug.print("the busy shell's reader did not park: {s}\n", .{@tagName(outcome)});
                 return error.ReaderNotParked;
             },
@@ -524,43 +495,120 @@ test "export then import restores a busy shell exactly" {
     }
 }
 
-test "the corpus cut at every byte exports only at ground and each import fed the rest ends identical" {
+test "the corpus cut at every byte exports, and each import fed the rest ends identical" {
     var stand_in: fixture.StandIn = try .init();
     defer stand_in.deinit();
     var source_output: ScriptedOutput = .{};
     const source = try fixture.createScripted(&source_output, &stand_in, 80, 24);
     defer source.destroy();
 
-    var exported: usize = 0;
-    var refused: usize = 0;
     for (1..cut_corpus.len) |cut| {
         source_output.commit(cut_corpus[0..cut]);
-        try source.pauseReader();
-        if (!groundAt(cut)) {
-            source_output.awaitReadThrough();
-            try std.testing.expectError(error.MidSequence, source.exportHandover(allocator, fixture.inputs, null));
-            refused += 1;
-            try source.resumeReader();
-            source_output.commit(cut_corpus[cut..]);
-            continue;
-        }
-        try std.testing.expectEqual(ReaderParkWait.parked, source.awaitReaderParked(fixture.park_timeout_ns));
-        const record = try source.exportHandover(allocator, fixture.inputs, null);
+        const record = try fixture.exportParked(source);
         defer allocator.free(record);
-        try source.resumeReader();
-        exported += 1;
 
         var imported_output: ScriptedOutput = .{};
         var imported = try fixture.importScripted(record, &imported_output, &stand_in);
         defer imported.deinit();
         try fixture.expectSameTerminal(source, imported.runtime);
+        try fixture.expectSameSections(source, imported.runtime);
         source_output.commit(cut_corpus[cut..]);
         imported_output.commit(cut_corpus[cut..]);
         try fixture.expectSameTerminal(source, imported.runtime);
         try fixture.expectSameSections(source, imported.runtime);
     }
-    std.debug.print("handover cut corpus: {d} bytes, {d} exports, {d} refusals\n", .{ cut_corpus.len, exported, refused });
-    try std.testing.expect(exported > 0 and refused > 0);
+}
+
+test "input a program leaves unread is written once, by the Host its terminal ends up on" {
+    const typed = "typed ahead of a program that reads five bytes";
+    const read_first = 5;
+    const reply = "\x1b[1;1R";
+    var stand_in: fixture.StandIn = try .init();
+    defer stand_in.deinit();
+    var input: ScriptedInput = .{ .room = read_first };
+    defer input.deinit();
+    var output: ScriptedOutput = .{ .input = &input };
+    const source = try fixture.createScripted(&output, &stand_in, 80, 24);
+    defer source.destroy();
+    defer input.readOn();
+    try source.enqueueInput(typed);
+    input.awaitBlocked();
+    // The program asks for the cursor's place and does not read the answer either.
+    output.commit("\x1b[6n");
+
+    try source.beginMove();
+    try std.testing.expectEqual(.parked, source.parkForMove());
+    const record = try source.exportHandover(allocator, fixture.inputs, null);
+    defer allocator.free(record);
+    var moved: ScriptedInput = .{};
+    defer moved.deinit();
+    {
+        var imported_output: ScriptedOutput = .{ .input = &moved };
+        var imported = try fixture.importScripted(record, &imported_output, &stand_in);
+        defer imported.deinit();
+        try std.testing.expectEqualStrings(reply ++ typed[read_first..], moved.awaitTaken(reply.len + typed.len - read_first));
+    }
+
+    // A move that is undone leaves the rest to the old Host, in the same order.
+    try std.testing.expectEqualStrings(typed[0..read_first], input.awaitTaken(read_first));
+    source.endMove();
+    input.readOn();
+    try std.testing.expectEqualStrings(typed[0..read_first] ++ reply ++ typed[read_first..], input.awaitTaken(reply.len + typed.len));
+}
+
+test "a move stops the write a real program leaves blocked and loses no byte of it" {
+    if (comptime !pty_process.write_interruptible) return error.SkipZigTest;
+    // Past what a PTY keeps for a program that does not read: 1 KiB on macOS and 68 KiB on Linux.
+    var typed: [300_000]u8 = undefined;
+    for (&typed, 0..) |*byte, index| byte.* = 'a' + @as(u8, @intCast((index / 7 + index / 1009) % 26));
+    var directory = std.testing.tmpDir(.{});
+    defer directory.cleanup();
+    const path = try directory.dir.realPathFileAlloc(harness.thread_sync.io(), ".", allocator);
+    defer allocator.free(path);
+    const script = "stty raw -echo; printf ready; while [ ! -e \"$0/read\" ]; do sleep 0.05; done; " ++
+        "head -c 300000 > \"$0/taken\"; mv \"$0/taken\" \"$0/all\"; sleep 60";
+    const source = try harness.createRuntimeWithHooksAndCommand(.{}, "/bin/sh", &.{ "-c", script, path });
+    defer harness.destroyRuntimeWithIdentityRetry(source);
+    harness.deliverProgramOutput(source);
+    try awaitScreen(source, "ready");
+    try source.enqueueInput(&typed);
+
+    for (0..3) |_| {
+        try source.beginMove();
+        try std.testing.expectEqual(.parked, source.parkForMove());
+        const record = try source.exportHandover(allocator, fixture.inputs, null);
+        defer allocator.free(record);
+        var decoded = try fixture.handover.decode(allocator, record, subject.handover_pin);
+        defer decoded.deinit();
+        try std.testing.expectEqual(1, decoded.unwritten_input.len);
+        const rest = decoded.unwritten_input[0].bytes;
+        try std.testing.expect(rest.len > 0 and rest.len < typed.len);
+        try std.testing.expectEqualStrings(typed[typed.len - rest.len ..], rest);
+        source.endMove();
+    }
+
+    try directory.dir.writeFile(harness.thread_sync.io(), .{ .sub_path = "read", .data = "" });
+    var timer = try monotonic.Timer.start();
+    const taken = while (true) {
+        break directory.dir.readFileAlloc(harness.thread_sync.io(), "all", allocator, .unlimited) catch |err| {
+            if (err != error.FileNotFound or timer.read() >= output_timeout_ns) return err;
+            monotonic.sleep(20 * std.time.ns_per_ms);
+            continue;
+        };
+    };
+    defer allocator.free(taken);
+    try std.testing.expectEqualStrings(&typed, taken);
+}
+
+fn awaitScreen(runtime: *TerminalRuntime, text: []const u8) !void {
+    var timer = try monotonic.Timer.start();
+    while (true) {
+        var capture = try screen_text.read(runtime, allocator, capture_limit_bytes);
+        defer capture.deinit();
+        if (std.mem.indexOf(u8, capture.text(), text) != null) return;
+        if (timer.read() >= output_timeout_ns) return error.ScreenTimedOut;
+        monotonic.sleep(10 * std.time.ns_per_ms);
+    }
 }
 
 test "a failed handover export is discarded and the reader reads on" {

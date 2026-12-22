@@ -26,6 +26,7 @@
 #include <unistd.h>
 
 #if defined(__APPLE__)
+#include <sys/proc.h>
 #include <sys/sysctl.h>
 #include <sys/ttycom.h>
 #elif !defined(__linux__)
@@ -168,9 +169,10 @@ int orchbee_peer_process_id(int socket_fd, int32_t *pid) {
 }
 
 #if defined(__APPLE__)
-// A process's start: its start time in microseconds since 1970, as `kinfo_proc` records it. Answers
-// 0, ESRCH when no such process exists, or another errno.
-int orchbee_process_start(int32_t pid, uint64_t *start) {
+// A process's start: its start time in microseconds since 1970, as `kinfo_proc` records it, and
+// whether it ended and waits to be reaped. Answers 0, ESRCH when no such process exists, or another
+// errno.
+int orchbee_process_start(int32_t pid, uint64_t *start, int *ended) {
     if (pid <= 0) return EINVAL;
     int name[4] = {CTL_KERN, KERN_PROC, KERN_PROC_PID, pid};
     struct kinfo_proc info;
@@ -181,6 +183,7 @@ int orchbee_process_start(int32_t pid, uint64_t *start) {
     const struct timeval started = info.kp_proc.p_starttime;
     if (started.tv_sec <= 0 || started.tv_usec < 0 || started.tv_usec >= 1000000) return EPROTO;
     *start = (uint64_t)started.tv_sec * 1000000u + (uint64_t)started.tv_usec;
+    *ended = info.kp_proc.p_stat == SZOMB;
     return 0;
 }
 #else
@@ -222,10 +225,10 @@ static int boot_tag(uint64_t *tag) {
 }
 
 // A process's start: its start in clock ticks since boot, field 22 of /proc/<pid>/stat, in the low
-// 40 bits under this boot's tag, as the local runtime registers it. A process that ended and waits
-// to be reaped keeps its start, as on macOS. Answers 0, ESRCH when no such process exists, or
-// another errno.
-int orchbee_process_start(int32_t pid, uint64_t *start) {
+// 40 bits under this boot's tag, as the local runtime registers it, and whether the process ended and
+// waits to be reaped, which keeps its start, as on macOS. Answers 0, ESRCH when no such process
+// exists, or another errno.
+int orchbee_process_start(int32_t pid, uint64_t *start, int *ended) {
     if (pid <= 0) return EINVAL;
     char path[32];
     snprintf(path, sizeof(path), "/proc/%d/stat", (int)pid);
@@ -243,7 +246,8 @@ int orchbee_process_start(int32_t pid, uint64_t *start) {
     // The command name in parentheses may hold any byte, so the fields after it start past the last
     // `)`, each after one space: the state is field 3 and the start field 22.
     const char *field = strrchr(stat_line, ')');
-    if (field == NULL) return EPROTO;
+    if (field == NULL || field[1] != ' ') return EPROTO;
+    const char state = field[2];
     for (int number = 2; number < 22; number += 1) {
         field = strchr(field + 1, ' ');
         if (field == NULL) return EPROTO;
@@ -256,6 +260,7 @@ int orchbee_process_start(int32_t pid, uint64_t *start) {
     const int tagged = boot_tag(&tag);
     if (tagged != 0) return tagged;
     *start = (tag << 40) | (uint64_t)ticks;
+    *ended = state == 'Z' || state == 'X';
     return 0;
 }
 #endif

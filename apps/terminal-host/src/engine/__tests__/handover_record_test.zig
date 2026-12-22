@@ -28,9 +28,20 @@ const sample_corpus = "\x1b]2;handover-sample\x1b\\\x1b]7;file://sample-host/wor
 /// A Kitty image with two placements, so the record carries an image section.
 const image_corpus = "\x1b_Ga=T,t=d,f=24,i=7,s=1,v=2,q=2;AQIDBAUG\x1b\\\x1b_Ga=p,i=7,p=3,c=2,r=1,z=-5,q=2\x1b\\";
 
-/// A record of a terminal fed `sample_corpus` and `image_corpus`; the caller frees it.
+/// A record of a terminal fed `sample_corpus` and `image_corpus` whose program left input unread;
+/// the caller frees it.
 fn sourceRecord(stand_in: *const fixture.StandIn) ![]u8 {
-    return recordOf(stand_in, sample_corpus ++ image_corpus);
+    const record = try recordOf(stand_in, sample_corpus ++ image_corpus);
+    defer allocator.free(record);
+    var decoded = try handover.decode(allocator, record, subject.handover_pin);
+    defer decoded.deinit();
+    var content = contentOf(&decoded);
+    content.unwritten_input = &.{
+        .{ .source = .client, .bytes = "typed ahead" },
+        .{ .source = .reply, .bytes = "\x1b[0n" },
+        .{ .source = .bulk_reply, .bytes = "pasted" },
+    };
+    return reframe(content);
 }
 
 /// A record of an 80x24 terminal fed `corpus`; the caller frees it.
@@ -80,6 +91,7 @@ fn contentOf(decoded: *const handover.Decoded) handover.Content {
         .engine = decoded.engine,
         .console = decoded.console,
         .images = decoded.images,
+        .unwritten_input = decoded.unwritten_input,
     };
 }
 
@@ -103,10 +115,11 @@ test "a corrupt, truncated, or unknown-required-section record, or one with pend
     defer decoded.deinit();
     {
         var content = contentOf(&decoded);
-        content.engine.scanner_partial_state = "\x1b]7501;state=";
-        const scanning = try reframe(content);
-        defer allocator.free(scanning);
-        try expectRefused(&stand_in, scanning, error.ContinuationPending);
+        // The bell inside the unfinished sequence would ring again.
+        content.engine.unfinished_output = "\x1b[3\x07";
+        const repeating = try reframe(content);
+        defer allocator.free(repeating);
+        try expectRefused(&stand_in, repeating, error.InvalidRecord);
     }
     {
         var content = contentOf(&decoded);
@@ -114,6 +127,18 @@ test "a corrupt, truncated, or unknown-required-section record, or one with pend
         const signalling = try reframe(content);
         defer allocator.free(signalling);
         try expectRefused(&stand_in, signalling, error.SignalPending);
+    }
+    {
+        // A program that ended reads no input.
+        var content = contentOf(&decoded);
+        content.terminal.inputs.lifecycle = .{ .exited = .{
+            .final_revision = content.terminal.revision,
+            .termination = .none,
+            .result = .{ .exit_code = 0 },
+        } };
+        const ended = try reframe(content);
+        defer allocator.free(ended);
+        try expectRefused(&stand_in, ended, error.InvalidRecord);
     }
     {
         // Ghostty's snapshot with an unfinished OSC 8 in its continuation record.

@@ -216,8 +216,9 @@ pub const PosixPty = if (builtin.os.tag == .windows) void else struct {
         }
     }
 
+    /// Blocks while the program leaves its input unread; `posix_compat.interrupt` ends that.
     pub fn write(self: *const PosixPty, bytes: []const u8) !usize {
-        return posix_compat.write(self.master, bytes);
+        return posix_compat.writeInterruptible(self.master, bytes);
     }
 
     pub fn foregroundProcessGroup(self: *const PosixPty) !posix.pid_t {

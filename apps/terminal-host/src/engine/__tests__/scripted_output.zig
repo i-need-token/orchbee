@@ -1,5 +1,5 @@
 //! A scripted platform read for engine tests: the reader reads only the chunks a test hands it,
-//! and a pause acts as the platform's does.
+//! and a pause acts as the platform's does. Beside it, a program that leaves its input unread.
 const harness = @import("runtime_harness.zig");
 const std = harness.std;
 const pty_process = harness.pty_process;
@@ -24,6 +24,8 @@ pub const ScriptedOutput = struct {
     /// Runs inside the platform pause instead of standing it, then refuses it.
     refuse_pause: ?*const fn (*ScriptedOutput) void = null,
     refuse_resume: bool = false,
+    /// The program's input; null leaves the platform's.
+    input: ?*ScriptedInput = null,
     runtime: *TerminalRuntime = undefined,
     refusal_park: ?ReaderParkWait = null,
 
@@ -107,12 +109,22 @@ pub const ScriptedOutput = struct {
         return .{
             .abort_read = abortRead,
             .context = self,
+            .interrupt_write = if (self.input != null) interruptWrite else null,
             .pause_read = pauseRead,
             .read_pty_pausable = read,
             .reader_batch_finished = batchFinished,
             .reader_stopped = readerStopped,
             .resume_read = resumeRead,
+            .write_pty = if (self.input != null) write else null,
         };
+    }
+
+    fn write(context: *anyopaque, bytes: []const u8) anyerror!usize {
+        return fromContext(context).input.?.write(bytes);
+    }
+
+    fn interruptWrite(context: *anyopaque) void {
+        fromContext(context).input.?.interrupt();
     }
 
     /// Hands the reader one chunk and waits until its batch committed.
@@ -137,5 +149,70 @@ pub const ScriptedOutput = struct {
         self.mutex.lock();
         defer self.mutex.unlock();
         while (!self.stopped) self.condition.wait(&self.mutex);
+    }
+};
+
+/// Stands in for the platform write to a program that reads `room` bytes and no more until
+/// `readOn`: a write blocks past them, and an interrupt ends it as it ends a PTY's.
+pub const ScriptedInput = struct {
+    condition: thread_sync.Condition = .{},
+    mutex: thread_sync.Mutex = .{},
+    room: usize = std.math.maxInt(usize),
+    taken: std.ArrayList(u8) = .empty,
+    blocked: bool = false,
+    interrupted: bool = false,
+
+    pub fn deinit(self: *ScriptedInput) void {
+        self.taken.deinit(std.testing.allocator);
+    }
+
+    fn write(self: *ScriptedInput, bytes: []const u8) !usize {
+        self.mutex.lock();
+        defer self.mutex.unlock();
+        // An interrupt that came before the write ends nothing.
+        self.interrupted = false;
+        defer self.blocked = false;
+        var count: usize = 0;
+        while (true) {
+            const fitting = @min(bytes.len - count, self.room);
+            try self.taken.appendSlice(std.testing.allocator, bytes[count..][0..fitting]);
+            self.room -= fitting;
+            count += fitting;
+            self.blocked = count < bytes.len;
+            self.condition.broadcast();
+            if (!self.blocked) return count;
+            if (self.interrupted) return if (count == 0) error.WriteInterrupted else count;
+            self.condition.wait(&self.mutex);
+        }
+    }
+
+    fn interrupt(self: *ScriptedInput) void {
+        self.mutex.lock();
+        defer self.mutex.unlock();
+        self.interrupted = true;
+        self.condition.broadcast();
+    }
+
+    /// Waits until the program left a write blocked.
+    pub fn awaitBlocked(self: *ScriptedInput) void {
+        self.mutex.lock();
+        defer self.mutex.unlock();
+        while (!self.blocked) self.condition.wait(&self.mutex);
+    }
+
+    /// The program reads everything from here on.
+    pub fn readOn(self: *ScriptedInput) void {
+        self.mutex.lock();
+        defer self.mutex.unlock();
+        self.room = std.math.maxInt(usize) - self.taken.items.len;
+        self.condition.broadcast();
+    }
+
+    /// Waits until the program read `count` bytes in all, and returns them.
+    pub fn awaitTaken(self: *ScriptedInput, count: usize) []const u8 {
+        self.mutex.lock();
+        defer self.mutex.unlock();
+        while (self.taken.items.len < count) self.condition.wait(&self.mutex);
+        return self.taken.items;
     }
 };

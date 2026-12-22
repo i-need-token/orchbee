@@ -32,7 +32,6 @@ pub fn main(init: std.process.Init) !void {
         return stand_in.run(std.heap.page_allocator, init.io, arguments[2]);
     if (arguments.len == 3 and std.mem.eql(u8, arguments[1], "--low-probe"))
         std.process.exit(stand_in.lowProbe(arguments[2]));
-    if (arguments.len == 2 and std.mem.eql(u8, arguments[1], "--suspended")) return;
     if (arguments.len != 7 or
         !std.mem.eql(u8, arguments[1], "--keeper") or
         !std.mem.eql(u8, arguments[3], "--fixtures") or
@@ -299,6 +298,7 @@ const Driver = struct {
         try self.recoveryUnnegotiated();
         try self.unreadReplies();
         try self.races();
+        try self.endedRequester();
         try self.invalidFixtures();
         try self.connectionBounds();
         try self.otherPeers();
@@ -697,6 +697,51 @@ const Driver = struct {
         });
     }
 
+    // --- Requests of a Host that ended ---
+
+    /// A request the Keeper reads after its Host ended, on a connection this test kept open: that Host
+    /// takes over nothing more, since nobody could claim, assign, or discard it from there, but what
+    /// it lets go leaves.
+    fn endedRequester(self: *Driver) !void {
+        var arena_state = std.heap.ArenaAllocator.init(std.heap.page_allocator);
+        defer arena_state.deinit();
+        const arena = arena_state.allocator();
+        var keeper = try self.startKeeper();
+        defer keeper.stop();
+        const owner = try StandIn.start(self, keeper.endpointId());
+        defer owner.end();
+        const claimant = try StandIn.start(self, keeper.endpointId());
+        defer claimant.end();
+        var worker = try self.workerSession(arena, &keeper);
+        defer worker.close();
+        for ([_]*StandIn{ owner, claimant }) |host|
+            try expectTag("register-host", try worker.call(arena, .{ .register_host = host.process }), .register_host);
+        var owned = try owner.hostSession(arena);
+        defer owned.close();
+        var claiming = try claimant.hostSession(arena);
+        defer claiming.close();
+        const holdings = [_]message.RandomId{ self.randomId(), self.randomId() };
+        const marks = [_]message.RandomId{ self.randomId(), self.randomId() };
+        var claims: [2]message.Claim = undefined;
+        for (holdings, marks, &claims) |holding, mark, *claim| {
+            const terminal = try owner.terminal(self);
+            try expectTag("hold", try owned.call(arena, .{ .hold = .{ .holding = holding, .handles = terminal.handles, .facts = terminal.facts } }), .hold);
+            try expectTag("mark", try owned.call(arena, .{ .mark = .{ .holding = holding, .target = claimant.process, .mark = mark } }), .mark);
+            claim.* = .{ .holding = holding, .mark = mark, .program = terminal.facts.program, .terminal = self.terminalIdentity() };
+        }
+        // The first claim keeps the Host registered, as ended, once it ends.
+        try expectTag("claim", try claiming.call(arena, .{ .claim = claims[0] }), .claim);
+        claimant.end();
+        try waitHostEnded(arena, &worker, claimant.process);
+        try expectRefused("a claim by a Host that ended", try claiming.call(arena, .{ .claim = claims[1] }), .not_registered);
+        switch (try owned.call(arena, .{ .@"resume" = .{ .holding = holdings[1], .mark = marks[1] } })) {
+            .@"resume" => |outcome| if (outcome != .resumed) return fail("the owner's resume answered {s}", .{@tagName(outcome)}),
+            else => |body| return fail("the owner's resume answered {s}", .{support.reasonName(body)}),
+        }
+        try expectTag("a release by a Host that ended", try claiming.call(arena, .{ .release = holdings[0] }), .release);
+        report("a Host that ended claims nothing more, and what it releases leaves", .{});
+    }
+
     // --- Invalid fixtures on real connections ---
 
     fn invalidFixtures(self: *Driver) !void {
@@ -707,12 +752,15 @@ const Driver = struct {
         defer keeper.stop();
         const host = try StandIn.start(self, keeper.endpointId());
         defer host.end();
+        const other = try StandIn.start(self, keeper.endpointId());
+        defer other.end();
         {
             var worker = try self.workerSession(arena, &keeper);
             defer worker.close();
-            try expectTag("register-host", try worker.call(arena, .{ .register_host = host.process }), .register_host);
+            for ([_]*StandIn{ host, other }) |registered|
+                try expectTag("register-host", try worker.call(arena, .{ .register_host = registered.process }), .register_host);
         }
-        var bystander = try host.hostSession(arena);
+        var bystander = try other.hostSession(arena);
         defer bystander.close();
         var sent: usize = 0;
         var slowest_close_ns: u64 = 0;
@@ -902,37 +950,28 @@ const Driver = struct {
         defer keeper.stop();
         var worker = try self.workerSession(arena, &keeper);
         defer worker.close();
-        const host = try StandIn.start(self, keeper.endpointId());
-        defer host.end();
-        try expectTag("register-host", try worker.call(arena, .{ .register_host = host.process }), .register_host);
-        // The other 255 Hosts are processes that never run, in a Job that ends them afterwards.
-        const job = try support.killOnCloseJob();
-        defer _ = support.CloseHandle(job);
-        for (1..message.maximum_hosts) |_| {
-            const process = try support.spawnSuspended(arena, self.self_path, job);
-            defer _ = support.CloseHandle(process);
-            try expectTag("register-host", try worker.call(arena, .{ .register_host = try support.processOf(process) }), .register_host);
-        }
-        {
-            const process = try support.spawnSuspended(arena, self.self_path, job);
-            defer _ = support.CloseHandle(process);
-            try expectRefused("a 257th registered Host", try worker.call(arena, .{ .register_host = try support.processOf(process) }), .capacity);
-        }
-        var sessions = try arena.alloc(Session, 256);
+        var sessions = try arena.alloc(Session, message.maximum_hosts);
+        const hosts = try arena.alloc(*StandIn, sessions.len);
         var opened: usize = 0;
-        defer for (sessions[0..opened]) |*session| session.close();
-        while (opened < sessions.len) : (opened += 1) sessions[opened] = try host.hostSession(arena);
+        defer for (sessions[0..opened], hosts[0..opened]) |*session, host| {
+            session.close();
+            host.end();
+        };
+        while (opened < sessions.len) : (opened += 1) {
+            const host = try StandIn.start(self, keeper.endpointId());
+            errdefer host.end();
+            try expectTag("register-host", try worker.call(arena, .{ .register_host = host.process }), .register_host);
+            sessions[opened] = try host.hostSession(arena);
+            hosts[opened] = host;
+        }
         {
-            var beyond = try host.connect();
-            defer beyond.close();
-            try expectRefused("a 257th Host connection", try admit(&beyond, arena, .host), .capacity);
+            const beyond = try StandIn.start(self, keeper.endpointId());
+            defer beyond.end();
+            try expectRefused("a 257th registered Host", try worker.call(arena, .{ .register_host = beyond.process }), .capacity);
         }
-        const terminal = try host.terminal(self);
-        const holdings = try arena.alloc(message.RandomId, message.maximum_holdings);
-        for (holdings, 0..) |*holding, index| {
-            holding.* = self.randomId();
-            try expectTag("hold", try sessions[index % sessions.len].call(arena, .{ .hold = .{ .holding = holding.*, .handles = terminal.handles, .facts = terminal.facts } }), .hold);
-        }
+        const terminal = try hosts[0].terminal(self);
+        for (0..message.maximum_holdings) |_|
+            try expectTag("hold", try sessions[0].call(arena, .{ .hold = .{ .holding = self.randomId(), .handles = terminal.handles, .facts = terminal.facts } }), .hold);
         try expectRefused("a 1,025th holding", try sessions[0].call(arena, .{ .hold = .{ .holding = self.randomId(), .handles = terminal.handles, .facts = terminal.facts } }), .capacity);
 
         // Every logical processor spins while every connection asks at once.
@@ -953,8 +992,7 @@ const Driver = struct {
         const threads = try arena.alloc(std.Thread, sessions.len);
         for (threads, 0..) |*thread, index| thread.* = try std.Thread.spawn(.{ .stack_size = 256 * 1024 }, loadConnection, .{LoadContext{
             .session = &sessions[index],
-            .holding = holdings[index],
-            .terminal = &terminal,
+            .absent = self.randomId(),
             .samples = host_samples[index * load_rounds ..][0..load_rounds],
             .failed = &failed,
             .start = start,
@@ -985,7 +1023,7 @@ const Driver = struct {
             nsToMs(status_samples[status_samples.len / 2]),
             nsToMs(status_max),
         });
-        report("bounds refused with capacity: a 257th Host registration, a 257th Host connection, a 1,025th holding", .{});
+        report("bounds refused with capacity: a 257th Host registration, a 1,025th holding", .{});
     }
 
     // --- The empty exit ---
@@ -1054,14 +1092,14 @@ const RaceSide = struct {
 
 const LoadContext = struct {
     session: *Session,
-    holding: message.RandomId,
-    terminal: *const Terminal,
+    absent: message.RandomId,
     samples: []u64,
     failed: *std.atomic.Value(bool),
     start: HANDLE,
 };
 
-/// One Host connection repeating its hold, a lookup that answers `hold-result`.
+/// One Host connection repeating a release of a holding that does not exist, a lookup that answers
+/// `release-result`.
 fn loadConnection(context: LoadContext) void {
     var arena_state = std.heap.ArenaAllocator.init(std.heap.page_allocator);
     defer arena_state.deinit();
@@ -1069,16 +1107,13 @@ fn loadConnection(context: LoadContext) void {
     for (context.samples) |*sample| {
         defer _ = arena_state.reset(.retain_capacity);
         const arena = arena_state.allocator();
-        const answer = context.session.send(arena, .{ .id = context.session.id(), .body = .{ .hold = .{
-            .holding = context.holding,
-            .handles = context.terminal.handles,
-            .facts = context.terminal.facts,
-        } } }) catch return context.failed.store(true, .release);
+        const answer = context.session.send(arena, .{ .id = context.session.id(), .body = .{ .release = context.absent } }) catch
+            return context.failed.store(true, .release);
         switch (answer) {
             .reply => |received| {
                 sample.* = received.elapsed_ns;
                 const reply = support.decodeReply(arena, received.payload) catch return context.failed.store(true, .release);
-                if (reply.body != .hold) return context.failed.store(true, .release);
+                if (reply.body != .release) return context.failed.store(true, .release);
             },
             else => return context.failed.store(true, .release),
         }

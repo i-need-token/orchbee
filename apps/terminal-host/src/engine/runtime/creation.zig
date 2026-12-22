@@ -8,6 +8,7 @@ const pty_process = platform.process;
 const thread_sync = platform.thread_sync;
 const temp_directory = platform.temp_directory;
 const protocol = @import("terminal-protocol");
+const max_unfinished_output_bytes = @import("../handover/root.zig").engine_section.max_unfinished_output_bytes;
 const terminal_profile = @import("../profile.zig");
 const terminal_runtime_launch = @import("../runtime_launch.zig");
 const contracts = @import("contracts.zig");
@@ -172,6 +173,8 @@ pub fn wireStream(self: *state.State) void {
         .allocator = self.stream_allocator.allocator(),
         .handler = .init(&self.terminal),
     });
+    // Kept beside the bounded allocator, so no unfinished sequence takes from what its command needs.
+    self.stream.continuation = .init(self.allocator, max_unfinished_output_bytes);
     const effects = &self.stream.handler.terminal_handler.effects;
     effects.bell = output_ops.bellEffect;
     effects.write_pty = output_ops.writePtyEffect;

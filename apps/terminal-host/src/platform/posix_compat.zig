@@ -244,31 +244,56 @@ pub fn waitpid(pid: std.posix.pid_t, options: c_int) WaitResult {
 }
 
 pub fn write(descriptor: std.posix.fd_t, bytes: []const u8) !usize {
-    if (bytes.len == 0) return 0;
     while (true) {
-        const result = std.posix.system.write(
-            descriptor,
-            bytes.ptr,
-            @min(bytes.len, std.math.maxInt(isize)),
-        );
-        switch (std.posix.errno(result)) {
-            .SUCCESS => return @intCast(result),
-            .INTR => continue,
-            .AGAIN => return error.WouldBlock,
-            .BADF => return error.NotOpenForWriting,
-            .DESTADDRREQ => return error.NoAddress,
-            .DQUOT => return error.DiskQuota,
-            .FAULT, .INVAL => unreachable,
-            .FBIG => return error.FileTooBig,
-            .IO => return error.InputOutput,
-            .NOSPC => return error.NoSpaceLeft,
-            .PERM => return error.AccessDenied,
-            .PIPE => return error.BrokenPipe,
-            .CONNRESET => return error.ConnectionResetByPeer,
-            else => |err| return std.posix.unexpectedErrno(err),
-        }
+        return writeInterruptible(descriptor, bytes) catch |err| switch (err) {
+            error.WriteInterrupted => continue,
+            else => |failure| return failure,
+        };
     }
 }
+
+/// One write, which `interrupt` ends while it blocks: it returns what it wrote, or
+/// `WriteInterrupted` when it wrote nothing.
+pub fn writeInterruptible(descriptor: std.posix.fd_t, bytes: []const u8) !usize {
+    if (bytes.len == 0) return 0;
+    const result = std.posix.system.write(
+        descriptor,
+        bytes.ptr,
+        @min(bytes.len, std.math.maxInt(isize)),
+    );
+    return switch (std.posix.errno(result)) {
+        .SUCCESS => @intCast(result),
+        .INTR => error.WriteInterrupted,
+        .AGAIN => error.WouldBlock,
+        .BADF => error.NotOpenForWriting,
+        .DESTADDRREQ => error.NoAddress,
+        .DQUOT => error.DiskQuota,
+        .FAULT, .INVAL => unreachable,
+        .FBIG => error.FileTooBig,
+        .IO => error.InputOutput,
+        .NOSPC => error.NoSpaceLeft,
+        .PERM => error.AccessDenied,
+        .PIPE => error.BrokenPipe,
+        .CONNRESET => error.ConnectionResetByPeer,
+        else => |err| std.posix.unexpectedErrno(err),
+    };
+}
+
+/// Ends the system call `thread` is blocked in with `EINTR`. A call it has not entered yet goes on,
+/// so the caller repeats this until the thread answers. Nothing else here uses `SIGURG`, which a
+/// process without this handler ignores.
+pub fn interrupt(thread: std.Thread) void {
+    const action: std.posix.Sigaction = .{
+        .handler = .{ .handler = takeInterrupt },
+        .mask = std.posix.sigemptyset(),
+        // Without SA_RESTART, which would enter the call again.
+        .flags = 0,
+    };
+    std.posix.sigaction(.URG, &action, null);
+    _ = std.c.pthread_kill(thread.getHandle(), .URG);
+}
+
+fn takeInterrupt(_: std.posix.SIG) callconv(.c) void {}
 
 pub fn exit(status: u8) noreturn {
     std.c._exit(status);

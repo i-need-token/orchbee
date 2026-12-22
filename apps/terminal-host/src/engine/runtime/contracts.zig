@@ -71,22 +71,24 @@ pub const ReaderPause = enum {
     none,
     /// Requested; the reader has not looked at its parser since.
     requested,
-    /// The reader reads on, because a parser or scanner was inside a sequence.
+    /// The reader reads on, because a parser was inside a sequence too long to keep.
     reading_on,
-    /// The reader stopped after a batch that left every parser and scanner at ground, and waits
-    /// for resume or abort.
+    /// The reader stopped after a batch and waits for resume or abort.
     parked,
 };
 
 pub const ReaderParkWait = enum {
     parked,
-    /// The deadline passed while the reader read on inside a sequence.
+    /// The deadline passed while the reader read on inside a sequence too long to keep.
     mid_sequence,
     /// The deadline passed before the reader looked at its parser.
     timed_out,
     /// The reader ended: abort, failure, or end of output.
     stopped,
 };
+
+/// The writer's undoable stop between two writes; input_mutex owns it.
+pub const WriterPause = enum { none, requested, parked };
 
 /// A move of the terminal between Hosts; terminal_mutex owns it.
 pub const Move = enum {
@@ -145,6 +147,8 @@ pub const RuntimeTestingHooks = if (target_builtin.is_test) struct {
     /// Runs on the media read's own thread before it reads, holding nothing of the terminal.
     graphics_media_read_starting: ?*const fn (*anyopaque) void = null,
     has_active_command: ?*const fn (*anyopaque) anyerror!bool = null,
+    /// Ends a `write_pty` that blocks, with what it wrote or `WriteInterrupted`.
+    interrupt_write: ?*const fn (*anyopaque) void = null,
     /// Replaces the process sample a screen-gated key looks its process up in.
     has_process: ?*const fn (*anyopaque, terminal_input.ProcessIdentity) anyerror!bool = null,
     host_containment_waiting: ?*const fn (*anyopaque) void = null,

@@ -1,17 +1,21 @@
-//! What the program was last told of focus, keys, and buttons. The export reads each attachment's
-//! held state. The import replays it through the ledger's own rules under fresh attachment ids;
-//! the importing Host's owner detaches them once it claims the terminal, so the program hears the
-//! releases a detached attachment's repair sends.
+//! What the program was last told of focus, keys, and buttons, and the accepted input it has not
+//! been given. The export reads each attachment's held state. The import replays it through the
+//! ledger's own rules under fresh attachment ids; the importing Host's owner detaches them once it
+//! claims the terminal, so the program hears the releases a detached attachment's repair sends,
+//! after the input that waits.
 const std = @import("std");
 const terminal_input = @import("terminal-input");
 const identifiers = @import("terminal-host-model").identifiers;
 const thread_sync = @import("terminal-host-platform").thread_sync;
-const Held = @import("../handover/root.zig").engine_section.held_input.Held;
+const handover = @import("../handover/root.zig");
+const Held = handover.engine_section.held_input.Held;
 const input_ownership = @import("../input_ownership.zig");
 const attachment_ownership = @import("../input_ownership_attachment.zig");
+const input_queue = @import("../input_queue.zig");
 
 const AttachmentId = identifiers.AttachmentId;
 const Ledger = input_ownership.Ledger;
+const Unwritten = handover.unwritten_input.Entry;
 
 /// Every slice of the result lives in `arena`, except key text, which the ledger owns; encode the
 /// record before the input lock is released.
@@ -80,6 +84,55 @@ pub fn importHeld(ledger: *Ledger, held: []const Held, ids: []AttachmentId) erro
         if (!std.mem.eql(terminal_input.MouseButton, attachment.mouse_order[0..attachment.mouse_order_len], entry.buttons) or
             !std.meta.eql(attachment.mouse_sample, entry.sample)) return error.InvalidRecord;
     }
+}
+
+/// What the writer, stopped or idle, has not written, in the queue's order. The bytes borrow the
+/// queue, so encode the record before the input lock is released. A pointer position no write
+/// started is left out: the next one tells the program the same.
+pub fn exportUnwritten(queue: *const input_queue.Queue, arena: std.mem.Allocator) error{ InputPending, OutOfMemory }![]const Unwritten {
+    var result: std.ArrayList(Unwritten) = .empty;
+    var total: usize = 0;
+    for (queue.entries.items) |entry| {
+        // A sender is between its reservation and its commit.
+        const bytes = entry.bytes orelse return error.InputPending;
+        if (entry.delivery == .mouse_hover and !entry.write_started) continue;
+        total += bytes.len - entry.offset;
+        if (total > handover.unwritten_input.max_bytes or
+            result.items.len == handover.unwritten_input.max_entries) return error.InputPending;
+        try result.append(arena, .{
+            .source = if (entry.bulk) .bulk_reply else switch (entry.source) {
+                .client => .client,
+                .terminal => .reply,
+            },
+            .bytes = bytes[entry.offset..],
+        });
+    }
+    return result.items;
+}
+
+/// Queues `unwritten` into an empty queue, before its writer runs and beside the held input's repairs.
+pub fn importUnwritten(queue: *input_queue.Queue, unwritten: []const Unwritten, repairs: input_queue.Charge) error{ InvalidRecord, OutOfMemory }!void {
+    for (unwritten) |entry| {
+        const bytes = try queue.allocator.dupe(u8, entry.bytes);
+        errdefer queue.allocator.free(bytes);
+        const reservation = switch (entry.source) {
+            .client => queue.reserve(bytes.len, .client, repairs),
+            .reply => queue.reserve(bytes.len, .terminal, .{}),
+            .bulk_reply => {
+                queue.publishBulkReply(&.{bytes}) catch |err| return refused(err);
+                continue;
+            },
+        } catch |err| return refused(err);
+        std.debug.assert(queue.publish(reservation, bytes));
+    }
+}
+
+fn refused(err: error{ InputBackpressure, InputSequenceExhausted, OutOfMemory }) error{ InvalidRecord, OutOfMemory } {
+    return switch (err) {
+        error.OutOfMemory => error.OutOfMemory,
+        // No exporting queue held as much.
+        error.InputBackpressure, error.InputSequenceExhausted => error.InvalidRecord,
+    };
 }
 
 fn replay(ledger: *Ledger, id: AttachmentId, mutation: *input_ownership.Mutation) error{ InvalidRecord, OutOfMemory }!void {

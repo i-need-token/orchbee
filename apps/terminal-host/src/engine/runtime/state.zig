@@ -197,6 +197,8 @@ pub const State = struct {
     // the last screen-gated key was typed; the screen gate reads it.
     screen_gate_input: @import("screen_gate.zig").InputRecord = .{},
     wait_thread: ?std.Thread = null,
+    /// input_mutex owns it. A paused writer keeps what a program left unread in the queue.
+    writer_pause: contracts.WriterPause = .none,
     writer_stop: bool = false,
     writer_stopped: std.atomic.Value(bool) = .init(false),
     writer_thread: ?std.Thread = null,

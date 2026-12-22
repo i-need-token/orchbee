@@ -31,7 +31,6 @@ const DUPLICATE_CLOSE_SOURCE: DWORD = 0x1;
 const DUPLICATE_SAME_ACCESS: DWORD = 0x2;
 const SYNCHRONIZE: DWORD = 0x0010_0000;
 const PROCESS_QUERY_LIMITED_INFORMATION: DWORD = 0x1000;
-const CREATE_SUSPENDED: DWORD = 0x4;
 const CREATE_NO_WINDOW: DWORD = 0x0800_0000;
 const JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE: DWORD = 0x2000;
 const job_object_extended_limit_information: c_int = 9;
@@ -133,18 +132,6 @@ pub extern "kernel32" fn GetProcessId(process: HANDLE) callconv(.winapi) DWORD;
 extern "kernel32" fn GetProcessTimes(process: HANDLE, creation: *FileTime, exit: *FileTime, kernel: *FileTime, user: *FileTime) callconv(.winapi) BOOL;
 extern "kernel32" fn OpenProcess(access: DWORD, inherit: BOOL, process_id: DWORD) callconv(.winapi) ?HANDLE;
 pub extern "kernel32" fn GetExitCodeProcess(process: HANDLE, code: *DWORD) callconv(.winapi) BOOL;
-extern "kernel32" fn CreateProcessW(
-    application: ?[*:0]const u16,
-    command_line: ?[*:0]u16,
-    process_attributes: ?*anyopaque,
-    thread_attributes: ?*anyopaque,
-    inherit: BOOL,
-    flags: DWORD,
-    environment: ?*anyopaque,
-    directory: ?[*:0]const u16,
-    startup: *StartupInfo,
-    information: *ProcessInformation,
-) callconv(.winapi) BOOL;
 extern "kernel32" fn CreateJobObjectW(attributes: ?*anyopaque, name: ?[*:0]const u16) callconv(.winapi) ?HANDLE;
 extern "kernel32" fn SetInformationJobObject(job: HANDLE, class: c_int, information: *anyopaque, length: DWORD) callconv(.winapi) BOOL;
 extern "kernel32" fn AssignProcessToJobObject(job: HANDLE, process: HANDLE) callconv(.winapi) BOOL;
@@ -286,24 +273,6 @@ pub fn killOnCloseJob() !HANDLE {
 
 pub fn assignSelf(job: HANDLE) !void {
     if (!AssignProcessToJobObject(job, GetCurrentProcess()).toBool()) return error.JobFailed;
-}
-
-/// Starts `command_line` suspended in `job`; it never runs.
-pub fn spawnSuspended(allocator: std.mem.Allocator, application: []const u8, job: HANDLE) !HANDLE {
-    const application_w = try std.unicode.utf8ToUtf16LeAllocZ(allocator, application);
-    defer allocator.free(application_w);
-    const command_w = try std.unicode.utf8ToUtf16LeAllocZ(allocator, "stand-in-suspended --suspended");
-    defer allocator.free(command_w);
-    var startup: StartupInfo = .{ .cb = @sizeOf(StartupInfo) };
-    var information: ProcessInformation = undefined;
-    if (!CreateProcessW(application_w.ptr, command_w.ptr, null, null, .FALSE, CREATE_SUSPENDED | CREATE_NO_WINDOW, null, null, &startup, &information).toBool())
-        return error.SpawnFailed;
-    _ = CloseHandle(information.thread);
-    if (!AssignProcessToJobObject(job, information.process).toBool()) {
-        _ = CloseHandle(information.process);
-        return error.JobFailed;
-    }
-    return information.process;
 }
 
 /// Starts this test's executable with `arguments` under a Low-integrity copy of this process's

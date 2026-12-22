@@ -11,7 +11,7 @@ const keeper_protocol = @import("terminal-host-keeper-protocol");
 const platform = @import("terminal-host-platform");
 const core = @import("link.zig");
 const connect = @import("connect_posix.zig");
-const holds = @import("hold_posix.zig");
+const hold_posix = @import("hold_posix.zig");
 const parenting = @import("parent_posix.zig");
 const move_requests = @import("moves.zig");
 
@@ -28,8 +28,8 @@ const idle_slice_ms = 1000;
 pub const Link = core.Link(@This());
 pub const Phase = core.Phase;
 pub const Held = core.Held;
-pub const Queued = holds.Queued;
-pub const Program = holds.Program;
+pub const Queued = hold_posix.Queued;
+pub const Program = hold_posix.Program;
 const SpawnCall = parenting.SpawnCall;
 const recordOf = parenting.recordOf;
 
@@ -192,7 +192,7 @@ fn readEvents(link: *Link) void {
 }
 
 pub fn hold(link: *Link, item: Queued, detaching: bool) void {
-    const prepared = holds.prepare(item) catch {
+    const prepared = hold_posix.prepare(item) catch {
         item.gate.settle(link.index);
         return link.postUnheld(item, "hold-failed");
     };
@@ -208,8 +208,17 @@ pub fn exchange(connection: *Connection, arena: std.mem.Allocator, request: mess
     return .{ .reply = reply };
 }
 
-pub fn breakOff(connection: *Connection) void {
-    connection.closeStream();
+/// Closes the stream, which brings no leader's end any more: the next link to this Keeper becomes
+/// the parent of each it still keeps.
+pub fn breakOff(link: *Link) void {
+    for (link.held.items) |entry| recordOf(entry.gate).lostBy(link.serial);
+    link.connection.?.closeStream();
+}
+
+/// The Keeper answered a hold: it may parent the leader of `entry` still, from before this Host's
+/// last link to it failed.
+pub fn holds(link: *Link, entry: core.Held) void {
+    recordOf(entry.gate).regainedBy(link.serial, .{ .pid = link.keeper.pid, .created = link.keeper.created });
 }
 
 /// A released parented leader is the Keeper's to reap once it ends; any other answer leaves this

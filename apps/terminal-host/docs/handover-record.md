@@ -70,14 +70,15 @@ The sections follow in strictly ascending tag order, and the record ends with th
   reads as a foreign one.
 - An import refuses a record without a `terminal`, `configuration`, `screen`, or `engine` section.
 
-| Tag | Section         | A Host writes it                                   |
-| --- | --------------- | -------------------------------------------------- |
-| `1` | `terminal`      | Always, as required                                |
-| `2` | `configuration` | Always, as required                                |
-| `3` | `screen`        | Always, as required                                |
-| `4` | `engine`        | Always, as required                                |
-| `5` | `console`       | On Windows, as required                            |
-| `6` | `images`        | From H3, when a screen holds an image, as required |
+| Tag | Section         | A Host writes it                                                  |
+| --- | --------------- | ----------------------------------------------------------------- |
+| `1` | `terminal`      | Always, as required                                               |
+| `2` | `configuration` | Always, as required                                               |
+| `3` | `screen`        | Always, as required                                               |
+| `4` | `engine`        | Always, as required                                               |
+| `5` | `console`       | On Windows, as required                                           |
+| `6` | `images`        | From H3, when a screen holds an image, as required                |
+| `7` | `input`         | From 0.1.0-beta.35, when a program left input unread, as required |
 
 ## `terminal`
 
@@ -131,8 +132,8 @@ Every color is a `u32` of the form `0x00RRGGBB`.
 - The pinned Ghostty's binary snapshot, version 1: the screens, history, styles, hyperlinks, modes,
   cursors, dynamic and default colors, title, and working directory, with Ghostty's continuation
   record.
-- An H1 Host exports only at ground and writes the continuation empty; an import admits no
-  continuation bytes.
+- The continuation record is empty, and an import admits no bytes in it: what a running terminal's
+  output ends inside travels as the [`engine`](#engine) section's unfinished output.
 - Before Ghostty allocates a page, an import adds up the memory of every `PAGE` record as Ghostty
   lays it out from the header's capacities, counting a pooled standard page for a page that fits
   one, and past 128 MiB reads none of the pages. An export leaves out the oldest history pages
@@ -198,7 +199,7 @@ The state the engine keeps beside Ghostty's, in this order:
 | Held input                                   | Below              |                                                                                           |
 | Prompt gate                                  | Below              |                                                                                           |
 | Command observation                          | Below              |                                                                                           |
-| Scanner partial state                        | Counted by `u32`   | At most 64 KiB; empty from an H1 Host, and an import refuses any other                    |
+| Unfinished output                            | Counted by `u32`   | At most 64 KiB, below                                                                     |
 | Synchronized output remaining                | Optional `u64`     | Nanoseconds left before the mode-2026 deadline                                            |
 | Cursor paint remaining                       | Optional `u64`     | Nanoseconds left before the cursor-paint deadline                                         |
 | ConPTY size                                  | Optional size      | A queued resize: `u16` columns and `u16` rows                                             |
@@ -206,6 +207,10 @@ The state the engine keeps beside Ghostty's, in this order:
 | ConPTY size after clear                      | Optional size      | A resize queued behind the clear                                                          |
 
 - The profile fields pass the checks of a launch profile.
+- The unfinished output is what a running terminal's program wrote since the start of the sequence or
+  character its output ends inside, as far as fresh parsers need it, and empty when the output ends
+  outside any, for a settled terminal, and from a Host before 0.1.0-beta.35, which refuses any other.
+  An import refuses bytes that would do anything but put its parsers there, such as ring a bell.
 - An H1 Host exports only once its signal sender is idle, so it writes no queued ConPTY signal, and
   an import refuses a record that names one.
 - A program status is a code, `idle`, `working`, `blocked`, `done`, or `error`, and a nonzero `u64`
@@ -310,6 +315,21 @@ The section is a `u8` screen count, `1` or `2`, followed by each screen:
   snapshot leaves out, is left out too, and every other placement counts its row from the oldest
   row the snapshot keeps. A medium the reader stopped at is applied first: until it is, an export
   refuses as `mid-sequence`.
+
+## `input`
+
+The input the exporting Host accepted for a running program that has not read it, from the byte its
+writer stopped at. An export writes the section, as required, when there is any, so a Host that
+cannot go on writing it refuses the record rather than lose it.
+
+The section is a `u16` count, 1 to 16,384, and the entries in the order they wait, 8 MiB of bytes at
+most in all. Each is a source code, `client`, `reply` for what the terminal answered its program, or
+`bulk-reply` for clipboard content a program asked for, and its bytes counted by `u32`, at least one.
+
+- An import queues each entry as its source's, within that queue's bounds, and refuses input for a
+  terminal that is not running.
+- An export leaves out a pointer position no write has started, since the next one tells the program
+  the same. With more input than the section holds it refuses as `input-pending`.
 
 ## Not carried
 

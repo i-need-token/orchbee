@@ -10,13 +10,15 @@
 //! `Link(P)` takes its platform `P` as a namespace: `Wake`, `createWake`, `signal`, `closeWake`,
 //! `Connection`, `Watch`, `Queued`, `Endpoint`, `Own`, `Sent`, `nothing_sent`, `queuedTerminal`,
 //! `unheldTerminal`, `open`, `serve`, `idle`, `hold`, `exchange`, and `breakOff`, and optionally
-//! `released`, `lostHeld`, `settleLocked`, `afterDetach`, and `dropKept`, each documented there.
+//! `holds`, `released`, `lostHeld`, `settleLocked`, `afterDetach`, and `dropKept`, each documented
+//! there.
 
 const std = @import("std");
 const keeper_protocol = @import("terminal-host-keeper-protocol");
 const platform = @import("terminal-host-platform");
 const notice = @import("notice.zig");
 const move_requests = @import("moves.zig");
+const Left = @import("left.zig").Left;
 
 const message = keeper_protocol.message;
 const thread_sync = platform.thread_sync;
@@ -79,6 +81,8 @@ pub fn Link(comptime P: type) type {
         index_free: bool = false,
         /// The thread has returned or is about to; the dispatch thread joins it.
         finished: bool = false,
+        /// Has a lock of its own, taken after `mutex`.
+        left: Left = .{},
         /// What only this platform's link keeps; its own comments say which lock guards each.
         own: P.Own,
 
@@ -107,6 +111,7 @@ pub fn Link(comptime P: type) type {
         pub fn destroy(self: *Self) void {
             self.thread.join();
             self.queue.deinit(self.allocator);
+            self.left.deinit(self.allocator);
             self.notices.deinit(self.allocator);
             self.moves.deinit(self.allocator);
             self.held.deinit(self.allocator);
@@ -133,6 +138,16 @@ pub fn Link(comptime P: type) type {
             entry.gate = gate;
             entry.holding = gate.queue(self.index, self.serial, self.wake) orelse return;
             self.queue.appendAssumeCapacity(entry);
+            P.signal(self.wake);
+        }
+
+        /// Queues the release of what an earlier attachment left with this Keeper of the ending
+        /// terminal or ended program behind `gate`, once for each attachment.
+        pub fn offerEnded(self: *Self, gate: *Gate) void {
+            self.mutex.lock();
+            defer self.mutex.unlock();
+            if (!self.accepting or !self.left.reserve(self.allocator)) return;
+            self.left.add(self.allocator, gate.leave(self.index, self.serial) orelse return);
             P.signal(self.wake);
         }
 
@@ -255,6 +270,7 @@ pub fn Link(comptime P: type) type {
                 const standing = self.requests();
                 if (standing.stop) return self.stop();
                 self.serveReleases(standing.detach);
+                self.serveLeft();
                 if (!self.keeperEnded()) P.serve(self, standing.detach);
                 if (self.keeperEnded()) return self.lose(standing.detach);
                 if (standing.detach) return self.detach();
@@ -277,6 +293,15 @@ pub fn Link(comptime P: type) type {
                 }
                 _ = self.held.swapRemove(index);
                 self.release(entry.gate, entry.holding);
+            }
+        }
+
+        /// Releases what was left with the Keeper; an id it does not hold is released too, and one it
+        /// did not answer for stays left.
+        fn serveLeft(self: *Self) void {
+            while (!self.failed) {
+                const holding = self.left.take() orelse return;
+                if (self.call(.{ .release = holding }) == .unanswered) self.left.add(self.allocator, holding);
             }
         }
 
@@ -316,7 +341,9 @@ pub fn Link(comptime P: type) type {
                 .hold, .hold_program, .hold_pty, .hold_pipes => if (item.gate.held(self.index, detaching)) {
                     self.release(item.gate, item.holding);
                 } else {
-                    self.held.appendAssumeCapacity(.{ .gate = item.gate, .holding = item.holding });
+                    const entry: Held = .{ .gate = item.gate, .holding = item.holding };
+                    self.held.appendAssumeCapacity(entry);
+                    if (@hasDecl(P, "holds")) P.holds(self, entry);
                 },
                 .refused => |reason| {
                     item.gate.settle(self.index);
@@ -329,11 +356,13 @@ pub fn Link(comptime P: type) type {
             }
         }
 
-        /// Releases a holding, or gives up at once on a failed link, and settles its slot. A
-        /// refused or unanswered release leaves what the holding names with the Keeper.
+        /// Releases a holding, or gives up at once on a failed link, and settles its slot. What an
+        /// unanswered release names stays with the Keeper: the next attachment holds a running
+        /// terminal again under the same id, and releases that of an ending one.
         fn release(self: *Self, gate: *Gate, holding: [16]u8) void {
             const outcome = self.call(.{ .release = holding });
             if (@hasDecl(P, "released")) P.released(self, gate, outcome);
+            if ((outcome == .failed or outcome == .unanswered) and gate.isEnding()) self.left.add(self.allocator, holding);
             gate.settle(self.index);
         }
 
@@ -369,7 +398,7 @@ pub fn Link(comptime P: type) type {
         /// One miss: report it once, take no more holds, and fail every later request at once.
         pub fn fail(self: *Self) void {
             self.failed = true;
-            P.breakOff(&self.connection.?);
+            P.breakOff(self);
             self.setPhase(.unresponsive, false);
             self.post(.{ .unresponsive = self.keeper });
         }
@@ -397,6 +426,7 @@ pub fn Link(comptime P: type) type {
         fn lose(self: *Self, detaching: bool) void {
             self.setPhase(.ended, false);
             self.settleAll();
+            self.left.clear();
             self.dropKept();
             self.markIndexFree();
             self.post(if (detaching) .{ .detached = self.keeper } else .{ .lost = self.keeper });
@@ -406,7 +436,7 @@ pub fn Link(comptime P: type) type {
         fn detach(self: *Self) void {
             self.setPhase(.detaching, false);
             self.settleAll();
-            P.breakOff(&self.connection.?);
+            P.breakOff(self);
             self.markIndexFree();
             self.post(.{ .detached = self.keeper });
             if (@hasDecl(P, "afterDetach")) P.afterDetach(self);

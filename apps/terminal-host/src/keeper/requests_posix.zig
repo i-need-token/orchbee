@@ -55,8 +55,9 @@ fn holdPty(table: *Table, requester: Process, hold: pty.HoldPty, effects: *Effec
     const position = table.search(hold.holding);
     if (position.found) {
         const holding = &table.holdings[position.index];
-        if (holding.owner.eql(requester) and holding.state() == .held and holding.content == .pty and !holding.content.pty.parent.parented) return .hold_pty;
-        return refused(.holding_exists);
+        if (holding.content != .pty or !heldLeader(table, holding, requester, hold.facts.leader, effects)) return refused(.holding_exists);
+        holding.content.pty.facts.terminal = hold.facts.terminal;
+        return .hold_pty;
     }
     if (admits(table, hold.holding)) |reason| return refused(reason);
     const stored = content.StoredPtyFacts.store(hold.facts) orelse return refused(.identity_mismatch);
@@ -78,8 +79,8 @@ fn holdPipes(table: *Table, requester: Process, hold: pty.HoldPipes, effects: *E
     const position = table.search(hold.holding);
     if (position.found) {
         const holding = &table.holdings[position.index];
-        if (holding.owner.eql(requester) and holding.state() == .held and holding.content == .pipes and !holding.content.pipes.parent.parented) return .hold_pipes;
-        return refused(.holding_exists);
+        if (holding.content != .pipes or !heldLeader(table, holding, requester, hold.facts.process, effects)) return refused(.holding_exists);
+        return .hold_pipes;
     }
     if (admits(table, hold.holding)) |reason| return refused(reason);
     const count = hold.capture.count();
@@ -96,6 +97,14 @@ fn holdPipes(table: *Table, requester: Process, hold: pty.HoldPipes, effects: *E
         } },
     });
     return .hold_pipes;
+}
+
+/// Whether `requester` holds again what `holding` keeps, whose leader is `leader`. The end of a
+/// parented leader is due again, since the connection it was sent on may have failed.
+fn heldLeader(table: *Table, holding: *Holding, requester: Process, leader: Process, effects: *Effects) bool {
+    if (!holding.content.leader().eql(leader) or !requests.holdAgain(table, holding, requester, effects)) return false;
+    holding.content.parent().exit_sent = false;
+    return true;
 }
 
 /// Why a new holding cannot be made now, or null when it can.
@@ -296,7 +305,7 @@ fn startHolding(table: *Table, requester: Process, id: RandomId, kind: message.R
 /// Reserves a spawn's holding, or returns the reply that ends the request: a repeat of a completed
 /// spawn of the same kind answers its leader again.
 fn reserve(table: *Table, requester: Process, id: RandomId, kind: message.RequestKind) ?Body {
-    if (table.findHost(requester) == null) return refused(.not_registered);
+    if (!requests.liveHost(table, requester)) return refused(.not_registered);
     const position = table.search(id);
     if (position.found) {
         const holding = &table.holdings[position.index];

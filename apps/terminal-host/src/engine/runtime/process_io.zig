@@ -81,6 +81,26 @@ pub fn readPty(self: *state.State, buffer: []u8, mode: pty_process.ReadMode) !pt
     return pty_process.readPausable(&self.process, buffer, mode);
 }
 
+/// Whether `interruptWrite` ends a write that a program leaves blocked.
+pub fn writeInterruptible(self: *const state.State) bool {
+    if (comptime target_builtin.is_test) {
+        if (self.testing_hooks.interrupt_write != null) return true;
+    }
+    return pty_process.write_interruptible;
+}
+
+/// Ends the writer's blocked write, which returns what it wrote. A write that has not started yet
+/// blocks all the same, so the caller repeats this until the writer answers.
+pub fn interruptWrite(self: *state.State) void {
+    if (comptime target_builtin.is_test) {
+        if (self.testing_hooks.interrupt_write) |interrupt| return interrupt(self.testing_hooks.context.?);
+    }
+    if (comptime pty_process.write_interruptible) {
+        if (self.writer_thread) |thread| pty_process.interruptWrite(thread);
+    }
+}
+
+/// Fails with `WriteInterrupted` when `interruptWrite` ended the write before it wrote anything.
 pub fn writePtySlice(self: *state.State, bytes: []const u8) !usize {
     if (comptime target_builtin.is_test) {
         if (self.testing_hooks.write_pty) |write| {

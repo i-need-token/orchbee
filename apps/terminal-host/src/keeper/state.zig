@@ -195,7 +195,8 @@ pub const Table = struct {
         return self.connections[slot].closing or self.lifecycle == .stopping;
     }
 
-    /// Admits `hello` on a pending connection, or returns why it is refused.
+    /// Admits `hello` on a pending connection, or returns why it is refused. A Host's admission ends
+    /// its earlier connections.
     pub fn admit(self: *Table, slot_index: usize, role: message.Role) Admission {
         const slot = &self.connections[slot_index];
         std.debug.assert(slot.kind == .pending);
@@ -214,6 +215,7 @@ pub const Table = struct {
                 const host = self.hosts[index].?;
                 if (host.ended) return .{ .refused = .not_registered };
                 if (self.host_connections >= maximum_host_connections) return .{ .refused = .capacity };
+                self.closeHostConnections(slot.pid);
                 self.host_connections += 1;
                 slot.kind = .host;
                 self.pending_connections -= 1;
@@ -334,6 +336,24 @@ pub const Table = struct {
             wait = null;
         }
         return .{ .handle = host.handle, .wait = wait };
+    }
+
+    /// Ends every admitted connection of the Host with process id `pid`.
+    pub fn closeHostConnections(self: *Table, pid: u32) void {
+        for (&self.connections) |*slot| if (slot.in_use and slot.kind == .host and slot.pid == pid) {
+            slot.closing = true;
+            handles.signal(slot.wake.?);
+        };
+    }
+
+    /// Whether the process whose connection holds the pending `slot_index` has an admitted Host
+    /// connection too.
+    pub fn connectedBefore(self: *const Table, slot_index: usize) bool {
+        const pid = self.connections[slot_index].pid;
+        for (&self.connections) |*slot| {
+            if (slot.in_use and slot.kind == .host and slot.pid == pid) return true;
+        }
+        return false;
     }
 
     /// Wakes every connection of the Host with process id `pid`, so each sends what it owes.

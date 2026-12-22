@@ -43,8 +43,10 @@ pub fn apply(
                 .mark, .@"resume", .inspect, .claim, .decline, .release => {},
                 else => if (!held.hostRequest(request)) return refused(.wrong_role),
             }
-            // A Host forgotten while its request was in flight sends nothing more.
-            if (table.findHost(requester) == null) return refused(.not_registered);
+            // A Host that ended while its request was in flight only lets go: what it took over now
+            // would name an owner that never answers for it.
+            if (!liveHost(table, requester) and !(request == .release and table.findHost(requester) != null))
+                return refused(.not_registered);
             return switch (request) {
                 .mark => |mark| markRequest(table, requester, mark),
                 .@"resume" => |marked| resumeRequest(table, requester, marked),
@@ -91,12 +93,7 @@ fn unregisterHost(table: *Table, process: Process, effects: *Effects) Body {
             holding.claimed = null;
         };
     }
-    for (&table.connections) |*slot| {
-        if (slot.in_use and slot.kind == .host and slot.pid == process.pid) {
-            slot.closing = true;
-            handles.signal(slot.wake.?);
-        }
-    }
+    table.closeHostConnections(process.pid);
     effects.host = table.forget(index);
     return .unregister_host;
 }
@@ -147,6 +144,26 @@ pub fn insert(table: *Table, index: usize, holding: Holding) void {
     );
     table.holdings[index] = holding;
     table.holding_count += 1;
+}
+
+/// Whether `requester` holds `holding` again, as a Host does for each terminal and program it runs
+/// once it opened a connection anew. That it runs what the holding names settles what became of a
+/// move while its last connection failed: a mark it set was given up, and a claim made from it was
+/// undone, which the claimant confirmed before this Host went on, so the holding comes back.
+pub fn holdAgain(table: *Table, holding: *Holding, requester: Process, effects: *Effects) bool {
+    if (holding.owner.eql(requester)) {
+        holding.mark = null;
+        return true;
+    }
+    const claimed = holding.claimed orelse return false;
+    if (!claimed.from.eql(requester)) return false;
+    const claimant = holding.owner;
+    holding.owner = requester;
+    holding.mark = null;
+    holding.claimed = null;
+    holding.orphaned = false;
+    effects.host = table.forgetIfEndedAndUnnamed(claimant);
+    return true;
 }
 
 fn markRequest(table: *Table, requester: Process, mark: message.Mark) Body {
@@ -236,14 +253,10 @@ fn releaseRequest(table: *Table, requester: Process, id: RandomId, effects: *Eff
 }
 
 /// Recovery: the Worker names the live Host that may claim an orphaned holding, under a mark it
-/// mints, while no live Host may still claim it.
+/// mints. The mark the owner left when it ended is replaced: its target can no longer claim under it.
 fn assignRequest(table: *Table, assign: message.Mark) Body {
     const holding = table.find(assign.holding) orelse return refused(.unknown_holding);
     if (!holding.orphaned) return refused(.not_orphaned);
-    if (holding.mark) |current| {
-        if (std.mem.eql(u8, &current.id, &assign.mark) and current.target.eql(assign.target)) return .assign;
-        if (liveHost(table, current.target)) return refused(.marked);
-    }
     if (!liveHost(table, assign.target)) return refused(.not_registered);
     holding.mark = .{ .id = assign.mark, .target = assign.target };
     return .assign;
@@ -271,7 +284,7 @@ fn discardRequest(table: *Table, id: RandomId, effects: *Effects) Body {
 }
 
 /// Whether `process` is a registered Host that has not ended.
-fn liveHost(table: *const Table, process: Process) bool {
+pub fn liveHost(table: *const Table, process: Process) bool {
     const index = table.findHost(process) orelse return false;
     return !table.hosts[index].?.ended;
 }

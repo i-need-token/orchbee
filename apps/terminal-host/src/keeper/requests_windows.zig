@@ -28,20 +28,22 @@ pub fn hostRequest(request: message.Request.Body) bool {
     return request == .hold or request == .hold_program;
 }
 
-pub fn apply(table: *Table, _: std.mem.Allocator, requester: Process, request: message.Request.Body, _: *Effects) error{OutOfMemory}!Body {
+pub fn apply(table: *Table, _: std.mem.Allocator, requester: Process, request: message.Request.Body, effects: *Effects) error{OutOfMemory}!Body {
     return switch (request) {
-        .hold => |hold| holdRequest(table, requester, hold),
-        .hold_program => |hold| holdProgramRequest(table, requester, hold),
+        .hold => |hold| holdRequest(table, requester, hold, effects),
+        .hold_program => |hold| holdProgramRequest(table, requester, hold, effects),
         else => unreachable,
     };
 }
 
-fn holdRequest(table: *Table, requester: Process, hold: message.Hold) Body {
+fn holdRequest(table: *Table, requester: Process, hold: message.Hold, effects: *Effects) Body {
     const position = table.search(hold.holding);
     if (position.found) {
         const holding = &table.holdings[position.index];
-        if (holding.owner.eql(requester) and holding.state() == .held) return .hold;
-        return refused(.holding_exists);
+        if (holding.content != .terminal or !holding.content.terminal.facts.program.eql(hold.facts.program)) return refused(.holding_exists);
+        if (!requests.holdAgain(table, holding, requester, effects)) return refused(.holding_exists);
+        holding.content.terminal.facts.terminal = hold.facts.terminal;
+        return .hold;
     }
     if (table.lifecycle != .ready) return refused(.draining);
     if (table.holding_count >= message.maximum_holdings) return refused(.capacity);
@@ -67,12 +69,13 @@ fn holdRequest(table: *Table, requester: Process, hold: message.Hold) Body {
 
 /// A Host's hold of a background program: the Keeper pulls its Job, its process, and the read end
 /// of each captured stream, and checks them as a terminal's hold checks its own.
-fn holdProgramRequest(table: *Table, requester: Process, hold: message.HoldProgram) Body {
+fn holdProgramRequest(table: *Table, requester: Process, hold: message.HoldProgram, effects: *Effects) Body {
     const position = table.search(hold.holding);
     if (position.found) {
         const holding = &table.holdings[position.index];
-        if (holding.owner.eql(requester) and holding.state() == .held and holding.content == .program) return .hold_program;
-        return refused(.holding_exists);
+        if (holding.content != .program or !holding.content.program.facts.process.eql(hold.facts.process)) return refused(.holding_exists);
+        if (!requests.holdAgain(table, holding, requester, effects)) return refused(.holding_exists);
+        return .hold_program;
     }
     if (table.lifecycle != .ready) return refused(.draining);
     if (table.holding_count >= message.maximum_holdings) return refused(.capacity);

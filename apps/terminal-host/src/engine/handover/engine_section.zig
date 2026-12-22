@@ -77,15 +77,16 @@ pub const EngineState = struct {
     held_input: []const held_input.Held,
     prompt_gate: shell_state.PromptGate,
     command_observation: shell_state.CommandObservation,
-    /// The Host's scanners' bytes of an unfinished sequence; an H1 Host writes none.
-    scanner_partial_state: []const u8,
+    /// The output of a running terminal since the start of the sequence or character it ends
+    /// inside, as far as a fresh parser needs it; empty when it ends outside any.
+    unfinished_output: []const u8,
     synchronized_output_remaining_ns: ?u64,
     cursor_paint_remaining_ns: ?u64,
     conpty: ConptyCoordination,
 };
 
 const max_application_signals = 64;
-const max_scanner_partial_bytes = 64 * 1024;
+pub const max_unfinished_output_bytes = 64 * 1024;
 
 const SchemeCode = wire.Code(model.profile.ColorScheme, &.{ .dark, .light });
 const ShapeCode = wire.Code(model.profile.CursorShape, &.{ .block, .underline, .bar });
@@ -147,7 +148,7 @@ pub fn encode(out: wire.Writer, state: EngineState) (Error || Allocation)!void {
     try held_input.encode(out, state.held_input);
     try shell_state.encodePromptGate(out, state.prompt_gate);
     try shell_state.encodeCommandObservation(out, state.command_observation);
-    try out.counted(u32, state.scanner_partial_state);
+    try out.counted(u32, state.unfinished_output);
     try out.optionalInt(u64, state.synchronized_output_remaining_ns);
     try out.optionalInt(u64, state.cursor_paint_remaining_ns);
     try encodeSize(out, state.conpty.size);
@@ -244,7 +245,7 @@ pub fn decode(arena: std.mem.Allocator, payload: []const u8) (Error || Allocatio
         .held_input = try held_input.decode(arena, &in),
         .prompt_gate = try shell_state.decodePromptGate(&in),
         .command_observation = try shell_state.decodeCommandObservation(&in),
-        .scanner_partial_state = try arena.dupe(u8, try in.counted(u32, max_scanner_partial_bytes)),
+        .unfinished_output = try arena.dupe(u8, try in.counted(u32, max_unfinished_output_bytes)),
         .synchronized_output_remaining_ns = try in.optionalInt(u64),
         .cursor_paint_remaining_ns = try in.optionalInt(u64),
         .conpty = .{

@@ -42,6 +42,7 @@ extern "kernel32" fn DuplicateHandle(
     flags: windows.DWORD,
 ) callconv(.winapi) windows.BOOL;
 extern "ntdll" fn NtSuspendProcess(process: HANDLE) callconv(.winapi) windows.NTSTATUS;
+extern "ntdll" fn NtResumeProcess(process: HANDLE) callconv(.winapi) windows.NTSTATUS;
 
 const CompareObjectHandles = *const fn (first: HANDLE, second: HANDLE) callconv(.winapi) windows.BOOL;
 
@@ -149,6 +150,10 @@ const Keeper = struct {
     /// Stops the Keeper answering: it keeps its connections and duplicates but runs no thread.
     fn freeze(self: *Keeper) !void {
         if (NtSuspendProcess(self.handle) != .SUCCESS) return error.SuspendFailed;
+    }
+
+    fn thaw(self: *Keeper) !void {
+        if (NtResumeProcess(self.handle) != .SUCCESS) return error.ResumeFailed;
     }
 
     /// Ends the Keeper by its own handle if it still runs, and releases it.
@@ -599,14 +604,22 @@ test "keeper link holds every running terminal and each duplicate is the Host's 
         try std.testing.expect(std.mem.indexOf(u8, listed, field) != null);
     }
 
-    // The claimant inspects each holding under a mark, which this Host then withdraws.
+    // The claimant inspects each holding under a mark, which this Host then withdraws. The Host's
+    // own connection ends with the one opened here for it, so its holds are released first.
+    try fixture.detach();
+    try std.testing.expectEqual(@as(usize, 0), (try fixture.holdings()).len);
+    for (ids) |id| try std.testing.expect(!ended(fixture.terminal(id).program));
+    try std.testing.expect(std.mem.indexOf(u8, try fixture.listTerminals(), "holdingId") == null);
+    report("DetachKeeper released every holding and left every program running", .{});
+    try fixture.attach();
+    const again = try fixture.awaitHeld(&ids, 5000);
     var host_session = try fixture.hostSession();
     defer host_session.close();
     var claimant_session = try claimant.session(arena);
     defer claimant_session.close();
     const compare = try compareObjectHandles();
     for (ids) |id| {
-        const entry = holdingFor(entries, id).?;
+        const entry = holdingFor(again, id).?;
         const mark = randomId(fixture.io);
         try expectTag(try call(&host_session, arena, .{ .mark = .{ .holding = entry.holding, .target = claimant.identity, .mark = mark } }), .mark);
         const inspection = switch (try call(&claimant_session, arena, .{ .inspect = .{ .holding = entry.holding, .mark = mark } })) {
@@ -641,12 +654,6 @@ test "keeper link holds every running terminal and each duplicate is the Host's 
         };
     }
     report("each of the 7 duplicates of {d} terminals is the same object as the Host's handle in its role and no other, by CompareObjectHandles", .{ids.len});
-
-    try fixture.detach();
-    try std.testing.expectEqual(@as(usize, 0), (try fixture.holdings()).len);
-    for (ids) |id| try std.testing.expect(!ended(fixture.terminal(id).program));
-    try std.testing.expect(std.mem.indexOf(u8, try fixture.listTerminals(), "holdingId") == null);
-    report("DetachKeeper released every holding and left every program running", .{});
 }
 
 test "keeper link releases first at natural exit close forced termination containment and Host exit" {
@@ -791,6 +798,43 @@ test "keeper release a Keeper that misses its deadline never stalls the dispatch
     report("with a Keeper missing its release deadline, a forced end's whole-Job fallback answered in {d:.1} ms and a containment returned in {d:.1} ms; over {d} dispatch turns the slowest took {d:.1} ms; both ends went on {d:.1} ms after the start, past the deadline", .{
         force_ms, contain_ms, turns, elapsedMs(0, slowest_ns), ended_ms,
     });
+}
+
+// Production: a Host whose Keeper stopped answering for seconds held none of its terminals there
+// again, so none could move to an updated Host until the Keeper was replaced, and one that ended
+// meanwhile kept its console open and that Host running.
+test "keeper link settles with a Keeper that was slow once the Host attaches it again" {
+    const fixture = try Fixture.create();
+    defer fixture.destroy();
+    try fixture.attach();
+    const ids = [_]TerminalId{ try fixture.createTerminal(long_running), try fixture.createTerminal(long_running), try fixture.createTerminal(long_running) };
+    const running, const ending, const unlinked = ids;
+    const before = holdingFor(try fixture.awaitHeld(&ids, 3000), running).?.holding;
+    try fixture.keeper.freeze();
+    try fixture.end(MessageKind.force_terminate_terminal, ending);
+    _ = try fixture.awaitEvent(MessageKind.keeper_unresponsive, 1, 6000);
+    try fixture.keeper.thaw();
+
+    // The release the Keeper left unanswered is applied late, and `unlinked` ends while no link
+    // could release it.
+    try fixture.end(MessageKind.force_terminate_terminal, unlinked);
+    try fixture.detach();
+    try fixture.attach();
+    try fixture.expectReleasedAndComplete(ending, 10_000);
+    try fixture.expectReleasedAndComplete(unlinked, 10_000);
+    // The Keeper kept the running terminal's holding, so only the Host's list tells that its new link
+    // holds it.
+    const deadline = fixture.timer.read() + 5 * std.time.ns_per_s;
+    while (std.mem.indexOf(u8, try fixture.listTerminals(), "holdingId") == null) {
+        if (fixture.timer.read() > deadline) return error.TerminalNotHeld;
+        try fixture.tick();
+    }
+    const again = holdingFor(try fixture.awaitHeld(&.{running}, 5000), running).?.holding;
+    try std.testing.expectEqualSlices(u8, &before, &again);
+    try std.testing.expect(!ended(fixture.terminal(running).program));
+    try fixture.end(MessageKind.force_terminate_terminal, running);
+    try fixture.expectReleasedAndComplete(running, 10_000);
+    report("a Keeper that answered again held the running terminal under its earlier id and released the two that ended", .{});
 }
 
 test "keeper link reports a lost Keeper and leaves every program running" {

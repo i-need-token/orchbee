@@ -38,12 +38,13 @@ pub const Error = error{
     Fenced,
     /// A resize's platform effect is in flight.
     ResizeInFlight,
-    /// Ghostty's parser or one of the Host's scanners is inside a sequence, or a Kitty medium the
-    /// reader stopped at waits to be applied.
+    /// Ghostty's parser is inside a sequence too long to carry, or a Kitty medium the reader
+    /// stopped at waits to be applied.
     MidSequence,
     /// The reader has not parked.
     NotParked,
-    /// Accepted input waits to be written, or an attachment's input change is in flight.
+    /// Accepted input waits for a writer that did not stop, is more than a record carries, or is
+    /// between its reservation and its commit, or an attachment's input change is in flight.
     InputPending,
 } || handover.EncodeError;
 
@@ -77,11 +78,11 @@ pub fn exportRecordWithin(self: *state.State, allocator: std.mem.Allocator, inpu
     // and the encode.
     if (self.failure_fenced or self.resize_fenced.load(.acquire)) return error.Fenced;
     if (self.resize_effect_in_flight) return error.ResizeInFlight;
-    if (!reader_pause.atGroundLocked(self) or handover_images.mediaPending(self)) return error.MidSequence;
+    if (!reader_pause.stoppableLocked(self) or handover_images.mediaPending(self)) return error.MidSequence;
     if (self.reader_pause != .parked) return error.NotParked;
     self.input_mutex.lock();
     defer self.input_mutex.unlock();
-    if (self.input_queue.entries.items.len != 0) return error.InputPending;
+    if (self.input_queue.entries.items.len != 0 and self.writer_pause != .parked) return error.InputPending;
     return encodeLocked(self, allocator, inputs, .running, cause, page_memory);
 }
 
@@ -128,6 +129,10 @@ fn encodeLocked(self: *state.State, allocator: std.mem.Allocator, inputs: Inputs
         .engine = try engineState(self, arena.allocator(), kind),
         .console = inputs.console,
         .images = try handover_images.exportScreens(self, arena.allocator(), uncut, &images_dropped),
+        .unwritten_input = switch (kind) {
+            .running => try handover_input.exportUnwritten(&self.input_queue, arena.allocator()),
+            .settled => &.{},
+        },
     };
     var screen: std.Io.Writer.Allocating = .init(allocator);
     defer screen.deinit();
@@ -268,11 +273,26 @@ fn engineState(self: *state.State, arena: std.mem.Allocator, kind: Kind) error{ 
         },
         .prompt_gate = handover_shell.exportPromptGate(self, now),
         .command_observation = handover_shell.exportCommandObservation(self),
-        .scanner_partial_state = "",
+        .unfinished_output = switch (kind) {
+            .running => try unfinishedOutput(self, arena),
+            .settled => "",
+        },
         .synchronized_output_remaining_ns = remaining(self.synchronized_output_deadline_ns, now),
         .cursor_paint_remaining_ns = remaining(self.cursor_paint_deadline_ns, now),
         .conpty = .{},
     };
+}
+
+/// The bytes that put fresh parsers inside the sequence or character these are inside.
+fn unfinishedOutput(self: *const state.State, arena: std.mem.Allocator) error{OutOfMemory}![]const u8 {
+    if (self.stream.ground()) return "";
+    var bytes: std.Io.Writer.Allocating = .init(arena);
+    self.stream.writeContinuation(&bytes.writer) catch |err| switch (err) {
+        error.WriteFailed => return error.OutOfMemory,
+        // The export refused a sequence the stream does not keep whole.
+        error.ContinuationDisabled, error.ContinuationUnavailable => unreachable,
+    };
+    return bytes.written();
 }
 
 fn remaining(deadline_ns: ?u64, now_ns: ?u64) ?u64 {

@@ -1,7 +1,7 @@
 //! The reader's undoable stop, which only a quiesce requests. A pause stops the platform read;
-//! the reader applies what the read returned and parks only after a batch that leaves Ghostty's
-//! parser, its UTF-8 decoder and the Host's scanners all at ground, so a resume reads on with
-//! nothing lost or repeated.
+//! the reader applies what the read returned and parks there, also inside a sequence or a
+//! character, whose bytes so far Ghostty's stream keeps for an export. Only inside a sequence too
+//! long to keep does it read on. A resume reads on with nothing lost or repeated.
 
 const monotonic = @import("terminal-host-platform").monotonic;
 const contracts = @import("contracts.zig");
@@ -12,20 +12,20 @@ const process_io_ops = @import("process_io.zig");
 pub const Settled = enum {
     /// Read on, stopping at a standing pause.
     read_on,
-    /// Read through a standing pause: a parser or scanner is inside a sequence.
+    /// Read through a standing pause: a parser is inside a sequence too long to keep.
     read_through,
     /// The reader ends: abort or failure.
     stopped,
 };
 
 /// Runs on the reader after a batch while a pause is pending, and after a read a pause stopped.
-/// At ground it publishes that it is parked and waits, under the terminal's lock, for resume or
-/// abort.
+/// Where it may stop it publishes that it is parked and waits, under the terminal's lock, for
+/// resume or abort.
 pub fn settle(self: *state.State) Settled {
     self.terminal_mutex.lock();
     defer self.terminal_mutex.unlock();
     if (self.reader_pause == .none) return .read_on;
-    if (!atGroundLocked(self)) {
+    if (!stoppableLocked(self)) {
         self.reader_pause = .reading_on;
         return .read_through;
     }
@@ -89,12 +89,12 @@ fn withdraw(self: *state.State) void {
     self.terminal_condition.broadcast();
 }
 
-/// Whether Ghostty's parser, its UTF-8 decoder, the APC state and the Host's scanners are all
-/// outside every sequence.
-pub fn atGroundLocked(self: *const state.State) bool {
-    return self.stream.ground() and
-        !self.stream.handler.in_apc and
-        self.program_status_scanner.atGround();
+/// Whether an export can carry where the parsers stand: Ghostty's parser, its UTF-8 decoder, the
+/// APC state and the Host's scanners are all outside every sequence, or the stream still keeps
+/// every byte of the one they are inside.
+pub fn stoppableLocked(self: *const state.State) bool {
+    if (!self.stream.ground()) return !self.stream.continuation.?.broken;
+    return !self.stream.handler.in_apc and self.program_status_scanner.atGround();
 }
 
 fn stoppedLocked(self: *const state.State) bool {

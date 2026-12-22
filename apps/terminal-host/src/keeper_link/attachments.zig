@@ -91,10 +91,14 @@ pub const Attachments = struct {
     slots: [maximum_attachments]?*Link = @splat(null),
     /// Links that gave their index up and whose thread has not returned.
     retiring: std.ArrayList(*Link) = .empty,
+    /// What ended links left with their Keepers, for the next attachment of each to release.
+    left: std.ArrayList(LeftWith) = .empty,
     /// Names each attachment in the gates, so one attachment tries a terminal once.
     next_serial: u64 = 1,
     /// The folder of the Host's own socket, where a macOS or Linux Keeper binds its socket too.
     endpoint_directory: []const u8 = "",
+
+    const LeftWith = struct { keeper: message.Process, holding: [16]u8 };
 
     pub fn init(allocator: std.mem.Allocator) Attachments {
         return .{ .allocator = allocator };
@@ -115,6 +119,7 @@ pub const Attachments = struct {
             }
         }
         self.retiring.deinit(self.allocator);
+        self.left.deinit(self.allocator);
         self.* = undefined;
     }
 
@@ -140,7 +145,9 @@ pub const Attachments = struct {
             if (status.detaching) return .unavailable;
             return switch (status.phase) {
                 .connecting => .pending,
-                .attached, .unresponsive => .attached,
+                .attached => .attached,
+                // This link holds nothing any more: only a detach and a new attach hold again.
+                .unresponsive => .unavailable,
                 // An ended link's `lost` or `unavailable` notice is on its way.
                 .detaching, .ended => .pending,
             };
@@ -148,8 +155,10 @@ pub const Attachments = struct {
         const index = free orelse return .limit;
         self.retiring.ensureUnusedCapacity(self.allocator, 1) catch return .unavailable;
         const serial = self.next_serial;
-        self.slots[index] = self.startLink(index, serial, keeper, endpoint_id) catch return .unavailable;
+        const link = self.startLink(index, serial, keeper, endpoint_id) catch return .unavailable;
+        self.slots[index] = link;
         self.next_serial += 1;
+        self.resumeLeft(link);
         return .pending;
     }
 
@@ -169,6 +178,13 @@ pub const Attachments = struct {
         if (comptime !supported) return;
         const gate = platform.keeper.gate(process) orelse return;
         for (self.slots) |slot| if (slot) |link| link.offer(gate, process, terminal);
+    }
+
+    /// Offers the ending terminal or ended program behind `gate` to every link, which releases what
+    /// an earlier attachment left of it with its Keeper.
+    pub fn offerEnded(self: *Attachments, gate: *platform.keeper.Gate) void {
+        if (comptime !supported) return;
+        for (self.slots) |slot| if (slot) |link| link.offerEnded(gate);
     }
 
     /// Offers a background program, whose gate is `gate`, to every attached Keeper that takes
@@ -284,12 +300,27 @@ pub const Attachments = struct {
         return Link.start(self.allocator, index, serial, keeper, path);
     }
 
-    /// Moves each link whose slots are all settled out of its index.
+    /// Gives `link` what earlier links left with its Keeper.
+    fn resumeLeft(self: *Attachments, link: *Link) void {
+        var kept: usize = 0;
+        for (self.left.items) |entry| if (entry.keeper.eql(link.keeper)) {
+            link.left.add(self.allocator, entry.holding);
+        } else {
+            self.left.items[kept] = entry;
+            kept += 1;
+        };
+        self.left.shrinkRetainingCapacity(kept);
+        link.wakeThread();
+    }
+
+    /// Moves each link whose slots are all settled out of its index, and takes what it left with its
+    /// Keeper.
     fn retireSettled(self: *Attachments) void {
         for (&self.slots) |*slot| if (slot.*) |link| {
             if (!link.status().index_free) continue;
             self.retiring.append(self.allocator, link) catch continue;
             slot.* = null;
+            while (link.left.take()) |holding| self.left.append(self.allocator, .{ .keeper = link.keeper, .holding = holding }) catch {};
         };
     }
 };

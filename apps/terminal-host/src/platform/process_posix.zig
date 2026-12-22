@@ -196,6 +196,7 @@ pub const Process = if (builtin.os.tag == .windows) void else struct {
     }
 
     pub fn terminate(self: *Process) !void {
+        if (comptime posix_keeper) self.keeper.dropStatus();
         if (!self.sessionNamed()) return;
         try self.identity.signal(
             self.child_id,
@@ -338,9 +339,11 @@ pub const Process = if (builtin.os.tag == .windows) void else struct {
 
     /// Closes the PTY master for shutdown after containment, once the reader and writer have
     /// stopped. A session leader that owns the terminal may be unable to finish exiting while
-    /// output nobody reads is queued; the close discards it.
+    /// output nobody reads is queued; the close discards it. The wait for the leader needs its end
+    /// alone from here on.
     pub fn closePtyForShutdown(self: *Process) void {
         self.pty.closeMaster();
+        if (comptime posix_keeper) self.keeper.dropStatus();
     }
 
     pub fn abortRead(self: *Process) !void {

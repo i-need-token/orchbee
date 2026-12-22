@@ -1,20 +1,23 @@
 //! A terminal's move between Hosts, as its runtime sees it. The old Host holds the terminal from the
-//! start of its quiesce: it waits for the writer and the signal sender to go idle and parks the
-//! reader at ground, then resumes the terminal or, once another Host claimed it, drops it. The new
-//! Host holds a restored terminal behind its startup gate until a claim opens the gate or a discard
-//! drops it. While a move is held nothing ends or contains the terminal, and an observed program
-//! exit waits for the move's result. A drop joins every worker without I/O on the terminal's pipes
-//! and closes only this Host's own handles, so the program and its console are untouched.
+//! start of its quiesce: it waits for the writer and the signal sender to go idle, stopping a writer
+//! whose program leaves its input unread, and parks the reader, then resumes the terminal or, once
+//! another Host claimed it, drops it. The new Host holds a restored terminal behind its startup gate
+//! until a claim opens the gate or a discard drops it. While a move is held nothing ends or contains
+//! the terminal, and an observed program exit waits for the move's result. A drop joins every worker
+//! without I/O on the terminal's pipes and closes only this Host's own handles, so the program and
+//! its console are untouched.
 
 const std = @import("std");
 const platform = @import("terminal-host-platform");
 const pty_process = platform.process;
 const state = @import("state.zig");
 const reader_pause = @import("reader_pause.zig");
+const writer = @import("writer.zig");
 const lifecycle = @import("lifecycle.zig");
 const attachment_ops = @import("attachment.zig");
 
-/// Each of the quiesce's waits: for idle input and signals, for the park, and for idle again.
+/// Each of the quiesce's waits: for idle input and signals, for the writer's stop, for the park,
+/// and for idle again.
 pub const step_ns: u64 = std.time.ns_per_s;
 /// How often an idle wait looks at the signal sender, which reports to no condition.
 const idle_poll_ns: u64 = 2 * std.time.ns_per_ms;
@@ -54,45 +57,60 @@ pub fn awaitExitTurn(self: *state.State) bool {
 
 pub const Park = enum {
     parked,
-    /// Accepted input was still unwritten at a deadline.
+    /// Accepted input was still unwritten at a deadline, and its writer could not be stopped.
     input_pending,
     /// A resize or clear was still unsent at a deadline.
     signal_pending,
-    /// The reader read on inside a sequence, or did not reach ground, until its deadline.
+    /// The reader read on inside a sequence too long to keep, or did not stop, until its deadline.
     mid_sequence,
     /// The reader ended: abort, failure, or end of output.
     stopped,
 };
 
-/// Quiesce steps 3 to 5, off the dispatch thread: the writer and the signal sender go idle, the
-/// reader parks at ground with its last batch applied, and both go idle again, since that batch
-/// may have queued replies and resizes. Every outcome but `parked` leaves the reader reading on.
+/// Quiesce steps 3 to 5, off the dispatch thread: the writer and the signal sender settle, the
+/// reader parks with its last batch applied, and both settle again, since that batch may have
+/// queued replies and resizes. Every outcome but `parked` leaves the reader reading on and the
+/// writer writing on.
 pub fn park(self: *state.State) Park {
-    if (awaitIdle(self, step_ns)) |pending| return pending;
-    reader_pause.pause(self) catch return .stopped;
+    if (settleInput(self)) |pending| return pending;
+    reader_pause.pause(self) catch {
+        writer.writeOn(self);
+        return .stopped;
+    };
     switch (reader_pause.awaitParked(self, step_ns)) {
         .parked => {},
         .mid_sequence, .timed_out => return readOn(self, .mid_sequence),
         .stopped => return readOn(self, .stopped),
     }
-    if (awaitIdle(self, step_ns)) |pending| return readOn(self, pending);
+    if (settleInput(self)) |pending| return readOn(self, pending);
     return .parked;
 }
 
-/// Withdraws the pause or resumes the parked reader, and reports `outcome`.
+/// Withdraws the pause or resumes the parked reader, lets the writer write on, and reports
+/// `outcome`.
 fn readOn(self: *state.State, outcome: Park) Park {
     reader_pause.resumeReader(self) catch {};
+    writer.writeOn(self);
     return outcome;
 }
 
-/// Waits up to `timeout_ns` for every accepted input to be written and the signal sender to go
-/// idle; null once both are, otherwise what is still pending.
+/// Waits for idle input and signals. Input that its program leaves unread would keep the terminal
+/// here for as long, so its writer stops instead, and what is not written moves with the record.
+/// Null once settled, otherwise what is still pending.
+fn settleInput(self: *state.State) ?Park {
+    const pending = awaitIdle(self, step_ns) orelse return null;
+    if (pending == .input_pending and writer.pause(self, step_ns)) return null;
+    return pending;
+}
+
+/// Waits up to `timeout_ns` for every accepted input to be written, unless its writer stopped, and
+/// the signal sender to go idle; null once both are, otherwise what is still pending.
 fn awaitIdle(self: *state.State, timeout_ns: u64) ?Park {
     var timer = platform.monotonic.Timer.start() catch null;
     self.input_mutex.lock();
     defer self.input_mutex.unlock();
     while (true) {
-        const input_idle = self.input_queue.entries.items.len == 0;
+        const input_idle = self.writer_pause == .parked or self.input_queue.entries.items.len == 0;
         if (input_idle and pty_process.signalsIdle(&self.process)) return null;
         const elapsed = if (timer) |*value| value.read() else timeout_ns;
         if (elapsed >= timeout_ns) return if (input_idle) .signal_pending else .input_pending;
@@ -101,10 +119,11 @@ fn awaitIdle(self: *state.State, timeout_ns: u64) ?Park {
 }
 
 /// Ends a held move without leaving: the old Host resumed, or the new Host claimed. A parked
-/// reader reads on, an observed program exit takes its exit path, and the attachments' input
-/// cleanups that waited for the move run in order.
+/// reader reads on, a stopped writer writes on, an observed program exit takes its exit path, and
+/// the attachments' input cleanups that waited for the move run in order.
 pub fn end(self: *state.State) void {
     if (readerParked(self)) reader_pause.resumeReader(self) catch {};
+    writer.writeOn(self);
     var deferred = deferred: {
         self.terminal_mutex.lock();
         defer self.terminal_mutex.unlock();
