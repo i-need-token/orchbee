@@ -685,6 +685,67 @@ while n < limit and not os.path.exists(stop):
     time.sleep(0.1)
 `;
 
+// The gate's other terminal: its program stops inside a color sequence until the stop file appears
+// or the bound passes, so the Host holds an unfinished sequence for as long as it runs.
+const macosUnfinishedScript = `import os, sys, time
+stop, limit = sys.argv[1], int(sys.argv[2])
+sys.stdout.write(f"unfinished-{os.getpid()}\\n\\x1b[31")
+sys.stdout.flush()
+n = 0
+while n < limit and not os.path.exists(stop):
+    n += 1
+    time.sleep(0.1)
+`;
+
+/**
+ * Opens a Workspace whose interactive shell runs the Python script `script` of `work` with `words`
+ * and ends with it, and returns its terminal. The Server closes the Panel of an interactive shell
+ * that exits with code 0, as on Windows, but keeps the settled Panel, and its terminal, of an
+ * explicit command such as `--exec python3`, so the Session would never count 0 terminals.
+ */
+function runInTerminal(
+	{ olderClient, olderEnv, work, terminalDeadline, terminalPoll },
+	script,
+	words,
+) {
+	const created = runDocument(
+		olderClient,
+		['workspace', 'create', '--exec', '/bin/sh', '--arg', '-i', '--cwd', work],
+		olderEnv,
+		{ deadline: commandDeadline },
+	);
+	const workspace = created.document?.result?.workspace?.result;
+	if (created.status !== 0 || typeof workspace?.panelId !== 'string')
+		throw new StepFailure(`workspace create exited ${created.status}`);
+	let terminal;
+	for (const opened = Date.now(); terminal === undefined; sleep(terminalPoll)) {
+		const listed = runDocument(olderClient, ['terminal', 'list'], olderEnv, {
+			deadline: commandDeadline,
+			quiet: true,
+		});
+		terminal = (listed.document?.result?.terminals ?? []).find(
+			(each) => each.boundTo?.panelId === workspace.panelId,
+		)?.terminalId;
+		if (terminal === undefined && Date.now() - opened >= terminalDeadline)
+			throw new StepFailure(
+				`Panel ${workspace.panelId} has no terminal after ${terminalDeadline} ms`,
+			);
+	}
+	const send = (argv, what) => {
+		const sent = runDocument(olderClient, ['terminal', ...argv], olderEnv, {
+			deadline: commandDeadline,
+		});
+		if (sent.status !== 0) throw new StepFailure(`${what} exited ${sent.status}, expected 0`);
+	};
+	send(
+		['wait-output', terminal, '--regex', '\\S', '--timeout', String(terminalDeadline)],
+		'terminal wait-output for the shell',
+	);
+	const line = `/usr/bin/python3 ${[path.join(work, script), ...words].map(shellQuote).join(' ')}; exit 0`;
+	send(['send', terminal, '--text', line, '--enter'], 'terminal send');
+	return { terminal, send };
+}
+
 // Runs `server stop` on a release build over a PTY, answering the Session name prompt once shown.
 const typeSessionStop = `
 import os, pty, re, sys
@@ -749,49 +810,19 @@ const updatePort = {
 			throw new StepFailure(`Refusing to start a Session in an existing data root ${dataRoot}`);
 		return { work: workPath, env, storeRoot: root, dataRoot };
 	},
-	startProbe({ olderClient, olderEnv, work, record, stop, limit, terminalDeadline, terminalPoll }) {
-		const scriptFile = path.join(work, 'probe.py');
-		writeFileSync(scriptFile, macosProbeScript, { flag: 'wx' });
-		// The probe runs in an interactive shell, as on Windows: the Server closes the Panel of an
-		// interactive Shell that exits with code 0, but keeps the settled Panel, and its terminal, of an
-		// explicit command such as `--exec python3`, so the Session would never count 0 terminals.
-		const created = runDocument(
-			olderClient,
-			['workspace', 'create', '--exec', '/bin/sh', '--arg', '-i', '--cwd', work],
-			olderEnv,
-			{ deadline: commandDeadline },
+	startProbe({ record, stop, limit, ...terminals }) {
+		writeFileSync(path.join(terminals.work, 'probe.py'), macosProbeScript, { flag: 'wx' });
+		return runInTerminal(terminals, 'probe.py', [record, stop, String(limit)]).terminal;
+	},
+	startUnfinished({ stop, limit, ...terminals }) {
+		const { work, terminalDeadline } = terminals;
+		writeFileSync(path.join(work, 'unfinished.py'), macosUnfinishedScript, { flag: 'wx' });
+		const { terminal, send } = runInTerminal(terminals, 'unfinished.py', [stop, String(limit)]);
+		send(
+			['wait-output', terminal, '--regex', 'unfinished-\\d', '--timeout', String(terminalDeadline)],
+			'terminal wait-output for the unfinished program',
 		);
-		const workspace = created.document?.result?.workspace?.result;
-		if (created.status !== 0 || typeof workspace?.panelId !== 'string')
-			throw new StepFailure(`workspace create exited ${created.status}`);
-		for (const opened = Date.now(); ; sleep(terminalPoll)) {
-			const listed = runDocument(olderClient, ['terminal', 'list'], olderEnv, {
-				deadline: commandDeadline,
-				quiet: true,
-			});
-			const terminal = (listed.document?.result?.terminals ?? []).find(
-				(each) => each.boundTo?.panelId === workspace.panelId,
-			)?.terminalId;
-			if (typeof terminal === 'string') {
-				const send = (argv, what) => {
-					const sent = runDocument(olderClient, ['terminal', ...argv], olderEnv, {
-						deadline: commandDeadline,
-					});
-					if (sent.status !== 0) throw new StepFailure(`${what} exited ${sent.status}, expected 0`);
-				};
-				send(
-					['wait-output', terminal, '--regex', '\\S', '--timeout', String(terminalDeadline)],
-					'terminal wait-output for the shell',
-				);
-				const line = `/usr/bin/python3 ${[scriptFile, record, stop].map(shellQuote).join(' ')} ${limit}; exit 0`;
-				send(['send', terminal, '--text', line, '--enter'], 'terminal send');
-				return terminal;
-			}
-			if (Date.now() - opened >= terminalDeadline)
-				throw new StepFailure(
-					`Panel ${workspace.panelId} has no terminal after ${terminalDeadline} ms`,
-				);
-		}
+		return terminal;
 	},
 	// The Session's Keepers that run version `version`'s Terminal Host program.
 	keepers: (root, version) => keepersInside(path.join(root, 'versions', version)),

@@ -889,6 +889,52 @@ while ($n -lt $Limit -and -not [IO.File]::Exists($Stop)) {
 }
 `;
 
+// The gate's other terminal: its program stops inside a color sequence until the stop file appears
+// or the bound passes, so the Host holds an unfinished sequence for as long as it runs.
+const unfinishedScript = `param([string]$Stop, [int]$Limit)
+[Console]::Out.WriteLine("unfinished-$PID")
+[Console]::Out.Write("$([char]27)[31")
+[Console]::Out.Flush()
+for ($n = 0; $n -lt $Limit -and -not [IO.File]::Exists($Stop); $n++) { Start-Sleep -Milliseconds 100 }
+`;
+
+/**
+ * Opens a Workspace whose cmd runs the PowerShell script `script` of `work` with `words` and ends
+ * with it, and returns its terminal. cmd keeps no command history, and exit code 0 lets the Session
+ * close the Panel.
+ */
+function runInTerminal({ olderClient, olderEnv, work }, script, words) {
+	const created = clientDocument(
+		olderClient,
+		['workspace', 'create', '--exec', system32('cmd.exe'), '--arg', '/D', '--cwd', work],
+		olderEnv,
+	);
+	const workspace = created.document?.result?.workspace?.result;
+	if (created.status !== 0 || typeof workspace?.panelId !== 'string')
+		throw new StepFailure(`workspace create exited ${created.status}`);
+	let terminal;
+	for (const opened = Date.now(); terminal === undefined; sleep(terminalPoll)) {
+		const listed = clientDocument(olderClient, ['terminal', 'list'], olderEnv, true);
+		terminal = (listed.document?.result?.terminals ?? []).find(
+			(each) => each.boundTo?.panelId === workspace.panelId,
+		)?.terminalId;
+		if (terminal === undefined && Date.now() - opened >= terminalDeadline)
+			throw new StepFailure(
+				`Panel ${workspace.panelId} has no terminal after ${terminalDeadline} ms`,
+			);
+	}
+	const send = (argv, what) =>
+		expectStatus(clientDocument(olderClient, ['terminal', ...argv], olderEnv), 0, what);
+	send(
+		['wait-output', terminal, '--regex', '\\S', '--timeout', String(terminalDeadline)],
+		'terminal wait-output for the shell',
+	);
+	const powershell = system32(path.join('WindowsPowerShell', 'v1.0', 'powershell.exe'));
+	const line = `"${powershell}" -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "${path.join(work, script)}" ${words} & exit 0`;
+	send(['send', terminal, '--text', line, '--enter'], 'terminal send');
+	return { terminal, send };
+}
+
 /**
  * How the update check and the release gate install and update on Windows: in the user's own store
  * root, or the one `ORCHBEE_INSTALL_DIR` names, with this process's environment.
@@ -919,37 +965,22 @@ const windowsPort = {
 		mkdirSync(work, { recursive: true });
 		return { work, env, storeRoot, dataRoot };
 	},
-	startProbe({ olderClient, olderEnv, work, record, stop, limit }) {
+	startProbe({ work, record, stop, limit, ...client }) {
 		writeFileSync(path.join(work, 'probe.ps1'), probeScript, { flag: 'wx' });
-		const created = clientDocument(
-			olderClient,
-			['workspace', 'create', '--exec', system32('cmd.exe'), '--arg', '/D', '--cwd', work],
-			olderEnv,
+		const words = `"${record}" "${stop}" ${limit}`;
+		return runInTerminal({ ...client, work }, 'probe.ps1', words).terminal;
+	},
+	startUnfinished({ work, stop, limit, ...client }) {
+		writeFileSync(path.join(work, 'unfinished.ps1'), unfinishedScript, { flag: 'wx' });
+		const { terminal, send } = runInTerminal(
+			{ ...client, work },
+			'unfinished.ps1',
+			`"${stop}" ${limit}`,
 		);
-		const workspace = created.document?.result?.workspace?.result;
-		if (created.status !== 0 || typeof workspace?.panelId !== 'string')
-			throw new StepFailure(`workspace create exited ${created.status}`);
-		let terminal;
-		for (const opened = Date.now(); terminal === undefined; sleep(terminalPoll)) {
-			const listed = clientDocument(olderClient, ['terminal', 'list'], olderEnv, true);
-			terminal = (listed.document?.result?.terminals ?? []).find(
-				(each) => each.boundTo?.panelId === workspace.panelId,
-			)?.terminalId;
-			if (terminal === undefined && Date.now() - opened >= terminalDeadline)
-				throw new StepFailure(
-					`Panel ${workspace.panelId} has no terminal after ${terminalDeadline} ms`,
-				);
-		}
-		const send = (argv, what) =>
-			expectStatus(clientDocument(olderClient, ['terminal', ...argv], olderEnv), 0, what);
 		send(
-			['wait-output', terminal, '--regex', '\\S', '--timeout', String(terminalDeadline)],
-			'terminal wait-output for the shell',
+			['wait-output', terminal, '--regex', 'unfinished-\\d', '--timeout', String(terminalDeadline)],
+			'terminal wait-output for the unfinished program',
 		);
-		// cmd keeps no command history, and exit code 0 lets the Session close the probe's Panel.
-		const powershell = system32(path.join('WindowsPowerShell', 'v1.0', 'powershell.exe'));
-		const line = `"${powershell}" -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "${path.join(work, 'probe.ps1')}" "${record}" "${stop}" ${limit} & exit 0`;
-		send(['send', terminal, '--text', line, '--enter'], 'terminal send');
 		return terminal;
 	},
 	// The Session's Keepers that run version `version`'s Terminal Host program: `keep` starts one.

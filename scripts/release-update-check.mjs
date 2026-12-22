@@ -86,8 +86,12 @@ const restartDeadline = 180_000;
 // a path from it on whose new release moves terminals also checks the move (see `handoverStart`).
 const handoverSince = '0.1.0-beta.23';
 // The new Worker updates the Keeper, then moves one idle terminal every two seconds, and an older
-// Host left without a terminal and, on Windows, its retired Keeper then exit.
-const handoverDeadline = 120_000;
+// Host left without a terminal and, on Windows, its retired Keeper then exit. The Host of a release
+// up to 0.1.0-beta.34 lets the terminal of `startUnfinished` go only once the Worker cancels its
+// output, about two minutes after the first refusal.
+const handoverDeadline = 300_000;
+// The terminals a gate path opens: the unfinished one, then the probe's.
+const gateTerminals = 2;
 // How the Session reaches the new release on a gate path; see `gatePathModes`.
 const gateModes = ['move', 'restart', 'adopt'];
 // Release builds support `--installer-window` and window self-updates from 0.1.0-beta.14 on.
@@ -801,8 +805,10 @@ function verifyGateArchiveBeside(feedPath, member, what) {
 /**
  * Runs one pre-publish release gate path on Windows or macOS: installs `options.older` (and its
  * window version when both feeds carry `extensions.desktop`), starts its Session with a terminal
- * probe, and waits for `--automatic-update` to activate the new runtime and window versions or,
- * from `stagingSince` on, to stage them. After an activation it joins with the new Client and brings
+ * whose program stopped inside an escape sequence, as one paused in a write or a log cut mid-line
+ * does, and a terminal probe, and waits for `--automatic-update` to activate the new runtime and
+ * window versions or, from `stagingSince` on, to stage them. After an activation it joins with the
+ * new Client and brings
  * the Session to the new release as `options.mode` says: `move` ends the probe, confirms zero gaps,
  * waits for the idle move, and verifies layout preservation on the new Server; `restart` and `adopt`
  * keep the probe running (see `keepProbeAcross`). A staged release is installed as a person installs
@@ -904,17 +910,12 @@ export function runGatePath(options, progress, port, usage) {
 			throw new StepFailure(`The Session's Server reports ${JSON.stringify(server)}, not ${older}`);
 		log(`The Session of ${older} runs; its Server is process ${server.processId}.`);
 
+		const terminals = { olderClient, olderEnv, work, stop, terminalDeadline, terminalPoll };
+		progress.stage = 'opening a terminal whose program stops inside an escape sequence';
+		const unfinished = port.startUnfinished({ ...terminals, limit: probeLimit });
+		log(`The program in terminal ${unfinished} stopped inside an escape sequence.`);
 		progress.stage = 'opening a terminal that runs the probe';
-		const terminal = port.startProbe({
-			olderClient,
-			olderEnv,
-			work,
-			record,
-			stop,
-			limit: probeLimit,
-			terminalDeadline,
-			terminalPoll,
-		});
+		const terminal = port.startProbe({ ...terminals, record, limit: probeLimit });
 		const probeStart = Date.now();
 		while (probeRecord(record).length < 10) {
 			if (Date.now() - probeStart >= terminalDeadline)
@@ -1307,7 +1308,8 @@ function waitForSelfMove({
  * What every way of bringing the Session to the new release checks once it did: the new release's
  * Server serves the Session, the probe goes on from line `before` as the same process without a gap
  * and the new Client reads its newer lines, the Workspaces and Tabs equal `layout`, and, given
- * `handover`, H4's move of the probe's terminal (see `expectHandover`).
+ * `handover`, H4's move of every terminal (see `expectHandover`), which must also survive that the
+ * new release's Worker crashes once while the terminals move.
  */
 function expectProbeAcross({
 	options,
@@ -1341,6 +1343,7 @@ function expectProbeAcross({
 		`The probe went on from line ${before} to ${went.last} as process ${pid}, and the Client of ${version} reads line ${went.read}; the layout is unchanged.`,
 	);
 	if (handover !== undefined) {
+		endWorkerOnce({ progress, newClient, env, version });
 		expectHandover({ options, progress, port, storeRoot, newClient, env, handover });
 		progress.stage = 'checking that the probe kept running across its move';
 		const settled = probeRecord(record).length;
@@ -1356,6 +1359,23 @@ function expectProbeAcross({
 		log(
 			`The probe went on from line ${settled} to ${across.last} as process ${pid} on the Host of ${version}, and its Client reads line ${across.read}.`,
 		);
+	}
+}
+
+/** Ends the new release's Worker by its process id, as a crash would; the Server replaces it. */
+function endWorkerOnce({ progress, newClient, env, version }) {
+	progress.stage = `ending the Worker of ${version} while the terminals move`;
+	const asking = Date.now();
+	for (;;) {
+		const worker = sessionProcess(newClient, env, 'worker');
+		if (worker !== undefined) {
+			process.kill(worker, 'SIGKILL');
+			log(`Ended the Worker of ${version}, process ${worker}, as a crash would.`);
+			return;
+		}
+		if (Date.now() - asking >= terminalDeadline)
+			throw new StepFailure(`The Session listed no Worker for ${terminalDeadline} ms`);
+		sleep(terminalPoll);
 	}
 }
 
@@ -1478,12 +1498,13 @@ function stagedHandover({ progress, baseline, newClient, env }) {
 /**
  * H4's checks once the Session runs the new release: the older Hosts exited, no Keeper runs the
  * older release's program, one Keeper runs the new release's program, and every Host the Session
- * lists is the new release's, with the probe's terminal on it. Where `port.keeperKeepsProcess`, as on
- * macOS, the Keeper updated in place, so the one running the new release's program is an older one.
+ * lists is the new release's, with every terminal the path opened on them. Where
+ * `port.keeperKeepsProcess`, as on macOS, the Keeper updated in place, so the one running the new
+ * release's program is an older one.
  */
 function expectHandover({ options, progress, port, storeRoot, newClient, env, handover }) {
 	const { older, version } = options;
-	progress.stage = `waiting for the probe to move to the Host of ${version} and the processes of ${older} to exit`;
+	progress.stage = `waiting for every terminal to move to the Host of ${version} and the processes of ${older} to exit`;
 	const began = Date.now();
 	for (;;) {
 		const status = runDocument(newClient, ['status', 'server'], env, {
@@ -1512,20 +1533,19 @@ function expectHandover({ options, progress, port, storeRoot, newClient, env, ha
 			facts.olderKeepers.length === 0 &&
 			facts.keepers.length === 1 &&
 			(!port.keeperKeepsProcess || handover.keepers.includes(facts.keepers[0])) &&
-			hosts.length > 0 &&
 			hosts.every((host) => host.version === version) &&
-			hosts.some((host) => host.terminals > 0)
+			hosts.reduce((sum, host) => sum + host.terminals, 0) === gateTerminals
 		) {
 			log(
 				port.keeperKeepsProcess
-					? `The probe's terminal moved to the Host of ${version}, Keeper ${facts.keepers[0]} kept its process and runs ${version}, and the Hosts ${handover.hosts.join(', ')} of ${older} exited.`
-					: `The probe's terminal moved to the Host of ${version}, Keeper ${facts.keepers[0]} runs ${version}, and the Hosts ${handover.hosts.join(', ')} and Keepers ${handover.keepers.join(', ') || 'none'} of ${older} exited.`,
+					? `All ${gateTerminals} terminals moved to the Host of ${version}, Keeper ${facts.keepers[0]} kept its process and runs ${version}, and the Hosts ${handover.hosts.join(', ')} of ${older} exited.`
+					: `All ${gateTerminals} terminals moved to the Host of ${version}, Keeper ${facts.keepers[0]} runs ${version}, and the Hosts ${handover.hosts.join(', ')} and Keepers ${handover.keepers.join(', ') || 'none'} of ${older} exited.`,
 			);
 			return;
 		}
 		if (Date.now() - began >= handoverDeadline)
 			throw new StepFailure(
-				`The probe's terminal did not move to the Host of ${version}, or the processes of ${older} did not exit, within ${handoverDeadline} ms: ${JSON.stringify(facts)}`,
+				`A terminal did not move to the Host of ${version}, or the processes of ${older} did not exit, within ${handoverDeadline} ms: ${JSON.stringify(facts)}`,
 			);
 		sleep(terminalPoll);
 	}

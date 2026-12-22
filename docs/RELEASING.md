@@ -119,8 +119,11 @@ repository>`. Print each public half with the command in
    `macos-15` runner from the newest published macOS release) each install an older release and its
    window version into `<store root>/desktop/` from its published archives and let its own automatic
    helper update both runtime and window to this release from the gate copy while a terminal keeps
-   running; from an older release whose helper only stages the update, the gate then installs it as
-   a click on Update does and checks that the Session moves with the terminal still running. The job
+   running and another one's program has stopped in the middle of a color code; from an older release
+   whose helper only stages the update, the gate then installs it as a click on Update does and
+   checks that the Session moves with the terminals still running. It ends this release's Worker once
+   meanwhile, as a crash would, and passes only when every terminal runs on this release's Terminal
+   Host and no Terminal Host or Keeper of the older release is left. The job
    "Release version" names the older releases it selected, or says a gate runs no path when no
    qualifying release exists yet, which lets publication go on. Publication places the
    feed's signature beside it, then creates
