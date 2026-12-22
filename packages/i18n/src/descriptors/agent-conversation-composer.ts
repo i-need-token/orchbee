@@ -207,6 +207,10 @@ export const agentConversationComposerMessages = defineMessages({
 		'agentConversationComposer.reopen.occupied',
 		'Why an Agent that exited did not open again in its conversation, after a colon: the person started another program in the shell it ran in.',
 	),
+	reopenTextWaits: message(
+		'agentConversationComposer.reopen.textWaits',
+		"Why an Agent that exited did not open again in its conversation, after a colon: the person typed something in the shell it ran in and did not run it. The quoted name is that of the Panel's view that shows the terminal.",
+	),
 	reopenUnsupported: message(
 		'agentConversationComposer.reopen.unsupported',
 		'Why an Agent that exited did not open again in its conversation, after a colon, and the way that works: Orchbee cannot tell when the shell it ran in waits for a command. The quoted name is that of agentConversationNavigation.conversation.earlier.',

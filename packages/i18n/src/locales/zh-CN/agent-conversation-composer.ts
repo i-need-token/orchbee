@@ -52,6 +52,8 @@ export const zhCNAgentConversationComposerMessages = {
 	'agentConversationComposer.reopen.noEffect': '{agent} 没有启动',
 	'agentConversationComposer.reopen.notReady': '它原来的位置还没准备好，过一会儿再试',
 	'agentConversationComposer.reopen.occupied': '它原来的位置正在运行别的程序，结束后再试',
+	'agentConversationComposer.reopen.textWaits':
+		'它原来的位置有还没运行的文字，先切到“终端”运行或清掉',
 	'agentConversationComposer.reopen.unsupported':
 		'这里没法重新打开它。在新标签页里开始一个对话，再用“打开以前的对话”继续',
 	'agentConversationComposer.start.agent': 'Agent',

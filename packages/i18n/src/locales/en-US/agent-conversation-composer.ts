@@ -59,6 +59,8 @@ export const enUSAgentConversationComposerMessages = {
 		'The place it ran in isn’t ready yet. Try again in a moment.',
 	'agentConversationComposer.reopen.occupied':
 		'Another program is running where it ran. Try again once that has ended.',
+	'agentConversationComposer.reopen.textWaits':
+		'Text is waiting where it ran. Switch to “Terminal”, then run it or clear it first.',
 	'agentConversationComposer.reopen.unsupported':
 		'It can’t be opened again here. Start a conversation in a new tab, then choose “Open an earlier conversation” there.',
 	'agentConversationComposer.start.agent': 'Agent',

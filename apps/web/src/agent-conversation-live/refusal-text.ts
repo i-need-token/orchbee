@@ -29,6 +29,7 @@ const REFUSALS: Readonly<Record<LiveInterfaceRefusal, MessageDescriptor>> = {
 /** The reasons that mean something else where an Agent that exited did not open again. */
 const REOPEN_REFUSALS: Partial<Record<LiveInterfaceRefusal, MessageDescriptor>> = {
 	busy: messages.reopenNotReady,
+	'draft-present': messages.reopenTextWaits,
 	'no-effect': messages.reopenNoEffect,
 	'not-delivered': messages.reopenNotReady,
 	'state-changed': messages.reopenOccupied,
