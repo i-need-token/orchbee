@@ -22,7 +22,10 @@ use orchbee_agent_observation_protocol::AgentPresentationId;
 use orchbee_local_ipc::LocalIo;
 use orchbee_workbench_protocol::{PanelAgentState, Snapshot, WorkbenchPlacement};
 use serde_json::{Value, json};
-use std::time::Instant;
+use std::time::{Duration, Instant};
+
+/// How long a finished command may still ask whether an Agent ran it.
+const HINT_BUDGET: Duration = Duration::from_secs(2);
 
 /// One read of the Session's running Agents.
 pub(super) struct Agents {
@@ -190,6 +193,18 @@ impl Peer {
             "terminalId": self.terminal,
         })
     }
+}
+
+/// Whether the command runs in the terminal of an Agent, for a hint a person has no use for: where
+/// the Session does not say in time, it is left out.
+pub(super) fn called_by_agent() -> bool {
+    let Ok(Some(caller)) = CallerTerminal::read_optional(|name| std::env::var_os(name)) else {
+        return false;
+    };
+    let deadline = Instant::now() + HINT_BUDGET;
+    let agents = query::snapshot_session_until(deadline)
+        .and_then(|(mut client, _, snapshot)| Agents::read(&mut client, snapshot, deadline, None));
+    agents.is_ok_and(|agents| matches!(agents.caller(Some(&caller)), Caller::Agent(_)))
 }
 
 /// What a command names the Agent in the terminal `presentation` by: its name where every shell

@@ -349,6 +349,7 @@ Each entry lists what came after the version it names. Read the entries that nam
 - `agent wait` takes several Agents and prints the end of each one's screen. `--until idle` also ends at an Agent that has just finished a turn.
 - Every `agent` command takes the Agent's name, the title of its terminal.
 - Handles are printed without `@`, as `panel:0x1`, because PowerShell drops an unquoted word that starts with `@`. The old form is still accepted.
+- In a terminal on another computer, `agent start` and `workspace create` open what they make there, no longer on the user's computer. `--machine local` names that one.
 - `terminal send --enter` submits its text to an Agent instead of sometimes leaving it in the input box.
 - New: `workspace layout` shows a whole Workspace, and `content move`, `content focus` and `content close` handle what a Panel holds. `layout export` and `layout apply` also take a whole Workspace, files and pages.
 

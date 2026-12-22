@@ -25,6 +25,18 @@ impl super::CliText {
         }
     }
 
+    /// What an Agent that prompted another one should know: how to be answered.
+    pub(crate) fn cli_prompt_names_no_sender(self) -> &'static str {
+        match self.locale {
+            Locale::EnUs => {
+                "It reads this as the user's own words. To say that you wrote it and get an answer back, use 'orchbee agent send' instead.\n"
+            }
+            Locale::ZhCn => {
+                "对方会把它当作用户自己说的话。要让它知道是你写的并回复你，请改用 'orchbee agent send'。\n"
+            }
+        }
+    }
+
     pub(crate) fn cli_prompt_submitted(self, session: &str, matched: bool) -> String {
         match (self.locale, matched) {
             (Locale::EnUs, false) => {
@@ -43,10 +55,10 @@ impl super::CliText {
     pub(crate) fn cli_prompt_hint(self, reason: &str) -> Option<&'static str> {
         match (self.locale, reason) {
             (Locale::EnUs, "agent-launch-pending") => Some(
-                "The Agent is still starting. Wait for agent start to finish before sending a prompt.",
+                "The Agent is still starting. Use 'orchbee agent send', which waits until it can take the text.",
             ),
             (Locale::ZhCn, "agent-launch-pending") => {
-                Some("Agent 仍在启动。请等待 agent start 完成后再提交提示。")
+                Some("Agent 仍在启动。请改用 'orchbee agent send'，它会等到 Agent 能接收文字。")
             }
             (Locale::EnUs, "agent-blocked") => Some(
                 "Agent needs attention. Resolve its pending request before submitting a prompt.",

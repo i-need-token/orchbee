@@ -349,6 +349,7 @@ orchbee workspace list --format json | ConvertFrom-Json
 - `agent wait` 可以等待多个 Agent，并输出各自屏幕的末尾。`--until idle` 在 Agent 刚完成一轮时也会结束。
 - 每条 `agent` 命令都接受 Agent 的名字，也就是它所在终端的标题。
 - 输出的句柄不再带 `@`，例如 `panel:0x1`，因为 PowerShell 会丢掉未加引号、以 `@` 开头的词。旧写法仍可使用。
+- 在另一台电脑上的终端里，`agent start` 和 `workspace create` 新建的内容就在那台电脑上，不再开到用户的电脑上。`--machine local` 指用户的电脑。
 - `terminal send --enter` 会把文字提交给 Agent，不再有时把它留在输入框里。
 - 新增：`workspace layout` 显示整个工作区，`content move`、`content focus` 和 `content close` 处理面板里的内容。`layout export` 和 `layout apply` 也支持整个工作区、文件和网页。
 
