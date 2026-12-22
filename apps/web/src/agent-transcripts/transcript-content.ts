@@ -18,6 +18,7 @@ import { readJsonlLine } from './jsonl-lines';
  */
 export type ContentMode =
 	| 'after-tag'
+	| 'agy-answer'
 	| 'agy-command'
 	| 'agy-message'
 	| 'agy-output'
@@ -54,6 +55,7 @@ export interface TextLimits {
 
 const MODES: ReadonlySet<string> = new Set<ContentMode>([
 	'after-tag',
+	'agy-answer',
 	'agy-command',
 	'agy-message',
 	'agy-output',
@@ -392,6 +394,14 @@ export function antigravityMessageText(content: string): string {
 	);
 }
 
+/** How the model tells Antigravity that a goal is reached or given up, in the middle of its answer. */
+const GOAL_MARK = /[ \t]*<!-- GOAL_(?:CANCELLED|COMPLETE) -->[ \t]*\n?/gu;
+
+/** What the model answered in an Antigravity message, without what it tells Antigravity alone. */
+export function antigravityAnswerText(content: string): string {
+	return content.replace(GOAL_MARK, '').trimEnd();
+}
+
 /** Antigravity's tool output without the lines that say when the step started and ended. */
 export function antigravityOutputText(content: string): string {
 	return content.replace(/^(?:(?:Created|Completed) At: [^\n]*\n)+/u, '');
@@ -520,6 +530,8 @@ function contentText(value: unknown, mode: ContentMode): string {
 			return plainText(value);
 		case 'agy-command':
 			return antigravityCommandOutput(plainText(value)).text;
+		case 'agy-answer':
+			return antigravityAnswerText(plainText(value));
 		case 'agy-message':
 			return antigravityMessageText(plainText(value));
 		case 'agy-output':

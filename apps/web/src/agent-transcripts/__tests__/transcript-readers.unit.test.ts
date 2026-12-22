@@ -743,7 +743,7 @@ describe('Antigravity transcripts', () => {
 						"Not sent by the user.\n\n<SYSTEM_MESSAGE>\nStop hook blocked termination: You are still working toward the user's goal. Do not stop.\n\nContinuation: #1\n</SYSTEM_MESSAGE>",
 					source: 'SYSTEM',
 				}),
-				record(3, 'PLANNER_RESPONSE', { content: 'All pass now.' }),
+				record(3, 'PLANNER_RESPONSE', { content: 'All pass now.\n\n<!-- GOAL_COMPLETE -->' }),
 				record(4, 'SYSTEM_MESSAGE', {
 					content:
 						'<SYSTEM_MESSAGE>\nStop hook blocked termination: run the linter first\n</SYSTEM_MESSAGE>',
@@ -759,6 +759,10 @@ describe('Antigravity transcripts', () => {
 			{ goal: 'unfinished', topic: 'goal' },
 			{ goal: null, topic: 'hook' },
 		]);
+		const answers = turns.flatMap(({ items }) =>
+			items.flatMap((item) => (item.kind === 'assistant-message' ? [text(item.text)] : [])),
+		);
+		expect(answers).toEqual(['One still fails.', 'All pass now.']);
 	});
 
 	it('shows a request agy took in Plan mode as the person wrote it, in its turn and the title', async () => {

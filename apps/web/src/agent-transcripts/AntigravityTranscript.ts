@@ -36,6 +36,7 @@ import {
 } from './recorded-requests';
 import { ReviewedPlans, type WrittenDocument } from './ReviewedPlans';
 import {
+	antigravityAnswerText,
 	antigravityCommand,
 	antigravityCommandOutput,
 	antigravityHandedOn,
@@ -918,14 +919,14 @@ export class AntigravityTranscript implements TranscriptReader {
 				time,
 			});
 		}
-		const content = record.content ?? '';
-		if (content.trim() !== '') {
+		const content = antigravityAnswerText(record.content ?? '');
+		if (content !== '') {
 			this.#census.count(`${record.type}/content`, 'text');
 			assembler.add({
 				id: `${id}.message`,
 				kind: 'assistant-message',
 				role: null,
-				text: lineText(line, content, ['content'], 'text', TEXT_LIMITS.reply),
+				text: lineText(line, content, ['content'], 'agy-answer', TEXT_LIMITS.reply),
 				time,
 				writing: false,
 			});
