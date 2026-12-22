@@ -22,14 +22,17 @@ interface AgentPageField {
 
 /**
  * One row of a page: a line of text, which is empty between two paragraphs; the title of the rows
- * under it; a choice; or more on the choice above it.
+ * under it; a choice; more on the choice above it; or a button of the page.
  */
 export interface AgentPageRow {
-	readonly kind: 'choice' | 'detail' | 'heading' | 'text';
+	readonly kind: 'button' | 'choice' | 'detail' | 'heading' | 'text';
 	readonly text: string;
 	/** What a choice is set to, beside it; null for none. */
 	readonly value: string | null;
-	/** Whether the page's mark stands on the choice, which its actions on a row are for. */
+	/**
+	 * Whether the page's mark stands on the choice, which its actions on a row are for, or on the
+	 * button.
+	 */
 	readonly marked: boolean;
 	/** Whether the choice is on; null for one that is neither on nor off. */
 	readonly checked: boolean | null;

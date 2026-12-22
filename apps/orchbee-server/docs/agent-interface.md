@@ -448,6 +448,13 @@ Measured under Windows on agy 1.5.32, and on agy 1.6.1 or 1.6.2 where a point na
   one offers hold the mark until it closes, so a key on another choice closes it first. A page that
   shows only some of its rows shows the next ones by the keys its hint names or by the mark going past
   its last row; the search field of `/config` takes no paste and filters nothing here.
+- The two pages of agy's first run, its colors and its terms, end in a row of buttons, such as
+  `[Previous]      [Done]`, and draw the one with the focus as `>  Done `. A button is a row of its
+  own kind, which Enter presses whatever the hints say of the row that has the focus. A list above
+  the buttons keeps the choice the focus left it on, with a `*` before it, so `press-key` leaves the
+  list with Tab and not over its other choices. Under a list alone the focus never reaches `Next`:
+  Enter on the marked choice goes on, and is what `press-key` presses for that button. Neither page
+  names a key for closing it.
 - Esc on a page may first close what was opened last on it, clear a search or ask whether to drop
   what was typed. `close-page` presses the key for going back, each time only once the page shows
   what the last one did, until the prompt box shows, and stops before a page that asks something.

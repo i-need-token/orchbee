@@ -3,7 +3,7 @@
 use super::super::{
     Anchor, Choice, Composer, DialogKind, Draft, Efforts, Ended, Failure, Main, Meaning, Mode,
     Offers, OptionMeaning, PageRequest, Queued, Reading, Recognizers, Retry, Side, SubagentPage,
-    SubagentRequest, Surface, interface,
+    SubagentRequest, Surface, interface, takes_mark,
 };
 use super::{
     Capture, EARLIER, RECORDED, STOP_LINE, capture, long_answer, recording, screen, tall_message,
@@ -682,6 +682,8 @@ fn check(name: &str, capture: &Capture, reading: &Reading) {
                     "Welcome to the Antigravity CLI. You are currently not signed in.",
                     None,
                 ),
+                "own-setup-colors" => ("Welcome to Antigravity CLI!", None),
+                "own-setup-terms" => ("Terms of Service & Data Use", None),
                 "own-usage" => ("Models & Quota", None),
                 _ => (
                     "Conversations",
@@ -717,7 +719,7 @@ fn check(name: &str, capture: &Capture, reading: &Reading) {
                     }),
                     Some("enter"),
                 ),
-                "own-sign-in" => (None, None),
+                "own-sign-in" | "own-setup-colors" | "own-setup-terms" => (None, None),
                 _ => (None, Some("esc")),
             };
             assert!(ask.is_none() || page.view.actions.is_empty(), "{name}");
@@ -728,14 +730,43 @@ fn check(name: &str, capture: &Capture, reading: &Reading) {
             let renames = page.view.actions.iter().any(|action| action.key == "f2");
             assert!(!renames, "{name}");
             assert_eq!(page.view.rows.len(), page.lines.len(), "{name}");
+            let buttons: Vec<_> = (page.view.rows.iter())
+                .filter(|row| row.kind == AgentInterfaceRowKind::Button)
+                .map(|row| (row.text.as_str(), row.marked))
+                .collect();
+            let expected: &[_] = match surface {
+                "own-setup-colors" => &[("Next", false)],
+                "own-setup-terms" => &[("Previous", true), ("Done", false)],
+                _ => &[],
+            };
+            assert_eq!(buttons, expected, "{name}");
+            // The list its mark left keeps the choice, and nothing of the example beside it shows.
+            if surface == "own-setup-colors" {
+                let states: Vec<_> = (page.view.rows.iter())
+                    .filter(|row| row.kind == AgentInterfaceRowKind::Choice)
+                    .map(|row| (row.text.as_str(), row.value.as_deref(), row.checked))
+                    .collect();
+                let expected = [
+                    ("terminal", Some("current"), None),
+                    ("light", None, None),
+                    ("solarized light", None, None),
+                    ("colorblind-friendly light", None, None),
+                    ("dark", None, None),
+                    ("solarized dark", None, None),
+                    ("colorblind-friendly dark", None, None),
+                    ("tokyo night", None, None),
+                    (
+                        "Import extensions from Gemini CLI (1 found: notes)",
+                        None,
+                        Some(false),
+                    ),
+                ];
+                assert_eq!(states, expected, "{name}");
+            }
             let hint = gated(Anchor::Hint);
             assert!(hint.end <= footer + 1, "{name}");
             if let Some(marked) = page.marked() {
-                assert_eq!(
-                    page.view.rows[marked].kind,
-                    AgentInterfaceRowKind::Choice,
-                    "{name}"
-                );
+                assert!(takes_mark(&page.view.rows[marked]), "{name}");
                 let rows = gated(Anchor::Mark);
                 assert_eq!(
                     (rows.start, rows.end),
@@ -1114,9 +1145,9 @@ fn a_screen_missing_a_mark_or_drawn_otherwise_reads_as_nothing() {
         assert_eq!(read(&recognizers, capture, None), None, "{case}");
     }
     // A screen read at another width no longer has rules as wide as the screen; the trust prompt,
-    // the sign-in, a sub-agent's page and the list of conversations are read without one.
+    // agy's first pages, a sub-agent's page and the list of conversations are read without one.
     let ruled = |name: &str| {
-        ["trust", "sign-in", "page-", "conversations-"]
+        ["trust", "sign-in", "setup-", "page-", "conversations-"]
             .iter()
             .all(|part| !name.contains(part))
     };

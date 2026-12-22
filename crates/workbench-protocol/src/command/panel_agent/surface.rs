@@ -230,6 +230,9 @@ pub enum AgentInterfaceRowKind {
     Choice,
     /// More on the choice above it.
     Detail,
+    /// A button of the page, which `press-key` presses with `enter`, whatever the actions of the
+    /// page say. The mark stands on it while it has the focus.
+    Button,
 }
 
 /// One row of a page.
@@ -325,13 +328,14 @@ impl AgentInterfacePage {
             && self.rows.len() <= MAXIMUM_AGENT_INTERFACE_PAGE_ROWS
             && self.rows.iter().all(|row| {
                 let choice = row.kind == AgentInterfaceRowKind::Choice;
+                let button = row.kind == AgentInterfaceRowKind::Button;
                 let named = row.kind == AgentInterfaceRowKind::Text || !row.text.is_empty();
                 words(&row.text)
                     && named
                     && row.value.as_deref().is_none_or(field)
                     && (choice
                         || (row.value.is_none()
-                            && !row.marked
+                            && (button || !row.marked)
                             && row.checked.is_none()
                             && !row.nested))
             })

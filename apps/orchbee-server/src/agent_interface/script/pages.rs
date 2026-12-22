@@ -5,9 +5,9 @@ use std::num::NonZeroU8;
 
 use orchbee_capability_node_protocol::SendRegionKey;
 use orchbee_terminal_protocol::MAXIMUM_REGION_GATED_PRESSES;
-use orchbee_workbench_protocol::AgentInterfaceRowKind;
+use orchbee_workbench_protocol::{AgentInterfaceRow, AgentInterfaceRowKind};
 
-use super::super::{AgentPage, Anchor, Paging, Surface, Turns};
+use super::super::{AgentPage, Anchor, Paging, Surface, Turns, takes_mark};
 use super::rewound::{listed, lists_messages, went_back};
 use super::text::compact;
 use super::{LOST, Move, Seen, StepKey, Stop, hinted};
@@ -27,8 +27,8 @@ const BACK: &str = "back";
 pub(super) const TO_SUBMIT: SendRegionKey = SendRegionKey::Left;
 
 pub(super) enum Deed {
-    /// Presses the key, as the page names it: on the choice with these words and as many with the
-    /// same words above it, or on the page.
+    /// Presses the key, as the page names it: on the choice or button with these words and as many
+    /// with the same words above it, or on the page.
     Press {
         key: String,
         row: Option<(String, usize)>,
@@ -114,29 +114,52 @@ pub(super) const fn leaving(page: &AgentPage) -> Anchor {
     }
 }
 
-/// The key that brings the mark of `page` nearer to its row `target`.
+/// Whether Enter on the choice `marked` of `page` does what its button `target` says. The mark never
+/// goes to the button under a single list, whose choice goes on by itself.
+fn goes_on(page: &AgentPage, marked: usize, target: usize) -> bool {
+    let rows = &page.view.rows;
+    let is = |at: usize, kind| rows[at].kind == kind;
+    let buttons = (0..rows.len()).filter(|&at| is(at, AgentInterfaceRowKind::Button));
+    is(marked, AgentInterfaceRowKind::Choice)
+        && is(target, AgentInterfaceRowKind::Button)
+        && buttons.count() == 1
+        && rows.iter().all(|row| row.checked.is_none())
+}
+
+/// Whether the mark of `page` on its way from the row `marked` down to `target` would leave another
+/// choice of a list chosen: over a page's buttons a list keeps the choice the mark left it on.
+fn keeps_choice(page: &AgentPage, marked: usize, target: usize) -> bool {
+    let rows = &page.view.rows;
+    let button = |row: &AgentInterfaceRow| row.kind == AgentInterfaceRowKind::Button;
+    rows.iter().any(button)
+        && !button(&rows[marked])
+        && rows[marked].checked.is_none()
+        && (rows.get(marked..target).unwrap_or_default().iter())
+            .any(|row| row.kind == AgentInterfaceRowKind::Text)
+}
+
+/// The key that brings the mark of `page` nearer to its row `target`: out of a list that keeps its
+/// choice, to the target's line of the screen, or, among the rows beside each other in that line, to
+/// the row.
 fn toward(page: &AgentPage, marked: usize, target: usize) -> StepKey {
-    let between = |from: usize, to: usize| {
-        (page.view.rows[from..to].iter())
-            .filter(|row| row.kind == AgentInterfaceRowKind::Choice)
-            .count()
-    };
-    let beside = page.lines.get(marked) == page.lines.get(target);
-    if target > marked {
-        let key = if beside {
-            SendRegionKey::Right
-        } else {
-            SendRegionKey::Down
-        };
-        times(key, between(marked, target))
-    } else {
-        let key = if beside {
-            SendRegionKey::Left
-        } else {
-            SendRegionKey::Up
-        };
-        times(key, between(target, marked))
+    if keeps_choice(page, marked, target) {
+        return StepKey::Key(SendRegionKey::Tab);
     }
+    let beside = page.lines.get(marked) == page.lines.get(target);
+    let mut lines: Vec<Option<&usize>> = (marked.min(target)..=marked.max(target))
+        .filter(|&at| takes_mark(&page.view.rows[at]))
+        .map(|at| page.lines.get(at))
+        .collect();
+    if !beside {
+        lines.dedup();
+    }
+    let key = match (beside, target > marked) {
+        (true, true) => SendRegionKey::Right,
+        (true, false) => SendRegionKey::Left,
+        (false, true) => SendRegionKey::Down,
+        (false, false) => SendRegionKey::Up,
+    };
+    times(key, lines.len().saturating_sub(1))
 }
 
 impl Pages {
@@ -234,9 +257,9 @@ impl Pages {
     fn press(&mut self, page: &AgentPage, key: &str, row: Option<(String, usize)>) -> Move {
         let target = match row {
             Some((text, above)) => {
-                let target = choices(page)
-                    .into_iter()
-                    .filter(|&at| page.view.rows[at].text == text)
+                let rows = &page.view.rows;
+                let target = (0..rows.len())
+                    .filter(|&at| takes_mark(&rows[at]) && rows[at].text == text)
                     .nth(above);
                 if target.is_none() {
                     return Move::Refuse(Stop::StateChanged);
@@ -265,7 +288,7 @@ impl Pages {
             }
             match page.marked() {
                 None => return Move::Refuse(Stop::Unsupported),
-                Some(marked) if marked != target => {
+                Some(marked) if marked != target && !goes_on(page, marked, target) => {
                     let key = toward(page, marked, target);
                     return self.go(page, key, Anchor::Mark, Key::Way);
                 }
@@ -279,8 +302,12 @@ impl Pages {
         if key == BACK {
             return self.back(page, Key::Settle);
         }
-        // The page still offers what the person chose.
-        if !page.view.actions.iter().any(|action| action.key == key) {
+        // The page still offers what the person chose. Its hints name what Enter does to the marked
+        // row, and a button takes it too.
+        let button = target
+            .is_some_and(|target| page.view.rows[target].kind == AgentInterfaceRowKind::Button);
+        let offered = page.view.actions.iter().any(|action| action.key == key);
+        if !offered && !(button && key == "enter") {
             return Move::Refuse(Stop::StateChanged);
         }
         match hinted(key) {

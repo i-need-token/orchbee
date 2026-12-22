@@ -9,9 +9,10 @@
 //! recordings show a sub-agent's own page, `page-request-left` as agy 1.6.1 draws it, and the `models` ones agy's list of models, which agy
 //! draws the same in both modes. The `own-` recordings show pages of agy 1.6.0's own, each named by
 //! the command that opens it, with their titles and key hints as agy draws them in both modes and
-//! what each page shows made up. The `side-` recordings show a side question agy 1.6.1 answers above
-//! the prompt box in full mode, with made-up questions and agy's own answers to them. `retrying` and
-//! `error-wrapped` show what agy 1.6.2 says of a model's service that answers with errors.
+//! what each page shows made up, and the `own-setup-` ones the two pages of agy 1.6.2's first run.
+//! The `side-` recordings show a side question agy 1.6.1 answers above the prompt box in full
+//! mode, with made-up questions and agy's own answers to them. `retrying` and `error-wrapped` show
+//! what agy 1.6.2 says of a model's service that answers with errors.
 mod back;
 mod prompt;
 mod screens;
@@ -132,6 +133,8 @@ const RECORDED: &[(&str, &str)] = recorded![
     "own-plugin-80-full",
     "own-projects-110-full",
     "own-reviews-160-full",
+    "own-setup-colors-160-full",
+    "own-setup-terms-80-full",
     "own-sign-in-110-full",
     "own-usage-120-full",
     "page-folded-48-full",

@@ -154,10 +154,11 @@ pub enum AgentInterfaceIntent {
     /// cancels its turn.
     ClosePage {},
     /// Presses `key` of the open page `page`, one of its `actions`: on the choice `row`, which the
-    /// page's mark moves to first, or, where null, on the page itself. `pgup` and `pgdown` show the
-    /// rows before and after those it shows, and `back` closes what was opened last on it,
-    /// whichever keys the page takes for that. While the page asks something only the keys of its
-    /// `ask` go, with `row` the choice it asks about, or null where it asks about itself.
+    /// page's mark moves to first, or, where null, on the page itself. `enter` also presses the
+    /// button `row`. `pgup` and `pgdown` show the rows before and after those it shows, and `back`
+    /// closes what was opened last on it, whichever keys the page takes for that. While the page
+    /// asks something only the keys of its `ask` go, with `row` the choice it asks about, or null
+    /// where it asks about itself.
     PressKey {
         page: String,
         key: String,
@@ -212,7 +213,7 @@ pub struct AgentInterfaceDecision {
     pub approve: bool,
 }
 
-/// One choice of a page, by its words and by how many choices of the page with the same words
+/// One choice or button of a page, by its words and by how many of the page with the same words
 /// stand above it.
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]

@@ -1534,6 +1534,96 @@
 			}
 		},
 		{
+			"name": "interface-page-with-buttons",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "interface",
+					"presentationId": "33333333333333333333333333333333",
+					"binding": {
+						"workerId": "44444444444444444444444444444444",
+						"terminalId": "66666666666666666666666666666666"
+					},
+					"interface": {
+						"kind": "read",
+						"surface": {
+							"kind": "page",
+							"page": {
+								"title": "Data use",
+								"note": null,
+								"tabs": [],
+								"field": null,
+								"rows": [
+									{
+										"kind": "text",
+										"text": "The Agent may keep what it learns.",
+										"value": null,
+										"marked": false,
+										"checked": null,
+										"nested": false
+									},
+									{
+										"kind": "text",
+										"text": "",
+										"value": null,
+										"marked": false,
+										"checked": null,
+										"nested": false
+									},
+									{
+										"kind": "choice",
+										"text": "Help improve the Agent",
+										"value": null,
+										"marked": false,
+										"checked": false,
+										"nested": false
+									},
+									{
+										"kind": "detail",
+										"text": "You can change this later.",
+										"value": null,
+										"marked": false,
+										"checked": null,
+										"nested": false
+									},
+									{
+										"kind": "button",
+										"text": "Previous",
+										"value": null,
+										"marked": true,
+										"checked": null,
+										"nested": false
+									},
+									{
+										"kind": "button",
+										"text": "Done",
+										"value": null,
+										"marked": false,
+										"checked": null,
+										"nested": false
+									}
+								],
+								"window": null,
+								"actions": [
+									{
+										"key": "enter",
+										"label": "Confirm",
+										"onRow": true
+									}
+								],
+								"ask": null,
+								"closable": false
+							}
+						}
+					}
+				}
+			}
+		},
+		{
 			"name": "interface-subagent-page-asking",
 			"direction": "response",
 			"document": {
@@ -3639,6 +3729,51 @@
 										"value": null,
 										"marked": true,
 										"checked": null,
+										"nested": false
+									}
+								],
+								"window": null,
+								"actions": [],
+								"ask": null,
+								"closable": true
+							}
+						}
+					}
+				}
+			}
+		},
+		{
+			"name": "interface-page-with-a-button-that-is-on",
+			"direction": "response",
+			"boundary": "semantic",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "interface",
+					"presentationId": "33333333333333333333333333333333",
+					"binding": {
+						"workerId": "44444444444444444444444444444444",
+						"terminalId": "66666666666666666666666666666666"
+					},
+					"interface": {
+						"kind": "read",
+						"surface": {
+							"kind": "page",
+							"page": {
+								"title": "Settings",
+								"note": null,
+								"tabs": [],
+								"field": null,
+								"rows": [
+									{
+										"kind": "button",
+										"text": "Done",
+										"value": null,
+										"marked": false,
+										"checked": true,
 										"nested": false
 									}
 								],

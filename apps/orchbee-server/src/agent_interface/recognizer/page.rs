@@ -6,7 +6,8 @@
 //!
 //! A page stands under the prompt box, from below the box's lower rule to its key hints, or takes
 //! the whole screen. In a window too low for it agy leaves the hints out, and a page then ends in
-//! the count of its rows.
+//! the count of its rows. The pages of agy's first run stand under its logo and end in a row of
+//! buttons.
 use std::ops::Range;
 
 use orchbee_terminal_protocol::TerminalTextStyle;
@@ -18,7 +19,7 @@ use orchbee_workbench_protocol::{
 
 use super::super::script::hinted;
 use super::super::{AgentPage, Paging, Runs, Turns};
-use super::strays::width;
+use super::strays::{char_width, width};
 
 /// How the key hints of most pages start.
 const HINTS: &str = "Keyboard: ";
@@ -35,6 +36,13 @@ const BULLETS: [char; 8] = ['●', '○', '▸', '▾', '✓', '✗', '□', '+'
 /// The buttons under a list left with some of its files undecided: agy sets the one the focus stands
 /// on apart by a space at either side.
 const SUBMITS: [&str; 2] = ["Submit", "Dismiss"];
+/// The states agy draws before a choice that is on or off.
+const STATES: [(&str, bool); 4] = [
+    ("[x] ", true),
+    ("[enabled] ", true),
+    ("[ ] ", false),
+    ("[disabled] ", false),
+];
 /// What agy tells of a list in rows like those of its choices.
 const FACTS: [&str; 5] = ["Workspace", "Global", "Shared", "Path", "Description"];
 /// What a page says a key does that only moves about in it. The conversation view does that itself.
@@ -289,6 +297,8 @@ struct Line<'a> {
     text: &'a str,
     /// The page's mark stands before the text.
     marked: bool,
+    /// It is the choice a list keeps, which shows a star once the mark left the list.
+    kept: bool,
 }
 
 impl<'a> Line<'a> {
@@ -301,6 +311,7 @@ impl<'a> Line<'a> {
             column,
             text,
             marked: false,
+            kept: false,
         };
         let Some(rest) = text.strip_prefix(['>', '›']) else {
             return plain;
@@ -355,7 +366,7 @@ impl<'a> Line<'a> {
             .is_some_and(|(number, _)| number.parse::<u8>().is_ok_and(|number| number < 100))
     }
 
-    /// Whether the row is a part of agy's logo, drawn in blocks.
+    /// Whether the row is a part of agy's logo alone, drawn in blocks.
     fn logo(&self) -> bool {
         let block = |c: char| matches!(c, '\u{2580}'..='\u{259f}');
         self.text.contains(block) && self.text.chars().all(|c| c == ' ' || block(c))
@@ -553,16 +564,39 @@ fn valued_at(lines: &[&Line<'_>]) -> Option<usize> {
     (shared > 1 && shared * 2 > columns.len()).then_some(at)
 }
 
-/// `text` in two at the column `at` of it, where a word starts there.
-fn split_at_column(text: &str, at: usize) -> Option<(&str, &str)> {
+/// `text` in two before the character in the column `at` of it.
+fn cells(text: &str, at: usize) -> Option<(&str, &str)> {
     let mut column = 0;
     let (byte, _) = text.char_indices().find(|(_, character)| {
         let here = column;
-        column += width(character.encode_utf8(&mut [0; 4]));
+        column += char_width(*character);
         here >= at
     })?;
-    let (name, value) = text.split_at(byte);
+    Some(text.split_at(byte))
+}
+
+/// `text` in two at the column `at` of it, where a word starts there.
+fn split_at_column(text: &str, at: usize) -> Option<(&str, &str)> {
+    let (name, value) = cells(text, at)?;
     (name.ends_with(' ') && !value.starts_with(' ')).then(|| (name.trim_end(), value))
+}
+
+/// `rows` without what agy frames to the right of a list, an example of its marked choice.
+fn unframed<'a>(rows: &[&'a str]) -> Vec<&'a str> {
+    let mut frame = None;
+    let mut unframed = |row: &'a str| {
+        if let Some((beside, _)) = row.split_once("  ╭─") {
+            frame = (!beside.trim().is_empty()).then(|| width(beside) + 2);
+        }
+        let (beside, framed) = cells(row, frame?)?;
+        frame = frame.filter(|_| framed.starts_with(['╭', '│']));
+        framed
+            .starts_with(['╭', '│', '╰'])
+            .then(|| beside.trim_end())
+    };
+    rows.iter()
+        .map(|row| unframed(row).unwrap_or(row))
+        .collect()
 }
 
 /// How a page lists its choices.
@@ -579,15 +613,9 @@ enum List {
 /// What a choice says: its name, what stands beside it, in the column `at` of the screen where it
 /// shares one with the others of its list, and whether it is on.
 fn choice(line: &Line<'_>, looks: &Looks<'_>, at: Option<usize>) -> AgentInterfaceRow {
-    let states = [
-        ("[x] ", true),
-        ("[enabled] ", true),
-        ("[ ] ", false),
-        ("[disabled] ", false),
-    ];
     let (mut text, mut checked) = (line.text, None);
     if let Some((rest, on)) =
-        (states.iter()).find_map(|(state, on)| Some((text.strip_prefix(state)?, *on)))
+        (STATES.iter()).find_map(|(state, on)| Some((text.strip_prefix(state)?, *on)))
     {
         (text, checked) = (rest.trim_start(), Some(on));
     }
@@ -598,6 +626,7 @@ fn choice(line: &Line<'_>, looks: &Looks<'_>, at: Option<usize>) -> AgentInterfa
     let beside: Vec<&str> = apart.collect();
     let shared = at.and_then(|at| split_at_column(name, at.checked_sub(column)?));
     let (name, beside) = match shared {
+        _ if line.kept => (name, "current".to_owned()),
         Some((name, value)) if beside.is_empty() => (name, value.to_owned()),
         _ if beside.is_empty() => named(name, line.row, column, looks),
         _ => (name, beside.join(" · ")),
@@ -686,7 +715,7 @@ impl Rows {
                 waiting = Some((row, line));
                 continue;
             }
-            let listed = kept.lists() && row.kind == Kind::Choice;
+            let listed = row.kind == Kind::Button || kept.lists() && row.kind == Kind::Choice;
             if let Some((gap, at)) = waiting.take().filter(|_| !kept.shown.is_empty() && !listed) {
                 kept.shown.push(gap);
                 kept.lines.push(at);
@@ -700,9 +729,15 @@ impl Rows {
     }
 }
 
-/// The rows `lines` show. In a `list` the marked row and those that start in the same column are
-/// choices.
-fn rows(lines: &[Line<'_>], looks: &Looks<'_>, list: Option<List>, aside: bool) -> Rows {
+/// The rows `lines` show, one of which may show `buttons`. In a `list` the marked row and those that
+/// start in the same column are choices.
+fn rows(
+    lines: &[Line<'_>],
+    looks: &Looks<'_>,
+    list: Option<List>,
+    aside: bool,
+    buttons: Option<&Buttons<'_>>,
+) -> Rows {
     let mut out = Rows::default();
     let written = list == Some(List::Written);
     let mut marks = lines.iter().filter(|line| line.marked);
@@ -721,10 +756,13 @@ fn rows(lines: &[Line<'_>], looks: &Looks<'_>, list: Option<List>, aside: bool) 
         let column = mark.map_or(usize::MAX, |mark| mark.column);
         let chosen =
             |line: &Line<'_>| line.marked || (line.column == column && (written || !line.tells()));
-        let bulleted = |line: &Line<'_>| line.text.starts_with(BULLETS);
+        let bulleted = |line: &Line<'_>| {
+            line.text.starts_with(BULLETS)
+                || STATES.iter().any(|(state, _)| line.text.starts_with(state))
+        };
         let listed = mark.is_some()
             && (list != Some(List::Close)
-                || run.iter().any(|line| line.marked)
+                || run.iter().any(|line| line.marked || line.kept)
                 || run
                     .iter()
                     .any(|line| line.column == column && bulleted(line))
@@ -746,7 +784,19 @@ fn rows(lines: &[Line<'_>], looks: &Looks<'_>, list: Option<List>, aside: bool) 
             .collect();
         let values = valued_at(&siblings);
         for (at, line) in run.iter().enumerate() {
-            if written && listed && chosen(line) {
+            if let Some(buttons) = buttons.filter(|buttons| buttons.row == line.row) {
+                for (label, focused) in &buttons.labels {
+                    let button = AgentInterfaceRow {
+                        kind: Kind::Button,
+                        text: (*label).to_owned(),
+                        value: None,
+                        marked: *focused,
+                        checked: None,
+                        nested: false,
+                    };
+                    out.push(line, button);
+                }
+            } else if written && listed && chosen(line) {
                 out.text(line, Kind::Choice, line.text.to_owned());
             } else if let Some(title) = shelf(line.text) {
                 out.text(line, Kind::Heading, title.to_owned());
@@ -788,6 +838,38 @@ fn beside(out: &mut Rows, line: &Line<'_>) {
             },
         );
     }
+}
+
+/// The buttons a page ends in, all in one row of the screen, and whether each has the focus.
+struct Buttons<'a> {
+    row: usize,
+    labels: Vec<(&'a str, bool)>,
+}
+
+/// The buttons `line` shows, as in `[Previous]      [Done]`, where agy draws the one with the focus
+/// as `>  Done `, and the column the first one starts in.
+fn buttons<'a>(line: &Line<'a>) -> Option<(Buttons<'a>, usize)> {
+    let mut labels = Vec::new();
+    let mut first = None;
+    let mut focused = false;
+    for (column, shown) in stretches(line.drawn) {
+        if shown == ">" && !focused {
+            focused = true;
+            continue;
+        }
+        let label = if focused {
+            shown
+        } else {
+            shown.strip_prefix('[')?.strip_suffix(']')?
+        };
+        let named = label.starts_with(|c: char| c.is_ascii_uppercase())
+            && label.chars().all(|c| c.is_ascii_alphabetic() || c == ' ');
+        named.then_some(())?;
+        first.get_or_insert(column - usize::from(focused));
+        labels.push((label, std::mem::take(&mut focused)));
+    }
+    let row = line.row;
+    first.map(|column| (Buttons { row, labels }, column))
 }
 
 /// What the page's keys do, but for those that move about in it or close it. On a page without
@@ -926,16 +1008,22 @@ pub(super) fn read(
     {
         return None;
     }
-    let start = match under.or_else(|| asked(rows, hint.start, columns)) {
-        Some(start) => start,
-        // agy drew the rows for a window of another width, and draws them again.
-        None if rows.iter().any(|row| rule(row)) => return None,
-        None => 0,
-    };
+    let asks = (under.is_none())
+        .then(|| asked(rows, hint.start, columns))
+        .flatten();
+    let start = under.or(asks).unwrap_or_else(|| {
+        let logo = (0..hint.start).rfind(|&row| Line::new(row, rows[row]).logo());
+        logo.map_or(0, |row| row + 1)
+    });
+    // agy drew the rows for a window of another width, and draws them again.
+    if under.or(asks).is_none() && rows[start..].iter().any(|row| rule(row)) {
+        return None;
+    }
     let looks = Looks(runs);
-    let mut lines: Vec<Line<'_>> = (start..hint.start)
-        .map(|row| Line::new(row, rows[row]))
-        .skip_while(|line| line.blank() || line.logo())
+    let mut lines: Vec<Line<'_>> = (start..)
+        .zip(unframed(&rows[start..hint.start]))
+        .map(|(row, drawn)| Line::new(row, drawn))
+        .skip_while(Line::blank)
         .collect();
     let mut view = AgentInterfacePage::default();
     let views = keys.iter().any(|hint| hint.turns() == Some(Turns::Arrows));
@@ -1009,7 +1097,8 @@ pub(super) fn read(
             return false;
         }
         // A rule sets two parts of the page apart, or stands for a field.
-        if line.text.starts_with('─') && line.text.chars().all(|c| c == '─') {
+        let dashes = line.text.len() > 2 && line.text.bytes().all(|b| b == b'-');
+        if dashes || line.text.starts_with('─') && line.text.chars().all(|c| c == '─') {
             line.text = "";
         }
         // The line between two commits.
@@ -1029,18 +1118,46 @@ pub(super) fn read(
         view.note = Some(said.text.to_owned());
         lines.remove(0);
     }
+    let aside = keys.iter().any(|hint| hint.says(&["action"]));
+    let pressed = (lines.iter().rposition(|line| !line.blank()))
+        .filter(|_| !aside && !written)
+        .and_then(|at| {
+            let (buttons, column) = buttons(&lines[at])?;
+            // A choice of a list may look like the only button of a page.
+            let listed = lines
+                .iter()
+                .any(|line| line.row != buttons.row && line.column == lines[at].column);
+            let only = buttons.labels.len() == 1 && lines[at].marked;
+            (!(only && listed)).then_some((at, buttons, column))
+        });
+    // The focus on a button leaves the choices above without a mark, in the column of the buttons.
+    let focused = (pressed.as_ref())
+        .is_some_and(|(_, buttons, _)| buttons.labels.iter().any(|(_, focused)| *focused));
+    let pressed = pressed.map(|(at, buttons, column)| {
+        lines[at].column = column;
+        lines[at].marked = focused;
+        buttons
+    });
+    // A list the mark left for another part of the page keeps a star before its choice.
+    let mark = (lines.iter().find(|line| line.marked)).map(|line| line.column);
+    for line in &mut lines {
+        if let Some(name) = (line.text.strip_prefix("* ")).filter(|_| mark == Some(line.column + 2))
+        {
+            (line.column, line.text, line.kept) = (line.column + 2, name, true);
+        }
+    }
     // While the page asks something its hints name the answers' keys alone.
-    let asks = |line: &Line<'_>| view.ask.is_some() || ask(line.text).is_some();
+    let answers = |line: &Line<'_>| view.ask.is_some() || ask(line.text).is_some();
     let lists = keys.is_empty()
         || keys.iter().any(|hint| hint.says(&["navigate"]))
-        || (lines.iter()).any(|line| line.marked && (line.numbered() || asks(line)));
+        || (lines.iter()).any(|line| line.marked && (line.numbered() || answers(line)));
     let list = lists.then_some(match view.title.as_str() {
         _ if written => List::Written,
+        _ if focused => List::Spaced,
         SPACED => List::Spaced,
         _ => List::Close,
     });
-    let aside = keys.iter().any(|hint| hint.says(&["action"]));
-    let Rows { mut shown, lines } = self::rows(&lines, &looks, list, aside);
+    let Rows { mut shown, lines } = self::rows(&lines, &looks, list, aside, pressed.as_ref());
     let mut back_key = back(&keys, under.is_some());
     if submit.is_some() {
         // What was decided is not for the way out to forget.

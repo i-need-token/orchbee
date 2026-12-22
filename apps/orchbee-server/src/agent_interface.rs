@@ -11,7 +11,7 @@ mod surface;
 
 pub(crate) use drive::{Capture, Terminal, Typed, drive};
 use orchbee_terminal_protocol::{TerminalTextFrame, TerminalTextStyle};
-use orchbee_workbench_protocol::{AgentInterfacePage, AgentInterfaceRowKind};
+use orchbee_workbench_protocol::{AgentInterfacePage, AgentInterfaceRow, AgentInterfaceRowKind};
 pub(crate) use recognizer::Recognizers;
 use script::Next;
 pub(crate) use script::{
@@ -214,6 +214,14 @@ pub(crate) struct AgentPage {
     pub(crate) submit_focused: Option<bool>,
 }
 
+/// Whether the mark of a page can stand on its row `row`.
+pub(crate) fn takes_mark(row: &AgentInterfaceRow) -> bool {
+    matches!(
+        row.kind,
+        AgentInterfaceRowKind::Choice | AgentInterfaceRowKind::Button
+    )
+}
+
 impl AgentPage {
     /// The index in `view.rows` of the row the page's mark stands on.
     pub(crate) fn marked(&self) -> Option<usize> {
@@ -225,7 +233,7 @@ impl AgentPage {
     pub(crate) fn stands(&self, other: &Self) -> bool {
         let lists = |page: &Self| -> Vec<_> {
             (page.view.rows.iter())
-                .filter(|row| row.kind == AgentInterfaceRowKind::Choice)
+                .filter(|row| takes_mark(row))
                 .map(|row| (row.text.clone(), row.marked, row.checked))
                 .collect()
         };

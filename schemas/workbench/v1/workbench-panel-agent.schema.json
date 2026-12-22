@@ -2881,7 +2881,7 @@
 					"required": ["kind"]
 				},
 				{
-					"$comment": "Presses a key of the open page, one of its actions or of the answers it asks for, on the choice row, which the page's mark moves to first, or, where null, on the page itself. pgup and pgdown show the rows before and after those it shows, and back closes what was opened last on it, whichever keys the page takes for that. above counts the choices of the same words above the row.",
+					"$comment": "Presses a key of the open page, one of its actions or of the answers it asks for, on the choice row, which the page's mark moves to first, or, where null, on the page itself. enter also presses the button row. pgup and pgdown show the rows before and after those it shows, and back closes what was opened last on it, whichever keys the page takes for that. above counts the choices and buttons of the same words above the row.",
 					"type": "object",
 					"additionalProperties": false,
 					"properties": {
@@ -3429,13 +3429,13 @@
 					"type": "array",
 					"maxItems": 256,
 					"items": {
-						"$comment": "Only a choice has a value, a mark or a state, or is nested, which Rust and TypeScript enforce.",
+						"$comment": "Only a choice has a value or a state, or is nested, and only a choice or a button a mark, which Rust and TypeScript enforce.",
 						"type": "object",
 						"additionalProperties": false,
 						"properties": {
 							"kind": {
-								"$comment": "A line of text, which may be empty between two paragraphs, the title of the rows under it, one the page's mark can stand on, or more on the choice above it.",
-								"enum": ["text", "heading", "choice", "detail"]
+								"$comment": "A line of text, which may be empty between two paragraphs, the title of the rows under it, one the page's mark can stand on, more on the choice above it, or a button, which press-key presses with enter, whatever the actions of the page say, and the mark stands on while it has the focus.",
+								"enum": ["text", "heading", "choice", "detail", "button"]
 							},
 							"text": {
 								"$ref": "#/$defs/interfaceWords"

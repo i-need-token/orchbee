@@ -750,6 +750,92 @@ fn asked() -> Vec<Case> {
     .collect()
 }
 
+/// The buttons under agy's first pages, which Enter presses whatever the hints say of the row the
+/// focus stands on.
+fn buttons() -> Vec<Case> {
+    const FIRST: &str = "own-setup-colors-160-full";
+    const BOX: &str = "[ ] Import extensions from Gemini CLI (1 found: notes)";
+    let drawn = |name: &str, rows: &[(&str, &str)]| {
+        let mut capture = recording(name);
+        for (from, to) in rows {
+            let at = (capture.rows.iter())
+                .position(|row| row.contains(from))
+                .expect("row");
+            capture.rows[at] = capture.rows[at].replace(from, to);
+        }
+        capture
+    };
+    let confirm = ("enter Toggle", "enter Confirm");
+    let toggle = ("enter Confirm", "enter Toggle");
+    let left = format!("  > {BOX}");
+    let away = format!("    {BOX}");
+    let color = drawn(
+        FIRST,
+        &[("  * terminal", "  > terminal"), (&left, &away), confirm],
+    );
+    let import = recording(FIRST);
+    let next = drawn(
+        FIRST,
+        &[(&left, &away), ("    [Next]", "  >  Next "), confirm],
+    );
+    let previous = recording("own-setup-terms-80-full");
+    let terms = drawn(
+        "own-setup-terms-80-full",
+        &[
+            ("    [ ] Yes", "  > [ ] Yes"),
+            ("  >  Previous ", "    [Previous]"),
+            toggle,
+        ],
+    );
+    let done = drawn(
+        "own-setup-terms-80-full",
+        &[("  >  Previous       [Done]", "    [Previous]    >  Done ")],
+    );
+    let press = |page: &str, button: &str| Intent::PressKey {
+        page: page.into(),
+        key: "enter".into(),
+        row: Some((button.into(), 0)),
+    };
+    // The arrow keys would leave the last color chosen on their way to the button.
+    let on = vec![
+        (color.clone(), key(SendRegionKey::Tab)),
+        (import, key(SendRegionKey::Down)),
+        (next, key(SendRegionKey::Enter)),
+    ];
+    let through = vec![
+        (terms.clone(), key(SendRegionKey::Down)),
+        (previous, key(SendRegionKey::Right)),
+        (done, key(SendRegionKey::Enter)),
+    ];
+    [
+        (
+            "go on from a color",
+            press("Welcome to Antigravity CLI!", "Next"),
+            on,
+            terms,
+        ),
+        (
+            "accept the terms",
+            press("Terms of Service & Data Use", "Done"),
+            through,
+            recording("trust-80-full"),
+        ),
+    ]
+    .into_iter()
+    .map(|(name, intent, steps, after)| {
+        let (mut world, keys) = along(steps, after);
+        world.intruder("a list", recording("conversations-80-normal"));
+        Case {
+            name: name.to_owned(),
+            world,
+            intent,
+            settles: keys.len(),
+            keys,
+        }
+    })
+    .collect()
+}
+
 #[allow(clippy::too_many_lines)]
 fn cases(columns: u16, mode: &str, usage: bool) -> Vec<Case> {
     let full = mode == "full";
@@ -1526,7 +1612,7 @@ fn every_case(run: impl Fn(&Recognizers, &Case)) {
             run(&recognizers, &case);
         }
     }
-    for case in several().into_iter().chain(asked()) {
+    for case in several().into_iter().chain(asked()).chain(buttons()) {
         run(&recognizers, &case);
     }
 }

@@ -1579,8 +1579,9 @@ which carries what the person saw when they decided, and optional `knownTexts`. 
 - **Pages the Agent shows in its prompt box's place**: `press-key` the `page`, which is its title as
   read or empty where it scrolled past it, a `key` the page names among its actions, `pgup` or
   `pgdown` for the rows before and after those it shows, or `back` for what was opened last on it,
-  and the choice `row` the key acts on, its `text` and how many choices `above` it have the same
-  words, or null. While the page asks something only the keys of its `ask` go, with `row` the choice
+  and the choice `row` the key acts on, its `text` and how many choices or buttons `above` it have
+  the same words, or null; `enter` also presses a button `row`, whatever the actions of the page say.
+  While the page asks something only the keys of its `ask` go, with `row` the choice
   it asks about, or null where it asks about itself. `open-tab` the `page` and a `tab`; `fill-field`
   the `page` and the `text` its field shall hold, which may be empty; `close-page`, which leaves
   every page, nothing.
@@ -1660,9 +1661,9 @@ terminal room while no other Client controls it. A surface is one of:
   before it goes on (`ask`), with the `question`, the words of the choice it is `about` or null where
   it is about the page, and the keys that answer `yes` and `no`, or null, and whether `close-page`
   closes it (`closable`), as it does unless only an answer leaves the page. A row is a
-  `text`, a `heading`, a `choice` or a `detail` of the choice above it; only a choice has a `value`
-  beside it, is the one `marked`, is `checked` or not where it is on or off, or is `nested`, offered
-  by the open one above it.
+  `text`, a `heading`, a `choice`, a `detail` of the choice above it or a `button`; only a choice has
+  a `value` beside it, is `checked` or not where it is on or off, or is `nested`, offered by the open
+  one above it, and the one `marked` row is a choice, or a button while it has the focus.
 - `subagent`, a sub-agent's own page, with its `name` or null and the `request` it waits on or null.
 
 Each surface that asks has 1 to 9 options in the order drawn, each with a `number`, null only where

@@ -351,10 +351,11 @@ const AgentInterfaceIntentSchema = z.discriminatedUnion('kind', [
 	z.strictObject({ kind: z.literal('close-page') }).readonly(),
 	/**
 	 * Presses a key of the open `page`, one of its actions: on the choice `row`, which the page's
-	 * mark moves to first, or, where null, on the page itself. `pgup` and `pgdown` show the rows
-	 * before and after those it shows, and `back` closes what was opened last on it. While the page
-	 * asks something only the keys of its `ask` go, with `row` the choice it asks about, or null where
-	 * it asks about itself. `above` counts the choices with the same words above the row.
+	 * mark moves to first, or, where null, on the page itself. `enter` also presses the button `row`.
+	 * `pgup` and `pgdown` show the rows before and after those it shows, and `back` closes what was
+	 * opened last on it. While the page asks something only the keys of its `ask` go, with `row` the
+	 * choice it asks about, or null where it asks about itself. `above` counts the choices and buttons
+	 * with the same words above the row.
 	 */
 	z
 		.strictObject({
@@ -533,12 +534,14 @@ const AgentInterfaceSubagentSchema = z
 	.readonly();
 /**
  * One row of a page: a line of text, which may be empty between two paragraphs, the title of the rows
- * under it, a choice the page's mark can stand on, or more on the choice above it. Only a choice has
- * a value beside it, is marked, on or off, or `nested`, offered by the open one above it.
+ * under it, a choice the page's mark can stand on, more on the choice above it, or a button, which
+ * `press-key` presses with `enter`, whatever the actions of the page say, and the mark stands on while
+ * it has the focus. Only a choice has a value beside it, is on or off, or `nested`, offered by the
+ * open one above it.
  */
 const AgentInterfaceRowSchema = z
 	.strictObject({
-		kind: z.enum(['text', 'heading', 'choice', 'detail']),
+		kind: z.enum(['text', 'heading', 'choice', 'detail', 'button']),
 		text: interfaceWords,
 		value: interfaceField.nullable(),
 		marked: z.boolean(),
@@ -549,7 +552,10 @@ const AgentInterfaceRowSchema = z
 		(row) =>
 			(row.kind === 'text' || row.text !== '') &&
 			(row.kind === 'choice' ||
-				(row.value === null && !row.marked && row.checked === null && !row.nested)),
+				(row.value === null &&
+					(row.kind === 'button' || !row.marked) &&
+					row.checked === null &&
+					!row.nested)),
 	)
 	.readonly();
 const interfaceNumber = z.number().int().min(0).max(4_294_967_295);
