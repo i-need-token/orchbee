@@ -27,12 +27,16 @@ fn opening_lasts_until_recognition_or_settles_to_unknown() {
         (false, 5, unreadable, Opening),
         (false, 5, None, Opening),
         (false, 5, Some(evidence(Unknown, false, true)), Opening),
-        (false, 5, Some(evidence(Idle, false, false)), Idle),
+        (false, 5, Some(evidence(Idle, false, false)), Opening),
+        (false, 5, Some(evidence(Idle, true, false)), Idle),
+        (false, 5, Some(evidence(Working, false, false)), Working),
         (false, 15, unreadable, Unknown),
         (false, 15, None, Unknown),
+        (false, 15, Some(evidence(Idle, false, false)), Unknown),
         (false, 60, Some(evidence(Blocked, true, false)), Blocked),
         (true, 5, unreadable, Unknown),
         (true, 20, None, Idle),
+        (true, 20, Some(evidence(Idle, false, false)), Idle),
         (true, 20, Some(evidence(Working, false, false)), Working),
     ];
     for (recognised, seconds, detection, expected) in cases {

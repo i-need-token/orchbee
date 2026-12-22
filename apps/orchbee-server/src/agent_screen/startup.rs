@@ -49,9 +49,17 @@ pub(crate) fn admit(
     if !visible && since_seen < STARTUP_GRACE {
         return None;
     }
-    // An unreadable screen keeps an unrecognised run opening until the settle time ends.
-    if !recognised && !settled && !detection.skip && detection.state == PanelAgentState::Unknown {
-        return Some(Detection::opening());
+    // An unreadable screen keeps an unrecognised run opening until the settle time ends. So does
+    // idle evidence that is not visible, such as no progress bar: a program that has not started
+    // its interface yet shows as little.
+    let unproven = detection.state == PanelAgentState::Unknown
+        || (detection.state == PanelAgentState::Idle && !detection.visible_idle);
+    if !recognised && !detection.skip && unproven {
+        return Some(if settled {
+            Detection::fallback(false)
+        } else {
+            Detection::opening()
+        });
     }
     Some(detection)
 }

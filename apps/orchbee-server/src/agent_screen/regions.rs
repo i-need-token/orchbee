@@ -5,6 +5,9 @@ use super::ScreenInput;
 pub(super) enum Region {
     Whole,
     Title,
+    /// The title once the program in front has taken the terminal over, and nothing before that,
+    /// when the title can still be the shell's.
+    ProgramTitle,
     Progress,
     AfterPrompt,
     BeforePrompt,
@@ -27,6 +30,7 @@ impl Region {
         Ok(match spec {
             "whole_recent" => Self::Whole,
             "osc_title" => Self::Title,
+            "program_title" => Self::ProgramTitle,
             "osc_progress" => Self::Progress,
             "after_last_prompt_marker" => Self::AfterPrompt,
             "before_current_prompt_marker" => Self::BeforePrompt,
@@ -78,6 +82,8 @@ impl Region {
         match self {
             Self::Whole => return input.screen,
             Self::Title => return input.title,
+            Self::ProgramTitle if input.taken_over => return input.title,
+            Self::ProgramTitle => return "",
             Self::Progress => return input.progress,
             _ => {}
         }
@@ -154,7 +160,7 @@ impl Region {
                     .map_or(top, |(i, _)| i);
                 &text[lines.offset(first)..lines.offset(top)]
             }),
-            Self::Whole | Self::Title | Self::Progress => {
+            Self::Whole | Self::Title | Self::ProgramTitle | Self::Progress => {
                 unreachable!("direct fields returned above")
             }
         }

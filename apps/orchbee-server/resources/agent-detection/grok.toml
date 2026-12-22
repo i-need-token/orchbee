@@ -1,7 +1,7 @@
 id = "grok"
-version = "2026.10.16.1"
-min_engine_version = 3
-updated_at = "2026-10-16T00:00:00Z"
+version = "2026.12.21.1"
+min_engine_version = 6
+updated_at = "2026-12-21T00:00:00Z"
 aliases = ["grok-build"]
 
 # Evidence: Grok Build 0.2.101 source and 1.0.34 live pane reads.
@@ -13,7 +13,8 @@ aliases = ["grok-build"]
 # rules outrank the title spinner rule.
 #
 # Grok also emits OSC 9;4 progress on supported terminals. The payload after
-# "9;" is "4;1;-1" while busy and "4;0;0" when idle.
+# "9;" is "4;1;-1" while busy and "4;0;0" when idle. A terminal in which no program
+# ever drew a progress bar reads "4;0;0" too, so that alone is no visible idle.
 #
 # Working turns render one live status line directly above the prompt box:
 #   "⠧ Waiting on subagent… 2.8s   13s ⇣29.7k [stop]"
@@ -150,7 +151,7 @@ regex = ['^4;1;-1$']
 id = "osc_title_idle"
 state = "idle"
 priority = 1100
-region = "osc_title"
+region = "program_title"
 visible_idle = true
 regex = ['(?:^| - )grok$']
 not = [{ regex = ['[\x{2800}-\x{28FF}]'] }]
@@ -168,9 +169,8 @@ regex = ['(?:^|\s)[\x{2801}-\x{28FF}](?:\s|$)']
 [[rules]]
 id = "osc_progress_idle"
 state = "idle"
-priority = 950
+priority = 50
 region = "osc_progress"
-visible_idle = true
 regex = ['^4;0;0$']
 
 # Visible activity outranks idle OSC signals: disabling title updates can

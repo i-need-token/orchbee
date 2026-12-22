@@ -4,7 +4,7 @@ The Server owns fallback screen interpretation separately from explicit Agent re
 
 ## Inputs and rule ownership
 
-The private engine accepts a known provider or absence, recent live terminal text, OSC title and OSC progress as separate fields. Screen input is limited to 64 KiB and each OSC field to 4 KiB; over-limit input is rejected whole, never truncated into misleading evidence. Text is already decoded terminal content, not raw escape sequences. Unknown providers remain unknown even when text resembles another provider. Known providers with no matching rule remain unknown, with no visible confidence flag; absence of evidence cannot prove idle or completion. Mastracode, Qoder CLI, Droid, CodeBuddy Code and DevEco Code bundle busy and idle rules beside their startup blockers.
+The private engine accepts a known provider or absence, recent live terminal text, OSC title, OSC progress and whether the program in front has taken the terminal over as separate fields. A program has once bracketed paste or the alternate screen is on; a shell leaves both off while it runs a command. Screen input is limited to 64 KiB and each OSC field to 4 KiB; over-limit input is rejected whole, never truncated into misleading evidence. Text is already decoded terminal content, not raw escape sequences. Unknown providers remain unknown even when text resembles another provider. Known providers with no matching rule remain unknown, with no visible confidence flag; absence of evidence cannot prove idle or completion. Mastracode, Qoder CLI, Droid, CodeBuddy Code and DevEco Code bundle busy and idle rules beside their startup blockers.
 
 Bundled TOML files are retained under `resources/agent-detection`; files derived from Herdr keep its Apache-2.0 license and source attribution, and `NOTICE` names the files Orchbee authored. Server maintainers own review and pinned updates. Parsing rejects unknown fields, invalid states/regions, empty rule identifiers, unsupported engine versions, invalid skip-state combinations and excessive complexity before compiling any executable rule set. Each manifest allows at most 128 rules, 512 gates, depth 8 and 1,024 matchers; each gate allows 32 direct matchers of at most 512 Unicode characters. Regex compilation has explicit memory limits. The already locked `regex` and `toml` packages supply syntax that the standard library cannot implement; no new versions or runtime framework are required.
 
@@ -220,7 +220,7 @@ state and no custom report source is present, a program status record decided.
 | Transcript/history viewer rule          | Skip publication, preserve existing fallback and clear pending idle confirmation                          |
 | Visibility flag inconsistent with state | Flag is false in the derived result                                                                       |
 
-Regions select live prompts, response markers, prompt boxes, top/bottom nonempty lines and separate OSC fields. `above_prompt_box_non_empty_lines(N)` selects the last N nonempty rows above the prompt box's top rule and needs engine version 5; with no box visible it selects nothing. Line boundaries retain correct UTF-8 offsets for LF and CRLF, including blank lines and a final unterminated line; no byte offset may split a Unicode character. All matching is pure and does not access files, processes, clocks or mutable global state. Compiled rules may be retained by the sampling owner and reused.
+Regions select live prompts, response markers, prompt boxes, top/bottom nonempty lines and separate OSC fields. `above_prompt_box_non_empty_lines(N)` selects the last N nonempty rows above the prompt box's top rule and needs engine version 5; with no box visible it selects nothing. `program_title` selects the OSC title once the program in front has taken the terminal over, nothing before that, and needs engine version 6: an idle rule reads it where the shell's own title, or the one an earlier run of the Agent left, would match too. Line boundaries retain correct UTF-8 offsets for LF and CRLF, including blank lines and a final unterminated line; no byte offset may split a Unicode character. All matching is pure and does not access files, processes, clocks or mutable global state. Compiled rules may be retained by the sampling owner and reused.
 
 ## Input area
 
@@ -233,7 +233,7 @@ can end above it. It plays no part in state detection.
 | `anchor`       | Required line regex. The area contains the last screen line it matches; no match means the area is unknown.                                  |
 | `above`        | Optional line regex. The unbroken run of lines directly above the anchor that match it belongs to the area too.                              |
 | First row      | The top of that run, or the anchor's line. Every row from it to the bottom of the screen, such as the box, status and footer, is the area.   |
-| Engine version | The table needs engine version 4: a manifest that declares a lower `min_engine_version` is refused, and the engine accepts versions up to 5. |
+| Engine version | The table needs engine version 4: a manifest that declares a lower `min_engine_version` is refused, and the engine accepts versions up to 6. |
 | Bounds         | Each pattern follows the matcher bounds above: at most 512 Unicode characters and the same regex memory limits.                              |
 
 Lines are the sampled live-screen rows from the top, with trailing whitespace removed, so a line's
@@ -254,8 +254,10 @@ The first process sample that publishes an Agent run also publishes the Panel st
 process is seen and no screen rule or program status has recognised its state yet. Every run enters
 the same way, whether an Orchbee start sent its command or the person typed it. Clients draw
 `opening` with the working glyph and its breathing motion and no other mark; their state word is
-"Starting". The run stays opening while its screen yields no state evidence or only evidence still
-inside the startup grace. The first recognised state (idle, working, blocked, done or error) ends
+"Starting". The run stays opening while its screen yields no state evidence, only evidence still
+inside the startup grace, or only idle evidence without the visible flag. Such idle evidence, a
+missing progress bar, is as true of a program that has not started its interface, or that prints an
+error and ends, so it never recognises a run; it counts once the run is recognised. The first recognised state (idle, working, blocked, done or error) ends
 opening for the life of the run; later unreadable screens publish unknown as before. A run that is
 still unrecognised 15 seconds after it was first seen publishes unknown, and any later match
 publishes its state. Opening never becomes blocked by itself: only a visible blocker, a program

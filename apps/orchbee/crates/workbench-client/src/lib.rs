@@ -116,7 +116,7 @@ pub mod application {
     pub mod agent_start {
         pub use crate::agent_start::{
             ExchangeFailure, Failure, Report, Request, ReservationState, StartFailure, Submission,
-            Target, Verdict, command_valid, run_on_client, step_deadline,
+            Target, Verdict, command_valid, run_on_client, shell_is_idle, step_deadline,
         };
     }
 

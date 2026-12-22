@@ -136,8 +136,18 @@ pub(crate) fn run(command: &AgentStartCommand, format: OutputFormat, locale: Loc
     if command.wait_ready
         && let Verdict::Sent { panel } = &report.verdict
     {
-        let waited = match ready_target(&placed, panel, report.terminal.as_ref()) {
-            Some(target) => ready::wait(&target, deadline, &mut armed),
+        // A start that was sent names the terminal it ran in.
+        let waited = match report.terminal.as_ref() {
+            Some(terminal) => ready::wait(
+                &ready::Start {
+                    agent: ready_target(&placed, panel, terminal),
+                    provider: report.provider.as_str(),
+                    terminal,
+                    delivered: report.submission.is_none(),
+                },
+                deadline,
+                &mut armed,
+            ),
             None => Err(Failure::new(FailureKind::InternalFailure)),
         };
         match waited {
@@ -170,21 +180,18 @@ pub(crate) fn run(command: &AgentStartCommand, format: OutputFormat, locale: Loc
     project(report, &placed, format, locale, finalization)
 }
 
-/// What `--wait-ready` watches: the Agent of the Panel the start ran in, or of the child terminal
-/// it ran in, which only that terminal names; none for a child terminal the start never saw bound.
-fn ready_target(
-    placed: &Placed,
-    panel: &WorkbenchPanelId,
-    terminal: Option<&TerminalId>,
-) -> Option<AgentTarget> {
+/// The Agent `--wait-ready` waits for: the Panel's the start ran in, or the child terminal's it
+/// ran in, which only that terminal names.
+fn ready_target(placed: &Placed, panel: &WorkbenchPanelId, terminal: &TerminalId) -> AgentTarget {
     if placed.child.is_none() {
-        return Some(AgentTarget::Panel {
+        AgentTarget::Panel {
             target: Target::Id(panel.as_str().to_owned()),
-        });
+        }
+    } else {
+        AgentTarget::Terminal {
+            target: Target::Id(terminal.as_str().to_owned()),
+        }
     }
-    terminal.map(|terminal| AgentTarget::Terminal {
-        target: Target::Id(terminal.as_str().to_owned()),
-    })
 }
 
 /// Name the reference Panel from the arguments and caller context alone. `--here` without an

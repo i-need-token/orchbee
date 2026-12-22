@@ -7,6 +7,7 @@ fn input(screen: &str) -> ScreenInput<'_> {
         screen,
         title: "",
         progress: "",
+        taken_over: true,
     }
 }
 
@@ -26,6 +27,7 @@ fn grok_browser_login_blocks_idle_signals_until_the_ready_screen_replaces_it() {
                     screen,
                     title,
                     progress,
+                    taken_over: true,
                 };
                 let detected = engine.detect(Some(Provider::Grok), sample).unwrap();
                 assert_eq!(detected.state, Blocked, "{sample:?}");
@@ -55,6 +57,7 @@ fn grok_browser_login_blocks_idle_signals_until_the_ready_screen_replaces_it() {
                     screen,
                     title: "grok",
                     progress: "4;0;0",
+                    taken_over: true,
                 },
             )
             .unwrap();
@@ -194,6 +197,7 @@ fn opencode_pi_and_omp_report_idle_only_from_live_composer_chrome() {
             screen,
             title,
             progress: "4;0;0",
+            taken_over: true,
         };
         let explanation = engine.explain(provider, sample).unwrap();
         assert_eq!(
@@ -695,6 +699,7 @@ fn new_provider_rules_follow_redacted_windows_captures() {
             screen,
             title,
             progress: "",
+            taken_over: true,
         };
         let detected = engine.detect(Some(provider), sample).unwrap();
         assert_eq!(detected.state, expected, "{provider:?} {title:?}\n{screen}");
@@ -1064,6 +1069,7 @@ fn explain_and_fallback_detection_agree_for_every_provider_and_bounded_input() {
                     screen,
                     title,
                     progress: "4;3;0",
+                    taken_over: true,
                 };
                 let result = engine.detect(Some(provider), input).unwrap();
                 let explanation = engine.explain(provider, input).unwrap();
@@ -1212,6 +1218,7 @@ fn known_provider_signals_transcript_skip_and_separate_osc_precedence() {
                     screen,
                     title,
                     progress,
+                    taken_over: true,
                 },
             )
             .unwrap();
@@ -1222,6 +1229,34 @@ fn known_provider_signals_transcript_skip_and_separate_osc_precedence() {
         );
         if state == Blocked {
             assert!(found.visible_blocker);
+        }
+    }
+}
+/// Until its program takes the terminal over, a run shows the shell's title or the one an earlier
+/// Agent left, and a terminal in which nothing drew a progress bar reads as one whose bar was
+/// cleared. Neither is visible idle, so a program that only prints and ends never reads as ready.
+#[test]
+fn a_run_is_visibly_idle_only_once_its_program_has_the_terminal() {
+    let engine = ScreenDetector::bundled().unwrap();
+    for (provider, title) in [
+        (Provider::Claude, "\u{2733} Claude Code"),
+        (Provider::Codex, "C:\\WINDOWS\\system32\\cmd.exe - codex"),
+        (Provider::Codex, "Windows PowerShell"),
+        (Provider::Grok, "C:\\WINDOWS\\system32\\cmd.exe - grok"),
+    ] {
+        for (title, taken_over, idle) in [
+            (title, false, false),
+            (title, true, true),
+            ("", true, false),
+        ] {
+            let sample = ScreenInput {
+                screen: "Installing the version this folder asks for",
+                title,
+                progress: "4;0;0",
+                taken_over,
+            };
+            let found = engine.detect(Some(provider), sample).unwrap();
+            assert_eq!(found.visible_idle, idle, "{provider:?} {sample:?}");
         }
     }
 }
@@ -1297,7 +1332,7 @@ fn invalid_manifest_never_becomes_an_executable_ruleset() {
         "id='codex'",
         "id='different'\n[[rules]]\nid='x'\ncontains=['x']",
         "id='codex'\nunknown=1\n[[rules]]\nid='x'\ncontains=['x']",
-        "id='codex'\nmin_engine_version=6\n[[rules]]\nid='x'\ncontains=['x']",
+        "id='codex'\nmin_engine_version=7\n[[rules]]\nid='x'\ncontains=['x']",
         "id='codex'\nmin_engine_version=4\n[[rules]]\nid='x'\ncontains=['x']\nregion='above_prompt_box_non_empty_lines(3)'",
         "id='codex'\n[[rules]]\nid='x'\ncontains=['x']\nregion='above_prompt_box_non_empty_lines(3)'",
         "id='codex'\nmin_engine_version=3\n[input_area]\nanchor='x'\n[[rules]]\nid='x'\ncontains=['x']",
@@ -1311,6 +1346,7 @@ fn invalid_manifest_never_becomes_an_executable_ruleset() {
         "id='codex'\n[[rules]]\nid='x'\ncontains=['x']\nstate='working'\nskip_state_update=true",
         "id='codex'\n[[rules]]\nid='x'\ncontains=['x']\nstate='unknown'\nskip_state_update=true\nvisible_idle=true",
         "id='codex'\nmin_engine_version=2\n[[rules]]\nid='x'\ncontains=['x']\nregion='top_non_empty_lines(3)'",
+        "id='codex'\nmin_engine_version=5\n[[rules]]\nid='x'\ncontains=['x']\nregion='program_title'",
     ] {
         assert!(
             Manifest::parse(Provider::Codex, content).is_err(),
@@ -1350,7 +1386,8 @@ fn input_bounds_reject_whole_sample_and_visibility_matches_state() {
                 ScreenInput {
                     screen: "",
                     title: &"x".repeat(4097),
-                    progress: ""
+                    progress: "",
+                    taken_over: true,
                 }
             )
             .is_err()
@@ -1362,7 +1399,8 @@ fn input_bounds_reject_whole_sample_and_visibility_matches_state() {
                 ScreenInput {
                     screen: "",
                     title: "",
-                    progress: &"x".repeat(4097)
+                    progress: &"x".repeat(4097),
+                    taken_over: true,
                 }
             )
             .is_err()

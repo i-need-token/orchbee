@@ -57,6 +57,7 @@ fn input() -> ScreenInput<'static> {
         screen: "local-ready remote-ready",
         title: "",
         progress: "",
+        taken_over: true,
     }
 }
 fn manifest(version: &str, id: &str, state: &str) -> String {

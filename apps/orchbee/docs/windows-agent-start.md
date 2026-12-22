@@ -87,10 +87,15 @@ the next step, with the same handle:
 `agent wait --panel <panel> --until idle` before prompting. A start in a child terminal also names
 that terminal by its handle, such as `@terminal:0x2a`, JSON adds its canonical `terminalId`, and
 the next step addresses it with `--terminal`. `--wait-ready` takes that step inside the start,
-under the same deadline and signal span: it retries every 250 ms while the terminal shows no
+under the same deadline and signal span: it looks every 250 ms while the terminal shows no
 recognized Agent, succeeds once the Agent is idle or done with a first turn its arguments asked
 for, refuses a blocked Agent as `agent-blocked`, and reports `start-deadline` when the deadline
-passes first. Its text result is the ready line, with `agent prompt` as the next step.
+passes first, whichever step that cuts short. While no Agent is shown it also looks for the start's
+end. A shell back at its prompt for 3000 ms is `agent-exited` when a process of the provider ran,
+and `command-not-found` when none did and this start typed the command. When the Server gave the new
+shell its command, an idle shell without the Agent may still be running its profile, so that start
+ends with the Server's own [finding](../../orchbee-server/docs/agent-start-delivery.md) instead. The
+text result of a ready Agent is the ready line, with `agent prompt` as the next step.
 
 The [Start Agent picker](start-agent-picker.md) lists from the Session's
 [Agent catalog](../../orchbee-server/README.md#agent-catalog), which the Server keeps from its

@@ -23,6 +23,8 @@ pub(crate) struct ScreenInput<'a> {
     pub(crate) screen: &'a str,
     pub(crate) title: &'a str,
     pub(crate) progress: &'a str,
+    /// The program in front has taken the terminal over for an interface of its own.
+    pub(crate) taken_over: bool,
 }
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) struct Detection {

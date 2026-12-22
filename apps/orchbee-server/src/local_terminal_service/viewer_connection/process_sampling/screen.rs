@@ -450,6 +450,7 @@ struct CapturedScreen {
     text: String,
     title: String,
     progress: String,
+    taken_over: bool,
     sequence: u64,
     generation: u64,
     revision: u64,
@@ -464,6 +465,8 @@ impl CapturedScreen {
             text,
             title: frame.title.as_deref().unwrap_or("").to_owned(),
             progress: progress(frame.progress),
+            // A shell leaves both off while it runs a command.
+            taken_over: frame.alternate_screen || frame.interaction.bracketed_paste(),
             sequence: frame.route.sequence.get(),
             generation: frame.route.generation.get(),
             revision: frame.route.revision,
@@ -476,6 +479,7 @@ impl CapturedScreen {
             screen: &self.text,
             title: &self.title,
             progress: &self.progress,
+            taken_over: self.taken_over,
         }
     }
 }

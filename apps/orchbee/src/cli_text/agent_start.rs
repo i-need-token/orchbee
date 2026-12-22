@@ -220,6 +220,8 @@ impl super::CliText {
             .and_then(|details| details.get("createdChild"))
             .and_then(|child| child["panelId"].as_str());
         let created = match (field("createdPanelId"), child) {
+            // The terminal is gone, maybe with the place opened for it, so nothing is known to stay.
+            _ if field("reason") == "binding-changed" => String::new(),
             ("", Some(panel)) => {
                 self.cli_agent_created_child(&crate::invocation::handles::panel(panel))
             }
@@ -300,9 +302,14 @@ impl super::CliText {
             .as_ref()
             .and_then(|details| details.get("submission"))
             .is_some_and(|value| !value.is_null());
-        // A start that submitted its line may have left the Agent running, so its failure says
-        // so whether or not the Agent was named.
-        let delivery = match (self.locale, submitted && !nothing_typed) {
+        // The shell came back to its prompt, so nothing the start typed still runs.
+        let ended = matches!(
+            field("reason"),
+            "agent-exited" | "command-not-found" | "launch-command-failed"
+        );
+        // Any other start that submitted its line may have left the Agent running, so its failure
+        // says so whether or not the Agent was named.
+        let delivery = match (self.locale, submitted && !nothing_typed && !ended) {
             (Locale::EnUs, true) => {
                 " Input was attempted once; the Agent may still be running. No process was terminated."
             }
@@ -392,8 +399,10 @@ impl super::CliText {
             (Locale::ZhCn, "agent-provider-mismatch" | "agent-runtime-ambiguous") => {
                 "运行中的 Agent 无法唯一匹配所请求的提供方。"
             }
-            (Locale::EnUs, "binding-changed") => "The target terminal changed during startup.",
-            (Locale::ZhCn, "binding-changed") => "目标终端在启动期间发生了变化。",
+            (Locale::EnUs, "binding-changed") => {
+                "The target terminal was closed or replaced during startup."
+            }
+            (Locale::ZhCn, "binding-changed") => "目标终端在启动期间被关闭或替换。",
             (Locale::EnUs, "reply-not-confirmed") => {
                 "The startup operation's result is unknown. Inspect the Agent list and the terminal before retrying."
             }

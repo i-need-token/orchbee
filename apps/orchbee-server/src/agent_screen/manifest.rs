@@ -223,7 +223,7 @@ impl Manifest {
                 == Some(provider.report_label())
         };
         if !(matches_provider(&raw.id) || raw.aliases.iter().any(|alias| matches_provider(alias)))
-            || raw.min_engine_version.is_some_and(|v| v > 5)
+            || raw.min_engine_version.is_some_and(|v| v > 6)
             || raw.rules.is_empty()
             || raw.rules.len() > 128
             || raw
@@ -258,6 +258,9 @@ impl Manifest {
             }
             if matches!(region, Region::AboveBoxNonEmpty(_)) && version.is_none_or(|v| v < 5) {
                 return Err("Above-box region requires engine version 5".into());
+            }
+            if matches!(region, Region::ProgramTitle) && version.is_none_or(|v| v < 6) {
+                return Err("Program title region requires engine version 6".into());
             }
             let state = raw.state.unwrap_or(PanelAgentState::Unknown);
             if matches!(state, PanelAgentState::Done | PanelAgentState::Error) {

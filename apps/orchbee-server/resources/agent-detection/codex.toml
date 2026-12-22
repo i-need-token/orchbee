@@ -1,7 +1,7 @@
 id = "codex"
-version = "2026.09.14.1"
-min_engine_version = 3
-updated_at = "2026-09-14T00:00:00Z"
+version = "2026.12.21.1"
+min_engine_version = 6
+updated_at = "2026-12-21T00:00:00Z"
 
 [[rules]]
 id = "osc_title_blocked"
@@ -127,7 +127,7 @@ regex = [
 id = "osc_title_idle"
 state = "idle"
 priority = 100
-region = "osc_title"
+region = "program_title"
 visible_idle = true
 regex = ['\S']
 not = [{ regex = ['(?:^| )[⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏](?: |$)'] }, { contains = ["Action Required"] }]

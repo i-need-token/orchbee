@@ -831,6 +831,12 @@ fn root_shell(sample: &TerminalProcessInfo) -> Result<ShellRoot, Failure> {
     }
 }
 
+/// Whether the terminal's shell runs nothing, by the rule that lets a start type into it.
+#[must_use]
+pub fn shell_is_idle(sample: &TerminalProcessInfo) -> bool {
+    idle_shell(sample).is_ok()
+}
+
 fn idle_shell(sample: &TerminalProcessInfo) -> Result<&TerminalProcess, Failure> {
     let refuse = || Failure::Start(StartFailure::TerminalNotIdle);
     let interpreted = agent_start_runtime::interpret(sample);

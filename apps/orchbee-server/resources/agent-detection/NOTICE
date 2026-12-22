@@ -15,6 +15,8 @@ key-hint dialog blockers and the spinner-summary working rule from a later Herdr
 cline.toml reads the spinner status anywhere on the live screen and drops the catch-all working rule, with updated
 version metadata.
 claude.toml moves its background-agents rule to a bounded status slot above the prompt box, with updated version metadata.
+claude.toml, codex.toml and grok.toml read an idle title only once the Agent's program has taken the terminal over, and
+grok.toml no longer takes a missing progress bar for visible idle, with updated version metadata.
 opencode.toml and pi.toml add live-footer idle and status-loader working rules, with updated version metadata.
 mimo.toml adapts opencode.toml's OpenCode 1.x rules to MiMo Code, which is built on OpenCode 1.x: its spinner and brand
 replace OpenCode's in the working rules, and it adds a workspace-trust blocker, an interrupt-footer working rule and a
