@@ -248,7 +248,8 @@
 			"additionalProperties": false,
 			"properties": {
 				"stage": {
-					"enum": ["focus-observation", "focus"]
+					"description": "client-selection: no one Client was there to switch, and the start named none.",
+					"enum": ["client-selection", "focus-observation", "focus"]
 				},
 				"reason": {
 					"enum": [

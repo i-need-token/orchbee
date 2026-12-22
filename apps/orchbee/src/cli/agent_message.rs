@@ -56,10 +56,13 @@ pub(super) enum Undelivered {
 
 /// What a message is to its receiver.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub(super) enum Kind {
+pub(super) enum Kind<'a> {
     Message,
-    /// The first message of an Agent the sender started for it.
-    Task,
+    /// The first message of an Agent the sender started for it, under `name` where it gave one,
+    /// which the Agent's terminal takes only after this message.
+    Task {
+        name: Option<&'a str>,
+    },
 }
 
 /// Find the Agent `target` names and who sends to it. An Agent that does not run yet is waited
@@ -132,7 +135,7 @@ impl Ends {
     /// Returns the state the receiver was seen in once it had it.
     pub(super) fn deliver(
         &self,
-        kind: Kind,
+        kind: Kind<'_>,
         text: &str,
         locale: Locale,
         deadline: Instant,
@@ -165,7 +168,7 @@ impl Ends {
         }
     }
 
-    fn header(&self, sender: &Peer, kind: Kind, locale: Locale) -> String {
+    fn header(&self, sender: &Peer, kind: Kind<'_>, locale: Locale) -> String {
         let text = CliText::new(locale);
         // The files of one machine are not on another, so the line names a sender's elsewhere.
         let machine = machine_seen(&sender.machine, &self.receiver.machine);
@@ -176,7 +179,7 @@ impl Ends {
         };
         match kind {
             Kind::Message => text.cli_message_header(from),
-            Kind::Task => text.cli_task_header(from, self.receiver.name.as_deref()),
+            Kind::Task { name } => text.cli_task_header(from, name),
         }
     }
 }

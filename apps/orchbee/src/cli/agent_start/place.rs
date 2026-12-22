@@ -10,7 +10,7 @@ use super::super::creation::{
 use crate::{
     cli::{
         Failure, FailureKind, caller_context::PanelTarget, command_interrupt::ArmedSignals,
-        mutation, panel_terminal_creation::presentation_exists, query, results,
+        mutation, panel_terminal_creation::presentation_exists, results,
     },
     invocation::{AgentStartPlace, MutationCommand, Resource, TabContext, Target},
     local_client::LocalClient,
@@ -76,8 +76,8 @@ pub(super) struct Placement<'a> {
     pub(super) reference: &'a PanelTarget,
     pub(super) caller: Option<&'a PanelTarget>,
     pub(super) place: AgentStartPlace,
-    /// The title of the new terminal. A split and a child terminal are created with it; a new Tab
-    /// takes none for its Panel, which [`name_panel`] then names.
+    /// The title of a new child terminal, which can take one only here. [`name_panel`] titles a
+    /// new Panel, once its Agent has its task.
     pub(super) name: Option<&'a PanelCustomLabel>,
     /// The machine the new terminal opens on, where the start names one.
     pub(super) machine: Option<&'a WorkbenchPlacement>,
@@ -147,23 +147,27 @@ pub(super) fn create(
         )
         .map_err(refused)?;
     }
-    let selected = if placement.focus {
+    let (selected, unselected) = if placement.focus {
         let caller = placement
             .caller
             .and_then(|caller| caller.resolve(snapshot).ok());
-        Some(
-            super::super::creation::workflow::select_ready_client(
-                client,
-                snapshot,
-                placement.client,
-                caller.as_ref(),
-                deadline,
-                signals,
-            )
-            .map_err(refused)?,
-        )
+        match super::super::creation::workflow::select_ready_client(
+            client,
+            snapshot,
+            placement.client,
+            caller.as_ref(),
+            deadline,
+            signals,
+        ) {
+            Ok(selected) => (Some(selected), None),
+            // A start that names no Client goes on where none is there to switch.
+            Err(failure) => match FocusMiss::unselected(failure.kind) {
+                Some(miss) if placement.client.is_none() => (None, Some(miss)),
+                _ => return Err(refused(failure)),
+            },
+        }
     } else {
-        None
+        (None, None)
     };
     let geometry = WorkbenchTerminalGeometry::new(80, 24, 0, 0).map_err(|_| refused(internal()))?;
     let receipt = if child {
@@ -251,7 +255,7 @@ pub(super) fn create(
             deadline,
             signals,
         ),
-        None => Ok(None),
+        None => Ok(unselected),
     };
     match focus {
         Ok(focus) => Ok((opened, focus)),
@@ -266,18 +270,18 @@ pub(super) fn create(
     }
 }
 
-/// Give the Panel `panel` the title `name`, as a fresh read of the Session shows it.
+/// Give the Panel `panel`, which `snapshot` shows, the title `name`.
 pub(super) fn name_panel(
     client: &mut LocalClient,
+    snapshot: &mut Snapshot,
     panel: &WorkbenchPanelId,
     name: &PanelCustomLabel,
     deadline: Instant,
     signals: &mut ArmedSignals,
 ) -> Result<(), Failure> {
-    let mut snapshot = query::read_agent_snapshot(client, deadline, signals.poll_fd())?;
     let target = Target::Id(panel.to_string());
     let label = PanelLabelUpdate::parse(Some(name.as_str())).map_err(|_| internal())?;
-    mutation::submit_fresh_action(client, &mut snapshot, deadline, signals, |snapshot| {
+    mutation::submit_fresh_action(client, snapshot, deadline, signals, |snapshot| {
         let found = results::panel_terminal(snapshot, &target)?;
         Ok(WorkbenchAction::PanelRename {
             terminal_context_id: found.located.context.terminal_context_id.clone(),
@@ -366,7 +370,7 @@ fn command(
         target: Target::Id(panel.to_string()),
         direction,
         label: label(count)?,
-        custom_label: placement.name.cloned(),
+        custom_label: None,
         geometry,
         launch: None,
         profile: None,

@@ -490,7 +490,7 @@ fn new_tab_and_split_start_forward_cwd_and_guard_focus_before_and_after_creation
             .unwrap();
         };
 
-    // 1. `--focus` with no Clients refuses before creation so no Panel is created.
+    // 1. A `--client` that is not there refuses before creation so no Panel is created.
     let fixture = Fixture::new();
     let rendezvous = fixture.rendezvous();
     let listener = LocalListener::bind(rendezvous.client_socket_path()).unwrap();
@@ -512,6 +512,8 @@ fn new_tab_and_split_start_forward_cwd_and_guard_focus_before_and_after_creation
         "--cwd",
         r"C:\proj",
         "--focus",
+        "--client",
+        client_id,
         "--format=json",
     ]);
     no_client.join().unwrap();
@@ -622,57 +624,73 @@ fn new_tab_and_split_start_forward_cwd_and_guard_focus_before_and_after_creation
     assert_eq!(output.status.code(), Some(0), "{doc}");
     assert_eq!(doc["result"]["confirmation"], "launched");
 
-    // 3. `--cwd workspace --no-focus` leaves `options.cwd` unset and skips Client discovery.
-    let listener = LocalListener::bind(rendezvous.client_socket_path()).unwrap();
-    let no_focus = std::thread::spawn(move || {
-        let (mut stream, _) = listener.accept().unwrap();
-        accept_client(&mut stream);
-        bound_snapshot_reply(&mut stream);
-        let WorkbenchRequest::Command(cmd) = read_workbench_request(&mut stream).unwrap() else {
-            panic!("tab create without client list")
-        };
-        let action = json!(cmd.action);
-        assert_eq!(action["kind"], "tab.create");
-        assert!(action["options"]["cwd"].is_null());
-        write_workbench_response(
-            &mut stream,
-            &WorkbenchResponse::Command(WorkbenchCommandResult {
-                protocol_version: ProtocolVersion,
-                request_id: cmd.request_id,
-                outcome: serde_json::from_value(json!({
-                    "kind": "tab-create-pending",
-                    "revision": "10",
-                    "terminalContextId": ctx_id,
-                    "tabId": new_tab_id,
-                    "panelId": PANEL,
-                    "presentationId": "11111111111111111111111111111111",
-                }))
-                .unwrap(),
-            }),
-        )
-        .unwrap();
-        assert_closed(&mut stream);
+    // 3. `--cwd workspace` leaves `options.cwd` unset. `--no-focus` skips Client discovery, and
+    //    `--focus` with no Client to switch starts the Agent all the same and names the miss.
+    for (focus, stage) in [
+        ("--no-focus", Value::Null),
+        ("--focus", json!("client-selection")),
+    ] {
+        let listener = LocalListener::bind(rendezvous.client_socket_path()).unwrap();
+        let no_client = std::thread::spawn(move || {
+            let (mut stream, _) = listener.accept().unwrap();
+            accept_client(&mut stream);
+            bound_snapshot_reply(&mut stream);
+            if focus == "--focus" {
+                let WorkbenchRequest::ClientView(req) =
+                    read_workbench_request(&mut stream).unwrap()
+                else {
+                    panic!("client list")
+                };
+                reply_view(&mut stream, &req, json!({"kind": "listed", "clients": []}));
+            }
+            let WorkbenchRequest::Command(cmd) = read_workbench_request(&mut stream).unwrap()
+            else {
+                panic!("tab create")
+            };
+            let action = json!(cmd.action);
+            assert_eq!(action["kind"], "tab.create");
+            assert!(action["options"]["cwd"].is_null());
+            write_workbench_response(
+                &mut stream,
+                &WorkbenchResponse::Command(WorkbenchCommandResult {
+                    protocol_version: ProtocolVersion,
+                    request_id: cmd.request_id,
+                    outcome: serde_json::from_value(json!({
+                        "kind": "tab-create-pending",
+                        "revision": "10",
+                        "terminalContextId": ctx_id,
+                        "tabId": new_tab_id,
+                        "panelId": PANEL,
+                        "presentationId": "11111111111111111111111111111111",
+                    }))
+                    .unwrap(),
+                }),
+            )
+            .unwrap();
+            assert_closed(&mut stream);
 
-        let (mut stream, _) = listener.accept().unwrap();
-        accept_client(&mut stream);
-        bound_snapshot_reply(&mut stream);
-        shell(&mut stream);
-        assert_closed(&mut stream);
-    });
-    let output = fixture.run(&[
-        "agent",
-        "start",
-        "amp",
-        "--panel",
-        PANEL,
-        "--cwd",
-        "workspace",
-        "--no-focus",
-        "--format=json",
-    ]);
-    no_focus.join().unwrap();
-    let doc: Value = serde_json::from_slice(&output.stdout).unwrap();
-    assert_eq!(output.status.code(), Some(0), "{doc}");
+            let (mut stream, _) = listener.accept().unwrap();
+            accept_client(&mut stream);
+            bound_snapshot_reply(&mut stream);
+            shell(&mut stream);
+            assert_closed(&mut stream);
+        });
+        let output = fixture.run(&[
+            "agent",
+            "start",
+            "amp",
+            "--panel",
+            PANEL,
+            "--cwd",
+            "workspace",
+            focus,
+            "--format=json",
+        ]);
+        no_client.join().unwrap();
+        let doc: Value = serde_json::from_slice(&output.stdout).unwrap();
+        assert_eq!(output.status.code(), Some(0), "{doc}");
+        assert_eq!(doc["result"]["focus"]["stage"], stage, "{doc}");
+    }
 
     // 4. A split with `--focus` that the Client rejects still starts the Agent in the new Panel:
     //    exit 0, `result.focus` names the miss, and `panelId` is the new Panel, not the reference.

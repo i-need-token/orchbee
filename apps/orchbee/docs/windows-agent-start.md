@@ -48,9 +48,11 @@ is missing there is reported by the start itself. The
 target is the chosen Panel's main terminal, or with `--child` the new child terminal. For
 `--new-tab`, `--split` and `--child`, `--cwd` sets the initial working directory or directory
 policy (`follow`, `home`, `current`, `workspace`) before creation instead of the Workspace default,
-and `--focus` resolves one ready Client before creation so missing or ambiguous Clients refuse
-without leaving an orphan Panel, then focuses the created Panel, or shows the new child terminal in
-its Panel, afterward (`--no-focus` keeps the current selection and is the default). A Session that
+and `--focus` resolves one ready Client before creation, then focuses the created Panel, or shows
+the new child terminal in its Panel, afterward (`--no-focus` keeps the current selection and is the
+default). An Agent often starts others while no window shows its own Panel, so a start without
+`--client` that finds no one ready Client goes on, and `result.focus` names the stage
+`client-selection`; a `--client` that is not ready refuses the start before any effect. A Session that
 does not list `terminal-focus` refuses `--child --focus`, and one that does not list
 `child-terminal-actions` refuses a `--child` start whose shell would run the Agent first; both are
 `place-failed` with an `incompatible` cause (exit 6) before any effect. `--client <id>` names the Client explicitly, with the selection rules of `tab create`;
@@ -75,10 +77,13 @@ unattended-approvals setting off. The 8000 bytes hold for the whole line.
 for the other Agent commands. It has 1 to 32 letters or digits of any script, `-`, `_` and `.`, and
 starts with a letter or digit, so no shell changes it. A name a running Agent already has is refused
 as `name-in-use` (exit 3) before any effect. Two starts at the same moment can both pass that check;
-the name is then ambiguous and each Agent keeps its handle. The request that creates a Tab, split or
-child terminal carries the title. `--here` sets it on the Panel once the Agent was started there,
-and nothing else changes the title of a terminal that exists. A terminal that did not take its title
-does not fail the start: `name` is null and the text names the Agent by its handle.
+the name is then ambiguous and each Agent keeps its handle. The Panel takes the title once the
+Agent was started in it, and with a task once the Agent has the task: `agent send` waits for a name
+that no Agent has yet, so a message from an Agent that was told the name comes after the task. A
+child terminal takes its title only from the request that creates it, so a message can reach its
+Agent before the task does. A new Panel takes the title when a later step fails too, and nothing else
+changes the title of a terminal that exists. A terminal that did not take its title does not fail
+the start: `name` is null and the text names the Agent by its handle.
 
 `--task` or `--task-file` is the Agent's first message, up to 256 KiB less 4096 bytes; it is read
 before anything is created. The start then waits as `--wait-ready` does and submits the message once

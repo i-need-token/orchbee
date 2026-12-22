@@ -95,10 +95,11 @@ fn unusable(source: &TextSource) -> Failure {
     failure
 }
 
-/// Give `task` to the Agent that was started in `terminal`, or tell why that Agent has none, or no
-/// confirmed one.
+/// Give `task` to the Agent that was started in `terminal` under `name`, or tell why that Agent has
+/// none, or no confirmed one.
 pub(super) fn give(
     task: &Prepared,
+    name: Option<&str>,
     terminal: &TerminalId,
     locale: Locale,
     deadline: Instant,
@@ -109,7 +110,7 @@ pub(super) fn give(
     };
     agent_message::ends(&target, task.caller.as_ref(), deadline, armed)
         .map_err(Undelivered::Failed)
-        .and_then(|ends| ends.deliver(Kind::Task, &task.text, locale, deadline, armed))
+        .and_then(|ends| ends.deliver(Kind::Task { name }, &task.text, locale, deadline, armed))
         .map(drop)
         .map_err(|undelivered| match undelivered {
             Undelivered::Blocked => (

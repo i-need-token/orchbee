@@ -3,8 +3,9 @@
 //! terminal runs the Agent as its shell's first command when the start is exactly the catalog
 //! command; otherwise one submission is typed at the terminal's confirmed prompt. The start returns
 //! after the early check, or with `--wait-ready` once the Agent is idle; a canonical Session that an
-//! existing hook reports still confirms readiness. `--name` titles the terminal, by which the Agent
-//! commands then name its Agent, and `--task` gives the Agent its first message once it is ready.
+//! existing hook reports still confirms readiness. `--task` gives the Agent its first message once
+//! it is ready, and `--name` then titles the terminal, by which the Agent commands name its Agent,
+//! so no message sent to that name comes before the task.
 //! A name that a running Agent has, or a provider the Session's Server does not know, is refused
 //! before anything is created or typed. Every failure retains the independently known effects,
 //! including a Panel or child terminal this invocation created, which stays. A focus that misses it,
@@ -223,15 +224,9 @@ pub(crate) fn run(command: &AgentStartCommand, format: OutputFormat, locale: Loc
             (task, report)
         }
     };
-    // An existing Panel takes its name once an Agent was started in it.
-    if placed.place == AgentStartPlace::Here
-        && report.completed()
-        && let (Some(name), Some(panel)) = (&command.name, placed.panel.clone())
-    {
-        let named = admit(deadline, armed.poll_fd()).and_then(|(mut client, _)| {
-            place::name_panel(&mut client, &panel, name, deadline, &mut armed)
-        });
-        placed.titled(name, named.is_ok());
+    let launched = report.completed();
+    if task.is_none() {
+        title(command, launched, &mut placed, deadline, &mut armed);
     }
     if command.wait_ready
         && let Verdict::Sent { panel } = &report.verdict
@@ -259,8 +254,9 @@ pub(crate) fn run(command: &AgentStartCommand, format: OutputFormat, locale: Loc
     if let Some(task) = &task
         && report.completed()
     {
+        let name = command.name.as_ref().map(PanelCustomLabel::as_str);
         let given = match report.terminal.as_ref() {
-            Some(terminal) => task::give(task, terminal, locale, deadline, &mut armed),
+            Some(terminal) => task::give(task, name, terminal, locale, deadline, &mut armed),
             None => Err((Failure::new(FailureKind::InternalFailure), Task::NotGiven)),
         };
         placed.task = match given {
@@ -270,6 +266,10 @@ pub(crate) fn run(command: &AgentStartCommand, format: OutputFormat, locale: Loc
                 became
             }
         };
+    }
+    // Whoever waits for the name writes to the Agent as soon as it has one.
+    if task.is_some() {
+        title(command, launched, &mut placed, deadline, &mut armed);
     }
     let finalization = match armed.finish() {
         Ok(Finish::Clear) => None,
@@ -297,6 +297,28 @@ pub(crate) fn run(command: &AgentStartCommand, format: OutputFormat, locale: Loc
     // boundary and keep the workflow's own settlement time.
     report.elapsed_ms = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
     project(report, &placed, format, locale, finalization)
+}
+
+/// Give the Panel of the start the title `--name` gives: a new Panel whatever became of its Agent,
+/// and an existing one only where the Agent was `launched`. A child terminal has its title since its
+/// creation, because nothing titles one later.
+fn title(
+    command: &AgentStartCommand,
+    launched: bool,
+    placed: &mut Placed,
+    deadline: Instant,
+    armed: &mut ArmedSignals,
+) {
+    let (Some(name), Some(panel), None) = (&command.name, &placed.panel, &placed.child) else {
+        return;
+    };
+    if !(placed.created || launched) {
+        return;
+    }
+    let named = admit(deadline, armed.poll_fd()).and_then(|(mut client, mut snapshot)| {
+        place::name_panel(&mut client, &mut snapshot, panel, name, deadline, armed)
+    });
+    placed.titled(name, named.is_ok());
 }
 
 /// When a wait for the Agent to take a prompt ends: `deadline`, less what the delivery of a task
@@ -490,13 +512,10 @@ fn run_local(
             return Report::place_failed(request, started, failure, place::operation(placed.place));
         }
     };
-    // A new Tab takes no title for its Panel, which stays usable without one.
-    if let Some(name) = &command.name {
-        let named = placed.place != AgentStartPlace::NewTab
-            || place::name_panel(&mut client, &opened.panel, name, deadline, armed).is_ok();
-        placed.titled(name, named);
-    }
     drop(client);
+    if let (Some(name), Some(_)) = (&command.name, &opened.child) {
+        placed.titled(name, true);
+    }
     placed.panel = Some(opened.panel.clone());
     placed.child.clone_from(&opened.child);
     placed.machine = Some(runs_on(opened.machine));
@@ -772,8 +791,8 @@ fn project(
         if let Some(name) = &placed.unnamed {
             rendered += &text.cli_agent_unnamed(at, name.as_str());
         }
-        if placed.focus.is_some() {
-            rendered += &text.cli_agent_focus_missed(at);
+        if let Some(miss) = &placed.focus {
+            rendered += &text.cli_agent_focus_missed(at, miss.without_client());
         }
         let bytes = match format {
             OutputFormat::Json => output::encode_document(&document),

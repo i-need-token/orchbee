@@ -503,6 +503,9 @@ fn focus_created(
     })
 }
 
+/// The stage of a focus that found no Client to ask.
+const CLIENT_SELECTION: &str = "client-selection";
+
 /// A focus that did not show the created Panel. The Agent still runs in that Panel, so `agent
 /// start` reports the miss beside its result; `answer` keeps the Client's own answer when one came
 /// back.
@@ -514,6 +517,25 @@ pub(in crate::cli) struct FocusMiss {
 }
 
 impl FocusMiss {
+    /// The miss of a focus whose Client selection ended in `reason`; none where that says more than
+    /// that no one Client is there to switch.
+    pub(in crate::cli) fn unselected(reason: FailureKind) -> Option<Self> {
+        matches!(
+            reason,
+            FailureKind::NotFound | FailureKind::Ambiguous | FailureKind::ServiceUnavailable
+        )
+        .then_some(Self {
+            stage: CLIENT_SELECTION,
+            reason,
+            answer: None,
+        })
+    }
+
+    /// Whether no Client was there to switch, so that no later focus finds one either.
+    pub(in crate::cli) fn without_client(&self) -> bool {
+        self.stage == CLIENT_SELECTION && self.reason == FailureKind::NotFound
+    }
+
     /// The miss as `result.focus` or `details.focus` names it.
     pub(in crate::cli) fn document(&self) -> serde_json::Value {
         serde_json::json!({

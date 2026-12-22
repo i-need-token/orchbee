@@ -109,8 +109,15 @@ impl super::CliText {
 
     /// A focus that did not switch the Client to the new Panel, or did not show the new child
     /// terminal. The Agent runs there, so the start stays a success, and the text names the
-    /// command that shows it.
-    pub(crate) fn cli_agent_focus_missed(self, at: StartedAt<'_>) -> String {
+    /// command that shows it, unless the focus found itself `without_client`.
+    pub(crate) fn cli_agent_focus_missed(self, at: StartedAt<'_>, without_client: bool) -> String {
+        if without_client {
+            return match self.locale {
+                Locale::EnUs => "The Agent runs, but no Client shows the Panel this command runs in, so none switched to it.\n",
+                Locale::ZhCn => "Agent 在运行，但没有客户端显示运行本命令的面板，所以没有客户端切换到它。\n",
+            }
+            .to_owned();
+        }
         let panel = at.panel;
         match (self.locale, at.terminal) {
             (Locale::EnUs, None) => format!(
@@ -176,6 +183,14 @@ impl super::CliText {
             .as_ref()
             .and_then(|details| details.get("cause"));
         let reason = cause.and_then(|cause| cause["reason"].as_str());
+        // Only a start that names a Client is refused for want of it.
+        if cause.is_some_and(|cause| cause["stage"] == "client-selection") {
+            return match self.locale {
+                Locale::EnUs => "Nothing was started: --client names no Client that can switch to the Agent now. `orchbee client list` shows the Clients.",
+                Locale::ZhCn => "未启动任何内容：--client 指定的客户端现在无法切换到这个 Agent。`orchbee client list` 会列出客户端。",
+            }
+            .to_owned();
+        }
         let capability = cause
             .filter(|cause| cause["stage"] == "capability")
             .and(reason);
