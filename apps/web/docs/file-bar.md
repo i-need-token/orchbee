@@ -369,7 +369,8 @@ Panel that the Session keeps, and the overlay keeps only the views no content ca
   whatever its Tabs show; Pin, the moves and Maximize act on the Tab that shows the file and on its
   Area, and a close on the file's content. Both lists follow the rows: the docked Areas, the floating
   window's Area, then the own views. Reopen Closed Editor brings back the files the last close took,
-  with whatever they closed, where files open.
+  with whatever they closed, each where it stood in its Area's row, after the Tabs pinned there, or
+  in the floating window that closed with it; where its docked Area is gone, where files open.
 - A close from this window that removes file contents, of a content, a Panel or Tabs, first closes
   their tabs with unsaved text, which asks to save or give it up as the overlay's close does; Cancel,
   or a save that fails, closes nothing. A tab whose content another Client closed keeps its unsaved

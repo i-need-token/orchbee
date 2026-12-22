@@ -538,24 +538,39 @@ export function useWorkbenchFileOverlay({
 		async (
 			id: string,
 			event: Extract<FileOverlayEvent, { readonly type: 'file-opened' }>,
+			reopened?: boolean,
 		): Promise<void> => {
 			const opening = { keys: true };
 			unsaidPanelOpens.current.add(opening);
 			queueMicrotask(() => unsaidPanelOpens.current.delete(opening));
-			const shownHere = await fileContents.open(id, event);
+			const shownHere = await fileContents.open(id, event, reopened);
 			if (shownHere && opening.keys) askOverlayKeys(true);
 		},
 	);
-	/** Opens closed files as contents again, one after another, each in the editor it closed in. */
+	/**
+	 * Opens closed files as contents again, each in the editor it closed in and where it stood: from the
+	 * left, as each place counts the files before it, with the one that closed last in front at the end.
+	 */
 	const reopenInPanels = useMemoizedFn(
 		async (id: string, tabsStore: FileOverlayStore, closed: readonly ClosedFileTab[]) => {
-			for (const { editor, input, machine, terminal } of closed) {
+			const indexOf = (tab: ClosedFileTab): number =>
+				fileContents.placeClosed(id, tab.id)?.index ?? Number.MAX_SAFE_INTEGER;
+			const fromLeft = [...closed].sort((left, right) => indexOf(left) - indexOf(right));
+			const last = closed.at(-1);
+			for (const { editor, input, machine, terminal } of fromLeft) {
 				if (editor === 'markdown-preview') {
 					tabsStore.openings.note(input, machine, { markdownPreview: { fragment: null } });
 				} else {
 					tabsStore.openings.note(input, machine, { editor });
 				}
-				await openInPanel(id, { input, machine, preview: false, terminal, type: 'file-opened' });
+				await openInPanel(
+					id,
+					{ input, machine, preview: false, terminal, type: 'file-opened' },
+					true,
+				);
+			}
+			if (last !== undefined && last !== fromLeft.at(-1)) {
+				apply(id, tabsStore, { id: last.id, type: 'tab-activated' });
 			}
 		},
 	);

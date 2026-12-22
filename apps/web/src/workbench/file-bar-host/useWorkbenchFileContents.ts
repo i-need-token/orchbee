@@ -37,6 +37,7 @@ import type { WorkbenchProjectWorkspaceRuntime } from '../model/WorkbenchProject
 import type { WorkbenchAuthority } from '../types/workbench-authority';
 import type { WorkbenchPanelFilePlace } from '../types/workbench-panel-file';
 import { panelFileActionScopeId } from '../utils/panelFileActionScopeId';
+import { WorkbenchClosedFilePlaces, type WorkbenchFilePlace } from './WorkbenchClosedFilePlaces';
 import { WorkbenchPanelFiles } from './WorkbenchPanelFiles';
 import {
 	fileContentLabel,
@@ -50,6 +51,11 @@ import {
 import { hasWorkbenchExclusiveFocusSurface } from '../utils/workbench-focus-dom';
 
 type FileOpened = Extract<FileOverlayEvent, { readonly type: 'file-opened' }>;
+
+/** Where a file opens: in a new Tab of an Area, at a place among its Tabs, or in the floating window. */
+type FileOpenDestination =
+	| { readonly kind: 'float' }
+	| { readonly index?: number; readonly kind: 'new-tab'; readonly terminalContextId: string };
 
 /** The content a Workspace's files open in for a look, with the place it opened at. */
 interface PreviewContent extends PanelPlace {
@@ -171,14 +177,17 @@ interface WorkbenchFileContents {
 	 * Opens a file the File Bar opened as a content of the Workspace and shows it: where it is open
 	 * already, else in the Area of Tabs of the Workspace that last showed a file in this window, else
 	 * in its floating window. There it takes a new Tab or, in preview, the one before it opened so, as
-	 * long as that one stands as it opened. Answers whether this window shows it in a Panel of the
-	 * active Workspace.
+	 * long as that one stands as it opened. One that opens again after its close, `reopened`, takes a
+	 * new Tab where it stood while its Area is there. Answers whether this window shows it in a Panel
+	 * of the active Workspace.
 	 */
-	readonly open: (workspaceId: string, event: FileOpened) => Promise<boolean>;
+	readonly open: (workspaceId: string, event: FileOpened, reopened?: boolean) => Promise<boolean>;
 	/** The Panels that show file contents, as they tell of themselves. */
 	readonly panelFiles: WorkbenchPanelFiles;
 	/** Where the Panels of a Workspace's files stand, by their file tabs. */
 	readonly placesOf: (workspaceId: string) => ReadonlyMap<string, WorkbenchPanelFilePlace>;
+	/** Where a file of the Workspace that is closed last stood; null where that is unknown. */
+	readonly placeClosed: (workspaceId: string, fileTabId: string) => WorkbenchFilePlace | null;
 	/** The active Workspace's preview; null while it has none. */
 	readonly preview: WorkbenchFilePreview | null;
 	/** The views of the Panels that show a file content, which the overlay draws; absent without Areas. */
@@ -261,6 +270,7 @@ export function useWorkbenchFileContents({
 }: UseWorkbenchFileContentsOptions): WorkbenchFileContents {
 	const intl = useOrchbeeIntl();
 	const [panelFiles] = React.useState(() => new WorkbenchPanelFiles());
+	const [closedPlaces] = React.useState(() => new WorkbenchClosedFilePlaces());
 	const synced = React.useRef(new Map<string, string>());
 	// By Workspace, the Area that last showed a file in this window, in the layout or floating, where
 	// the next file opens.
@@ -477,6 +487,30 @@ export function useWorkbenchFileContents({
 			void nameView(id, content, content.path, terminal, attempt);
 		}
 	};
+	/** Where each file of a Workspace stands among its Area's Tabs, by its file tab. */
+	const filePlaces = (
+		workspace: WorkbenchWorkspace,
+		panels: readonly PlacedPanel[],
+		workspaceMachine: string,
+	): ReadonlyMap<string, WorkbenchFilePlace> => {
+		const docked = new Set(listWorkspaceDockedContexts(workspace));
+		const places = new Map<string, WorkbenchFilePlace>();
+		for (const { panel, tabId, terminalContextId } of panels) {
+			if (panel.content.kind !== 'file') continue;
+			const file = fileContentTab(panel.content, workspaceMachine);
+			if (file === null || places.has(file.id)) continue;
+			const tabs = runtime.getTerminalContext(terminalContextId)?.panelWorkspaceStore.getSnapshot();
+			const index = tabs?.tabs.findIndex((tab) => tab.tabId === tabId) ?? -1;
+			if (index < 0) continue;
+			const alone = panels.filter((each) => each.tabId === tabId).length === 1;
+			places.set(file.id, {
+				floating: !docked.has(terminalContextId),
+				index: alone ? index : index + 1,
+				terminalContextId,
+			});
+		}
+		return places;
+	};
 	/** Keeps a preview the person moved, gave a Panel beside it, pinned or named, as VS Code does. */
 	const keepMovedPreview = (
 		id: string,
@@ -534,6 +568,7 @@ export function useWorkbenchFileContents({
 			const before = contentTabs.current.get(workspace.id);
 			followMovedElsewhere(workspace.id, panels, workspaceMachine);
 			keepMovedPreview(workspace.id, panels, workspaceMachine);
+			closedPlaces.follow(workspace.id, filePlaces(workspace, panels, workspaceMachine));
 			const contents = workspaceFileContents(panels, workspaceMachine, machineOf);
 			const key = contentsKey(contents);
 			if (keys.get(workspace.id) !== key) {
@@ -576,6 +611,7 @@ export function useWorkbenchFileContents({
 			if (!unnamed.has(contentId)) naming.current.delete(contentId);
 		}
 		const listed = new Set(workspaces.map((workspace) => workspace.id));
+		closedPlaces.retain(listed);
 		for (const id of keys.keys()) if (!listed.has(id)) keys.delete(id);
 		for (const id of contentTabs.current.keys()) {
 			if (!listed.has(id)) contentTabs.current.delete(id);
@@ -910,9 +946,7 @@ export function useWorkbenchFileContents({
 	const fileOpenPlace = (
 		workspace: WorkbenchWorkspace,
 		panels: readonly PlacedPanel[],
-	):
-		| { readonly kind: 'float' }
-		| { readonly index?: number; readonly kind: 'new-tab'; readonly terminalContextId: string } => {
+	): FileOpenDestination => {
 		const last = lastFileAreas.current.get(workspace.id);
 		const area =
 			last !== undefined && workspaceHoldsArea(workspace, last)
@@ -923,6 +957,28 @@ export function useWorkbenchFileContents({
 		if (area === undefined || store === undefined) return { kind: 'float' };
 		const shown = store.getSnapshot().tabs.findIndex((tab) => tab.tabId === store.getActiveTabId());
 		return { kind: 'new-tab', terminalContextId: area, ...(shown < 0 ? {} : { index: shown + 1 }) };
+	};
+	/**
+	 * Where a file that opens again after its close stood, past the Tabs pinned there; null where its
+	 * Area is gone, unless that was the floating window's, which opens again for it.
+	 */
+	const reopenPlace = (
+		workspace: WorkbenchWorkspace,
+		fileTab: string,
+	): FileOpenDestination | null => {
+		const place = closedPlaces.of(workspace.id, fileTab);
+		if (place === null) return null;
+		const { floating, index, terminalContextId } = place;
+		const tabs = workspaceHoldsArea(workspace, terminalContextId)
+			? runtime.getTerminalContext(terminalContextId)?.tabModel.getSnapshot().tabs
+			: undefined;
+		if (tabs === undefined) return floating ? { kind: 'float' } : null;
+		const pinned = tabs.filter((tab) => tab.pinned === true).length;
+		return {
+			index: Math.min(Math.max(index, pinned), tabs.length),
+			kind: 'new-tab',
+			terminalContextId,
+		};
 	};
 	/** The Workspace's preview as its Panels hold it now; null once it is kept, moved or gone. */
 	const previewIn = (
@@ -950,7 +1006,7 @@ export function useWorkbenchFileContents({
 		sync();
 		registry.store(id).dispatch({ id: fileTab, type: 'tab-previewed' });
 	};
-	const openNow = async (id: string, event: FileOpened): Promise<boolean> => {
+	const openNow = async (id: string, event: FileOpened, reopened?: boolean): Promise<boolean> => {
 		// A preview that the next click replaces already never opens.
 		if (event.preview && lastPreviewOpen.current.get(id) !== event) return false;
 		// An open before this one may have changed the Workspace since this window rendered it.
@@ -978,7 +1034,9 @@ export function useWorkbenchFileContents({
 			return reveal(existing.contentId, existing.place, workspace);
 		}
 		const machine = event.machine ?? workspaceMachine;
-		const destination = fileOpenPlace(workspace, panels);
+		const destination =
+			(reopened === true ? reopenPlace(workspace, fileTab) : null) ??
+			fileOpenPlace(workspace, panels);
 		const inPreview = event.preview && registry.previewsEnabled();
 		const replaced = inPreview ? previewIn(id, panels, workspaceMachine) : null;
 		// Another Area's preview stays there, as another VS Code group's does.
@@ -1029,19 +1087,21 @@ export function useWorkbenchFileContents({
 		}
 		return shownHere;
 	};
-	const open = useMemoizedFn((id: string, event: FileOpened): Promise<boolean> => {
-		if (event.preview) lastPreviewOpen.current.set(id, event);
-		const next = (): Promise<boolean> => openNow(id, event);
-		const opened = opening.current.get(id)?.then(next, next) ?? next();
-		opening.current.set(id, opened);
-		const settled = (): void => {
-			if (opening.current.get(id) !== opened) return;
-			opening.current.delete(id);
-			lastPreviewOpen.current.delete(id);
-		};
-		void opened.then(settled, settled);
-		return opened;
-	});
+	const open = useMemoizedFn(
+		(id: string, event: FileOpened, reopened?: boolean): Promise<boolean> => {
+			if (event.preview) lastPreviewOpen.current.set(id, event);
+			const next = (): Promise<boolean> => openNow(id, event, reopened);
+			const opened = opening.current.get(id)?.then(next, next) ?? next();
+			opening.current.set(id, opened);
+			const settled = (): void => {
+				if (opening.current.get(id) !== opened) return;
+				opening.current.delete(id);
+				lastPreviewOpen.current.delete(id);
+			};
+			void opened.then(settled, settled);
+			return opened;
+		},
+	);
 	const readPreviewId = (): string | null => {
 		const tabs =
 			workspaceId === null ? undefined : registry.peek(workspaceId)?.state.getState().tabs;
@@ -1114,5 +1174,6 @@ export function useWorkbenchFileContents({
 					}),
 		[areas, files, heldElsewhere, ownUnsaved, panelFiles, pendingShown, workspaceMachine],
 	);
-	return { open, panelFiles, panelViews, placesOf, preview, show };
+	const placeClosed = useMemoizedFn((id: string, fileTab: string) => closedPlaces.of(id, fileTab));
+	return { open, panelFiles, panelViews, placeClosed, placesOf, preview, show };
 }
