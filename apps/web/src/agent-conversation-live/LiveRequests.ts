@@ -350,18 +350,47 @@ const SUBAGENT_OPTIONS = [
 const SUBAGENT_UNSHOWN = [subagentOption('inspect', 'inspect'), subagentOption('deny', 'reject')];
 
 /**
+ * What a subagent waits to do, in the words a card has for it, else in the Agent's own. Antigravity
+ * CLI draws a call by the tool's name with what it takes in brackets, or, since 1.6, as the bare
+ * command and as `Read: ` or `Write: ` before a file.
+ */
+function subagentFacts({ call, tool }: LiveInterfaceSubagentRequest): ApprovalFacts {
+	const named = call.startsWith(`${tool}(`) && call.endsWith(')');
+	const about = named ? call.slice(tool.length + 1, -1) : call;
+	const path = about.replace(/^(?:Read|Write): /u, '');
+	switch (tool) {
+		case 'Bash':
+		case 'RunCommand':
+			return { subject: { command: about, kind: 'command' } };
+		case 'Create':
+			return { subject: { kind: 'create', path } };
+		case 'Edit':
+			return { subject: { kind: 'edit', path } };
+		case 'Read':
+			return { subject: { kind: 'access', path, reads: true } };
+		default:
+			return {
+				input: { kind: 'inline', text: call },
+				subject: { kind: 'tool', name: tool, server: null },
+			};
+	}
+}
+
+/**
  * What a subagent waits for the person to approve or refuse. Antigravity CLI sometimes draws a call
  * without what it would do: `command` is what the subagent's own record then says, and where that
  * does not tell either, the card offers to look before anyone decides.
  */
-function subagentAsked(
-	{ call, name, tool }: LiveInterfaceSubagentRequest,
-	command: UnshownCommand | null,
-): Asked {
+function subagentAsked(asked: LiveInterfaceSubagentRequest, command: UnshownCommand | null): Asked {
+	const { call, name, tool } = asked;
 	const bare = call.endsWith('()');
 	const known = bare && command !== null ? command.command : null;
 	const deny: Deed = { intent: { call, kind: 'deny', name } };
 	const open: LiveInterfaceIntent = { call, kind: 'open-request', name };
+	let facts: ApprovalFacts;
+	if (known !== null) facts = { subject: { command: known, kind: 'command' } };
+	else if (bare) facts = { subject: { kind: 'tool', name: tool, server: null } };
+	else facts = subagentFacts(asked);
 	return {
 		answer: ({ optionId }) => {
 			switch (optionId) {
@@ -380,16 +409,11 @@ function subagentAsked(
 		dismiss: null,
 		key: JSON.stringify(['subagent', name, tool, withoutSpace(call), known]),
 		leadsOn: false,
-		request: approvalRequest(
-			known === null
-				? {
-						input: bare ? null : { kind: 'inline', text: call },
-						subject: { kind: 'tool', name: tool, server: null },
-					}
-				: { subject: { command: known, kind: 'command' } },
-			bare && known === null ? SUBAGENT_UNSHOWN : SUBAGENT_OPTIONS,
-			{ kind: 'subagent', name, stepId: null },
-		),
+		request: approvalRequest(facts, bare && known === null ? SUBAGENT_UNSHOWN : SUBAGENT_OPTIONS, {
+			kind: 'subagent',
+			name,
+			stepId: null,
+		}),
 		subagent: { name, whole: !bare },
 	};
 }
