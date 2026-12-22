@@ -172,7 +172,7 @@ impl Exchange {
 #[cfg(not(windows))]
 fn resolved_line(row: &TerminalProcess, resolver: &OperandResolver) -> Option<String> {
     let image = row.image.as_deref()?;
-    let mut argv = super::decoded_argv(row.command_line.as_deref())?;
+    let mut argv = row.arguments()?;
     let index = unverified_script_operand(Some(image), Some(&argv))?;
     let operand = Path::new(&argv[index]);
     let path = if operand.is_absolute() {
@@ -196,5 +196,6 @@ fn resolved_line(row: &TerminalProcess, resolver: &OperandResolver) -> Option<St
         return None;
     }
     let line = super::host_conventions::line(&argv)?;
-    (super::decoded_argv(Some(&line)).as_ref() == Some(&argv)).then_some(line)
+    (orchbee_terminal_protocol::split_posix_command_line(&line).as_ref() == Some(&argv))
+        .then_some(line)
 }

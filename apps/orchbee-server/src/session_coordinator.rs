@@ -81,7 +81,6 @@ mod worker_adoption;
 pub(crate) use process_observation::SETTLE as PROCESS_IDENTITY_SETTLE;
 #[cfg(all(test, windows))]
 pub(crate) use process_observation::STALE as PROCESS_IDENTITY_STALE;
-pub(crate) use process_observation::decoded_argv;
 pub(crate) use process_observation::{
     ProcessObservationTarget, Selected as HostAgentRun, host_time_as_creation,
     identify as identify_host_agent, named_providers, names_provider, resolve_script_operands,

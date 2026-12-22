@@ -47,7 +47,7 @@ rustix = { workspace = true, features = ["fs"] }
 process-wrap.workspace = true
 windows.workspace = true
 # Parse Host process command lines with the Windows API; never infer identity from shell text.
-winsafe = { workspace = true, features = ["shell"] }
+winsafe = { workspace = true, features = ["kernel"] }
 
 [lints]
 workspace = true

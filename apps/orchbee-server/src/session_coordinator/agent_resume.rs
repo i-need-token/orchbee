@@ -288,7 +288,7 @@ impl super::SessionCoordinator {
                         .iter()
                         .find(|p| p.pid == run.pid() && p.creation_time == run.created())
                 })
-                .and_then(|row| super::decoded_argv(row.command_line.as_deref()));
+                .and_then(orchbee_terminal_protocol::TerminalProcess::arguments);
             let run = run.map(|run| PublishedRun {
                 anchor: RunAnchor {
                     pid: run.pid(),

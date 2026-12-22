@@ -100,9 +100,7 @@ impl CloseSample {
             .processes
             .iter()
             .find(|row| row.pid == sample.root_pid)
-            .map_or(ShellRoot::Unreadable, |root| {
-                root_shell(root.image.as_deref(), root.command_line.as_deref())
-            });
+            .map_or(ShellRoot::Unreadable, root_shell);
         match shell {
             ShellRoot::Interactive => {}
             ShellRoot::Other => return Self::Program,

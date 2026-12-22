@@ -6,7 +6,7 @@ use crate::terminal_coordinator::{
     BindingViewerTarget, RetainedBindingResolution, TerminalCoordinator,
 };
 use orchbee_agent_observation_protocol::{
-    AgentProcessRecognition, AgentProcessRow, AgentReportProvider, AgentSampleVerdict, ShellRoot,
+    AgentProcessRecognition, AgentProcessRow, AgentReportProvider, AgentSampleVerdict,
     classify_agent_process, evaluate_agent_sample_for_run,
 };
 use orchbee_capability_node_protocol::{
@@ -22,6 +22,7 @@ use std::{
     time::Instant,
 };
 mod host_conventions;
+pub(crate) use host_conventions::root_shell;
 mod identity;
 mod run_processes;
 mod script_operands;
@@ -114,7 +115,7 @@ impl Proof {
         if !holds {
             return read.recognition;
         }
-        let argv = decoded_argv(process.command_line.as_deref());
+        let argv = process.arguments();
         let recognition = classify_agent_process(Some(&self.image), argv.as_deref());
         let proven = AgentProcessRow {
             recognition,
@@ -225,17 +226,6 @@ pub(super) fn key(binding: &PresentationBinding) -> (String, String) {
         binding.terminal_id.as_str().into(),
     )
 }
-/// The arguments of one Host-reported command line, or `None` when it is blank, carries a NUL,
-/// exceeds the Host's bound, or is not in this build's Host form.
-pub(crate) fn decoded_argv(command_line: Option<&str>) -> Option<Vec<String>> {
-    command_line
-        .filter(|s| !s.trim().is_empty() && !s.contains('\0') && s.encode_utf16().count() <= 4096)
-        .and_then(host_conventions::argv)
-}
-/// How a sampled terminal root reads as one of the interactive shells this build's Host starts.
-pub(crate) fn root_shell(image: Option<&str>, command_line: Option<&str>) -> ShellRoot {
-    host_conventions::shell_root(image, decoded_argv(command_line).as_deref())
-}
 /// Decodes one complete Host sample into identity rows, where the anchor row `proof` names keeps
 /// the recognition the proof gives it.
 fn rows(sample: &TerminalProcessInfo, proof: Option<&Proof>) -> Vec<AgentProcessRow> {
@@ -254,7 +244,7 @@ fn rows(sample: &TerminalProcessInfo, proof: Option<&Proof>) -> Vec<AgentProcess
 }
 /// One sampled process's identity row, as its own image and command line read.
 fn row(process: &TerminalProcess) -> AgentProcessRow {
-    let argv = decoded_argv(process.command_line.as_deref());
+    let argv = process.arguments();
     AgentProcessRow {
         pid: process.pid,
         parent_pid: process.parent_pid,
@@ -665,7 +655,7 @@ fn published_command_line(
         .processes
         .iter()
         .find(|p| p.pid == run.pid && p.creation_time == run.created)?;
-    let argv = decoded_argv(row.command_line.as_deref());
+    let argv = row.arguments();
     orchbee_agent_observation_protocol::interactive_agent_arguments(
         row.image.as_deref(),
         argv.as_deref(),

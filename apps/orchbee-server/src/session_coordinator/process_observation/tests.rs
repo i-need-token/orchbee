@@ -165,7 +165,7 @@ fn bin_links_of_shared_aliases_resolve_through_the_working_folder() {
     let resolved = resolve_script_operands(&unresolved).unwrap();
     let entry = package.join("index.js");
     assert_eq!(
-        decoded_argv(resolved.processes[1].command_line.as_deref()),
+        resolved.processes[1].arguments(),
         Some(vec!["node".to_owned(), entry.to_str().unwrap().to_owned()])
     );
     assert_eq!(

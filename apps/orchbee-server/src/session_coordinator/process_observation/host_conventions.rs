@@ -1,27 +1,13 @@
-//! This build's Terminal Host conventions: how its process samples write a command line, and which
-//! shells it starts as a terminal's interactive root. A Windows Host reports each process's own
-//! command line, which only the Windows parser splits; a POSIX Host quotes every argument for a
-//! POSIX shell. Neither split guesses: a line its Host could not have written is unreadable.
+//! Terminal Host conventions: which shells a Host starts as a terminal's interactive root, by the
+//! system the sampled process runs on, and how a POSIX Host writes a command line.
 use orchbee_agent_observation_protocol::{InteractiveShells, ShellRoot, classify_shell_root};
+use orchbee_terminal_protocol::{TerminalHostSystem, TerminalProcess};
 #[cfg(not(windows))]
 use std::borrow::Cow;
 
-/// Argument vector for one Host-reported command line, or `None` when the Windows parser rejects
-/// the line.
-#[cfg(windows)]
-pub(super) fn argv(line: &str) -> Option<Vec<String>> {
-    winsafe::CommandLineToArgv(line).ok()
-}
-
-/// Argument vector for one Host-reported command line, or `None` when it is not the POSIX Host's
-/// quoted form.
-#[cfg(not(windows))]
-pub(super) fn argv(line: &str) -> Option<Vec<String>> {
-    orchbee_terminal_protocol::split_posix_command_line(line)
-}
-
 /// The command line a POSIX Host writes for `argv`: each argument quoted as Python's `shlex.quote`
-/// quotes it, joined by one space, so [`argv`] splits it back. An empty vector has none.
+/// quotes it, joined by one space, so [`TerminalProcess::arguments`] splits it back. An empty
+/// vector has none.
 #[cfg(not(windows))]
 pub(super) fn line(argv: &[String]) -> Option<String> {
     (!argv.is_empty()).then(|| argv.iter().map(|a| quoted(a)).collect::<Vec<_>>().join(" "))
@@ -37,22 +23,16 @@ fn quoted(argument: &str) -> Cow<'_, str> {
     }
 }
 
-/// How a terminal's root reads among the shells a Windows Host starts, including the Worker's
-/// fixed PowerShell initialization.
-#[cfg(windows)]
-pub(super) fn shell_root(image: Option<&str>, argv: Option<&[String]>) -> ShellRoot {
-    let initialization = orchbee_local_runtime::windows_interactive_powershell_initialization();
-    classify_shell_root(
-        image,
-        argv,
-        InteractiveShells::Windows {
-            initialization: &initialization,
-        },
-    )
-}
-
-/// How a terminal's root reads among the POSIX shells a POSIX Host starts.
-#[cfg(not(windows))]
-pub(super) fn shell_root(image: Option<&str>, argv: Option<&[String]>) -> ShellRoot {
-    classify_shell_root(image, argv, InteractiveShells::Posix)
+/// How a sampled terminal root reads among the interactive shells its Host starts, where a Windows
+/// one includes the Worker's fixed PowerShell initialization.
+pub(crate) fn root_shell(root: &TerminalProcess) -> ShellRoot {
+    let (image, argv) = (root.image.as_deref(), root.arguments());
+    let classify = |shells| classify_shell_root(image, argv.as_deref(), shells);
+    match root.host_system() {
+        None => ShellRoot::Unreadable,
+        Some(TerminalHostSystem::Posix) => classify(InteractiveShells::Posix),
+        Some(TerminalHostSystem::Windows) => classify(InteractiveShells::Windows {
+            initialization: &orchbee_local_runtime::windows_interactive_powershell_initialization(),
+        }),
+    }
 }

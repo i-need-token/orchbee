@@ -293,3 +293,69 @@ fn text_the_host_quoting_cannot_produce_is_unreadable() {
         Some(vec!["say".to_owned(), "hello worldx".to_owned()])
     );
 }
+
+/// The arguments a client reads from one process on the machine whose image path this is.
+fn arguments(image: &str, line: &str) -> Option<Vec<String>> {
+    TerminalProcess {
+        image: Some(image.into()),
+        command_line: Some(line.into()),
+        ..sample().processes[0].clone()
+    }
+    .arguments()
+}
+
+#[test]
+fn a_process_is_read_in_the_form_of_its_own_system() {
+    let windows = r"C:\Program Files\nodejs\node.exe";
+    for (line, expected) in [
+        // The documented examples of the Windows rules, behind a program that needs its quotes.
+        (
+            r#""C:\a b\p.exe" "abc" d e"#,
+            &[r"C:\a b\p.exe", "abc", "d", "e"][..],
+        ),
+        (r#"p a\\b d"e f"g h"#, &["p", r"a\\b", "de fg", "h"]),
+        (r#"p a\\\"b c d"#, &["p", r#"a\"b"#, "c", "d"]),
+        (r#"p a\\\\"b c" d e"#, &["p", r"a\\b c", "d", "e"]),
+        // A path keeps the backslashes a POSIX shell would take for escapes.
+        (
+            r"node C:\npm\codex.js --yolo",
+            &["node", r"C:\npm\codex.js", "--yolo"],
+        ),
+    ] {
+        assert_eq!(arguments(windows, line).unwrap(), expected, "{line}");
+    }
+    let quoted = "claude --append-system-prompt 'say \"hi\" -p'";
+    assert_eq!(
+        arguments("/opt/claude", quoted).unwrap(),
+        ["claude", "--append-system-prompt", "say \"hi\" -p"]
+    );
+    assert_eq!(arguments("/opt/node", r"node C:\npm\codex.js"), None);
+    for line in [" ", "codex\0.exe", &"a".repeat(4097)] {
+        assert_eq!(arguments(windows, line), None);
+    }
+}
+
+/// Every short line over the characters the rules treat specially reads as the system reads it.
+#[cfg(windows)]
+#[test]
+fn a_windows_command_line_splits_as_the_system_splits_it() {
+    let mut lines = vec![String::new()];
+    for _ in 0..6 {
+        lines = lines
+            .iter()
+            .flat_map(|line| ['a', ' ', '\t', '\n', '"', '\\'].map(|c| format!("{line}{c}")))
+            .chain(std::iter::once(String::new()))
+            .collect();
+    }
+    for tail in &lines {
+        for line in [tail.clone(), format!("p {tail}")] {
+            if !line.trim().is_empty() {
+                assert_eq!(
+                    arguments("p.exe", &line),
+                    winsafe::CommandLineToArgv(&line).ok(),
+                    "{line:?}"
+                );
+            }
+        }
+    }
+}

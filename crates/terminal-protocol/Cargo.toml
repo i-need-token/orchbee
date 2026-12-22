@@ -11,6 +11,9 @@ base64.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 
+[target.'cfg(windows)'.dev-dependencies]
+winsafe = { workspace = true, features = ["shell"] }
+
 [lints]
 workspace = true
 

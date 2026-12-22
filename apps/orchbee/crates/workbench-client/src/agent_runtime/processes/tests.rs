@@ -191,7 +191,40 @@ fn input_needs_the_servers_current_agent_and_its_anchor_alone_in_this_sample() {
     );
 }
 
-#[cfg(windows)]
+/// A terminal can run on a machine of another system than the reader's, whose command line only
+/// that system's own rules split.
+#[test]
+fn an_agent_on_a_machine_of_either_system_receives_input() {
+    let provider = AgentReportProvider::Claude;
+    let server = ServerIdentity {
+        identity: AgentProcessIdentity::Agent {
+            provider,
+            grade: orchbee_agent_observation_protocol::AgentIdentityGrade::Confirmed,
+        },
+        anchor: Some(AgentProcessAnchor { pid: 20, provider }),
+    };
+    for (shell, shell_line, image, line) in [
+        (
+            r"C:\Windows\cmd.exe",
+            r"C:\Windows\cmd.exe",
+            r"C:\npm\claude.exe",
+            r#""C:\npm\claude.exe" --settings "C:\my files\s.json""#,
+        ),
+        (
+            "/bin/zsh",
+            "-zsh",
+            "/opt/bin/claude",
+            r#"claude --append-system-prompt 'It'"'"'s "you": -p is not yours'"#,
+        ),
+    ] {
+        let facts = sample(vec![
+            process(10, None, shell, shell_line),
+            process(20, Some(10), image, line),
+        ]);
+        assert_eq!(input_provider(&facts, server), Ok("claude-code"), "{image}");
+    }
+}
+
 #[test]
 fn rows_name_unlisted_argument_providers_and_exclude_noninteractive_forms() {
     let shell = process(10, None, r"C:\Windows\cmd.exe", "cmd.exe");
@@ -204,29 +237,6 @@ fn rows_name_unlisted_argument_providers_and_exclude_noninteractive_forms() {
     }
 }
 
-#[cfg(windows)]
-#[test]
-fn windows_argument_projection_preserves_quotes_empty_values_and_unicode() {
-    assert_eq!(
-        arguments(r#""C:\Program Files\node.exe" "C:\工具\codex.js" "a b" "" "中 😀""#).unwrap(),
-        [
-            r"C:\Program Files\node.exe",
-            r"C:\工具\codex.js",
-            "a b",
-            "",
-            "中 😀"
-        ]
-    );
-    assert_eq!(
-        arguments(r#"codex.exe "a\"b" "C:\end\\""#).unwrap(),
-        ["codex.exe", "a\"b", r"C:\end\"]
-    );
-    for value in ["", " \t", "codex\0.exe", &"a".repeat(4097)] {
-        assert!(arguments(value).is_none());
-    }
-}
-
-#[cfg(windows)]
 #[test]
 fn runtime_entrypoints_exclude_eval_flags_prompt_mentions_and_forged_argv0() {
     for (image, command, expected) in [
@@ -271,7 +281,7 @@ fn runtime_entrypoints_exclude_eval_flags_prompt_mentions_and_forged_argv0() {
         ("bash.exe", r#"bash.exe -c codex"#, None),
         ("letta.exe", r#"letta.exe --print task"#, None),
     ] {
-        let argv = arguments(command).unwrap();
+        let argv = process(20, None, image, command).arguments().unwrap();
         assert_eq!(
             classify_agent_process(Some(image), Some(&argv))
                 .interactive_provider()

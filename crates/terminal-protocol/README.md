@@ -85,13 +85,15 @@ line, and current directory. A row without an image is opaque; consumers treat i
 whose identity is known and whose program is not, never as absence. The binding validates shape
 and bounds only; console meaning and sampling belong to the Host.
 
-A Windows Host reports the process's own command line, which only the Windows parser splits. A
-POSIX Host reports the argument vector with each argument quoted as Python's `shlex.quote` quotes
-it, joined by one space; `split_posix_command_line` recovers those arguments. It splits words as a
-POSIX shell would, but admits only quoting that expands nothing: bare safe characters, single
-quotes, and double quotes free of `"`, `\`, `$` and `` ` ``. Any other text, including a leading,
-trailing or doubled space, decodes to `None`, so a reader treats it as unreadable rather than
-guessing.
+A Windows Host reports the process's own command line, and a POSIX Host the argument vector with
+each argument quoted as Python's `shlex.quote` quotes it, joined by one space. A reader may run on
+another system than the Host, as a Client on a Mac does for a terminal on a Windows computer, so
+`TerminalProcess::arguments` never asks which system it was built for: `host_system` tells the
+Host's from the image path, Windows text splits as the system's own `CommandLineToArgvW` splits it,
+and POSIX text through `split_posix_command_line`. That one splits words as a POSIX shell would, but
+admits only quoting that expands nothing: bare safe characters, single quotes, and double quotes
+free of `"`, `\`, `$` and `` ` ``. Any other text, including a leading, trailing or doubled space,
+decodes to `None`, so a reader treats it as unreadable rather than guessing.
 
 ## Read-only PNG decoding
 

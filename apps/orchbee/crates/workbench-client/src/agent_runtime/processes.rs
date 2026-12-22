@@ -73,7 +73,7 @@ pub fn interpret(sample: &TerminalProcessInfo) -> Vec<Process<'_>> {
         .processes
         .iter()
         .map(|facts| {
-            let argv = facts.command_line.as_deref().and_then(arguments);
+            let argv = facts.arguments();
             let provider = row(facts, argv.as_deref())
                 .anchor_provider()
                 .map(AgentReportProvider::native_provider_id);
@@ -125,12 +125,7 @@ pub fn input_provider(
     let rows: Vec<_> = sample
         .processes
         .iter()
-        .map(|facts| {
-            row(
-                facts,
-                facts.command_line.as_deref().and_then(arguments).as_deref(),
-            )
-        })
+        .map(|facts| row(facts, facts.arguments().as_deref()))
         .collect();
     if !rows
         .iter()
@@ -264,20 +259,4 @@ pub fn filetime_utc(filetime: u64) -> String {
         time % 3_600 / 60,
         time % 60
     )
-}
-
-fn arguments(command: &str) -> Option<Vec<String>> {
-    // CommandLineToArgvW("") would return this CLI's executable path.
-    if command.trim().is_empty() || command.contains('\0') || command.encode_utf16().count() > 4096
-    {
-        return None;
-    }
-    #[cfg(windows)]
-    {
-        winsafe::CommandLineToArgv(command).ok()
-    }
-    #[cfg(not(windows))]
-    {
-        orchbee_terminal_protocol::split_posix_command_line(command)
-    }
 }

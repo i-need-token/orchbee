@@ -1,8 +1,8 @@
 //! Encodes and validates bounded attachment-scoped process samples as compact positional rows,
 //! preserving opaque rows, console attachment, unavailable process facts, the Host's own launch
-//! kind when asked, and UTF-16 text limits, and splits a POSIX Host's quoted command line back into
-//! its arguments. It does not query the operating system or turn sampled process identity into
-//! control authority.
+//! kind when asked, and UTF-16 text limits, and reads each row's command line back into its
+//! arguments in the form of the Host that wrote it. It does not query the operating system or turn
+//! sampled process identity into control authority.
 
 use serde::{Deserialize, Serialize};
 
@@ -13,7 +13,9 @@ use crate::{
 };
 
 mod posix_command_line;
+mod windows_command_line;
 pub use posix_command_line::split_posix_command_line;
+use windows_command_line::split_windows_command_line;
 
 pub const READ_PROCESS_INFO_KIND: u16 = 79;
 pub const MAXIMUM_PROCESS_SAMPLE_ROWS: usize = 256;
@@ -62,6 +64,44 @@ pub struct TerminalProcess {
     pub image: Option<String>,
     pub command_line: Option<String>,
     pub current_directory: Option<String>,
+}
+
+/// The kind of system a Terminal Host samples, which decides how it writes a command line.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum TerminalHostSystem {
+    /// Reports each process's own command line.
+    Windows,
+    /// Reports the argument vector, quoted for a POSIX shell.
+    Posix,
+}
+
+impl TerminalProcess {
+    /// The system this process runs on, which its image path tells: a POSIX path starts with `/`,
+    /// a Windows one with a drive or `\\`. An opaque row has none. The reader's own system never
+    /// decides, since a terminal can run on another machine.
+    #[must_use]
+    pub fn host_system(&self) -> Option<TerminalHostSystem> {
+        self.image.as_deref().map(|image| {
+            if image.starts_with('/') {
+                TerminalHostSystem::Posix
+            } else {
+                TerminalHostSystem::Windows
+            }
+        })
+    }
+
+    /// The arguments its Host reported, or `None` for an opaque row, a blank line, one beyond the
+    /// Host's bound, or one its Host could not have written.
+    #[must_use]
+    pub fn arguments(&self) -> Option<Vec<String>> {
+        let line = self.command_line.as_deref().filter(|line| {
+            !line.contains('\0') && line.encode_utf16().count() <= MAXIMUM_PROCESS_TEXT_UTF16_UNITS
+        })?;
+        match self.host_system()? {
+            TerminalHostSystem::Windows => split_windows_command_line(line),
+            TerminalHostSystem::Posix => split_posix_command_line(line),
+        }
+    }
 }
 
 /// A sequential observation of a retained Windows Job, not foreground authority.
