@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import type { FileTab } from '../../model';
+import type { ClosedFileTab, FileTab } from '../../model';
 import { dispatchFileOverlayEvent, type FileTabContentPort } from '../dispatchFileOverlayEvent';
 import { FileOverlayRegistry } from '../FileOverlayRegistry';
 
@@ -19,8 +19,13 @@ function savingAll(save: FileTabContentPort['save']) {
 		revert: vi.fn<(tabs: readonly FileTab[]) => void>(),
 		save: vi.fn<FileTabContentPort['save']>(save),
 	};
-	const ports = { content, contentKeys: () => null, focusTerminal: vi.fn<() => void>() };
-	dispatchFileOverlayEvent(store, { target: { kind: 'all' }, type: 'close-requested' }, ports);
+	const ports = {
+		content,
+		contentKeys: () => null,
+		focusTerminal: vi.fn<() => void>(),
+		reopen: vi.fn<(tabs: readonly ClosedFileTab[]) => void>(),
+	};
+	dispatchFileOverlayEvent(store, { target: { kind: 'overlay' }, type: 'close-requested' }, ports);
 	dispatchFileOverlayEvent(store, { decision: 'save', type: 'close-decided' }, ports);
 	const settled = (): Promise<void> =>
 		vi.waitFor(() => {
@@ -50,7 +55,11 @@ describe('running the file overlay effects', () => {
 		await settled();
 
 		expect(openIds()).toEqual(['file:/a', 'file:/b']);
-		dispatchFileOverlayEvent(store, { target: { kind: 'all' }, type: 'close-requested' }, ports);
+		dispatchFileOverlayEvent(
+			store,
+			{ target: { kind: 'overlay' }, type: 'close-requested' },
+			ports,
+		);
 		expect(store.state.getState().tabs.pendingClose?.phase).toBe('deciding');
 	});
 });

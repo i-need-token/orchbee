@@ -25,9 +25,11 @@ import { WORKBENCH_ACTION_IDS, type WorkbenchActionCatalog } from '../actions/wo
 /** The menus' Actions that act on the tab a menu is for. */
 type FileOverlayTabMenuActionId =
 	| typeof WORKBENCH_ACTION_IDS.acceptFileOverlayLocalChanges
+	| typeof WORKBENCH_ACTION_IDS.closeAllFileOverlayTabs
 	| typeof WORKBENCH_ACTION_IDS.closeFileOverlayTab
 	| typeof WORKBENCH_ACTION_IDS.closeFileOverlayTabsToTheRight
 	| typeof WORKBENCH_ACTION_IDS.closeOtherFileOverlayTabs
+	| typeof WORKBENCH_ACTION_IDS.closeSavedFileOverlayTabs
 	| typeof WORKBENCH_ACTION_IDS.compareFileOverlayTabWithSaved
 	| typeof WORKBENCH_ACTION_IDS.compareFileOverlayTabWithSelected
 	| typeof WORKBENCH_ACTION_IDS.compareSelectedFileOverlayTabs
@@ -48,8 +50,6 @@ type FileOverlayTabMenuActionId =
 
 /** The menus' Actions that act on the whole row. */
 type FileOverlayRowMenuActionId =
-	| typeof WORKBENCH_ACTION_IDS.closeAllFileOverlayTabs
-	| typeof WORKBENCH_ACTION_IDS.closeSavedFileOverlayTabs
 	| typeof WORKBENCH_ACTION_IDS.goToFile
 	| typeof WORKBENCH_ACTION_IDS.newUntitledFileOverlayTab
 	| typeof WORKBENCH_ACTION_IDS.showRecentFileOverlayTabs
@@ -109,12 +109,12 @@ const FILE_TAB_MENU: readonly FileOverlayMenuGroup[] = [
 			{
 				actionId: WORKBENCH_ACTION_IDS.closeSavedFileOverlayTabs,
 				label: fileOverlayMessages.tabMenuCloseSaved,
-				target: 'row',
+				target: 'tab',
 			},
 			{
 				actionId: WORKBENCH_ACTION_IDS.closeAllFileOverlayTabs,
 				label: fileOverlayMessages.tabMenuCloseAll,
-				target: 'row',
+				target: 'tab',
 			},
 		],
 	},
@@ -290,12 +290,12 @@ const FILE_OVERLAY_TITLE_MENU: {
 				{
 					actionId: WORKBENCH_ACTION_IDS.closeAllFileOverlayTabs,
 					label: fileOverlayMessages.tabMenuCloseAll,
-					target: 'row',
+					target: 'tab',
 				},
 				{
 					actionId: WORKBENCH_ACTION_IDS.closeSavedFileOverlayTabs,
 					label: fileOverlayMessages.tabMenuCloseSaved,
-					target: 'row',
+					target: 'tab',
 				},
 			],
 		},

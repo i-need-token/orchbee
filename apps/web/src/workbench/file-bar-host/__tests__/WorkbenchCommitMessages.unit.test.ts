@@ -168,8 +168,8 @@ describe('a window whose Panels show the files', () => {
 			machine: undefined,
 			terminal: undefined,
 		};
-		store.dispatch({ contents: [content], type: 'tabs-synced' });
-		store.dispatch({ contents: [], type: 'tabs-synced' });
+		store.dispatch({ closed: [], contents: [content], type: 'tabs-synced' });
+		store.dispatch({ closed: ['file:/a/notes.md'], contents: [], type: 'tabs-synced' });
 		expect(tabs('a')).toEqual(['commit-message:/a/.git/COMMIT_EDITMSG']);
 		expect(answers()).toEqual([]);
 

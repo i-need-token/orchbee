@@ -53,6 +53,7 @@ import { registerWorkbenchWorktreeActions } from '../actions/registerWorkbenchWo
 import {
 	WORKBENCH_ACTION_IDS,
 	type WorkbenchActionCatalog,
+	type WorkbenchFileOverlayTabTargetInput,
 	type WorkbenchSearchOpenInput,
 	workbenchSearchOpenInput,
 	workbenchSettingOpenInput,
@@ -65,6 +66,7 @@ import {
 	type WorkbenchFocusAfterTabClose,
 } from '../actions/workbench-tab-close-focus';
 import type { TerminalCloseImpact } from '../model/terminal-close-impact';
+import { resolveWorkbenchRowInFront } from '../model/resolveWorkbenchRowInFront';
 import { WorkbenchPanelFocusTrail } from '../model/WorkbenchPanelFocusTrail';
 import type { WorkbenchProjectWorkspaceRuntime } from '../model/WorkbenchProjectWorkspaceRuntime';
 import type { WorkbenchAgentSource } from '../types/workbench-agent-observation';
@@ -173,8 +175,9 @@ interface WorkbenchActions {
 		source: ActionInvocationSource,
 	) => boolean;
 	/**
-	 * Does what the close key does: closes the window's Peek, wherever the keys are, else what the
-	 * Area with the window's keys shows; whether there was anything to close.
+	 * Does what the close key does: closes the window's Peek, wherever the keys are, else the view of
+	 * its own that shows over the layout, else what the Area with the window's keys shows; whether
+	 * there was anything to close.
 	 */
 	readonly closeShown: (source: ActionInvocationSource) => boolean;
 	readonly scope: ActionScope;
@@ -434,7 +437,7 @@ export function useWorkbenchActions({
 						worktrees: authority.worktrees,
 					})),
 			...registerWorkbenchTabSelectionActions({
-				projectWorkspaceRuntime,
+				rowInFront: () => resolveWorkbenchRowInFront(projectWorkspaceRuntime, floatingWindows),
 				runtime,
 				scope,
 				typedRuntime,
@@ -719,25 +722,33 @@ export function useWorkbenchActions({
 				workbenchActionNotAppliedDescriptor(actionId),
 			),
 	);
+	/** The view this window alone has that its floating window shows over the layout; null for none. */
+	const ownViewInFront = (): WorkbenchFileOverlayTabTargetInput | null => {
+		const { activeLocation } = projectWorkspaceRuntime.getSnapshot();
+		if (activeLocation.kind !== 'workspace') return null;
+		const { workspaceId } = activeLocation;
+		const { front, mode, ownViews } = floatingWindows.of(workspaceId);
+		return mode.kind === 'open' && front === 'own-views' && ownViews.shownId !== null
+			? { tabId: ownViews.shownId, workspaceId }
+			: null;
+	};
 	const closeShown = useMemoizedFn((source: ActionInvocationSource): boolean => {
 		const invocation = { scope, source };
-		const available = (
-			actionId:
-				| typeof WORKBENCH_ACTION_IDS.closeActiveTerminal
-				| typeof WORKBENCH_ACTION_IDS.closeWebPeek,
-		): boolean =>
-			typedRuntime.resolveAction(actionId, undefined, invocation)?.availability.kind === 'enabled';
-		const actionId = [
-			WORKBENCH_ACTION_IDS.closeWebPeek,
-			WORKBENCH_ACTION_IDS.closeActiveTerminal,
-		].find((each) => available(each));
-		if (actionId === undefined) return false;
-		reportActionOutcome(
-			source,
-			() => typedRuntime.execute(actionId, undefined, invocation),
-			workbenchActionNotAppliedDescriptor(actionId),
-		);
-		return true;
+		const close = (actionId: string, input?: WorkbenchFileOverlayTabTargetInput): boolean => {
+			const resolved = runtime.resolveAction(actionId, input, invocation);
+			if (resolved?.availability.kind !== 'enabled') return false;
+			reportActionOutcome(
+				source,
+				() => runtime.execute(actionId, input, invocation),
+				workbenchActionNotAppliedDescriptor(actionId),
+			);
+			return true;
+		};
+		if (close(WORKBENCH_ACTION_IDS.closeWebPeek)) return true;
+		const ownView = ownViewInFront();
+		return ownView === null
+			? close(WORKBENCH_ACTION_IDS.closeActiveTerminal)
+			: close(WORKBENCH_ACTION_IDS.closeFileOverlayTab, ownView);
 	});
 	const invokeShortcut = useMemoizedFn(
 		(binding: WorkbenchShortcutBinding, source: ActionInvocationSource) => {

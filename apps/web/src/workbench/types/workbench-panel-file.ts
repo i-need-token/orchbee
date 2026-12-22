@@ -27,6 +27,16 @@ export interface WorkbenchPanelFile {
 	readonly offerTitleMenu?: ((rows: ReactNode) => void) | undefined;
 }
 
+/** Where a Panel's file stands: in which Tab of which Area. */
+export interface WorkbenchPanelFilePlace {
+	/** Whether that Tab is pinned. */
+	readonly pinned: boolean;
+	/** Whether this window shows its Panel now, rather than another Tab. */
+	readonly shown: boolean;
+	readonly tabId: string;
+	readonly terminalContextId: string;
+}
+
 /** The views of file contents, as the Panels that show them reach them. */
 export interface WorkbenchPanelFileViews {
 	/** Tells the views of a Panel that shows a file content, until the returned function runs. */

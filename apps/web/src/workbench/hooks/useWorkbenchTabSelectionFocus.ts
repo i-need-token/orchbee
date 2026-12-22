@@ -22,9 +22,9 @@ interface UseWorkbenchTabSelectionFocusOptions {
 /**
  * Switching to a Tab, by any entry path, gives the keyboard to the Panel that Tab focused last, as
  * the TUI's switch lands on the Tab's remembered Panel. Each Tab keeps that Panel in its view, so
- * the terminal handover only waits until the Tab is shown, and until a pointer press ends, because
- * the pressed Tab takes focus as the press goes down. A press or key since the switch began keeps
- * focus where the person put it.
+ * the terminal handover only waits until the Tab is shown, which the one its Area shows already is,
+ * and until a pointer press ends, because the pressed Tab takes focus as the press goes down. A press
+ * or key since the switch began keeps focus where the person put it.
  */
 export function useWorkbenchTabSelectionFocus({
 	beginTerminalHandover,
@@ -40,7 +40,7 @@ export function useWorkbenchTabSelectionFocus({
 		const context = projectWorkspaceRuntime.getFocusedTerminalContext();
 		const activeTabId = context?.tabModel.getSnapshot().activeTabId ?? null;
 		const shown = context?.terminalContextId === current.terminalContextId;
-		if (shown && activeTabId === current.originTabId) return;
+		if (shown && activeTabId === current.originTabId && activeTabId !== current.tabId) return;
 		pending.current = null;
 		// Another Tab or Workspace took the switch's place, so focus stays.
 		if (!shown || activeTabId !== current.tabId) return;

@@ -164,9 +164,15 @@ export function useWorkbenchFocusRouting({
 	const beginTerminalHandover = useMemoizedFn((): WorkbenchTerminalHandover => {
 		const claimedInteraction = interactionSequenceReference.current;
 		const shownTerminal = resolveTerminalTarget();
+		const areaLeft = areas?.watchFocused();
 		const held = (): boolean => interactionSequenceReference.current === claimedInteraction;
 		const handOver = (): void => {
-			if (resolveTerminalTarget() === shownTerminal) returnKeyboard();
+			if (areaLeft?.() === true) {
+				// Once React has taken the Area away, it is known what then covers the terminal.
+				requestAnimationFrame(() => {
+					if (held()) returnKeyboard();
+				});
+			} else if (resolveTerminalTarget() === shownTerminal) returnKeyboard();
 			else requestTerminalFocus();
 		};
 		return {

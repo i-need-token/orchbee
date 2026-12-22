@@ -111,14 +111,14 @@ describe('FileOverlayRegistry', () => {
 		expect(later.store(kept).state.getState().mode.kind).toBe('pip');
 	});
 
-	it("reports a Panel's tab this window moved or let go of, and nothing the contents changed", () => {
+	it("reports a Panel's tab this window moved or closed, and nothing the contents changed", () => {
 		const registry = new FileOverlayRegistry(undefined, true);
 		const reports: unknown[] = [];
 		registry.observePanelTabs((workspaceId, changes) => {
 			reports.push(
 				...changes.map((change) =>
-					change.kind === 'discarded'
-						? [workspaceId, 'discarded', change.tab.id]
+					change.kind === 'closed'
+						? [workspaceId, 'closed', change.tab.id]
 						: [workspaceId, 'retargeted', change.from.id, change.to.id],
 				),
 			);
@@ -130,7 +130,11 @@ describe('FileOverlayRegistry', () => {
 				terminal: undefined,
 			}) as const;
 		const store = registry.store('w1');
-		store.dispatch({ contents: [file('/a'), file('/b')], type: 'tabs-synced' });
+		store.dispatch({
+			closed: [],
+			contents: [file('/a'), file('/b'), file('/d')],
+			type: 'tabs-synced',
+		});
 		openFile(registry, 'w1', '/c');
 
 		store.dispatch({
@@ -141,11 +145,43 @@ describe('FileOverlayRegistry', () => {
 			type: 'tabs-retargeted',
 		});
 		store.dispatch({ ids: ['file:/b', 'file:/y'], type: 'tabs-discarded' });
-		store.dispatch({ contents: [], type: 'tabs-synced' });
+		store.dispatch({ target: { ids: ['file:/d'], kind: 'tabs' }, type: 'close-requested' });
+		store.dispatch({ closed: ['file:/z'], contents: [], type: 'tabs-synced' });
 
 		expect(reports).toEqual([
 			['w1', 'retargeted', 'file:/a', 'file:/z'],
-			['w1', 'discarded', 'file:/b'],
+			['w1', 'closed', 'file:/b'],
+			['w1', 'closed', 'file:/d'],
 		]);
+	});
+
+	it('reopens the files that closed in Panels as contents, and not one another file replaced', () => {
+		const registry = new FileOverlayRegistry(undefined, true);
+		const store = registry.store('w1');
+		const file = (path: string) =>
+			({
+				input: { kind: 'file', resource: { key: path, path } },
+				machine: undefined,
+				terminal: undefined,
+			}) as const;
+		const sync = (paths: readonly string[], closed: readonly string[] = []): void => {
+			store.dispatch({ closed, contents: paths.map(file), type: 'tabs-synced' });
+		};
+		const reopened = (): readonly string[] =>
+			store
+				.dispatch({ type: 'reopen-requested' })
+				.flatMap((effect) => (effect.kind === 'open' ? effect.tabs.map((tab) => tab.id) : []));
+
+		// The preview `/look` makes way for `/b`; `/a` and `/b` close together, as with their Tab.
+		sync(['/a', '/look']);
+		sync(['/a', '/b']);
+		sync(['/c'], ['file:/a', 'file:/b']);
+		sync([], ['file:/c']);
+		openFile(registry, 'w1', '/own');
+
+		expect(reopened()).toEqual(['file:/c']);
+		expect(reopened()).toEqual(['file:/a', 'file:/b']);
+		expect(reopened()).toEqual([]);
+		expect(store.state.getState().tabs.tabs.map(({ id }) => id)).toEqual(['file:/own']);
 	});
 });

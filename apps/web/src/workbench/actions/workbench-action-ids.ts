@@ -840,11 +840,11 @@ export interface WorkbenchActionCatalog
 	readonly [WORKBENCH_ACTION_IDS.acceptFileOverlayLocalChanges]: ActionSignature<WorkbenchFileOverlayTabInput>;
 	readonly [WORKBENCH_ACTION_IDS.revertFileOverlayLocalChanges]: ActionSignature<WorkbenchFileOverlayTabInput>;
 	readonly [WORKBENCH_ACTION_IDS.closeFileOverlay]: ActionSignature<void>;
-	readonly [WORKBENCH_ACTION_IDS.closeAllFileOverlayTabs]: ActionSignature<void>;
+	readonly [WORKBENCH_ACTION_IDS.closeAllFileOverlayTabs]: ActionSignature<WorkbenchFileOverlayTabInput>;
 	readonly [WORKBENCH_ACTION_IDS.closeFileOverlayTab]: ActionSignature<WorkbenchFileOverlayTabInput>;
 	readonly [WORKBENCH_ACTION_IDS.closeFileOverlayTabsToTheRight]: ActionSignature<WorkbenchFileOverlayTabInput>;
 	readonly [WORKBENCH_ACTION_IDS.closeOtherFileOverlayTabs]: ActionSignature<WorkbenchFileOverlayTabInput>;
-	readonly [WORKBENCH_ACTION_IDS.closeSavedFileOverlayTabs]: ActionSignature<void>;
+	readonly [WORKBENCH_ACTION_IDS.closeSavedFileOverlayTabs]: ActionSignature<WorkbenchFileOverlayTabInput>;
 	readonly [WORKBENCH_ACTION_IDS.compareFileOverlayTabWithSaved]: ActionSignature<WorkbenchFileOverlayTabInput>;
 	readonly [WORKBENCH_ACTION_IDS.compareFileOverlayTabWithSelected]: ActionSignature<WorkbenchFileOverlayTabInput>;
 	readonly [WORKBENCH_ACTION_IDS.compareSelectedFileOverlayTabs]: ActionSignature<WorkbenchFileOverlayTabTargetInput>;

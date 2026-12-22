@@ -5,7 +5,10 @@ import {
 	type FileOverlayRegistry,
 	type FileOverlayStore,
 } from '../../file-overlay';
-import type { WorkbenchFloatingWindows } from '../model/WorkbenchFloatingWindows';
+import type {
+	WorkbenchFloatingOwnViews,
+	WorkbenchFloatingWindows,
+} from '../model/WorkbenchFloatingWindows';
 
 interface UseWorkbenchFloatingOwnViewsOptions {
 	/** Whether the Workspaces are laid out in Areas, whose floating windows show the views. */
@@ -18,14 +21,16 @@ interface UseWorkbenchFloatingOwnViewsOptions {
 	readonly workspaceId: string | null;
 }
 
-/** How many views of its own an overlay holds, beside the files that Panels show. */
-function countOwnViews(store: FileOverlayStore | null): number {
-	return store === null ? 0 : projectFileOverlayRow(store).state.getState().tabs.tabs.length;
+/** The views of its own an overlay holds, beside the files that Panels show. */
+function ownViewsOf(store: FileOverlayStore | null): WorkbenchFloatingOwnViews {
+	if (store === null) return { ids: [], shownId: null };
+	const { activeId, tabs } = projectFileOverlayRow(store).state.getState().tabs;
+	return { ids: tabs.map(({ id }) => id), shownId: activeId };
 }
 
 /**
  * Keeps each Workspace's overlay and its floating window saying the same of the views this window
- * alone holds, such as a new file's text: the floating window follows how many there are and when
+ * alone holds, such as a new file's text: the floating window follows which there are and when
  * one opens, and the overlay is open while the window shows them large, rather than shrunk or with a
  * Tab of its Area in front.
  */
@@ -41,19 +46,25 @@ export function useWorkbenchFloatingOwnViews({
 		const followWindows = (): void => {
 			for (const [id, { front, mode }] of windows.getSnapshot()) {
 				const overlay = registry.peek(id);
-				const kind = overlay?.state.getState().mode.kind;
+				if (overlay === null) continue;
+				const { kind } = overlay.state.getState().mode;
 				const shown = front === 'own-views' && mode.kind === 'open';
-				if (shown && kind === 'pip') overlay?.dispatch({ type: 'pip-restored' });
-				else if (!shown && kind === 'open') overlay?.dispatch({ type: 'terminal-replaced' });
+				if (shown && kind === 'pip') {
+					// The one that shows acts from then on, whatever a Panel behind the window shows.
+					const { shownId } = ownViewsOf(overlay);
+					overlay.dispatch(
+						shownId === null ? { type: 'pip-restored' } : { id: shownId, type: 'tab-activated' },
+					);
+				} else if (!shown && kind === 'open') overlay.dispatch({ type: 'terminal-replaced' });
 			}
 		};
 		const stopWindows = windows.subscribe(followWindows);
 		const stopOverlays = registry.subscribeModes((id, kind) => {
-			windows.followOwnViews(id, kind, countOwnViews(registry.peek(id)));
+			windows.followOwnViews(id, kind, ownViewsOf(registry.peek(id)));
 		});
 		const stopTabs = registry.subscribeTabs(() => {
 			for (const id of windows.getSnapshot().keys()) {
-				windows.countOwnViews(id, countOwnViews(registry.peek(id)));
+				windows.renewOwnViews(id, ownViewsOf(registry.peek(id)));
 			}
 		});
 		return () => {
@@ -65,6 +76,6 @@ export function useWorkbenchFloatingOwnViews({
 	// An overlay starts with what the device kept of it, which no change says.
 	React.useLayoutEffect(() => {
 		if (!areas || store === null || workspaceId === null) return;
-		windows.followOwnViews(workspaceId, store.state.getState().mode.kind, countOwnViews(store));
+		windows.followOwnViews(workspaceId, store.state.getState().mode.kind, ownViewsOf(store));
 	}, [areas, store, windows, workspaceId]);
 }

@@ -5,6 +5,7 @@ import {
 	fileTabIcon,
 	fileTabName,
 	fileTabPath,
+	shownFileTabs,
 	splitFileTabPath,
 	unsavedListedTabs,
 	type FileOverlayChanges,
@@ -44,8 +45,8 @@ interface PickFileTabOptions extends FileTabPickOptions {
 const CLOSE_BUTTON = 'close';
 
 /** The ids of the tabs that a list of them begins with. */
-function tabsInOrder({ recent, tabs }: FileTabs, order: FileTabPickOptions['order']): string[] {
-	return order === 'recent' ? [...recent] : tabs.map(({ id }) => id);
+function tabsInOrder(tabs: FileTabs, order: FileTabPickOptions['order']): string[] {
+	return order === 'recent' ? [...tabs.recent] : shownFileTabs(tabs).map(({ id }) => id);
 }
 
 /** A tab by its name, its file's icon or its own, and what tells it beside its name, the preview in italics. */

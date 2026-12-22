@@ -107,6 +107,7 @@ describe('file overlay tabs storage', () => {
 		for (const event of [
 			opened('/w/Own.ts'),
 			{
+				closed: [],
 				contents: [{ input: panelFile, machine: undefined, terminal: undefined }],
 				type: 'tabs-synced',
 			} satisfies FileOverlayEvent,

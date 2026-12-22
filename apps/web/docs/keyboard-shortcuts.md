@@ -198,8 +198,8 @@ drag and a [pointer drag](pointer-drag.md), which take every key while they hold
 an until-press notice's dismissal, as Workbench bindings already did.
 
 Where the File Bar is offered, a region that owns keys registers a keyboard scope while it is
-mounted: the File Bar column, the file overlay, a code editor, a tree or list widget, or an open
-picker. The
+mounted: the File Bar column, the file overlay, a Panel's file, a code editor, a tree or list widget,
+or an open picker. The
 listener walks the scopes around focus from narrowest to widest, then configured commands, then the
 window's bindings, and the first available match takes the key. A key that one of those scopes binds
 means that or nothing there: while its Action is unavailable the key goes on to the focused element
@@ -285,8 +285,9 @@ dispatch and terminal input while leaving outside-pointer cancellation available
 destination.
 
 `Mod+1` through `Mod+9` invoke `workbench.tab.select-by-position` with the matching one-based
-position. Position is resolved from the active terminal context's canonical `TabModel.tabs` order:
-the pinned prefix comes first, followed by the current grouped and ungrouped order. Tabs inside a
+position. Position is resolved from the canonical `TabModel.tabs` order of the Area the keys act on:
+the pinned prefix comes first, followed by the current grouped and ungrouped order. In the large
+floating window the views this window alone holds follow, as its row shows them. Tabs inside a
 collapsed group still occupy positions, and the delegated `tabs.tab.select` Action expands the
 selected Tab's group through the ordinary selection transition. A missing position is unavailable
 and leaves the event untouched. `Mod+9` means the ninth Tab, never the last Tab.
@@ -317,12 +318,14 @@ stale source, invalid order, or missing lower Action is unavailable and leaves t
 
 ### Adjacent Tab selection model
 
-- **Problem and inputs:** A person needs to traverse the active terminal context without knowing a
-  Tab position. Trusted input is the latest canonical `TabModel` snapshot plus the semantic
-  `previous` or `next` direction; the Action accepts no dynamic input.
-- **Data, model, and ownership:** Workbench resolves one adjacent Tab ID from the ordered
-  `TabModel.tabs` projection. `@orchbee/tab-strip` remains the sole selection-state owner and the
-  existing prepared `tabs.tab.select` Action remains the only writer.
+- **Problem and inputs:** A person needs to traverse the row of Tabs in front without knowing a
+  Tab position. Trusted input is the latest canonical `TabModel` snapshot, the large floating
+  window's own views, and the semantic `previous` or `next` direction; the Action accepts no dynamic
+  input.
+- **Data, model, and ownership:** Workbench resolves one adjacent Tab ID from the row in front
+  (`resolveWorkbenchRowInFront`). `@orchbee/tab-strip` remains the sole selection-state owner of an
+  Area's Tabs and the existing prepared `tabs.tab.select` Action their only writer; the file overlay
+  owns which of its views shows.
 - **Outputs and transitions:** Zero or one Tab, a missing active Tab, or a missing lower Action is
   unavailable and preserves the key event. With at least two Tabs, previous selects index `i - 1`
   and next selects `i + 1`; crossing either boundary wraps to the opposite end. Selection uses

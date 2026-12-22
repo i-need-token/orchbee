@@ -579,6 +579,7 @@ export function useWorkbenchFileBarHost({
 		typedRuntime: fileOverlay.typedRuntime,
 		workspaceId,
 		workspaceIds,
+		workspaceTabs: tabsOf,
 	});
 	const textFiles = useWorkbenchTextFiles({
 		actionScope: view.actionScope,

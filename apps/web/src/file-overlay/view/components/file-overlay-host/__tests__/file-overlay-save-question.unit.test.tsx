@@ -124,7 +124,12 @@ function renderOverlay(paths: readonly string[], unsaved: readonly string[]) {
 		save: vi.fn<FileTabContentPort['save']>(() => Promise.resolve([])),
 	};
 	const returnFocus = vi.fn<() => void>();
-	const ports = { content, contentKeys: () => null, focusTerminal: () => undefined };
+	const ports = {
+		content,
+		contentKeys: () => null,
+		focusTerminal: () => undefined,
+		reopen: () => undefined,
+	};
 	const layout = frameLayout();
 	const reference = createRef<FileOverlayHandle>();
 	const textEditor = createFileOverlayTextEditorSlot();

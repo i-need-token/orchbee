@@ -54,6 +54,7 @@ import { readDotFilesHidden, writeDotFilesHidden } from './save-as-dot-files-sto
 import { saveFileAs, type FileSaveAsContext, type FileSaveAsRequest } from './saveFileAs';
 import { serialAsks } from './serialAsks';
 import { untitledSavePath } from './untitledSavePath';
+import type { WorkbenchWorkspaceTabs } from './useWorkbenchFileOverlay';
 import type { WorkbenchShowIn } from './useWorkbenchShowIn';
 import { WorkbenchFileSaves } from './WorkbenchFileSaves';
 
@@ -111,6 +112,8 @@ interface UseWorkbenchFileSavesOptions {
 	readonly workspaceId: string | null;
 	/** The window's Workspaces. */
 	readonly workspaceIds: ReadonlySet<string>;
+	/** Applies events to a Workspace's tabs, the files its Panels show among them. */
+	readonly workspaceTabs: (workspaceId: string) => Pick<WorkbenchWorkspaceTabs, 'dispatch'>;
 }
 
 /** The overlay's saves and reverts, and the save a replace in a tab's text makes. */
@@ -125,8 +128,8 @@ const CANCELLED: ActionResult<void> = { kind: 'cancelled' };
 const SCOPE_CHANGED: ActionResult<void> = { code: 'scope-changed', kind: 'blocked' };
 
 /**
- * Shows the tab whose Save As asks where to save, as VS Code opens the editor before its dialog, and
- * answers whether it is still open.
+ * Shows the new file's tab whose Save As asks where to save, as VS Code opens the editor before its
+ * dialog, and answers whether it is still open.
  */
 function showTab({ store }: FileTabContents, tabId: string): boolean {
 	const { activeId, tabs } = store.state.getState().tabs;
@@ -173,6 +176,7 @@ export function useWorkbenchFileSaves({
 	typedRuntime,
 	workspaceId,
 	workspaceIds,
+	workspaceTabs,
 }: UseWorkbenchFileSavesOptions): WorkbenchFileSavesView {
 	const intl = useOrchbeeIntl();
 	/**
@@ -615,7 +619,8 @@ export function useWorkbenchFileSaves({
 							const tab = namedTab(input);
 							const source = saveAsSourceOf(tab);
 							if (tab === undefined || source === null || sessions === null) return SCOPE_CHANGED;
-							showTab(contents, tab.id);
+							// VS Code opens the editor before its dialog.
+							workspaceTabs(workspaceId).dispatch({ id: tab.id, type: 'tab-activated' });
 							const chosen = await chooseSaveAs(sessions, source, context.signal);
 							if (chosen.kind === 'error') {
 								// The picker could not open; its card's Retry asks again.
@@ -789,6 +794,7 @@ export function useWorkbenchFileSaves({
 		targetOf,
 		typedRuntime,
 		workspaceId,
+		workspaceTabs,
 	]);
 
 	const saveText = useMemoizedFn(

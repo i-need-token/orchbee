@@ -36,6 +36,7 @@ export {
 	readFileBreadcrumbs,
 	readFileOverlayDiffView,
 	selectedFileTabs,
+	shownFileTabs,
 	splitFileTabPath,
 	takeFileOverlayTabs,
 	unsavedFileTabs,
@@ -61,6 +62,7 @@ export { fileTabName } from './fileTabName';
 export { fileTabNotes } from './fileTabNotes';
 export { filePreviewOf, isFileTextPreview } from './file-previews';
 export type {
+	ClosedFileTab,
 	FileOverlayDiffView,
 	FileOverlayEvent,
 	FileOverlayState,

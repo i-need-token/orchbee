@@ -144,12 +144,12 @@ const OPEN_EDITORS_MENU: readonly (readonly OpenEditorsMenuItem[])[] = [
 		{
 			actionId: WORKBENCH_ACTION_IDS.closeSavedFileOverlayTabs,
 			label: fileOverlayMessages.tabMenuCloseSaved,
-			target: 'row',
+			target: 'tab',
 		},
 		{
 			actionId: WORKBENCH_ACTION_IDS.closeAllFileOverlayTabs,
 			label: fileOverlayMessages.tabMenuCloseAll,
-			target: 'row',
+			target: 'tab',
 		},
 	],
 ];

@@ -502,7 +502,6 @@ class ReferenceOverlay {
 	}
 
 	private requestClose(target: FileTabCloseTarget): FileOverlayEffect[] {
-		const nonSticky = this.row.filter((tab) => !tab.sticky).map((tab) => tab.id);
 		let ids: readonly string[];
 		switch (target.kind) {
 			case 'tabs':
@@ -517,41 +516,9 @@ class ReferenceOverlay {
 					return [];
 				}
 				// The active tab goes first, and the question about unsaved edits with it.
-				ids = (target.ids ?? [active.id, ...this.others()]).filter(
-					(id) => this.tab(id)?.sticky === false,
-				);
+				ids = [active.id, ...this.others()].filter((id) => this.tab(id)?.sticky === false);
 				break;
 			}
-			case 'others':
-				for (const id of target.keepIds) {
-					const tab = this.tab(id);
-					if (tab !== undefined) tab.preview = false;
-				}
-				ids = nonSticky.filter((id) => !target.keepIds.includes(id));
-				break;
-			case 'left':
-			case 'right': {
-				if (target.kind === 'right' && this.active !== null) {
-					const active = this.tab(this.active);
-					if (active !== undefined) active.preview = false;
-				}
-				const index = this.row.findIndex((tab) => tab.id === target.id);
-				if (index < 0) return [];
-				ids = this.row
-					.filter((tab, at) => !tab.sticky && (target.kind === 'left' ? at < index : at > index))
-					.map((tab) => tab.id);
-				break;
-			}
-			case 'saved': {
-				const kept = new Set(target.keepIds);
-				ids = this.recent.filter(
-					(id) => this.tab(id)?.sticky === false && !this.tab(id)?.unsaved && !kept.has(id),
-				);
-				break;
-			}
-			case 'all':
-				ids = nonSticky;
-				break;
 			case 'overlay':
 				ids = this.row.map((tab) => tab.id);
 				break;
@@ -698,19 +665,10 @@ const idArbitrary = fc.constantFrom(
 const editorArbitrary = fc.constantFrom<ReferenceEditor>('markdown-preview', 'text-editor', null);
 
 const targetArbitrary: fc.Arbitrary<FileTabCloseTarget> = fc.oneof(
-	fc.constantFrom<FileTabCloseTarget>({ kind: 'active' }, { kind: 'all' }, { kind: 'overlay' }),
+	fc.constantFrom<FileTabCloseTarget>({ kind: 'active' }, { kind: 'overlay' }),
 	fc
-		.record({ id: idArbitrary, left: fc.boolean() })
-		.map(({ id, left }): FileTabCloseTarget => ({ id, kind: left ? 'left' : 'right' })),
-	fc
-		.uniqueArray(idArbitrary, { maxLength: 2 })
-		.map((keepIds): FileTabCloseTarget => ({ keepIds, kind: 'others' })),
-	fc
-		.uniqueArray(idArbitrary, { maxLength: 2 })
-		.map((keepIds): FileTabCloseTarget => ({ keepIds, kind: 'saved' })),
-	fc
-		.record({ ids: fc.uniqueArray(idArbitrary, { maxLength: 3 }), keys: fc.boolean() })
-		.map(({ ids, keys }): FileTabCloseTarget => ({ ids, kind: keys ? 'active' : 'tabs' })),
+		.uniqueArray(idArbitrary, { maxLength: 4 })
+		.map((ids): FileTabCloseTarget => ({ ids, kind: 'tabs' })),
 );
 
 const eventArbitrary: fc.Arbitrary<FileOverlayEvent> = fc.oneof(
@@ -865,7 +823,7 @@ describe('the file overlay model', () => {
 			state = transitionFileOverlay(state, { input, preview: false, type: 'file-opened' }).state;
 		}
 		state = transitionFileOverlay(state, {
-			target: { kind: 'all' },
+			target: { kind: 'overlay' },
 			type: 'close-requested',
 		}).state;
 		expect(state.mode.kind).toBe('closed');

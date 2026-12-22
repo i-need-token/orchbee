@@ -1,8 +1,11 @@
 import { ActionRuntime, createTypedActionRuntime } from '@orchbee/actions';
 import { describe, expect, it } from 'vitest';
 
-import { FileOverlayRegistry, fileTabPath } from '../../../file-overlay';
+import { FileOverlayRegistry, fileTabPath, type FileOverlayEvent } from '../../../file-overlay';
+import { createFileTabTargets } from '../file-overlay-tab-targets';
 import { registerWorkbenchFileOverlayActions } from '../registerWorkbenchFileOverlayActions';
+import { registerWorkbenchFileTabCloseActions } from '../registerWorkbenchFileTabCloseActions';
+import { registerWorkbenchFileTabRowActions } from '../registerWorkbenchFileTabRowActions';
 import {
 	WORKBENCH_ACTION_IDS,
 	type WorkbenchActionCatalog,
@@ -23,14 +26,26 @@ function createHarness(paths: readonly string[]) {
 	}
 	const runtime = new ActionRuntime();
 	const scope = runtime.createScope('workbench');
-	registerWorkbenchFileOverlayActions({
+	const { getState } = store.state;
+	const common = {
 		actionRuntime: runtime,
-		dispatch: (event) => {
+		dispatch: (event: FileOverlayEvent) => {
 			store.dispatch(event);
 		},
+		getState,
+		scope,
+		targets: createFileTabTargets({
+			areas: null,
+			getTabs: () => getState().tabs,
+			workspaceId: WORKSPACE_ID,
+		}),
+		typedRuntime: createTypedActionRuntime<WorkbenchActionCatalog>(runtime),
+		workspaceId: WORKSPACE_ID,
+	};
+	registerWorkbenchFileOverlayActions({
+		...common,
 		elsewhere: () => false,
 		fileOpened: () => false,
-		floatingArea: null,
 		focusOverlay: () => undefined,
 		frame: {
 			dispatch: (event) => {
@@ -38,25 +53,25 @@ function createHarness(paths: readonly string[]) {
 			},
 			getMode: () => store.state.getState().mode,
 		},
-		getPanelPreview: () => null,
-		getState: () => store.state.getState(),
-		getTabs: () => store.state.getState().tabs.tabs,
 		localFileHost: null,
 		machineOfTerminal: () => undefined,
 		openings: store.openings,
 		previews: registry,
 		quickNavigateKeys: () => [],
-		scope,
 		tabPicker: {
 			navigate: () => false,
 			pick: () => Promise.resolve(null),
 			showing: () => false,
 		},
-		typedRuntime: createTypedActionRuntime<WorkbenchActionCatalog>(runtime),
-		unsavedLists: () => [],
 		untitledName: (number) => `Untitled-${String(number)}`,
-		workspaceId: WORKSPACE_ID,
 	});
+	registerWorkbenchFileTabCloseActions({
+		...common,
+		floatingArea: null,
+		focusOverlay: () => undefined,
+		unsavedLists: () => [],
+	});
+	registerWorkbenchFileTabRowActions({ ...common, rowInFront: null });
 	const invocation = { scope, source: 'keyboard' } as const;
 	return {
 		activePath: (): string | undefined => {

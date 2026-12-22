@@ -58,12 +58,12 @@ export interface FileOverlayStore {
 }
 
 /**
- * A tab of a Panel's file content that this window moved to another file or let go of itself, as a
- * rename, a Save As or a deletion does, which the content then follows.
+ * A tab of a Panel's file content that this window moved to another file, as a rename or a Save As
+ * does, or closed, as a command or the file's deletion does, which the content then follows.
  */
 export type FileOverlayPanelTabChange =
 	| { readonly from: FileTab; readonly kind: 'retargeted'; readonly to: FileTab }
-	| { readonly kind: 'discarded'; readonly tab: FileTab };
+	| { readonly kind: 'closed'; readonly tab: FileTab };
 
 /** Hears that a Workspace's overlay now shows another way: not at all, open, or shrunk. */
 type FileOverlayModeListener = (
@@ -94,20 +94,27 @@ interface FileOverlayTerminalView {
 
 const NO_EFFECTS: readonly FileOverlayEffect[] = [];
 
-/** The tabs of Panels' file contents that a retarget moved to another file or a discard let go of. */
+/** The tabs of Panels' file contents that this window's own change moved to another file or closed. */
 function panelTabChanges(
 	before: readonly FileTab[],
 	after: readonly FileTab[],
-	event: Extract<FileOverlayEvent, { readonly type: 'tabs-discarded' | 'tabs-retargeted' }>,
+	event: FileOverlayEvent,
 ): readonly FileOverlayPanelTabChange[] {
 	const panelTabs = new Map(before.flatMap((tab) => (tab.panel === true ? [[tab.id, tab]] : [])));
 	if (panelTabs.size === 0) return [];
 	const afterTabs = new Map(after.map((tab) => [tab.id, tab]));
-	if (event.type === 'tabs-discarded') {
-		return [...new Set(event.ids)].flatMap((id): FileOverlayPanelTabChange[] => {
-			const tab = panelTabs.get(id);
-			return tab === undefined || afterTabs.has(id) ? [] : [{ kind: 'discarded', tab }];
-		});
+	switch (event.type) {
+		case 'close-decided':
+		case 'close-requested':
+		case 'close-saved':
+		case 'tabs-discarded':
+			return [...panelTabs.values()].flatMap((tab): FileOverlayPanelTabChange[] =>
+				afterTabs.has(tab.id) ? [] : [{ kind: 'closed', tab }],
+			);
+		case 'tabs-retargeted':
+			break;
+		default:
+			return [];
 	}
 	return event.moves.flatMap(({ id, input }): FileOverlayPanelTabChange[] => {
 		const from = panelTabs.get(id);
@@ -162,10 +169,8 @@ function createFileOverlayStore(
 			state.setState(transition.state, true);
 			if (transition.state.tabs.tabs !== before.tabs.tabs) {
 				openings.retain(new Set(transition.state.tabs.tabs.map((tab) => tab.id)));
-				if (event.type === 'tabs-retargeted' || event.type === 'tabs-discarded') {
-					const changes = panelTabChanges(before.tabs.tabs, transition.state.tabs.tabs, event);
-					if (changes.length > 0) reportPanelTabs(changes);
-				}
+				const changes = panelTabChanges(before.tabs.tabs, transition.state.tabs.tabs, event);
+				if (changes.length > 0) reportPanelTabs(changes);
 			}
 			return transition.effects;
 		},
@@ -278,6 +283,7 @@ export class FileOverlayRegistry {
 				}
 				if (
 					state.tabs.tabs === previous.tabs.tabs &&
+					state.tabs.activeId === previous.tabs.activeId &&
 					state.tabs.previewId === previous.tabs.previewId
 				) {
 					return;
@@ -327,8 +333,8 @@ export class FileOverlayRegistry {
 	};
 
 	/**
-	 * Hears each change to any overlay's tabs or to which of them is in preview, and each overlay
-	 * dropped while tabs of it were unsaved.
+	 * Hears each change to any overlay's tabs or to which of them is active or in preview, and each
+	 * overlay dropped while tabs of it were unsaved.
 	 */
 	public readonly subscribeTabs = (listener: () => void): (() => void) => {
 		this.tabListeners.add(listener);

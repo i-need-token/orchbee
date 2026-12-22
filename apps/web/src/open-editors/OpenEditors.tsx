@@ -3,7 +3,11 @@ import { fileBarMessages, useOrchbeeIntl } from '@orchbee/i18n';
 import type { KeyboardShortcutPlatform } from '@orchbee/keyboard-shortcuts';
 import * as React from 'react';
 
-import { useUnsavedFileTabLists, type FileOverlayGitDecorations } from '../file-overlay';
+import {
+	shownFileTabs,
+	useUnsavedFileTabLists,
+	type FileOverlayGitDecorations,
+} from '../file-overlay';
 import {
 	ViewSectionHeader,
 	type ViewSectionDisclosure,
@@ -179,7 +183,7 @@ export function OpenEditors({
 		return {
 			drag: (rows) => host.carry(rows.map(({ key }) => key)),
 			drop: (drag, target, side) => {
-				const { tabs } = host.state.getState().tabs;
+				const tabs = shownFileTabs(host.state.getState().tabs);
 				const at = tabs.findIndex(({ id }) => id === target?.key);
 				// Off the rows VS Code's list takes files in the first place.
 				const before = tabs[side === 'after' && at >= 0 ? at + 1 : Math.max(at, 0)];

@@ -23,6 +23,8 @@ import {
 	snapshotWorkspace,
 	workbenchSnapshot,
 } from '../../../__tests__/server-workbench-snapshot';
+import { resolveWorkbenchRowInFront } from '../../model/resolveWorkbenchRowInFront';
+import { WorkbenchFloatingWindows } from '../../model/WorkbenchFloatingWindows';
 import type { WorkbenchProjectWorkspaceRuntime } from '../../model/WorkbenchProjectWorkspaceRuntime';
 import { registerWorkbenchTabSelectionActions } from '../registerWorkbenchTabSelectionActions';
 import { WORKBENCH_ACTION_IDS, type WorkbenchActionCatalog } from '../workbench-action-ids';
@@ -206,8 +208,9 @@ function createHarness(snapshot: WorkbenchSnapshot): Harness {
 	const runtime = new ActionRuntime();
 	const scope = runtime.createScope('workbench');
 	const projectWorkspaceRuntime = createSnapshotRuntime(snapshot);
+	const windows = new WorkbenchFloatingWindows();
 	registerWorkbenchTabSelectionActions({
-		projectWorkspaceRuntime,
+		rowInFront: () => resolveWorkbenchRowInFront(projectWorkspaceRuntime, windows),
 		runtime,
 		scope,
 		typedRuntime: createTypedActionRuntime<WorkbenchActionCatalog>(runtime),

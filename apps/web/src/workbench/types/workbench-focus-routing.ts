@@ -47,6 +47,8 @@ export interface WorkbenchFocusAreas {
 	readonly enter: (terminalContextId: string | null) => void;
 	/** The Area of Tabs the keys act on, by its context; null for the first docked one. */
 	readonly focused: () => string | null;
+	/** Watches the Area of Tabs the keys act on now: the returned function tells whether it left. */
+	readonly watchFocused: () => () => boolean;
 }
 
 /** A pending request's claim on the keyboard. Any later press by the person ends it for good. */
@@ -54,8 +56,9 @@ export interface WorkbenchTerminalHandover {
 	/**
 	 * Gives the terminal the keyboard, once whatever surface asked has finished closing. While the
 	 * terminal shown as the request began still shows, nothing replaced it, so what covers it takes the
-	 * keyboard back instead. `focus`, when given, gives the keyboard in the terminal's place at that
-	 * moment, as to the view of a file that moved.
+	 * keyboard back instead, as it does where the keys' Area of Tabs left meanwhile, as a floating
+	 * window's does with its last Tab. `focus`, when given, gives the keyboard in the terminal's place
+	 * at that moment, as to the view of a file that moved.
 	 */
 	readonly complete: (focus?: () => void) => void;
 	readonly held: () => boolean;

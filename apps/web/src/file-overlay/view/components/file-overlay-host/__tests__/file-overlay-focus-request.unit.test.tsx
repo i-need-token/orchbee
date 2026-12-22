@@ -184,6 +184,7 @@ describe('the file overlay focus request', () => {
 		vi.stubGlobal('ResizeObserver', TestResizeObserver);
 		const store = new FileOverlayRegistry().store('workspace-1');
 		store.dispatch({
+			closed: [],
 			contents: [
 				{
 					input: { kind: 'file', resource: { key: '/a.ts', path: '/a.ts' } },

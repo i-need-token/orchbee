@@ -362,6 +362,12 @@ Panel that the Session keeps, and the overlay keeps only the views no content ca
   closes, the Panel that takes the focus takes them, a file's view included, as a terminal takes
   them by itself; a view in a floating window takes them so only while its window holds the keys,
   as its terminals do.
+- An editor's keys, its tab's commands and the two lists of open files, Open Editors and Quick
+  Open's, reach a file wherever it stands. Next, previous and by position go along the row in front,
+  whatever its Tabs show; Pin, the moves and Maximize act on the Tab that shows the file and on its
+  Area, and a close on the file's content. Both lists follow the rows: the docked Areas, the floating
+  window's Area, then the own views. Reopen Closed Editor brings back the files the last close took,
+  with whatever they closed, where files open.
 - A close from this window that removes file contents, of a content, a Panel or Tabs, first closes
   their tabs with unsaved text, which asks to save or give it up as the overlay's close does; Cancel,
   or a save that fails, closes nothing. A tab whose content another Client closed keeps its unsaved

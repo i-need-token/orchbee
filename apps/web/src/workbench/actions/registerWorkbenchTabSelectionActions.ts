@@ -11,14 +11,11 @@ import {
 	type TypedActionRuntime,
 } from '@orchbee/actions';
 import { workbenchMessages, workbenchTabMessages } from '@orchbee/i18n';
-import { TAB_STRIP_ACTION_IDS, type TabSelectionInput } from '@orchbee/tab-strip';
 
-import type { WorkbenchProjectWorkspaceRuntime } from '../model/WorkbenchProjectWorkspaceRuntime';
+import type { WorkbenchRowInFront } from '../model/resolveWorkbenchRowInFront';
 import { executePreparedDescendantAction } from './executePreparedDescendantAction';
-import {
-	prepareDescendantAction,
-	type DescendantActionPreparation,
-} from './prepareDescendantAction';
+import type { DescendantActionPreparation } from './prepareDescendantAction';
+import { prepareRowTabSelection } from './prepareRowTabSelection';
 import {
 	resolveAdjacentTabSelection,
 	type AdjacentTabSelectionInput,
@@ -31,14 +28,15 @@ import {
 } from './workbench-action-ids';
 
 interface RegisterWorkbenchTabSelectionActionsOptions {
-	readonly projectWorkspaceRuntime: WorkbenchProjectWorkspaceRuntime;
+	/** The row of Tabs in front now, which the commands go along. */
+	readonly rowInFront: () => WorkbenchRowInFront;
 	readonly runtime: ActionRuntime;
 	readonly scope: ActionScope;
 	readonly typedRuntime: TypedActionRuntime<WorkbenchActionCatalog>;
 }
 
 export function registerWorkbenchTabSelectionActions({
-	projectWorkspaceRuntime,
+	rowInFront,
 	runtime,
 	scope,
 	typedRuntime,
@@ -49,7 +47,7 @@ export function registerWorkbenchTabSelectionActions({
 			adjacentTabSelectionActionDefinition({
 				direction: 'previous',
 				id: WORKBENCH_ACTION_IDS.selectPreviousTab,
-				projectWorkspaceRuntime,
+				rowInFront,
 				runtime,
 				scope,
 				title: workbenchTabMessages.selectPreviousTab,
@@ -60,7 +58,7 @@ export function registerWorkbenchTabSelectionActions({
 			adjacentTabSelectionActionDefinition({
 				direction: 'next',
 				id: WORKBENCH_ACTION_IDS.selectNextTab,
-				projectWorkspaceRuntime,
+				rowInFront,
 				runtime,
 				scope,
 				title: workbenchTabMessages.selectNextTab,
@@ -80,20 +78,14 @@ export function registerWorkbenchTabSelectionActions({
 				},
 				getAvailability: (context, input) =>
 					availabilityOf(
-						prepareTabPositionSelection({
-							context,
-							input,
-							projectWorkspaceRuntime,
-							runtime,
-							scope,
-						}),
+						prepareTabPositionSelection({ context, input, rowInFront, runtime, scope }),
 					),
 				handler: {
 					execute: async (context, input) => {
 						const prepared = prepareTabPositionSelection({
 							context,
 							input,
-							projectWorkspaceRuntime,
+							rowInFront,
 							runtime,
 							scope,
 						});
@@ -117,7 +109,7 @@ function adjacentTabSelectionActionDefinition<
 >({
 	direction,
 	id,
-	projectWorkspaceRuntime,
+	rowInFront,
 	runtime,
 	scope,
 	title,
@@ -138,20 +130,14 @@ function adjacentTabSelectionActionDefinition<
 		},
 		getAvailability: (context) =>
 			availabilityOf(
-				prepareAdjacentTabSelection({
-					context,
-					direction,
-					projectWorkspaceRuntime,
-					runtime,
-					scope,
-				}),
+				prepareAdjacentTabSelection({ context, direction, rowInFront, runtime, scope }),
 			),
 		handler: {
 			execute: async (context) => {
 				const prepared = prepareAdjacentTabSelection({
 					context,
 					direction,
-					projectWorkspaceRuntime,
+					rowInFront,
 					runtime,
 					scope,
 				});
@@ -169,66 +155,38 @@ function adjacentTabSelectionActionDefinition<
 function prepareAdjacentTabSelection({
 	context,
 	direction,
-	projectWorkspaceRuntime,
+	rowInFront,
 	runtime,
 	scope,
 }: {
 	readonly context: ActionAvailabilityContext | ActionExecutionContext;
 	readonly direction: AdjacentTabSelectionInput['direction'];
-	readonly projectWorkspaceRuntime: WorkbenchProjectWorkspaceRuntime;
+	readonly rowInFront: () => WorkbenchRowInFront;
 	readonly runtime: ActionRuntime;
 	readonly scope: ActionScope;
 }): DescendantActionPreparation {
-	const snapshot = projectWorkspaceRuntime.getFocusedTerminalContext()?.tabModel.getSnapshot();
-	if (snapshot === undefined) return UNAVAILABLE;
-	const tabId = resolveAdjacentTabSelection({
-		activeTabId: snapshot.activeTabId,
-		direction,
-		tabIds: snapshot.tabs.map((tab) => tab.id),
-	});
-	return tabId === null ? UNAVAILABLE : prepareTabIdSelection({ context, runtime, scope, tabId });
+	const { shownId, tabs } = rowInFront();
+	const tabIds = tabs.map(({ id }) => id);
+	const tabId = resolveAdjacentTabSelection({ activeTabId: shownId, direction, tabIds });
+	const tab = tabs.find(({ id }) => id === tabId);
+	return tab === undefined ? UNAVAILABLE : prepareRowTabSelection({ context, runtime, scope, tab });
 }
 
 function prepareTabPositionSelection({
 	context,
 	input,
-	projectWorkspaceRuntime,
+	rowInFront,
 	runtime,
 	scope,
 }: {
 	readonly context: ActionAvailabilityContext | ActionExecutionContext;
 	readonly input: WorkbenchTabPositionInput;
-	readonly projectWorkspaceRuntime: WorkbenchProjectWorkspaceRuntime;
+	readonly rowInFront: () => WorkbenchRowInFront;
 	readonly runtime: ActionRuntime;
 	readonly scope: ActionScope;
 }): DescendantActionPreparation {
-	const tabModel = projectWorkspaceRuntime.getFocusedTerminalContext()?.tabModel;
-	if (tabModel === undefined) return UNAVAILABLE;
-	const tab = tabModel.getSnapshot().tabs[input.position - 1];
-	return tab === undefined
-		? UNAVAILABLE
-		: prepareTabIdSelection({ context, runtime, scope, tabId: tab.id });
-}
-
-function prepareTabIdSelection({
-	context,
-	runtime,
-	scope,
-	tabId,
-}: {
-	readonly context: ActionAvailabilityContext | ActionExecutionContext;
-	readonly runtime: ActionRuntime;
-	readonly scope: ActionScope;
-	readonly tabId: string;
-}): DescendantActionPreparation {
-	const input: TabSelectionInput = { mode: 'replace', tabId };
-	return prepareDescendantAction({
-		actionId: TAB_STRIP_ACTION_IDS.selectTab,
-		context,
-		input,
-		runtime,
-		scope,
-	});
+	const tab = rowInFront().tabs[input.position - 1];
+	return tab === undefined ? UNAVAILABLE : prepareRowTabSelection({ context, runtime, scope, tab });
 }
 
 const UNAVAILABLE = { kind: 'unavailable' } as const satisfies DescendantActionPreparation;

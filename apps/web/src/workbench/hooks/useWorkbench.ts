@@ -254,6 +254,30 @@ function notedFirst(recent: readonly string[], id: string): readonly string[] {
 
 const ACTIVE_TAB_UNAVAILABLE = { code: 'active-tab-unavailable', kind: 'blocked' } as const;
 
+/** An Area of Tabs, by its context, in the Workspace whose keys act on it. */
+interface KeysArea {
+	readonly area: string;
+	readonly workspaceId: string;
+}
+
+/** The Area of Tabs the window's keys act on; null where no Workspace shows. */
+function readKeysArea(runtime: WorkbenchProjectWorkspaceRuntime): KeysArea | null {
+	const { activeLocation } = runtime.getSnapshot();
+	const area = runtime.getFocusedTerminalContext()?.terminalContextId;
+	return activeLocation.kind === 'workspace' && area !== undefined
+		? { area, workspaceId: activeLocation.workspaceId }
+		: null;
+}
+
+/** Whether the Area of Tabs left its Workspace, which is still there. */
+function keysAreaLeft(
+	runtime: WorkbenchProjectWorkspaceRuntime,
+	{ area, workspaceId }: KeysArea,
+): boolean {
+	const workspace = findWorkbenchWorkspace(runtime.getSnapshot(), workspaceId);
+	return workspace !== undefined && !workspaceHoldsArea(workspace, area);
+}
+
 /**
  * The close of those requested Tabs the context still holds, in its strip's order, which asks the
  * authority first.
@@ -777,6 +801,10 @@ export function useWorkbench({
 		projectWorkspaceRuntime.showArea(terminalContextId);
 		projectWorkspaceRuntime.focusArea(terminalContextId);
 	});
+	const watchFocusedArea = useMemoizedFn(() => {
+		const before = readKeysArea(projectWorkspaceRuntime);
+		return (): boolean => before !== null && keysAreaLeft(projectWorkspaceRuntime, before);
+	});
 	const focusAreas = React.useMemo(
 		() =>
 			areasLaidOut
@@ -784,9 +812,10 @@ export function useWorkbench({
 						enter: enterArea,
 						focused: () => projectWorkspaceRuntime.getFocusedArea(),
 						layout: layoutStops,
+						watchFocused: watchFocusedArea,
 					}
 				: undefined,
-		[areasLaidOut, enterArea, layoutStops, projectWorkspaceRuntime],
+		[areasLaidOut, enterArea, layoutStops, projectWorkspaceRuntime, watchFocusedArea],
 	);
 	const focusRouting = useWorkbenchFocusRouting({
 		areas: focusAreas,
@@ -814,41 +843,31 @@ export function useWorkbench({
 	);
 	// The Area of Tabs the keys act on can leave its Workspace, closed, merged or moved by any window,
 	// taking the element that held the keyboard with it: the Area that takes the keys then takes the
-	// keyboard too, where nothing else holds it.
-	const { requestTerminalFocus } = focusRouting;
+	// keyboard too, or this window's own views where the floating window still shows them over it,
+	// where nothing else holds it.
+	const { returnKeyboard } = focusRouting;
 	React.useEffect(() => {
-		const readKeys = () => {
-			const { activeLocation } = projectWorkspaceRuntime.getSnapshot();
-			const area = projectWorkspaceRuntime.getFocusedTerminalContext()?.terminalContextId;
-			return activeLocation.kind === 'workspace' && area !== undefined
-				? { area, workspaceId: activeLocation.workspaceId }
-				: null;
-		};
-		let keys = readKeys();
+		let keys = readKeysArea(projectWorkspaceRuntime);
 		let frame: number | null = null;
 		const unsubscribe = projectWorkspaceRuntime.subscribeClientView(() => {
 			const before = keys;
-			keys = readKeys();
+			keys = readKeysArea(projectWorkspaceRuntime);
 			if (before === null || keys === null || before.area === keys.area) return;
 			if (before.workspaceId !== keys.workspaceId) return;
-			const workspace = findWorkbenchWorkspace(
-				projectWorkspaceRuntime.getSnapshot(),
-				keys.workspaceId,
-			);
-			if (workspace === undefined || workspaceHoldsArea(workspace, before.area)) return;
+			if (!keysAreaLeft(projectWorkspaceRuntime, before)) return;
 			if (frame !== null) cancelAnimationFrame(frame);
 			// Once React has taken the Area away.
 			frame = requestAnimationFrame(() => {
 				frame = null;
 				const active = document.activeElement;
-				if (active === null || active === document.body) requestTerminalFocus();
+				if (active === null || active === document.body) returnKeyboard();
 			});
 		});
 		return () => {
 			unsubscribe();
 			if (frame !== null) cancelAnimationFrame(frame);
 		};
-	}, [projectWorkspaceRuntime, requestTerminalFocus]);
+	}, [projectWorkspaceRuntime, returnKeyboard]);
 	const layoutFocusRouter = useWorkbenchMobileFocusRouter({
 		focusRouting,
 		hasTabs: tabModel !== undefined,

@@ -9,6 +9,7 @@ import { createOrchbeeIntl, fileOverlayMessages, type MessageDescriptor } from '
 import {
 	FileOverlayRegistry,
 	fileTabFile,
+	type FileOverlayEvent,
 	type FileOverlayMenuEntry,
 	type FileOverlayOpenFile,
 	type FileOverlayStore,
@@ -23,9 +24,12 @@ import {
 } from '../../actions/workbench-action-ids';
 import { buildOpenEditorsMenu } from '../buildOpenEditorsMenu';
 import { buildFileOverlayTitleActions, buildFileTabMenuEntries } from '../file-overlay-menus';
+import { createFileTabTargets } from '../file-overlay-tab-targets';
 import { registerWorkbenchFileComparisonActions } from '../registerWorkbenchFileComparisonActions';
 import { registerWorkbenchFileOverlayActions } from '../registerWorkbenchFileOverlayActions';
+import { registerWorkbenchFileTabCloseActions } from '../registerWorkbenchFileTabCloseActions';
 import { registerWorkbenchFileTabPathActions } from '../registerWorkbenchFileTabPathActions';
+import { registerWorkbenchFileTabRowActions } from '../registerWorkbenchFileTabRowActions';
 import { registerWorkbenchReopenWithAction } from '../registerWorkbenchReopenWithAction';
 import { WorkbenchFileComparisons } from '../WorkbenchFileComparisons';
 
@@ -133,14 +137,21 @@ export function createFileTabMenuHarness(): FileTabMenuHarness {
 			}),
 		);
 	}
-	registerWorkbenchFileOverlayActions({
+	const common = {
 		actionRuntime: runtime,
-		dispatch: (event) => {
+		dispatch: (event: FileOverlayEvent) => {
 			store.dispatch(event);
 		},
+		getState: store.state.getState,
+		scope,
+		targets: createFileTabTargets({ areas: null, getTabs: tabs, workspaceId: WORKSPACE_ID }),
+		typedRuntime,
+		workspaceId: WORKSPACE_ID,
+	};
+	registerWorkbenchFileOverlayActions({
+		...common,
 		elsewhere: () => false,
 		fileOpened: () => false,
-		floatingArea: null,
 		focusOverlay: () => undefined,
 		frame: {
 			dispatch: (event) => {
@@ -148,9 +159,6 @@ export function createFileTabMenuHarness(): FileTabMenuHarness {
 			},
 			getMode: () => store.state.getState().mode,
 		},
-		getPanelPreview: () => null,
-		getState: () => store.state.getState(),
-		getTabs: () => store.state.getState().tabs.tabs,
 		machineOfTerminal: () => undefined,
 		// Desktop's file manager on Windows, whose name VS Code's titles below carry.
 		localFileHost: {
@@ -162,17 +170,20 @@ export function createFileTabMenuHarness(): FileTabMenuHarness {
 		openings: store.openings,
 		previews: registry,
 		quickNavigateKeys: () => [],
-		scope,
 		tabPicker: {
 			navigate: () => false,
 			pick: () => Promise.resolve(null),
 			showing: () => false,
 		},
-		typedRuntime,
-		unsavedLists: () => [],
 		untitledName: (number) => `Untitled-${String(number)}`,
-		workspaceId: WORKSPACE_ID,
 	});
+	registerWorkbenchFileTabCloseActions({
+		...common,
+		floatingArea: null,
+		focusOverlay: () => undefined,
+		unsavedLists: () => [],
+	});
+	registerWorkbenchFileTabRowActions({ ...common, rowInFront: null });
 	const runs: Promise<unknown>[] = [];
 	const options = (tabId: string) => ({
 		// The English labels, which are VS Code's titles.

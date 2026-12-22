@@ -49,7 +49,6 @@ interface UseWorkbenchOpenEditorsOptions {
 
 /** The overlay's tab Actions, and the row's, that the list runs from its buttons. */
 type OpenEditorsRowActionId =
-	| typeof WORKBENCH_ACTION_IDS.closeAllFileOverlayTabs
 	| typeof WORKBENCH_ACTION_IDS.newUntitledFileOverlayTab
 	| typeof WORKBENCH_ACTION_IDS.saveAllFileOverlayTabs;
 
@@ -67,6 +66,7 @@ export function useWorkbenchOpenEditors({
 	const runTabAction = useMemoizedFn(
 		(
 			actionId:
+				| typeof WORKBENCH_ACTION_IDS.closeAllFileOverlayTabs
 				| typeof WORKBENCH_ACTION_IDS.closeFileOverlayTab
 				| typeof WORKBENCH_ACTION_IDS.unpinFileOverlayTab,
 			target: OpenEditorsTarget,
@@ -84,6 +84,15 @@ export function useWorkbenchOpenEditors({
 		reportActionOutcome('button', () =>
 			typedRuntime.execute(actionId, undefined, { scope: actionScope, source: 'button' }),
 		);
+	});
+	/** VS Code's button of the list's header, which closes every editor in it, whatever row it is in. */
+	const closeAll = useMemoizedFn(() => {
+		const tabs =
+			workspaceId === null ? [] : workspaceTabs(workspaceId).store.state.getState().tabs.tabs;
+		const [first] = tabs;
+		if (first === undefined) return;
+		const target = { others: [], tabId: first.id };
+		runTabAction(WORKBENCH_ACTION_IDS.closeAllFileOverlayTabs, target, 'button');
 	});
 	const open = useMemoizedFn((...[tabId, how]: Parameters<OpenEditorsHost['open']>) => {
 		if (workspaceId === null) return;
@@ -160,7 +169,7 @@ export function useWorkbenchOpenEditors({
 						changes,
 						close: (target, source) =>
 							runTabAction(WORKBENCH_ACTION_IDS.closeFileOverlayTab, target, source),
-						closeAll: () => runRowAction(WORKBENCH_ACTION_IDS.closeAllFileOverlayTabs),
+						closeAll,
 						frameDrop,
 						keyInput,
 						keys: { close: closeKeys, unpin: unpinKeys },
@@ -176,6 +185,7 @@ export function useWorkbenchOpenEditors({
 		[
 			carry,
 			changes,
+			closeAll,
 			closeKeys,
 			frameDrop,
 			keyInput,

@@ -35,6 +35,7 @@ import {
 import type { WorkbenchFloatingWindows } from '../model/WorkbenchFloatingWindows';
 import type { WorkbenchProjectWorkspaceRuntime } from '../model/WorkbenchProjectWorkspaceRuntime';
 import type { WorkbenchAuthority } from '../types/workbench-authority';
+import type { WorkbenchPanelFilePlace } from '../types/workbench-panel-file';
 import { panelFileActionScopeId } from '../utils/panelFileActionScopeId';
 import { WorkbenchPanelFiles } from './WorkbenchPanelFiles';
 import {
@@ -72,8 +73,11 @@ interface UseWorkbenchFileContentsOptions {
 	 * says what it left undone.
 	 */
 	readonly closeContent: WorkbenchAuthority['close'];
-	/** A file this window opens into the floating window shows it large from the start. */
-	readonly floatingWindows: Pick<WorkbenchFloatingWindows, 'expect'>;
+	/**
+	 * A file this window opens into the floating window shows it large from the start, and a view this
+	 * window alone has acts while the large one shows it.
+	 */
+	readonly floatingWindows: Pick<WorkbenchFloatingWindows, 'expect' | 'of'>;
 	/** Gives the active tab's view the keyboard, while `stands` holds where it says when. */
 	readonly focusFiles: (stands?: () => boolean) => void;
 	/** The machine that holds a Workspace's files, by its id, or that runs a terminal, by its Presentation. */
@@ -173,10 +177,17 @@ interface WorkbenchFileContents {
 	readonly open: (workspaceId: string, event: FileOpened) => Promise<boolean>;
 	/** The Panels that show file contents, as they tell of themselves. */
 	readonly panelFiles: WorkbenchPanelFiles;
+	/** Where the Panels of a Workspace's files stand, by their file tabs. */
+	readonly placesOf: (workspaceId: string) => ReadonlyMap<string, WorkbenchPanelFilePlace>;
 	/** The active Workspace's preview; null while it has none. */
 	readonly preview: WorkbenchFilePreview | null;
 	/** The views of the Panels that show a file content, which the overlay draws; absent without Areas. */
 	readonly panelViews: readonly FileOverlayPanelView[] | undefined;
+	/**
+	 * Brings the Panel of a Workspace's file tab to the front, unless its view has the keys and so
+	 * shows already; nothing happens for a tab no Panel holds.
+	 */
+	readonly show: (workspaceId: string, fileTabId: string) => void;
 }
 
 /**
@@ -280,6 +291,8 @@ export function useWorkbenchFileContents({
 	// Client made is moving this window's tabs.
 	const contentTabs = React.useRef(new Map<string, ReadonlyMap<string, ContentTab>>());
 	const movingElsewhere = React.useRef(false);
+	// The contents a close that waits on their tabs' save question removes itself.
+	const closing = React.useRef(new Set<string>());
 	/**
 	 * Moves this window's tab of a file content another Client moved to another file, as a rename or
 	 * a Save As there does, to that file, where this window has no tab of it yet: the tab keeps its
@@ -499,8 +512,9 @@ export function useWorkbenchFileContents({
 	};
 	/**
 	 * Makes the overlay's tabs follow the Workspaces' file contents, and its active tab the file the
-	 * focused Panel shows, unless the keys are in the overlay's frame, whose own row then acts; with
-	 * `toPanel`, as the keys are given to that Panel's file, the file's tab acts wherever they are.
+	 * focused Panel shows, unless a view of the overlay's own row shows in the large floating window,
+	 * or has the keys; with `toPanel`, as the keys are given to that Panel's file, the file's tab acts
+	 * wherever they are.
 	 */
 	const syncTabs = useMemoizedFn((toPanel: boolean) => {
 		settlePending();
@@ -517,6 +531,7 @@ export function useWorkbenchFileContents({
 			const workspaceMachine = machineOf(workspace.id);
 			nameViews(workspace.id, published, workspaceMachine, unnamed);
 			const panels = withPendingContents(published, pending.current);
+			const before = contentTabs.current.get(workspace.id);
 			followMovedElsewhere(workspace.id, panels, workspaceMachine);
 			keepMovedPreview(workspace.id, panels, workspaceMachine);
 			const contents = workspaceFileContents(panels, workspaceMachine, machineOf);
@@ -524,7 +539,11 @@ export function useWorkbenchFileContents({
 			if (keys.get(workspace.id) !== key) {
 				keys.set(workspace.id, key);
 				if (contents.length > 0 || registry.peek(workspace.id) !== null) {
-					registry.store(workspace.id).dispatch({ contents, type: 'tabs-synced' });
+					const held = contentTabs.current.get(workspace.id);
+					const closed = [...(before ?? [])].flatMap(([contentId, tab]) =>
+						held?.has(contentId) === true ? [] : [tab.id],
+					);
+					registry.store(workspace.id).dispatch({ closed, contents, type: 'tabs-synced' });
 				}
 			}
 			if (workspace.id !== workspaceId) continue;
@@ -543,10 +562,12 @@ export function useWorkbenchFileContents({
 			const active = fileContentTab(shown, workspaceMachine);
 			const store = registry.peek(workspace.id);
 			if (active === null || store === null) continue;
-			// The overlay's own row acts while the keys are in its views.
+			// The overlay's own row acts while the window shows it, also before its view can take the keys.
+			const { front, mode } = floatingWindows.of(workspace.id);
+			const ownViewShows = front === 'own-views' && mode.kind === 'open';
 			const inOwnViews =
 				document.activeElement?.closest('[data-slot="file-overlay-window-part"]') ?? null;
-			if (!toPanel && inOwnViews !== null) continue;
+			if (!toPanel && (ownViewShows || inOwnViews !== null)) continue;
 			if (store.state.getState().tabs.activeId !== active.id) {
 				store.dispatch({ id: active.id, type: 'tab-activated' });
 			}
@@ -624,7 +645,7 @@ export function useWorkbenchFileContents({
 		});
 	});
 	/** Closes a content whose tab this window let go of, as the file was deleted or saved elsewhere. */
-	const closeLetGo = useMemoizedFn((content: PanelFileContent, place: PanelPlace) => {
+	const closeLetGo = useMemoizedFn((id: string, content: PanelFileContent, place: PanelPlace) => {
 		pending.current.set(content.contentId, { kind: 'closing' });
 		pendingChanged();
 		void closeContent(UNCANCELLED, {
@@ -639,12 +660,13 @@ export function useWorkbenchFileContents({
 			if (pending.current.get(content.contentId)?.kind !== 'closing') return;
 			pending.current.delete(content.contentId);
 			pendingChanged();
+			synced.current.delete(id);
 			sync();
 		});
 	});
 	// A file content follows its tab where this window moves the tab to another file, as a rename or
-	// a Save As does, and closes where this window lets go of it, as a deletion does, in whichever
-	// Panel or floating window of the Workspace shows it.
+	// a Save As does, and closes with it, as a command on the tab or the file's deletion closes it, in
+	// whichever Panel or floating window of the Workspace shows it.
 	const followTabs = useMemoizedFn((id: string, changes: readonly FileOverlayPanelTabChange[]) => {
 		// A move another Client made is in the Session already.
 		if (movingElsewhere.current) return;
@@ -663,11 +685,13 @@ export function useWorkbenchFileContents({
 				: [],
 		);
 		for (const change of changes) {
-			const tabId = change.kind === 'discarded' ? change.tab.id : change.from.id;
+			const tabId = change.kind === 'closed' ? change.tab.id : change.from.id;
 			for (const file of files) {
 				if (file.tabId !== tabId) continue;
-				if (change.kind === 'discarded') closeLetGo(file.content, file.place);
-				else followMove(file.content, change.to);
+				if (change.kind === 'retargeted') followMove(file.content, change.to);
+				else if (!closing.current.has(file.content.contentId)) {
+					closeLetGo(id, file.content, file.place);
+				}
 			}
 		}
 	});
@@ -732,7 +756,10 @@ export function useWorkbenchFileContents({
 			if (unsaved.length === 0) continue;
 			// One save question at a time: while another waits, nothing closes.
 			if (store.state.getState().tabs.pendingClose !== null) return false;
+			for (const contentId of wanted) closing.current.add(contentId);
 			store.dispatch({ target: { ids: unsaved, kind: 'tabs' }, type: 'close-requested' });
+			const { activeId: asked, pendingClose } = store.state.getState().tabs;
+			if (pendingClose !== null && asked !== null) show(workspace.id, asked);
 			const closed = await new Promise<boolean>((resolve) => {
 				const settled = (): boolean => {
 					const { tabs } = store.state.getState();
@@ -745,6 +772,7 @@ export function useWorkbenchFileContents({
 					if (settled()) stop();
 				});
 			});
+			for (const contentId of wanted) closing.current.delete(contentId);
 			if (!closed) return false;
 		}
 		return true;
@@ -823,6 +851,41 @@ export function useWorkbenchFileContents({
 			return true;
 		},
 	);
+	const placesOf = useMemoizedFn((id: string): ReadonlyMap<string, WorkbenchPanelFilePlace> => {
+		const places = new Map<string, WorkbenchPanelFilePlace>();
+		const workspace = findWorkbenchWorkspace(runtime.getSnapshot(), id);
+		if (workspace === undefined) return places;
+		const workspaceMachine = machineOf(id);
+		const shown = new Set(panelFiles.getFiles().map(({ content }) => content.contentId));
+		for (const { panel, tabId, terminalContextId } of panelsOf(workspace)) {
+			const { content } = panel;
+			const file = content.kind === 'file' ? fileContentTab(content, workspaceMachine) : null;
+			if (content.kind !== 'file' || file === null || places.has(file.id)) continue;
+			const tabs = runtime.getTerminalContext(terminalContextId)?.tabModel.getSnapshot().tabs;
+			places.set(file.id, {
+				pinned: tabs?.find((tab) => tab.id === tabId)?.pinned === true,
+				shown: shown.has(content.contentId),
+				tabId,
+				terminalContextId,
+			});
+		}
+		return places;
+	});
+	const show = useMemoizedFn((id: string, fileTab: string): void => {
+		const workspace = findWorkbenchWorkspace(runtime.getSnapshot(), id);
+		if (workspace === undefined) return;
+		const workspaceMachine = machineOf(id);
+		// Another Client may show the file in a second Panel, which has it as well as the first.
+		const hasKeys = panelFiles
+			.getFiles()
+			.some(
+				({ content }) =>
+					fileContentTab(content, workspaceMachine)?.id === fileTab &&
+					panelFiles.elementOf(content.contentId).contains(document.activeElement),
+			);
+		const found = hasKeys ? null : findFileContent(panelsOf(workspace), workspaceMachine, fileTab);
+		if (found !== null) reveal(found.contentId, found.place, workspace);
+	});
 	/** The docked Area that shows a file in this window, else the first that holds one. */
 	const dockedFileArea = (
 		workspace: WorkbenchWorkspace,
@@ -963,7 +1026,7 @@ export function useWorkbenchFileContents({
 		const shownHere = reveal(contentId, place, workspace);
 		// A content keeps its machine, so a file of another one takes the preview's place as a new one.
 		if (inPlace && replaced.content.machine !== machine) {
-			closeLetGo(replaced.content, replaced.place);
+			closeLetGo(id, replaced.content, replaced.place);
 		}
 		return shownHere;
 	};
@@ -1052,5 +1115,5 @@ export function useWorkbenchFileContents({
 					}),
 		[areas, files, heldElsewhere, ownUnsaved, panelFiles, pendingShown, workspaceMachine],
 	);
-	return { open, panelFiles, panelViews, preview };
+	return { open, panelFiles, panelViews, placesOf, preview, show };
 }

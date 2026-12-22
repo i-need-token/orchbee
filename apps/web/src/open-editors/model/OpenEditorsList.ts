@@ -1,4 +1,9 @@
-import type { FileOverlayStore, FileTab, FileTabs } from '../../file-overlay';
+import {
+	shownFileTabs,
+	type FileOverlayStore,
+	type FileTab,
+	type FileTabs,
+} from '../../file-overlay';
 import { VirtualTreeModel, type VirtualTreeRow } from '../../virtual-tree';
 import type { OpenEditorsTarget } from '../types/open-editors-host';
 
@@ -22,10 +27,10 @@ export type OpenEditorItem = OpenEditor | typeof ROOT;
 export type OpenEditorRow = VirtualTreeRow<string, OpenEditorItem>;
 
 /**
- * A Workspace's open editors: the overlay's tabs in the row's order. While the list shows, it follows
- * the tabs as VS Code's does: the active tab takes the list's focus whenever one changes, and its
- * selection as it becomes active and as tabs open, close or move. What happened meanwhile reaches a
- * hidden list as it shows again.
+ * A Workspace's open editors: the overlay's tabs in the order the window shows them. While the list
+ * shows, it follows the tabs as VS Code's does: the active tab takes the list's focus whenever one
+ * changes, and its selection as it becomes active and as tabs open, close or move. What happened
+ * meanwhile reaches a hidden list as it shows again.
  */
 export class OpenEditorsList {
 	#delayed: ReturnType<typeof setTimeout> | null = null;
@@ -111,9 +116,10 @@ export class OpenEditorsList {
 	#show(tabs: FileTabs): void {
 		const before = this.#tabs;
 		if (tabs === before || this.#delayed !== null) return;
+		const listed = shownFileTabs(tabs);
 		const sameTabs =
-			tabs.tabs.length === this.#editors.length &&
-			tabs.tabs.every(({ id }, index) => id === this.#editors[index]?.key);
+			listed.length === this.#editors.length &&
+			listed.every(({ id }, index) => id === this.#editors[index]?.key);
 		if (!sameTabs && this.#delaying) {
 			this.#delayed = setTimeout(() => {
 				this.#delayed = null;
@@ -122,10 +128,11 @@ export class OpenEditorsList {
 			return;
 		}
 		this.#tabs = tabs;
-		const editors = tabs.tabs.map((tab, index): OpenEditor => {
+		const pinned = tabs.tabs.slice(0, tabs.stickyCount);
+		const editors = listed.map((tab, index): OpenEditor => {
 			const shown = this.#editors[index];
 			const preview = tab.id === tabs.previewId;
-			const sticky = index < tabs.stickyCount;
+			const sticky = pinned.includes(tab);
 			return shown !== undefined &&
 				shown.tab === tab &&
 				shown.preview === preview &&

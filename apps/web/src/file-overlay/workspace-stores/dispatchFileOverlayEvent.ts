@@ -1,4 +1,4 @@
-import type { FileOverlayEvent, FileTab } from '../model';
+import type { ClosedFileTab, FileOverlayEvent, FileTab } from '../model';
 import type { FileOverlayStore } from './FileOverlayRegistry';
 
 /** What closing tabs asks of the content behind them; whoever shows the content answers. */
@@ -23,6 +23,8 @@ interface FileOverlayEffectPorts {
 	readonly contentKeys: (store: FileOverlayStore) => (() => void) | null;
 	/** Gives the current terminal the keys, as dismissing the open overlay does. */
 	readonly focusTerminal: () => void;
+	/** Opens closed files that Panels showed as contents of the Workspace again, one after another. */
+	readonly reopen: (tabs: readonly ClosedFileTab[]) => void;
 }
 
 /**
@@ -44,6 +46,9 @@ export function dispatchFileOverlayEvent(
 		switch (effect.kind) {
 			case 'focus-terminal':
 				ports.focusTerminal();
+				break;
+			case 'open':
+				ports.reopen(effect.tabs);
 				break;
 			case 'revert':
 				ports.content.revert(effect.tabs);

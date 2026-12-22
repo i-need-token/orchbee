@@ -19,6 +19,7 @@ export {
 	isFileTabChangeList,
 	isReadonlyFileTab,
 	selectedFileTabs,
+	shownFileTabs,
 	unsavedFileTabs,
 } from './file-tabs';
 export {
@@ -29,6 +30,7 @@ export {
 } from './file-tab-moves';
 export type { FileTabMove } from './file-tab-moves';
 export type {
+	ClosedFileTab,
 	FileTab,
 	FileTabChosenEditor,
 	FileTabContentSync,

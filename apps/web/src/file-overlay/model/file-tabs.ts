@@ -56,12 +56,14 @@ export interface FileTab {
 }
 
 /** A closed tab that Reopen Closed Editor brings back pinned, where it was if that still fits. */
-interface ClosedFileTab {
+export interface ClosedFileTab {
 	readonly editor: FileTabChosenEditor | undefined;
 	readonly id: string;
 	readonly index: number;
 	readonly input: FileTabInput;
 	readonly machine: string | undefined;
+	/** Whether a Panel's file content showed it, which its host opens as one again. */
+	readonly panel: true | undefined;
 	readonly sticky: boolean;
 	readonly terminal: string | undefined;
 }
@@ -129,21 +131,13 @@ interface FileTabRetarget {
 /** Which tabs a close takes, as VS Code's close commands choose them. */
 type FileTabCloseTarget =
 	/**
-	 * Close Editor from a key: the selected tabs, or those a list of the tabs names, that are not sticky,
-	 * unless the active one is sticky, when the most recent non-sticky tab becomes active instead.
+	 * Close Editor from a key: the selected tabs that are not sticky, unless the active one is sticky,
+	 * when the most recent non-sticky tab becomes active instead.
 	 */
-	| { readonly ids?: readonly string[]; readonly kind: 'active' }
-	/** Close All: every tab but the sticky ones. */
-	| { readonly kind: 'all' }
-	/** Close Editors to the Left or to the Right of a tab, sticky ones excepted. */
-	| { readonly id: string; readonly kind: 'left' | 'right' }
-	/** Close Others: every non-sticky tab but these, which it pins. */
-	| { readonly keepIds: readonly string[]; readonly kind: 'others' }
+	| { readonly kind: 'active' }
 	/** Closing the overlay, as Close All Editor Groups does: every tab, sticky ones too. */
 	| { readonly kind: 'overlay' }
-	/** Close Saved: every non-sticky tab without unsaved edits but these, which list files with some. */
-	| { readonly keepIds: readonly string[]; readonly kind: 'saved' }
-	/** Close from a tab's button or menu: these tabs, sticky or not. */
+	/** Any other close: these tabs, sticky or not, a Panel's files among them. */
 	| { readonly ids: readonly string[]; readonly kind: 'tabs' };
 
 /** What a press on a tab makes of the tabs selected before it. */
@@ -208,7 +202,10 @@ export type FileTabsEvent =
 	 * takes; its host opens that one.
 	 */
 	| { readonly id: string; readonly type: 'tab-previewed' }
-	/** A drag in the row moves and pins a tab; crossing the sticky boundary changes its stickiness. */
+	/**
+	 * A drag in the overlay's own row moves and pins a tab; crossing the sticky boundary changes its
+	 * stickiness. A tab that a Panel shows stays where its Panel stands.
+	 */
 	| { readonly id: string; readonly index: number; readonly type: 'tab-moved' }
 	/**
 	 * A press on a tab, which shows it: `extend`, with Shift, selects every tab from the anchor to it;
@@ -258,9 +255,14 @@ export type FileTabsEvent =
 	 * The file contents of a Workspace laid out in Areas, which are its tabs there: a content no tab
 	 * shows yet joins the row as a pinned tab, behind the active one, and a tab no content names
 	 * leaves it without the save question, as its content closed through the Session. A tab a close
-	 * waits on stays until the person decides.
+	 * waits on stays until the person decides. `closed` names the tabs whose contents are gone, which
+	 * can reopen, unlike one whose content only shows another file now.
 	 */
-	| { readonly contents: readonly FileTabContentSync[]; readonly type: 'tabs-synced' }
+	| {
+			readonly closed: readonly string[];
+			readonly contents: readonly FileTabContentSync[];
+			readonly type: 'tabs-synced';
+	  }
 	/**
 	 * Files deleted from within Orchbee, as VS Code closes the editors of a file its Explorer deletes
 	 * once the person agreed to lose their unsaved edits: these tabs close without the save question.
@@ -271,8 +273,10 @@ export type FileTabsEvent =
 	/** A new file's first line holds other words. */
 	| { readonly id: string; readonly type: 'words-changed'; readonly words: string | undefined };
 
-/** What closing tabs asks of their content; a save's outcome returns as a later event. */
+/** What closing or reopening tabs asks of their host; a save's outcome returns as a later event. */
 export type FileTabsEffect =
+	/** Open these Panels' files again as contents, in this order. */
+	| { readonly kind: 'open'; readonly tabs: readonly ClosedFileTab[] }
 	/** Drop these tabs' edits, so content that another tab still shows matches the disk again. */
 	| { readonly kind: 'revert'; readonly tabs: readonly FileTab[] }
 	/** Save these tabs, then report `close-saved` with the ones that failed. */
@@ -543,6 +547,21 @@ function isStickyIndex(draft: FileTabsDraft, index: number): boolean {
 	return index >= 0 && index < draft.stickyCount;
 }
 
+/** Whether a tab stands in the overlay's own row, which no Panel's content shows. */
+function isOwn(tab: FileTab | undefined): boolean {
+	return tab !== undefined && tab.panel !== true;
+}
+
+/** How many tabs the overlay's own row holds: they lead those that Panels show. */
+function ownCount(draft: FileTabsDraft): number {
+	return draft.tabs.filter(isOwn).length;
+}
+
+/** The tab the overlay's own row shows: the active one, or its most recent while a Panel's is active. */
+function shownInRow(draft: FileTabsDraft): string | null {
+	return draft.recent.find((id) => isOwn(draft.tabs[indexOfTab(draft, id)])) ?? null;
+}
+
 function pin(draft: FileTabsDraft, id: string): void {
 	if (draft.previewId === id) draft.previewId = null;
 }
@@ -601,15 +620,21 @@ function extendSelection(draft: FileTabsDraft, id: string): void {
 }
 
 function select(draft: FileTabsDraft, id: string, selection: FileTabSelection): void {
+	// The overlay's own row selects from the tab it shows, whichever Panel's tab is active.
+	const shown = shownInRow(draft);
+	if (shown !== null && shown !== draft.activeId && isOwn(draft.tabs[indexOfTab(draft, id)])) {
+		activate(draft, shown);
+		draft.anchorId = null;
+	}
 	if (selection === 'extend') extendSelection(draft, id);
 	else if (selection === 'toggle') toggleSelected(draft, id);
 	else if (draft.selected.has(id)) show(draft, id);
 	else activate(draft, id);
 }
 
-/** Adds a tab to the row; in the recent order it follows the active tab until it becomes active. */
+/** Adds a tab to the own row; in the recent order it follows the active tab until it becomes active. */
 function insert(draft: FileTabsDraft, index: number, tab: FileTab): void {
-	draft.tabs.splice(Math.min(index, draft.tabs.length), 0, tab);
+	draft.tabs.splice(Math.min(index, ownCount(draft)), 0, tab);
 	draft.recent.splice(Math.min(1, draft.recent.length), 0, tab.id);
 }
 
@@ -625,12 +650,9 @@ function remove(draft: FileTabsDraft, id: string, pickNext: boolean): ClosedFile
 	const sticky = isStickyIndex(draft, index);
 	if (draft.activeId === id) {
 		// A tab of the overlay's own row leaves the front to the row's most recent one, if any.
-		const rowNext =
-			tab.panel === true
-				? undefined
-				: draft.recent.find(
-						(other) => other !== id && draft.tabs[indexOfTab(draft, other)]?.panel !== true,
-					);
+		const rowNext = isOwn(tab)
+			? draft.recent.find((other) => other !== id && isOwn(draft.tabs[indexOfTab(draft, other)]))
+			: undefined;
 		const next = pickNext ? (rowNext ?? draft.recent.find((other) => other !== id)) : undefined;
 		if (next === undefined) draft.activeId = null;
 		else activate(draft, next);
@@ -643,16 +665,19 @@ function remove(draft: FileTabsDraft, id: string, pickNext: boolean): ClosedFile
 	if (pending?.ids.includes(id) === true) {
 		draft.pendingClose = { ...pending, ids: pending.ids.filter((other) => other !== id) };
 	}
-	const { editor, input, machine, terminal } = tab;
-	return { editor, id, index, input, machine, sticky, terminal };
+	const { editor, input, machine, panel, terminal } = tab;
+	return { editor, id, index, input, machine, panel, sticky, terminal };
 }
 
-/** Moves a tab within the row, which makes it sticky or not by the side of the boundary it lands. */
+/**
+ * Moves a tab within the own row, which makes it sticky or not by the side of the boundary it lands. A
+ * tab that a Panel shows stands where its Panel does.
+ */
 function move(draft: FileTabsDraft, id: string, toIndex: number): boolean {
-	const to = Math.max(0, Math.min(toIndex, draft.tabs.length - 1));
+	const to = Math.max(0, Math.min(toIndex, ownCount(draft) - 1));
 	const from = indexOfTab(draft, id);
 	const tab = draft.tabs[from];
-	if (tab === undefined || from === to) return false;
+	if (tab === undefined || !isOwn(tab) || from === to) return false;
 	if (isStickyIndex(draft, from) && to >= draft.stickyCount) draft.stickyCount -= 1;
 	else if (!isStickyIndex(draft, from) && to < draft.stickyCount) draft.stickyCount += 1;
 	draft.tabs.splice(from, 1);
@@ -681,10 +706,20 @@ function forget(draft: FileTabsDraft, id: string): void {
 		.filter((batch) => batch.length > 0);
 }
 
-/** Records one close's tabs as a batch that Reopen Closed Editor brings back together. */
-function remember(draft: FileTabsDraft, batch: readonly ClosedFileTab[]): void {
+/**
+ * Records one close's tabs as a batch that Reopen Closed Editor brings back together, without a
+ * commit's message, whose commit has read it by then, and a Markdown preview, which VS Code does not
+ * reopen.
+ */
+function remember(draft: FileTabsDraft, closed: readonly (ClosedFileTab | null)[]): void {
+	const batch = closed.filter(
+		(entry): entry is ClosedFileTab =>
+			entry !== null &&
+			entry.input.kind !== 'commit-message' &&
+			entry.input.kind !== 'markdown-preview',
+	);
 	if (batch.length === 0) return;
-	draft.closed.push([...batch]);
+	draft.closed.push(batch);
 	let excess = draft.closed.reduce((count, entries) => count + entries.length, 0);
 	excess -= MAXIMUM_CLOSED_TABS;
 	while (excess > 0) {
@@ -762,7 +797,8 @@ function open(draft: FileTabsDraft, input: FileTabInput, options: OpenOptions): 
 	if (options.index !== null) {
 		target = options.index;
 	} else {
-		target = (draft.activeId === null ? -1 : indexOfTab(draft, draft.activeId)) + 1;
+		const shown = shownInRow(draft);
+		target = (shown === null ? -1 : indexOfTab(draft, shown)) + 1;
 		if (!sticky && isStickyIndex(draft, target)) target = draft.stickyCount;
 	}
 	if (sticky) {
@@ -792,8 +828,15 @@ function open(draft: FileTabsDraft, input: FileTabInput, options: OpenOptions): 
 	activate(draft, id);
 }
 
-/** Makes the row hold exactly the tabs of `contents`, as `tabs-synced` describes. */
-function sync(draft: FileTabsDraft, contents: readonly FileTabContentSync[]): void {
+/**
+ * Makes the tabs that Panels show exactly those of `contents`, in their order after the own row's, as
+ * `tabs-synced` describes.
+ */
+function sync(
+	draft: FileTabsDraft,
+	contents: readonly FileTabContentSync[],
+	closed: readonly string[],
+): void {
 	const named = new Set<string>();
 	for (const { editor, input, machine, terminal } of contents) {
 		const id = fileTabId(input, machine);
@@ -828,33 +871,33 @@ function sync(draft: FileTabsDraft, contents: readonly FileTabContentSync[]): vo
 	}
 	// A tab whose text is unsaved stays until that text is saved or given up, as a Workspace's close
 	// asks, even once another Client closed its content; this window's closes ask first. The views
-	// this window alone holds are no contents, and Reopen Closed Editor brings back none of these.
+	// this window alone holds are no contents.
 	const waiting = new Set(draft.pendingClose?.ids ?? []);
 	const gone = draft.tabs.flatMap(({ id, panel, unsaved }) =>
 		panel !== true || named.has(id) || waiting.has(id) || unsaved ? [] : [id],
 	);
-	for (const id of gone) remove(draft, id, true);
+	const left = gone.map((id) => remove(draft, id, true));
+	remember(
+		draft,
+		left.filter((entry) => entry !== null && closed.includes(entry.id)),
+	);
+	const places = new Map([...named].map((id, place) => [id, place]));
+	const placeOf = (tab: FileTab): number => (isOwn(tab) ? -1 : (places.get(tab.id) ?? places.size));
+	draft.tabs.sort((first, second) => placeOf(first) - placeOf(second));
 }
 
 /**
  * Closes tabs in the order given, inactive ones first and the active one last, so the most recent
- * remaining tab becomes active. They form one batch for Reopen Closed Editor, without a commit's
- * message, whose commit has read it by then, and a Markdown preview, which VS Code does not reopen.
+ * remaining tab becomes active. They form one batch for Reopen Closed Editor.
  */
 function close(draft: FileTabsDraft, ids: readonly string[]): void {
-	const batch: ClosedFileTab[] = [];
-	const take = (id: string): void => {
-		const entry = remove(draft, id, true);
-		const kind = entry?.input.kind;
-		if (entry === null || kind === 'commit-message' || kind === 'markdown-preview') return;
-		batch.push(entry);
-	};
+	const batch: (ClosedFileTab | null)[] = [];
 	let closesActive = false;
 	for (const id of new Set(ids)) {
 		if (id === draft.activeId) closesActive = true;
-		else take(id);
+		else batch.push(remove(draft, id, true));
 	}
-	if (closesActive && draft.activeId !== null) take(draft.activeId);
+	if (closesActive && draft.activeId !== null) batch.push(remove(draft, draft.activeId, true));
 	remember(draft, batch);
 }
 
@@ -865,8 +908,7 @@ function close(draft: FileTabsDraft, ids: readonly string[]): void {
  */
 function chooseClosing(draft: FileTabsDraft, target: FileTabCloseTarget): readonly string[] {
 	// Past the named tabs, a close takes only the overlay's own row, never a Panel's content.
-	const row = draft.tabs.filter((tab) => tab.panel !== true);
-	const nonSticky = row.slice(draft.stickyCount).map((tab) => tab.id);
+	const row = draft.tabs.filter(isOwn);
 	switch (target.kind) {
 		case 'tabs':
 			return target.ids;
@@ -874,43 +916,18 @@ function chooseClosing(draft: FileTabsDraft, target: FileTabCloseTarget): readon
 			const activeId = draft.activeId;
 			if (activeId === null || !row.some((tab) => tab.id === activeId)) return [];
 			if (!isStickyIndex(draft, indexOfTab(draft, activeId))) {
-				if (target.ids !== undefined) return target.ids.filter((id) => nonSticky.includes(id));
-				const others = nonSticky.filter((id) => id !== activeId && draft.selected.has(id));
+				const others = row
+					.slice(draft.stickyCount)
+					.flatMap(({ id }) => (id !== activeId && draft.selected.has(id) ? [id] : []));
 				return [activeId, ...others];
 			}
 			const next = draft.recent.find((id) => {
 				const index = indexOfTab(draft, id);
-				return draft.tabs[index]?.panel !== true && !isStickyIndex(draft, index);
+				return isOwn(draft.tabs[index]) && !isStickyIndex(draft, index);
 			});
 			if (next !== undefined) activate(draft, next);
 			return [];
 		}
-		case 'others': {
-			const kept = new Set(target.keepIds);
-			for (const id of kept) pin(draft, id);
-			return nonSticky.filter((id) => !kept.has(id));
-		}
-		case 'left':
-		case 'right': {
-			if (target.kind === 'right' && draft.activeId !== null) pin(draft, draft.activeId);
-			const index = row.findIndex((tab) => tab.id === target.id);
-			if (index < 0) return [];
-			return row
-				.filter(
-					(_tab, at) =>
-						at >= draft.stickyCount && (target.kind === 'left' ? at < index : at > index),
-				)
-				.map((tab) => tab.id);
-		}
-		case 'saved':
-			return draft.recent.filter(
-				(id) =>
-					nonSticky.includes(id) &&
-					!target.keepIds.includes(id) &&
-					draft.tabs[indexOfTab(draft, id)]?.unsaved === false,
-			);
-		case 'all':
-			return nonSticky;
 		case 'overlay':
 			return row.map((tab) => tab.id);
 	}
@@ -1035,6 +1052,17 @@ export function selectedFileTabs(tabs: FileTabs, id: string): readonly FileTab[]
 }
 
 /**
+ * The tabs in the order the window shows them: the files in the Workspace's Panels, Area by Area,
+ * then the overlay's own, which the floating window's row ends with.
+ */
+export function shownFileTabs({ tabs }: Pick<FileTabs, 'tabs'>): readonly FileTab[] {
+	const inPanels = tabs.filter(({ panel }) => panel === true);
+	return inPanels.length === 0
+		? tabs
+		: [...inPanels, ...tabs.filter(({ panel }) => panel !== true)];
+}
+
+/**
  * The tabs a close of `ids` asks about, as VS Code's group asks for its editors: each with unsaved
  * edits, except a change whose file or new file has its own tab open, which asks when it closes, and
  * one more change of a file already asked about.
@@ -1081,9 +1109,11 @@ function requestClose(draft: FileTabsDraft, target: FileTabCloseTarget): readonl
  * old place when that keeps its stickiness, and activates the tab that closed last, as VS Code's batch
  * reopen ends. They reopen last closed first, so each place is the one recorded when it closed and the
  * row comes back as it was. Opening a tab drops it from the batches, so every remembered tab is closed.
+ * The files Panels showed come back as contents, which their host opens.
  */
-function reopen(draft: FileTabsDraft): void {
-	const batch = draft.closed.pop() ?? [];
+function reopen(draft: FileTabsDraft): readonly FileTabsEffect[] {
+	const closed = draft.closed.pop() ?? [];
+	const batch = closed.filter((entry) => entry.panel !== true);
 	for (let at = batch.length - 1; at >= 0; at -= 1) {
 		const entry = batch[at];
 		if (entry === undefined) continue;
@@ -1099,6 +1129,8 @@ function reopen(draft: FileTabsDraft): void {
 	}
 	const last = batch.at(-1);
 	if (last !== undefined) activate(draft, last.id);
+	const inPanels = closed.filter((entry) => entry.panel === true);
+	return inPanels.length === 0 ? NO_EFFECTS : [{ kind: 'open', tabs: inPanels }];
 }
 
 /** Brings back a tab with unsaved edits, which are never a preview's. */
@@ -1195,7 +1227,7 @@ export function transitionFileTabs(tabs: FileTabs, event: FileTabsEvent): FileTa
 			changeMarkdownPreview(draft, event.id, event.input, event.from);
 			break;
 		case 'reopen-requested':
-			reopen(draft);
+			effects = reopen(draft);
 			break;
 		case 'search-changed':
 			changeSearch(draft, event.id, event.search);
@@ -1254,7 +1286,7 @@ export function transitionFileTabs(tabs: FileTabs, event: FileTabsEvent): FileTa
 			retarget(draft, event.moves);
 			break;
 		case 'tabs-synced':
-			sync(draft, event.contents);
+			sync(draft, event.contents, event.closed);
 			break;
 		case 'tabs-rehomed':
 			for (const id of event.ids) {

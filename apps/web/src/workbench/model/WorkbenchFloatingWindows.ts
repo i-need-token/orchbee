@@ -10,21 +10,40 @@ import {
 /** What a floating window shows: a Tab of its Area, or one of the views this Client alone holds. */
 export type WorkbenchFloatingWindowFront = 'area' | 'own-views';
 
+/** The views this Client alone holds in a floating window, such as a new file's text. */
+export interface WorkbenchFloatingOwnViews {
+	/** Their tabs' ids in the order of the window's row, which shows them after its Area's Tabs. */
+	readonly ids: readonly string[];
+	/** The one that shows while they are in front; null for none. */
+	readonly shownId: string | null;
+}
+
 /** A Workspace's floating window as this Client shows it. */
 export interface WorkbenchFloatingWindow {
 	/** Its Area of Tabs, by its terminal context; null while it holds only the Client's own views. */
 	readonly areaId: string | null;
 	readonly front: WorkbenchFloatingWindowFront;
 	readonly mode: FloatingFrameMode;
-	/** How many views that this Client alone has it holds, such as a new file's text. */
-	readonly ownViews: number;
+	readonly ownViews: WorkbenchFloatingOwnViews;
 }
 
 const NO_AREAS: ReadonlyMap<string, string> = new Map();
+const NO_OWN_VIEWS: WorkbenchFloatingOwnViews = { ids: [], shownId: null };
 
 /** Whether a floating window shows its Area's Tabs large, rather than shrunk or behind own views. */
 function showsFloatingArea({ front, mode }: WorkbenchFloatingWindow): boolean {
 	return mode.kind === 'open' && front === 'area';
+}
+
+function sameOwnViews(
+	first: WorkbenchFloatingOwnViews,
+	second: WorkbenchFloatingOwnViews,
+): boolean {
+	return (
+		first.shownId === second.shownId &&
+		first.ids.length === second.ids.length &&
+		first.ids.every((id, index) => id === second.ids[index])
+	);
 }
 
 function sameWindow(first: WorkbenchFloatingWindow, second: WorkbenchFloatingWindow): boolean {
@@ -32,7 +51,7 @@ function sameWindow(first: WorkbenchFloatingWindow, second: WorkbenchFloatingWin
 		first.areaId === second.areaId &&
 		first.front === second.front &&
 		first.mode === second.mode &&
-		first.ownViews === second.ownViews
+		sameOwnViews(first.ownViews, second.ownViews)
 	);
 }
 
@@ -50,7 +69,7 @@ export class WorkbenchFloatingWindows {
 		areaId: null,
 		front: 'area',
 		mode: createFloatingFrameMode(),
-		ownViews: 0,
+		ownViews: NO_OWN_VIEWS,
 	};
 	private expected = 0;
 	private readonly listeners = new Set<() => void>();
@@ -95,7 +114,7 @@ export class WorkbenchFloatingWindows {
 	/** Shows a Workspace's window large, with its Area or this Client's own views in front. */
 	public readonly show = (workspaceId: string, front: WorkbenchFloatingWindowFront): void => {
 		const window = this.of(workspaceId);
-		if (front === 'area' ? window.areaId === null : window.ownViews === 0) return;
+		if (front === 'area' ? window.areaId === null : window.ownViews.ids.length === 0) return;
 		this.put(workspaceId, { ...window, front, mode: openFloatingFrameMode(window.mode) });
 	};
 
@@ -128,24 +147,24 @@ export class WorkbenchFloatingWindows {
 	};
 
 	/**
-	 * Follows the views this Client alone holds in a Workspace: none, or how many and whether they show
+	 * Follows the views this Client alone holds in a Workspace: none, or which and whether they show
 	 * large, which brings them in front of the Area's Tabs. Shrunk, they leave the Area in front where
 	 * it was.
 	 */
 	public readonly followOwnViews = (
 		workspaceId: string,
 		shown: FloatingFrameMode['kind'],
-		ownViews: number,
+		ownViews: WorkbenchFloatingOwnViews,
 	): void => {
 		const before = this.of(workspaceId);
 		const { areaId, front, mode } = before;
 		if (shown === 'closed') {
-			if (before.ownViews === 0) return;
+			if (before.ownViews.ids.length === 0) return;
 			this.put(workspaceId, {
 				areaId,
 				front: 'area',
 				mode: areaId === null ? closeFloatingFrameMode(mode) : mode,
-				ownViews: 0,
+				ownViews: NO_OWN_VIEWS,
 			});
 			return;
 		}
@@ -166,10 +185,14 @@ export class WorkbenchFloatingWindows {
 		});
 	};
 
-	/** Follows how many views this Client alone holds in a window that holds some. */
-	public readonly countOwnViews = (workspaceId: string, ownViews: number): void => {
+	/** Follows which views this Client alone holds in a window that holds some. */
+	public readonly renewOwnViews = (
+		workspaceId: string,
+		ownViews: WorkbenchFloatingOwnViews,
+	): void => {
 		const window = this.of(workspaceId);
-		if (window.ownViews > 0 && ownViews > 0) this.put(workspaceId, { ...window, ownViews });
+		if (window.ownViews.ids.length === 0 || ownViews.ids.length === 0) return;
+		this.put(workspaceId, { ...window, ownViews });
 	};
 
 	/** Drops the windows of Workspaces that are gone. */
@@ -200,7 +223,7 @@ export class WorkbenchFloatingWindows {
 	): WorkbenchFloatingWindow {
 		const { mode, ownViews } = before;
 		if (areaId === null) {
-			return ownViews > 0
+			return ownViews.ids.length > 0
 				? { ...before, areaId, front: 'own-views' }
 				: { ...before, areaId, front: 'area', mode: closeFloatingFrameMode(mode) };
 		}

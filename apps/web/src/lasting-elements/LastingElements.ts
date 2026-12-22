@@ -70,9 +70,15 @@ export class LastingElements<Key> {
 		this.restsWithoutKeys = restsWithoutKeys;
 	}
 
-	/** Attaches the element, out of sight, where those without a place rest. */
-	public readonly attachRest = (rest: HTMLElement | null): void => {
+	/** Attaches the element, out of sight, where those without a place rest, until the cleanup it answers. */
+	public readonly attachRest = (rest: HTMLElement | null): (() => void) => {
 		this.rest = rest;
+		const view = rest?.ownerDocument.defaultView;
+		if (this.restsWithoutKeys) view?.addEventListener('focusin', this.refuseKeys, true);
+		return () => {
+			view?.removeEventListener('focusin', this.refuseKeys, true);
+			this.rest = null;
+		};
 	};
 
 	public readonly of = (key: Key): LastingElement => {
@@ -90,6 +96,17 @@ export class LastingElements<Key> {
 			element.remove();
 			this.elements.delete(key);
 		}
+	};
+
+	/**
+	 * Takes the keys from an element at rest before anything hears that it has them. React gives them
+	 * back to what had them before a change that put it here, and a video takes them even out of sight.
+	 */
+	private readonly refuseKeys = (event: FocusEvent): void => {
+		const { target } = event;
+		if (!(target instanceof HTMLElement) || this.rest?.contains(target) !== true) return;
+		event.stopImmediatePropagation();
+		target.blur();
 	};
 
 	private create(): LastingElement {

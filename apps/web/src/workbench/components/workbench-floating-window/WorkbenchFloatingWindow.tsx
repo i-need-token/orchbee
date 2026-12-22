@@ -171,7 +171,8 @@ export function WorkbenchFloatingWindow({
 	const readWindow = () => windows.of(workspaceId);
 	const window = React.useSyncExternalStore(windows.subscribe, readWindow, readWindow);
 	const { front, mode } = window;
-	const ownViews = window.ownViews > 0;
+	const ownViewCount = window.ownViews.ids.length;
+	const ownViews = ownViewCount > 0;
 	const { kind } = mode;
 	const pip = kind === 'pip';
 	const floatDropState = React.useSyncExternalStore(
@@ -183,7 +184,7 @@ export function WorkbenchFloatingWindow({
 	const summary = useFloatingAreaSummary(context);
 	const areaInFront = context !== null && front === 'area';
 	// Everything its row holds, whichever of it shows.
-	const count = (summary?.count ?? 0) + window.ownViews;
+	const count = (summary?.count ?? 0) + ownViewCount;
 	const fileAlone = summary?.fileAlone === true;
 	const picture = pip && !fileAlone;
 	const pipPosition = useFloatingWindowPipPosition(layout, pip, workspaceId);

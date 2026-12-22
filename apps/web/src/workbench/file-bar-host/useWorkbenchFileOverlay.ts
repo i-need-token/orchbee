@@ -23,6 +23,7 @@ import {
 	readFileOverlayDiffView,
 	unsavedListedTabs,
 	writeFileOverlayDiffView,
+	type ClosedFileTab,
 	type FileChangeSide,
 	type FileOverlayChanges,
 	type FileOverlayCommandSource,
@@ -45,7 +46,6 @@ import {
 	type FileTabSearchEditorInput,
 	type FileTabSearchFileInput,
 	type FileTabSelection,
-	projectFileOverlayRow,
 } from '../../file-overlay';
 import type {
 	DesktopLocalFileHost,
@@ -62,9 +62,11 @@ import {
 } from './registerWorkbenchFileOverlayActions';
 import { pickFileTab } from './pickFileTab';
 import { registerWorkbenchFileHistoryActions } from './registerWorkbenchFileHistoryActions';
-import { registerWorkbenchFileTabMoveActions } from './registerWorkbenchFileTabMoveActions';
+import { registerWorkbenchFileTabCloseActions } from './registerWorkbenchFileTabCloseActions';
+import { registerWorkbenchFileTabRowActions } from './registerWorkbenchFileTabRowActions';
 import { useWorkbenchFileHistoryButtons } from './useWorkbenchFileHistoryButtons';
 import { WORKBENCH_ACTION_IDS, type WorkbenchActionCatalog } from '../actions/workbench-action-ids';
+import { resolveWorkbenchRowInFront } from '../model/resolveWorkbenchRowInFront';
 import type { WorkbenchFloatingWindows } from '../model/WorkbenchFloatingWindows';
 import type { WorkbenchFloatingFrame } from '../types/workbench-floating-frame';
 import type { WorkbenchFocusRouting } from '../types/workbench-focus-routing';
@@ -89,6 +91,7 @@ import type { WorkbenchScopedShortcutBinding } from '../utils/workbench-shortcut
 import type { WorkbenchAuthorityNoticeView } from '../hooks/useWorkbenchAuthorityNotice';
 import { useWorkbenchFileOverlayDrop } from './useWorkbenchFileOverlayDrop';
 import { useWorkbenchFileOverlayReturnFocus } from './useWorkbenchFileOverlayReturnFocus';
+import { createFileTabTargets } from './file-overlay-tab-targets';
 import type { WorkbenchPanelFiles } from './WorkbenchPanelFiles';
 import { workbenchQuickNavigateKeys } from './workbenchQuickNavigateKeys';
 
@@ -528,23 +531,59 @@ export function useWorkbenchFileOverlay({
 	// leaves them in the tree. A view a content cannot name, such as a new file's text, Git's
 	// output or a commit's message, stays this window's own and opens in the overlay as before.
 	const openInPanel = useMemoizedFn(
-		(id: string, event: Extract<FileOverlayEvent, { readonly type: 'file-opened' }>) => {
+		async (
+			id: string,
+			event: Extract<FileOverlayEvent, { readonly type: 'file-opened' }>,
+		): Promise<void> => {
 			const opening = { keys: true };
 			unsaidPanelOpens.current.add(opening);
 			queueMicrotask(() => unsaidPanelOpens.current.delete(opening));
-			void fileContents.open(id, event).then((shownHere) => {
-				if (shownHere && opening.keys) askOverlayKeys(true);
+			const shownHere = await fileContents.open(id, event);
+			if (shownHere && opening.keys) askOverlayKeys(true);
+		},
+	);
+	/** Opens closed files as contents again, one after another, each in the editor it closed in. */
+	const reopenInPanels = useMemoizedFn(
+		async (id: string, tabsStore: FileOverlayStore, closed: readonly ClosedFileTab[]) => {
+			for (const { editor, input, machine, terminal } of closed) {
+				if (editor === 'markdown-preview') {
+					tabsStore.openings.note(input, machine, { markdownPreview: { fragment: null } });
+				} else {
+					tabsStore.openings.note(input, machine, { editor });
+				}
+				await openInPanel(id, { input, machine, preview: false, terminal, type: 'file-opened' });
+			}
+		},
+	);
+	/**
+	 * Applies an event to a Workspace's tabs, the files its Panels show among them: a file opens as a
+	 * content, one whose tab the event shows comes to the front in its Panel, and so does the file a
+	 * close asks about, which the person then sees behind the question.
+	 */
+	const apply = useMemoizedFn(
+		(id: string, tabsStore: FileOverlayStore, event: FileOverlayEvent) => {
+			if (areas && opensInPanel(event)) {
+				void openInPanel(id, event);
+				return;
+			}
+			if (areas && (event.type === 'tab-activated' || event.type === 'tab-selected')) {
+				fileContents.show(id, event.id);
+			}
+			const asked = tabsStore.state.getState().tabs.pendingClose;
+			dispatchFileOverlayEvent(tabsStore, event, {
+				content: tabContent,
+				contentKeys,
+				focusTerminal,
+				reopen: (closed) => void reopenInPanels(id, tabsStore, closed),
 			});
+			const { activeId, pendingClose } = tabsStore.state.getState().tabs;
+			if (areas && asked === null && pendingClose !== null && activeId !== null) {
+				fileContents.show(id, activeId);
+			}
 		},
 	);
 	const dispatch = useMemoizedFn((event: FileOverlayEvent) => {
-		if (areas && opensInPanel(event) && workspaceId !== null) {
-			openInPanel(workspaceId, event);
-			return;
-		}
-		if (store !== null) {
-			dispatchFileOverlayEvent(store, event, { content: tabContent, contentKeys, focusTerminal });
-		}
+		if (workspaceId !== null && store !== null) apply(workspaceId, store, event);
 	});
 	const ownFrame = React.useMemo(
 		(): WorkbenchFloatingFrame | null =>
@@ -557,20 +596,7 @@ export function useWorkbenchFileOverlay({
 	);
 	const workspaceTabs = useMemoizedFn((id: string): WorkbenchWorkspaceTabs => {
 		const tabsStore = registry.store(id);
-		return {
-			dispatch: (event) => {
-				if (areas && opensInPanel(event)) {
-					openInPanel(id, event);
-					return;
-				}
-				dispatchFileOverlayEvent(tabsStore, event, {
-					content: tabContent,
-					contentKeys,
-					focusTerminal,
-				});
-			},
-			store: tabsStore,
-		};
+		return { dispatch: (event) => apply(id, tabsStore, event), store: tabsStore };
 	});
 	// The overlay keeps one function across renders, whichever the Workbench passes.
 	const returnToTerminal = useMemoizedFn(() => focusTerminal());
@@ -645,8 +671,11 @@ export function useWorkbenchFileOverlay({
 	);
 	// VS Code's button is disabled while the tab is the only one.
 	const closeOtherTabs = useMemoizedFn((tabId: string, source: FileOverlayCommandSource) => {
-		if (store?.state.getState().tabs.tabs.length === 1) return;
-		invokeTabAction(WORKBENCH_ACTION_IDS.closeOtherFileOverlayTabs, tabId, source);
+		if (workspaceId === null) return;
+		const actionId = WORKBENCH_ACTION_IDS.closeOtherFileOverlayTabs;
+		const invocation = { scope: actionScope, source };
+		const offered = typedRuntime.resolveAction(actionId, { tabId, workspaceId }, invocation);
+		if (offered?.availability.kind === 'enabled') invokeTabAction(actionId, tabId, source);
 	});
 	const moveTabs = useMemoizedFn(
 		(tabIds: readonly string[], before: string | null, source: FileOverlayCommandSource) => {
@@ -854,43 +883,49 @@ export function useWorkbenchFileOverlay({
 			return true;
 		});
 	}, [coverTerminal, focusOverlay, open, store]);
+	const { placesOf } = fileContents;
 	React.useEffect(() => {
 		if (frame === null || store === null || workspaceId === null) return undefined;
+		const { getState } = store.state;
+		const floatingArea = areas ? () => floatingWindows.of(workspaceId).areaId : null;
+		const targets = createFileTabTargets({
+			areas: floatingArea === null ? null : { floatingArea, places: () => placesOf(workspaceId) },
+			getTabs: () => getState().tabs,
+			workspaceId,
+		});
+		const common = {
+			actionRuntime,
+			dispatch,
+			getState,
+			scope: actionScope,
+			targets,
+			typedRuntime,
+			workspaceId,
+		};
 		const registrations = [
 			...registerWorkbenchFileOverlayActions({
-				actionRuntime,
-				dispatch,
+				...common,
 				elsewhere,
 				fileOpened,
-				floatingArea: areas ? () => floatingWindows.of(workspaceId).areaId : null,
 				focusOverlay,
 				frame,
-				// Beside Panels, the overlay's commands act on its own row.
-				getState: () => (areas ? projectFileOverlayRow(store) : store).state.getState(),
-				getPanelPreview: () => {
-					const { activeId, previewId, tabs } = store.state.getState().tabs;
-					const tab = tabs.find(({ id }) => id === previewId);
-					return tab?.panel === true ? { active: tab.id === activeId, id: tab.id } : null;
-				},
-				getTabs: () => store.state.getState().tabs.tabs,
 				localFileHost,
 				machineOfTerminal: (terminal) => tabMachine(workspaceId, terminal),
 				openings: store.openings,
 				previews: registry,
 				quickNavigateKeys,
-				scope: actionScope,
 				tabPicker,
-				typedRuntime,
-				unsavedLists,
 				untitledName,
-				workspaceId,
 			}),
-			...registerWorkbenchFileTabMoveActions({
-				dispatch,
-				getState: () => (areas ? projectFileOverlayRow(store) : store).state.getState(),
-				scope: actionScope,
-				typedRuntime,
-				workspaceId,
+			...registerWorkbenchFileTabCloseActions({
+				...common,
+				floatingArea,
+				focusOverlay,
+				unsavedLists,
+			}),
+			...registerWorkbenchFileTabRowActions({
+				...common,
+				rowInFront: areas ? () => resolveWorkbenchRowInFront(runtime, floatingWindows) : null,
 			}),
 			...registerWorkbenchFileHistoryActions({
 				dispatch,
@@ -916,8 +951,10 @@ export function useWorkbenchFileOverlay({
 		focusOverlay,
 		frame,
 		localFileHost,
+		placesOf,
 		quickNavigateKeys,
 		registry,
+		runtime,
 		store,
 		tabMachine,
 		tabPicker,

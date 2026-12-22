@@ -244,7 +244,7 @@ describe('registerWorkbenchActiveTabActions', () => {
 	it('coexists with adjacent Tab composites during all-Action discovery', () => {
 		const harness = createHarness([snapshotTab(1)], FIRST);
 		registerWorkbenchTabSelectionActions({
-			projectWorkspaceRuntime: harness.projectWorkspaceRuntime,
+			rowInFront: () => ({ shownId: null, tabs: [] }),
 			runtime: harness.runtime,
 			scope: harness.scope,
 			typedRuntime: createTypedActionRuntime<WorkbenchActionCatalog>(harness.runtime),
