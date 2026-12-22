@@ -504,7 +504,9 @@ impl Recognizers {
             }
         }
         found.or(fallback).or_else(|| {
-            let (page, block, hint) = page::read(&rows[..=last], screen.columns, screen.looks)?;
+            let full = last + 1 == rows.len();
+            let (page, block, hint) =
+                page::read(&rows[..=last], screen.columns, screen.looks, full)?;
             Some(Reading {
                 surface: Surface::AgentPage(Box::new(page)),
                 meanings: Vec::new(),

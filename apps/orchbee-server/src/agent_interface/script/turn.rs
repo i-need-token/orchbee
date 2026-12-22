@@ -94,6 +94,7 @@ impl Turn {
     pub(super) fn next(&mut self, seen: &Seen) -> Move {
         match (self.aim, seen.surface) {
             (Aim::Stop, Surface::Dialog(_) | Surface::Question(_)) => self.decline(seen),
+            (Aim::Stop, Surface::AgentPage(page)) if page.asks => self.decline(seen),
             (_, Surface::Dialog(_) | Surface::Question(_)) => Move::Refuse(Stop::StateChanged),
             // Between two of its steps a turn may show nothing for a moment.
             (Aim::Stop, Surface::Main(main)) if !main.busy() && seen.reads < IDLE => Move::Wait,
@@ -115,7 +116,8 @@ impl Turn {
     }
 
     /// Declines what agy asks, so that the turn can be cancelled: a question is skipped, and Esc
-    /// cancels the turn with a dialog, except one about a file edit, which is refused.
+    /// cancels the turn with a dialog, except one about a file edit, which is refused. It declines a
+    /// request no surface describes too.
     fn decline(&mut self, seen: &Seen) -> Move {
         if matches!(&self.last, Some(Key::Decline(asked)) if **asked == *seen.surface)
             && seen.reads < LOST
@@ -133,6 +135,7 @@ impl Turn {
                 DialogKind::FileEdit => refusal(seen.reading),
                 _ => Ready::Go(StepKey::Key(SendRegionKey::Escape), Anchor::Block),
             },
+            Surface::AgentPage(_) => Ready::Go(StepKey::Key(SendRegionKey::Escape), Anchor::Hint),
             _ => Ready::Refuse(Stop::StateChanged),
         };
         self.press(ready, Key::Decline(Box::new(seen.surface.clone())))

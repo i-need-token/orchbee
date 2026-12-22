@@ -6,8 +6,8 @@
 //!
 //! A page stands under the prompt box, from below the box's lower rule to its key hints, or takes
 //! the whole screen. In a window too low for it agy leaves the hints out, and a page then ends in
-//! the count of its rows. The pages of agy's first run stand under its logo and end in a row of
-//! buttons.
+//! the count of its rows, or at the window's last row. The pages of agy's first run stand under its
+//! logo and end in a row of buttons.
 use std::ops::Range;
 
 use orchbee_terminal_protocol::TerminalTextStyle;
@@ -43,6 +43,8 @@ const STATES: [(&str, bool); 4] = [
     ("[ ] ", false),
     ("[disabled] ", false),
 ];
+/// The states agy draws before the name of a file to review.
+const REVIEWED: [&str; 3] = ["□ new ", "✓ approved ", "✗ rejected "];
 /// What agy tells of a list in rows like those of its choices.
 const FACTS: [&str; 5] = ["Workspace", "Global", "Shared", "Path", "Description"];
 /// What a page says a key does that only moves about in it. The conversation view does that itself.
@@ -486,6 +488,14 @@ fn window(text: &str) -> Option<AgentInterfaceWindow> {
     })
 }
 
+/// How many choices `text` says stand above or below those shown, as `↑ 2 more` or `↓ 3 more`, and
+/// whether it is below.
+fn further(text: &str) -> Option<(bool, u32)> {
+    let below = text.strip_prefix("↓ ");
+    let count = below.or_else(|| text.strip_prefix("↑ "))?;
+    Some((below.is_some(), count.strip_suffix(" more")?.parse().ok()?))
+}
+
 /// The search field `text` shows, and whether it looks only once Enter is pressed.
 fn search(text: &str) -> Option<(AgentInterfaceField, bool)> {
     let field = |text: &str, hint: Option<&str>| AgentInterfaceField {
@@ -627,6 +637,7 @@ fn choice(line: &Line<'_>, looks: &Looks<'_>, at: Option<usize>) -> AgentInterfa
     let shared = at.and_then(|at| split_at_column(name, at.checked_sub(column)?));
     let (name, beside) = match shared {
         _ if line.kept => (name, "current".to_owned()),
+        _ if REVIEWED.iter().any(|state| name.starts_with(state)) => (name, beside.join(" · ")),
         Some((name, value)) if beside.is_empty() => (name, value.to_owned()),
         _ if beside.is_empty() => named(name, line.row, column, looks),
         _ => (name, beside.join(" · ")),
@@ -985,21 +996,32 @@ fn titled(text: &str) -> (String, Option<String>) {
     )
 }
 
+/// Where the rows of a page end that agy's prompt box stands above, `start` its first one, in a
+/// window with no room for its key hints: at the count of its rows, or, where that has no room
+/// either, at the last row of the window, whose rows are `full`.
+fn cut_off(rows: &[&str], start: usize, full: bool) -> Option<usize> {
+    if let Some(counted) = (start..rows.len()).rfind(|&row| window(rows[row].trim()).is_some()) {
+        let after = rows[counted + 1..].iter().filter(|row| !row.is_empty());
+        return (after.count() <= AFTER).then_some(counted + 1);
+    }
+    let titled = rows.get(start)?.starts_with(char::is_alphanumeric);
+    (full && titled && rows.last()?.starts_with(['>', ' '])).then_some(rows.len())
+}
+
 /// The page `rows` show on a screen `columns` wide, whose cells are drawn as `runs` tell, with the
-/// rows it takes and those of its key hints; none where they show no page.
+/// rows it takes and those of its key hints; none where they show no page. They are `full` where the
+/// last of them is the window's last.
 pub(super) fn read(
     rows: &[&str],
     columns: u16,
     runs: &[Runs],
+    full: bool,
 ) -> Option<(AgentPage, Range<usize>, Range<usize>)> {
     let under = under_box(rows, columns);
     let start = under.unwrap_or(0);
     let (hint, keys) = hints(rows, start, columns).or_else(|| {
-        // The window has no room for the hints.
-        under?;
-        let counted = (start..rows.len()).rfind(|&row| window(rows[row].trim()).is_some())?;
-        let after = rows[counted + 1..].iter().filter(|row| !row.is_empty());
-        (after.count() <= AFTER).then(|| (counted + 1..counted + 1, Vec::new()))
+        let end = cut_off(rows, under?, full)?;
+        Some((end..end, Vec::new()))
     })?;
     // A menu that completes the draft in the prompt box.
     if keys
@@ -1084,6 +1106,7 @@ pub(super) fn read(
     }
     let mut submits = false;
     let typed = TYPED.contains(&view.title.as_str());
+    let (mut above, mut below) = (0, 0);
     lines.retain_mut(|line| {
         let field = search(line.text).filter(|_| !written && view.field.is_none());
         if let Some((mut field, waits)) = field {
@@ -1094,6 +1117,10 @@ pub(super) fn read(
         }
         if let Some(shown) = window(line.text) {
             view.window = Some(shown);
+            return false;
+        }
+        if let Some((further_down, count)) = further(line.text) {
+            *(if further_down { &mut below } else { &mut above }) = count;
             return false;
         }
         // A rule sets two parts of the page apart, or stands for a field.
@@ -1167,10 +1194,18 @@ pub(super) fn read(
         // What leaves the page answers this first.
         back_key = view.ask.as_ref().map(|ask| ask.no.clone()).or(back_key);
     }
-    let choices = shown.iter().any(|row| row.kind == Kind::Choice);
+    let choices = shown.iter().filter(|row| row.kind == Kind::Choice).count();
+    if above.max(below) > 0 && choices > 0 {
+        let last = u32::try_from(choices).map_or(u32::MAX, |choices| above.saturating_add(choices));
+        view.window = Some(AgentInterfaceWindow {
+            first: above.saturating_add(1),
+            last,
+            total: last.saturating_add(below),
+        });
+    }
     view.rows = shown;
     let valued = view.field.as_ref().is_some_and(|field| !field.search);
-    view.actions = actions(&keys, choices, valued);
+    view.actions = actions(&keys, choices > 0, valued);
     // A list that numbers its rows and names no key for one takes Enter.
     let numbered = (view.rows.iter())
         .any(|row| row.kind == Kind::Choice && row.text.starts_with(|c: char| c.is_ascii_digit()));
@@ -1203,6 +1238,7 @@ pub(super) fn read(
             Paging::Rows
         },
         turns: turns.unwrap_or(Turns::Tab),
+        asks: asks.is_some(),
         submits,
         submit_focused: submit.map(|(_, focused)| focused),
         lines,

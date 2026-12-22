@@ -1,0 +1,17 @@
+size=100x16 cursor=99,15
+  ⎿  Exited /model command
+
+────────────────────────────────────────────────────────────────────────────────────────────────────
+>
+────────────────────────────────────────────────────────────────────────────────────────────────────
+Settings
+
+  Search:
+          ────────────────────
+
+> Agent Mode                   request review
+  Agent View on Start          off
+  Animation Speed              medium
+
+  'request review': standard behavior. 'accept-edits': auto-approve file edits, prompt for commands.
+  'plan': research and plan without making changes

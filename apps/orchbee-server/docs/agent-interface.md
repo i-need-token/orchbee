@@ -269,6 +269,13 @@ with line breaks in place of spaces. A row that names the key of an intent is ne
 the edge takes the key, the surface reads `unknown`. The words a person sees are joined again by
 the Agent's own wrapping, so a label reads the same at every width.
 
+A window too low for what the Agent asks leaves out its first rows or its last ones. A dialog still
+reads there as long as the rows shown prove that no option is missing: all of the options, where its
+surface spells them out, or else the key hints below them. A question with more options than the
+window has room for counts the others in a row of its own and reads as a page with a part of its
+rows, which its keys turn like any other page's. It still asks, so nothing leaves it on the way
+elsewhere.
+
 A page of the Agent's own that no surface names is read by the drawing they share instead: agy gives
 every page a title, tabs, a field, rows with a mark and a row of key hints in the same places, so a
 page a new release adds or changes still reads as rows and keys. Such a page never answers a request:
@@ -324,8 +331,9 @@ Measured under Windows on agy 1.5.32, and on agy 1.6.1 or 1.6.2 where a point na
   the footer names it for cancelling, and is confirmed without a key where no turn runs.
 - Esc while messages wait cancels the turn and puts all of them into the box, joined by line breaks.
   A draft that stood there is lost to it, so a `stop` first takes the draft out, and then the
-  messages, and hands both back. In a dialog or a question Esc cancels the turn as well, except in
-  the dialog about a pending edit, which takes none: there a `stop` chooses its `No`.
+  messages, and hands both back. In a dialog or a question, one that reads only as a page too, Esc
+  cancels the turn as well, except in the dialog about a pending edit, which takes none: there a
+  `stop` chooses its `No`.
 - When a stopped turn's request ends, agy's runtime may print a log line,
   `<date> <time> Error context canceled by user`, where the cursor stands, often into the prompt
   box, and agy never erases it: it draws a row again only as far as its own text reached, so the

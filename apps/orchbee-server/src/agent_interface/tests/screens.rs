@@ -677,7 +677,7 @@ fn check(name: &str, capture: &Capture, reading: &Reading) {
             };
             // `/help` and `/plugin` start with their tabs, which agy names the page after or not.
             let (title, tab) = match surface {
-                "own-config" => ("Settings", None),
+                "own-config" | "own-config-low" => ("Settings", None),
                 "own-context" => ("Context Usage", None),
                 "own-credits" => ("Antigravity CLI", None),
                 "own-help" if full => (
@@ -778,12 +778,9 @@ fn check(name: &str, capture: &Capture, reading: &Reading) {
             assert!(hint.end <= footer + 1, "{name}");
             if let Some(marked) = page.marked() {
                 assert!(takes_mark(&page.view.rows[marked]), "{name}");
-                let rows = gated(Anchor::Mark);
-                assert_eq!(
-                    (rows.start, rows.end),
-                    (page.lines[marked], hint.end),
-                    "{name}"
-                );
+                let row = page.lines[marked];
+                let expected = row.min(hint.start)..hint.end.max(row + 1);
+                assert_eq!(gated(Anchor::Mark), expected, "{name}");
             }
         }
         // A command with its argument shows no menu.
@@ -916,6 +913,23 @@ fn check(name: &str, capture: &Capture, reading: &Reading) {
                 "{name}"
             );
         }
+        // agy asks for more than the window has room for, so the view shows it as a page, which no
+        // key leaves unanswered, with the options in sight and how many there are.
+        "question-more" => {
+            let Surface::AgentPage(page) = &reading.surface else {
+                panic!("{name} reads {:?}", reading.surface)
+            };
+            assert!(page.asks && !page.view.closable, "{name}");
+            assert_eq!(page.view.title, "Question", "{name}");
+            let shown = page.view.window.map(|w| (w.first, w.last, w.total));
+            assert_eq!(shown, Some((1, 3, 6)), "{name}");
+            let options = (page.view.rows.iter())
+                .filter(|row| row.kind == AgentInterfaceRowKind::Choice)
+                .map(|row| (&row.text[..3], row.marked));
+            let expected = [("1. ", true), ("2. ", false), ("3. ", false)];
+            assert_eq!(options.collect::<Vec<_>>(), expected, "{name}");
+        }
+        // A command reads by its own lines, and as cut where agy leaves the rest out.
         "command-lines" | "command-low" | "command-review" => {
             let Surface::Dialog(dialog) = &reading.surface else {
                 panic!("{name} reads {:?}", reading.surface)

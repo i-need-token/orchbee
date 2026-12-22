@@ -207,6 +207,8 @@ pub(crate) struct AgentPage {
     pub(crate) turns: Turns,
     /// The keys that show the rows before and after those it shows.
     pub(crate) paging: Paging,
+    /// It asks for the running turn, in the place of the prompt box: Esc declines it.
+    pub(crate) asks: bool,
     /// Its search looks only once Enter is pressed.
     pub(crate) submits: bool,
     /// Whether the focus stands on the button that submits what was decided on it, and not on the
@@ -586,12 +588,15 @@ impl Reading {
     /// at the block's head or foot, such as a side question above a question and agy's usage
     /// row, are never gated.
     pub(crate) fn region(&self, anchor: Anchor) -> Option<std::ops::Range<usize>> {
-        // Any row of a page of agy's own may go on by itself, so a key there rests on its hints.
+        // Any row of a page of agy's own may go on by itself, so a key there rests on its hints, or
+        // on its title where a low window leaves them out.
         if let (Surface::AgentPage(page), Anchor::Hint | Anchor::Mark) = (&self.surface, anchor) {
             let hint = self.hint.clone()?;
             let marked = page.marked().and_then(|row| page.lines.get(row).copied());
             return Some(match marked {
-                Some(marked) if anchor == Anchor::Mark => marked.min(hint.start)..hint.end,
+                Some(marked) if anchor == Anchor::Mark => {
+                    marked.min(hint.start)..hint.end.max(marked + 1)
+                }
                 _ => hint,
             });
         }

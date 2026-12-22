@@ -750,6 +750,67 @@ fn asked() -> Vec<Case> {
     .collect()
 }
 
+/// What a person does in a window too low for a question, where it reads as a page, and with a file
+/// on agy's list of those to review, whose row agy draws with more on it once the mark is there.
+fn crowded() -> Vec<Case> {
+    const LIST: &str = "Action required (2 left)";
+    let files = |marked: usize| {
+        let mut capture = recording("own-reviews-160-full");
+        let title = (capture.rows.iter())
+            .position(|row| row.starts_with("Action required"))
+            .expect("title");
+        LIST.clone_into(&mut capture.rows[title]);
+        for (at, name) in ["alpha_plan.md", "beta_plan.md"].into_iter().enumerate() {
+            capture.rows[title + 1 + at] = if at == marked {
+                format!("› □ new {name}   open  approve reject")
+            } else {
+                format!("  □ new {name}")
+            };
+        }
+        // Nothing is decided yet.
+        capture.rows[title + 4].clear();
+        capture
+    };
+    let approve = SendRegionKey::character('y').expect("letter");
+    let escape = || key(SendRegionKey::Escape);
+    [
+        (
+            "stop at a question with more options",
+            Intent::Stop,
+            vec![
+                (recording("question-more-100-full"), escape()),
+                (recording("working-120-full"), escape()),
+            ],
+            recording("interrupted-120-normal"),
+        ),
+        (
+            "approve a file the mark is not on",
+            Intent::PressKey {
+                page: LIST.into(),
+                key: "y".into(),
+                row: Some(("□ new beta_plan.md".into(), 0)),
+            },
+            vec![
+                (files(0), key(SendRegionKey::Down)),
+                (files(1), key(approve)),
+            ],
+            recording("own-reviews-160-full"),
+        ),
+    ]
+    .into_iter()
+    .map(|(name, intent, steps, after)| {
+        let (world, keys) = along(steps, after);
+        Case {
+            name: name.to_owned(),
+            world,
+            intent,
+            settles: keys.len(),
+            keys,
+        }
+    })
+    .collect()
+}
+
 /// The buttons under agy's first pages, which Enter presses whatever the hints say of the row the
 /// focus stands on.
 fn buttons() -> Vec<Case> {
@@ -1612,7 +1673,8 @@ fn every_case(run: impl Fn(&Recognizers, &Case)) {
             run(&recognizers, &case);
         }
     }
-    for case in several().into_iter().chain(asked()).chain(buttons()) {
+    let others = [several(), asked(), buttons(), crowded()];
+    for case in others.into_iter().flatten() {
         run(&recognizers, &case);
     }
 }

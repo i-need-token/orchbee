@@ -1,0 +1,17 @@
+size=100x16 cursor=99,15
+them?
+
+Question
+────────────────────────────────────────────────────────────────────────────────────────────────────
+
+Question 1/1: Which way should the cart be rebuilt, given that the totals, the taxes, the discounts
+and the shipping costs are all worked out in different places today and that nobody has tests for
+any of them?
+
+> 1. Rewrite all of it in one go, with tests first for every rule we know about
+  2. Move one rule at a time behind the present functions and delete the old code as it empties
+  3. Leave it as it is and only write the tests
+  ↓ 3 more
+
+  ↑/↓ Navigate · enter Select · esc Skip
+esc to cancel                                  example/model-flash-01 · ⚑ 1 needs you · alt+[ agents
