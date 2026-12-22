@@ -55,6 +55,11 @@ export class WorkbenchAgentPanelViews {
 		return this.#chosen ?? (this.#mobile() ? 'conversation' : 'terminal');
 	}
 
+	/** What that Panel shows, or would if it were shown now, which leaves its own open until it is. */
+	peek(presentationId: string): WorkbenchAgentPanelView {
+		return this.#views.get(presentationId) ?? this.next();
+	}
+
 	/** What the Panel whose main Presentation this is shows; the first answer stays its own. */
 	of(presentationId: string): WorkbenchAgentPanelView {
 		let view = this.#views.get(presentationId);

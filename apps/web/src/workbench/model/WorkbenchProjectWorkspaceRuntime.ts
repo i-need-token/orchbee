@@ -149,6 +149,8 @@ export class WorkbenchProjectWorkspaceRuntime {
 	private unsavedContents: readonly string[] = [];
 	/** The file contents other Clients hold unsaved, as the Session last listed them. */
 	private heldElsewhere: ReadonlySet<string> = new Set();
+	/** What names each main Presentation whose Panel shows a conversation without a title. */
+	private shownConversationTitles: ReadonlyMap<string, string> = new Map();
 	private state = createProjectWorkspaceState();
 	private withheldTabViews: WithheldTabViews = new Map();
 	/** Where the keys are in each Workspace; one that is not here has them in its first docked Area. */
@@ -482,6 +484,7 @@ export class WorkbenchProjectWorkspaceRuntime {
 				withheldTabIds: new Set(published.withheldTabIds),
 			});
 		}
+		this.titleShownConversations(this.shownConversationTitles);
 	}
 
 	/**
@@ -790,6 +793,18 @@ export class WorkbenchProjectWorkspaceRuntime {
 	/** The Workspace whose Area of Tabs holds `presentationId`; null where no Area holds it. */
 	public getPresentationWorkspaceId(presentationId: TerminalPresentationId): string | null {
 		return this.presentationWorkspace(presentationId)?.id ?? null;
+	}
+
+	/**
+	 * Names the terminals whose Panels show their Agents' conversations, by the Panels' main
+	 * Presentations, until the conversations have titles of their own. Every other terminal goes by
+	 * its own names again.
+	 */
+	public titleShownConversations(titles: ReadonlyMap<string, string>): void {
+		this.shownConversationTitles = titles;
+		for (const context of this.contexts.values()) {
+			context.panelWorkspaceStore.transition({ titles, type: 'shown-conversations-titled' });
+		}
 	}
 
 	public applyTerminalMetadataObservation(

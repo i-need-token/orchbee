@@ -43,6 +43,11 @@ export interface TerminalPresentation {
 	readonly naturalTask?: string | null | undefined;
 	readonly naturalTitle: string | null;
 	readonly presentationId: TerminalPresentationId;
+	/**
+	 * What names the Presentation in this window while its Panel shows its Agent's conversation, which
+	 * has no title yet, so that nothing of the terminal names it; absent otherwise.
+	 */
+	readonly shownConversationTitle?: string | undefined;
 	readonly title: string;
 }
 
