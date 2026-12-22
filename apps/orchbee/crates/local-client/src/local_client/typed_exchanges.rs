@@ -575,8 +575,7 @@ impl LocalClient {
     }
 
     /// Runs `Exchanges::settings` over this client, with `wake` joined to every wait.
-    #[cfg(test)]
-    pub(crate) fn settings(
+    pub fn settings(
         &mut self,
         request: orchbee_workbench_protocol::SettingsRequest,
         deadline: Instant,

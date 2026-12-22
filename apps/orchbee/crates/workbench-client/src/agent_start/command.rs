@@ -1,6 +1,7 @@
 //! Literal launch text for the shell that types it, constructed before runtime admission.
 use crate::agent_provider::{chooses_session, executable, launch_arguments, launch_session_option};
 use orchbee_agent_observation_protocol::AgentRunToken;
+use orchbee_workbench_protocol::{AgentStartSelector, UserAgentLaunch};
 
 /// The shell a start's line is typed into, as the Host's launch record names it.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -16,16 +17,17 @@ pub(super) enum Shell {
 impl Shell {
     /// The family of line this platform's shells read, for the budget check before any effect:
     /// a Windows Host starts PowerShell or cmd, a macOS or Linux Host zsh or bash.
-    pub(super) const NATIVE: Self = if cfg!(windows) {
+    const NATIVE: Self = if cfg!(windows) {
         Self::Cmd
     } else {
         Self::Posix
     };
 }
 
-/// The provider's fixed launch arguments come first, then its launch session option with
-/// `session`, when given and the provider has one; the caller's arguments follow them. Windows
-/// shells take one literal-argv PowerShell launch; zsh and bash take the words themselves.
+/// The line that starts `provider` in `shell`: its fixed launch arguments, then its launch session
+/// option with `session`, when given and the provider has one, then `args`. It is the line the
+/// Server composes for a new terminal's shell, so the person's own alias or function of the
+/// command's name applies to both.
 pub(super) fn launch(
     provider: &str,
     args: &[String],
@@ -35,10 +37,13 @@ pub(super) fn launch(
     let program = executable(provider)?;
     let arguments = arguments(provider, args, session);
     match shell {
-        Shell::Powershell | Shell::Cmd => launch_program(program, &arguments),
-        Shell::Posix => orchbee_local_runtime::posix_command_line(program, &arguments)
-            .filter(|text| text.len() <= TYPED_LIMIT),
+        Shell::Powershell => {
+            orchbee_local_runtime::windows_powershell_agent_start_line(program, &arguments)
+        }
+        Shell::Cmd => orchbee_local_runtime::windows_cmd_agent_start_line(program, &arguments),
+        Shell::Posix => orchbee_local_runtime::posix_command_line(program, &arguments),
     }
+    .filter(|text| text.len() <= TYPED_LIMIT)
 }
 
 /// Launch text is typed into an existing shell; every shell keeps cmd.exe's smaller limit.
@@ -54,10 +59,84 @@ fn arguments(provider: &str, args: &[String], session: Option<&str>) -> Vec<Stri
         .collect()
 }
 
-/// A fresh conversation id for one start of `provider` with the caller's `args`: a random
-/// version-4 UUID in lowercase hyphenated form when the provider takes one at launch and `args`
-/// choose no conversation, else none. Nothing when entropy is unavailable, which starts without
-/// one rather than with a predictable id.
+/// Options that add up when given twice, so the start's own never replace the person's.
+const CUMULATIVE: &[&str] = &[
+    "-c",
+    "--config",
+    "-i",
+    "--image",
+    "--add-dir",
+    "--allow",
+    "--allow-tool",
+    "--allowed-tools",
+    "--allowedTools",
+    "--deny",
+    "--deny-tool",
+    "--disable",
+    "--disallowed-tools",
+    "--disallowedTools",
+    "--enable",
+    "--mcp-config",
+    "--plugin-dir",
+];
+
+/// The arguments of one start: the person's launch settings for the provider, then `own`, the
+/// start's own, which win. A single-valued option `own` gives leaves the settings with its value,
+/// since Codex refuses one given twice, and `own` naming a permission option turns the
+/// unattended-approvals preference off, as it does within the settings. Nothing after `--` is an
+/// option, so `own` goes before one the settings hold.
+pub(super) fn with_settings(
+    provider: AgentStartSelector,
+    settings: &UserAgentLaunch,
+    own: &[String],
+) -> Result<Vec<String>, &'static str> {
+    let configured = UserAgentLaunch {
+        yolo: settings.yolo && !provider.overrides_yolo(own),
+        arguments: settings.arguments.clone(),
+    }
+    .extra_arguments(provider)?;
+    let given: Vec<&str> = own
+        .iter()
+        .take_while(|word| *word != "--")
+        .filter_map(|word| option_name(provider, word))
+        .filter(|name| !CUMULATIVE.contains(name))
+        .collect();
+    let mut arguments = Vec::with_capacity(configured.len() + own.len());
+    let mut words = configured.into_iter().peekable();
+    while let Some(word) = words.next_if(|word| word != "--") {
+        if option_name(provider, &word).is_none_or(|name| !given.contains(&name)) {
+            arguments.push(word);
+        } else if !word.contains('=') {
+            // The option's value, unless it takes none and another option follows.
+            words.next_if(|value| !value.starts_with('-'));
+        }
+    }
+    arguments.extend_from_slice(own);
+    arguments.extend(words);
+    Ok(arguments)
+}
+
+/// The option `word` names, without an inline value and in its long spelling where a provider
+/// takes both; nothing when it is no option.
+fn option_name(provider: AgentStartSelector, word: &str) -> Option<&str> {
+    if !word.starts_with('-') || word == "-" {
+        return None;
+    }
+    let name = word.split_once('=').map_or(word, |(name, _)| name);
+    Some(match (provider.agent().id(), name) {
+        ("codex", "-p") => "--profile",
+        ("codex", "-s") => "--sandbox",
+        ("codex", "-a") => "--ask-for-approval",
+        ("codex", "-C") => "--cd",
+        (_, "-m") => "--model",
+        (_, name) => name,
+    })
+}
+
+/// A fresh conversation id for one start of `provider` with `args`: a random version-4 UUID in
+/// lowercase hyphenated form when the provider takes one at launch and `args` choose no
+/// conversation, else none. Nothing when entropy is unavailable, which starts without one rather
+/// than with a predictable id.
 pub(super) fn launch_session(provider: &str, args: &[String]) -> Option<String> {
     if !takes_session(provider, args) {
         return None;
@@ -81,7 +160,8 @@ fn takes_session(provider: &str, args: &[String]) -> bool {
     launch_session_option(provider).is_some() && !chooses_session(provider, args)
 }
 
-/// Whether this platform's launch text fits, with room for the id a start may add.
+/// Whether this platform's launch text fits, with room for the id a start may add. The person's
+/// launch settings are read later and count then.
 pub(super) fn fits(provider: &str, args: &[String]) -> bool {
     const SLOT: &str = "00000000-0000-4000-8000-000000000000";
     launch(
@@ -91,54 +171,6 @@ pub(super) fn fits(provider: &str, args: &[String]) -> bool {
         Shell::NATIVE,
     )
     .is_some()
-}
-
-/// The Windows form without caller arguments. Resolve the fixed provider as a typed line does, the
-/// person's own alias or function of its name first, preserving the caller's console and avoiding
-/// a multi-page encoded wrapper; a provider's
-/// fixed launch arguments are plain words that need no quoting. PowerShell single-quotes the
-/// session option and its id, so neither is read as a parameter or a number; cmd takes them bare,
-/// where both are inert. zsh and bash have no shorter form: their launch text is already the words.
-pub(super) fn interactive(provider: &str, shell: Shell, session: Option<&str>) -> Option<String> {
-    let powershell = match shell {
-        Shell::Powershell => true,
-        Shell::Cmd => false,
-        Shell::Posix => return None,
-    };
-    let program = executable(provider)?;
-    let command = if powershell {
-        orchbee_local_runtime::windows_powershell_agent(program)
-    } else {
-        program.to_owned()
-    };
-    let session = session
-        .and_then(|id| Some([launch_session_option(provider)?, id]))
-        .into_iter()
-        .flatten()
-        .map(|token| {
-            if powershell {
-                format!("'{token}'")
-            } else {
-                token.to_owned()
-            }
-        });
-    Some(
-        std::iter::once(command)
-            .chain(
-                launch_arguments(provider)
-                    .iter()
-                    .map(|arg| (*arg).to_owned()),
-            )
-            .chain(session)
-            .collect::<Vec<_>>()
-            .join(" "),
-    )
-}
-
-fn launch_program(program: &str, args: &[String]) -> Option<String> {
-    let encoded = orchbee_local_runtime::windows_encoded_command(program, args)?;
-    let text = format!("powershell.exe -NoLogo -NoProfile -EncodedCommand {encoded}");
-    (text.len() <= TYPED_LIMIT).then_some(text)
 }
 
 /// `text` as typed, marked with `run_token` for a shell that strips the mark: managed

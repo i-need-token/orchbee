@@ -351,16 +351,12 @@ impl super::CliText {
             (Locale::ZhCn, "other-machine") => {
                 "这个位置在别的机器上运行，那里暂时不能启动 Agent。请用 --panel <id> 指定这台电脑上的面板，`orchbee panel list --machine local` 会列出它们。"
             }
-            (Locale::EnUs, "command-too-long") if cfg!(windows) => {
-                "The encoded Windows launch command exceeds 8000 characters. Reduce the arguments."
-            }
             (Locale::EnUs, "command-too-long") => {
-                "The launch command exceeds 8000 characters. Reduce the arguments."
+                "The launch command, with the launch arguments set for this Agent, exceeds 8000 characters. Reduce the arguments."
             }
-            (Locale::ZhCn, "command-too-long") if cfg!(windows) => {
-                "编码后的 Windows 启动命令超过 8000 个字符，请缩短参数。"
+            (Locale::ZhCn, "command-too-long") => {
+                "启动命令（含为这个 Agent 设置的启动参数）超过 8000 个字符，请缩短参数。"
             }
-            (Locale::ZhCn, "command-too-long") => "启动命令超过 8000 个字符，请缩短参数。",
             (Locale::EnUs, "start-deadline") => {
                 "Agent startup did not finish before the deadline; its command may still be running. Inspect its terminal."
             }

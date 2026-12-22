@@ -3,5 +3,7 @@
 //! command.
 mod windows;
 pub use orchbee_user_settings::posix_command_line::{posix_command_line, posix_shell_word};
-pub(crate) use windows::{windows_agent_invocation, windows_cmd_program_invocation};
-pub use windows::{windows_encoded_command, windows_raw_command_encoded};
+pub use windows::windows_raw_command_encoded;
+pub(crate) use windows::{
+    windows_agent_invocation, windows_cmd_program_invocation, windows_script_line,
+};

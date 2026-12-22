@@ -58,6 +58,18 @@ pub fn windows_agent_start_command(program: &str, arguments: &[String]) -> Optio
     )
 }
 
+/// [The same start](windows_agent_start_command) as one line typed at a managed PowerShell prompt:
+/// the general argv adapter spans lines, so it travels encoded.
+#[must_use]
+pub fn windows_powershell_agent_start_line(program: &str, arguments: &[String]) -> Option<String> {
+    let command = windows_agent_start_command(program, arguments)?;
+    Some(if command.contains('\n') {
+        crate::command::windows_script_line(&command)
+    } else {
+        command
+    })
+}
+
 /// The line a marked cmd can take at its prompt. When an argument needs quoting, the encoded
 /// Windows argv adapter carries it intact without exposing it to cmd expansion.
 #[must_use]

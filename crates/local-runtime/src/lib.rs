@@ -113,14 +113,12 @@ pub use directory::{
     AGENT_START_VARIABLE, long_form_of_short_name, posix_reported_directory, reported_directory,
     same_existing_folder, windows_agent_start_command, windows_cmd_agent_start_line,
     windows_interactive_powershell_initialization, windows_powershell_agent,
-    windows_reported_directory,
+    windows_powershell_agent_start_line, windows_reported_directory,
 };
 mod command_outcome;
 pub use command_outcome::{CommandFailure, CommandOutput};
 mod command;
-pub use command::{
-    posix_command_line, posix_shell_word, windows_encoded_command, windows_raw_command_encoded,
-};
+pub use command::{posix_command_line, posix_shell_word, windows_raw_command_encoded};
 mod activation_record;
 mod cohort;
 mod data_root;

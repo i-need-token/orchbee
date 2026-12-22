@@ -12,6 +12,10 @@ const AMP: &str = r"C:\Users\orchbee\.amp\bin\amp.exe";
 const TERMINAL: &str = "33333333333333333333333333333333";
 
 fn input(stream: &mut LocalStream, outcome: TerminalSendOutcome) {
+    // An argument-free start types only the fixed provider command into cmd.
+    typed(stream, "amp", outcome);
+}
+fn typed(stream: &mut LocalStream, line: &str, outcome: TerminalSendOutcome) {
     let ClientMessage::TerminalSend(request) = read_client_message(stream).unwrap() else {
         panic!("one terminal send");
     };
@@ -22,8 +26,7 @@ fn input(stream: &mut LocalStream, outcome: TerminalSendOutcome) {
     let SendRecord::Paste { content } = &records[0] else {
         panic!("literal command");
     };
-    // An argument-free start types only the fixed provider command into cmd.
-    assert_eq!(content.as_bytes(), b"amp");
+    assert_eq!(content.as_bytes(), line.as_bytes());
     assert!(matches!(
         records[1],
         SendRecord::Stroke(stroke) if stroke.key() == orchbee_client_server_protocol::SendStrokeKey::Named(SendKey::Enter) && stroke.modifiers() == 0
@@ -149,7 +152,7 @@ fn startup_types_nothing_where_the_prompt_or_a_peer_cannot_confirm_it() {
     // `Busy` refuses immediately without a retry loop.
     let (output, document) = run(|mut stream| {
         bound_snapshot_reply(&mut stream);
-        shell(&mut stream);
+        prompt(&mut stream, "");
         input(
             &mut stream,
             refused(SendRejectedReason::PromptUnconfirmed(SendPromptState::Busy)),
@@ -165,7 +168,7 @@ fn startup_types_nothing_where_the_prompt_or_a_peer_cannot_confirm_it() {
     // `Settling` is asked again on the same connection, and `Busy` after it is final.
     let (output, document) = run(|mut stream| {
         bound_snapshot_reply(&mut stream);
-        shell(&mut stream);
+        prompt(&mut stream, "");
         for answer in [
             SendPromptState::Settling,
             SendPromptState::Settling,
@@ -196,7 +199,7 @@ fn startup_types_nothing_where_the_prompt_or_a_peer_cannot_confirm_it() {
             };
             accept_client(&mut stream);
             bound_snapshot_reply(&mut stream);
-            shell(&mut stream);
+            prompt(&mut stream, "");
             if attempt == 0 {
                 input(
                     &mut stream,
@@ -253,7 +256,7 @@ fn startup_types_nothing_where_the_prompt_or_a_peer_cannot_confirm_it() {
             attempts += 1;
             accept_client(&mut stream);
             bound_snapshot_reply(&mut stream);
-            shell(&mut stream);
+            prompt(&mut stream, "");
             input(
                 &mut stream,
                 refused(SendRejectedReason::PromptUnconfirmed(
@@ -293,7 +296,7 @@ fn startup_types_nothing_where_the_prompt_or_a_peer_cannot_confirm_it() {
 
     let (output, document) = run(|mut stream| {
         bound_snapshot_reply(&mut stream);
-        shell(&mut stream);
+        prompt(&mut stream, "");
         input(
             &mut stream,
             refused(SendRejectedReason::HostPromptGateUnsupported),
@@ -322,6 +325,22 @@ fn startup_types_nothing_where_the_prompt_or_a_peer_cannot_confirm_it() {
     assert!(details["submission"].is_null());
 }
 
+/// A start typed at an existing prompt passes the launch settings a new terminal's start passes.
+#[test]
+fn startup_in_an_idle_terminal_types_the_persons_launch_arguments() {
+    let (output, _) = run(|mut stream| {
+        bound_snapshot_reply(&mut stream);
+        prompt(&mut stream, "--mode rush");
+        typed(
+            &mut stream,
+            "amp --mode rush",
+            refused(SendRejectedReason::PromptUnconfirmed(SendPromptState::Busy)),
+        );
+        assert_closed(&mut stream);
+    });
+    assert_eq!(output.status.code(), Some(3));
+}
+
 #[test]
 fn startup_samples_again_after_unavailable_sample_but_preserves_permanent_host_failure() {
     let (output, document) = run(|mut stream| {
@@ -343,7 +362,7 @@ fn startup_unknown_and_partial_input_keep_their_receipts() {
     for unknown in [true, false] {
         let (output, document) = run(move |mut stream| {
             bound_snapshot_reply(&mut stream);
-            shell(&mut stream);
+            prompt(&mut stream, "");
             let outcome = if unknown {
                 TerminalSendOutcome::OutcomeUnknown {
                     progress: SendProgress::stopped(1, 10),
@@ -373,6 +392,41 @@ fn startup_unknown_and_partial_input_keep_their_receipts() {
 
 fn shell(stream: &mut LocalStream) {
     process_reply(stream, vec![process(10, None, "cmd.exe")]);
+}
+/// The idle shell a start types into, then the read of the person's settings, which hold
+/// `arguments` as Amp's launch arguments.
+fn prompt(stream: &mut LocalStream, arguments: &str) {
+    use orchbee_workbench_protocol::*;
+    shell(stream);
+    let WorkbenchRequest::Settings(request) = read_workbench_request(stream).unwrap() else {
+        panic!("settings read");
+    };
+    assert_eq!(request.operation, SettingsOperation::Read {});
+    write_workbench_response(
+        stream,
+        &WorkbenchResponse::Settings(SettingsResult {
+            protocol_version: ProtocolVersion,
+            request_id: request.request_id,
+            session_id: request.session_id,
+            outcome: SettingsOutcome::Current {
+                snapshot: Box::new(SettingsSnapshot {
+                    revision: WorkbenchRevision::new(0),
+                    file_path: None,
+                    file: SettingsFile::Ok {},
+                    platform: SettingsPlatform::Windows,
+                    values: [(
+                        SettingPath::parse("agents.launch.amp.arguments").unwrap(),
+                        Some(SettingScalar::Text(arguments.into())),
+                    )]
+                    .into(),
+                    set: Vec::new(),
+                    launch_profiles: UserSettingsValues::default().launch_profiles,
+                    diagnostics: ConfigurationDiagnostics::default(),
+                }),
+            },
+        }),
+    )
+    .unwrap();
 }
 fn accept_client(stream: &mut LocalStream) {
     use orchbee_local_client_protocol::{LocalClientMessage, read_message, write_message};

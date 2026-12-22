@@ -11,6 +11,7 @@ use crate::agent_runtime::startup::binding::StartTerminal;
 use crate::local_client::{
     LocalClient,
     agent::{AgentExchangeError, AgentExchangeFailure},
+    workbench::metadata_exchange::MetadataExchangeReason,
 };
 use orchbee_agent_observation_protocol::{
     AgentHostEpoch, AgentHostTerminalId, AgentLaunchOutcome, AgentLaunchReceipt,
@@ -20,7 +21,7 @@ use orchbee_agent_observation_protocol::{
 };
 use orchbee_local_ipc::LocalIo;
 use orchbee_terminal_protocol::{TerminalLaunchKind, TerminalProcess, TerminalProcessInfo};
-use orchbee_workbench_protocol::{PanelAgentState, Snapshot, WorkbenchPanelId};
+use orchbee_workbench_protocol::{AgentStartSelector, PanelAgentState, Snapshot, WorkbenchPanelId};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -47,8 +48,6 @@ struct Workflow<'a> {
     submission: Option<Submission>,
     delivery: DeliveryDisposition,
     last_read_failure: Option<Box<Failure>>,
-    /// The fresh conversation id both launch forms pass, when the provider takes one at launch.
-    session: Option<String>,
     /// The new shell takes no start command, so its not-idle refusal is final.
     shell_refused: bool,
     /// The terminal the start runs in, once the Snapshot shows it bound.
@@ -142,18 +141,16 @@ pub(super) fn run_admitted(
         submission: None,
         delivery: DeliveryDisposition::NotApplied,
         last_read_failure: None,
-        session: super::command::launch_session(request.provider.as_str(), &request.args),
         shell_refused: false,
         terminal: None,
     };
     // Only a Session that types the line at a confirmed prompt may receive it; there is no
     // ungated fallback. The line this platform's shells read must fit before anything is read.
     let result = if client.server_serves(orchbee_connection_handshake::PROMPT_GATED_INPUT) {
-        let session = workflow.session.as_deref();
-        let provider = request.provider.as_str();
-        match super::command::launch(provider, &request.args, session, Shell::NATIVE) {
-            Some(_) => workflow.span(&mut client, &snapshot, &target, wake),
-            None => Err(Failure::Start(StartFailure::CommandTooLong)),
+        if super::command::fits(request.provider.as_str(), &request.args) {
+            workflow.span(&mut client, &snapshot, &target, wake)
+        } else {
+            Err(Failure::Start(StartFailure::CommandTooLong))
         }
     } else {
         Err(Failure::Start(StartFailure::SessionTooOld))
@@ -237,13 +234,11 @@ impl Workflow<'_> {
             Some(TerminalLaunchKind::ManagedZsh | TerminalLaunchKind::ManagedBash) => Shell::Posix,
             _ => Shell::Cmd,
         };
-        let text = super::command::launch(
-            self.request.provider.as_str(),
-            &self.request.args,
-            self.session.as_deref(),
-            family,
-        )
-        .ok_or(Failure::Start(StartFailure::CommandTooLong))?;
+        let provider = self.request.provider.as_str();
+        let arguments = self.arguments(client, snapshot, wake)?;
+        let session = super::command::launch_session(provider, &arguments);
+        let text = super::command::launch(provider, &arguments, session.as_deref(), family)
+            .ok_or(Failure::Start(StartFailure::CommandTooLong))?;
         let Some(name) = self.request.name.clone() else {
             // Without a name nothing is reserved: the line goes once to the confirmed prompt and
             // the early check reads only the shell's own answer.
@@ -345,6 +340,30 @@ impl Workflow<'_> {
         self.observe(client, snapshot, terminal, &reservation, submitted, wake)
     }
 
+    /// What the line passes to the provider: the person's launch settings, which the Server adds
+    /// to a start in a new terminal, and the start's own arguments.
+    fn arguments(
+        &mut self,
+        client: &mut LocalClient,
+        snapshot: &Snapshot,
+        wake: Option<LocalIo<'_>>,
+    ) -> Result<Vec<String>, Failure> {
+        interrupted(wake)?;
+        let provider =
+            AgentStartSelector::parse(self.request.provider.as_str()).ok_or_else(invalid)?;
+        let settings = agent_start_runtime::settings::launch(
+            client,
+            snapshot,
+            agent_start_runtime::workbench_request_id().map_err(|_| Failure::Identity)?,
+            provider,
+            self.step()?,
+            wake,
+        )
+        .map_err(|error| self.read_failure(unread_settings(&error)))?;
+        super::command::with_settings(provider, &settings, &self.request.args)
+            .map_err(|_| invalid())
+    }
+
     /// Types the one launch line at the confirmed prompt and records its receipt; a refusal
     /// typed nothing. `run_token` marks the line for the receipt of a shell that strips the mark.
     #[allow(clippy::too_many_arguments)]
@@ -358,18 +377,7 @@ impl Workflow<'_> {
         run_token: Option<&AgentRunToken>,
         wake: Option<LocalIo<'_>>,
     ) -> Result<Instant, Failure> {
-        // Without arguments no literal argv wrapper is needed; the short form keeps the
-        // shell's echo to one line for the picker and the CLI alike.
-        let concise = self
-            .request
-            .args
-            .is_empty()
-            .then(|| {
-                let provider = self.request.provider.as_str();
-                super::command::interactive(provider, shell, self.session.as_deref())
-            })
-            .flatten();
-        let text = super::command::typed_line(concise.as_deref().unwrap_or(text), shell, run_token);
+        let text = super::command::typed_line(text, shell, run_token);
         let receipt = match agent_start_runtime::send::submit_prompt(
             client,
             &terminal.binding,
@@ -866,6 +874,28 @@ fn interrupted(wake: Option<LocalIo<'_>>) -> Result<(), Failure> {
 }
 fn invalid() -> Failure {
     Failure::Start(StartFailure::InvalidProtocol)
+}
+
+fn unread_settings(error: &agent_start_runtime::settings::Error) -> Failure {
+    use agent_start_runtime::settings::Error;
+    Failure::Start(match error {
+        Error::Unavailable => StartFailure::RuntimeUnavailable,
+        Error::Exchange(
+            MetadataExchangeReason::Deadline | MetadataExchangeReason::ResponseDeadline,
+        ) => StartFailure::Exchange(ExchangeFailure::Timeout),
+        Error::Exchange(
+            MetadataExchangeReason::ConnectionUnavailable
+            | MetadataExchangeReason::NotSubmitted
+            | MetadataExchangeReason::Write
+            | MetadataExchangeReason::Read,
+        ) => StartFailure::Exchange(ExchangeFailure::Transport),
+        Error::Exchange(MetadataExchangeReason::Encoding) => {
+            StartFailure::Exchange(ExchangeFailure::Internal)
+        }
+        Error::Exchange(MetadataExchangeReason::Correlation | MetadataExchangeReason::Protocol) => {
+            StartFailure::InvalidProtocol
+        }
+    })
 }
 
 fn refusal(outcome: AgentLaunchOutcome) -> Failure {

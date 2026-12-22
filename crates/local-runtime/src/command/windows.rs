@@ -1,28 +1,21 @@
 //! Pure literal argv encoding. Applications retain program selection and effect ownership.
 
-/// Builds UTF-16LE Base64 for Windows PowerShell's EncodedCommand.
-/// The caller owns shell selection, interactive flags and any stricter transport budget.
-/// Program discovery excludes aliases/functions; references and arguments are never script source.
-#[must_use]
-pub fn windows_encoded_command(program: &str, args: &[String]) -> Option<String> {
-    let invocation = windows_program_invocation(program, args)?;
-    let script = format!(
-        "$OutputEncoding=[Text.UTF8Encoding]::new($false);[Console]::OutputEncoding=$OutputEncoding; {invocation}"
-    );
-    let bytes: Vec<u8> = script.encode_utf16().flat_map(u16::to_le_bytes).collect();
-    let encoded = base64(&bytes);
-    // Leave room for the absolute shell and switches below CreateProcessW's 32,767 UTF-16 limit.
-    (encoded.len() <= 30_000).then_some(encoded)
-}
-
 /// Carries the same literal argv through cmd's shorter interactive command line.
 pub(crate) fn windows_cmd_program_invocation(program: &str, args: &[String]) -> Option<String> {
-    let invocation = windows_program_invocation(program, args)?;
-    let encoded = base64(invocation.as_bytes());
+    let invocation = windows_script_line(&windows_program_invocation(program, args)?);
     let line = format!(
-        r#""%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -Command "& ([scriptblock]::Create([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('{encoded}'))))""#
+        r#""%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -Command "{invocation}""#
     );
     (line.len() <= 8191).then_some(line)
+}
+
+/// `script` as one line PowerShell runs whole: the text travels encoded, so its line breaks end no
+/// line at a prompt and nothing in it meets the quoting of the shell around it.
+pub(crate) fn windows_script_line(script: &str) -> String {
+    format!(
+        "& ([scriptblock]::Create([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('{}'))))",
+        base64(script.as_bytes())
+    )
 }
 
 /// Resolves a program and starts it with literal argv in a PowerShell command. Only an

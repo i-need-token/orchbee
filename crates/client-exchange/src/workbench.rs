@@ -22,7 +22,6 @@ mod pane_graphics;
 mod panel_agent;
 mod panel_metadata;
 mod plugins;
-#[cfg(any(test, feature = "test-support"))]
 mod settings;
 mod terminal_runtime;
 mod window_title;

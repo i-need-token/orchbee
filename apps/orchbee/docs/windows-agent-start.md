@@ -53,8 +53,16 @@ it needs `--focus`, and without `--focus` the start is refused as a usage error.
 
 Agent arguments follow `--`. Repeated `--arg=<value>` is an alternative to trailing arguments;
 mixing both forms is refused. Empty arguments are retained, control characters are refused, and the
-command line this platform's shells read must fit 8000 bytes: the encoded PowerShell command on
-Windows, the [quoted words](#typed-start-in-zsh-and-bash) on macOS and Linux.
+command line this platform's shells read must fit 8000 bytes: the [Windows line](#windows-argument-boundary),
+or the [quoted words](#typed-start-in-zsh-and-bash) on macOS and Linux.
+
+Every start passes the person's launch settings for the provider, `agents.launch.<provider>.arguments`
+and `agents.launch.<provider>.yolo`. The Server adds them to a start it delivers. A typed start reads
+them from the Session once the shell is seen idle, and types nothing when they cannot be read. They
+precede the start's own arguments, which win: an option the start gives replaces the same option of
+the settings with its value, since Codex refuses one given twice, while options that add up, such as
+`--config` and `--add-dir`, stay in both; a permission or sandbox option of the start turns the
+unattended-approvals setting off. The 8000 bytes hold for the whole line.
 
 A new Tab, split or child terminal is created with the TUI's Server operations, `tab.create`,
 `panel.split` or `panel.create-terminal`, under one stale-view-retried request identity. A start
@@ -202,12 +210,10 @@ fresh id that way so the Server can [resume the conversation](../../orchbee-serv
 after a restart without a hook:
 
 - The id is a version-4 UUID in lowercase hyphenated form, from 16 bytes of operating-system
-  entropy, made once per start, so both launch forms carry the same one. Without entropy the start
-  goes ahead without an id.
+  entropy, made once per start. Without entropy the start goes ahead without an id.
 - `agent_provider::launch_session_option()` names the option beside the fixed launch words. It
-  follows them and precedes the caller's arguments; the short form single-quotes the option and the
-  id for PowerShell and leaves them bare for cmd, where both are inert.
-- Caller arguments that already choose a conversation add no id: the session option itself, with or
+  follows them and precedes the launch settings and the caller's arguments.
+- Settings or caller arguments that already choose a conversation add no id: the session option itself, with or
   without `=`, a resume, a continue of the latest conversation, a fork, or none at all (Grok `-s`,
   `--session-id`, `-r`, `--resume`, `-c`, `--continue`, `--load`, `--fork-session`; Gemini
   `--session-id`, `-r`, `--resume`; Qwen Code adds `-c`, `--continue`; Copilot `--session-id`,
@@ -280,12 +286,11 @@ reports its existing unsupported outcome.
 A start typed into an existing managed zsh or bash, or into a new Panel's shell because it has
 arguments or a name, follows the Host's `launchKind`, not the Client's platform. The line is the
 provider's command, its fixed words, a [launch-time id](#launch-time-conversation-ids) where it
-takes one, then the caller's arguments, written by `orchbee_local_runtime::posix_command_line`: a
+takes one, then the launch settings and the caller's arguments, written by `orchbee_local_runtime::posix_command_line`: a
 word of only `[A-Za-z0-9._/:,+@%=-]` stays as it is unless it starts with `=`, which zsh would
 expand to a command's path, and every other word, the empty word included, is single-quoted with
-each `'` written as `'\''`. zsh, bash and `sh` read every word back literally. There is no shorter
-argument-free form, because the words are already short, and no Right keystroke before Enter. The
-line carries the [run prefix](#launch-receipt) `: orchbee-run:<token>; `, so the receipt, the
+each `'` written as `'\''`. zsh, bash and `sh` read every word back literally. No Right keystroke
+precedes Enter. The line carries the [run prefix](#launch-receipt) `: orchbee-run:<token>; `, so the receipt, the
 history rule and the typed-run identity work as they do for managed PowerShell.
 
 ## Workflow and invariants
@@ -392,14 +397,13 @@ foreground for that step and startup keeps polling within its budget.
 
 ## Windows argument boundary
 
-An argument-free start, from the TUI or the CLI, uses a short provider command so the shell
-echoes one line: cmd invokes the fixed command name; PowerShell resolves it as a typed line does,
-the person's own alias or function first. A
-[launch-time id](#launch-time-conversation-ids) rides both forms: after the fixed words in the
-short form, and as ordinary arguments ahead of the caller's in the wrapper. No temporary launcher or
-execution-policy change is needed. A start with arguments uses the literal argument wrapper; its
-outer shell receives an ASCII PowerShell UTF-16LE encoded command that sets only UTF-8 encoding
-before dispatch. Script arguments use
+A typed line is the one a new terminal's shell gets for the same arguments. cmd takes the command's
+name, and PowerShell resolves it as a typed line does, the person's own alias or function first.
+Arguments of only `[A-Za-z0-9._:=-]` follow as they are, so the shell echoes one short line. Any
+other argument sends them all through the literal argument wrapper, PowerShell text that travels as
+UTF-8 in Base64, so it stays one line. Managed PowerShell runs it in the person's own shell; cmd
+runs it in a PowerShell without a profile, which finds programs and scripts only. No temporary
+launcher or execution-policy change is needed. Script arguments use
 single-quoted values and array splatting. Native executables use Windows argv quoting.
 Batch files use an explicit system cmd with command extensions enabled, delayed expansion
 disabled and AutoRun disabled. Embedded quotes are doubled; percent expansion is interrupted

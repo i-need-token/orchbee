@@ -1539,14 +1539,13 @@ restores that handler. Orchbee-submitted lines therefore never reach PSReadLine 
 saved file or Up-arrow recall. `directory/windows/start.ps1` comes last: when the launch sets
 `AGENT_START_VARIABLE`, it clears the variable, mints a run token, writes the run's start
 marker and runs the line `windows_agent_start_command` composed, so an Agent starts as the shell's
-first command with the same resolution a typed start uses (`windows_powershell_application`).
+first command with the same resolution a typed start uses (`windows_powershell_agent`).
 A command that is not found ends only the startup script; the interactive shell and its first
 prompt follow. Without the variable it does nothing. `AGENT_START_VARIABLE` is not Windows-only:
 the Terminal Host's managed zsh and bash startup on macOS and Linux reads the same variable. The Worker prepares this exact startup for
 admitted plain PowerShell argv; the Host build reads the same three assets, in the same order, for
-injection and exact recognition. The noninteractive `windows_encoded_command` helper sets only
-UTF-8 console and pipeline encoding; it carries no prompt or reader asset, so its typed text stays
-short. No asset writes a profile or changes an external PowerShell process. Actual 5.1/7 pipeline,
+injection and exact recognition. `windows_powershell_agent_start_line` gives the same command as one
+line for a start typed at the prompt. No asset writes a profile or changes an external PowerShell process. Actual 5.1/7 pipeline,
 prompt, first-command and PTY startup witnesses cover the managed path; arbitrary startup scripts
 remain outside it.
 The assets stay compact, without comments and with tab indentation, so the complete interactive

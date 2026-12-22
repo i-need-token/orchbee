@@ -4,6 +4,7 @@ use super::*;
 use process_wrap::std::{ChildWrapper, CommandWrap, CreationFlags, JobObject};
 use std::{
     fs,
+    os::windows::process::CommandExt as _,
     path::PathBuf,
     process::{Command, Stdio},
     thread,
@@ -24,6 +25,32 @@ impl Drop for Child {
     }
 }
 
+/// Runs `command` in an owned Job with the fixture's search path and output file.
+fn run(mut command: Command, path: &std::ffi::OsStr, output: &std::path::Path, context: &str) {
+    command
+        .env("ORCHBEE_START_ARGV_FILE", output)
+        .env("PATH", path)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null());
+    let mut wrapped = CommandWrap::from(command);
+    wrapped
+        .wrap(CreationFlags(
+            windows::Win32::System::Threading::CREATE_NO_WINDOW,
+        ))
+        .wrap(JobObject);
+    let mut child = Child(wrapped.spawn().unwrap());
+    let end = Instant::now() + Duration::from_secs(15);
+    loop {
+        if let Some(status) = child.0.try_wait().unwrap() {
+            assert!(status.success(), "{context}: {status}");
+            return;
+        }
+        assert!(Instant::now() < end, "{context}: timeout");
+        thread::sleep(Duration::from_millis(10));
+    }
+}
+
 #[test]
 fn actual_windows_programs_receive_literal_arguments() {
     let root = std::env::temp_dir().join(format!(
@@ -39,19 +66,15 @@ fn actual_windows_programs_receive_literal_arguments() {
     let output = fixture.0.join("argv.json");
     let script = fixture.0.join("dump.cjs");
     fs::write(&script, "require('fs').writeFileSync(process.env.ORCHBEE_START_ARGV_FILE,JSON.stringify(process.argv.slice(2)))").unwrap();
-    let ps = fixture.0.join("probe.ps1");
-    fs::write(&ps, "[IO.File]::WriteAllText($env:ORCHBEE_START_ARGV_FILE,(ConvertTo-Json -InputObject @($args) -Compress),[Text.UTF8Encoding]::new($false))").unwrap();
-    let batch = fixture.0.join("probe.cmd");
-    fs::write(
-        &batch,
-        format!("@echo off\r\nnode.exe \"{}\" %*\r\n", script.display()),
-    )
-    .unwrap();
+    // What a program, a script and a person's own function each saw as their arguments.
+    let witness = "[IO.File]::WriteAllText($env:ORCHBEE_START_ARGV_FILE,(ConvertTo-Json -InputObject @($args) -Compress),[Text.UTF8Encoding]::new($false))";
+    fs::write(fixture.0.join("codex.ps1"), witness).unwrap();
+    let batch = format!("@echo off\r\nnode.exe \"{}\" %*\r\n", script.display());
     for name in ["cursor-agent.cmd", "qoder.cmd"] {
-        fs::copy(&batch, fixture.0.join(name)).unwrap();
+        fs::write(fixture.0.join(name), &batch).unwrap();
     }
     // A regression must fail locally, never launch a real historical install.
-    for name in ["agent.cmd", "qodercli.cmd"] {
+    for name in ["agent.cmd", "qodercli.cmd", "codex.cmd", "claude.cmd"] {
         fs::write(fixture.0.join(name), b"@exit /b 23\r\n").unwrap();
     }
     let path = std::env::join_paths(
@@ -74,55 +97,79 @@ fn actual_windows_programs_receive_literal_arguments() {
     .into_iter()
     .map(str::to_owned)
     .collect();
-    for (program, args) in [
+    let plain: Vec<String> = ["--model", "haiku"].map(str::to_owned).to_vec();
+    let native = [vec![script.to_str().unwrap().to_owned()], values.clone()].concat();
+    let powershell = |line: Option<String>| (Shell::Powershell, line);
+    for (program, (shell, line), expected) in [
         (
-            "node.exe".to_owned(),
-            [vec![script.to_str().unwrap().to_owned()], values.clone()].concat(),
+            "node.exe",
+            powershell(orchbee_local_runtime::windows_powershell_agent_start_line(
+                "node.exe", &native,
+            )),
+            &values,
         ),
-        (ps.to_str().unwrap().to_owned(), values.clone()),
-        (batch.to_str().unwrap().to_owned(), values.clone()),
-        ("cursor".to_owned(), values.clone()),
-        ("qodercli".to_owned(), values.clone()),
+        (
+            "codex",
+            powershell(launch("codex", &values, None, Shell::Powershell)),
+            &values,
+        ),
+        (
+            "cursor",
+            powershell(launch("cursor", &values, None, Shell::Powershell)),
+            &values,
+        ),
+        (
+            "qodercli",
+            powershell(launch("qodercli", &values, None, Shell::Powershell)),
+            &values,
+        ),
+        // The person's own function of the command's name runs before an installed program.
+        (
+            "claude-code",
+            powershell(launch("claude-code", &values, None, Shell::Powershell)),
+            &values,
+        ),
+        (
+            "claude-code",
+            powershell(launch("claude-code", &plain, None, Shell::Powershell)),
+            &plain,
+        ),
+        (
+            "cursor",
+            (Shell::Cmd, launch("cursor", &values, None, Shell::Cmd)),
+            &values,
+        ),
+        (
+            "cursor",
+            (Shell::Cmd, launch("cursor", &plain, None, Shell::Cmd)),
+            &plain,
+        ),
     ] {
-        let text = if matches!(program.as_str(), "cursor" | "qodercli") {
-            launch(&program, &args, None, Shell::Powershell).unwrap()
+        let line = line.unwrap();
+        let context = format!("{program} in {shell:?}");
+        let mut command;
+        if shell == Shell::Powershell {
+            // The shell stays after the Agent ends, so neither a helper nor the error policy may
+            // leak into it.
+            command = Command::new("powershell.exe");
+            command.args([
+                "-NoLogo",
+                "-NoProfile",
+                "-Command",
+                &format!(
+                    "function claude {{ {witness} }};$before=$ErrorActionPreference;{line};if($ErrorActionPreference -ne $before -or (Test-Path Function:q)){{throw 'launch scope leaked'}}"
+                ),
+            ]);
         } else {
-            launch_program(&program, &args).unwrap()
-        };
-        // Server retains PowerShell after provider exit. Helpers and error policy
-        // must not leak into that interactive shell's parent scope.
-        let encoded = text.split_whitespace().last().unwrap();
-        let script = format!(
-            "$before=$ErrorActionPreference;& ([ScriptBlock]::Create([Text.Encoding]::Unicode.GetString([Convert]::FromBase64String('{encoded}'))));if($ErrorActionPreference -ne $before -or (Test-Path Function:q)){{throw 'launch scope leaked'}}"
-        );
-        let mut command = Command::new("powershell.exe");
-        command
-            .args(["-NoLogo", "-NoProfile", "-Command", &script])
-            .env("ORCHBEE_START_ARGV_FILE", &output)
-            .env("PATH", &path)
-            .stdin(Stdio::null())
-            .stdout(Stdio::null())
-            .stderr(Stdio::null());
-        let mut wrapped = CommandWrap::from(command);
-        wrapped
-            .wrap(CreationFlags(
-                windows::Win32::System::Threading::CREATE_NO_WINDOW,
-            ))
-            .wrap(JobObject);
-        let mut child = Child(wrapped.spawn().unwrap());
-        let end = Instant::now() + Duration::from_secs(15);
-        loop {
-            if let Some(status) = child.0.try_wait().unwrap() {
-                assert!(status.success(), "{program}: {status}");
-                break;
-            }
-            assert!(Instant::now() < end, "{program}: timeout");
-            thread::sleep(Duration::from_millis(10));
+            command = Command::new(
+                PathBuf::from(std::env::var_os("SystemRoot").unwrap()).join("System32\\cmd.exe"),
+            );
+            command.raw_arg(format!("/d /s /c \"{line}\""));
         }
-        drop(child);
+        run(command, &path, &output, &context);
         let observed: Vec<String> =
             serde_json::from_slice(&fs::read(&output).expect("argument witness")).unwrap();
-        assert_eq!(observed, values, "{program}");
+        assert_eq!(&observed, expected, "{context}");
         fs::remove_file(&output).unwrap();
     }
 }

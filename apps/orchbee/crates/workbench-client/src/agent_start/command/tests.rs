@@ -41,28 +41,95 @@ fn a_typed_line_carries_the_prefix_its_shell_strips() {
     );
     assert_eq!(typed_line("x", Shell::Cmd, Some(&token)), "x");
     assert_eq!(typed_line("x", Shell::Posix, None), "x");
-    assert!(interactive("openclaw", Shell::Posix, None).is_none());
 }
 
+/// Plain words leave a short line that names the command itself, which the shell resolves as a
+/// line the person types; no argument can break a line in two.
 #[test]
-fn argument_free_interactive_launch_is_short() {
+fn a_windows_line_is_short_for_plain_words_and_always_one_line() {
+    let words = |args: &[&str]| args.iter().map(|arg| (*arg).to_owned()).collect::<Vec<_>>();
+    let model = words(&["--model", "haiku"]);
     assert_eq!(
-        interactive("codex", Shell::Cmd, None).as_deref(),
-        Some("codex")
+        launch("codex", &model, None, Shell::Cmd).as_deref(),
+        Some("codex --model haiku")
     );
-    let text = interactive("claude-code", Shell::Powershell, None).unwrap();
-    assert!(text.len() < 160);
-    assert!(text.contains("'claude'"));
-    assert!(!text.contains("EncodedCommand"));
-    assert!(interactive("unknown", Shell::Powershell, None).is_none());
     // A provider whose bare command is not a chat starts with its fixed subcommand.
     assert_eq!(
-        interactive("openclaw", Shell::Cmd, None).as_deref(),
+        launch("openclaw", &[], None, Shell::Cmd).as_deref(),
         Some("openclaw chat")
     );
-    let text = interactive("openclaw", Shell::Powershell, None).unwrap();
-    assert!(text.starts_with("& (Get-Command 'openclaw' "));
-    assert!(text.ends_with(") chat"));
+    let text = launch("claude-code", &model, None, Shell::Powershell).unwrap();
+    assert!(text.starts_with("& (Get-Command 'claude' "), "{text}");
+    assert!(text.ends_with(") '--model' 'haiku'"), "{text}");
+    for shell in [Shell::Powershell, Shell::Cmd] {
+        let text = launch("claude-code", &words(&["two words"]), None, shell).unwrap();
+        assert!(!text.contains(['\r', '\n']), "{text}");
+    }
+}
+
+/// The person's settings come first and the start's own arguments win: no single-valued option
+/// stays twice, and the unattended-approvals preference yields to a permission option.
+#[test]
+fn a_starts_own_arguments_win_over_the_persons_launch_settings() {
+    for (provider, yolo, settings, own, expected) in [
+        (
+            "claude-code",
+            true,
+            "--model haiku",
+            "",
+            "--dangerously-skip-permissions --model haiku",
+        ),
+        (
+            "claude-code",
+            true,
+            "--model haiku",
+            "--permission-mode plan",
+            "--model haiku --permission-mode plan",
+        ),
+        (
+            "codex",
+            false,
+            "-m a --search --profile=p -c x=1",
+            "--model b -c y=2 -p q",
+            "--search -c x=1 --model b -c y=2 -p q",
+        ),
+        // A flag takes no value, and a value may look like one.
+        ("codex", false, "--oss --search", "--oss", "--search --oss"),
+        (
+            "codex",
+            false,
+            "--model a hello",
+            "--model=b",
+            "hello --model=b",
+        ),
+        // Nothing after `--` is an option, on either side.
+        (
+            "codex",
+            false,
+            "--model a -- hello",
+            "--search",
+            "--model a --search -- hello",
+        ),
+        (
+            "codex",
+            false,
+            "--model a",
+            "-- --model",
+            "--model a -- --model",
+        ),
+    ] {
+        let own: Vec<String> = own.split_whitespace().map(str::to_owned).collect();
+        let settings = UserAgentLaunch {
+            yolo,
+            arguments: settings.to_owned(),
+        };
+        let selector = AgentStartSelector::parse(provider).unwrap();
+        assert_eq!(
+            with_settings(selector, &settings, &own).unwrap().join(" "),
+            expected,
+            "{provider}: {settings:?} {own:?}"
+        );
+    }
 }
 
 /// A hyphenated version-4 UUID in lowercase.
@@ -95,7 +162,7 @@ fn a_start_gives_exactly_one_fresh_id_only_where_the_caller_chose_no_conversatio
             launch_session(provider, &[]).as_deref(),
             Some(first.as_str())
         );
-        // Both launch forms carry exactly one valid id, ahead of the caller's arguments.
+        // Every line carries exactly one valid id, ahead of the caller's arguments.
         let caller = args("--model m");
         let line = arguments(provider, &caller, Some(&first));
         assert_eq!(bound(&line), [first.as_str()], "{provider}: {line:?}");
@@ -103,21 +170,11 @@ fn a_start_gives_exactly_one_fresh_id_only_where_the_caller_chose_no_conversatio
         for shell in [Shell::Cmd, Shell::Posix] {
             assert!(launch(provider, &caller, Some(&first), shell).is_some());
         }
-        for powershell in [false, true] {
-            let shell = if powershell {
-                Shell::Powershell
-            } else {
-                Shell::Cmd
-            };
-            let text = interactive(provider, shell, Some(&first)).unwrap();
-            let quoted = |token: &str| {
-                if powershell {
-                    format!("'{token}'")
-                } else {
-                    token.to_owned()
-                }
-            };
-            let tail = format!(" {} {}", quoted("--session-id"), quoted(&first));
+        for (shell, tail) in [
+            (Shell::Cmd, format!(" --session-id {first}")),
+            (Shell::Powershell, format!(" '--session-id' '{first}'")),
+        ] {
+            let text = launch(provider, &[], Some(&first), shell).unwrap();
             assert!(text.ends_with(&tail), "{provider}: {text}");
             assert_eq!(text.matches(&first).count(), 1, "{provider}: {text}");
         }
@@ -176,10 +233,6 @@ fn a_start_gives_exactly_one_fresh_id_only_where_the_caller_chose_no_conversatio
         );
     }
     assert!(bound(&arguments("grok", &[], None)).is_empty());
-    assert_eq!(
-        interactive("openclaw", Shell::Cmd, Some("x")).as_deref(),
-        Some("openclaw chat")
-    );
 }
 
 #[test]

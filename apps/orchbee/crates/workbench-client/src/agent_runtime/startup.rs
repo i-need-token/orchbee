@@ -6,6 +6,7 @@ pub(crate) mod identity;
 pub(crate) mod observation;
 pub(crate) mod processes;
 pub(crate) mod send;
+pub(crate) mod settings;
 pub(crate) mod snapshot;
 pub(crate) mod state;
 use crate::local_client::{

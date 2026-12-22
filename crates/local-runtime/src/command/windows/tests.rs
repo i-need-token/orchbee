@@ -44,9 +44,9 @@ fn encoding_has_independent_vectors_and_bounded_input() {
         assert_eq!(base64(plain.as_bytes()), expected);
     }
     assert_eq!(literal("a'$b"), "'a''$b'");
-    assert!(windows_encoded_command("codex", &["a\nb".into()]).is_none());
-    assert!(windows_encoded_command("", &[]).is_none());
-    assert!(windows_encoded_command("pi", &["'".repeat(4096)]).is_some());
-    assert!(windows_encoded_command("pi", &["x".repeat(31 * 1024)]).is_none());
-    assert!(windows_encoded_command("pi", &vec![String::new(); 129]).is_none());
+    assert!(windows_program_invocation("codex", &["a\nb".into()]).is_none());
+    assert!(windows_program_invocation("", &[]).is_none());
+    assert!(windows_program_invocation("pi", &["'".repeat(4096)]).is_some());
+    assert!(windows_program_invocation("pi", &["x".repeat(31 * 1024)]).is_none());
+    assert!(windows_program_invocation("pi", &vec![String::new(); 129]).is_none());
 }
