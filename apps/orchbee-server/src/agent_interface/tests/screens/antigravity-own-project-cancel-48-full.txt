@@ -1,0 +1,17 @@
+size=48x16 cursor=47,15 bold=2,8,8 tab=12,9,7
+
+
+
+
+
+────────────────────────────────────────────────
+>
+────────────────────────────────────────────────
+  Projects › New Project [Cancel project creatio
+  ✓ Name    Folders
+      [x] C:\work\errands
+>     + Add a folder...
+
+Keyboard: y Cancel Project  n Keep Editing
+
+                          example/model-flash-01

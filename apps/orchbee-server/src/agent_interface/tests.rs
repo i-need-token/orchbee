@@ -141,6 +141,7 @@ const RECORDED: &[(&str, &str)] = recorded![
     "own-plugin-80-full",
     "own-plugin-ask-80-full",
     "own-plugin-path-80-full",
+    "own-project-cancel-48-full",
     "own-project-folder-80-full",
     "own-project-name-80-full",
     "own-projects-110-full",

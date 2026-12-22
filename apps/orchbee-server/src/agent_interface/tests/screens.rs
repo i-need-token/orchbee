@@ -723,6 +723,7 @@ fn check(name: &str, capture: &Capture, reading: &Reading) {
                 "own-plugin" => ("Plugins", Some("Installed (1)")),
                 "own-plugin-ask" => ("Plugins", Some("Installed (2)")),
                 "own-plugin-path" => ("Plugins", None),
+                "own-project-cancel" => ("Projects › New Project", Some("Folders")),
                 "own-project-folder" => ("Projects › New Project", None),
                 "own-project-name" => ("Projects › errands", Some("Name")),
                 "own-projects" | "own-projects-switching" => ("Projects", None),
@@ -761,6 +762,14 @@ fn check(name: &str, capture: &Capture, reading: &Reading) {
                 "own-plugin-ask" => (
                     Some(asks("Uninstall plugin \"sample-kit\"?", "sample-kit")),
                     Some("n"),
+                ),
+                // The edge cuts the question, and what was typed there goes with the page.
+                "own-project-cancel" => (
+                    Some(AgentInterfacePageAsk {
+                        about: None,
+                        ..asks("Cancel Project?", "")
+                    }),
+                    Some("y"),
                 ),
                 "own-projects-switching" => (None, None),
                 // What was decided there is submitted on the way out, and not forgotten.

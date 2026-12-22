@@ -1394,12 +1394,13 @@ pub(super) fn read(
                 about: marked.map(|row| row.text.clone()),
                 ..ask
             }),
-            // In a narrow window agy cuts its question, and its hints still say what yes does.
-            None => (marked.and_then(ask_about))
-                .or_else(|| answers.map(|label| yes_or_no(&format!("{label}?")))),
+            None => marked.and_then(ask_about),
         };
         // What leaves the page answers this first.
         back_key = view.ask.as_ref().map(|ask| ask.no.clone()).or(back_key);
+        // In a narrow window agy cuts its question, and its hints still say what each answer does.
+        view.ask =
+            (view.ask.take()).or_else(|| answers.map(|label| yes_or_no(&format!("{label}?"))));
     }
     let choices = shown.iter().filter(|row| row.kind == Kind::Choice).count();
     if above.max(below) > 0 && choices > 0 {
