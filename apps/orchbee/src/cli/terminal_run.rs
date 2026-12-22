@@ -2,13 +2,14 @@
 //! managed-shell completion under `--wait`, or text markers in any shell under `--capture`.
 mod capture;
 
-use crate::cli::command_interrupt::{self, ArmedSignals, Finish};
-use crate::cli::console_interrupt::{SignalWatch, SourceFailure};
+use crate::cli::command_interrupt::{ArmedSignals, Finish};
+use crate::cli::console_interrupt::SignalWatch;
+use crate::cli::submitted_text::{self, Unread};
 use crate::cli::{Failure, FailureKind, Output, output, query, send, terminal_output};
 use crate::cli_text::CliText;
 use crate::invocation::{
     CaptureShell, ExpectedValue, MAXIMUM_SEND_PASTE_BYTES, OutputFormat, OutputSelection,
-    OutputSource, RunCommand, Target, UsageContext, UsageReason,
+    OutputSource, Target, TextSource, UsageContext, UsageReason,
 };
 use crate::local_client::LocalClient;
 use crate::localization::Locale;
@@ -36,7 +37,7 @@ struct Attempt {
 
 pub(in crate::cli) fn run(
     target: &Target,
-    command: &RunCommand,
+    command: &TextSource,
     timeout_ms: u32,
     shell: Option<CaptureShell>,
     format: OutputFormat,
@@ -200,19 +201,19 @@ pub(in crate::cli) fn run(
 
 /// The text one paste submits: the command, read under the run's own deadline when a source
 /// declares it, inside this run's markers, or bare for `--wait`, whose managed-shell prefix
-/// follows the shell the terminal runs and fits the paste in either form. A declared source holds
-/// UTF-8 text without its trailing line breaks; a capture also submits CRLF line breaks as LF.
+/// follows the shell the terminal runs and fits the paste in either form. A capture also submits
+/// CRLF line breaks as LF.
 fn submitted(
-    command: &RunCommand,
+    command: &TextSource,
     shell: Option<CaptureShell>,
     run_id: &str,
     deadline: &mut Instant,
     signals: &mut ArmedSignals,
 ) -> Result<String, Failure> {
     let (option, path) = match command {
-        RunCommand::Operand(_) => ("<command>", None),
-        RunCommand::File(path) => ("--file", Some(path.as_str())),
-        RunCommand::Stdin => ("--stdin", None),
+        TextSource::Argument(_) => ("<command>", None),
+        TextSource::File(path) => ("--file", Some(path.as_str())),
+        TextSource::Stdin => ("--stdin", None),
     };
     let invalid = |expected| Failure {
         usage: Some(Box::new(UsageReason::InvalidValue {
@@ -223,34 +224,14 @@ fn submitted(
         })),
         ..Failure::new(FailureKind::InvalidUsage)
     };
-    let text = match command {
-        RunCommand::Operand(text) => text.clone(),
-        RunCommand::File(_) | RunCommand::Stdin => {
-            let bytes = command_interrupt::acquire_document(
-                path,
-                MAXIMUM_SEND_PASTE_BYTES,
-                deadline,
-                signals,
-            )
-            .map_err(|failure| match failure {
-                SourceFailure::Standard(failure) => failure,
-                SourceFailure::Timeout { .. } => error(FailureKind::Timeout, "input-unavailable"),
-                SourceFailure::Cancelled { .. } => {
-                    error(FailureKind::Cancelled, "input-unavailable")
-                }
-            })?;
-            let text = String::from_utf8(bytes).map_err(|_| invalid(ExpectedValue::CommandText))?;
-            let text = text.replace("\r\n", "\n");
-            let text = text.trim_end_matches(['\r', '\n']);
-            if text.is_empty() {
-                return Err(invalid(ExpectedValue::CommandText));
-            }
-            if shell == Some(CaptureShell::Cmd) && text.contains(['\n', '\r']) {
-                return Err(invalid(ExpectedValue::CmdCommandLine));
-            }
-            text.to_owned()
-        }
-    };
+    let text = submitted_text::read(command, deadline, signals).map_err(|unread| match unread {
+        Unread::Source(failure) => failure,
+        Unread::Ended(kind) => error(kind, "input-unavailable"),
+        Unread::NoText => invalid(ExpectedValue::CommandText),
+    })?;
+    if shell == Some(CaptureShell::Cmd) && text.contains(['\n', '\r']) {
+        return Err(invalid(ExpectedValue::CmdCommandLine));
+    }
     let (input, pasted) = match shell {
         Some(shell) => {
             let input = capture::wrapped(shell, run_id, &text.replace("\r\n", "\n"));

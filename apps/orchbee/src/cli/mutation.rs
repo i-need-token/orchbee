@@ -1487,6 +1487,7 @@ mod workflow {
             MutationCommand::TerminalSend { .. }
             | MutationCommand::TerminalRunWait { .. }
             | MutationCommand::AgentSendKeys { .. }
+            | MutationCommand::AgentSend { .. }
             | MutationCommand::AgentPrompt { .. } => {
                 Err(Failure::new(FailureKind::InternalFailure))
             }
@@ -2063,11 +2064,28 @@ mod workflow {
             return Err(Failure::new(FailureKind::Incompatible)
                 .details(stage_reason_details("capability", "child-terminal-actions")));
         }
-        // A Session that did not list the capability refuses a machine for a new Tab or split, and
+        // Nor does it name one.
+        if matches!(
+            &resolved.action,
+            WorkbenchAction::PanelCreateTerminal {
+                target: orchbee_workbench_protocol::WorkbenchPanelTerminalTarget::Child {
+                    custom_label: Some(_),
+                    ..
+                },
+                ..
+            }
+        ) && !client.server_serves(orchbee_connection_handshake::CHILD_TERMINAL_LABEL)
+        {
+            return Err(Failure::new(FailureKind::Incompatible)
+                .details(stage_reason_details("capability", "child-terminal-label")));
+        }
+        // A Session that did not list the capability refuses a machine for a new terminal, and
         // changes no level's machine, so neither is ever sent to it.
         if (matches!(
             &resolved.action,
-            WorkbenchAction::TabCreate { options, .. } | WorkbenchAction::PanelSplit { options, .. }
+            WorkbenchAction::TabCreate { options, .. }
+                | WorkbenchAction::PanelSplit { options, .. }
+                | WorkbenchAction::PanelCreateTerminal { options, .. }
                 if options.machine.is_some()
         ) || machine_change(&resolved.action).is_some())
             && !client.server_serves(orchbee_connection_handshake::MACHINE_PLACEMENT)

@@ -164,12 +164,17 @@ impl super::CliText {
                 "读取 Agent 的终端输出。",
             ),
             HelpTopic::Command(CommandPath::AgentStart) => (
-                "Start an Agent in a new Tab, a split, a child terminal, or an idle terminal.",
-                "在新标签页、拆分面板、子终端或空闲终端中启动 Agent。",
+                "Start an Agent, with a name and its first task.",
+                "启动 Agent，并给它名字和第一个任务。",
             ),
-            HelpTopic::Command(CommandPath::AgentPrompt) => {
-                ("Submit a prompt to an Agent.", "向 Agent 提交提示词。")
-            }
+            HelpTopic::Command(CommandPath::AgentSend) => (
+                "Send a message to an Agent, which can answer it.",
+                "给 Agent 发送消息，对方可以回复。",
+            ),
+            HelpTopic::Command(CommandPath::AgentPrompt) => (
+                "Type a text into an Agent exactly as written.",
+                "把文字原样输入 Agent。",
+            ),
             HelpTopic::Command(CommandPath::AgentSendKeys) => {
                 ("Send key presses to an Agent.", "向 Agent 发送按键。")
             }
@@ -825,8 +830,8 @@ impl super::CliText {
                 "--session <name> 选择本地会话，默认 default。名称为 1..64 个 ASCII 字母、数字、点、下划线或连字符，不以点开头或结尾，也不能是 con、nul 等 Windows 设备名。只差大小写的名称指同一会话。显式 --session 覆盖继承的路由和 ORCHBEE_SESSION。",
             ),
             HelpText::MachinePlacementRules => (
-                "Use orchbee --machine <name-or-id> <command> to run what workspace create, tab create, panel split or panel create-terminal --child makes on a saved remote machine, in this computer's session; --machine local runs it on this computer. With workspace list, tab list, panel list or terminal list it lists only what runs on that machine, connected or not. With browser open the page runs there and loads that machine's localhost. Other commands take only --machine local. --cwd names a path on that machine: an absolute path there, or home, and ~ for workspace create, for its home folder; current and relative paths name this computer's folders and are refused. Duplicate names, and for a creation disabled machines and connection kinds this version does not support, are refused.",
-                "使用 orchbee --machine <name-or-id> <command>，让 workspace create、tab create、panel split 或 panel create-terminal --child 新建的终端在已保存的远程机器上运行，仍属于这台电脑的会话；--machine local 表示在这台电脑上运行。用于 workspace list、tab list、panel list 或 terminal list 时，只列出运行在那台机器上的内容，无论它是否已连接。用于 browser open 时，网页在那台机器上运行，加载那台机器的 localhost。其他命令只接受 --machine local。--cwd 指那台机器上的路径：那台机器上的绝对路径，或表示它主目录的 home（workspace create 也可用 ~）；current 和相对路径指这台电脑上的文件夹，会被拒绝。拒绝重名；新建时还拒绝已停用的机器和此版本不支持的连接方式。",
+                "Use orchbee --machine <name-or-id> <command> to run what workspace create, tab create, panel split, panel create-terminal --child or agent start makes on a saved remote machine, in this computer's session; --machine local runs it on this computer. With workspace list, tab list, panel list or terminal list it lists only what runs on that machine, connected or not. With browser open the page runs there and loads that machine's localhost. Other commands take only --machine local. --cwd names a path on that machine: an absolute path there, or home, and ~ for workspace create, for its home folder; current and relative paths name this computer's folders and are refused. Duplicate names, and for a creation disabled machines and connection kinds this version does not support, are refused.",
+                "使用 orchbee --machine <name-or-id> <command>，让 workspace create、tab create、panel split、panel create-terminal --child 或 agent start 新建的终端在已保存的远程机器上运行，仍属于这台电脑的会话；--machine local 表示在这台电脑上运行。用于 workspace list、tab list、panel list 或 terminal list 时，只列出运行在那台机器上的内容，无论它是否已连接。用于 browser open 时，网页在那台机器上运行，加载那台机器的 localhost。其他命令只接受 --machine local。--cwd 指那台机器上的路径：那台机器上的绝对路径，或表示它主目录的 home（workspace create 也可用 ~）；current 和相对路径指这台电脑上的文件夹，会被拒绝。拒绝重名；新建时还拒绝已停用的机器和此版本不支持的连接方式。",
             ),
             HelpText::Usage => ("Usage", "用法"),
             HelpText::QuickStart => ("Quick start", "快速开始"),

@@ -85,8 +85,11 @@ Cardinal `--direction` values are `left|right|up|down`. Ordered Tab movement use
 `--order previous|next|first|last`; text search uses `--search-direction forward|backward`.
 A Panel-family target is positional, with `--current` for contextual selection; other families
 use typed `--panel` or `--terminal` selectors. Names use `--label` for display metadata and
-`--name` for managed identity. Provider selection uses canonical provider names: a command whose sole subject is one provider to start, such as `agent start`, takes it
-as its first positional operand with the same closed set; capability subsets must be documented.
+`--name` for managed identity; `agent start --name` sets the title of the Agent's terminal, which
+is what the Agent commands address it by. Provider selection uses canonical provider names. A
+command whose sole subject is one provider to start, such as `agent start`, takes it as its first
+positional operand, as the canonical name or the command that starts the provider, such as
+`claude`; capability subsets must be documented.
 Key modifiers use `ctrl+`, `alt+`,
 `shift+`, `super+`, with canonical lowercase named keys and literal printable scalar input.
 

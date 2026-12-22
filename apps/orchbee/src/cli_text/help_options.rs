@@ -30,10 +30,40 @@ impl super::CliText {
                 "Type the command at the reference Panel's own prompt; refused for the caller's own Panel.",
                 "在参照面板自身的提示符处输入命令；不能用于调用者自己的面板。",
             ),
+            (CommandPath::AgentStart, "--name") => (
+                "<name>",
+                "What the other Agent commands call it, and the title of its terminal: 1 to 32 letters, digits, '-', '_' or '.'.",
+                "其他 Agent 命令对它的称呼，也是它终端的标题：1 到 32 个字母、数字、'-'、'_' 或 '.'。",
+            ),
+            (CommandPath::AgentStart, "--task") => (
+                "<text>",
+                "Its first message, sent once it is ready.",
+                "它的第一条消息，就绪后发送。",
+            ),
+            (CommandPath::AgentStart, "--task-file") => (
+                "<path|->",
+                "Read the task from a UTF-8 file, or from standard input with -.",
+                "从 UTF-8 文件读取任务；用 - 则从标准输入读取。",
+            ),
             (CommandPath::AgentStart, "--wait-ready") => (
                 "",
-                "After starting, wait within --timeout until the Agent is idle and ready for a prompt.",
-                "启动后在 --timeout 内等到 Agent 空闲、可以接收提示。",
+                "Return once the Agent takes a prompt; a task implies it.",
+                "等到 Agent 能接收提示时才返回；带任务时自动如此。",
+            ),
+            (CommandPath::AgentStart, "--timeout") => (
+                "<ms>",
+                "Deadline of the whole start: 3001 to 300000 ms; default: 30000, or 90000 with a task.",
+                "整个启动过程的时限：3001 到 300000 毫秒；默认 30000，带任务时为 90000。",
+            ),
+            (CommandPath::AgentSend, "--file") => (
+                "<path>",
+                "Read the message from a UTF-8 file instead of <text>.",
+                "从 UTF-8 文件读取消息，代替 <text>。",
+            ),
+            (CommandPath::AgentSend, "--stdin") => (
+                "",
+                "Read the message from standard input instead of <text>.",
+                "从标准输入读取消息，代替 <text>。",
             ),
             (CommandPath::AgentStart, "--split") => (
                 "<right|down>",
@@ -839,6 +869,11 @@ impl super::CliText {
                     "<n>",
                     "Monotonic sequence number for this source.",
                     "此来源单调递增的序号。",
+                ),
+                "--machine" => (
+                    "<machine>",
+                    "A saved machine's name or ID, or local for the session's computer; orchbee machine list shows them.",
+                    "已保存机器的名称或 ID，或用 local 表示会话所在的电脑；orchbee machine list 会列出它们。",
                 ),
                 "--session" => (
                     "<name>",

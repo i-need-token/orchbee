@@ -7,6 +7,7 @@ use crate::invocation::{AgentPromptWait, OutputFormat};
 use crate::localization::Locale;
 
 mod workflow;
+pub(super) use workflow::{Delivery, deliver};
 
 struct ResolvedWait {
     client: Option<orchbee_workbench_protocol::WorkbenchClientId>,

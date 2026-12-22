@@ -122,6 +122,8 @@ pub(crate) enum ExpectedValue {
     AgentWaitTimeout,
     AgentStartTimeout,
     AgentStartProvider,
+    /// `agent start --name`: a name every shell passes on as one word.
+    AgentStartName,
     AgentStartArgument,
     ServerStopRequestId,
     SendText,

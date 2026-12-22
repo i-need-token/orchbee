@@ -2,7 +2,8 @@
 
 use super::{
     AgentSelector, AgentTarget, AgentWaitCondition, AgentWaitTimeout, ExpectedValue,
-    FailureEnvelope, Options, ParseFailure, Resource, UsageContext, UsageReason, target,
+    FailureEnvelope, MAXIMUM_AGENT_NAME, MAXIMUM_SEND_PASTE_BYTES, Options, ParseFailure, Resource,
+    TextSource, UsageContext, UsageReason, handles, missing_required, target,
     target_syntax::claimed_resource, usage_with,
 };
 use orchbee_agent_observation_protocol::{
@@ -136,6 +137,86 @@ pub(super) fn agent_wait_timeout_option(
             envelope,
         )),
     }
+}
+
+/// `agent start --name`: the title the Agent's terminal gets.
+pub(super) fn agent_start_name(
+    options: &Options,
+    context: UsageContext,
+    envelope: FailureEnvelope,
+) -> Result<Option<PanelCustomLabel>, ParseFailure> {
+    let Some(value) = options.name.as_deref() else {
+        return Ok(None);
+    };
+    Some(value)
+        .filter(|name| handles::is_plain_name(name) && name.chars().count() <= MAXIMUM_AGENT_NAME)
+        .and_then(|name| PanelCustomLabel::parse(name).ok())
+        .map(Some)
+        .ok_or_else(|| {
+            usage_with(
+                UsageReason::InvalidValue {
+                    context,
+                    option: "--name",
+                    value: value.to_owned(),
+                    expected: ExpectedValue::AgentStartName,
+                },
+                envelope,
+            )
+        })
+}
+
+/// `agent start --task` or `--task-file`, where `-` reads standard input: the first message the
+/// Agent gets.
+pub(super) fn agent_start_task(
+    options: &Options,
+    context: UsageContext,
+    envelope: FailureEnvelope,
+) -> Result<Option<TextSource>, ParseFailure> {
+    match (&options.task, options.task_file.as_deref()) {
+        (Some(text), _) => message("--task", text, context, envelope).map(Some),
+        (None, Some("-")) => Ok(Some(TextSource::Stdin)),
+        (None, Some(path)) => Ok(Some(TextSource::File(path.to_owned()))),
+        (None, None) => Ok(None),
+    }
+}
+
+/// The text `agent send` sends: the one operand after the Agent, or its declared source.
+pub(super) fn agent_send_text(
+    words: &[&str],
+    options: &Options,
+    context: UsageContext,
+    envelope: FailureEnvelope,
+) -> Result<TextSource, ParseFailure> {
+    if let Some(path) = &options.file {
+        return Ok(TextSource::File(path.clone()));
+    }
+    if options.stdin {
+        return Ok(TextSource::Stdin);
+    }
+    match words.first() {
+        Some(text) => message("<text>", text, context, envelope),
+        None => Err(missing_required(context, "<text>", envelope)),
+    }
+}
+
+fn message(
+    option: &'static str,
+    text: &str,
+    context: UsageContext,
+    envelope: FailureEnvelope,
+) -> Result<TextSource, ParseFailure> {
+    if text.trim().is_empty() || text.len() > MAXIMUM_SEND_PASTE_BYTES {
+        return Err(usage_with(
+            UsageReason::InvalidValue {
+                context,
+                option,
+                value: String::new(),
+                expected: ExpectedValue::PromptText,
+            },
+            envelope,
+        ));
+    }
+    Ok(TextSource::Argument(text.to_owned()))
 }
 
 pub(super) fn agent_selector(

@@ -1,9 +1,9 @@
 //! The `--machine` prefix, the program's hidden entries, and the requests a routed packet may run.
 use super::grammar::Availability;
 use super::{
-    ExpectedValue, FailureEnvelope, MutationCommand, OutputFormat, ParseFailure, QueryCommand,
-    Request, RuntimeStatusScope, SelectedRequest, TerminalSendInput, UsageContext, UsageReason,
-    format_envelope, plugins, scan, selection_envelope, usage_with,
+    AgentStartPlace, ExpectedValue, FailureEnvelope, MutationCommand, OutputFormat, ParseFailure,
+    QueryCommand, Request, RuntimeStatusScope, SelectedRequest, TerminalSendInput, UsageContext,
+    UsageReason, format_envelope, plugins, scan, selection_envelope, usage_with,
 };
 use orchbee_release_records::CrossBuildName;
 
@@ -119,7 +119,10 @@ pub(super) fn parse(tokens: Vec<String>) -> Result<SelectedRequest, ParseFailure
 fn folder_elsewhere(mut failure: ParseFailure, selector: &str) -> ParseFailure {
     if !crate::machines::names_this_computer(selector)
         && let Some(UsageReason::InvalidValue {
-            context: UsageContext::Path("tab create" | "panel split" | "panel create-terminal"),
+            context:
+                UsageContext::Path(
+                    "agent start" | "tab create" | "panel split" | "panel create-terminal",
+                ),
             option: "--cwd",
             expected,
             ..
@@ -133,9 +136,9 @@ fn folder_elsewhere(mut failure: ParseFailure, selector: &str) -> ParseFailure {
 
 /// `--machine`: what the command creates runs on that machine's node, or on this computer for
 /// `local`, in this computer's Session, so `--session` still names this computer's Session. A
-/// Workspace, a Tab, a split and a new child terminal take it, and a list keeps what runs on that
-/// machine. No command is forwarded to another computer; any other command runs here with `local`
-/// and refuses another machine.
+/// Workspace, a Tab, a split, a new child terminal and an Agent started in one of these take it,
+/// and a list keeps what runs on that machine. No command is forwarded to another computer; any
+/// other command runs here with `local` and refuses another machine.
 fn placed(
     mut selected: SelectedRequest,
     selector: String,
@@ -187,6 +190,21 @@ fn placed_on(
         Request::PanelTerminalCreation { command, .. }
             if command.member == super::panel_terminal_creation::Member::Child =>
         {
+            command.machine = Some(selector);
+            Ok(selected)
+        }
+        // `--here` types at a prompt that already runs somewhere.
+        Request::AgentStart { command, format } => {
+            if command.place == AgentStartPlace::Here {
+                return Err(usage_with(
+                    UsageReason::ConflictingOptions {
+                        context: UsageContext::Path("agent start"),
+                        first: "--machine",
+                        second: "--here",
+                    },
+                    selection_envelope(Some(*format)),
+                ));
+            }
             command.machine = Some(selector);
             Ok(selected)
         }

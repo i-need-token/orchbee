@@ -279,9 +279,11 @@ orchbee terminal read "$PANEL" --source recent --lines 50          # recent phys
 orchbee terminal read "$PANEL" --source recent-unwrapped --lines 20 # last 20 logical lines
 orchbee terminal wait-output "$PANEL" --regex 'build (ok|FAILED)'  # alternate search
 orchbee terminal send "$PANEL" --key ctrl+c
-printf 'summarize this\n' | orchbee terminal send "$PANEL" --stdin --enter
-orchbee terminal send "$PANEL" --file prompt.txt --enter
+printf 'make test\n' | orchbee terminal send "$PANEL" --stdin --enter
+orchbee terminal send "$PANEL" --file input.txt --enter
 ```
+
+To write to an Agent, use [`agent send`](#6-observe-agents) instead.
 
 `send` submits one input sequence from exactly one source family: literal
 `--text`, repeatable `--key`, a regular `--file`, or `--stdin`. Stdin accepts

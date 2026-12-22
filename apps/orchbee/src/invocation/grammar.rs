@@ -77,6 +77,20 @@ pub(crate) fn listed(words: &[&str]) -> bool {
 }
 pub(crate) const PREFIX_FLAGS: &[&str] = &["--machine"];
 
+/// Commands whose help names `--machine`: those that take another machine than this computer.
+const MACHINE_COMMANDS: &[CommandPath] = &[
+    CommandPath::AgentStart,
+    CommandPath::BrowserOpen,
+    CommandPath::PanelCreateTerminal,
+    CommandPath::PanelList,
+    CommandPath::PanelSplit,
+    CommandPath::TabCreate,
+    CommandPath::TabList,
+    CommandPath::TerminalList,
+    CommandPath::WorkspaceCreate,
+    CommandPath::WorkspaceList,
+];
+
 pub(crate) struct RootModeFlag {
     pub(crate) spelling: &'static str,
     pub(crate) requires_no_seen_flags: bool,
@@ -355,6 +369,9 @@ pub(crate) fn help_flags(path: CommandPath) -> Vec<&'static str> {
             .filter(|option| option.role == OptionRole::Global)
             .map(|option| option.spelling),
     );
+    if MACHINE_COMMANDS.contains(&path) {
+        flags.extend(PREFIX_FLAGS);
+    }
     if command.format {
         flags.push("--format");
     }

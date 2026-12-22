@@ -8,7 +8,7 @@ use super::{
     command_interrupt::{ArmedSignals, Finish},
     console_interrupt::SignalWatch,
     failure_output, query,
-    results::{self, Projection},
+    results::Projection,
     stale_retry::{Ended, StaleRetry},
     success_output,
 };
@@ -76,7 +76,9 @@ pub(super) fn run(command: &QueryCommand, format: OutputFormat, locale: Locale) 
             deadline,
             signals.poll_fd(),
         )?;
-        let own = own_presentation(&snapshot, caller.as_ref());
+        let own = caller
+            .as_ref()
+            .and_then(|caller| caller.presentation(&snapshot));
         let offset = cursor
             .as_ref()
             .map(|c| {
@@ -205,15 +207,6 @@ pub(super) fn run(command: &QueryCommand, format: OutputFormat, locale: Locale) 
     };
     output.finalization = finalization;
     output
-}
-
-/// The terminal this command runs in, where the Session shows it.
-fn own_presentation(snapshot: &Snapshot, caller: Option<&CallerTerminal>) -> Option<String> {
-    let caller = caller?;
-    results::terminal_rows(snapshot)
-        .into_iter()
-        .find(|row| caller.binds(row))
-        .map(|row| row.presentation_id)
 }
 
 /// The machine a listed Agent's terminal runs on, with the label this computer saved for it;

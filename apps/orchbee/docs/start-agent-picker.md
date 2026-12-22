@@ -38,11 +38,12 @@ filters at once by product name, command or provider id. `Esc` first clears a qu
 the close control acts like `Esc` with an empty query, and an outside press closes the picker. No
 key reaches the Panel.
 
-Outside the TUI, `orchbee agent start <provider>` is the scriptable entry. It takes the picker's
+Outside the TUI, `orchbee agent start <program>` is the scriptable entry. It takes the picker's
 places as flags beside a reference Panel — `--new-tab`, its default, `--split right|down` or
 `--here` — and uses the same Tab creation, split and catalog id as the picker, so an exact catalog
-start in a new Panel types nothing; it adds `--name`, which the picker does not offer and which binds a name only when the provider's integration is enabled. See
-[Windows Agent startup](windows-agent-start.md#invocation-and-prerequisites).
+start in a new Panel types nothing. It adds a child terminal, another machine, a name and a first
+task, which the picker does not offer. See
+[Agent startup](windows-agent-start.md#invocation-and-prerequisites).
 
 The list comes from the Session's [Agent catalog](../../orchbee-server/README.md#agent-catalog),
 which the Server keeps for the machine the Session runs on; the TUI looks at no `PATH` of its own.

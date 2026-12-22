@@ -399,6 +399,14 @@ pub(crate) const DOCUMENTS: &[(&str, &str)] = &[
         include_str!("../../cli/schemas/orchbee.agent.list.json"),
     ),
     (
+        "orchbee.agent.send",
+        include_str!("../../cli/schemas/orchbee.agent.send.json"),
+    ),
+    (
+        "orchbee.cli.failure.agent-send",
+        include_str!("../../cli/schemas/orchbee.cli.failure.agent-send.json"),
+    ),
+    (
         "orchbee.agent.prompt",
         include_str!("../../cli/schemas/orchbee.agent.prompt.json"),
     ),

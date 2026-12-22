@@ -1,39 +1,108 @@
 //! Localized Agent startup outcomes and provider choices; does not start or retry Agents.
 
-use super::Locale;
-use crate::cli_outcome::Failure;
+use super::{HelpDetails, Locale, PeerMachine};
+use crate::cli_outcome::{AgentDisplay, Failure};
 use crate::invocation::AgentStartPlace;
 use std::sync::LazyLock;
 
-/// Where a start ran, as its outcome names it: the place, the handle of the Panel the Agent runs
-/// in, and for a child terminal, that terminal's handle.
+pub(super) const HELP_AGENT_START_EN: HelpDetails = HelpDetails::new(
+    "orchbee agent start <program> [--name <name>] [--task <text> | --task-file <path>] [--new-tab | --split right|down | --child | --here] [--panel <panel> | --current] [--cwd <directory>] [--focus | --no-focus] [--client <id>] [--wait-ready] [--timeout <ms>] [--format text|json] [--arg <value>]... [-- <args>...]",
+    "Start an interactive Agent, such as claude, codex or agy, and leave it running.\n\n'--name' names it for the other Agent commands, as in 'agent wait ada'.\n'--task' is its first message, sent once it is ready; '--task-file' reads it from\na file, or from standard input with '-'. An Agent that starts another one is\nnamed in front of the task, so the two can write to each other with\n'agent send'.\n\nThe Agent runs in a new Tab (the default), a new Panel ('--split right|down') or a\nnew child terminal ('--child') beside the Panel this command runs in, or beside\n'--panel'. '--here --panel <panel>' types it at the prompt of another idle\nterminal instead. '--machine <machine>' runs it on a saved machine; '--cwd' is a\ndirectory there, or follow, home, current or workspace (the default). '--focus'\nshows it in the Client that shows the caller's Panel, or in '--client'.\n\nWhat follows '--' goes to the Agent's own program. The command returns when the\nAgent's command runs, or with '--wait-ready' or a task when it takes a prompt.\n'--timeout' bounds all of it: 3001-300000 ms, by default 30000, or 90000 with a\ntask. Nothing ends the Agent, and a new Tab, Panel or child terminal stays when a\nlater step fails. JSON uses orchbee.agent.start v1.",
+);
+
+pub(super) const HELP_AGENT_START_ZH: HelpDetails = HelpDetails::new(
+    "orchbee agent start <program> [--name <name>] [--task <text> | --task-file <path>] [--new-tab | --split right|down | --child | --here] [--panel <panel> | --current] [--cwd <directory>] [--focus | --no-focus] [--client <id>] [--wait-ready] [--timeout <ms>] [--format text|json] [--arg <value>]... [-- <args>...]",
+    "启动一个交互式 Agent，例如 claude、codex 或 agy，并让它一直运行。\n\n'--name' 给它名字，其他 Agent 命令用这个名字指代它，例如 'agent wait ada'。'--task' 是它的第一条消息，就绪后发送；'--task-file' 从文件读取，用 '-' 则从标准输入读取。由 Agent 启动另一个 Agent 时，任务前会写明是谁启动的，双方就能用 'agent send' 互相写消息。\n\nAgent 在新标签页（默认）、新面板（'--split right|down'）或新子终端（'--child'）中运行，位置紧邻运行本命令的面板，或 '--panel' 指定的面板。'--here --panel <面板>' 则在另一个空闲终端的提示符处输入。'--machine <机器>' 让它在已保存的机器上运行；'--cwd' 是那台机器上的目录，或 follow、home、current、workspace（默认）。'--focus' 在显示调用者面板的客户端中显示它，也可用 '--client' 指定客户端。\n\n'--' 之后的内容传给 Agent 自己的程序。Agent 的命令开始运行后本命令就返回；使用 '--wait-ready' 或带任务时，等到它能接收提示才返回。'--timeout' 限制整个过程：3001-300000 毫秒，默认 30000，带任务时为 90000。本命令不会结束 Agent；之后的步骤失败时，新标签页、面板或子终端会保留。JSON 使用 orchbee.agent.start v1。",
+);
+
+/// A started Agent, as the outcome of its start names it.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct StartedAt<'a> {
     pub(crate) place: AgentStartPlace,
+    /// The handle of the Panel it runs in.
     pub(crate) panel: &'a str,
-    /// The child terminal the Agent runs in; `None` for the Panel's main terminal.
+    /// The handle of the child terminal it runs in; `None` for the Panel's main terminal.
     pub(crate) terminal: Option<&'a str>,
+    pub(crate) product: &'a str,
+    /// The title of its terminal, where the start gave it one.
+    pub(crate) name: Option<&'a str>,
+    pub(crate) machine: &'a PeerMachine,
 }
 
-impl StartedAt<'_> {
-    /// The option that names the started Agent in the command a person runs next.
-    fn next(self) -> String {
-        match self.terminal {
-            Some(terminal) => format!("--terminal {terminal}"),
-            None => format!("--panel {}", self.panel),
-        }
+impl<'a> StartedAt<'a> {
+    /// What the next command names the Agent by.
+    fn address(self) -> &'a str {
+        self.name.or(self.terminal).unwrap_or(self.panel)
     }
 }
 
+/// What a start saw of the Agent, which decides the command that comes next.
+#[derive(Clone, Copy, Debug)]
+pub(crate) enum AfterStart<'a> {
+    /// It has its task.
+    Tasked,
+    /// It takes a prompt; a canonical Session confirmed that where one is named.
+    Ready(Option<&'a str>),
+    /// Its command runs; nothing waited for it to take a prompt. Arguments may hold its task.
+    Launched { arguments: bool },
+}
+
 impl super::CliText {
-    pub(crate) fn cli_agent_started(self, session: &str, at: StartedAt<'_>) -> String {
-        let (phrase, next) = (self.place_phrase(at), at.next());
+    pub(crate) fn cli_agent_started(self, at: StartedAt<'_>, after: AfterStart<'_>) -> String {
+        let (address, product) = (at.address(), at.product);
+        let place = self.place_phrase(at);
+        let named = match (self.locale, at.name) {
+            (_, None) => String::new(),
+            (Locale::EnUs, Some(name)) => format!(" as {name}"),
+            (Locale::ZhCn, Some(name)) => format!("，名字是 {name}"),
+        };
+        let session = match (self.locale, after) {
+            (Locale::EnUs, AfterStart::Ready(Some(id))) => format!(", session {id}"),
+            (Locale::ZhCn, AfterStart::Ready(Some(id))) => format!("，会话 {id}"),
+            _ => String::new(),
+        };
+        let outcome = match (self.locale, after) {
+            (Locale::EnUs, AfterStart::Tasked) => {
+                format!("Started {product}{named} {place} and gave it the task.")
+            }
+            (Locale::ZhCn, AfterStart::Tasked) => {
+                format!("已在{place}中启动 {product}{named}，并把任务交给了它。")
+            }
+            (Locale::EnUs, AfterStart::Ready(_)) => {
+                format!("Started {product}{named} {place}; it is ready{session}.")
+            }
+            (Locale::ZhCn, AfterStart::Ready(_)) => {
+                format!("已在{place}中启动 {product}{named}，它已就绪{session}。")
+            }
+            (Locale::EnUs, AfterStart::Launched { .. }) => {
+                format!("Started {product}{named} {place}.")
+            }
+            (Locale::ZhCn, AfterStart::Launched { .. }) => {
+                format!("已在{place}中启动 {product}{named}。")
+            }
+        };
+        let next = match (self.locale, after) {
+            (_, AfterStart::Tasked | AfterStart::Launched { arguments: true }) => {
+                format!("orchbee agent wait {address}")
+            }
+            (Locale::EnUs, _) => format!("orchbee agent send {address} \"<task>\""),
+            (Locale::ZhCn, _) => format!("orchbee agent send {address} \"<任务>\""),
+        };
+        match self.locale {
+            Locale::EnUs => format!("{outcome}\nNext: {next}\n"),
+            Locale::ZhCn => format!("{outcome}\n下一步：{next}\n"),
+        }
+    }
+
+    /// The Agent's terminal did not take the name of the start, which its handle replaces.
+    pub(crate) fn cli_agent_unnamed(self, at: StartedAt<'_>, name: &str) -> String {
+        let panel = at.panel;
         match self.locale {
             Locale::EnUs => format!(
-                "The Agent is ready {phrase}, session {session}.\nNext: orchbee agent prompt {next} <text>\n"
+                "Its Panel did not take the name {name}, so commands name this Agent {panel}. To name it, run: orchbee panel rename {panel} --label {name}\n"
             ),
             Locale::ZhCn => format!(
-                "Agent 已在{phrase}中就绪，会话 {session}。\n下一步：orchbee agent prompt {next} <text>\n"
+                "它的面板没有取得名字 {name}，所以命令要用 {panel} 指代这个 Agent。要给它命名，请运行：orchbee panel rename {panel} --label {name}\n"
             ),
         }
     }
@@ -59,37 +128,22 @@ impl super::CliText {
         }
     }
 
-    /// The Agent was seen ready on screen, so the next step addresses its terminal.
-    pub(crate) fn cli_agent_observed(self, at: StartedAt<'_>) -> String {
-        let (phrase, next) = (self.place_phrase(at), at.next());
-        match self.locale {
-            Locale::EnUs => {
-                format!("The Agent is ready {phrase}.\nNext: orchbee agent prompt {next} <text>\n")
-            }
-            Locale::ZhCn => {
-                format!("Agent 已在{phrase}中就绪。\n下一步：orchbee agent prompt {next} <text>\n")
-            }
-        }
-    }
-
-    /// A start without a name typed the command at the terminal's prompt and passed the early
-    /// check, or the new shell runs the Agent as its first command; nothing waited for it to
-    /// become ready.
-    pub(crate) fn cli_agent_sent(self, product: &str, at: StartedAt<'_>) -> String {
-        let (phrase, next) = (self.place_phrase(at), at.next());
-        match self.locale {
-            Locale::EnUs => {
-                format!("Started {product} {phrase}.\nNext: orchbee agent wait {next}\n")
-            }
-            Locale::ZhCn => {
-                format!("已在{phrase}中启动 {product}。\n下一步：orchbee agent wait {next}\n")
-            }
-        }
-    }
-
     /// Where a start ran, as its outcome line names it: English reads "in …", Chinese fills
-    /// "在…中".
+    /// "在…中". The machine is named where it is not the caller's own.
     fn place_phrase(self, at: StartedAt<'_>) -> String {
+        let place = self.local_place_phrase(at);
+        match (self.locale, at.machine) {
+            (_, PeerMachine::Same) => place,
+            (Locale::EnUs, PeerMachine::Labelled(label)) => format!("{place} on {label}"),
+            (Locale::EnUs, PeerMachine::Other) => format!("{place} on another computer"),
+            (Locale::ZhCn, PeerMachine::Labelled(label)) => {
+                format!(" {label} 的{}", place.trim_start())
+            }
+            (Locale::ZhCn, PeerMachine::Other) => format!("另一台电脑的{}", place.trim_start()),
+        }
+    }
+
+    fn local_place_phrase(self, at: StartedAt<'_>) -> String {
         let panel = at.panel;
         let terminal = at.terminal.unwrap_or_default();
         match (self.locale, at.place) {
@@ -131,6 +185,18 @@ impl super::CliText {
             }
             (Locale::ZhCn, Some("child-terminal-actions")) => {
                 return "未启动任何内容：会话版本太旧，无法在新子终端中启动 Agent。请更新会话所在机器上的 Orchbee，并重启会话。".to_owned();
+            }
+            (Locale::EnUs, Some("child-terminal-label")) => {
+                return "Nothing was started: the Session is too old to name a child terminal. Update Orchbee on the Session's machine and restart the Session, or start without --name.".to_owned();
+            }
+            (Locale::ZhCn, Some("child-terminal-label")) => {
+                return "未启动任何内容：会话版本太旧，无法给子终端命名。请更新会话所在机器上的 Orchbee 并重启会话，或不带 --name 启动。".to_owned();
+            }
+            (Locale::EnUs, Some("machine-placement")) => {
+                return "Nothing was started: the Session is too old to choose the machine of a new terminal. Update Orchbee on the Session's machine and restart the Session.".to_owned();
+            }
+            (Locale::ZhCn, Some("machine-placement")) => {
+                return "未启动任何内容：会话版本太旧，无法为新终端选择机器。请更新会话所在机器上的 Orchbee 并重启会话。".to_owned();
             }
             (Locale::EnUs, Some("terminal-focus")) => {
                 return "Nothing was started: the Session is too old to show a child terminal in a Client. Update Orchbee on the Session's machine and restart the Session, or start without --focus.".to_owned();
@@ -250,6 +316,12 @@ impl super::CliText {
             };
             return format!("{message}{created}\n");
         }
+        if let Some(left) = failure.agent()
+            && let Some(message) =
+                self.cli_agent_left(left, field("reason"), field("task"), created.trim_start())
+        {
+            return message;
+        }
         let cause = failure
             .details
             .as_ref()
@@ -316,7 +388,112 @@ impl super::CliText {
             (Locale::ZhCn, true) => " 启动输入已尝试提交一次，Agent 可能仍在运行；没有终止进程。",
             _ => "",
         };
-        format!("{message}{delivery}{created}\n")
+        let screen = failure
+            .agent()
+            .map_or_else(String::new, |left| self.cli_agent_screen(left));
+        if screen.is_empty() {
+            format!("{message}{delivery}{created}\n")
+        } else {
+            // The screen stands between the words about it and the place that stays.
+            let created = created.trim_start();
+            let created = if created.is_empty() {
+                String::new()
+            } else {
+                format!("\n{created}\n")
+            };
+            format!("{message}{delivery}{screen}{created}")
+        }
+    }
+
+    /// A start that left an Agent which has no task yet, or no confirmed one, with what the Agent
+    /// shows and the command that goes on from there; none for a start its command ended.
+    fn cli_agent_left(
+        self,
+        left: &AgentDisplay,
+        reason: &str,
+        task: &str,
+        created: &str,
+    ) -> Option<String> {
+        let (address, product) = (left.address.as_str(), left.product.as_str());
+        let untold = task == "not-given";
+        let state = match (self.locale, reason, untold) {
+            (Locale::EnUs, "agent-blocked", true) => format!(
+                "Started {product}, but it asks a question first, so it did not get the task."
+            ),
+            (Locale::ZhCn, "agent-blocked", true) => {
+                format!("已启动 {product}，但它先提出了一个问题，所以还没有拿到任务。")
+            }
+            (Locale::EnUs, "agent-blocked", false) => {
+                format!("Started {product}, but it asks a question first.")
+            }
+            (Locale::ZhCn, "agent-blocked", false) => {
+                format!("已启动 {product}，但它先提出了一个问题。")
+            }
+            (Locale::EnUs, "start-deadline", true) => format!(
+                "{product} was not ready in time, so it did not get the task. It may still be starting."
+            ),
+            (Locale::ZhCn, "start-deadline", true) => {
+                format!("{product} 没有在时限内就绪，所以还没有拿到任务。它可能仍在启动。")
+            }
+            (Locale::EnUs, "start-deadline", false) => {
+                format!("{product} was not ready in time. It may still be starting.")
+            }
+            (Locale::ZhCn, "start-deadline", false) => {
+                format!("{product} 没有在时限内就绪。它可能仍在启动。")
+            }
+            (Locale::EnUs, "input-not-accepted", true) => {
+                format!("Started {product}, but its terminal did not take the whole task.")
+            }
+            (Locale::ZhCn, "input-not-accepted", true) => {
+                format!("已启动 {product}，但它的终端没有收下整个任务。")
+            }
+            (Locale::EnUs, "reply-not-confirmed", _) if task == "unconfirmed" => format!(
+                "Started {product} and typed the task into its terminal, but it was not seen to start working on it."
+            ),
+            (Locale::ZhCn, "reply-not-confirmed", _) if task == "unconfirmed" => {
+                format!("已启动 {product} 并把任务输入了它的终端，但没有看到它开始处理。")
+            }
+            _ => return None,
+        };
+        let next = match (self.locale, reason, untold) {
+            (Locale::EnUs, "agent-blocked", true) => format!(
+                "Answer it, for example with `orchbee agent send-keys {address} enter`, then give it the task: orchbee agent send {address} \"<task>\""
+            ),
+            (Locale::ZhCn, "agent-blocked", true) => format!(
+                "请先回答它，例如 `orchbee agent send-keys {address} enter`，然后把任务交给它：orchbee agent send {address} \"<任务>\""
+            ),
+            (Locale::EnUs, "agent-blocked", false) => {
+                format!("Answer it, for example: orchbee agent send-keys {address} enter")
+            }
+            (Locale::ZhCn, "agent-blocked", false) => {
+                format!("请回答它，例如：orchbee agent send-keys {address} enter")
+            }
+            (Locale::EnUs, "start-deadline", true) => format!(
+                "Give it the task once it is ready, which this command waits for: orchbee agent send {address} \"<task>\""
+            ),
+            (Locale::ZhCn, "start-deadline", true) => format!(
+                "等它就绪后再交给它任务，这条命令会等待：orchbee agent send {address} \"<任务>\""
+            ),
+            (Locale::EnUs, "start-deadline", false) => {
+                format!("Wait for it: orchbee agent wait {address}")
+            }
+            (Locale::ZhCn, "start-deadline", false) => {
+                format!("继续等待：orchbee agent wait {address}")
+            }
+            (Locale::EnUs, ..) => {
+                format!("Look at it before you send the task again: orchbee agent read {address}")
+            }
+            (Locale::ZhCn, ..) => {
+                format!("重新发送任务前，请先查看：orchbee agent read {address}")
+            }
+        };
+        let screen = self.cli_agent_screen(left);
+        let created = if created.is_empty() {
+            String::new()
+        } else {
+            format!("{created}\n")
+        };
+        Some(format!("{state}{screen}\n{next}\n{created}"))
     }
 
     fn cli_agent_start_reason(self, locale: Locale, reason: &str) -> &'static str {
@@ -333,23 +510,23 @@ impl super::CliText {
             (Locale::ZhCn, "terminal-not-idle") => {
                 "目标必须是空闲的 zsh 或 bash 终端，且没有其他命令正在运行。"
             }
-            (Locale::EnUs, "name-in-use" | "presentation-busy") => {
-                "The Agent name or terminal is already in use. Inspect `orchbee agent list`."
+            (Locale::EnUs, "name-in-use") => {
+                "An Agent with this name runs already, so nothing was started. Choose another name; `orchbee agent list` shows the names in use."
             }
-            (Locale::ZhCn, "name-in-use" | "presentation-busy") => {
-                "Agent 名称或终端已被占用。请用 `orchbee agent list` 查看。"
+            (Locale::ZhCn, "name-in-use") => {
+                "已有同名的 Agent 在运行，所以没有启动任何内容。请换一个名字；`orchbee agent list` 会列出正在使用的名字。"
+            }
+            (Locale::EnUs, "presentation-busy") => {
+                "The terminal is already in use by an Agent. Inspect `orchbee agent list`."
+            }
+            (Locale::ZhCn, "presentation-busy") => {
+                "这个终端已被一个 Agent 占用。请用 `orchbee agent list` 查看。"
             }
             (Locale::EnUs, "own-panel") => {
                 "--here cannot type into the Panel this command runs in. Use --new-tab, or pass --panel <id> for another Panel."
             }
             (Locale::ZhCn, "own-panel") => {
                 "--here 不能在运行本命令的面板中输入。请改用 --new-tab，或用 --panel <id> 指定另一个面板。"
-            }
-            (Locale::EnUs, "other-machine") => {
-                "This place runs on another machine, where Agents cannot start yet. Name a Panel on this computer with --panel <id>; `orchbee panel list --machine local` lists them."
-            }
-            (Locale::ZhCn, "other-machine") => {
-                "这个位置在别的机器上运行，那里暂时不能启动 Agent。请用 --panel <id> 指定这台电脑上的面板，`orchbee panel list --machine local` 会列出它们。"
             }
             (Locale::EnUs, "command-too-long") => {
                 "The launch command, with the launch arguments set for this Agent, exceeds 8000 characters. Reduce the arguments."
@@ -414,12 +591,12 @@ impl super::CliText {
         }
     }
 
-    /// Every provider id a start takes, each beside the product name it stands for.
-    pub(super) fn cli_agent_start_provider_choices(self) -> &'static str {
+    /// The command of every Agent a start takes, the ones most people use first.
+    pub(super) fn cli_agent_start_programs(self) -> &'static str {
         static EN_US: LazyLock<String> =
-            LazyLock::new(|| format!("one of {}", provider_list("{id} ({product})", ", ")));
+            LazyLock::new(|| format!("The Agent's command: {}.", programs(", ")));
         static ZH_CN: LazyLock<String> =
-            LazyLock::new(|| format!("以下之一：{}", provider_list("{id}（{product}）", "、")));
+            LazyLock::new(|| format!("Agent 的命令：{}。", programs("、")));
         match self.locale {
             Locale::EnUs => EN_US.as_str(),
             Locale::ZhCn => ZH_CN.as_str(),
@@ -427,15 +604,11 @@ impl super::CliText {
     }
 }
 
-fn provider_list(entry: &str, separator: &str) -> String {
-    crate::agent_provider::choices()
-        .map(|choice| {
-            entry
-                .replace("{id}", choice.id)
-                .replace("{product}", choice.product)
-        })
-        .collect::<Vec<_>>()
-        .join(separator)
+fn programs(separator: &str) -> String {
+    let mut choices = crate::agent_provider::choices().collect::<Vec<_>>();
+    choices.sort_by_key(|choice| crate::agent_provider::popularity_rank(choice.id));
+    let commands = choices.iter().map(|choice| choice.command);
+    commands.collect::<Vec<_>>().join(separator)
 }
 
 /// `noun` with its first letter capitalized, to begin an English sentence.

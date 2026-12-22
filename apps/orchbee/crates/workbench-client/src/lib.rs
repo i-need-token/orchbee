@@ -70,7 +70,7 @@ pub mod application {
     pub mod agent_provider {
         pub use crate::agent_provider::{
             CANONICAL_IDS, ProviderChoice, choice, choices, executable, integration_id,
-            product_name, reported_label,
+            popularity_rank, product_name, reported_label, startable,
         };
     }
 

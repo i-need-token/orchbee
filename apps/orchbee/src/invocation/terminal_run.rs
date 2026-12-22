@@ -1,7 +1,7 @@
 //! Opaque command submission through the existing ordered paste/Enter path.
 use super::{
     ExpectedValue, FailureEnvelope, MAXIMUM_SEND_PASTE_BYTES, MutationCommand, Options,
-    ParseFailure, Request, TerminalSendInput, UsageContext, UsageReason, check_scope,
+    ParseFailure, Request, TerminalSendInput, TextSource, UsageContext, UsageReason, check_scope,
     missing_required, mutation, unexpected_argument, usage_with,
 };
 
@@ -29,14 +29,6 @@ impl CaptureShell {
             .into_iter()
             .find(|shell| shell.token() == value)
     }
-}
-
-/// Where a waiting or capturing run reads its command: the operand, or one declared source.
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub(crate) enum RunCommand {
-    Operand(String),
-    File(String),
-    Stdin,
 }
 
 pub(super) fn request(
@@ -113,7 +105,7 @@ pub(super) fn request(
                 command: options
                     .file
                     .clone()
-                    .map_or(RunCommand::Stdin, RunCommand::File),
+                    .map_or(TextSource::Stdin, TextSource::File),
                 timeout_ms: super::wait_timeout_option(options, context, envelope)?,
                 capture,
             },
@@ -147,7 +139,7 @@ pub(super) fn request(
         return Ok(mutation(
             MutationCommand::TerminalRunWait {
                 target: selected,
-                command: RunCommand::Operand((*command).to_owned()),
+                command: TextSource::Argument((*command).to_owned()),
                 timeout_ms: super::wait_timeout_option(options, context, envelope)?,
                 capture,
             },

@@ -9,13 +9,14 @@
 orchbee status --format json
 orchbee agent list --format json
 
-# 在目标工作目录启动 Agent 且不抢占客户端焦点，等它空闲后返回
-orchbee agent start antigravity --cwd <dir> --no-focus --wait-ready -- <provider-args>
+# 启动两个 Agent 并各交给一个任务，等待其中一个，再给另一个写信
+orchbee agent start claude --name ada --cwd <dir> --task "<task>"
+orchbee agent start codex --name ben --machine <machine> --task "<task>"
+orchbee agent wait ada
+orchbee agent send ben "<text>"
 
-# 按面板或子终端发送提示词、按键、查看进程信息或可见屏幕输出
-orchbee agent prompt --panel panel:0x1 "<task>"
-orchbee agent prompt --terminal terminal:0x2 "<task>" --wait --timeout 60000
-orchbee agent send-keys --panel panel:0x1 escape
+# 按名称、面板或子终端发送按键、查看进程信息或可见屏幕输出
+orchbee agent send-keys ada escape
 orchbee agent read --panel panel:0x1 --source visible --plain
 orchbee panel process-info panel:0x1 --format json
 
@@ -63,7 +64,7 @@ orchbee --session work tui
 
 Workspace 拥有目录，可属于 Project；Project 分组是可选的。Workspace 的 Tab 位于布局里的一个或多个标签页区域，以及它可以有的那一个浮窗中；Tab 包含 Panel，每个 Panel 只放一项内容：一个终端（主终端连同其子终端）、一个文件或一个网页。`panel list` 和 `panel get` 在 `content` 中给出每个 Panel 的内容，其他字段描述它的终端；网页的地址不含 `?` 之后的查询参数和 `#` 之后的片段。每个客户端（桌面端窗口或 TUI）各自保存选择与视图。
 
-先用 `api snapshot`，再使用相关的 `project`、`workspace`、`tab`、`panel`、`terminal`、`launch-profile`、`client` 或 `agent` list/get 命令。复用返回的 ID。优先使用打印的 `panel:0x1` 等稳定句柄：它只省略 ID 的前导零，其他资源增删不会改变其含义。PowerShell 中给句柄加引号。ID 和紧凑句柄受所选 Session 及底层身份寿命约束；Server 重启后重新发现运行时终端 ID。
+先用 `api snapshot`，再使用相关的 `project`、`workspace`、`tab`、`panel`、`terminal`、`launch-profile`、`client` 或 `agent` list/get 命令。复用返回的 ID。优先使用打印的 `panel:0x1` 等稳定句柄：它只省略 ID 的前导零，其他资源增删不会改变其含义。ID 和紧凑句柄受所选 Session 及底层身份寿命约束；Server 重启后重新发现运行时终端 ID。
 
 在 Orchbee 终端内，调用者元数据可以选择其 Panel；在外部，`panel current` 可使用唯一当前客户端。存在多个客户端时传入 `--client <id>`；无界面查找可使用位置参数 Panel ID。客户端的当前 Panel 放的是文件或网页时，在 `content` 中报告它，`currentPresentation` 为 null；用位置参数 Panel ID 指定这样的 Panel 时以 `not-found` 失败，`reason` 为 `"panel-without-terminal"`；客户端未显示其当前 Panel 的任何终端时以 `client-terminal-unavailable` 失败。`agent start` 省略 `--panel` 时明确要求有效调用者元数据。部分或过期元数据不会授权回退；从终端启动的后台进程会保留该终端的 `ORCHBEE_TERMINAL_ID` 和 `ORCHBEE_WORKER_ID`，启动时请去掉它们，或显式传入目标。只有一个就绪客户端时，`workspace`、`tab` 与 `panel` 的 list/get 按它给出 `focused`；否则传入 `--client <id>`，不然 `focused` 为 null。
 
@@ -96,7 +97,7 @@ orchbee panel split <panel-id> --direction right
 
 在 Windows 上，读取控制台按键事件的程序（例如 Codex 和 PowerShell）收不到 `shift+enter` 和 `ctrl+enter`，还会把 `ctrl+j` 和 `ctrl+/` 当成别的键，而回执仍显示已接受。要在 Codex 的输入框里换行，发送 `alt+enter`。
 
-发给 Windows 上 Git Bash 的一行要短。Git Bash 读完整行之前什么都不显示；Git for Windows 2.55.0(5) 自带的 Git Bash 读 200 个字符可能要 15 秒，读 1000 个字符可能要几分钟；2.56 读 1000 个字符约一秒。遇到这样的长行，等它读完，不要再发一次。启动 Agent 用 `agent start`，它的任务用 `agent prompt` 发送，不要把两者敲成一行命令；其他长文本写进文件，让命令去读。
+发给 Windows 上 Git Bash 的一行要短。Git Bash 读完整行之前什么都不显示；Git for Windows 2.55.0(5) 自带的 Git Bash 读 200 个字符可能要 15 秒，读 1000 个字符可能要几分钟；2.56 读 1000 个字符约一秒。遇到这样的长行，等它读完，不要再发一次。启动 Agent 并交给它任务用 `agent start --task`，不要把它的命令和任务敲成一行；其他长文本写进文件，让命令去读。
 
 `terminal read` 和 `agent read` 默认读取最近输出。通过 `--source` 选择 `visible`、`recent`、`recent-unwrapped` 或 `detection`；`--plain` 直接输出 UTF-8 文本，排除 JSON。用 `--lines` 控制窗口、`--source recent-unwrapped` 拼接软换行。不要混用不兼容的输出模式；边界、软换行和 ANSI 规则见帮助。
 
@@ -106,13 +107,22 @@ orchbee panel split <panel-id> --direction right
 
 本版本不提供 Agent 集成：没有命令可以启用、停用、列出或解释集成。早期版本写入的条目保持不变，卸载时会删除它们。
 
-`agent start <provider>` 在你自己的面板旁的新标签页中启动提供方；`--split right|down` 改为打开拆分面板，`--child` 改为在参照面板中打开新子终端，`--cwd <dir>`、`--focus` 与 `--no-focus` 仅适用于此类新标签页、拆分面板或子终端启动，并与 `--here` 互斥。`--client <id>` 指定 `--focus` 切换的客户端，且需与 `--focus` 同用。`--here --panel <panel-id>` 在该已观察到空闲的 cmd、PowerShell、pwsh 或 macOS zsh、bash 终端已确认的提示符处输入一次（不能是你自己的面板：`own-panel`；交互启动时若提示符尚未标记会短暂等待稳定）。`--panel <panel-id>` 或 `--current` 指定参照面板。不带参数时，新标签页、拆分面板或子终端的 shell 以提供方作为首个命令运行，该终端创建后即返回：`confirmation` 为 `launched`，`submission` 为 null。否则输入命令并在 3 秒检查后返回：`confirmation` 为 `sent`。两种情况下 `place` 和 `panelId` 都指明启动位置，`--child` 启动另给出子终端的 `terminalId`，后续步骤用 `--terminal` 指定它；`interactiveReady` 为 false，除非 `--wait-ready` 随后在同一时限内等到 Agent 空闲或完成首轮：此时为 true；Agent 被阻塞时以 `agent-blocked` 失败，未能及时就绪时以 `start-deadline` 失败。不用 `--wait-ready` 时，发送提示前先用 `agent wait --panel <panel-id>` 等待。shell 回到提示符时以 `command-not-found` 或 `agent-exited` 失败。未经规范会话报告时，就绪由终端观察确认：`confirmation` 为 `observed`，没有 `sessionId`，请用 `panel:` 句柄经 `--panel` 或 `--terminal` 指定该 Agent。后续步骤失败时，已创建的新标签页或拆分面板保留，失败结果的 `createdPanelId` 指向它；已创建的子终端同样保留，由 `createdChild` 指向。聚焦未切换时不会使启动失败；`result.focus`（失败时为 `details.focus`）给出阶段与原因。默认时限 30000 毫秒，允许范围 3001–300000。字面提供方参数放在 `--` 后，或使用可重复的 `--arg=<value>`；它们排在用户为这个 Agent 设置的启动参数之后，两边都写了的选项以你的为准。超时或取消后提供方可能仍在运行；重试前检查输入回执，并在 `agent list` 中查看该 Agent 的行。
+`agent start <program> --name <name> --task "<text>"` 在你自己的面板旁的新标签页中启动一个 Agent，例如 `claude`、`codex` 或 `agy`，给它命名并交给它第一个任务。新 Agent 会读到是谁启动了它，以及怎样写信给你。不带 `--task` 时，Agent 的命令运行后即返回；加 `--wait-ready` 会等到它能接收提示，也可以直接用 `agent send`，它会等。`--task-file <path>` 从文件读取较长的任务，用 `-` 则读取标准输入。
+
+- **位置。** `--split right|down` 打开新面板，`--child` 在参照面板中打开新子终端，`--here --panel <panel>` 在另一个空闲终端的提示符处输入命令，不能是你自己的面板（`own-panel`）。`--panel` 或 `--current` 指定参照面板。`--machine <machine>` 让 Agent 在已保存的机器上运行，`--cwd <dir>` 是那台机器上的目录。`--focus` 会让用户看到它。
+- **提供方参数**放在 `--` 后。它们排在用户为这个 Agent 设置的启动参数之后，两边都写了的选项以你的为准。
+- **可能的失败。** 后续步骤失败时，新标签页、面板或子终端会保留，消息中给出它的屏幕末尾。`agent-blocked` 表示 Agent 先要问一件事，例如是否信任该目录；`command-not-found` 和 `agent-exited` 表示 shell 已回到提示符；`reply-not-confirmed` 表示任务已提交，但没有看到 Agent 开始处理，重新发送前先读它的屏幕。
+- **时间。** 整个启动最多用 `--timeout` 毫秒：3001–300000，默认 30000，带任务时为 90000。超时或中断都不会结束 Agent。
+
+JSON 中，`place`、`panelId` 以及子终端的 `terminalId` 指明 Agent 在哪里运行，`name` 是它的名字，`machine` 是它所在的机器，`task` 说明它是否拿到了任务；失败时另有 `createdPanelId` 或 `createdChild` 指出保留下来的内容。
 
 `agent list/get` 检查当前 Agent 状态；`agent get --format json` 还会给出 `result.explanation` 或 `result.detection`，另一项为 null。`agent list` 会合并规范会话与物理终端 Agent，并为每行报告来源、语义状态和位置；`--client <id>` 添加独立的 Client 观察，不改变状态。每页 1–100 行，默认 50 行。JSON 使用 `orchbee.agent.list` v1 和 `orchbee.agent.get` v1。分页游标应原样传回；畸形游标在读取实时来源前作为用法错误拒绝，收到 `cursor-restart` 时须从第一页重新开始；可选 cwd 信息每页最多为 64 行，无法获取时为 null。
 
 每个 Agent 命令都可以用名称、句柄或程序名指定 Agent。名称是它所在终端的标题，用 `panel rename <panel> --label <name>` 设置；`panel:` 或 `terminal:` 句柄始终指同一个终端；`codex` 这样的程序名只在仅有一个 Agent 运行它时可用。`agent list` 会列出这三项，并用 `*` 标出你自己那一行。没有 Agent 使用的名称会失败，并列出运行中的 Agent。若命令在 `stage: "agent-terminal"` 被拒绝，可用 `orchbee panel process-info <panel-id>` 查看该终端。v1 `agent get` 将普通 Agent 身份和状态放在 `result.agent`，将各来源分面的详细信息放在 `result.inspection`。
 
-`agent prompt <target> <text> --wait` 提交字面输入，并在检查条件前观察活动。以 `-` 开头的文本放在结束选项的 `--` 之后（`agent prompt --panel <panel> --wait -- "-v explain"`），或作为选项值写成 `--text=-v`。`agent wait` 只观察。默认没有总时限，条件为 idle/done/blocked；`idle` 表示停在输入框前，刚完成一轮也算。自动化应指定有限时限。新鲜度、待处理关注和已有工作影响准入。匹配状态不证明某条 prompt 的专属回合已完成。更新 Orchbee 不会中断等待，但更新期间短暂出现过的状态不会报告。取消等待不会撤销已接受的输入，也不会停止 Agent。
+`agent send <agent> "<text>"` 给一个 Agent 写信：你启动的、启动你的，或任何其他 Agent。它会读到是谁写的，以及用来回答的命令；回答会作为一条新消息送到你这里，所以写完就结束这一轮，不要轮询。仍在启动的 Agent 会被等待，正在工作的 Agent 会在当前步骤之后读到消息。`agent-blocked` 表示它正在自己的终端里等待回答：查看输出的屏幕内容，再用 `agent send-keys` 回答。较长或带引号的文字用 `--file <path>` 或 `--stdin`。
+
+`agent prompt <target> <text> --wait` 提交字面输入，不写明发送者，并在检查条件前观察活动。以 `-` 开头的文本放在结束选项的 `--` 之后（`agent prompt --panel <panel> --wait -- "-v explain"`），或作为选项值写成 `--text=-v`。`agent wait` 只观察。默认没有总时限，条件为 idle/done/blocked；`idle` 表示停在输入框前，刚完成一轮也算。自动化应指定有限时限。新鲜度、待处理关注和已有工作影响准入。匹配状态不证明某条 prompt 的专属回合已完成。更新 Orchbee 不会中断等待，但更新期间短暂出现过的状态不会报告。取消等待不会撤销已接受的输入，也不会停止 Agent。
 
 保留已观察的 revision；使用 `--after-revision` 等待后续状态前，先查看 `agent wait --help`。
 

@@ -54,7 +54,9 @@ mod terminal_buffer;
 mod terminal_output;
 pub(crate) use crate::terminal_copy::TerminalTextPoint;
 mod terminal_run;
-pub(crate) use terminal_run::{CaptureShell, RunCommand};
+pub(crate) use terminal_run::CaptureShell;
+mod text_source;
+pub(crate) use text_source::TextSource;
 mod terminal_stream;
 mod terminal_target;
 pub(crate) use client_control::ClientLayoutTarget;
@@ -88,8 +90,8 @@ mod wait_options;
 mod workbench_options;
 mod worktree;
 use agent_options::{
-    agent_after_revision_option, agent_limit_option, agent_selector, agent_until_option,
-    agent_wait_timeout_option,
+    agent_after_revision_option, agent_limit_option, agent_selector, agent_send_text,
+    agent_start_name, agent_start_task, agent_until_option, agent_wait_timeout_option,
 };
 #[cfg(test)]
 pub(crate) use argv::parse_request;
@@ -638,6 +640,11 @@ pub(crate) enum MutationCommand {
     LaunchProfileDelete {
         selector: LaunchProfileSelector,
     },
+    /// `agent send`: one message that names its sender.
+    AgentSend {
+        target: AgentTarget,
+        text: TextSource,
+    },
     AgentPrompt {
         target: AgentTarget,
         text: String,
@@ -654,7 +661,7 @@ pub(crate) enum MutationCommand {
     /// `terminal run --wait` or `--capture`: one submission, then bounded observation.
     TerminalRunWait {
         target: Target,
-        command: RunCommand,
+        command: TextSource,
         timeout_ms: u32,
         /// `Some` captures the command's own output and status in this shell syntax.
         capture: Option<CaptureShell>,
@@ -707,9 +714,17 @@ pub(crate) struct AgentPromptWait {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct AgentStartCommand {
-    /// The `<provider>` positional: a canonical startable provider id.
+    /// The `<program>` positional as a canonical startable provider id, which it names itself or
+    /// by the command that starts it.
     pub(crate) provider: String,
     pub(crate) place: AgentStartPlace,
+    /// `--name`: the title of the Agent's terminal, by which the Agent commands address it.
+    pub(crate) name: Option<PanelCustomLabel>,
+    /// `--machine`: where the new Tab, split or child terminal runs; absent, where its Workspace,
+    /// its Tab or the reference Panel does.
+    pub(crate) machine: Option<String>,
+    /// `--task` or `--task-file`: the first message, given to the Agent once it is ready.
+    pub(crate) task: Option<TextSource>,
     /// `--panel`: the reference Panel; absent, the caller's own Panel.
     pub(crate) panel: Option<Target>,
     /// `--cwd`: resolved for `--new-tab`, `--split` and `--child` before creation; absent when
@@ -724,7 +739,8 @@ pub(crate) struct AgentStartCommand {
     pub(crate) client: Option<WorkbenchClientId>,
     pub(crate) args: Vec<String>,
     pub(crate) timeout_ms: u32,
-    /// `--wait-ready`: after the start, wait under the same deadline until the Agent is idle.
+    /// `--wait-ready`, which a task implies: after the start, wait under the same deadline until
+    /// the Agent is idle.
     pub(crate) wait_ready: bool,
 }
 
@@ -1174,6 +1190,9 @@ struct Options {
     here: bool,
     /// `agent start --wait-ready`: return once the Agent is idle.
     wait_ready: bool,
+    /// `agent start --task <text>` and `--task-file <path>`: the first message.
+    task: Option<String>,
+    task_file: Option<String>,
     /// `agent start --split <direction>`.
     split: Option<String>,
     new_workspace: bool,

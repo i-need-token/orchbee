@@ -30,13 +30,13 @@ pub(super) const HELP_AGENT_GET_ZH: crate::cli_text::HelpDetails =
 pub(super) const HELP_AGENT_PROMPT_WINDOWS_EN: crate::cli_text::HelpDetails =
     crate::cli_text::HelpDetails::new(
         "orchbee agent prompt (<agent> | --panel <panel> | --terminal <terminal>) <text> [--wait] [--until <condition>]... [--timeout <ms> | --forever] [--client <id>] [--format text|json]",
-        "Type a prompt into one running Agent exactly as written, slash commands\nincluded, and submit it. '--wait' then waits for the Agent's next state;\n'--until', '--timeout' and '--forever' require it. An Agent that asks a\nquestion refuses a prompt: read the question with 'agent read' and answer it\nwith 'agent send-keys'. Where delivery is uncertain, look at the terminal\nbefore sending again.",
+        "Type a prompt into one running Agent exactly as written, slash commands\nincluded, and submit it. It does not tell the Agent who writes; 'agent send'\ndoes. '--wait' then waits for the Agent's next state; '--until', '--timeout'\nand '--forever' require it. An Agent that asks a\nquestion refuses a prompt: read the question with 'agent read' and answer it\nwith 'agent send-keys'. Where delivery is uncertain, look at the terminal\nbefore sending again.",
     );
 
 pub(super) const HELP_AGENT_PROMPT_WINDOWS_ZH: crate::cli_text::HelpDetails =
     crate::cli_text::HelpDetails::new(
         "orchbee agent prompt (<agent> | --panel <panel> | --terminal <terminal>) <text> [--wait] [--until <condition>]... [--timeout <ms> | --forever] [--client <id>] [--format text|json]",
-        "把提示词原样输入一个运行中的 Agent 并提交，斜杠命令也一样。'--wait' 会接着等待该 Agent 的下一个状态；'--until'、'--timeout' 和 '--forever' 需与它同用。Agent 正在提问时会拒绝提示词：先用 'agent read' 查看问题，再用 'agent send-keys' 回答。投递结果不确定时，重发前先查看终端。",
+        "把提示词原样输入一个运行中的 Agent 并提交，斜杠命令也一样。它不会告诉对方是谁写的；'agent send' 会。'--wait' 会接着等待该 Agent 的下一个状态；'--until'、'--timeout' 和 '--forever' 需与它同用。Agent 正在提问时会拒绝提示词：先用 'agent read' 查看问题，再用 'agent send-keys' 回答。投递结果不确定时，重发前先查看终端。",
     );
 
 pub(super) const HELP_AGENT_SEND_KEYS_WINDOWS_EN: crate::cli_text::HelpDetails =

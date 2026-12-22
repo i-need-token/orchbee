@@ -6,13 +6,14 @@ use super::{
     FailureEnvelope, MAXIMUM_SEND_RECORDS, MachineLevel, ManifestCommand, MutationCommand, Options,
     OutputFormat, OutputTarget, PanelQueryTarget, ParseFailure, QueryCommand, Request, Resource,
     RuntimeStatusScope, Target, TerminalListFilter, UsageContext, UsageReason,
-    agent_after_revision_option, agent_limit_option, agent_selector, agent_until_option,
-    agent_wait_timeout_option, browser, business_options, check_scope, client_control, close_wait,
-    configured_commands, confirm_option_required, content, creation, diagnostics, events, grammar,
-    label_option, layouts, lent, machine_change, machines, missing_command, missing_required,
-    mutation, named_sessions, operation, pane_graphics, panel_agent, panel_metadata,
-    panel_move_destination, panel_relocation, panel_terminal_creation, parse_send_key, path_option,
-    plugins, profile_name_option, profile_selector, project_id_option, query, reject_extras,
+    agent_after_revision_option, agent_limit_option, agent_selector, agent_send_text,
+    agent_start_name, agent_start_task, agent_until_option, agent_wait_timeout_option, browser,
+    business_options, check_scope, client_control, close_wait, configured_commands,
+    confirm_option_required, content, creation, diagnostics, events, grammar, label_option,
+    layouts, lent, machine_change, machines, missing_command, missing_required, mutation,
+    named_sessions, operation, pane_graphics, panel_agent, panel_metadata, panel_move_destination,
+    panel_relocation, panel_terminal_creation, parse_send_key, path_option, plugins,
+    profile_name_option, profile_selector, project_id_option, query, reject_extras,
     reject_extras_scope, reject_filters, required, required_launch_option, resolve_help_path,
     schema_export, send_input, stop_command, tab_move_command, target, terminal_output,
     terminal_run, terminal_stream, terminal_target, unexpected_argument, unknown_command,
@@ -157,18 +158,18 @@ pub(super) fn resolve_words(
                 .separator
                 .map_or(rest.len(), |separator| separator.saturating_sub(2));
             let Some(provider) = rest.get(..leading).and_then(<[_]>::first) else {
-                return Err(missing_required(context, "<provider>", envelope));
+                return Err(missing_required(context, "<program>", envelope));
             };
             if let Some(word) = rest.get(1..leading).and_then(<[_]>::first) {
                 return Err(unexpected_argument(context, word, envelope));
             }
-            if crate::agent_provider::executable(provider).is_none() {
+            let Some(provider) = crate::agent_provider::startable(provider) else {
                 return Err(invalid(
-                    "<provider>",
+                    "<program>",
                     provider,
                     ExpectedValue::AgentStartProvider,
                 ));
-            }
+            };
             let rest = &rest[1..];
             let place = match options.split.as_deref() {
                 Some("right") => AgentStartPlace::SplitRight,
@@ -179,7 +180,11 @@ pub(super) fn resolve_words(
                 None if options.child => AgentStartPlace::Child,
                 None => AgentStartPlace::NewTab,
             };
+            let name = agent_start_name(options, context, envelope)?;
+            let task = agent_start_task(options, context, envelope)?;
             let timeout_ms = match options.timeout.as_deref() {
+                // A task goes to an Agent that is ready, which takes longer than its start.
+                None if task.is_some() => 90000,
                 None => 30000,
                 Some(value) => value
                     .parse::<u32>()
@@ -265,8 +270,10 @@ pub(super) fn resolve_words(
             }
             Ok(Request::AgentStart {
                 command: AgentStartCommand {
-                    provider: (*provider).to_owned(),
+                    provider: provider.to_owned(),
                     place,
+                    name,
+                    machine: None,
                     panel,
                     directory,
                     cwd: launch_options.cwd,
@@ -274,10 +281,25 @@ pub(super) fn resolve_words(
                     client,
                     args,
                     timeout_ms,
-                    wait_ready: options.wait_ready,
+                    wait_ready: options.wait_ready || task.is_some(),
+                    task,
                 },
                 format: options.format.unwrap_or(OutputFormat::Text),
             })
+        }
+        ["agent", "send", rest @ ..] => {
+            let context = UsageContext::Path("agent send");
+            check_scope(options, context, envelope)?;
+            let selector_len = usize::from(
+                options.panel.is_none() && options.terminal.is_none() && !rest.is_empty(),
+            );
+            let (selector, words) = rest.split_at(selector_len);
+            let target = agent_selector(selector, options, context, envelope)?;
+            let text = agent_send_text(words, options, context, envelope)?;
+            Ok(mutation(
+                MutationCommand::AgentSend { target, text },
+                options,
+            ))
         }
         ["agent", "prompt", rest @ ..] => {
             let context = UsageContext::Path("agent prompt");

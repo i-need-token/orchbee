@@ -9,6 +9,7 @@ use crate::cli_text::CliText;
 pub(crate) mod agent_interface;
 mod agent_list;
 pub(crate) mod agent_manifests;
+mod agent_message;
 mod agent_name;
 mod agent_wait;
 pub(crate) mod browser;
@@ -34,6 +35,7 @@ mod report_target;
 pub(crate) mod runtime_configuration;
 pub(crate) use diagnostics::create as create_diagnostics;
 mod schema_export;
+mod submitted_text;
 mod terminal_run;
 pub(crate) mod window_title;
 pub(crate) mod workspace_metadata;
@@ -48,6 +50,8 @@ mod stdin_bytes;
 pub(crate) use client_control::run as run_client_control;
 mod agent_projection;
 mod agent_prompt;
+mod agent_screen;
+mod agent_send;
 mod agent_start;
 mod agent_view;
 mod panel_list;
@@ -499,6 +503,9 @@ pub(crate) fn mutation(command: MutationCommand, format: OutputFormat, locale: L
     }
     if let MutationCommand::AgentSendKeys { target, keys } = &command {
         return send::run_agent(target, keys, format, locale);
+    }
+    if let MutationCommand::AgentSend { target, text } = &command {
+        return agent_send::run(target, text, format, locale);
     }
     if let MutationCommand::AgentPrompt { target, text, wait } = &command {
         return agent_prompt::run(target, text, wait.as_ref(), format, locale);

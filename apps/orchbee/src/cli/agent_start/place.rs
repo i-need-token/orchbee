@@ -10,14 +10,15 @@ use super::super::creation::{
 use crate::{
     cli::{
         Failure, FailureKind, caller_context::PanelTarget, command_interrupt::ArmedSignals,
-        mutation, panel_terminal_creation::presentation_exists, results,
+        mutation, panel_terminal_creation::presentation_exists, query, results,
     },
     invocation::{AgentStartPlace, MutationCommand, Resource, TabContext, Target},
     local_client::LocalClient,
 };
 use orchbee_workbench_protocol::{
-    AgentStartSelector, LaunchOptions, Snapshot, TerminalPresentationId, WorkbenchAction,
-    WorkbenchLabel, WorkbenchPanelId, WorkbenchPanelSplitDirection, WorkbenchPanelTerminalTarget,
+    AgentStartSelector, LaunchOptions, PanelCustomLabel, PanelLabelUpdate, Snapshot,
+    TerminalPresentationId, WorkbenchAction, WorkbenchLabel, WorkbenchPanelId,
+    WorkbenchPanelSplitDirection, WorkbenchPanelTerminalTarget, WorkbenchPlacement,
     WorkbenchTerminalGeometry,
 };
 use std::time::Instant;
@@ -28,6 +29,8 @@ pub(super) struct Opened {
     pub(super) panel: WorkbenchPanelId,
     /// The new child terminal of `panel`; `None` when `panel` itself is new.
     pub(super) child: Option<TerminalPresentationId>,
+    /// The machine it runs on.
+    pub(super) machine: WorkbenchPlacement,
 }
 
 /// A creation that applied nothing, a new Panel or child terminal whose shell did not start, or a
@@ -48,19 +51,16 @@ pub(super) const fn operation(place: AgentStartPlace) -> &'static str {
     }
 }
 
-/// Whether a start at `place` beside the reference Panel `panel` would run on another machine
-/// than this computer, which only a Session that runs remote nodes allows: a new Tab runs on its
-/// Workspace's machine, a split on its Tab's, and a child terminal or `--here` on the Panel's main
-/// terminal's.
-/// An Agent starts on this computer only, since nothing reads which Agents another machine has
-/// installed; the TUI's and the desktop window's Start Agent refuse such a place too.
-pub(super) fn elsewhere(
+/// Where a start at `place` beside the reference Panel `panel` runs when it names no machine: a
+/// new Tab on its Workspace's machine, a split on its Tab's, and a child terminal or `--here` on
+/// the Panel's main terminal's.
+pub(super) fn inherited(
     snapshot: &Snapshot,
     panel: &WorkbenchPanelId,
     place: AgentStartPlace,
-) -> bool {
+) -> WorkbenchPlacement {
     placement::machines(snapshot, panel, parent(place))
-        .is_some_and(|machines| machines.new_terminal.machine().is_some())
+        .map_or(WorkbenchPlacement::Local, |machines| machines.new_terminal)
 }
 
 /// The level of the reference Panel a start at `place` takes its machine from.
@@ -76,6 +76,11 @@ pub(super) struct Placement<'a> {
     pub(super) reference: &'a PanelTarget,
     pub(super) caller: Option<&'a PanelTarget>,
     pub(super) place: AgentStartPlace,
+    /// The title of the new terminal. A split and a child terminal are created with it; a new Tab
+    /// takes none for its Panel, which [`name_panel`] then names.
+    pub(super) name: Option<&'a PanelCustomLabel>,
+    /// The machine the new terminal opens on, where the start names one.
+    pub(super) machine: Option<&'a WorkbenchPlacement>,
     pub(super) directory: crate::invocation::CreationDirectory,
     pub(super) cwd: Option<&'a orchbee_workbench_protocol::WorkbenchDirectoryPath>,
     pub(super) focus: bool,
@@ -115,6 +120,7 @@ pub(super) fn create(
     let mut options = LaunchOptions {
         agent_start: placement.agent_start.filter(|_| !child),
         cwd: placement.cwd.cloned(),
+        machine: placement.machine.cloned(),
         ..LaunchOptions::default()
     };
     if placement.directory != crate::invocation::CreationDirectory::Default {
@@ -123,7 +129,7 @@ pub(super) fn create(
                 snapshot,
                 &resolved_reference,
                 parent(placement.place),
-                None,
+                placement.machine,
             ),
             source: Some(&resolved_reference),
             earlier: None,
@@ -162,23 +168,11 @@ pub(super) fn create(
     let geometry = WorkbenchTerminalGeometry::new(80, 24, 0, 0).map_err(|_| refused(internal()))?;
     let receipt = if child {
         mutation::submit_fresh_action(client, snapshot, deadline, signals, |snapshot| {
-            child_action(
-                snapshot,
-                placement.reference,
-                placement.agent_start,
-                geometry,
-                &options,
-            )
+            child_action(snapshot, &placement, geometry, &options)
         })
     } else {
         mutation::submit_creation(client, snapshot, deadline, signals, |_, snapshot, _| {
-            let command = command(
-                snapshot,
-                placement.reference,
-                placement.place,
-                geometry,
-                &options,
-            )?;
+            let command = command(snapshot, &placement, geometry, &options)?;
             Ok(((), command, ()))
         })
         .map(|((), receipt)| receipt)
@@ -193,6 +187,9 @@ pub(super) fn create(
         .id_value(key)
         .and_then(|id| WorkbenchPanelId::parse(id).ok())
         .ok_or_else(|| refused(internal()))?;
+    let machine = placement.machine.cloned().unwrap_or_else(|| {
+        directory::machine(snapshot, &resolved_reference, parent(placement.place), None)
+    });
     let opened = if child {
         let presentation = receipt
             .id_value("presentationId")
@@ -213,9 +210,14 @@ pub(super) fn create(
         Opened {
             panel,
             child: Some(presentation),
+            machine,
         }
     } else {
-        Opened { panel, child: None }
+        Opened {
+            panel,
+            child: None,
+            machine,
+        }
     };
     // What the start opened exists from here on; a shell that did not start leaves it in place. A
     // focus that misses leaves the Agent running there too, so the miss is returned beside it.
@@ -264,16 +266,38 @@ pub(super) fn create(
     }
 }
 
+/// Give the Panel `panel` the title `name`, as a fresh read of the Session shows it.
+pub(super) fn name_panel(
+    client: &mut LocalClient,
+    panel: &WorkbenchPanelId,
+    name: &PanelCustomLabel,
+    deadline: Instant,
+    signals: &mut ArmedSignals,
+) -> Result<(), Failure> {
+    let mut snapshot = query::read_agent_snapshot(client, deadline, signals.poll_fd())?;
+    let target = Target::Id(panel.to_string());
+    let label = PanelLabelUpdate::parse(Some(name.as_str())).map_err(|_| internal())?;
+    mutation::submit_fresh_action(client, &mut snapshot, deadline, signals, |snapshot| {
+        let found = results::panel_terminal(snapshot, &target)?;
+        Ok(WorkbenchAction::PanelRename {
+            terminal_context_id: found.located.context.terminal_context_id.clone(),
+            tab_id: found.located.tab.tab_id.clone(),
+            panel_id: found.located.panel.panel_id.clone(),
+            label: label.clone(),
+        })
+    })
+    .map(drop)
+}
+
 /// Derive the new child terminal of the reference Panel from `snapshot`, again on every
 /// stale-view attempt: the Panel and the next free child label both come from the read.
 fn child_action(
     snapshot: &Snapshot,
-    reference: &PanelTarget,
-    agent_start: Option<AgentStartSelector>,
+    placement: &Placement<'_>,
     geometry: WorkbenchTerminalGeometry,
     options: &LaunchOptions,
 ) -> Result<WorkbenchAction, Failure> {
-    let target = reference.resolve(snapshot)?;
+    let target = placement.reference.resolve(snapshot)?;
     // The child joins the one terminal the reference Panel stands for.
     let found = results::panel_terminal(snapshot, &target)?;
     let label = WorkbenchLabel::next_child(
@@ -288,8 +312,8 @@ fn child_action(
         panel_id: found.located.panel.panel_id.clone(),
         target: WorkbenchPanelTerminalTarget::Child {
             label,
-            custom_label: None,
-            agent_start,
+            custom_label: placement.name.cloned(),
+            agent_start: placement.agent_start,
         },
         geometry,
         launch: None,
@@ -302,12 +326,11 @@ fn child_action(
 /// its Workspace or Tab, and the next free label all come from the read.
 fn command(
     snapshot: &Snapshot,
-    reference: &PanelTarget,
-    place: AgentStartPlace,
+    placement: &Placement<'_>,
     geometry: WorkbenchTerminalGeometry,
     options: &LaunchOptions,
 ) -> Result<MutationCommand, Failure> {
-    let target = reference.resolve(snapshot)?;
+    let target = placement.reference.resolve(snapshot)?;
     let entries = results::panel_entries(snapshot);
     let (panel, context, tab) = results::resolve_or_fail(
         entries
@@ -318,7 +341,7 @@ fn command(
     )?;
     let label =
         |count: usize| WorkbenchLabel::parse(&(count + 1).to_string()).map_err(|_| internal());
-    let direction = match place {
+    let direction = match placement.place {
         AgentStartPlace::SplitRight => WorkbenchPanelSplitDirection::Right,
         AgentStartPlace::SplitDown => WorkbenchPanelSplitDirection::Below,
         AgentStartPlace::NewTab => {
@@ -343,7 +366,7 @@ fn command(
         target: Target::Id(panel.to_string()),
         direction,
         label: label(count)?,
-        custom_label: None,
+        custom_label: placement.name.cloned(),
         geometry,
         launch: None,
         profile: None,

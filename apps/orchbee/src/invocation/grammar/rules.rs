@@ -580,6 +580,7 @@ const CONFLICTS: &[Conflict] = &[
             CommandPath::AgentGet,
             CommandPath::AgentPrompt,
             CommandPath::AgentRead,
+            CommandPath::AgentSend,
             CommandPath::AgentSendKeys,
             CommandPath::AgentWait,
         ],
@@ -593,6 +594,7 @@ const CONFLICTS: &[Conflict] = &[
             CommandPath::AgentGet,
             CommandPath::AgentPrompt,
             CommandPath::AgentRead,
+            CommandPath::AgentSend,
             CommandPath::AgentSendKeys,
             CommandPath::AgentWait,
         ],
@@ -650,6 +652,16 @@ const CONFLICTS: &[Conflict] = &[
         commands: &[CommandPath::AgentStart],
         flags: &["--cwd"],
         incompatible: &["--here"],
+    },
+    Conflict {
+        commands: &[CommandPath::AgentStart],
+        flags: &["--task"],
+        incompatible: &["--task-file"],
+    },
+    Conflict {
+        commands: &[CommandPath::AgentStart],
+        flags: &["--task-file"],
+        incompatible: &["--task"],
     },
     Conflict {
         commands: &[CommandPath::AgentStart],
@@ -742,7 +754,11 @@ const CONFLICTS: &[Conflict] = &[
         incompatible: &["--text"],
     },
     Conflict {
-        commands: &[CommandPath::LayoutApply, CommandPath::TerminalSend],
+        commands: &[
+            CommandPath::AgentSend,
+            CommandPath::LayoutApply,
+            CommandPath::TerminalSend,
+        ],
         flags: &["--file"],
         incompatible: &["--stdin"],
     },
@@ -757,7 +773,11 @@ const CONFLICTS: &[Conflict] = &[
         incompatible: &["--text"],
     },
     Conflict {
-        commands: &[CommandPath::LayoutApply, CommandPath::TerminalSend],
+        commands: &[
+            CommandPath::AgentSend,
+            CommandPath::LayoutApply,
+            CommandPath::TerminalSend,
+        ],
         flags: &["--stdin"],
         incompatible: &["--file"],
     },
@@ -960,6 +980,13 @@ const OPERANDS: &[OperandRule] = &[
             CommandPath::AgentWait,
         ],
         reductions: &[&["--panel", "--terminal"]],
+        selectors: &["--panel", "--terminal"],
+        values: &[],
+        value_offset: 0,
+    },
+    OperandRule {
+        commands: &[CommandPath::AgentSend],
+        reductions: &[&["--panel", "--terminal"], &["--file", "--stdin"]],
         selectors: &["--panel", "--terminal"],
         values: &[],
         value_offset: 0,

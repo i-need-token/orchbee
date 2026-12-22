@@ -42,6 +42,15 @@ pub(crate) fn content(id: &str) -> String {
     compact("content", id)
 }
 
+/// Whether every shell passes the name `name` on as one unquoted word, so a printed command can
+/// name an Agent by it in place of a handle.
+pub(crate) fn is_plain_name(name: &str) -> bool {
+    name.starts_with(char::is_alphanumeric)
+        && name
+            .chars()
+            .all(|letter| letter.is_alphanumeric() || matches!(letter, '-' | '_' | '.'))
+}
+
 fn compact(kind: &str, id: &str) -> String {
     format!("{kind}:0x{}", id.trim_start_matches('0'))
 }

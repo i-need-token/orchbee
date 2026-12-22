@@ -160,6 +160,19 @@ pub(crate) enum FailureDisplay {
     /// The Server refused a split, or a move that adds one, because its place is split too many
     /// times; the machine document keeps the `resource-limit` reason alone.
     SplitLimit,
+    /// The Agent that did not take a text, and the end of what its terminal shows; the machine
+    /// document names the Agent alone.
+    Agent(AgentDisplay),
+}
+
+/// An Agent as later commands name it, with the end of what its terminal shows.
+#[derive(Clone, Debug)]
+pub(crate) struct AgentDisplay {
+    /// Its name where a command can carry it, else its handle.
+    pub(crate) address: String,
+    pub(crate) product: String,
+    /// The last rows of its screen; empty where it could not be read.
+    pub(crate) screen: Vec<String>,
 }
 
 /// An outcome a CLI wait observes through the local session.
@@ -320,6 +333,19 @@ impl Failure {
     pub(crate) fn awaited(&self) -> Option<Awaited> {
         match self.display.as_deref() {
             Some(FailureDisplay::Awaited(awaited)) => Some(*awaited),
+            _ => None,
+        }
+    }
+
+    /// Attach the Agent that did not take a text, for the localized diagnostic only.
+    pub(crate) fn agent_display(mut self, agent: AgentDisplay) -> Self {
+        self.display = Some(Box::new(FailureDisplay::Agent(agent)));
+        self
+    }
+
+    pub(crate) fn agent(&self) -> Option<&AgentDisplay> {
+        match self.display.as_deref() {
+            Some(FailureDisplay::Agent(agent)) => Some(agent),
             _ => None,
         }
     }

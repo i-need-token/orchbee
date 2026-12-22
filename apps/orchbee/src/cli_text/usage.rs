@@ -280,7 +280,18 @@ impl super::CliText {
                 "a decimal integer from 3001 to 300000"
             }
             (Locale::ZhCn, ExpectedValue::AgentStartTimeout) => "3001–300000 的十进制整数",
-            (_, ExpectedValue::AgentStartProvider) => self.cli_agent_start_provider_choices(),
+            (Locale::EnUs, ExpectedValue::AgentStartProvider) => {
+                "the command of an Agent, such as claude, codex or agy; orchbee agent start --help lists them"
+            }
+            (Locale::ZhCn, ExpectedValue::AgentStartProvider) => {
+                "一个 Agent 的命令，例如 claude、codex 或 agy；orchbee agent start --help 会列出全部"
+            }
+            (Locale::EnUs, ExpectedValue::AgentStartName) => {
+                "1 to 32 letters, digits, '-', '_' or '.', beginning with a letter or a digit"
+            }
+            (Locale::ZhCn, ExpectedValue::AgentStartName) => {
+                "1–32 个字母、数字、'-'、'_' 或 '.'，以字母或数字开头"
+            }
             (Locale::EnUs, ExpectedValue::AgentStartArgument) => {
                 "an argument without control characters"
             }
@@ -592,12 +603,18 @@ impl super::CliText {
             } => (
                 match self.locale {
                     Locale::EnUs => format!(
-                        "'{}' does not take the argument {}.",
+                        "'{}' does not take the argument {}.{}",
                         context(*ctx),
-                        echo(value)
+                        echo(value),
+                        self.split_text(*ctx)
                     ),
                     Locale::ZhCn => {
-                        format!("'{}' 不接受参数 {}。", context(*ctx), echo(value))
+                        format!(
+                            "'{}' 不接受参数 {}。{}",
+                            context(*ctx),
+                            echo(value),
+                            self.split_text(*ctx)
+                        )
                     }
                 },
                 hint(*ctx),
@@ -759,6 +776,33 @@ impl super::CliText {
             }
         }
         diagnostic
+    }
+
+    /// What went wrong where a text arrives as several arguments: its quotes are missing, or the
+    /// shell read quotes inside it as its end.
+    fn split_text(self, context: crate::invocation::UsageContext) -> &'static str {
+        let crate::invocation::UsageContext::Path(path) = context else {
+            return "";
+        };
+        match (self.locale, path) {
+            (Locale::EnUs, "agent send") => {
+                " Put the whole text in one pair of quotes, or pass a text that holds quotes through --file or --stdin."
+            }
+            (Locale::ZhCn, "agent send") => {
+                "请把整段文字放进一对引号；文字里有引号时，请用 --file 或 --stdin 传入。"
+            }
+            (Locale::EnUs, "agent start") => {
+                " Give the Agent its task with --task \"<text>\", in one pair of quotes, or with --task-file."
+            }
+            (Locale::ZhCn, "agent start") => {
+                "请用 --task \"<文字>\" 给 Agent 任务，整段文字放进一对引号，或用 --task-file。"
+            }
+            (Locale::EnUs, "agent prompt") => " Put the whole text in one pair of quotes.",
+            (Locale::ZhCn, "agent prompt") => "请把整段文字放进一对引号。",
+            (Locale::EnUs, "terminal run") => " Put the whole command in one pair of quotes.",
+            (Locale::ZhCn, "terminal run") => "请把整条命令放进一对引号。",
+            _ => "",
+        }
     }
 
     /// Why an operand can be missing although it was typed: PowerShell drops an unquoted word that

@@ -2,7 +2,9 @@
 use crate::cli_text::CliText;
 mod terminal;
 use super::{AgentTarget, Locale, Output, OutputFormat, ResolvedWait, failure_output};
+use crate::agent_projection::{canonical_state, terminal_state};
 use crate::cli::command_interrupt::{ArmedSignals, Finish};
+use crate::cli::stale_retry::{Ended, StaleRetry};
 use crate::cli::wait_deadline::WaitDeadline;
 use crate::cli::{Failure, FailureKind, output, query, send};
 use crate::cli_outcome::WaitDisplay;
@@ -92,6 +94,59 @@ pub(super) fn run(
     let mut output = settle(attempt, cancelled, fault, until, format, locale);
     output.finalization = finalization;
     output
+}
+
+/// One text typed and submitted to an Agent.
+pub(in crate::cli) struct Delivery {
+    pub(in crate::cli) receipt: send::Receipt,
+    /// The state the Agent was seen in once it had the text, or why it was not seen to act on it.
+    /// None where its terminal did not take the whole text.
+    pub(in crate::cli) seen: Option<Result<&'static str, Failure>>,
+}
+
+/// Types `text` once into the Agent of the terminal `terminal`, submits it, and sees the Agent
+/// work on it, or go on working, all before `deadline`. A failure typed nothing, unless its kind
+/// is `outcome-unknown`.
+pub(in crate::cli) fn deliver(
+    terminal: &str,
+    text: &str,
+    deadline: Instant,
+    signals: &mut ArmedSignals,
+) -> Result<Delivery, Failure> {
+    let start = Instant::now();
+    let budget = deadline.saturating_duration_since(start).as_millis();
+    let target = AgentTarget::Terminal {
+        target: crate::invocation::Target::Id(terminal.to_owned()),
+    };
+    let wait = ResolvedWait {
+        client: None,
+        until: vec![
+            AgentWaitCondition::Working,
+            AgentWaitCondition::Idle,
+            AgentWaitCondition::Blocked,
+        ],
+        timeout_ms: Some(u32::try_from(budget).unwrap_or(u32::MAX)),
+    };
+    let total = WaitDeadline::new(start, wait.timeout_ms)?;
+    let mut retry = StaleRetry::<()>::new(true);
+    let sent = loop {
+        match span(&target, text, Some(&wait), start, total, signals) {
+            Err(failure) if retry.reread(Ended::resolution(&failure)) => {}
+            attempt => break attempt?,
+        }
+    };
+    let seen = match sent.completion {
+        Completion::Session { waited, .. } => waited.map(|waited| {
+            waited.map(|matched| canonical_state(&matched.observation.session.status))
+        }),
+        Completion::Terminal { waited, .. } => waited.map(|waited| {
+            waited.map(|matched| terminal_state(matched.read.observation.view.state))
+        }),
+    };
+    Ok(Delivery {
+        receipt: sent.receipt,
+        seen,
+    })
 }
 
 fn settle(

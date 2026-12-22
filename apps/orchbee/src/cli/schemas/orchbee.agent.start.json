@@ -143,6 +143,30 @@
 				},
 				"interactiveReady": {
 					"type": "boolean"
+				},
+				"name": {
+					"description": "The title the Agent's terminal has, by which the Agent commands name it; null where it did not take the one of --name.",
+					"type": ["string", "null"],
+					"maxLength": 512
+				},
+				"machine": {
+					"description": "The machine the Agent runs on: local for the Session's computer, or a machine's ID.",
+					"oneOf": [
+						{
+							"const": "local"
+						},
+						{
+							"$ref": "#/$defs/hexId"
+						}
+					]
+				},
+				"machineLabel": {
+					"description": "The name this computer saved for the machine.",
+					"type": ["string", "null"]
+				},
+				"task": {
+					"description": "The Agent has the task of the start and was seen to act on it.",
+					"const": "given"
 				}
 			}
 		}

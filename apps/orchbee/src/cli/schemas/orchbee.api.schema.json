@@ -58,6 +58,7 @@
 					"required": [
 						"orchbee.agent.get",
 						"orchbee.agent.list",
+						"orchbee.agent.send",
 						"orchbee.agent.prompt",
 						"orchbee.agent.start",
 						"orchbee.agent.wait",
@@ -79,6 +80,7 @@
 						"orchbee.cli.failure.agent",
 						"orchbee.cli.failure.agent-names",
 						"orchbee.cli.failure.agent-projection",
+						"orchbee.cli.failure.agent-send",
 						"orchbee.cli.failure.agent-prompt",
 						"orchbee.cli.failure.agent-runtime",
 						"orchbee.cli.failure.agent-start",
@@ -202,6 +204,7 @@
 			"enum": [
 				"orchbee.agent.get",
 				"orchbee.agent.list",
+				"orchbee.agent.send",
 				"orchbee.agent.prompt",
 				"orchbee.agent.start",
 				"orchbee.agent.wait",
@@ -223,6 +226,7 @@
 				"orchbee.cli.failure.agent",
 				"orchbee.cli.failure.agent-names",
 				"orchbee.cli.failure.agent-projection",
+				"orchbee.cli.failure.agent-send",
 				"orchbee.cli.failure.agent-prompt",
 				"orchbee.cli.failure.agent-runtime",
 				"orchbee.cli.failure.agent-start",

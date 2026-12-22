@@ -1337,6 +1337,7 @@ pub(crate) const OPTIONS: &[OptionSpec] = &[
             CommandPath::AgentGet,
             CommandPath::AgentFocus,
             CommandPath::AgentRead,
+            CommandPath::AgentSend,
             CommandPath::AgentSendKeys,
             CommandPath::AgentPrompt,
             CommandPath::AgentWait,
@@ -1517,6 +1518,7 @@ pub(crate) const OPTIONS: &[OptionSpec] = &[
             CommandPath::AgentGet,
             CommandPath::AgentFocus,
             CommandPath::AgentRead,
+            CommandPath::AgentSend,
             CommandPath::AgentSendKeys,
             CommandPath::AgentPrompt,
             CommandPath::AgentWait,
@@ -1685,6 +1687,38 @@ pub(crate) const OPTIONS: &[OptionSpec] = &[
         help: None,
         apply: |options, _, _| {
             options.here = true;
+            Ok(())
+        },
+    },
+    OptionSpec {
+        spelling: "--task",
+        values: &[],
+        closed_values: false,
+        string_rule: None,
+        commands: &[CommandPath::AgentStart],
+        role: OptionRole::Business,
+        value: Some("filter"),
+        repeatable: false,
+        joined: true,
+        help: None,
+        apply: |options, value, _| {
+            options.task = Some(value);
+            Ok(())
+        },
+    },
+    OptionSpec {
+        spelling: "--task-file",
+        values: &[],
+        closed_values: false,
+        string_rule: None,
+        commands: &[CommandPath::AgentStart],
+        role: OptionRole::Business,
+        value: Some("filter"),
+        repeatable: false,
+        joined: true,
+        help: None,
+        apply: |options, value, _| {
+            options.task_file = Some(value);
             Ok(())
         },
     },
@@ -2035,6 +2069,7 @@ pub(crate) const OPTIONS: &[OptionSpec] = &[
         string_rule: None,
         commands: &[
             CommandPath::LayoutApply,
+            CommandPath::AgentSend,
             CommandPath::TerminalSend,
             CommandPath::TerminalRun,
         ],
@@ -2055,6 +2090,7 @@ pub(crate) const OPTIONS: &[OptionSpec] = &[
         string_rule: None,
         commands: &[
             CommandPath::LayoutApply,
+            CommandPath::AgentSend,
             CommandPath::TerminalSend,
             CommandPath::TerminalRun,
         ],
@@ -2568,7 +2604,7 @@ pub(crate) const OPTIONS: &[OptionSpec] = &[
         values: &[],
         closed_values: false,
         string_rule: None,
-        commands: &[CommandPath::LaunchProfileCreate],
+        commands: &[CommandPath::AgentStart, CommandPath::LaunchProfileCreate],
         role: OptionRole::Business,
         value: Some("filter"),
         repeatable: false,

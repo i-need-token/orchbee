@@ -112,6 +112,14 @@ pub fn choice(canonical: &str) -> Option<ProviderChoice> {
     })
 }
 
+/// The canonical id of the startable provider `word` names: by that id, or by the command that
+/// starts it, such as `claude` or `agy`.
+pub fn startable(word: &str) -> Option<&'static str> {
+    choices()
+        .find(|choice| choice.id == word || choice.command == word)
+        .map(|choice| choice.id)
+}
+
 /// The product name of a canonical id or report label, else the text itself, for what a person
 /// reads.
 pub fn product_name(label: &str) -> &str {

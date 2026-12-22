@@ -181,12 +181,15 @@ fn agent_start_parses_literal_arguments_and_rejects_invalid_configuration_before
     for words in [
         vec!["agent", "start"],
         vec!["agent", "start", "--", "x"],
-        vec!["agent", "start", "codex", "--name=INVALID"],
+        // A name is one word in every shell.
+        vec!["agent", "start", "codex", "--name=two words"],
+        vec!["agent", "start", "codex", "--name=-ada"],
+        vec!["agent", "start", "codex", "--task="],
+        vec!["agent", "start", "codex", "--task=x", "--task-file=y"],
         // Only the provider precedes `--`; any other word is never passed to the Agent.
         vec!["agent", "start", "codex", "alpha"],
         vec!["agent", "start", "alpha", "codex"],
         vec!["agent", "start", "unknown"],
-        vec!["agent", "start", "claude"],
         // The provider is the positional operand; the option spelling is not declared here.
         vec!["agent", "start", "--provider=codex"],
         vec!["agent", "start", "codex", "--provider=codex"],
@@ -216,8 +219,14 @@ fn agent_start_parses_literal_arguments_and_rejects_invalid_configuration_before
     ] {
         assert!(parse(&words).is_err(), "{words:?}");
     }
-    for provider in crate::agent_provider::CANONICAL_IDS {
-        assert!(parse(&["agent", "start", provider]).is_ok(), "{provider}");
+    // An Agent goes by its canonical ID or by the command that starts it.
+    for choice in crate::agent_provider::choices() {
+        for word in [choice.id, choice.command] {
+            let Ok(Request::AgentStart { command, .. }) = parse(&["agent", "start", word]) else {
+                panic!("{word}");
+            };
+            assert_eq!(command.provider, choice.id, "{word}");
+        }
     }
     for (flags, expected_dir, expected_cwd, expected_focus) in [
         (&[][..], CreationDirectory::Default, None, false),
@@ -271,19 +280,19 @@ fn agent_start_parses_literal_arguments_and_rejects_invalid_configuration_before
         panic!("start with a client");
     };
     assert!(command.client.is_some());
-    // The invalid-value diagnostic and the argument help both enumerate the
-    // complete closed provider set from the provider registry.
-    let failure = parse(&["agent", "start", "claude"]).unwrap_err();
+    // The argument help enumerates the complete closed set from the provider registry, and the
+    // invalid-value diagnostic names that help.
+    let failure = parse(&["agent", "start", "unknown"]).unwrap_err();
     for locale in [Locale::EnUs, Locale::ZhCn] {
         let stderr = crate::cli::parse_failure(failure.clone(), locale).stderr;
         let arguments = CliText::new(locale).cli_help_arguments(super::CommandPath::AgentStart);
         let (_, help) = arguments
             .iter()
-            .find(|(label, _)| *label == "<provider>")
+            .find(|(label, _)| *label == "<program>")
             .unwrap();
-        for provider in crate::agent_provider::CANONICAL_IDS {
-            assert!(stderr.contains(provider), "{provider}: {stderr}");
-            assert!(help.contains(provider), "{provider}: {help}");
+        assert!(stderr.contains("orchbee agent start --help"), "{stderr}");
+        for choice in crate::agent_provider::choices() {
+            assert!(help.contains(choice.command), "{}: {help}", choice.command);
         }
     }
 }

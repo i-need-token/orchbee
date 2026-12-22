@@ -57,6 +57,15 @@ impl CallerTerminal {
             && row.worker_id == self.0.worker.as_str()
     }
 
+    /// The caller's terminal as `snapshot` shows it; none for a caller [`binds`](Self::binds)
+    /// matches no row to.
+    pub(super) fn presentation(&self, snapshot: &Snapshot) -> Option<String> {
+        results::terminal_rows(snapshot)
+            .into_iter()
+            .find(|row| self.binds(row))
+            .map(|row| row.presentation_id)
+    }
+
     /// The failure for a caller no row binds, where the caller chooses what a command reads.
     pub(super) fn stale(&self) -> Failure {
         self.0.stale()

@@ -70,7 +70,7 @@ impl super::CliText {
             CommandPath::AgentFocus => &[Argument::Agent],
             CommandPath::AgentRead => &[Argument::Agent],
             CommandPath::AgentStart => &[Argument::Provider, Argument::Args],
-            CommandPath::AgentPrompt => &[Argument::Agent, Argument::Text],
+            CommandPath::AgentSend | CommandPath::AgentPrompt => &[Argument::Agent, Argument::Text],
             CommandPath::AgentSendKeys => &[Argument::Agent, Argument::Keys],
             CommandPath::AgentWait => &[Argument::Agent],
             CommandPath::TerminalAttach => &[Argument::Terminal],
@@ -219,10 +219,10 @@ impl super::CliText {
                 Argument::Terminal => ("<terminal>", "Terminal ID or terminal:0x<hex>; list terminals with orchbee terminal list.", "终端 ID 或 terminal:0x<hex>；使用 orchbee terminal list 列出终端。"),
                 Argument::Agent => ("<agent>", "The Agent's name, which is the title of its terminal; its panel: or terminal: handle; or its program, such as codex, where only one Agent runs it. orchbee agent list shows all three.", "Agent 的名称（即其终端的标题）、panel: 或 terminal: 句柄；只有一个 Agent 运行某个程序时，也可用程序名，如 codex。orchbee agent list 会列出这三项。"),
                 Argument::Command => ("<command>", "One shell command string; quote it if it contains spaces.", "一条 Shell 命令字符串；包含空格时必须加引号。"),
-                Argument::Text => ("<text>", "Prompt text as one argument; quote spaces.", "作为一个参数传入的提示词；包含空格时加引号。"),
+                Argument::Text => ("<text>", "The whole text as one argument, in quotes.", "整段文字作为一个参数，放在引号里。"),
                 Argument::Keys => ("<key> ...", "One or more semantic keys, such as enter or ctrl+c.", "一个或多个语义按键，例如 enter 或 ctrl+c。"),
-                // The provider set is long and derived from the catalog; it is filled in below.
-                Argument::Provider => ("<provider>", "", ""),
+                // The set is long and derived from the catalog; it is filled in below.
+                Argument::Provider => ("<program>", "", ""),
                 Argument::Args => ("-- <args> ...", "Arguments passed to the Agent after --; --arg can be repeated instead.", "在 -- 之后传给 Agent 的参数；也可重复使用 --arg。"),
                 Argument::Client => ("<client-id>", "Full client ID returned by orchbee client list.", "orchbee client list 返回的完整客户端 ID。"),
                 Argument::Request => ("<request-id>", "Exact retained request ID returned by the operation.", "操作返回的精确保留请求 ID。"),
@@ -245,7 +245,7 @@ impl super::CliText {
                 Argument::Plugin => ("<plugin-id>", "Registered plugin ID; optional only where usage shows brackets.", "已注册的插件 ID；仅当用法中带方括号时可省略。"),
             };
             if matches!(role, Argument::Provider) {
-                return (label, self.cli_agent_start_provider_choices());
+                return (label, self.cli_agent_start_programs());
             }
             (label, match self.locale { Locale::EnUs => english, Locale::ZhCn => chinese })
         }).collect()

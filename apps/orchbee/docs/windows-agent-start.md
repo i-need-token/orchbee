@@ -2,27 +2,32 @@
 
 `agent start` starts one provider command on a running Session, in a new Tab, a new split, a new
 child terminal or an existing Panel's idle shell. A new terminal's shell can run the exact catalog
-command as its first command; otherwise the command is typed once at the confirmed prompt. Without a name that is
-the whole start: after a short
-[early check](#workflow-and-invariants) the Agent is observed exactly like one the person typed by
-hand, and its row shows it [opening](../../orchbee-server/docs/agent-screen-model.md#opening) until
-its screen is recognised. With a name, the start also composes the Server's bounded name
-reservation with process inspection and canonical Agent observations, or the Panel's observed
-Agent while no canonical Session has reported. It does not activate a Session, install providers,
+command as its first command; otherwise the command is typed once at the confirmed prompt. After a
+short [early check](#workflow-and-invariants) the Agent is observed exactly like one the person
+typed by hand, and its row shows it [opening](../../orchbee-server/docs/agent-screen-model.md#opening)
+until its screen is recognised. The command can also give the Agent a
+[name and its first task](#name-and-task). It does not activate a Session, install providers,
 inspect or require an Agent integration, or infer readiness from process creation.
+
+The typed workflow keeps a second, dormant form that no Client uses in this release: a start that
+reserves a canonical name composes the Server's bounded name reservation with process inspection
+and canonical Agent observations, or the Panel's observed Agent while no canonical Session has
+reported. Below, a _named start_ is that form. The command's `--name` gives a title, reserves
+nothing and is not a named start.
 
 ## Invocation and prerequisites
 
 ```text
-orchbee agent start <provider> [--new-tab | --here | --split right|down | --child]
-    [--panel <id> | --current] [--cwd <abs|follow|home|current|workspace>] [--focus | --no-focus]
-    [--client <id>] [--timeout <ms>] [--format text|json] [-- <args>...]
+orchbee agent start <program> [--name <name>] [--task <text> | --task-file <path>]
+    [--new-tab | --here | --split right|down | --child] [--panel <id> | --current]
+    [--machine <machine>] [--cwd <abs|follow|home|current|workspace>] [--focus | --no-focus]
+    [--client <id>] [--wait-ready] [--timeout <ms>] [--format text|json] [-- <args>...]
 ```
 
-The positional `<provider>` is a canonical provider ID from the runtime recognition registry; executable aliases do not
-become additional kinds. `--provider` is not an `agent start` option, and any other word before
-`--` is refused, so it never reaches the Agent. Help and the invalid-value diagnostic list the
-complete provider set. The optional name uses `[a-z][a-z0-9_-]{0,31}`. A Session whose Server does
+The positional `<program>` is the command that starts a provider, such as `claude`, `codex` or
+`agy`, or its canonical provider ID; both come from the runtime recognition registry, whose other
+aliases are not accepted. `--provider` is not an `agent start` option, and any other word before
+`--` is refused, so it never reaches the Agent. Help lists the commands. A Session whose Server does
 not list `agent-provider-doubao` does not know `doubao`, so a start of it there is refused with an
 `incompatible` cause `agent-provider-doubao` (exit 6) before any effect.
 
@@ -35,11 +40,11 @@ Panel that holds exactly one terminal, as every Panel target for a terminal does
 `--client` as usage errors. `--here` aimed at the caller's own Panel, whose
 shell is running the command, is refused with `own-panel` (exit 2) before any effect: from the
 caller context alone when `--panel` is absent, or once the Snapshot resolves an explicit `--panel`
-to the caller's Panel. A place whose terminal would run on another machine than this computer, which
-only a Session that runs remote nodes allows, is refused with `other-machine` (exit 3) before any
-effect: a new Tab by its Workspace's machine, a split by its Tab's, and `--here` and `--child` by
-the reference Panel's main terminal. Nothing reads which Agents another machine has installed, so
-an Agent starts on this computer only, as in the [Start Agent picker](start-agent-picker.md). The
+to the caller's Panel. A new terminal runs on the machine `--machine` names or, without it, where
+any new terminal in that place runs: a Tab on its Workspace's machine, a split on its Tab's, and a
+child terminal on the main terminal's. `--here` conflicts with `--machine`, because its shell
+already runs somewhere. Nothing reads which Agents another machine has installed, so a program that
+is missing there is reported by the start itself. The
 target is the chosen Panel's main terminal, or with `--child` the new child terminal. For
 `--new-tab`, `--split` and `--child`, `--cwd` sets the initial working directory or directory
 policy (`follow`, `home`, `current`, `workspace`) before creation instead of the Workspace default,
@@ -64,14 +69,35 @@ the settings with its value, since Codex refuses one given twice, while options 
 `--config` and `--add-dir`, stay in both; a permission or sandbox option of the start turns the
 unattended-approvals setting off. The 8000 bytes hold for the whole line.
 
+### Name and task
+
+`--name` gives the Agent's terminal that title, which is [the Agent's name](native-cli-query.md#physical-agent-inspection)
+for the other Agent commands. It has 1 to 32 letters or digits of any script, `-`, `_` and `.`, and
+starts with a letter or digit, so no shell changes it. A name a running Agent already has is refused
+as `name-in-use` (exit 3) before any effect. Two starts at the same moment can both pass that check;
+the name is then ambiguous and each Agent keeps its handle. The request that creates a Tab, split or
+child terminal carries the title. `--here` sets it on the Panel once the Agent was started there,
+and nothing else changes the title of a terminal that exists. A terminal that did not take its title
+does not fail the start: `name` is null and the text names the Agent by its handle.
+
+`--task` or `--task-file` is the Agent's first message, up to 256 KiB less 4096 bytes; it is read
+before anything is created. The start then waits as `--wait-ready` does and submits the message once
+through the [prompt workflow](native-cli-query.md#agent-prompt-submission), with the first line that
+`agent send` puts in front of a [message from an Agent](native-cli-query.md#messages-between-agents).
+The task's delivery keeps the last 15 seconds of the deadline, or half of what is left when that is
+less. A task that was submitted without the Agent being seen to act on it is `reply-not-confirmed`
+(exit 8) with `task` `unconfirmed`, and is never sent again. In every other failure `task` is
+`not-given`, and `agent send` can give it once the Agent is ready.
+
 A new Tab, split or child terminal is created with the TUI's Server operations, `tab.create`,
 `panel.split` or `panel.create-terminal`, under one stale-view-retried request identity. A start
-with no arguments and no name is exactly the catalog command: the creation carries its `agentStart`
+with no arguments is exactly the catalog command: the creation carries its `agentStart`
 (a child terminal's in its target, the others' in `options`) and the new shell runs the Agent as
 its [first command](#start-as-the-shells-first-command); the CLI returns once the new terminal exists
 and that shell is confirmed managed PowerShell, managed zsh or bash, or a cmd the Host marks, and
-answers any other shell with the not-idle refusal at once. A start with arguments or a name
-creates a plain shell and types the workflow once at its first confirmed prompt; a named start
+answers any other shell with the not-idle refusal at once. A start with arguments
+creates a plain shell and types the workflow once at its first confirmed prompt, in the syntax of
+the shell that terminal's Host launched, on whichever machine it runs; a named start
 keeps the reservation and readiness wait. While the new
 terminal is unbound or its shell is not idle, the CLI only reads again, every 250 ms until two
 seconds before the deadline. A submission the [prompt gate](#prompt-gated-input) refused typed
@@ -88,13 +114,14 @@ the stage, the typed reason, and the Client's answer when one came back. Three f
 the start: a lost transport (exit 5), a cancelled focus, and an expired one. The outcome still names
 the Panel created before them, which stays open.
 
-Agent integrations are not offered in this release, so starting never inspects one and never refuses because one is missing: neither the CLI nor the TUI runs a provider command or reads provider configuration before it types. A start reserves nothing. A start that no canonical Session reports is confirmed by [observation](#workflow-and-invariants) and binds no name. On success the text result
-is one outcome line that names the place and the Panel by the handle `agent list` prints, such as
-`Started Codex in a new Tab (panel:0x36).`, while JSON keeps the canonical `panelId`; then
-the next step, with the same handle:
-`agent wait --panel <panel>` before prompting. A start in a child terminal also names
-that terminal by its handle, such as `terminal:0x2a`, JSON adds its canonical `terminalId`, and
-the next step addresses it with `--terminal`. `--wait-ready` takes that step inside the start,
+Agent integrations are not offered in this release, so starting never inspects one and never refuses because one is missing: neither the CLI nor the TUI runs a provider command or reads provider configuration before it types. On success the text result
+is one outcome line that names the Agent, the place, the machine where it is not the caller's, and
+the Panel by the handle `agent list` prints, such as
+`Started Codex as ada in a new Tab (panel:0x36).`, while JSON keeps the canonical `panelId`; then
+the next command, which names the Agent by its name or else by its handle: `agent wait` after a
+task or arguments, which may hold one, and `agent send` otherwise. A start in a child terminal also
+names that terminal by its handle, such as `terminal:0x2a`, and JSON adds its canonical
+`terminalId`. `--wait-ready` keeps the start until the Agent takes a prompt,
 under the same deadline and signal span: it looks every 250 ms while the terminal shows no
 recognized Agent, succeeds once the Agent is idle or done with a first turn its arguments asked
 for, refuses a blocked Agent as `agent-blocked`, and reports `start-deadline` when the deadline
@@ -103,8 +130,9 @@ end. A shell without another process for 3000 ms is `agent-exited` when a proces
 and `command-not-found` when none did and this start typed the command, unless the shell
 [reports that command as running](#workflow-and-invariants). When the Server gave the new
 shell its command, an idle shell without the Agent may still be running its profile, so that start
-ends with the Server's own [finding](../../orchbee-server/docs/agent-start-delivery.md) instead. The
-text result of a ready Agent is the ready line, with `agent prompt` as the next step.
+ends with the Server's own [finding](../../orchbee-server/docs/agent-start-delivery.md) instead. A
+failure that left something in the terminal prints the end of its screen, so that what the Agent or
+the shell shows there needs no second command; JSON does not carry it.
 
 The [Start Agent picker](start-agent-picker.md) lists from the Session's
 [Agent catalog](../../orchbee-server/README.md#agent-catalog), which the Server keeps from its
@@ -231,8 +259,8 @@ after a restart without a hook:
 
 ### Start as the shell's first command
 
-A picker start in a new Tab, split or Worktree types nothing, nor does a CLI start in a new Tab or
-split without arguments or a name. The Client sends the ordinary
+A picker start in a new Tab, split or Worktree types nothing, nor does a CLI start in a new Tab,
+split or child terminal without arguments. The Client sends the ordinary
 `tab.create`, or the split keys' `panel.split` of the focused Panel, with `options.agentStart`, or
 the New Worktree form's create with `agentStart`, the provider's canonical id from the closed
 startable Agent catalog; no request carries command text. A Worktree create hands the id to the
@@ -285,7 +313,7 @@ reports its existing unsupported outcome.
 ### Typed start in zsh and bash
 
 A start typed into an existing managed zsh or bash, or into a new Panel's shell because it has
-arguments or a name, follows the Host's `launchKind`, not the Client's platform. The line is the
+arguments, follows the Host's `launchKind`, not the Client's platform. The line is the
 provider's command, its fixed words, a [launch-time id](#launch-time-conversation-ids) where it
 takes one, then the launch settings and the caller's arguments, written by `orchbee_local_runtime::posix_command_line`: a
 word of only `[A-Za-z0-9._/:,+@%=-]` stays as it is unless it starts with `=`, which zsh would
@@ -332,7 +360,7 @@ history rule and the typed-run identity work as they do for managed PowerShell.
    for the run's directory
    ([Agent session resume](../../orchbee-server/docs/agent-session-resume.md#process-source)).
 
-The default total deadline is 30000 ms, with 3001–300000 admitted. Each I/O step is bounded
+The default total deadline is 30000 ms, or 90000 ms with a task, with 3001–300000 admitted. Each I/O step is bounded
 by five seconds and the remaining original budget. Cancellation stops observation; name
 release may use at most one second of that original budget. No operation renews the deadline.
 Server TTL starts at reserve acceptance, so transport delay can make it outlast the CLI's
@@ -417,19 +445,22 @@ for any further interpretation it performs internally.
 
 ## Results and recovery
 
-Success is `orchbee.agent.start` v1 with `confirmation`, the requested name, provider,
+Success is `orchbee.agent.start` v1 with `confirmation`, the provider,
 reservation identity, elapsed time, the original terminal-send receipt, `place` (`new-tab`,
-`here`, `split-right` or `split-down`) and `panelId`, the Panel the Agent started in.
+`here`, `split-right`, `split-down` or `child`) and `panelId`, the Panel the Agent started in. `name` is the title
+`--name` gave, or null; `machine` is `local` or a saved machine's ID, with that machine's label in
+`machineLabel`; and `task` is `given` after a start with one.
 `confirmation` is `launched` when a new Panel's shell runs the Agent as its first command:
-`submission` is null, because nothing was typed. It is `sent` after a typed start without a name.
-After either, `name` and `reservationId` are null and `interactiveReady` is false, because nothing
-waited for readiness, unless `--wait-ready` then saw the Agent idle or done. It is `session` when the canonical Session confirmed readiness; `sessionId`
+`submission` is null, because nothing was typed. It is `sent` after a typed start.
+After either, `reservationId` is null and `interactiveReady` is false, because nothing
+waited for readiness, unless `--wait-ready` or a task then saw the Agent idle or done. The other two follow a named
+start. It is `session` when the canonical Session confirmed readiness; `sessionId`
 then names it and holds the name. It is `observed` when observation confirmed readiness;
 `sessionId` is absent and the name is not bound, so later commands address the Agent by `--panel`
 or `--terminal`. Failure is `orchbee.cli.failure.agent-start` v1 with independently retained
 reservation disposition, last observed reservation, bounded upstream cause, input receipt or
 submission failure, `place`, and `createdPanelId`, the Panel this invocation created, which stays
-open, or null. `own-panel` is a usage refusal, and `other-machine` exits 3. `place-failed` follows the creation's own failure
+open, or null. `own-panel` is a usage refusal, and `name-in-use` exits 3. `place-failed` follows the creation's own failure
 kind; its cause names the `tab.create` or `panel.split` operation and the Server's reason, or
 `terminal-launch-failed` when the created Panel's shell did not start. Remaining time in the last
 observation is historical. Known partial input retains exit 9; unknown input or a lost mutating

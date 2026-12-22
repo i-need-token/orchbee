@@ -243,6 +243,9 @@ impl super::CliText {
                 .cli_workspace_preparation_failure(failure.kind)
                 .to_owned();
         }
+        if failure.failure_schema == Some("orchbee.cli.failure.agent-send") {
+            return self.cli_agent_send_failure(failure);
+        }
         if failure.failure_schema == Some("orchbee.cli.failure.agent-start") {
             return self.cli_agent_start_failure(failure);
         }

@@ -288,12 +288,12 @@ fn option_tables_and_usage_lines_agree_for_every_command() {
             let usage = CliText::new(locale).cli_command_help(path).usage;
             let table = super::help_options(path)
                 .into_iter()
-                .filter(|flag| !matches!(*flag, "--help" | "--session"))
+                .filter(|flag| !matches!(*flag, "--help" | "--session" | "--machine"))
                 .map(str::to_owned)
                 .collect::<std::collections::BTreeSet<_>>();
             let spelled = usage_flags(usage)
                 .into_iter()
-                .filter(|flag| flag != "--help" && flag != "--session")
+                .filter(|flag| !matches!(flag.as_str(), "--help" | "--session" | "--machine"))
                 .collect::<std::collections::BTreeSet<_>>();
             if table != spelled {
                 mismatches.push(format!(

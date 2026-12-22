@@ -366,7 +366,8 @@ pub(super) fn terminal(
     let matches = matching(&rows, |row| row.in_presentation(&terminal.presentation_id));
     choose(snapshot, &rows, &matches, &terminal.terminal_id)
 }
-fn identifies(row: &model::Row, target: &AgentNameTarget) -> bool {
+/// Whether `row` is the Agent `target` names.
+pub(super) fn identifies(row: &model::Row, target: &AgentNameTarget) -> bool {
     match target {
         AgentNameTarget::Session { session_id } => {
             row.canonical().is_some_and(|c| &c.session_id == session_id)

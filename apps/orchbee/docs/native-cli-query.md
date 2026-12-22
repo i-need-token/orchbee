@@ -89,19 +89,32 @@ own turn. Polling can miss transitions and does not replay events.
 
 On Windows, canonical provider `codex` uses one ordered paste, Right, Enter sequence. Right is a non-character boundary that flushes Codex's paste-burst buffer and clears its Enter suppression window. It neither embeds escape bytes in prompt text nor guesses delivery speed with a fixed delay. Other providers retain paste, Enter. `terminal send --enter` uses the same sequence where the Server shows an Agent that is not blocked: an Agent takes text and an Enter that arrive together for pasted text and leaves them in its input box. Its text must be plain UTF-8 of two characters or more, because the choices of a question read single keys and ignore a paste; any other content, and every other terminal, gets the records of the declared source. Receipts report the actual three or two records. Stopping before Right or Enter reports only the accepted prefix, never retries the suffix and never starts observation. This boundary does not establish an empty composer, foreground ownership or provider readiness.
 
+## Messages between Agents
+
+`agent send` and the task of [`agent start`](windows-agent-start.md#name-and-task) deliver one text through the prompt submission above, and the Agent in whose terminal the command runs is its sender. Such a message starts with one line that names the sender, its program and, where that is another one, its machine, and gives the command that answers it; a task's line also tells the new Agent its own name and that its last message is read as the result. The line is written in the CLI's locale. It names the sender by its name when that is unique and safe in every shell, and by its handle otherwise.
+
+The sender is the running Agent the snapshot shows in the caller's terminal, found from the caller metadata. Codex runs the commands of all its conversations in one process whose environment names whichever terminal started it, so a command that carries a Codex conversation ID finds its terminal by that conversation. A caller whose terminal runs no Agent, or that runs outside Orchbee, sends the text alone and is reported as `none`; one whose terminal cannot be told sends it alone as well and is reported as `unknown`.
+
+- **Waiting for the receiver.** A name that no Agent has yet is looked for every 500 ms for up to 30 seconds, because Agents are told of each other before all of them run; an `agent:<n>` is not. A receiver whose state is unknown gets the message after 10 seconds all the same.
+- **What refuses it.** A receiver that waits for an answer in its own terminal is `agent-blocked`, and the sender itself is `own-agent`; nothing is typed. The text prints the end of the receiver's screen, which JSON does not carry.
+- **What confirms it.** The receiver is seen working, or blocked, after the submission. Without that the outcome is `no-activity` (exit 8) with the submission's receipt; nothing is sent again.
+
+The whole of `agent send` ends within one minute. It keeps no message, no queue and no record of who wrote to whom: the text exists only in the receiver's terminal. An answer reaches the sender the same way, as a new message of its own.
+
 ## Inputs and trust boundary
 
 - `argv`: bounded hostile input. Total UTF-8 bytes across arguments may not exceed 64 KiB
   (65,536). Any non-UTF-8 argument, or any overflow, is an `invalid-usage` failure with empty
   stdout even when another argument spells `--format=json`. No stdin or file input is read
-  implicitly — the only exceptions are the explicitly declared `terminal send --file`/`--stdin`
-  sources under [Send input sources](#send-input-sources), materialized once before any runtime
-  effect.
+  implicitly — the only exceptions are the explicitly declared `--file` and `--stdin` of
+  `terminal send` under [Send input sources](#send-input-sources) and of `agent send`, and
+  `agent start --task-file`, each materialized once before any runtime effect.
 - Environment: `ORCHBEE_RUNTIME_BASE` (optional; defaults to `/tmp`) selects the runtime base;
   `LC_ALL`/`LC_MESSAGES`/`LANG` select the diagnostic locale while the settings file's
   `general.language` is `system`; on Windows, when none is set, the current user's display
   language in the registry does. `doctor` additionally reads the home folder and
-  `PATH`. `panel current` in caller mode and `terminal list` additionally read
+  `PATH`. `panel current` in caller mode, `terminal list`, `agent list`, `agent start` and
+  `agent send` additionally read
   `ORCHBEE_TERMINAL_ID`, `ORCHBEE_WORKER_ID` and `CODEX_SESSION_ID` as described below. Nothing
   else is consulted.
 - Filesystem: the settings file, for its `general.language`; the resolved runtime base, the

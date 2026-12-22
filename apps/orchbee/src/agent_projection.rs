@@ -49,7 +49,7 @@ pub(crate) fn provider(value: &str) -> Option<&'static str> {
         .map(AgentReportProvider::native_provider_id)
 }
 
-fn canonical_state(status: &AgentSemanticStatus) -> &'static str {
+pub(crate) fn canonical_state(status: &AgentSemanticStatus) -> &'static str {
     match status {
         AgentSemanticStatus::NeedsAttention { .. } => "blocked",
         AgentSemanticStatus::Failed {}

@@ -3,11 +3,12 @@
 //! terminal runs the Agent as its shell's first command when the start is exactly the catalog
 //! command; otherwise one submission is typed at the terminal's confirmed prompt. The start returns
 //! after the early check, or with `--wait-ready` once the Agent is idle; a canonical Session that an
-//! existing hook reports still confirms readiness.
-//! A place whose terminal would run on another machine than this computer, or a provider the
-//! Session's Server does not know, is refused before anything is created or typed. Every failure
-//! retains the independently known effects, including a Panel or child terminal this invocation
-//! created, which stays. A focus that misses it is reported beside the start, not as a failure.
+//! existing hook reports still confirms readiness. `--name` titles the terminal, by which the Agent
+//! commands then name its Agent, and `--task` gives the Agent its first message once it is ready.
+//! A name that a running Agent has, or a provider the Session's Server does not know, is refused
+//! before anything is created or typed. Every failure retains the independently known effects,
+//! including a Panel or child terminal this invocation created, which stays. A focus that misses it,
+//! or a title it did not get, is reported beside the start, not as a failure.
 
 use super::Failure;
 use super::creation::workflow::FocusMiss;
@@ -17,18 +18,23 @@ use crate::cli_text::CliText;
 use crate::{
     agent_start::Request,
     cli::{
-        caller_context::PanelTarget,
+        agent_message, agent_name, agent_projection, agent_screen,
+        caller_context::{CallerTerminal, PanelTarget},
         command_interrupt::{ArmedSignals, Finish},
+        stale_retry::{Ended, StaleRetry},
     },
 };
 use crate::{
-    cli_text::StartedAt,
-    invocation::{AgentStartCommand, AgentStartPlace, AgentTarget, OutputFormat, Target},
+    cli_outcome::AgentDisplay,
+    cli_text::{AfterStart, PeerMachine, StartedAt},
+    invocation::{AgentStartCommand, AgentStartPlace, AgentTarget, OutputFormat, Target, handles},
     localization::Locale,
 };
-use orchbee_agent_observation_protocol::AgentProviderId;
+use orchbee_agent_observation_protocol::{AgentProviderId, AgentSessionId};
 use orchbee_client_server_protocol::TerminalId;
-use orchbee_workbench_protocol::{Snapshot, TerminalPresentationId, WorkbenchPanelId};
+use orchbee_workbench_protocol::{
+    PanelCustomLabel, Snapshot, TerminalPresentationId, WorkbenchPanelId, WorkbenchPlacement,
+};
 use serde_json::json;
 use std::ffi::OsString;
 use std::time::{Duration, Instant};
@@ -36,7 +42,9 @@ use std::time::{Duration, Instant};
 mod place;
 mod ready;
 mod report;
+mod task;
 use report::{Report, Verdict};
+use task::{NotRead, Task};
 
 const FAILURE_SCHEMA: &str = "orchbee.cli.failure.agent-start";
 /// The pause before starting again on a new terminal whose shell is not ready yet.
@@ -70,6 +78,57 @@ struct Placed {
     focus: Option<FocusMiss>,
     /// `--wait-ready` saw the Agent take a prompt after a start that ended at its early check.
     ready: bool,
+    /// The start passes the Agent arguments, which may hold its task.
+    arguments: bool,
+    /// The title of the Agent's terminal, once it has the one `--name` gives.
+    name: Option<PanelCustomLabel>,
+    /// The title `--name` gives, where the terminal did not take it.
+    unnamed: Option<PanelCustomLabel>,
+    /// The machine the Agent runs on, once known, and how text names it to the caller.
+    machine: Option<(WorkbenchPlacement, PeerMachine)>,
+    task: Task,
+    /// The Agent a failed start left in its terminal, with the end of what that terminal shows.
+    left: Option<AgentDisplay>,
+}
+
+impl Placed {
+    /// A start at `place` that has reached nothing yet.
+    const fn at(place: AgentStartPlace) -> Self {
+        Self {
+            place,
+            panel: None,
+            created: false,
+            child: None,
+            focus: None,
+            ready: false,
+            arguments: false,
+            name: None,
+            unnamed: None,
+            machine: None,
+            task: Task::None,
+            left: None,
+        }
+    }
+
+    /// Record whether the Agent's terminal took the title `name`.
+    fn titled(&mut self, name: &PanelCustomLabel, taken: bool) {
+        let kept = if taken {
+            &mut self.name
+        } else {
+            &mut self.unnamed
+        };
+        *kept = Some(name.clone());
+    }
+
+    /// What the next commands name the Agent by: its name, else the handle of the Panel or child
+    /// terminal it runs in.
+    fn address(&self, terminal: Option<&TerminalId>) -> Option<String> {
+        match (&self.name, &self.child, &self.panel) {
+            (Some(name), ..) => Some(name.as_str().to_owned()),
+            (None, Some(_), _) => terminal.map(|terminal| handles::terminal(terminal.as_str())),
+            (None, None, panel) => panel.as_ref().map(|panel| handles::panel(panel.as_str())),
+        }
+    }
 }
 
 /// The reference Panel, and for `--here` with an explicit Panel, the caller's own Panel, which
@@ -81,16 +140,26 @@ struct Reference {
 
 pub(crate) fn run(command: &AgentStartCommand, format: OutputFormat, locale: Locale) -> Output {
     let started = Instant::now();
+    let machine = match command
+        .machine
+        .as_deref()
+        .map(super::machines::routing::placement)
+        .transpose()
+    {
+        Ok(machine) => machine,
+        Err(refusal) => return super::machines::routing::refused(refusal, format, locale),
+    };
     let provider = AgentProviderId::parse(&command.provider)
-        .expect("agent start parser admits only canonical providers");
+        .expect("agent start parser yields only canonical providers");
     let request = Request::new(None, provider, command.args.clone());
     let mut placed = Placed {
-        place: command.place,
-        panel: None,
-        created: false,
-        child: None,
-        focus: None,
-        ready: false,
+        arguments: !command.args.is_empty(),
+        task: if command.task.is_some() {
+            Task::NotGiven
+        } else {
+            Task::None
+        },
+        ..Placed::at(command.place)
     };
     if !crate::agent_start::command_valid(&request) {
         return project(
@@ -105,7 +174,7 @@ pub(crate) fn run(command: &AgentStartCommand, format: OutputFormat, locale: Loc
             None,
         );
     }
-    let deadline = started + Duration::from_millis(u64::from(command.timeout_ms));
+    let mut deadline = started + Duration::from_millis(u64::from(command.timeout_ms));
     let mut armed = match ArmedSignals::arm_interrupts() {
         Ok(armed) => armed,
         Err(_) => {
@@ -122,17 +191,48 @@ pub(crate) fn run(command: &AgentStartCommand, format: OutputFormat, locale: Loc
             );
         }
     };
-    let mut report = match reference(command, |name| std::env::var_os(name)) {
-        Ok(reference) => run_local(
-            request,
-            command,
-            (started, deadline),
-            &mut armed,
-            &reference,
-            &mut placed,
-        ),
-        Err(failure) => Report::preflight(request, started, failure),
+    // The task is read before anything starts.
+    let read = command
+        .task
+        .as_ref()
+        .map(|source| task::read(source, &mut deadline, &mut armed))
+        .transpose();
+    let (task, mut report) = match (read, reference(command, |name| std::env::var_os(name))) {
+        (Err(NotRead::Refused(refusal)), _) => {
+            let finalization = match armed.finish() {
+                Ok(Finish::Cancelled { finalization }) => Some(finalization),
+                Ok(Finish::Clear) | Err(_) => None,
+            };
+            let mut output = failure_output(refusal, Some(format), locale);
+            output.finalization = finalization;
+            return output;
+        }
+        (Err(NotRead::Ended(failure)), _) | (Ok(_), Err(failure)) => {
+            (None, Report::preflight(request, started, failure))
+        }
+        (Ok(task), Ok(reference)) => {
+            let report = run_local(
+                request,
+                command,
+                machine.as_ref(),
+                (started, deadline),
+                &mut armed,
+                &reference,
+                &mut placed,
+            );
+            (task, report)
+        }
     };
+    // An existing Panel takes its name once an Agent was started in it.
+    if placed.place == AgentStartPlace::Here
+        && report.completed()
+        && let (Some(name), Some(panel)) = (&command.name, placed.panel.clone())
+    {
+        let named = admit(deadline, armed.poll_fd()).and_then(|(mut client, _)| {
+            place::name_panel(&mut client, &panel, name, deadline, &mut armed)
+        });
+        placed.titled(name, named.is_ok());
+    }
     if command.wait_ready
         && let Verdict::Sent { panel } = &report.verdict
     {
@@ -146,7 +246,7 @@ pub(crate) fn run(command: &AgentStartCommand, format: OutputFormat, locale: Loc
                     delivered: report.submission.is_none(),
                     run_token: report.run_token.as_ref(),
                 },
-                deadline,
+                ready_until(deadline, task.is_some()),
                 &mut armed,
             ),
             None => Err(Failure::new(FailureKind::InternalFailure)),
@@ -155,6 +255,21 @@ pub(crate) fn run(command: &AgentStartCommand, format: OutputFormat, locale: Loc
             Ok(()) => placed.ready = true,
             Err(failure) => report.replace_failure(failure),
         }
+    }
+    if let Some(task) = &task
+        && report.completed()
+    {
+        let given = match report.terminal.as_ref() {
+            Some(terminal) => task::give(task, terminal, locale, deadline, &mut armed),
+            None => Err((Failure::new(FailureKind::InternalFailure), Task::NotGiven)),
+        };
+        placed.task = match given {
+            Ok(()) => Task::Given,
+            Err((failure, became)) => {
+                report.replace_failure(failure);
+                became
+            }
+        };
     }
     let finalization = match armed.finish() {
         Ok(Finish::Clear) => None,
@@ -174,11 +289,49 @@ pub(crate) fn run(command: &AgentStartCommand, format: OutputFormat, locale: Loc
             None
         }
     };
+    if let Verdict::Failed { reason, .. } = &report.verdict {
+        placed.left = left(reason, &placed, &report);
+    }
     // The CLI's elapsed fact includes its process-wide signal arbitration,
     // matching the former direct owner. Native surfaces have no such adapter
     // boundary and keep the workflow's own settlement time.
     report.elapsed_ms = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
     project(report, &placed, format, locale, finalization)
+}
+
+/// When a wait for the Agent to take a prompt ends: `deadline`, less what the delivery of a task
+/// after it may take.
+fn ready_until(deadline: Instant, task: bool) -> Instant {
+    if !task {
+        return deadline;
+    }
+    let remaining = deadline.saturating_duration_since(Instant::now());
+    deadline
+        .checked_sub(agent_message::DELIVERS.min(remaining / 2))
+        .unwrap_or(deadline)
+}
+
+/// The Agent a failed start left in its terminal, as the next commands name it, with the end of
+/// what that terminal shows; none where the start reached no terminal, or `reason` has nothing to
+/// do with what it shows.
+fn left(reason: &str, placed: &Placed, report: &Report) -> Option<AgentDisplay> {
+    let terminal = report.terminal.as_ref().filter(|_| {
+        matches!(
+            reason,
+            "agent-blocked"
+                | "agent-exited"
+                | "command-not-found"
+                | "input-not-accepted"
+                | "launch-command-failed"
+                | "reply-not-confirmed"
+                | "start-deadline"
+        )
+    })?;
+    Some(AgentDisplay {
+        address: placed.address(Some(terminal))?,
+        product: crate::agent_provider::product_name(report.provider.as_str()).to_owned(),
+        screen: agent_screen::visible(terminal.as_str()),
+    })
 }
 
 /// The Agent `--wait-ready` waits for: the Panel's the start ran in, or the child terminal's it
@@ -222,6 +375,7 @@ fn reference(
 fn run_local(
     request: Request,
     command: &AgentStartCommand,
+    machine: Option<&WorkbenchPlacement>,
     (started, deadline): (Instant, Instant),
     armed: &mut ArmedSignals,
     reference: &Reference,
@@ -257,19 +411,38 @@ fn run_local(
     {
         return Report::preflight(request, started, error);
     }
-    if place::elsewhere(&snapshot, &panel, placed.place) {
-        return Report::preflight(
-            request,
-            started,
-            failure(FailureKind::Rejected, "other-machine"),
-        );
-    }
     if let Some(refusal) = unknown_provider(&request.provider, |capability| {
         client.server_serves(capability)
     }) {
         return Report::preflight(request, started, refusal);
     }
+    if let Some(name) = &command.name {
+        let taken = name_taken(&mut client, &mut snapshot, name, deadline, armed);
+        match settle(taken, armed.poll_fd()) {
+            Ok(false) => {}
+            Ok(true) => {
+                return Report::preflight(
+                    request,
+                    started,
+                    failure(FailureKind::Rejected, "name-in-use"),
+                );
+            }
+            Err(error) => return Report::preflight(request, started, error),
+        }
+    }
+    // Text names the Agent's machine to a caller on another one.
+    let own = CallerTerminal::read_optional(|name| std::env::var_os(name))
+        .ok()
+        .flatten()
+        .and_then(|caller| caller.presentation(&snapshot))
+        .and_then(|own| agent_name::machine(&snapshot, &own))
+        .unwrap_or(WorkbenchPlacement::Local);
+    let runs_on = |machine: WorkbenchPlacement| {
+        let seen = agent_message::machine_seen(&machine, &own);
+        (machine, seen)
+    };
     if placed.place == AgentStartPlace::Here {
+        placed.machine = Some(runs_on(place::inherited(&snapshot, &panel, placed.place)));
         placed.panel = Some(panel.clone());
         return run_with_prompt_retry(
             &request,
@@ -290,6 +463,8 @@ fn run_local(
             reference: &reference.target,
             caller: reference.caller.as_ref(),
             place: placed.place,
+            name: command.name.as_ref(),
+            machine,
             directory: command.directory,
             cwd: command.cwd.as_ref(),
             focus: command.focus,
@@ -297,7 +472,6 @@ fn run_local(
             agent_start: selector,
         },
     );
-    drop(client);
     let (opened, focus) = match created {
         Ok(opened) => opened,
         Err(refusal) => {
@@ -310,13 +484,22 @@ fn run_local(
             if let Some(opened) = created {
                 placed.panel = Some(opened.panel);
                 placed.child = opened.child;
+                placed.machine = Some(runs_on(opened.machine));
             }
             placed.focus = focus;
             return Report::place_failed(request, started, failure, place::operation(placed.place));
         }
     };
+    // A new Tab takes no title for its Panel, which stays usable without one.
+    if let Some(name) = &command.name {
+        let named = placed.place != AgentStartPlace::NewTab
+            || place::name_panel(&mut client, &opened.panel, name, deadline, armed).is_ok();
+        placed.titled(name, named);
+    }
+    drop(client);
     placed.panel = Some(opened.panel.clone());
     placed.child.clone_from(&opened.child);
+    placed.machine = Some(runs_on(opened.machine));
     placed.created = true;
     placed.focus = focus;
     let request = if selector.is_some() {
@@ -335,6 +518,31 @@ fn run_local(
         None,
         PromptRetryPolicy::NewShell,
     )
+}
+
+/// Whether an Agent that runs has the name `name` already. A terminal of that title without an
+/// Agent is no obstacle, and one Agent's terminal among several of that title is.
+fn name_taken(
+    client: &mut crate::local_client::LocalClient,
+    snapshot: &mut Snapshot,
+    name: &PanelCustomLabel,
+    deadline: Instant,
+    armed: &ArmedSignals,
+) -> Result<bool, Failure> {
+    let mut retry = StaleRetry::<()>::new(true);
+    loop {
+        let wake = armed.poll_fd();
+        let step = crate::agent_start::step_deadline(deadline).map_err(report::domain_failure)?;
+        match agent_projection::named(client, snapshot, name.as_str(), step, wake) {
+            Ok(found) => return Ok(found.is_some()),
+            Err(error) if error.kind == FailureKind::Ambiguous => return Ok(true),
+            Err(error) if error.kind == FailureKind::NotFound => return Ok(false),
+            Err(error) if retry.reread(Ended::resolution(&error)) => {
+                *snapshot = super::query::read_agent_snapshot(client, step, wake)?;
+            }
+            Err(error) => return Err(error),
+        }
+    }
 }
 
 /// The refusal of a start whose provider joined the startable Agent catalog after a release sealed
@@ -489,70 +697,27 @@ fn project(
     {
         report.replace_failure(Failure::new(FailureKind::InternalFailure));
     }
-    let text = CliText::new(locale);
     // The workflow names the Panel it confirmed; a canonical Session confirms the Panel it ran in.
-    let panel = match &report.verdict {
-        Verdict::Observed { panel } | Verdict::Sent { panel } => Some(panel),
-        Verdict::Started { .. } => placed.panel.as_ref(),
+    // A new shell that ran the Agent as its first command had nothing typed into it.
+    let started = match &report.verdict {
+        Verdict::Started { session } => placed
+            .panel
+            .as_ref()
+            .map(|panel| ("session", Some(session), panel)),
+        Verdict::Observed { panel } => Some(("observed", None, panel)),
+        Verdict::Sent { panel } if report.submission.is_none() => Some(("launched", None, panel)),
+        Verdict::Sent { panel } => Some(("sent", None, panel)),
         Verdict::Failed { .. } => None,
     };
-    // A start in a child terminal reports that terminal, the one the commands after it address.
-    let terminal = report.terminal.as_ref().filter(|_| placed.child.is_some());
-    // Text names the Panel and terminal by the handles a person types next; the document keeps
-    // their canonical IDs.
-    let panel_handle = panel.map(|panel| crate::invocation::handles::panel(panel.as_str()));
-    let terminal_handle =
-        terminal.map(|terminal| crate::invocation::handles::terminal(terminal.as_str()));
-    let at = panel_handle.as_deref().map(|panel| StartedAt {
-        place: placed.place,
-        panel,
-        terminal: terminal_handle.as_deref(),
-    });
-    let started = match (&report.verdict, panel, at) {
-        (Verdict::Started { session }, Some(panel), Some(at)) => Some((
-            "session",
-            Some(session),
-            panel,
-            at,
-            text.cli_agent_started(session.as_str(), at),
-        )),
-        (Verdict::Observed { .. }, Some(panel), Some(at)) => {
-            Some(("observed", None, panel, at, text.cli_agent_observed(at)))
-        }
-        // A new shell that ran the Agent as its first command had nothing typed into it.
-        (Verdict::Sent { .. }, Some(panel), Some(at)) if placed.ready => Some((
-            if report.submission.is_none() {
-                "launched"
-            } else {
-                "sent"
-            },
-            None,
-            panel,
-            at,
-            text.cli_agent_observed(at),
-        )),
-        (Verdict::Sent { .. }, Some(panel), Some(at)) => Some((
-            if report.submission.is_none() {
-                "launched"
-            } else {
-                "sent"
-            },
-            None,
-            panel,
-            at,
-            text.cli_agent_sent(
-                crate::agent_provider::product_name(report.provider.as_str()),
-                at,
-            ),
-        )),
-        _ => None,
-    };
-    if let Some((confirmation, session, panel, at, rendered)) = started {
+    if let Some((confirmation, session, panel)) = started {
+        // A start in a child terminal reports that terminal, the one the commands after it address.
+        let terminal = report.terminal.as_ref().filter(|_| placed.child.is_some());
         // A start that ends when its line is typed or its shell is seen promises no ready Agent
         // unless `--wait-ready` then saw it take a prompt.
+        let ready = placed.ready || !matches!(confirmation, "sent" | "launched");
         let mut document = json!({"schema":"orchbee.agent.start", "version":1, "result":{
             "kind":"started", "confirmation":confirmation,
-            "interactiveReady":placed.ready || !matches!(confirmation, "sent" | "launched"),
+            "interactiveReady":ready,
             "providerId":&report.provider,
             "elapsedMs":report.elapsed_ms, "submission":&report.submission,
             "place":placed.place.as_str(), "panelId":panel.as_str(),
@@ -567,10 +732,49 @@ fn project(
         if let Some(miss) = &placed.focus {
             document["result"]["focus"] = miss.document();
         }
-        let rendered = match (&placed.focus, &format) {
-            (Some(_), OutputFormat::Text) => rendered + &text.cli_agent_focus_missed(at),
-            _ => rendered,
+        if placed.name.is_some() || placed.unnamed.is_some() {
+            document["result"]["name"] = json!(placed.name);
+        }
+        if let Some((machine, seen)) = &placed.machine {
+            document["result"]["machine"] = json!(machine.as_str());
+            document["result"]["machineLabel"] = match seen {
+                PeerMachine::Labelled(label) => json!(label),
+                PeerMachine::Same | PeerMachine::Other => serde_json::Value::Null,
+            };
+        }
+        if let Some(task) = placed.task.as_str() {
+            document["result"]["task"] = json!(task);
+        }
+        // Text names the Panel and terminal by the handles a person types next; the document keeps
+        // their canonical IDs.
+        let panel = handles::panel(panel.as_str());
+        let terminal = terminal.map(|terminal| handles::terminal(terminal.as_str()));
+        let at = StartedAt {
+            place: placed.place,
+            panel: &panel,
+            terminal: terminal.as_deref(),
+            product: crate::agent_provider::product_name(report.provider.as_str()),
+            name: placed.name.as_ref().map(PanelCustomLabel::as_str),
+            machine: placed
+                .machine
+                .as_ref()
+                .map_or(&PeerMachine::Same, |(_, seen)| seen),
         };
+        let after = match placed.task {
+            Task::None if ready => AfterStart::Ready(session.map(AgentSessionId::as_str)),
+            Task::None => AfterStart::Launched {
+                arguments: placed.arguments,
+            },
+            Task::NotGiven | Task::Unconfirmed | Task::Given => AfterStart::Tasked,
+        };
+        let text = CliText::new(locale);
+        let mut rendered = text.cli_agent_started(at, after);
+        if let Some(name) = &placed.unnamed {
+            rendered += &text.cli_agent_unnamed(at, name.as_str());
+        }
+        if placed.focus.is_some() {
+            rendered += &text.cli_agent_focus_missed(at);
+        }
         let bytes = match format {
             OutputFormat::Json => output::encode_document(&document),
             OutputFormat::Text => output::encode_text(&rendered),
@@ -593,6 +797,9 @@ fn project(
     else {
         unreachable!("started result returned above")
     };
+    if let Some(left) = &placed.left {
+        failure = failure.agent_display(left.clone());
+    }
     let prompt_state = failure
         .details
         .as_ref()
@@ -631,8 +838,16 @@ fn project(
     if let (Some(details), Some(state)) = (failure.details.as_mut(), prompt_state) {
         details.insert(report::PROMPT_STATE.into(), state);
     }
-    if let (Some(details), Some(miss)) = (failure.details.as_mut(), placed.focus.as_ref()) {
-        details.insert("focus".into(), miss.document());
+    if let Some(details) = failure.details.as_mut() {
+        if let Some(miss) = &placed.focus {
+            details.insert("focus".into(), miss.document());
+        }
+        if let Some(name) = &placed.name {
+            details.insert("name".into(), json!(name));
+        }
+        if let Some(task) = placed.task.as_str() {
+            details.insert("task".into(), json!(task));
+        }
     }
     failure.source = None;
 

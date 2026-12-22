@@ -1,0 +1,372 @@
+{
+	"$schema": "https://json-schema.org/draft/2020-12/schema",
+	"$id": "orchbee.cli.failure.agent-send",
+	"title": "orchbee agent send failure envelope",
+	"type": "object",
+	"required": ["schema", "version", "failure"],
+	"additionalProperties": false,
+	"properties": {
+		"schema": {
+			"const": "orchbee.cli.failure.agent-send"
+		},
+		"version": {
+			"const": 1
+		},
+		"failure": {
+			"type": "object",
+			"required": ["kind", "details"],
+			"additionalProperties": false,
+			"properties": {
+				"kind": {
+					"enum": ["cancelled", "outcome-unknown", "rejected", "timeout"]
+				},
+				"details": {
+					"type": "object",
+					"required": ["stage", "reason"],
+					"additionalProperties": false,
+					"properties": {
+						"stage": {
+							"const": "agent-send"
+						},
+						"reason": {
+							"enum": [
+								"agent-blocked",
+								"cancelled",
+								"input-unavailable",
+								"no-activity",
+								"own-agent"
+							]
+						},
+						"agent": {
+							"$ref": "#/$defs/agent"
+						},
+						"submission": {
+							"$ref": "#/$defs/sendReceipt"
+						}
+					},
+					"allOf": [
+						{
+							"if": {
+								"properties": {
+									"reason": {
+										"enum": ["agent-blocked", "no-activity", "own-agent"]
+									}
+								}
+							},
+							"then": {
+								"required": ["agent"]
+							},
+							"else": {
+								"not": {
+									"required": ["agent"]
+								}
+							}
+						},
+						{
+							"if": {
+								"properties": {
+									"reason": {
+										"const": "no-activity"
+									}
+								}
+							},
+							"then": {
+								"required": ["submission"]
+							},
+							"else": {
+								"not": {
+									"required": ["submission"]
+								}
+							}
+						}
+					]
+				}
+			}
+		}
+	},
+	"$defs": {
+		"agent": {
+			"type": "object",
+			"required": ["name", "handle", "provider", "terminalId"],
+			"additionalProperties": false,
+			"properties": {
+				"name": {
+					"type": ["string", "null"],
+					"maxLength": 512
+				},
+				"handle": {
+					"type": "string",
+					"pattern": "^(?:panel|terminal):0x[1-9a-f][0-9a-f]{0,31}$"
+				},
+				"provider": {
+					"$ref": "#/$defs/providerId"
+				},
+				"terminalId": {
+					"$ref": "#/$defs/id"
+				}
+			}
+		},
+		"id": {
+			"type": "string",
+			"pattern": "^[0-9a-f]{32}$"
+		},
+		"providerId": {
+			"type": "string",
+			"pattern": "^[0-9a-z]([0-9a-z.-]{0,62}[0-9a-z])?$"
+		},
+		"sendReceipt": {
+			"title": "orchbee terminal send result envelope",
+			"type": "object",
+			"required": ["schema", "version", "source", "result"],
+			"additionalProperties": false,
+			"properties": {
+				"schema": {
+					"const": "orchbee.terminal.send"
+				},
+				"version": {
+					"const": 1
+				},
+				"source": {
+					"$ref": "#/$defs/sendReceipt/$defs/sendSource"
+				},
+				"result": {
+					"type": "object",
+					"required": [
+						"action",
+						"requestId",
+						"sessionId",
+						"workerId",
+						"terminalId",
+						"inputStatus",
+						"cleanupStatus",
+						"payloadKind",
+						"records",
+						"recordsAccepted",
+						"firstStoppedRecord",
+						"acceptedEncodedBytes"
+					],
+					"additionalProperties": false,
+					"properties": {
+						"action": {
+							"const": "terminal.send"
+						},
+						"requestId": {
+							"$ref": "#/$defs/sendReceipt/$defs/id"
+						},
+						"sessionId": {
+							"$ref": "#/$defs/sendReceipt/$defs/id"
+						},
+						"workerId": {
+							"$ref": "#/$defs/sendReceipt/$defs/id"
+						},
+						"terminalId": {
+							"$ref": "#/$defs/sendReceipt/$defs/id"
+						},
+						"payloadKind": {
+							"enum": ["text", "key", "bytes", "paste", "sequence"]
+						},
+						"recordBytes": {
+							"type": "integer",
+							"minimum": 1,
+							"maximum": 1048576
+						},
+						"inputStatus": {
+							"enum": ["accepted", "not-submitted", "rejected", "unknown", "partial-accepted"]
+						},
+						"cleanupStatus": {
+							"enum": ["not-needed", "confirmed", "unconfirmed"]
+						},
+						"reason": {
+							"enum": [
+								"host-input-backpressure",
+								"host-input-invalid",
+								"host-input-limit-exceeded",
+								"host-input-unavailable",
+								"host-protocol-fault",
+								"host-rejected",
+								"host-unavailable",
+								"server-busy",
+								"stale-host-epoch",
+								"stale-worker-generation",
+								"terminal-runtime-unavailable",
+								"terminal-unavailable",
+								"worker-unavailable",
+								"input-budget-exhausted"
+							]
+						},
+						"target": {
+							"type": "object",
+							"required": ["workerGeneration", "hostEpoch", "hostTerminalId"],
+							"additionalProperties": false,
+							"properties": {
+								"workerGeneration": {
+									"type": "string",
+									"pattern": "^[1-9][0-9]*$"
+								},
+								"hostEpoch": {
+									"$ref": "#/$defs/sendReceipt/$defs/id"
+								},
+								"hostTerminalId": {
+									"$ref": "#/$defs/sendReceipt/$defs/id"
+								}
+							}
+						},
+						"records": {
+							"type": "integer",
+							"minimum": 1,
+							"maximum": 64
+						},
+						"recordsAccepted": {
+							"type": "integer",
+							"minimum": 0,
+							"maximum": 64
+						},
+						"firstStoppedRecord": {
+							"type": "integer",
+							"minimum": 0,
+							"maximum": 64
+						},
+						"acceptedEncodedBytes": {
+							"type": "integer",
+							"minimum": 0,
+							"maximum": 67108864
+						}
+					},
+					"if": {
+						"properties": {
+							"inputStatus": {
+								"enum": ["not-submitted", "rejected", "partial-accepted"]
+							}
+						},
+						"required": ["inputStatus"]
+					},
+					"then": {
+						"required": ["reason"]
+					},
+					"allOf": [
+						{
+							"if": {
+								"properties": {
+									"inputStatus": {
+										"enum": ["accepted", "unknown"]
+									}
+								},
+								"required": ["inputStatus"]
+							},
+							"then": {
+								"required": ["target"]
+							}
+						},
+						{
+							"if": {
+								"properties": {
+									"cleanupStatus": {
+										"enum": ["confirmed", "unconfirmed"]
+									}
+								},
+								"required": ["cleanupStatus"]
+							},
+							"then": {
+								"required": ["target"]
+							}
+						},
+						{
+							"if": {
+								"properties": {
+									"payloadKind": {
+										"enum": ["text", "bytes", "paste"]
+									}
+								},
+								"required": ["payloadKind"]
+							},
+							"then": {
+								"required": ["recordBytes"]
+							}
+						},
+						{
+							"if": {
+								"properties": {
+									"inputStatus": {
+										"const": "partial-accepted"
+									}
+								}
+							},
+							"then": {
+								"required": ["target"],
+								"properties": {
+									"recordsAccepted": {
+										"minimum": 1
+									},
+									"cleanupStatus": {
+										"enum": ["confirmed", "unconfirmed"]
+									}
+								}
+							}
+						},
+						{
+							"if": {
+								"properties": {
+									"inputStatus": {
+										"const": "accepted"
+									}
+								}
+							},
+							"then": {
+								"properties": {
+									"recordsAccepted": {
+										"minimum": 1
+									},
+									"cleanupStatus": {
+										"enum": ["confirmed", "unconfirmed"]
+									}
+								}
+							}
+						},
+						{
+							"if": {
+								"properties": {
+									"inputStatus": {
+										"const": "unknown"
+									}
+								}
+							},
+							"then": {
+								"properties": {
+									"cleanupStatus": {
+										"enum": ["not-needed", "unconfirmed"]
+									}
+								}
+							}
+						}
+					]
+				}
+			},
+			"$defs": {
+				"id": {
+					"type": "string",
+					"pattern": "^[0-9a-f]{32}$"
+				},
+				"sendSource": {
+					"type": "object",
+					"required": ["kind", "sessionId", "requestId", "snapshotRevision"],
+					"additionalProperties": false,
+					"properties": {
+						"kind": {
+							"const": "terminal.send"
+						},
+						"sessionId": {
+							"$ref": "#/$defs/sendReceipt/$defs/id"
+						},
+						"requestId": {
+							"$ref": "#/$defs/sendReceipt/$defs/id"
+						},
+						"snapshotRevision": {
+							"type": "string",
+							"pattern": "^(0|[1-9][0-9]*)$"
+						}
+					}
+				}
+			}
+		}
+	}
+}
