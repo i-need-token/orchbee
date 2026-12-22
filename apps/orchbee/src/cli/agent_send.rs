@@ -109,7 +109,8 @@ fn send_once(
             Unread::NoText => unusable(source),
         })
     })?;
-    let ends = agent_message::ends(target, caller, deadline, signals).map_err(Unsent::Failed)?;
+    let ends = agent_message::ends(target, Kind::Message, caller, deadline, signals)
+        .map_err(Unsent::Failed)?;
     let (receipt, state) = ends
         .deliver(Kind::Message, &text, locale, deadline, signals)
         .map_err(|undelivered| match undelivered {

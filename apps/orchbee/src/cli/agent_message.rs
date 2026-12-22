@@ -20,9 +20,10 @@ use crate::{
 use orchbee_workbench_protocol::PanelAgentState;
 use std::time::{Duration, Instant};
 
-/// How long a message waits for an Agent to run where it goes. The Agent may be starting, and one
-/// that several Agents were told about may be started after the first of them writes to it.
-const APPEARS: Duration = Duration::from_secs(30);
+/// How long a message waits for an Agent that can take it. The Agent may be starting, one that
+/// several Agents were told about may be started after the first of them writes to it, and what an
+/// Agent asks before its first turn is answered by the one who started it.
+const READY: Duration = Duration::from_secs(30);
 /// What a delivery may take: its text typed, and its Agent seen to act on it.
 pub(super) const DELIVERS: Duration = Duration::from_secs(15);
 /// How long a running Agent's state may stay unknown before the message goes to it all the same.
@@ -65,19 +66,21 @@ pub(super) enum Kind<'a> {
     },
 }
 
-/// Find the Agent `target` names and who sends to it. An Agent that does not run yet is waited
-/// for, and so is the state of one whose screen does not tell it yet, while `deadline` leaves the
-/// time a delivery may take.
+/// Find the Agent `target` names and who sends it a message of `kind`. An Agent that does not run
+/// yet is waited for, and so is the state of one whose screen does not tell it yet, while
+/// `deadline` leaves the time a delivery may take. So is the answer to what an Agent asks, except
+/// for its first task: the one who gives it that is the one to answer.
 pub(super) fn ends(
     target: &AgentTarget,
+    kind: Kind<'_>,
     caller: Option<&CallerTerminal>,
     deadline: Instant,
     signals: &ArmedSignals,
 ) -> Result<Ends, Failure> {
     let started = Instant::now();
-    let appears = deadline
+    let ready = deadline
         .checked_sub(DELIVERS)
-        .map_or(started, |last| last.min(started + APPEARS));
+        .map_or(started, |last| last.min(started + READY));
     let mut settles = None;
     loop {
         let looked = look(target, caller, signals);
@@ -85,7 +88,8 @@ pub(super) fn ends(
         match looked {
             Ok(ends) => {
                 let until = match ends.receiver.state {
-                    PanelAgentState::Opening => appears,
+                    PanelAgentState::Opening => ready,
+                    PanelAgentState::Blocked if kind == Kind::Message => ready,
                     PanelAgentState::Unknown => *settles.get_or_insert(now + SETTLES),
                     _ => now,
                 };
@@ -93,7 +97,7 @@ pub(super) fn ends(
                     return Ok(ends);
                 }
             }
-            Err(failure) if now < appears && (stale(&failure) || may_appear(target, &failure)) => {}
+            Err(failure) if now < ready && (stale(&failure) || may_appear(target, &failure)) => {}
             Err(failure) => return Err(failure),
         }
         if crate::agent_runtime::wait_backoff(signals.poll_fd(), LOOK_PAUSE) {

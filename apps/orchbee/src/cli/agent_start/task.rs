@@ -108,9 +108,10 @@ pub(super) fn give(
     let target = AgentTarget::Terminal {
         target: Target::Id(terminal.as_str().to_owned()),
     };
-    agent_message::ends(&target, task.caller.as_ref(), deadline, armed)
+    let kind = Kind::Task { name };
+    agent_message::ends(&target, kind, task.caller.as_ref(), deadline, armed)
         .map_err(Undelivered::Failed)
-        .and_then(|ends| ends.deliver(Kind::Task { name }, &task.text, locale, deadline, armed))
+        .and_then(|ends| ends.deliver(kind, &task.text, locale, deadline, armed))
         .map(drop)
         .map_err(|undelivered| match undelivered {
             Undelivered::Blocked => (

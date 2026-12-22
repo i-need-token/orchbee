@@ -182,12 +182,12 @@ impl super::CliText {
                 "{address} 就是运行本命令的 Agent，所以没有发送。用 `orchbee agent list` 查看其他 Agent。\n"
             ),
             (Locale::EnUs, "agent-blocked", Some(agent)) => format!(
-                "{address} ({}) waits for an answer in its own terminal, so nothing was sent.{}\nAnswer it, for example with `orchbee agent send-keys {address} enter`, then send the text again.\n",
+                "{address} ({}) waits for an answer in its own terminal, so nothing was sent.{}\nAnswer it, for example with `orchbee agent send-keys {address} enter`, or leave that to whoever started it, then send the text again.\n",
                 agent.product,
                 self.cli_agent_screen(agent)
             ),
             (Locale::ZhCn, "agent-blocked", Some(agent)) => format!(
-                "{address}（{}）正在自己的终端里等待回答，所以没有发送。{}\n请先回答它，例如 `orchbee agent send-keys {address} enter`，然后重新发送。\n",
+                "{address}（{}）正在自己的终端里等待回答，所以没有发送。{}\n请先回答它，例如 `orchbee agent send-keys {address} enter`，或留给启动它的一方来回答，然后重新发送。\n",
                 agent.product,
                 self.cli_agent_screen(agent)
             ),
