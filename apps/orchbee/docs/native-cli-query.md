@@ -308,17 +308,19 @@ the Workbench command channel, or the TUI's controller/viewer/resize ownership.
 The `expectedRevision` choice is the protocol's optimistic-concurrency contract: the Server
 compares the command's base revision to its current revision before any effect and rejects a
 mismatch without applying anything. A `revision-mismatch` therefore proves that nothing
-happened, and the CLI follows the moving base a bounded number of times: it reads a fresh
+happened and that another commit took its turn, so the CLI follows the moving base until its
+deadline, however many commands commit at the same moment: it reads a fresh
 snapshot, resolves every target again with the same semantics, and submits again only when the
 resulting action — every target identity and argument — is identical to the first submission.
-When any target now resolves differently or not at all, the fresh read fails, the deadline
-passes, or three retries are spent, the CLI reports the last refusal unchanged (exit 3,
+When any target now resolves differently or not at all, the fresh read fails, or the deadline
+passes, the CLI reports the last refusal unchanged (exit 3,
 `reason:"revision-mismatch"`). It never acts on a different target and never submits without a
 base. The Windows creation workflows of `tab create`, `panel split` and `workspace create` take
 more from the snapshot than their targets, so each retry prepares all of it again: the parent
 target, the label (a `workspace create` label with its first-free ` (2)` suffix), the directory and its source, the plugin
 context and the selected Client. They submit again only when every derived value and target is
-identical. Phased workflows that submit an action resolved in an earlier phase — `panel move`
+identical, a default label aside: it numbers the new resource among those beside it, so each of the
+creations started together, `panel create-terminal --child` included, takes the next one. Phased workflows that submit an action resolved in an earlier phase — `panel move`
 with `--into-tab`, `--new-tab` or `--new-workspace`, and plugin panel management — do not retry;
 their refusal reports as before. [`layout apply`](windows-layouts.md#apply) declares how its own
 steps go again.
@@ -376,7 +378,7 @@ connection. A Session started at standard integrity admits its own user's admini
 such as a shell over Win32-OpenSSH, which an administrator account receives elevated; the
 elevated-Session rule above stays.
 
-Stages and reasons are finite schema values; no exception text becomes a machine field. Read-path errors never become outcome-unknown or failed-effect: only the command stage can produce an undetermined effect, and `rejected`/`denied`/`unavailable` precommit answers are definite, because the Server applied nothing. Of these, only `revision-mismatch` earns the bounded fresh-read retry described under [Mutations](#mutations); a `rejected` failure with that reason means the retries were spent or the target no longer resolved to the same identity. The send stage follows the same rule for its single input record: a `RequestNotSubmitted` is definite non-submission, an `OutcomeUnknown` means the record may already have landed, and the typed `terminal.send.result` answers are the Server's own verdicts, never a client guess. A declared `--file`/`--stdin` source is stricter still: every one of its failures happens before any runtime access, so it can never produce `outcome-unknown`.
+Stages and reasons are finite schema values; no exception text becomes a machine field. Read-path errors never become outcome-unknown or failed-effect: only the command stage can produce an undetermined effect, and `rejected`/`denied`/`unavailable` precommit answers are definite, because the Server applied nothing. Of these, only `revision-mismatch` earns the fresh-read retry described under [Mutations](#mutations); a `rejected` failure with that reason means the deadline passed or the target no longer resolved to the same identity. The send stage follows the same rule for its single input record: a `RequestNotSubmitted` is definite non-submission, an `OutcomeUnknown` means the record may already have landed, and the typed `terminal.send.result` answers are the Server's own verdicts, never a client guess. A declared `--file`/`--stdin` source is stricter still: every one of its failures happens before any runtime access, so it can never produce `outcome-unknown`.
 
 ## Invariants
 

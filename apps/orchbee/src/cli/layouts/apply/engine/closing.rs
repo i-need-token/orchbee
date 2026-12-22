@@ -107,8 +107,6 @@ impl Engine<'_> {
         }
         let context = &expected.context;
         let mut owned = expected.tab.clone();
-        let mut retries = 0;
-        let mut refused = None;
         let (mut client, snapshot, receipt) = loop {
             if Instant::now() >= self.total_deadline {
                 return Err(error(FailureKind::Timeout, "recovery-expired"));
@@ -121,18 +119,7 @@ impl Engine<'_> {
             }
             // A launch that failed after the last owned read leaves its failure on the binding,
             // and its files and pages what they reported.
-            let fresh = ownership::unchanged_owned(&snapshot, context, &owned)?;
-            // A Close refused only because the Session moved on goes again, as the engine's
-            // steps do.
-            if let Some(failure) = refused.take()
-                && fresh == owned
-            {
-                retries += 1;
-                if retries > stale_retry::RETRIES {
-                    return Err(failure);
-                }
-            }
-            owned = fresh;
+            owned = ownership::unchanged_owned(&snapshot, context, &owned)?;
             let result = mutation::submit_action(
                 &mut client,
                 &snapshot,
@@ -150,7 +137,9 @@ impl Engine<'_> {
             }
             match result {
                 Ok(receipt) => break (client, snapshot, receipt),
-                Err(failure) if stale_retry::stale(&failure) => refused = Some(failure),
+                // A Close refused only because the Session moved on goes again, as the engine's
+                // steps do.
+                Err(failure) if stale_retry::stale(&failure) => {}
                 Err(failure) => return Err(failure),
             }
         };

@@ -103,6 +103,7 @@ fn another_machine_takes_no_folder_of_this_computer() {
     let place = |machine: &WorkbenchPlacement, configured| Place {
         machine: machine.clone(),
         source: None,
+        earlier: None,
         command: "tab create",
         configured,
     };

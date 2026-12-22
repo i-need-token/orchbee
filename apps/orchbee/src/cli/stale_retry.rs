@@ -1,12 +1,13 @@
 //! The bounded retry after a stale view (ORC-413). When the authority refuses a submission only
 //! because the view it was resolved from has gone stale, or a source read is outrun before
 //! anything is submitted, the command reads a fresh snapshot and resolves every target again under
-//! its original deadline, at most `RETRIES` times. It submits again only when every target
-//! resolves to the identity it submitted before, and never after an unknown or partial outcome.
+//! its original deadline: at most `RETRIES` times, or until that deadline for a submission the
+//! Workbench revision fences. It submits again only when every target resolves to the identity it
+//! submitted before, and never after an unknown or partial outcome.
 
 use super::{Failure, FailureKind};
 
-/// Fresh reads after the first attempt, whatever caused each one.
+/// Fresh reads after the first attempt, whatever caused each one, where a count bounds them.
 pub(super) const RETRIES: u8 = 3;
 
 /// How one attempt ended, as far as the retry is concerned.
@@ -45,9 +46,10 @@ pub(super) fn stale(failure: &Failure) -> bool {
     failure.kind == FailureKind::Rejected && failure.stale_view
 }
 
-/// One command's retry state: the fresh reads spent and the identity it submitted first.
+/// One command's retry state: the fresh reads left and the identity it submitted first.
 pub(super) struct StaleRetry<I> {
-    retries: u8,
+    /// None where only the command's deadline bounds them, which every fresh read keeps to.
+    left: Option<u8>,
     submitted: Option<I>,
     resubmit: bool,
 }
@@ -57,9 +59,20 @@ impl<I: PartialEq> StaleRetry<I> {
     /// fresh identity, which would leave the caller's handle naming only the refusal.
     pub(super) const fn new(resubmit: bool) -> Self {
         Self {
-            retries: 0,
+            left: Some(RETRIES),
             submitted: None,
             resubmit,
+        }
+    }
+
+    /// The retry of a submission fenced by the Workbench revision. A refusal then means that
+    /// another commit took its turn, so commands started together each get theirs, however many
+    /// they are, and only the deadline ends the retries.
+    pub(super) const fn until_deadline() -> Self {
+        Self {
+            left: None,
+            submitted: None,
+            resubmit: true,
         }
     }
 
@@ -70,11 +83,15 @@ impl<I: PartialEq> StaleRetry<I> {
             Ended::Stale => self.resubmit,
             Ended::Settled => false,
         };
-        let granted = eligible && self.retries < RETRIES;
-        if granted {
-            self.retries += 1;
+        match &mut self.left {
+            _ if !eligible => false,
+            None => true,
+            Some(0) => false,
+            Some(left) => {
+                *left -= 1;
+                true
+            }
         }
-        granted
     }
 
     /// Whether to submit `identity`: the first submission always, a later one only when every

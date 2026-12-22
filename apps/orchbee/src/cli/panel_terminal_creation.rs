@@ -1,4 +1,5 @@
-//! One retained member launch; no retry, rollback, or Client focus side effect.
+//! One retained member launch; no rollback or Client focus side effect, and a retry only after a
+//! refusal that applied nothing.
 mod receipt;
 mod targeting;
 use super::{
@@ -8,16 +9,21 @@ use super::{
     command_interrupt::{ArmedSignals, Finish},
     console_interrupt::SignalWatch,
     creation::{directory, placement::Parent},
-    failure_output, query,
+    failure_output, mutation, query,
+    stale_retry::{Ended, StaleRetry},
 };
 use crate::{
-    invocation::{OutputFormat, Target, panel_terminal_creation::PanelTerminalCreationCommand},
-    local_client::{CreationRequest, CreationSubmission},
+    invocation::{
+        CreationDirectory, OutputFormat, Target,
+        panel_terminal_creation::PanelTerminalCreationCommand,
+    },
+    local_client::{CreationRequest, CreationSubmission, LocalClient},
     localization::Locale,
 };
 use orchbee_workbench_protocol::{
-    ClientViewAction, ClientViewOutcome, ProtocolVersion, WorkbenchAction, WorkbenchCommand,
-    WorkbenchCommandOutcome, WorkbenchPanelTerminalTarget,
+    ClientViewAction, ClientViewOutcome, LaunchOptions, ProtocolVersion, Snapshot, WorkbenchAction,
+    WorkbenchCommand, WorkbenchCommandOutcome, WorkbenchPanelTerminalTarget,
+    WorkbenchRejectionReason,
 };
 use serde_json::{Value, json};
 use std::time::{Duration, Instant};
@@ -131,7 +137,7 @@ fn execute(
     signals.check_before(deadline)?;
     let session = query::stream_snapshot(deadline, signals.poll_fd());
     signals.check_before(deadline)?;
-    let (mut client, snapshot) = session?;
+    let (mut client, mut snapshot) = session?;
     let mut requested = command.directory;
     let mut options = command.options.clone();
     let configured = super::creation_defaults::apply_directory(
@@ -171,81 +177,181 @@ fn execute(
             &snapshot,
         )?
     };
-    let resolved = targeting::resolve(&snapshot, &panel, command)?;
-    let parent = match &resolved.target {
-        WorkbenchPanelTerminalTarget::Child { .. } => Parent::MainTerminal,
-        WorkbenchPanelTerminalTarget::Unbound { presentation_id } => {
-            Parent::Presentation(presentation_id)
-        }
-    };
-    let source = Target::Id(resolved.panel.to_string());
-    let place = directory::Place {
-        machine: directory::machine(&snapshot, &source, parent, options.machine.as_ref()),
-        source: Some(&source),
-        command: "panel create-terminal",
+    let mut creation = Creation {
+        command,
+        panel,
+        resolved: None,
+        directory: requested,
+        options,
         configured,
     };
-    let directory = directory::resolve_options(
-        requested,
-        &mut options,
-        &snapshot,
-        &place,
-        &mut client,
-        deadline,
-        signals,
-    )?;
-    signals.check_before(deadline)?;
-    // A Session that did not list the capability refuses a machine for a new child terminal, so
-    // the option is never sent to it.
-    if options.machine.is_some()
-        && !client.server_serves(orchbee_connection_handshake::MACHINE_PLACEMENT)
-    {
-        return Err(
-            Failure::new(FailureKind::Incompatible).details(super::stage_reason_details(
-                "capability",
-                "machine-placement",
-            )),
+    let mut retry = StaleRetry::until_deadline();
+    let mut refused = None;
+    loop {
+        // A preparation that now fails or differs leaves the last refusal, with its document.
+        let prepared = match creation.prepare(&mut client, &snapshot, deadline, signals) {
+            Ok(prepared) => prepared,
+            Err(failure) => return Err(refused.unwrap_or(failure)),
+        };
+        creation
+            .resolved
+            .get_or_insert_with(|| prepared.directory.clone());
+        let identity = (
+            mutation::without_default_label(&prepared.action),
+            prepared.directory.document(),
         );
-    }
-    // A Session that did not list the capability would refuse the chosen name, so a new child
-    // terminal is never named to it.
-    if matches!(
-        &resolved.target,
-        WorkbenchPanelTerminalTarget::Child {
-            custom_label: Some(_),
-            ..
+        if !retry.submit(identity) {
+            return Err(refused.unwrap_or_else(|| Failure::new(FailureKind::InternalFailure)));
         }
-    ) && !client.server_serves(orchbee_connection_handshake::CHILD_TERMINAL_LABEL)
-    {
-        return Err(
-            Failure::new(FailureKind::Incompatible).details(super::stage_reason_details(
-                "capability",
-                "child-terminal-label",
-            )),
+        let request_id = query::request_id()?;
+        let request = CreationRequest::try_from(WorkbenchCommand {
+            protocol_version: ProtocolVersion,
+            request_id: request_id.clone(),
+            session_id: snapshot.session_id.clone(),
+            expected_revision: snapshot.revision,
+            action: prepared.action,
+        })
+        .map_err(|_| Failure::new(FailureKind::InternalFailure))?;
+        let submission = client.submit_workbench_creation(request, deadline, signals.poll_fd());
+        let stale = matches!(
+            &submission,
+            CreationSubmission::Outcome(outcome) if matches!(
+                **outcome,
+                WorkbenchCommandOutcome::Rejected {
+                    reason: WorkbenchRejectionReason::RevisionMismatch,
+                    ..
+                }
+            )
         );
+        let resolved = prepared.resolved;
+        let (mut result, failure) = settle(command, &resolved, &snapshot, submission);
+        result["resolvedLaunch"] = serde_json::Value::Null;
+        result["target"] = json!({"terminalContextId":resolved.context,"tabId":resolved.tab,"panelId":resolved.panel,"member":resolved.target});
+        result["directory"] = prepared.directory.document();
+        result["failure"] = json!(failure.as_ref().map(|failure| failure.kind.as_str()));
+        *document = Some(json!({"schema":"orchbee.panel.terminal-create","version":1,
+            "source":{"sessionId":snapshot.session_id,"requestId":request_id,"baseRevision":snapshot.revision},
+            "result":result}));
+        let Some(failure) = failure else {
+            return signals.check_before(deadline);
+        };
+        if !(stale && retry.reread(Ended::Stale)) {
+            return Err(failure);
+        }
+        let Ok(fresh) = query::refresh_snapshot(
+            &mut client,
+            &snapshot.session_id,
+            snapshot.revision,
+            deadline,
+            signals,
+        ) else {
+            return Err(failure);
+        };
+        snapshot = fresh;
+        refused = Some(failure);
     }
-    let request_id = query::request_id()?;
-    let action = WorkbenchAction::PanelCreateTerminal {
-        terminal_context_id: resolved.context.clone(),
-        tab_id: resolved.tab.clone(),
-        panel_id: resolved.panel.clone(),
-        target: resolved.target.clone(),
-        geometry: command.geometry,
-        launch: command.launch.clone(),
-        profile: command.profile.clone(),
-        options: Box::new(options),
-    };
-    let request = CreationRequest::try_from(WorkbenchCommand {
-        protocol_version: ProtocolVersion,
-        request_id: request_id.clone(),
-        session_id: snapshot.session_id.clone(),
-        expected_revision: snapshot.revision,
-        action,
-    })
-    .map_err(|_| Failure::new(FailureKind::InternalFailure))?;
-    let submission = client.submit_workbench_creation(request, deadline, signals.poll_fd());
-    drop(client);
-    let (outcome, failure) = match submission {
+}
+
+/// The requested creation, prepared from a snapshot as often as a refusal leaves it unapplied.
+struct Creation<'a> {
+    command: &'a PanelTerminalCreationCommand,
+    panel: Target,
+    directory: CreationDirectory,
+    /// The directory the first attempt resolved.
+    resolved: Option<directory::Resolution>,
+    options: LaunchOptions,
+    configured: bool,
+}
+
+struct Prepared {
+    resolved: targeting::Resolved,
+    directory: directory::Resolution,
+    action: WorkbenchAction,
+}
+
+impl Creation<'_> {
+    fn prepare(
+        &self,
+        client: &mut LocalClient,
+        snapshot: &Snapshot,
+        deadline: Instant,
+        signals: &mut ArmedSignals,
+    ) -> Result<Prepared, Failure> {
+        let resolved = targeting::resolve(snapshot, &self.panel, self.command)?;
+        let mut options = self.options.clone();
+        let parent = match &resolved.target {
+            WorkbenchPanelTerminalTarget::Child { .. } => Parent::MainTerminal,
+            WorkbenchPanelTerminalTarget::Unbound { presentation_id } => {
+                Parent::Presentation(presentation_id)
+            }
+        };
+        let source = Target::Id(resolved.panel.to_string());
+        let place = directory::Place {
+            machine: directory::machine(snapshot, &source, parent, options.machine.as_ref()),
+            source: Some(&source),
+            earlier: self.resolved.as_ref(),
+            command: "panel create-terminal",
+            configured: self.configured,
+        };
+        let directory = directory::resolve_options(
+            self.directory,
+            &mut options,
+            snapshot,
+            &place,
+            client,
+            deadline,
+            signals,
+        )?;
+        signals.check_before(deadline)?;
+        // A Session that did not list the capability refuses a machine for a new child terminal,
+        // so the option is never sent to it.
+        if options.machine.is_some()
+            && !client.server_serves(orchbee_connection_handshake::MACHINE_PLACEMENT)
+        {
+            return Err(Failure::new(FailureKind::Incompatible).details(
+                super::stage_reason_details("capability", "machine-placement"),
+            ));
+        }
+        // A Session that did not list the capability would refuse the chosen name, so a new child
+        // terminal is never named to it.
+        if matches!(
+            &resolved.target,
+            WorkbenchPanelTerminalTarget::Child {
+                custom_label: Some(_),
+                ..
+            }
+        ) && !client.server_serves(orchbee_connection_handshake::CHILD_TERMINAL_LABEL)
+        {
+            return Err(Failure::new(FailureKind::Incompatible).details(
+                super::stage_reason_details("capability", "child-terminal-label"),
+            ));
+        }
+        let action = WorkbenchAction::PanelCreateTerminal {
+            terminal_context_id: resolved.context.clone(),
+            tab_id: resolved.tab.clone(),
+            panel_id: resolved.panel.clone(),
+            target: resolved.target.clone(),
+            geometry: self.command.geometry,
+            launch: self.command.launch.clone(),
+            profile: self.command.profile.clone(),
+            options: Box::new(options),
+        };
+        Ok(Prepared {
+            resolved,
+            directory,
+            action,
+        })
+    }
+}
+
+/// The outcome a submission reports, and the failure it is.
+fn settle(
+    command: &PanelTerminalCreationCommand,
+    resolved: &targeting::Resolved,
+    snapshot: &Snapshot,
+    submission: CreationSubmission,
+) -> (Value, Option<Failure>) {
+    match submission {
         CreationSubmission::Outcome(outcome) => {
             let reused = matches!(&resolved.target, WorkbenchPanelTerminalTarget::Child { .. })
                 && match &*outcome {
@@ -254,7 +360,7 @@ fn execute(
                     }
                     | WorkbenchCommandOutcome::PanelTerminalCreated {
                         presentation_id, ..
-                    } => targeting::presentation_exists(&snapshot, presentation_id),
+                    } => targeting::presentation_exists(snapshot, presentation_id),
                     // This step consumes its specific mutation receipt; other command results cannot confirm the requested postcondition.
                     _ => false,
                 };
@@ -285,17 +391,5 @@ fn execute(
                 _ => FailureKind::ServiceUnavailable,
             })),
         ),
-    };
-    let mut result = outcome;
-    result["resolvedLaunch"] = serde_json::Value::Null;
-    result["target"] = json!({"terminalContextId":resolved.context,"tabId":resolved.tab,"panelId":resolved.panel,"member":resolved.target});
-    result["directory"] = directory.document();
-    result["failure"] = json!(failure.as_ref().map(|failure| failure.kind.as_str()));
-    *document = Some(json!({"schema":"orchbee.panel.terminal-create","version":1,
-        "source":{"sessionId":snapshot.session_id,"requestId":request_id,"baseRevision":snapshot.revision},
-        "result":result}));
-    if let Some(failure) = failure {
-        return Err(failure);
     }
-    signals.check_before(deadline)
 }

@@ -18,6 +18,7 @@ use orchbee_workbench_protocol::{
 use serde_json::{Value, json};
 use std::{path::Path, time::Instant};
 
+#[derive(Clone)]
 pub(in crate::cli) struct Resolution {
     policy: &'static str,
     source: &'static str,
@@ -37,6 +38,9 @@ pub(in crate::cli) struct Place<'a> {
     pub(in crate::cli) machine: WorkbenchPlacement,
     /// The Panel whose main terminal's folder a followed directory reads.
     pub(in crate::cli) source: Option<&'a Target>,
+    /// What an earlier attempt of the same creation resolved. A followed folder read then is kept:
+    /// a Worker busy with creations started together may leave a second reading unanswered.
+    pub(in crate::cli) earlier: Option<&'a Resolution>,
     /// The command whose `--cwd` a refusal names.
     pub(in crate::cli) command: &'static str,
     /// Whether the Session's `terminal.new_cwd` gave the directory rather than `--cwd`.
@@ -88,7 +92,11 @@ pub(super) fn resolve(
     command: &CreationCommand,
     canonical: &mut MutationCommand,
     snapshot: &Snapshot,
-    origin: (Option<&Target>, Option<&ClientViewRecord>),
+    origin: (
+        Option<&Target>,
+        Option<&ClientViewRecord>,
+        Option<&Resolution>,
+    ),
     client: &mut LocalClient,
     deadline: Instant,
     signals: &mut impl SignalWatch,
@@ -126,6 +134,7 @@ pub(super) fn resolve(
     let mut place = Place {
         machine,
         source: None,
+        earlier: origin.2,
         command: command_path,
         configured: command.directory_configured,
     };
@@ -240,6 +249,13 @@ fn follow(
         Err(error) => return Err(error),
     };
     if !follows(snapshot, panel, &place.machine) {
+        return Ok(());
+    }
+    if let Some(earlier) = place
+        .earlier
+        .filter(|earlier| earlier.source_panel_id == result.source_panel_id)
+    {
+        *result = earlier.clone();
         return Ok(());
     }
     let sample = query::read_terminal_processes_cancellable(

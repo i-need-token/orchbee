@@ -45,9 +45,6 @@ pub(super) struct Engine<'a> {
     default_directory: Option<WorkbenchDirectoryPath>,
     /// The Tab of each of `plans`, once created as planned.
     owned: Vec<Owned>,
-    /// How many reads took into the owned or replaced copies what the Session records on its own: a
-    /// launch failure, the view a window names for a file, or the address and title of a page.
-    recorded: u32,
     deadline: Instant,
     total_deadline: Instant,
     signals: &'a mut ArmedSignals,
@@ -105,7 +102,6 @@ impl<'a> Engine<'a> {
             selected,
             default_directory: None,
             owned: vec![],
-            recorded: 0,
             deadline,
             total_deadline,
             signals,
@@ -128,56 +124,30 @@ impl<'a> Engine<'a> {
     /// Compares only the replaced Tab and the workflow's own: whatever else the Session changes
     /// never stops the workflow.
     fn fence(&mut self) -> Result<(), Failure> {
-        let mut recorded = false;
         if let Destination::Tab(tab) = &mut self.destination
             && let Some(old) = &mut tab.old
         {
-            let fresh = ownership::unchanged(&self.snapshot, &tab.context, old)?;
-            recorded |= &fresh != old;
-            *old = fresh;
+            *old = ownership::unchanged(&self.snapshot, &tab.context, old)?;
         }
         for owned in &mut self.owned {
-            let fresh = ownership::unchanged_owned(&self.snapshot, &owned.context, &owned.tab)?;
-            recorded |= fresh != owned.tab;
-            owned.tab = fresh;
-        }
-        if recorded {
-            self.recorded = self.recorded.wrapping_add(1);
+            owned.tab = ownership::unchanged_owned(&self.snapshot, &owned.context, &owned.tab)?;
         }
         Ok(())
     }
-    /// Whether to go on after the Session outran a step that applied nothing, given the count of
-    /// `recorded` reads before the fresh one: always when that read took what the workflow's own
-    /// Tabs recorded, which windows and pages keep doing while a layout loads, and otherwise at
-    /// most `stale_retry::RETRIES` times in one step.
-    fn outrun(&self, recorded: u32, retries: &mut u8) -> bool {
-        if self.recorded != recorded {
-            return true;
-        }
-        *retries += 1;
-        *retries <= stale_retry::RETRIES
-    }
     /// Takes the step `phase` through `send` at the current revision, and again at a fresh one each
-    /// time the Server refuses it only because the Session moved on, which applied nothing.
+    /// time the Server refuses it only because the Session moved on, which applied nothing: other
+    /// commands, windows and pages keep changing it while a layout loads. The deadline bounds it.
     fn step<T>(
         &mut self,
         phase: &'static str,
         mut send: impl FnMut(&mut Self) -> Result<T, Failure>,
     ) -> Result<T, Failure> {
         self.receipt.stage = phase;
-        let mut retries = 0;
-        let mut refused = None;
         loop {
             self.check()?;
-            let recorded = self.recorded;
             self.refresh(self.snapshot.revision)?;
-            if let Some(failure) = refused.take()
-                && !self.outrun(recorded, &mut retries)
-            {
-                return Err(failure);
-            }
             match send(self) {
-                Err(failure) if stale_retry::stale(&failure) => refused = Some(failure),
+                Err(failure) if stale_retry::stale(&failure) => {}
                 result => return result,
             }
         }
@@ -628,7 +598,6 @@ impl workflow::Port for Engine<'_> {
             Destination::Tab(_) => "layout",
             Destination::Workspace { .. } => "workspace",
         };
-        let mut retries = 0;
         loop {
             if self.selected.is_some() {
                 self.current_view()?;
@@ -640,7 +609,6 @@ impl workflow::Port for Engine<'_> {
             if let Ok(layout) = &exported {
                 self.receipt.layout = Some(layout.clone());
             }
-            let recorded = self.recorded;
             self.refresh(revision)?;
             if self.snapshot.revision == revision {
                 if !self.applied(&exported?)? {
@@ -651,9 +619,6 @@ impl workflow::Port for Engine<'_> {
             }
             // The Session outran the observation, which is taken again, also where the export
             // refused what it read for that reason alone.
-            if !self.outrun(recorded, &mut retries) {
-                return Err(ownership::changed());
-            }
             self.check()?;
         }
     }

@@ -110,8 +110,8 @@ adopted. The original replacement target is also fenced. Both fences take what t
 without anyone editing the layout: the view a window names for a file placed by its path, and the
 address and title a page reports as it loads. A step the Server refuses only because the Session
 moved on applied nothing and goes again at a fresh revision, as does an observation the Session
-outran: always while the fresh read took such a report, since windows and pages keep reporting
-while a layout loads, and otherwise at most three times. Apply exact split identities and
+outran, until the deadline: every such refusal means another change took its turn, and windows and
+pages keep reporting while a layout loads. Apply exact split identities and
 ratios, then verify readiness. Required focus is acknowledged before old-Tab Close, which the Server
 refuses with `content-unsaved` while a window holds unsaved changes to a file of the old Tab and
 with `page-unsaved` while a page of it asks before it is left. Close acceptance

@@ -32,8 +32,8 @@ apply: follow reads only the owning Panel primary's process cwd, never a child i
 unbound primary; missing runtime cwd uses the launch default. Input validation occurs before
 runtime discovery. The default total deadline is 30000 ms.
 
-The CLI resolves one canonical snapshot and sends exactly one retained `panel.create-terminal`
-request. The Server owns grants, revision/Close fences, identity allocation, launch and settlement.
+The CLI resolves one canonical snapshot and sends one retained `panel.create-terminal` request,
+again only after a `revision-mismatch`, by the [mutation contract](native-cli-query.md#mutations). The Server owns grants, revision/Close fences, identity allocation, launch and settlement.
 `orchbee.panel.terminal-create` v1 retains Session/request/base revision, exact target, directory
 provenance and the full pending or final outcome without exporting argv or environment values.
 Pending means accepted, not yet started. Known physical failure/unavailability and unknown outcomes

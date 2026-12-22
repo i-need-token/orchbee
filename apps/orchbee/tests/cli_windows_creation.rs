@@ -551,10 +551,10 @@ fn creation_phase_faults_preserve_known_effects_and_stop_later_submissions() {
 }
 
 /// A `revision-mismatch` applied nothing, so the CLI prepares the creation again from a fresh
-/// Snapshot and submits it under a fresh request identity only when the target and the derived
-/// label are unchanged; a Tab or Panel that appeared meanwhile changes the label (ORC-413).
+/// Snapshot and submits it under a fresh request identity while its target is unchanged. A Tab or
+/// Panel that appeared meanwhile only moves the default label on to the next number (ORC-413).
 #[test]
-fn a_stale_creation_is_submitted_again_only_when_every_derived_value_is_unchanged() {
+fn a_stale_creation_is_submitted_again_with_the_next_default_label() {
     for split in [false, true] {
         for changed in [false, true] {
             let fixture = Fixture::new();
@@ -568,7 +568,7 @@ fn a_stale_creation_is_submitted_again_only_when_every_derived_value_is_unchange
                 else {
                     panic!("canonical create");
                 };
-                let action = json!(refused.action);
+                let mut action = json!(refused.action);
                 assert_eq!(action["label"], if split { "3" } else { "2" });
                 let refused_id = refused.request_id.clone();
                 write_workbench_response(
@@ -587,8 +587,7 @@ fn a_stale_creation_is_submitted_again_only_when_every_derived_value_is_unchange
                 fresh.revision = WorkbenchRevision::new(13);
                 snapshot_reply(&mut stream, fresh);
                 if changed {
-                    assert_closed(&mut stream);
-                    return;
+                    action["label"] = json!(if split { "4" } else { "3" });
                 }
                 let WorkbenchRequest::Command(again) = read_workbench_request(&mut stream).unwrap()
                 else {
@@ -628,13 +627,8 @@ fn a_stale_creation_is_submitted_again_only_when_every_derived_value_is_unchange
                 String::from_utf8_lossy(&output.stderr)
             );
             let doc: Value = serde_json::from_slice(&output.stdout).unwrap();
-            if changed {
-                assert_eq!(output.status.code(), Some(3), "{doc}");
-                assert_eq!(doc["failure"]["details"]["reason"], "revision-mismatch");
-            } else {
-                assert!(output.status.success(), "{doc}");
-                assert_eq!(doc["result"]["revision"], "14");
-            }
+            assert!(output.status.success(), "{doc}");
+            assert_eq!(doc["result"]["revision"], "14");
         }
     }
 }

@@ -262,18 +262,18 @@ fn order_classifies_order_conflict_but_not_index_only_refusal() {
 }
 
 /// A `revision-mismatch` applied nothing, so the CLI reads a fresh snapshot and submits the same
-/// action again under a fresh request identity at the fresh revision, at most three times, and
-/// never once the target names another Tab (ORC-413).
+/// action again under a fresh request identity at the fresh revision, however many other commits
+/// go first, and never once the target names another Tab (ORC-413).
 #[test]
-fn a_revision_mismatch_is_resubmitted_only_to_the_same_tab_and_at_most_three_times() {
-    for case in ["same", "moved", "persistent"] {
+fn a_revision_mismatch_is_resubmitted_only_to_the_same_tab_until_it_commits() {
+    for case in ["same", "moved"] {
         let fixture = Fixture::new();
         let listener = LocalListener::bind(fixture.rendezvous().client_socket_path()).unwrap();
         let (sender, receiver) = std::sync::mpsc::channel();
         let worker = peer(&fixture, listener, move |mut stream| {
             snapshot_reply(&mut stream);
             let mut requests = Vec::new();
-            for attempt in 0..4_u64 {
+            for attempt in 0..=6_u64 {
                 let WorkbenchRequest::Command(command) =
                     read_workbench_request(&mut stream).unwrap()
                 else {
@@ -292,9 +292,9 @@ fn a_revision_mismatch_is_resubmitted_only_to_the_same_tab_and_at_most_three_tim
                     "{case}: every attempt has a fresh request identity"
                 );
                 requests.push(command.request_id.clone());
-                let committed = case == "same" && attempt == 1;
+                let committed = attempt == 6;
                 let outcome = if committed {
-                    json!({"kind":"tab-moved","revision":"11","terminalContextId":CONTEXT,"tabId":TAB})
+                    json!({"kind":"tab-moved","revision":"16","terminalContextId":CONTEXT,"tabId":TAB})
                 } else {
                     json!({"kind":"rejected","revision":(10 + attempt).to_string(),"reason":"revision-mismatch"})
                 };
@@ -307,7 +307,7 @@ fn a_revision_mismatch_is_resubmitted_only_to_the_same_tab_and_at_most_three_tim
                     }),
                 )
                 .unwrap();
-                if committed || attempt == 3 {
+                if committed {
                     break;
                 }
                 snapshot_reply_at(&mut stream, 10 + attempt, usize::from(case == "moved"));
@@ -333,13 +333,13 @@ fn a_revision_mismatch_is_resubmitted_only_to_the_same_tab_and_at_most_three_tim
         assert_eq!(doc["source"]["requestId"], last.as_str(), "{case}: {doc}");
         if case == "same" {
             assert!(output.status.success(), "{case}: {doc}");
-            assert_eq!(requests.len(), 2);
-            assert_eq!(doc["source"]["expectedRevision"], "10");
+            assert_eq!(requests.len(), 7);
+            assert_eq!(doc["source"]["expectedRevision"], "15");
             validate(&doc, RESULT);
         } else {
             assert_eq!(output.status.code(), Some(3), "{case}: {doc}");
             assert_eq!(doc["failure"]["details"]["reason"], "revision-mismatch");
-            assert_eq!(requests.len(), if case == "moved" { 1 } else { 4 });
+            assert_eq!(requests.len(), 1);
         }
     }
 }

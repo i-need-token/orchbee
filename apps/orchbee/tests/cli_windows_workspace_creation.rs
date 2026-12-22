@@ -450,10 +450,10 @@ fn launch_unknown_and_terminal_failures_keep_identity_without_project_effects() 
 }
 
 /// A `revision-mismatch` applied nothing, so the CLI prepares the launch again from a fresh
-/// snapshot and submits it under a fresh request identity only when the label, its first-free
-/// suffix included, and every other derived value are unchanged (ORC-413).
+/// snapshot and submits it under a fresh request identity while every derived value but an omitted
+/// label is unchanged; that label takes the suffix free by then (ORC-413).
 #[test]
-fn a_stale_launch_is_submitted_again_only_when_its_derived_label_is_unchanged() {
+fn a_stale_launch_is_submitted_again_with_the_label_free_by_then() {
     for collides in [false, true] {
         let (status, doc) = run(
             &["workspace", "create", "--cwd=C:/repo", "--format=json"],
@@ -461,7 +461,7 @@ fn a_stale_launch_is_submitted_again_only_when_its_derived_label_is_unchanged() 
             move |mut stream| {
                 snapshot(&mut stream, state(0, false, false, 12));
                 let refused = command(&mut stream);
-                let action = json!(refused.action);
+                let mut action = json!(refused.action);
                 assert_eq!(action["label"], "repo");
                 let refused_id = refused.request_id.clone();
                 reply_command(
@@ -489,8 +489,7 @@ fn a_stale_launch_is_submitted_again_only_when_its_derived_label_is_unchanged() 
                 }
                 snapshot(&mut stream, fresh);
                 if collides {
-                    assert_closed(&mut stream);
-                    return;
+                    action["label"] = json!("repo (2)");
                 }
                 let again = command(&mut stream);
                 assert_ne!(again.request_id, refused_id);
@@ -501,17 +500,11 @@ fn a_stale_launch_is_submitted_again_only_when_its_derived_label_is_unchanged() 
                 assert_closed(&mut stream);
             },
         );
-        if collides {
-            assert_eq!(status, 3, "{doc}");
-            assert_eq!(
-                doc["result"]["failure"]["details"]["reason"],
-                "revision-mismatch"
-            );
-            assert!(doc["result"]["workspace"].is_null(), "{doc}");
-        } else {
-            assert_eq!(status, 0, "{doc}");
-            assert_eq!(doc["result"]["workspace"]["result"]["label"], "repo");
-        }
+        assert_eq!(status, 0, "{doc}");
+        assert_eq!(
+            doc["result"]["workspace"]["result"]["label"],
+            if collides { "repo (2)" } else { "repo" }
+        );
     }
 }
 

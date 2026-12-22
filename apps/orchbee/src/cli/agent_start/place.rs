@@ -126,6 +126,7 @@ pub(super) fn create(
                 None,
             ),
             source: Some(&resolved_reference),
+            earlier: None,
             command: "agent start",
             configured: false,
         };

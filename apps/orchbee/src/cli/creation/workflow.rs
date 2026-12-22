@@ -104,7 +104,7 @@ fn execute(
         CreationKind::Split { ratio, .. } => ratio,
         _ => None,
     };
-    let callers = Callers {
+    let mut callers = Callers {
         source: if command.client.is_none()
             && (needs_client(command) || targeting::needs_source(command))
         {
@@ -120,6 +120,7 @@ fn execute(
         } else {
             None
         },
+        directory: None,
     };
     let (mut client, _, mut snapshot) = query::snapshot_session_until(deadline)?;
     let mut configured = command.clone();
@@ -152,6 +153,9 @@ fn execute(
                 deadline,
                 signals,
             )?;
+            callers
+                .directory
+                .get_or_insert_with(|| prepared.directory.clone());
             // Besides the request itself, a resubmission must find the same Client, overlay
             // return and directory provenance.
             let derived = (
@@ -661,6 +665,8 @@ fn fatal(kind: FailureKind) -> bool {
 struct Callers {
     source: Option<PanelTarget>,
     area: Option<PanelTarget>,
+    /// The directory the first attempt resolved.
+    directory: Option<super::directory::Resolution>,
 }
 
 /// Prepare the canonical creation and everything it takes from `snapshot`: the caller and Client
@@ -791,7 +797,11 @@ fn prepare(
         command,
         &mut canonical,
         snapshot,
-        (caller.as_ref(), selected.as_ref()),
+        (
+            caller.as_ref(),
+            selected.as_ref(),
+            callers.directory.as_ref(),
+        ),
         client,
         deadline,
         signals,

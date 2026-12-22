@@ -384,7 +384,9 @@ pub(super) fn create_workspace(
 }
 
 pub(super) use workflow::submit_action;
-pub(super) use workflow::{submit_creation, submit_fresh_action, success_output};
+pub(super) use workflow::{
+    submit_creation, submit_fresh_action, success_output, without_default_label,
+};
 
 mod workflow {
     use crate::cli_text::CliText;
@@ -394,8 +396,9 @@ mod workflow {
         LaunchProfileId, PanelNode, Project, ProtocolVersion, SessionId, Snapshot, Tab,
         TerminalContext, TerminalPresentationId, WorkbenchAction, WorkbenchCommand,
         WorkbenchCommandOutcome, WorkbenchCommandUnavailableReason, WorkbenchContentId,
-        WorkbenchContentMoveDestination, WorkbenchPanelId, WorkbenchPanelRelocateDestination,
-        WorkbenchPanelSplitDirection, WorkbenchProjectId, WorkbenchRejectionReason,
+        WorkbenchContentMoveDestination, WorkbenchLabel, WorkbenchPanelId,
+        WorkbenchPanelRelocateDestination, WorkbenchPanelSplitDirection,
+        WorkbenchPanelTerminalTarget, WorkbenchProjectId, WorkbenchRejectionReason,
         WorkbenchRequestId, WorkbenchRevision, WorkbenchTabId, WorkbenchTabMoveDirection,
         WorkbenchTerminalContextId, WorkbenchTerminalFailureReason, WorkbenchTerminalOutcome,
         WorkbenchTerminalUnavailableReason, WorkbenchWireError, Workspace,
@@ -876,13 +879,13 @@ mod workflow {
 
     /// Prepare one command from `snapshot` and submit it. After a definite `revision-mismatch`,
     /// read a fresh snapshot on the same session and prepare again under the original deadline;
-    /// submit again, under a fresh request identity, only when the resolved action and every
-    /// further value `prepare` derived from the snapshot are unchanged, at most
-    /// `stale_retry::RETRIES` times. A close [another operation holds](busy_close) is submitted
-    /// again the same way after a short pause until `busy_until`, and ends unchanged once its
-    /// target is gone. Any other end, including a preparation that now fails or differs or a fresh
-    /// read that fails, reports the last refusal. On success `snapshot` is the one the committed
-    /// command was prepared from, or the one that no longer shows the target.
+    /// submit again, under a fresh request identity, until that deadline, and only when the resolved
+    /// action, [its default label aside](without_default_label), and every further value `prepare`
+    /// derived from the snapshot are unchanged. A close [another operation holds](busy_close) is
+    /// submitted again the same way after a short pause until `busy_until`, and ends unchanged once
+    /// its target is gone. Any other end, including a preparation that now fails or differs or a
+    /// fresh read that fails, reports the last refusal. On success `snapshot` is the one the
+    /// committed command was prepared from, or the one that no longer shows the target.
     fn submit_fresh<P, I: PartialEq, S: SignalWatch>(
         client: &mut LocalClient,
         snapshot: &mut Snapshot,
@@ -895,7 +898,7 @@ mod workflow {
             &mut S,
         ) -> Result<(P, Resolved, I), Failure>,
     ) -> Result<(P, Receipt, WorkbenchAction), Failure> {
-        let mut retry = StaleRetry::new(true);
+        let mut retry = StaleRetry::until_deadline();
         let mut refused = None;
         let mut pause = BUSY_PAUSE;
         loop {
@@ -904,7 +907,7 @@ mod workflow {
                 Err(failure) => return Err(refused.unwrap_or(failure)),
             };
             let action = resolved.action.clone();
-            if !retry.submit((action.clone(), derived)) {
+            if !retry.submit((without_default_label(&action), derived)) {
                 return Err(refused.unwrap_or_else(|| Failure::new(FailureKind::InternalFailure)));
             }
             let source = command_source(
@@ -947,6 +950,42 @@ mod workflow {
             }
             refused = Some(failure);
         }
+    }
+
+    /// `action` with one same label where nobody chose its own. A default label only numbers a
+    /// creation among those beside it, so a creation that another one outran takes the next number
+    /// and stays the same creation.
+    pub(in crate::cli) fn without_default_label(action: &WorkbenchAction) -> WorkbenchAction {
+        let mut action = action.clone();
+        match &mut action {
+            WorkbenchAction::WorkspaceLaunch {
+                automatic_label: true,
+                label,
+                ..
+            }
+            | WorkbenchAction::TabCreate {
+                automatic_label: true,
+                label,
+                ..
+            }
+            | WorkbenchAction::PanelSplit {
+                custom_label: None,
+                label,
+                ..
+            }
+            | WorkbenchAction::PanelCreateTerminal {
+                target:
+                    WorkbenchPanelTerminalTarget::Child {
+                        custom_label: None,
+                        label,
+                        ..
+                    },
+                ..
+            } => *label = WorkbenchLabel::next_child([]),
+            // Every other action names its label, or has none.
+            _ => {}
+        }
+        action
     }
 
     /// The first pause before a close refused `terminal-busy` is submitted again; each later pause

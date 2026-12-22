@@ -23,6 +23,15 @@ fn changed_reads_and_stale_refusals_share_one_budget() {
 }
 
 #[test]
+fn a_revision_refusal_is_repeated_past_the_count_and_an_unknown_outcome_never() {
+    let mut retry = StaleRetry::<u8>::until_deadline();
+    for _ in 0..=RETRIES {
+        assert!(retry.reread(Ended::Stale));
+    }
+    assert!(!retry.reread(Ended::Settled));
+}
+
+#[test]
 fn only_the_identity_submitted_first_is_submitted_again() {
     let mut retry = StaleRetry::new(true);
     assert!(retry.submit(1));

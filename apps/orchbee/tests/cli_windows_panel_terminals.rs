@@ -209,6 +209,68 @@ fn unknown_and_physical_failure_preserve_request_and_committed_ids_without_retry
         }
     }
 }
+/// A `revision-mismatch` applied nothing, so a new child terminal goes again under a fresh request
+/// identity with the number free by then; a member bound meanwhile leaves the refusal.
+#[test]
+fn a_stale_creation_goes_again_as_the_next_child_and_never_to_a_member_bound_meanwhile() {
+    for child in [true, false] {
+        let fixture = Fixture::new();
+        let rendezvous = fixture.rendezvous();
+        let listener = LocalListener::bind(rendezvous.client_socket_path()).unwrap();
+        let handler = peer(&fixture, listener, move |mut stream| {
+            initial(&mut stream, snapshot(0, false));
+            let refused = command(&mut stream);
+            let mut action = json!(refused.action);
+            let refused_id = refused.request_id.clone();
+            write_workbench_response(
+                &mut stream,
+                &WorkbenchResponse::Command(WorkbenchCommandResult {
+                    protocol_version: ProtocolVersion,
+                    request_id: refused.request_id,
+                    outcome: WorkbenchCommandOutcome::Rejected {
+                        revision: WorkbenchRevision::new(13),
+                        reason: WorkbenchRejectionReason::RevisionMismatch,
+                    },
+                }),
+            )
+            .unwrap();
+            let mut fresh = json!(snapshot(1, !child));
+            fresh["revision"] = json!("13");
+            let root = &mut fresh["terminalContexts"][0]["tabs"][0]["root"];
+            root["childPresentations"][0]["label"] = json!("2");
+            initial(&mut stream, serde_json::from_value(fresh).unwrap());
+            if !child {
+                assert_closed(&mut stream);
+                return;
+            }
+            let again = command(&mut stream);
+            assert_ne!(again.request_id, refused_id);
+            assert_eq!(again.expected_revision.value(), 13);
+            assert_eq!(action["target"]["label"], "2");
+            action["target"]["label"] = json!("3");
+            assert_eq!(json!(again.action), action);
+            let mut committed = json!(outcome(30));
+            committed["revision"] = json!("14");
+            let committed = serde_json::from_value(committed).unwrap();
+            reply(&mut stream, again, committed);
+        });
+        let panel = id(6);
+        let mut args = vec!["panel", "create-terminal", &panel, "--cwd", "workspace"];
+        args.push("--format=json");
+        if child {
+            args.push("--child");
+        }
+        let output = fixture.run(&args);
+        handler.join().unwrap();
+        let doc = document(output, if child { 0 } else { 3 });
+        if child {
+            assert_eq!(doc["result"]["presentationId"], id(30));
+            assert_eq!(doc["source"]["baseRevision"], "13");
+        } else {
+            assert_eq!(doc["result"]["reason"], "revision-mismatch");
+        }
+    }
+}
 #[test]
 fn rejects_bound_and_foreign_targets_before_any_launch() {
     for mode in 0..2 {
