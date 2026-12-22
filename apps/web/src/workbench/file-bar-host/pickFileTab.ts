@@ -57,7 +57,7 @@ function listTab(
 	intl: IntlShape,
 ): ListedTab {
 	const { id, input } = tab;
-	const unsaved = tab.unsaved || unsavedListedTabs(input, tabs, changes).size > 0;
+	const unsaved = tab.unsaved || unsavedListedTabs(tab, tabs, changes).size > 0;
 	const path = fileTabPath(input);
 	const { name } = splitFileTabPath(path);
 	const icon = fileTabIcon(input);

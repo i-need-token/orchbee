@@ -204,6 +204,13 @@ is 4 ms.
   starts in. A Panel's content on the Workspace's machine names no terminal, so there all of it goes
   through the Workspace's session. A diff's version in a repository that session does not list is
   read for that one file, as Git stores it.
+- The tab of a group, a commit or a stash lists its own repository whichever terminal the File Bar
+  follows, and acts on it: a session that shows the repository reads the list and runs what the tab
+  changes, such as Stage or Apply Stash. That is the Workspace's own where it shows it, else a
+  terminal's, first of those the tab was opened through and the File Bar follows, then of those that
+  stand at the repository's top, inside it or right above it. Once that session shows the repository
+  no more, as after its terminal closed or went elsewhere, the list stays while another is looked for;
+  with none the tab says that the repository is no longer open here, until a terminal shows it again.
 - A tab is its file's machine and key, so the same path opened on two machines shows in two tabs, and
   what a tab opens, such as a link in its text, its Markdown preview or a side of its diff, opens on
   its machine. Reveal in File Explorer is there only for this computer's files. A search reads the
@@ -234,7 +241,7 @@ is 4 ms.
   a file's repository, inside. Opening a file from a terminal in another repository so asks nothing,
   while a repository that nothing in the Workspace shows is asked about as VS Code asks.
 - A commit keeps its session and that session's prompts until it ends, so its message tab outlasts a
-  hidden overlay and a switch to another Workspace.
+  hidden overlay and a switch to another terminal or Workspace.
 
 ## Place in the window
 

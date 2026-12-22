@@ -30,9 +30,11 @@ import type {
 	FileTabChangeList,
 	FileTabMultiDiff,
 } from '../../../../../../../../../../file-tab-inputs';
-import type { FileOverlayChange } from '../../../../../../../../../file-overlay-contract';
+import type {
+	FileOverlayChange,
+	FileOverlayListChanges,
+} from '../../../../../../../../../file-overlay-contract';
 import {
-	useFileOverlayHostChanges,
 	useFileOverlayHostEditor,
 	useFileOverlayHostWorkspaceId,
 } from '../../../../../../../contexts/file-overlay-host-store';
@@ -112,10 +114,10 @@ interface MultiDiffFileActions {
 export function useMultiDiffActions(
 	handle: CodeEditorMultiDiffHandle | null,
 	list: FileTabChangeList,
+	changes: FileOverlayListChanges | null,
 	tabId: string,
 ): MultiDiffFileActions {
 	const intl = useOrchbeeIntl();
-	const changes = useFileOverlayHostChanges();
 	const workspaceId = useFileOverlayHostWorkspaceId();
 	const { actionRuntime, actionScope, reportActionOutcome } = useFileOverlayHostEditor();
 	const group = list.kind === 'multi-diff' ? list.group : null;

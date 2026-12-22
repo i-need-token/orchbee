@@ -33,7 +33,7 @@ export class WorkbenchGitSessions implements SourceControlGitSessions {
 	}
 
 	keep(session: FileWorkspaceSession): () => void {
-		const hold = this.#registry?.hold(session.workspaceId);
+		const hold = this.#registry?.hold(session.workspaceId, session.terminal);
 		const leave = this.show(session);
 		return () => {
 			leave();

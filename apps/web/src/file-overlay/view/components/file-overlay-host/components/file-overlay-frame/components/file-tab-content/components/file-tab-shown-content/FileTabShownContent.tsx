@@ -69,12 +69,11 @@ export function FileTabShownContent({
 		);
 	}
 	if (isFileTabChangeList(input)) {
-		return documents === null || scope === null ? null : (
+		return documents === null ? null : (
 			<FileTabMultiDiff
 				documents={documents}
 				multiDiff={input}
 				runtime={runtime}
-				scope={scope}
 				tabId={active.id}
 			/>
 		);

@@ -139,6 +139,8 @@ export const zhCNFileOverlayMessages = {
 	'fileOverlay.loadFailed': '没能加载文件浮窗。',
 	'fileOverlay.multiDiff.loading': '正在加载…',
 	'fileOverlay.multiDiff.noChangedFiles': '没有已更改的文件',
+	'fileOverlay.multiDiff.repositoryGone':
+		'位于“{path}”的 Git 仓库已不在这个工作区中打开。在那里打开一个终端，就能再看到这些更改。',
 	'fileOverlay.openWith.active': '活动',
 	'fileOverlay.openWith.activeDefault': '活动和默认',
 	'fileOverlay.openWith.default': '默认',

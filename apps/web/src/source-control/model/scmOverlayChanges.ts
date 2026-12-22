@@ -5,6 +5,7 @@ import type {
 	FileOverlayChange,
 	FileOverlayChanges,
 	FileOverlayFileChanges,
+	FileOverlayListChanges,
 	FileOverlayPlace,
 	FileOverlayQuickDiffVersions,
 	FileOverlayStagedText,
@@ -46,14 +47,22 @@ const FILE_GROUPS: readonly ScmGroupId[] = ['workingTree', 'index', 'merge'];
 
 const UNCHANGED: ActionResult<void> = { kind: 'unchanged' };
 
-/** What a repository that is no longer listed has, as VS Code's multi-diff then lists nothing. */
+/** The untracked files of a stash that holds none. */
 const NO_CHANGES: readonly FileOverlayChange[] = [];
 
 /** What the overlay's Git commands keep, and where they tell and ask what VS Code's Git does. */
 interface ScmOverlayPorts {
 	readonly gitSessions: SourceControlGitSessions;
+	/** Finds the changes of the repository a tab lists, which this session may not show. */
+	readonly list: FileOverlayChanges['list'];
 	readonly notifications: SourceControlNotifications;
 	readonly questions: SourceControlQuestions;
+}
+
+/** One session's changes, for the files it shows and for the tabs that list a repository it shows. */
+interface ScmSessionChanges extends FileOverlayChanges, Omit<FileOverlayListChanges, 'reader'> {
+	/** Whether the session shows this repository; null until its Git has told which it does. */
+	shows(repository: string): boolean | null;
 }
 
 interface ListedCommit {
@@ -129,7 +138,7 @@ function quickDiffVersions(
  * Workspace's path rules while any tab follows it, and keeps each answer while the rows and rules it
  * came from stay the same, so a tab gets the same list until something in it changes.
  */
-class ScmOverlayChanges implements FileOverlayChanges {
+class ScmOverlayChanges implements ScmSessionChanges {
 	readonly #commits: ScmCommitChanges;
 	readonly #commitLists = new Map<string, ListedCommit>();
 	#files: FileChanges | null = null;
@@ -137,6 +146,7 @@ class ScmOverlayChanges implements FileOverlayChanges {
 	readonly #git: ReturnType<typeof scmGitRun>;
 	readonly #gitSessions: SourceControlGitSessions;
 	readonly #intl: IntlShape;
+	readonly list: FileOverlayChanges['list'];
 	readonly #listeners = new Set<() => void>();
 	#place: FileOverlayPlace | null = null;
 	/** The last answer, which a file's tab asks for again each time it renders. */
@@ -159,6 +169,7 @@ class ScmOverlayChanges implements FileOverlayChanges {
 		});
 		this.#gitSessions = ports.gitSessions;
 		this.#intl = intl;
+		this.list = ports.list;
 		this.#questions = ports.questions;
 		this.#session = session;
 		const separator = (): string => this.#rules?.separator ?? '/';
@@ -190,10 +201,8 @@ class ScmOverlayChanges implements FileOverlayChanges {
 		parent: string | null,
 	): readonly FileOverlayChange[] | null {
 		const rules = this.#rules;
-		const { repositories, summary } = this.#workspace.state;
 		// Git is asked once it has found the repository, as a tab from an earlier run waits for it.
-		if (rules === null || summary === null) return null;
-		if (!repositories.some((each) => each.summary.repository === repository)) return NO_CHANGES;
+		if (rules === null || this.shows(repository) !== true) return null;
 		const changes = this.#commits.list(repository, commit, parent);
 		if (changes === null) return null;
 		const id = `${parent ?? ''}\0${commit}\0${repository}`;
@@ -224,13 +233,11 @@ class ScmOverlayChanges implements FileOverlayChanges {
 
 	group(repository: string, group: ScmGroupId): readonly FileOverlayChange[] | null {
 		const rules = this.#rules;
-		const { repositories, summary } = this.#workspace.state;
-		if (rules === null || summary === null) return null;
+		const { repositories } = this.#workspace.state;
 		const listed = repositories.find((each) => each.summary.repository === repository);
-		if (listed === undefined) return NO_CHANGES;
 		// Null until the repository's rows are first read.
-		const resources = listed.groups?.[group];
-		if (resources === undefined) return null;
+		const resources = listed?.groups?.[group];
+		if (rules === null || resources === undefined) return null;
 		const id = `${group}\0${repository}`;
 		const known = this.#groups.get(id);
 		if (known?.resources === resources && known.rules === rules) return known.value;
@@ -256,7 +263,7 @@ class ScmOverlayChanges implements FileOverlayChanges {
 	changeStash(
 		command: FileOverlayStashCommand,
 		stash: FileTabStashDiff,
-		context: Parameters<FileOverlayChanges['changeStash']>[2],
+		context: Parameters<FileOverlayListChanges['changeStash']>[2],
 		close: () => void,
 	): Promise<ActionResult<void>> {
 		const options = {
@@ -288,6 +295,12 @@ class ScmOverlayChanges implements FileOverlayChanges {
 		const value = quickDiffVersions(state, resource, rules);
 		this.#quickDiff = { key, rules, state, value };
 		return value;
+	}
+
+	shows(repository: string): boolean | null {
+		const { repositories, summary } = this.#workspace.state;
+		if (summary === null) return null;
+		return repositories.some((each) => each.summary.repository === repository);
 	}
 
 	async stage(
@@ -400,6 +413,6 @@ export function scmOverlayChanges(
 	session: FileWorkspaceSession,
 	intl: IntlShape,
 	ports: ScmOverlayPorts,
-): FileOverlayChanges {
+): ScmSessionChanges {
 	return new ScmOverlayChanges(session, intl, ports);
 }

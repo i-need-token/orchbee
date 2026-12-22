@@ -14,7 +14,7 @@ import type {
 import type { FileTabContents } from '../../../../../../../../../../workspace-stores';
 import type {
 	FileOverlayChange,
-	FileOverlayChanges,
+	FileOverlayListChanges,
 	FileOverlayPlace,
 } from '../../../../../../../../../file-overlay-contract';
 import type { MultiDiffEntry } from '../types/multi-diff-entry';
@@ -83,25 +83,24 @@ export interface MultiDiffListing {
  * list its array, while nothing in them changes.
  */
 class MultiDiffEntries {
-	private readonly changes: FileOverlayChanges;
+	private readonly changes: FileOverlayListChanges;
 	private readonly contents: FileTabContents | null;
 	private readonly documents: CodeEditorOverlayDocuments;
 	private list: readonly FileOverlayChange[] | null = null;
 	private readonly listed: FileTabChangeList;
 	private readonly listeners = new Set<() => void>();
 	private listing: MultiDiffListing | null = null;
-	/** The documents the versions in Git are held from. */
-	private readonly scope: CodeEditorOverlayDocuments;
 	private shown = new Map<string, ListedEntry>();
 	private stop: (() => void) | null = null;
 	/** The list's tab, from which a listed file's edits open it beside the list. */
 	private readonly tabId: string;
+	/** The terminal whose session the list was read through; null for the Workspace's own. */
+	private terminal: string | null = null;
 
 	public constructor(
 		documents: CodeEditorOverlayDocuments,
-		scope: CodeEditorOverlayDocuments,
 		contents: FileTabContents | null,
-		changes: FileOverlayChanges,
+		changes: FileOverlayListChanges,
 		listed: FileTabChangeList,
 		tabId: string,
 	) {
@@ -109,7 +108,6 @@ class MultiDiffEntries {
 		this.contents = contents;
 		this.documents = documents;
 		this.listed = listed;
-		this.scope = scope;
 		this.tabId = tabId;
 	}
 
@@ -138,12 +136,16 @@ class MultiDiffEntries {
 		// A list once read stays until the next one is.
 		if (list === null || place === null) return;
 		const before = this.listing;
-		if (list === this.list && place === before?.place) return;
+		const { terminal = null } = this.changes.reader();
+		const moved = terminal !== this.terminal;
+		if (!moved && list === this.list && place === before?.place) return;
 		this.list = list;
+		this.terminal = terminal;
 		const shown = new Map<string, ListedEntry>();
 		for (const change of list) {
 			const listed = this.listEntry(change, place);
-			const kept = this.shown.get(listed.entry.key);
+			// Another session's versions in Git are other documents.
+			const kept = moved ? undefined : this.shown.get(listed.entry.key);
 			shown.set(listed.entry.key, kept !== undefined && sameListed(kept, listed) ? kept : listed);
 		}
 		this.shown = shown;
@@ -203,7 +205,10 @@ class MultiDiffEntries {
 
 	private hold(side: FileChangeSide | null, path: string): SideHold {
 		if (side === null) return this.documents.openEmpty(path);
-		if (side.kind === 'git') return this.scope.openVersion(side);
+		if (side.kind === 'git') {
+			const scope = this.terminal === null ? null : this.contents?.scopeOn(this.terminal);
+			return (scope ?? this.documents).openVersion(side);
+		}
 		if (side.kind === 'disk') return this.documents.openDisk(side.resource);
 		const hold = this.documents.open(side.resource, { source: 'restored', text: true });
 		if (hold.kind === 'text') return hold;
@@ -221,18 +226,15 @@ const nothingListed = (): null => null;
  */
 export function useMultiDiffEntries(
 	documents: CodeEditorOverlayDocuments,
-	scope: CodeEditorOverlayDocuments,
 	contents: FileTabContents | null,
-	changes: FileOverlayChanges | null,
+	changes: FileOverlayListChanges | null,
 	listed: FileTabChangeList,
 	tabId: string,
 ): MultiDiffListing | null {
 	const entries = useMemo(
 		() =>
-			changes === null
-				? null
-				: new MultiDiffEntries(documents, scope, contents, changes, listed, tabId),
-		[changes, contents, documents, listed, scope, tabId],
+			changes === null ? null : new MultiDiffEntries(documents, contents, changes, listed, tabId),
+		[changes, contents, documents, listed, tabId],
 	);
 	return useSyncExternalStore(
 		entries?.subscribe ?? subscribeToNothing,

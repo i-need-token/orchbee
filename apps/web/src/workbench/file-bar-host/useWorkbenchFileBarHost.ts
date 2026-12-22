@@ -248,6 +248,7 @@ export function useWorkbenchFileBarHost({
 		goToSearchEditorMatch,
 		layoutPlace,
 		machineDeleted,
+		machineOf,
 		mobile: view.mobileLayout,
 		notifications: sourceControlNotifications,
 		questions,
@@ -263,6 +264,7 @@ export function useWorkbenchFileBarHost({
 		surfacesOverContent:
 			tabListShown || view.sidebarPresentation === 'overlay' || view.sidebarPresentation === 'fill',
 		terminal,
+		terminalsOn,
 		uncoverViews: uncoverFileBarViews,
 		userSettings,
 		workspaceId,

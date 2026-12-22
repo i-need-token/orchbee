@@ -1,12 +1,12 @@
 import type { FileTabChangeList } from '../../../../../../../../../../file-tab-inputs';
 import type {
 	FileOverlayChange,
-	FileOverlayChanges,
+	FileOverlayListChanges,
 } from '../../../../../../../../../file-overlay-contract';
 
 /** A list's changes; null until they are read. */
 export function listedChanges(
-	changes: FileOverlayChanges,
+	changes: FileOverlayListChanges,
 	list: FileTabChangeList,
 ): readonly FileOverlayChange[] | null {
 	switch (list.kind) {

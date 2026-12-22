@@ -462,7 +462,7 @@ export function useWorkbenchFileSaves({
 	/** The files a list of changes shows that hold unsaved edits; none for any other tab. */
 	const listedTargetsOf = useMemoizedFn((tab: FileTab): readonly WorkbenchFileSaveTarget[] => {
 		const tabs = contents?.store.state.getState().tabs.tabs ?? [];
-		const unsaved = unsavedListedTabs(tab.input, tabs, changes);
+		const unsaved = unsavedListedTabs(tab, tabs, changes);
 		return [...unsaved.values()].flatMap((each) => targetOf(each) ?? []);
 	});
 	/** Saves the tabs and answers those that failed; `closing` leaves new files' tabs to their close. */

@@ -64,7 +64,9 @@ import {
 	type WorkbenchFileBarSurface,
 } from './useWorkbenchFileBarSurface';
 import { useWorkbenchFileBarVisibility } from './useWorkbenchFileBarVisibility';
+import { useWorkbenchListedRepositories } from './useWorkbenchListedRepositories';
 import { FileBarWarmSessions } from './FileBarWarmSessions';
+import type { WorkbenchListedRepositoryPlace } from './WorkbenchListedRepository';
 
 /** The File Bar's panel in the Workbench's resizable group. */
 const FILE_BAR_PANEL_ID = 'file-bar';
@@ -318,6 +320,8 @@ interface UseWorkbenchFileBarOptions {
 	 * File Bar holds no session of it and says so in place of its views.
 	 */
 	readonly machineDeleted: WorkbenchFileBarMachineDeletedState | null;
+	/** The machine that holds a Workspace's files, by its id, or that runs a terminal. */
+	readonly machineOf: WorkbenchListedRepositoryPlace['machineOf'];
 	/** The mobile layout, where the File Bar never docks and fills the window as it opens. */
 	readonly mobile: boolean;
 	/** The window's notification cards, where the overlay's Git commands tell a failure. */
@@ -357,6 +361,8 @@ interface UseWorkbenchFileBarOptions {
 	 * the window focuses; null for the Workspace's own.
 	 */
 	readonly terminal: string | null;
+	/** A Workspace's terminals on a machine, where a tab's list finds one that shows its repository. */
+	readonly terminalsOn: WorkbenchListedRepositoryPlace['terminalsOn'];
 	/**
 	 * Called as a File Bar control acts, a view toggle, the File Bar's button or an item of the toggles
 	 * row's menu, to take away what covers the File Bar's views: the file overlay's full tier.
@@ -418,6 +424,7 @@ export function useWorkbenchFileBar({
 	goToSearchEditorMatch,
 	layoutPlace,
 	machineDeleted,
+	machineOf,
 	mobile,
 	notifications,
 	questions,
@@ -432,6 +439,7 @@ export function useWorkbenchFileBar({
 	supplyFocusRegion,
 	surfacesOverContent,
 	terminal,
+	terminalsOn,
 	uncoverViews,
 	userSettings,
 	workspaceId,
@@ -1110,12 +1118,29 @@ export function useWorkbenchFileBar({
 		shown,
 	};
 	const loaded = load.kind === 'ready' ? load.module : null;
+	const listed = useWorkbenchListedRepositories({
+		gitSessions,
+		intl,
+		loaded,
+		machineOf,
+		notifications,
+		questions,
+		sessions,
+		terminal,
+		terminalsOn,
+		workspaceId,
+	});
 	const changes = React.useMemo(
 		() =>
-			loaded === null || session === null
+			loaded === null || session === null || listed === null
 				? null
-				: loaded.overlayChanges(session, intl, { gitSessions, notifications, questions }),
-		[gitSessions, intl, loaded, notifications, questions, session],
+				: loaded.overlayChanges(session, intl, {
+						gitSessions,
+						list: listed.of,
+						notifications,
+						questions,
+					}),
+		[gitSessions, intl, listed, loaded, notifications, questions, session],
 	);
 	const decorations = React.useMemo(
 		() =>

@@ -329,6 +329,24 @@ export class FileTabContents {
 	public readonly getViewScope = (tabId: string): CodeEditorOverlayDocuments | null =>
 		this.views.get(tabId)?.scope ?? null;
 
+	/**
+	 * The documents of what only this terminal's own scope serves, as versions in Git; null once the
+	 * terminal has closed, and until the code editor has loaded.
+	 */
+	public scopeOn(terminal: string): CodeEditorOverlayDocuments | null {
+		const { create } = this;
+		if (create === null || !this.sessions.has(terminal)) return null;
+		for (const files of this.files.values()) {
+			if (files.terminal === terminal) return files.documents;
+		}
+		let scope = this.scopes.get(terminal);
+		if (scope === undefined) {
+			scope = create(() => this.sessions.hold(terminal));
+			this.scopes.set(terminal, scope);
+		}
+		return scope;
+	}
+
 	/** Holds the documents of the tabs that Panels of this window show, and lets the others go. */
 	public showVisible(tabIds: ReadonlySet<string>): void {
 		const { visible } = this;
@@ -1079,17 +1097,9 @@ export class FileTabContents {
 
 	/** The documents of what only the own scope of a tab's terminal serves, as `getScope` says. */
 	private scopeOf(tab: FileTab | undefined): CodeEditorOverlayDocuments | null {
-		const { create } = this;
 		const documents = this.documentsOf(tab);
 		const terminal = tab?.terminal;
-		if (create === null || terminal === undefined || !this.sessions.has(terminal)) return documents;
-		if (this.files.get(tab?.machine ?? '')?.terminal === terminal) return documents;
-		let scope = this.scopes.get(terminal);
-		if (scope === undefined) {
-			scope = create(() => this.sessions.hold(terminal));
-			this.scopes.set(terminal, scope);
-		}
-		return scope;
+		return terminal === undefined ? documents : (this.scopeOn(terminal) ?? documents);
 	}
 
 	/**

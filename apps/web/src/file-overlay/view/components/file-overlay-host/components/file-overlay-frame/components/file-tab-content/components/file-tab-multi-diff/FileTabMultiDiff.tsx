@@ -10,6 +10,7 @@ import type {
 import { fileNameComparer } from '../../../../../../../../../../file-session';
 import type { FileTabChangeList } from '../../../../../../../../../file-tab-inputs';
 import { fileTabId, unsavedListedTabs } from '../../../../../../../../../model';
+import type { FileOverlayListReader } from '../../../../../../../../file-overlay-contract';
 import {
 	useFileOverlayHostChanges,
 	useFileOverlayHostChangeDiffView,
@@ -34,14 +35,13 @@ import { multiDiffFileRows, multiDiffFilesOf } from './utils/multi-diff-file-row
 
 type CodeEditorRuntime = Awaited<ReturnType<typeof loadCodeEditor>>;
 
+const NO_READER: FileOverlayListReader = { gone: false, terminal: undefined };
 const subscribeToNothing = (): (() => void) => () => undefined;
 
 interface FileTabMultiDiffProps {
 	readonly documents: CodeEditorOverlayDocuments;
 	readonly multiDiff: FileTabChangeList;
 	readonly runtime: CodeEditorRuntime;
-	/** The documents its files' versions in Git are held from. */
-	readonly scope: CodeEditorOverlayDocuments;
 	readonly tabId: string;
 }
 
@@ -52,18 +52,24 @@ interface FileTabMultiDiffProps {
  * is in its folder takes edits, which the file's own tab keeps and asks to save, so the list's tab never
  * asks; the editor's commands and the info row follow the active file. A list of the files stands beside
  * the diffs, whose order it gives. The title adds VS Code's actions of a multi-diff and of a stash, and
- * each file's header those of the group and Open File. An empty list says so, and one not read yet that
- * it loads.
+ * each file's header those of the group and Open File. An empty list says so, one not read yet that
+ * it loads, and one whose repository nothing in the Workspace shows any more where that was.
  */
 export function FileTabMultiDiff({
 	documents,
 	multiDiff,
 	runtime,
-	scope,
 	tabId,
 }: FileTabMultiDiffProps): ReactNode {
 	const intl = useOrchbeeIntl();
-	const changes = useFileOverlayHostChanges();
+	const shownChanges = useFileOverlayHostChanges();
+	const tabs = useFileOverlayHostStore((state) => state.tabs.tabs);
+	const tab = tabs.find(({ id }) => id === tabId);
+	const changes = tab === undefined ? null : (shownChanges?.list(tab) ?? null);
+	const { gone } = useSyncExternalStore(
+		changes?.subscribe ?? subscribeToNothing,
+		() => changes?.reader() ?? NO_READER,
+	);
 	const contents = useFileOverlayHostContents();
 	const diffView = useFileOverlayHostDiffView();
 	const changeDiffView = useFileOverlayHostChangeDiffView();
@@ -75,12 +81,16 @@ export function FileTabMultiDiff({
 	if (list !== multiDiff && fileTabId(list, undefined) !== fileTabId(multiDiff, undefined)) {
 		setList(multiDiff);
 	}
-	const listing = useMultiDiffEntries(documents, scope, contents, changes, list, tabId);
-	const tabs = useFileOverlayHostStore((state) => state.tabs.tabs);
+	const listing = useMultiDiffEntries(documents, contents, gone ? null : changes, list, tabId);
 	// The list's changes are read as its entries follow them.
 	const unsavedKeys = useMemo(
-		() => new Set(listing === null ? [] : unsavedListedTabs(list, tabs, changes).keys()),
-		[changes, list, listing, tabs],
+		() =>
+			new Set(
+				listing === null || tab === undefined
+					? []
+					: unsavedListedTabs(tab, tabs, shownChanges).keys(),
+			),
+		[listing, shownChanges, tab, tabs],
 	);
 	const compareNames = useMemo(
 		() => fileNameComparer(resolveOrchbeeLocale([intl.locale])),
@@ -104,8 +114,8 @@ export function FileTabMultiDiff({
 		setHeld(next === null ? null : { handle: next, tabId });
 	});
 	const handle = held?.tabId === tabId ? held.handle : null;
-	const { actions, openDiff } = useMultiDiffActions(handle, list, tabId);
-	useStashActions(list.kind === 'stash-diff' ? list : null, tabId);
+	const { actions, openDiff } = useMultiDiffActions(handle, list, changes, tabId);
+	useStashActions(list.kind === 'stash-diff' && !gone ? list : null, changes, tabId);
 	const fileListReference = useMultiDiffFileList(handle);
 	useMultiDiffTitle(handle);
 	const subscribe = handle?.subscribe ?? subscribeToNothing;
@@ -132,6 +142,14 @@ export function FileTabMultiDiff({
 			handle.reveal(reveal);
 		}
 	}, [contents, entries, handle, multiDiff]);
+	const emptyMessage = (): string => {
+		if (gone) {
+			const { repository: path } = list;
+			return intl.formatMessage(fileOverlayMessages.multiDiffRepositoryGone, { path });
+		}
+		const { multiDiffLoading, noChangedFiles } = fileOverlayMessages;
+		return intl.formatMessage(entries === null ? multiDiffLoading : noChangedFiles);
+	};
 	return (
 		<div className={styles['root']} data-file-list={position}>
 			<div className={styles['diffs']}>
@@ -153,13 +171,7 @@ export function FileTabMultiDiff({
 					)}
 				</FileTabEditorSurface>
 				{entries === null || entries.length === 0 ? (
-					<p className={styles['empty']}>
-						{intl.formatMessage(
-							entries === null
-								? fileOverlayMessages.multiDiffLoading
-								: fileOverlayMessages.noChangedFiles,
-						)}
-					</p>
+					<p className={styles['empty']}>{emptyMessage()}</p>
 				) : null}
 			</div>
 			{hidden || listing === null || rows === null ? null : (

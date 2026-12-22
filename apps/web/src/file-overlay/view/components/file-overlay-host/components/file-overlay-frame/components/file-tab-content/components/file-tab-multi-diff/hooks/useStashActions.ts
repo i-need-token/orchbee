@@ -10,9 +10,11 @@ import { sourceControlMessages } from '@orchbee/i18n';
 import { useEffect } from 'react';
 
 import type { FileTabStashDiff } from '../../../../../../../../../../file-tab-inputs';
-import type { FileOverlayStashCommand } from '../../../../../../../../../file-overlay-contract';
+import type {
+	FileOverlayListChanges,
+	FileOverlayStashCommand,
+} from '../../../../../../../../../file-overlay-contract';
 import {
-	useFileOverlayHostChanges,
 	useFileOverlayHostCommands,
 	useFileOverlayHostEditor,
 } from '../../../../../../../contexts/file-overlay-host-store';
@@ -30,8 +32,11 @@ const STASH_COMMANDS: readonly FileOverlayStashCommand[] = ['apply', 'drop'];
  * it shows, as VS Code offers them while a stash is the active editor: each closes the stash's tab
  * with it. Null offers none.
  */
-export function useStashActions(stash: FileTabStashDiff | null, tabId: string): void {
-	const changes = useFileOverlayHostChanges();
+export function useStashActions(
+	stash: FileTabStashDiff | null,
+	changes: FileOverlayListChanges | null,
+	tabId: string,
+): void {
 	const commands = useFileOverlayHostCommands();
 	const { actionRuntime, actionScope } = useFileOverlayHostEditor();
 	const execute = useMemoizedFn(

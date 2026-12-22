@@ -139,6 +139,8 @@ export const enUSFileOverlayMessages = {
 	'fileOverlay.loadFailed': 'Couldn’t load the file overlay.',
 	'fileOverlay.multiDiff.loading': 'Loading…',
 	'fileOverlay.multiDiff.noChangedFiles': 'No Changed Files',
+	'fileOverlay.multiDiff.repositoryGone':
+		'The Git repository at “{path}” is no longer open in this Workspace. To see these changes again, open a terminal there.',
 	'fileOverlay.openWith.active': 'Active',
 	'fileOverlay.openWith.activeDefault': 'Active and Default',
 	'fileOverlay.openWith.default': 'Default',

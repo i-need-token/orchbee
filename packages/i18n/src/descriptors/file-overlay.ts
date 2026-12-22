@@ -379,6 +379,10 @@ export const fileOverlayMessages = defineMessages({
 		'fileOverlay.actions.nextEditor',
 		'Action that shows the file of the tab after the active one in the file overlay’s tab row, the first after the last. VS Code calls a file open in a tab an editor.',
 	),
+	multiDiffRepositoryGone: message(
+		'fileOverlay.multiDiff.repositoryGone',
+		'Shown in a multi-diff tab in place of its changes once no Source Control in the Workspace shows the tab’s repository, as after the terminal in it closed; {path} is the repository’s folder. The changes come back by themselves as soon as a terminal there is in front.',
+	),
 	noChangedFiles: message(
 		'fileOverlay.multiDiff.noChangedFiles',
 		'Shown in a multi-diff tab whose group has no changes.',

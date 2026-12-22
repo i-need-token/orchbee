@@ -20,7 +20,7 @@ import type {
 } from '../../floating-frame';
 import type { PointerDrag, PointerDropTarget } from '../../pointer-drag';
 import type { FileChangeSide, FileTabChange, FileTabStashDiff } from '../file-tab-inputs';
-import type { FileOverlayDiffView, FileOverlayEvent, FileTabSelection } from '../model';
+import type { FileOverlayDiffView, FileOverlayEvent, FileTab, FileTabSelection } from '../model';
 import type { FileOverlayStore, FileTabContents } from '../workspace-stores';
 
 /** Opens the files that a drag over the overlay's frame holds. */
@@ -355,10 +355,9 @@ export interface FileOverlayStagedText {
 export type FileOverlayStashCommand = 'apply' | 'drop';
 
 /**
- * Source Control's changes in the shown Workspace, as the overlay's tabs follow them and change
- * them: a multi-diff tab lists a group's, as VS Code's multi-diff follows an SCM group, and a file's
- * tab offers Open Changes while its file has one. The rows are read while anything follows them.
- * What changes the index says its failure in VS Code's words itself.
+ * Source Control's changes in the session the File Bar shows, as the tabs of its files follow them
+ * and change them: a file's tab offers Open Changes while its file has one. The rows are read while
+ * anything follows them. What changes the index says its failure in VS Code's words itself.
  */
 export interface FileOverlayChanges {
 	/**
@@ -366,35 +365,15 @@ export interface FileOverlayChanges {
 	 * staged one's; null while the file has none to compare, as an untracked file has none.
 	 */
 	change(resource: FileResource): FileTabChange | null;
-	/**
-	 * Applies or drops a stash, as the buttons of VS Code's stash editor do, and calls `close` where
-	 * they close it: before its changes come back, and after it was dropped, which asks first. Nothing
-	 * happens to a stash that is gone. It marks its Action committed itself.
-	 */
-	changeStash(
-		command: FileOverlayStashCommand,
-		stash: FileTabStashDiff,
-		context: Pick<ActionExecutionContext, 'markCommitted' | 'signal'>,
-		close: () => void,
-	): Promise<ActionResult<void>>;
-	/**
-	 * A commit's changes from its parent, or from nothing without one, in Git's order; null until
-	 * they are read.
-	 */
-	commit(
-		repository: string,
-		commit: string,
-		parent: string | null,
-	): readonly FileOverlayChange[] | null;
 	/** Where the repository that holds the file lists it; null outside every listed repository. */
 	file(resource: FileResource): FileOverlayFileChanges | null;
-	/** A group's changes; null until its rows are read. */
-	group(
-		repository: string,
-		group: 'index' | 'merge' | 'workingTree',
-	): readonly FileOverlayChange[] | null;
 	/** Whether the file is a link, which VS Code's Git gives its Quick Diff no versions for. */
 	isLink(resource: FileResource, signal: AbortSignal): Promise<boolean>;
+	/**
+	 * The changes of the repository that a tab lists, whichever session the File Bar shows: one object
+	 * for as long as the tab lists it. Null for a tab that lists none.
+	 */
+	list(tab: Pick<FileTab, 'input' | 'machine' | 'terminal'>): FileOverlayListChanges | null;
 	/** Where the Workspace's files are, as its session last told; null before it has. */
 	place(): FileOverlayPlace | null;
 	/**
@@ -416,15 +395,59 @@ export interface FileOverlayChanges {
 		content: FileOverlayStagedText,
 		signal: AbortSignal,
 	): Promise<ActionResult<void>>;
-	/**
-	 * A stash's changes from the commit it was made on, then the untracked files it holds; null until
-	 * they are read.
-	 */
-	stash(stash: FileTabStashDiff): readonly FileOverlayChange[] | null;
 	/** Calls `listener` after any change; the returned function stops following. */
 	subscribe(listener: () => void): () => void;
 	/** Unstage Changes for one file, as VS Code's runs on the file of an editor. */
 	unstage(resource: FileResource, signal: AbortSignal): Promise<ActionResult<void>>;
+}
+
+/** The session through which a tab's list of changes is read. */
+export interface FileOverlayListReader {
+	/** Whether no session shows the list's repository, so that nothing can read the list. */
+	readonly gone: boolean;
+	/**
+	 * The terminal whose session it is, by its Presentation, or null for the Workspace's own; the last
+	 * one's until another is found, and undefined before the first.
+	 */
+	readonly terminal: string | null | undefined;
+}
+
+/**
+ * Source Control's changes in the repository a tab lists a group, a commit or a stash of, as VS Code's
+ * multi-diff follows an SCM group. They are read, and changed, through a session that shows the
+ * repository, which is looked for while anything follows them, so each list is null until one is
+ * found and has read it.
+ */
+export interface FileOverlayListChanges extends Pick<
+	FileOverlayChanges,
+	'place' | 'stage' | 'subscribe' | 'unstage'
+> {
+	/**
+	 * Applies or drops a stash, as the buttons of VS Code's stash editor do, and calls `close` where
+	 * they close it: before its changes come back, and after it was dropped, which asks first. Nothing
+	 * happens to a stash that is gone. It marks its Action committed itself.
+	 */
+	changeStash(
+		command: FileOverlayStashCommand,
+		stash: FileTabStashDiff,
+		context: Pick<ActionExecutionContext, 'markCommitted' | 'signal'>,
+		close: () => void,
+	): Promise<ActionResult<void>>;
+	/** A commit's changes from its parent, or from nothing without one, in Git's order. */
+	commit(
+		repository: string,
+		commit: string,
+		parent: string | null,
+	): readonly FileOverlayChange[] | null;
+	/** A group's changes. */
+	group(
+		repository: string,
+		group: 'index' | 'merge' | 'workingTree',
+	): readonly FileOverlayChange[] | null;
+	/** The session they are read through, the same object until it changes. */
+	reader(): FileOverlayListReader;
+	/** A stash's changes from the commit it was made on, then the untracked files it holds. */
+	stash(stash: FileTabStashDiff): readonly FileOverlayChange[] | null;
 }
 
 /** How Git decorates a file's tab, or a file or folder a breadcrumb lists. */

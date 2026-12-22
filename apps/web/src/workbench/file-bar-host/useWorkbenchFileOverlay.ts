@@ -839,7 +839,7 @@ export function useWorkbenchFileOverlay({
 	const unsavedLists = useMemoizedFn((): readonly string[] => {
 		const tabs = store?.state.getState().tabs.tabs ?? [];
 		return tabs
-			.filter(({ input }) => unsavedListedTabs(input, tabs, changes()).size > 0)
+			.filter((tab) => unsavedListedTabs(tab, tabs, changes()).size > 0)
 			.map(({ id }) => id);
 	});
 	const quickNavigateKeys = useMemoizedFn((actionId: string) =>
