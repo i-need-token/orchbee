@@ -81,12 +81,9 @@ use winsafe::{HPROCESS, HPROCESSLIST, co, guard::CloseHandleGuard};
 
 /// Bounds each wait for the hub.
 const WAIT: Duration = Duration::from_secs(20);
-/// What a terminal another machine starts shows once its System shell, PowerShell on Windows, is
-/// ready: the prompt.
-const SYSTEM_SHELL_PROMPT: &str = "PS ";
-/// Typed at that prompt, prints `reopened-` and the name of the shell's folder, `work` in the
-/// Workspace's folder.
-const FOLDER_ECHO: &str = "echo \"reopened-$((Get-Item .).Name)\"";
+/// Typed at `cmd.exe`'s prompt, prints `reopened-` and the name of the shell's folder, `work` in the
+/// Workspace's folder. PowerShell, the System shell another machine would start instead, refuses it.
+const FOLDER_ECHO: &str = "for %I in (.) do @echo reopened-%~nxI";
 /// Bounds a Session start through `ensure-session`, past the helper's own 30 seconds.
 const START: Duration = Duration::from_secs(40);
 /// The expiry override of the expiry exercise.
@@ -1522,7 +1519,7 @@ fn an_install_brings_a_machine_without_this_build_online_and_the_release_stays()
 #[test]
 fn a_workspace_created_on_a_machine_runs_in_this_session_on_the_machines_node() {
     let carried = Carried::new("rn3-place-", false);
-    let node = NodeWorkspace::create(&carried, "ping -n 300 127.0.0.1 >nul");
+    let node = NodeWorkspace::create_shell(&carried);
 
     // The Workspace is this Session's, and its Directory names the machine whose node serves it.
     let snapshot = carried.run(&["api", "snapshot"]);
@@ -1596,22 +1593,12 @@ fn a_workspace_created_on_a_machine_runs_in_this_session_on_the_machines_node() 
         "{snapshot}"
     );
 
-    // It starts the Panel's terminal again on the node, run by the node's next Worker in a Host of
-    // its own, in the Workspace's folder there, showing the output kept before the stop. Another
-    // machine starts its System shell, PowerShell here.
+    // It starts the Panel's terminal again on the node with the program it was created with, run by
+    // the node's next Worker in a Host of its own, in the Workspace's folder there, showing the
+    // output kept before the stop.
     let reopened = await_bound_terminal(&carried, &node.panel, None);
-    await_terminal_text(&carried, &reopened, SYSTEM_SHELL_PROMPT);
     await_replayed(&carried, &reopened, "node-terminal");
-    let typed = carried.run(&[
-        "terminal",
-        "send",
-        &session::terminal_handle(&reopened),
-        "--text",
-        FOLDER_ECHO,
-        "--enter",
-    ]);
-    assert_eq!(typed.code, Some(0), "{typed}");
-    await_terminal_text(&carried, &reopened, "reopened-work");
+    await_same_shell(&carried, &reopened);
     let worker = Hub::observe(node.worker_pid());
     assert_ne!(worker.pid, node.worker.pid, "the node runs a new Worker");
     let _host = node_host(&worker, &node.node);
@@ -2105,9 +2092,15 @@ fn a_disconnected_machine_refuses_its_terminals_and_its_node_returns_once_connec
 #[test]
 fn a_node_whose_host_ended_starts_its_terminal_there_again_in_a_fresh_presentation() {
     let carried = Carried::new("rn9-gone-", false);
-    let node = NodeWorkspace::create(&carried, "ping -n 300 127.0.0.1 >nul");
+    let node = NodeWorkspace::create_shell(&carried);
     let hub = Hub::observe(query_pid(&carried.endpoint()));
     let carrier = one_child(&hub, None);
+    let command = create_workspace(
+        &carried,
+        Some(FIRST),
+        &node.work,
+        "ping -n 300 127.0.0.1 >nul",
+    );
     let shown = presentation_of(&carried, &node.terminal);
     await_kept_output(&carried, "node-terminal");
 
@@ -2121,9 +2114,9 @@ fn a_node_whose_host_ended_starts_its_terminal_there_again_in_a_fresh_presentati
     node.host.wait_exit(WAIT);
 
     // Connect brings the node back. Its next Worker finds the Host gone, so a Worker with nothing to
-    // adopt serves the node at once and starts the Panel's terminal there again, in the Workspace's
-    // folder, shown by a fresh Presentation in the same Panel with the output a save kept. Another
-    // machine starts its System shell, PowerShell here.
+    // adopt serves the node at once and starts the Panel's terminal there again with the program it
+    // was created with, in the Workspace's folder, shown by a fresh Presentation in the same Panel
+    // with the output a save kept. The terminal that ran a command is held ended instead.
     let connected = carried.run(&["machine", "connect", FIRST]);
     assert_eq!(connected.code, Some(0), "{connected}");
     let reopened = await_bound_terminal(&carried, &node.panel, Some(&node.terminal));
@@ -2132,18 +2125,14 @@ fn a_node_whose_host_ended_starts_its_terminal_there_again_in_a_fresh_presentati
         shown,
         "a fresh Presentation shows the new terminal"
     );
-    await_terminal_text(&carried, &reopened, SYSTEM_SHELL_PROMPT);
     await_replayed(&carried, &reopened, "node-terminal");
-    let typed = carried.run(&[
-        "terminal",
-        "send",
-        &session::terminal_handle(&reopened),
-        "--text",
-        FOLDER_ECHO,
-        "--enter",
-    ]);
-    assert_eq!(typed.code, Some(0), "{typed}");
-    await_terminal_text(&carried, &reopened, "reopened-work");
+    await_same_shell(&carried, &reopened);
+    let held = carried.run(&["panel", "get", &command]);
+    assert_eq!(
+        held.document["result"]["panel"]["content"]["primaryPresentation"]["endedBeforeRestart"]["kind"],
+        "unknown",
+        "{held}"
+    );
     let listed = carried.run(&["terminal", "list"]);
     assert!(
         listed.document["result"]["terminals"]
@@ -2273,7 +2262,7 @@ fn await_count(carried: &Carried, terminal: &str, least: u64) -> u64 {
 #[test]
 fn a_session_stop_while_its_machine_is_disconnected_leaves_its_terminal_there_for_the_next_start() {
     let carried = Carried::new("rn8-stop-", false);
-    let node = NodeWorkspace::create(&carried, "ping -n 300 127.0.0.1 >nul");
+    let node = NodeWorkspace::create_shell(&carried);
     let hub = Hub::observe(query_pid(&carried.endpoint()));
     let carrier = one_child(&hub, None);
 
@@ -2309,12 +2298,12 @@ fn a_session_stop_while_its_machine_is_disconnected_leaves_its_terminal_there_fo
 
     // Connect brings the node back; its Worker adopts the Host the disconnect left running and
     // carries out the stop, which ends the terminal there and leaves the machine unnamed. It starts
-    // the Panel's terminal again in that Host, as a new terminal, in the machine's System shell.
+    // the Panel's terminal again in that Host, as a new terminal of the same program.
     let connected = carried.run(&["machine", "connect", FIRST]);
     assert_eq!(connected.code, Some(0), "{connected}");
     await_terminal_machines(&carried, &json!([]));
     let reopened = await_bound_terminal(&carried, &node.panel, None);
-    await_terminal_text(&carried, &reopened, SYSTEM_SHELL_PROMPT);
+    await_same_shell(&carried, &reopened);
     let worker = Hub::observe(node.worker_pid());
     assert_ne!(worker.pid, node.worker.pid, "the node runs a new Worker");
     assert_eq!(
@@ -2344,8 +2333,8 @@ fn await_terminal_machines(carried: &Carried, machines: &Value) {
     }
 }
 
-/// A Workspace created in this computer's Session on `FIRST`'s node, whose one terminal prints
-/// `node-terminal` and then runs `command`, once that output reads back.
+/// A Workspace created in this computer's Session on `FIRST`'s node, whose one terminal printed
+/// `node-terminal`.
 struct NodeWorkspace {
     work: String,
     panel: String,
@@ -2357,17 +2346,32 @@ struct NodeWorkspace {
 }
 
 impl NodeWorkspace {
+    /// Its terminal prints `node-terminal` and then runs `command`, all as one command line, which a
+    /// restart never runs again.
     fn create(carried: &Carried, command: &str) -> Self {
+        let script = format!("echo node-terminal& {command}");
+        let created = Self::open(carried, &["/d", "/c", &script]);
+        created.await_text(carried, "node-terminal");
+        created
+    }
+
+    /// Its terminal is a shell given nothing to run, which a restart starts again, into which
+    /// `node-terminal` was typed to be printed.
+    fn create_shell(carried: &Carried) -> Self {
+        let created = Self::open(carried, &["/d"]);
+        // The caret keeps the typed line apart from what it prints.
+        type_line(carried, &created.terminal, "echo node-^terminal");
+        created.await_text(carried, "node-terminal");
+        created
+    }
+
+    /// The Workspace whose terminal runs `cmd.exe` with `arguments`.
+    fn open(carried: &Carried, arguments: &[&str]) -> Self {
         let connected = carried.run(&["machine", "connect", FIRST]);
         assert_eq!(connected.code, Some(0), "{connected}");
         let work = carried.fixture.path("work");
         fs::create_dir_all(&work).unwrap();
-        let panel = create_workspace(
-            carried,
-            Some(FIRST),
-            &work,
-            &format!("echo node-terminal& {command}"),
-        );
+        let panel = open_workspace(carried, Some(FIRST), &work, arguments);
 
         // The node is named by this root's installation ID and the Session's ID, and its Worker
         // runs the terminal's Host.
@@ -2387,16 +2391,14 @@ impl NodeWorkspace {
         let host = node_host(&worker, &node);
 
         let terminal = bound_terminal(carried, &panel);
-        let created = Self {
+        Self {
             work,
             panel,
             terminal,
             node,
             worker,
             host,
-        };
-        created.await_text(carried, "node-terminal");
-        created
+        }
     }
 
     /// Reads the terminal's visible screen until it shows `text`.
@@ -2414,6 +2416,16 @@ impl NodeWorkspace {
 /// this computer, whose one terminal starts in `work` and runs `script` in `cmd.exe`; answers its
 /// Panel.
 fn create_workspace(carried: &Carried, machine: Option<&str>, work: &str, script: &str) -> String {
+    open_workspace(carried, machine, work, &["/d", "/c", script])
+}
+
+/// Creates that Workspace with a terminal that runs `cmd.exe` with `arguments`; answers its Panel.
+fn open_workspace(
+    carried: &Carried,
+    machine: Option<&str>,
+    work: &str,
+    arguments: &[&str],
+) -> String {
     let shell = session::system_program("cmd.exe");
     let mut words = machine.map_or_else(Vec::new, |machine| vec!["--machine", machine]);
     words.extend([
@@ -2426,13 +2438,8 @@ fn create_workspace(carried: &Carried, machine: Option<&str>, work: &str, script
         "--no-focus",
         "--exec",
         &shell,
-        "--arg",
-        "/d",
-        "--arg",
-        "/c",
-        "--arg",
-        script,
     ]);
+    words.extend(arguments.iter().flat_map(|argument| ["--arg", *argument]));
     let environment = carried.fixture.terminal_environment();
     words.extend(environment.iter().map(String::as_str));
     let created = carried.run(&words);
@@ -2552,6 +2559,21 @@ fn presentation_of(carried: &Carried, terminal: &str) -> String {
         .and_then(|listed| listed["boundTo"]["presentationId"].as_str())
         .unwrap_or_else(|| panic!("{listed}"))
         .to_owned()
+}
+
+/// Types `line` into `terminal` and presses Enter.
+fn type_line(carried: &Carried, terminal: &str, line: &str) {
+    let terminal = session::terminal_handle(terminal);
+    let typed = carried.run(&["terminal", "send", &terminal, "--text", line, "--enter"]);
+    assert_eq!(typed.code, Some(0), "{typed}");
+}
+
+/// Waits until `terminal`, started again, answers what is typed as the program and in the folder a
+/// Workspace of [`NodeWorkspace::create_shell`] was created with.
+fn await_same_shell(carried: &Carried, terminal: &str) {
+    await_terminal_text(carried, terminal, ">");
+    type_line(carried, terminal, FOLDER_ECHO);
+    await_terminal_text(carried, terminal, "reopened-work");
 }
 
 /// Reads `terminal`'s visible screen until it shows `text`.
