@@ -392,7 +392,10 @@ impl CommandSpec {
         for flag in &options.seen {
             if !self.repeats(flag) && options.seen.iter().filter(|seen| *seen == flag).count() > 1 {
                 return Err(usage_with(
-                    UsageReason::DuplicateOption { option: flag },
+                    UsageReason::DuplicateOption {
+                        context,
+                        option: flag,
+                    },
                     envelope,
                 ));
             }

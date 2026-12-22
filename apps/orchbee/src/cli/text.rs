@@ -43,9 +43,12 @@ fn command(path: CommandPath, locale: Locale) -> Document {
                 .collect(),
         });
     }
+    // In the order of the usage line, which names first what is used most; global options follow.
+    let mut options = help_options(path);
+    options.sort_by_key(|flag| usage_position(details.usage, flag).unwrap_or(usize::MAX));
     sections.push(Section::Rows {
         heading: CliText::new(locale).cli_help_text(HelpText::Options).into(),
-        rows: help_options(path)
+        rows: options
             .into_iter()
             .map(|flag| {
                 let (value, description) = if let Some(spec) =
@@ -133,29 +136,27 @@ pub(super) fn help_options(path: CommandPath) -> Vec<&'static str> {
 /// `text|json` are shown as `<text|json>`; a switch followed by an
 /// alternative separator (`--detach | --timeout <ms>`) takes no value.
 pub(super) fn usage_value(usage: &str, flag: &str) -> Option<String> {
-    let mut offset = 0;
-    while let Some(found) = usage[offset..].find(flag) {
-        let start = offset + found;
-        let end = start + flag.len();
-        offset = end;
-        let joined = |text: &str| text.ends_with(|c: char| c.is_ascii_alphanumeric() || c == '-');
-        if joined(&usage[..start])
-            || usage[end..].starts_with(|c: char| c.is_ascii_alphanumeric() || c == '-')
-        {
-            continue;
-        }
-        let rest = usage[end..].strip_prefix(' ')?;
-        if rest.starts_with('<') {
-            return rest.find('>').map(|close| rest[..=close].to_owned());
-        }
-        let token: String = rest
-            .chars()
-            .take_while(|c| !matches!(c, ' ' | ']' | ')' | '\n'))
-            .collect();
-        return (!token.is_empty() && !token.starts_with(['-', '[', '(', '.', '|']))
-            .then(|| format!("<{token}>"));
+    let rest = usage[usage_position(usage, flag)? + flag.len()..].strip_prefix(' ')?;
+    if rest.starts_with('<') {
+        return rest.find('>').map(|close| rest[..=close].to_owned());
     }
-    None
+    let token: String = rest
+        .chars()
+        .take_while(|c| !matches!(c, ' ' | ']' | ')' | '\n'))
+        .collect();
+    (!token.is_empty() && !token.starts_with(['-', '[', '(', '.', '|']))
+        .then(|| format!("<{token}>"))
+}
+
+/// Where the usage line spells `flag`, and not a longer option that contains it.
+fn usage_position(usage: &str, flag: &str) -> Option<usize> {
+    let joins = |c: char| c.is_ascii_alphanumeric() || c == '-';
+    usage
+        .match_indices(flag)
+        .map(|(start, _)| start)
+        .find(|start| {
+            !usage[..*start].ends_with(joins) && !usage[start + flag.len()..].starts_with(joins)
+        })
 }
 
 /// The line continuation of the shell the examples are written for: PowerShell's backtick on

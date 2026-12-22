@@ -129,7 +129,13 @@ pub(super) fn parse(
                 return Err(if options.until.is_empty() {
                     missing_required(context, "'--until'", envelope)
                 } else {
-                    usage_with(UsageReason::DuplicateOption { option: "--until" }, envelope)
+                    usage_with(
+                        UsageReason::DuplicateOption {
+                            context,
+                            option: "--until",
+                        },
+                        envelope,
+                    )
                 });
             };
             BrowserOperation::Wait(
@@ -168,7 +174,10 @@ fn input(
         [key] => Some(key.as_str()),
         [_, _, ..] => {
             return Err(usage_with(
-                UsageReason::DuplicateOption { option: "--key" },
+                UsageReason::DuplicateOption {
+                    context,
+                    option: "--key",
+                },
                 envelope,
             ));
         }

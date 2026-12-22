@@ -97,6 +97,7 @@ pub(super) fn parse(tokens: Vec<String>) -> Result<SelectedRequest, ParseFailure
     {
         return Err(usage_with(
             UsageReason::MissingValue {
+                context: scan::command_context(&arguments),
                 option: "--machine",
             },
             FailureEnvelope::Text,
@@ -251,6 +252,7 @@ fn take_machine(tokens: &mut Vec<String>) -> Result<Option<String>, ParseFailure
         if found.is_some() {
             return Err(usage_with(
                 UsageReason::DuplicateOption {
+                    context: scan::command_context(tokens),
                     option: "--machine",
                 },
                 selection_envelope(format_envelope(tokens)?),

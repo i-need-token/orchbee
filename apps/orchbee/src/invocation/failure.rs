@@ -212,6 +212,7 @@ pub(crate) enum UsageReason {
         option: &'static str,
     },
     DuplicateOption {
+        context: UsageContext,
         option: &'static str,
     },
     ConflictingOptions {
@@ -225,6 +226,7 @@ pub(crate) enum UsageReason {
         option: &'static str,
     },
     MissingValue {
+        context: UsageContext,
         option: &'static str,
     },
     /// `requirement` is the display-ready required form: `'--label'` or

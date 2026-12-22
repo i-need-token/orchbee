@@ -613,7 +613,10 @@ fn session_start_admits_only_format() {
         Err(ParseFailure {
             kind: ParseFailureKind::InvalidUsage,
             envelope: FailureEnvelope::Silent,
-            usage: Some(UsageReason::MissingValue { option: "--format" }),
+            usage: Some(UsageReason::MissingValue {
+                context: UsageContext::Path("server start"),
+                option: "--format"
+            }),
         })
     );
     assert_eq!(
@@ -3605,11 +3608,17 @@ fn usage_failures_carry_their_concrete_reason() {
         // Argument-list and format-envelope failures (Silent envelope).
         (
             &["status", "--format"],
-            UsageReason::MissingValue { option: "--format" },
+            UsageReason::MissingValue {
+                context: UsageContext::Path("status"),
+                option: "--format",
+            },
         ),
         (
             &["status", "--format", "--"],
-            UsageReason::MissingValue { option: "--format" },
+            UsageReason::MissingValue {
+                context: UsageContext::Path("status"),
+                option: "--format",
+            },
         ),
         (
             &["status", "--format", "yaml"],
@@ -3631,7 +3640,10 @@ fn usage_failures_carry_their_concrete_reason() {
         ),
         (
             &["status", "--format", "json", "--format", "text"],
-            UsageReason::DuplicateOption { option: "--format" },
+            UsageReason::DuplicateOption {
+                context: UsageContext::Path("status"),
+                option: "--format",
+            },
         ),
         // Option-scan failures.
         (
@@ -3651,18 +3663,21 @@ fn usage_failures_carry_their_concrete_reason() {
         (
             &["workspace", "list", "--project"],
             UsageReason::MissingValue {
+                context: UsageContext::Path("workspace list"),
                 option: "--project",
             },
         ),
         (
             &["workspace", "list", "--project", "--"],
             UsageReason::MissingValue {
+                context: UsageContext::Path("workspace list"),
                 option: "--project",
             },
         ),
         (
             &["workspace", "list", "--project", "a", "--project", "b"],
             UsageReason::DuplicateOption {
+                context: UsageContext::Path("workspace list"),
                 option: "--project",
             },
         ),
@@ -4327,7 +4342,10 @@ fn terminal_wait_output_grammar() {
         .expect_err("repeat must fail")
         .usage
         .as_ref(),
-        Some(&UsageReason::DuplicateOption { option: "--regex" })
+        Some(&UsageReason::DuplicateOption {
+            context: UsageContext::Path("terminal wait-output"),
+            option: "--regex"
+        })
     );
     // `--match` value shape: non-empty, ≤4096 bytes (a 4097-byte value fails).
     let over = "x".repeat(4097);
@@ -4439,7 +4457,10 @@ fn terminal_wait_output_grammar() {
                 "--match",
                 "b",
             ][..],
-            UsageReason::DuplicateOption { option: "--match" },
+            UsageReason::DuplicateOption {
+                context: UsageContext::Path("terminal wait-output"),
+                option: "--match",
+            },
         ),
         (
             &[
@@ -4454,6 +4475,7 @@ fn terminal_wait_output_grammar() {
                 "6",
             ][..],
             UsageReason::DuplicateOption {
+                context: UsageContext::Path("terminal wait-output"),
                 option: "--timeout",
             },
         ),
@@ -5050,11 +5072,15 @@ fn agent_read_usage_failures() {
     }
     assert_eq!(
         usage_reason(&["agent", "list", "--limit"]),
-        UsageReason::MissingValue { option: "--limit" }
+        UsageReason::MissingValue {
+            context: UsageContext::Path("agent list"),
+            option: "--limit"
+        }
     );
     assert_eq!(
         usage_reason(&["agent", "list", "--include-ended", "--include-ended"]),
         UsageReason::DuplicateOption {
+            context: UsageContext::Path("agent list"),
             option: "--include-ended",
         }
     );
@@ -5291,7 +5317,10 @@ fn agent_wait_usage_failures() {
         usage_reason(&[
             "agent", "wait", "sess", "--until", "idle", "--until", "idle"
         ]),
-        UsageReason::DuplicateOption { option: "--until" }
+        UsageReason::DuplicateOption {
+            context: UsageContext::Path("agent wait"),
+            option: "--until"
+        }
     );
     // Fence values outside the safe-integer range fail; the flag itself is
     // single-use.
@@ -5318,6 +5347,7 @@ fn agent_wait_usage_failures() {
             "2"
         ]),
         UsageReason::DuplicateOption {
+            context: UsageContext::Path("agent wait"),
             option: "--after-revision",
         }
     );
@@ -5337,12 +5367,16 @@ fn agent_wait_usage_failures() {
     assert_eq!(
         usage_reason(&["agent", "wait", "sess", "--timeout", "5", "--timeout", "6"]),
         UsageReason::DuplicateOption {
+            context: UsageContext::Path("agent wait"),
             option: "--timeout"
         }
     );
     assert_eq!(
         usage_reason(&["agent", "wait", "sess", "--until"]),
-        UsageReason::MissingValue { option: "--until" }
+        UsageReason::MissingValue {
+            context: UsageContext::Path("agent wait"),
+            option: "--until"
+        }
     );
     assert_eq!(
         usage_reason(&["agent", "wait", "bad\u{7}name"]),

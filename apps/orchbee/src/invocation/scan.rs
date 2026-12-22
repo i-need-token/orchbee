@@ -79,7 +79,10 @@ fn leading_words(tokens: &[String]) -> Vec<&str> {
 pub(super) fn format_envelope(tokens: &[String]) -> Result<Option<OutputFormat>, ParseFailure> {
     let missing = || {
         usage_with(
-            UsageReason::MissingValue { option: "--format" },
+            UsageReason::MissingValue {
+                context: command_context(tokens),
+                option: "--format",
+            },
             FailureEnvelope::Silent,
         )
     };
@@ -96,7 +99,10 @@ pub(super) fn format_envelope(tokens: &[String]) -> Result<Option<OutputFormat>,
     };
     let duplicate = || {
         usage_with(
-            UsageReason::DuplicateOption { option: "--format" },
+            UsageReason::DuplicateOption {
+                context: command_context(tokens),
+                option: "--format",
+            },
             FailureEnvelope::Silent,
         )
     };
@@ -221,6 +227,7 @@ pub(super) fn scan(tokens: Vec<String>) -> Result<SelectedRequest, ParseFailure>
                                 .ok_or_else(|| {
                                     usage_with(
                                         UsageReason::MissingValue {
+                                            context: command_context(&tokens),
                                             option: spec.spelling,
                                         },
                                         envelope,
@@ -236,6 +243,7 @@ pub(super) fn scan(tokens: Vec<String>) -> Result<SelectedRequest, ParseFailure>
                     if !spec.repeatable && options.seen.contains(&spec.spelling) {
                         return Err(usage_with(
                             UsageReason::DuplicateOption {
+                                context: command_context(&tokens),
                                 option: spec.spelling,
                             },
                             envelope,

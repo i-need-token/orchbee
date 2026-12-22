@@ -559,12 +559,12 @@ impl super::CliText {
                 } + &self.stray_option(*ctx, option, candidates.is_empty()),
                 hint(*ctx),
             ),
-            UsageReason::DuplicateOption { option } => (
+            UsageReason::DuplicateOption { context, option } => (
                 match self.locale {
                     Locale::EnUs => format!("Option '{option}' was given more than once."),
                     Locale::ZhCn => format!("选项 '{option}' 被重复提供。"),
                 },
-                hint(UsageContext::Root),
+                hint(*context),
             ),
             UsageReason::ConflictingOptions {
                 context: ctx,
@@ -589,12 +589,12 @@ impl super::CliText {
                 },
                 hint(*ctx),
             ),
-            UsageReason::MissingValue { option } => (
+            UsageReason::MissingValue { context, option } => (
                 match self.locale {
                     Locale::EnUs => format!("Option '{option}' requires a value."),
                     Locale::ZhCn => format!("选项 '{option}' 需要一个值。"),
                 },
-                hint(UsageContext::Root),
+                hint(*context),
             ),
             UsageReason::MissingRequired {
                 context: ctx,

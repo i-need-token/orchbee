@@ -62,7 +62,10 @@ pub(super) fn agent_until_option(
         };
         if conditions.contains(&condition) {
             return Err(usage_with(
-                UsageReason::DuplicateOption { option: "--until" },
+                UsageReason::DuplicateOption {
+                    context,
+                    option: "--until",
+                },
                 envelope,
             ));
         }
