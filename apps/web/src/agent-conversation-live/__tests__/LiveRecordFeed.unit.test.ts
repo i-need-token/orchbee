@@ -265,6 +265,31 @@ describe('a turn whose record does not say how it ended', () => {
 		expect(durations()).toEqual([80_000]);
 	});
 
+	it('goes on for a moment after the screen says it is over, unless its record or that screen tells its end', async () => {
+		const { feed } = opened(open(['one']));
+		const endings = () =>
+			feed
+				.current()
+				.conversation.entries.flatMap((entry) => (entry.kind === 'turn' ? [entry.ending] : []));
+		feed.setInterface(inputBox({ busy: true }));
+		feed.setInterface(inputBox());
+		expect(endings()).toEqual([null]);
+		feed.show(record(['one']), 0);
+		expect(endings()).toEqual(['completed']);
+
+		feed.show(open(['one', 'two']), 0);
+		feed.setInterface(inputBox({ busy: true }));
+		feed.setInterface(inputBox({ ended: { kind: 'interrupted' } }));
+		expect(endings()).toEqual([expect.anything(), 'interrupted']);
+
+		feed.show(open(['one', 'two', 'three']), 0);
+		feed.setInterface(inputBox({ busy: true }));
+		feed.setInterface(inputBox());
+		expect(endings()).toEqual([expect.anything(), 'interrupted', null]);
+		await vi.advanceTimersByTimeAsync(1_000);
+		expect(endings()).toEqual([expect.anything(), 'interrupted', 'unfinished']);
+	});
+
 	it('ends as the Agent’s screen said of that turn, whichever of the two comes first', () => {
 		const { feed } = opened(open(['one']));
 		const turns = () =>

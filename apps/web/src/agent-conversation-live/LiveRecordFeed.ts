@@ -271,7 +271,10 @@ export class LiveRecordFeed implements LiveConversationFeed {
 	readonly #endings: LiveEndings;
 	/** The way back to a message; null where the Session runs no commands. */
 	readonly #goingBack: LiveGoingBack | null;
-	/** When the next background task is over by itself, and the timer that takes it off the list then. */
+	/**
+	 * When the next background task is over by itself, or the last turn no more held back, and the timer
+	 * that shows it then.
+	 */
 	#ending: { readonly at: number; readonly timer: ReturnType<typeof setTimeout> } | null = null;
 	/** The text the window knows the Agent's own input box to hold whole; null for none. */
 	#inAgentBox: string | null;
@@ -758,13 +761,9 @@ export class LiveRecordFeed implements LiveConversationFeed {
 	#tasks(): readonly BackgroundTask[] {
 		const now = this.now();
 		const tasks: BackgroundTask[] = [];
-		let next: number | null = null;
 		for (const task of this.#conversation.background) {
 			if (this.#endedEarlier(task) || this.#background?.stopped(task.id) === true) continue;
-			if (task.endsAt !== null) {
-				if (task.endsAt <= now) continue;
-				next = Math.min(next ?? task.endsAt, task.endsAt);
-			}
+			if (task.endsAt !== null && task.endsAt <= now) continue;
 			if (task.kind === 'command' && task.state === 'running') {
 				tasks.push({ ...task, canStop: this.#terminal !== null });
 			} else if (task.kind !== 'subagent' || task.state !== 'unknown') tasks.push(task);
@@ -772,12 +771,22 @@ export class LiveRecordFeed implements LiveConversationFeed {
 				tasks.push({ ...task, state: 'running' });
 			}
 		}
-		this.#awaitEnd(next);
 		return tasks;
 	}
 
-	/** Takes the list anew once its next task is over by itself. */
-	#awaitEnd(at: number | null): void {
+	/**
+	 * Until when the end of `turn` is held back, which neither its record nor the Agent's screen tells
+	 * yet; null where one of them does, or nothing came for a moment.
+	 */
+	#heldUntil(turn: ConversationTurn): number | null {
+		if (this.#endings.shown(turn) !== turn) return null;
+		return this.#turnEnds.heldUntil(turn, this.now());
+	}
+
+	/** Shows the conversation anew at the first of `times` that is one. */
+	#awaitEnd(times: readonly (number | null)[]): void {
+		const next = Math.min(...times.filter((time) => time !== null));
+		const at = Number.isFinite(next) ? next : null;
 		if (at === (this.#ending?.at ?? null)) return;
 		if (this.#ending !== null) clearTimeout(this.#ending.timer);
 		const end = (): void => {
@@ -796,7 +805,11 @@ export class LiveRecordFeed implements LiveConversationFeed {
 		if (started) activity = 'working';
 		else if (this.#leaves() && !agentAway(activity)) activity = 'idle';
 		const lastTurn = this.#conversation.entries.at(-1);
-		const goesOn = lastTurn?.kind === 'turn' && (started || this.#turnEnds.goesOn(lastTurn));
+		const held = lastTurn?.kind === 'turn' ? this.#heldUntil(lastTurn) : null;
+		const goesOn =
+			lastTurn?.kind === 'turn' && (started || held !== null || this.#turnEnds.goesOn(lastTurn));
+		const background = this.#tasks();
+		this.#awaitEnd([held, ...background.map(({ endsAt }) => endsAt)]);
 		const recorded = shownConversation(
 			this.#conversation,
 			activity,
@@ -812,7 +825,7 @@ export class LiveRecordFeed implements LiveConversationFeed {
 					? null
 					: Math.round((this.#unread / MEGABYTE) * PLACEHOLDER_PIXELS_PER_MEGABYTE),
 			),
-			background: this.#tasks(),
+			background,
 			plan: planUnderWay(conversation),
 		};
 		if (terminal === null) return snapshot;
