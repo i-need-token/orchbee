@@ -333,6 +333,8 @@ pub(crate) struct Script {
     /// The prompt box as the last read showed it, and for how many reads it has stayed so.
     shown: Option<Composer>,
     still: usize,
+    /// A page or list stood in the prompt box's place, and the box has not come back for good.
+    paged: bool,
     /// How many inputs of a person had reached the terminal as the last key went in, and by now.
     inputs_before: usize,
     inputs: usize,
@@ -463,6 +465,8 @@ impl Script {
             intent => Flow::Steps(Box::new(Steps::new(intent))),
         };
         Self {
+            // The person sees a page as they close it.
+            paged: matches!(flow, Flow::Leave(_)),
             flow,
             goal,
             typed: 0,
@@ -550,6 +554,7 @@ impl Script {
             }
             if wanted == cancels && self.typed == 0 {
                 self.settles = false;
+                self.paged = true;
                 return Next::Press {
                     key: StepKey::Key(SendRegionKey::Escape),
                     anchor: Anchor::Screen,
@@ -577,6 +582,14 @@ impl Script {
         } else {
             self.shown = shown.cloned();
             self.still = 0;
+        }
+        self.paged = match &reading.surface {
+            Surface::Main(_) => self.paged && self.still < STEADY,
+            Surface::Dialog(_) | Surface::Question(_) => false,
+            _ => true,
+        };
+        if self.paged && shown.is_some() {
+            return Next::Wait;
         }
         let seen = Seen {
             surface: &reading.surface,

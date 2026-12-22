@@ -1451,6 +1451,22 @@ fn cases(columns: u16, mode: &str, usage: bool) -> Vec<Case> {
             pages.push((own, at(own).1));
         }
     }
+    // agy draws the prompt box for a moment as it goes from one page back to another.
+    if let [(_, below), .., (_, above)] = &pages[..] {
+        let mut world = World::new(("a page over another".into(), above.clone()));
+        let between = world.screen("the box between them", at("idle").1);
+        let below = world.screen("the page below", below.clone());
+        let left = world.screen("left", at("idle").1);
+        world.key(0, key(SendRegionKey::Escape), between);
+        world.redraws.push((between, below));
+        world.key(below, key(SendRegionKey::Escape), left);
+        add(
+            "close a page over another",
+            world,
+            Intent::ClosePage,
+            vec![key(SendRegionKey::Escape); 2],
+        );
+    }
     for (name, page) in pages {
         let mut world = World::new(("page".into(), page));
         let left = world.screen("left", at("idle").1);

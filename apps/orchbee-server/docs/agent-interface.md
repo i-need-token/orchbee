@@ -477,6 +477,8 @@ Measured under Windows on agy 1.5.32, and on agy 1.6.1 or 1.6.2 where a point na
 - Esc on a page may first close what was opened last on it, clear a search or ask whether to drop
   what was typed. `close-page` presses the key for going back, each time only once the page shows
   what the last one did, until the prompt box shows, and stops before a page that asks something.
+  In normal mode agy draws the box for a moment on the way from one page back to another, so after a
+  page the box counts only once it stood for a few reads.
 - agy prints `Exited <command>` in the conversation when a page closes. What it prints for a command
   that opens nothing, such as `/copy`, stands only on the screen, under the command, and is the
   `answer` of the intent that ran it.
