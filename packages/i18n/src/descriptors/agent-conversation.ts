@@ -429,6 +429,10 @@ export const agentConversationMessages = defineMessages({
 		'agentConversation.notice.goalPaused',
 		'Line for the goal the person set the Agent, which is paused; {goal} is the goal.',
 	),
+	noticeGoalUnfinished: message(
+		'agentConversation.notice.goalUnfinished',
+		'Line where the Agent went on by itself, as the goal the person set it is not reached yet; {agent} is its name.',
+	),
 	noticeHook: message(
 		'agentConversation.notice.hook',
 		'Line that opens a message a hook the person set up wrote.',

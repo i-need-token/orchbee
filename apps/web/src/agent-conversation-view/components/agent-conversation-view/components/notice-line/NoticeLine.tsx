@@ -116,7 +116,7 @@ function messageText(intl: IntlShape, task: Extract<TaskNotice, { kind: 'message
 		: intl.formatMessage(messages.triggerMessageNamed, { name: task.name });
 }
 
-function goalText(intl: IntlShape, notice: ConversationNotice): string {
+function goalText(intl: IntlShape, notice: ConversationNotice, agent: string): string {
 	const goal = withoutDirectionControls(firstLine(textAtHand(notice.text)));
 	switch (notice.goal) {
 		case 'active':
@@ -125,6 +125,8 @@ function goalText(intl: IntlShape, notice: ConversationNotice): string {
 			return intl.formatMessage(messages.noticeGoalPaused, { goal });
 		case 'complete':
 			return intl.formatMessage(messages.noticeGoalComplete, { goal });
+		case 'unfinished':
+			return intl.formatMessage(messages.noticeGoalUnfinished, { agent });
 		case null:
 			return intl.formatMessage(messages.noticeGoal, { goal });
 	}
@@ -158,7 +160,7 @@ function noticeText(
 		case 'subagents-stopped':
 			return intl.formatMessage(messages.noticeSubagentsStopped);
 		case 'goal':
-			return goalText(intl, notice);
+			return goalText(intl, notice, agent);
 		case 'message':
 			return intl.formatMessage(messages.triggerMessage);
 		case 'schedule':

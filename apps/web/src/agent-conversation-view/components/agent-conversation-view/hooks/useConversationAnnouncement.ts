@@ -1,11 +1,15 @@
 import { agentConversationNavigationMessages, useOrchbeeIntl } from '@orchbee/i18n';
 import { useEffect, useRef, useState } from 'react';
 
-import type { AgentConversation, ConversationTurn } from '../../../../agent-conversation-model';
+import type {
+	AgentConversation,
+	ConversationText,
+	ConversationTurn,
+} from '../../../../agent-conversation-model';
 import { textAtHand } from '../../../../agent-conversation-policy';
 
-/** How long an error's words run in what a screen reader announces of it. */
-const ERROR_WORDS = 200;
+/** How long the words of an error or a command's answer run in what a screen reader announces. */
+const SPOKEN_WORDS = 200;
 
 /** What a screen reader announces, and a serial that changes each time, so the same words repeat. */
 export interface ConversationAnnouncement {
@@ -19,6 +23,13 @@ interface LastTurn {
 	readonly ended: boolean;
 	/** The words of the error it ended with; null for none, as while the Agent tries again after one. */
 	readonly error: string | null;
+	/** What the Agent answered with at once, for a turn that was a command of its own. */
+	readonly answer: string | null;
+}
+
+/** The first words of a text, as a screen reader announces them. */
+function spoken(text: ConversationText): string {
+	return textAtHand(text).trim().slice(0, SPOKEN_WORDS);
 }
 
 function lastTurnOf(conversation: AgentConversation): LastTurn | null {
@@ -30,14 +41,14 @@ function lastTurnOf(conversation: AgentConversation): LastTurn | null {
 	if (turn === undefined) return null;
 	const ended = turn.ending !== null;
 	const last = turn.items.at(-1);
-	const error =
-		ended && last?.kind === 'error' ? textAtHand(last.text).trim().slice(0, ERROR_WORDS) : null;
-	return { ended, error, id: turn.id };
+	const error = ended && last?.kind === 'error' ? spoken(last.text) : null;
+	const output = turn.prompt?.via === 'command' ? turn.prompt.output : null;
+	return { answer: output === null ? null : spoken(output), ended, error, id: turn.id };
 }
 
 /**
- * What a screen reader announces of the conversation as it goes on: that a turn ended, or the error
- * that ended it, but not the text the Agent writes. What the conversation held when it first showed
+ * What a screen reader announces of the conversation as it goes on: that a turn ended, the error
+ * that ended it, or what the Agent answered a command of its own with, but not the text the Agent writes. What the conversation held when it first showed
  * is not news. That something new waits for the person is the requests' own to announce.
  */
 export function useConversationAnnouncement(
@@ -55,14 +66,16 @@ export function useConversationAnnouncement(
 		known.current = now;
 		if (last === undefined || now === null) return;
 		// A turn that started since is news from its start.
-		const before = last?.id === now.id ? last : { ended: false, error: null, id: now.id };
+		const before =
+			last?.id === now.id ? last : { answer: null, ended: false, error: null, id: now.id };
 		let text: string | null = null;
 		if (now.error !== null && now.error !== before.error) {
 			text = intl.formatMessage(agentConversationNavigationMessages.announceError, {
 				text: now.error,
 			});
 		} else if (now.ended && !before.ended) {
-			text = intl.formatMessage(agentConversationNavigationMessages.announceTurnEnded);
+			text =
+				now.answer ?? intl.formatMessage(agentConversationNavigationMessages.announceTurnEnded);
 		}
 		if (text !== null) {
 			const said = text;

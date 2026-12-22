@@ -527,8 +527,8 @@ export const Composer = memo(function Composer({
 		// A busy Agent compacts once its turn ends, until which the command waits with the messages.
 		if (busy) setQueueOpen(true);
 		else host.followEnd();
+		// The command stays out of the box: the note says it all, and nothing of the person's is in it.
 		const failed = ({ cause, reason }: Refused): void => {
-			if (back !== null) restoreCommand(back);
 			note(
 				failure(intl, intl.formatMessage(messages.compactFailed), reason),
 				'error',

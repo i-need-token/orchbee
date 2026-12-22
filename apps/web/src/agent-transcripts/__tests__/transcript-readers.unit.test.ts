@@ -729,6 +729,38 @@ describe('Antigravity transcripts', () => {
 		]);
 	});
 
+	it('says that agy goes on for a goal not reached yet, and marks the command that set the goal', async () => {
+		const conversation = await read(
+			new AntigravityTranscript(CONTEXT),
+			transcript([
+				record(0, 'USER_INPUT', {
+					content:
+						'<USER_REQUEST>\n/goal all tests pass\n</USER_REQUEST>\n<ADDITIONAL_METADATA>\nItems:\n\n/goal is a [Slash Command]:\nRun for long.\n</ADDITIONAL_METADATA>',
+				}),
+				record(1, 'PLANNER_RESPONSE', { content: 'One still fails.' }),
+				record(2, 'SYSTEM_MESSAGE', {
+					content:
+						"Not sent by the user.\n\n<SYSTEM_MESSAGE>\nStop hook blocked termination: You are still working toward the user's goal. Do not stop.\n\nContinuation: #1\n</SYSTEM_MESSAGE>",
+					source: 'SYSTEM',
+				}),
+				record(3, 'PLANNER_RESPONSE', { content: 'All pass now.' }),
+				record(4, 'SYSTEM_MESSAGE', {
+					content:
+						'<SYSTEM_MESSAGE>\nStop hook blocked termination: run the linter first\n</SYSTEM_MESSAGE>',
+					source: 'SYSTEM',
+				}),
+			]),
+		);
+		const turns = turnsOf(conversation.entries);
+		expect(turns[0]?.prompt).toMatchObject({ via: 'command' });
+		expect(text(turns[0]?.prompt?.text)).toBe('/goal all tests pass');
+		const notices = turns.flatMap(({ items }) => items.filter(({ kind }) => kind === 'notice'));
+		expect(notices).toMatchObject([
+			{ goal: 'unfinished', topic: 'goal' },
+			{ goal: null, topic: 'hook' },
+		]);
+	});
+
 	it('shows a request agy took in Plan mode as the person wrote it, in its turn and the title', async () => {
 		const conversation = await read(
 			new AntigravityTranscript(CONTEXT),

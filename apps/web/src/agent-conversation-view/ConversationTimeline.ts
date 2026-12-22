@@ -137,6 +137,13 @@ function lastEntry({ entries }: AgentConversation): ConversationEntry | null {
 	return null;
 }
 
+/** Whether a turn's last item is an error, but for what the person sent while the Agent tried again. */
+function endsWithError({ items }: ConversationTurn): boolean {
+	let last = items.length - 1;
+	while (items[last]?.kind === 'user-message') last -= 1;
+	return items[last]?.kind === 'error';
+}
+
 function turnShape(
 	input: Pick<ConversationTimelineInput, 'activity' | 'conversation' | 'showInternalSteps'>,
 	ends: ReturnType<typeof subagentEnds>,
@@ -147,9 +154,7 @@ function turnShape(
 		handoff: turn === ends.last,
 		internal: input.showInternalSteps,
 		lastError:
-			turn.ending !== null &&
-			turn.items.at(-1)?.kind === 'error' &&
-			turn === lastEntry(input.conversation),
+			turn.ending !== null && turn === lastEntry(input.conversation) && endsWithError(turn),
 		task: turn === ends.first,
 		workspace: input.conversation.workspace,
 	};

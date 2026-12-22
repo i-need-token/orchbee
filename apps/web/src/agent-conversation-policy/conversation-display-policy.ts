@@ -912,6 +912,26 @@ function lastErrors(items: readonly ConversationItem[]): readonly ConversationEr
 	return errors;
 }
 
+/**
+ * The items with each message of the person's that came between the tries at a request before those
+ * tries: it says nothing of whether they went through, which what the Agent does next tells.
+ */
+function messagesBeforeTries(items: readonly ConversationItem[]): readonly ConversationItem[] {
+	const ordered: ConversationItem[] = [];
+	for (const item of items) {
+		let place = ordered.length;
+		if (item.kind === 'user-message') {
+			for (let at = place - 1; at >= 0; at -= 1) {
+				const before = ordered[at];
+				if (failedRequest(before)) place = at;
+				else if (before?.kind !== 'thinking') break;
+			}
+		}
+		ordered.splice(place, 0, item);
+	}
+	return ordered;
+}
+
 /** Whether the next of the items from `index` on, but for the Agent's thinking, is a request that failed. */
 function failsNext(items: readonly ConversationItem[], index: number): boolean {
 	return failedRequest(items.slice(index).find((item) => item.kind !== 'thinking'));
@@ -1164,7 +1184,8 @@ class TurnRowWriter {
 			aside: false,
 			kind: 'message',
 			message,
-			midTurn,
+			// A command of the Agent's adds nothing to its turn.
+			midTurn: midTurn && message.via !== 'command',
 			task,
 		});
 	}
@@ -1529,9 +1550,11 @@ export function turnRows({
 	turn,
 	workspace,
 }: TurnRowsInput): ConversationRow[] {
-	const items = withoutReplacedPlanUpdates(
-		turn.items.filter(
-			(item) => item.kind !== 'tool' || showInternalSteps || !INTERNAL_TOOLS.has(item.toolName),
+	const items = messagesBeforeTries(
+		withoutReplacedPlanUpdates(
+			turn.items.filter(
+				(item) => item.kind !== 'tool' || showInternalSteps || !INTERNAL_TOOLS.has(item.toolName),
+			),
 		),
 	);
 	const firstShown = items.find((item) => item.kind !== 'thinking');
@@ -1553,7 +1576,7 @@ export function turnRows({
 		names,
 		workspace,
 		turn.ending === null && !outOfTouch(activity),
-		lastError ? turn.items.at(-1) : undefined,
+		lastError ? items.at(-1) : undefined,
 		resumeOf(turn),
 	);
 	if (turn.prompt !== null) writer.message(turn.prompt, false, task, null);

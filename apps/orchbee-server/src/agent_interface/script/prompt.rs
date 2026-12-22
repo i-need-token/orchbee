@@ -317,8 +317,11 @@ impl Prompt {
     }
 }
 
-/// Whether the echo `shown` stands for the command `text`: its first line, which agy may cut.
+/// Whether the echo `shown` stands for the command `text`: its first line, which agy may cut, or
+/// only its name, as for `/effort high`.
 fn echoes(text: &str, shown: &str) -> bool {
     let line = text.trim().lines().next().unwrap_or_default().trim_end();
-    line == shown || (shown.strip_suffix("...")).is_some_and(|cut| line.starts_with(cut.trim_end()))
+    line == shown
+        || line.split_whitespace().next() == Some(shown)
+        || (shown.strip_suffix("...")).is_some_and(|cut| line.starts_with(cut.trim_end()))
 }

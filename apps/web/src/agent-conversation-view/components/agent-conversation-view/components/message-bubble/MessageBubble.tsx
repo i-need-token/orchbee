@@ -134,8 +134,9 @@ function MessageParts({
 
 /**
  * A message the person sent, as a bubble on the right with its text as they wrote it: a long one
- * folds to its first lines, a pasted block to a line, a command shows as one with what it printed,
- * and a message read partway through a turn, or a question asked on the side, says so. The files it
+ * folds to its first lines, a pasted block to a line, a shell command shows as one with what it
+ * printed, a command of the Agent's as one with what the Agent answered it with under the bubble, on
+ * the left, and a message read partway through a turn, or a question asked on the side, says so. The files it
  * attached show above it, pictures as thumbnails and others as chips that open them: those its record
  * names and those its last paragraph names alone, which the bubble then leaves out, as the input box
  * adds the files of a message. A file named among its words is a chip there, and no message shows a file's `@` and
@@ -152,14 +153,16 @@ export function MessageBubble({ row }: MessageBubbleProps): ReactNode {
 	if (row.task) return <TaskMessage row={row} />;
 	const text = content?.kind === 'read' ? content.text : textAtHand(message.text);
 	const slash = message.via === 'command' ? slashCommand(text) : null;
-	const plain = slash === null && message.via !== 'shell' && message.parts.length === 0;
+	const plain = message.via !== 'shell' && message.parts.length === 0;
 	const attached = message.files;
-	const { body, files: atEnd } = plain ? attachedAtEnd(text, attached) : { body: text, files: [] };
+	const written = slash === null ? text : slash.rest;
+	const { body, files: atEnd } = plain
+		? attachedAtEnd(written, attached)
+		: { body: written, files: [] };
 	let worded: readonly string[] = [];
-	if (slash !== null) worded = [slash.rest];
-	else if (message.parts.length > 0) {
+	if (slash === null && message.parts.length > 0) {
 		worded = message.parts.flatMap((part) => (part.kind === 'typed' ? [part.text] : []));
-	} else if (plain) worded = [body];
+	} else if (message.via !== 'shell') worded = [body];
 	const named = filesIn(worded, attached);
 	const files = filesBesides([...atEnd, ...attached], named);
 	const shownFiles = files.filter((path) => !isPicture(path));
@@ -175,6 +178,7 @@ export function MessageBubble({ row }: MessageBubbleProps): ReactNode {
 	const lines = lineCount(body);
 	const foldable = plain && lines > CONVERSATION_LIMITS.messageLines;
 	const folded = foldable && !row.parts.has('all');
+	const wordsShown = folded ? firstLines(body, CONVERSATION_LIMITS.messageLines) : body;
 	let shown: ReactNode = null;
 	if (message.via === 'shell') {
 		shown = (
@@ -192,17 +196,13 @@ export function MessageBubble({ row }: MessageBubbleProps): ReactNode {
 		shown = (
 			<p className={styles['text']}>
 				<span className={styles['tag']}>{slash.name}</span>
-				{slash.rest === '' ? null : [' ', ...messageText(slash.rest, words)]}
+				{body === '' ? null : [' ', ...messageText(wordsShown, words)]}
 			</p>
 		);
 	} else if (message.parts.length > 0) {
 		shown = <MessageParts row={row} words={words} />;
 	} else if (body.trim() !== '') {
-		shown = (
-			<p className={styles['text']}>
-				{messageText(folded ? firstLines(body, CONVERSATION_LIMITS.messageLines) : body, words)}
-			</p>
-		);
+		shown = <p className={styles['text']}>{messageText(wordsShown, words)}</p>;
 	}
 	let label: string | null = null;
 	if (row.aside) label = intl.formatMessage(agentConversationMessages.sideQuestion);
@@ -261,6 +261,16 @@ export function MessageBubble({ row }: MessageBubbleProps): ReactNode {
 					sentAt={sending.sentAt}
 				/>
 			)}
+			{message.via === 'command' && message.output !== null ? (
+				<div className={styles['answer']}>
+					<FoldedText
+						lines={CONVERSATION_LIMITS.messageLines}
+						part='output'
+						row={row}
+						text={message.output}
+					/>
+				</div>
+			) : null}
 		</div>
 	);
 }

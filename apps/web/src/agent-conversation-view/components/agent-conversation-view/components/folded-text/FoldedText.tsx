@@ -6,6 +6,7 @@ import type { ConversationRow } from '../../../../../agent-conversation-policy';
 import { useConversationView } from '../../contexts/conversation-view-context';
 import { useConversationText } from '../../hooks/useConversationText';
 import { firstLines, lineCount } from '../../utils/conversation-format';
+import { LinkedText } from '../linked-text/LinkedText';
 import styles from './FoldedText.module.css';
 
 interface FoldedTextProps {
@@ -17,10 +18,13 @@ interface FoldedTextProps {
 	readonly part: string;
 }
 
-/** Text as it was written, wrapped, folded to its first lines until someone shows all of it. */
+/**
+ * Text as it was written, wrapped, with its web addresses as links, folded to its first lines until
+ * someone shows all of it.
+ */
 export function FoldedText({ lines: limit, part, row, text }: FoldedTextProps): ReactNode {
 	const intl = useOrchbeeIntl();
-	const { togglePart } = useConversationView();
+	const { ports, togglePart } = useConversationView();
 	const content = useConversationText(text);
 	// Blank lines it ends with would show as space under it, as text is shown as written.
 	const whole = content?.kind === 'read' ? content.text.trimEnd() : null;
@@ -41,7 +45,10 @@ export function FoldedText({ lines: limit, part, row, text }: FoldedTextProps): 
 	return (
 		<div className={styles['root']}>
 			<p className={styles['text']} dir='auto'>
-				{foldable && !all ? firstLines(whole, limit) : whole}
+				<LinkedText
+					openLink={ports.openLink}
+					text={foldable && !all ? firstLines(whole, limit) : whole}
+				/>
 			</p>
 			{foldable ? (
 				<button

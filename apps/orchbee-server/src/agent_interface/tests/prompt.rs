@@ -26,7 +26,7 @@ const WAITING: &str = "then say the word done";
 const ASKED: &str = "Name a fruit that is yellow.";
 
 /// The commands the simulated agy knows, and what each says in its menu.
-const COMMANDS: [(&str, &str); 8] = [
+const COMMANDS: [(&str, &str); 9] = [
     (
         "/btw",
         "Ask a side question without interrupting the main conversation",
@@ -35,6 +35,7 @@ const COMMANDS: [(&str, &str); 8] = [
     ("/compact", "Compact the conversation now"),
     ("/config", "Open the settings"),
     ("/copy", "Copy the last response to the clipboard"),
+    ("/effort", "Set how much the model thinks"),
     (
         "/model",
         "Set a model, or run a single prompt on another model",
@@ -222,6 +223,8 @@ impl Agy {
                 self.marked = 0;
             }
             "/btw" => self.side = Some(false),
+            // agy echoes this one without what followed it.
+            "/effort" => self.said = Some((name.to_owned(), "Effort set to high.")),
             _ => self.said = Some((line.clone(), "Copied last response to clipboard.")),
         }
         self.ran.push(line);
@@ -1105,6 +1108,9 @@ fn a_command_runs_once_and_an_unknown_one_leaves_nothing() {
         assert_eq!(end.got("/copy"), 1, "{name}");
         let printed = Some("Copied last response to clipboard.");
         assert_eq!(end.answer.as_deref(), printed, "{name}");
+        let end = bench.run(&agy, command("/effort high"), make(), 2, Trouble::None);
+        assert_eq!(end.outcome, Outcome::Confirmed, "{name}");
+        assert_eq!(end.answer.as_deref(), Some("Effort set to high."), "{name}");
         let end = bench.run(&agy, command("/config"), make(), 2, Trouble::None);
         assert_eq!(end.outcome, Outcome::Confirmed, "{name}");
         assert_eq!(

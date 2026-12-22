@@ -197,7 +197,7 @@ export interface ConversationUserMessage extends ConversationItemBase {
 	 * shell command the person ran through the Agent.
 	 */
 	readonly via: 'command' | 'queued' | 'shell' | 'typed';
-	/** What a shell command the person ran printed. */
+	/** What a shell command the person ran printed, or a command of the Agent's answered at once. */
 	readonly output: ConversationText | null;
 	/** For a message sent from the view that the Agent has not taken yet, how it was sent; null once taken. */
 	readonly sending: ConversationSending | null;
@@ -512,8 +512,11 @@ export interface ConversationNotice extends ConversationItemBase {
 	readonly text: ConversationText;
 	/** For a command's output, the command, as `/cost`. */
 	readonly command: string | null;
-	/** For a goal, how it stands: being worked on, paused or reached. */
-	readonly goal: 'active' | 'complete' | 'paused' | null;
+	/**
+	 * For a goal, how it stands: being worked on, paused, reached, or not reached yet as the Agent was
+	 * about to stop, for which it goes on by itself.
+	 */
+	readonly goal: 'active' | 'complete' | 'paused' | 'unfinished' | null;
 	/**
 	 * For a notice about a background task or a subagent, the id of the step that started it; and how
 	 * the task ended, where the notice says.

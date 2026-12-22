@@ -36,6 +36,7 @@ import {
 } from './recorded-requests';
 import { ReviewedPlans, type WrittenDocument } from './ReviewedPlans';
 import {
+	antigravityCommand,
 	antigravityCommandOutput,
 	antigravityHandedOn,
 	antigravityMessageText,
@@ -269,6 +270,10 @@ const COMPACT_COMMAND = '/compact';
 const STOPPED = 'context canceled by user';
 /** What the system says once it started again, which ended all that the conversation had running. */
 const RESTARTED = /^\[Notice\] All your subagents and background tasks have been stopped/u;
+/** What the system says as the Agent was about to stop and a hook had it go on, before the hook's words. */
+const KEPT_GOING = /^Stop hook blocked termination:\s*/u;
+/** The words of Antigravity's own hook that has it work on until the goal of `/goal` is reached. */
+const GOAL_UNFINISHED = /^You are still working toward the user's goal\b/u;
 /** What the system says of a subagent the person stopped where Antigravity lists them. */
 const SUBAGENT_STOPPED = new RegExp(
 	`^Subagent "(${CONVERSATION_ID})" has been explicitly canceled by the user`,
@@ -756,8 +761,9 @@ export class AntigravityTranscript implements TranscriptReader {
 	}
 
 	/**
-	 * What the system says to the conversation: that it started again, which ended all that ran, or
-	 * that a subagent was stopped or failed, which its card then shows; anything else in its words.
+	 * What the system says to the conversation: that it started again, which ended all that ran, that a
+	 * hook had the Agent go on, as its goal has it do until it is reached, or that a subagent was
+	 * stopped or failed, which its card then shows; anything else in its words.
 	 */
 	#systemNotice(
 		said: string,
@@ -769,6 +775,12 @@ export class AntigravityTranscript implements TranscriptReader {
 			this.#background.endWhere(({ kind }) => kind !== 'subagent');
 			this.#does(this.#subagents.keys(), 'stopped', time, true);
 			return noticeItem(id, time, 'restarted', text);
+		}
+		const kept = KEPT_GOING.exec(said);
+		if (kept !== null) {
+			return GOAL_UNFINISHED.test(said.slice(kept[0].length))
+				? noticeItem(id, time, 'goal', text, { goal: 'unfinished' })
+				: noticeItem(id, time, 'hook', text);
 		}
 		const failed = SUBAGENT_FAILED.exec(said);
 		const subagent = failed?.[1] ?? SUBAGENT_STOPPED.exec(said)?.[1];
@@ -886,7 +898,8 @@ export class AntigravityTranscript implements TranscriptReader {
 			return;
 		}
 		this.#calledUntil = null;
-		const via = text === COMPACT_COMMAND ? 'command' : 'typed';
+		const command = text === COMPACT_COMMAND || antigravityCommand(record.content ?? '', text);
+		const via = command ? 'command' : 'typed';
 		this.#assembler.start(`t${id}`, userMessageItem(id, time, shown, via, images), time);
 	}
 

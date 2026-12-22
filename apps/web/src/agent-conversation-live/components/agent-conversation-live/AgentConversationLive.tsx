@@ -91,14 +91,11 @@ function terminalActions(
 		closeControl: async (controlId) => acted(await terminal.closeControl(controlId)),
 		compact: async () => {
 			const result = await terminal.compact();
-			switch (result.kind) {
-				case 'done':
-					return DONE;
-				case 'not-started':
-					return { kind: 'failed', reason: intl.formatMessage(messages.compactNothing) };
-				case 'refused':
-					return refused(result.reason);
-			}
+			if (result.kind === 'done') return DONE;
+			// The Agent does nothing at all where there is nothing to compact yet.
+			return result.kind === 'not-started' || result.reason === 'no-effect'
+				? { kind: 'failed', reason: intl.formatMessage(messages.compactNothing) }
+				: refused(result.reason);
 		},
 		dismiss: async (requestId) => answered(await terminal.dismiss(requestId)),
 		// The Agent's earlier conversations are picked from the view's own list of them, never its own.

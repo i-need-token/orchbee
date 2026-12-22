@@ -368,6 +368,16 @@ function antigravityRequestText(content: string): string | null {
 	return planned ? request.replace(PLAN_COMMAND, '') : request;
 }
 
+/** How Antigravity tells its model that a message is a command of its own, after the message itself. */
+const COMMAND_EXPLAINED = /^(\/\S+) is a \[Slash Command\]/mu;
+
+/** Whether a person's Antigravity message, whose request reads `text`, is a command of Antigravity's. */
+export function antigravityCommand(content: string, text: string): boolean {
+	const said = content.slice(content.lastIndexOf('</USER_REQUEST>'));
+	const command = COMMAND_EXPLAINED.exec(said)?.[1];
+	return command !== undefined && text.split(/\s/u, 1)[0] === command;
+}
+
 /**
  * What a person or the system said in an Antigravity message: the request a person's message wraps,
  * or the system's message after the lines that introduce it, which for a message handed on is what

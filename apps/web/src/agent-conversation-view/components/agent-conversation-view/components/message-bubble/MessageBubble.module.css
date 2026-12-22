@@ -48,6 +48,14 @@
 	background: var(--ob-sys-color-surface-canvas);
 }
 
+/* What the Agent answered a command of its own with, which is no answer of the model's. */
+.answer {
+	align-self: stretch;
+	min-inline-size: 0;
+	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-body-md);
+}
+
 /* A pasted block is a line that opens to it, in the bubble's own text. */
 .pasted {
 	display: flex;

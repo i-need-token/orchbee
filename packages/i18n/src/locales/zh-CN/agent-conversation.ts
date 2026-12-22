@@ -116,6 +116,7 @@ export const zhCNAgentConversationMessages = {
 	'agentConversation.notice.goalActive': '目标：{goal}（进行中）',
 	'agentConversation.notice.goalComplete': '目标：{goal}（已完成）',
 	'agentConversation.notice.goalPaused': '目标：{goal}（已暂停）',
+	'agentConversation.notice.goalUnfinished': '目标还没达成，{agent} 接着做',
 	'agentConversation.notice.hook': '钩子的消息',
 	'agentConversation.notice.recap': '离开期间的小结',
 	'agentConversation.notice.restarted': '{agent} 重新启动了，之前的子 Agent 和后台任务都已停止',

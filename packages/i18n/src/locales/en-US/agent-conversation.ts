@@ -125,6 +125,7 @@ export const enUSAgentConversationMessages = {
 	'agentConversation.notice.goalActive': 'Goal: {goal} (active)',
 	'agentConversation.notice.goalComplete': 'Goal: {goal} (complete)',
 	'agentConversation.notice.goalPaused': 'Goal: {goal} (paused)',
+	'agentConversation.notice.goalUnfinished': "The goal isn't reached yet, so {agent} keeps going",
 	'agentConversation.notice.hook': 'Hook message',
 	'agentConversation.notice.recap': 'While you were away',
 	'agentConversation.notice.restarted':
