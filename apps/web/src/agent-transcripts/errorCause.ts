@@ -3,7 +3,7 @@ import type { ConversationErrorCause } from '../agent-conversation-model';
 const ERROR_CAUSES: readonly (readonly [RegExp, ConversationErrorCause])[] = [
 	// The request never got through, whatever numbers its address holds.
 	[
-		/dial tcp|no such host|connectex|wsa(?:send|recv)|i\/o timeout|tls handshake|proxyconnect|error sending request|request failed: post|network error|connection (?:error|refused|reset)|unable to connect|fetch failed|context deadline exceeded|client\.timeout|\be(?:ai_again|connrefused|connreset|notfound|timedout)\b/iu,
+		/dial tcp|no such host|connectex|wsa(?:send|recv)|i\/o timeout|tls handshake|proxyconnect|error sending request|request failed: post|network (?:error|issue)|connection (?:error|refused|reset)|unable to connect|fetch failed|context deadline exceeded|client\.timeout|\be(?:ai_again|connrefused|connreset|notfound|timedout)\b/iu,
 		'network',
 	],
 	[
