@@ -276,7 +276,8 @@ reads there as long as the rows shown prove that no option is missing: all of th
 surface spells them out, or else the key hints below them. A question with more options than the
 window has room for counts the others in a row of its own and reads as a page with a part of its
 rows, which its keys turn like any other page's. It still asks, so nothing leaves it on the way
-elsewhere.
+elsewhere. Its open field for an answer of one's own is the page's, which shows without the options,
+since they take no key meanwhile.
 
 A page of the Agent's own that no surface names is read by the drawing they share instead: agy gives
 every page a title, tabs, a field, rows with a mark and a row of key hints in the same places, so a

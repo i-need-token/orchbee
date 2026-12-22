@@ -727,6 +727,22 @@ fn takes(hints: &[Hint]) -> Vec<AgentInterfacePageAction> {
         .collect()
 }
 
+/// Takes the open field for an answer of one's own to a question out of `lines`, and the options
+/// above it with it, which take no key meanwhile.
+fn own_answer(lines: &mut Vec<Line<'_>>) -> Option<AgentInterfaceField> {
+    let at = lines.iter().position(|line| line.text == "Your answer:")?;
+    let shown: Vec<&str> = lines[at + 1..].iter().map(|line| line.text).collect();
+    let field = AgentInterfaceField {
+        text: shown.join(" ").trim_end().to_owned(),
+        hint: None,
+        search: false,
+        fillable: true,
+    };
+    let options = lines[..at].iter().position(Line::numbered);
+    lines.truncate(options.unwrap_or(at));
+    Some(field)
+}
+
 /// The column of the screen in which most of the choices `lines` that have a value show it.
 fn valued_at(lines: &[&Line<'_>]) -> Option<usize> {
     let columns: Vec<usize> = (lines.iter())
@@ -1435,6 +1451,9 @@ pub(super) fn read(
             let style = |column: usize| looks.at(row.row, row.column + column);
             (view.title, view.note) = titled(row.text, style);
         }
+    }
+    if asks.is_some() && view.field.is_none() {
+        view.field = own_answer(&mut lines);
     }
     // While the page asks something its hints name the answers' keys alone.
     let answers = match keys.as_slice() {

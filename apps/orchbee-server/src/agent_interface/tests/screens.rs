@@ -1139,6 +1139,20 @@ fn check(name: &str, capture: &Capture, reading: &Reading) {
                 "{name}"
             );
         }
+        // The open field for an answer of one's own takes the place of the options.
+        "question-more-own" => {
+            let Surface::AgentPage(page) = &reading.surface else {
+                panic!("{name} reads {:?}", reading.surface)
+            };
+            let rows: Vec<_> = page.view.rows.iter().map(|row| &*row.text).collect();
+            let asked = "Question 1/1: Which way should the cart be rebuilt?";
+            assert_eq!(rows, [asked], "{name}");
+            let field = page.view.field.as_ref().expect("field");
+            assert!(field.fillable && field.text.ends_with("agree for a week"));
+            let does = page.view.actions.iter();
+            let does: Vec<_> = does.map(|a| (&*a.key, &*a.label, a.on_row)).collect();
+            assert_eq!(does, [("enter", "Submit", false)], "{name}");
+        }
         // A command reads by its own lines, and as cut where agy leaves the rest out.
         "command-lines" | "command-low" | "command-review" => {
             let Surface::Dialog(dialog) = &reading.surface else {

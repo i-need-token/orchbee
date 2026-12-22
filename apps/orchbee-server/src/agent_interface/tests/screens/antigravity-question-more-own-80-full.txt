@@ -1,0 +1,23 @@
+size=80x22 cursor=79,21
+
+? Which way should the cart be rebuilt?
+
+Question
+────────────────────────────────────────────────────────────────────────────────
+
+Question 1/1: Which way should the cart be rebuilt?
+
+  ↑ 3 more
+  4. Leave it as it is and only write the tests that show where the totals of
+two places differ for the same cart
+  5. Rebuild the totals and the taxes now and the discounts and the shipping
+costs with the next release
+> 6. Write-in...
+
+  Your answer:
+  Rebuild the totals first, and keep the old ones beside them until both agree
+  for a week
+
+
+  enter Submit · esc Back
+esc to cancel             example/model-flash-01 · ⚑ 1 needs you · alt+[ agents
