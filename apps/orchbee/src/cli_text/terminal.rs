@@ -284,6 +284,23 @@ impl super::CliText {
         }
     }
 
+    /// The text-output marker after the screen of a program that fills it, where more rows were asked
+    /// for: its terminal keeps no earlier ones, but an Agent can be asked.
+    pub(crate) const fn cli_read_full_screen(self, agent: bool) -> &'static str {
+        match (self.locale, agent) {
+            (Locale::EnUs, true) => {
+                "… This Agent fills the whole screen, so its terminal keeps nothing earlier. Ask it for more with 'orchbee agent send'.\n"
+            }
+            (Locale::ZhCn, true) => {
+                "… 这个 Agent 占用整个屏幕，终端里没有更早的内容。想知道更多，请用 'orchbee agent send' 问它。\n"
+            }
+            (Locale::EnUs, false) => {
+                "… This program fills the whole screen, so its terminal keeps nothing earlier.\n"
+            }
+            (Locale::ZhCn, false) => "… 这个程序占用整个屏幕，终端里没有更早的内容。\n",
+        }
+    }
+
     pub(crate) fn cli_terminal_agent_client_view(
         self,
         client: &str,

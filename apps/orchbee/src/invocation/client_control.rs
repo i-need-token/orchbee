@@ -191,11 +191,11 @@ pub(super) fn parse(
                 envelope,
             ));
         }
-        ["layout", ..] => {
+        ["layout", verb, ..] => {
             return Err(usage_with(
                 UsageReason::UnknownCommand {
                     context: UsageContext::Path("layout"),
-                    word: words.join(" "),
+                    word: (*verb).to_owned(),
                 },
                 envelope,
             ));
@@ -407,7 +407,7 @@ pub(super) fn parse(
             return Err(usage_with(
                 UsageReason::UnknownCommand {
                     context: UsageContext::Path("client"),
-                    word: words.join(" "),
+                    word: words.get(1).copied().unwrap_or_default().to_owned(),
                 },
                 envelope,
             ));

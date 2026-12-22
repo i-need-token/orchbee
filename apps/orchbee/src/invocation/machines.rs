@@ -4,7 +4,8 @@
 
 use super::{
     ExpectedValue, FailureEnvelope, Options, OutputFormat, ParseFailure, Request, UsageContext,
-    UsageReason, check_scope, missing_command, missing_required, unexpected_argument, usage_with,
+    UsageReason, check_scope, missing_command, missing_required, unexpected_argument,
+    unknown_command, usage_with,
 };
 use crate::machines::{
     Draft, MachineColor, RemoteInstall, default_label, valid_label, valid_target,
@@ -99,7 +100,7 @@ pub(super) fn parse(
         "connect" => "machine connect",
         "disconnect" => "machine disconnect",
         _ => {
-            return Err(unexpected_argument(
+            return Err(unknown_command(
                 UsageContext::Path("machine"),
                 verb,
                 envelope,

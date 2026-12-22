@@ -128,6 +128,8 @@ pub(crate) enum ExpectedValue {
     ServerStopRequestId,
     SendText,
     SendKey,
+    /// The `--cwd` of a new terminal: a folder, or a word that names one.
+    StartDirectory,
     /// The repeatable `--key` sequence bound: at most 64 values per request.
     SendKeySequence,
     PromptText,

@@ -1,6 +1,11 @@
 //! Normalize one semantic key without accessing the runtime or terminal modes.
 use orchbee_client_server_protocol::{SendKey, SendKeyStroke, SendStrokeKey};
 
+/// Whether `value` names one key press, with or without modifiers.
+pub(crate) fn names_key(value: &str) -> bool {
+    parse(value).is_some()
+}
+
 pub(super) fn parse(value: &str) -> Option<SendKeyStroke> {
     if value.trim() != value {
         return None;

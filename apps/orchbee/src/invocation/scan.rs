@@ -3,8 +3,9 @@
 
 use super::{
     ExpectedValue, FailureEnvelope, HelpTopic, Options, OutputFormat, ParseFailure, Request,
-    SelectedRequest, UsageContext, UsageReason, grammar, help, help_paths, reject_extras,
-    reject_filters, resolve_help_path, resolve_words, selection_envelope, usage_with,
+    SelectedRequest, UsageContext, UsageReason, grammar, help, help_paths, misplaced_operand,
+    reject_extras, reject_filters, resolve_help_path, resolve_words, selection_envelope,
+    unknown_command, usage_with,
 };
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -246,14 +247,18 @@ pub(super) fn scan(tokens: Vec<String>) -> Result<SelectedRequest, ParseFailure>
                     (spec.apply)(&mut options, value, envelope)?;
                     options.seen.push(spec.spelling);
                 } else if token.starts_with('-') && token.len() > 1 {
+                    let words = positionals
+                        .iter()
+                        .filter_map(word_literal)
+                        .collect::<Vec<_>>();
+                    let context = help_context(&words);
+                    // The options of a command that does not exist say nothing, so it goes first.
+                    if let Some(word) = help::unknown_command_word(&words) {
+                        return Err(unknown_command(context, word, envelope));
+                    }
                     return Err(usage_with(
                         UsageReason::UnknownOption {
-                            context: help_context(
-                                &positionals
-                                    .iter()
-                                    .filter_map(word_literal)
-                                    .collect::<Vec<_>>(),
-                            ),
+                            context,
                             option: token.clone(),
                         },
                         envelope,
@@ -370,7 +375,8 @@ fn resolve(positionals: Vec<Token>, options: Options) -> Result<Request, ParseFa
             }
         })
         .collect();
-    let request = resolve_words(&words, &options, envelope)?;
+    let request = resolve_words(&words, &options, envelope)
+        .map_err(|failure| misplaced_operand(failure, &options))?;
     if let Some(command) = grammar::COMMANDS
         .iter()
         .filter(|command| words.starts_with(command.words))

@@ -1,18 +1,27 @@
 //! Localized invocation rejection reasons; the invocation grammar owns admission.
 
 use super::Locale;
+use crate::invocation::{HelpTopic, UsageContext, help_paths};
+use std::sync::LazyLock;
 
 mod advice;
+
+/// The conditions of `agent wait --until`, as the grammar declares them.
+static UNTIL: LazyLock<String> =
+    LazyLock::new(|| crate::invocation::grammar::values::UNTIL_VALUES.join(", "));
 
 impl super::CliText {
     /// The localized `invalid-usage` stderr diagnostic: one concrete cause
     /// plus a help hint that always names a real path. `None` and the
     /// `Invalid` fallback keep the original generic text.
     pub(super) fn cli_usage(self, usage: Option<&crate::invocation::UsageReason>) -> String {
-        use crate::invocation::{ExpectedValue, SendSourceCause, UsageContext, UsageReason};
+        use crate::invocation::{ExpectedValue, SendSourceCause, UsageReason};
         let Some(reason) = usage else {
             return self.locale.usage_failure().to_owned();
         };
+        if let Some(dropped) = advice::dropped(reason) {
+            return self.cli_dropped_command(dropped);
+        }
         let echo = |value: &str| crate::cli_text::escape::diagnostic_token(value);
         let context = |context: UsageContext| match context {
             UsageContext::Root => "orchbee".to_owned(),
@@ -276,10 +285,8 @@ impl super::CliText {
             (Locale::ZhCn, ExpectedValue::OutputLines) => {
                 "0–4294967295 的无符号十进制整数（钳制到 1000）"
             }
-            (Locale::EnUs, ExpectedValue::AgentStartTimeout) => {
-                "a decimal integer from 3001 to 300000"
-            }
-            (Locale::ZhCn, ExpectedValue::AgentStartTimeout) => "3001–300000 的十进制整数",
+            (Locale::EnUs, ExpectedValue::AgentStartTimeout) => "3001 to 300000 milliseconds",
+            (Locale::ZhCn, ExpectedValue::AgentStartTimeout) => "3001–300000 毫秒",
             (Locale::EnUs, ExpectedValue::AgentStartProvider) => {
                 "the command of an Agent, such as claude, codex or agy; orchbee agent start --help lists them"
             }
@@ -296,26 +303,34 @@ impl super::CliText {
                 "an argument without control characters"
             }
             (Locale::ZhCn, ExpectedValue::AgentStartArgument) => "不含控制字符的参数",
-            (Locale::EnUs, ExpectedValue::WaitTimeout) => "a decimal integer from 1 to 3600000",
-            (Locale::EnUs, ExpectedValue::AgentWaitTimeout) => {
-                "a decimal integer from 1 to 86400000"
-            }
-            (Locale::ZhCn, ExpectedValue::AgentWaitTimeout) => "1–86400000 的十进制整数",
+            (Locale::EnUs, ExpectedValue::WaitTimeout) => "1 to 3600000 milliseconds",
+            (Locale::EnUs, ExpectedValue::AgentWaitTimeout) => "1 to 86400000 milliseconds",
+            (Locale::ZhCn, ExpectedValue::AgentWaitTimeout) => "1–86400000 毫秒",
             (Locale::EnUs, ExpectedValue::OutputCursor) => {
                 "now or an output cursor returned by this terminal"
             }
             (Locale::ZhCn, ExpectedValue::OutputCursor) => "now 或此终端返回的输出游标",
-            (Locale::ZhCn, ExpectedValue::WaitTimeout) => "1–3600000 的十进制整数",
+            (Locale::ZhCn, ExpectedValue::WaitTimeout) => "1–3600000 毫秒",
             (Locale::EnUs, ExpectedValue::SendText) => {
                 "nonempty text of at most 4096 bytes including the '--enter' CR"
             }
             (Locale::ZhCn, ExpectedValue::SendText) => {
                 "非空文本，计入 '--enter' 的回车后不超过 4096 字节"
             }
-            (Locale::EnUs, ExpectedValue::SendKey) => "one of the accepted '--key' names",
-            (Locale::ZhCn, ExpectedValue::SendKey) => "'--key' 接受的按键名之一",
-            (Locale::EnUs, ExpectedValue::PageTimeout) => "a decimal integer from 1 to 600000",
-            (Locale::ZhCn, ExpectedValue::PageTimeout) => "1–600000 的十进制整数",
+            (Locale::EnUs, ExpectedValue::SendKey) => {
+                "enter, escape, tab, backspace, delete, insert, space, up, down, left, right, home, end, page-up, page-down, f1 to f25 or one character, with ctrl+, alt+, shift+ or super+ in front if needed"
+            }
+            (Locale::ZhCn, ExpectedValue::SendKey) => {
+                "enter、escape、tab、backspace、delete、insert、space、up、down、left、right、home、end、page-up、page-down、f1 到 f25 或单个字符，前面可加 ctrl+、alt+、shift+ 或 super+"
+            }
+            (Locale::EnUs, ExpectedValue::StartDirectory) => {
+                "an absolute path, or follow, home, current or workspace"
+            }
+            (Locale::ZhCn, ExpectedValue::StartDirectory) => {
+                "绝对路径，或 follow、home、current、workspace 之一"
+            }
+            (Locale::EnUs, ExpectedValue::PageTimeout) => "1 to 600000 milliseconds",
+            (Locale::ZhCn, ExpectedValue::PageTimeout) => "1–600000 毫秒",
             (Locale::EnUs, ExpectedValue::PageElement) => {
                 "an element reference from 'orchbee browser read', such as e5"
             }
@@ -439,12 +454,7 @@ impl super::CliText {
                 "the unchanged cursor returned by the same command and backend"
             }
             (Locale::ZhCn, ExpectedValue::AgentCursor) => "同一命令和后端返回的原样游标",
-            (Locale::EnUs, ExpectedValue::AgentWaitUntil) => {
-                "one of the fourteen 'agent wait --until' conditions"
-            }
-            (Locale::ZhCn, ExpectedValue::AgentWaitUntil) => {
-                "'agent wait --until' 的十四个条件名之一"
-            }
+            (_, ExpectedValue::AgentWaitUntil) => UNTIL.as_str(),
             (Locale::EnUs, ExpectedValue::AgentAfterRevision) => {
                 "a decimal integer from 0 to 9007199254740991"
             }
@@ -485,6 +495,7 @@ impl super::CliText {
                 "键名、f1..f25、space 或单个字符，可组合 ctrl/alt/shift/super；至多 64 个"
             }
         };
+        let advice::Advice { candidates, help } = advice::advice(reason);
         let (problem, hint) = match reason {
             UsageReason::Invalid => return self.locale.usage_failure().to_owned(),
             UsageReason::ArgumentEnvelope => (
@@ -523,7 +534,7 @@ impl super::CliText {
                 match self.locale {
                     Locale::EnUs => format!("Unknown option {}.", echo(option)),
                     Locale::ZhCn => format!("未知选项 {}。", echo(option)),
-                },
+                } + &self.stray_option(*context, option, candidates.is_empty()),
                 hint(*context),
             ),
             UsageReason::UnexpectedOption {
@@ -537,7 +548,7 @@ impl super::CliText {
                     Locale::ZhCn => {
                         format!("'{option}' 不是 '{}' 的有效选项。", context(*ctx))
                     }
-                },
+                } + &self.stray_option(*ctx, option, candidates.is_empty()),
                 hint(*ctx),
             ),
             UsageReason::DuplicateOption { option } => (
@@ -557,7 +568,7 @@ impl super::CliText {
                         format!("Options '{first}' and '{second}' cannot be combined.")
                     }
                     Locale::ZhCn => format!("选项 '{first}' 和 '{second}' 不能组合使用。"),
-                },
+                } + self.waits_already(first, second),
                 hint(*ctx),
             ),
             UsageReason::OneAgentOnly {
@@ -643,7 +654,10 @@ impl super::CliText {
                     Locale::EnUs => format!("No help topic matches {}.", echo(path)),
                     Locale::ZhCn => format!("没有与 {} 匹配的帮助主题。", echo(path)),
                 },
-                hint(UsageContext::Root),
+                advice::known_scope(reason).map_or_else(
+                    || hint(UsageContext::Root),
+                    |scope| format!("orchbee {scope} --help"),
+                ),
             ),
             UsageReason::MisplacedFlag {
                 context: ctx,
@@ -661,6 +675,19 @@ impl super::CliText {
                 match self.locale {
                     Locale::EnUs => format!("Invalid '{option}' (expected {}).", expected(ExpectedValue::LaunchEnvironment)),
                     Locale::ZhCn => format!("'{option}' 无效（应为{}）。", expected(ExpectedValue::LaunchEnvironment)),
+                },
+                hint(*ctx),
+            ),
+            // The value it most likely means says more than the whole list of names.
+            UsageReason::InvalidValue {
+                context: ctx,
+                option,
+                value,
+                expected: ExpectedValue::SendKey | ExpectedValue::AgentWaitUntil,
+            } if !candidates.is_empty() => (
+                match self.locale {
+                    Locale::EnUs => format!("Invalid value {} for '{option}'.", echo(value)),
+                    Locale::ZhCn => format!("'{option}' 的值 {} 无效。", echo(value)),
                 },
                 hint(*ctx),
             ),
@@ -757,11 +784,11 @@ impl super::CliText {
                 hint(*ctx),
             ),
         };
-        let suggestions = advice::suggestions(reason);
-        let advice = if suggestions.is_empty() {
+        let hint = help.map_or(hint, |path| format!("orchbee {path} --help"));
+        let advice = if candidates.is_empty() {
             String::new()
         } else {
-            let candidates = suggestions
+            let candidates = candidates
                 .iter()
                 .map(|candidate| format!("\"{candidate}\""))
                 .collect::<Vec<_>>()
@@ -786,6 +813,78 @@ impl super::CliText {
             }
         }
         diagnostic
+    }
+
+    /// A command an earlier release had, for an Agent whose notes are older than this build.
+    fn cli_dropped_command(self, dropped: &advice::Dropped) -> String {
+        let advice::Dropped { path, release, now } = dropped;
+        match (self.locale, now) {
+            (Locale::EnUs, Some(now)) => format!(
+                "'orchbee {path}' was dropped in {release}. Use 'orchbee {now}' instead. Run 'orchbee {now} --help'.\n"
+            ),
+            (Locale::ZhCn, Some(now)) => format!(
+                "'orchbee {path}' 已在 {release} 中移除，请改用 'orchbee {now}'。请运行 ‘orchbee {now} --help’。\n"
+            ),
+            (Locale::EnUs, None) => {
+                format!("'orchbee {path}' was dropped in {release}, and nothing replaces it.\n")
+            }
+            (Locale::ZhCn, None) => {
+                format!("'orchbee {path}' 已在 {release} 中移除，没有替代命令。\n")
+            }
+        }
+    }
+
+    /// Where the value of an option the command does not take goes, or whose option it is;
+    /// `unlike` when it resembles none the command takes.
+    fn stray_option(self, context: UsageContext, option: &str, unlike: bool) -> String {
+        let UsageContext::Path(path) = context else {
+            return String::new();
+        };
+        let option = option.split('=').next().unwrap_or(option);
+        let command = help_paths().iter().find_map(|known| match known.topic() {
+            HelpTopic::Command(command) if command.as_str() == path => Some(command),
+            _ => None,
+        });
+        if let Some(example) = command.and_then(|path| self.cli_operand_example(path, option)) {
+            return match self.locale {
+                Locale::EnUs => {
+                    format!(" Its value goes without an option, as in '{example}'.")
+                }
+                Locale::ZhCn => format!("它的值直接写出，不带选项，例如 '{example}'。"),
+            };
+        }
+        match (self.locale, path, option) {
+            (Locale::EnUs, "agent list", "--machine") => {
+                " It lists the Agents of the whole Session, whichever machine they run on."
+            }
+            (Locale::ZhCn, "agent list", "--machine") => {
+                "它会列出整个会话的 Agent，不论它们在哪台机器上运行。"
+            }
+            (Locale::EnUs, "agent wait", "--all") => {
+                " Name each Agent, as in 'orchbee agent wait <agent> <agent>'."
+            }
+            (Locale::ZhCn, "agent wait", "--all") => {
+                "请逐个写出 Agent 的名字，例如 'orchbee agent wait <agent> <agent>'。"
+            }
+            (Locale::EnUs, "agent start", _) if unlike => {
+                " Options for the Agent's own program go last, after '--', as in 'orchbee agent start <program> -- <args>'."
+            }
+            (Locale::ZhCn, "agent start", _) if unlike => {
+                "Agent 程序自己的选项写在最后，放在 '--' 之后，例如 'orchbee agent start <program> -- <args>'。"
+            }
+            _ => "",
+        }
+        .to_owned()
+    }
+
+    /// Why `terminal run` takes one of its two waiting options.
+    fn waits_already(self, first: &str, second: &str) -> &'static str {
+        let options = [first, second];
+        match self.locale {
+            _ if !(options.contains(&"--wait") && options.contains(&"--capture")) => "",
+            Locale::EnUs => " '--capture' waits for the command already.",
+            Locale::ZhCn => "'--capture' 本身就会等待命令结束。",
+        }
     }
 
     /// What went wrong where a text arrives as several arguments: its quotes are missing, or the
@@ -826,7 +925,18 @@ impl super::CliText {
                 Locale::ZhCn => "'orchbee agent list' 会列出运行中的 Agent 及其名称。",
             });
         }
-        if cfg!(windows) && requirement.starts_with('<') {
+        let handle = [
+            "<agent>",
+            "<area>",
+            "<content>",
+            "<panel>",
+            "<project>",
+            "<tab>",
+            "<target>",
+            "<terminal>",
+            "<workspace>",
+        ];
+        if cfg!(windows) && handle.iter().any(|kind| requirement.starts_with(kind)) {
             hint.push_str(match self.locale {
                 Locale::EnUs => {
                     " PowerShell drops a word that starts with '@'; write a handle without it, such as panel:0x9."

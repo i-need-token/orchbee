@@ -28,6 +28,7 @@ mod send_key;
 pub(crate) use layouts::{LayoutApplyCommand, LayoutExportCommand, LayoutExportScope};
 pub(crate) use layouts::{LayoutDestination, LayoutTabDestination};
 pub(crate) use named_sessions::NamedSessionCommand;
+pub(crate) use send_key::names_key;
 mod machine_change;
 pub(crate) mod machine_routing;
 mod machines;
@@ -111,13 +112,14 @@ use launch_options::{
     profile_selector, reject_launch_profile_conflict, required_launch_option,
 };
 use option_scope::{
-    business_options, check_scope, reject_extras, reject_extras_scope, reject_filters, required,
+    business_options, check_scope, misplaced_operand, reject_extras, reject_extras_scope,
+    reject_filters, required,
 };
 use scan::{format_envelope, scan};
 use send_input::{parse_send_key, send_input};
 use server_stop::{confirm_option_required, stop_command};
-pub(crate) use target_syntax::label_requires_id;
 use target_syntax::{ZERO_IDENTITY, target, valid_typed_id};
+pub(crate) use target_syntax::{label_requires_id, names_handle};
 use wait_options::{close_wait, wait_matcher_option, wait_timeout_option};
 use workbench_options::{
     close_generation_option, directory_option, geometry_option, label_option, panel_direction,

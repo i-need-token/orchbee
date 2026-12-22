@@ -173,11 +173,17 @@ identity. A bare ID that selects different resources across both kinds is ambigu
   custom headings or explanatory layouts for individual command families.
 - Commands that accept `--format` show both a default text example and an explicit JSON example.
 - A missing child on a family path lists its direct commands. A usage diagnostic may add at most
-  three candidates from the grammar scope at the failure point: direct children for an unknown
-  command, chosen by close spelling or a declared common synonym, or admitted options for the root,
-  selected family, or exact command path. A stray word on a command that admits `--label` may be
-  offered as `--label <word>`. Diagnostics raised before the grammar runs point at the help of the
-  command path the leading words spell. Advice never changes parsing, validity, or effects.
+  three candidates for the word it refuses: for an unknown command, complete command paths, by a
+  declared meaning that may lie in another family, or else by close spelling among the direct
+  children; for an option, what the root, selected family, or exact command path admits; for a
+  value, the accepted one it most likely means. The help hint follows a single command candidate. A
+  stray word on a command that admits `--label` may be offered as `--label <word>`, and an option
+  typed for a positional operand is answered with the command's operands. An unknown command is
+  reported before the options after it. Diagnostics raised before the grammar runs point at the help
+  of the command path the leading words spell. Advice never changes parsing, validity, or effects.
+- Removing or renaming a command path that a release offered records it as dropped, with that
+  release and the command that replaces it. A caller who learned the path from an earlier version is
+  told both instead of a guess.
 - `--version` is legal only as the sole argument and prints one line naming the executable and its
   version.
 - `completion <shell>` prints a static projection of the grammar for a declared closed set of

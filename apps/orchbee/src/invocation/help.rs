@@ -60,6 +60,25 @@ pub(super) fn invocation_topic(words: &[&str]) -> Option<HelpTopic> {
         .map(|path| path.topic)
 }
 
+/// The word after the family `words` name that is no command of it, or the first word where it
+/// names no family; none where a command, or a family that takes an operand, is named.
+pub(super) fn unknown_command_word<'a>(words: &[&'a str]) -> Option<&'a str> {
+    if words.first() == Some(&"help") {
+        return None;
+    }
+    let known = HELP_PATHS
+        .iter()
+        .filter(|path| words.starts_with(path.words))
+        .max_by_key(|path| path.words.len());
+    match known {
+        Some(path) => match path.topic {
+            HelpTopic::Command(_) | HelpTopic::Family(Family::Completion) => None,
+            HelpTopic::Family(_) => words.get(path.words.len()).copied(),
+        },
+        None => words.first().copied(),
+    }
+}
+
 pub(super) fn context_topic(words: &[&str]) -> Option<HelpTopic> {
     HELP_PATHS
         .iter()

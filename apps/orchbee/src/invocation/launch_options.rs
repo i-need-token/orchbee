@@ -26,7 +26,7 @@ pub(super) fn launch_options_with_directory(
                     context,
                     option: "--cwd",
                     value: options.cwd.clone().unwrap_or_default(),
-                    expected: ExpectedValue::DirectoryPath,
+                    expected: ExpectedValue::StartDirectory,
                 },
                 envelope,
             )

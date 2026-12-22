@@ -225,30 +225,7 @@ pub(crate) fn refused(
         Some(format),
         locale,
     );
-    result.stderr = format!(
-        "{} [{}; remoteOutcome={}]\n",
-        CliText::new(locale).cli_machine_route_failure(),
-        code,
-        outcome.token()
-    );
-    // The remote, this build or the hub refused until one side changes, so name what must change.
-    if matches!(
-        message,
-        "unsupported-machine"
-            | "remote-unsupported"
-            | "remote-not-installed"
-            | "remote-other-environment"
-            | "auth-required"
-            | "host-untrusted"
-            | "host-key-changed"
-            | "version-incompatible"
-            | "hub-elevated"
-    ) {
-        result
-            .stderr
-            .push_str(CliText::new(locale).cli_machine_message(message));
-        result.stderr.push('\n');
-    }
+    result.stderr = format!("{}\n", CliText::new(locale).cli_machine_message(message));
     result
 }
 fn encoded(reply: Reply) -> Output {

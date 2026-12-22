@@ -48,6 +48,20 @@ pub(super) fn check_scope(
     Ok(())
 }
 
+/// A missing operand is often typed as an option the command does not take, such as `--panel`, and
+/// that option then says more than the operand that is missing.
+pub(super) fn misplaced_operand(failure: ParseFailure, options: &Options) -> ParseFailure {
+    match &failure.usage {
+        Some(UsageReason::MissingRequired {
+            context,
+            requirement,
+        }) if requirement.starts_with('<') => check_scope(options, *context, failure.envelope)
+            .err()
+            .unwrap_or(failure),
+        _ => failure,
+    }
+}
+
 pub(super) fn required(
     slot: &Option<String>,
     context: UsageContext,

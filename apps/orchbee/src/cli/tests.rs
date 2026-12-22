@@ -192,8 +192,8 @@ fn usage_advice_uses_command_scope_and_preserves_usage_exits() {
     use std::ffi::OsString;
 
     for (words, suggestion) in [
-        (vec!["agnet", "list"], "agent"),
-        (vec!["agent", "lsit"], "list"),
+        (vec!["agnet", "list"], "orchbee agent"),
+        (vec!["agent", "lsit"], "orchbee agent list"),
         (vec!["tab", "create", "--labl", "work"], "--label"),
     ] {
         for locale in [Locale::EnUs, Locale::ZhCn] {

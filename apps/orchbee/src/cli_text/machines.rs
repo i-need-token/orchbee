@@ -88,14 +88,6 @@ impl super::CliText {
         }
     }
 
-    /// The line a refused `--machine` command adds after its reason: nothing ran there.
-    pub(crate) const fn cli_machine_route_failure(self) -> &'static str {
-        match self.locale {
-            Locale::EnUs => "Remote command was not submitted.",
-            Locale::ZhCn => "远端命令未提交。",
-        }
-    }
-
     pub(crate) fn cli_machine_help(
         self,
         path: crate::invocation::CommandPath,

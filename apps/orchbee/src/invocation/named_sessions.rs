@@ -6,7 +6,7 @@ use super::{
     ExpectedValue, FailureEnvelope, Options, OutputFormat, ParseFailure, Request,
     ServerStopCommand, UsageContext, UsageReason, check_scope, confirm_option_required,
     missing_command, missing_required, reject_extras_scope, reject_filters, stop_command,
-    unexpected_argument, usage_with,
+    unexpected_argument, unknown_command, usage_with,
 };
 use orchbee_local_runtime::{SessionLabel, SessionName};
 
@@ -132,7 +132,7 @@ pub(super) fn parse(
             }
         }
         ["session", word, ..] => {
-            return Err(unexpected_argument(
+            return Err(unknown_command(
                 UsageContext::Path("session"),
                 word,
                 envelope,

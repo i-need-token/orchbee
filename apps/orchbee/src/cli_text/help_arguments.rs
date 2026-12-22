@@ -39,9 +39,47 @@ enum Argument {
     Page,
 }
 
-impl super::CliText {
-    pub(crate) fn cli_help_arguments(self, path: CommandPath) -> Vec<(&'static str, &'static str)> {
-        let roles: &[Argument] = match path {
+impl Argument {
+    /// The options people and Agents type for this operand, which is none.
+    const fn typed_as(self) -> &'static [&'static str] {
+        match self {
+            Self::Project => &["--project"],
+            Self::Workspace => &["--workspace"],
+            Self::Tab => &["--tab"],
+            Self::Panel => &["--panel", "--pane"],
+            Self::Content => &["--content"],
+            Self::Terminal | Self::TerminalOrPanel => &["--terminal"],
+            Self::Agent | Self::Agents => &["--agent", "--to", "--name"],
+            Self::Command => &["--command", "--cmd", "-c"],
+            Self::Text => &["--text", "--message", "--prompt", "--task", "-m"],
+            Self::Keys => &["--key", "--keys"],
+            Self::Provider => &["--program", "--provider", "--agent"],
+            Self::Session => &["--name"],
+            Self::Url => &["--url"],
+            Self::Page => &["--page", "--content"],
+            Self::Title => &["--title"],
+            Self::Args
+            | Self::Client
+            | Self::Request
+            | Self::Ssh
+            | Self::Machine
+            | Self::Channel
+            | Self::Profile
+            | Self::Schema
+            | Self::ConfiguredCommand
+            | Self::Pane
+            | Self::Action
+            | Self::Repository
+            | Self::InstalledRepository
+            | Self::Path
+            | Self::Plugin
+            | Self::LentNode => &[],
+        }
+    }
+
+    /// The operands of `path`, in the order they are typed.
+    const fn of(path: CommandPath) -> &'static [Self] {
+        match path {
             CommandPath::OperationStatus | CommandPath::OperationResume => &[Argument::Request],
 
             CommandPath::PanelGraphicsSet => &[Argument::Panel],
@@ -208,8 +246,28 @@ impl super::CliText {
             CommandPath::ServerAgentManifests => &[],
             CommandPath::ServerReloadAgentManifests => &[],
             CommandPath::ServerStop => &[],
-        };
-        roles.iter().map(|role| {
+        }
+    }
+}
+
+impl super::CliText {
+    /// The command at `path` with its operands, where `option` was typed for one of them, whose value
+    /// goes without an option; none where the command has no such operand.
+    pub(super) fn cli_operand_example(self, path: CommandPath, option: &str) -> Option<String> {
+        let typed = |role: &Argument| role.typed_as().contains(&option);
+        if !Argument::of(path).iter().any(typed) {
+            return None;
+        }
+        let operands = self
+            .cli_help_arguments(path)
+            .into_iter()
+            .map(|(label, _)| label)
+            .collect::<Vec<_>>();
+        Some(format!("orchbee {} {}", path.as_str(), operands.join(" ")))
+    }
+
+    pub(crate) fn cli_help_arguments(self, path: CommandPath) -> Vec<(&'static str, &'static str)> {
+        Argument::of(path).iter().map(|role| {
             let (label, english, chinese) = match *role {
                 Argument::Project => ("<target>", "Project ID, project:0x<hex>, or exact label; ID/selector syntax takes priority. Use the real ID for labels with that syntax.", "项目 ID、project:0x<hex> 或精确名称；优先解析 ID 和选择器。名称形似 ID 或选择器时，请使用实际 ID。"),
                 Argument::Workspace => ("<target>", "Workspace ID, workspace:0x<hex>, or exact label; ID/selector syntax takes priority. Use the real ID for labels with that syntax.", "工作区 ID、workspace:0x<hex> 或精确名称；优先解析 ID 和选择器。名称形似 ID 或选择器时，请使用实际 ID。"),

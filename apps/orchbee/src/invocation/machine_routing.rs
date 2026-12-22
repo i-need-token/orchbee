@@ -127,7 +127,7 @@ fn folder_elsewhere(mut failure: ParseFailure, selector: &str) -> ParseFailure {
             expected,
             ..
         }) = &mut failure.usage
-        && *expected == ExpectedValue::DirectoryPath
+        && *expected == ExpectedValue::StartDirectory
     {
         *expected = ExpectedValue::MachineDirectoryPath;
     }

@@ -616,7 +616,16 @@ impl super::CliText {
 
     fn cli_invalid_identifier(self, resource: &str, target: &str, list: &str) -> String {
         let escaped = crate::cli_text::escape::quoted(target);
+        let handle = format!("{resource}:{target}");
+        // A handle keeps its kind in front of its number.
+        let meant = target.starts_with("0x") && crate::invocation::names_handle(&handle);
         let refusal = match self.locale {
+            Locale::EnUs if meant => {
+                format!("Invalid {resource} identifier {escaped}. Did you mean \"{handle}\"?")
+            }
+            Locale::ZhCn if meant => {
+                format!("无效的 {resource} 标识符 {escaped}。是否要输入 \"{handle}\"？")
+            }
             Locale::EnUs => format!("Invalid {resource} identifier {escaped}."),
             Locale::ZhCn => format!("无效的 {resource} 标识符 {escaped}。"),
         };

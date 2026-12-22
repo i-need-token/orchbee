@@ -8,7 +8,7 @@ use super::{Failure, FailureKind, output, results::TerminalRow};
 use crate::cli_text::CliText;
 use crate::cli_text::escape::unquoted;
 use crate::invocation::QueryCommand;
-use crate::invocation::{OutputSelection, OutputSource};
+use crate::invocation::{OutputSelection, OutputSource, OutputTarget};
 use crate::localization::Locale;
 
 pub(crate) mod ansi;
@@ -275,8 +275,8 @@ impl super::results::OwnedDocument for TerminalOutputDoc {
     /// `terminal read` emits the observed content itself: one output line
     /// per emitted grid row — or, under `--source recent-unwrapped`, per joined logical
     /// line — preserving printable text and escaping controls, followed by
-    /// the localized markers for tail-omitted entries and
-    /// budget-omitted rows.
+    /// the localized markers for tail-omitted entries,
+    /// budget-omitted rows and a program that keeps no earlier ones.
     fn render(
         &self,
         out: &mut Bounded,
@@ -298,6 +298,20 @@ impl super::results::OwnedDocument for TerminalOutputDoc {
             out.push(&CliText::new(locale).cli_read_truncated(
                 usize::try_from(self.range.capacity_omitted).unwrap_or(usize::MAX),
             ))?;
+        }
+        let more = matches!(
+            self.selection.source,
+            OutputSource::Recent | OutputSource::RecentUnwrapped
+        ) && self.selection.lines.unwrap_or(80) > self.screen_rows;
+        if self.alternate && more {
+            let agent = matches!(
+                command,
+                QueryCommand::TerminalOutput {
+                    target: OutputTarget::Agent(_),
+                    ..
+                }
+            );
+            out.push(CliText::new(locale).cli_read_full_screen(agent))?;
         }
         Ok(())
     }

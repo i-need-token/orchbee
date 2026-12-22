@@ -38,6 +38,11 @@ fn claim(value: &str) -> Option<(Resource, bool)> {
         .then(|| (resource, valid_selector_identity(payload)))
 }
 
+/// Whether `value` is a handle such as `panel:0x9`, whatever it names.
+pub(crate) fn names_handle(value: &str) -> bool {
+    claim(value).is_some_and(|(_, admitted)| admitted)
+}
+
 /// Compact identities have a distinct `0x` marker and all significant digits.
 fn valid_selector_identity(payload: &str) -> bool {
     payload.strip_prefix("0x").is_some_and(|hex| {
