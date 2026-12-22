@@ -23,6 +23,7 @@ import {
 } from '../../file-session';
 import {
 	findWorkbenchWorkspace,
+	listWorkspaceDockedContexts,
 	workspaceHoldsArea,
 	type WorkbenchWorkspace,
 } from '../../project-workspace';
@@ -822,20 +823,41 @@ export function useWorkbenchFileContents({
 			return true;
 		},
 	);
+	/** The docked Area that shows a file in this window, else the first that holds one. */
+	const dockedFileArea = (
+		workspace: WorkbenchWorkspace,
+		panels: readonly PlacedPanel[],
+	): string | undefined => {
+		const docked = new Set(listWorkspaceDockedContexts(workspace));
+		const files = panels.filter(
+			({ panel, terminalContextId }) =>
+				panel.content.kind === 'file' && docked.has(terminalContextId),
+		);
+		const shown = files.find(
+			({ tabId, terminalContextId }) =>
+				runtime.getTerminalContext(terminalContextId)?.panelWorkspaceStore.getActiveTabId() ===
+				tabId,
+		);
+		return (shown ?? files[0])?.terminalContextId;
+	};
 	/**
 	 * A new Tab right after the Tab this window shows in the Area that last showed a file, as VS Code
-	 * opens an editor beside the active one; without such an Area, in the floating window.
+	 * opens an editor beside the active one; where that Area is gone or this window has only started, in
+	 * the docked Area that has files, and without one in the floating window.
 	 */
 	const fileOpenPlace = (
 		workspace: WorkbenchWorkspace,
+		panels: readonly PlacedPanel[],
 	):
 		| { readonly kind: 'float' }
 		| { readonly index?: number; readonly kind: 'new-tab'; readonly terminalContextId: string } => {
-		const area = lastFileAreas.current.get(workspace.id);
+		const last = lastFileAreas.current.get(workspace.id);
+		const area =
+			last !== undefined && workspaceHoldsArea(workspace, last)
+				? last
+				: dockedFileArea(workspace, panels);
 		const store =
-			area === undefined || !workspaceHoldsArea(workspace, area)
-				? undefined
-				: runtime.getTerminalContext(area)?.panelWorkspaceStore;
+			area === undefined ? undefined : runtime.getTerminalContext(area)?.panelWorkspaceStore;
 		if (area === undefined || store === undefined) return { kind: 'float' };
 		const shown = store.getSnapshot().tabs.findIndex((tab) => tab.tabId === store.getActiveTabId());
 		return { kind: 'new-tab', terminalContextId: area, ...(shown < 0 ? {} : { index: shown + 1 }) };
@@ -894,7 +916,7 @@ export function useWorkbenchFileContents({
 			return reveal(existing.contentId, existing.place, workspace);
 		}
 		const machine = event.machine ?? workspaceMachine;
-		const destination = fileOpenPlace(workspace);
+		const destination = fileOpenPlace(workspace, panels);
 		const inPreview = event.preview && registry.previewsEnabled();
 		const replaced = inPreview ? previewIn(id, panels, workspaceMachine) : null;
 		// Another Area's preview stays there, as another VS Code group's does.

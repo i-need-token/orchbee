@@ -388,9 +388,10 @@ Panel that the Session keeps, and the overlay keeps only the views no content ca
   copy on a rename; only a content that really closed leaves unsaved text out of sight.
 - The File Bar opens a file where it is open already, showing its Tab; else as a new Tab right after
   the Tab this window shows in the Area of Tabs of the Workspace that last showed a file in this
-  window, docked or floating, as VS Code opens an editor beside the active one, else in the floating
-  window, which then shows large. The Area that shows the file becomes the one the keys act on, and
-  the file's view takes the keys.
+  window, docked or floating, as VS Code opens an editor beside the active one, or, before one did in
+  this run, in a docked Area that shows or holds one; else in the floating window, which then shows
+  large. The Area that shows the file becomes the one the keys act on, and the file's view takes the
+  keys.
 - A file opened for a look, as a click in the Explorer opens it, shows in preview, in italics, as in
   VS Code: the next such file takes its place in the same Tab while that Tab stands in the Area
   where files open. The Workspace has at most one preview in this window. An edit, a double click on
