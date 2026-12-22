@@ -1515,13 +1515,13 @@ impl WorkbenchClientConnection<'_> {
                 reason: Failure::SessionMismatch,
             }
         } else {
-            let conversation =
-                self.conversations
-                    .answer(&request.request_id, presentation, |memory| {
-                        self.service
-                            .terminals
-                            .agent_conversation(presentation, subagent, memory)
-                    });
+            let terminals = &self.service.terminals;
+            let conversation = self.conversations.answer(
+                &request.request_id,
+                presentation,
+                |memory| terminals.agent_conversation(presentation, subagent, memory),
+                || terminals.name_moved_conversation(presentation),
+            );
             Outcome::Conversation {
                 presentation_id: presentation.clone(),
                 conversation,

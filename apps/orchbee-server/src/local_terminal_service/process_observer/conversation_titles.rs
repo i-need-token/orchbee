@@ -4,7 +4,8 @@
 //! Every two seconds the thread takes each published Agent run on this machine whose records this
 //! build locates, Claude Code, Codex and Antigravity, and locates the record the run writes now:
 //! again every two seconds until there is one, then every ten, since a person can start another
-//! conversation in the same run. From the record and the Agent's own title file it reads only what
+//! conversation in the same run, and at once where a Client that shows the conversation finds the
+//! run in another one. From the record and the Agent's own title file it reads only what
 //! the title needs: the title the Agent gave the conversation, else the first line of the person's
 //! first message, as each provider's reader says. A Claude Code transcript is read once to its
 //! end and then only as it grows, at most 64 MiB a read, and its title stands only once the read
@@ -26,10 +27,10 @@ use orchbee_workbench_protocol::{
     PresentationConversationTitle, TerminalPresentationId,
 };
 use std::{
-    collections::HashMap,
+    collections::{HashMap, HashSet},
     io,
     path::{Path, PathBuf},
-    sync::{Weak, atomic::Ordering},
+    sync::{Mutex, PoisonError, Weak, atomic::Ordering},
     time::{Duration, Instant},
 };
 
@@ -37,6 +38,44 @@ use std::{
 const INTERVAL: Duration = Duration::from_secs(2);
 /// How long a located record stands before the run's record is located again.
 const RELOCATE_AFTER: Duration = Duration::from_secs(10);
+
+/// The Presentations whose Agents were found in another conversation since the last pass.
+#[derive(Default)]
+pub(super) struct Moves(Mutex<HashSet<TerminalPresentationId>>);
+
+impl Moves {
+    fn add(&self, presentation: &TerminalPresentationId) {
+        self.0
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .insert(presentation.clone());
+    }
+
+    fn waiting(&self) -> bool {
+        !self
+            .0
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .is_empty()
+    }
+
+    fn take(&self) -> HashSet<TerminalPresentationId> {
+        std::mem::take(&mut *self.0.lock().unwrap_or_else(PoisonError::into_inner))
+    }
+}
+
+impl LocalTerminalService {
+    /// Reads the title of the conversation the Agent in `presentation`'s terminal is in anew, now
+    /// that a Client that shows it found the Agent in another one.
+    pub(crate) fn name_moved_conversation(&self, presentation: &TerminalPresentationId) {
+        let wake = &self.process_observer.wake;
+        wake.moves.add(presentation);
+        // Taken so that the reads, which look for moves under it, cannot miss the wake-up.
+        if let Ok(_guard) = wake.wait.lock() {
+            wake.changed.notify_all();
+        }
+    }
+}
 
 /// What the title reads keep between two passes: each Agent run read, by the Presentation whose
 /// terminal it runs in.
@@ -142,7 +181,8 @@ impl Run {
 
 impl Titles {
     /// One pass: reads every Agent run's title and publishes each Presentation's.
-    fn pass(&mut self, service: &LocalTerminalService, stop: &std::sync::atomic::AtomicBool) {
+    fn pass(&mut self, service: &LocalTerminalService, wake: &Wake) {
+        let moved = wake.moves.take();
         let probes = match service.coordinator.lock() {
             Ok(coordinator) => coordinator.conversation_probes(),
             Err(_) => None,
@@ -162,15 +202,16 @@ impl Titles {
         });
         let now = Instant::now();
         for (presentation, binding, probe) in &probes {
-            if stop.load(Ordering::Acquire) {
+            if wake.stop.load(Ordering::Acquire) {
                 return;
             }
-            self.runs
-                .entry(presentation.clone())
-                .or_insert_with(|| {
-                    Run::new(binding.clone(), (probe.anchor.pid, probe.anchor.created))
-                })
-                .read(probe, &home, now);
+            let run = self.runs.entry(presentation.clone()).or_insert_with(|| {
+                Run::new(binding.clone(), (probe.anchor.pid, probe.anchor.created))
+            });
+            if moved.contains(presentation) {
+                run.located = None;
+            }
+            run.read(probe, &home, now);
         }
         let Ok(mut coordinator) = service.coordinator.lock() else {
             return;
@@ -196,14 +237,14 @@ pub(super) fn run(service: Weak<LocalTerminalService>, wake: &Wake) {
         let Some(service) = service.upgrade() else {
             return;
         };
-        titles.pass(&service, &wake.stop);
+        titles.pass(&service, wake);
         drop(service);
         let until = Instant::now() + INTERVAL;
         let Ok(mut guard) = wake.wait.lock() else {
             return;
         };
         // Other reads wake the same wait, so it waits on until the pass is due.
-        loop {
+        while !wake.moves.waiting() {
             if wake.stop.load(Ordering::Acquire) {
                 return;
             }

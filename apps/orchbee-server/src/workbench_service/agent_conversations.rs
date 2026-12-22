@@ -39,11 +39,13 @@ impl AgentConversations {
 
     /// The record the stream `request` of `presentation` names now: the one it named when that
     /// was located within the last second, else what `locate` finds, which runs without the lock.
+    /// `moved` hears when that is of another conversation than the stream named last.
     pub(crate) fn answer(
         &self,
         request: &WorkbenchRequestId,
         presentation: &TerminalPresentationId,
         locate: impl FnOnce(&mut RecordMemory) -> AgentConversation,
+        moved: impl FnOnce(),
     ) -> AgentConversation {
         let now = Instant::now();
         let held = self
@@ -53,8 +55,13 @@ impl AgentConversations {
         let mut lease = match held {
             Some(lease) if now.duration_since(lease.located) < RELOCATE_AFTER => lease,
             held => {
-                let mut memory = held.map(|lease| lease.memory).unwrap_or_default();
+                let (last, mut memory) = held
+                    .map(|lease| (Some(lease.conversation), lease.memory))
+                    .unwrap_or_default();
                 let conversation = locate(&mut memory);
+                if last.is_some_and(|last| identity(&last) != identity(&conversation)) {
+                    moved();
+                }
                 Lease {
                     presentation: presentation.clone(),
                     conversation,
@@ -95,6 +102,16 @@ impl FollowAdmission for AgentConversations {
                     AgentConversation::Absent { .. } => false,
                 }
         })
+    }
+}
+
+/// Which conversation `conversation` names; none for one without a record.
+fn identity(conversation: &AgentConversation) -> Option<&str> {
+    match conversation {
+        AgentConversation::Located {
+            conversation_id, ..
+        } => Some(conversation_id),
+        AgentConversation::Absent { .. } => None,
     }
 }
 

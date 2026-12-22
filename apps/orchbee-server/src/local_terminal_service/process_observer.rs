@@ -96,6 +96,7 @@ struct Wake {
     explanations: explanation::Requests,
     interfaces: interface::Requests,
     resumes: agent_resume::Requests,
+    moves: conversation_titles::Moves,
     manifests: manifests::Registry,
 }
 impl Wake {

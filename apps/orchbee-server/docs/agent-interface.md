@@ -240,8 +240,9 @@ own files, read only for that request.
 The Server reads the title of the conversation an Agent holds in each terminal and publishes it as
 the Presentation's `conversationTitle` to every Client of the Session that reads it, as the
 [Workbench schema](../../../schemas/workbench/README.md#projection) defines. A thread of the
-process observer finds the conversation's record as resume does, every 2 seconds until it finds one
-and every 10 seconds after, and reads only the lines the record gained, at most 64 MiB at a time.
+process observer finds the conversation's record as resume does, every 2 seconds until it finds one,
+every 10 seconds after, and at once where a Client that shows the conversation finds the Agent in
+another one, and reads only the lines the record gained, at most 64 MiB at a time.
 The title is the one the Agent gave the conversation, else the first line of the person's first
 message that is more than a slash command, such as `/compact` alone: Claude Code's last
 `custom-title`, else its last `ai-title`, else its last `summary`, else the first message, else its
