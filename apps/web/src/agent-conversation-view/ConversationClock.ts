@@ -18,8 +18,17 @@ export class ConversationClock {
 		this.#time = now();
 	}
 
-	/** The time as last taken, the same between ticks. */
-	readonly time = (): number => this.#time;
+	/**
+	 * The time as last taken, the same between ticks. While nothing counts there are none, so that what
+	 * starts to count then has the time taken again first.
+	 */
+	readonly time = (): number => {
+		if (this.#timer === null && this.#onScreen) {
+			const now = this.#now();
+			if (Math.abs(now - this.#time) >= TICK_MS) this.#time = now;
+		}
+		return this.#time;
+	};
 
 	readonly subscribe = (listener: () => void): (() => void) => {
 		this.#listeners.add(listener);
