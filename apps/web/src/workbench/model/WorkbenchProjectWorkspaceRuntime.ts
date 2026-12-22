@@ -107,6 +107,11 @@ interface WorkspaceKeys {
 interface WorkbenchProjectWorkspaceRuntimeOptions {
 	/** The view this window recovers, when it reopens; otherwise the publication's default view. */
 	readonly initialClientView?: WorkbenchClientView | undefined;
+	/**
+	 * The Areas of Tabs the window recovers its keys in, each Workspace's own last; a Workspace without
+	 * one has them in its first docked Area.
+	 */
+	readonly initialFocusedAreas?: readonly string[] | undefined;
 	/** What the Server published when this window connected. */
 	readonly initialPublication: WorkbenchPublication;
 }
@@ -147,6 +152,9 @@ export class WorkbenchProjectWorkspaceRuntime {
 
 	public constructor(options: WorkbenchProjectWorkspaceRuntimeOptions) {
 		this.adoptPublication(options.initialPublication, options.initialClientView);
+		for (const terminalContextId of options.initialFocusedAreas ?? []) {
+			this.focusArea(terminalContextId);
+		}
 	}
 
 	public readonly getSnapshot = (): ProjectWorkspaceState => this.state;
@@ -623,6 +631,17 @@ export class WorkbenchProjectWorkspaceRuntime {
 	public getFocusedArea(): string | null {
 		const workspace = this.activeWorkspace();
 		return workspace === undefined ? null : this.keysOf(workspace).area;
+	}
+
+	/**
+	 * The Areas of Tabs that have this window's keys in their Workspaces: of each Workspace the docked
+	 * one that last had them, then the floating one while it has them.
+	 */
+	public getFocusedAreas(): readonly string[] {
+		return this.state.workspaces.flatMap((workspace) => {
+			const { area, docked } = this.keysOf(workspace);
+			return area === docked ? [docked] : [docked, area];
+		});
 	}
 
 	/**

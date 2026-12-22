@@ -322,7 +322,7 @@ The packaged `orchbee:` origin and Electron User-Agent token select Desktop mode
 
 ## Navigation
 
-The Desktop composition uses one TanStack Router over memory history, because a window has no address bar. Canonical Workspace routes use `/workspaces/$workspaceId[/tabs/$tabId]`, independent of nullable Project membership. Old Project-qualified Workspace paths are not admitted. Group-only links resolve current membership; unknown Workspace/Tab identities remain unavailable. Navigation pushes history; canonicalization replaces it. Renderer focus recovery restores the exact surviving Workspace, Tab, Panel and child before explicit route reconciliation. See [`docs/navigation-routing.md`](docs/navigation-routing.md).
+The Desktop composition uses one TanStack Router over memory history, because a window has no address bar. Canonical Workspace routes use `/workspaces/$workspaceId[/tabs/$tabId]`, independent of nullable Project membership. Old Project-qualified Workspace paths are not admitted. Group-only links resolve current membership; unknown Workspace/Tab identities remain unavailable. Navigation pushes history; canonicalization replaces it. A reopened window restores where it was left, its Workspace, each Area's shown Tab and focused Panel and the Areas with its keys, before explicit route reconciliation. See [`docs/navigation-routing.md`](docs/navigation-routing.md).
 
 ## Settings
 

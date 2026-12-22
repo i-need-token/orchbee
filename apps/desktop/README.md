@@ -150,8 +150,8 @@ the list names it, because naming a Session that does not exist creates it; a Se
 since, or a list that comes late, leaves the window on its distribution's own. A Session that
 `ORCHBEE_DESKTOP_SESSION` names outside a release, or that a release's own environment names with
 `ORCHBEE_SESSION` or an Orchbee terminal's `ORCHBEE_RUNTIME_SCOPE`, wins over the kept one. In each
-Session the window opens at the terminal it last focused there, as
-[focus recovery](../web/docs/navigation-routing.md#terminal-focus-recovery) keeps it.
+Session the window opens where it was last left there, as a
+[reopened window](../web/docs/navigation-routing.md#reopened-window) does.
 
 The window stays when its Session stops, by the switcher's Stop Session… or anywhere else but Quit
 All, as the TUI stays. Once its connection has ended and the Sessions' list reads that Session stopped, the page

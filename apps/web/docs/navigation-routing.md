@@ -5,8 +5,8 @@
 `@orchbee/web` owns the route tree and the synchronization between router history and one
 client's Workbench Client View. Reusable Workbench packages remain router-independent. Every origin
 uses the same paths. A Desktop window has no address bar, so its router keeps memory history: a
-reload or a new start begins at `/`, and [terminal focus recovery](#terminal-focus-recovery)
-returns it to the terminal it last focused.
+reload or a new start begins at `/`, and a [reopened window](#reopened-window) returns to where it
+was left.
 
 | Runtime              | Origin example           | Route owner    |
 | -------------------- | ------------------------ | -------------- |
@@ -73,57 +73,58 @@ cannot settle a retired or replaced acceptance. No navigation is polled or repla
 Folder then rechecks canonical and current receipt plus the accepted current route before success
 ACK.
 
-## Terminal focus recovery
+## Reopened window
 
 - **Problem and inputs:** Reloading the Electron renderer replaces its in-memory Client View while
   the native window and the Server's Session survive, and a window that starts again finds its
-  Session's terminals restored. Without a client-local record, every Area of Tabs falls back to its
-  first Tab, the active Tab to its first Panel, and later keyboard input can reach a different
-  terminal. Trusted inputs are the runtime's latest publication and reconciled Client View, and the
-  Session name the bootstrap reports; the optional `localStorage` values are untrusted and
-  strict-parsed at the Web composition boundary. Missing, malformed, unavailable, or stale input, or
-  a bootstrap that names no Session, means no recovery hint.
-- **Data and ownership:** The Desktop composition owns two version-1 records. One is the
-  `orchbee:web:session-terminal-focus:v1` record: for each of at most 32 Sessions, the most recently
-  written first, the Session's name and exactly one bounded `TerminalPresentationId`. The other,
-  `orchbee:web:session-area-tabs:v1`, keeps for as many Sessions, in the same order, the Tab that
-  each Area of Tabs shows, docked or floating, by Terminal Context and Tab identity, for at most
-  1024 Areas. Letter case does not tell Sessions apart. Workbench remains the sole Client View and
+  Session's Tabs restored. Without a client-local record, the window shows its first Workspace,
+  every Area of Tabs its first Tab and that Tab its first Panel, and later keyboard input can reach
+  a different terminal. Trusted inputs are the runtime's latest publication and reconciled Client
+  View, and the Session name the bootstrap reports; the optional `localStorage` values are untrusted
+  and strict-parsed at the Web composition boundary. Missing, malformed, unavailable, or stale
+  input, or a bootstrap that names no Session, means no recovery hint.
+- **Data and ownership:** The Desktop composition owns two version-1 records, each for at most 32
+  Sessions, the most recently written first; letter case does not tell Sessions apart. The
+  `orchbee:web:session-view:v1` record keeps where the window is: its Workspace, for each of at most
+  1024 Areas of Tabs, docked or floating, the Tab it shows and that Tab's focused Panel, and the
+  Areas that have the window's keys, in each Workspace the docked one that last had them and then
+  the floating one that has them. The `orchbee:web:session-terminal-focus:v1` record keeps the one
+  bounded `TerminalPresentationId` that has the keys, and nothing while a file or a page has them;
+  it names a child terminal too, finds its terminal in whichever Area holds it by then, and is the
+  one that releases up to 0.1.0-beta.34 write and read. Workbench remains the sole Client View and
   logical-focus writer, the route remains authoritative for location and active Tab, and Terminal
   Host remains authoritative for the process and terminal. Both records are device-local view state,
-  hold no terminal content, and resolve after a restart because a restored Session keeps its
+  hold no terminal or file content, and resolve after a restart because a restored Session keeps its
   identities. Releases up to 0.1.0-beta.32 kept one identity for the page's lifetime in
   `sessionStorage` under `orchbee:web:terminal-focus-recovery:v1`, which no later release reads or
   writes.
-- **Outputs and model:** A deterministic projector starts from the default Client View in which each
-  Area shows the Tab recorded for it, or its first one where it no longer holds that Tab. When the
-  exact presentation still resolves, it then selects its stable Workspace, whose docked or floating
-  Area of Tabs holds it, and exact Tab, then restores that Tab's focused Panel and displayed child
-  presentation. Subsequent explicit route navigation retains authority. Workbench's existing
-  `autoFocus` projection moves real DOM focus only after the recovered terminal renderer is ready. A
-  missing target is an intentional no-op that retains the view it started from.
-- **Transitions:** The view a window starts with, and every committed Client View or
-  terminal-topology notification after it, resolves its one displayed terminal and, when it changed,
-  writes it as its Session's entry, first in the record. While the focused Panel shows no terminal,
-  another terminal of its Workspace stands in for it, so the window reopens in that Workspace: the
-  first one shown in the active Tab of that Panel's Area of Tabs, then of the docked Area, then of
-  the floating window, as picture in picture too, else the first one any Panel of the Workspace
-  shows. Only a view whose Workspace holds no terminal, or that shows no Workspace, removes that
-  entry, and an entry past the bound leaves. The same view, and every committed Client View after
-  it, writes the Tabs its Areas show as that Session's entry of the other record. Renderer bootstrap
-  reads its Session's entries once, before the window's first view writes them, and supplies the
-  projected candidate to Workbench before route reconciliation. Storage read, write, validation, or
-  quota failure never blocks startup or changes the current in-memory focus.
-- **Invariants and exclusions:** At most one bounded presentation identity is stored per Session,
-  and one Tab identity per Area. Recovery cannot create an identity, revive a removed presentation,
-  change shared state, send terminal input, or restore maximization, Split weights, multi-selection,
+- **Outputs and model:** A deterministic projector starts from the default Client View and gives
+  each Area the Tab and the focused Panel recorded for it, or its first ones where it no longer
+  holds that Tab, in the recorded Workspace. A recorded terminal that still resolves goes over that,
+  with its Workspace, exact Tab, focused Panel and displayed child presentation. The recorded Areas
+  that still exist have the keys in their Workspaces again, the recorded terminal's own last. A
+  floating window whose Area has them opens large, as it was left; every other one starts as picture
+  in picture. Subsequent explicit route navigation retains authority. Workbench's existing
+  `autoFocus` projection moves real DOM focus, or a page's keyboard, only after the recovered
+  terminal, file or page is ready. A missing target is an intentional no-op that retains the view it
+  started from.
+- **Transitions:** The view a window starts with, and every committed Client View after it, a move
+  of the keys to another Area included, writes its Session's entry of the view record when it
+  changed. The same views and every terminal-topology notification write the terminal the focused
+  Panel displays, or remove that entry while it displays none. A written entry goes first in its
+  record, and one past the bound leaves. Renderer bootstrap reads its Session's entries once, before
+  the window's first view writes them, and supplies the projected candidate to Workbench before
+  route reconciliation. Storage read, write, validation, or quota failure never blocks startup or
+  changes the current in-memory focus.
+- **Invariants and exclusions:** Only bounded identities are stored. Recovery cannot create an
+  identity, revive what was removed, change shared state, send terminal input, or restore
+  maximization, Split weights, the focused Panels of Tabs that did not show, multi-selection,
   scroll, search, output, or unrelated Client View or viewport facts. Full Client View recovery
   remains excluded. A window that Update relaunches receives its place as the bootstrap member
-  `relaunchPlace` of its first document, either the displayed terminal, projected as this record is,
-  or else the selected Workspace, opened by itself; the first document after a Session switch that
-  names a terminal receives that terminal the same way. It takes the place of the recorded terminal
-  for that document, over the recorded Tabs, nothing stores it, and a place that no longer resolves
-  changes nothing.
+  `relaunchPlace` of its first document, either the displayed terminal, projected as the recorded one
+  is, or else the selected Workspace; the first document after a Session switch that names a terminal
+  receives that terminal the same way. It takes the place of the recorded terminal for that document,
+  over the recorded view, nothing stores it, and a place that no longer resolves changes nothing.
 - TLA+ is not selected because each record has one synchronous writer, no asynchronous completion,
   and no ordering or cancellation state.
 

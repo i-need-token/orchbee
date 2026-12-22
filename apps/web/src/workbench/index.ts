@@ -7,7 +7,6 @@ export { WorkbenchProjectWorkspaceRuntime } from './model/WorkbenchProjectWorksp
 export { matchesWorkbenchProjectCreation } from './model/matchesWorkbenchProjectCreation';
 export { findActiveTerminalFocusTarget } from './utils/workbench-terminal-focus-target';
 export { resolveActiveTerminalPresentationId } from './utils/resolveActiveTerminalPresentationId';
-export { resolveReopenTerminalPresentationId } from './utils/resolveReopenTerminalPresentationId';
 export {
 	readWorkbenchClientSelection,
 	readWorkbenchShownContentId,

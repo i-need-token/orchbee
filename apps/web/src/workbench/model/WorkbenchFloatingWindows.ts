@@ -61,7 +61,7 @@ function sameWindow(first: WorkbenchFloatingWindow, second: WorkbenchFloatingWin
  * layout or shrinks to picture-in-picture, and keeps the tier it was last large at. One that nothing
  * here asked to show, which another Client or an Agent opened or a later run finds, starts shrunk, so
  * the terminal keeps the keys; one that appears while this Client waits for what it asked for starts
- * large.
+ * large, as does the one this window was left large with.
  */
 export class WorkbenchFloatingWindows {
 	/** A Workspace's window that holds nothing. */

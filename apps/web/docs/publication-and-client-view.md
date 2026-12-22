@@ -143,10 +143,11 @@ creating a Tab adds it for every Client and selects it only in the window that a
 window reconciles on its own.
 
 The Client View lives in memory. Closing a window destroys it, and a new one receives the default
-unless the application supplies a candidate. The Desktop composition stores only one bounded
-focused `TerminalPresentationId` for each Session and projects it into an otherwise default
-candidate, as [terminal focus recovery](navigation-routing.md#terminal-focus-recovery) describes. A
-window that Update relaunches opens its first document at the displayed terminal or selected
+unless the application supplies a candidate. The Desktop composition stores for each Session only
+bounded identities of where the window is, its Workspace, each Area's shown Tab and focused Panel and
+the Areas that have its keys, and projects them into an otherwise default candidate, as
+[Reopened window](navigation-routing.md#reopened-window) describes. A window that Update relaunches
+opens its first document at the displayed terminal or selected
 Workspace the window had, which Main passes on its command line and in the bootstrap, storing
 nothing. Any other full Client View recovery requires a separate accepted owner and contract.
 
