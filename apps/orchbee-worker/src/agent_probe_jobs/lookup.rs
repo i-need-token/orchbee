@@ -6,8 +6,6 @@
 //! the `PATH` its startup files leave, as a new terminal there starts a login shell.
 
 mod models;
-#[cfg(windows)]
-mod shell_path;
 #[cfg(all(test, windows))]
 mod tests;
 #[cfg(unix)]

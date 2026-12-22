@@ -19,6 +19,7 @@ import { fileURLToPath } from 'node:url';
 
 import { packager } from '@electron/packager';
 
+import { linkDevelopmentClient } from '../../../scripts/stage-native-windows.mjs';
 import {
 	DESKTOP_DISTRIBUTION_DESCRIPTOR_FILE_NAME,
 	createDesktopDevelopmentScope,
@@ -301,6 +302,13 @@ try {
 			console.info(`Packaged Orchbee Desktop (${distributionProfile.profileId}): ${application}`);
 			if (packaging.installer) await createMacDiskImage(application);
 			continue;
+		}
+		// The packager resolves a link it copies, so this one names the workspace this run removes.
+		if (process.platform === 'win32' && profileId === 'dev') {
+			linkDevelopmentClient(
+				path.join(output, 'resources', cohortDirectoryName),
+				cohortEnvironmentStem,
+			);
 		}
 		// The notices of what the application contains, beside the packaged Chromium notices.
 		runNode('third-party-notices.mjs', ['window', '--output', output]);

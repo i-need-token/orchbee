@@ -15,6 +15,7 @@
 //! directories, which cannot change whether a command is found, so they are kept here. A registry
 //! scope that cannot be read, or a projection past the Host's bounds, answers `None`: the Host
 //! then refuses the launch, so no shell would find anything.
+use orchbee_local_runtime::{EnvironmentKind, current_executable, environment_kind};
 use std::{collections::HashMap, ffi::OsString};
 use winsafe::{self as w, co};
 
@@ -78,9 +79,25 @@ struct Value {
     expandable: bool,
 }
 
+/// The `PATH` a development build names for its terminals: the folder of its cohort that holds its
+/// Client as `orchbee`, then what the shell would start with anyway. That lists the installed
+/// release's own folder, whose `orchbee` would act on the person's own Session. `None` in every
+/// other build, for a cohort without that folder, and where [`current`] has no answer.
+pub(crate) fn of_development_terminal() -> Option<String> {
+    if environment_kind() != EnvironmentKind::Development {
+        return None;
+    }
+    let commands = current_executable().ok()?.parent()?.join("bin");
+    if !commands.join("orchbee.exe").exists() {
+        return None;
+    }
+    let path = current()?.into_string().ok()?;
+    Some(format!("{};{path}", commands.to_str()?))
+}
+
 /// The `PATH` a shell launched now would start with, or `None` when the Host would refuse the
 /// launch.
-pub(super) fn current() -> Option<OsString> {
+pub(crate) fn current() -> Option<OsString> {
     let machine = read_scope(&w::HKEY::LOCAL_MACHINE, MACHINE_KEY)?;
     let user = read_scope(&w::HKEY::CURRENT_USER, USER_KEY)?;
     if machine.count + user.count > MAXIMUM_VALUES {

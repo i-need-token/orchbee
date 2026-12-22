@@ -118,6 +118,11 @@ launches use the same route; unavailable or invalid path text rejects preparatio
 of silently routing child CLI commands to another Session. Explicit-endpoint launches without
 a managed runtime retain their existing behavior.
 
+That reader rule also sends a release `orchbee` typed in a development terminal to the person's own
+Session. On Windows a development build therefore names its terminals a `PATH` that begins with its
+cohort's `bin` folder, where `orchbee.exe` links to the cohort's own Client, unless the creation
+names a `PATH`. Release and test builds, and every build on macOS and Linux, name none.
+
 ## Process boundary
 
 On macOS and Linux, the exact private development invocation is:

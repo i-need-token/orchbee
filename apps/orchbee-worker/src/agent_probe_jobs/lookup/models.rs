@@ -89,7 +89,7 @@ mod platform {
         cancelled: &AtomicBool,
         deadline: Instant,
     ) -> Option<CommandOutput> {
-        let path = super::super::shell_path::current()?;
+        let path = crate::shell_path::current()?;
         let mut script =
             String::from("[Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)\n");
         script.push_str(&format!(

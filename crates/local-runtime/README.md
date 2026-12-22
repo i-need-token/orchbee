@@ -1243,8 +1243,9 @@ also requires no extended ACL on the directory and each opened file, on a volume
 ownership. Manifest and executables are opened relative to the verified
 directory with NOFOLLOW and CLOEXEC. Each managed Rust role (Client, Server, Worker) validates all
 four executables, including on warm startup. A role finds its cohort beside `current_executable`,
-its own program file; macOS reports the path a program was started through, such as the command
-link `~/.local/bin/orchbee`, so there the path is resolved first.
+its own program file; macOS and Windows report the path a program was started through, such as the
+command link `~/.local/bin/orchbee` or a Windows development cohort's `bin\orchbee.exe`, so there
+the path is resolved first.
 Host consumes the verified sibling executable; it does not implement the manifest reader.
 
 `file-bar.json` beside the manifest declares the File Bar's programs in the same bounded, strict

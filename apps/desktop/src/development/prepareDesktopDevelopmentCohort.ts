@@ -76,9 +76,9 @@ export async function prepareDesktopDevelopmentCohort(input: {
 		'dev',
 		createDesktopDevelopmentScope(sourceRoot, process.platform),
 	);
-	// Every executable compiles in the environment stem, which the handshake compares, so a release
-	// Client in one of this Desktop's terminals is refused on every platform. The Client, Server and
-	// Worker find their siblings by the same stem in their file names.
+	// Every executable compiles in the environment stem, which the handshake compares, so a Client
+	// of another environment never joins this Desktop's Session. The Client, Server and Worker find
+	// their siblings by the same stem in their file names.
 	const environmentStem = profile.artifactStem;
 	const suffix = process.platform === 'win32' ? '.exe' : '';
 	const hostRoot = path.join(sourceRoot, 'apps', 'terminal-host');

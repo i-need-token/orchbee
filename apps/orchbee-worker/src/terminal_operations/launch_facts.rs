@@ -79,7 +79,7 @@ pub(super) fn resolve(
     let agent_start = powershell::agent_start(&executable, &arguments, launch.agent_start());
     #[cfg(unix)]
     let agent_start = posix::agent_start(&executable, &arguments, launch.agent_start());
-    #[cfg_attr(not(target_os = "macos"), expect(unused_mut))]
+    #[cfg_attr(not(any(target_os = "macos", windows)), expect(unused_mut))]
     let mut environment = launch_environment(launch.environment(), plugin_environment, agent_start);
     // A program started without a shell gets the `PATH` a new terminal's shell would have, unless
     // the creation names its own.
@@ -91,6 +91,19 @@ pub(super) fn resolve(
         environment.push(LaunchEnvironmentEntry {
             name: "PATH".into(),
             value: Some(path.to_owned()),
+        });
+    }
+    // `orchbee` in a development Session's terminal is that build's own, unless the creation names
+    // a `PATH`.
+    #[cfg(windows)]
+    if !environment
+        .iter()
+        .any(|entry| entry.name.eq_ignore_ascii_case("PATH"))
+        && let Some(path) = crate::shell_path::of_development_terminal()
+    {
+        environment.push(LaunchEnvironmentEntry {
+            name: "PATH".into(),
+            value: Some(path),
         });
     }
     // An explicit authorized path requires no home-directory lookup or translation.

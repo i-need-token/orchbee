@@ -100,6 +100,19 @@ export function assertWindowsFileSymlinkSupport(directory, createSymlink = symli
 	}
 }
 
+/**
+ * Writes a development cohort's `bin\orchbee.exe`: a link to its Client, which the terminals of its
+ * Sessions find as `orchbee` before an installed release's. A copy would run under the release's
+ * image name.
+ */
+export function linkDevelopmentClient(cohort, artifactStem) {
+	const commands = path.join(cohort, 'bin');
+	mkdirSync(commands, { recursive: true });
+	const link = path.join(commands, 'orchbee.exe');
+	rmSync(link, { force: true });
+	symlinkSync(path.join('..', `${artifactStem}.exe`), link, 'file');
+}
+
 export function stageWindows(root, output, cargoTarget, verifyCapsule, artifactStem = 'orchbee') {
 	if (!ARTIFACT_STEM_PATTERN.test(artifactStem))
 		throw new Error('Artifact stem must be orchbee, ob-dev-<16 hex>, or ob-test-<16 hex>');
@@ -207,6 +220,7 @@ export function stageWindows(root, output, cargoTarget, verifyCapsule, artifactS
 				path.join(prepared, `${artifactStem}-${launcher}.exe`),
 				constants.COPYFILE_EXCL,
 			);
+		if (artifactStem.startsWith('ob-dev-')) linkDevelopmentClient(prepared, artifactStem);
 		// The notices of the third-party software the programs contain.
 		writeProgramNotices({
 			root,

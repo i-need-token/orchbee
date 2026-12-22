@@ -30,6 +30,8 @@ mod plugin_job_operation;
 #[cfg(any(unix, windows))]
 mod plugin_jobs;
 mod session_keeper;
+#[cfg(windows)]
+mod shell_path;
 #[cfg(any(unix, windows, test))]
 mod terminal_authorization;
 mod terminal_control_operation;

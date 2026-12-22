@@ -185,10 +185,12 @@ it in Windows Terminal. Development and test Clients stay off `PATH`, since stag
 directory contains the four exact `.exe` siblings, the Windows launcher `<stem>-launcher.exe` that a
 release installs as `bin\<stem>.exe`, the window launcher `<stem>-desktop-launcher.exe` that a
 window version carries for its entry ([its contract](../orchbee-desktop-launcher/README.md)), a hash
-manifest, and the observation-adapter capsule. Native Windows staging defaults to this checkout's
-development stem, `ob-dev-<16 lowercase hex>`, the same one `pnpm desktop` uses, so a development
-cohort never shares image names with the installed release. `--artifact-stem orchbee` stages the
-release names and `ob-test-<16 lowercase hex>` a test cohort. A plain `cargo build` or `cargo test`
+manifest, and the observation-adapter capsule. A development cohort also holds `bin\orchbee.exe`, a
+link to its Client, which is what `orchbee` runs in the terminals of its Sessions
+([Child CLI routing](../orchbee-worker/README.md#child-cli-routing)). Native Windows staging defaults
+to this checkout's development stem, `ob-dev-<16 lowercase hex>`, the same one `pnpm desktop` uses,
+so a development cohort never shares image names with the installed release. `--artifact-stem
+orchbee` stages the release names and `ob-test-<16 lowercase hex>` a test cohort. A plain `cargo build` or `cargo test`
 compiles this checkout's test stem, `ob-test-<same 16 hex>`, on every platform, so its binaries
 never act on the release installation; on Windows Cargo still writes them as
 `target\...\orchbee*.exe`, and they find their siblings only in a cohort staged under the stem's

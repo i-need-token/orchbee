@@ -390,14 +390,20 @@ impl Cohort {
     }
 }
 
-/// This process's program file. macOS reports the path the program was started through, which is
-/// the link's own path when a link such as `~/.local/bin/orchbee` started it, so there the path is
-/// resolved and the program's cohort is found beside the file itself. Linux already reports the
-/// resolved file, and Windows starts no program through a link.
+/// This process's program file. macOS and Windows report the path the program was started through,
+/// which is the link's own path when a link started it, such as `~/.local/bin/orchbee` or a Windows
+/// development cohort's `bin\orchbee.exe`, so there the path is resolved and the program's cohort is
+/// found beside the file itself. Linux already reports the resolved file.
 pub fn current_executable() -> io::Result<PathBuf> {
     let executable = std::env::current_exe()?;
     #[cfg(target_os = "macos")]
     let executable = std::fs::canonicalize(executable)?;
+    // The link's own target, because `canonicalize` answers with a `\\?\` path.
+    #[cfg(windows)]
+    let executable = match (std::fs::read_link(&executable), executable.parent()) {
+        (Ok(target), Some(folder)) => std::path::absolute(folder.join(target))?,
+        _ => executable,
+    };
     Ok(executable)
 }
 
