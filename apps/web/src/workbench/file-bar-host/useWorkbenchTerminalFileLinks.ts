@@ -100,10 +100,11 @@ export function useWorkbenchTerminalFileLinks({
 		async (
 			terminal: WorkbenchPanelTerminal,
 			query: string,
+			named: readonly string[],
 			signal: AbortSignal,
 		): Promise<readonly WorkbenchTerminalFileMatch[] | null> => {
 			if (sessions === null || workspaceId === null) return null;
-			return finder.find(sessions, placeOf(terminal, workspaceId), query, signal);
+			return finder.find(sessions, placeOf(terminal, workspaceId), query, named, signal);
 		},
 	);
 	const links = React.useMemo(() => ({ find, open, probe }), [find, open, probe]);

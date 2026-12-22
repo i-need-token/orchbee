@@ -102,11 +102,14 @@ export interface WorkbenchPanelTerminalFileLinks {
 	) => Promise<boolean | null>;
 	/**
 	 * The files and folders under where the terminal stands whose paths match `query`, the best first,
-	 * for the conversation of the Agent it runs to name after `@`; null where they cannot be listed.
+	 * for the conversation of the Agent it runs to name after `@`; for an empty query, those of `named`
+	 * that are there, by paths from there or whole ones, and then what the folder itself holds. Null
+	 * where they cannot be listed.
 	 */
 	readonly find: (
 		terminal: WorkbenchPanelTerminal,
 		query: string,
+		named: readonly string[],
 		signal: AbortSignal,
 	) => Promise<readonly WorkbenchTerminalFileMatch[] | null>;
 }

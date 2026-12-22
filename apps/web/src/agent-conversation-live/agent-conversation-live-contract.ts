@@ -308,9 +308,14 @@ export interface LiveFileMatch {
 	readonly path: string;
 }
 
-/** Finds the files and folders where the Agent runs, the best first for `query`. */
+/**
+ * Finds the files and folders where the Agent runs, the best first for `query`; for an empty one,
+ * those of `named` that are there, by the paths the conversation names them, and then what the
+ * folder itself holds.
+ */
 export type LiveFileFinder = (
 	query: string,
+	named: readonly string[],
 	signal: AbortSignal,
 ) => Promise<readonly LiveFileMatch[] | null>;
 

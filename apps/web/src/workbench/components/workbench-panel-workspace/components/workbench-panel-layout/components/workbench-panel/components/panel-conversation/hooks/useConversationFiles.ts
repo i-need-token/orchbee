@@ -18,8 +18,8 @@ export function useConversationFiles(
 		() =>
 			fileLinks === undefined
 				? null
-				: (query: string, signal: AbortSignal) =>
-						fileLinks.find({ panelId, presentationId }, query, signal),
+				: (query: string, named: readonly string[], signal: AbortSignal) =>
+						fileLinks.find({ panelId, presentationId }, query, named, signal),
 		[fileLinks, panelId, presentationId],
 	);
 }

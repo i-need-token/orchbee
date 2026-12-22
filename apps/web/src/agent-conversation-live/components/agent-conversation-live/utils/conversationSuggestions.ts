@@ -15,6 +15,8 @@ import type {
 } from '../../../agent-conversation-live-contract';
 import { builtInCommandWords, unlistedCommand } from './agent-command-words';
 
+/** How many of the files the conversation named, the latest first, `@` offers before a query. */
+const NAMED_OFFERED = 8;
 /** How long the Agent's commands, once listed, stand for the menu's next opening. */
 const COMMANDS_KEPT_MS = 30_000;
 /** A file the person named in a message, as the input box sends one: `@` and its path, whole. */
@@ -143,7 +145,8 @@ export function conversationSuggestions(
 			if (!stopped) receive({ more: false, suggestions });
 		};
 		if (trigger === '@' && findFiles !== null) {
-			findFiles(query, stop.signal).then(
+			const offered = query === '' ? [...new Set(named())].slice(0, NAMED_OFFERED) : [];
+			findFiles(query, offered, stop.signal).then(
 				(found) => answer(namedFirst(found ?? [], named()).map(fileSuggestion)),
 				() => answer([]),
 			);
