@@ -207,12 +207,18 @@ function shownMessage(sent: Outgoing): ConversationUserMessage {
 	};
 }
 
+/** Whether `sent` is the command the Agent exits at, which starts no turn. */
+function exits(sent: Outgoing): boolean {
+	return sent.command && commandIn(sent.text)?.name === 'exit';
+}
+
 function shownTurn(sent: Outgoing, runs: boolean): ConversationTurn {
 	return {
 		continued: false,
 		durationMs: null,
-		// Nothing is under way for a command the Agent answered at once, nor once it runs no more.
-		ending: sent.answer === null && runs ? null : 'completed',
+		// Nothing is under way for a command the Agent answered at once, nor for the one it exits at, nor
+		// once it runs no more.
+		ending: sent.answer === null && !exits(sent) && runs ? null : 'completed',
 		id: `sent-turn-${sent.localId}`,
 		items: [],
 		kind: 'turn',

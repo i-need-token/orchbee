@@ -101,12 +101,18 @@ export function useConversationAnnouncement(
 	const stood = useRef(state);
 	// The Agent's exit says more than the end of the turn it exited in, which goes unsaid then.
 	useEffect(() => {
-		if (stood.current === state) return;
+		const before = stood.current;
+		if (before === state) return;
 		stood.current = state;
-		if (state !== 'ended' && state !== 'opening') return;
-		const { disabledEnded, startStarting } = agentConversationComposerMessages;
-		const text = intl.formatMessage(state === 'ended' ? disabledEnded : startStarting, { agent });
-		setAnnouncement((previous) => ({ serial: previous.serial + 1, text }));
+		const say = (text: string): void =>
+			setAnnouncement((previous) => ({ serial: previous.serial + 1, text }));
+		if (agentAway(state)) {
+			const { disabledEnded, startStarting } = agentConversationComposerMessages;
+			say(intl.formatMessage(state === 'ended' ? disabledEnded : startStarting, { agent }));
+		} else if (agentAway(before)) {
+			// It is back, and what was said of that would go on standing where a screen reader reads on.
+			say('');
+		}
 	}, [agent, intl, state]);
 	return announcement;
 }
