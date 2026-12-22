@@ -36,6 +36,10 @@ const REJOIN_PAUSE: Duration = Duration::from_millis(250);
 /// refuses every look until it ends, so a shorter pause would only add work to the ending Server.
 const STOPPING_PAUSE: Duration = Duration::from_millis(100);
 
+/// How long an activation whose connections are cut off before an answer looks again. An ending
+/// Server has closed its endpoint by then, so one that still cuts them off is not ending.
+const CUT_OFF_GRACE: Duration = Duration::from_secs(2);
+
 mod fallback;
 mod restore_feedback;
 pub(crate) mod session_selection;
@@ -282,6 +286,7 @@ fn activate(
     if orchbee_local_runtime::is_node_base(&root, &base) {
         return join_node(&base, scope, scope_text, &cohort, deadline);
     }
+    let mut cut_off_since = None;
     // Each pass ends joined, failed, or at a Server ending by a stop, which the next pass outlasts.
     loop {
         // A start the store's Client takes runs before the catalog lock, which that Client's own
@@ -335,10 +340,20 @@ fn activate(
             // the store's start, so the next Session runs the store's active version.
             Activated::Stopping => {
                 drop((catalog, session));
+                cut_off_since = None;
                 // A Session still stopping when the time runs out is named as such, not as a
                 // start that timed out.
                 if deadline.saturating_duration_since(Instant::now()) <= 2 * STOPPING_PAUSE {
                     return Err(ActivationFailure::bare(StartupFailure::SessionStopping));
+                }
+                wait(deadline, STOPPING_PAUSE)?;
+                continue;
+            }
+            // The next pass starts over for the same reason.
+            Activated::CutOff(failed) => {
+                drop((catalog, session));
+                if cut_off_since.get_or_insert_with(Instant::now).elapsed() >= CUT_OFF_GRACE {
+                    return Err(failed);
                 }
                 wait(deadline, STOPPING_PAUSE)?;
                 continue;
@@ -381,9 +396,9 @@ fn join_node(
             runtime_directory: session.runtime_directory().to_owned(),
             restore_notice: None,
         }),
-        Ok(Reached::Absent) => Err(unreachable()),
-        Ok(Reached::Stopping) => Err(ActivationFailure::bare(StartupFailure::SessionStopping)),
         // The helper ends a connection no relay took within its hold, before any answer.
+        Ok(Reached::Absent | Reached::CutOff(_)) => Err(unreachable()),
+        Ok(Reached::Stopping) => Err(ActivationFailure::bare(StartupFailure::SessionStopping)),
         Err(failed) if unanswered(&failed) => Err(unreachable()),
         Err(failed) => Err(failed),
     }
@@ -473,6 +488,8 @@ enum Activated {
     /// A Server this pass did not start is ending by a stop; the pass let go of the activation
     /// lock so the stop can complete.
     Stopping,
+    /// A Server this pass did not start cut the connection off before it answered.
+    CutOff(ActivationFailure),
 }
 
 /// What one connection attempt reached.
@@ -483,6 +500,9 @@ enum Reached {
     /// A Server listens but is ending: a recorded Session stop refuses every Client until the
     /// Server exits, and an exiting Server refuses every offer.
     Stopping,
+    /// An open connection ended before its Server answered. The last step of an ending Server
+    /// closes its endpoint and then cuts off every connection it still holds, answered or not.
+    CutOff(ActivationFailure),
 }
 
 fn connect_or_activate(
@@ -497,6 +517,7 @@ fn connect_or_activate(
         match connect(session, cohort, deadline)? {
             Reached::Client(client) => return Ok(Activated::Joined(client, false)),
             Reached::Stopping => return Ok(Activated::Stopping),
+            Reached::CutOff(failed) => return Ok(Activated::CutOff(failed)),
             Reached::Absent => {}
         }
         let _activation = match session
@@ -514,6 +535,7 @@ fn connect_or_activate(
         match connect(session, cohort, deadline)? {
             Reached::Client(client) => return Ok(Activated::Joined(client, false)),
             Reached::Stopping => return Ok(Activated::Stopping),
+            Reached::CutOff(failed) => return Ok(Activated::CutOff(failed)),
             Reached::Absent => {}
         }
         // The generation this attempt publishes, whose failure to start the fallback counts.
@@ -647,6 +669,10 @@ fn connect_or_activate(
                 // The stop of a Server this pass did not start needs the activation lock to
                 // complete, so the pass lets go of it and starts again.
                 Reached::Stopping if child.is_none() => return Ok(Activated::Stopping),
+                Reached::CutOff(failed) if child.is_none() => {
+                    return Ok(Activated::CutOff(failed));
+                }
+                Reached::CutOff(failed) => return Err(failed),
                 Reached::Stopping | Reached::Absent => {}
             }
             if let Some(child) = child.as_mut() {
@@ -794,12 +820,30 @@ fn connect(
                 },
                 LocalClientConnectError::RequestIoConfiguration(_) => StartupFailure::Admission,
             };
-            Err(ActivationFailure::caused(
-                failure,
-                ActivationCause::Connect(error),
-            ))
+            let cut_off = cut_off(&error);
+            let failed = ActivationFailure::caused(failure, ActivationCause::Connect(error));
+            if cut_off {
+                Ok(Reached::CutOff(failed))
+            } else {
+                Err(failed)
+            }
         }
     }
+}
+
+/// Whether an open connection ended, rather than failed the check of its peer, which never
+/// authorizes another dial.
+fn cut_off(error: &LocalClientConnectError) -> bool {
+    matches!(
+        error,
+        LocalClientConnectError::Admission(ConnectClientError::Io(source)) if matches!(
+            source.kind(),
+            io::ErrorKind::UnexpectedEof
+                | io::ErrorKind::BrokenPipe
+                | io::ErrorKind::ConnectionReset
+                | io::ErrorKind::ConnectionAborted
+        )
+    )
 }
 
 /// Whether the Server refused because it is ending: a recorded Session stop refuses the Client phase
