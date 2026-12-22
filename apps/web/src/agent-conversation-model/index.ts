@@ -1,4 +1,11 @@
 export type {
+	AgentPage,
+	AgentPageAction,
+	AgentPageChoice,
+	AgentPageRow,
+	AgentPageStep,
+} from './agent-page';
+export type {
 	AgentConversation,
 	ConversationActivity,
 	AgentConversationSource,

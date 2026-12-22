@@ -22,7 +22,6 @@ import {
 	type WorkbenchShortcutClaim,
 	type WorkbenchStarHintModel,
 	type WorkbenchTerminalActionShortcutLabels,
-	type WorkbenchTerminalIsland,
 	type WorkbenchTerminalSurface,
 	type WorkbenchTerminalLastLines,
 	type WorkbenchWebPages,
@@ -131,7 +130,6 @@ export interface WebApplicationProps {
 	readonly terminalLaunchProfileClient?: TerminalLaunchProfileControl | undefined;
 	readonly terminalDefaultSettingsControl?: TerminalDefaultSettingsControl | undefined;
 	readonly terminalLastLines?: WorkbenchTerminalLastLines | undefined;
-	readonly terminalIsland?: WorkbenchTerminalIsland | undefined;
 	readonly terminalSurface?: WorkbenchTerminalSurface | undefined;
 	/** Desktop's web pages, which show in their Panels; without them a page shows as its card. */
 	readonly webPages?: WorkbenchWebPages | undefined;
@@ -177,7 +175,6 @@ export const WebApplication = React.memo(function WebApplication({
 	terminalLaunchProfileClient,
 	terminalDefaultSettingsControl,
 	terminalLastLines,
-	terminalIsland,
 	terminalSurface,
 	webPages,
 	workspaceLocationSource,
@@ -334,7 +331,6 @@ export const WebApplication = React.memo(function WebApplication({
 					suppressClientUpdateFailureNotice={view.settingsOpen}
 					terminalActionShortcutLabels={terminalActionShortcutLabels}
 					terminalLastLines={terminalLastLines}
-					terminalIsland={terminalIsland}
 					terminalSurface={terminalSurface}
 					terminalsLeft={terminalsLeft}
 					userSettings={terminalSettingsController.userSettings}

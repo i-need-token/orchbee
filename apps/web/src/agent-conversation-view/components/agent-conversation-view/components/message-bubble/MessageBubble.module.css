@@ -100,17 +100,6 @@
 	overflow-wrap: anywhere;
 }
 
-.link {
-	color: var(--ob-sys-color-text-link);
-	cursor: pointer;
-}
-
-.link:hover {
-	color: var(--ob-sys-color-text-link-hover);
-	text-decoration: var(--ob-sys-text-decoration-link-hover);
-}
-
-.link:focus-visible,
 .toggle:focus-visible {
 	border-radius: var(--ob-ref-radius-xs);
 	outline: var(--ob-sys-focus-ring-width) solid var(--ob-sys-color-border-focus);

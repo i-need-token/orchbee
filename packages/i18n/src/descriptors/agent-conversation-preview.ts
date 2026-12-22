@@ -882,6 +882,10 @@ export const agentConversationPreviewMessages = defineMessages({
 		'agentConversationPreview.scenario.area.conversation',
 		'Heading of the scenarios of the conversation as a whole: what names it and links from it, and what it shows with nothing in it.',
 	),
+	scenarioAreaPage: message(
+		'agentConversationPreview.scenario.area.page',
+		"Heading of the scenarios of the pages an Agent opens in its input box's place, such as its settings.",
+	),
 	scenarioAreaPlan: message(
 		'agentConversationPreview.scenario.area.plan',
 		'Heading of the scenarios that try out plans to review and plan progress.',
@@ -946,8 +950,8 @@ export const agentConversationPreviewMessages = defineMessages({
 		'agentConversationPreview.scenario.composer.modelFailed',
 		"Scenario: the person changes the Agent's model, and the Agent says why it did not.",
 	),
-	scenarioComposerModelListElsewhere: message(
-		'agentConversationPreview.scenario.composer.modelListElsewhere',
+	scenarioComposerModelListOpen: message(
+		'agentConversationPreview.scenario.composer.modelListOpen',
 		"Scenario: the Agent's own list of models is open though this conversation did not open it, and it shows only some of them.",
 	),
 	scenarioConversationSteps: message(
@@ -970,6 +974,34 @@ export const agentConversationPreviewMessages = defineMessages({
 		'agentConversationPreview.scenario.start.trust',
 		'Scenario: the Agent of a new conversation asks whether to trust the folder before it takes the first message.',
 	),
+	scenarioPageSettings: message(
+		'agentConversationPreview.scenario.page.settings',
+		"Scenario: the Agent's settings, each of which opens to the values it can be set to.",
+	),
+	scenarioPagePlugins: message(
+		'agentConversationPreview.scenario.page.plugins',
+		"Scenario: the Agent's plugins in two views, which can be searched, with more of them than the Agent shows at once.",
+	),
+	scenarioPageReviews: message(
+		'agentConversationPreview.scenario.page.reviews',
+		'Scenario: files the Agent wrote that wait for the person to approve or reject each.',
+	),
+	scenarioPageForm: message(
+		'agentConversationPreview.scenario.page.form',
+		'Scenario: a form of the Agent’s, which shows one of its boxes at a time.',
+	),
+	scenarioPageTask: message(
+		'agentConversationPreview.scenario.page.task',
+		'Scenario: one background task of the Agent’s with what it printed.',
+	),
+	scenarioPageChanges: message(
+		'agentConversationPreview.scenario.page.changes',
+		'Scenario: the changes the Agent made to one file.',
+	),
+	scenarioPageUnread: message(
+		'agentConversationPreview.scenario.page.unread',
+		"Scenario: the Agent shows a screen in its input box's place that the conversation cannot read.",
+	),
 	scenarioComposerEarlierList: message(
 		'agentConversationPreview.scenario.composer.earlierList',
 		"Scenario: the person opens the list of the Agent's earlier conversations in this folder, searches it by title, and goes to one.",
@@ -980,11 +1012,11 @@ export const agentConversationPreviewMessages = defineMessages({
 	),
 	scenarioComposerAgentDraft: message(
 		'agentConversationPreview.scenario.composer.agentDraft',
-		"Scenario: a message is refused for text the Agent's own input box holds, which the person clears to send it.",
+		"Scenario: the Agent's own input box holds text that was typed on another device, which the conversation's box shows.",
 	),
-	scenarioComposerAgentList: message(
-		'agentConversationPreview.scenario.composer.agentList',
-		"Scenario: the Agent's own list of its earlier conversations is open, and the conversation's own list opens in its place.",
+	scenarioComposerAgentDraftCut: message(
+		'agentConversationPreview.scenario.composer.agentDraftCut',
+		"Scenario: a message does not go for text the Agent's own input box holds and shows only a part of, which the person discards to send it.",
 	),
 	scenarioComposerModeInTurn: message(
 		'agentConversationPreview.scenario.composer.modeInTurn',
@@ -1009,14 +1041,6 @@ export const agentConversationPreviewMessages = defineMessages({
 	scenarioComposerQuota: message(
 		'agentConversationPreview.scenario.composer.quota',
 		"Scenario: the person's usage limit is 91% used.",
-	),
-	scenarioComposerScreenTyping: message(
-		'agentConversationPreview.scenario.composer.screenTyping',
-		'Scenario: the person opened a place in the conversation to type to the Agent directly.',
-	),
-	scenarioComposerScreenWaiting: message(
-		'agentConversationPreview.scenario.composer.screenWaiting',
-		'Scenario: the Agent waits on the person in something the conversation cannot show yet, so it shows what the Agent draws itself.',
 	),
 	scenarioComposerSendFailed: message(
 		'agentConversationPreview.scenario.composer.sendFailed',

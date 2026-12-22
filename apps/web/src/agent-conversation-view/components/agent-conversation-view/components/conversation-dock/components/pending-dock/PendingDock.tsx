@@ -21,7 +21,8 @@ import type {
 	PendingAnswer,
 } from '../../../../../../agent-conversation-view-ports';
 import { ConversationViewContext } from '../../../../contexts/conversation-view-context';
-import type { ConversationDockLinks, PendingDockHandle } from '../../types/dock-parts';
+import { useFocusKept } from '../../hooks/useFocusKept';
+import type { ConversationDockLinks, DockCardHandle } from '../../types/dock-parts';
 import { ApprovalCard } from './components/approval-card/ApprovalCard';
 import { AskedLine } from './components/asked-line/AskedLine';
 import { PlanProgressLine } from './components/plan-progress-line/PlanProgressLine';
@@ -29,7 +30,6 @@ import { PlanReviewCard } from './components/plan-review-card/PlanReviewCard';
 import { QuestionCard } from './components/question-card/QuestionCard';
 import { RequestPager } from './components/request-pager/RequestPager';
 import { useArrivalAnnouncement } from './hooks/useArrivalAnnouncement';
-import { useFocusKept } from './hooks/useFocusKept';
 import { useRequestDrafts } from './hooks/useRequestDrafts';
 import type { RequestAnswering, RequestFailure } from './types/request-draft';
 import { agentName } from './utils/agentName';
@@ -37,7 +37,7 @@ import { draftOf, typedText } from './utils/request-drafts';
 import styles from './PendingDock.module.css';
 
 interface PendingDockProps {
-	readonly ref?: Ref<PendingDockHandle> | undefined;
+	readonly ref?: Ref<DockCardHandle> | undefined;
 	readonly pending: readonly PendingRequest[];
 	readonly plan: PlanProgress | null;
 	/** The Agent, whose words for its options and settings the cards use. */

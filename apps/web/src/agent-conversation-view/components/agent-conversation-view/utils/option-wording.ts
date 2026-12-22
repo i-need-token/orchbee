@@ -31,8 +31,14 @@ export function approvalOptionWording(option: ApprovalOption): OptionWording | n
 				: worded(messages.optionAllowAlwaysScope, { scope: option.scope });
 		case 'allow-session':
 			return worded(messages.optionAllowSession);
+		case 'inspect':
+			return worded(messages.optionInspect);
 		case 'reject':
 			return worded(messages.optionDecline);
+		case 'reject-always':
+			return worded(messages.optionDeclineAlways);
+		case 'reject-session':
+			return worded(messages.optionDeclineSession);
 		case 'reject-with-feedback':
 			return worded(messages.optionDeclineFeedback);
 		case 'other':
@@ -60,6 +66,9 @@ export function planOptionWording(
 			return worded(source === 'codex' ? messages.planStay : messages.planKeepPlanning);
 		case 'reject-with-feedback':
 			return worded(messages.planKeepPlanning);
+		case 'inspect':
+		case 'reject-always':
+		case 'reject-session':
 		case 'other':
 			return null;
 	}
@@ -67,5 +76,5 @@ export function planOptionWording(
 
 /** Whether choosing an option declines what the Agent asked. */
 export function declines(option: ApprovalOption): boolean {
-	return option.kind === 'reject' || option.kind === 'reject-with-feedback';
+	return option.kind.startsWith('reject');
 }

@@ -1,0 +1,88 @@
+/**
+ * A page of the Agent's own that stands in its input box's place, such as its settings or its
+ * plugins, which the person works in from a card.
+ */
+
+/** One of the views of a page, which shows once it is chosen. */
+interface AgentPageTab {
+	readonly label: string;
+	readonly current: boolean;
+}
+
+/** The field of a page, which searches its rows or takes a value. */
+interface AgentPageField {
+	/** What it holds. */
+	readonly text: string;
+	/** What it is for, in the Agent's words; null where it says nothing. */
+	readonly hint: string | null;
+	readonly search: boolean;
+	/** Whether text for it can be sent to the Agent. */
+	readonly fillable: boolean;
+}
+
+/**
+ * One row of a page: a line of text, which is empty between two paragraphs; the title of the rows
+ * under it; a choice; or more on the choice above it.
+ */
+export interface AgentPageRow {
+	readonly kind: 'choice' | 'detail' | 'heading' | 'text';
+	readonly text: string;
+	/** What a choice is set to, beside it; null for none. */
+	readonly value: string | null;
+	/** Whether the page's mark stands on the choice, which its actions on a row are for. */
+	readonly marked: boolean;
+	/** Whether the choice is on; null for one that is neither on nor off. */
+	readonly checked: boolean | null;
+	/** Whether the open choice above it offers it. */
+	readonly nested: boolean;
+}
+
+/** Something a page can do, on the choice its mark stands on or on the page itself. */
+export interface AgentPageAction {
+	/** What the Agent takes it by; the person never sees it. */
+	readonly key: string;
+	/** What it does, in the Agent's words. */
+	readonly label: string;
+	readonly onRow: boolean;
+}
+
+/** A page of the Agent's own, as far as the Agent shows it. */
+export interface AgentPage {
+	/** Empty where the Agent scrolled past it. */
+	readonly title: string;
+	/** What the Agent says beside the title; null for nothing. */
+	readonly note: string | null;
+	readonly tabs: readonly AgentPageTab[];
+	readonly field: AgentPageField | null;
+	readonly rows: readonly AgentPageRow[];
+	/** Which of all its rows show, where only a part does; null where all do. */
+	readonly window: {
+		readonly first: number;
+		readonly last: number;
+		readonly total: number;
+	} | null;
+	readonly actions: readonly AgentPageAction[];
+	/** Whether it can be closed; else it asks something, and only an answer leaves it. */
+	readonly closable: boolean;
+}
+
+/** A choice of a page by its words, below `above` choices with the same ones. */
+export interface AgentPageChoice {
+	readonly text: string;
+	readonly above: number;
+}
+
+/**
+ * What the person does on the page titled `page`: closes it, shows one of its views, puts text in
+ * its field, or takes one of its actions, on a choice or, for null, on the page itself.
+ */
+export type AgentPageStep =
+	| { readonly kind: 'close' }
+	| { readonly kind: 'fill'; readonly page: string; readonly text: string }
+	| {
+			readonly kind: 'press';
+			readonly page: string;
+			readonly key: string;
+			readonly row: AgentPageChoice | null;
+	  }
+	| { readonly kind: 'tab'; readonly page: string; readonly tab: string };

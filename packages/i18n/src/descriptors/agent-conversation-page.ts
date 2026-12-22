@@ -1,0 +1,419 @@
+import { defineMessages } from 'react-intl';
+
+import { enUSAgentConversationPageMessages } from '../locales';
+import { createMessageDescriptorFactory } from './createMessageDescriptorFactory';
+
+const message = createMessageDescriptorFactory(enUSAgentConversationPageMessages);
+
+/**
+ * A page of the Agent's own, such as its settings, as a card of the conversation shows it: its title,
+ * what can be done there in Orchbee's words where it has them, and what stands in the input box's way.
+ */
+export const agentConversationPageMessages = defineMessages({
+	addAll: message(
+		'agentConversationPage.add.all',
+		"Row on a page of the Agent's that makes a hook run for every tool, rather than for those a pattern names.",
+	),
+	addFolder: message(
+		'agentConversationPage.add.folder',
+		"Row on a page of the Agent's that adds a folder to a project.",
+	),
+	addHook: message(
+		'agentConversationPage.add.hook',
+		"Row on a page of the Agent's that adds a hook: a command of the person's that the Agent runs at some moment.",
+	),
+	addMatcher: message(
+		'agentConversationPage.add.matcher',
+		"Row on a page of the Agent's that adds a matcher: a pattern that names the tools a hook runs for.",
+	),
+	addPlugin: message(
+		'agentConversationPage.add.plugin',
+		"Row on a page of the Agent's that installs a plugin from a folder on the disk.",
+	),
+	addProject: message(
+		'agentConversationPage.add.project',
+		"Row on a page of the Agent's that makes a project.",
+	),
+	addRule: message(
+		'agentConversationPage.action.addRule',
+		"Button on the Agent's permission page: starts a new rule.",
+	),
+	approve: message(
+		'agentConversationPage.action.approve',
+		"Button on a page of the Agent's: approves the file, plan or request the row names.",
+	),
+	approveAll: message(
+		'agentConversationPage.action.approveAll',
+		"Button on the Agent's list of files that wait for review: approves all of them.",
+	),
+	askCancelProject: message(
+		'agentConversationPage.ask.cancelProject',
+		"Question on the Agent's page for a new project once the person leaves it before the project is made.",
+	),
+	back: message(
+		'agentConversationPage.back',
+		"Accessible name and tooltip of the button that goes back to the page of the Agent's that opened this one.",
+	),
+	close: message(
+		'agentConversationPage.close',
+		"Accessible name and tooltip of the button that closes the page of the Agent's that shows above the input box.",
+	),
+	completePath: message(
+		'agentConversationPage.action.completePath',
+		"Button beside a box for a folder on a page of the Agent's: completes the path typed so far from the disk.",
+	),
+	confirm: message(
+		'agentConversationPage.action.confirm',
+		"Button on a page of the Agent's: takes what was typed or chosen.",
+	),
+	continueOn: message(
+		'agentConversationPage.action.continue',
+		"Button on a page of the Agent's: goes on to the next step.",
+	),
+	create: message(
+		'agentConversationPage.action.create',
+		"Button on a page of the Agent's: creates what the page describes, as a project.",
+	),
+	current: message(
+		'agentConversationPage.current',
+		'The last row of the list of messages the conversation can go back to: the end of the conversation, as it is.',
+	),
+	delete: message(
+		'agentConversationPage.action.delete',
+		"Button on a row of a page of the Agent's: deletes what the row names.",
+	),
+	deleteRule: message(
+		'agentConversationPage.action.deleteRule',
+		"Button on a rule of the Agent's permissions: deletes it.",
+	),
+	disable: message(
+		'agentConversationPage.action.disable',
+		"Button below an MCP server on a page of the Agent's: turns it off.",
+	),
+	discard: message(
+		'agentConversationPage.action.discard',
+		'Answer to askCancelProject that leaves without the project.',
+	),
+	editRule: message(
+		'agentConversationPage.action.editRule',
+		"Button on a rule of the Agent's permissions: changes it.",
+	),
+	enable: message(
+		'agentConversationPage.action.enable',
+		"Button below an MCP server on a page of the Agent's: turns it on.",
+	),
+	factCommand: message(
+		'agentConversationPage.fact.command',
+		"Name of a fact about a background task on a page of the Agent's: the command it runs.",
+	),
+	factDescription: message(
+		'agentConversationPage.fact.description',
+		"Name of a fact about a plugin on a page of the Agent's: what it is for.",
+	),
+	factPath: message(
+		'agentConversationPage.fact.path',
+		"Name of a fact about a plugin on a page of the Agent's: the folder it is in.",
+	),
+	factStarted: message(
+		'agentConversationPage.fact.started',
+		"Name of a fact about a background task on a page of the Agent's: when it started.",
+	),
+	factStatus: message(
+		'agentConversationPage.fact.status',
+		"Name of a fact about a background task on a page of the Agent's: whether it runs.",
+	),
+	failed: message(
+		'agentConversationPage.failed',
+		"On a page of the Agent's: what the person just did there was not done; {reason} says why.",
+	),
+	failedPlain: message('agentConversationPage.failed.plain', 'As failed, where nothing says why.'),
+	field: message(
+		'agentConversationPage.field',
+		"Accessible name of a box on a page of the Agent's that has no name of its own.",
+	),
+	fieldFolder: message(
+		'agentConversationPage.field.folder',
+		"Name of a box on a page of the Agent's that takes the folder of a plugin to install.",
+	),
+	fieldProject: message(
+		'agentConversationPage.field.project',
+		"Name of a box on a page of the Agent's that takes what a project is called.",
+	),
+	fieldRule: message(
+		'agentConversationPage.field.rule',
+		"Name of a box on a page of the Agent's that takes a permission rule, with an example in the form the Agent reads.",
+	),
+	filter: message(
+		'agentConversationPage.filter',
+		"Placeholder and accessible name of the box that narrows the rows shown of a page of the Agent's.",
+	),
+	goBackHere: message(
+		'agentConversationPage.action.goBackHere',
+		"Button on one of the person's earlier messages, on the Agent's page to go back to one: goes back there, and the message returns to the input box.",
+	),
+	install: message(
+		'agentConversationPage.action.install',
+		"Button on a plugin on a page of the Agent's: installs it.",
+	),
+	keepEditing: message(
+		'agentConversationPage.action.keepEditing',
+		"Button on a page of the Agent's that asks whether to drop what was typed: goes on with it.",
+	),
+	killSubagent: message(
+		'agentConversationPage.action.killSubagent',
+		"Button on a row of the Agent's list of subagents: stops the one that runs.",
+	),
+	killTask: message(
+		'agentConversationPage.action.killTask',
+		"Button on a command that runs in the background, on the Agent's list of them: stops it.",
+	),
+	label: message(
+		'agentConversationPage.label',
+		"Accessible name of the card that shows a page of the Agent's; {title} is the page's title.",
+	),
+	more: message(
+		'agentConversationPage.more',
+		"Row of a long list on a page of the Agent's that shows the rest of its part.",
+	),
+	nextField: message(
+		'agentConversationPage.action.nextField',
+		"Button on a form of the Agent's that shows one box at a time: goes to the next box.",
+	),
+	nextRows: message(
+		'agentConversationPage.rows.next',
+		"Button that turns to the next rows of a long page of the Agent's.",
+	),
+	noMatch: message(
+		'agentConversationPage.noMatch',
+		"In place of the rows of a page of the Agent's once the filter leaves none.",
+	),
+	noteRewind: message(
+		'agentConversationPage.note.rewind',
+		"Beside the title of the Agent's page to go back to an earlier message.",
+	),
+	preview: message(
+		'agentConversationPage.action.preview',
+		'Button on a file that waits for review: shows it.',
+	),
+	previousRows: message(
+		'agentConversationPage.rows.previous',
+		"Button that turns to the rows before those shown of a long page of the Agent's.",
+	),
+	reject: message(
+		'agentConversationPage.action.reject',
+		"Button on a page of the Agent's: turns down the file, plan or request the row names.",
+	),
+	removeTask: message(
+		'agentConversationPage.action.removeTask',
+		"Button on a background command on the Agent's list of them: takes it off the list.",
+	),
+	rename: message(
+		'agentConversationPage.action.rename',
+		"Button on a row of a page of the Agent's: renames what the row names.",
+	),
+	restart: message(
+		'agentConversationPage.action.restart',
+		"Button below an MCP server on a page of the Agent's: restarts it.",
+	),
+	reviewed: message(
+		'agentConversationPage.reviewed',
+		"Beside a file on the Agent's list of files to review: the person approved it.",
+	),
+	reviews: message(
+		'agentConversationPage.reviews',
+		'Line above the input box: the Agent wrote files, as plans, that it would have the person look at.',
+	),
+	reviewsFailed: message(
+		'agentConversationPage.reviews.failed',
+		'Above the input box, once the button of reviews did nothing; the reason follows it where there is one.',
+	),
+	reviewsOpen: message(
+		'agentConversationPage.reviews.open',
+		'Button on the line that says files wait for review: shows them.',
+	),
+	rows: message(
+		'agentConversationPage.rows',
+		"Which rows of a long page of the Agent's show, between the buttons that turn to the others.",
+	),
+	save: message(
+		'agentConversationPage.action.save',
+		"Button on a page of the Agent's: saves the choice.",
+	),
+	search: message(
+		'agentConversationPage.search',
+		"Placeholder and accessible name of the search box of a page of the Agent's.",
+	),
+	select: message(
+		'agentConversationPage.action.select',
+		"Button on a page of the Agent's: takes the marked row.",
+	),
+	stateFailed: message(
+		'agentConversationPage.state.failed',
+		"State of a background task on a page of the Agent's that ended with an error.",
+	),
+	stateFinished: message(
+		'agentConversationPage.state.finished',
+		"State of a background task on a page of the Agent's that ended by itself.",
+	),
+	stateRunning: message(
+		'agentConversationPage.state.running',
+		"State of a background task on a page of the Agent's that runs.",
+	),
+	stateStopped: message(
+		'agentConversationPage.state.stopped',
+		"State of a background task on a page of the Agent's that was stopped.",
+	),
+	subagentBody: message(
+		'agentConversationPage.subagent.body',
+		"In the card for a subagent's own page of the Agent's, which has nothing else to show there.",
+	),
+	submit: message(
+		'agentConversationPage.action.submit',
+		"Button on a page of the Agent's: sends what the page holds.",
+	),
+	tabAllChanges: message(
+		'agentConversationPage.tab.allChanges',
+		"Tab of the Agent's page of changed files: every change since the last commit.",
+	),
+	tabAllowed: message(
+		'agentConversationPage.tab.allowed',
+		"Tab of the Agent's permission rules: what it does without asking.",
+	),
+	tabAsked: message(
+		'agentConversationPage.tab.asked',
+		"Tab of the Agent's permission rules: what it always asks before.",
+	),
+	tabCommits: message(
+		'agentConversationPage.tab.commits',
+		"Tab of the Agent's page of changed files: the changes of each Git commit.",
+	),
+	tabDenied: message(
+		'agentConversationPage.tab.denied',
+		"Tab of the Agent's permission rules: what it never does.",
+	),
+	tabDiscover: message(
+		'agentConversationPage.tab.discover',
+		"Tab of the Agent's plugins: those that can be installed.",
+	),
+	tabFolders: message(
+		'agentConversationPage.tab.folders',
+		"Part of the Agent's page for a new project: the folders it works in.",
+	),
+	tabInstalled: message(
+		'agentConversationPage.tab.installed',
+		"Tab of the Agent's plugins: those that are installed.",
+	),
+	tabName: message(
+		'agentConversationPage.tab.name',
+		"Part of the Agent's page for a new project: what it is called.",
+	),
+	tabPerTurn: message(
+		'agentConversationPage.tab.perTurn',
+		"Tab of the Agent's page of changed files: the changes each of its turns made.",
+	),
+	titleAgents: message(
+		'agentConversationPage.title.agents',
+		"Title of the Agent's page with its subagents and custom agents.",
+	),
+	titleChangelog: message(
+		'agentConversationPage.title.changelog',
+		"Title of the page with the Agent's release notes.",
+	),
+	titleConversations: message(
+		'agentConversationPage.title.conversations',
+		"Title of the Agent's page with its earlier conversations.",
+	),
+	titleDiff: message(
+		'agentConversationPage.title.diff',
+		"Title of the Agent's page with the changes to files.",
+	),
+	titleFeedback: message(
+		'agentConversationPage.title.feedback',
+		"Title of the page where the person writes feedback to the Agent's maker.",
+	),
+	titleHelp: message('agentConversationPage.title.help', "Title of the Agent's help page."),
+	titleMcp: message(
+		'agentConversationPage.title.mcp',
+		"Title of the Agent's page with its MCP servers.",
+	),
+	titleNewProject: message(
+		'agentConversationPage.title.newProject',
+		"Title of the Agent's page that creates a project.",
+	),
+	titlePermissions: message(
+		'agentConversationPage.title.permissions',
+		"Title of the Agent's page that asks which of its settings files to change the permission rules of.",
+	),
+	titlePlugins: message(
+		'agentConversationPage.title.plugins',
+		"Title of the Agent's page with its plugins.",
+	),
+	titleProjects: message(
+		'agentConversationPage.title.projects',
+		"Title of the Agent's page with its projects.",
+	),
+	titleReviews: message(
+		'agentConversationPage.title.reviews',
+		"Title of the Agent's list of files that wait for the person's review.",
+	),
+	titleRewind: message(
+		'agentConversationPage.title.rewind',
+		"Title of the page that lists the person's messages to go back to.",
+	),
+	titleSettings: message(
+		'agentConversationPage.title.settings',
+		"Title of the Agent's settings page.",
+	),
+	titleSkills: message(
+		'agentConversationPage.title.skills',
+		"Title of the Agent's page with its skills.",
+	),
+	titleTask: message(
+		'agentConversationPage.title.task',
+		"Title of the Agent's page about one background command, with what it printed.",
+	),
+	titleTasks: message(
+		'agentConversationPage.title.tasks',
+		"Title of the Agent's page that lists its background commands.",
+	),
+	toggle: message(
+		'agentConversationPage.action.toggle',
+		"Accessible name of the switch on a row of a page of the Agent's, and of a button that does the same.",
+	),
+	turnedDown: message(
+		'agentConversationPage.turnedDown',
+		"Beside a file on the Agent's list of files to review: the person turned it down.",
+	),
+	unconfirmed: message(
+		'agentConversationPage.unconfirmed',
+		"On a page of the Agent's: nothing showed whether what the person just did there was done.",
+	),
+	unread: message(
+		'agentConversationPage.unread',
+		'Card above the input box: the Agent shows a screen of its own the conversation cannot read.',
+	),
+	unreadBody: message(
+		'agentConversationPage.unread.body',
+		"Under unread: why it matters; agent is the Agent's name.",
+	),
+	unreadClose: message(
+		'agentConversationPage.unread.close',
+		'Button under unread: closes that screen.',
+	),
+	view: message(
+		'agentConversationPage.action.view',
+		"Button on a row of a page of the Agent's: shows what the row names.",
+	),
+	viewDiff: message(
+		'agentConversationPage.action.viewDiff',
+		"Button on a changed file on a page of the Agent's: shows what changed in it.",
+	),
+	viewOutput: message(
+		'agentConversationPage.action.viewOutput',
+		"Button on a background command on the Agent's list of them: shows what it printed.",
+	),
+	working: message(
+		'agentConversationPage.working',
+		"Announced to a screen reader while what the person did on a page of the Agent's is carried out.",
+	),
+});

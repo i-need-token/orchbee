@@ -1,0 +1,11 @@
+/* The page above the input box, in the column that the conversation's rows and the box use. */
+.root {
+	box-sizing: border-box;
+	inline-size: 100%;
+	max-inline-size: calc(var(--ob-ref-container-3xl) + 2 * var(--ob-ref-space-4));
+	margin-inline: auto;
+}
+
+.root[data-shows] {
+	padding: var(--ob-ref-space-2) var(--ob-ref-space-4) 0;
+}

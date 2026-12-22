@@ -13,14 +13,13 @@ import type {
 	LiveFileFinder,
 	LiveFileMatch,
 } from '../../../agent-conversation-live-contract';
-import { builtInCommandWords } from './agent-command-words';
+import { builtInCommandWords, unlistedCommand } from './agent-command-words';
 
 /** How long the Agent's commands, once listed, stand for the menu's next opening. */
 const COMMANDS_KEPT_MS = 30_000;
 /** A file the person named in a message, as the input box sends one: `@` and its path, whole. */
 const MENTIONED = /(?:^|\s)@([^\s@]+)/gu;
 
-/** A file or folder the person can name after `@`, as the Agent reads it. */
 /** A path as the input box and the Agent's record both name it: forward slashes, none at the end. */
 function plainPath(path: string): string {
 	return path.replaceAll('\\', '/').replace(/\/+$/u, '');
@@ -149,11 +148,13 @@ export function conversationSuggestions(
 				() => answer([]),
 			);
 		} else if (trigger === '/' && commands !== null) {
-			void listCommands(commands).then((found) =>
-				answer(
-					(found ?? []).map((command) => commandSuggestion(intl, conversation().source, command)),
-				),
-			);
+			void listCommands(commands).then((found) => {
+				const { source } = conversation();
+				const shown = (found ?? []).filter(
+					({ kind, name }) => kind !== 'built-in' || !unlistedCommand(source, name),
+				);
+				answer(shown.map((command) => commandSuggestion(intl, source, command)));
+			});
 		} else {
 			answer([]);
 		}

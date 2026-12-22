@@ -35,8 +35,7 @@ const messages = agentConversationMessages;
  * What the Agent made of a question the person asked on the side, right under the question, a size
  * smaller than the conversation's answers and set apart from them: while the Agent answers it, a line
  * that says so, with the way to cancel it while that still can; then its answer in Markdown, folded
- * when long, or where the Agent's screen alone shows the answer, that this view cannot, with the way
- * to see it there; or that it got no answer. Under the newest alone, a quiet line says what is
+ * when long, or that it could not be read; or that it got no answer. Under the newest alone, a quiet line says what is
  * unusual of them all, once: that neither the conversation nor the Agent keeps them. The way to copy
  * an answer comes after it.
  */
@@ -47,7 +46,7 @@ export function SideAnswer({ row }: SideAnswerProps): ReactNode {
 	const agent = agentName(intl, source);
 	const [cancelling, setCancelling] = useState(false);
 	const [notCancelled, setNotCancelled] = useState<NotCancelled | null>(null);
-	const { cancelSideQuestion, showScreen } = actions;
+	const { cancelSideQuestion } = actions;
 	const cancel = useMemoizedFn(() => {
 		if (cancelSideQuestion === undefined) return;
 		const { state } = question;
@@ -94,14 +93,7 @@ export function SideAnswer({ row }: SideAnswerProps): ReactNode {
 		case 'answered':
 			body =
 				answer === null ? (
-					<p className={styles['status']}>
-						{intl.formatMessage(messages.sideAnswerUnshown)}
-						{question.answerOnScreen && showScreen !== undefined ? (
-							<Button size='xs' variant='ghost' onClick={showScreen}>
-								{intl.formatMessage(agentConversationComposerMessages.seeScreen, { agent })}
-							</Button>
-						) : null}
-					</p>
+					<p className={styles['status']}>{intl.formatMessage(messages.sideAnswerUnshown)}</p>
 				) : (
 					<FoldedMarkdown
 						small

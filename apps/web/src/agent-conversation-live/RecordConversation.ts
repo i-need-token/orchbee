@@ -8,9 +8,9 @@ import type {
 	LiveConversationActivity,
 	LiveConversationOptions,
 	LiveConversationReading,
-	LiveInterfaceReading,
 	LiveRecord,
 } from './agent-conversation-live-contract';
+import type { LiveInterfaceReading } from './live-interface-contract';
 import { LiveRecordFeed } from './LiveRecordFeed';
 import { SubagentCommand } from './SubagentCommand';
 import { SubagentStates } from './SubagentStates';
@@ -43,10 +43,19 @@ export class RecordConversation implements LiveConversation {
 	/** How the subagents stand whose states this record leaves open; null where nothing shows them. */
 	readonly #subagents: SubagentStates | null;
 
-	constructor({ act, activity, context, source, subagents, takes }: LiveConversationOptions) {
+	constructor({
+		act,
+		activity,
+		context,
+		handBack,
+		source,
+		subagents,
+		takes,
+	}: LiveConversationOptions) {
 		this.#activity = activity;
 		// Antigravity CLI is the one Agent whose screen the Session acts on.
 		const acts = source === 'antigravity' ? act : null;
+		const ways = { act: acts, handBack, takes };
 		const reader =
 			subagents === null
 				? null
@@ -70,7 +79,7 @@ export class RecordConversation implements LiveConversation {
 				conversation: (conversation, unread) => {
 					if (this.#disposed || this.#reading.kind === 'failed') return;
 					if (this.#feed === null) {
-						this.#open(new LiveRecordFeed(conversation, unread, this.#activity, acts, takes));
+						this.#open(new LiveRecordFeed(conversation, unread, this.#activity, ways));
 					} else this.#feed.show(conversation, unread);
 					this.#subagents?.watch(conversation.background, this.#agentStartedAt);
 					this.#watchCommand();
@@ -96,8 +105,7 @@ export class RecordConversation implements LiveConversation {
 					},
 					0,
 					activity,
-					acts,
-					takes,
+					ways,
 				),
 			);
 		}
@@ -128,10 +136,6 @@ export class RecordConversation implements LiveConversation {
 	setActivity(activity: LiveConversationActivity): void {
 		this.#activity = activity;
 		this.#feed?.setActivity(activity);
-	}
-
-	noteHandledInTerminal(): void {
-		this.#feed?.noteHandledInTerminal();
 	}
 
 	leaving(): boolean {

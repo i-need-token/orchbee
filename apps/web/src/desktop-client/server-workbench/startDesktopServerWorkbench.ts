@@ -58,7 +58,6 @@ import {
 	loadServerAgentRecords,
 	loadServerFileSessions,
 	ProjectedTerminalSurface,
-	TerminalIsland,
 	ServerConnection,
 	ServerTerminalDefaultSettingsClient,
 	ServerTerminalLaunchProfileClient,
@@ -588,15 +587,12 @@ async function run(
 			'follow-agent-interfaces',
 		),
 		agentOffers: {
-			clearInput: serverSessionServes(bootstrap.negotiatedCapabilities, 'clear-agent-input'),
-			closePage: serverSessionServes(bootstrap.negotiatedCapabilities, 'close-agent-pages'),
 			commandList: serverSessionServes(bootstrap.negotiatedCapabilities, 'list-agent-commands'),
 			drafts: serverSessionServes(bootstrap.negotiatedCapabilities, 'hold-agent-drafts'),
 			earlierConversations: serverSessionServes(
 				bootstrap.negotiatedCapabilities,
 				'list-earlier-conversations',
 			),
-			sideQuestions: serverSessionServes(bootstrap.negotiatedCapabilities, 'ask-side-questions'),
 			startChoices: serverSessionServes(bootstrap.negotiatedCapabilities, 'choose-agent-start'),
 			startMessage: serverSessionServes(
 				bootstrap.negotiatedCapabilities,
@@ -721,7 +717,6 @@ async function run(
 		terminalInteractionSettingsController,
 		terminalLaunchProfileClient,
 		terminalSettingsController,
-		terminalIsland: TerminalIsland,
 		terminalSurface: ProjectedTerminalSurface,
 	};
 	const localRuntime = runtime;

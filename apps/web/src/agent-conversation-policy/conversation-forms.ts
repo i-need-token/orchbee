@@ -330,13 +330,9 @@ function requestForms(
 		add('approval-ended');
 		return;
 	}
-	if (request.kind === 'terminal') {
-		add('approval-elsewhere');
-		return;
-	}
 	const kind = request.option?.kind ?? 'allow-once';
 	if (kind === 'other') add('approval-chose');
-	else if (kind === 'reject' || kind === 'reject-with-feedback') {
+	else if (kind.startsWith('reject')) {
 		add(request.note === null ? 'approval-declined' : 'approval-feedback');
 	} else add(kind === 'allow-once' ? 'approval-allowed' : 'approval-longer');
 }

@@ -150,7 +150,6 @@ export const ANTIGRAVITY_MODELS: ConversationControlList = {
 	current: 'Gemini 3.5 Pro',
 	efforts: { current: 'high', options: [option('low', 'low'), option('high', 'high')] },
 	more: false,
-	openedElsewhere: false,
 	options: [
 		option('Gemini 3.5 Pro', 'Gemini 3.5 Pro'),
 		option('Gemini 3.5 Flash', 'Gemini 3.5 Flash'),

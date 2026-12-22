@@ -3080,35 +3080,11 @@ export const workbenchMessages = defineMessages({
 		id: 'workbench.panels.conversation.notSendable',
 		defaultMessage: enUSWorkbenchMessages['workbench.panels.conversation.notSendable'],
 	},
-	panelConversationTypeDirectly: {
+	panelConversationWaiting: {
 		description:
-			"Button on the line below a Panel's conversation: shows the Agent's own input box in the conversation, where the person types to the Agent key by key; {agent} is the Agent's product name.",
-		id: 'workbench.panels.conversation.typeDirectly',
-		defaultMessage: enUSWorkbenchMessages['workbench.panels.conversation.typeDirectly'],
-	},
-	panelConversationWaitingUnshown: {
-		description:
-			"The line below a Panel's conversation while the Agent waits for the person on something the conversation cannot show; {agent} is the Agent's product name.",
-		id: 'workbench.panels.conversation.waitingUnshown',
-		defaultMessage: enUSWorkbenchMessages['workbench.panels.conversation.waitingUnshown'],
-	},
-	panelConversationAreaInput: {
-		description:
-			"Title of the place in a Panel's conversation that shows what the Agent draws itself, here its own input box, which the person opened to type to it; {agent} is the Agent's product name.",
-		id: 'workbench.panels.conversation.area.input',
-		defaultMessage: enUSWorkbenchMessages['workbench.panels.conversation.area.input'],
-	},
-	panelConversationAreaModels: {
-		description:
-			"Title of the place in a Panel's conversation that shows what the Agent draws itself, here its own list of models, opened for the models the menu does not show; {agent} is the Agent's product name.",
-		id: 'workbench.panels.conversation.area.models',
-		defaultMessage: enUSWorkbenchMessages['workbench.panels.conversation.area.models'],
-	},
-	panelConversationAreaExited: {
-		description:
-			"Title of the place in a Panel's conversation that shows what the Agent drew itself, here the last of its screen before it stopped without taking the first message of a new conversation; {agent} is the Agent's product name.",
-		id: 'workbench.panels.conversation.area.exited',
-		defaultMessage: enUSWorkbenchMessages['workbench.panels.conversation.area.exited'],
+			"The same line while the Agent waits for the person, who answers it in its terminal; {agent} is the Agent's product name.",
+		id: 'workbench.panels.conversation.waiting',
+		defaultMessage: enUSWorkbenchMessages['workbench.panels.conversation.waiting'],
 	},
 	panelConversationStartBusy: {
 		description:
@@ -3188,94 +3164,10 @@ export const workbenchMessages = defineMessages({
 		id: 'workbench.panels.conversation.start.unsupportedShell',
 		defaultMessage: enUSWorkbenchMessages['workbench.panels.conversation.start.unsupportedShell'],
 	},
-	panelConversationAreaScreen: {
-		description:
-			"Title of the place in a Panel's conversation that shows what the Agent draws itself, here its screen, which the person opened to see why Orchbee could not act on it for them; {agent} is the Agent's product name.",
-		id: 'workbench.panels.conversation.area.screen',
-		defaultMessage: enUSWorkbenchMessages['workbench.panels.conversation.area.screen'],
-	},
-	panelConversationAreaWaiting: {
-		description:
-			"Title of the place in a Panel's conversation that shows what the Agent draws itself, here a screen the Agent waits for the person at, which the conversation does not show as a card and the person opened to answer it; {agent} is the Agent's product name.",
-		id: 'workbench.panels.conversation.area.waiting',
-		defaultMessage: enUSWorkbenchMessages['workbench.panels.conversation.area.waiting'],
-	},
-	panelConversationWaitingCard: {
-		description:
-			"Says, in a Panel's conversation, that the Agent waits for the person at a screen the conversation does not show as a card; the screen shows only once they ask for it. {agent} is the Agent's product name.",
-		id: 'workbench.panels.conversation.waitingCard',
-		defaultMessage: enUSWorkbenchMessages['workbench.panels.conversation.waitingCard'],
-	},
-	panelConversationAnswerHere: {
-		description:
-			"Button on the line that says the Agent waits for an answer the conversation cannot show: shows the Agent's own screen in the conversation, where the person answers it.",
-		id: 'workbench.panels.conversation.answerHere',
-		defaultMessage: enUSWorkbenchMessages['workbench.panels.conversation.answerHere'],
-	},
 	panelConversationToTerminal: {
 		description:
-			'Button on the line that says the Agent waits for an answer the conversation cannot show: switches the Panel to its terminal, as the Conversation | Terminal switch in its header does.',
+			"Button on the line below the conversation of an Agent that takes no messages from it yet: shows the Agent's terminal in the conversation's place, as the Conversation | Terminal switch in the Panel's header does.",
 		id: 'workbench.panels.conversation.toTerminal',
 		defaultMessage: enUSWorkbenchMessages['workbench.panels.conversation.toTerminal'],
-	},
-	panelConversationShowHere: {
-		description:
-			'Button on the line that names what the Agent showed before it stopped, in a new conversation whose Agent stopped before it took the first message: shows that in the conversation.',
-		id: 'workbench.panels.conversation.showHere',
-		defaultMessage: enUSWorkbenchMessages['workbench.panels.conversation.showHere'],
-	},
-	panelConversationUnreadCard: {
-		description:
-			"Says, in a Panel's conversation, that the Agent shows a screen the conversation cannot show, which shows there only once the person asks for it. {agent} is the Agent's product name.",
-		id: 'workbench.panels.conversation.unreadCard',
-		defaultMessage: enUSWorkbenchMessages['workbench.panels.conversation.unreadCard'],
-	},
-	panelConversationCommandCard: {
-		description:
-			"Says, in a Panel's conversation, that the command the person just sent from it opened a screen of the Agent's that the conversation cannot show, which shows there only once they ask for it. {command} is the command as they sent it, such as /config.",
-		id: 'workbench.panels.conversation.commandCard',
-		defaultMessage: enUSWorkbenchMessages['workbench.panels.conversation.commandCard'],
-	},
-	panelConversationOpenHere: {
-		description:
-			'Button on the line that says the Agent shows a screen the conversation cannot show: shows that screen in the conversation, where the person goes on with it with the keys.',
-		id: 'workbench.panels.conversation.openHere',
-		defaultMessage: enUSWorkbenchMessages['workbench.panels.conversation.openHere'],
-	},
-	panelConversationClosePage: {
-		description:
-			"Button on the line that says the Agent shows a page the conversation cannot show, one that asks nothing, such as the one a command like /config opens: closes that page with the key it names for that, as in the terminal, so the Agent's input box shows again.",
-		id: 'workbench.panels.conversation.closePage',
-		defaultMessage: enUSWorkbenchMessages['workbench.panels.conversation.closePage'],
-	},
-	panelConversationClosingPage: {
-		description:
-			'The same button while the close it asked for is on its way, when it takes no press.',
-		id: 'workbench.panels.conversation.closingPage',
-		defaultMessage: enUSWorkbenchMessages['workbench.panels.conversation.closingPage'],
-	},
-	panelConversationPageStillOpen: {
-		description:
-			"Says, in a Panel's conversation, that the Agent still shows the page the person asked to close there: its key went, and the page did not close, as one opened inside another closes only the inner one. {agent} is the Agent's product name.",
-		id: 'workbench.panels.conversation.pageStillOpen',
-		defaultMessage: enUSWorkbenchMessages['workbench.panels.conversation.pageStillOpen'],
-	},
-	panelConversationPageNotClosed: {
-		description:
-			"Says, in a Panel's conversation, that Orchbee did not close the Agent's page the person asked to close there; {reason} says why, in lower case, as 'the agent changed before Orchbee could act'.",
-		id: 'workbench.panels.conversation.pageNotClosed',
-		defaultMessage: enUSWorkbenchMessages['workbench.panels.conversation.pageNotClosed'],
-	},
-	panelConversationIslandCollapse: {
-		description:
-			"Button on the place in a Panel's conversation that shows what the Agent draws itself: hides it again.",
-		id: 'workbench.panels.conversation.island.collapse',
-		defaultMessage: enUSWorkbenchMessages['workbench.panels.conversation.island.collapse'],
-	},
-	panelConversationDealWithAbove: {
-		description:
-			"The line below a Panel's conversation while what the Agent shows above it waits for the person: nothing is typed here until that is dealt with.",
-		id: 'workbench.panels.conversation.dealWithAbove',
-		defaultMessage: enUSWorkbenchMessages['workbench.panels.conversation.dealWithAbove'],
 	},
 });

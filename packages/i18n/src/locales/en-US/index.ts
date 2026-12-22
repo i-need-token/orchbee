@@ -8,6 +8,8 @@ export { enUSAgentConversationNavigationMessages } from './agent-conversation-na
 export type { AgentConversationNavigationMessageId } from './agent-conversation-navigation';
 export { enUSAgentConversationPreviewMessages } from './agent-conversation-preview';
 export type { AgentConversationPreviewMessageId } from './agent-conversation-preview';
+export { enUSAgentConversationPageMessages } from './agent-conversation-page';
+export type { AgentConversationPageMessageId } from './agent-conversation-page';
 export { enUSAgentConversationRequestsMessages } from './agent-conversation-requests';
 export type { AgentConversationRequestsMessageId } from './agent-conversation-requests';
 export { enUSAgentObservationMessages } from './agent-observation';

@@ -15,7 +15,7 @@ import { useArmed } from '../../hooks/useArmed';
 import { useSeenToEnd } from '../../hooks/useSeenToEnd';
 import type { RequestAnswering, RequestDraft } from '../../types/request-draft';
 import { agentName } from '../../utils/agentName';
-import { focusDigitOption, leavesCard } from '../../utils/card-keys';
+import { focusDigitOption, leavesCard } from '../../../../utils/card-keys';
 import { requestContentKey } from '../../utils/requestContentKey';
 import { approvalTitle } from '../../utils/request-title';
 import { ApprovalDetails } from '../approval-details/ApprovalDetails';

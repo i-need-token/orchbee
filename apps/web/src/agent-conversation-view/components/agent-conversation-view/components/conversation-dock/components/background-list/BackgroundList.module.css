@@ -71,12 +71,27 @@
 }
 
 .title {
-	flex: 1;
+	flex: 0 1 auto;
 	min-inline-size: 0;
+	padding: 0;
 	overflow: hidden;
+	border: none;
+	background: none;
 	color: var(--ob-sys-color-text-primary);
+	font: var(--ob-sys-typography-body-sm);
+	text-align: start;
 	text-overflow: ellipsis;
 	white-space: nowrap;
+}
+
+button.title:hover {
+	text-decoration: var(--ob-sys-text-decoration-link-hover);
+}
+
+button.title:focus-visible {
+	border-radius: var(--ob-ref-radius-xs);
+	outline: var(--ob-sys-focus-ring-width) solid var(--ob-sys-color-border-focus);
+	outline-offset: calc(var(--ob-sys-focus-ring-width) * -1);
 }
 
 .state {

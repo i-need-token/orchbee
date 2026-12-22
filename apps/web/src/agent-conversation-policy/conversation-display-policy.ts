@@ -869,6 +869,22 @@ function answerMessages(items: readonly ConversationItem[]): ReadonlySet<string>
 	return answers;
 }
 
+/** The messages of the Agent's last answer, in order; none before its first, or while it writes one. */
+export function lastAnswer({
+	entries,
+}: AgentConversation): readonly ConversationAssistantMessage[] {
+	for (let index = entries.length - 1; index >= 0; index -= 1) {
+		const entry = entries[index];
+		if (entry?.kind !== 'turn') continue;
+		const answers = answerMessages(entry.items);
+		const messages = entry.items.flatMap((item) =>
+			item.kind === 'assistant-message' && answers.has(item.id) && !item.writing ? [item] : [],
+		);
+		if (messages.length > 0) return messages;
+	}
+	return [];
+}
+
 /**
  * A process as its rows show it: steps that ended one after another summed up in one line, subagents
  * started together as one group, and the rest one by one.

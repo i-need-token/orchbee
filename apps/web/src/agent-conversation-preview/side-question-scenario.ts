@@ -30,7 +30,7 @@ function asked(
 	question: string,
 	time: number,
 	after: string,
-	state: Pick<ConversationSideQuestion, 'answer' | 'answerOnScreen' | 'canCancel' | 'state'>,
+	state: Pick<ConversationSideQuestion, 'answer' | 'canCancel' | 'state'>,
 ): ConversationSideQuestion {
 	return { after, id, question, time, ...state };
 }
@@ -65,7 +65,6 @@ function sendAside(
 			const added: ConversationSideQuestion = {
 				after,
 				answer: null,
-				answerOnScreen: false,
 				canCancel: true,
 				id,
 				question,
@@ -94,9 +93,9 @@ function sendAside(
 
 /**
  * Questions the person asked the made-up Agent on the side, after the turns they were asked in: one
- * answered in Markdown, one whose answer only the Agent's screen shows, one that got no answer, and
- * one still being answered, which the person can cancel. A `/btw` sent from the input box asks
- * another, which the Agent answers once a moment has passed.
+ * answered in Markdown, one that got no answer, and one still being answered, which the person can
+ * cancel. A `/btw` sent from the input box asks another, which the Agent answers once a moment has
+ * passed.
  */
 export const sideQuestionScenario: PreviewScenario = {
 	area: 'conversation',
@@ -112,24 +111,15 @@ export const sideQuestionScenario: PreviewScenario = {
 				'Which rounding does Intl.NumberFormat use for currency?',
 				now - 21 * MINUTE,
 				'turn-1',
-				{ answer: ROUNDING_ANSWER, answerOnScreen: false, canCancel: false, state: 'answered' },
-			),
-			asked(
-				'side-duration',
-				'How long did the whole test suite take?',
-				now - 7 * MINUTE,
-				'turn-2',
-				{ answer: null, answerOnScreen: true, canCancel: false, state: 'answered' },
+				{ answer: ROUNDING_ANSWER, canCancel: false, state: 'answered' },
 			),
 			asked('side-staging', 'Is staging still on the old build?', now - 5 * MINUTE, 'turn-2', {
 				answer: null,
-				answerOnScreen: false,
 				canCancel: false,
 				state: 'unanswered',
 			}),
 			asked('side-to-fixed', 'Does toFixed round 2.675 the same way?', now - 10_000, 'turn-2', {
 				answer: null,
-				answerOnScreen: false,
 				canCancel: true,
 				state: 'answering',
 			}),

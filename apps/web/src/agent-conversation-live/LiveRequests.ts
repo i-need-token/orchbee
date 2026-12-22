@@ -1,31 +1,42 @@
 import type {
 	ApprovalOption,
-	ConversationApprovalSubject,
+	ConversationApproval,
 	ConversationQuestion,
 	ConversationRequestRecord,
 	PendingApproval,
 	PendingQuestions,
 	PendingRequest,
 } from '../agent-conversation-model';
+import { editDiff } from '../agent-conversation-policy';
 import type { PendingAnswer } from '../agent-conversation-view';
+import type { LiveAnswerResult } from './agent-conversation-live-contract';
 import type {
-	LiveAnswerResult,
-	LiveAskedIn,
-	LiveInterfaceAct,
 	LiveInterfaceIntent,
 	LiveInterfaceOption,
+	LiveInterfaceOutcome,
 	LiveInterfaceReading,
 	LiveInterfaceSubagentRequest,
 	LiveInterfaceSurface,
-} from './agent-conversation-live-contract';
+} from './live-interface-contract';
+import type { LiveDriver } from './LiveDriver';
+import type { LivePageWatch } from './LivePageWatch';
+import { LiveWaits } from './LiveWaits';
+import type { UnshownCommand } from './SubagentCommand';
+import { withoutSpace } from './withoutSpace';
 
 const NONE: readonly PendingRequest[] = [];
 const DONE: LiveAnswerResult = { kind: 'done' };
 const UNCONFIRMED: LiveAnswerResult = { kind: 'unconfirmed' };
-const STATE_CHANGED: LiveAnswerResult = { kind: 'refused', reason: 'state-changed' };
+const CHANGED = { kind: 'refused', reason: 'state-changed' } as const;
 const BUSY: LiveAnswerResult = { kind: 'refused', reason: 'busy' };
 /** The words of the way out of a question that Antigravity CLI offers, as its screen names it. */
 const SKIP = 'Skip';
+/** How long the Session's reading may lag behind a subagent's page that opened. */
+const PAGE_MS = 3_000;
+/** What the Agent would do to a file it has no leave for, and the file, as its screen names both. */
+const ACCESS = /^(\p{L}[\p{L} ]*):\s+(.+)$/su;
+/** The Agent's words for what only reads a file or folder. */
+const READS = /^(?:list|read|search|view)\b/iu;
 
 /** What an option does, as an approval's card words it; one Orchbee cannot word keeps its label. */
 const APPROVAL_KINDS: Readonly<
@@ -35,25 +46,42 @@ const APPROVAL_KINDS: Readonly<
 	'allow-always': 'allow-always',
 	'allow-in-conversation': 'allow-session',
 	deny: 'reject',
+	'deny-always': 'reject-always',
+	'deny-in-conversation': 'reject-session',
 	exit: 'other',
 	trust: 'other',
 	'write-in': 'other',
 };
 
+/** What carries an answer to the Agent's screen. */
+interface Deed {
+	readonly intent: LiveInterfaceIntent;
+	/**
+	 * For what the Agent's screen names only the tool of, the call the card shows: the intent opens
+	 * the page that shows the call whole, and only just that one is then approved there.
+	 */
+	readonly approves?: string;
+}
+
 /**
- * What the Agent's screen asks of the person, as a card shows it: the request, and the intents that
- * answer it, each of which names what the screen showed.
+ * What the Agent's screen asks of the person, as a card shows it: the request, and what carries each
+ * answer to it, which names what the screen showed.
  */
 interface Asked {
 	/** What shows on the card, which changes exactly where what the screen asks does. */
 	readonly key: string;
 	readonly request: (id: string, createdAt: number, submitting: boolean) => PendingRequest;
-	/** The intent that carries an answer; null for one that names nothing the screen shows. */
-	readonly answer: (answer: PendingAnswer) => LiveInterfaceIntent | null;
+	/** What carries an answer; null for one that names nothing the screen shows. */
+	readonly answer: (answer: PendingAnswer) => Deed | null;
 	/** The intent that takes the way out instead of an answer; null where the screen offers none. */
 	readonly dismiss: LiveInterfaceIntent | null;
 	/** Whether an answer or the way out brings the next of several questions to the screen. */
 	readonly leadsOn: boolean;
+	/**
+	 * The subagent that asks, and whether the card shows all of what it asks, as its own page does and
+	 * the line above the Agent's input box may not; null for the Agent itself.
+	 */
+	readonly subagent: { readonly name: string; readonly whole: boolean } | null;
 }
 
 function approvalOption(option: LiveInterfaceOption, index: number): ApprovalOption {
@@ -67,28 +95,26 @@ function approvalOption(option: LiveInterfaceOption, index: number): ApprovalOpt
 	};
 }
 
+/** What an approval's card shows beyond its title and its options. */
+type ApprovalFacts = Pick<ConversationApproval, 'subject'> &
+	Partial<Pick<ConversationApproval, 'changes' | 'explanation' | 'input'>>;
+
 function approvalRequest(
-	options: {
-		readonly subject: ConversationApprovalSubject;
-		readonly input: string | null;
-		readonly origin: PendingApproval['origin'];
-		readonly options: readonly ApprovalOption[];
-	},
-	id: string,
-	createdAt: number,
-	submitting: boolean,
-): PendingApproval {
-	return {
+	facts: ApprovalFacts,
+	options: readonly ApprovalOption[],
+	origin: PendingApproval['origin'] = { kind: 'main' },
+): Asked['request'] {
+	return (id, createdAt, submitting): PendingApproval => ({
 		approval: {
 			changes: [],
 			editable: false,
 			explanation: null,
-			input: options.input === null ? null : { kind: 'inline', text: options.input },
-			options: options.options,
+			input: null,
+			options,
 			sandboxNote: null,
 			stepId: null,
-			subject: options.subject,
 			workingDirectory: null,
+			...facts,
 		},
 		blocking: true,
 		createdAt,
@@ -96,50 +122,90 @@ function approvalRequest(
 		expiresAt: null,
 		id,
 		kind: 'approval',
-		origin: options.origin,
+		origin,
 		state: submitting ? 'submitting' : 'open',
-	};
+	});
 }
 
-/** A confirmation of a command or a file write, which a numbered option answers. */
+/** What a confirmation asks to allow, in the words a card has for it, else in the Agent's own. */
+function dialogFacts(surface: Extract<LiveInterfaceSurface, { kind: 'dialog' }>): ApprovalFacts {
+	const { detail, dialog, question, subject, title } = surface;
+	const name = subject.join('');
+	switch (dialog) {
+		case 'command':
+			return { subject: { command: subject.join('\n'), kind: 'command' } };
+		case 'file-write':
+			return { subject: { kind: 'create', path: name } };
+		case 'file-edit': {
+			const lines = editDiff(detail);
+			if (lines === null) return { subject: { kind: 'edit', path: name } };
+			const { added, diff, removed } = lines;
+			return {
+				changes: [
+					{
+						added,
+						change: 'edited',
+						diff: { kind: 'inline', text: diff },
+						movedTo: null,
+						path: name,
+						removed,
+					},
+				],
+				subject: { kind: 'edit', path: name },
+			};
+		}
+		case 'file-access': {
+			const [, access = '', path = name] = ACCESS.exec(name) ?? [];
+			const reads = READS.test(access);
+			// What does more than read it says so in the Agent's own words.
+			return { explanation: reads ? null : name, subject: { kind: 'access', path, reads } };
+		}
+		case 'tool': {
+			// An MCP tool goes by its server's name and its own.
+			const at = name.indexOf('/');
+			return {
+				subject:
+					at > 0
+						? { kind: 'tool', name: name.slice(at + 1), server: name.slice(0, at) }
+						: { kind: 'tool', name: name === '' ? title : name, server: null },
+			};
+		}
+		case 'other':
+			return {
+				explanation: [...subject, ...detail].join('\n').trim() || null,
+				subject: { kind: 'other', question: question === '' ? title : question },
+			};
+	}
+}
+
+/** A confirmation, which a numbered option answers. */
 function dialogAsked(surface: Extract<LiveInterfaceSurface, { kind: 'dialog' }>): Asked | null {
-	const { dialog, subject } = surface;
+	const { dialog, subject, title } = surface;
 	// A choice is made by its number, which every option of a confirmation has.
-	const numbers = surface.options.map((option) => option.number);
-	if (numbers.some((number) => number === null)) return null;
+	if (surface.options.some((option) => option.number === null)) return null;
 	const options = surface.options.map(approvalOption);
-	const shown: ConversationApprovalSubject =
-		dialog === 'command'
-			? { command: subject.join('\n'), kind: 'command' }
-			: { kind: 'create', path: subject.join('') };
 	return {
 		answer: ({ optionId }) => {
-			const at = options.findIndex((option) => option.id === optionId);
-			const option = surface.options[at];
+			const option = surface.options[options.findIndex((one) => one.id === optionId)];
 			if (option?.number === null || option === undefined) return null;
-			return { dialog, kind: 'choose', label: option.label, option: option.number, subject };
+			const { label, number } = option;
+			return { intent: { dialog, kind: 'choose', label, option: number, subject, title } };
 		},
 		dismiss: null,
-		key: JSON.stringify(['dialog', dialog, subject, surface.options]),
+		key: JSON.stringify(['dialog', dialog, title, subject, surface.detail, surface.options]),
 		leadsOn: false,
-		request: (id, createdAt, submitting) =>
-			approvalRequest(
-				{ input: null, options, origin: { kind: 'main' }, subject: shown },
-				id,
-				createdAt,
-				submitting,
-			),
+		request: approvalRequest(dialogFacts(surface), options),
+		subagent: null,
 	};
 }
 
 /**
  * A question, alone or one of several the Agent asks one at a time, whose options are the Agent's own
- * words and whose last option, where it writes an answer, is the person's own. One whose box for an
- * answer is open only the terminal answers.
+ * words and whose last option, where it writes an answer, is the person's own. Several options with
+ * words of the person's own beside them go as one answer in words, which the Agent takes instead.
  */
 function questionAsked(surface: Extract<LiveInterfaceSurface, { kind: 'question' }>): Asked | null {
-	if (surface.writing) return null;
-	const { index, total } = surface;
+	const { index, multiple, total } = surface;
 	const own = surface.options.at(-1)?.meaning === 'write-in';
 	const choices = own ? surface.options.slice(0, -1) : surface.options;
 	if (choices.some((option) => option.number === null || option.meaning === 'write-in')) {
@@ -150,7 +216,7 @@ function questionAsked(surface: Extract<LiveInterfaceSurface, { kind: 'question'
 		allowsOther: own,
 		header: null,
 		id: 'question',
-		multiple: false,
+		multiple,
 		options: choices.map((option) => ({
 			description: null,
 			id: String(option.number),
@@ -161,17 +227,37 @@ function questionAsked(surface: Extract<LiveInterfaceSurface, { kind: 'question'
 		title: surface.question,
 	};
 	const asked = surface.question;
+	const chosenOf = (ids: readonly string[]): { label: string; option: number }[] =>
+		choices.flatMap(({ label, number }) =>
+			number !== null && ids.includes(String(number)) ? [{ label, option: number }] : [],
+		);
 	return {
 		answer: ({ answers }) => {
 			const [given] = answers;
 			if (given === undefined) return null;
-			if (given.other !== null) return { kind: 'write-in', question: asked, text: given.other };
-			const option = choices.find((choice) => String(choice.number) === given.optionIds[0]);
-			if (option?.number === null || option === undefined) return null;
-			return { kind: 'answer', label: option.label, option: option.number, question: asked };
+			const chosen = chosenOf(given.optionIds);
+			if (given.other !== null) {
+				const text = [...chosen.map(({ label }) => label), given.other].join(', ');
+				return { intent: { kind: 'write-in', question: asked, text } };
+			}
+			const [first] = chosen;
+			if (first === undefined) return null;
+			return {
+				intent: multiple
+					? { chosen, kind: 'answer-many', question: asked }
+					: { kind: 'answer', question: asked, ...first },
+			};
 		},
 		dismiss: surface.skippable ? { kind: 'skip', question: asked } : null,
-		key: JSON.stringify(['question', index, total, asked, surface.options, surface.skippable]),
+		key: JSON.stringify([
+			'question',
+			index,
+			total,
+			asked,
+			multiple,
+			surface.options.map(({ label, number }) => [number, label]),
+			surface.skippable,
+		]),
 		leadsOn: index < total,
 		request: (id, createdAt, submitting): PendingQuestions => ({
 			blocking: true,
@@ -189,10 +275,14 @@ function questionAsked(surface: Extract<LiveInterfaceSurface, { kind: 'question'
 			},
 			state: submitting ? 'submitting' : 'open',
 		}),
+		subagent: null,
 	};
 }
 
-function subagentOption(id: 'approve' | 'deny', kind: ApprovalOption['kind']): ApprovalOption {
+function subagentOption(
+	id: 'approve' | 'deny' | 'inspect',
+	kind: ApprovalOption['kind'],
+): ApprovalOption {
 	return { danger: false, id, kind, original: '', scope: null, writesAgentConfig: false };
 }
 
@@ -201,32 +291,50 @@ const SUBAGENT_OPTIONS = [
 	subagentOption('approve', 'allow-once'),
 	subagentOption('deny', 'reject'),
 ];
+/** The same where the Agent's screen does not say what that is yet. */
+const SUBAGENT_UNSHOWN = [subagentOption('inspect', 'inspect'), subagentOption('deny', 'reject')];
 
 /**
  * What a subagent waits for the person to approve or refuse. Antigravity CLI sometimes draws a call
- * without what it would do, which no one can decide on from a card, so only its terminal answers it.
+ * without what it would do: `command` is what the subagent's own record then says, and where that
+ * does not tell either, the card offers to look before anyone decides.
  */
-function subagentAsked(subagent: LiveInterfaceSubagentRequest): Asked | null {
-	const { call, name, tool } = subagent;
-	if (call.endsWith('()')) return null;
+function subagentAsked(
+	{ call, name, tool }: LiveInterfaceSubagentRequest,
+	command: UnshownCommand | null,
+): Asked {
+	const bare = call.endsWith('()');
+	const known = bare && command !== null ? command.command : null;
+	const deny: Deed = { intent: { call, kind: 'deny', name } };
+	const open: LiveInterfaceIntent = { call, kind: 'open-request', name };
 	return {
-		answer: ({ optionId }) =>
-			optionId === 'approve' || optionId === 'deny' ? { call, kind: optionId, name } : null,
+		answer: ({ optionId }) => {
+			switch (optionId) {
+				case 'approve':
+					if (known !== null) return { approves: `${tool}(${known})`, intent: open };
+					return bare ? null : { intent: { call, kind: 'approve', name } };
+				case 'deny':
+					return deny;
+				case 'inspect':
+					return { intent: open };
+				default:
+					return null;
+			}
+		},
 		dismiss: null,
-		key: JSON.stringify(['subagent', name, tool, call]),
+		key: JSON.stringify(['subagent', name, tool, withoutSpace(call), known]),
 		leadsOn: false,
-		request: (id, createdAt, submitting) =>
-			approvalRequest(
-				{
-					input: call,
-					options: SUBAGENT_OPTIONS,
-					origin: { kind: 'subagent', name, stepId: null },
-					subject: { kind: 'tool', name: tool, server: null },
-				},
-				id,
-				createdAt,
-				submitting,
-			),
+		request: approvalRequest(
+			known === null
+				? {
+						input: bare ? null : { kind: 'inline', text: call },
+						subject: { kind: 'tool', name: tool, server: null },
+					}
+				: { subject: { command: known, kind: 'command' } },
+			bare && known === null ? SUBAGENT_UNSHOWN : SUBAGENT_OPTIONS,
+			{ kind: 'subagent', name, stepId: null },
+		),
+		subagent: { name, whole: !bare },
 	};
 }
 
@@ -241,57 +349,28 @@ function trustAsked(surface: Extract<LiveInterfaceSurface, { kind: 'trust' }>): 
 	return {
 		answer: ({ optionId }) => {
 			const option = surface.options[options.findIndex((one) => one.id === optionId)];
-			return option === undefined ? null : { kind: 'trust', label: option.label, subject };
+			return option === undefined
+				? null
+				: { intent: { kind: 'trust', label: option.label, subject } };
 		},
 		dismiss: null,
 		key: JSON.stringify(['trust', subject, surface.options]),
 		leadsOn: false,
-		request: (id, createdAt, submitting) =>
-			approvalRequest(
-				{
-					input: null,
-					options,
-					origin: { kind: 'main' },
-					subject: { kind: 'trust', path: subject.join('') },
-				},
-				id,
-				createdAt,
-				submitting,
-			),
+		request: approvalRequest({ subject: { kind: 'trust', path: subject.join('') } }, options),
+		subagent: null,
 	};
 }
 
-/**
- * What a surface asks of the person that a card shows; null where it asks nothing a card can show,
- * as the Agent's question whether to trust its folder where the Session takes no answer to it.
- */
-function askedBy(surface: LiveInterfaceSurface, trust: boolean): Asked | null {
-	switch (surface.kind) {
-		case 'main':
-			return surface.subagent === null ? null : subagentAsked(surface.subagent);
-		case 'dialog':
-			return dialogAsked(surface);
-		case 'question':
-			return questionAsked(surface);
-		case 'trust':
-			return trust ? trustAsked(surface) : null;
-		case 'conversations':
-		case 'page':
-			return null;
-	}
-}
-
-/** Whether a surface asks something of the person that only the terminal answers. */
-function asksInTerminal(surface: LiveInterfaceSurface, trust: boolean): boolean {
-	// The Agent's list of its earlier conversations asks nothing: the view's own list stands in for it.
-	if (surface.kind === 'conversations') return false;
-	const asks = surface.kind !== 'main' || surface.subagent !== null;
-	return asks && askedBy(surface, trust) === null;
+/** What a subagent waits for on `surface`, above the Agent's input box or on its own page. */
+function subagentOn(surface: LiveInterfaceSurface): LiveInterfaceSubagentRequest | null {
+	if (surface.kind === 'main') return surface.subagent;
+	return surface.kind === 'subagent' ? surface.request : null;
 }
 
 /** A request the Agent's screen shows, as its card shows it. */
 interface Shown {
-	readonly asked: Asked;
+	/** What the screen shows now, which asks the same wherever it does. */
+	asked: Asked;
 	readonly id: string;
 	readonly createdAt: number;
 	/** Whether an answer given here is on its way, which moves the screen on by itself. */
@@ -305,62 +384,72 @@ interface Shown {
 	answeredWith: Known | null;
 }
 
-/** A reading of the screen that says what it shows: a surface, or that there is none to read. */
+/** A reading of the screen that says what it asks: a surface, or that there is none to read. */
 type Known = Extract<LiveInterfaceReading, { kind: 'none' | 'read' }>;
 
 /**
  * What the Agent's screen asks of the person, as cards in its conversation, and the person's answers
- * to it, which Orchbee types there for them. A request shows while the screen shows it. A screen the
- * Session cannot read, or a page in the input box's place, hands over to the terminal: the card
- * steps aside until the screen reads again, and comes back as it was where the request still
- * stands. One the screen moved on from leaves a line in the conversation where Antigravity CLI's
- * own record keeps none, a confirmation's or a subagent's: what the person chose here, or that it
- * was dealt with in the terminal.
+ * to it, which Orchbee types there for them. A request shows while the screen shows it; it steps
+ * aside while a page of the Agent's or a screen nothing here can read lies over it, and comes back
+ * as it was where it still stands. One the screen moved on from leaves a line in the conversation
+ * where Antigravity CLI's own record keeps none, a confirmation's or a subagent's: what the person
+ * chose here, or that it was dealt with elsewhere.
  */
 export class LiveRequests {
-	readonly #act: LiveInterfaceAct;
 	readonly #changed: () => void;
+	/** The command a subagent waits with where the Agent's screen names only the tool. */
+	#command: UnshownCommand | null = null;
 	#current: Shown | null = null;
 	#disposed = false;
+	readonly #driver: LiveDriver;
 	/** Leaves a line in the conversation where it stands now. */
 	readonly #leave: (record: ConversationRequestRecord) => void;
-	/** The last reading that said what the screen shows, which stands until another does. */
+	/** What stands in the place of the Agent's input box, over what it asks. */
+	readonly #pages: LivePageWatch;
+	/** The last reading that said what the screen asks, which stands until another does. */
 	#reading: Known = { kind: 'none' };
 	#serial = 0;
 	/** Whether the Session takes an answer to the Agent's question whether to trust its folder. */
 	readonly #trust: boolean;
-	/** Whether the screen shows something the Session cannot read, over what it read last. */
-	#unknown = false;
-	/** The page the screen shows in its input box's place, over what it read last; null for none. */
-	#page: Extract<LiveInterfaceSurface, { kind: 'page' }> | null = null;
+	/** What waits for the page of a subagent to read. */
+	readonly #waits = new LiveWaits();
 
 	constructor(
-		act: LiveInterfaceAct,
+		driver: LiveDriver,
+		pages: LivePageWatch,
 		changed: () => void,
 		leave: (record: ConversationRequestRecord) => void,
 		trust: boolean,
 	) {
-		this.#act = act;
 		this.#changed = changed;
+		this.#driver = driver;
 		this.#leave = leave;
+		this.#pages = pages;
 		this.#trust = trust;
 	}
 
-	/** Takes what the Session reads of the Agent's screen now; no fresh reading changes nothing. */
+	/**
+	 * Takes what the Session reads of the Agent's screen now; one it cannot read, and a page, say
+	 * nothing of what the Agent asks.
+	 */
 	read(reading: LiveInterfaceReading): void {
-		if (this.#disposed || reading.kind === 'pending') return;
-		// A screen the Session cannot read for a moment leaves the page it read last.
-		if (reading.kind !== 'unknown') {
-			this.#page =
-				reading.kind === 'read' && reading.surface.kind === 'page' ? reading.surface : null;
+		if (this.#disposed || reading.kind === 'pending' || reading.kind === 'unknown') return;
+		if (reading.kind === 'read') {
+			const { surface } = reading;
+			if (surface.kind === 'page') return;
+			if (surface.kind === 'subagent' && surface.request === null) return;
 		}
-		if (reading.kind === 'unknown' || this.#page !== null) {
-			this.#unknown = true;
-		} else {
-			this.#unknown = false;
-			this.#reading = reading;
-			this.#take();
-		}
+		this.#reading = reading;
+		this.#waits.look();
+		this.#take();
+		this.#changed();
+	}
+
+	/** Takes the command a subagent waits with where the Agent's screen leaves it out; null for none told. */
+	setUnshownCommand(command: UnshownCommand | null): void {
+		this.#command = command;
+		if (this.#disposed) return;
+		this.#take();
 		this.#changed();
 	}
 
@@ -372,39 +461,23 @@ export class LiveRequests {
 		return [current.asked.request(current.id, current.createdAt, submitting)];
 	}
 
-	/**
-	 * Where what the screen asks is dealt with now: in the conversation while a card shows it, or
-	 * an answer from one is on its way or just taken; in the terminal for what no card shows; nowhere
-	 * for a screen read as asking nothing.
-	 */
-	askedIn(): LiveAskedIn {
-		const current = this.#current;
-		if (current?.submitting === true) return 'conversation';
-		// A page asks only about a subagent's call, which only the terminal answers.
-		if (this.#page !== null) return this.#page.asking ? 'terminal' : 'nowhere';
-		if (this.#unknown) return null;
-		if (current !== null) return 'conversation';
-		const reading = this.#reading;
-		if (reading.kind !== 'read') return null;
-		return asksInTerminal(reading.surface, this.#trust) ? 'terminal' : 'nowhere';
-	}
-
 	answer(answer: PendingAnswer): Promise<LiveAnswerResult> {
 		const current = this.#shownNow();
-		const intent = current?.id === answer.requestId ? current.asked.answer(answer) : null;
-		if (current === null || intent === null) return Promise.resolve(STATE_CHANGED);
-		return this.#run(current, intent, answer.optionId);
+		const deed = current?.id === answer.requestId ? current.asked.answer(answer) : null;
+		if (current === null || deed === null) return Promise.resolve(CHANGED);
+		return this.#run(current, deed, answer.optionId);
 	}
 
 	dismiss(requestId: string): Promise<LiveAnswerResult> {
 		const current = this.#shownNow();
 		const intent = current?.id === requestId ? current.asked.dismiss : null;
-		if (current === null || intent === null) return Promise.resolve(STATE_CHANGED);
-		return this.#run(current, intent, null);
+		if (current === null || intent === null) return Promise.resolve(CHANGED);
+		return this.#run(current, { intent }, null);
 	}
 
 	dispose(): void {
 		this.#disposed = true;
+		this.#waits.end();
 	}
 
 	/**
@@ -414,7 +487,30 @@ export class LiveRequests {
 	#shownNow(): Shown | null {
 		const current = this.#current;
 		if (current === null || (current.answeredWith !== null && !current.asked.leadsOn)) return null;
-		return this.#unknown && !current.submitting ? null : current;
+		const covered = this.#pages.page() !== null || this.#pages.unread();
+		return covered && !current.submitting ? null : current;
+	}
+
+	/** What the last reading asks of the person that a card shows; null where it asks nothing. */
+	#asked(): Asked | null {
+		const reading = this.#reading;
+		if (reading.kind !== 'read') return null;
+		const { surface } = reading;
+		switch (surface.kind) {
+			case 'dialog':
+				return dialogAsked(surface);
+			case 'question':
+				return questionAsked(surface);
+			case 'trust':
+				return this.#trust ? trustAsked(surface) : null;
+			case 'main':
+			case 'subagent': {
+				const request = subagentOn(surface);
+				return request === null ? null : subagentAsked(request, this.#command);
+			}
+			case 'page':
+				return null;
+		}
 	}
 
 	/**
@@ -427,16 +523,17 @@ export class LiveRequests {
 		const current = this.#current;
 		if (current?.submitting === true) return;
 		const reading = this.#reading;
-		const asked = reading.kind === 'read' ? askedBy(reading.surface, this.#trust) : null;
+		const asked = this.#asked();
 		if (current?.answeredWith === reading && reading.kind === 'read') {
 			const passing =
 				asked === null ? reading.surface.kind !== 'main' : asked.key === current.asked.key;
 			if (passing) return;
 		}
 		if (current !== null && current.answeredWith === null && current.asked.key === asked?.key) {
+			current.asked = asked;
 			return;
 		}
-		if (current !== null) this.#left(current, reading.kind === 'read');
+		if (current !== null) this.#left(current, asked, reading.kind === 'read');
 		this.#serial += 1;
 		this.#current =
 			asked === null
@@ -451,15 +548,11 @@ export class LiveRequests {
 					};
 	}
 
-	async #run(
-		current: Shown,
-		intent: LiveInterfaceIntent,
-		optionId: string | null,
-	): Promise<LiveAnswerResult> {
+	async #run(current: Shown, deed: Deed, optionId: string | null): Promise<LiveAnswerResult> {
 		if (current.submitting || current.answeredWith !== null) return BUSY;
 		current.submitting = true;
 		this.#changed();
-		const outcome = await this.#act(intent);
+		const outcome = await this.#carryOut(deed);
 		current.submitting = false;
 		if (outcome.kind === 'confirmed') current.answeredWith = this.#reading;
 		else if (outcome.kind === 'unknown') current.unsure = true;
@@ -468,7 +561,8 @@ export class LiveRequests {
 			const request = current.asked.request(current.id, current.createdAt, false);
 			if (request.kind === 'approval') {
 				const option = request.approval.options.find(({ id }) => id === optionId) ?? null;
-				this.#leave(this.#record(request, 'answered', option));
+				// To look at what a subagent asks answers nothing yet.
+				if (option?.kind !== 'inspect') this.#leave(this.#record(request, 'answered', option));
 			}
 		}
 		this.#take();
@@ -477,13 +571,31 @@ export class LiveRequests {
 		return outcome.kind === 'refused' ? outcome : UNCONFIRMED;
 	}
 
+	/** Does what `deed` says; what the card approves goes only where the subagent's page shows just that. */
+	async #carryOut({ approves, intent }: Deed): Promise<LiveInterfaceOutcome> {
+		const outcome = await this.#driver.act(intent);
+		if (approves === undefined || outcome.kind !== 'confirmed') return outcome;
+		const request = (): LiveInterfaceSubagentRequest | null =>
+			this.#reading.kind === 'read' && this.#reading.surface.kind === 'subagent'
+				? this.#reading.surface.request
+				: null;
+		await this.#waits.until(() => request() !== null, PAGE_MS);
+		const shown = request();
+		if (shown === null || withoutSpace(shown.call) !== withoutSpace(approves)) return CHANGED;
+		return this.#driver.act({ call: shown.call, kind: 'approve', name: shown.name });
+	}
+
 	/**
-	 * A request the screen moved on from: one no answer given here settled, which the screen left
-	 * for another reading, was dealt with in the terminal. One whose answer may have taken effect,
-	 * an Agent gone, or a stream that ended leaves no line.
+	 * A request the screen moved on from, to `next` where it asks something else: one no answer given
+	 * here settled, which the screen left for another reading, was dealt with elsewhere. One whose
+	 * answer may have taken effect, one a subagent goes on asking in other words, an Agent gone, or a
+	 * stream that ended leaves no line.
 	 */
-	#left(left: Shown, read: boolean): void {
+	#left(left: Shown, next: Asked | null, read: boolean): void {
 		if (left.answeredWith !== null || left.unsure || !read) return;
+		const from = left.asked.subagent;
+		const to = next?.subagent ?? null;
+		if (from !== null && from.name === to?.name && !(from.whole && to.whole)) return;
 		const request = left.asked.request(left.id, left.createdAt, false);
 		if (request.kind === 'approval') this.#leave(this.#record(request, 'elsewhere', null));
 	}

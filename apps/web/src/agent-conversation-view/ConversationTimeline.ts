@@ -479,13 +479,7 @@ export class ConversationTimeline {
 		const parts = this.#disclosure.parts(key);
 		const answerKey = `${key}:answer`;
 		const answerParts = this.#disclosure.parts(answerKey);
-		const shows = [
-			asked.state,
-			asked.answer?.length ?? -1,
-			asked.answerOnScreen,
-			asked.canCancel,
-			newest,
-		].join('|');
+		const shows = [asked.state, asked.answer?.length ?? -1, asked.canCancel, newest].join('|');
 		const rows: readonly ConversationRow[] = [
 			{
 				aside: true,

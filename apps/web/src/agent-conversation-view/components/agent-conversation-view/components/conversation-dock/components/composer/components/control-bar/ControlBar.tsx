@@ -76,11 +76,6 @@ interface ControlBarProps {
 	/** Chooses a value; null where the Agent takes no choice from here. */
 	readonly onChoose: ((control: ConversationControl, optionId: string) => void) | null;
 	readonly onChooseAutoAllow: ((choice: ConversationAutoAllow) => void) | null;
-	/**
-	 * Leaves a control's own list of the Agent open where the conversation shows what the Agent draws,
-	 * to pick with the keys a value the menus do not show; null where it cannot show there.
-	 */
-	readonly onInPlace: ((controlId: string) => void) | null;
 	readonly onToggleUsage: () => void;
 }
 
@@ -229,7 +224,6 @@ export const ControlBar = memo(function ControlBar({
 	now,
 	onChoose,
 	onChooseAutoAllow,
-	onInPlace,
 	onToggleUsage,
 	ref,
 	source,
@@ -316,7 +310,6 @@ export const ControlBar = memo(function ControlBar({
 					shown={effort}
 					source={source}
 					onChoose={onChoose}
-					onInPlace={null}
 					onRetry={() => undefined}
 				/>
 			</>
@@ -360,7 +353,6 @@ export const ControlBar = memo(function ControlBar({
 			source={source}
 			trigger={trigger}
 			onChoose={onChoose}
-			onInPlace={onInPlace === null ? null : () => onInPlace(one.control.id)}
 		>
 			{effortGroup(one.control.id)}
 			{autoAllowGroup(one.control.id)}

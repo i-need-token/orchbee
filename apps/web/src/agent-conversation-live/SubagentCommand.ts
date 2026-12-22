@@ -4,11 +4,14 @@ import type {
 	ConversationSubagent,
 	ConversationSubagentState,
 } from '../agent-conversation-model';
-import type { ConversationSnapshot } from '../agent-conversation-view';
-import type { LiveInterfaceReading } from './agent-conversation-live-contract';
+import type { LiveInterfaceReading } from './live-interface-contract';
 import { readSubagentRecord, type SubagentRecordReader } from './readSubagentRecord';
 
-type UnshownCommand = ConversationSnapshot['unshownCommand'];
+/** The command a subagent waits with, and what the Agent calls the subagent; null for one without a name. */
+export interface UnshownCommand {
+	readonly command: string;
+	readonly subagent: string | null;
+}
 
 /** The states in which a subagent may ask for something: each but those it has ended in. */
 const MAY_ASK: ReadonlySet<ConversationSubagentState> = new Set([
@@ -61,11 +64,11 @@ export class SubagentCommand {
 	/** The record followed now, of the subagent that asks. */
 	#followed: { readonly id: string; stop: () => void } | null = null;
 	readonly #reader: SubagentRecordReader;
-	#told: UnshownCommand = null;
-	readonly #tell: (command: UnshownCommand) => void;
+	#told: UnshownCommand | null = null;
+	readonly #tell: (command: UnshownCommand | null) => void;
 
 	/** `tell` takes the command whenever it changes; null once there is none to tell. */
-	constructor(reader: SubagentRecordReader, tell: (command: UnshownCommand) => void) {
+	constructor(reader: SubagentRecordReader, tell: (command: UnshownCommand | null) => void) {
 		this.#reader = reader;
 		this.#tell = tell;
 	}
@@ -104,7 +107,7 @@ export class SubagentCommand {
 		this.#say(null);
 	}
 
-	#say(command: UnshownCommand): void {
+	#say(command: UnshownCommand | null): void {
 		if (command?.command === this.#told?.command && command?.subagent === this.#told?.subagent) {
 			return;
 		}

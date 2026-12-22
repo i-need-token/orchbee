@@ -26,7 +26,6 @@ vi.mock('../../../agent-conversation-live', () => ({
 					dispose: () => undefined,
 					getSnapshot: () => reading,
 					leaving: () => person.leaving,
-					noteHandledInTerminal: () => undefined,
 					readContent: () => Promise.resolve({ kind: 'unreadable' }),
 					setActivity: () => undefined,
 					setInterface: () => undefined,
@@ -66,7 +65,7 @@ async function shownIn(start: WorkbenchAgentConversationState) {
 	};
 	const sessions = new WorkbenchConversationSessions(
 		conversations,
-		() => Promise.resolve({ kind: 'confirmed' }),
+		() => Promise.resolve({ displaced: [], outcome: { answer: null, kind: 'confirmed' } }),
 		undefined,
 	);
 	const hold = () =>

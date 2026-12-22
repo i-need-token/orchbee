@@ -1,5 +1,6 @@
 import { agentConversationPreviewMessages, type MessageDescriptor } from '@orchbee/i18n';
 
+import { agentPageScenarios } from './agent-page-scenarios';
 import { composerScenarios } from './composer-scenarios';
 import { conversationScenarios } from './conversation-scenarios';
 import { diagramScenarios } from './diagram-scenarios';
@@ -17,6 +18,7 @@ export const SCENARIO_AREAS: readonly {
 	{ area: 'async-question', title: agentConversationPreviewMessages.scenarioAreaAsyncQuestion },
 	{ area: 'plan', title: agentConversationPreviewMessages.scenarioAreaPlan },
 	{ area: 'composer', title: agentConversationPreviewMessages.scenarioAreaComposer },
+	{ area: 'agent-page', title: agentConversationPreviewMessages.scenarioAreaPage },
 	{ area: 'running', title: agentConversationPreviewMessages.scenarioAreaRunning },
 	{ area: 'conversation', title: agentConversationPreviewMessages.scenarioAreaConversation },
 ];
@@ -25,6 +27,7 @@ export const PREVIEW_SCENARIOS: readonly PreviewScenario[] = [
 	...requestScenarios,
 	...composerScenarios,
 	...startScenarios,
+	...agentPageScenarios,
 	...conversationScenarios,
 	...diagramScenarios,
 ];

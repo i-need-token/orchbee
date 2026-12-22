@@ -1,0 +1,99 @@
+import { useMemoizedFn } from '@orchbee/foundation/react';
+import { useOrchbeeIntl } from '@orchbee/i18n';
+import {
+	memo,
+	useContext,
+	useEffect,
+	useImperativeHandle,
+	useRef,
+	type ReactNode,
+	type Ref,
+} from 'react';
+
+import type {
+	AgentConversationSource,
+	AgentPage,
+} from '../../../../../../../agent-conversation-model';
+import type { ConversationActions } from '../../../../../../agent-conversation-view-ports';
+import { ConversationViewContext } from '../../../../contexts/conversation-view-context';
+import { agentName } from '../../../../utils/agentName';
+import { useFocusKept } from '../../hooks/useFocusKept';
+import type { DockCardHandle } from '../../types/dock-parts';
+import { OpenPage } from './components/open-page/OpenPage';
+import { UnreadPage } from './components/unread-page/UnreadPage';
+import styles from './AgentPageCard.module.css';
+
+interface AgentPageCardProps {
+	readonly ref?: Ref<DockCardHandle> | undefined;
+	/** The page the Agent shows in its input box's place; null for none. */
+	readonly page: AgentPage | null;
+	/** Whether the Agent shows a screen there that nothing here can read. */
+	readonly unread: boolean;
+	readonly source: AgentConversationSource;
+	/** Does on the page what the person does in the card. */
+	readonly act: ConversationActions['actOnPage'];
+	/** Whether focus is free to move into a page as it opens: in an input box that holds nothing. */
+	readonly takesFocus: () => boolean;
+	/** Hands focus back to the input box. */
+	readonly onLeave: () => void;
+}
+
+/** Where focus lands in a page: its box, the row its mark stands on, its first row, or its text. */
+const LANDINGS = [
+	'[data-page-field]:not(:disabled)',
+	'[data-page-marked] [data-page-row]',
+	'[data-page-row]',
+	'button:not(:disabled)',
+];
+
+/**
+ * What the Agent shows in its input box's place, above the conversation's own: a page of its own to
+ * work in, or that something stands there which cannot show. Focus moves into a page that opens from
+ * an empty input box, stays in the card while it shows, and then goes back to the box.
+ */
+export const AgentPageCard = memo(function AgentPageCard({
+	act,
+	onLeave,
+	page,
+	ref,
+	source,
+	takesFocus,
+	unread,
+}: AgentPageCardProps): ReactNode {
+	const intl = useOrchbeeIntl();
+	const capabilities = useContext(ConversationViewContext);
+	const root = useRef<HTMLDivElement>(null);
+	const focus = useMemoizedFn((): boolean => {
+		for (const landing of LANDINGS) {
+			const target = root.current?.querySelector<HTMLElement>(landing);
+			if (target === null || target === undefined) continue;
+			target.focus();
+			return true;
+		}
+		return false;
+	});
+	useImperativeHandle(ref, () => ({ focus }), [focus]);
+	useFocusKept(root, page, focus, onLeave);
+	const shows = capabilities !== null && (page !== null || unread);
+	useEffect(() => {
+		if (shows && takesFocus()) focus();
+	}, [focus, shows, takesFocus]);
+	const agent = agentName(intl, source);
+	let card: ReactNode = null;
+	if (capabilities !== null && page !== null) {
+		card = (
+			<OpenPage
+				act={act}
+				agent={agent}
+				openLink={capabilities.messagePorts.openLink}
+				page={page}
+				onLeave={onLeave}
+			/>
+		);
+	} else if (shows) card = <UnreadPage act={act} agent={agent} />;
+	return (
+		<div ref={root} className={styles['root']} data-shows={shows ? '' : undefined}>
+			{card}
+		</div>
+	);
+});

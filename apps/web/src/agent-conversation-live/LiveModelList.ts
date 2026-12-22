@@ -2,13 +2,13 @@ import type {
 	ConversationControlList,
 	ConversationControlOption,
 } from '../agent-conversation-model';
+import type { LiveActResult } from './agent-conversation-live-contract';
 import type {
-	LiveActResult,
-	LiveInterfaceAct,
 	LiveInterfaceModels,
 	LiveInterfaceReading,
 	LiveInterfaceRefusal,
-} from './agent-conversation-live-contract';
+} from './live-interface-contract';
+import type { LiveDriver } from './LiveDriver';
 import { LiveWaits } from './LiveWaits';
 
 /** How long the Session's reading may lag behind a list that opened. */
@@ -50,17 +50,16 @@ function option(
 
 /**
  * Antigravity CLI's own list of its models, which the person chooses from in the conversation's menu:
- * the list opens in the terminal with the menu and closes with it. While it is open it takes every
- * key, so whatever else the person does on the Agent's screen goes through `act`, which closes it
- * first, wherever it was opened.
+ * the list opens on the Agent's screen with the menu and closes with it, or with whatever else the
+ * person has Orchbee do there.
  */
 export class LiveModelList {
-	readonly #act: LiveInterfaceAct;
 	readonly #changed: () => void;
 	/** How many closings and choices the person asked for are under way or wait. */
 	#closing = 0;
 	#disposed = false;
-	/** What the list's next keys wait for: those before them, its own and others'. */
+	readonly #driver: LiveDriver;
+	/** What the list's next keys wait for: its own before them. */
 	#last: Promise<unknown> = Promise.resolve();
 	/** The model the Agent's screen names, with its effort where it has one. */
 	#model: string | null = null;
@@ -72,21 +71,10 @@ export class LiveModelList {
 	/** How many of the list's own intents are under way or wait. */
 	#working = 0;
 
-	constructor(act: LiveInterfaceAct, changed: () => void) {
-		this.#act = act;
+	constructor(driver: LiveDriver, changed: () => void) {
 		this.#changed = changed;
+		this.#driver = driver;
 	}
-
-	/** Does what else the person asks on the Agent's screen, its list of models closed first. */
-	readonly act: LiveInterfaceAct = async (intent) => {
-		if (this.#models !== null || this.#working > 0) {
-			const closed = await this.close();
-			if (closed.kind === 'refused') return closed;
-		}
-		const acting = this.#act(intent);
-		this.#last = Promise.allSettled([this.#last, acting]);
-		return acting;
-	};
 
 	/** Takes what the Session reads of the Agent's screen now. */
 	read(reading: LiveInterfaceReading): void {
@@ -114,7 +102,6 @@ export class LiveModelList {
 			current: current === undefined ? null : MODEL + current.label,
 			efforts: this.#efforts(models),
 			more: models.more,
-			openedElsewhere: !this.#ours,
 			options: models.choices.map(({ description, label }) =>
 				option(MODEL + label, label, description),
 			),
@@ -136,7 +123,7 @@ export class LiveModelList {
 				this.#changed();
 				return DONE;
 			}
-			const outcome = await this.#act({ kind: 'open-models' });
+			const outcome = await this.#driver.act({ kind: 'open-models' });
 			if (outcome.kind === 'refused') {
 				this.#ours = this.#models !== null;
 				return this.#ours ? DONE : outcome;
@@ -147,7 +134,7 @@ export class LiveModelList {
 		});
 	}
 
-	/** Closes the list as it is, wherever it was opened; done at once where none is open. */
+	/** Closes the list as it is; done at once where none is open. */
 	close(): Promise<LiveActResult> {
 		return this.#ending(() => this.#close());
 	}
@@ -157,20 +144,15 @@ export class LiveModelList {
 		const wanted = this.#wanted(optionId);
 		if (wanted === null) return Promise.resolve(refused('state-changed'));
 		return this.#ending(async () => {
-			const outcome = await this.#act({ kind: 'choose-model', ...wanted });
+			const outcome = await this.#driver.act({ kind: 'choose-model', ...wanted });
 			if (outcome.kind !== 'refused') {
 				const shows = await this.#waits.until(() => this.#answersWith(wanted), SETTLES_MS);
 				if (shows || outcome.kind === 'confirmed') return DONE;
 			}
-			// The menu went with the choice, so a list left open would show nowhere but the terminal.
+			// The menu went with the choice, so a list left open would show nowhere.
 			await this.#close();
 			return outcome.kind === 'refused' ? outcome : refused('no-effect');
 		});
-	}
-
-	/** Leaves the list to the person, who goes on choosing in it where the Agent draws it. */
-	leave(): void {
-		this.#ours = false;
 	}
 
 	/** Closes a list that only this conversation's menu showed, or was about to show. */
@@ -203,7 +185,7 @@ export class LiveModelList {
 
 	async #close(): Promise<LiveActResult> {
 		if (this.#models === null && !this.#ours) return DONE;
-		const outcome = await this.#act({ kind: 'close-models' });
+		const outcome = await this.#driver.act({ kind: 'close-models' });
 		// Once the Agent's screen showed it closed, or none open, the next reading says the same.
 		if (outcome.kind === 'confirmed') this.#models = null;
 		else if (outcome.kind === 'refused' && outcome.reason === 'state-changed') this.#models = null;

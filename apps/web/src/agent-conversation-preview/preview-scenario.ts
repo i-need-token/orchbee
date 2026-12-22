@@ -1,10 +1,10 @@
 import type { MessageDescriptor } from '@orchbee/i18n';
 
-import type { ConversationIsland } from '../agent-conversation-island';
 import type { ConversationActions, ConversationSnapshot } from '../agent-conversation-view';
 
 /** The groups the page lists scenarios in, by what each tries out. */
 export type PreviewScenarioArea =
+	| 'agent-page'
 	| 'approval'
 	| 'async-question'
 	| 'composer'
@@ -41,27 +41,6 @@ export interface PreviewScenario {
 interface ScenarioSetup {
 	readonly snapshot: ConversationSnapshot;
 	readonly actions: Partial<ConversationActions>;
-	/** What the Agent draws itself, which the conversation shows in its place for it; none if left out. */
-	readonly island?: ScenarioIsland | undefined;
-}
-
-/**
- * What a scenario's Agent draws itself, made up as rows of text in its own place; one with a line
- * that says so shows them only once the person asks for them there.
- */
-export interface ScenarioIsland {
-	readonly kind: ConversationIsland['kind'];
-	/** The place's heading while it shows the rows, `{agent}` in it taking the Agent's name. */
-	readonly title: MessageDescriptor;
-	/** The rows the Agent draws, as its screen shows them. */
-	readonly rows: readonly string[];
-	/**
-	 * The line that shows until the person asks for the rows, `{agent}` in it taking the Agent's name,
-	 * and the way that shows them; none where the person opened the rows themselves.
-	 */
-	readonly card?:
-		| { readonly title: MessageDescriptor; readonly way: MessageDescriptor }
-		| undefined;
 }
 
 /**

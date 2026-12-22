@@ -44,20 +44,26 @@ function surfaceOf(surface: AgentSurface): LiveInterfaceSurface {
 				mode: surface.mode,
 				model: surface.model,
 				models: surface.models,
+				queued: surface.queued,
+				reviews: surface.reviews,
 				...(surface.sideQuestion === undefined ? {} : { sideQuestion: surface.sideQuestion }),
 				subagent: surface.subagent,
 			};
 		case 'dialog':
 			return {
+				detail: surface.detail,
 				dialog: surface.dialog,
 				kind: 'dialog',
 				options: surface.options,
+				question: surface.question,
 				subject: surface.subject,
+				title: surface.title,
 			};
 		case 'question':
 			return {
 				index: surface.index,
 				kind: 'question',
+				multiple: surface.multiple,
 				options: surface.options,
 				question: surface.question,
 				...(surface.sideQuestion === undefined ? {} : { sideQuestion: surface.sideQuestion }),
@@ -67,10 +73,10 @@ function surfaceOf(surface: AgentSurface): LiveInterfaceSurface {
 			};
 		case 'trust':
 			return { kind: 'trust', options: surface.options, subject: surface.subject };
-		case 'conversations':
-			return { kind: 'conversations' };
 		case 'page':
-			return { asking: surface.asking, kind: 'page' };
+			return { kind: 'page', page: surface.page };
+		case 'subagent':
+			return { kind: 'subagent', name: surface.name, request: surface.request };
 	}
 }
 

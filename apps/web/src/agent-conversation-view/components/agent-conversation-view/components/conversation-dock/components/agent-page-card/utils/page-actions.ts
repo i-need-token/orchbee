@@ -1,0 +1,103 @@
+import type { AgentPage, AgentPageAction } from '../../../../../../../../agent-conversation-model';
+import type { PageChoice } from './page-layout';
+
+/** What the person can do on a page as a whole. */
+export interface PageActions {
+	/** What Enter in the page's box does; null for nothing. */
+	readonly enter: AgentPageAction | null;
+	/** Completes the path the page's box holds; null where it takes none. */
+	readonly complete: AgentPageAction | null;
+	/** The rest, each on a button, the one that finishes the page last. */
+	readonly buttons: readonly AgentPageAction[];
+	/** The one of those that finishes the page; null for none. */
+	readonly main: AgentPageAction | null;
+}
+
+/** What the person can do on one choice of a page. */
+export interface ChoiceActions {
+	/** What pressing the choice itself does; null where that does nothing. */
+	readonly press: AgentPageAction | null;
+	/** What turns it on or off; null for a choice that is neither. */
+	readonly toggle: AgentPageAction | null;
+	/** What it takes besides, each on a button of its own. */
+	readonly beside: readonly AgentPageAction[];
+}
+
+/** The actions that open more on a choice, or a page of its own, rather than settle anything. */
+const OPENS =
+	/^(?:actions|enter local path|expand details|new project|view|view diff|view output)$/iu;
+
+const NOTHING: ChoiceActions = { beside: [], press: null, toggle: null };
+const REWIND = /^Rewind Conversation\b/u;
+const TOGGLES = /^toggle\b/iu;
+const ENDED = /\bdone\)$/u;
+
+/** Whether an action the page names for its choices applies to this one. */
+function applies(action: AgentPageAction, choice: PageChoice): boolean {
+	switch (action.label) {
+		// Only what still runs stops, and only what no longer does leaves the list.
+		case 'Kill Task':
+			return choice.value === 'running';
+		case 'Remove Task From List':
+			return choice.value !== 'running';
+		// The agents that can be started stand under a title of their own.
+		case 'Kill Active Subagent':
+			return choice.heading === null && !ENDED.test(choice.value ?? '');
+		// A file is reviewed once.
+		case 'Approve':
+		case 'Reject':
+			return choice.state === null;
+		default:
+			return true;
+	}
+}
+
+const FINISHES = /^(?:confirm|continue|create|install plugin|save|select|submit(?: feedback)?)$/iu;
+
+/**
+ * What the person can do on a page as a whole. A form that shows one of its boxes at a time goes on
+ * to the next with Enter, as the person fills one after the other; any other is finished by it.
+ */
+export function pageActions({ actions }: AgentPage): PageActions {
+	const whole = actions.filter(({ onRow }) => !onRow);
+	const complete = whole.find(({ label }) => label === 'Complete Path') ?? null;
+	const buttons = whole.filter((action) => action !== complete);
+	const main = buttons.find(({ label }) => FINISHES.test(label)) ?? null;
+	return {
+		buttons: [...buttons.filter((action) => action !== main), ...(main === null ? [] : [main])],
+		complete,
+		enter: buttons.find(({ label }) => label === 'Switch field') ?? main,
+		main,
+	};
+}
+
+/** Whether pressing a choice opens more on it, as a setting's values, rather than settles anything. */
+export function opensMore(page: AgentPage, action: AgentPageAction): boolean {
+	return page.title === 'Settings' || OPENS.test(action.label);
+}
+
+/**
+ * What the person can do on a choice. A page names its actions for the choice its mark stands on;
+ * they hold for the others too, but for the ones that add something or show more, which are only
+ * pressed.
+ */
+export function choiceActions(page: AgentPage, choice: PageChoice): ChoiceActions {
+	const actions = page.actions.filter(({ onRow }) => onRow);
+	const enter = actions.find(({ key }) => key === 'enter') ?? null;
+	if (choice.adds || choice.more !== null) return { ...NOTHING, press: enter };
+	const others = actions.filter((action) => action !== enter && applies(action, choice));
+	// Going back in the conversation takes away what came after, so that a press that only looks at a
+	// message never does it.
+	if (REWIND.test(page.title)) {
+		if (enter === null || choice.current) return NOTHING;
+		return { ...NOTHING, beside: [{ ...enter, label: 'Rewind' }] };
+	}
+	const press = enter ?? others.find(({ label }) => label === 'Preview') ?? null;
+	const toggle =
+		choice.checked === null ? null : (others.find(({ label }) => TOGGLES.test(label)) ?? press);
+	return {
+		beside: others.filter((action) => action !== press && action !== toggle),
+		press,
+		toggle,
+	};
+}

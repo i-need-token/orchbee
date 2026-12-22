@@ -9,13 +9,10 @@
 type ServerSessionAction =
 	| 'acknowledge-agent-completion'
 	| 'act-on-agent-interfaces'
-	| 'ask-side-questions'
 	| 'change-machine'
 	| 'check-for-updates'
 	| 'check-worktree-removals'
 	| 'choose-agent-start'
-	| 'clear-agent-input'
-	| 'close-agent-pages'
 	| 'list-agent-commands'
 	| 'list-earlier-conversations'
 	| 'manage-child-terminals'
@@ -59,27 +56,18 @@ const NEEDED_BY: readonly (readonly [string, readonly ServerSessionAction[]])[] 
 	['agent-earlier-conversations', ['list-earlier-conversations']],
 	// Only the CLI's recent Agent read asks for the input area.
 	['agent-input-area', []],
-	// A conversation's input box sends through the Agent's terminal only where it is listed;
+	// A conversation sends to its Agent, answers it and works in its pages only where it is listed;
 	// elsewhere the conversation is only read.
 	['agent-interface-actions', ['act-on-agent-interfaces']],
-	// A conversation shows what its Agent's screen asks of the person, and answers it there, only
-	// where it is listed; elsewhere it shows in the terminal inside the conversation.
+	// A conversation shows what its Agent's screen asks of the person, and the pages it opens, only
+	// where it is listed; elsewhere it shows only what the Agent's record holds.
 	['agent-interface-surface', ['follow-agent-interfaces']],
-	// A send refused for text the person left in the Agent's input box shows that text and offers to
-	// clear it and send only where it is listed; elsewhere the refusal offers to show the screen.
-	['agent-clear-input', ['clear-agent-input']],
-	// A conversation offers to leave a page of the Agent's it cannot show, such as a sub-agent's,
-	// only where it is listed; elsewhere the person leaves it in the terminal.
-	['agent-close-page', ['close-agent-pages']],
 	// A Panel keeps its new conversation's name while the Agent its start ran goes on only where it
 	// is listed; elsewhere the Session sends no such Agent, and the Panel follows its terminal's title.
 	['agent-new-conversation', []],
 	// Only the CLI tells the Session which Agent started which, and asks for the last answer of one
 	// and for messages that came during a wait.
 	['agent-orchestration', []],
-	// A conversation asks `/btw` questions on the side, each shown with its answer apart from the
-	// turns, only where it is listed; elsewhere `/btw` goes as the Agent's other commands do.
-	['agent-side-question', ['ask-side-questions']],
 	// A new conversation offers the Agent's models and modes before it starts only where it is listed;
 	// elsewhere the Agent starts as its launch settings say.
 	['agent-start-choices', ['choose-agent-start']],

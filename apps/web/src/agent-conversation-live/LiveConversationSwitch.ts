@@ -1,8 +1,6 @@
-import type {
-	LiveActResult,
-	LiveInterfaceAct,
-	LiveInterfaceIntent,
-} from './agent-conversation-live-contract';
+import type { LiveActResult } from './agent-conversation-live-contract';
+import type { LiveInterfaceIntent } from './live-interface-contract';
+import type { LiveDriver } from './LiveDriver';
 import { LiveWaits } from './LiveWaits';
 
 /** How long the window may take to hear which conversation the Agent went to. */
@@ -17,14 +15,14 @@ const NO_EFFECT: LiveActResult = { kind: 'refused', reason: 'no-effect' };
  * shows. The window ends this conversation once it hears of the other one.
  */
 export class LiveConversationSwitch {
-	readonly #act: LiveInterfaceAct;
 	#disposed = false;
+	readonly #driver: LiveDriver;
 	/** Until when another conversation the window hears of is one the person went to from here. */
 	#leavesUntil = 0;
 	readonly #waits = new LiveWaits();
 
-	constructor(act: LiveInterfaceAct) {
-		this.#act = act;
+	constructor(driver: LiveDriver) {
+		this.#driver = driver;
 	}
 
 	/** Whether another conversation the window hears of now is one the person went to from this one. */
@@ -54,7 +52,7 @@ export class LiveConversationSwitch {
 
 	async #go(intent: LiveInterfaceIntent): Promise<LiveActResult> {
 		this.#leavesUntil = Infinity;
-		const outcome = await this.#act(intent);
+		const outcome = await this.#driver.act(intent);
 		if (outcome.kind === 'refused') {
 			this.stay();
 			return outcome;

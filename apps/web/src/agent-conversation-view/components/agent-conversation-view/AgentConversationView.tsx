@@ -12,7 +12,6 @@ import {
 	type ReactNode,
 } from 'react';
 
-import type { ConversationIsland } from '../../../agent-conversation-island';
 import type {
 	AgentConversation,
 	ConversationEntry,
@@ -117,8 +116,6 @@ export interface AgentConversationViewProps {
 	 * until one does, where only the person's own presses move focus into it.
 	 */
 	readonly focusRequest?: ConversationFocusRequest | null | undefined;
-	/** The Agent's terminal shown in the dock, for what the view cannot show or to type in; null for none. */
-	readonly island?: ConversationIsland | null | undefined;
 	/**
 	 * Where the conversation's views keep what they remember of where the person reads it, for a view
 	 * that shows it after this one, as once its Panel is maximized or moved; absent where each view
@@ -133,11 +130,6 @@ const HIGHLIGHTS_KEPT = 256;
 const PROBES_KEPT = 512;
 /** Where focus is in a text box, whose keys the shortcuts that move through the list leave to it. */
 const TEXT_FIELD = 'input, textarea, select, [contenteditable]:not([contenteditable="false"])';
-/**
- * Marks a part that takes its own keys, such as a terminal in place of the input box, whose keys the
- * view's shortcuts leave to it.
- */
-const OWNS_KEYS = '[data-conversation-owns-keys]';
 /** Shared, so that a feed that asks no side questions changes nothing between snapshots. */
 const NO_SIDE_QUESTIONS: readonly ConversationSideQuestion[] = [];
 
@@ -194,7 +186,6 @@ export function AgentConversationView({
 	focusRequest = null,
 	hoverless,
 	input,
-	island = null,
 	keep,
 	ports,
 	revealRequest,
@@ -422,7 +413,6 @@ export function AgentConversationView({
 	// left to the element that has focus, as Alt+Backspace to a text box while the Agent is idle, or
 	// the arrows a text box moves its caret with.
 	const keyDown = useMemoizedFn((event: KeyboardEvent<HTMLDivElement>) => {
-		if (event.target instanceof Element && event.target.closest(OWNS_KEYS) !== null) return;
 		const inText = event.target instanceof Element && event.target.closest(TEXT_FIELD) !== null;
 		const action = conversationShortcutAction(event.nativeEvent, ports.shortcutPlatform, inText);
 		if (action === null) return;
@@ -539,7 +529,6 @@ export function AgentConversationView({
 					actions={feed.actions}
 					host={host}
 					input={input}
-					island={island}
 					revealItem={revealItem}
 					snapshot={snapshot}
 					switches={switches}

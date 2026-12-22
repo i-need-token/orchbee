@@ -46,8 +46,8 @@ interface StartPage {
 /**
  * What the page of a new conversation shows: nothing yet, with the Agent, its folder and its choices
  * by the input box; then the person's first message at once while its Agent starts, as the line under
- * it says, with what the Agent asks meanwhile as cards; then, once the Agent took the message, the
- * Agent at work on it, until its conversation takes over.
+ * it says, with what the Agent asks and shows meanwhile as cards; then, once the Agent took the
+ * message, the Agent at work on it, until its conversation takes over.
  */
 export function startSnapshot({
 	agents,
@@ -103,6 +103,8 @@ export function startSnapshot({
 	}
 	return {
 		activity,
+		agentPage: start.agentPage,
+		agentScreenUnread: start.unread,
 		autoAllow: null,
 		background: NONE,
 		capabilities: CAPABILITIES,
@@ -126,11 +128,11 @@ export function startSnapshot({
 			agent: source,
 			agents,
 			folder: 'workspace',
+			lastShown: start.rows,
 			progress,
 			workspaceFolder,
 			worktrees: false,
 		},
-		unshownCommand: null,
 		usage: null,
 	};
 }

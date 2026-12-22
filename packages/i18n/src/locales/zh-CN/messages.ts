@@ -6,6 +6,7 @@ import { zhCNAgentConversationMessages } from './agent-conversation';
 import { zhCNAgentConversationComposerMessages } from './agent-conversation-composer';
 import { zhCNAgentConversationNavigationMessages } from './agent-conversation-navigation';
 import { zhCNAgentConversationPreviewMessages } from './agent-conversation-preview';
+import { zhCNAgentConversationPageMessages } from './agent-conversation-page';
 import { zhCNAgentConversationRequestsMessages } from './agent-conversation-requests';
 import { zhCNAgentObservationMessages } from './agent-observation';
 import { zhCNAgentStartMessages } from './agent-start';
@@ -46,6 +47,7 @@ export const zhCNMessages = {
 	...zhCNAgentConversationComposerMessages,
 	...zhCNAgentConversationNavigationMessages,
 	...zhCNAgentConversationPreviewMessages,
+	...zhCNAgentConversationPageMessages,
 	...zhCNAgentConversationRequestsMessages,
 	...zhCNAgentObservationMessages,
 	...zhCNAgentStartMessages,

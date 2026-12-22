@@ -1,24 +1,24 @@
 import type { ConversationSideQuestion } from '../agent-conversation-model';
 import { sideQuestionIn } from '../agent-conversation-policy';
 import type { ConversationOutgoingMessage } from '../agent-conversation-view';
+import type { LiveActResult, LiveSendResult } from './agent-conversation-live-contract';
 import type {
-	LiveActResult,
-	LiveInterfaceAct,
 	LiveInterfaceIntent,
 	LiveInterfaceOutcome,
 	LiveInterfaceReading,
 	LiveInterfaceSideQuestion,
 	LiveInterfaceSurface,
-	LiveSendResult,
-} from './agent-conversation-live-contract';
+} from './live-interface-contract';
+import type { LiveDriver } from './LiveDriver';
+import { withoutSpace } from './withoutSpace';
 
 /** The Agent's command that asks it a question on the side, by its name without the slash. */
 const SIDE_COMMAND = 'btw';
 /** How long the Agent's screen may go without a question the Agent took before it got no answer. */
 const SHOWS_WITHIN_MS = 5000;
 /**
- * How long an answer the Agent's screen shows may go without its words before only the screen has
- * them, as the Agent's record holds them a moment after the screen shows them.
+ * How long an answer the Agent's screen shows may go without its words before it shows without them,
+ * as the Agent's record holds them a moment after the screen shows them.
  */
 const WORDS_WITHIN_MS = 1500;
 
@@ -55,10 +55,6 @@ interface Asked {
 	shown: ConversationSideQuestion | null;
 }
 
-function withoutSpace(text: string): string {
-	return text.replace(/\s+/gu, '');
-}
-
 /** Whether the screen shows `asked` with these words, as the person wrote them or the screen did. */
 function namedBy(asked: Asked, words: string): boolean {
 	const key = withoutSpace(words);
@@ -89,7 +85,6 @@ function sameShown(one: ConversationSideQuestion, other: ConversationSideQuestio
 		one.question === other.question &&
 		one.state === other.state &&
 		one.answer === other.answer &&
-		one.answerOnScreen === other.answerOnScreen &&
 		one.canCancel === other.canCancel
 	);
 }
@@ -115,10 +110,10 @@ function sideOn(surface: LiveInterfaceSurface): LiveInterfaceSideQuestion | unde
  * as long as it shows, which leaves each question as it was.
  */
 export class LiveSideQuestions {
-	readonly #act: LiveInterfaceAct;
 	#asked: readonly Asked[] = [];
 	readonly #changed: () => void;
 	#disposed = false;
+	readonly #driver: LiveDriver;
 	/** Whether what the screen shows in place of the input box hides the question it shows. */
 	#hidden = false;
 	/** The entry the Agent's record ends with now; null where it holds none yet. */
@@ -128,9 +123,9 @@ export class LiveSideQuestions {
 	#shown: readonly ConversationSideQuestion[] = [];
 	readonly #timers = new Set<ReturnType<typeof setTimeout>>();
 
-	constructor(act: LiveInterfaceAct, changed: () => void, lastEntry: () => string | null) {
-		this.#act = act;
+	constructor(driver: LiveDriver, changed: () => void, lastEntry: () => string | null) {
 		this.#changed = changed;
+		this.#driver = driver;
 		this.#lastEntry = lastEntry;
 	}
 
@@ -157,7 +152,7 @@ export class LiveSideQuestions {
 		if (asked === undefined) return CLOSED;
 		// Another question the screen shows instead would close in its place.
 		if (this.#onScreen !== asked || this.#hidden) return NOT_SHOWN;
-		const closed = await this.#act(CLOSE);
+		const closed = await this.#driver.act(CLOSE);
 		return closed.kind === 'refused' ? closed : CLOSED;
 	}
 
@@ -194,7 +189,11 @@ export class LiveSideQuestions {
 		asked.typing = true;
 		let typed: LiveInterfaceOutcome;
 		try {
-			typed = await this.#act({ arguments: asked.question, kind: 'command', name: SIDE_COMMAND });
+			typed = await this.#driver.act({
+				arguments: asked.question,
+				kind: 'command',
+				name: SIDE_COMMAND,
+			});
 		} finally {
 			asked.typing = false;
 		}
@@ -355,7 +354,6 @@ export class LiveSideQuestions {
 		return {
 			after: asked.after,
 			answer: state === 'answered' ? asked.answer : null,
-			answerOnScreen: onScreen && state === 'answered' && asked.answer === null,
 			canCancel: onScreen && state === 'answering',
 			id: asked.id,
 			question: asked.question,

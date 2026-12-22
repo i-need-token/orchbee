@@ -8,7 +8,7 @@ import type {
 	AgentConversationSource,
 	ConversationCommandGroup,
 } from '../../../../agent-conversation-model';
-import { agentName } from '../../../../agent-conversation-view';
+import { agentName, type ConversationCommandTime } from '../../../../agent-conversation-view';
 
 const messages = agentConversationComposerMessages;
 
@@ -23,14 +23,16 @@ interface BuiltIn {
 	readonly group: ConversationCommandGroup;
 	readonly description: MessageDescriptor;
 	readonly argument: Argument | null;
+	readonly time: ConversationCommandTime;
 }
 
 function builtIn(
 	group: ConversationCommandGroup,
 	description: MessageDescriptor,
 	argument: Argument | null = null,
+	time: ConversationCommandTime = 'any-time',
 ): BuiltIn {
-	return { argument, description, group };
+	return { argument, description, group, time };
 }
 
 /** An argument the command cannot go without, as it would only say it needs one or open a list. */
@@ -38,10 +40,10 @@ function needs(words: MessageDescriptor): Argument {
 	return { needed: true, words };
 }
 
-/** An argument the command can go without. */
-function takes(words: MessageDescriptor): Argument {
-	return { needed: false, words };
-}
+/** What a command has the Agent do, which it asks for where the command goes without. */
+const INSTRUCTION: Argument = { needed: false, words: messages.agentCommandArgumentInstruction };
+/** What the person wants to know, likewise. */
+const QUESTION: Argument = { needed: false, words: messages.agentCommandArgumentAsked };
 
 /**
  * Antigravity CLI's own commands, as the release Orchbee follows lists them, but for those the
@@ -54,47 +56,92 @@ const ANTIGRAVITY = new Map<string, BuiltIn>([
 		builtIn('agent', messages.agentCommandAddDir, needs(messages.agentCommandArgumentFolder)),
 	],
 	['agents', builtIn('view', messages.agentCommandAgents)],
+	['agy-customizations', builtIn('skill', messages.agentCommandCustomizations, QUESTION)],
+	['antigravity-guide', builtIn('skill', messages.agentCommandGuide, QUESTION)],
 	['artifact', builtIn('view', messages.agentCommandArtifact)],
+	['browser', builtIn('skill', messages.agentCommandBrowser, INSTRUCTION)],
 	[
 		'btw',
 		builtIn('conversation', messages.agentCommandBtw, needs(messages.agentCommandArgumentQuestion)),
 	],
 	['changelog', builtIn('view', messages.agentCommandChangelog)],
 	['config', builtIn('agent', messages.agentCommandConfig)],
-	['copy', builtIn('conversation', messages.agentCommandCopy)],
+	['credits', builtIn('view', messages.agentCommandCredits)],
+	['diff', builtIn('view', messages.agentCommandDiff)],
 	[
 		'effort',
 		builtIn('model', messages.agentCommandEffort, needs(messages.agentCommandArgumentLevel)),
 	],
-	['exit', builtIn('agent', messages.agentCommandExit)],
-	['fork', builtIn('conversation', messages.agentCommandFork)],
-	['help', builtIn('view', messages.agentCommandHelp)],
-	['record', builtIn('agent', messages.agentCommandRecord)],
-	['remote-control', builtIn('agent', messages.agentCommandRemoteControl)],
+	['fork', builtIn('conversation', messages.agentCommandFork, null, 'between-turns')],
+	['goal', builtIn('skill', messages.agentCommandGoal, INSTRUCTION)],
+	['grill-me', builtIn('skill', messages.agentCommandGrillMe, INSTRUCTION)],
+	['hooks', builtIn('agent', messages.agentCommandHooks)],
+	['learn', builtIn('skill', messages.agentCommandLearn)],
+	['mcp', builtIn('agent', messages.agentCommandMcp)],
+	['permissions', builtIn('agent', messages.agentCommandPermissions)],
+	['plan', builtIn('skill', messages.agentCommandPlan, INSTRUCTION)],
+	['plugin', builtIn('agent', messages.agentCommandPlugin)],
+	['projects', builtIn('agent', messages.agentCommandProjects)],
 	[
 		'rename',
 		builtIn('conversation', messages.agentCommandRename, needs(messages.agentCommandArgumentName)),
 	],
-	['rewind', builtIn('conversation', messages.agentCommandRewind)],
-	[
-		'schedule',
-		builtIn(
-			'agent',
-			messages.agentCommandSchedule,
-			takes(messages.agentCommandArgumentInstruction),
-		),
-	],
-	['statusline', builtIn('agent', messages.agentCommandStatusline)],
+	['rewind', builtIn('conversation', messages.agentCommandRewind, null, 'between-turns')],
+	['run-workflow', builtIn('skill', messages.agentCommandRunWorkflow, INSTRUCTION)],
+	['schedule', builtIn('skill', messages.agentCommandSchedule, INSTRUCTION)],
+	['skills', builtIn('view', messages.agentCommandSkills)],
+	['swarm', builtIn('skill', messages.agentCommandSwarm, INSTRUCTION)],
 	['tasks', builtIn('view', messages.agentCommandTasks)],
-	['theme', builtIn('agent', messages.agentCommandTheme)],
-	['thinking', builtIn('view', messages.agentCommandThinking)],
-	['title', builtIn('agent', messages.agentCommandTitle)],
 ]);
 
-const BUILT_INS: Readonly<Record<AgentConversationSource, ReadonlyMap<string, BuiltIn>>> = {
-	antigravity: ANTIGRAVITY,
-	'claude-code': new Map(),
-	codex: new Map(),
+/**
+ * The commands Antigravity CLI lists that the menu leaves out, with when each goes for who types it:
+ * those about how it draws itself or its keys, which the conversation draws in its own way, and those
+ * that end or replace the Agent, which its Panel does. Those that work only in a screen or a program
+ * of their own go nowhere.
+ */
+const ANTIGRAVITY_UNLISTED: ReadonlyMap<string, ConversationCommandTime> = new Map([
+	['detach', 'never'],
+	['exit', 'any-time'],
+	['feedback', 'any-time'],
+	['help', 'any-time'],
+	['keybindings', 'never'],
+	['logout', 'any-time'],
+	['open', 'never'],
+	['record', 'never'],
+	['remote-control', 'any-time'],
+	['statusline', 'any-time'],
+	['theme', 'any-time'],
+	['thinking', 'any-time'],
+	['title', 'any-time'],
+	['upgrade', 'any-time'],
+	['voice', 'never'],
+]);
+
+/** The other names Antigravity CLI takes some of its commands by. */
+const ANTIGRAVITY_ALIASES: ReadonlyMap<string, string> = new Map([
+	['branch', 'fork'],
+	['quit', 'exit'],
+	['settings', 'config'],
+	['undo', 'rewind'],
+]);
+
+/** What Orchbee knows of an Agent's own commands. */
+interface CommandBook {
+	readonly aliases: ReadonlyMap<string, string>;
+	readonly listed: ReadonlyMap<string, BuiltIn>;
+	readonly unlisted: ReadonlyMap<string, ConversationCommandTime>;
+}
+
+const EMPTY: CommandBook = { aliases: new Map(), listed: new Map(), unlisted: new Map() };
+const BOOKS: Readonly<Record<AgentConversationSource, CommandBook>> = {
+	antigravity: {
+		aliases: ANTIGRAVITY_ALIASES,
+		listed: ANTIGRAVITY,
+		unlisted: ANTIGRAVITY_UNLISTED,
+	},
+	'claude-code': EMPTY,
+	codex: EMPTY,
 };
 
 /** Orchbee's words for one of the Agent's own commands. */
@@ -111,7 +158,7 @@ export function builtInCommandWords(
 	source: AgentConversationSource,
 	name: string,
 ): AgentCommandWords | null {
-	const known = BUILT_INS[source].get(name);
+	const known = BOOKS[source].listed.get(name);
 	if (known === undefined) return null;
 	return {
 		description: intl.formatMessage(known.description, { agent: agentName(intl, source) }),
@@ -129,6 +176,21 @@ export function neededCommandArgument(
 	source: AgentConversationSource,
 	name: string,
 ): string | null {
-	const argument = BUILT_INS[source].get(name)?.argument ?? null;
+	const argument = BOOKS[source].listed.get(name)?.argument ?? null;
 	return argument?.needed === true ? intl.formatMessage(argument.words) : null;
+}
+
+/** Whether the menu leaves out the Agent's own command by this name, which who types it may still send. */
+export function unlistedCommand(source: AgentConversationSource, name: string): boolean {
+	return BOOKS[source].unlisted.has(name);
+}
+
+/** When the Agent takes its own command by this name, or another name of it, from the conversation. */
+export function commandTime(
+	source: AgentConversationSource,
+	name: string,
+): ConversationCommandTime {
+	const { aliases, listed, unlisted } = BOOKS[source];
+	const known = aliases.get(name) ?? name;
+	return listed.get(known)?.time ?? unlisted.get(known) ?? 'any-time';
 }

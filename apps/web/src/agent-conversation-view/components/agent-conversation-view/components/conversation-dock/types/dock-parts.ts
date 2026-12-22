@@ -24,6 +24,8 @@ export interface ConversationDockLinks {
 export interface ComposerHandle {
 	/** Moves focus to the box; false where it takes no text. */
 	readonly focus: () => boolean;
+	/** Whether focus is in the box with nothing typed there, so that it may move on by itself. */
+	readonly rests: () => boolean;
 	/** Adds `text` to the end of the draft, a blank line after what the draft holds. */
 	readonly appendToDraft: (text: string) => void;
 	/**
@@ -44,9 +46,9 @@ export interface ComposerHandle {
 	readonly sendOtherWay: () => boolean;
 }
 
-/** What the requests at the top of the dock let the rest of it do with them. */
-export interface PendingDockHandle {
-	/** Moves focus to the request that shows; false where none shows. */
+/** What a part above the input box, as the Agent's requests, lets the rest of the dock do with it. */
+export interface DockCardHandle {
+	/** Moves focus to what shows there; false where nothing does. */
 	readonly focus: () => boolean;
 }
 
@@ -74,12 +76,10 @@ export interface ConversationDockHandle {
 }
 
 /**
- * What the Agent waits on that the person deals with before a message can go: a question the view
- * shows, a step shown above the input box, something the view cannot show, a pick from its own list
- * of earlier conversations, which the view's own list stands in for, or a page of its own that asks
- * nothing in its input box's place, which the view offers to close above the input box.
+ * What the Agent waits on that the person deals with above the input box before a message can go: a
+ * question, a step it stopped for, or a screen of its own that nothing here can read.
  */
-export type ComposerWait = 'question' | 'step-above' | 'unshown' | 'agent-list' | 'agent-page';
+export type ComposerWait = 'question' | 'screen' | 'step-above';
 
 /** What the input box takes from the view around it, the same object while the view shows. */
 export interface ComposerHost {
@@ -90,7 +90,12 @@ export interface ComposerHost {
 	readonly outbox: ConversationOutbox;
 	readonly ports: Pick<
 		AgentConversationViewPorts,
-		'canOpenConversation' | 'openConversation' | 'pickFiles' | 'shortcutPlatform'
+		| 'canOpenConversation'
+		| 'openConversation'
+		| 'openFile'
+		| 'pickFiles'
+		| 'readContent'
+		| 'shortcutPlatform'
 	>;
 	/** The conversation as it stands, whose messages the box recalls. */
 	readonly conversation: () => AgentConversation;

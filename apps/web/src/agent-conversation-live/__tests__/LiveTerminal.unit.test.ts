@@ -6,12 +6,16 @@ import type {
 	ConversationUserMessage,
 } from '../../agent-conversation-model';
 import type { ConversationOutgoingMessage } from '../../agent-conversation-view';
+import type { LiveConversationActivity } from '../agent-conversation-live-contract';
 import type {
-	LiveConversationActivity,
 	LiveInterfaceIntent,
 	LiveInterfaceOutcome,
-} from '../agent-conversation-live-contract';
+	LiveInterfaceQueued,
+	LiveInterfaceReply,
+} from '../live-interface-contract';
+import { LiveDriver } from '../LiveDriver';
 import { LiveTerminal } from '../LiveTerminal';
+import { CONFIRMED, inputBox, reply } from './live-screen-harness';
 
 function userMessage(id: string, text: string): ConversationUserMessage {
 	return {
@@ -94,34 +98,76 @@ async function settle(): Promise<void> {
 
 /** A Session that answers each intent when the test says. */
 function session(): {
-	readonly act: (intent: LiveInterfaceIntent) => Promise<LiveInterfaceOutcome>;
 	readonly asked: LiveInterfaceIntent[];
-	readonly answer: (outcome: LiveInterfaceOutcome) => Promise<void>;
+	/** Answers the first intent not answered yet, which took `displaced` out of the Agent's box and queue. */
+	readonly answer: (outcome: LiveInterfaceOutcome, displaced?: readonly string[]) => Promise<void>;
+	/** The texts that came back to the person, in order. */
+	readonly back: () => readonly string[];
+	readonly driver: LiveDriver;
 } {
 	const asked: LiveInterfaceIntent[] = [];
-	const waiting: ((outcome: LiveInterfaceOutcome) => void)[] = [];
-	return {
-		act: (intent) => {
+	const waiting: ((reply: LiveInterfaceReply) => void)[] = [];
+	const nothing = (): void => undefined;
+	const driver = new LiveDriver(
+		(intent) => {
 			asked.push(intent);
 			return new Promise((resolve) => waiting.push(resolve));
 		},
-		answer: async (outcome) => {
-			waiting.shift()?.(outcome);
+		{ changed: nothing, handBack: nothing, settled: nothing },
+	);
+	return {
+		answer: async (outcome, displaced) => {
+			waiting.shift()?.(reply(outcome, displaced));
 			await settle();
 		},
 		asked,
+		back: () => driver.handedBack().map(({ text }) => text),
+		driver,
 	};
 }
 
 function open(
-	act: (intent: LiveInterfaceIntent) => Promise<LiveInterfaceOutcome>,
+	driver: LiveDriver,
 	opened: AgentConversation,
 	activity: LiveConversationActivity = 'idle',
 ): LiveTerminal {
-	return new LiveTerminal(act, opened, activity, () => undefined, false);
+	const nothing = (): void => undefined;
+	return new LiveTerminal(driver, opened, activity, nothing, false, {
+		commandRefused: nothing,
+		commandSent: nothing,
+	});
 }
 
-const CONFIRMED: LiveInterfaceOutcome = { kind: 'confirmed' };
+/** A message that waits in the Agent's queue, drawn whole. */
+function waits(text: string): LiveInterfaceQueued {
+	return { cut: false, sending: false, text };
+}
+
+/**
+ * A terminal whose Agent works on a turn, with `texts` sent here to wait until it ends, and the
+ * messages that wait as the conversation shows them.
+ */
+async function withWaiting(texts: readonly string[]) {
+	const { answer, asked, back, driver } = session();
+	const terminal = open(driver, record(['earlier']), 'working');
+	for (const text of texts) {
+		const sending = terminal.send(outgoing(text, 'after-turn'));
+		await answer(CONFIRMED);
+		await sending;
+	}
+	asked.length = 0;
+	const shows = (rows: readonly string[]): void =>
+		terminal.read(inputBox({ busy: true, queued: rows.map(waits) }));
+	shows(texts);
+	return {
+		answer,
+		asked,
+		back,
+		shows,
+		terminal,
+		waiting: () => terminal.queued().map(({ text }) => text),
+	};
+}
 
 afterEach(() => {
 	vi.useRealTimers();
@@ -129,8 +175,8 @@ afterEach(() => {
 
 describe('LiveTerminal', () => {
 	it('shows a message once, whether its copy is recorded before or after the Agent took it', async () => {
-		const { act, answer } = session();
-		const terminal = open(act, record(['earlier']));
+		const { answer, driver } = session();
+		const terminal = open(driver, record(['earlier']));
 		const sending = terminal.send(outgoing('hello  there'));
 		expect(shownMessages(terminal.placed(record(['earlier'])))).toEqual([
 			'earlier',
@@ -145,8 +191,8 @@ describe('LiveTerminal', () => {
 	});
 
 	it('takes a refused message out of the conversation and says why', async () => {
-		const { act, answer } = session();
-		const terminal = open(act, record([]));
+		const { answer, driver } = session();
+		const terminal = open(driver, record([]));
 		const sending = terminal.send(outgoing('hello'));
 		await answer({ kind: 'refused', reason: 'draft-present' });
 		await expect(sending).resolves.toEqual({ kind: 'refused', reason: 'draft-present' });
@@ -154,8 +200,8 @@ describe('LiveTerminal', () => {
 	});
 
 	it('keeps a message the Agent did not confirm until a copy with its text is recorded', async () => {
-		const { act, answer } = session();
-		const terminal = open(act, record([]));
+		const { answer, driver } = session();
+		const terminal = open(driver, record([]));
 		const sending = terminal.send(outgoing('hello'));
 		await answer({ kind: 'unknown' });
 		await expect(sending).resolves.toEqual({ kind: 'done' });
@@ -171,8 +217,8 @@ describe('LiveTerminal', () => {
 	});
 
 	it('takes the next recorded message as the copy of one the Agent took, though it reads otherwise', async () => {
-		const { act, answer } = session();
-		const terminal = open(act, record([]));
+		const { answer, driver } = session();
+		const terminal = open(driver, record([]));
 		const first = terminal.send(outgoing('a <b>'));
 		await answer(CONFIRMED);
 		await first;
@@ -189,9 +235,9 @@ describe('LiveTerminal', () => {
 	});
 
 	it('never takes a message recorded before the conversation opened as a copy', async () => {
-		const { act, answer } = session();
+		const { answer, driver } = session();
 		const end = record([], true);
-		const terminal = open(act, end);
+		const terminal = open(driver, end);
 		const sending = terminal.send(outgoing('new'));
 		await answer(CONFIRMED);
 		await sending;
@@ -202,12 +248,12 @@ describe('LiveTerminal', () => {
 	});
 
 	it('queues a message for after the turn where the Agent does not take it into the turn', async () => {
-		const { act, answer, asked } = session();
+		const { answer, asked, driver } = session();
 		const working = record(['earlier']);
-		const terminal = open(act, working, 'working');
+		const terminal = open(driver, working, 'working');
 		const sending = terminal.send(outgoing('also this', 'into-turn'));
 		await answer(CONFIRMED);
-		expect(asked.at(-1)).toEqual({ kind: 'send-now', text: 'also this' });
+		expect(asked.at(-1)).toEqual({ kind: 'send-now' });
 		await answer({ kind: 'refused', reason: 'state-changed' });
 		await expect(sending).resolves.toEqual({ kind: 'queued', reason: 'state-changed' });
 		expect(shownMessages(terminal.placed(working))).toEqual(['earlier']);
@@ -216,9 +262,9 @@ describe('LiveTerminal', () => {
 
 	it('lets a message the Agent took go once it stays idle without recording it', async () => {
 		vi.useFakeTimers();
-		const { act, answer } = session();
+		const { answer, driver } = session();
 		const opened = record([]);
-		const terminal = open(act, opened, 'working');
+		const terminal = open(driver, opened, 'working');
 		const sending = terminal.send(outgoing('later', 'after-turn'));
 		await answer(CONFIRMED);
 		await sending;
@@ -230,8 +276,8 @@ describe('LiveTerminal', () => {
 	});
 
 	it('reads the open turn a message sent here started as under way until the Agent is seen working', async () => {
-		const { act, answer } = session();
-		const terminal = open(act, record(['earlier']));
+		const { answer, driver } = session();
+		const terminal = open(driver, record(['earlier']));
 		const typedInTerminal = stillOpen(record(['earlier', 'typed there']));
 		terminal.recorded(typedInTerminal);
 		expect(terminal.startedTurn(typedInTerminal)).toBe(false);
@@ -248,8 +294,8 @@ describe('LiveTerminal', () => {
 
 	it('takes a compaction out again, and says so, where the Agent takes the command and does nothing', async () => {
 		vi.useFakeTimers();
-		const { act, answer } = session();
-		const terminal = open(act, record(['earlier']));
+		const { answer, driver } = session();
+		const terminal = open(driver, record(['earlier']));
 		const compacting = terminal.compact();
 		expect(shownMessages(terminal.placed(record(['earlier'])))).toEqual([
 			'earlier',
@@ -262,8 +308,8 @@ describe('LiveTerminal', () => {
 	});
 
 	it('answers a stop whose effect did not show once the Agent no longer works', async () => {
-		const { act, answer } = session();
-		const terminal = open(act, record(['earlier']), 'working');
+		const { answer, driver } = session();
+		const terminal = open(driver, record(['earlier']), 'working');
 		let stopped: unknown = null;
 		void terminal.stop().then((result) => {
 			stopped = result;
@@ -273,5 +319,52 @@ describe('LiveTerminal', () => {
 		terminal.setActivity('idle');
 		await settle();
 		expect(stopped).toEqual({ kind: 'done' });
+	});
+
+	it('gives the person all that a stop takes out of the Agent’s input box and queue', async () => {
+		const { answer, back, terminal, waiting } = await withWaiting(['one', 'two']);
+		const stopping = terminal.stop();
+		// The Agent joins the messages that waited line by line.
+		await answer(CONFIRMED, ['half a thought', 'one\ntwo']);
+		await expect(stopping).resolves.toEqual({ kind: 'done' });
+		const given = back().join('\n');
+		for (const text of ['half a thought', 'one', 'two']) expect(given).toContain(text);
+
+		terminal.read(inputBox());
+		expect(waiting()).toEqual([]);
+	});
+
+	it('takes one of several waiting messages out, and loses none of the others', async () => {
+		const { answer, asked, back, shows, terminal, waiting } = await withWaiting([
+			'one',
+			'two',
+			'three',
+		]);
+		const id = terminal.queued()[1]?.id ?? '';
+		const removing = terminal.removeQueued(id);
+		// The Agent gives up all of them at once; meanwhile they show as they waited.
+		await answer(CONFIRMED, ['one\ntwo\nthree']);
+		shows([]);
+		expect(waiting()).toEqual(['one', 'two', 'three']);
+		expect(asked.slice(1)).toEqual([{ kind: 'send', text: 'one' }]);
+		await answer(CONFIRMED);
+		// One that cannot wait again comes back to the person.
+		expect(asked.at(-1)).toEqual({ kind: 'send', text: 'three' });
+		await answer({ kind: 'refused', reason: 'person-typed' });
+		await expect(removing).resolves.toEqual({ kind: 'done' });
+		shows(['one']);
+		expect(waiting()).toEqual(['one']);
+		expect(back()).toEqual(['three']);
+	});
+
+	it('gives back a message that stayed in the Agent’s input box instead of going', async () => {
+		const { answer, back, driver } = session();
+		const terminal = open(driver, record([]));
+		const sending = terminal.send(outgoing('hello there'));
+		await answer({ kind: 'unknown' });
+		await sending;
+		terminal.settle('hello  there');
+		expect(back()).toEqual(['hello there']);
+		expect(shownMessages(terminal.placed(record([])))).toEqual([]);
 	});
 });

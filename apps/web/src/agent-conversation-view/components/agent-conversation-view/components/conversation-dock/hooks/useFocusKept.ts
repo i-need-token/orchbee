@@ -1,14 +1,14 @@
 import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react';
 
 /**
- * Keeps focus with the dock's requests when what held it leaves: where focus was in a card that was
- * answered or withdrawn, it moves to the card that shows next, otherwise back to the input box.
- * Focus elsewhere never moves.
+ * Keeps focus with a part of the dock when what held it leaves: where focus was in a card that was
+ * answered, withdrawn or closed, or on what a page no longer shows, it moves to what shows next
+ * there, otherwise back to the input box. Focus elsewhere never moves.
  */
 export function useFocusKept(
 	root: RefObject<HTMLElement | null>,
-	/** What shows, which changes as a card leaves or another takes its place. */
-	shown: string,
+	/** What shows, another value each time a card or a page leaves or another takes its place. */
+	shown: unknown,
 	focusNext: () => boolean,
 	fallback: () => void,
 ): void {

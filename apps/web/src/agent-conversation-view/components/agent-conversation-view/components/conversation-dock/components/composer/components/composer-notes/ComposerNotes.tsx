@@ -27,11 +27,6 @@ interface ComposerNotesProps {
 	readonly stoppedQueue: number;
 	/** Whether a message waits for its files to be read. */
 	readonly waitingFiles: boolean;
-	/**
-	 * A list of the Agent's own that is open though nothing here opened it, and what closes it; null
-	 * for none.
-	 */
-	readonly openList: { readonly text: string; readonly close: (() => void) | null } | null;
 }
 
 const messages = agentConversationComposerMessages;
@@ -68,8 +63,8 @@ function StopUnanswered({
 
 /**
  * The lines just above the input box: what did not work, each until the person dismisses it, a stop
- * the Agent does not answer, the queued messages a stop kept from going, a message that waits for its
- * files, and a list of the Agent's own left open.
+ * the Agent does not answer, the queued messages a stop kept from going, and a message that waits for
+ * its files.
  */
 export function ComposerNotes({
 	agent,
@@ -77,19 +72,12 @@ export function ComposerNotes({
 	notes,
 	onDismiss,
 	onStopAgain,
-	openList,
 	stoppedQueue,
 	stoppingSince,
 	waitingFiles,
 }: ComposerNotesProps): ReactNode {
 	const intl = useOrchbeeIntl();
-	if (
-		notes.length === 0 &&
-		openList === null &&
-		stoppingSince === null &&
-		stoppedQueue === 0 &&
-		!waitingFiles
-	) {
+	if (notes.length === 0 && stoppingSince === null && stoppedQueue === 0 && !waitingFiles) {
 		return null;
 	}
 	const dismiss = intl.formatMessage(messages.dismiss);
@@ -117,19 +105,6 @@ export function ComposerNotes({
 					<span className={styles['text']}>{intl.formatMessage(messages.attachmentWaiting)}</span>
 				</li>
 			) : null}
-			{openList === null ? null : (
-				<li className={styles['note']} data-tone='info' role='status'>
-					<ProductIcon name='info' />
-					<span className={styles['text']}>{openList.text}</span>
-					{openList.close === null ? null : (
-						<span className={styles['actions']}>
-							<Button size='xs' variant='ghost' onClick={openList.close}>
-								{intl.formatMessage(messages.modelListClose)}
-							</Button>
-						</span>
-					)}
-				</li>
-			)}
 			{notes.map((note) => (
 				<li
 					key={note.id}

@@ -13,7 +13,7 @@ import { useOpenedSubagent, type OpenedSubagent } from '../../hooks/useOpenedSub
 
 interface SubagentConversationProps extends Pick<
 	AgentConversationLiveProps,
-	'focusRequest' | 'hoverless' | 'island' | 'ports' | 'subagents'
+	'focusRequest' | 'hoverless' | 'ports' | 'subagents'
 > {
 	/** The conversations it was opened from, the main one first, each with the way back to it. */
 	readonly ancestors: ConversationTrail['ancestors'];
@@ -34,7 +34,6 @@ export function SubagentConversation({
 	ancestors,
 	focusRequest,
 	hoverless,
-	island,
 	open,
 	opened: { conversation, feed, origin },
 	ports,
@@ -65,7 +64,6 @@ export function SubagentConversation({
 				ancestors={path}
 				focusRequest={focusRequest}
 				hoverless={hoverless}
-				island={island}
 				open={openOwn}
 				opened={own}
 				ports={ports}
@@ -78,7 +76,6 @@ export function SubagentConversation({
 			feed={feed}
 			focusRequest={focusRequest ?? OPENED}
 			hoverless={hoverless}
-			island={island}
 			ports={viewPorts}
 			revealRequest={returned}
 			showInternalSteps={false}

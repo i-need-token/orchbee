@@ -6,69 +6,73 @@ import type {
 } from '../../../../../../../../agent-conversation-model';
 
 /** What one of the Agent's commands does that the conversation does itself, with its own parts. */
-export type ViewCommandWork = 'compact' | 'earlier' | 'fresh' | 'model' | 'usage';
+export type ViewCommandWork =
+	| 'compact'
+	| 'copy'
+	| 'earlier'
+	| 'fresh'
+	| 'help'
+	| 'model'
+	| 'open'
+	| 'usage';
 
 /** One of the Agent's commands that the conversation does itself rather than send to the Agent. */
 export interface ViewCommand {
 	/** The name after the `/`, as the Agent takes it. */
 	readonly name: string;
-	readonly group: ConversationCommandGroup;
+	/** The other names the Agent takes it by, which only who types them uses. */
+	readonly aliases: readonly string[];
+	/** How the "/" menu lists it, with what choosing it does; null for one it leaves out. */
+	readonly listed: {
+		readonly description: MessageDescriptor;
+		readonly group: ConversationCommandGroup;
+	} | null;
 	readonly work: ViewCommandWork;
-	/** What choosing it does, in words for the person. */
-	readonly description: MessageDescriptor;
+	/** What must follow it, as the box shows it faint after it; null for one that takes nothing. */
+	readonly argument: MessageDescriptor | null;
 }
 
 const messages = agentConversationComposerMessages;
 
-const FRESH = { description: messages.commandFresh, group: 'conversation', work: 'fresh' } as const;
-const EARLIER = {
-	description: messages.commandEarlier,
-	group: 'conversation',
-	name: 'resume',
-	work: 'earlier',
-} as const;
-const COMPACT = {
-	description: messages.commandCompact,
-	group: 'conversation',
-	name: 'compact',
-	work: 'compact',
-} as const;
-const MODEL = {
-	description: messages.commandModel,
-	group: 'model',
-	name: 'model',
-	work: 'model',
-} as const;
-const USAGE = { description: messages.commandUsage, group: 'view', work: 'usage' } as const;
-const CONTEXT = {
-	description: messages.commandContext,
-	group: 'view',
-	name: 'context',
-	work: 'usage',
-} as const;
+/** One the menu lists in `group`, under the Agent's own name for it. */
+function listed(
+	name: string,
+	work: ViewCommandWork,
+	group: ConversationCommandGroup,
+	description: MessageDescriptor,
+): ViewCommand {
+	return { aliases: [], argument: null, listed: { description, group }, name, work };
+}
+
+const COMPACT = listed('compact', 'compact', 'conversation', messages.commandCompact);
+const CONTEXT = listed('context', 'usage', 'view', messages.commandContext);
+const EARLIER = listed('resume', 'earlier', 'conversation', messages.commandEarlier);
+const FRESH = listed('clear', 'fresh', 'conversation', messages.commandFresh);
+const MODEL = listed('model', 'model', 'model', messages.commandModel);
+const USAGE = listed('usage', 'usage', 'view', messages.commandUsage);
 
 /**
  * The commands of each Agent, as the version of it Orchbee follows names them, that the conversation
  * has parts of its own for: starting a new conversation, opening an earlier one, compacting, the
- * model menu, and the usage details. Choosing one does it here, and nothing goes to the Agent.
+ * model menu, the usage details, the last answer to copy, opening a file, and the menu of commands
+ * itself. Choosing one does it here, and nothing goes to the Agent.
  */
 const VIEW_COMMANDS: Readonly<Record<AgentConversationSource, readonly ViewCommand[]>> = {
 	antigravity: [
-		{ ...FRESH, name: 'clear' },
-		EARLIER,
+		{ ...FRESH, aliases: ['new'] },
+		{ ...EARLIER, aliases: ['conversation', 'switch'] },
 		COMPACT,
+		listed('copy', 'copy', 'conversation', messages.commandCopy),
 		MODEL,
-		{ ...USAGE, name: 'usage' },
+		USAGE,
 		CONTEXT,
+		{
+			...listed('open', 'open', 'view', messages.commandOpen),
+			argument: messages.commandOpenArgument,
+		},
+		{ aliases: [], argument: null, listed: null, name: 'help', work: 'help' },
 	],
-	'claude-code': [
-		{ ...FRESH, name: 'clear' },
-		EARLIER,
-		COMPACT,
-		MODEL,
-		{ ...USAGE, name: 'usage' },
-		CONTEXT,
-	],
+	'claude-code': [FRESH, EARLIER, COMPACT, MODEL, USAGE, CONTEXT],
 	codex: [{ ...FRESH, name: 'new' }, EARLIER, COMPACT, MODEL, { ...USAGE, name: 'status' }],
 };
 
@@ -80,14 +84,33 @@ export function viewCommands(
 	return VIEW_COMMANDS[source].filter(({ work }) => can(work));
 }
 
-/** The command a message is in full, as `compact` for `/compact`; null for any other message. */
-export function bareCommand(text: string): string | null {
-	const match = /^\/(\S+)$/u.exec(text.trim());
-	return match === null ? null : (match[1] ?? null);
+/** One of the Agent's commands as a message names it: its name without the slash, and what follows. */
+export interface TypedCommand {
+	readonly name: string;
+	/** What follows it; empty for nothing. */
+	readonly rest: string;
 }
 
-/** The command a message starts with, as `/compact`; null for a message that starts with none. */
-export function commandOf(text: string): string | null {
-	const trimmed = text.trimStart();
-	return trimmed.startsWith('/') ? (trimmed.split(/\s/u, 1)[0] ?? null) : null;
+/** A slash, a command's name, and what follows it; a path that starts a message has no such name. */
+const COMMAND = /^\/([A-Za-z0-9][A-Za-z0-9_:.-]*)(?:\s+(.*))?$/su;
+
+/** The command a message starts with; null for a message that starts with none. */
+export function typedCommand(text: string): TypedCommand | null {
+	const match = COMMAND.exec(text.trim());
+	if (match === null) return null;
+	const [, name = '', rest = ''] = match;
+	return { name, rest };
+}
+
+/**
+ * The one of `commands` the conversation does for `typed`; null for one that goes to the Agent, as
+ * where more follows it than the conversation's own part takes.
+ */
+export function viewCommandOf(
+	commands: readonly ViewCommand[],
+	{ name, rest }: TypedCommand,
+): ViewCommand | null {
+	const known = commands.find((one) => one.name === name || one.aliases.includes(name));
+	if (known === undefined || (rest !== '' && known.argument === null)) return null;
+	return known;
 }

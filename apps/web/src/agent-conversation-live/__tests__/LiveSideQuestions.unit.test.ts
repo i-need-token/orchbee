@@ -6,26 +6,14 @@ import type {
 	LiveInterfaceOutcome,
 	LiveInterfaceReading,
 	LiveInterfaceSideQuestion,
-} from '../agent-conversation-live-contract';
+} from '../live-interface-contract';
+import { LiveDriver } from '../LiveDriver';
 import { LiveSideQuestions } from '../LiveSideQuestions';
-
-const CONFIRMED: LiveInterfaceOutcome = { kind: 'confirmed' };
+import { CONFIRMED, inputBox, pageTitled, reply } from './live-screen-harness';
 
 /** The Agent's input box, with the question asked on the side it shows above it, if any. */
 function main(sideQuestion?: LiveInterfaceSideQuestion): LiveInterfaceReading {
-	return {
-		kind: 'read',
-		surface: {
-			busy: false,
-			draft: false,
-			kind: 'main',
-			mode: null,
-			model: null,
-			models: null,
-			subagent: null,
-			...(sideQuestion === undefined ? {} : { sideQuestion }),
-		},
-	};
+	return inputBox(sideQuestion === undefined ? {} : { sideQuestion });
 }
 
 /** A question the Agent asks, `index` of two, with the question asked on the side above it, if any. */
@@ -35,6 +23,7 @@ function asking(sideQuestion?: LiveInterfaceSideQuestion, index = 1): LiveInterf
 		surface: {
 			index,
 			kind: 'question',
+			multiple: false,
 			options: [],
 			question: 'Which file?',
 			skippable: true,
@@ -46,7 +35,7 @@ function asking(sideQuestion?: LiveInterfaceSideQuestion, index = 1): LiveInterf
 }
 
 /** A page of the Agent's, as its help, which hides the question asked on the side. */
-const PAGE: LiveInterfaceReading = { kind: 'read', surface: { asking: false, kind: 'page' } };
+const PAGE = pageTitled('Help');
 
 function message(text: string, localId = 'local-1') {
 	return { attachments: [], localId, mode: null, text } as const;
@@ -58,14 +47,15 @@ function message(text: string, localId = 'local-1') {
  */
 function questions(outcomes: LiveInterfaceOutcome[] = [], lastEntry: string | null = 'turn-1') {
 	const intents: LiveInterfaceIntent[] = [];
-	const sides = new LiveSideQuestions(
+	const nothing = (): void => undefined;
+	const driver = new LiveDriver(
 		async (intent) => {
 			intents.push(intent);
-			return outcomes.shift() ?? CONFIRMED;
+			return reply(outcomes.shift() ?? CONFIRMED);
 		},
-		() => undefined,
-		() => lastEntry,
+		{ changed: nothing, handBack: nothing, settled: nothing },
 	);
+	const sides = new LiveSideQuestions(driver, nothing, () => lastEntry);
 	const shown = (): readonly ConversationSideQuestion[] => sides.asked();
 	return { intents, shown, sides };
 }
@@ -108,15 +98,15 @@ describe('LiveSideQuestions', () => {
 		expect(shown()).toMatchObject([{ answer: null, canCancel: false, state: 'unanswered' }]);
 	});
 
-	it('keeps an answer whose words never arrive as one only the Agent’s screen shows', async () => {
+	it('keeps an answer whose words never arrive as one without them', async () => {
 		const { shown, sides } = questions();
 		await sides.ask(message('/btw first'));
 		sides.read(main({ answer: null, question: 'first', state: 'answered' }));
 		expect(shown()).toMatchObject([{ state: 'answering' }]);
 		await vi.advanceTimersByTimeAsync(2_000);
-		expect(shown()).toMatchObject([{ answer: null, answerOnScreen: true, state: 'answered' }]);
+		expect(shown()).toMatchObject([{ answer: null, state: 'answered' }]);
 		sides.read(main());
-		expect(shown()).toMatchObject([{ answerOnScreen: false, state: 'answered' }]);
+		expect(shown()).toMatchObject([{ answer: null, state: 'answered' }]);
 	});
 
 	it('keeps each question apart, the person’s own words and the terminal’s alike', async () => {

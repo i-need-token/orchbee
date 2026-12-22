@@ -1,6 +1,6 @@
 import { agentConversationMessages, useOrchbeeIntl } from '@orchbee/i18n';
 import { ProductIcon } from '@orchbee/ui/components';
-import type { MouseEvent, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 
 import {
 	CONVERSATION_LIMITS,
@@ -16,6 +16,7 @@ import { CopyButton } from '../copy-button/CopyButton';
 import { FoldedMarkdown } from '../folded-markdown/FoldedMarkdown';
 import { FoldedText } from '../folded-text/FoldedText';
 import { ImageThumbnails } from '../image-thumbnails/ImageThumbnails';
+import { LinkedText } from '../linked-text/LinkedText';
 import { OutputLines } from '../output-lines/OutputLines';
 import { SendingNote } from '../sending-note/SendingNote';
 import { FileChip } from './components/file-chip/FileChip';
@@ -35,61 +36,19 @@ interface MessageWords {
 	readonly openLink: (href: string) => void;
 }
 
-/** A web address in a message, up to the space or the closing mark that ends it. */
-const ADDRESS = /https?:\/\/[^\s<>"'`）」』】]+[^\s<>"'`）」』】.,;:!?。，；：！？)\]]/gu;
-
-/**
- * A message's text with its web addresses as links the application opens, which carry their address
- * so that the pointer and the system's menu for links show where each leads.
- */
-function linkedText(text: string, openLink: (href: string) => void, key: string): ReactNode[] {
-	const nodes: ReactNode[] = [];
-	let end = 0;
-	for (const match of text.matchAll(ADDRESS)) {
-		const start = match.index;
-		const address = match[0];
-		if (start > end) nodes.push(text.slice(end, start));
-		const follow = (event: MouseEvent): void => {
-			event.preventDefault();
-			openLink(address);
-		};
-		nodes.push(
-			<a
-				key={`${key}${String(start)}`}
-				className={styles['link']}
-				draggable={false}
-				href={address}
-				onAuxClick={(event) => {
-					if (event.button === 1) follow(event);
-				}}
-				onClick={follow}
-				// Chromium starts scrolling on a middle press before the click that follows the link.
-				onMouseDown={(event) => {
-					if (event.button === 1) event.preventDefault();
-				}}
-			>
-				{address}
-			</a>,
-		);
-		end = start + address.length;
-	}
-	if (end < text.length) nodes.push(text.slice(end));
-	return nodes;
-}
-
 /** A message's words with its web addresses as links and each file it names as a chip among them. */
 function messageText(text: string, words: MessageWords): ReactNode[] {
-	return messagePieces(text, words.attached).flatMap((piece, index): ReactNode[] =>
-		piece.kind === 'file'
-			? [
-					<FileChip
-						key={index}
-						inline
-						name={words.names.get(piece.path) ?? piece.path}
-						path={piece.path}
-					/>,
-				]
-			: linkedText(piece.text, words.openLink, `${String(index)}:`),
+	return messagePieces(text, words.attached).map((piece, index) =>
+		piece.kind === 'file' ? (
+			<FileChip
+				key={index}
+				inline
+				name={words.names.get(piece.path) ?? piece.path}
+				path={piece.path}
+			/>
+		) : (
+			<LinkedText key={index} openLink={words.openLink} text={piece.text} />
+		),
 	);
 }
 

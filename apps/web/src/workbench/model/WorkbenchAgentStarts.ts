@@ -10,7 +10,7 @@ import {
 	type LiveInterfaceRefusal,
 	type LiveRequestCards,
 } from '../../agent-conversation-live';
-import type { PendingRequest } from '../../agent-conversation-model';
+import type { AgentPage, AgentPageStep, PendingRequest } from '../../agent-conversation-model';
 import type { PendingAnswer } from '../../agent-conversation-view';
 import type {
 	WorkbenchAgentInterfaces,
@@ -86,8 +86,10 @@ export interface WorkbenchAgentStartView {
 	readonly starting: boolean;
 	/** What the Agent's screen asks that a card shows while it starts. */
 	readonly pending: readonly PendingRequest[];
-	/** Whether the screen asks something no card shows, which the page shows of the Agent itself. */
-	readonly asksAside: boolean;
+	/** The page of its own the Agent shows while it starts, as where it is set up first; null for none. */
+	readonly agentPage: AgentPage | null;
+	/** Whether it shows a screen while it starts that nothing here can read. */
+	readonly unread: boolean;
 	/** What the Agent showed last before it stopped, until the next start. */
 	readonly rows: readonly string[] | null;
 }
@@ -149,11 +151,12 @@ type StartRead =
 
 const NO_REQUESTS: readonly PendingRequest[] = [];
 const EMPTY: WorkbenchAgentStartView = {
-	asksAside: false,
+	agentPage: null,
 	first: null,
 	pending: NO_REQUESTS,
 	rows: null,
 	starting: false,
+	unread: false,
 };
 const STATE_CHANGED: LiveAnswerResult = { kind: 'refused', reason: 'state-changed' };
 const RUNNING: WorkbenchAgentStartEnd = { kind: 'running' };
@@ -430,6 +433,15 @@ export class WorkbenchAgentStarts {
 		return cards?.dismiss(requestId) ?? Promise.resolve(STATE_CHANGED);
 	}
 
+	/** Does on the page the Agent shows while it starts what the person does on its card. */
+	actOnPage(
+		presentationId: TerminalPresentationId,
+		step: AgentPageStep,
+	): Promise<LiveAnswerResult> {
+		const cards = this.#places.get(presentationId)?.run?.cards;
+		return cards?.actOnPage(step) ?? Promise.resolve(STATE_CHANGED);
+	}
+
 	dispose(): void {
 		for (const place of this.#places.values()) {
 			if (place.run !== null) this.#close(place.run);
@@ -531,17 +543,17 @@ export class WorkbenchAgentStarts {
 				(module) => {
 					if (run.done) return;
 					const cards = module.openRequestCards(
-						(intent) => act(presentationId, intent),
+						(intent, known) => act(presentationId, intent, known),
 						() => {
 							if (!run.done) this.#update(place);
 						},
-						this.#trust,
+						{ commands: false, trust: this.#trust },
 					);
 					run.cards = cards;
 					cards.read(watch.getSnapshot());
 					this.#update(place);
 				},
-				// Without cards, what the Agent asks shows as the Agent draws it.
+				// Its page is in the same chunk, so that nothing shows without it.
 				() => undefined,
 			);
 		}
@@ -653,22 +665,22 @@ export class WorkbenchAgentStarts {
 
 	#update(place: Place): void {
 		const { run } = place;
-		const askedIn = run?.cards?.askedIn() ?? null;
 		const last = place.view;
 		const view: WorkbenchAgentStartView = {
-			asksAside:
-				run !== null && (askedIn === 'terminal' || (run.step === 'asking' && askedIn === null)),
+			agentPage: run?.cards?.page() ?? null,
 			first: firstShown(last.first, run),
 			pending: run?.cards?.pending() ?? NO_REQUESTS,
 			rows: place.rows,
 			starting: run !== null,
+			unread: run?.cards?.unread() ?? false,
 		};
 		if (
-			view.asksAside === last.asksAside &&
+			view.agentPage === last.agentPage &&
 			view.first === last.first &&
 			view.pending === last.pending &&
 			view.rows === last.rows &&
-			view.starting === last.starting
+			view.starting === last.starting &&
+			view.unread === last.unread
 		) {
 			return;
 		}

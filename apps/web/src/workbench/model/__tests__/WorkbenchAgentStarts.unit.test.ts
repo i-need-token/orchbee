@@ -9,7 +9,7 @@ import type { WorkbenchAgentStartProgress } from '../../types/workbench-agent-co
 import type { WorkbenchAgentDraftStart } from '../../types/workbench-agent-start';
 import { WorkbenchAgentStarts } from '../WorkbenchAgentStarts';
 
-// Without cards, what the starting Agent asks shows as the Agent draws it.
+// What the starting Agent asks shows as cards once their chunk loads, which these need not.
 vi.mock('../../../agent-conversation-live', () => ({
 	loadAgentConversationLive: () => new Promise(() => undefined),
 }));
@@ -53,7 +53,7 @@ function startedDraft(started: WorkbenchAgentDraftStart) {
 				},
 			}),
 		},
-		() => Promise.resolve({ kind: 'confirmed' }),
+		() => Promise.resolve({ displaced: [], outcome: { answer: null, kind: 'confirmed' } }),
 		false,
 	);
 	const report = (next: Partial<WorkbenchAgentStartProgress>): void => {
@@ -115,7 +115,7 @@ describe('WorkbenchAgentStarts', () => {
 		// The Panel shows the Agent's conversation from the start, before the Session reports the Agent.
 		expect(starts.agentOf(TERMINAL)).toEqual({ provider: 'antigravity', state: 'working' });
 		report({ state: 'waiting' });
-		expect(starts.view(TERMINAL)).toMatchObject({ asksAside: true, first: { step: 'asking' } });
+		expect(starts.view(TERMINAL).first?.step).toBe('asking');
 		vi.useFakeTimers();
 		try {
 			report({ state: 'delivered' });

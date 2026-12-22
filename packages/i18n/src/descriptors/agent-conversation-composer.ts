@@ -39,6 +39,10 @@ export const agentConversationComposerMessages = defineMessages({
 		'agentConversationComposer.agentCommand.argument.folder',
 		"What follows one of Antigravity CLI's commands, the folder /add-dir adds, shown faint after the command in the input box and in its row of the command menu; <> marks one the command needs and [] one it can do without.",
 	),
+	agentCommandArgumentAsked: message(
+		'agentConversationComposer.agentCommand.argument.asked',
+		"What may follow one of the Agent's commands that answers questions, shown faint after the command in the input box; brackets mark what can be left out.",
+	),
 	agentCommandArgumentInstruction: message(
 		'agentConversationComposer.agentCommand.argument.instruction',
 		"What follows one of Antigravity CLI's commands, what /schedule has the Agent do, shown faint after the command in the input box and in its row of the command menu; <> marks one the command needs and [] one it can do without.",
@@ -59,6 +63,10 @@ export const agentConversationComposerMessages = defineMessages({
 		'agentConversationComposer.agentCommand.artifact',
 		"What Antigravity CLI's /artifact command does, in its row of the command menu; agent is the Agent's name where the words name it.",
 	),
+	agentCommandBrowser: message(
+		'agentConversationComposer.agentCommand.browser',
+		"What Antigravity CLI's /browser command does, in its row of the command menu; agent is the Agent's name where the words name it.",
+	),
 	agentCommandBtw: message(
 		'agentConversationComposer.agentCommand.btw',
 		"What Antigravity CLI's /btw command does, in its row of the command menu; agent is the Agent's name where the words name it.",
@@ -67,37 +75,85 @@ export const agentConversationComposerMessages = defineMessages({
 		'agentConversationComposer.agentCommand.changelog',
 		"What Antigravity CLI's /changelog command does, in its row of the command menu; agent is the Agent's name where the words name it.",
 	),
+	agentCommandCustomizations: message(
+		'agentConversationComposer.agentCommand.customizations',
+		"What Antigravity CLI's /agy-customizations command does, in its row of the command menu; agent is the Agent's name where the words name it.",
+	),
 	agentCommandConfig: message(
 		'agentConversationComposer.agentCommand.config',
 		"What Antigravity CLI's /config command does, in its row of the command menu; agent is the Agent's name where the words name it.",
 	),
-	agentCommandCopy: message(
-		'agentConversationComposer.agentCommand.copy',
-		"What Antigravity CLI's /copy command does, in its row of the command menu; agent is the Agent's name where the words name it.",
+	commandCopy: message(
+		'agentConversationComposer.command.copy',
+		"What the /copy command does here, in its row of the command menu: it copies the Agent's last answer; agent is the Agent's name.",
+	),
+	commandCopied: message(
+		'agentConversationComposer.command.copied',
+		"Line above the input box once the /copy command copied the Agent's last answer.",
+	),
+	commandNothingToCopy: message(
+		'agentConversationComposer.command.copyNothing',
+		"Line above the input box: the /copy command found no answer of the Agent's to copy.",
+	),
+	commandCopyFailed: message(
+		'agentConversationComposer.command.copyFailed',
+		'Line above the input box: the /copy command could not write to the clipboard.',
+	),
+	agentCommandCredits: message(
+		'agentConversationComposer.agentCommand.credits',
+		"What Antigravity CLI's /credits command does, in its row of the command menu; agent is the Agent's name where the words name it.",
+	),
+	agentCommandDiff: message(
+		'agentConversationComposer.agentCommand.diff',
+		"What Antigravity CLI's /diff command does, in its row of the command menu; agent is the Agent's name where the words name it.",
 	),
 	agentCommandEffort: message(
 		'agentConversationComposer.agentCommand.effort',
 		"What Antigravity CLI's /effort command does, in its row of the command menu; agent is the Agent's name where the words name it.",
 	),
-	agentCommandExit: message(
-		'agentConversationComposer.agentCommand.exit',
-		"What Antigravity CLI's /exit command does, in its row of the command menu; agent is the Agent's name where the words name it.",
-	),
 	agentCommandFork: message(
 		'agentConversationComposer.agentCommand.fork',
 		"What Antigravity CLI's /fork command does, in its row of the command menu; agent is the Agent's name where the words name it.",
 	),
-	agentCommandHelp: message(
-		'agentConversationComposer.agentCommand.help',
-		"What Antigravity CLI's /help command does, in its row of the command menu; agent is the Agent's name where the words name it.",
+	agentCommandGoal: message(
+		'agentConversationComposer.agentCommand.goal',
+		"What Antigravity CLI's /goal command does, in its row of the command menu; agent is the Agent's name where the words name it.",
 	),
-	agentCommandRecord: message(
-		'agentConversationComposer.agentCommand.record',
-		"What Antigravity CLI's /record command does, in its row of the command menu; agent is the Agent's name where the words name it.",
+	agentCommandGrillMe: message(
+		'agentConversationComposer.agentCommand.grillMe',
+		"What Antigravity CLI's /grill-me command does, in its row of the command menu; agent is the Agent's name where the words name it.",
 	),
-	agentCommandRemoteControl: message(
-		'agentConversationComposer.agentCommand.remoteControl',
-		"What Antigravity CLI's /remote-control command does, in its row of the command menu; agent is the Agent's name where the words name it.",
+	agentCommandGuide: message(
+		'agentConversationComposer.agentCommand.guide',
+		"What Antigravity CLI's /antigravity-guide command does, in its row of the command menu; agent is the Agent's name where the words name it.",
+	),
+	agentCommandHooks: message(
+		'agentConversationComposer.agentCommand.hooks',
+		"What Antigravity CLI's /hooks command does, in its row of the command menu; agent is the Agent's name where the words name it.",
+	),
+	agentCommandLearn: message(
+		'agentConversationComposer.agentCommand.learn',
+		"What Antigravity CLI's /learn command does, in its row of the command menu; agent is the Agent's name where the words name it.",
+	),
+	agentCommandMcp: message(
+		'agentConversationComposer.agentCommand.mcp',
+		"What Antigravity CLI's /mcp command does, in its row of the command menu; agent is the Agent's name where the words name it.",
+	),
+	agentCommandPermissions: message(
+		'agentConversationComposer.agentCommand.permissions',
+		"What Antigravity CLI's /permissions command does, in its row of the command menu; agent is the Agent's name where the words name it.",
+	),
+	agentCommandPlan: message(
+		'agentConversationComposer.agentCommand.plan',
+		"What Antigravity CLI's /plan command does, in its row of the command menu; agent is the Agent's name where the words name it.",
+	),
+	agentCommandPlugin: message(
+		'agentConversationComposer.agentCommand.plugin',
+		"What Antigravity CLI's /plugin command does, in its row of the command menu; agent is the Agent's name where the words name it.",
+	),
+	agentCommandProjects: message(
+		'agentConversationComposer.agentCommand.projects',
+		"What Antigravity CLI's /projects command does, in its row of the command menu; agent is the Agent's name where the words name it.",
 	),
 	agentCommandRename: message(
 		'agentConversationComposer.agentCommand.rename',
@@ -107,29 +163,25 @@ export const agentConversationComposerMessages = defineMessages({
 		'agentConversationComposer.agentCommand.rewind',
 		"What Antigravity CLI's /rewind command does, in its row of the command menu; agent is the Agent's name where the words name it.",
 	),
+	agentCommandRunWorkflow: message(
+		'agentConversationComposer.agentCommand.runWorkflow',
+		"What Antigravity CLI's /run-workflow command does, in its row of the command menu; agent is the Agent's name where the words name it.",
+	),
 	agentCommandSchedule: message(
 		'agentConversationComposer.agentCommand.schedule',
 		"What Antigravity CLI's /schedule command does, in its row of the command menu; agent is the Agent's name where the words name it.",
 	),
-	agentCommandStatusline: message(
-		'agentConversationComposer.agentCommand.statusline',
-		"What Antigravity CLI's /statusline command does, in its row of the command menu; agent is the Agent's name where the words name it.",
+	agentCommandSkills: message(
+		'agentConversationComposer.agentCommand.skills',
+		"What Antigravity CLI's /skills command does, in its row of the command menu; agent is the Agent's name where the words name it.",
+	),
+	agentCommandSwarm: message(
+		'agentConversationComposer.agentCommand.swarm',
+		"What Antigravity CLI's /swarm command does, in its row of the command menu; agent is the Agent's name where the words name it.",
 	),
 	agentCommandTasks: message(
 		'agentConversationComposer.agentCommand.tasks',
 		"What Antigravity CLI's /tasks command does, in its row of the command menu; agent is the Agent's name where the words name it.",
-	),
-	agentCommandTheme: message(
-		'agentConversationComposer.agentCommand.theme',
-		"What Antigravity CLI's /theme command does, in its row of the command menu; agent is the Agent's name where the words name it.",
-	),
-	agentCommandThinking: message(
-		'agentConversationComposer.agentCommand.thinking',
-		"What Antigravity CLI's /thinking command does, in its row of the command menu; agent is the Agent's name where the words name it.",
-	),
-	agentCommandTitle: message(
-		'agentConversationComposer.agentCommand.title',
-		"What Antigravity CLI's /title command does, in its row of the command menu; agent is the Agent's name where the words name it.",
 	),
 	startAgent: message(
 		'agentConversationComposer.start.agent',
@@ -138,6 +190,10 @@ export const agentConversationComposerMessages = defineMessages({
 	startFolder: message(
 		'agentConversationComposer.start.folder',
 		'The name of the menu that chooses the folder a new conversation starts its Agent in, beside the input box before it starts.',
+	),
+	startLastShown: message(
+		'agentConversationComposer.start.lastShown',
+		'Heading of the last text an Agent showed, which stands above the input box of a new conversation whose Agent stopped before it took the first message; agent is its name.',
 	),
 	startNotChanged: message(
 		'agentConversationComposer.start.notChanged',
@@ -158,14 +214,6 @@ export const agentConversationComposerMessages = defineMessages({
 	startWorkspaceFolder: message(
 		'agentConversationComposer.start.workspaceFolder',
 		"A folder a new conversation can start its Agent in: the workspace's own folder, whose path shows beside it.",
-	),
-	agentListOpen: message(
-		'agentConversationComposer.agentListOpen',
-		"Why the message cannot be sent: the Agent's own list of its earlier conversations is open, which takes every key; agent is the Agent's name.",
-	),
-	agentPageOpen: message(
-		'agentConversationComposer.agentPageOpen',
-		"Why the message cannot be sent yet: the Agent shows a page of its own that asks nothing in its input box's place, which takes every key until it closes, and the line above offers to close it; agent is the Agent's name.",
 	),
 	answerFirst: message(
 		'agentConversationComposer.answerFirst',
@@ -251,9 +299,17 @@ export const agentConversationComposerMessages = defineMessages({
 		'agentConversationComposer.background.open',
 		"Button that opens a background subagent's own conversation.",
 	),
-	backgroundReveal: message(
-		'agentConversationComposer.background.reveal',
-		'Button that brings into sight the step that started a background task.',
+	backgroundOutput: message(
+		'agentConversationComposer.background.output',
+		'Button on a command that runs in the background: shows what it printed so far.',
+	),
+	backgroundOutputFailed: message(
+		'agentConversationComposer.background.outputFailed',
+		'Line above the input box: what a background command printed could not be shown; title is the command.',
+	),
+	backgroundStarted: message(
+		'agentConversationComposer.background.started',
+		"Tooltip of a background task's name, which scrolls the conversation to the step that started the task.",
 	),
 	backgroundSchedule: message(
 		'agentConversationComposer.background.schedule',
@@ -279,13 +335,13 @@ export const agentConversationComposerMessages = defineMessages({
 		'agentConversationComposer.background.waiting',
 		'State of a background task that waits for something.',
 	),
-	clearAndSend: message(
-		'agentConversationComposer.clearAndSend',
-		"Button on a note that says a message was not sent for text the Agent's own input box holds: clears that text, then sends the message.",
+	discardAndSend: message(
+		'agentConversationComposer.discardAndSend',
+		'Button on the line above the input box that says a long text left unsent keeps a message from going: discards that text, then sends the message.',
 	),
-	clearUnsure: message(
-		'agentConversationComposer.clearUnsure',
-		"Note after the person asked to clear the text the Agent's own input box holds, where its effect never showed: the message stays in the box, unsent.",
+	discardUnsure: message(
+		'agentConversationComposer.discardUnsure',
+		'Line above the input box: nothing showed whether the long text left unsent was discarded, so the message the person asked to send after it stayed in the box.',
 	),
 	collaborationDefaultDescription: message(
 		'agentConversationComposer.collaboration.defaultDescription',
@@ -298,6 +354,10 @@ export const agentConversationComposerMessages = defineMessages({
 	commandCompact: message(
 		'agentConversationComposer.command.compact',
 		"What the Agent's command to compact does, in its row of the command menu; agent is the Agent's name.",
+	),
+	commandAfterTurn: message(
+		'agentConversationComposer.command.afterTurn',
+		"Why a message cannot be sent now: it is one of the Agent's commands that goes to another conversation, which waits for the turn under way; command is the command, such as /rewind.",
 	),
 	commandContext: message(
 		'agentConversationComposer.command.context',
@@ -349,7 +409,15 @@ export const agentConversationComposerMessages = defineMessages({
 	),
 	commandNotHere: message(
 		'agentConversationComposer.command.notHere',
-		"Why a message cannot be sent: it starts with one of the Agent's commands, which the conversation cannot send yet; command is the command, such as /review.",
+		"Why a message cannot be sent: it is one of the Agent's commands that works only on a screen or in a program of its own; command is the command, such as /voice.",
+	),
+	commandOpen: message(
+		'agentConversationComposer.command.open',
+		'What the /open command does here, in its row of the command menu: it opens the file named after it in Orchbee.',
+	),
+	commandOpenArgument: message(
+		'agentConversationComposer.command.openArgument',
+		'What must follow the /open command, shown faint after it in the input box.',
 	),
 	commandUsage: message(
 		'agentConversationComposer.command.usage',
@@ -362,10 +430,6 @@ export const agentConversationComposerMessages = defineMessages({
 	compactNothing: message(
 		'agentConversationComposer.compact.nothing',
 		'Why the Agent did not compact, as the reason after a colon: it took the command and did nothing, as it does when there is little to compact.',
-	),
-	compactWhenIdle: message(
-		'agentConversationComposer.compact.whenIdle',
-		'Why the typed command to compact cannot run now: the Agent works, and compacts only between turns.',
 	),
 	contextChip: message(
 		'agentConversationComposer.usage.contextChip',
@@ -422,10 +486,6 @@ export const agentConversationComposerMessages = defineMessages({
 	controlOriginal: message(
 		'agentConversationComposer.control.original',
 		"After a value's translated name, the name the Agent gives it.",
-	),
-	controlOthers: message(
-		'agentConversationComposer.control.others',
-		"The last item of the model menu where the Agent's own list holds more models than the menu shows: shows that list in the conversation, to choose from with the keys.",
 	),
 	controlStopped: message(
 		'agentConversationComposer.control.stopped',
@@ -605,17 +665,9 @@ export const agentConversationComposerMessages = defineMessages({
 		'agentConversationComposer.mode.workspaceAutoDescription',
 		'What Codex does in its Auto permission mode.',
 	),
-	modelListClose: message(
-		'agentConversationComposer.modelList.close',
-		"Button beside modelList.openElsewhere that closes the Agent's list of models.",
-	),
 	modelListCloseFailed: message(
 		'agentConversationComposer.modelList.closeFailed',
 		"Shown when the Agent's list of models stayed open; a reason may follow.",
-	),
-	modelListOpenElsewhere: message(
-		'agentConversationComposer.modelList.openElsewhere',
-		"Above the input box while the Agent's own list of models is open though this conversation did not open it; the Agent takes nothing else meanwhile. agent is the Agent's name.",
 	),
 	modelListOpenFailed: message(
 		'agentConversationComposer.modelList.openFailed',
@@ -625,13 +677,17 @@ export const agentConversationComposerMessages = defineMessages({
 		'agentConversationComposer.modelList.opening',
 		"In the model menu while the Agent's list of models opens.",
 	),
-	notCleared: message(
-		'agentConversationComposer.notCleared',
-		"Note that the text the Agent's own input box holds was not cleared, before the reason.",
+	notDiscarded: message(
+		'agentConversationComposer.notDiscarded',
+		'Line above the input box: the long text left unsent, which kept a message from going, was not discarded; the reason follows where there is one.',
 	),
 	notSent: message(
 		'agentConversationComposer.notSent',
 		'Shown when the Agent said a message did not arrive, whose text and files are back in the input box.',
+	),
+	handedBack: message(
+		'agentConversationComposer.handedBack',
+		'Line above the input box: a text that had not reached the Agent, as messages still waiting when the person stopped it, was put into the box.',
 	),
 	optionAfterTurn: message(
 		'agentConversationComposer.option.afterTurn',
@@ -660,10 +716,6 @@ export const agentConversationComposerMessages = defineMessages({
 	pastedRemove: message(
 		'agentConversationComposer.pasted.remove',
 		'Button on a block of pasted text in the input box that takes it out of the message.',
-	),
-	pickHere: message(
-		'agentConversationComposer.pickHere',
-		"Button beside the line that says the Agent's own list of its earlier conversations is open: opens the conversation's own list of them to pick from.",
 	),
 	placeholderAfterTurn: message(
 		'agentConversationComposer.placeholder.afterTurn',
@@ -749,13 +801,9 @@ export const agentConversationComposerMessages = defineMessages({
 		'agentConversationComposer.refused.busy',
 		'Why Orchbee did not do what the person asked of the Agent: it was still doing an earlier request.',
 	),
-	refusedDraftNamed: message(
-		'agentConversationComposer.refused.draftNamed',
-		"Why Orchbee did not send the message: the Agent's own input box holds this unsent text, which Orchbee never types over; draft is its first line, cut short; agent is the Agent's name.",
-	),
 	refusedDraftPresent: message(
 		'agentConversationComposer.refused.draftPresent',
-		"Why Orchbee did not do what the person asked of the Agent: the Agent's own input box holds unsent text, which Orchbee never types over; agent is the Agent's name.",
+		'Why Orchbee did not send the message: the Agent still holds a long text nobody sent, of which its screen shows only a part.',
 	),
 	refusedNoEffect: message(
 		'agentConversationComposer.refused.noEffect',
@@ -765,10 +813,6 @@ export const agentConversationComposerMessages = defineMessages({
 		'agentConversationComposer.refused.notDelivered',
 		"Why Orchbee did not do what the person asked of the Agent: the request did not reach the Agent; agent is the Agent's name.",
 	),
-	refusedPageOpen: message(
-		'agentConversationComposer.refused.pageOpen',
-		"Why Orchbee did not do what the person asked of the Agent: the Agent shows a page of its own in its input box's place, which the person closes first; agent is the Agent's name.",
-	),
 	refusedPersonTyped: message(
 		'agentConversationComposer.refused.personTyped',
 		"Why Orchbee did not finish what the person asked of the Agent: other typing reached the Agent meanwhile; agent is the Agent's name.",
@@ -776,10 +820,6 @@ export const agentConversationComposerMessages = defineMessages({
 	refusedStateChanged: message(
 		'agentConversationComposer.refused.stateChanged',
 		"Why Orchbee did not do what the person asked of the Agent: the Agent no longer showed what the person decided on; agent is the Agent's name.",
-	),
-	refusedStopQueued: message(
-		'agentConversationComposer.refused.stopQueued',
-		'Why Orchbee did not stop the Agent: with a message in its queue, the Agent cannot stop its turn; removing the queued message lets it.',
 	),
 	refusedTerminalChanged: message(
 		'agentConversationComposer.refused.terminalChanged',
@@ -792,6 +832,10 @@ export const agentConversationComposerMessages = defineMessages({
 	refusedTurnRunning: message(
 		'agentConversationComposer.refused.turnRunning',
 		"Why Orchbee did not do what the person asked of the Agent: the Agent, or a subagent it started, is still working; agent is the Agent's name.",
+	),
+	refusedUnknownCommand: message(
+		'agentConversationComposer.refused.unknownCommand',
+		"Why Orchbee did not do something, after a colon: the message named a command the Agent does not know; agent is the Agent's name.",
 	),
 	refusedUnknownScreen: message(
 		'agentConversationComposer.refused.unknownScreen',
@@ -808,10 +852,6 @@ export const agentConversationComposerMessages = defineMessages({
 	refusedUnsupported: message(
 		'agentConversationComposer.refused.unsupported',
 		'Why Orchbee did not do what the person asked of the Agent: the conversation cannot ask it of the Agent yet.',
-	),
-	seeScreen: message(
-		'agentConversationComposer.seeScreen',
-		"Button on a note that says what the Agent did not do, where its own screen shows why: shows that screen in the conversation; agent is the Agent's name.",
 	),
 	send: message(
 		'agentConversationComposer.send',
@@ -890,10 +930,6 @@ export const agentConversationComposerMessages = defineMessages({
 		'agentConversationComposer.tryAgain',
 		'Button that does again what did not work, such as stopping the Agent or reading a file.',
 	),
-	typeDirectly: message(
-		'agentConversationComposer.typeDirectly',
-		"Button beside command.notHere: shows the Agent's own input box in the conversation, where the person types the command to the Agent key by key; agent is the Agent's name.",
-	),
 	unsure: message(
 		'agentConversationComposer.unsure',
 		'Under a message the person sent when the Agent has not confirmed taking it within 10 seconds, so it may or may not have arrived.',
@@ -917,10 +953,6 @@ export const agentConversationComposerMessages = defineMessages({
 	waitForTurn: message(
 		'agentConversationComposer.waitForTurn',
 		'Why the message cannot be sent: the Agent takes no message until its turn ends.',
-	),
-	waitingUnshown: message(
-		'agentConversationComposer.waitingUnshown',
-		"Why the message cannot be sent: the Agent waits for the person on something the conversation cannot show; agent is the Agent's name.",
 	),
 	withReason: message(
 		'agentConversationComposer.withReason',

@@ -4,7 +4,7 @@ import {
 	type MessageDescriptor,
 } from '@orchbee/i18n';
 
-import type { LiveInterfaceRefusal } from './agent-conversation-live-contract';
+import type { LiveInterfaceRefusal } from './live-interface-contract';
 
 const messages = agentConversationComposerMessages;
 
@@ -20,6 +20,7 @@ const REFUSALS: Readonly<Record<LiveInterfaceRefusal, MessageDescriptor>> = {
 	'too-long': messages.refusedTooLong,
 	'turn-running': messages.refusedTurnRunning,
 	unavailable: messages.refusedUnreachable,
+	'unknown-command': messages.refusedUnknownCommand,
 	'unknown-screen': messages.refusedUnknownScreen,
 	unsendable: messages.refusedUnsendable,
 	unsupported: messages.refusedUnsupported,

@@ -10,7 +10,7 @@ import type {
 import type {
 	LiveIntentsTaken,
 	LiveInterfaceIntent,
-	LiveInterfaceOutcome,
+	LiveInterfaceReply,
 } from '../../agent-conversation-live';
 import type { WorkbenchAgentConfirmations } from './workbench-agent-confirmations';
 import type {
@@ -668,13 +668,15 @@ export interface WorkbenchAuthority {
 		| undefined;
 	/**
 	 * Carries out an intent of the person on the screen of the Agent in a Presentation's terminal, while
-	 * that terminal is still the one they saw; absent where no Server acts on Agents' screens.
+	 * that terminal is still the one they saw. `known` are texts this window holds that the Agent's
+	 * input box or queue may hold too. Absent where no Server acts on Agents' screens.
 	 */
 	readonly actOnAgentInterface?:
 		| ((
 				presentationId: TerminalPresentationId,
 				intent: LiveInterfaceIntent,
-		  ) => Promise<LiveInterfaceOutcome>)
+				known: readonly string[],
+		  ) => Promise<LiveInterfaceReply>)
 		| undefined;
 	/** Absent where no Server publishes the Session's Agent catalog, so no Agent can be started. */
 	readonly agentCatalog?: WorkbenchAgentCatalogSource | undefined;

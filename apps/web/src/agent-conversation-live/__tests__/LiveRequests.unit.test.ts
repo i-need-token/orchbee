@@ -1,25 +1,43 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { ConversationRequestRecord } from '../../agent-conversation-model';
 import type {
 	LiveInterfaceIntent,
 	LiveInterfaceOutcome,
 	LiveInterfaceReading,
-} from '../agent-conversation-live-contract';
+} from '../live-interface-contract';
+import { LiveDriver } from '../LiveDriver';
+import { LivePageWatch } from '../LivePageWatch';
 import { LiveRequests } from '../LiveRequests';
+import { CONFIRMED, inputBox, pageTitled, reply } from './live-screen-harness';
 
 /** A confirmation of `command`, offering to run it once or not, as Antigravity CLI draws one. */
 function confirmation(command: string): LiveInterfaceReading {
 	return {
 		kind: 'read',
 		surface: {
+			detail: [],
 			dialog: 'command',
 			kind: 'dialog',
 			options: [
-				{ label: 'Yes, run command', meaning: 'allow', number: 1, writesSettings: false },
-				{ label: 'No, cancel', meaning: 'deny', number: 2, writesSettings: false },
+				{
+					checked: null,
+					label: 'Yes, run command',
+					meaning: 'allow',
+					number: 1,
+					writesSettings: false,
+				},
+				{
+					checked: null,
+					label: 'No, cancel',
+					meaning: 'deny',
+					number: 2,
+					writesSettings: false,
+				},
 			],
+			question: 'Do you want to run this command?',
 			subject: [command],
+			title: 'Command',
 		},
 	};
 }
@@ -31,9 +49,16 @@ function question(writing: boolean): LiveInterfaceReading {
 		surface: {
 			index: 1,
 			kind: 'question',
+			multiple: false,
 			options: [
-				{ label: 'apple', meaning: null, number: 1, writesSettings: false },
-				{ label: 'Write-in...', meaning: 'write-in', number: 2, writesSettings: false },
+				{ checked: null, label: 'apple', meaning: null, number: 1, writesSettings: false },
+				{
+					checked: null,
+					label: 'Write-in...',
+					meaning: 'write-in',
+					number: 2,
+					writesSettings: false,
+				},
 			],
 			question: 'Which fruit?',
 			skippable: true,
@@ -51,20 +76,8 @@ function formQuestion(index: number): LiveInterfaceReading {
 	return { kind: 'read', surface };
 }
 
-const INPUT_BOX: LiveInterfaceReading = {
-	kind: 'read',
-	surface: {
-		busy: false,
-		draft: false,
-		kind: 'main',
-		mode: null,
-		model: null,
-		models: null,
-		subagent: null,
-	},
-};
+const INPUT_BOX = inputBox();
 const UNREADABLE: LiveInterfaceReading = { kind: 'unknown' };
-const CONFIRMED: LiveInterfaceOutcome = { kind: 'confirmed' };
 const UNKNOWN: LiveInterfaceOutcome = { kind: 'unknown' };
 
 /** What a line says the person did: how the request ended, and the kind of option chosen here. */
@@ -77,26 +90,39 @@ function settled(line: ConversationRequestRecord): readonly [string, string | nu
 function requests(...outcomes: LiveInterfaceOutcome[]) {
 	const intents: LiveInterfaceIntent[] = [];
 	const lines: ConversationRequestRecord[] = [];
-	const act = (intent: LiveInterfaceIntent): Promise<LiveInterfaceOutcome> => {
-		intents.push(intent);
-		return Promise.resolve(outcomes.shift() ?? CONFIRMED);
-	};
-	const live = new LiveRequests(
-		act,
-		() => undefined,
-		(line) => lines.push(line),
-		false,
+	const nothing = (): void => undefined;
+	const driver = new LiveDriver(
+		(intent) => {
+			intents.push(intent);
+			return Promise.resolve(reply(outcomes.shift() ?? CONFIRMED));
+		},
+		{ changed: nothing, handBack: nothing, settled: nothing },
 	);
+	const pages = new LivePageWatch(driver, nothing);
+	const live = new LiveRequests(driver, pages, nothing, (line) => lines.push(line), false);
+	/** Takes a reading of the Agent's screen, as everything that follows it does. */
+	const read = (reading: LiveInterfaceReading): void => {
+		pages.read(reading);
+		live.read(reading);
+	};
 	const shownId = (): string | null => live.pending()[0]?.id ?? null;
 	const choose = (optionId: string) =>
 		live.answer({ answers: [], command: null, note: null, optionId, requestId: shownId() ?? '' });
-	return { choose, intents, lines, live, shownId };
+	return { choose, intents, lines, live, read, shownId };
 }
+
+beforeEach(() => {
+	vi.useFakeTimers();
+});
+
+afterEach(() => {
+	vi.useRealTimers();
+});
 
 describe('LiveRequests', () => {
 	it('types the choice the person saw, naming the confirmation it answers', async () => {
-		const { choose, intents, live } = requests(CONFIRMED);
-		live.read(confirmation('npm test'));
+		const { choose, intents, read } = requests(CONFIRMED);
+		read(confirmation('npm test'));
 
 		await expect(choose('1')).resolves.toEqual({ kind: 'done' });
 
@@ -107,62 +133,61 @@ describe('LiveRequests', () => {
 				label: 'Yes, run command',
 				option: 1,
 				subject: ['npm test'],
+				title: 'Command',
 			},
 		]);
 	});
 
 	it('shows a confirmation asked again after the answer took effect as a new request', async () => {
-		const { choose, live, shownId } = requests(CONFIRMED);
-		live.read(confirmation('npm test'));
+		const { choose, read, shownId } = requests(CONFIRMED);
+		read(confirmation('npm test'));
 		const first = shownId();
 		await choose('1');
 		expect(shownId()).toBeNull();
 
 		// The screen goes through a frame no surface matches and asks the same again.
-		live.read(UNREADABLE);
-		live.read(confirmation('npm test'));
+		read(UNREADABLE);
+		read(confirmation('npm test'));
 
 		expect(shownId()).not.toBeNull();
 		expect(shownId()).not.toBe(first);
-		expect(live.askedIn()).toBe('conversation');
 	});
 
-	it('keeps a request through a screen that cannot be read, which hands over meanwhile', () => {
-		const { live, shownId } = requests();
-		live.read(confirmation('npm test'));
+	it('keeps a request through a moment that cannot be read, and hides it once that lasts', () => {
+		const { read, shownId } = requests();
+		read(confirmation('npm test'));
 		const shown = shownId();
 
-		live.read(UNREADABLE);
+		// The screen reads so as the Agent draws.
+		read(UNREADABLE);
+		expect(shownId()).toBe(shown);
+		vi.advanceTimersByTime(5000);
 		expect(shownId()).toBeNull();
-		expect(live.askedIn()).toBeNull();
 
-		live.read(confirmation('npm test'));
+		read(confirmation('npm test'));
 		expect(shownId()).toBe(shown);
 	});
 
-	it('keeps a request under a page in the input box’s place, which asks only about a subagent’s call', () => {
-		const { lines, live, shownId } = requests();
-		live.read(confirmation('npm test'));
+	it('hides a request under a page of the Agent’s, and has it back as it was', () => {
+		const { lines, read, shownId } = requests();
+		read(confirmation('npm test'));
 		const shown = shownId();
 
-		live.read({ kind: 'read', surface: { asking: true, kind: 'page' } });
+		read(pageTitled('Tasks'));
 		expect(shownId()).toBeNull();
-		expect(live.askedIn()).toBe('terminal');
-		live.read({ kind: 'read', surface: { asking: false, kind: 'page' } });
-		expect(live.askedIn()).toBe('nowhere');
 
-		live.read(confirmation('npm test'));
+		read(confirmation('npm test'));
 		expect(shownId()).toBe(shown);
 		expect(lines).toEqual([]);
 	});
 
 	it('leaves the choice made here, or that the terminal dealt with it, once the screen moves on', async () => {
-		const { choose, lines, live } = requests(CONFIRMED);
-		live.read(confirmation('npm test'));
+		const { choose, lines, read } = requests(CONFIRMED);
+		read(confirmation('npm test'));
 		await choose('2');
-		live.read(INPUT_BOX);
-		live.read(confirmation('npm run build'));
-		live.read(INPUT_BOX);
+		read(INPUT_BOX);
+		read(confirmation('npm run build'));
+		read(INPUT_BOX);
 
 		expect(lines.map(settled)).toEqual([
 			['answered', 'reject'],
@@ -171,20 +196,20 @@ describe('LiveRequests', () => {
 	});
 
 	it('never types an answer again whose effect did not show, nor says who dealt with it', async () => {
-		const { choose, intents, lines, live, shownId } = requests(UNKNOWN);
-		live.read(confirmation('npm test'));
+		const { choose, intents, lines, read, shownId } = requests(UNKNOWN);
+		read(confirmation('npm test'));
 
 		await expect(choose('1')).resolves.toEqual({ kind: 'unconfirmed' });
 		expect(intents).toHaveLength(1);
 		expect(shownId()).not.toBeNull();
 
-		live.read(INPUT_BOX);
+		read(INPUT_BOX);
 		expect(lines).toEqual([]);
 	});
 
-	it('never hands the terminal a screen read on the way of an answer taken here', async () => {
-		const { live, shownId } = requests(CONFIRMED);
-		live.read(question(false));
+	it('is over once answered, though the screen read last still shows the question', async () => {
+		const { live, read, shownId } = requests(CONFIRMED);
+		read(question(false));
 		const other = { note: null, optionIds: [], other: 'pear', questionId: 'question' };
 		const answered = live.answer({
 			answers: [other],
@@ -194,16 +219,16 @@ describe('LiveRequests', () => {
 			requestId: shownId() ?? '',
 		});
 		// The open box the answer is typed into, read before its outcome arrives.
-		live.read(question(true));
+		read(question(true));
 		await answered;
-		expect(live.askedIn()).toBe('conversation');
+		expect(shownId()).toBeNull();
 
-		live.read(INPUT_BOX);
-		expect(live.askedIn()).toBe('nowhere');
+		read(INPUT_BOX);
+		expect(shownId()).toBeNull();
 	});
 
 	it('goes from one question of several to the next, read before the answer is taken or after', async () => {
-		const { live, shownId } = requests(CONFIRMED, CONFIRMED);
+		const { live, read, shownId } = requests(CONFIRMED, CONFIRMED);
 		const answer = () =>
 			live.answer({
 				answers: [{ note: null, optionIds: ['1'], other: null, questionId: 'question' }],
@@ -218,9 +243,9 @@ describe('LiveRequests', () => {
 				? [request.questions.questions[0]?.title, request.state]
 				: [];
 		};
-		live.read(formQuestion(1));
+		read(formQuestion(1));
 		const first = answer();
-		live.read(formQuestion(2));
+		read(formQuestion(2));
 		expect(shown()).toEqual(['Question 1?', 'submitting']);
 		await first;
 		expect(shown()).toEqual(['Question 2?', 'open']);
@@ -228,21 +253,21 @@ describe('LiveRequests', () => {
 		await answer();
 		// The answered question holds its place until the next one shows.
 		expect(shown()).toEqual(['Question 2?', 'submitting']);
-		live.read(formQuestion(1));
+		read(formQuestion(1));
 		expect(shown()).toEqual(['Question 1?', 'open']);
 
 		// The form may end early, as where the turn is stopped.
 		const last = answer();
-		live.read(INPUT_BOX);
+		read(INPUT_BOX);
 		await last;
 		expect(live.pending()).toEqual([]);
 	});
 
 	it('refuses an answer to a request the screen moved on from', async () => {
-		const { intents, live } = requests();
-		live.read(confirmation('npm test'));
+		const { intents, live, read } = requests();
+		read(confirmation('npm test'));
 		const stale = live.pending()[0]?.id ?? '';
-		live.read(INPUT_BOX);
+		read(INPUT_BOX);
 
 		await expect(
 			live.answer({ answers: [], command: null, note: null, optionId: '1', requestId: stale }),

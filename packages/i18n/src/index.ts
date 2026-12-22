@@ -4,6 +4,7 @@ export {
 	agentConversationMessages,
 	agentConversationComposerMessages,
 	agentConversationNavigationMessages,
+	agentConversationPageMessages,
 	agentConversationPreviewMessages,
 	agentConversationRequestsMessages,
 	agentObservationMessages,

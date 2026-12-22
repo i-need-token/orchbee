@@ -1,16 +1,15 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type {
 	AgentConversation,
 	AgentConversationSource,
 	BackgroundTask,
 } from '../../agent-conversation-model';
-import type {
-	LiveInterfaceAct,
-	LiveInterfaceOutcome,
-	LiveInterfaceReading,
-} from '../agent-conversation-live-contract';
+import type { LiveInterfaceAct, LiveInterfaceReply } from '../live-interface-contract';
 import { LiveRecordFeed } from '../LiveRecordFeed';
+import { CONFIRMED, inputBox, pageTitled, reply } from './live-screen-harness';
+
+const TAKES = { commands: true, trust: false };
 
 function conversationWith(
 	source: AgentConversationSource,
@@ -26,22 +25,6 @@ function conversationWith(
 		title: null,
 		truncatedStart: false,
 		workspace: null,
-	};
-}
-
-/** Antigravity CLI's input box, with a turn under way or not. */
-function inputBox(busy: boolean): LiveInterfaceReading {
-	return {
-		kind: 'read',
-		surface: {
-			busy,
-			draft: false,
-			kind: 'main',
-			mode: null,
-			model: null,
-			models: null,
-			subagent: null,
-		},
 	};
 }
 
@@ -68,16 +51,56 @@ function shown(source: AgentConversationSource, agentStartedAt: number | null): 
 		task('untimed', 'command', null),
 		task('new command', 'command', 21),
 	]);
-	const feed = new LiveRecordFeed(conversation, 0, 'idle', null, {
-		clearInput: false,
-		closePage: false,
-		commands: false,
-		sideQuestions: false,
-		trust: false,
+	const feed = new LiveRecordFeed(conversation, 0, 'idle', {
+		act: null,
+		handBack: () => undefined,
+		takes: TAKES,
 	});
 	feed.setAgentStart(agentStartedAt);
 	return feed.current().background.map(({ id }) => id);
 }
+
+/** An idle Agent's conversation, whose intents the test answers in the order they went. */
+function opened() {
+	const waiting: ((reply: LiveInterfaceReply) => void)[] = [];
+	const act = vi.fn<LiveInterfaceAct>(() => new Promise((resolve) => waiting.push(resolve)));
+	const draft: string[] = [];
+	const feed = new LiveRecordFeed(conversationWith('antigravity', []), 0, 'idle', {
+		act,
+		handBack: (text) => draft.push(text),
+		takes: TAKES,
+	});
+	feed.setInterface(inputBox());
+	const { terminal } = feed;
+	if (terminal === null) throw new Error('The feed acts on the Agent’s screen.');
+	return {
+		act,
+		answer: async (answered: LiveInterfaceReply) => {
+			waiting.shift()?.(answered);
+			await vi.advanceTimersByTimeAsync(0);
+		},
+		/** What came back for the conversation's own draft once it no longer showed. */
+		draft,
+		feed,
+		send: (text: string) => terminal.send({ attachments: [], localId: text, mode: null, text }),
+		/** What the person sent that the conversation shows, with what the Agent answered to it. */
+		sent: () =>
+			feed.current().conversation.entries.flatMap((entry) => {
+				if (entry.kind !== 'turn' || entry.prompt?.text.kind !== 'inline') return [];
+				const { output, text } = entry.prompt;
+				return [[text.text, output?.kind === 'inline' ? output.text : null]];
+			}),
+		terminal,
+	};
+}
+
+beforeEach(() => {
+	vi.useFakeTimers();
+});
+
+afterEach(() => {
+	vi.useRealTimers();
+});
 
 describe('what a live conversation shows in the background', () => {
 	it('drops what an earlier run of the Agent left going on, but the schedules Claude Code takes over', () => {
@@ -89,18 +112,10 @@ describe('what a live conversation shows in the background', () => {
 
 describe('what a live conversation says the Agent does', () => {
 	it('takes it from the Agent’s screen, and from the Session while that does not say', () => {
-		const feed = new LiveRecordFeed(
-			conversationWith('antigravity', []),
-			0,
-			'working',
-			() => Promise.resolve({ kind: 'confirmed' }),
-			{ clearInput: false, closePage: false, commands: false, sideQuestions: false, trust: false },
-		);
+		const { feed } = opened();
 		const state = () => feed.current().activity?.state;
-		expect(state()).toBe('working');
-
 		// A command left running in the background has the Session see it at work.
-		feed.setInterface(inputBox(false));
+		feed.setActivity('working');
 		expect(state()).toBe('idle');
 
 		feed.setInterface({ kind: 'unknown' });
@@ -108,249 +123,91 @@ describe('what a live conversation says the Agent does', () => {
 		feed.setActivity('waiting');
 		expect(state()).toBe('waiting');
 
-		feed.setInterface(inputBox(true));
+		feed.setInterface(inputBox({ busy: true }));
 		expect(state()).toBe('working');
+		// A page says nothing of the turn behind it, which may end while it shows.
+		feed.setInterface(pageTitled('Settings'));
+		expect(state()).toBe('working');
+		feed.setActivity('idle');
+		expect(state()).toBe('idle');
+
+		feed.setInterface(inputBox({ busy: true }));
 		feed.setInterface({ kind: 'none' });
-		expect(state()).toBe('waiting');
+		expect(state()).toBe('idle');
 	});
 });
 
-describe('a screen of the Agent’s that the Session cannot read', () => {
-	it('counts once it lasts, naming the command sent from the conversation that opened it', async () => {
-		vi.useFakeTimers();
-		try {
-			const feed = new LiveRecordFeed(
-				conversationWith('antigravity', []),
-				0,
-				'idle',
-				() => Promise.resolve({ kind: 'confirmed' }),
-				{ clearInput: false, closePage: false, commands: true, sideQuestions: false, trust: false },
-			);
-			feed.setInterface(inputBox(false));
-
-			// The screen reads so for a moment while the Agent draws.
-			feed.setInterface({ kind: 'unknown' });
-			await vi.advanceTimersByTimeAsync(100);
-			expect(feed.unreadScreen()).toBeNull();
-			feed.setInterface(inputBox(false));
-			await vi.advanceTimersByTimeAsync(5000);
-			expect(feed.unreadScreen()).toBeNull();
-
-			await feed.terminal?.send({
-				attachments: [],
-				localId: 'config',
-				mode: null,
-				text: '/config',
-			});
-			feed.setInterface({ kind: 'unknown' });
-			await vi.advanceTimersByTimeAsync(2000);
-			expect(feed.unreadScreen()).toMatchObject({ command: '/config' });
-			feed.setInterface(inputBox(false));
-			expect(feed.unreadScreen()).toBeNull();
-
-			// One the Agent shows when no command of the person's just went in names none.
-			await vi.advanceTimersByTimeAsync(60_000);
-			feed.setInterface({ kind: 'unknown' });
-			await vi.advanceTimersByTimeAsync(2000);
-			expect(feed.unreadScreen()).toMatchObject({ command: null });
-		} finally {
-			vi.useRealTimers();
-		}
-	});
-
-	it('shows the command it names as sent with no turn, and names none refused', async () => {
-		vi.useFakeTimers();
-		try {
-			const outcomes: ((outcome: LiveInterfaceOutcome) => void)[] = [];
-			const feed = new LiveRecordFeed(
-				conversationWith('antigravity', []),
-				0,
-				'idle',
-				() => new Promise<LiveInterfaceOutcome>((resolve) => outcomes.push(resolve)),
-				{ clearInput: false, closePage: false, commands: true, sideQuestions: false, trust: false },
-			);
-			const sent = (text: string) =>
-				feed
-					.current()
-					.conversation.entries.find(
-						(entry) =>
-							entry.kind === 'turn' &&
-							entry.prompt?.text.kind === 'inline' &&
-							entry.prompt.text.text === text,
-					);
-			const send = (text: string) =>
-				void feed.terminal?.send({ attachments: [], localId: text, mode: null, text });
-			feed.setInterface(inputBox(false));
-
-			send('/hooks');
-			feed.setInterface({ kind: 'unknown' });
-			await vi.advanceTimersByTimeAsync(1000);
-			expect(feed.unreadScreen()).toMatchObject({ command: '/hooks' });
-			expect(sent('/hooks')).toMatchObject({ ending: 'completed', prompt: { sending: null } });
-			// Whatever the Agent's screen could show of it, it stays so.
-			outcomes[0]?.({ kind: 'unknown' });
-			await vi.advanceTimersByTimeAsync(0);
-			expect(sent('/hooks')).toMatchObject({ ending: 'completed', prompt: { sending: null } });
-
-			feed.setInterface(inputBox(false));
-			send('/tasks');
-			feed.setInterface({ kind: 'unknown' });
-			await vi.advanceTimersByTimeAsync(1000);
-			expect(feed.unreadScreen()).toMatchObject({ command: '/tasks' });
-			outcomes[1]?.({ kind: 'refused', reason: 'state-changed' });
-			await vi.advanceTimersByTimeAsync(0);
-			expect(feed.unreadScreen()).toMatchObject({ command: null });
-			expect(sent('/tasks')).toBeUndefined();
-
-			// A message that is no command is not taken as gone in by a screen that came after it.
-			feed.setInterface(inputBox(false));
-			send('hello');
-			feed.setInterface({ kind: 'unknown' });
-			await vi.advanceTimersByTimeAsync(1000);
-			outcomes[2]?.({ kind: 'unknown' });
-			await vi.advanceTimersByTimeAsync(0);
-			expect(feed.unreadScreen()).toMatchObject({ command: null });
-			expect(sent('hello')).toMatchObject({
-				ending: null,
-				prompt: { sending: { localId: 'hello' } },
-			});
-		} finally {
-			vi.useRealTimers();
-		}
-	});
-});
-
-describe('the Agent’s own list of its earlier conversations', () => {
-	it('stays open through a screen the Session cannot read for a moment, until another one shows', () => {
-		const feed = new LiveRecordFeed(
-			conversationWith('antigravity', []),
-			0,
-			'idle',
-			() => Promise.resolve({ kind: 'confirmed' }),
-			{ clearInput: false, closePage: false, commands: false, sideQuestions: false, trust: false },
-		);
-		const open = () => feed.current().agentListOpen;
-		const list: LiveInterfaceReading = { kind: 'read', surface: { kind: 'conversations' } };
-		feed.setInterface(inputBox(false));
-		expect(open()).toBe(false);
-		feed.setInterface(list);
-		expect(open()).toBe(true);
+describe('what the Agent shows in the place of its input box', () => {
+	it('counts as a screen nothing can read only once it lasts', async () => {
+		const { feed } = opened();
+		const unread = () => feed.current().agentScreenUnread;
+		// The screen reads so for a moment while the Agent draws.
+		feed.setInterface({ kind: 'unknown' });
+		await vi.advanceTimersByTimeAsync(100);
+		feed.setInterface(inputBox());
+		await vi.advanceTimersByTimeAsync(5000);
+		expect(unread()).toBe(false);
 
 		feed.setInterface({ kind: 'unknown' });
-		feed.setInterface({ kind: 'pending' });
-		expect(open()).toBe(true);
-		feed.setInterface(inputBox(false));
-		expect(open()).toBe(false);
-
-		feed.setInterface(list);
-		feed.setInterface({ kind: 'none' });
-		expect(open()).toBe(false);
+		await vi.advanceTimersByTimeAsync(5000);
+		expect(unread()).toBe(true);
+		feed.setInterface(inputBox());
+		expect(unread()).toBe(false);
 	});
 
-	it('leaves whether a turn runs to what the Session observes', () => {
-		const feed = new LiveRecordFeed(
-			conversationWith('antigravity', []),
-			0,
-			'idle',
-			() => Promise.resolve({ kind: 'confirmed' }),
-			{ clearInput: false, closePage: false, commands: false, sideQuestions: false, trust: false },
-		);
-		const state = () => feed.current().activity?.state;
-		feed.setInterface(inputBox(true));
-		expect(state()).toBe('working');
+	it('shows the page a command opened instead of the command, and the answer of one that opens none', async () => {
+		const { answer, feed, send, sent } = opened();
+		void send('/config');
+		feed.setInterface(pageTitled('Settings'));
+		await vi.advanceTimersByTimeAsync(5000);
+		expect(feed.current().agentPage?.title).toBe('Settings');
+		expect(sent()).toEqual([]);
+		await answer(reply(CONFIRMED));
+		expect(sent()).toEqual([]);
 
-		feed.setInterface({ kind: 'read', surface: { kind: 'conversations' } });
-		expect(state()).toBe('idle');
-		feed.setActivity('working');
-		expect(state()).toBe('working');
+		feed.setInterface(inputBox());
+		expect(feed.current().agentPage).toBeNull();
+		void send('/copy');
+		await answer(reply({ answer: 'Copied last response to clipboard.', kind: 'confirmed' }));
+		expect(sent()).toEqual([['/copy', 'Copied last response to clipboard.']]);
+
+		void send('/tasks');
+		await vi.advanceTimersByTimeAsync(5000);
+		await answer(reply({ kind: 'refused', reason: 'state-changed' }));
+		expect(sent()).toHaveLength(1);
+	});
+
+	it('keeps to itself the pages Orchbee passes on its way to what the person asked', async () => {
+		const { answer, feed, terminal } = opened();
+		const title = () => feed.current().agentPage?.title;
+		const stopping = terminal.stop();
+		feed.setInterface(pageTitled('Tasks'));
+		await vi.advanceTimersByTimeAsync(5000);
+		expect(title()).toBeUndefined();
+
+		// One that still shows once that is over is for the person after all.
+		await answer(reply(CONFIRMED));
+		await vi.advanceTimersByTimeAsync(5000);
+		await stopping;
+		expect(title()).toBe('Tasks');
 	});
 });
 
-describe('a page the Agent shows in its input box’s place', () => {
-	function page(asking: boolean): LiveInterfaceReading {
-		return { kind: 'read', surface: { asking, kind: 'page' } };
-	}
+describe('a text that comes back out of the Agent’s input box', () => {
+	it('waits for the person’s own box, and goes into its draft where the conversation is gone', async () => {
+		const { answer, draft, feed, send, terminal } = opened();
+		const handed = () => feed.current().handedBack ?? [];
+		void send('first');
+		await answer(reply(CONFIRMED, ['left there']));
+		expect(handed().map(({ text }) => text)).toEqual(['left there']);
+		terminal.takeHandedBack(handed()[0]?.id ?? '');
+		expect(handed()).toEqual([]);
 
-	/** A feed whose acts end as the test settles them, in the order they went. */
-	function feedWith(closePage: boolean) {
-		const outcomes: ((outcome: LiveInterfaceOutcome) => void)[] = [];
-		const act = vi.fn<LiveInterfaceAct>(
-			() => new Promise<LiveInterfaceOutcome>((resolve) => outcomes.push(resolve)),
-		);
-		const feed = new LiveRecordFeed(conversationWith('antigravity', []), 0, 'idle', act, {
-			clearInput: false,
-			closePage,
-			commands: false,
-			sideQuestions: false,
-			trust: false,
-		});
-		return { act, feed, outcomes };
-	}
-
-	it('closes from the conversation where it asks nothing, and says what came of a close', async () => {
-		vi.useFakeTimers();
-		try {
-			const { act, feed, outcomes } = feedWith(true);
-			const close = () => feed.unreadScreen()?.close;
-			// One that asks about a subagent's call is answered with the key that would close it.
-			feed.setInterface(page(true));
-			await vi.advanceTimersByTimeAsync(1000);
-			expect(close()).toBeNull();
-			expect(feed.pageOpen()).toBe(false);
-			expect(feed.current().agentPageOpen).toBe(false);
-
-			feed.setInterface(page(false));
-			expect(close()).toEqual({ kind: 'ready' });
-			// It takes every key, so nothing goes to the input box until it closes.
-			expect(feed.pageOpen()).toBe(true);
-			expect(feed.current().agentPageOpen).toBe(true);
-			feed.closeUnreadScreen();
-			feed.closeUnreadScreen();
-			expect(act.mock.calls).toEqual([[{ kind: 'close-page' }]]);
-			expect(close()).toEqual({ kind: 'closing' });
-			outcomes[0]?.({ kind: 'unknown' });
-			await vi.advanceTimersByTimeAsync(0);
-			expect(close()).toEqual({ kind: 'still-open' });
-
-			feed.closeUnreadScreen();
-			outcomes[1]?.({ kind: 'refused', reason: 'state-changed' });
-			await vi.advanceTimersByTimeAsync(0);
-			expect(close()).toEqual({ kind: 'refused', reason: 'state-changed' });
-
-			feed.closeUnreadScreen();
-			outcomes[2]?.({ kind: 'confirmed' });
-			await vi.advanceTimersByTimeAsync(0);
-			expect(feed.unreadScreen()).toBeNull();
-			expect(feed.pageOpen()).toBe(false);
-			expect(feed.current().agentPageOpen).toBe(false);
-		} finally {
-			vi.useRealTimers();
-		}
-	});
-
-	it('shows nothing of a close whose page ended first, nor offers one the Session does not do', async () => {
-		vi.useFakeTimers();
-		try {
-			const { feed, outcomes } = feedWith(true);
-			feed.setInterface(page(false));
-			// What the Session refuses meanwhile is for that page, before the line above shows it.
-			expect(feed.pageOpen()).toBe(true);
-			await vi.advanceTimersByTimeAsync(1000);
-			feed.closeUnreadScreen();
-			feed.setInterface(inputBox(false));
-			feed.setInterface(page(false));
-			await vi.advanceTimersByTimeAsync(1000);
-			outcomes[0]?.({ kind: 'refused', reason: 'state-changed' });
-			await vi.advanceTimersByTimeAsync(0);
-			expect(feed.unreadScreen()?.close).toEqual({ kind: 'ready' });
-
-			const elsewhere = feedWith(false).feed;
-			elsewhere.setInterface(page(false));
-			await vi.advanceTimersByTimeAsync(1000);
-			expect(elsewhere.unreadScreen()).toMatchObject({ close: null });
-			expect(elsewhere.pageOpen()).toBe(false);
-		} finally {
-			vi.useRealTimers();
-		}
+		void send('second');
+		await answer(reply(CONFIRMED, ['not taken yet']));
+		void send('third');
+		feed.dispose();
+		await answer(reply(CONFIRMED, ['back too late']));
+		expect(draft).toEqual(['not taken yet', 'back too late']);
 	});
 });

@@ -1,0 +1,65 @@
+import { agentConversationPageMessages, useOrchbeeIntl } from '@orchbee/i18n';
+import { Input } from '@orchbee/ui/components';
+import { useId, type KeyboardEvent, type ReactNode } from 'react';
+
+import styles from './PageField.module.css';
+
+interface PageFieldProps {
+	/** What it is for, above it; null for a search, whose placeholder says so. */
+	readonly label: string | null;
+	readonly placeholder: string | null;
+	readonly text: string;
+	/** Changes what it holds; null where the person can't. */
+	readonly onChange: ((text: string) => void) | null;
+	readonly onEnter: () => void;
+	/** The button beside it; null for none. */
+	readonly children: ReactNode;
+}
+
+/** The box of a page of the Agent's, which searches the page or takes what the page asks for. */
+export function PageField({
+	children,
+	label,
+	onChange,
+	onEnter,
+	placeholder,
+	text,
+}: PageFieldProps): ReactNode {
+	const intl = useOrchbeeIntl();
+	const id = useId();
+	const enter = (event: KeyboardEvent<HTMLInputElement>): void => {
+		// Enter that ends an input method's composition belongs to it.
+		if (event.key !== 'Enter' || event.nativeEvent.isComposing) return;
+		event.preventDefault();
+		onEnter();
+	};
+	return (
+		<div className={styles['root']}>
+			{label === null ? null : (
+				<label className={styles['label']} htmlFor={id}>
+					{label}
+				</label>
+			)}
+			<div className={styles['line']}>
+				<Input
+					aria-label={
+						label === null
+							? (placeholder ?? intl.formatMessage(agentConversationPageMessages.field))
+							: undefined
+					}
+					autoComplete='off'
+					className={styles['input']}
+					data-page-field=''
+					disabled={onChange === null}
+					id={id}
+					placeholder={placeholder ?? undefined}
+					spellCheck={false}
+					value={text}
+					onChange={(event) => onChange?.(event.target.value)}
+					onKeyDown={enter}
+				/>
+				{children}
+			</div>
+		</div>
+	);
+}

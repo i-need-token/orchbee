@@ -1,0 +1,28 @@
+/* A line as the dock's others, in the column of the input box, with its button at the end. */
+.column {
+	box-sizing: border-box;
+	inline-size: 100%;
+	max-inline-size: calc(var(--ob-ref-container-3xl) + 2 * var(--ob-ref-space-4));
+	margin-inline: auto;
+	padding: var(--ob-ref-space-2) var(--ob-ref-space-4) 0;
+}
+
+.line {
+	display: flex;
+	align-items: center;
+	gap: var(--ob-ref-space-2);
+	box-sizing: border-box;
+	min-block-size: var(--ob-ref-size-control-md);
+	padding-inline: var(--ob-ref-space-2) var(--ob-ref-space-1);
+	border: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-subtle);
+	border-radius: var(--ob-ref-radius-md);
+	background: var(--ob-sys-color-surface-raised);
+	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-label-md);
+}
+
+.text {
+	flex: 1;
+	min-inline-size: 0;
+	overflow-wrap: anywhere;
+}

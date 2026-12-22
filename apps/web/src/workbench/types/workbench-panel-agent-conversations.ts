@@ -11,7 +11,6 @@ import type {
 	WorkbenchConversationAgent,
 } from './workbench-agent-conversations';
 import type { WorkbenchAgentCatalogSource } from './workbench-agent-start';
-import type { WorkbenchTerminalIsland } from './workbench-terminal-surface';
 
 /**
  * What a Panel running an Agent needs to show the Agent's conversation in place of its terminal;
@@ -22,11 +21,6 @@ export interface WorkbenchPanelAgentConversations {
 	readonly agents: ReadonlyMap<string, WorkbenchConversationAgent>;
 	/** This computer's dialog for picking files; absent where none shows, as in a browser. */
 	readonly filePicker: WorkbenchConversationFilePicker | undefined;
-	/**
-	 * Shows the Agent's terminal inside its Panel's conversation, for what the conversation cannot
-	 * show or the person types to the Agent; absent where no terminal shows inside another view.
-	 */
-	readonly island: WorkbenchTerminalIsland | undefined;
 	/** Asks the Session what an Agent offers, as its commands; absent where it answers nothing of it. */
 	readonly lookups: WorkbenchAgentLookups | undefined;
 	/** Opens a web address a message gives in the person's browser; absent where nothing does. */

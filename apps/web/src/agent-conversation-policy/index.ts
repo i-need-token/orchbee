@@ -9,6 +9,7 @@ export {
 	CONVERSATION_LIMITS,
 	filePlaces,
 	itemLocation,
+	lastAnswer,
 	latestSteps,
 	measureKeyOf,
 	startedSubagents,
@@ -28,6 +29,7 @@ export {
 	recordOpens,
 	type ConversationWaits,
 } from './conversation-request-policy';
+export { editDiff, type EditDiff } from './editDiff';
 export { sideQuestionIn, sideQuestionPlaces } from './side-questions';
 export type {
 	ActivityPresentation,

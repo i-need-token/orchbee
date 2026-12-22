@@ -147,27 +147,18 @@ interface ServerWorkbenchFileSessions extends Omit<
 
 /** What a Server offers a conversation view of an Agent's start and its commands. */
 interface ServerAgentOffers {
-	/** Clears what an Agent's own input box holds, as a refusal named it. */
-	readonly clearInput: boolean;
-	/** Leaves a page an Agent shows in its input box's place. */
-	readonly closePage: boolean;
 	readonly commandList: boolean;
 	/** Holds a new conversation's start until its first message; only beside the two below. */
 	readonly drafts: boolean;
 	readonly earlierConversations: boolean;
-	/** Asks an Agent questions on the side, as `/btw` does, and closes them. */
-	readonly sideQuestions: boolean;
 	readonly startChoices: boolean;
 	readonly startMessage: boolean;
 }
 
 const NO_AGENT_OFFERS: ServerAgentOffers = {
-	clearInput: false,
-	closePage: false,
 	commandList: false,
 	drafts: false,
 	earlierConversations: false,
-	sideQuestions: false,
 	startChoices: false,
 	startMessage: false,
 };
@@ -294,7 +285,8 @@ export interface CreateServerWorkbenchRuntimeOptions {
 	readonly agentInterfaceActions?: boolean | undefined;
 	/**
 	 * Whether the Session's Server reads its Agents' screens for a conversation view, as its handshake
-	 * answer lists `agent-interface-surface`. Without it, what an Agent asks shows in its terminal.
+	 * answer lists `agent-interface-surface`. Without it, a conversation shows only what the Agent's
+	 * record holds.
 	 */
 	readonly agentInterfaceSurface?: boolean | undefined;
 	/**
@@ -574,7 +566,8 @@ export function createServerWorkbenchRuntime({
 			? (presentationId) => acknowledgeServerAgentCompletion(session, presentationId)
 			: undefined,
 		actOnAgentInterface: agentInterfaceActions
-			? (presentationId, intent) => actOnServerAgentInterface(session, presentationId, intent)
+			? (presentationId, intent, known) =>
+					actOnServerAgentInterface(session, presentationId, intent, known)
 			: undefined,
 		startAgentInTerminal: agentTypedStart
 			? (presentationId, providerId) =>
@@ -587,10 +580,7 @@ export function createServerWorkbenchRuntime({
 		agentDrafts: agentOffers.drafts && agentOffers.startChoices && agentOffers.startMessage,
 		agentInterfaces: interfaces,
 		agentInterfaceIntents: {
-			clearInput: agentOffers.clearInput,
-			closePage: agentOffers.closePage,
 			commands: agentOffers.commandList,
-			sideQuestions: agentOffers.sideQuestions,
 			trust: agentOffers.startMessage,
 		},
 		agentLookups:

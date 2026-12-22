@@ -4,6 +4,7 @@ export {
 	enUSAgentConversationComposerMessages,
 	enUSAgentConversationNavigationMessages,
 	enUSAgentConversationPreviewMessages,
+	enUSAgentConversationPageMessages,
 	enUSAgentConversationRequestsMessages,
 	enUSAgentObservationMessages,
 	enUSAgentStartMessages,

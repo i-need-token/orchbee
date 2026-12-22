@@ -158,13 +158,8 @@ export interface ConversationSideQuestion {
 	 * without an answer, cancelled or stopped.
 	 */
 	readonly state: 'answered' | 'answering' | 'unanswered';
-	/**
-	 * The answer's Markdown once it is answered; null before, and where only the Agent's screen showed
-	 * the answer.
-	 */
+	/** The answer's Markdown once it is answered; null before, and where its words could not be had. */
 	readonly answer: string | null;
-	/** Whether the Agent's screen shows the answer now, which the conversation does not have. */
-	readonly answerOnScreen: boolean;
 	/** Whether it can be cancelled now, while the Agent's screen answers it. */
 	readonly canCancel: boolean;
 }

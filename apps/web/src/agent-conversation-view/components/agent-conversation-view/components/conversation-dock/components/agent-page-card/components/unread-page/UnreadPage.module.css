@@ -1,0 +1,49 @@
+/* A small box as a request's: what stands in the way in words, and the way out at its end, which
+   moves below the words on a narrow column. */
+.card {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: flex-end;
+	gap: var(--ob-ref-space-2) var(--ob-ref-space-3);
+	box-sizing: border-box;
+	min-inline-size: 0;
+	padding: var(--ob-ref-space-2) var(--ob-ref-space-3);
+	border: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-subtle);
+	border-radius: var(--ob-ref-radius-md);
+	background: var(--ob-sys-color-surface-raised);
+}
+
+.words {
+	display: flex;
+	flex: 1 1 var(--ob-ref-container-3xs);
+	flex-direction: column;
+	gap: var(--ob-ref-space-1);
+	min-inline-size: 0;
+}
+
+.title,
+.said,
+.status {
+	margin: 0;
+	overflow-wrap: anywhere;
+}
+
+.title {
+	color: var(--ob-sys-color-text-primary);
+	font: var(--ob-sys-typography-heading-sm);
+}
+
+.said {
+	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-body-sm);
+}
+
+.status {
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-label-sm);
+}
+
+.status:empty {
+	display: none;
+}

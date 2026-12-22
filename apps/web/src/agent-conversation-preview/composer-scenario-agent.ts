@@ -267,8 +267,9 @@ export function scenarioSend(
 }
 
 /**
- * Refuses each message for text the made-up Agent's own input box holds, with the way to clear that
- * text, which clears it once a moment has passed; from then on it sends as `send` does.
+ * Refuses each message for a long text the made-up Agent's own input box holds, which shows only in
+ * part, with the way to discard it, which does once a moment has passed; from then on it sends as
+ * `send` does.
  */
 export function scenarioHeldDraft(
 	stage: ScenarioStage,
@@ -278,14 +279,16 @@ export function scenarioHeldDraft(
 	const clearDraft = (): Promise<ConversationActionResult> =>
 		stage.reply(CONFIRM_MS, DONE).then((result) => {
 			held = false;
+			stage.update((snapshot) => ({ ...snapshot, agentDraft: null }));
 			return result;
 		});
 	return (message) =>
 		held
 			? stage.reply(CONFIRM_MS, {
+					cause: 'agent-draft',
 					clearDraft,
 					kind: 'failed',
-					reason: 'the agent is holding “Also rename sumLines”, which wasn’t sent',
+					reason: 'a long text before it was never sent, and only part of it can be read here',
 				} as const)
 			: send(message);
 }
@@ -513,7 +516,7 @@ export function scenarioModelList(
 			}),
 		openControl: () =>
 			stage.reply(CONFIRM_MS, DONE).then((result) => {
-				show({ ...shown, openedElsewhere: false }, null);
+				show(shown, null);
 				return result;
 			}),
 		setControl: (controlId, optionId) => {
@@ -591,13 +594,20 @@ export function scenarioSetControl(
 /** Takes a queued message out of the queue once a moment has passed, to edit, to drop, or to send now. */
 export function scenarioQueueActions(
 	stage: ScenarioStage,
-): Pick<ConversationActions, 'editQueued' | 'removeQueued' | 'sendQueuedNow'> {
-	const take = (messageId: string, sendNow: boolean): Promise<ConversationActionResult> =>
+): Pick<ConversationActions, 'editQueued' | 'removeQueued' | 'sendQueuedNow' | 'takeHandedBack'> {
+	const take = (
+		messageId: string,
+		way: 'drop' | 'edit' | 'send',
+	): Promise<ConversationActionResult> =>
 		stage.reply(CONFIRM_MS, DONE).then((result) => {
 			stage.update((snapshot) => {
 				const message = snapshot.queue.find(({ id }) => id === messageId);
 				const queue = snapshot.queue.filter(({ id }) => id !== messageId);
-				if (!sendNow || message === undefined) return { ...snapshot, queue };
+				if (way === 'drop' || message === undefined) return { ...snapshot, queue };
+				if (way === 'edit') {
+					const back = { asked: true, id: `back-${message.id}`, text: message.text };
+					return { ...snapshot, handedBack: [...(snapshot.handedBack ?? []), back], queue };
+				}
 				const item: ConversationUserMessage = {
 					...scenarioUserMessage(message.id, stage.now(), message.text),
 					via: 'queued',
@@ -610,9 +620,14 @@ export function scenarioQueueActions(
 			return result;
 		});
 	return {
-		editQueued: (messageId) => take(messageId, false),
-		removeQueued: (messageId) => take(messageId, false),
-		sendQueuedNow: (messageId) => take(messageId, true),
+		editQueued: (messageId) => take(messageId, 'edit'),
+		removeQueued: (messageId) => take(messageId, 'drop'),
+		sendQueuedNow: (messageId) => take(messageId, 'send'),
+		takeHandedBack: (id) =>
+			stage.update((snapshot) => ({
+				...snapshot,
+				handedBack: snapshot.handedBack?.filter((back) => back.id !== id),
+			})),
 	};
 }
 

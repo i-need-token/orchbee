@@ -30,11 +30,6 @@ interface ControlMenuProps {
 	/** Opens and closes the Agent's own list of values; null where nothing can. */
 	readonly list: ControlListActions | null;
 	readonly onChoose: ((control: ConversationControl, optionId: string) => void) | null;
-	/**
-	 * Leaves the Agent's own list open where the conversation shows what the Agent draws, to pick with
-	 * the keys a value the menu does not show; null where it cannot show there.
-	 */
-	readonly onInPlace: (() => void) | null;
 	/** What the menu has below the control's values. */
 	readonly children: ReactNode;
 }
@@ -45,7 +40,6 @@ export function ControlMenu({
 	list,
 	nested,
 	onChoose,
-	onInPlace,
 	ref,
 	shown,
 	source,
@@ -63,7 +57,6 @@ export function ControlMenu({
 				shown={content.shown}
 				source={source}
 				onChoose={onChoose}
-				onInPlace={onInPlace}
 				onRetry={retry}
 			/>
 			{children}

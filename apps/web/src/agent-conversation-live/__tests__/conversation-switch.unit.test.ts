@@ -1,39 +1,22 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type {
-	LiveInterfaceOutcome,
-	LiveInterfaceReading,
-	LiveTerminalActions,
-} from '../agent-conversation-live-contract';
+import type { LiveTerminalActions } from '../agent-conversation-live-contract';
+import type { LiveInterfaceOutcome } from '../live-interface-contract';
 import { LiveRecordFeed } from '../LiveRecordFeed';
+import { CONFIRMED, inputBox, reply } from './live-screen-harness';
 import { ownRecord } from './subagent-record-harness';
 
-const IDLE: LiveInterfaceReading = {
-	kind: 'read',
-	surface: {
-		busy: false,
-		draft: false,
-		kind: 'main',
-		mode: null,
-		model: null,
-		models: null,
-		subagent: null,
-	},
-};
-
 /** The conversation of an Agent that takes a moment over each intent and then answers `outcome`. */
-function opened(outcome: LiveInterfaceOutcome = { kind: 'confirmed' }) {
-	const feed = new LiveRecordFeed(
-		ownRecord('completed'),
-		0,
-		'idle',
-		async () => {
+function opened(outcome: LiveInterfaceOutcome = CONFIRMED) {
+	const feed = new LiveRecordFeed(ownRecord('completed'), 0, 'idle', {
+		act: async () => {
 			await new Promise((resolve) => setTimeout(resolve, 50));
-			return outcome;
+			return reply(outcome);
 		},
-		{ clearInput: false, closePage: false, commands: false, sideQuestions: false, trust: false },
-	);
-	feed.setInterface(IDLE);
+		handBack: () => undefined,
+		takes: { commands: false, trust: false },
+	});
+	feed.setInterface(inputBox());
 	const { terminal } = feed;
 	if (terminal === null) throw new Error('The feed acts on the Agent’s screen.');
 	return {

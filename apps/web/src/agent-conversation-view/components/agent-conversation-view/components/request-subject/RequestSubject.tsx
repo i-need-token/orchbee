@@ -40,6 +40,10 @@ function phrase(intl: IntlShape, subject: ConversationApprovalSubject): ReactNod
 		</span>
 	);
 	switch (subject.kind) {
+		case 'access':
+			return intl.formatMessage(subject.reads ? messages.subjectRead : messages.subjectAccess, {
+				name: name(fileName(subject.path)),
+			});
 		case 'command':
 			return intl.formatMessage(messages.subjectRun, {
 				command: (

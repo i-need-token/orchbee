@@ -66,8 +66,6 @@ export interface WorkbenchConversationHold {
 	setActivity(activity: LiveConversationActivity): void;
 	/** The Agent that runs in the terminal now, as the Panel observes it. */
 	setProvider(provider: WorkbenchConversationProvider): void;
-	/** Leaves a line in the conversation that a screen it does not show was dealt with in the terminal. */
-	noteHandledInTerminal(): void;
 	/** Reads or loads again after a failure. */
 	retry(): void;
 	release(): void;
@@ -210,6 +208,12 @@ class ConversationDraft implements LiveConversationDraft {
 		else this.#memory.drafts.set(this.#key, whole);
 	}
 
+	/** Puts a text that came back before what the draft holds, for an input box that shows later. */
+	putBefore(text: string): void {
+		const { drafts } = this.#memory;
+		drafts.set(this.#key, joined(text, drafts.get(this.#key) ?? ''));
+	}
+
 	/** Goes on as the draft `key` names, after what that one holds, as does what is written later. */
 	moveTo(key: string): void {
 		const text = this.read();
@@ -314,13 +318,7 @@ interface ConversationPorts {
 	readonly takes: LiveIntentsTaken;
 }
 
-const TAKES_NOTHING_MORE: LiveIntentsTaken = {
-	clearInput: false,
-	closePage: false,
-	commands: false,
-	sideQuestions: false,
-	trust: false,
-};
+const TAKES_NOTHING_MORE: LiveIntentsTaken = { commands: false, trust: false };
 
 /**
  * The conversation of the Agent in one terminal, shared by the Panels that show it at once, as the
@@ -366,7 +364,7 @@ class WorkbenchConversationSession {
 		},
 	) {
 		const { act } = ports;
-		this.#act = act === undefined ? null : (intent) => act(presentationId, intent);
+		this.#act = act === undefined ? null : (intent, known) => act(presentationId, intent, known);
 		this.#activity = start.activity;
 		this.#chunk = chunk;
 		this.#interfaces = ports.interfaces;
@@ -423,10 +421,6 @@ class WorkbenchConversationSession {
 		this.#provider = provider;
 		this.#watchScreen();
 		this.#refresh();
-	}
-
-	noteHandledInTerminal(): void {
-		this.#conversation?.live.noteHandledInTerminal();
 	}
 
 	retry(): void {
@@ -511,21 +505,23 @@ class WorkbenchConversationSession {
 		if (module === null) return this.#chunk.failed ? LOAD_FAILED : OPENING;
 		let conversation = this.#conversation;
 		if (conversation === null) {
+			const draft = new ConversationDraft(
+				this.#memory,
+				this.#presentationId,
+				conversationKey(this.#presentationId, id),
+			);
 			const live = module.openLiveConversation({
 				act: this.#act,
 				activity: this.#activity,
 				context: { id, workspace: this.#workspace },
+				handBack: (text) => draft.putBefore(text),
 				source: followed.kind === 'located' ? followed.provider : 'antigravity',
 				subagents: this.#subagents,
 				takes: this.#takes,
 			});
 			conversation = {
 				arrived,
-				draft: new ConversationDraft(
-					this.#memory,
-					this.#presentationId,
-					conversationKey(this.#presentationId, id),
-				),
+				draft,
 				id,
 				keep: new ConversationViewKeeping(
 					this.#memory.views,
@@ -681,7 +677,6 @@ export class WorkbenchConversationSessions {
 					if (this.#sessions.get(presentationId) === held) this.#sessions.delete(presentationId);
 				});
 			},
-			noteHandledInTerminal: () => held.noteHandledInTerminal(),
 			retry: () => held.retry(),
 			setActivity: (next) => held.setActivity(next),
 			setProvider: (next) => held.setProvider(next),

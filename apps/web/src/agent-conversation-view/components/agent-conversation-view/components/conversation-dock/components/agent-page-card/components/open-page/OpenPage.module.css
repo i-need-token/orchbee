@@ -1,0 +1,148 @@
+/* A page of the Agent's in a raised box as a request shows in, without the yellow bar of what waits
+   for the person, three fifths of the view's height at most: the head with its views and its box and
+   the foot keep their room, and what the page holds scrolls between them. */
+.card {
+	display: flex;
+	flex-direction: column;
+	box-sizing: border-box;
+	max-block-size: 60cqb;
+	min-inline-size: 0;
+	border: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-subtle);
+	border-radius: var(--ob-ref-radius-md);
+	background: var(--ob-sys-color-surface-raised);
+}
+
+.head {
+	display: flex;
+	flex: none;
+	flex-direction: column;
+	gap: var(--ob-ref-space-2);
+	min-inline-size: 0;
+	padding: var(--ob-ref-space-2) var(--ob-ref-space-3) 0;
+}
+
+.line {
+	display: flex;
+	align-items: center;
+	gap: var(--ob-ref-space-2);
+	min-inline-size: 0;
+	min-block-size: var(--ob-ref-size-control-xs);
+}
+
+.title {
+	flex: 0 1 auto;
+	min-inline-size: 0;
+	margin: 0;
+	color: var(--ob-sys-color-text-primary);
+	font: var(--ob-sys-typography-heading-sm);
+	overflow-wrap: anywhere;
+}
+
+.note {
+	flex: 0 1 auto;
+	min-inline-size: 0;
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-label-sm);
+	overflow-wrap: anywhere;
+}
+
+.line .close {
+	margin-inline-start: auto;
+}
+
+.tabs {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--ob-ref-space-1);
+	margin-inline: calc(var(--ob-ref-space-2) * -1);
+}
+
+.tab {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--ob-ref-space-1);
+	min-block-size: var(--ob-ref-size-control-xs);
+	padding: 0 var(--ob-ref-space-2);
+	border: none;
+	border-radius: var(--ob-ref-radius-ui-sm);
+	background: none;
+	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-label-md);
+}
+
+.tab:hover {
+	background: var(--ob-sys-color-surface-hovered);
+	color: var(--ob-sys-color-text-primary);
+}
+
+.tab[aria-pressed='true'] {
+	background: var(--ob-sys-color-surface-selected);
+	color: var(--ob-sys-color-text-primary);
+}
+
+.tab:focus-visible {
+	outline: var(--ob-sys-focus-ring-width) solid var(--ob-sys-color-border-focus);
+	outline-offset: calc(var(--ob-sys-focus-ring-width) * -1);
+}
+
+.count {
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-label-sm);
+	font-variant-numeric: tabular-nums;
+}
+
+.body {
+	display: flex;
+	flex: 0 1 auto;
+	flex-direction: column;
+	gap: var(--ob-ref-space-2);
+	min-block-size: 0;
+	padding: var(--ob-ref-space-2) var(--ob-ref-space-3);
+	overflow-y: auto;
+	color: var(--ob-sys-color-text-primary);
+	font: var(--ob-sys-typography-body-sm);
+}
+
+/* The body scrolls as a whole: a part that scrolls on its own, as output does sideways, keeps its height. */
+.body > * {
+	flex: none;
+}
+
+.ask,
+.said {
+	margin: 0;
+	font: var(--ob-sys-typography-body-sm);
+}
+
+.said {
+	color: var(--ob-sys-color-text-secondary);
+}
+
+.foot {
+	display: flex;
+	flex: none;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: flex-end;
+	gap: var(--ob-ref-space-2);
+	padding: var(--ob-ref-space-2) var(--ob-ref-space-3);
+	border-block-start: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-subtle);
+}
+
+.status {
+	flex: 1 1 auto;
+	min-inline-size: 0;
+	color: var(--ob-sys-color-text-muted);
+	font: var(--ob-sys-typography-label-sm);
+	overflow-wrap: anywhere;
+}
+
+.failed {
+	color: var(--ob-sys-color-status-danger-text);
+}
+
+.pages {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--ob-ref-space-1);
+}

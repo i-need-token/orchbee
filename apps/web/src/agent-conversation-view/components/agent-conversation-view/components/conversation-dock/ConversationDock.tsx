@@ -1,61 +1,58 @@
 import { useMemoizedFn } from '@orchbee/foundation/react';
+import { agentConversationPageMessages, useOrchbeeIntl } from '@orchbee/i18n';
 import { memo, useImperativeHandle, useMemo, useRef, type ReactNode, type Ref } from 'react';
 
 import type {
 	ConversationActions,
+	ConversationHandedBack,
 	ConversationHindrance,
 	ConversationSnapshot,
 } from '../../../../agent-conversation-view-ports';
-import {
-	IslandCard,
-	type ConversationIsland,
-	type IslandCardHandle,
-} from '../../../../../agent-conversation-island';
 import type { ConversationSwitches } from '../../types/conversation-switches';
 
+import { AgentPageCard } from './components/agent-page-card/AgentPageCard';
 import { BackgroundList } from './components/background-list/BackgroundList';
 import { Composer } from './components/composer/Composer';
-import { UnshownCommand } from './components/unshown-command/UnshownCommand';
+import { LastShown } from './components/last-shown/LastShown';
 import { PendingDock } from './components/pending-dock/PendingDock';
+import { ReviewsLine } from './components/reviews-line/ReviewsLine';
 import type {
 	ComposerHandle,
 	ComposerHost,
 	ComposerWait,
 	ConversationDockHandle,
 	ConversationDockLinks,
+	DockCardHandle,
 	DockShortcutAction,
-	PendingDockHandle,
 } from './types/dock-parts';
+import { agentName } from '../../utils/agentName';
 import { startingState } from '../../utils/starting-activity';
 import styles from './ConversationDock.module.css';
 
-/** What the Agent waits on that the person deals with before a message can go; null for nothing. */
-function composerWait(
-	snapshot: ConversationSnapshot,
-	island: ConversationIsland | null,
-): ComposerWait | null {
-	if (snapshot.pending.some((request) => request.kind === 'question' && request.blocking)) {
-		return 'question';
-	}
-	// The Agent's screen takes nothing else while it waits on a step of its own, shown above as a card
-	// or as itself, or while its list the person opened to pick from is open.
+/** Shared, so that a conversation nothing comes back in changes nothing between snapshots. */
+const NOTHING_BACK: readonly ConversationHandedBack[] = [];
+/** The Agent's command that shows the files that wait for the person's review. */
+const REVIEW_COMMAND = '/artifact';
+
+/**
+ * What the Agent waits on that the person deals with before a message can go; null for nothing. A
+ * page of the Agent's that can be closed holds none back: sending leaves it first.
+ */
+function composerWait({
+	agentPage,
+	agentScreenUnread,
+	pending,
+}: ConversationSnapshot): ComposerWait | null {
+	if (pending.some(({ blocking, kind }) => kind === 'question' && blocking)) return 'question';
 	if (
-		island?.kind === 'waiting' ||
-		island?.kind === 'picking' ||
-		snapshot.pending.some(
-			(request) =>
-				request.kind === 'approval' && request.blocking && request.origin.kind === 'main',
+		agentPage?.closable === false ||
+		pending.some(
+			({ blocking, kind, origin }) => kind === 'approval' && blocking && origin.kind === 'main',
 		)
 	) {
 		return 'step-above';
 	}
-	// The Agent's own list of its earlier conversations, and a page of its own in its input box's
-	// place, take every key until they close.
-	if (snapshot.agentListOpen === true) return 'agent-list';
-	if (snapshot.agentPageOpen === true) return 'agent-page';
-	// Waiting with nothing to show here, the Agent waits on what the view cannot show.
-	if (snapshot.activity?.state === 'waiting' && snapshot.pending.length === 0) return 'unshown';
-	return null;
+	return agentScreenUnread === true ? 'screen' : null;
 }
 
 interface ConversationDockProps {
@@ -67,31 +64,30 @@ interface ConversationDockProps {
 	/** What the input box takes from the view around it. */
 	readonly host: ComposerHost;
 	readonly switches: ConversationSwitches;
-	/** What the Agent draws itself, shown above what it asks of the person; null for none. */
-	readonly island?: ConversationIsland | null | undefined;
 	/** Takes the input box's place, as where the conversation is only read. */
 	readonly input?: ReactNode | undefined;
 }
 
 /**
- * What stays below a conversation: what the Agent draws itself where the view has no card for it and
- * what the Agent asks of the person on top, the plan it keeps, then its background tasks and queued
+ * What stays below a conversation: what the Agent asks of the person on top, the plan it keeps, then
+ * a page of the Agent's the person works in, the files to review, its background tasks and queued
  * messages, and the input box with the Agent's settings.
  */
 export const ConversationDock = memo(function ConversationDock({
 	actions,
 	host,
 	input,
-	island = null,
 	ref,
 	revealItem,
 	snapshot,
 	switches,
 }: ConversationDockProps): ReactNode {
+	const intl = useOrchbeeIntl();
 	const composer = useRef<ComposerHandle>(null);
-	const pending = useRef<PendingDockHandle>(null);
-	const islandCard = useRef<IslandCardHandle>(null);
+	const pending = useRef<DockCardHandle>(null);
+	const page = useRef<DockCardHandle>(null);
 	const focusInput = useMemoizedFn((): boolean => composer.current?.focus() ?? false);
+	const inputRests = useMemoizedFn((): boolean => composer.current?.rests() ?? false);
 	const focusComposer = useMemoizedFn(() => {
 		focusInput();
 	});
@@ -108,7 +104,7 @@ export const ConversationDock = memo(function ConversationDock({
 	const run = useMemoizedFn((action: DockShortcutAction): boolean => {
 		switch (action) {
 			case 'focus-request':
-				return focusPending() || (islandCard.current?.focus() ?? false);
+				return focusPending() || (page.current?.focus() ?? false);
 			case 'send-other-way':
 				return composer.current?.sendOtherWay() ?? false;
 			case 'stop':
@@ -120,7 +116,7 @@ export const ConversationDock = memo(function ConversationDock({
 		noteFailure,
 		run,
 	]);
-	const { activity, start, unshownCommand } = snapshot;
+	const { activity, start } = snapshot;
 	// While the Agent starts with the first message it is busy as in a turn, and a next message waits
 	// for the end of the first turn: it has no turn to take a message into or to stop yet.
 	const starting = startingState(start);
@@ -137,30 +133,32 @@ export const ConversationDock = memo(function ConversationDock({
 		[snapshot.capabilities, starting],
 	);
 	const agentState = starting ?? activity?.state ?? null;
-	const { agentDraft, agentListOpen, agentPageOpen, agentScreenUnread } = snapshot;
-	const queued = snapshot.queue.length > 0;
+	const { agentPage = null, agentScreenUnread = false, reviews = 0 } = snapshot;
+	const { actOnPage, send } = actions;
+	// The words of a draft that shows only in part cannot come over, so they stay in the way.
+	const draftUnread = snapshot.agentDraft?.text === null;
 	const hindrances = useMemo((): ReadonlySet<ConversationHindrance> => {
 		const standing = new Set<ConversationHindrance>();
-		if (agentDraft === true) standing.add('agent-draft');
+		if (draftUnread) standing.add('agent-draft');
 		if (agentState === 'ended') standing.add('agent-gone');
-		if (agentListOpen === true) standing.add('agent-list');
-		if (agentPageOpen === true) standing.add('agent-page');
-		if (agentScreenUnread === true) standing.add('agent-screen');
-		if (queued) standing.add('queue');
+		if (agentScreenUnread) standing.add('agent-screen');
 		if (agentState === 'working' || agentState === 'waiting') standing.add('turn');
 		return standing;
-	}, [agentDraft, agentListOpen, agentPageOpen, agentScreenUnread, agentState, queued]);
+	}, [agentScreenUnread, agentState, draftUnread]);
+	const openReviews = useMemoizedFn(() => {
+		const failed = (reason: string | null, cause?: ConversationHindrance): void => {
+			noteFailure(intl.formatMessage(agentConversationPageMessages.reviewsFailed), reason, cause);
+		};
+		send?.({ attachments: [], localId: crypto.randomUUID(), mode: null, text: REVIEW_COMMAND })
+			.then((result) => {
+				if (result.kind === 'failed') failed(result.reason, result.cause);
+			})
+			.catch(() => failed(null));
+	});
 	// A conversation whose Agent has not started has its input box in the middle of the view.
 	const draft = start?.progress === null && snapshot.conversation.entries.length === 0;
 	return (
 		<div className={styles['root']} data-draft={draft ? '' : undefined}>
-			{island === null ? null : (
-				<IslandCard ref={islandCard} island={island}>
-					{unshownCommand === null || island.screen === null || island.kind === 'picking' ? null : (
-						<UnshownCommand command={unshownCommand.command} subagent={unshownCommand.subagent} />
-					)}
-				</IslandCard>
-			)}
 			<PendingDock
 				ref={pending}
 				actions={actions}
@@ -170,11 +168,29 @@ export const ConversationDock = memo(function ConversationDock({
 				revealItem={revealItem}
 				source={snapshot.conversation.source}
 			/>
+			{actOnPage === undefined ? null : (
+				<AgentPageCard
+					ref={page}
+					act={actOnPage}
+					page={agentPage}
+					source={snapshot.conversation.source}
+					takesFocus={inputRests}
+					unread={agentScreenUnread}
+					onLeave={focusComposer}
+				/>
+			)}
+			{reviews === 0 || send === undefined || agentPage !== null || agentScreenUnread ? null : (
+				<ReviewsLine count={reviews} onOpen={openReviews} />
+			)}
+			{start?.lastShown ? (
+				<LastShown agent={agentName(intl, start.agent)} rows={start.lastShown} />
+			) : null}
 			{input === undefined || snapshot.background.length === 0 ? null : (
 				<div className={styles['background']}>
 					<BackgroundList
 						host={host}
 						revealItem={revealItem}
+						showOutput={null}
 						stopTask={null}
 						tasks={snapshot.background}
 					/>
@@ -184,11 +200,13 @@ export const ConversationDock = memo(function ConversationDock({
 				<Composer
 					ref={composer}
 					actions={actions}
+					agentDraft={snapshot.agentDraft}
 					agentState={agentState}
 					autoAllow={snapshot.autoAllow}
 					background={snapshot.background}
 					capabilities={capabilities}
 					controls={snapshot.controls}
+					handedBack={snapshot.handedBack ?? NOTHING_BACK}
 					hindrances={hindrances}
 					host={host}
 					queue={snapshot.queue}
@@ -199,7 +217,7 @@ export const ConversationDock = memo(function ConversationDock({
 					subagent={snapshot.conversation.parent !== null}
 					switches={switches}
 					usage={snapshot.usage}
-					waitsOn={composerWait(snapshot, island)}
+					waitsOn={composerWait(snapshot)}
 				/>
 			)}
 		</div>

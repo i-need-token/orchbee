@@ -4,7 +4,14 @@ import {
 	useOrchbeeIntl,
 	type MessageDescriptor,
 } from '@orchbee/i18n';
-import { Button, ProductIcon, type ProductIconName } from '@orchbee/ui/components';
+import {
+	Button,
+	ProductIcon,
+	Tooltip,
+	TooltipContent,
+	TooltipTrigger,
+	type ProductIconName,
+} from '@orchbee/ui/components';
 import { memo, useId, useState, useSyncExternalStore, type ReactNode } from 'react';
 
 import type { BackgroundTask } from '../../../../../../../agent-conversation-model';
@@ -22,11 +29,17 @@ interface BackgroundListProps {
 	readonly host: Pick<ComposerHost, 'clock' | 'ports'>;
 	/** Brings the step that started a task into sight. */
 	readonly revealItem: (itemId: string) => void;
+	/** Shows what a command printed; null where nothing here can. */
+	readonly showOutput: ConversationActions['showBackground'] | null;
 	/** Stops a task the Agent lets be stopped; null where nothing here can. */
 	readonly stopTask: ConversationActions['stopBackground'] | null;
-	/** A task the person asked to stop did not, with the Agent's reason where it gave one. */
-	readonly onStopFailed?: ((task: BackgroundTask, reason: string | null) => void) | undefined;
+	/** What a task printed did not show, with the Agent's reason where it gave one. */
+	readonly onShowFailed?: TaskFailed | undefined;
+	/** A task the person asked to stop did not, likewise. */
+	readonly onStopFailed?: TaskFailed | undefined;
 }
+
+type TaskFailed = (task: BackgroundTask, reason: string | null) => void;
 
 const messages = agentConversationComposerMessages;
 const NO_TASKS: ReadonlySet<string> = new Set();
@@ -75,15 +88,47 @@ function TaskState({
 	return task.startedAt === null ? null : <RunTime clock={clock} since={task.startedAt} />;
 }
 
+/** A task's name, which leads to the step that started it where the conversation shows that. */
+function TaskTitle({
+	revealItem,
+	task: { stepId, title },
+}: {
+	readonly revealItem: (itemId: string) => void;
+	readonly task: BackgroundTask;
+}): ReactNode {
+	const intl = useOrchbeeIntl();
+	if (stepId === null) {
+		return (
+			<span className={styles['title']} dir='auto'>
+				{title}
+			</span>
+		);
+	}
+	return (
+		<Tooltip>
+			<TooltipTrigger
+				render={<button className={styles['title']} dir='auto' type='button' />}
+				onClick={() => revealItem(stepId)}
+			>
+				{title}
+			</TooltipTrigger>
+			<TooltipContent>{intl.formatMessage(messages.backgroundStarted)}</TooltipContent>
+		</Tooltip>
+	);
+}
+
 /**
  * What the Agent started and went on without waiting for, as a line that opens to the tasks: each
- * task's kind, name and state as the Agent last reported it, with the way to the step that started
- * it, a subagent's own conversation, and stopping it where the Agent allows. Nothing for no task.
+ * task's kind, name and state as the Agent last reported it, the name leading to the step that
+ * started it, with what a command printed, a subagent's own conversation, and stopping it where the
+ * Agent allows. Nothing for no task.
  */
 export const BackgroundList = memo(function BackgroundList({
 	host: { clock, ports },
+	onShowFailed,
 	onStopFailed,
 	revealItem,
+	showOutput,
 	stopTask,
 	tasks,
 }: BackgroundListProps): ReactNode {
@@ -102,6 +147,13 @@ export const BackgroundList = memo(function BackgroundList({
 		stopTask(task.id)
 			.then(settle)
 			.catch(() => settle({ kind: 'failed', reason: null }));
+	});
+	const show = useMemoizedFn((task: BackgroundTask) => {
+		showOutput?.(task.id)
+			.then((result) => {
+				if (result.kind === 'failed') onShowFailed?.(task, result.reason);
+			})
+			.catch(() => onShowFailed?.(task, null));
 	});
 	if (tasks.length === 0) return null;
 	return (
@@ -136,17 +188,15 @@ export const BackgroundList = memo(function BackgroundList({
 									>
 										<ProductIcon name={kind.icon} />
 									</span>
-									<span className={styles['title']} dir='auto'>
-										{task.title}
-									</span>
+									<TaskTitle revealItem={revealItem} task={task} />
 								</span>
 								<span className={styles['state']}>
 									<TaskState clock={clock} task={task} />
 								</span>
 								<span className={styles['actions']}>
-									{stepId === null ? null : (
-										<Button size='xs' variant='ghost' onClick={() => revealItem(stepId)}>
-											{intl.formatMessage(messages.backgroundReveal)}
+									{showOutput === null || task.kind !== 'command' ? null : (
+										<Button size='xs' variant='ghost' onClick={() => show(task)}>
+											{intl.formatMessage(messages.backgroundOutput)}
 										</Button>
 									)}
 									{link === null || stepId === null || !ports.canOpenConversation(link) ? null : (

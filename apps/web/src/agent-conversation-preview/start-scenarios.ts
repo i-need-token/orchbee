@@ -1,4 +1,4 @@
-import { agentConversationPreviewMessages, workbenchMessages } from '@orchbee/i18n';
+import { agentConversationPreviewMessages } from '@orchbee/i18n';
 
 import type {
 	AgentConversation,
@@ -22,7 +22,7 @@ import {
 	scenarioSuggest,
 } from './composer-scenario-agent';
 import { antigravityControls, CAPABLE, cartConversation } from './composer-scenario-data';
-import type { PreviewScenario, ScenarioIsland, ScenarioStage } from './preview-scenario';
+import type { PreviewScenario, ScenarioStage } from './preview-scenario';
 import { approvalRequest, answeringActions, scenarioOption } from './request-scenario-kit';
 import {
 	DONE,
@@ -77,6 +77,7 @@ const START: ConversationStart = {
 	agent: 'antigravity',
 	agents: ['antigravity', 'claude-code', 'codex'],
 	folder: 'workspace',
+	lastShown: null,
 	progress: null,
 	workspaceFolder: FOLDER,
 	worktrees: true,
@@ -284,21 +285,11 @@ const EXITED_ROWS: readonly string[] = [
 	'Run `agy models` to see the models you can use.',
 ];
 
-const EXITED: ScenarioIsland = {
-	card: {
-		title: workbenchMessages.panelConversationAreaExited,
-		way: workbenchMessages.panelConversationShowHere,
-	},
-	kind: 'typing',
-	rows: EXITED_ROWS,
-	title: workbenchMessages.panelConversationAreaExited,
-};
-
 function startScenario(
 	id: string,
 	title: PreviewScenario['title'],
 	plan: StartPlan,
-	more: { readonly draft?: string; readonly island?: ScenarioIsland } = {},
+	more: { readonly draft?: string; readonly lastShown?: readonly string[] } = {},
 ): PreviewScenario {
 	return {
 		area: 'composer',
@@ -312,14 +303,13 @@ function startScenario(
 				setControl: scenarioSetControl(stage, null),
 				suggest: scenarioSuggest(stage),
 			},
-			island: more.island,
 			// An Agent that has not started has no state to show.
 			snapshot: {
 				...scenarioSnapshot(draftConversation(id, stage), scenarioActivity('idle', null), {
 					autoAllow: null,
 					capabilities: CAPABLE,
 					controls: startControls(),
-					start: START,
+					start: { ...START, lastShown: more.lastShown ?? null },
 				}),
 				activity: null,
 			},
@@ -340,6 +330,6 @@ export const startScenarios: readonly PreviewScenario[] = [
 		'start-exited',
 		messages.scenarioStartExited,
 		{ kind: 'fails', reason: 'Antigravity CLI stopped before it took the message' },
-		{ draft: 'Find why the cart total is off by a cent.', island: EXITED },
+		{ draft: 'Find why the cart total is off by a cent.', lastShown: EXITED_ROWS },
 	),
 ];

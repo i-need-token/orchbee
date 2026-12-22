@@ -6,6 +6,7 @@ import { agentConversationMessages } from '../agent-conversation';
 import { agentConversationComposerMessages } from '../agent-conversation-composer';
 import { agentConversationNavigationMessages } from '../agent-conversation-navigation';
 import { agentConversationPreviewMessages } from '../agent-conversation-preview';
+import { agentConversationPageMessages } from '../agent-conversation-page';
 import { agentConversationRequestsMessages } from '../agent-conversation-requests';
 import { agentObservationMessages } from '../agent-observation';
 import { agentStartMessages } from '../agent-start';
@@ -50,6 +51,7 @@ const descriptorCollections: readonly (readonly [
 	['agent conversation composer', agentConversationComposerMessages],
 	['agent conversation navigation', agentConversationNavigationMessages],
 	['agent conversation preview', agentConversationPreviewMessages],
+	['agent conversation page', agentConversationPageMessages],
 	['agent conversation requests', agentConversationRequestsMessages],
 	['agent observation', agentObservationMessages],
 	['agent start', agentStartMessages],

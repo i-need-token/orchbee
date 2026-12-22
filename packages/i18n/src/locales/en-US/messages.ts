@@ -6,6 +6,7 @@ import { enUSAgentConversationMessages } from './agent-conversation';
 import { enUSAgentConversationComposerMessages } from './agent-conversation-composer';
 import { enUSAgentConversationNavigationMessages } from './agent-conversation-navigation';
 import { enUSAgentConversationPreviewMessages } from './agent-conversation-preview';
+import { enUSAgentConversationPageMessages } from './agent-conversation-page';
 import { enUSAgentConversationRequestsMessages } from './agent-conversation-requests';
 import { enUSAgentObservationMessages } from './agent-observation';
 import { enUSAgentStartMessages } from './agent-start';
@@ -46,6 +47,7 @@ export const enUSMessages = {
 	...enUSAgentConversationComposerMessages,
 	...enUSAgentConversationNavigationMessages,
 	...enUSAgentConversationPreviewMessages,
+	...enUSAgentConversationPageMessages,
 	...enUSAgentConversationRequestsMessages,
 	...enUSAgentObservationMessages,
 	...enUSAgentStartMessages,

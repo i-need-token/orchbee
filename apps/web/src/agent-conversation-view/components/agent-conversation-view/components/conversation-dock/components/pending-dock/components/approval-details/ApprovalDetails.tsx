@@ -45,12 +45,7 @@ export function ApprovalDetails({ approval, editing, onEdit }: ApprovalDetailsPr
 	const { subject } = approval;
 	let question: string | null = null;
 	if (subject.kind === 'other' && lineCount(subject.question) > 1) question = subject.question;
-	let path: string | null = null;
-	if (subject.kind === 'create' || subject.kind === 'delete' || subject.kind === 'edit') {
-		path = subject.path;
-	}
-	if (subject.kind === 'move') path = subject.path;
-	if (subject.kind === 'trust') path = subject.path;
+	const path = 'path' in subject ? subject.path : null;
 	const outside = path !== null && subject.kind !== 'trust' && outsideFolder(path, workspace);
 	let command: ReactNode = null;
 	if (subject.kind === 'command') {

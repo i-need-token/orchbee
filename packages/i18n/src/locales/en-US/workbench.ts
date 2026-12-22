@@ -777,10 +777,7 @@ export const enUSWorkbenchMessages = {
 	'workbench.panels.conversation.loadFailed': "Couldn't load the conversation view.",
 	'workbench.panels.conversation.retry': 'Try again',
 	'workbench.panels.conversation.notSendable': 'Messages to {agent} can’t be sent from here yet',
-	'workbench.panels.conversation.typeDirectly': 'Type to {agent} directly',
-	'workbench.panels.conversation.waitingUnshown':
-		'{agent} is waiting on something this view can’t show yet',
-	'workbench.panels.conversation.area.exited': 'What {agent} showed before it stopped',
+	'workbench.panels.conversation.waiting': '{agent} is waiting for you',
 	'workbench.panels.conversation.start.busy': 'Orchbee is busy. Send again in a moment',
 	'workbench.panels.conversation.start.exited':
 		'{agent} stopped before it took your message. See what it showed, then send again',
@@ -805,24 +802,7 @@ export const enUSWorkbenchMessages = {
 		'Orchbee lost its connection while starting {agent}. If {agent} doesn’t start, send again',
 	'workbench.panels.conversation.start.unsupportedShell':
 		'{agent} can’t start from your default launch profile. In {place}, choose “{button}” for a PowerShell, zsh, bash or fish 3.1+ profile, then send again',
-	'workbench.panels.conversation.area.input': '{agent}’s input box',
-	'workbench.panels.conversation.area.models': '{agent}’s model list',
-	'workbench.panels.conversation.area.screen': 'What {agent} shows now',
-	'workbench.panels.conversation.area.waiting': '{agent} is waiting for you',
-	'workbench.panels.conversation.waitingCard': '{agent} needs an answer Orchbee can’t show here',
-	'workbench.panels.conversation.answerHere': 'Answer it here',
 	'workbench.panels.conversation.toTerminal': 'Switch to Terminal',
-	'workbench.panels.conversation.showHere': 'Show it here',
-	'workbench.panels.conversation.unreadCard': '{agent} shows a screen Orchbee can’t show here',
-	'workbench.panels.conversation.commandCard': '{command} opened a screen Orchbee can’t show here',
-	'workbench.panels.conversation.openHere': 'Open it here',
-	'workbench.panels.conversation.closePage': 'Close it',
-	'workbench.panels.conversation.closingPage': 'Closing…',
-	'workbench.panels.conversation.pageStillOpen':
-		'{agent} still shows a screen Orchbee can’t show here',
-	'workbench.panels.conversation.pageNotClosed': 'Couldn’t close it: {reason}',
-	'workbench.panels.conversation.island.collapse': 'Collapse',
-	'workbench.panels.conversation.dealWithAbove': 'Deal with the step above first',
 } as const;
 
 export type WorkbenchMessageId = keyof typeof enUSWorkbenchMessages;

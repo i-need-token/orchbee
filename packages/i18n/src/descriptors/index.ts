@@ -3,6 +3,7 @@ export { agentConversationMessages } from './agent-conversation';
 export { agentConversationComposerMessages } from './agent-conversation-composer';
 export { agentConversationNavigationMessages } from './agent-conversation-navigation';
 export { agentConversationPreviewMessages } from './agent-conversation-preview';
+export { agentConversationPageMessages } from './agent-conversation-page';
 export { agentConversationRequestsMessages } from './agent-conversation-requests';
 export { agentObservationMessages } from './agent-observation';
 export { agentStartMessages } from './agent-start';

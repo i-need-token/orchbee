@@ -1,13 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { AgentConversation } from '../../agent-conversation-model';
+import type { LiveTerminalActions } from '../agent-conversation-live-contract';
 import type {
 	LiveInterfaceIntent,
 	LiveInterfaceModels,
 	LiveInterfaceReading,
-	LiveTerminalActions,
-} from '../agent-conversation-live-contract';
+} from '../live-interface-contract';
 import { LiveRecordFeed } from '../LiveRecordFeed';
+import { CONFIRMED, inputBox, reply } from './live-screen-harness';
 
 const CONVERSATION: AgentConversation = {
 	background: [],
@@ -32,18 +33,7 @@ const MODELS: LiveInterfaceModels = {
 };
 
 function screen(models: LiveInterfaceModels | null): LiveInterfaceReading {
-	return {
-		kind: 'read',
-		surface: {
-			busy: false,
-			draft: false,
-			kind: 'main',
-			mode: null,
-			model: 'Small · low',
-			models,
-			subagent: null,
-		},
-	};
+	return inputBox({ model: 'Small · low', models });
 }
 
 /**
@@ -52,30 +42,27 @@ function screen(models: LiveInterfaceModels | null): LiveInterfaceReading {
  */
 function opened(refused: LiveInterfaceIntent['kind'] | null = null) {
 	const asked: LiveInterfaceIntent['kind'][] = [];
-	const feed: LiveRecordFeed = new LiveRecordFeed(
-		CONVERSATION,
-		0,
-		'idle',
-		async ({ kind }) => {
+	const feed: LiveRecordFeed = new LiveRecordFeed(CONVERSATION, 0, 'idle', {
+		act: async ({ kind }) => {
 			asked.push(kind);
 			await new Promise((resolve) => setTimeout(resolve, 50));
-			if (kind === refused) return { kind: 'refused', reason: 'person-typed' };
+			if (kind === refused) return reply({ kind: 'refused', reason: 'person-typed' });
 			feed.setInterface(screen(kind === 'open-models' ? MODELS : null));
-			return { kind: 'confirmed' };
+			return reply(CONFIRMED);
 		},
-		{ clearInput: false, closePage: false, commands: false, sideQuestions: false, trust: false },
-	);
+		handBack: () => undefined,
+		takes: { commands: false, trust: false },
+	});
 	feed.setInterface(screen(null));
 	const { terminal } = feed;
 	if (terminal === null) throw new Error('The feed acts on the Agent’s screen.');
 	return {
 		asked,
 		feed,
-		/** Where the model's menu stands: its list closed, open with the menu, or opened elsewhere. */
+		/** Where the model's menu stands: its list closed, or open with the menu. */
 		list: () => {
 			const list = feed.current().controls.find(({ id }) => id === 'model')?.list;
-			if (list === 'closed' || list === null || list === undefined) return list;
-			return list.openedElsewhere ? 'elsewhere' : 'open';
+			return list === 'closed' || list === null || list === undefined ? list : 'open';
 		},
 		/** What the person does, all that it sets off over. */
 		once: async <Result>(
@@ -98,29 +85,6 @@ afterEach(() => {
 });
 
 describe('the Agent’s list of models in its conversation', () => {
-	it('is closed before anything else the person does on the Agent’s screen', async () => {
-		const { asked, once } = opened();
-		await once((actions) => actions.openControl('model'));
-
-		await once((actions) => actions.stop());
-
-		expect(asked).toEqual(['open-models', 'close-models', 'stop']);
-	});
-
-	it('lets nothing else through while it stays open, and shows as open in the terminal', async () => {
-		const { asked, list, once } = opened('close-models');
-		await once((actions) => actions.openControl('model'));
-		expect(list()).toBe('open');
-
-		await expect(once((actions) => actions.compact())).resolves.toEqual({
-			kind: 'refused',
-			reason: 'person-typed',
-		});
-
-		expect(asked).not.toContain('compact');
-		expect(list()).toBe('elsewhere');
-	});
-
 	it.each([
 		['its menu', 0],
 		['its menu', 10],

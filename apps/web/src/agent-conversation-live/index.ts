@@ -1,7 +1,6 @@
 export type {
 	AgentConversationLiveModule,
 	LiveAnswerResult,
-	LiveAskedIn,
 	LiveCommandList,
 	LiveConversation,
 	LiveConversationActivity,
@@ -10,20 +9,20 @@ export type {
 	LiveConversationPorts,
 	LiveEarlierConversations,
 	LiveFileFinder,
-	LiveInterfaceAct,
-	LiveIntentsTaken,
-	LiveInterfaceIntent,
-	LiveInterfaceOutcome,
-	LiveInterfaceReading,
-	LiveInterfaceRefusal,
-	LiveInterfaceSurface,
-	LivePageClose,
 	LiveRecentCommands,
 	LiveRecordFollow,
 	LiveRecordState,
 	LiveRequestCards,
 	LiveReturnedMessage,
 	LiveSubagentRecords,
-	LiveUnreadScreen,
 } from './agent-conversation-live-contract';
+export type {
+	LiveIntentsTaken,
+	LiveInterfaceAct,
+	LiveInterfaceIntent,
+	LiveInterfaceReading,
+	LiveInterfaceRefusal,
+	LiveInterfaceReply,
+	LiveInterfaceSurface,
+} from './live-interface-contract';
 export { loadAgentConversationLive } from './loadAgentConversationLive';

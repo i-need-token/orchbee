@@ -126,17 +126,21 @@ export const agentConversationRequestsMessages = defineMessages({
 		'agentConversationRequests.option.decline',
 		'Option that declines what the Agent asks.',
 	),
+	optionDeclineAlways: message(
+		'agentConversationRequests.option.declineAlways',
+		'An option of a request: declines this and what is like it from then on.',
+	),
+	optionDeclineSession: message(
+		'agentConversationRequests.option.declineSession',
+		'An option of a request: declines this and what is like it for the rest of the conversation.',
+	),
+	optionInspect: message(
+		'agentConversationRequests.option.inspect',
+		"An option of a subagent's request whose details do not show yet: shows them, before the person allows or declines.",
+	),
 	optionDeclineFeedback: message(
 		'agentConversationRequests.option.declineFeedback',
 		'Option that declines what the Agent asks and opens a box to say what it should do instead.',
-	),
-	unshownCommand: message(
-		'agentConversationRequests.unshownCommand',
-		'Above the Agent’s terminal, which asks whether a subagent may run a command without saying which, and followed by that command; {name} is what the Agent calls the subagent.',
-	),
-	unshownCommandUnnamed: message(
-		'agentConversationRequests.unshownCommand.unnamed',
-		'As unshownCommand, for a subagent without a name.',
 	),
 	originSubagent: message(
 		'agentConversationRequests.origin.subagent',
@@ -322,10 +326,6 @@ export const agentConversationRequestsMessages = defineMessages({
 		'agentConversationRequests.record.elsewhere',
 		'Record of an approval someone handled outside this conversation first; {subject} says what.',
 	),
-	recordTerminal: message(
-		'agentConversationRequests.record.terminal',
-		'Record of a step the conversation does not show, which someone handled outside it.',
-	),
 	recordNoAnswer: message(
 		'agentConversationRequests.record.noAnswer',
 		'Under a question in an opened record that the person left unanswered.',
@@ -394,6 +394,10 @@ export const agentConversationRequestsMessages = defineMessages({
 		'agentConversationRequests.subagent.question',
 		"On a subagent's card, what it waits for: the person's answer to its question; {question} is the question's first line.",
 	),
+	subjectAccess: message(
+		'agentConversationRequests.subject.access',
+		'What a request was about, inside a sentence: opening a file or folder the Agent has no leave for; {name} is its name.',
+	),
 	subjectCreate: message(
 		'agentConversationRequests.subject.create',
 		'What a request asks to allow: creating a file; {name} is the file.',
@@ -417,6 +421,10 @@ export const agentConversationRequestsMessages = defineMessages({
 	subjectQuestion: message(
 		'agentConversationRequests.subject.question',
 		'What a request asks, where it is a choice of the Agent’s own; {question} is the Agent’s question.',
+	),
+	subjectRead: message(
+		'agentConversationRequests.subject.read',
+		'What a request was about, inside a sentence: reading a file the Agent has no leave for; {name} is its name.',
 	),
 	subjectRun: message(
 		'agentConversationRequests.subject.run',
@@ -462,6 +470,10 @@ export const agentConversationRequestsMessages = defineMessages({
 		'agentConversationRequests.submit.unconfirmed',
 		'Under a request whose answer went to the Agent without its effect showing, so it may or may not have taken effect.',
 	),
+	titleAccess: message(
+		'agentConversationRequests.title.access',
+		'Title of a request to open a file or folder the Agent has no leave for; {name} is its name.',
+	),
 	titleCreate: message(
 		'agentConversationRequests.title.create',
 		'Title of a request to create a file; {name} is the file.',
@@ -481,6 +493,10 @@ export const agentConversationRequestsMessages = defineMessages({
 	titleMove: message(
 		'agentConversationRequests.title.move',
 		'Title of a request to move or rename a file; {name} is the file and {target} where it goes.',
+	),
+	titleRead: message(
+		'agentConversationRequests.title.read',
+		'Title of a request to read a file the Agent has no leave for, as one outside the workspace; {name} is its name.',
 	),
 	titleRun: message('agentConversationRequests.title.run', 'Title of a request to run a command.'),
 	titleTool: message(

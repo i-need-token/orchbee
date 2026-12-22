@@ -4,13 +4,13 @@ import type {
 	ConversationOptionUnavailable,
 	ConversationSettingChange,
 } from '../agent-conversation-model';
+import type { LiveActResult, LiveControlResult } from './agent-conversation-live-contract';
 import type {
-	LiveActResult,
-	LiveControlResult,
-	LiveInterfaceAct,
 	LiveInterfaceMode,
 	LiveInterfaceReading,
-} from './agent-conversation-live-contract';
+	LiveInterfaceSurface,
+} from './live-interface-contract';
+import type { LiveDriver } from './LiveDriver';
 import type { LiveModelList } from './LiveModelList';
 import { LiveWaits } from './LiveWaits';
 
@@ -37,6 +37,9 @@ const NOT_OFFERED: LiveControlResult = { kind: 'not-offered' };
 const BUSY: LiveActResult = { kind: 'refused', reason: 'busy' };
 const STATE_CHANGED: LiveActResult = { kind: 'refused', reason: 'state-changed' };
 
+/** The surfaces that ask something of the person, whose answer the Agent's keys would be. */
+const ASKING: ReadonlySet<LiveInterfaceSurface['kind']> = new Set(['dialog', 'question', 'trust']);
+
 /**
  * Whether the mode key, on its way between two modes, passes one in which the Agent asks less than in
  * both, which the Session never does while the Agent works.
@@ -55,11 +58,11 @@ function passesFreer(from: LiveInterfaceMode, to: LiveInterfaceMode): boolean {
  * left the Agent in.
  */
 export class LiveControls {
-	readonly #act: LiveInterfaceAct;
 	/** Whether the screen asks something of the person, so that its keys would answer that. */
 	#asks = false;
 	readonly #changed: () => void;
 	#disposed = false;
+	readonly #driver: LiveDriver;
 	/** Whether the Agent turned out to have no `auto` mode, which it leaves out where it has no sandbox. */
 	#lacksAuto = false;
 	#mode: LiveInterfaceMode | null = null;
@@ -77,10 +80,14 @@ export class LiveControls {
 	/** What waits to see the screen name the mode a switch ended on. */
 	readonly #waits = new LiveWaits();
 
-	/** `models` is the Agent's list of its models, through which the switches of its mode go. */
-	constructor(models: LiveModelList, changed: () => void, settingChanged: SettingChanged) {
-		this.#act = models.act;
+	constructor(
+		driver: LiveDriver,
+		models: LiveModelList,
+		changed: () => void,
+		settingChanged: SettingChanged,
+	) {
 		this.#changed = changed;
+		this.#driver = driver;
 		this.#models = models;
 		this.#settingChanged = settingChanged;
 	}
@@ -93,14 +100,12 @@ export class LiveControls {
 				this.#model = null;
 				break;
 			case 'read':
+				this.#asks = ASKING.has(reading.surface.kind);
 				if (reading.surface.kind === 'main') {
-					const { mode, model, models, subagent } = reading.surface;
-					this.#asks = subagent !== null;
+					const { mode, model, models } = reading.surface;
 					// In a low window the open list of models pushes the line that names both off the screen.
 					if (mode !== null || models === null) this.#mode = mode;
 					if (model !== null || models === null) this.#model = model;
-				} else {
-					this.#asks = true;
 				}
 				break;
 			case 'pending':
@@ -135,7 +140,7 @@ export class LiveControls {
 		if (this.#switching) return BUSY;
 		this.#switching = true;
 		this.#changed();
-		const outcome = await this.#act({ kind: 'mode', mode: wanted });
+		const outcome = await this.#driver.act({ kind: 'mode', mode: wanted });
 		const refusal = outcome.kind === 'refused' ? outcome.reason : null;
 		// A turn under way refuses before the first key, so there is nothing to wait for.
 		if (refusal !== 'turn-running') {

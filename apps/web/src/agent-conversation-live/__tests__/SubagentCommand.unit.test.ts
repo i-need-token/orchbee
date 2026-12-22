@@ -5,24 +5,15 @@ import type {
 	ConversationSubagentState,
 	ConversationToolStep,
 } from '../../agent-conversation-model';
-import type { LiveInterfaceReading } from '../agent-conversation-live-contract';
+import type { LiveInterfaceReading } from '../live-interface-contract';
 import { SubagentCommand } from '../SubagentCommand';
+import { inputBox } from './live-screen-harness';
 import { ownRecord, subagentRecords } from './subagent-record-harness';
 
 /** A screen on which a subagent of the type `name` asks to make `call`, or none asks. */
 function asking(name: string | null, call = 'RunCommand()'): LiveInterfaceReading {
-	return {
-		kind: 'read',
-		surface: {
-			busy: true,
-			draft: false,
-			kind: 'main',
-			mode: null,
-			model: null,
-			models: null,
-			subagent: name === null ? null : { call, name, tool: 'RunCommand' },
-		},
-	};
+	const subagent = name === null ? null : { call, name, tool: 'RunCommand' };
+	return inputBox({ busy: true, subagent });
 }
 
 function step(id: string, about: Partial<ConversationToolStep>): ConversationToolStep {

@@ -4,6 +4,8 @@ import type { ReactElement } from 'react';
 import type {
 	AgentConversation,
 	AgentConversationSource,
+	AgentPage,
+	AgentPageStep,
 	BackgroundTask,
 	ConversationActivity,
 	ConversationAttachment,
@@ -47,15 +49,6 @@ export interface ConversationSnapshot {
 	readonly placeholderHeight: number | null;
 	/** What the Agent asks of the person, oldest first, the ones it no longer asks left out. */
 	readonly pending: readonly PendingRequest[];
-	/**
-	 * The command a subagent waits for the person to allow in the Agent's terminal, which names only
-	 * the tool; null where the terminal says it, and where it is not certain which command it is.
-	 */
-	readonly unshownCommand: {
-		readonly command: string;
-		/** What the Agent calls the subagent; null where it has no name. */
-		readonly subagent: string | null;
-	} | null;
 	/** Messages sent that wait for the Agent to take them, in the order they go. */
 	readonly queue: readonly QueuedMessage[];
 	/** What the Agent started and went on without waiting for. */
@@ -71,26 +64,29 @@ export interface ConversationSnapshot {
 	/** What the Agent starts with, for a conversation whose Agent has not started; absent for any other. */
 	readonly start?: ConversationStart | null | undefined;
 	/**
-	 * Whether the Agent's own list of its earlier conversations is open, which takes every key until
-	 * it closes; the view's own list stands in for it. Absent where nothing reads the Agent's screen.
+	 * What the Agent's own input box holds, once its screen settled, which the view's box takes over
+	 * while it is empty: words typed on another device, or a message that did not go. Its text is null
+	 * where the Agent's box shows only a part of it; null for an empty box, and absent where nothing
+	 * reads the Agent's screen.
 	 */
-	readonly agentListOpen?: boolean | undefined;
+	readonly agentDraft?: { readonly text: string | null } | null | undefined;
 	/**
-	 * Whether the Agent shows a page that asks nothing in its input box's place, which takes every
-	 * key until it closes, as the line above the input box offers to do. Absent where nothing reads
-	 * the Agent's screen.
+	 * The page of its own the Agent shows in its input box's place, as its settings; null for none,
+	 * and absent where nothing reads the Agent's screen.
 	 */
-	readonly agentPageOpen?: boolean | undefined;
+	readonly agentPage?: AgentPage | null | undefined;
 	/**
-	 * Whether the Agent's own input box holds text, which a message would have to type over, as its
-	 * screen read last shows it. Absent where nothing reads the Agent's screen.
-	 */
-	readonly agentDraft?: boolean | undefined;
-	/**
-	 * Whether the Agent shows a screen the conversation cannot show, as the line above the input box
-	 * says once it lasts, a page among them. Absent where nothing reads the Agent's screen.
+	 * Whether the Agent shows a screen that nothing here can read, once that lasts. Absent where
+	 * nothing reads the Agent's screen.
 	 */
 	readonly agentScreenUnread?: boolean | undefined;
+	/**
+	 * The texts that came out of the Agent's input box and queue, for the view's input box to take,
+	 * the first that came back first. Absent where none can.
+	 */
+	readonly handedBack?: readonly ConversationHandedBack[] | undefined;
+	/** How many files the Agent wrote wait for the person to review them; absent where nothing says. */
+	readonly reviews?: number | undefined;
 	/**
 	 * The questions the person asked the Agent on the side while the conversation showed, in the order
 	 * asked, which no record keeps. Absent where none can be asked.
@@ -99,19 +95,28 @@ export interface ConversationSnapshot {
 }
 
 /**
- * What keeps an action from going for as long as it lasts, as the reason a refusal gives names it:
- * text in the Agent's own input box, the Agent gone, its own list of earlier conversations or a page
- * of its own open in its input box's place, a screen of its own the conversation cannot show, a
- * message in its queue, or a turn under way.
+ * A text that came out of the Agent's own input box or queue: a message that waited as the turn was
+ * stopped, or words that made room for a message.
  */
-export type ConversationHindrance =
-	| 'agent-draft'
-	| 'agent-gone'
-	| 'agent-list'
-	| 'agent-page'
-	| 'agent-screen'
-	| 'queue'
-	| 'turn';
+export interface ConversationHandedBack {
+	readonly id: string;
+	readonly text: string;
+	/** Whether the person asked for it, as by editing a message that waits. */
+	readonly asked: boolean;
+}
+
+/**
+ * What keeps an action from going for as long as it lasts, as the reason a refusal gives names it:
+ * text in the Agent's own input box that shows only in part, the Agent gone, a screen of its own the
+ * conversation cannot show, or a turn under way.
+ */
+export type ConversationHindrance = 'agent-draft' | 'agent-gone' | 'agent-screen' | 'turn';
+
+/**
+ * When the Agent takes one of its commands from the input box: at any time, only between its turns,
+ * as one that goes to another conversation, or never, as one that works only on a screen of its own.
+ */
+export type ConversationCommandTime = 'any-time' | 'between-turns' | 'never';
 
 /** Where a conversation's Agent starts: in the workspace's folder, or in a new worktree of it. */
 export type ConversationStartFolder = 'new-worktree' | 'workspace';
@@ -131,6 +136,11 @@ export interface ConversationStart {
 	/** The Agents installed on the machine, the one it starts among them. */
 	readonly agents: readonly AgentConversationSource[];
 	/**
+	 * The rows of text the Agent left as it stopped before it took the first message, which tell why
+	 * it did; null for none.
+	 */
+	readonly lastShown: readonly string[] | null;
+	/**
 	 * Where the first message stands once it went: the Agent starting, asking the person something
 	 * before it takes a message, taking it, or working on it once it took it, until the conversation
 	 * it writes shows; null before it went.
@@ -148,8 +158,6 @@ export interface ConversationReturnedMessage {
 	/** Why it did not go, in the person's words; null where nothing says. */
 	readonly reason: string | null;
 	readonly unsure: boolean;
-	/** Shows the Agent's own screen in the conversation, where it shows why; absent likewise. */
-	readonly showScreen?: (() => void) | undefined;
 	/** What kept it from going, where the reason names what lasts; absent for what happened once. */
 	readonly cause?: ConversationHindrance | undefined;
 }
@@ -185,13 +193,8 @@ export type ConversationActionResult =
 			readonly kind: 'failed';
 			readonly reason: string | null;
 			/**
-			 * Shows the Agent's own screen in the conversation, where it shows why; absent where it does
-			 * not, or where the conversation cannot show it.
-			 */
-			readonly showScreen?: (() => void) | undefined;
-			/**
-			 * Clears the text the Agent's own input box holds, which the reason names and which kept it
-			 * from being done, while the box still holds just that; absent where nothing can.
+			 * Discards the text the Agent's own input box holds, which kept it from being done and which
+			 * the conversation cannot move, as it shows only a part; absent where nothing does.
 			 */
 			readonly clearDraft?: (() => Promise<ConversationAnswerResult>) | undefined;
 			/**
@@ -274,18 +277,15 @@ export interface ConversationActions {
 	readonly setControl: (controlId: string, optionId: string) => Promise<ConversationControlResult>;
 	/** Opens the Agent's own list of a control's values, done once the control has it. */
 	readonly openControl: (controlId: string) => Promise<ConversationActionResult>;
-	/** Closes that list as it is, wherever it was opened. */
+	/** Closes that list as it is. */
 	readonly closeControl: (controlId: string) => Promise<ConversationActionResult>;
-	/**
-	 * Leaves that list open where the conversation shows what the Agent draws itself, for the person to
-	 * pick with the keys a value the control's menu does not show.
-	 */
-	readonly openControlInPlace: (controlId: string) => void;
-	/** Takes a queued message back to edit it, which then waits in the input box. */
+	/** Takes a queued message back to edit it, whose text then comes back for the input box to take. */
 	readonly editQueued: (messageId: string) => Promise<ConversationActionResult>;
 	readonly removeQueued: (messageId: string) => Promise<ConversationActionResult>;
 	readonly sendQueuedNow: (messageId: string) => Promise<ConversationActionResult>;
 	readonly stopBackground: (taskId: string) => Promise<ConversationActionResult>;
+	/** Shows what the task with this id printed, on a page of the Agent's. */
+	readonly showBackground: (taskId: string) => Promise<ConversationActionResult>;
 	/**
 	 * The draft of the view's input box, which the conversation keeps while the box does not show: the
 	 * Agent's own input box where the Agent shares it, else the client's memory.
@@ -296,16 +296,10 @@ export interface ConversationActions {
 	readonly takeReturned: () => ConversationReturnedMessage | null;
 	readonly openFile: (path: string, line: number | null) => Promise<ConversationActionResult>;
 	readonly fileExists: (path: string) => Promise<boolean>;
-	/**
-	 * Shows the Agent's own input box where the conversation shows what the Agent draws itself, for the
-	 * person to type there what the conversation cannot send yet, as one of the Agent's commands.
-	 */
-	readonly typeInPlace: () => void;
-	/**
-	 * Shows what the Agent draws itself where the conversation shows it, for what shows only there, as
-	 * the answer to a question on the side whose words the conversation does not have.
-	 */
-	readonly showScreen: () => void;
+	/** Does on the page of its own the Agent shows what the person does on its card. */
+	readonly actOnPage: (step: AgentPageStep) => Promise<ConversationAnswerResult>;
+	/** The input box has the text with this id that came back out of the Agent's own. */
+	readonly takeHandedBack: (id: string) => void;
 	/**
 	 * Cancels the question asked on the side with this id, which the Agent answers, so that it gets
 	 * no answer; done once the Agent took the cancel.
@@ -325,6 +319,8 @@ export interface ConversationActions {
 	 * command until it has one.
 	 */
 	readonly neededArgument: (command: string) => string | null;
+	/** When the Agent takes its command by this name, without its slash, from the input box. */
+	readonly commandTime: (command: string) => ConversationCommandTime;
 	/**
 	 * Asks what may follow `@` or `/` as typed so far, which arrives in batches as the Agent's sources
 	 * answer; the function it returns stops the batches still to come.

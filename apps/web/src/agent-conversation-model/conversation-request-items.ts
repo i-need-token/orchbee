@@ -33,6 +33,8 @@ export type ConversationApprovalSubject =
 	| { readonly kind: 'command'; readonly command: string }
 	| { readonly kind: 'create' | 'delete' | 'edit'; readonly path: string }
 	| { readonly kind: 'move'; readonly path: string; readonly destination: string }
+	/** Opening a file or folder the Agent has no leave for, and whether it only reads it. */
+	| { readonly kind: 'access'; readonly path: string; readonly reads: boolean }
 	| { readonly kind: 'tool'; readonly name: string; readonly server: string | null }
 	/** Trusting the folder the Agent works in, or the one it names. */
 	| { readonly kind: 'trust'; readonly path: string | null }
@@ -50,12 +52,16 @@ export interface ApprovalOption {
 		| 'allow-always'
 		| 'allow-once'
 		| 'allow-session'
+		/** Shows what is asked, which answers nothing yet. */
+		| 'inspect'
 		| 'other'
 		| 'reject'
+		| 'reject-always'
+		| 'reject-session'
 		| 'reject-with-feedback';
 	/** The option's words in the Agent's terminal; empty where a record names it only by what it does. */
 	readonly original: string;
-	/** What allowing from then on covers, such as a command prefix; null where it does not say. */
+	/** What allowing or declining from then on covers, such as a command prefix; null where it does not say. */
 	readonly scope: string | null;
 	/** Whether the Agent marks the option dangerous; Orchbee never judges it. */
 	readonly danger: boolean;
@@ -121,14 +127,6 @@ export type RecordedRequest =
 			readonly answers: readonly ConversationQuestionAnswer[];
 			/** What the person said to the Agent instead of answering, where they said something. */
 			readonly note: string | null;
-	  }
-	| {
-			/**
-			 * A screen the conversation does not show, which the person dealt with in the Agent's terminal;
-			 * nothing says what it asked.
-			 */
-			readonly kind: 'terminal';
-			readonly note: null;
 	  };
 
 /** What became of something the Agent asked of the person, where it was settled. */

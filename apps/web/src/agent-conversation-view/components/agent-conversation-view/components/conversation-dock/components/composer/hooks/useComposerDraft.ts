@@ -1,5 +1,5 @@
 import { useMemoizedFn } from '@orchbee/foundation/react';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import type {
 	ConversationActions,
@@ -11,6 +11,8 @@ import { joinBefore } from '../utils/composer-text';
 const WRITE_DELAY_MS = 400;
 
 interface ComposerDraft {
+	/** Whether what the conversation kept is in the box, before which nothing else goes into it. */
+	readonly read: boolean;
 	/** Writes `text` as the draft once typing pauses. */
 	readonly change: (text: string) => void;
 	/** Drops a write still waiting, as for text just sent, which leaves the draft empty. */
@@ -31,6 +33,7 @@ export function useComposerDraft(
 	restore: (text: string) => void,
 	returned: (message: ConversationReturnedMessage) => void,
 ): ComposerDraft {
+	const [isRead, setIsRead] = useState(false);
 	const waiting = useRef<{ readonly timer: number; readonly text: string } | null>(null);
 	const write = useMemoizedFn((text: string) => {
 		// A draft that is not kept has nothing to say to the person, who still has the text.
@@ -77,11 +80,14 @@ export function useComposerDraft(
 				if (back !== null) cameBack(back);
 			})
 			// A draft that cannot be read leaves the box empty, as a new one is.
-			.catch(() => undefined);
+			.catch(() => undefined)
+			.finally(() => {
+				if (shown) setIsRead(true);
+			});
 		return () => {
 			shown = false;
 			flush();
 		};
 	}, [cameBack, flush, read, restore, takeReturned]);
-	return { change, drop, keep };
+	return { change, drop, keep, read: isRead };
 }

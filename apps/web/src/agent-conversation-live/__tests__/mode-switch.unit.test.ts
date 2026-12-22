@@ -1,12 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { AgentConversation, ConversationTurn } from '../../agent-conversation-model';
-import type {
-	LiveControlResult,
-	LiveInterfaceMode,
-	LiveInterfaceOutcome,
-} from '../agent-conversation-live-contract';
+import type { LiveControlResult } from '../agent-conversation-live-contract';
+import type { LiveInterfaceMode, LiveInterfaceOutcome } from '../live-interface-contract';
 import { LiveRecordFeed } from '../LiveRecordFeed';
+import { CONFIRMED, inputBox, reply } from './live-screen-harness';
 
 function conversationWith(ending: ConversationTurn['ending']): AgentConversation {
 	return {
@@ -39,31 +37,23 @@ function opened(
 	mode: LiveInterfaceMode,
 	ending: ConversationTurn['ending'],
 	passed: readonly LiveInterfaceMode[] = [],
-	outcome: LiveInterfaceOutcome = { kind: 'confirmed' },
+	outcome: LiveInterfaceOutcome = CONFIRMED,
 ) {
 	const feed: LiveRecordFeed = new LiveRecordFeed(
 		conversationWith(ending),
 		0,
 		ending === 'completed' ? 'idle' : 'working',
-		() => {
-			for (const one of passed) shows(one);
-			return Promise.resolve(outcome);
+		{
+			act: () => {
+				for (const one of passed) shows(one);
+				return Promise.resolve(reply(outcome));
+			},
+			handBack: () => undefined,
+			takes: { commands: false, trust: false },
 		},
-		{ clearInput: false, closePage: false, commands: false, sideQuestions: false, trust: false },
 	);
 	const shows = (shown: LiveInterfaceMode): void =>
-		feed.setInterface({
-			kind: 'read',
-			surface: {
-				busy: ending !== 'completed',
-				draft: false,
-				kind: 'main',
-				mode: shown,
-				model: null,
-				models: null,
-				subagent: null,
-			},
-		});
+		feed.setInterface(inputBox({ busy: ending !== 'completed', mode: shown }));
 	shows(mode);
 	const control = () => feed.current().controls.find(({ id }) => id === 'mode');
 	return {

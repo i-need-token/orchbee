@@ -1,0 +1,110 @@
+/* A choice as a row of the list: what turns it on, its words with what it is set to at the end in
+   muted text, or under them where that describes it, the way into it, and its buttons. The whole
+   row takes the pointer's color; what it opens to stands below it, in from its start. */
+.row {
+	display: flex;
+	flex-direction: column;
+	min-inline-size: 0;
+}
+
+.line {
+	display: flex;
+	align-items: center;
+	gap: var(--ob-ref-space-2);
+	min-inline-size: 0;
+	padding-inline: var(--ob-ref-space-2) var(--ob-ref-space-1);
+	border-radius: var(--ob-ref-radius-ui-md);
+}
+
+.line:has(> button):hover {
+	background: var(--ob-sys-color-surface-hovered);
+}
+
+.line[data-stepped] {
+	background: var(--ob-sys-color-surface-selected);
+}
+
+.main {
+	display: flex;
+	flex: 1 1 auto;
+	align-items: center;
+	gap: var(--ob-ref-space-2);
+	min-block-size: var(--ob-ref-size-control-sm);
+	min-inline-size: 0;
+	padding: var(--ob-ref-space-1) 0;
+	border: none;
+	background: none;
+	color: var(--ob-sys-color-text-primary);
+	font: var(--ob-sys-typography-body-sm);
+	text-align: start;
+}
+
+.main:focus-visible {
+	border-radius: var(--ob-ref-radius-ui-md);
+	outline: var(--ob-sys-focus-ring-width) solid var(--ob-sys-color-border-focus);
+	outline-offset: calc(var(--ob-sys-focus-ring-width) * -1);
+}
+
+.words {
+	display: flex;
+	flex: 1 1 auto;
+	flex-wrap: wrap;
+	align-items: baseline;
+	justify-content: space-between;
+	column-gap: var(--ob-ref-space-3);
+	min-inline-size: 0;
+}
+
+.words[data-described] {
+	flex-direction: column;
+	flex-wrap: nowrap;
+	align-items: stretch;
+}
+
+.text {
+	min-inline-size: 0;
+	overflow-wrap: anywhere;
+}
+
+.text[data-code] {
+	flex: 1 1 auto;
+	font: var(--ob-sys-typography-code-sm);
+}
+
+.value {
+	min-inline-size: 0;
+	color: var(--ob-sys-color-text-muted);
+	font-variant-numeric: tabular-nums;
+	overflow-wrap: anywhere;
+}
+
+.icon,
+.disclosure {
+	display: inline-flex;
+	flex: none;
+	color: var(--ob-sys-color-icon-muted);
+}
+
+.icon[data-good='true'] {
+	color: var(--ob-sys-color-status-success);
+}
+
+.icon[data-good='false'] {
+	color: var(--ob-sys-color-status-danger);
+}
+
+.actions {
+	display: inline-flex;
+	flex: none;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: flex-end;
+}
+
+.opened {
+	display: flex;
+	flex-direction: column;
+	gap: var(--ob-ref-space-2);
+	min-inline-size: 0;
+	padding: var(--ob-ref-space-1) var(--ob-ref-space-2) var(--ob-ref-space-2) var(--ob-ref-space-4);
+}

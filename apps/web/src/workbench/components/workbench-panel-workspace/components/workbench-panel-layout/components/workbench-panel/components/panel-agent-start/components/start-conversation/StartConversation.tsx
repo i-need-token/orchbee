@@ -1,6 +1,5 @@
 import * as React from 'react';
 
-import type { ConversationIsland } from '../../../../../../../../../../../agent-conversation-island';
 import type { AgentConversationLiveModule } from '../../../../../../../../../../../agent-conversation-live';
 import type {
 	AgentConversationViewPorts,
@@ -15,7 +14,6 @@ interface StartConversationProps {
 	readonly actions: Partial<ConversationActions>;
 	readonly focusRequest: ConversationFocusRequest | null;
 	readonly hoverless: boolean;
-	readonly island: ConversationIsland | null;
 	readonly module: AgentConversationLiveModule;
 	readonly ports: AgentConversationViewPorts;
 	/** What the page shows now, which the view reads as each one comes. */
@@ -27,7 +25,6 @@ export function StartConversation({
 	actions,
 	focusRequest,
 	hoverless,
-	island,
 	module,
 	ports,
 	snapshot,
@@ -49,7 +46,6 @@ export function StartConversation({
 			feed={feed}
 			focusRequest={focusRequest}
 			hoverless={hoverless}
-			island={island}
 			ports={ports}
 			revealRequest={null}
 			showInternalSteps={false}

@@ -35,6 +35,7 @@ interface RequestRecordLineProps {
 const messages = agentConversationRequestsMessages;
 
 const SUBJECT_ICONS: Readonly<Record<ConversationApprovalSubject['kind'], ProductIconName>> = {
+	access: 'file',
 	command: 'terminal',
 	create: 'edit',
 	delete: 'edit',
@@ -44,6 +45,11 @@ const SUBJECT_ICONS: Readonly<Record<ConversationApprovalSubject['kind'], Produc
 	tool: 'tools',
 	trust: 'folder',
 };
+
+/** Whether an answer counts for more than what was asked, as for the rest of the conversation. */
+function lasts({ kind }: ApprovalOption): boolean {
+	return kind.endsWith('-always') || kind.endsWith('-session');
+}
 
 /** The frame of an approval's record, by how it ended and what the person chose. */
 function approvalFrame(
@@ -206,10 +212,9 @@ function RecordText({ record }: RecordTextProps): ReactNode {
 	switch (request.kind) {
 		case 'approval': {
 			const { option, subject } = request;
-			// Allowing for longer than once says for how long.
+			// An answer for longer than once says for how long.
 			const wording =
-				record.outcome === 'answered' &&
-				(option?.kind === 'allow-always' || option?.kind === 'allow-session')
+				record.outcome === 'answered' && option !== null && lasts(option)
 					? approvalOptionWording(option)
 					: null;
 			return (
@@ -230,8 +235,6 @@ function RecordText({ record }: RecordTextProps): ReactNode {
 		}
 		case 'plan-review':
 			return planText(intl, record.outcome, request.option, agent);
-		case 'terminal':
-			return intl.formatMessage(messages.recordTerminal);
 		case 'questions': {
 			const outcome = questionsOutcome(intl, record, agent);
 			return (
@@ -252,8 +255,6 @@ function recordIcon(record: ConversationRequestRecord): ProductIconName {
 			return 'checklist';
 		case 'questions':
 			return 'question';
-		case 'terminal':
-			return 'terminal';
 	}
 }
 

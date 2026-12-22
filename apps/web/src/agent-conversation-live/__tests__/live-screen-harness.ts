@@ -1,0 +1,52 @@
+import type { AgentPage } from '../../agent-conversation-model';
+import type {
+	LiveInterfaceMain,
+	LiveInterfaceOutcome,
+	LiveInterfaceReading,
+	LiveInterfaceReply,
+} from '../live-interface-contract';
+
+/** The Agent's screen showed it done, and printed nothing to it. */
+export const CONFIRMED: LiveInterfaceOutcome = { answer: null, kind: 'confirmed' };
+
+/** The Agent's input box, empty and with nothing under way but for what `about` says. */
+export function inputBox(about: Partial<LiveInterfaceMain> = {}): LiveInterfaceReading {
+	return {
+		kind: 'read',
+		surface: {
+			busy: false,
+			draft: null,
+			kind: 'main',
+			mode: null,
+			model: null,
+			models: null,
+			queued: [],
+			reviews: 0,
+			subagent: null,
+			...about,
+		},
+	};
+}
+
+/** A page of the Agent's own in its input box's place, with nothing on it but its title. */
+export function pageTitled(title: string): LiveInterfaceReading {
+	const page: AgentPage = {
+		actions: [],
+		closable: true,
+		field: null,
+		note: null,
+		rows: [],
+		tabs: [],
+		title,
+		window: null,
+	};
+	return { kind: 'read', surface: { kind: 'page', page } };
+}
+
+/** What came of an intent, with the texts it took out of the Agent's input box and queue. */
+export function reply(
+	outcome: LiveInterfaceOutcome,
+	displaced: readonly string[] = [],
+): LiveInterfaceReply {
+	return { displaced, outcome };
+}

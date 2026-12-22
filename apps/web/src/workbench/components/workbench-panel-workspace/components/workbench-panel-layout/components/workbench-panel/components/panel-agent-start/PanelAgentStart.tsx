@@ -13,10 +13,6 @@ import {
 } from '@orchbee/workbench-client-protocol';
 import * as React from 'react';
 
-import {
-	IslandRows,
-	type ConversationIsland,
-} from '../../../../../../../../../agent-conversation-island';
 import type {
 	AgentConversationLiveModule,
 	LiveAnswerResult,
@@ -42,7 +38,6 @@ import type { WorkbenchPanelWorkspaceView } from '../../../../../../types/panel-
 import type { TerminalTabPresentationLayer } from '../../../../../../types/terminal-tab-presentation-layer';
 import { useConversationMessagePorts } from '../../hooks/useConversationMessagePorts';
 import { conversationStatusText } from '../../utils/conversationStatusText';
-import { waitingIsland } from '../../utils/waitingIsland';
 import { StartConversation } from './components/start-conversation/StartConversation';
 import { useLiveModule } from './hooks/useLiveModule';
 import { useStartHandOver } from './hooks/useStartHandOver';
@@ -66,8 +61,6 @@ interface PanelAgentStartProps {
 	readonly panelId: string;
 	/** The main Presentation, which holds the draft until its Agent starts. */
 	readonly presentation: TerminalPresentation;
-	/** What the starting Agent draws itself, which `inputRequest` asks to take the keys; absent where it cannot show. */
-	readonly renderIsland: ((inputRequest: number) => React.ReactNode) | undefined;
 	/** Shows what names the conversation and the ways from it in the Panel's header. */
 	readonly showHeading: (heading: ConversationHeading | null) => void;
 	readonly starts: WorkbenchPanelAgentStarts;
@@ -138,9 +131,9 @@ function answered(
  * The page of a new conversation before its Agent starts, in the terminal's place: the Agent, its
  * folder and its choices by an empty input box, each change going to the Session's draft. The first
  * message starts the Agent with it and shows at once, the line under it saying how the start goes;
- * what the Agent asks meanwhile shows as cards, or as the Agent draws it. A start that goes back puts
- * the message back in the box with why and what to do, and what the Agent showed last where it
- * stopped; sending again tries again. Once the Agent runs, its conversation takes over, for a message
+ * what the Agent asks and shows meanwhile shows as cards. A start that goes back puts the message
+ * back in the box with why and what to do, and the words the Agent left where it stopped; sending
+ * again tries again. Once the Agent runs, its conversation takes over, for a message
  * the Agent took once the conversation holds it, and the line says so where that takes longer than it
  * usually does. The text in the box stays in this window.
  */
@@ -153,7 +146,6 @@ export function PanelAgentStart({
 	layoutSettled,
 	panelId,
 	presentation,
-	renderIsland,
 	showHeading,
 	starts,
 	terminalRequest,
@@ -301,6 +293,9 @@ export function PanelAgentStart({
 	const dismiss = useMemoizedFn(async (requestId: string) =>
 		answered(intl, module, await store.dismiss(presentationId, requestId), agentName),
 	);
+	const actOnPage = useMemoizedFn(async (step: Parameters<Actions['actOnPage']>[0]) =>
+		answered(intl, module, await store.actOnPage(presentationId, step), agentName),
+	);
 	const readDraft = useMemoizedFn(() => Promise.resolve(store.readText(presentationId)));
 	const writeDraft = useMemoizedFn((text: string) => {
 		store.writeText(presentationId, text);
@@ -314,6 +309,7 @@ export function PanelAgentStart({
 	});
 	const actions = React.useMemo(
 		(): Partial<Actions> => ({
+			actOnPage,
 			answer,
 			chooseStart,
 			dismiss,
@@ -323,7 +319,7 @@ export function PanelAgentStart({
 			takeReturned,
 			writeDraft,
 		}),
-		[answer, chooseStart, dismiss, readDraft, send, setControl, takeReturned, writeDraft],
+		[actOnPage, answer, chooseStart, dismiss, readDraft, send, setControl, takeReturned, writeDraft],
 	);
 
 	// Starting the Agent in its terminal waits for the input box to go, which writes what it holds.
@@ -370,83 +366,6 @@ export function PanelAgentStart({
 		[messagePorts],
 	);
 
-	// What the Agent draws itself shows only once the person asks for it. While the Agent asks what no
-	// card shows, a line says so, with the ways to answer it here, which shows what the Agent draws
-	// until it no longer asks, or in the terminal; where it stopped, a line says what it showed last is
-	// kept, with the ways to show that here, until the person puts it away, or in the terminal.
-	const [shownRows, setShownRows] = React.useState<readonly string[] | null>(null);
-	const { asksAside, rows } = progress;
-	const [answering, setAnswering] = React.useState(false);
-	const [askedAside, setAskedAside] = React.useState(asksAside);
-	if (askedAside !== asksAside) {
-		setAskedAside(asksAside);
-		if (!asksAside) setAnswering(false);
-	}
-	const answerHere = useMemoizedFn(() => setAnswering(true));
-	const putAway = useMemoizedFn(() => setAnswering(false));
-	// The terminal takes the keys as a press on the Panel header's switch gives them.
-	const toTerminal = useMemoizedFn(() => {
-		conversations.views.set(presentationId, 'terminal');
-		view.requestTerminalFocus();
-	});
-	const collapseLabel = intl.formatMessage(workbenchMessages.panelConversationIslandCollapse);
-	const island = React.useMemo((): ConversationIsland | null => {
-		if (asksAside && renderIsland !== undefined) {
-			return waitingIsland(intl, {
-				agent: agentName,
-				answer: answerHere,
-				answering,
-				putAway,
-				screen: renderIsland,
-				toTerminal,
-			});
-		}
-		if (rows === null) return null;
-		const title = intl.formatMessage(workbenchMessages.panelConversationAreaExited, {
-			agent: agentName,
-		});
-		const terminal = {
-			label: intl.formatMessage(workbenchMessages.panelConversationToTerminal),
-			run: toTerminal,
-		};
-		if (rows === shownRows) {
-			return {
-				collapseLabel,
-				kind: 'typing',
-				onCollapse: () => setShownRows(null),
-				screen: () => <IslandRows rows={rows} />,
-				title,
-				ways: [terminal],
-			};
-		}
-		return {
-			collapseLabel,
-			kind: 'typing',
-			onCollapse: null,
-			screen: null,
-			title,
-			ways: [
-				{
-					label: intl.formatMessage(workbenchMessages.panelConversationShowHere),
-					run: () => setShownRows(rows),
-				},
-				terminal,
-			],
-		};
-	}, [
-		agentName,
-		answerHere,
-		answering,
-		asksAside,
-		collapseLabel,
-		intl,
-		putAway,
-		renderIsland,
-		rows,
-		shownRows,
-		toTerminal,
-	]);
-
 	let status: string | null = null;
 	if (switching) {
 		status = intl.formatMessage(agentConversationComposerMessages.startStarting, {
@@ -473,7 +392,6 @@ export function PanelAgentStart({
 					actions={actions}
 					focusRequest={keys}
 					hoverless={conversations.touch}
-					island={island}
 					module={module}
 					ports={ports}
 					snapshot={snapshot}

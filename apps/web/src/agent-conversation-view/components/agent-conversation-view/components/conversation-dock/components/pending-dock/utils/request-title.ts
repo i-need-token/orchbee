@@ -28,6 +28,10 @@ export function approvalTitle(intl: IntlShape, subject: ConversationApprovalSubj
 			return intl.formatMessage(messages.titleCreate, { name: fileName(subject.path) });
 		case 'delete':
 			return intl.formatMessage(messages.titleDelete, { name: fileName(subject.path) });
+		case 'access':
+			return intl.formatMessage(subject.reads ? messages.titleRead : messages.titleAccess, {
+				name: fileName(subject.path),
+			});
 		case 'move':
 			return intl.formatMessage(messages.titleMove, {
 				name: fileName(subject.path),

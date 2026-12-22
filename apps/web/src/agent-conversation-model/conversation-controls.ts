@@ -63,12 +63,10 @@ export interface ConversationControlList {
 		readonly options: readonly ConversationControlOption[];
 		readonly current: string;
 	} | null;
-	/** Whether the Agent has more values than the list shows, which only its terminal chooses. */
+	/** Whether the Agent has more values than the list shows. */
 	readonly more: boolean;
 	/** Whether a choice is also saved to the Agent's own settings. */
 	readonly writesAgentConfig: boolean;
-	/** Whether it was opened in the terminal or on another device, not from this conversation. */
-	readonly openedElsewhere: boolean;
 }
 
 export interface ConversationControlOption {

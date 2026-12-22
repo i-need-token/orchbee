@@ -5,7 +5,7 @@ import type {
 	LiveConversationOptions,
 } from './agent-conversation-live-contract';
 import { AgentConversationLive } from './components/agent-conversation-live/AgentConversationLive';
-import { LiveRequests } from './LiveRequests';
+import { openRequestCards } from './openRequestCards';
 import { RecordConversation } from './RecordConversation';
 import { refusalText } from './refusalText';
 
@@ -16,7 +16,6 @@ export const agentConversationLiveModule: AgentConversationLiveModule = {
 	agentOwnSetting: AGENT_OWN_SETTING,
 	openLiveConversation: (options: LiveConversationOptions): LiveConversation =>
 		new RecordConversation(options),
-	// No conversation shows yet to leave a line in about what the screen moved on from.
-	openRequestCards: (act, changed, trust) => new LiveRequests(act, changed, () => undefined, trust),
+	openRequestCards,
 	refusalText,
 };

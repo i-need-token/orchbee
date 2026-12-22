@@ -14,25 +14,26 @@ import {
 	type ConversationSnapshot,
 } from '../agent-conversation-view';
 import type {
-	LiveAnswerResult,
-	LiveAskedIn,
 	LiveConversationActivity,
 	LiveConversationFeed,
-	LiveIntentsTaken,
-	LiveInterfaceAct,
-	LiveInterfaceReading,
+	LiveConversationOptions,
 	LiveTerminalActions,
-	LiveUnreadScreen,
 } from './agent-conversation-live-contract';
+import { answerResult } from './answerResult';
 import { endedWithEarlierRun } from './endedWithEarlierRun';
+import type { LiveInterfaceMain, LiveInterfaceReading } from './live-interface-contract';
+import { LiveBackground } from './LiveBackground';
 import { LiveControls } from './LiveControls';
 import { LiveConversationSwitch } from './LiveConversationSwitch';
+import { LiveDriver } from './LiveDriver';
 import { LiveModelList } from './LiveModelList';
+import { LivePageWatch } from './LivePageWatch';
 import { LiveRequests } from './LiveRequests';
 import { LiveSettingsLines } from './LiveSettingsLines';
 import { LiveSideQuestions } from './LiveSideQuestions';
 import { LiveTerminal } from './LiveTerminal';
-import { LiveUnreadWatch } from './LiveUnreadWatch';
+import type { UnshownCommand } from './SubagentCommand';
+import { pageIntent } from './pageIntent';
 
 const MEGABYTE = 1024 * 1024;
 
@@ -56,14 +57,10 @@ const TERMINAL_CAPABILITIES: ConversationCapabilities = {
 	sendsCommands: false,
 	sideQuestions: false,
 };
-/** The same where the Session runs the Agent's commands for the person. */
+/** The same where the Session runs the Agent's commands for the person, a question on the side among them. */
 const COMMAND_CAPABILITIES: ConversationCapabilities = {
 	...TERMINAL_CAPABILITIES,
 	sendsCommands: true,
-};
-/** The same where it also asks the Agent questions on the side, as `/btw` does. */
-const SIDE_CAPABILITIES: ConversationCapabilities = {
-	...COMMAND_CAPABILITIES,
 	sideQuestions: true,
 };
 /** How tall the part of a record still being read is guessed to be, for each megabyte of it. */
@@ -75,8 +72,6 @@ const LONGEST_WAIT = 24 * 60 * 60 * 1000;
 type SubagentStatesByStep = ReadonlyMap<string, ConversationSubagentState>;
 
 const NO_STATES: SubagentStatesByStep = new Map();
-const CLEARED: LiveAnswerResult = { kind: 'done' };
-const CLEARED_UNSURE: LiveAnswerResult = { kind: 'unconfirmed' };
 
 /** Whether the turn is the person's command to compact what came before, with nothing recorded of it yet. */
 function compacts({ items, prompt }: ConversationTurn): boolean {
@@ -92,13 +87,20 @@ function compacts({ items, prompt }: ConversationTurn): boolean {
 function activityOn(reading: LiveInterfaceReading): LiveConversationActivity | null {
 	if (reading.kind !== 'read') return null;
 	const { surface } = reading;
-	// The Agent's list of its earlier conversations, and a page in its input box's place that asks
-	// nothing, do not say whether a turn runs.
-	if (surface.kind === 'conversations') return null;
-	if (surface.kind === 'page') return surface.asking ? 'waiting' : null;
-	if (surface.kind !== 'main') return 'waiting';
-	if (!surface.busy) return 'idle';
-	return surface.subagent === null ? 'working' : 'waiting';
+	switch (surface.kind) {
+		case 'main':
+			if (!surface.busy) return 'idle';
+			return surface.subagent === null ? 'working' : 'waiting';
+		case 'dialog':
+		case 'question':
+		case 'trust':
+			return 'waiting';
+		// A page in the input box's place does not say whether a turn runs behind it.
+		case 'page':
+			return null;
+		case 'subagent':
+			return surface.request === null ? null : 'waiting';
+	}
 }
 
 /** When the Agent started the compaction the conversation ends with; null where it does not compact. */
@@ -225,47 +227,47 @@ export class LiveRecordFeed implements LiveConversationFeed {
 	 */
 	#activity: LiveConversationActivity;
 	#agentStartedAt: number | null = null;
+	/** What the Agent's own input box holds, as its screen read last once it settled; null for nothing. */
+	#agentDraft: LiveInterfaceMain['draft'] = null;
+	readonly #background: LiveBackground | null;
 	readonly #controls: LiveControls | null;
 	#conversation: AgentConversation;
 	#disposed = false;
+	readonly #driver: LiveDriver | null;
 	/** The steps of the subagents the record leaves at work for an earlier run of the Agent. */
 	#earlier: ReadonlySet<string> = new Set();
 	/** When the next background task is over by itself, and the timer that takes it off the list then. */
 	#ending: { readonly at: number; readonly timer: ReturnType<typeof setTimeout> } | null = null;
 	#lines: readonly LeftLine[] = [];
 	readonly #listeners = new Set<() => void>();
+	/** The Agent's input box and what stands around it, as read last; null before, and once gone. */
+	#main: LiveInterfaceMain | null = null;
 	readonly #models: LiveModelList | null;
 	/** What the Session observes the Agent doing. */
 	#observed: LiveConversationActivity;
+	/** What stands in the place of the Agent's input box. */
+	readonly #pages: LivePageWatch | null;
 	readonly #requests: LiveRequests | null;
 	/** What the Agent does by its screen as last read; null where no reading says. */
 	#screenActivity: LiveConversationActivity | null = null;
 	/** Whether the last reading said what the Agent does. */
 	#screenSays = false;
-	/** Whether the Agent's own list of its earlier conversations is open, as its screen read last. */
-	#agentListOpen = false;
-	/** Whether the Agent's own input box holds text, as its screen read last as that box. */
-	#agentDraft = false;
 	readonly #settingsLines = new LiveSettingsLines();
-	/** The questions asked the Agent on the side; null where the Session asks none. */
+	/** The questions asked the Agent on the side; null where the Session runs no commands. */
 	readonly #sides: LiveSideQuestions | null;
 	#snapshot: ConversationSnapshot;
 	#subagentStates = NO_STATES;
 	/** The turns with what is known of their subagents, so that one that stays as it was is the same. */
 	#statedTurns = new WeakMap<ConversationTurn, ConversationTurn>();
 	readonly #switch: LiveConversationSwitch | null;
-	#unshownCommand: ConversationSnapshot['unshownCommand'] = null;
 	readonly #terminal: LiveTerminal | null;
 	#unread: number;
-	/** Whether the Agent shows a screen the Session cannot read, and the command that opened it. */
-	readonly #unreadScreen: LiveUnreadWatch | null;
 
 	constructor(
 		conversation: AgentConversation,
 		unread: number,
 		activity: LiveConversationActivity,
-		act: LiveInterfaceAct | null,
-		takes: LiveIntentsTaken,
+		{ act, handBack, takes }: Pick<LiveConversationOptions, 'act' | 'handBack' | 'takes'>,
 	) {
 		this.#activity = activity;
 		this.#conversation = conversation;
@@ -273,82 +275,80 @@ export class LiveRecordFeed implements LiveConversationFeed {
 		this.#unread = unread;
 		const changed = (): void => this.#changed();
 		if (act === null) {
+			this.#background = null;
 			this.#controls = null;
+			this.#driver = null;
 			this.#models = null;
+			this.#pages = null;
+			this.#requests = null;
 			this.#sides = null;
 			this.#switch = null;
 			this.#terminal = null;
-			this.#requests = null;
-			this.#unreadScreen = null;
 			this.terminal = null;
 		} else {
-			const models = new LiveModelList(act, changed);
-			const controls = new LiveControls(models, changed, (setting, before, value) => {
+			const driver = new LiveDriver(act, { changed, handBack, settled: () => this.#settle() });
+			const models = new LiveModelList(driver, changed);
+			const controls = new LiveControls(driver, models, changed, (setting, before, value) => {
 				this.#settingsLines.changed(this.#conversation, setting, before, value);
 			});
-			const unreadScreen = new LiveUnreadWatch(
-				changed,
-				takes.closePage ? () => models.act({ kind: 'close-page' }) : null,
-			);
-			// A screen the Session cannot show that came soon after the person's command is the one it
-			// opened, which the command's message then shows as gone in.
+			const pages = new LivePageWatch(driver, changed);
 			const terminal = new LiveTerminal(
-				models.act,
+				driver,
 				conversation,
 				activity,
 				changed,
 				takes.commands,
-				unreadScreen,
+				pages,
 			);
 			const requests = new LiveRequests(
-				models.act,
+				driver,
+				pages,
 				changed,
 				(record) => this.#leave(record),
 				takes.trust,
 			);
-			const conversations = new LiveConversationSwitch(models.act);
+			const conversations = new LiveConversationSwitch(driver);
+			const background = new LiveBackground(driver, pages);
 			// A question on the side goes as the Agent's command for it.
-			const sides =
-				takes.sideQuestions && takes.commands
-					? new LiveSideQuestions(
-							models.act,
-							changed,
-							() => this.#conversation.entries.at(-1)?.id ?? null,
-						)
-					: null;
+			const sides = takes.commands
+				? new LiveSideQuestions(
+						driver,
+						changed,
+						() => this.#conversation.entries.at(-1)?.id ?? null,
+					)
+				: null;
+			this.#background = background;
 			this.#controls = controls;
+			this.#driver = driver;
 			this.#models = models;
+			this.#pages = pages;
+			this.#requests = requests;
 			this.#sides = sides;
 			this.#switch = conversations;
 			this.#terminal = terminal;
-			this.#requests = requests;
-			this.#unreadScreen = unreadScreen;
 			this.terminal = {
+				actOnPage: async (step) => answerResult(await driver.act(pageIntent(step))),
 				answer: (answer) => requests.answer(answer),
+				cancelSideQuestion: sides === null ? null : (questionId) => sides.cancel(questionId),
+				clearInput: async () => answerResult(await driver.act({ kind: 'clear-input' })),
 				closeControl: (controlId) => controls.closeList(controlId),
 				compact: () => terminal.compact(),
 				dismiss: (requestId) => requests.dismiss(requestId),
-				leaveControl: () => models.leave(),
+				editQueued: (messageId) => terminal.editQueued(messageId),
 				newConversation: () => conversations.start(),
 				openControl: (controlId) => controls.openList(controlId),
+				removeQueued: (messageId) => terminal.removeQueued(messageId),
 				resume: (conversationId) => conversations.resume(conversationId),
 				send: (message) => {
 					conversations.stay();
 					return sides?.ask(message) ?? terminal.send(message);
 				},
 				sendQueuedNow: (messageId) => terminal.sendQueuedNow(messageId),
-				clearInput: takes.clearInput
-					? async (text) => {
-							const cleared = await models.act({ kind: 'clear-input', text });
-							if (cleared.kind === 'confirmed') return CLEARED;
-							return cleared.kind === 'refused'
-								? { kind: 'refused', reason: cleared.reason }
-								: CLEARED_UNSURE;
-						}
-					: null,
 				setControl: (controlId, optionId) => controls.choose(controlId, optionId),
 				stop: () => terminal.stop(),
-				cancelSideQuestion: sides === null ? null : (questionId) => sides.cancel(questionId),
+				showBackground: (taskId) => background.show(taskId, this.#commandsRunning()),
+				stopBackground: (taskId) => background.stop(taskId, this.#commandsRunning()),
+				takeHandedBack: (id) => driver.take(id),
 			};
 		}
 		this.#snapshot = this.#take();
@@ -357,14 +357,6 @@ export class LiveRecordFeed implements LiveConversationFeed {
 	readonly actions: Partial<ConversationActions> = {};
 
 	readonly terminal: LiveTerminalActions | null;
-
-	readonly askedIn = (): LiveAskedIn => this.#requests?.askedIn() ?? null;
-
-	readonly unreadScreen = (): LiveUnreadScreen | null => this.#unreadScreen?.current() ?? null;
-
-	readonly closeUnreadScreen = (): void => this.#unreadScreen?.close();
-
-	readonly pageOpen = (): boolean => this.#unreadScreen?.pageOpen() ?? false;
 
 	/** Whether another conversation the window hears of now is one the person went to from this one. */
 	leaving(): boolean {
@@ -404,46 +396,32 @@ export class LiveRecordFeed implements LiveConversationFeed {
 		this.#changed();
 	}
 
-	/** Leaves a line after what the conversation holds now that a screen was dealt with in the terminal. */
-	noteHandledInTerminal(): void {
-		this.#leave({
-			blocking: true,
-			id: `terminal-handled-${String(this.#lines.length + 1)}`,
-			kind: 'request',
-			origin: { kind: 'main' },
-			outcome: 'elsewhere',
-			request: { kind: 'terminal', note: null },
-			time: Date.now(),
-		});
-	}
-
 	/**
-	 * What the Session reads of the Agent's screen now: whether a turn is under way, its settings, and
-	 * the requests to answer.
+	 * What the Session reads of the Agent's screen now: whether a turn is under way, its settings, the
+	 * requests to answer, and what its input box and queue hold.
 	 */
 	setInterface(reading: LiveInterfaceReading): void {
 		const said = activityOn(reading);
-		const listing = reading.kind === 'read' && reading.surface.kind === 'conversations';
 		this.#screenSays = said !== null;
-		// A screen the Session cannot read for a moment leaves what it read last. One that says nothing
-		// of a turn, as the Agent's list of its earlier conversations, leaves it to what the Session
-		// observes.
-		if (reading.kind === 'read' || reading.kind === 'none') this.#screenActivity = said;
-		const listWas = this.#agentListOpen;
-		const draftWas = this.#agentDraft;
-		if (reading.kind === 'read') this.#agentListOpen = listing;
-		else if (reading.kind === 'none') this.#agentListOpen = false;
-		// What the Agent's input box holds shows only with that box, and stays under what covers it.
-		if (reading.kind === 'read' && reading.surface.kind === 'main') {
-			this.#agentDraft = reading.surface.draft;
-		} else if (reading.kind === 'none') this.#agentDraft = false;
+		// A screen that says nothing of a turn, as a page the Agent shows over one, leaves what it said
+		// last, until the Session observes another.
+		if (reading.kind === 'none') this.#screenActivity = null;
+		else if (said !== null) this.#screenActivity = said;
+		if (reading.kind === 'none') this.#main = null;
+		// The Agent's list of its models takes the place of its input box.
+		else if (reading.kind === 'read' && reading.surface.kind === 'main') {
+			if (reading.surface.models === null) this.#main = reading.surface;
+		}
 		this.#settleActivity();
+		this.#pages?.read(reading);
+		this.#background?.look();
 		this.#models?.read(reading);
 		this.#controls?.read(reading);
+		this.#terminal?.read(reading);
 		this.#requests?.read(reading);
 		this.#sides?.read(reading);
-		this.#unreadScreen?.read(reading);
-		if (this.#agentListOpen !== listWas || this.#agentDraft !== draftWas) this.#changed();
+		if (this.#driver?.quiet === true) this.#settle();
+		else this.#changed();
 	}
 
 	/** What the Session observes the Agent doing, which counts where the Agent's screen does not say. */
@@ -456,9 +434,8 @@ export class LiveRecordFeed implements LiveConversationFeed {
 	}
 
 	/** The command a subagent's request on the Agent's screen leaves out; null for none to tell. */
-	setUnshownCommand(command: ConversationSnapshot['unshownCommand']): void {
-		this.#unshownCommand = command;
-		this.#changed();
+	setUnshownCommand(command: UnshownCommand | null): void {
+		this.#requests?.setUnshownCommand(command);
 	}
 
 	/** How the subagents stand whose states the record leaves open, as their own records say. */
@@ -472,14 +449,33 @@ export class LiveRecordFeed implements LiveConversationFeed {
 		this.#disposed = true;
 		if (this.#ending !== null) clearTimeout(this.#ending.timer);
 		this.#ending = null;
+		this.#background?.dispose();
 		this.#controls?.dispose();
 		this.#models?.dispose();
 		this.#sides?.dispose();
 		this.#switch?.dispose();
 		this.#terminal?.dispose();
 		this.#requests?.dispose();
-		this.#unreadScreen?.dispose();
+		this.#pages?.dispose();
+		this.#driver?.dispose();
 		this.#listeners.clear();
+	}
+
+	/**
+	 * Takes the Agent's screen as it stands with nothing under way there: a page that shows is one for
+	 * the person, and what the Agent's input box holds was left there.
+	 */
+	#settle(): void {
+		this.#pages?.look();
+		const draft = this.#main?.draft ?? null;
+		this.#agentDraft = draft;
+		this.#terminal?.settle(draft?.text ?? null);
+		this.#changed();
+	}
+
+	/** The commands the Agent runs in the background now. */
+	#commandsRunning(): readonly BackgroundTask[] {
+		return this.#tasks().filter(({ kind, state }) => kind === 'command' && state === 'running');
 	}
 
 	#settleActivity(): void {
@@ -538,7 +534,7 @@ export class LiveRecordFeed implements LiveConversationFeed {
 	 * over by its own time, and a subagent whose state the record leaves open only where its own
 	 * record says it works.
 	 */
-	#background(): readonly BackgroundTask[] {
+	#tasks(): readonly BackgroundTask[] {
 		const now = this.now();
 		const tasks: BackgroundTask[] = [];
 		let next: number | null = null;
@@ -548,7 +544,9 @@ export class LiveRecordFeed implements LiveConversationFeed {
 				if (task.endsAt <= now) continue;
 				next = Math.min(next ?? task.endsAt, task.endsAt);
 			}
-			if (task.kind !== 'subagent' || task.state !== 'unknown') tasks.push(task);
+			if (task.kind === 'command' && task.state === 'running') {
+				tasks.push({ ...task, canStop: this.#terminal !== null });
+			} else if (task.kind !== 'subagent' || task.state !== 'unknown') tasks.push(task);
 			else if (task.stepId !== null && this.#subagentStates.get(task.stepId) === 'running') {
 				tasks.push({ ...task, state: 'running' });
 			}
@@ -584,27 +582,24 @@ export class LiveRecordFeed implements LiveConversationFeed {
 					? null
 					: Math.round((this.#unread / MEGABYTE) * PLACEHOLDER_PIXELS_PER_MEGABYTE),
 			),
-			background: this.#background(),
+			background: this.#tasks(),
 		};
 		if (terminal === null) return snapshot;
 		const last = conversation.entries.at(-1);
-		let capabilities = TERMINAL_CAPABILITIES;
-		if (this.#sides !== null) capabilities = SIDE_CAPABILITIES;
-		else if (terminal.takesCommands) capabilities = COMMAND_CAPABILITIES;
 		return {
 			...snapshot,
-			capabilities,
+			agentDraft: this.#agentDraft,
+			agentPage: this.#pages?.page() ?? null,
+			agentScreenUnread: this.#pages?.unread() ?? false,
+			capabilities: terminal.takesCommands ? COMMAND_CAPABILITIES : TERMINAL_CAPABILITIES,
 			controls:
 				this.#controls?.controls(last?.kind === 'turn' && last.ending === null) ??
 				snapshot.controls,
 			conversation: this.#settingsLines.placed(conversation),
+			handedBack: this.#driver?.handedBack(),
 			pending: this.#requests?.pending() ?? snapshot.pending,
 			queue: terminal.queued(),
-			unshownCommand: this.#unshownCommand,
-			agentListOpen: this.#agentListOpen,
-			agentPageOpen: (this.#unreadScreen?.current()?.close ?? null) !== null,
-			agentDraft: this.#agentDraft,
-			agentScreenUnread: (this.#unreadScreen?.current() ?? null) !== null,
+			reviews: this.#main?.reviews ?? 0,
 			sideQuestions: this.#sides?.asked(),
 		};
 	}

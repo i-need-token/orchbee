@@ -3,6 +3,7 @@ export type {
 	ConversationActionResult,
 	ConversationActions,
 	ConversationAttachResult,
+	ConversationCommandTime,
 	ConversationEarlierList,
 	ConversationFeed,
 	ConversationFocusRequest,

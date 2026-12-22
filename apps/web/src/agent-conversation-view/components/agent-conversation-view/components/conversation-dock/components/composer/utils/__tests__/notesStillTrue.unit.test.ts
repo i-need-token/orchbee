@@ -9,7 +9,7 @@ function noted(id: number, cause: ComposerNote['cause']): ComposerNote {
 
 describe('the notes above the input box', () => {
 	it('keep one about what stands in the way until the box saw it stand, then leave once it is over', () => {
-		const page = noted(1, 'agent-page');
+		const page = noted(1, 'agent-screen');
 		// The Agent refused for a page this window has yet to read: the note stays.
 		const unread = [page];
 		expect(notesStillTrue(unread, () => false)).toBe(unread);

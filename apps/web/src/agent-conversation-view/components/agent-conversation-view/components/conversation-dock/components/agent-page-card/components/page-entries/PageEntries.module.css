@@ -1,0 +1,73 @@
+/* The parts of a page one under the other, each on the card's surface: rows without lines between
+   them, titles as small labels, text in paragraphs, facts as names with their values beside them, and
+   output in monospace that scrolls sideways in a box of its own. */
+.list {
+	display: flex;
+	flex-direction: column;
+	min-inline-size: 0;
+	margin: 0 calc(var(--ob-ref-space-2) * -1);
+	padding: 0;
+	list-style: none;
+}
+
+.heading {
+	margin: var(--ob-ref-space-1) 0 0;
+	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-label-sm);
+}
+
+.heading:first-child {
+	margin-block-start: 0;
+}
+
+.text {
+	margin: 0;
+	color: var(--ob-sys-color-text-primary);
+	font: var(--ob-sys-typography-body-sm);
+	overflow-wrap: anywhere;
+	white-space: pre-wrap;
+}
+
+.facts {
+	display: grid;
+	grid-template-columns: max-content minmax(0, 1fr);
+	gap: var(--ob-ref-space-1) var(--ob-ref-space-3);
+	margin: 0;
+	font: var(--ob-sys-typography-body-sm);
+}
+
+.fact {
+	display: contents;
+}
+
+.label {
+	color: var(--ob-sys-color-text-muted);
+}
+
+.value {
+	min-inline-size: 0;
+	margin: 0;
+	overflow-wrap: anywhere;
+}
+
+.value[data-code] {
+	font: var(--ob-sys-typography-code-sm);
+}
+
+.output {
+	box-sizing: border-box;
+	min-inline-size: 0;
+	margin: 0;
+	padding: var(--ob-ref-space-2) var(--ob-ref-space-3);
+	overflow-x: auto;
+	border-radius: var(--ob-ref-radius-sm);
+	background: var(--ob-sys-color-surface-subtle);
+	color: var(--ob-sys-color-text-primary);
+	font: var(--ob-sys-typography-code-sm);
+}
+
+.offers {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--ob-ref-space-1);
+}

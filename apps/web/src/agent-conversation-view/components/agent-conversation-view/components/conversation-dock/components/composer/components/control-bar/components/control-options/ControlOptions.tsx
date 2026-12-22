@@ -35,11 +35,6 @@ interface ControlOptionsProps {
 	readonly refusal: { readonly reason: string | null } | null;
 	/** Chooses a value; null where the Agent takes no choice from here. */
 	readonly onChoose: ((control: ConversationControl, optionId: string) => void) | null;
-	/**
-	 * Leaves the Agent's own list open where the conversation shows what the Agent draws, to pick with
-	 * the keys a value the menu does not show; null where it cannot show there.
-	 */
-	readonly onInPlace: (() => void) | null;
 	/** Asks the Agent to open its own list again, after it did not. */
 	readonly onRetry: () => void;
 }
@@ -139,26 +134,24 @@ function OptionRows({
 }
 
 /**
- * The Agent's own list while it is open: its models, where a choice is saved, the way to those the
- * list holds beyond them, and the efforts the current model can think with.
+ * The Agent's own list while it is open: its models, where a choice is saved, and the efforts the
+ * current model can think with.
  */
 function ListedValues({
 	list,
 	onChoose,
-	onInPlace,
 	onKeep,
 	shown,
 	source,
 }: {
 	readonly list: ConversationControlList;
 	readonly onChoose: ((optionId: string) => void) | null;
-	readonly onInPlace: (() => void) | null;
 	readonly onKeep: () => void;
 	readonly shown: ShownControl;
 	readonly source: AgentConversationSource;
 }): ReactNode {
 	const intl = useOrchbeeIntl();
-	const { current, efforts, more, options, writesAgentConfig } = list;
+	const { current, efforts, options, writesAgentConfig } = list;
 	const { choosing, control, group } = shown;
 	return (
 		<>
@@ -180,11 +173,6 @@ function ListedValues({
 					onChoose={onChoose}
 					onKeep={onKeep}
 				/>
-				{more && onInPlace !== null ? (
-					<DropdownMenuItem onClick={onInPlace}>
-						{intl.formatMessage(messages.controlOthers)}
-					</DropdownMenuItem>
-				) : null}
 			</DropdownMenuGroup>
 			{efforts === null ? null : (
 				<>
@@ -215,7 +203,6 @@ function ListedValues({
 export function ControlOptions({
 	list,
 	onChoose,
-	onInPlace,
 	onRetry,
 	refusal,
 	shown,
@@ -232,7 +219,6 @@ export function ControlOptions({
 				shown={shown}
 				source={source}
 				onChoose={choose}
-				onInPlace={onInPlace}
 				onKeep={() => list?.close(control)}
 			/>
 		);
