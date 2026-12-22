@@ -476,6 +476,7 @@ export const Composer = memo(function Composer({
 		empty: text === '' && !withPieces,
 		handedBack,
 		kept: canType ? draft.kept : null,
+		own: () => change(text, caretNow()),
 		restore: restoreText,
 		show: (held) => {
 			setText(held);

@@ -6,7 +6,13 @@ import type {
 	ConversationSnapshot,
 	ConversationUnsentDraft,
 } from '../../../../../../../agent-conversation-view-ports';
-import { draftKey, followAgentDraft, keptCopy, type AgentDraftCopy } from '../utils/agent-draft';
+import {
+	cameOutOfAgent,
+	draftKey,
+	followAgentDraft,
+	keptCopy,
+	type AgentDraftCopy,
+} from '../utils/agent-draft';
 import { joinBefore } from '../utils/composer-text';
 
 interface AgentDraftBox {
@@ -21,6 +27,8 @@ interface AgentDraftBox {
 	readonly empty: boolean;
 	/** Shows a text of the Agent's box as it stands there, which is not a draft of the person's. */
 	readonly show: (text: string) => void;
+	/** The text the box shows, until now the Agent's as it stood there, is a draft of the person's. */
+	readonly own: () => void;
 	/** Puts a text back into the box, before what the person typed there. */
 	readonly restore: (text: string) => void;
 	/** The box has the text with this id. */
@@ -40,6 +48,7 @@ export function useAgentDraft({
 	empty,
 	handedBack,
 	kept,
+	own,
 	restore,
 	show,
 	taken,
@@ -63,13 +72,25 @@ export function useAgentDraft({
 		const fresh = handedBack.filter(({ id }) => !seen.current.has(id));
 		if (fresh.length === 0) return;
 		seen.current = new Set(handedBack.map(({ id }) => id));
+		const after = cameOutOfAgent(
+			copy,
+			fresh.map((one) => one.text),
+		);
+		const untouched = copy.copied === text;
+		if (after !== copy) {
+			setFollowed(after);
+			if (untouched) own();
+		}
 		const inBox = draftKey(text);
 		const had = copy.had === null ? null : draftKey(copy.had);
 		const back = fresh.filter((one) => draftKey(one.text) !== had);
 		const lost = back.filter((one) => draftKey(one.text) !== inBox);
 		if (lost.length > 0) restore(lost.map((one) => one.text).reduce(joinBefore));
-		// One the box shows again already, as a message that never went, is still worth its word.
-		const shown = fresh.filter((one) => back.includes(one) || draftKey(one.text) === inBox);
+		// One the box shows again already, as a message that never went, is still worth its word, but not
+		// one it showed all along.
+		const shown = fresh.filter((one) =>
+			draftKey(one.text) === inBox ? !untouched : back.includes(one),
+		);
 		if (shown.length > 0) cameBack(shown.every(({ asked }) => asked));
 		for (const { id } of fresh) taken(id);
 	});

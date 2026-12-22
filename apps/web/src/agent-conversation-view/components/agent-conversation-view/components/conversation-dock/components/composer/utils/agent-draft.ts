@@ -39,6 +39,16 @@ function next(copy: AgentDraftCopy, changed: Partial<AgentDraftCopy>): AgentDraf
 }
 
 /**
+ * How the box stands once `texts` came out of the Agent's own: one it showed as it stood there is the
+ * person's own text from then on, which no longer goes with the Agent's.
+ */
+export function cameOutOfAgent(copy: AgentDraftCopy, texts: readonly string[]): AgentDraftCopy {
+	if (copy.copied === null) return copy;
+	const key = draftKey(copy.copied);
+	return texts.some((text) => draftKey(text) === key) ? next(copy, { copied: null }) : copy;
+}
+
+/**
  * Takes over what the Agent's own input box holds, so that a text left there is the person's to go on
  * with: into an empty box, once, which follows it from then on, as the person types it on another
  * device or clears it there, until they change it here. Words of their own in the box stay as they
