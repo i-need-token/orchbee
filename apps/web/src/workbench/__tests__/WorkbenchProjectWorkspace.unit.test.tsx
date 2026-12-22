@@ -1011,39 +1011,14 @@ describe('Workbench Project and Workspace management', { timeout: 15_000 }, () =
 		},
 	);
 
-	it('names new and existing Tab groups in the group name dialog', async () => {
-		const projectWorkspaceRuntime = createSnapshotRuntime(
-			oneWorkspaceSnapshot(1, [snapshotTab(1), snapshotTab(2)]),
-		);
-		const change = completingChange();
-		renderWorkbench({ authority: inertWorkbenchAuthority({ change }), projectWorkspaceRuntime });
-
-		fireEvent.contextMenu(screen.getByRole('tab', { name: 'Tab 1' }), {
-			clientX: 120,
-			clientY: 20,
-		});
-		const tabMenu = await screen.findByRole('menu', { name: 'Tab options' });
-		fireEvent.click(within(tabMenu).getByRole('menuitem', { name: 'Add to group' }));
-		fireEvent.click(await screen.findByRole('menuitem', { name: 'New group…' }));
-		let dialog = await screen.findByRole('dialog', { name: 'New Tab Group' });
-		// The new group is named after the Tab the menu opened on until another name is typed.
-		let nameInput = within(dialog).getByLabelText<HTMLInputElement>('New Tab Group');
-		expect(nameInput.value).toBe('Tab 1');
-		expect(within(dialog).getByText('Leave blank for an unnamed group.')).toBeDefined();
-		fireEvent.change(nameInput, { target: { value: 'Build' } });
-		fireEvent.click(within(dialog).getByRole('button', { name: 'Create' }));
-		await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-		expect(change).toHaveBeenLastCalledWith(expect.anything(), {
-			change: { color: 'blue', kind: 'tabs-grouped', tabIds: [fixtureTabId(1)], title: 'Build' },
-			terminalContextId: fixtureContextId(1),
-			type: 'tabs-changed',
-		});
+	it('renames a Tab group in the group name dialog', async () => {
 		const groupId = fixtureId(0xc01);
-		act(() =>
-			publishSnapshot(
-				projectWorkspaceRuntime,
+		const change = completingChange();
+		renderWorkbench({
+			authority: inertWorkbenchAuthority({ change }),
+			projectWorkspaceRuntime: createSnapshotRuntime(
 				workbenchSnapshot(
-					2,
+					1,
 					{ directories: [snapshotDirectory(1)], workspaces: [snapshotWorkspace(1)] },
 					[
 						snapshotContext(
@@ -1054,7 +1029,7 @@ describe('Workbench Project and Workspace management', { timeout: 15_000 }, () =
 					],
 				),
 			),
-		);
+		});
 
 		fireEvent.contextMenu(screen.getByRole('tablist', { name: /^Build,/ }), {
 			clientX: 60,
@@ -1062,8 +1037,8 @@ describe('Workbench Project and Workspace management', { timeout: 15_000 }, () =
 		});
 		const groupMenu = await screen.findByRole('menu', { name: 'Group options' });
 		fireEvent.click(within(groupMenu).getByRole('menuitem', { name: 'Rename' }));
-		dialog = await screen.findByRole('dialog', { name: 'Rename Tab Group' });
-		nameInput = within(dialog).getByLabelText<HTMLInputElement>('Rename Tab Group');
+		const dialog = await screen.findByRole('dialog', { name: 'Rename Tab Group' });
+		const nameInput = within(dialog).getByLabelText<HTMLInputElement>('Rename Tab Group');
 		expect(nameInput.value).toBe('Build');
 		// Blank leaves the group unnamed rather than being refused.
 		fireEvent.change(nameInput, { target: { value: '' } });

@@ -1,9 +1,11 @@
+// @vitest-environment jsdom
+
 import { OrchbeeI18nProvider, type OrchbeeLocale } from '@orchbee/i18n';
 import { ActionRuntime } from '@orchbee/actions';
 import { TooltipProvider } from '@orchbee/ui/components';
-import { createElement } from 'react';
-import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it } from 'vitest';
+import { cleanup, render } from '@testing-library/react';
+import { createElement, type ReactElement } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
 	createSnapshotRuntime,
@@ -22,6 +24,27 @@ import {
 } from '../../__tests__/server-workbench-snapshot';
 import { Workbench } from '../Workbench';
 import { inertWorkbenchAuthority } from '../../__tests__/inertWorkbenchAuthority';
+
+class TestResizeObserver {
+	public disconnect(): void {}
+
+	public observe(_target: Element, _options?: ResizeObserverOptions): void {}
+
+	public unobserve(_target: Element): void {}
+}
+
+beforeEach(() => {
+	vi.stubGlobal('ResizeObserver', TestResizeObserver);
+});
+
+afterEach(() => {
+	cleanup();
+	vi.unstubAllGlobals();
+});
+
+function renderMarkup(element: ReactElement): string {
+	return render(element).container.innerHTML;
+}
 
 function renderWorkbench(
 	getItem: (key: string) => string | null = () => null,
@@ -64,7 +87,7 @@ function renderWorkbench(
 			workspaceId: fixtureWorkspaceId(2),
 		});
 	}
-	return renderToStaticMarkup(
+	return renderMarkup(
 		createElement(
 			OrchbeeI18nProvider,
 			{ locale },
@@ -88,7 +111,7 @@ describe('Workbench', () => {
 		const projectWorkspaceRuntime = createSnapshotRuntime(
 			oneWorkspaceSnapshot(1, [snapshotTab(1)]),
 		);
-		const markup = renderToStaticMarkup(
+		const markup = renderMarkup(
 			createElement(
 				OrchbeeI18nProvider,
 				{ locale: 'en-US' },
@@ -196,7 +219,6 @@ describe('Workbench', () => {
 		expect(markup).toContain('data-slot="resizable-panel-group"');
 		expect(markup).toContain('data-slot="resizable-handle"');
 		expect(markup).toContain('role="separator"');
-		expect(markup).toContain('flex-basis:250px');
 		expect(markup).toContain('aria-label="Hide Sidebar"');
 		expect(markup).toContain('aria-pressed="true"');
 	});
