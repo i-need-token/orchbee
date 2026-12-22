@@ -19,6 +19,7 @@ mod console_interrupt;
 mod destructive_request;
 mod diagnostics;
 mod execution;
+pub(crate) mod guide;
 mod input_source;
 mod installation;
 pub(crate) mod invocation_route;
@@ -438,52 +439,6 @@ pub(crate) fn default_config(locale: Locale) -> Output {
     let actions = crate::client_view::Bindings::default_key_action_bindings();
     let config = orchbee_local_runtime::default_user_settings_toml_with_actions(&actions);
     fixed_text(&config, locale)
-}
-
-/// Print the same build's offline Agent instructions through the bounded sink.
-pub(crate) fn skill(locale: Locale) -> Output {
-    let guide = match locale {
-        Locale::EnUs => include_str!("../docs/cli-agent-skill.md"),
-        Locale::ZhCn => include_str!("../docs/cli-agent-skill.zh-CN.md"),
-    };
-    fixed_text(&released_guide(guide), locale)
-}
-
-/// The marker lines that enclose guide passages about surfaces a release withholds. A start marker
-/// may name the command words its passage is about, as `<!-- unreleased browser -->` does, so the
-/// passage shows once a release offers them; a bare one follows every withheld surface.
-const UNRELEASED_START: &str = "<!-- unreleased";
-const UNRELEASED_END: &str = "<!-- /unreleased -->";
-
-/// A release leaves out the passages about the surfaces it withholds; every build drops the marker
-/// lines themselves.
-fn released_guide(guide: &str) -> String {
-    use crate::invocation::grammar::{withheld, withholds_unreleased};
-    let mut dropping = false;
-    guide
-        .split_inclusive('\n')
-        .filter(|line| {
-            let line = line.trim_end();
-            if line == UNRELEASED_END {
-                dropping = false;
-                return false;
-            }
-            let Some(words) = line
-                .strip_prefix(UNRELEASED_START)
-                .and_then(|rest| rest.strip_suffix("-->"))
-                .filter(|words| words.starts_with(' '))
-            else {
-                return !dropping;
-            };
-            let words: Vec<&str> = words.split_whitespace().collect();
-            dropping = if words.is_empty() {
-                withholds_unreleased()
-            } else {
-                withheld(&words).is_some()
-            };
-            false
-        })
-        .collect()
 }
 
 /// One effectful command: the mutation executor owns Workbench actions, while

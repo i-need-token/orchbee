@@ -24,7 +24,8 @@ pub(crate) enum ParseFailureKind {
 /// The invocation context a usage diagnostic is anchored to. `Path` carries a
 /// real help path ("project list"), so its hint points at `orchbee <path>
 /// --help`; `Literal` carries display text with no such spelling
-/// ("orchbee --version"), so its hint falls back to the root.
+/// ("orchbee --version"), so its hint falls back to the root, or to the Agent guide for
+/// "orchbee --skill".
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum UsageContext {
     Root,
@@ -51,6 +52,8 @@ pub(crate) enum ExpectedValue {
     LentNodeId,
     /// The `install` operand: a release version such as `0.1.0-beta.30`.
     ReleaseVersion,
+    /// The operand of `--skill`: a topic of the Agent guide.
+    GuideTopic,
     PluginId,
     PluginActionId,
     ConfiguredCommandId,

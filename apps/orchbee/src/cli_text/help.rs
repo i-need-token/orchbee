@@ -2,7 +2,7 @@
 //! the invocation grammar's responsibility; this file owns only user-facing copy.
 
 use super::Locale;
-use crate::invocation::{CommandPath, Family, HelpTopic};
+use crate::invocation::{CommandPath, Family, GuideTopic, HelpTopic};
 
 /// Authored command syntax and localized constraints, independent of layout.
 /// The syntax is retained as a single field so mutually exclusive operand forms
@@ -20,23 +20,19 @@ impl HelpDetails {
 }
 
 impl super::CliText {
+    /// Where a command runs, when that is not everywhere.
     pub(crate) const fn cli_grammar_availability(
         self,
         availability: crate::invocation::grammar::Availability,
-    ) -> &'static str {
+    ) -> Option<&'static str> {
         match (self.locale, availability) {
-            (Locale::EnUs, crate::invocation::grammar::Availability::Windows) => {
-                "Execution currently requires Windows. Syntax, help and completion are available on every platform; other hosts return unsupported-platform (exit 4)."
-            }
-            (Locale::ZhCn, crate::invocation::grammar::Availability::Windows) => {
-                "执行目前需要 Windows。所有平台均公开相同语法、帮助与补全；其他宿主返回 unsupported-platform（退出码 4）。"
-            }
-            (Locale::EnUs, crate::invocation::grammar::Availability::Portable) => {
-                "Syntax, help and completion are identical on every platform. The selected execution adapter retains its documented capabilities and defaults; unavailable operations return unsupported-platform (exit 4)."
-            }
-            (Locale::ZhCn, crate::invocation::grammar::Availability::Portable) => {
-                "所有平台的语法、帮助与补全相同。所选执行适配保留文档规定的能力和默认值；未实现的操作返回 unsupported-platform（退出码 4）。"
-            }
+            (_, crate::invocation::grammar::Availability::Portable) => None,
+            (Locale::EnUs, crate::invocation::grammar::Availability::Windows) => Some(
+                "Execution currently requires Windows. Syntax, help and completion are available on every platform; other hosts return unsupported-platform (exit 4).",
+            ),
+            (Locale::ZhCn, crate::invocation::grammar::Availability::Windows) => Some(
+                "执行目前需要 Windows。所有平台均公开相同语法、帮助与补全；其他宿主返回 unsupported-platform（退出码 4）。",
+            ),
         }
     }
 
@@ -806,6 +802,7 @@ pub(crate) enum HelpText {
     OpenTerminal,
     NewWorkspace,
     ListAgents,
+    ReadGuide,
     ShowHelp,
     ShowVersion,
     ShowSkill,
@@ -815,9 +812,13 @@ pub(crate) enum HelpText {
     FormatScope,
     Synopsis,
     ConfigLocation,
-    Reference,
     Completion,
     CompletionExample,
+    AgentStartExample,
+    AgentElsewhereExample,
+    AgentWaitExample,
+    AgentSendExample,
+    AgentRules,
     SessionRules,
     MachinePlacementRules,
 }
@@ -857,11 +858,15 @@ impl super::CliText {
                 "创建工作区及其首个终端。",
             ),
             HelpText::ListAgents => ("See your active Agents.", "查看正在运行的 Agent。"),
+            HelpText::ReadGuide => (
+                "For an AI Agent: the one page to read first.",
+                "给 AI Agent：先读这一页。",
+            ),
             HelpText::ShowHelp => ("Show this help and exit.", "显示本帮助后退出。"),
             HelpText::ShowVersion => ("Print the installed version.", "显示已安装的版本。"),
             HelpText::ShowSkill => (
-                "Print the offline Agent guide.",
-                "显示离线 Agent 使用指南。",
+                "Print the guide for AI Agents: its first page, or one topic.",
+                "显示给 AI Agent 的指南：第一页，或一个主题。",
             ),
             HelpText::Session => (
                 "Select a local Orchbee session; default: default.",
@@ -881,10 +886,6 @@ impl super::CliText {
                 "Configuration: {config-file}. ORCHBEE_HOME moves the whole data folder; ORCHBEE_CONFIG_FILE moves only the configuration file. Use orchbee config check to inspect it and orchbee doctor to check the whole installation.",
                 "配置：{config-file}。ORCHBEE_HOME 移动整个数据文件夹；ORCHBEE_CONFIG_FILE 只移动配置文件。使用 orchbee config check 检查配置，使用 orchbee doctor 检查整个安装。",
             ),
-            HelpText::Reference => (
-                "Offline guide: orchbee --skill. Command help: orchbee help <command>.",
-                "离线指南：orchbee --skill。命令帮助：orchbee help <command>。",
-            ),
             HelpText::Completion => (
                 "Print a shell completion script to stdout. Nothing is installed and no user files are changed.",
                 "向标准输出打印 Shell 补全脚本；不安装内容，不更改用户文件。",
@@ -896,10 +897,46 @@ impl super::CliText {
             HelpText::CompletionExample => {
                 ("Print the zsh completion script.", "输出 zsh 补全脚本。")
             }
+            HelpText::AgentStartExample => (
+                "Start an Agent, name it and give it its first task.",
+                "启动一个 Agent，给它名字和第一个任务。",
+            ),
+            HelpText::AgentElsewhereExample => (
+                "The same on another computer; orchbee machine list shows them.",
+                "同上，但在另一台电脑上；orchbee machine list 会列出它们。",
+            ),
+            HelpText::AgentWaitExample => (
+                "Wait until both have finished or one asks something, then show what each said.",
+                "等到两个都完成或其中一个提问，然后显示各自说了什么。",
+            ),
+            HelpText::AgentSendExample => (
+                "Write to an Agent, also while it works. Its answer comes to your own terminal.",
+                "给一个 Agent 写消息，它正在工作时也可以。回答会送到你自己的终端。",
+            ),
+            HelpText::AgentRules => (
+                "A new Agent opens in a Tab beside yours. It knows nothing of your conversation, so its task has to say what to do, where, and what to answer. 'agent wait' replaces polling and can be run again when something cut it off. Agents can write to each other too: tell each one the other's name. 'orchbee --skill' has all of this on one page.",
+                "新的 Agent 在你旁边的标签页中打开。它不了解你们的对话，所以任务里要写明做什么、在哪里做、回答什么。'agent wait' 代替轮询，被打断后可以再次运行。Agent 之间也能互相写消息：把对方的名字告诉它们。'orchbee --skill' 用一页讲清这些。",
+            ),
         };
         match self.locale {
             Locale::EnUs => english,
             Locale::ZhCn => chinese,
+        }
+    }
+
+    /// Where more about the command family `family` stands: its topic of the Agent guide, if it has
+    /// one, and the help of each command.
+    pub(crate) fn cli_help_reference(self, family: &str) -> String {
+        let topic = GuideTopic::about(family)
+            .map(|topic| format!(" {}", topic.as_str()))
+            .unwrap_or_default();
+        match self.locale {
+            Locale::EnUs => {
+                format!("Guide: orchbee --skill{topic}. Command help: orchbee help <command>.")
+            }
+            Locale::ZhCn => {
+                format!("指南：orchbee --skill{topic}。命令帮助：orchbee help <command>。")
+            }
         }
     }
 

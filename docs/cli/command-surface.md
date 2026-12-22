@@ -222,10 +222,19 @@ identity. A bare ID that selects different resources across both kinds is ambigu
 - The installed binary is the authority for its own grammar. Every listed command path present in
   the build is reachable through `--help` descent, `completion`, and the machine schema listing.
 - An executable that ships an embedded Agent Skill prints it through one offline root option and
-  the Skill describes the same build it is embedded in.
-- Help for a family includes a bounded footer pointing to the embedded Skill and command help;
-  it never depends on a checkout path or instructs an Agent to run a bare executable for discovery
-  when the bare executable launches an interface.
+  the Skill describes the same build it is embedded in. The option alone prints the page to read
+  first, which names the version of the build, shows how to work with other Agents and lists the
+  topics that hold the rest; its one optional operand selects a topic. The tools Agents run commands
+  with cut a long output, so each page stays under 16 KiB. The commands and options a page names are
+  tested against the grammar.
+- One topic of the Skill lists the changes since earlier releases for an Agent whose notes are older
+  than the build. A change that adds, drops or alters what a caller types or relies on adds its line
+  there, under the last release.
+- Help for a family includes a bounded footer pointing to the embedded Skill, at the topic about that
+  family where there is one, and to command help; it never depends on a checkout path or instructs
+  an Agent to run a bare executable for discovery when the bare executable launches an interface.
+  Where several commands of a family are used together, its page shows them in the shared examples
+  section.
 - Nothing about discovery depends on a running service.
 
 ## Environment variables

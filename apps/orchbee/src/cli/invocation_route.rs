@@ -33,7 +33,7 @@ pub(crate) fn admit(selected: &SelectedRequest) -> Result<(), Failure> {
         Request::RootHelp
             | Request::Help(_)
             | Request::Version
-            | Request::Skill
+            | Request::Skill(_)
             | Request::Completion(_)
             | Request::Query {
                 command: QueryCommand::ApiSchema { .. },

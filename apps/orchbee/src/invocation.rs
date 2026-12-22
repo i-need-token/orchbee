@@ -79,6 +79,7 @@ mod agent_options;
 mod argv;
 mod dispatch;
 mod failure;
+mod guide;
 pub(crate) mod handles;
 mod launch_options;
 mod option_scope;
@@ -105,6 +106,7 @@ pub(crate) use failure::{
 use failure::{
     identifier, missing_command, missing_required, unexpected_argument, unknown_command,
 };
+pub(crate) use guide::{GuidePage, GuideTopic};
 use help::resolve_help_path;
 pub(crate) use help::usage_option_candidates;
 use launch_options::{
@@ -957,8 +959,8 @@ pub(crate) enum Request {
         mouse: bool,
     },
     Version,
-    /// The embedded, locale-selected Agent guide; no runtime capabilities.
-    Skill,
+    /// A page of the embedded, locale-selected Agent guide; no runtime capabilities.
+    Skill(GuidePage),
     /// An invocation that reaches a command surface this release withholds; it is refused before
     /// any grammar or runtime work.
     Withheld(grammar::Withheld),

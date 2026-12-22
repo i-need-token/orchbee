@@ -79,13 +79,14 @@ fn command(path: CommandPath, locale: Locale) -> Document {
             })
             .collect(),
     });
+    let arguments = examples::arguments(path);
     let mut examples = vec![Row {
-        label: example(path),
+        label: example(path, arguments),
         description: String::new(),
     }];
     if crate::invocation::grammar::help_flags(path).contains(&"--format") {
         examples.push(Row {
-            label: example_with_options(path, &["--format", "json"]),
+            label: example(path, &[arguments, &["--format", "json"]].concat()),
             description: String::new(),
         });
     }
@@ -97,20 +98,17 @@ fn command(path: CommandPath, locale: Locale) -> Document {
     });
     sections.push(Section::Paragraphs {
         heading: CliText::new(locale).cli_help_text(HelpText::Notes).into(),
-        paragraphs: std::iter::once(
-            CliText::new(locale)
-                .cli_grammar_availability(
-                    crate::invocation::grammar::specification(path).availability,
-                )
-                .to_owned(),
-        )
-        .chain(
-            details
-                .notes
-                .split("\n\n")
-                .map(crate::cli_text::fill_environment_placeholders),
-        )
-        .collect(),
+        paragraphs: CliText::new(locale)
+            .cli_grammar_availability(crate::invocation::grammar::specification(path).availability)
+            .map(str::to_owned)
+            .into_iter()
+            .chain(
+                details
+                    .notes
+                    .split("\n\n")
+                    .map(crate::cli_text::fill_environment_placeholders),
+            )
+            .collect(),
     });
     Document {
         title: format!("orchbee {}", path.as_str()),
@@ -120,8 +118,7 @@ fn command(path: CommandPath, locale: Locale) -> Document {
         sections,
         footer: vec![
             CliText::new(locale)
-                .cli_help_text(HelpText::Reference)
-                .into(),
+                .cli_help_reference(path.as_str().split(' ').next().unwrap_or_default()),
         ],
     }
 }
@@ -165,13 +162,9 @@ pub(super) fn usage_value(usage: &str, flag: &str) -> Option<String> {
 /// Windows, the backslash of zsh and bash elsewhere. Both shells read the single quotes alike.
 const CONTINUATION: char = if cfg!(windows) { '`' } else { '\\' };
 
-fn example(path: CommandPath) -> String {
-    example_with_options(path, &[])
-}
-
-fn example_with_options(path: CommandPath, options: &[&str]) -> String {
+fn example(path: CommandPath, arguments: &[&str]) -> String {
     let mut words = vec![format!("orchbee {}", path.as_str())];
-    for argument in examples::arguments(path).iter().chain(options) {
+    for argument in arguments {
         if argument
             .chars()
             .all(|ch| ch.is_ascii_alphanumeric() || "-_=.:/".contains(ch))

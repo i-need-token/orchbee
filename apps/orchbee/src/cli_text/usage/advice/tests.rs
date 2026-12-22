@@ -109,6 +109,43 @@ fn a_dropped_command_tells_its_release_whatever_follows_it() {
 }
 
 #[test]
+fn the_guide_lists_every_dropped_command_as_a_change() {
+    for guide in [
+        include_str!("../../../../docs/cli-agent-skill.md"),
+        include_str!("../../../../docs/cli-agent-skill.zh-CN.md"),
+    ] {
+        let (_, changes) = guide.split_once("<!-- topic changes: ").unwrap();
+        for dropped in names::DROPPED {
+            assert!(changes.contains(&format!("`{}`", dropped.path)));
+        }
+    }
+}
+
+#[test]
+fn a_guessed_guide_topic_names_the_one_that_tells_about_it() {
+    for (typed, meant) in [
+        ("agents", "agent"),
+        ("panel", "layout"),
+        ("workspaces", "layout"),
+        ("change", "changes"),
+    ] {
+        let value = typed.to_owned();
+        let advice = advice(&UsageReason::InvalidValue {
+            context: UsageContext::Literal("orchbee --skill"),
+            option: "--skill",
+            value,
+            expected: ExpectedValue::GuideTopic,
+        });
+        assert_eq!(advice.candidates, [meant], "{typed}");
+    }
+    let misplaced = advice(&UsageReason::MisplacedFlag {
+        context: UsageContext::Path("panel split"),
+        flag: "--skill",
+    });
+    assert_eq!(misplaced.candidates, ["orchbee --skill layout"]);
+}
+
+#[test]
 fn a_guessed_option_stays_inside_the_scope_of_its_command() {
     let agent_start = UsageContext::Path("agent start");
     for (context, typed, meant) in [

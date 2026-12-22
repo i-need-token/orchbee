@@ -1,6 +1,50 @@
 //! Executable syntax examples for each command, checked by the real parser.
 //! Operand values are illustrative; tests parse them without executing effects.
-use crate::invocation::CommandPath;
+use crate::{
+    cli_text::HelpText,
+    invocation::{CommandPath, Family},
+};
+
+/// The commands a family's own page shows together, where one alone does not tell how they are used.
+pub(super) const fn family(
+    family: Family,
+) -> &'static [(CommandPath, &'static [&'static str], HelpText)] {
+    match family {
+        Family::Agent => &[
+            (
+                CommandPath::AgentStart,
+                &["claude", "--name", "ada", "--task", "List the open bugs"],
+                HelpText::AgentStartExample,
+            ),
+            (
+                CommandPath::AgentStart,
+                &[
+                    "codex",
+                    "--name",
+                    "ben",
+                    "--machine",
+                    "mac",
+                    "--cwd",
+                    "/Users/me/shop",
+                    "--task",
+                    "Run the tests",
+                ],
+                HelpText::AgentElsewhereExample,
+            ),
+            (
+                CommandPath::AgentWait,
+                &["ada", "ben"],
+                HelpText::AgentWaitExample,
+            ),
+            (
+                CommandPath::AgentSend,
+                &["ben", "Which test failed?"],
+                HelpText::AgentSendExample,
+            ),
+        ],
+        _ => &[],
+    }
+}
 
 pub(super) fn arguments(path: CommandPath) -> &'static [&'static str] {
     match path {

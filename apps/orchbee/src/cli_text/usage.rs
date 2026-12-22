@@ -1,7 +1,7 @@
 //! Localized invocation rejection reasons; the invocation grammar owns admission.
 
 use super::Locale;
-use crate::invocation::{HelpTopic, UsageContext, help_paths};
+use crate::invocation::{GuideTopic, HelpTopic, UsageContext, help_paths};
 use std::sync::LazyLock;
 
 mod advice;
@@ -9,6 +9,12 @@ mod advice;
 /// The conditions of `agent wait --until`, as the grammar declares them.
 static UNTIL: LazyLock<String> =
     LazyLock::new(|| crate::invocation::grammar::values::UNTIL_VALUES.join(", "));
+
+/// What `--skill` takes.
+static TOPICS: LazyLock<String> = LazyLock::new(|| {
+    let topics = GuideTopic::all().map(GuideTopic::as_str);
+    topics.chain(["all"]).collect::<Vec<_>>().join(", ")
+});
 
 impl super::CliText {
     /// The localized `invalid-usage` stderr diagnostic: one concrete cause
@@ -30,6 +36,7 @@ impl super::CliText {
         };
         let hint = |context: UsageContext| match context {
             UsageContext::Path(path) => format!("orchbee {path} --help"),
+            UsageContext::Literal(guide @ "orchbee --skill") => guide.to_owned(),
             UsageContext::Root | UsageContext::Literal(_) => "orchbee --help".to_owned(),
         };
         let expected = |expected: ExpectedValue| match (self.locale, expected) {
@@ -455,6 +462,7 @@ impl super::CliText {
             }
             (Locale::ZhCn, ExpectedValue::AgentCursor) => "同一命令和后端返回的原样游标",
             (_, ExpectedValue::AgentWaitUntil) => UNTIL.as_str(),
+            (_, ExpectedValue::GuideTopic) => TOPICS.as_str(),
             (Locale::EnUs, ExpectedValue::AgentAfterRevision) => {
                 "a decimal integer from 0 to 9007199254740991"
             }
@@ -683,7 +691,8 @@ impl super::CliText {
                 context: ctx,
                 option,
                 value,
-                expected: ExpectedValue::SendKey | ExpectedValue::AgentWaitUntil,
+                expected:
+                    ExpectedValue::SendKey | ExpectedValue::AgentWaitUntil | ExpectedValue::GuideTopic,
             } if !candidates.is_empty() => (
                 match self.locale {
                     Locale::EnUs => format!("Invalid value {} for '{option}'.", echo(value)),
@@ -820,17 +829,17 @@ impl super::CliText {
         let advice::Dropped { path, release, now } = dropped;
         match (self.locale, now) {
             (Locale::EnUs, Some(now)) => format!(
-                "'orchbee {path}' was dropped in {release}. Use 'orchbee {now}' instead. Run 'orchbee {now} --help'.\n"
+                "'orchbee {path}' was dropped in {release}. Use 'orchbee {now}' instead. 'orchbee --skill changes' lists what else changed. Run 'orchbee {now} --help'.\n"
             ),
             (Locale::ZhCn, Some(now)) => format!(
-                "'orchbee {path}' 已在 {release} 中移除，请改用 'orchbee {now}'。请运行 ‘orchbee {now} --help’。\n"
+                "'orchbee {path}' 已在 {release} 中移除，请改用 'orchbee {now}'。'orchbee --skill changes' 列出其他变化。请运行 ‘orchbee {now} --help’。\n"
             ),
-            (Locale::EnUs, None) => {
-                format!("'orchbee {path}' was dropped in {release}, and nothing replaces it.\n")
-            }
-            (Locale::ZhCn, None) => {
-                format!("'orchbee {path}' 已在 {release} 中移除，没有替代命令。\n")
-            }
+            (Locale::EnUs, None) => format!(
+                "'orchbee {path}' was dropped in {release}, and nothing replaces it. 'orchbee --skill changes' lists what else changed.\n"
+            ),
+            (Locale::ZhCn, None) => format!(
+                "'orchbee {path}' 已在 {release} 中移除，没有替代命令。'orchbee --skill changes' 列出其他变化。\n"
+            ),
         }
     }
 

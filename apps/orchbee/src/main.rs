@@ -89,7 +89,7 @@ fn opens_data_root(request: &invocation::Request) -> bool {
         invocation::Request::Version
             | invocation::Request::RootHelp
             | invocation::Request::Help(_)
-            | invocation::Request::Skill
+            | invocation::Request::Skill(_)
             | invocation::Request::Withheld(_)
             | invocation::Request::DefaultConfig
             | invocation::Request::Completion(_)
@@ -211,7 +211,7 @@ fn main() -> ExitCode {
             }
             Ok(invocation::Request::RootHelp) => cli::root_help(locale),
             Ok(invocation::Request::Help(topic)) => cli::help(topic, locale),
-            Ok(invocation::Request::Skill) => cli::skill(locale),
+            Ok(invocation::Request::Skill(page)) => cli::guide::print(page, locale),
             // Admission refuses a withheld surface before dispatch; this keeps the same answer.
             Ok(invocation::Request::Withheld(feature)) => {
                 cli::failure_output(cli::invocation_route::withheld(feature), None, locale)

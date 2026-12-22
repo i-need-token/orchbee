@@ -1,21 +1,21 @@
 use std::{error::Error, ffi::OsStr};
 
 #[test]
-fn skill_is_offline_localized_and_describes_the_native_surface() -> Result<(), Box<dyn Error>> {
-    for locale in ["en_US.UTF-8", "zh_CN.UTF-8"] {
-        let output = crate::staged_client::command()
-            .arg("--skill")
-            .env("LC_ALL", locale)
-            .env("ORCHBEE_RUNTIME_BASE", "invalid-relative-runtime")
-            .output()?;
-        assert!(output.status.success());
-        assert!(output.stderr.is_empty());
-        let document = String::from_utf8(output.stdout)?;
-        assert!(document.contains("orchbee completion powershell"));
-        assert!(document.contains("--after-revision"));
-        assert!(document.contains("--paste"));
-        assert!(document.contains("1 MiB"));
-        assert!(document.contains("Windows"));
+fn skill_is_offline_localized_and_names_this_build() -> Result<(), Box<dyn Error>> {
+    for (locale, topic) in [("en_US.UTF-8", "# Agents\n"), ("zh_CN.UTF-8", "# Agent\n")] {
+        let page = |arguments: &[&str]| -> Result<String, Box<dyn Error>> {
+            let output = crate::staged_client::command()
+                .args(arguments)
+                .env("LC_ALL", locale)
+                .env("ORCHBEE_RUNTIME_BASE", "invalid-relative-runtime")
+                .output()?;
+            assert!(output.status.success());
+            assert!(output.stderr.is_empty());
+            Ok(String::from_utf8(output.stdout)?)
+        };
+        let title = concat!("# orchbee ", env!("CARGO_PKG_VERSION"));
+        assert!(page(&["--skill"])?.starts_with(title));
+        assert!(page(&["--skill", "agent"])?.starts_with(topic));
     }
     Ok(())
 }

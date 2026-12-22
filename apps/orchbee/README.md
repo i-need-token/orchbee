@@ -233,9 +233,9 @@ modifying profiles. A development or test Client therefore registers its own `ob
 name and never takes over the release `orchbee` completer. For Unicode pipelines in Windows
 PowerShell 5.1, set `$OutputEncoding = [Text.UTF8Encoding]::new($false)` in the invoking script;
 PowerShell chooses the bytes sent to a native command. Orchbee preserves those bytes and does not
-repair prior shell encoding loss. `orchbee --skill` prints the embedded [Agent
-guide](docs/cli-agent-skill.md) offline, or its [`zh-CN` product
-copy](docs/cli-agent-skill.zh-CN.md) under that locale.
+repair prior shell encoding loss. `orchbee --skill` prints the first page of the embedded [Agent
+guide](docs/cli-agent-skill.md) offline and `orchbee --skill <topic>` one topic of it, from its
+[`zh-CN` product copy](docs/cli-agent-skill.zh-CN.md) under that locale.
 
 ## macOS and Linux local startup
 

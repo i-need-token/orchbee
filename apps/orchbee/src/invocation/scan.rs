@@ -3,9 +3,9 @@
 
 use super::{
     ExpectedValue, FailureEnvelope, HelpTopic, Options, OutputFormat, ParseFailure, Request,
-    SelectedRequest, UsageContext, UsageReason, grammar, help, help_paths, misplaced_operand,
-    reject_extras, reject_filters, resolve_help_path, resolve_words, selection_envelope,
-    unknown_command, usage_with,
+    SelectedRequest, UsageContext, UsageReason, grammar, guide, help, help_paths,
+    misplaced_operand, reject_extras, reject_filters, resolve_help_path, resolve_words,
+    selection_envelope, unknown_command, usage_with,
 };
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -334,9 +334,12 @@ pub(super) fn scan(tokens: Vec<String>) -> Result<SelectedRequest, ParseFailure>
 
 fn resolve(positionals: Vec<Token>, options: Options) -> Result<Request, ParseFailure> {
     let envelope = selection_envelope(options.format);
-    if positionals.len() == 1 && matches!(positionals[0], Token::SkillFlag) {
-        reject_extras(&options, UsageContext::Literal("orchbee --skill"), envelope)?;
-        return Ok(Request::Skill);
+    if let [Token::SkillFlag, rest @ ..] = &positionals[..]
+        && rest.iter().all(|token| matches!(token, Token::Word(_)))
+    {
+        reject_extras(&options, guide::CONTEXT, envelope)?;
+        let words = rest.iter().filter_map(word_literal).collect::<Vec<_>>();
+        return guide::request(&words, envelope);
     }
     // Every version spelling is legal only as the sole root invocation.
     if positionals.len() == 1 && matches!(positionals[0], Token::VersionFlag(_)) {

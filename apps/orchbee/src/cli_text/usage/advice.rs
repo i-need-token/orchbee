@@ -3,7 +3,7 @@
 //! This projection never changes parsing, resolves live resources, or executes a command.
 
 use crate::invocation::{
-    AgentWaitCondition, ExpectedValue, HelpTopic, UsageContext, UsageReason, help_paths,
+    AgentWaitCondition, ExpectedValue, GuideTopic, HelpTopic, UsageContext, UsageReason, help_paths,
 };
 
 mod names;
@@ -111,6 +111,18 @@ pub(super) fn advice(reason: &UsageReason) -> Advice {
             value, expected, ..
         } if value.len() <= 64 && value.is_ascii() => {
             only(self::value(value, *expected).into_iter().collect())
+        }
+        UsageReason::MisplacedFlag {
+            context: UsageContext::Path(path),
+            flag: "--skill",
+        } => {
+            let family = path.split(' ').next().unwrap_or(path);
+            let topic = GuideTopic::about(family).map(GuideTopic::as_str);
+            only(vec![
+                format!("orchbee --skill {}", topic.unwrap_or_default())
+                    .trim_end()
+                    .to_owned(),
+            ])
         }
         _ => Advice::default(),
     }
@@ -228,6 +240,18 @@ fn value(typed: &str, expected: ExpectedValue) -> Option<String> {
             }),
         ExpectedValue::StartDirectory if matches!(typed, "." | "./" | ".\\") => {
             Some("current".to_owned())
+        }
+        ExpectedValue::GuideTopic => {
+            let singular = lower.strip_suffix('s').unwrap_or(&lower);
+            GuideTopic::about(&lower)
+                .or_else(|| GuideTopic::about(singular))
+                .map(GuideTopic::as_str)
+                .or_else(|| {
+                    close(&lower, GuideTopic::all().map(GuideTopic::as_str))
+                        .first()
+                        .copied()
+                })
+                .map(str::to_owned)
         }
         ExpectedValue::AgentStartTimeout
         | ExpectedValue::AgentWaitTimeout

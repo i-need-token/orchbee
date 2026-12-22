@@ -166,14 +166,21 @@ fn prompt_help_keeps_transport_details_in_the_offline_guide() {
     }
 }
 
+/// The examples of every command and of the families that show their own.
+fn every_example() -> impl Iterator<Item = (CommandPath, &'static [&'static str])> {
+    help_paths().iter().flat_map(|path| match path.topic() {
+        HelpTopic::Command(command) => vec![(command, examples::arguments(command))],
+        HelpTopic::Family(family) => examples::family(family)
+            .iter()
+            .map(|(command, arguments, _)| (*command, *arguments))
+            .collect(),
+    })
+}
+
 #[test]
 fn command_examples_are_admitted_without_executing_them() {
     let mut failures = Vec::new();
-    for path in help_paths() {
-        let HelpTopic::Command(command) = path.topic() else {
-            continue;
-        };
-        let arguments = examples::arguments(command);
+    for (command, arguments) in every_example() {
         assert!(arguments.iter().all(|argument| !argument.contains('\'')));
         let words = command
             .as_str()
@@ -239,11 +246,8 @@ fn server_help_exposes_existing_stop_and_its_confirmation_boundary() {
 #[test]
 fn example_continuations_preserve_whole_quoted_operands() {
     let marker = format!(" {}\n", super::CONTINUATION);
-    for path in help_paths() {
-        let HelpTopic::Command(command) = path.topic() else {
-            continue;
-        };
-        let script = example(command);
+    for (command, arguments) in every_example() {
+        let script = example(command, arguments);
         let joined = script.replace(&marker, " ");
         assert!(!joined.contains('\n'), "{command:?}: {script}");
         assert!(
@@ -252,7 +256,7 @@ fn example_continuations_preserve_whole_quoted_operands() {
                 .all(|line| ratatui::text::Line::from(line).width() <= crate::help::WIDTH - 4),
             "{command:?}: {script}"
         );
-        for argument in examples::arguments(command) {
+        for argument in arguments {
             assert!(joined.contains(argument), "{command:?}: lost {argument}");
             if !argument
                 .chars()

@@ -1,6 +1,7 @@
 //! Navigation pages project the admitted help paths, so adding a command cannot
 //! leave it hidden behind a separately maintained directory of verbs.
 
+use super::{example, examples};
 use crate::cli_text::{CliText, HelpText};
 use crate::help::{Document, Row, Section, render};
 use crate::{
@@ -87,6 +88,10 @@ pub(crate) fn root(locale: Locale) -> String {
                     "orchbee agent list",
                     CliText::new(locale).cli_help_text(HelpText::ListAgents),
                 ),
+                row(
+                    "orchbee --skill",
+                    CliText::new(locale).cli_help_text(HelpText::ReadGuide),
+                ),
             ],
         },
     ];
@@ -116,7 +121,7 @@ pub(crate) fn root(locale: Locale) -> String {
             CliText::new(locale).cli_help_text(HelpText::ShowVersion),
         ),
         row(
-            "--skill",
+            "--skill [<topic>]",
             CliText::new(locale).cli_help_text(HelpText::ShowSkill),
         ),
     ];
@@ -280,8 +285,26 @@ pub(crate) fn directory(topic: HelpTopic, locale: Locale) -> Document {
             },
         );
     }
+    if let HelpTopic::Family(family) = topic
+        && let examples = examples::family(family)
+        && !examples.is_empty()
+    {
+        sections.push(Section::Examples {
+            heading: CliText::new(locale)
+                .cli_help_text(HelpText::Examples)
+                .into(),
+            examples: examples
+                .iter()
+                .map(|(command, arguments, purpose)| Row {
+                    label: example(*command, arguments),
+                    description: CliText::new(locale).cli_help_text(*purpose).into(),
+                })
+                .collect(),
+        });
+    }
     {
         let notes = match topic {
+            HelpTopic::Family(Family::Agent) => Some(HelpText::AgentRules),
             HelpTopic::Family(Family::Server | Family::Session) => Some(HelpText::SessionRules),
             HelpTopic::Family(Family::Machine) => Some(HelpText::MachinePlacementRules),
             _ => None,
@@ -297,11 +320,7 @@ pub(crate) fn directory(topic: HelpTopic, locale: Locale) -> Document {
     if topic != HelpTopic::Family(Family::Completion) {
         footer.push(CliText::new(locale).cli_help_next(path));
     }
-    footer.push(
-        CliText::new(locale)
-            .cli_help_text(HelpText::Reference)
-            .into(),
-    );
+    footer.push(CliText::new(locale).cli_help_reference(words[0]));
     Document {
         title: format!("orchbee {path}"),
         summary: CliText::new(locale).cli_help_summary(topic).into(),

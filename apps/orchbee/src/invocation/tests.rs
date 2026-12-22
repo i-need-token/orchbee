@@ -305,9 +305,10 @@ use orchbee_workbench_protocol::{
 
 use super::PanelRelocationDestination;
 use super::{
-    AgentTarget, CommandPath, CompletionShell, ExpectedValue, FailureEnvelope, Family, HelpTopic,
-    MutationCommand, OutputFormat, ParseFailure, ParseFailureKind, QueryCommand, Request, Resource,
-    TabContext, Target, TerminalSendInput, UsageContext, UsageReason, WaitPattern, parse_request,
+    AgentTarget, CommandPath, CompletionShell, ExpectedValue, FailureEnvelope, Family, GuidePage,
+    GuideTopic, HelpTopic, MutationCommand, OutputFormat, ParseFailure, ParseFailureKind,
+    QueryCommand, Request, Resource, TabContext, Target, TerminalSendInput, UsageContext,
+    UsageReason, WaitPattern, parse_request,
 };
 
 fn parse(arguments: &[&str]) -> Result<Request, ParseFailure> {
@@ -315,9 +316,18 @@ fn parse(arguments: &[&str]) -> Result<Request, ParseFailure> {
 }
 
 #[test]
-fn offline_skill_is_a_sole_root_mode() {
-    assert_eq!(parse(&["--skill"]), Ok(Request::Skill));
+fn offline_skill_takes_one_page_and_stands_alone() {
+    let topic = GuideTopic::named("agent").unwrap();
+    for (words, page) in [
+        (vec!["--skill"], GuidePage::Start),
+        (vec!["--skill", "agent"], GuidePage::Topic(topic)),
+        (vec!["--skill", "all"], GuidePage::All),
+    ] {
+        assert_eq!(parse(&words), Ok(Request::Skill(page)), "{words:?}");
+    }
     for words in [
+        vec!["--skill", "agent", "terminal"],
+        vec!["agent", "--skill"],
         vec!["--skill", "--format", "json"],
         vec!["--skill", "status"],
         vec!["status", "--skill"],
