@@ -317,6 +317,7 @@ export function useWorkbenchFileBarHost({
 		changes: () => fileBar.gitSession?.changes ?? null,
 		coverTerminal: view.coverTerminal,
 		elsewhere: tabElsewhere,
+		fileBarOverContent: fileBar.overlay !== null,
 		fileBarShown: fileBar.toggle.shown,
 		fileOpened: fileBar.fileOpened,
 		floatingFrame: view.floatingFrame,

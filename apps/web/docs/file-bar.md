@@ -281,7 +281,8 @@ same frame (`src/floating-frame/`), which behaves as follows.
   it there, as when the Sidebar or the File Bar widens or the window narrows, moves it back inside
   in the same frame and gives the place back once there is room again.
 - It is non-modal: a `region` landmark, never a dialog, so focus routing does not treat it as an
-  exclusive surface, and it joins the region cycle after the File Bar.
+  exclusive surface, and it joins the region cycle after the File Bar, except while a File Bar over
+  the terminal area hides its picture-in-picture.
 - What replaces the terminal behind it (another Tab or Workspace, focus entering a region it covers,
   an Action that types into the current terminal) shrinks it to picture-in-picture. The overlay
   derives these from Workbench state and focus, not from individual controls, so a new control needs

@@ -119,6 +119,8 @@ interface UseWorkbenchFileOverlayOptions {
 	readonly changes: () => FileOverlayChanges | null;
 	/** Marks the terminal covered while the shown overlay is open over it. */
 	readonly coverTerminal: WorkbenchFocusRouting['coverTerminal'];
+	/** Whether the File Bar shows over the terminal area, where it hides picture-in-picture. */
+	readonly fileBarOverContent: boolean;
 	/** Whether the File Bar shows, docked or over the content, from which a file is likely to open. */
 	readonly fileBarShown: boolean;
 	/**
@@ -375,6 +377,7 @@ export function useWorkbenchFileOverlay({
 	changes,
 	coverTerminal,
 	elsewhere,
+	fileBarOverContent,
 	fileBarShown,
 	fileOpened,
 	floatingFrame,
@@ -894,11 +897,13 @@ export function useWorkbenchFileOverlay({
 		registry.retain(new Set(workspaces.map((workspace) => workspace.id)));
 	}, [registry, workspaces]);
 	// The shown overlay takes its place in the region cycle after the File Bar: open, its active tab
-	// takes the keys; shrunk, picture-in-picture does. A floating window takes its own place there.
+	// takes the keys; shrunk, picture-in-picture does, unless a File Bar over the terminal area hides
+	// it. A floating window takes its own place there.
+	const reached = open || (shown && !fileBarOverContent);
 	React.useEffect(() => {
-		if (areas || !shown) return undefined;
+		if (areas || !reached) return undefined;
 		return supplyFocusRegion('file-overlay', focusRow);
-	}, [areas, focusRow, shown, supplyFocusRegion]);
+	}, [areas, focusRow, reached, supplyFocusRegion]);
 	// The open overlay covers the terminal, which then takes no keys by itself, as when focus leaves
 	// for nowhere, and the keyboard given back comes to the overlay rather than going behind it.
 	React.useEffect(() => {

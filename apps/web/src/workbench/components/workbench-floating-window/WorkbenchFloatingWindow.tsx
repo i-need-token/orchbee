@@ -238,10 +238,12 @@ export function WorkbenchFloatingWindow({
 		if (pip) ask();
 		else focusContent();
 	});
-	const shown = kind !== 'closed';
+	// Picture-in-picture lies hidden beneath a File Bar over the terminal area, so the region cycle
+	// goes past it there.
+	const reached = pip ? !layout.underFileBar : kind !== 'closed';
 	React.useEffect(
-		() => (shown ? supplyFocusRegion('file-overlay', focusRegion) : undefined),
-		[focusRegion, shown, supplyFocusRegion],
+		() => (reached ? supplyFocusRegion('file-overlay', focusRegion) : undefined),
+		[focusRegion, reached, supplyFocusRegion],
 	);
 	// The active Tab selects nothing as it is pressed, so behind the own views its press shows the Area.
 	// The Area takes the keys as the press ends: until then the press would give them to the Tab.

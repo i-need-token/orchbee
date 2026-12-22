@@ -74,11 +74,12 @@ exclusive keyboard surfaces are not members of the ring and retain their narrowe
 Where the Session lays out Areas of Tabs, the ring goes one Area at a time instead: the visible
 sidebar, then the layout's regions in the layout's order, from left to right and top to bottom, each
 docked Area, whose Tab row is part of it, and the File Bar where the layout holds it, with the
-Workspace's floating window just before the first docked Area, picture in picture included. The
-docked Areas behind a maximized one keep their stops, and so does the File Bar there. Reaching an
-Area brings it in front with the keys on what its focused Panel shows: the floating window comes out
-of picture in picture, so the keyboard alone restores it, a docked Area shrinks the window over it,
-and an Area or the File Bar behind a maximized one restores the layout.
+Workspace's floating window just before the first docked Area, picture in picture included unless
+the File Bar lies over it. The docked Areas behind a maximized one keep their stops, and so does the
+File Bar there. Reaching an Area brings it in front with the keys on what its focused Panel shows:
+the floating window comes out of picture in picture, so the keyboard alone restores it, a docked
+Area shrinks the window over it, and an Area or the File Bar behind a maximized one restores the
+layout.
 
 The Tab Strip is one composite focus stop. Its remembered roving item is the active Tab on first
 entry and the last still-live keyboard-focused item on re-entry. A collapsed group header is the
