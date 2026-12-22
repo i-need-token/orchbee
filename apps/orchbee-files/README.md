@@ -54,12 +54,13 @@ They are the contract a Client builds on; no single declaration holds them.
   reported.
 - `fs.grant` from a tree or a diff needs the path in scope already; a Save As destination, a
   terminal link the person followed, a tab that was restored or that another terminal's files opened,
-  or the operating system's open may name any path, since the person chose it explicitly. The owner
-  decided on 2026-12-02 that following a terminal link grants the one file it opens, wherever on the
-  machine it lies, as a pick in Quick Open does and as VS Code opens it, rather than refusing a file
-  past the boundary: the terminal can already read it. The entry is read before the grant is
-  recorded, so a grant that fails grants nothing, and a directory is refused; a Save As destination
-  where nothing is yet is granted without an entry, and the save creates it.
+  or the operating system's open may name any path, since the person chose it explicitly, and so may
+  an image that an open Markdown file shows from its own folder. The owner decided on 2026-12-02 that
+  following a terminal link grants the one file it opens, wherever on the machine it lies, as a pick
+  in Quick Open does and as VS Code opens it, rather than refusing a file past the boundary: the
+  terminal can already read it. The entry is read before the grant is recorded, so a grant that fails
+  grants nothing, and a directory is refused; a Save As destination where nothing is yet is granted
+  without an entry, and the save creates it.
 - `fs.stat` with source `terminal-link` states the places a terminal file link may name, at most
   three in the order following it tries them, wherever they lie, and admits nothing. The owner
   decided on 2026-12-13 that a terminal shows a file link only once its file is known to exist, so

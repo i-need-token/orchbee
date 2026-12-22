@@ -6,6 +6,7 @@ import {
 	filePathKey,
 	filePathName,
 	filePathParent,
+	isFilePathWithin,
 	readFileSnapshot,
 	type FilePathRules,
 	type FileResource,
@@ -26,6 +27,8 @@ interface UseWorkbenchMarkdownLinksOptions {
 }
 
 interface LocatedFile {
+	/** Whether it lies in the folder its path starts from, or below it. */
+	readonly beside: boolean;
 	readonly resource: FileResource;
 	readonly rules: FilePathRules;
 }
@@ -44,7 +47,11 @@ async function locateFile(
 	const folder = document === null ? root : filePathParent(document.path, rules);
 	const located = resolveMarkdownPath(path, { document: folder, root }, rules);
 	if (located === null) return null;
-	return { resource: { key: filePathKey(located, rules), path: located }, rules };
+	return {
+		beside: folder !== null && isFilePathWithin(located, folder, rules),
+		resource: { key: filePathKey(located, rules), path: located },
+		rules,
+	};
 }
 
 /** What stands at the place a link's path means. */
@@ -107,9 +114,8 @@ export function useWorkbenchMarkdownLinks({
 		() => ({
 			follow: (document, path, signal, terminal) =>
 				read(terminal, (session) => followPath(session, document, path, signal)),
-			locate: async (document, path, signal, terminal) =>
-				(await read(terminal, (session) => locateFile(session, document, path, signal)))
-					?.resource ?? null,
+			locate: (document, path, signal, terminal) =>
+				read(terminal, (session) => locateFile(session, document, path, signal)),
 			openAddress,
 			revealFolder: revealInExplorer,
 		}),

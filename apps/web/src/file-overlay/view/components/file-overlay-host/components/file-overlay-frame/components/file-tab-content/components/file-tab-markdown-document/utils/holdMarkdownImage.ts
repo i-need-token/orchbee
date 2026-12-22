@@ -2,22 +2,24 @@ import type {
 	CodeEditorOverlayDocuments,
 	CodeEditorOverlayHold,
 } from '../../../../../../../../../../../code-editor';
-import type { FileResource } from '../../../../../../../../../../../file-session';
 import type {
 	MarkdownPreviewImage,
 	MarkdownPreviewImageState,
 } from '../../../../../../../../../../../markdown-preview';
+import type { FileOverlayMarkdownImage } from '../../../../../../../../../file-overlay-contract';
 
 const LOADING: MarkdownPreviewImageState = { kind: 'loading' };
 const MISSING: MarkdownPreviewImageState = { kind: 'missing' };
 
 /**
  * Holds an image of a Markdown document, whose file `locate` finds, as its own tab would hold it, so
- * that the preview shows the image again when its file changes, as VS Code's does.
+ * that the preview shows the image again when its file changes, as VS Code's does. Also as there, an
+ * image in the document's own folder shows wherever the document lies, and any other one only inside
+ * the folder of the session that `documents` read from.
  */
 export function holdMarkdownImage(
 	documents: CodeEditorOverlayDocuments,
-	locate: (signal: AbortSignal) => Promise<FileResource | null>,
+	locate: (signal: AbortSignal) => Promise<FileOverlayMarkdownImage | null>,
 ): MarkdownPreviewImage {
 	const controller = new AbortController();
 	const { signal } = controller;
@@ -31,13 +33,14 @@ export function holdMarkdownImage(
 		for (const listener of listeners) listener();
 	};
 	const show = async (): Promise<void> => {
-		const resource = await locate(signal);
+		const image = await locate(signal);
 		if (signal.aborted) return;
-		if (resource === null) {
+		if (image === null) {
 			update(MISSING);
 			return;
 		}
-		hold = documents.open(resource, { source: 'tree', text: false });
+		const source = image.beside ? 'restored' : 'tree';
+		hold = documents.open(image.resource, { source, text: false });
 		if (hold.kind !== 'image') {
 			// The preview has no use for what a name that is no image's opens as.
 			hold.release();

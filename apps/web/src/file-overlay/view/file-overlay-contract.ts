@@ -235,6 +235,13 @@ export interface FileOverlayMarkdownTarget {
 	readonly resource: FileResource;
 }
 
+/** The file an image's path in a Markdown document means, whether it exists or not. */
+export interface FileOverlayMarkdownImage {
+	/** Whether it lies in the document's own folder, or for a new file below the Workspace's root. */
+	readonly beside: boolean;
+	readonly resource: FileResource;
+}
+
 /** How a Markdown preview reaches what its document names outside itself. */
 export interface FileOverlayMarkdownLinks {
 	/**
@@ -249,13 +256,13 @@ export interface FileOverlayMarkdownLinks {
 		signal: AbortSignal,
 		terminal: string | null,
 	) => Promise<FileOverlayMarkdownTarget | null>;
-	/** The file an image's path in `document` means, whether it exists or not; null as for `follow`. */
+	/** The image that `path` in `document` means; null as for `follow`. */
 	readonly locate: (
 		document: FileResource | null,
 		path: string,
 		signal: AbortSignal,
 		terminal: string | null,
-	) => Promise<FileResource | null>;
+	) => Promise<FileOverlayMarkdownImage | null>;
 	/** Opens an address outside the machine's files where the person's other links open. */
 	readonly openAddress: (address: string) => void;
 	/** Shows a folder a link leads to in the Explorer, selected and with the keys. */

@@ -104,8 +104,8 @@ export function useFileTabMarkdownLinks({
 	};
 	const openImage = useMemoizedFn((path: string) => {
 		const signal = look();
-		void markdownLinks.locate(resource, path, signal, contents.terminalOf(tabId)).then((file) => {
-			if (file !== null && !signal.aborted) openFile({ resource: file });
+		void markdownLinks.locate(resource, path, signal, contents.terminalOf(tabId)).then((image) => {
+			if (image !== null && !signal.aborted) openFile({ resource: image.resource });
 		});
 	});
 	const openLink = useMemoizedFn((href: string) => {

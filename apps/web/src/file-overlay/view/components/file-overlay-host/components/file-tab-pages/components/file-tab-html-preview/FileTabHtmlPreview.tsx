@@ -77,8 +77,11 @@ export function FileTabHtmlPreview({
 	const ports = useMemo(
 		(): HtmlPreviewPorts => ({
 			holdFile: (file) => scope.openBytes(file),
-			locateFile: (path, from, signal) =>
-				markdownLinks.locate(from ?? resource, path, signal, contents.terminalOf(tabId)),
+			locateFile: async (path, from, signal) => {
+				const terminal = contents.terminalOf(tabId);
+				const file = await markdownLinks.locate(from ?? resource, path, signal, terminal);
+				return file?.resource ?? null;
+			},
 			openLink,
 		}),
 		[contents, markdownLinks, openLink, resource, scope, tabId],

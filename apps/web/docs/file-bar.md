@@ -198,12 +198,12 @@ is 4 ms.
   text stays in its tab all the same, as does what a diff compares it with, and can still be saved
   until the window's connection or the file service there ends.
 - What only a terminal's own scope serves goes through the terminal a tab was opened through while
-  that is open, and through the session that reads the tab's file from then on: versions in Git, the
-  images of a Markdown text, the [files of an HTML page](html-preview.md#what-a-page-reaches),
-  breadcrumbs, links in its text, Copy Relative Path and the folder Save As starts in. A Panel's
-  content on the Workspace's machine names no terminal, so there all of it goes through the
-  Workspace's session. A diff's version in a repository that session does not list is read for that
-  one file, as Git stores it.
+  that is open, and through the session that reads the tab's file from then on: versions in Git,
+  breadcrumbs, links in its text, the images of a Markdown text outside its own folder, the [files
+  of an HTML page](html-preview.md#what-a-page-reaches), Copy Relative Path and the folder Save As
+  starts in. A Panel's content on the Workspace's machine names no terminal, so there all of it goes
+  through the Workspace's session. A diff's version in a repository that session does not list is
+  read for that one file, as Git stores it.
 - A tab is its file's machine and key, so the same path opened on two machines shows in two tabs, and
   what a tab opens, such as a link in its text, its Markdown preview or a side of its diff, opens on
   its machine. Reveal in File Explorer is there only for this computer's files. A search reads the
@@ -221,9 +221,10 @@ is 4 ms.
   opened only to ask closes half a minute after its last question.
 - The Client asks for a grant only on an explicit gesture: opening, dropping, picking or typing a path,
   or following a terminal link, which grants the one file it opens wherever it lies
-  ([why](../../orchbee-files/README.md#scope-and-grants)). Resting the pointer on a terminal link
-  states its places and grants none. Grants are those of one session, so the one that reads a tab's
-  file asks for it.
+  ([why](../../orchbee-files/README.md#scope-and-grants)). An open Markdown text brings along the
+  images it shows from its own folder, as VS Code's preview does. Resting the pointer on a terminal
+  link states its places and grants none. Grants are those of one session, so the one that reads a
+  tab's file asks for it.
 - Git's prompts show only in a window viewing the Workspace. A secret lives in the quick input's
   memory alone and is cleared as the prompt settles; leaving the Workspace closes the question
   unanswered.
