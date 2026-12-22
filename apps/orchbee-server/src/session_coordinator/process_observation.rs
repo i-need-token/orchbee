@@ -212,8 +212,9 @@ pub(super) struct Sample {
     screen: Stability,
     screen_input_revision: u64,
     directory: Option<orchbee_workbench_protocol::WorkbenchDirectoryPath>,
-    /// The published run and the arguments after its program, read from that run's own row when
-    /// it is interactive for the run's provider: the only command line a resume source reads.
+    /// The run published last and the arguments after its program, read from that run's own row
+    /// when it is interactive for the run's provider: while the run is published, the only command
+    /// line a resume source reads. A run that ended leaves them for opening its Agent again.
     command_line: Option<(Selected, Vec<String>)>,
     /// The published run's processes and directory as this sample's rows gave them, which the
     /// process source read before a capture looks up.
@@ -535,7 +536,8 @@ impl SessionCoordinator {
             |p| p.screen.clone(),
         );
         let mut screen_input_revision = same.map_or(0, |p| p.screen_input_revision);
-        let command_line = published_command_line(sample, retained, same);
+        let command_line = published_command_line(sample, retained, same)
+            .or_else(|| tracked.and_then(|p| p.command_line.clone()));
         let run_processes = retained.and_then(|run| {
             let anchor = RunAnchor {
                 pid: run.pid,
@@ -682,8 +684,9 @@ fn published_command_line(
     same: Option<&Sample>,
 ) -> Option<(Selected, Vec<String>)> {
     let run = run?;
-    if let Some(kept) = same.and_then(|p| p.command_line.clone()) {
-        return Some(kept);
+    let kept = same.and_then(|p| p.command_line.as_ref());
+    if let Some(kept) = kept.filter(|(kept, _)| *kept == run) {
+        return Some(kept.clone());
     }
     let row = sample
         .processes
@@ -770,6 +773,20 @@ impl SessionCoordinator {
             .get(&key(&physical.binding))
             .filter(|sample| sample.target == *physical)?
             .published_command_line()
+    }
+
+    /// The run published last in the exact physical generation with the arguments after its
+    /// program, whether it still runs or ended, as its own sample row gave them, if any.
+    pub(crate) fn last_command_line(
+        &self,
+        physical: &TerminalAgentBinding,
+    ) -> Option<(Selected, &[String])> {
+        let sample = self
+            .process_samples
+            .get(&key(&physical.binding))
+            .filter(|sample| sample.target == *physical)?;
+        let (run, arguments) = sample.command_line.as_ref()?;
+        Some((*run, arguments.as_slice()))
     }
 
     /// The anchor of the run Panel reports attribute to the exact physical generation, if any.

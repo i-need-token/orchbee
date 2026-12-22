@@ -12,7 +12,7 @@
 //! not-resumed fact on its Presentation, the only thing Clients are shown; no session id is ever
 //! logged or published.
 use super::{
-    LocalTerminalService,
+    LocalTerminalService, agent_line,
     prompt_line::{self, Answer},
     prompt_readiness::MarkedShell,
 };
@@ -34,7 +34,6 @@ use std::{
 };
 
 mod admission;
-mod plan;
 mod signals;
 #[cfg(test)]
 mod tests;
@@ -502,7 +501,7 @@ impl LocalTerminalService {
             return Delivery::Done(Outcome::Skipped(Reason::Gone));
         };
         let powershell = shell == MarkedShell::ManagedPowerShell;
-        let token = if plan::takes_run_prefix(shell) {
+        let token = if agent_line::takes_run_prefix(shell) {
             match prompt_line::run_token() {
                 Some(token) => Some(token),
                 None => return Delivery::Done(self.consume(candidate, Reason::TokenUnavailable)),
@@ -510,7 +509,7 @@ impl LocalTerminalService {
         } else {
             None
         };
-        let Some(request) = plan::text(&session, shell, token.as_deref())
+        let Some(request) = agent_line::resuming(&session, shell, token.as_deref())
             .and_then(|text| prompt_line::request(target, &text, powershell))
         else {
             return Delivery::Done(self.consume(candidate, Reason::SendFailed));

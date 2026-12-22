@@ -6,7 +6,7 @@
 use super::{
     Admitted, Candidate, Reason,
     admission::{Readiness, readiness},
-    plan,
+    agent_line,
     signals::{Offer, Signals},
 };
 use crate::local_terminal_service::{
@@ -326,7 +326,7 @@ fn a_posix_resume_line_is_the_run_prefix_then_the_resume_words() {
             MarkedShell::ManagedBash,
             MarkedShell::ManagedFish,
         ] {
-            let line = plan::text(&session, shell, Some(token)).unwrap();
+            let line = agent_line::resuming(&session, shell, Some(token)).unwrap();
             // The prefix the shell's managed startup strips before the line runs with its token.
             let rest = line
                 .strip_prefix(&format!(": orchbee-run:{token}; "))

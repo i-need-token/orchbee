@@ -328,6 +328,50 @@
 			}
 		},
 		{
+			"name": "interface-act-reopen",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.panel-agent",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"action": {
+					"kind": "interface-act",
+					"presentationId": "33333333333333333333333333333333",
+					"expectedBinding": {
+						"workerId": "44444444444444444444444444444444",
+						"terminalId": "66666666666666666666666666666666"
+					},
+					"intent": {
+						"kind": "reopen",
+						"conversationId": "8c1f0a52-3f0e-4a8e-9a53-0d2b7c5e6f10"
+					}
+				}
+			}
+		},
+		{
+			"name": "interface-act-reopen-in-a-new-conversation",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.panel-agent",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"action": {
+					"kind": "interface-act",
+					"presentationId": "33333333333333333333333333333333",
+					"expectedBinding": {
+						"workerId": "44444444444444444444444444444444",
+						"terminalId": "66666666666666666666666666666666"
+					},
+					"intent": {
+						"kind": "reopen",
+						"conversationId": null
+					}
+				}
+			}
+		},
+		{
 			"name": "interface-act-command",
 			"direction": "request",
 			"document": {
@@ -1789,6 +1833,51 @@
 					},
 					"intent": {
 						"kind": "resume",
+						"conversationId": "../8c1f0a52-3f0e-4a8e-9a53-0d2b7c5e6f10"
+					}
+				}
+			}
+		},
+		{
+			"name": "interface-act-reopen-without-conversation",
+			"direction": "request",
+			"boundary": "schema",
+			"document": {
+				"kind": "workbench.panel-agent",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"action": {
+					"kind": "interface-act",
+					"presentationId": "33333333333333333333333333333333",
+					"expectedBinding": {
+						"workerId": "44444444444444444444444444444444",
+						"terminalId": "66666666666666666666666666666666"
+					},
+					"intent": {
+						"kind": "reopen"
+					}
+				}
+			}
+		},
+		{
+			"name": "interface-act-reopen-of-a-path",
+			"direction": "request",
+			"boundary": "schema",
+			"document": {
+				"kind": "workbench.panel-agent",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"action": {
+					"kind": "interface-act",
+					"presentationId": "33333333333333333333333333333333",
+					"expectedBinding": {
+						"workerId": "44444444444444444444444444444444",
+						"terminalId": "66666666666666666666666666666666"
+					},
+					"intent": {
+						"kind": "reopen",
 						"conversationId": "../8c1f0a52-3f0e-4a8e-9a53-0d2b7c5e6f10"
 					}
 				}

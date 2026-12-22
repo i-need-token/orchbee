@@ -188,6 +188,12 @@ pub enum AgentInterfaceIntent {
     /// Closes the side question the Agent shows above its prompt box, with the key it names for
     /// that: one still answered is cancelled.
     CloseSideQuestion {},
+    /// Opens the Agent again in the terminal it exited in, once the shell there waits for a line:
+    /// in the conversation `conversation_id`, or, where null, in a new one.
+    Reopen {
+        #[serde(deserialize_with = "nullable")]
+        conversation_id: Option<String>,
+    },
 }
 
 /// One option an intent names, by its number and its label.
@@ -291,6 +297,7 @@ impl AgentInterfaceIntent {
             | Self::ClosePage {}
             | Self::CloseSideQuestion {} => true,
             Self::Resume { conversation_id } => valid_id(conversation_id),
+            Self::Reopen { conversation_id } => conversation_id.as_deref().is_none_or(valid_id),
             Self::Trust { subject, label } => !subject.is_empty() && rows(subject) && field(label),
             Self::PressKey { page, key, row } => {
                 words(page) && key_name(key) && row.as_ref().is_none_or(|row| field(&row.text))

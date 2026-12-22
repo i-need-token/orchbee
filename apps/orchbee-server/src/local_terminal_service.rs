@@ -40,6 +40,7 @@ mod agent_confirmation;
 mod agent_drain_read;
 mod agent_integration;
 mod agent_interface;
+mod agent_line;
 mod agent_lookup;
 pub(crate) use agent_interface::{InterfaceStream, StreamReading};
 mod agent_names;

@@ -1,7 +1,7 @@
 //! One line typed into a shell at its confirmed prompt through the Host's gate: the records of
 //! that line, the request that sends them to one exact terminal, and what the gate's answer means.
-//! Agent session resume and Agent start delivery both type this way; whether and when to type
-//! stays with each of them.
+//! Agent session resume, Agent start delivery and opening an exited Agent again type this way;
+//! whether and when to type stays with each of them.
 use super::create_reference;
 use crate::session_coordinator::ProcessObservationTarget;
 use orchbee_client_server_protocol::{

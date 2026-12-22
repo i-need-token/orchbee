@@ -3037,6 +3037,28 @@
 						}
 					},
 					"required": ["kind"]
+				},
+				{
+					"$comment": "Opens the Agent again in the terminal it exited in, once the shell there waits for a line: in the conversation of this ID, or, where null, in a new one.",
+					"type": "object",
+					"additionalProperties": false,
+					"properties": {
+						"kind": {
+							"const": "reopen"
+						},
+						"conversationId": {
+							"anyOf": [
+								{
+									"type": "string",
+									"pattern": "^[0-9A-Za-z_-]{1,128}$"
+								},
+								{
+									"type": "null"
+								}
+							]
+						}
+					},
+					"required": ["kind", "conversationId"]
 				}
 			]
 		},

@@ -411,6 +411,16 @@ const AgentInterfaceIntentSchema = z.discriminatedUnion('kind', [
 	 * which cancels one it still answers.
 	 */
 	z.strictObject({ kind: z.literal('close-side-question') }).readonly(),
+	/**
+	 * Opens the Agent again in the terminal it exited in, once the shell there waits for a line: in
+	 * the conversation of this ID, or, where null, in a new one.
+	 */
+	z
+		.strictObject({
+			kind: z.literal('reopen'),
+			conversationId: AgentConversationIdSchema.nullable(),
+		})
+		.readonly(),
 ]);
 const interfaceCount = z.number().int().min(0).max(255);
 /** How an intent ended, never what the screen showed; `reason` is null exactly when it was confirmed. */

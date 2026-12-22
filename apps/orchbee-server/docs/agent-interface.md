@@ -4,7 +4,7 @@ The conversation view lets a person act on an Agent through the Agent's own inte
 message, stop a turn, answer a question, choose an option of a confirmation, approve or refuse a
 sub-agent's request, compact the conversation, switch the Agent's mode or its model, start a new
 conversation or go back to an earlier one, run any of its commands and use the page one opens, stop
-a background task and review a file. It also starts an Agent with what a person chose for
+a background task, review a file and open the Agent again once it exited. It also starts an Agent with what a person chose for
 the run and hands it the person's first message, and it asks an Agent what it offers before a run:
 its models, its commands and its earlier conversations. The Server carries out each such intent by
 typing the Agent's own keys into its terminal, and reads what the Agent shows into surfaces the view
@@ -160,6 +160,24 @@ typed, once it fails, and when the Agent exits, its Panel closes or the Server s
   cursor's logical line where shell integration marks it as a prompt, else the whole screen, each
   time from after the last marked prompt line among them; an alternate screen gives no rows. The
   rows stay in memory beside the start, and the Server keeps at most the 64 latest ended starts.
+
+## Opening an Agent again
+
+An Agent that exits, by a command, an error or on its own, leaves the shell it ran in. `reopen` types
+the line that runs it again there, for a person who goes on with its conversation, so the shell with
+what the person set up in it stays, and so does the terminal's place. It is the one intent that acts
+on no screen of the Agent's.
+
+- **The line of a resume.** The provider's program with the option that opens the conversation, or
+  without it in a new one, and the [carried options](agent-session-resume.md#carried-options) of the
+  last run in that terminal, whose command line the Server keeps in memory once the run ended.
+- **Only at a prompt.** The line goes in through the Host's prompt gate as a
+  [resume's](agent-session-resume.md) does, so never beside text a person typed there, into another
+  program, or into a shell whose prompt the Host does not mark. The Server tries for a few seconds,
+  since what the Agent started may outlive it for a moment.
+- **Typed once.** After the Host took the line nothing goes in again. The answer is `confirmed` once
+  the Agent runs there, which it also is where the Agent ran already, and `no-effect` once the shell
+  has waited for the next line for a few seconds with no Agent running.
 
 ## Agent lookups
 

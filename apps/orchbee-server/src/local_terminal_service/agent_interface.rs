@@ -4,6 +4,7 @@
 //! one the intent began with, and nobody has typed since the screen was read or just before.
 //! `../../docs/agent-interface.md` owns the rules.
 mod first_message;
+mod reopen;
 mod surface;
 
 pub(in crate::local_terminal_service) use first_message::exit_rows;
@@ -137,7 +138,11 @@ impl AgentInterfaces {
 /// the run's own files say of it.
 struct Place {
     target: ProcessObservationTarget,
+    /// The terminal's exact generation.
+    physical: TerminalAgentBinding,
     handle: WorkerRequestHandle,
+    /// Whether the terminal runs on this computer.
+    here: bool,
     run: Option<HostAgentRun>,
 }
 
@@ -357,10 +362,10 @@ const fn answers(intent: &AgentInterfaceIntent) -> bool {
     )
 }
 
-/// The script's intent for `intent`. agy's own command for a side question asks it as one, which
-/// goes in beside a running turn too.
-fn intent(intent: &AgentInterfaceIntent) -> Intent {
-    match intent.clone() {
+/// The script's intent for `intent`, or none for one that acts on no screen of the Agent's. agy's
+/// own command for a side question asks it as one, which goes in beside a running turn too.
+fn intent(intent: &AgentInterfaceIntent) -> Option<Intent> {
+    Some(match intent.clone() {
         AgentInterfaceIntent::Send { text } => Intent::Send { text },
         AgentInterfaceIntent::SendNow {} => Intent::SendNow,
         AgentInterfaceIntent::TakeBack {} => Intent::TakeBack,
@@ -466,7 +471,8 @@ fn intent(intent: &AgentInterfaceIntent) -> Intent {
             },
         },
         AgentInterfaceIntent::CloseSideQuestion {} => Intent::CloseSideQuestion,
-    }
+        AgentInterfaceIntent::Reopen { .. } => return None,
+    })
 }
 
 fn stop(reason: Stop) -> AgentInterfaceStop {
@@ -549,6 +555,15 @@ impl LocalTerminalService {
         self.agent_interfaces.first_messages.note_input(terminal);
     }
 
+    /// Refuses a request that names another Session than this one.
+    fn require_session(&self, session: &SessionId) -> Result<(), Failure> {
+        match self.workbench_session_matches(session) {
+            None => Err(Failure::Unavailable),
+            Some(false) => Err(Failure::SessionMismatch),
+            Some(true) => Ok(()),
+        }
+    }
+
     /// Where an intent on the Presentation acts, while the terminal it shows is still the one
     /// `expected` names.
     fn interface_place(
@@ -569,13 +584,12 @@ impl LocalTerminalService {
         }
         let (generation, identity) = shown.physical.ok_or(Failure::Unavailable)?;
         let here = coordinator.presentation_elsewhere(presentation_id.as_str()) == Some(false);
-        let run = coordinator
-            .published_run(&TerminalAgentBinding {
-                binding: binding.clone(),
-                worker_generation: generation,
-                identity,
-            })
-            .filter(|_| here);
+        let physical = TerminalAgentBinding {
+            binding: binding.clone(),
+            worker_generation: generation,
+            identity,
+        };
+        let run = coordinator.published_run(&physical).filter(|_| here);
         let target = coordinator
             .process_observation_targets()
             .map_err(|_| Failure::Unavailable)?
@@ -595,7 +609,9 @@ impl LocalTerminalService {
             .ok_or(Failure::Unavailable)?;
         Ok(Place {
             target,
+            physical,
             handle,
+            here,
             run,
         })
     }
@@ -608,6 +624,22 @@ impl LocalTerminalService {
         requested: &AgentInterfaceIntent,
         known_texts: &[String],
     ) -> Result<PanelAgentOutcome, Failure> {
+        if let AgentInterfaceIntent::Reopen { conversation_id } = requested {
+            let result = self.reopen_agent(
+                session,
+                presentation_id,
+                expected,
+                conversation_id.as_deref(),
+            )?;
+            return Ok(PanelAgentOutcome::InterfaceActed {
+                presentation_id: presentation_id.clone(),
+                binding: expected.clone(),
+                result,
+                displaced_texts: Vec::new(),
+                answer: None,
+            });
+        }
+        let intent = intent(requested).ok_or(Failure::InvalidRequest)?;
         let began = Instant::now();
         let room = Room::Make {
             known: known_texts.to_vec(),
@@ -620,7 +652,6 @@ impl LocalTerminalService {
         let acted = loop {
             if answers(requested) || !waits() {
                 let patience = Some(began + CLAIM_TIME + PATIENCE);
-                let intent = intent(requested);
                 break self.carry_out(
                     session,
                     presentation_id,
@@ -631,7 +662,7 @@ impl LocalTerminalService {
                 )?;
             }
             if began.elapsed() >= CLAIM_TIME {
-                break Acted::stopped(Script::new(intent(requested), room).stopped(Stop::Busy));
+                break Acted::stopped(Script::new(intent, room).stopped(Stop::Busy));
             }
             std::thread::sleep(PERSON_PAUSE);
         };
@@ -656,11 +687,7 @@ impl LocalTerminalService {
         began: Instant,
         patience: Option<Instant>,
     ) -> Result<Acted, Failure> {
-        match self.workbench_session_matches(session) {
-            None => return Err(Failure::Unavailable),
-            Some(false) => return Err(Failure::SessionMismatch),
-            Some(true) => {}
-        }
+        self.require_session(session)?;
         let place = self.interface_place(session, presentation_id, expected)?;
         let recognizers = self
             .agent_interfaces

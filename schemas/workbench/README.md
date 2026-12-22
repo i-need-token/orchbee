@@ -1573,7 +1573,9 @@ which carries what the person saw when they decided, and optional `knownTexts`. 
   `conversationId` of an earlier conversation, as `conversation` names one. `go-back` takes the
   conversation back to before a `message` of the person's and leaves files as they are: its text, or
   where not `whole` the beginning of it, how many messages come `later`, and how many of those say the
-  `same`, which are no more. Its words are in the Agent's prompt box then.
+  `same`, which are no more. Its words are in the Agent's prompt box then. `reopen` opens the Agent
+  again in the terminal it exited in: the `conversationId` of the conversation to open it in, or
+  null for a new one.
 - **Pages the Agent shows in its prompt box's place**: `press-key` the `page`, which is its title as
   read or empty where it scrolled past it, a `key` the page names among its actions, `pgup` or
   `pgdown` for the rows before and after those it shows, or `back` for what was opened last on it,
@@ -1599,7 +1601,11 @@ is null exactly when the intent was confirmed: `unknown-screen`, `state-changed`
 `unsupported`, `person-typed`, `agent-gone`, `not-delivered`, `no-effect`, `busy`, `turn-running` or
 `unknown-command`. It also carries `displacedTexts`, the person's own texts the intent took out of
 the prompt box or the queue, whatever its result, under the bounds of `knownTexts`, and `answer`,
-what the Agent printed for a command that opened nothing, 1 to 16,384 UTF-8 bytes, or null. A draft
+what the Agent printed for a command that opened nothing, 1 to 16,384 UTF-8 bytes, or null. `reopen`
+types one line into the shell instead: it is `confirmed` once the Agent runs there, and refused as
+`state-changed` while another program runs in the terminal, `not-delivered` where the shell did not
+come to wait for a line, `unsupported` where the Server cannot tell that it does, and `no-effect`
+where the shell waits for the next line and no Agent runs. A draft
 in the prompt box makes room for a message that way, so it refuses one as `draft-present` only where
 the box shows it in part and no known text tells the rest. Where the box shows a message only in
 part, `take-back` leaves it there. The Server puts these texts only into the answer to the Client
