@@ -55,6 +55,11 @@ fn panel_relocation_resolves_across_workspaces_and_rejects_ambiguous_tabs() {
 #[test]
 fn panel_relocation_preserves_unaffected_selection_and_restricts_removal_repair() {
     let mut snapshot = fixture();
+    // Each Client chooses which Workspace it shows once the move emptied the one it showed.
+    let emptied = selected(22, 23, 24);
+    for next in [selected(2, 3, 4), selected(12, 13, 14)] {
+        assert!(follows_original(Some(&emptied), Some(&next), &snapshot));
+    }
     let before = selected(2, 3, 4);
     assert!(follows_original(Some(&before), Some(&before), &snapshot));
     let other = selected(2, 5, 6);

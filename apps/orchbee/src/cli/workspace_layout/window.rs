@@ -43,9 +43,8 @@ pub(super) fn select<'a>(
     Ok(record)
 }
 
-/// How `record`'s window shows the Workspace `workspace_id`; a window that runs no such read
-/// reports it unsupported. A view that moved before the window answered is read again at the
-/// window's current record, whatever it selects now: the read depends on no selection.
+/// The document's window member for `record`'s window; a window that runs no such read reports it
+/// unsupported.
 pub(super) fn read(
     client: &mut LocalClient,
     snapshot: &Snapshot,
@@ -54,10 +53,33 @@ pub(super) fn read(
     deadline: Instant,
     signals: &mut impl SignalWatch,
 ) -> Result<Value, Failure> {
+    let (current, view) = view(client, snapshot, record, workspace_id, deadline, signals)?;
+    let view = match view {
+        Some(view) => {
+            serde_json::to_value(view).map_err(|_| Failure::new(FailureKind::InternalFailure))?
+        }
+        None => json!({"kind": "unsupported"}),
+    };
+    Ok(answer(&current, view))
+}
+
+/// How `record`'s window shows the Workspace `workspace_id`, with the record it answered at; none
+/// from a window that runs no such read. A view that moved before the window answered is read
+/// again at the window's current record, whatever it selects now: the read depends on no
+/// selection.
+pub(in crate::cli) fn view(
+    client: &mut LocalClient,
+    snapshot: &Snapshot,
+    record: &ClientViewRecord,
+    workspace_id: &WorkbenchWorkspaceId,
+    deadline: Instant,
+    signals: &mut impl SignalWatch,
+) -> Result<(ClientViewRecord, Option<ClientWorkspaceView>), Failure> {
     let mut current = record.clone();
     let mut addresses = 1;
-    let view = loop {
+    loop {
         match submit(client, snapshot, &current, workspace_id, deadline, signals) {
+            Ok(view) => return Ok((current, Some(view))),
             Err(failure)
                 if addresses < view_fence::ADDRESSES
                     && view_fence::readdressable(failure.client_refusal) =>
@@ -66,16 +88,10 @@ pub(super) fn read(
                 view_fence::settle(failure.client_refusal, deadline, signals)?;
                 current = reread(client, snapshot, &current, deadline, signals)?;
             }
-            Err(failure) if exchange::unsupported(&failure) => {
-                break json!({"kind": "unsupported"});
-            }
-            result => {
-                break serde_json::to_value(result?)
-                    .map_err(|_| Failure::new(FailureKind::InternalFailure))?;
-            }
+            Err(failure) if exchange::unsupported(&failure) => return Ok((current, None)),
+            Err(failure) => return Err(failure),
         }
-    };
-    Ok(answer(&current, view))
+    }
 }
 
 /// The window member: which window answered, at which view revision, and its view.

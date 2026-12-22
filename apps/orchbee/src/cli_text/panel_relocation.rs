@@ -1,6 +1,9 @@
 //! Formats Panel relocation outcomes without selecting or moving a live Panel.
 use super::Locale;
-use crate::invocation::handles;
+use crate::{
+    cli_outcome::Failure,
+    invocation::{grammar::schemas::PANEL_MOVE_FAILURE_ID, handles},
+};
 use serde_json::Value;
 
 /// Names a resource of a kind people address by handle.
@@ -11,6 +14,47 @@ fn shown(value: &str, handle: Option<Handle>) -> String {
     handle.map_or_else(|| value.to_owned(), |handle| handle(value))
 }
 impl super::CliText {
+    /// Why the move stopped and what to do now, for a failure of the move's own family; `moved` is
+    /// whether the Panel had its new place by then.
+    pub(crate) fn cli_panel_move_failure(self, failure: &Failure, moved: bool) -> Option<String> {
+        if failure.failure_schema != Some(PANEL_MOVE_FAILURE_ID) {
+            return None;
+        }
+        let field = |key| {
+            let value = failure.details.as_ref()?.get(key)?;
+            value.as_str()
+        };
+        let cause = match (self.locale, field("reason")) {
+            (locale, Some("client-refused")) => {
+                let reason = self.client_control_reason(field("clientReason").unwrap_or(""));
+                match locale {
+                    Locale::EnUs => format!("The client refused: {reason}."),
+                    Locale::ZhCn => format!("客户端拒绝了：{reason}。"),
+                }
+            }
+            (Locale::EnUs, Some("client-selection-changed")) => {
+                "The client's focus changed meanwhile.".to_owned()
+            }
+            (Locale::ZhCn, Some("client-selection-changed")) => {
+                "期间客户端的焦点已改变。".to_owned()
+            }
+            (Locale::EnUs, Some("client-unavailable")) => {
+                "The client is no longer connected.".to_owned()
+            }
+            (Locale::ZhCn, Some("client-unavailable")) => "客户端已断开连接。".to_owned(),
+            (Locale::EnUs, _) => "The panels changed meanwhile.".to_owned(),
+            (Locale::ZhCn, _) => "期间面板已被改动。".to_owned(),
+        };
+        Some(match (self.locale, moved) {
+            (Locale::EnUs, false) => format!("{cause} Nothing was moved; run the command again.\n"),
+            (Locale::ZhCn, false) => format!("{cause}未移动任何面板，请重新运行命令。\n"),
+            (Locale::EnUs, true) => {
+                format!("{cause} The move itself is done; do not repeat it.\n")
+            }
+            (Locale::ZhCn, true) => format!("{cause}移动本身已完成，请勿重复执行。\n"),
+        })
+    }
+
     pub(crate) fn cli_panel_relocation(self, document: &Value) -> String {
         let document = &document["result"];
         let outcome = match (self.locale, document["outcome"].as_str()) {

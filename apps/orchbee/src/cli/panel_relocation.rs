@@ -13,7 +13,8 @@ use super::{
 };
 use crate::{
     invocation::{
-        OutputFormat, PanelRelocationCommand, PanelRelocationDestination, Target, user_path,
+        OutputFormat, PanelRelocationCommand, PanelRelocationDestination, Resource, Target,
+        grammar::schemas::PANEL_MOVE_FAILURE_ID, user_path,
     },
     local_client::LocalClient,
     localization::Locale,
@@ -23,12 +24,33 @@ use orchbee_workbench_protocol::{
     ClientViewRecord, Snapshot, WorkbenchAction, WorkbenchDirectoryPath, WorkbenchLabel,
     WorkbenchPanelRelocateDestination, WorkbenchPanelSlotId, WorkbenchSplitId, WorkbenchTabId,
 };
-use receipt::{Receipt, applied};
+use receipt::{Receipt, applied, applied_view};
+use serde_json::{Map, json};
 use std::time::{Duration, Instant};
 use targeting::Panel;
 
 fn internal() -> Failure {
     Failure::new(FailureKind::InternalFailure)
+}
+fn refusal(kind: FailureKind, reason: &'static str) -> Failure {
+    Failure::new(kind)
+        .failure_schema(PANEL_MOVE_FAILURE_ID)
+        .details(Map::from_iter([("reason".to_owned(), json!(reason))]))
+}
+/// The Panels the move names are no longer where the command found or put them.
+fn workbench_changed() -> Failure {
+    refusal(FailureKind::Rejected, "workbench-changed")
+}
+/// `failure`, naming the Client's own reason where the Client refused the step it answers.
+fn client_refused(failure: Failure) -> Failure {
+    let Some(reason) = failure.client_refusal else {
+        return failure;
+    };
+    let mut named = refusal(FailureKind::Rejected, "client-refused");
+    if let Some(details) = &mut named.details {
+        details.insert("clientReason".to_owned(), json!(reason));
+    }
+    named
 }
 pub(crate) fn run(
     command: &PanelRelocationCommand,
@@ -129,7 +151,11 @@ fn select_client(
     }
     let selected = selection::select(&clients, command.client.as_ref(), caller.as_ref(), snapshot)?;
     if selected.view.phase != ClientViewPhase::Ready {
-        return Err(Failure::new(FailureKind::ServiceUnavailable));
+        return Err(selection::refusal(
+            FailureKind::ServiceUnavailable,
+            "client-not-ready",
+            &[selected],
+        ));
     }
     Ok(Some(selected.clone()))
 }
@@ -166,23 +192,21 @@ fn execute(
     });
     let receipt = output.as_mut().ok_or_else(internal)?;
     if let Some(selected) = &selected {
-        let current = view::observe(&mut client, selected, &snapshot, deadline, signals)?;
-        receipt.source_layout = Some(view::layout(
+        let shown = view::shown(
             &mut client,
-            &current,
+            selected,
             &snapshot,
             &source,
+            true,
             deadline,
             signals,
-        )?);
-        if receipt
-            .source_layout
-            .as_ref()
-            .is_some_and(|layout| layout.zoomed)
-        {
+        )?;
+        receipt.source_layout = shown.layout;
+        if shown.zoomed {
             return unchanged(receipt, "maximized-tab");
         }
     }
+    let layouts = receipt.source_layout.is_some();
     let destination = match &command.destination {
         PanelRelocationDestination::Tab {
             tab,
@@ -192,30 +216,32 @@ fn execute(
         } => {
             let mut target = targeting::tab(&snapshot, tab)?;
             if let Some(selected) = &selected {
-                let current = view::observe(&mut client, selected, &snapshot, deadline, signals)?;
-                let layout =
-                    view::layout(&mut client, &current, &snapshot, &target, deadline, signals)?;
-                if let Some(focused) = &layout.focused_panel_id {
-                    target.panel_id = focused.clone();
+                let shown = view::shown(
+                    &mut client,
+                    selected,
+                    &snapshot,
+                    &target,
+                    layouts,
+                    deadline,
+                    signals,
+                )?;
+                if let Some(focused) = shown.focused_panel_id {
+                    target.panel_id = focused;
                 }
-                receipt.target_layout = Some(layout);
-                if receipt
-                    .target_layout
-                    .as_ref()
-                    .is_some_and(|layout| layout.zoomed)
-                {
+                receipt.target_layout = shown.layout;
+                if shown.zoomed {
                     return unchanged(receipt, "maximized-tab");
                 }
             }
             if let Some(panel) = panel {
                 let explicit = targeting::panel(&snapshot, panel)?;
                 if !target.same_tab(&explicit) {
-                    return Err(Failure::new(FailureKind::NotFound));
+                    return Err(results::not_found(Resource::Panel, panel));
                 }
                 target = explicit;
             }
             if !target.exists(&snapshot) {
-                return Err(Failure::new(FailureKind::NotFound));
+                return Err(workbench_changed());
             }
             WorkbenchPanelRelocateDestination::Tab {
                 terminal_context_id: Some(target.terminal_context_id),
@@ -254,9 +280,6 @@ fn execute(
                 .unwrap_or_else(|| automatic_label(&path, locale));
             receipt.directory_path = Some(path);
             receipt.directory_source = Some(origin);
-            if !source.exists(&snapshot) {
-                return Err(Failure::new(FailureKind::NotFound));
-            }
             WorkbenchPanelRelocateDestination::NewWorkspace {
                 project_id: project,
                 primary_directory_id: None,
@@ -269,10 +292,17 @@ fn execute(
     // Re-observe after preparation and before the one canonical transfer. View and topology are
     // separate owners; post-transfer checks retain a commit if Client publication later fails.
     if let Some(selected) = &selected {
-        let current = view::observe(&mut client, selected, &snapshot, deadline, signals)?;
-        let layout = view::layout(&mut client, &current, &snapshot, &source, deadline, signals)?;
-        if layout.zoomed {
-            return Err(Failure::new(FailureKind::Denied));
+        let shown = view::shown(
+            &mut client,
+            selected,
+            &snapshot,
+            &source,
+            layouts,
+            deadline,
+            signals,
+        )?;
+        if shown.zoomed {
+            return unchanged(receipt, "maximized-tab");
         }
         if let WorkbenchPanelRelocateDestination::Tab {
             terminal_context_id: Some(context),
@@ -286,20 +316,28 @@ fn execute(
                 tab_id: tab_id.clone(),
                 panel_id: panel.clone(),
             };
-            let layout =
-                view::layout(&mut client, &current, &snapshot, &target, deadline, signals)?;
+            let shown = view::shown(
+                &mut client,
+                selected,
+                &snapshot,
+                &target,
+                layouts,
+                deadline,
+                signals,
+            )?;
+            if shown.zoomed {
+                return unchanged(receipt, "maximized-tab");
+            }
             let implicit = matches!(
                 command.destination,
                 PanelRelocationDestination::Tab { panel: None, .. }
             );
-            if layout.zoomed
-                || (implicit
-                    && layout
-                        .focused_panel_id
-                        .as_ref()
-                        .is_some_and(|focused| focused != panel))
+            if implicit
+                && shown
+                    .focused_panel_id
+                    .is_some_and(|focused| &focused != panel)
             {
-                return Err(Failure::new(FailureKind::Denied));
+                return Err(refusal(FailureKind::Rejected, "client-selection-changed"));
             }
         }
     }
@@ -358,7 +396,7 @@ fn execute(
         signals,
     )?;
     if !target.exists(&snapshot) {
-        return Err(Failure::new(FailureKind::NotFound));
+        return Err(workbench_changed());
     }
     if let Some(path) = &receipt.directory_path {
         let terminal =
@@ -396,10 +434,10 @@ fn execute(
             let identity = if within_tab {
                 // Placement receipts do not carry the new split identity. Only the exact
                 // committed snapshot can establish it without following a concurrent move.
-                if snapshot.revision != revision {
-                    return Err(Failure::new(FailureKind::Denied));
-                }
-                view::parent_split(&snapshot, &target)?
+                Some(&snapshot)
+                    .filter(|snapshot| snapshot.revision == revision)
+                    .and_then(|snapshot| view::parent_split(snapshot, &target))
+                    .ok_or_else(workbench_changed)?
             } else {
                 ClientSplitIdentity {
                     split_id: WorkbenchSplitId::parse(get("splitId")?).map_err(|_| internal())?,
@@ -409,13 +447,13 @@ fn execute(
                         .map_err(|_| internal())?,
                 }
             };
-            let path = view::split_path(&snapshot, &target, &identity)?;
-            let current = view::observe(&mut client, selected, &snapshot, deadline, signals)?;
-            receipt.ratio = Some(view::submit(
+            let path =
+                view::split_path(&snapshot, &target, &identity).ok_or_else(workbench_changed)?;
+            receipt.ratio = Some(view::effect(
                 &mut client,
-                &current,
+                selected,
                 &snapshot,
-                ClientViewIntent::SetSplitRatio {
+                &ClientViewIntent::SetSplitRatio {
                     terminal_context_id: target.terminal_context_id.clone(),
                     tab_id: target.tab_id.clone(),
                     path,
@@ -435,12 +473,11 @@ fn execute(
         }
         if command.focus.unwrap_or(true) {
             receipt.stage = "focus";
-            let current = view::observe(&mut client, selected, &snapshot, deadline, signals)?;
-            receipt.focus = Some(view::submit(
+            receipt.focus = Some(view::effect(
                 &mut client,
-                &current,
+                selected,
                 &snapshot,
-                ClientViewIntent::Panel {
+                &ClientViewIntent::Panel {
                     terminal_context_id: target.terminal_context_id.clone(),
                     tab_id: target.tab_id.clone(),
                     panel_id: target.panel_id.clone(),
@@ -456,44 +493,30 @@ fn execute(
                 return Ok(());
             }
         }
-        receipt.stage = "layouts";
-        // The final focus intentionally changes selection, so its confirmed view becomes the
-        // observation baseline; a plain Get still verifies Ready/minimum through the layout reply.
-        let current = if command.focus.unwrap_or(true) {
-            focused_client(&mut client, selected, &snapshot, &target, deadline, signals)?
-        } else {
-            view::observe(&mut client, selected, &snapshot, deadline, signals)?
-        };
-        receipt.target_layout = Some(view::layout(
-            &mut client,
-            &current,
-            &snapshot,
-            &target,
-            deadline,
-            signals,
-        )?);
-        receipt.source_layout = if let Some(context) = snapshot
-            .terminal_contexts
-            .iter()
-            .find(|context| context.terminal_context_id == source.terminal_context_id)
-            && let Some(tab) = context.tabs.iter().find(|tab| tab.tab_id == source.tab_id)
-            && let Some(panel) = results::panel_ids_in(&tab.root).first()
-        {
-            let remaining = Panel {
-                panel_id: (*panel).clone(),
-                ..source
+        if layouts {
+            receipt.stage = "layouts";
+            // The focus changed the selection on purpose, so the view it ended in is the baseline.
+            let mut current = selected.clone();
+            if let Some(view) = receipt.focus.as_ref().and_then(applied_view) {
+                current.view = view.clone();
+            }
+            receipt.target_layout =
+                view::layout(&mut client, &current, &snapshot, &target, deadline, signals)?;
+            let remaining = source
+                .tab_root(&snapshot)
+                .and_then(|root| results::panel_ids_in(root).first().copied().cloned());
+            receipt.source_layout = match remaining {
+                Some(panel_id) => view::layout(
+                    &mut client,
+                    &current,
+                    &snapshot,
+                    &Panel { panel_id, ..source },
+                    deadline,
+                    signals,
+                )?,
+                None => None,
             };
-            Some(view::layout(
-                &mut client,
-                &current,
-                &snapshot,
-                &remaining,
-                deadline,
-                signals,
-            )?)
-        } else {
-            None
-        };
+        }
     }
     signals.check_before(deadline)?;
     receipt.stage = "complete";
@@ -557,37 +580,4 @@ fn automatic_label(path: &WorkbenchDirectoryPath, locale: Locale) -> WorkbenchLa
         WorkbenchLabel::parse(locale.cli_default_workspace_label())
             .expect("localized default label")
     })
-}
-fn focused_client(
-    client: &mut LocalClient,
-    original: &ClientViewRecord,
-    snapshot: &Snapshot,
-    target: &Panel,
-    deadline: Instant,
-    signals: &mut ArmedSignals,
-) -> Result<ClientViewRecord, Failure> {
-    let reply = control::exchange(
-        client,
-        &snapshot.session_id,
-        ClientViewAction::Get {
-            client_id: original.client_id.clone(),
-        },
-        deadline,
-        signals,
-    )?;
-    let ClientViewOutcome::Found { client } = reply.outcome else {
-        return Err(Failure::new(FailureKind::ServiceUnavailable));
-    };
-    if client.availability != orchbee_workbench_protocol::ClientViewAvailability::Current
-        || client.view.phase != ClientViewPhase::Ready
-        || client.view.workbench_revision < snapshot.revision
-        || !client.view.selection.as_ref().is_some_and(|selection| {
-            selection.terminal_context_id == target.terminal_context_id
-                && selection.tab_id.as_ref() == Some(&target.tab_id)
-                && selection.panel_id.as_ref() == Some(&target.panel_id)
-        })
-    {
-        return Err(Failure::new(FailureKind::Denied));
-    }
-    Ok(*client)
 }

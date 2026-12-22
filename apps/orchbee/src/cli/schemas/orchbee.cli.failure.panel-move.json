@@ -1,0 +1,72 @@
+{
+	"$schema": "https://json-schema.org/draft/2020-12/schema",
+	"$id": "orchbee.cli.failure.panel-move",
+	"title": "Panel move stopped by its Client or by a changed Workbench",
+	"type": "object",
+	"additionalProperties": false,
+	"required": ["schema", "version", "failure"],
+	"properties": {
+		"schema": {
+			"const": "orchbee.cli.failure.panel-move"
+		},
+		"version": {
+			"const": 1
+		},
+		"failure": {
+			"type": "object",
+			"additionalProperties": false,
+			"required": ["kind", "details"],
+			"properties": {
+				"kind": {
+					"enum": ["rejected", "service-unavailable"]
+				},
+				"details": {
+					"type": "object",
+					"additionalProperties": false,
+					"required": ["reason"],
+					"properties": {
+						"reason": {
+							"enum": [
+								"client-refused",
+								"client-selection-changed",
+								"client-unavailable",
+								"workbench-changed"
+							]
+						},
+						"clientReason": {
+							"enum": [
+								"busy",
+								"modal-open",
+								"insufficient-space",
+								"stale-view",
+								"target-unavailable",
+								"projection-unavailable",
+								"interrupted",
+								"client-disconnected",
+								"expired",
+								"unsupported",
+								"peek-busy",
+								"agent-pages-disabled"
+							]
+						}
+					},
+					"if": {
+						"properties": {
+							"reason": {
+								"const": "client-refused"
+							}
+						}
+					},
+					"then": {
+						"required": ["clientReason"]
+					},
+					"else": {
+						"not": {
+							"required": ["clientReason"]
+						}
+					}
+				}
+			}
+		}
+	}
+}

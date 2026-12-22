@@ -28,6 +28,8 @@ pub(crate) const LENT_FAILURE_ID: &str = "orchbee.cli.failure.lent";
 /// The `browser` commands' failure envelope: what only a page or a browser profile refuses.
 pub(crate) const BROWSER_FAILURE_ID: &str = "orchbee.cli.failure.browser";
 pub(crate) const TAB_MOVE_FAILURE_ID: &str = "orchbee.cli.failure.tab-move";
+/// Why a Panel move stopped, where its Client or a changed Workbench stopped it.
+pub(crate) const PANEL_MOVE_FAILURE_ID: &str = "orchbee.cli.failure.panel-move";
 pub(crate) const PROJECT_RENAME_RESULT_ID: &str = "orchbee.project.rename";
 
 /// `schema` id → embedded document, in dictionary order.
@@ -179,6 +181,10 @@ pub(crate) const DOCUMENTS: &[(&str, &str)] = &[
     (
         "orchbee.panel.move",
         include_str!("../../cli/schemas/orchbee.panel.move.json"),
+    ),
+    (
+        PANEL_MOVE_FAILURE_ID,
+        include_str!("../../cli/schemas/orchbee.cli.failure.panel-move.json"),
     ),
     (
         WORKSPACE_MOVE_RESULT_ID,

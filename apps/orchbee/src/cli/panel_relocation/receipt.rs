@@ -10,8 +10,8 @@ use crate::{
     localization::Locale,
 };
 use orchbee_workbench_protocol::{
-    ClientPanelLayout, ClientSplitRatio, ClientViewControlStatus, ClientViewOutcome, SessionId,
-    WorkbenchClientId, WorkbenchDirectoryPath, WorkbenchRevision,
+    ClientPanelLayout, ClientSplitRatio, ClientViewControlStatus, ClientViewObservation,
+    ClientViewOutcome, SessionId, WorkbenchClientId, WorkbenchDirectoryPath, WorkbenchRevision,
 };
 use serde_json::{Value, json};
 
@@ -40,6 +40,16 @@ pub(super) fn applied(answer: &Answer, ratio: bool) -> bool {
         Some(ClientViewOutcome::Operation { operation }) if if ratio {
             matches!(operation.status, ClientViewControlStatus::LayoutAdjusted { .. })
         } else { matches!(operation.status, ClientViewControlStatus::Applied { .. }) })
+}
+/// The view the Client showed once it had applied the answered focus.
+pub(super) fn applied_view(answer: &Answer) -> Option<&ClientViewObservation> {
+    let ClientViewOutcome::Operation { operation } = &answer.reply.as_ref()?.outcome else {
+        return None;
+    };
+    match &operation.status {
+        ClientViewControlStatus::Applied { view } => Some(view),
+        _ => None,
+    }
 }
 impl Receipt {
     fn status(&self) -> u8 {
@@ -110,9 +120,14 @@ impl Receipt {
         let encoded = match format {
             OutputFormat::Json => output::encode_document(&document),
             OutputFormat::Text => {
-                let mut text = CliText::new(locale).cli_panel_relocation(&document);
+                let words = CliText::new(locale);
+                let mut text = words.cli_panel_relocation(&document);
                 if let Some(failure) = &self.failure {
-                    text.push_str(&CliText::new(locale).cli_failure(failure));
+                    text.push_str(
+                        &words
+                            .cli_panel_move_failure(failure, self.movement.is_some())
+                            .unwrap_or_else(|| words.cli_failure(failure)),
+                    );
                 }
                 output::encode_text(&text)
             }

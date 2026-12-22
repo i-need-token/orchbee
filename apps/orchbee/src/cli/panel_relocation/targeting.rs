@@ -4,7 +4,8 @@ use crate::{
     invocation::{Resource, TabContext, Target},
 };
 use orchbee_workbench_protocol::{
-    ClientViewSelection, Snapshot, WorkbenchPanelId, WorkbenchTabId, WorkbenchTerminalContextId,
+    ClientViewSelection, PanelNode, Snapshot, WorkbenchPanelId, WorkbenchTabId,
+    WorkbenchTerminalContextId,
 };
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -25,6 +26,17 @@ impl Panel {
                     && context.terminal_context_id == self.terminal_context_id
                     && tab.tab_id == self.tab_id
             })
+    }
+    /// The Panels of its Tab as `snapshot` arranges them, while it still holds the Tab.
+    pub(super) fn tab_root<'a>(&self, snapshot: &'a Snapshot) -> Option<&'a PanelNode> {
+        snapshot
+            .terminal_contexts
+            .iter()
+            .find(|context| context.terminal_context_id == self.terminal_context_id)?
+            .tabs
+            .iter()
+            .find(|tab| tab.tab_id == self.tab_id)
+            .map(|tab| &tab.root)
     }
 }
 pub(super) fn panel(snapshot: &Snapshot, target: &Target) -> Result<Panel, Failure> {
@@ -145,32 +157,16 @@ pub(super) fn follows_original(
                 context.terminal_context_id == current.terminal_context_id
                     && context.tabs.is_empty()
             }));
-    if !valid {
-        return false;
-    }
-    match old_context {
-        Some(context) => {
+    // A Workspace the move emptied is gone, and each Client chooses which one it shows next.
+    valid
+        && old_context.is_none_or(|context| {
             current.terminal_context_id == context.terminal_context_id
                 && (before
                     .tab_id
                     .as_ref()
                     .is_none_or(|id| !context.tabs.iter().any(|tab| &tab.tab_id == id))
                     || current.tab_id == before.tab_id)
-        }
-        // Context removal follows the first surviving Workspace in canonical navigation order.
-        None => {
-            snapshot
-                .navigation
-                .ordered_workspaces()
-                .ok()
-                .and_then(|workspaces| {
-                    workspaces
-                        .first()
-                        .map(|(_, workspace)| &workspace.terminal_context_id)
-                })
-                == Some(&current.terminal_context_id)
-        }
-    }
+        })
 }
 
 #[cfg(test)]

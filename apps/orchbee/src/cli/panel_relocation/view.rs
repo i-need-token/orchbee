@@ -1,25 +1,40 @@
-//! Read-only layout guards and revision-fenced Client effects for relocation.
+//! What the selected Client shows of the Tabs a move touches, and the revision-fenced effects the
+//! move asks of it.
 use super::{
-    internal,
+    client_refused, refusal,
     targeting::{self, Panel},
 };
 use crate::{
     cli::{
         Failure, FailureKind,
-        client_control::{Answer, exchange as control},
+        client_control::{Answer, exchange as control, view_fence},
         command_interrupt::ArmedSignals,
         console_interrupt::SignalWatch,
         query,
+        workspace_layout::window,
     },
     local_client::LocalClient,
 };
+use orchbee_connection_handshake::WORKBENCH_AREAS;
 use orchbee_workbench_protocol::{
     ClientPanelLayout, ClientSplitIdentity, ClientSplitPath, ClientViewAction,
     ClientViewAvailability, ClientViewControl, ClientViewControlStatus, ClientViewIntent,
-    ClientViewOutcome, ClientViewPhase, ClientViewRecord, PanelNode, Snapshot,
+    ClientViewOutcome, ClientViewPhase, ClientViewRecord, PanelNode, Snapshot, WorkbenchPanelId,
 };
 use std::time::{Duration, Instant};
 
+/// How the Client shows one Tab.
+pub(super) struct Shown {
+    /// Whether the Client maximizes a Panel there.
+    pub(super) zoomed: bool,
+    /// The Panel with the Tab's focus there.
+    pub(super) focused_panel_id: Option<WorkbenchPanelId>,
+    /// The Tab as the Client lays it out, from a Client that reports layouts.
+    pub(super) layout: Option<ClientPanelLayout>,
+}
+
+/// The Client's current record, once it is ready at the snapshot's revision and as long as its
+/// selection still follows `original`'s.
 pub(super) fn observe(
     client: &mut LocalClient,
     original: &ClientViewRecord,
@@ -39,9 +54,20 @@ pub(super) fn observe(
             signals,
         )?;
         let current = match reply.outcome {
-            ClientViewOutcome::Found { client } => *client,
+            ClientViewOutcome::Found { client }
+                if client.availability == ClientViewAvailability::Current
+                    && client.view.phase != ClientViewPhase::Unavailable =>
+            {
+                *client
+            }
+            ClientViewOutcome::Found { .. } | ClientViewOutcome::NotFound {} => {
+                return Err(refusal(
+                    FailureKind::ServiceUnavailable,
+                    "client-unavailable",
+                ));
+            }
             ClientViewOutcome::Denied {} => return Err(Failure::new(FailureKind::Denied)),
-            ClientViewOutcome::NotFound {} | ClientViewOutcome::Unavailable { .. } => {
+            ClientViewOutcome::Unavailable { .. } => {
                 return Err(Failure::new(FailureKind::ServiceUnavailable));
             }
             ClientViewOutcome::Synchronized { .. }
@@ -51,11 +77,6 @@ pub(super) fn observe(
                 return Err(Failure::new(FailureKind::ProtocolInvalid));
             }
         };
-        if current.availability != ClientViewAvailability::Current
-            || current.view.phase == ClientViewPhase::Unavailable
-        {
-            return Err(Failure::new(FailureKind::ServiceUnavailable));
-        }
         let can_refresh_empty = current.view.workbench_revision >= original.view.workbench_revision
             && targeting::unchanged_empty_selection(
                 original.view.selection.as_ref(),
@@ -69,7 +90,7 @@ pub(super) fn observe(
                 current.view.selection.as_ref(),
                 snapshot,
             ) {
-                return Err(Failure::new(FailureKind::Denied));
+                return Err(refusal(FailureKind::Rejected, "client-selection-changed"));
             }
             return Ok(current);
         }
@@ -78,7 +99,36 @@ pub(super) fn observe(
         );
     }
 }
-pub(super) fn submit(
+
+/// One effect the move asks of the Client. A control the Client refused because its view had
+/// moved applied nothing, so it is addressed again; any other answer is final.
+pub(super) fn effect(
+    client: &mut LocalClient,
+    original: &ClientViewRecord,
+    snapshot: &Snapshot,
+    intent: &ClientViewIntent,
+    deadline: Instant,
+    signals: &mut ArmedSignals,
+) -> Result<Answer, Failure> {
+    let mut addresses = 1;
+    loop {
+        let current = observe(client, original, snapshot, deadline, signals)?;
+        let answer = submit(
+            client,
+            &current,
+            snapshot,
+            intent.clone(),
+            deadline,
+            signals,
+        )?;
+        if addresses == view_fence::ADDRESSES || !answer.stale_refusal() {
+            return Ok(answer);
+        }
+        addresses += 1;
+    }
+}
+
+fn submit(
     client: &mut LocalClient,
     current: &ClientViewRecord,
     snapshot: &Snapshot,
@@ -101,90 +151,138 @@ pub(super) fn submit(
         signals,
     )
 }
+
+/// How the Client shows `target`'s Tab. A Desktop window reports no layout, so its view of the
+/// Workspace answers in its place, and its selection does where the window or its Session predates
+/// that read: a Tab such a window does not show reads as neither maximized nor focused. `layouts`
+/// is whether to ask for a layout, which a Client that gave none before gives none of later.
+pub(super) fn shown(
+    client: &mut LocalClient,
+    original: &ClientViewRecord,
+    snapshot: &Snapshot,
+    target: &Panel,
+    layouts: bool,
+    deadline: Instant,
+    signals: &mut ArmedSignals,
+) -> Result<Shown, Failure> {
+    let (current, layout) = if layouts {
+        read_layout(client, original, snapshot, target, deadline, signals)?
+    } else {
+        let current = observe(client, original, snapshot, deadline, signals)?;
+        (current, None)
+    };
+    if let Some(layout) = layout {
+        return Ok(Shown {
+            zoomed: layout.zoomed,
+            focused_panel_id: layout.focused_panel_id.clone(),
+            layout: Some(layout),
+        });
+    }
+    let workspace = snapshot
+        .navigation
+        .context_workspace(&target.terminal_context_id)
+        .filter(|_| client.server_serves(WORKBENCH_AREAS));
+    if let Some(workspace) = workspace
+        && let (_, Some(view)) = window::view(
+            client,
+            snapshot,
+            &current,
+            &workspace.workspace_id,
+            deadline,
+            signals,
+        )
+        .map_err(client_refused)?
+    {
+        let area = view.areas.into_iter().find(|area| {
+            area.terminal_context_id == target.terminal_context_id
+                && area.shown_tab_id.as_ref() == Some(&target.tab_id)
+        });
+        return Ok(Shown {
+            zoomed: area
+                .as_ref()
+                .is_some_and(|area| area.maximized_panel_id.is_some()),
+            focused_panel_id: area.and_then(|area| area.focused_panel_id),
+            layout: None,
+        });
+    }
+    let selection = current.view.selection.filter(|selection| {
+        selection.terminal_context_id == target.terminal_context_id
+            && selection.tab_id.as_ref() == Some(&target.tab_id)
+    });
+    Ok(Shown {
+        zoomed: selection.as_ref().is_some_and(|selection| selection.zoomed),
+        focused_panel_id: selection.and_then(|selection| selection.panel_id),
+        layout: None,
+    })
+}
+
+/// How the Client lays `target`'s Tab out; none from a Client that reports no layout.
 pub(super) fn layout(
     client: &mut LocalClient,
-    current: &ClientViewRecord,
+    original: &ClientViewRecord,
     snapshot: &Snapshot,
     target: &Panel,
     deadline: Instant,
     signals: &mut ArmedSignals,
-) -> Result<ClientPanelLayout, Failure> {
-    let answer = submit(
-        client,
-        current,
-        snapshot,
-        ClientViewIntent::Layout {
-            terminal_context_id: target.terminal_context_id.clone(),
-            tab_id: target.tab_id.clone(),
-            panel_id: target.panel_id.clone(),
-        },
-        deadline,
-        signals,
-    )?;
-    let layout = answer
-        .reply
-        .as_ref()
-        .and_then(|reply| match &reply.outcome {
-            ClientViewOutcome::Operation { operation } => match &operation.status {
-                ClientViewControlStatus::LayoutRead { layout, .. } => Some(layout),
-                ClientViewControlStatus::PopupOpened { .. }
-                | ClientViewControlStatus::PopupClosed { .. }
-                | ClientViewControlStatus::PeekOpened { .. }
-                | ClientViewControlStatus::PresentationRead { .. }
-                | ClientViewControlStatus::ViewportRead { .. }
-                | ClientViewControlStatus::NavigationRead { .. }
-                | ClientViewControlStatus::WorkspaceViewRead { .. }
-                | ClientViewControlStatus::TerminalAttentionRead { .. }
-                | ClientViewControlStatus::AttentionRead { .. }
-                | ClientViewControlStatus::LayoutAdjusted { .. }
-                | ClientViewControlStatus::DirectionFocused { .. }
-                | ClientViewControlStatus::DirectionUnchanged { .. }
-                | ClientViewControlStatus::Queued { .. }
-                | ClientViewControlStatus::Delivered { .. }
-                | ClientViewControlStatus::Applied { .. }
-                | ClientViewControlStatus::ZoomUnchanged { .. }
-                | ClientViewControlStatus::ZoomToggled { .. }
-                | ClientViewControlStatus::Rejected { .. }
-                | ClientViewControlStatus::Incomplete { .. } => None,
-            },
-            ClientViewOutcome::Synchronized { .. }
-            | ClientViewOutcome::Listed { .. }
-            | ClientViewOutcome::Found { .. }
-            | ClientViewOutcome::NotFound { .. }
-            | ClientViewOutcome::Conflict { .. }
-            | ClientViewOutcome::Denied { .. }
-            | ClientViewOutcome::Unavailable { .. } => None,
-        });
-    if let Some(layout) = layout.filter(|_| answer.exit_code() == 0) {
-        if layout.workbench_revision == snapshot.revision
-            && layout.terminal_context_id == target.terminal_context_id
-            && layout.tab_id == target.tab_id
-            && layout.source_panel_id == target.panel_id
-        {
-            return Ok((**layout).clone());
-        }
-        return Err(Failure::new(FailureKind::Denied));
-    }
-    Err(Failure::new(match answer.exit_code() {
-        130 => FailureKind::Cancelled,
-        7 => FailureKind::Timeout,
-        8 => FailureKind::OutcomeUnknown,
-        4 => FailureKind::ServiceUnavailable,
-        5 => FailureKind::TransportLoss,
-        _ => FailureKind::Denied,
-    }))
+) -> Result<Option<ClientPanelLayout>, Failure> {
+    read_layout(client, original, snapshot, target, deadline, signals).map(|(_, layout)| layout)
 }
+
+/// One layout read with the record it was addressed at. It has no effect, so the Client is asked
+/// again when it refused only because its view had moved or a passing step held it.
+fn read_layout(
+    client: &mut LocalClient,
+    original: &ClientViewRecord,
+    snapshot: &Snapshot,
+    target: &Panel,
+    deadline: Instant,
+    signals: &mut ArmedSignals,
+) -> Result<(ClientViewRecord, Option<ClientPanelLayout>), Failure> {
+    let mut addresses = 1;
+    loop {
+        let current = observe(client, original, snapshot, deadline, signals)?;
+        let answer = submit(
+            client,
+            &current,
+            snapshot,
+            ClientViewIntent::Layout {
+                terminal_context_id: target.terminal_context_id.clone(),
+                tab_id: target.tab_id.clone(),
+                panel_id: target.panel_id.clone(),
+            },
+            deadline,
+            signals,
+        )?;
+        let outcome = answer.reply.as_ref().map(|reply| &reply.outcome);
+        let Some(failure) = control::submission_refusal(answer.exit_code(), outcome) else {
+            let Some(ClientViewOutcome::Operation { operation }) =
+                answer.reply.map(|reply| reply.outcome)
+            else {
+                return Err(Failure::new(FailureKind::ProtocolInvalid));
+            };
+            let ClientViewControlStatus::LayoutRead { layout, .. } = operation.status else {
+                return Err(Failure::new(FailureKind::ProtocolInvalid));
+            };
+            return Ok((current, Some(*layout)));
+        };
+        if control::unsupported(&failure) {
+            return Ok((current, None));
+        }
+        if addresses == view_fence::ADDRESSES || !view_fence::readdressable(failure.client_refusal)
+        {
+            return Err(client_refused(failure));
+        }
+        addresses += 1;
+        view_fence::settle(failure.client_refusal, deadline, signals)?;
+    }
+}
+
+/// The split `identity` names in `target`'s Tab, unless the Tab no longer holds it so.
 pub(super) fn split_path(
     snapshot: &Snapshot,
     target: &Panel,
     identity: &ClientSplitIdentity,
-) -> Result<ClientSplitPath, Failure> {
-    let tab = snapshot
-        .terminal_contexts
-        .iter()
-        .find(|context| context.terminal_context_id == target.terminal_context_id)
-        .and_then(|context| context.tabs.iter().find(|tab| tab.tab_id == target.tab_id))
-        .ok_or_else(|| Failure::new(FailureKind::NotFound))?;
+) -> Option<ClientSplitPath> {
     fn walk(
         node: &PanelNode,
         identity: &ClientSplitIdentity,
@@ -212,19 +310,11 @@ pub(super) fn split_path(
         }
         None
     }
-    walk(&tab.root, identity, &mut vec![]).ok_or_else(internal)
+    walk(target.tab_root(snapshot)?, identity, &mut vec![])
 }
 
-pub(super) fn parent_split(
-    snapshot: &Snapshot,
-    target: &Panel,
-) -> Result<ClientSplitIdentity, Failure> {
-    let tab = snapshot
-        .terminal_contexts
-        .iter()
-        .find(|context| context.terminal_context_id == target.terminal_context_id)
-        .and_then(|context| context.tabs.iter().find(|tab| tab.tab_id == target.tab_id))
-        .ok_or_else(|| Failure::new(FailureKind::NotFound))?;
+/// The split that places `target`.
+pub(super) fn parent_split(snapshot: &Snapshot, target: &Panel) -> Option<ClientSplitIdentity> {
     fn find(node: &PanelNode, target: &Panel) -> Option<ClientSplitIdentity> {
         let PanelNode::Split {
             split_id, children, ..
@@ -241,5 +331,5 @@ pub(super) fn parent_split(
         }
         children.iter().find_map(|child| find(&child.node, target))
     }
-    find(&tab.root, target).ok_or_else(|| Failure::new(FailureKind::Rejected))
+    find(target.tab_root(snapshot)?, target)
 }

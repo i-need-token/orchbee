@@ -2,7 +2,7 @@
 //! running, and how one explicitly named window shows it. The two parts carry their own
 //! revisions; the read never waits for them to meet.
 mod shared;
-mod window;
+pub(in crate::cli) mod window;
 
 use super::{
     Failure, FailureKind, Output,
