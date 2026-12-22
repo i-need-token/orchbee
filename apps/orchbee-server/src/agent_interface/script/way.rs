@@ -121,6 +121,12 @@ impl Way {
         }
     }
 
+    /// The flow decides again: a key named before is no longer on its way.
+    pub(super) fn afresh(&mut self) {
+        self.going = None;
+        self.taking = None;
+    }
+
     /// The key named last may have gone in, one of the way's or another of the flow's.
     pub(super) fn typed(&mut self) {
         self.last = self.going.take();
@@ -300,6 +306,7 @@ impl Leave {
     }
 
     pub(super) fn next(&mut self, seen: &Seen) -> Move {
+        self.0.afresh();
         match seen.surface {
             Surface::Main(_) | Surface::Dialog(_) | Surface::Question(_) => Move::Done,
             surface => self.0.leave(surface, seen),

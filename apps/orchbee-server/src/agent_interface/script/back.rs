@@ -173,6 +173,8 @@ impl Back {
     }
 
     pub(super) fn next(&mut self, seen: &Seen) -> Move {
+        self.going = None;
+        self.way.afresh();
         if let Some(stop) = self.ending {
             return self.end(stop, seen);
         }

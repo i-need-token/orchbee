@@ -143,6 +143,7 @@ impl Steps {
     }
 
     pub(super) fn next(&mut self, seen: &Seen) -> Move {
+        self.making = None;
         // The sub-agent's page is open already.
         if let (Intent::Deny { .. }, Surface::Page(_)) = (&self.intent, seen.surface)
             && self.step == 0

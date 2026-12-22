@@ -92,6 +92,8 @@ impl Turn {
     }
 
     pub(super) fn next(&mut self, seen: &Seen) -> Move {
+        self.going = None;
+        self.way.afresh();
         match (self.aim, seen.surface) {
             (Aim::Stop, Surface::Dialog(_) | Surface::Question(_)) => self.decline(seen),
             (Aim::Stop, Surface::AgentPage(page)) if page.asks => self.decline(seen),

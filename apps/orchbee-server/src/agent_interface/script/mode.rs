@@ -67,6 +67,8 @@ impl Switch {
     }
 
     pub(super) fn next(&mut self, seen: &Seen) -> Move {
+        self.from = None;
+        self.way.afresh();
         let main = match seen.surface {
             Surface::Main(main) => main,
             Surface::Dialog(_) | Surface::Question(_) => return Move::Refuse(Stop::StateChanged),

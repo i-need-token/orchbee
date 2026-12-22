@@ -153,6 +153,8 @@ impl Errands {
     }
 
     pub(super) fn next(&mut self, seen: &Seen) -> Move {
+        self.opening = false;
+        self.way.afresh();
         if let (At::Open, Surface::AgentPage(page)) = (&self.at, seen.surface)
             && self.errand.meets(page)
         {
