@@ -153,10 +153,14 @@ pub(in crate::cli) fn run(
         .captured
         .as_ref()
         .filter(|captured| failure.is_none() && captured.status.is_some());
-    let stderr = match (attempt.shell, captured) {
-        (None, _) if status == 0 => String::new(),
-        (None, _) => text.cli_terminal_run_result(terminal, false),
-        (Some(_), Some(captured)) => {
+    let unsent = failure
+        .as_ref()
+        .filter(|failure| attempt.receipt.is_none() && failure.kind != FailureKind::OutcomeUnknown);
+    let stderr = match (unsent, attempt.shell, captured) {
+        (Some(failure), ..) => text.cli_terminal_run_not_sent(terminal, failure),
+        (None, None, _) if status == 0 => String::new(),
+        (None, None, _) => text.cli_terminal_run_result(terminal, false),
+        (None, Some(_), Some(captured)) => {
             let mut notes = String::new();
             if captured.output.is_none() {
                 notes.push_str(&text.cli_terminal_run_output_unmarked());
@@ -168,7 +172,9 @@ pub(in crate::cli) fn run(
             }
             notes
         }
-        (Some(_), None) => text.cli_terminal_run_not_captured(terminal, &attempt.run_id, accepted),
+        (None, Some(_), None) => {
+            text.cli_terminal_run_not_captured(terminal, &attempt.run_id, accepted)
+        }
     };
     let stdout = match (format, attempt.shell, captured) {
         (OutputFormat::Json, ..) => output::encode_document(&document),

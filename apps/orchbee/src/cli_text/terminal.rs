@@ -140,6 +140,43 @@ impl super::CliText {
         }
     }
 
+    /// A run that sent nothing to `terminal`: what runs there refused the command, or `failure`
+    /// came before it was reached.
+    pub(crate) fn cli_terminal_run_not_sent(
+        self,
+        terminal: &str,
+        failure: &crate::cli_outcome::Failure,
+    ) -> String {
+        let reason = failure
+            .details
+            .as_ref()
+            .and_then(|details| details.get("reason"))
+            .and_then(serde_json::Value::as_str);
+        match (self.locale, reason) {
+            (Locale::EnUs, Some("full-screen-program")) => format!(
+                "Nothing was sent: a full-screen program runs in {terminal}, and a command needs a shell at an empty prompt.\n"
+            ),
+            (Locale::ZhCn, Some("full-screen-program")) => format!(
+                "未发送任何内容：{terminal} 中正在运行全屏程序，而命令需要停在空提示符处的 Shell。\n"
+            ),
+            (Locale::EnUs, Some("shell-not-ready-or-unsupported")) => format!(
+                "Nothing was sent: the shell in {terminal} is not at an empty prompt, or does not report when a command ends. '--capture --shell <shell>' in place of '--wait' works in any shell.\n"
+            ),
+            (Locale::ZhCn, Some("shell-not-ready-or-unsupported")) => format!(
+                "未发送任何内容：{terminal} 中的 Shell 不在空提示符处，或不报告命令何时结束。用 '--capture --shell <shell>' 代替 '--wait' 则适用于任何 Shell。\n"
+            ),
+            (Locale::EnUs, _) => {
+                format!(
+                    "{} Nothing was sent.\n",
+                    self.cli_failure(failure).trim_end()
+                )
+            }
+            (Locale::ZhCn, _) => {
+                format!("{}未发送任何内容。\n", self.cli_failure(failure).trim_end())
+            }
+        }
+    }
+
     /// A captured command ended with a nonzero status; its output is already on stdout.
     pub(crate) fn cli_terminal_run_exited(self, terminal: &str, status: i32) -> String {
         match self.locale {

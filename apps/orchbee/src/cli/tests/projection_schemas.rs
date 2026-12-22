@@ -38,6 +38,7 @@ fn listed(rows: Vec<crate::agent_projection::Row>, with_client: bool) -> Value {
         revision: AgentSafeInteger::new(2),
         next: None,
         client: client_id.clone(),
+        here: orchbee_workbench_protocol::WorkbenchPlacement::Local,
     };
     let command = QueryCommand::AgentList {
         client: client_id,

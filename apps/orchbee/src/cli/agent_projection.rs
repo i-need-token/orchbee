@@ -15,7 +15,7 @@ use crate::{
     localization::Locale,
 };
 use orchbee_agent_observation_protocol::{AgentNameTarget, AgentSessionId};
-use orchbee_workbench_protocol::{Snapshot, WorkbenchClientId};
+use orchbee_workbench_protocol::{Snapshot, WorkbenchClientId, WorkbenchPlacement};
 use serde_json::{Value, json};
 use std::time::Instant;
 mod present;
@@ -43,6 +43,8 @@ pub(crate) struct List {
     pub(super) revision: orchbee_agent_observation_protocol::AgentSafeInteger,
     pub(super) next: Option<Cursor>,
     pub(super) client: Option<WorkbenchClientId>,
+    /// The machine this command runs on.
+    pub(super) here: WorkbenchPlacement,
 }
 impl List {
     pub(super) fn document(&self) -> Value {

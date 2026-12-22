@@ -12,7 +12,6 @@ use crate::{
     invocation::QueryCommand,
     localization::Locale,
 };
-use orchbee_workbench_protocol::WorkbenchPlacement;
 
 /// The widest name an aligned list keeps whole: the longest one `agent start --name` gives.
 const MAXIMUM_NAME_WIDTH: usize = crate::invocation::MAXIMUM_AGENT_NAME;
@@ -42,7 +41,7 @@ pub(in crate::cli) fn render_list(
         .items
         .iter()
         .filter_map(|item| item.machine.as_ref())
-        .any(|(machine, _)| machine != WorkbenchPlacement::LOCAL);
+        .any(|(machine, _)| machine != list.here.as_str());
     let [name, handle, agent, state, machine, workspace, cwd] = text.cli_projection_headers();
     let name = mark(false, name);
     let mut headers = vec![name.as_str(), handle, agent, state];
@@ -60,10 +59,11 @@ pub(in crate::cli) fn render_list(
                 text.cli_projection_status(item.row.status()).to_owned(),
             ];
             cells.extend(elsewhere.then(|| {
-                let machine = item.machine.as_ref().and_then(|(machine, label)| {
-                    label.as_deref().or(Some(machine.as_str())
-                        .filter(|machine| *machine != WorkbenchPlacement::LOCAL))
-                });
+                let machine = item
+                    .machine
+                    .as_ref()
+                    .filter(|(machine, _)| machine != list.here.as_str())
+                    .map(|(machine, label)| label.as_deref().unwrap_or(machine));
                 truncate_terminal_cell(machine.unwrap_or("-"), MAXIMUM_LABEL_WIDTH)
             }));
             cells
@@ -145,6 +145,7 @@ mod tests {
         agent_projection::tests::{rows, state},
         cli::agent_projection::Item,
     };
+    use orchbee_workbench_protocol::WorkbenchPlacement;
 
     #[test]
     fn list_text_and_json_share_global_number_provider_state_and_nullable_directory() {
@@ -164,6 +165,7 @@ mod tests {
             revision: orchbee_agent_observation_protocol::AgentSafeInteger::new(2),
             next: None,
             client: None,
+            here: WorkbenchPlacement::Local,
         };
         let json = list.document();
         assert_eq!(json["items"][0]["ordinal"], 51);
@@ -267,6 +269,7 @@ mod tests {
             revision: orchbee_agent_observation_protocol::AgentSafeInteger::new(2),
             next: None,
             client: None,
+            here: WorkbenchPlacement::Local,
         };
         for locale in [Locale::EnUs, Locale::ZhCn] {
             let text = String::from_utf8(

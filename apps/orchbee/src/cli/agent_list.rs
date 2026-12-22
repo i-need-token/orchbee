@@ -4,7 +4,7 @@
 use super::{
     Failure, FailureKind, Output, agent_name,
     agent_projection::{Item, List, classify, confirm, failure, handle, name, read, source},
-    caller_context::CallerTerminal,
+    caller_context::{self, CallerTerminal},
     command_interrupt::{ArmedSignals, Finish},
     console_interrupt::SignalWatch,
     failure_output, query,
@@ -181,6 +181,7 @@ pub(super) fn run(command: &QueryCommand, format: OutputFormat, locale: Locale) 
                 revision: checkpoint.canonical_revision,
                 next,
                 client: selected.clone(),
+                here: caller_context::machine(&snapshot),
             })),
         ))
     };
