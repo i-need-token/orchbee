@@ -47,6 +47,7 @@ export class LiveSettingsLines {
 			compaction: null,
 			id: here?.separator.id ?? `settings-changed-${String(this.#serial)}`,
 			kind: 'separator',
+			origin: null,
 			separator: 'settings',
 			settings,
 			time: Date.now(),

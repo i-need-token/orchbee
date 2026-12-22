@@ -10,6 +10,8 @@ use serde::{Deserialize, Serialize};
 pub const MAXIMUM_AGENT_CONVERSATION_PATH_BYTES: usize = 4096;
 /// The most bytes of an Agent's own conversation identity.
 pub const MAXIMUM_AGENT_CONVERSATION_ID_BYTES: usize = 128;
+/// The most earlier conversations a forked one goes on from.
+pub const MAXIMUM_AGENT_CONVERSATION_EARLIER: usize = 16;
 const MAXIMUM_SAFE_INTEGER: u64 = 9_007_199_254_740_991;
 
 /// The Agent whose record format a located conversation follows.
@@ -39,6 +41,20 @@ pub enum AgentConversationAbsence {
     OtherMachine,
 }
 
+/// The part of another conversation's record that a forked conversation goes on from.
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct AgentConversationEarlier {
+    /// The Agent's own identity of the other conversation.
+    pub conversation_id: String,
+    /// The absolute path of its record on the terminal's machine.
+    pub record: String,
+    /// The folder that holds that record's parts.
+    pub directory: String,
+    /// How many bytes at the record's start, whole lines, came before the fork.
+    pub bytes: u64,
+}
+
 /// The record the Agent writes now, or why there is none.
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(
@@ -52,8 +68,10 @@ pub enum AgentConversation {
         provider: AgentConversationProvider,
         /// The Agent's own identity of the conversation.
         conversation_id: String,
-        /// The absolute path of the record on the terminal's machine, as that machine spells it.
-        record: String,
+        /// The absolute path of the record on the terminal's machine, as that machine spells it;
+        /// null while a forked conversation has none of its own, which has `earlier`.
+        #[serde(deserialize_with = "nullable")]
+        record: Option<String>,
         /// The folder that holds the record's parts, such as a subagent's own record, or null.
         #[serde(deserialize_with = "nullable")]
         directory: Option<String>,
@@ -62,10 +80,22 @@ pub enum AgentConversation {
         /// before then ended with an earlier process.
         #[serde(deserialize_with = "nullable")]
         agent_started_at: Option<u64>,
+        /// What came before the record where the Agent keeps it in other conversations' records,
+        /// the oldest first.
+        earlier: Vec<AgentConversationEarlier>,
     },
     Absent {
         reason: AgentConversationAbsence,
     },
+}
+
+impl AgentConversationEarlier {
+    fn valid(&self) -> bool {
+        valid_id(&self.conversation_id)
+            && valid_path(&self.record)
+            && valid_path(&self.directory)
+            && (1..=MAXIMUM_SAFE_INTEGER).contains(&self.bytes)
+    }
 }
 
 impl AgentConversation {
@@ -76,12 +106,16 @@ impl AgentConversation {
                 record,
                 directory,
                 agent_started_at,
+                earlier,
                 ..
             } => {
                 valid_id(conversation_id)
-                    && valid_path(record)
+                    && (record.is_some() || !earlier.is_empty())
+                    && record.as_deref().is_none_or(valid_path)
                     && directory.as_deref().is_none_or(valid_path)
                     && agent_started_at.is_none_or(|at| (1..=MAXIMUM_SAFE_INTEGER).contains(&at))
+                    && earlier.len() <= MAXIMUM_AGENT_CONVERSATION_EARLIER
+                    && earlier.iter().all(AgentConversationEarlier::valid)
             }
             Self::Absent { .. } => true,
         }

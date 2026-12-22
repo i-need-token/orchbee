@@ -56,6 +56,8 @@ export const zhCNAgentConversationMessages = {
 	'agentConversation.diff.noContent': '没有保存这次改动的内容',
 	'agentConversation.diff.renamedTo': '改名为 {name}',
 	'agentConversation.divider.compaction': '更早的内容已压缩，{agent} 现在只记得摘要',
+	'agentConversation.divider.fork': '从这里起是副本',
+	'agentConversation.divider.forkBack': '回到原来的对话',
 	'agentConversation.divider.handoff': '下面是它交回给主 Agent 的内容',
 	'agentConversation.divider.noSummary': '没有保存摘要',
 	'agentConversation.divider.rewind': '这里回退过，撤掉了 {count} 轮',

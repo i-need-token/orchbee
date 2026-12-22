@@ -10,7 +10,9 @@ import type {
 import { AntigravityTranscript } from '../AntigravityTranscript';
 import { ClaudeCodeTranscript } from '../ClaudeCodeTranscript';
 import { CodexTranscript } from '../CodexTranscript';
+import { ForkedRecordFile } from '../ForkedRecordFile';
 import { readJsonlLines, type JsonlLine } from '../jsonl-lines';
+import type { LiveRecordFile } from '../LiveTranscript';
 import { contentTokenPart, readContent } from '../transcript-content';
 import type { TranscriptContext, TranscriptReader } from '../transcript-reader';
 
@@ -620,6 +622,40 @@ describe('Antigravity transcripts', () => {
 			{ kind: 'tool', status: 'interrupted' },
 		]);
 		expect(next?.prompt).toMatchObject({ text: { text: 'something else' } });
+	});
+
+	it('shows a fork with what came before it, whose place stays through a way back past it', async () => {
+		const asks = (step: number, content: string): object =>
+			record(step, 'USER_INPUT', { content: `<USER_REQUEST>${content}</USER_REQUEST>` });
+		const says = (step: number, content: string): object =>
+			record(step, 'PLANNER_RESPONSE', { content });
+		const file = (blob: Blob): LiveRecordFile => ({
+			read: async (start, end) => new Uint8Array(await blob.slice(start, end).arrayBuffer()),
+			readPart: () => Promise.resolve(null),
+		});
+		const before = [asks(0, 'one'), says(1, 'é'), asks(2, 'two'), says(3, 'b')];
+		const origin = transcript([...before, asks(4, 'only in the original')]);
+		const own = transcript([asks(4, 'three'), says(5, 'c'), asks(2, 'again'), says(3, 'd')]);
+		const forked = new ForkedRecordFile([
+			{ bytes: transcript(before).size, conversationId: 'origin', file: file(origin) },
+		]);
+		forked.goOn(file(own));
+		const { signal } = new AbortController();
+		const size = forked.before + own.size;
+		const starts = Array.from({ length: Math.ceil(size / 50) }, (_, index) => index * 50);
+		const pieces = await Promise.all(
+			starts.map((start) => forked.read(start, Math.min(size, start + 50), signal)),
+		);
+		const { entries } = await read(new AntigravityTranscript(CONTEXT), new Blob(pieces));
+		const asked = (turns: readonly ConversationTurn[]): (string | null)[] =>
+			turns.map(({ prompt }) => text(prompt?.text));
+		expect(
+			entries.map((entry) =>
+				entry.kind === 'turn'
+					? asked([entry])
+					: [entry.separator, entry.origin, asked(entry.turns)],
+			),
+		).toEqual([['one'], ['fork', 'origin', []], ['rewind', null, ['two', 'three']], ['again']]);
 	});
 
 	it('reads the steps agy says it goes through, with how each stands', async () => {

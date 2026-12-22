@@ -5,9 +5,9 @@ import type { FollowServerAgentRecord } from '../ServerAgentConversations';
  * where a window shows Agent conversations, so no other window evaluates them.
  */
 export function loadServerAgentRecords(): Promise<FollowServerAgentRecord> {
-	return import('./ServerAgentRecord').then(
-		({ ServerAgentRecord }) =>
+	return import('./ServerConversationRecord').then(
+		({ ServerConversationRecord }) =>
 			(options) =>
-				new ServerAgentRecord(options),
+				new ServerConversationRecord(options),
 	);
 }

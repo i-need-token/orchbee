@@ -171,6 +171,8 @@ function partedAt(
 	}
 	for (const entry of entries.slice(at + 1)) {
 		if (entry.kind === 'turn') after.push(entry);
+		// What is left still came from the conversation the fork left.
+		else if (entry.separator === 'fork') before.push(entry);
 		else after.push(...entry.turns);
 	}
 	return { after, before };
@@ -216,6 +218,7 @@ export function rewound(
 			compaction: null,
 			id,
 			kind: 'separator',
+			origin: null,
 			separator: 'rewind',
 			settings: [],
 			time: rewind.time,

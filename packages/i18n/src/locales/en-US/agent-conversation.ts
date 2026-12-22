@@ -63,6 +63,8 @@ export const enUSAgentConversationMessages = {
 	'agentConversation.diff.renamedTo': 'Renamed to {name}',
 	'agentConversation.divider.compaction':
 		'Earlier messages were compacted; {agent} now remembers only a summary',
+	'agentConversation.divider.fork': 'A copy from here on',
+	'agentConversation.divider.forkBack': 'Back to the original',
 	'agentConversation.divider.handoff': 'Everything below was sent back to the main agent',
 	'agentConversation.divider.noSummary': 'The summary wasn’t saved',
 	'agentConversation.divider.rewind':

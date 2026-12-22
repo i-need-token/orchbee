@@ -81,6 +81,8 @@ function separatorDivider(
 	switch (separator.separator) {
 		case 'compaction':
 			return { kind: 'compaction', summary: separator.compaction?.summary ?? null };
+		case 'fork':
+			return { kind: 'fork', origin: separator.origin };
 		case 'rewind':
 			return { kind: 'rewind', turns: earlier + separator.turns.length };
 		case 'settings':

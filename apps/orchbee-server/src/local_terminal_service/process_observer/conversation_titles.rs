@@ -100,9 +100,14 @@ impl Run {
                     provider,
                     conversation_id,
                     record,
+                    earlier,
                     ..
                 } => {
-                    let record = PathBuf::from(record);
+                    // A forked conversation goes by the first message of the one it starts in.
+                    let first = earlier.into_iter().next().map(|part| part.record);
+                    let Some(record) = first.or(record).map(PathBuf::from) else {
+                        return;
+                    };
                     let same = self
                         .conversation
                         .as_ref()

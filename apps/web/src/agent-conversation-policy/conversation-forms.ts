@@ -107,6 +107,7 @@ export const CONVERSATION_FORMS = [
 	'fold-longer',
 	'changes-many',
 	'divider-compaction',
+	'divider-fork',
 	'divider-rewind',
 	'divider-settings',
 	'notice-auto-allow-stopped',
@@ -217,6 +218,7 @@ const NOTICE_FORMS: Readonly<Record<ConversationNoticeTopic, ConversationForm>> 
 
 const SEPARATOR_FORMS: Readonly<Record<ConversationSeparator['separator'], ConversationForm>> = {
 	compaction: 'divider-compaction',
+	fork: 'divider-fork',
 	rewind: 'divider-rewind',
 	settings: 'divider-settings',
 };

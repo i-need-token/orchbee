@@ -50,6 +50,7 @@ export const enUSAgentConversationPreviewMessages = {
 	'agentConversationPreview.form.detailsSources': 'Result with sources',
 	'agentConversationPreview.form.detailsStdin': 'Typed into a command',
 	'agentConversationPreview.form.dividerCompaction': 'Compaction',
+	'agentConversationPreview.form.dividerFork': 'Copy starts',
 	'agentConversationPreview.form.dividerRewind': 'Rewind',
 	'agentConversationPreview.form.dividerSettings': 'Settings changed',
 	'agentConversationPreview.form.errorAccount': 'Account problem',

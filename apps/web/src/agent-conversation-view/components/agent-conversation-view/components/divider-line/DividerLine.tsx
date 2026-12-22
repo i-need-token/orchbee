@@ -1,5 +1,5 @@
 import { agentConversationMessages, useOrchbeeIntl } from '@orchbee/i18n';
-import { ProductIcon } from '@orchbee/ui/components';
+import { Button, ProductIcon } from '@orchbee/ui/components';
 import type { ReactNode } from 'react';
 
 import { CONVERSATION_LIMITS, type DividerRow } from '../../../../../agent-conversation-policy';
@@ -38,12 +38,13 @@ function CompactionSummary({ row }: DividerLineProps): ReactNode {
 }
 
 /**
- * A line across the conversation with a word in its middle: a new day, a compaction, a rewind, a
- * change of the Agent's settings, or in a subagent's conversation, where what it sent back begins.
+ * A line across the conversation with a word in its middle: a new day, a compaction, a rewind, where
+ * a fork left the conversation it came from, with the way back there, a change of the Agent's
+ * settings, or in a subagent's conversation, where what it sent back begins.
  */
 export function DividerLine({ row }: DividerLineProps): ReactNode {
 	const intl = useOrchbeeIntl();
-	const { source, toggle } = useConversationView();
+	const { actions, goToConversation, source, toggle } = useConversationView();
 	const { divider } = row;
 	let label: ReactNode;
 	switch (divider.kind) {
@@ -58,6 +59,20 @@ export function DividerLine({ row }: DividerLineProps): ReactNode {
 		case 'rewind':
 			label = intl.formatMessage(agentConversationMessages.rewind, { count: divider.turns });
 			break;
+		case 'fork': {
+			const { origin } = divider;
+			label = (
+				<span className={styles['fork']}>
+					{intl.formatMessage(agentConversationMessages.dividerFork)}
+					{origin === null || actions.resumeConversation === undefined ? null : (
+						<Button size='xs' variant='ghost' onClick={() => goToConversation(origin)}>
+							{intl.formatMessage(agentConversationMessages.dividerForkBack)}
+						</Button>
+					)}
+				</span>
+			);
+			break;
+		}
 		case 'handoff':
 			label = intl.formatMessage(agentConversationMessages.dividerHandoff);
 			break;

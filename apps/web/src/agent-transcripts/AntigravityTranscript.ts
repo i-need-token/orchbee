@@ -26,6 +26,7 @@ import {
 	type DraftToolStep,
 	type DraftTurn,
 } from './ConversationAssembler';
+import { forkedFrom } from './fork-line';
 import type { JsonlLine } from './jsonl-lines';
 import {
 	labelledOptions,
@@ -491,7 +492,9 @@ export class AntigravityTranscript implements TranscriptReader {
 		}
 		const parsed = antigravityRecord.safeParse(value);
 		if (!parsed.success) {
-			this.#unrecognized(line, 'record', null, 'record');
+			const origin = forkedFrom(value);
+			if (origin === null) this.#unrecognized(line, 'record', null, 'record');
+			else this.#fork(origin, line);
 			return;
 		}
 		const record = parsed.data;
@@ -561,6 +564,7 @@ export class AntigravityTranscript implements TranscriptReader {
 					},
 					id: `s${id}`,
 					kind: 'separator',
+					origin: null,
 					separator: 'compaction',
 					settings: [],
 					time,
@@ -619,6 +623,30 @@ export class AntigravityTranscript implements TranscriptReader {
 	}
 
 	/**
+	 * What follows is a fork of the conversation `origin`, which keeps whatever still ran in it: its
+	 * tasks report there, and nothing here says any more how they went.
+	 */
+	#fork(origin: string, line: JsonlLine): void {
+		this.#census.count('fork', 'divider');
+		this.#endTurn(false);
+		const { turn } = this.#assembler;
+		if (turn !== null) turn.closed = true;
+		this.#pending.clear();
+		this.#schedules.clear();
+		this.#background.endWhere(() => true);
+		this.#assembler.separate({
+			compaction: null,
+			id: `f${String(line.start)}`,
+			kind: 'separator',
+			origin,
+			separator: 'fork',
+			settings: [],
+			time: null,
+			turns: [],
+		});
+	}
+
+	/**
 	 * Whether a message sent at `time` went into the turn under way, which Antigravity records after
 	 * the calls that went on meanwhile. One that starts a turn is sent once they are over.
 	 */
@@ -665,6 +693,7 @@ export class AntigravityTranscript implements TranscriptReader {
 				compaction: null,
 				id: `r${String(line.start)}`,
 				kind: 'separator',
+				origin: null,
 				separator: 'rewind',
 				settings: [],
 				time,

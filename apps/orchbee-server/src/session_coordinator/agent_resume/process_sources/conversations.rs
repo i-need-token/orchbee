@@ -24,7 +24,7 @@ mod lines;
 #[cfg(test)]
 mod tests;
 
-pub(super) use super::records::identity;
+use super::identity;
 
 /// The most bytes of a record's start a list reads.
 const LIST_HEAD_BYTES: u64 = 64 * 1024;

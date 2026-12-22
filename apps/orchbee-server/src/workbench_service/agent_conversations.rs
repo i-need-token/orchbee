@@ -1,8 +1,8 @@
 //! The Agent conversations one Client connection shows. Each `conversation` stream of the Panel
 //! Agent protocol holds a lease while it stays open: the record it last named, located again at
 //! most once a second while the stream is evaluated, and released when the stream closes or fails.
-//! The connection's File Bar relays `fs.follow` only for the record, or a file in the folder, that
-//! a lease of the same Presentation names now, and ends a follow once none does; so an Agent's
+//! The connection's File Bar relays `fs.follow` only for a record, or a file in a folder, that a
+//! lease of the same Presentation names now, and ends a follow once none does; so an Agent's
 //! files are read for a Client only while it shows that conversation, and only for that Client's
 //! connection. The leases name files and hold no content; nothing here reads a file.
 
@@ -81,8 +81,17 @@ impl FollowAdmission for AgentConversations {
             lease.presentation.as_str() == presentation
                 && match &lease.conversation {
                     AgentConversation::Located {
-                        record, directory, ..
-                    } => record == path || directory.as_deref().is_some_and(|d| inside(d, path)),
+                        record,
+                        directory,
+                        earlier,
+                        ..
+                    } => {
+                        record.as_deref() == Some(path)
+                            || directory.as_deref().is_some_and(|d| inside(d, path))
+                            || earlier
+                                .iter()
+                                .any(|part| part.record == path || inside(&part.directory, path))
+                    }
                     AgentConversation::Absent { .. } => false,
                 }
         })

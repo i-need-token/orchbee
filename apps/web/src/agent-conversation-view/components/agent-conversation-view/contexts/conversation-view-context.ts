@@ -51,6 +51,11 @@ export interface ConversationViewCapabilities {
 	readonly lostBackTo: (messageId: string) => RewindLoss;
 	/** Shows the conversation's end with the keys in the input box, once the person had it go back. */
 	readonly wentBack: () => void;
+	/**
+	 * Has the Agent go to another conversation of its own, by its id, once it is free to; the view
+	 * says so where it did not.
+	 */
+	readonly goToConversation: (conversationId: string) => void;
 	/** Brings an item of the conversation into sight, opening what holds it; nothing where none shows it. */
 	readonly revealItem: (itemId: string) => void;
 	/**

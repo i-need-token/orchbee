@@ -112,9 +112,14 @@ export interface ConversationRetry {
 export interface ConversationSeparator {
 	readonly kind: 'separator';
 	readonly id: string;
-	readonly separator: 'compaction' | 'rewind' | 'settings';
+	readonly separator: 'compaction' | 'fork' | 'rewind' | 'settings';
 	readonly time: number | null;
 	readonly compaction: ConversationCompaction | null;
+	/**
+	 * For a fork, the conversation it left here, by the Agent's own id, which goes on without what
+	 * follows; null for any other.
+	 */
+	readonly origin: string | null;
 	/** For a rewind, the turns left behind. */
 	readonly turns: readonly ConversationTurn[];
 	/** For a settings change, each value that changed at once, in the order the Agent reported them. */

@@ -50,6 +50,7 @@ export const FORM_LABELS = {
 	'details-sources': messages.formDetailsSources,
 	'details-stdin': messages.formDetailsStdin,
 	'divider-compaction': messages.formDividerCompaction,
+	'divider-fork': messages.formDividerFork,
 	'divider-rewind': messages.formDividerRewind,
 	'divider-settings': messages.formDividerSettings,
 	'error-account': messages.formErrorAccount,

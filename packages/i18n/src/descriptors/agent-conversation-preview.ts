@@ -220,6 +220,10 @@ export const agentConversationPreviewMessages = defineMessages({
 		'agentConversationPreview.form.dividerCompaction',
 		'In the coverage panel, under the component it belongs to, the name of one form the conversation view shows: the line where the Agent compacted the conversation.',
 	),
+	formDividerFork: message(
+		'agentConversationPreview.form.dividerFork',
+		'In the coverage panel, under the component it belongs to, the name of one form the conversation view shows: the line where a copy of another conversation starts.',
+	),
 	formDividerRewind: message(
 		'agentConversationPreview.form.dividerRewind',
 		'In the coverage panel, under the component it belongs to, the name of one form the conversation view shows: the line where the conversation was rewound.',

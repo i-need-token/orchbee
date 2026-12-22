@@ -929,6 +929,7 @@ export class CodexTranscript implements TranscriptReader {
 			compaction: { summary: null, tokensAfter: null, tokensBefore: null, trigger: null },
 			id: `s${String(line.start)}`,
 			kind: 'separator',
+			origin: null,
 			separator: 'compaction',
 			settings: [],
 			time,

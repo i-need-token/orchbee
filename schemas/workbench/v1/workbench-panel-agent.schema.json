@@ -2145,6 +2145,29 @@
 				}
 			}
 		},
+		"earlierConversation": {
+			"type": "object",
+			"additionalProperties": false,
+			"properties": {
+				"conversationId": {
+					"type": "string",
+					"pattern": "^[0-9A-Za-z_-]{1,128}$"
+				},
+				"record": {
+					"$ref": "#/$defs/conversationPath"
+				},
+				"directory": {
+					"$ref": "#/$defs/conversationPath"
+				},
+				"bytes": {
+					"$comment": "How much of the record's start, whole lines, came before the fork.",
+					"type": "integer",
+					"minimum": 1,
+					"maximum": 9007199254740991
+				}
+			},
+			"required": ["conversationId", "record", "directory", "bytes"]
+		},
 		"conversationPath": {
 			"type": "string",
 			"minLength": 1,
@@ -2168,7 +2191,15 @@
 							"pattern": "^[0-9A-Za-z_-]{1,128}$"
 						},
 						"record": {
-							"$ref": "#/$defs/conversationPath"
+							"$comment": "Null only while a forked conversation has none of its own.",
+							"anyOf": [
+								{
+									"$ref": "#/$defs/conversationPath"
+								},
+								{
+									"type": "null"
+								}
+							]
 						},
 						"directory": {
 							"anyOf": [
@@ -2179,6 +2210,14 @@
 									"type": "null"
 								}
 							]
+						},
+						"earlier": {
+							"$comment": "The parts of other conversations' records a forked one goes on from, the oldest first.",
+							"type": "array",
+							"maxItems": 16,
+							"items": {
+								"$ref": "#/$defs/earlierConversation"
+							}
 						},
 						"agentStartedAt": {
 							"$comment": "Unix milliseconds by the clock of the terminal's machine.",
@@ -2200,8 +2239,25 @@
 						"conversationId",
 						"record",
 						"directory",
-						"agentStartedAt"
-					]
+						"agentStartedAt",
+						"earlier"
+					],
+					"if": {
+						"properties": {
+							"record": {
+								"type": "null"
+							}
+						},
+						"required": ["record"]
+					},
+					"then": {
+						"properties": {
+							"earlier": {
+								"type": "array",
+								"minItems": 1
+							}
+						}
+					}
 				},
 				{
 					"type": "object",

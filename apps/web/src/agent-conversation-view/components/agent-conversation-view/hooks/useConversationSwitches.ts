@@ -111,8 +111,14 @@ export function useConversationSwitches(
 							},
 						}
 					: null,
+			goTo: (conversationId) => {
+				if (resumeConversation === undefined) return;
+				const holds = switching ?? held;
+				if (holds === null) take('previous', () => resumeConversation(conversationId));
+				else failed(intl.formatMessage(FAILURES.previous), holds);
+			},
 			previous: wayBy('previous', actions.previousConversation, null),
 			underWay: going !== null,
 		};
-	}, [actions, current, empty, going, held, intl, listing, take]);
+	}, [actions, current, empty, failed, going, held, intl, listing, take]);
 }

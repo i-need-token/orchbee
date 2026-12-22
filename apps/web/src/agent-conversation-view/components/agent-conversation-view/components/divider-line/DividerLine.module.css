@@ -23,6 +23,15 @@
 	text-align: center;
 }
 
+/* The words and the way back, which goes below them where both do not fit on the line. */
+.fork {
+	display: inline-flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: center;
+	column-gap: var(--ob-ref-space-1);
+}
+
 /* A compaction's word opens its summary, and takes the hover fill under the pointer, reaching a
    little past it on either side. */
 .label > .toggle {

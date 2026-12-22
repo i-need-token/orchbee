@@ -36,20 +36,42 @@ export type ServerAgentRecordState =
 	| { readonly kind: 'lost' }
 	| { readonly kind: 'unreadable' };
 
-/**
- * Follows an Agent's record over one Server connection while a conversation view shows it, until
- * `close`: the files process on the terminal's machine admits reads of the record only meanwhile.
- */
-export type FollowServerAgentRecord = (options: {
-	readonly connection: ConversationConnection;
-	/** The record's path on the machine of the Presentation's terminal, as the Session named it. */
+/** The start of another conversation's record that a forked conversation goes on from. */
+interface ServerEarlierRecord {
+	readonly bytes: number;
+	readonly conversationId: string;
 	readonly path: string;
+}
+
+export interface ServerConversationRecordOptions {
+	readonly connection: ConversationConnection;
+	/** What the conversation goes on from where the Agent forked it from others, the oldest first. */
+	readonly earlier: readonly ServerEarlierRecord[];
+	/**
+	 * The record's path on the machine of the Presentation's terminal, as the Session named it; null
+	 * while a forked conversation has none of its own.
+	 */
+	readonly path: string | null;
 	/** The Presentation whose terminal runs the Agent, which the files process knows it by. */
 	readonly presentationId: string;
 	/** Whether the Session's Server runs on another computer, which reads in smaller chunks. */
 	readonly remote: boolean;
 	readonly changed: (state: ServerAgentRecordState) => void;
-}) => { close(): void };
+}
+
+export interface ServerAgentRecordFollow {
+	/** Goes on in the conversation's own record, which the Agent has now started. */
+	starts(path: string): void;
+	close(): void;
+}
+
+/**
+ * Follows an Agent's record over one Server connection while a conversation view shows it, until
+ * `close`: the files process on the terminal's machine admits reads of the record only meanwhile.
+ */
+export type FollowServerAgentRecord = (
+	options: ServerConversationRecordOptions,
+) => ServerAgentRecordFollow;
 
 /** A stream the Server closed for capacity is opened again after this long. */
 const CAPACITY_RETRY_MILLISECONDS = 5000;
@@ -65,8 +87,24 @@ interface FollowedRecord {
 	/** When the Agent that writes it started, which changes once it starts again on the same record. */
 	agentStartedAt: number | null;
 	readonly conversationId: string;
-	readonly follow: { close(): void };
-	readonly path: string;
+	readonly earlier: readonly ServerEarlierRecord[];
+	readonly follow: ServerAgentRecordFollow;
+	/** The conversation's own record; null while a forked conversation has none. */
+	path: string | null;
+}
+
+/** Whether two answers name the same parts before a conversation's own record. */
+function samePast(
+	one: readonly ServerEarlierRecord[],
+	other: readonly ServerEarlierRecord[],
+): boolean {
+	return (
+		one.length === other.length &&
+		one.every(({ bytes, path }, index) => {
+			const part = other[index];
+			return part?.path === path && part.bytes === bytes;
+		})
+	);
 }
 
 /**
@@ -225,13 +263,29 @@ class ServerConversationFollow implements WorkbenchAgentConversationFollow {
 		const subagent = this.#subagent;
 		const path =
 			subagent?.provider === 'claude-code' ? claudeCodeRecord(directory, subagent.id) : own;
-		if (path === null) {
+		const earlier = conversation.earlier.map(
+			({ bytes, conversationId: id, record }): ServerEarlierRecord => ({
+				bytes,
+				conversationId: id,
+				path: record,
+			}),
+		);
+		if (path === null && earlier.length === 0) {
 			this.#endRecord();
 			this.#publish({ kind: 'absent', reason: 'not-found' });
 			return;
 		}
 		const current = this.#record;
-		if (current?.path === path && current.conversationId === conversationId) {
+		if (
+			current !== null &&
+			current.conversationId === conversationId &&
+			(current.path === path || current.path === null) &&
+			samePast(current.earlier, earlier)
+		) {
+			if (path !== null && current.path === null) {
+				current.path = path;
+				current.follow.starts(path);
+			}
 			if (current.agentStartedAt === agentStartedAt) return;
 			current.agentStartedAt = agentStartedAt;
 			const state = this.#state;
@@ -263,11 +317,12 @@ class ServerConversationFollow implements WorkbenchAgentConversationFollow {
 				}
 			},
 			connection: this.#connection,
+			earlier,
 			path,
 			presentationId: this.#presentationId,
 			remote: this.#remote,
 		});
-		followed.record = { agentStartedAt, conversationId, follow, path };
+		followed.record = { agentStartedAt, conversationId, earlier, follow, path };
 		this.#record = followed.record;
 	}
 

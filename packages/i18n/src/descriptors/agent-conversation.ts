@@ -197,6 +197,14 @@ export const agentConversationMessages = defineMessages({
 		'agentConversation.diff.renamedTo',
 		'Mark beside a file the Agent renamed.',
 	),
+	dividerFork: message(
+		'agentConversation.divider.fork',
+		'In a line across a conversation the person had the Agent copy, as its /fork command does: what is above it came from the original conversation, what is below it is only in this copy. A button that goes back to the original follows it.',
+	),
+	dividerForkBack: message(
+		'agentConversation.divider.forkBack',
+		'Button in the line that says where a copy of a conversation starts: goes back to the conversation it was copied from.',
+	),
 	dividerHandoff: message(
 		'agentConversation.divider.handoff',
 		"Line in a subagent's conversation before what it sent back to the Agent that started it.",

@@ -148,6 +148,7 @@ function wentBack(texts: readonly string[], to: number): AgentConversation {
 		compaction: null,
 		id: 'rewind',
 		kind: 'separator',
+		origin: null,
 		separator: 'rewind',
 		settings: [],
 		time: null,

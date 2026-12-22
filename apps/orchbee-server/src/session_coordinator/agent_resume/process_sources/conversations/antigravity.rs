@@ -1,7 +1,8 @@
 //! An Antigravity conversation's title: the one `annotations/<id>.pbtxt` gives it, which agy makes
 //! for a conversation and `/rename` changes, else the first message the person wrote in its
 //! transcript that is more than a slash command, without the `/plan` agy records before a request
-//! it took in Plan mode. A folder's earlier conversations are those agy's own files place there:
+//! it took in Plan mode; for a conversation forked from another, the first message of the one it
+//! starts in, as agy's own list has it. A folder's earlier conversations are those agy's own files place there:
 //! the last line of `history.jsonl` that names one, else `cache/last_conversations.json`, which
 //! names each folder's latest; one that only agy's database places is left out, as is one agy
 //! marks internal, a subagent's, and one with neither a transcript nor a title file, in which the
@@ -12,7 +13,7 @@
 //! `side_question_cascade_ids` until the person closes it, and its transcript holds the person's
 //! question and agy's answer, in Markdown, once agy gave it.
 
-use super::super::{modified, rfc3339_milliseconds, same_directory};
+use super::super::{forks, modified, rfc3339_milliseconds, same_directory};
 use super::lines::{self, Line, Lines};
 use super::{Earlier, LIST_HEAD_BYTES, MAXIMUM_LIST_READS, bare_command, identity, tail_text};
 use orchbee_workbench_protocol::{
@@ -152,7 +153,7 @@ impl SideReader {
             self.side = annotation_side(&text).filter(|side| identity(side));
         }
         let side = self.side.as_deref()?;
-        let record = transcript(&root.join("brain").join(side))?;
+        let record = forks::transcript(&root, side)?;
         let metadata = fs::metadata(&record).ok()?;
         let seen = (record, metadata.len(), metadata.modified().ok());
         if self.transcript.as_ref() != Some(&seen) {
@@ -237,7 +238,7 @@ pub(super) fn earlier(home: &Path, folder: &str) -> (Vec<Earlier>, bool) {
                 return None;
             }
             // agy keeps one in which the person only ran commands without a transcript or a title.
-            let kept = transcript(&root.join("brain").join(&id))
+            let kept = forks::transcript(&root, &id)
                 .or_else(|| Some(annotation(&root, &id)).filter(|path| path.is_file()))?;
             let last_active = noted
                 .and_then(|noted| noted.get("last_modified_time")?.as_str())
@@ -279,24 +280,15 @@ fn annotation_text(path: &Path) -> io::Result<String> {
     Ok(String::from_utf8_lossy(&bytes).into_owned())
 }
 
-/// The transcript of the conversation whose folder is `brain`, the full one first.
-fn transcript(brain: &Path) -> Option<PathBuf> {
-    let logs = brain.join(".system_generated").join("logs");
-    ["transcript_full.jsonl", "transcript.jsonl"]
-        .into_iter()
-        .map(|name| logs.join(name))
-        .find(|path| path.is_file())
-}
-
 /// The title a list shows for the conversation `id`: its title file's, else the first message
-/// the person wrote in its transcript.
+/// the person wrote in the transcript it starts in.
 fn title(root: &Path, id: &str) -> Option<PresentationConversationTitle> {
     let given = annotation_text(&annotation(root, id))
         .ok()
         .and_then(|text| annotation_title(&text))
         .and_then(|title| PresentationConversationTitle::from_text(&title, None));
     given.or_else(|| {
-        let path = transcript(&root.join("brain").join(id))?;
+        let path = forks::start(root, id)?;
         let first = |bytes| -> Option<String> {
             let (head, _) = lines::ends(&path, bytes, 0).ok()?;
             head.iter().find_map(|line| person_prompt(line))

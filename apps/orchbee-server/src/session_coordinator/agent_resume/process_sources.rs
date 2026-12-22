@@ -6,7 +6,9 @@
 //! oversized, malformed or ambiguous is no entry, never an error. The capture rule decides what an
 //! entry is worth. For a conversation view, `records` locates the record of that conversation and
 //! `antigravity` reads what a run's files say of the run itself. What Claude Code, Codex and
-//! Antigravity keep of their conversations `orchbee-agent-records` reads.
+//! Antigravity keep of their conversations `orchbee-agent-records` reads; `forks` finds what came
+//! before an Antigravity conversation forked from another, which `sqlite_table` reads from its
+//! database.
 
 use super::{ProcessSourceEntry, ProcessSourceKind, RunAnchor, RunProbe};
 use orchbee_agent_records::{
@@ -14,6 +16,7 @@ use orchbee_agent_records::{
     system_milliseconds, text, unix_milliseconds,
 };
 use orchbee_server::{AgentResumeProvider, RetainedAgentSession};
+use orchbee_workbench_protocol::MAXIMUM_AGENT_CONVERSATION_ID_BYTES;
 use std::{
     fs::{File, Metadata},
     io::Read,
@@ -22,9 +25,11 @@ use std::{
 
 mod antigravity;
 mod conversations;
+mod forks;
 mod records;
 mod run_tables;
 mod session_stores;
+mod sqlite_table;
 
 pub(crate) use antigravity::{AntigravityRun, antigravity_run, antigravity_starting};
 pub(crate) use conversations::{SideReader, TitleReader, earlier as earlier_conversations};
@@ -122,6 +127,15 @@ fn small_file(path: &Path) -> Option<Vec<u8>> {
 /// A small file parsed as one JSON value of type `T`.
 fn json_file<T: serde::de::DeserializeOwned>(path: &Path) -> Option<T> {
     serde_json::from_slice(&small_file(path)?).ok()
+}
+
+/// Whether `id` is a conversation identity the Panel Agent protocol carries, which names no other
+/// folder as a path's part.
+fn identity(id: &str) -> bool {
+    (1..=MAXIMUM_AGENT_CONVERSATION_ID_BYTES).contains(&id.len())
+        && id
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-' || byte == b'_')
 }
 
 /// The session of `provider` that `id` names, when it is valid there.

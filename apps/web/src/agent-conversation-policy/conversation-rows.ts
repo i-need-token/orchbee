@@ -243,6 +243,8 @@ export interface TurnTrigger {
 type ConversationDivider =
 	| { readonly kind: 'compaction'; readonly summary: ConversationText | null }
 	| { readonly kind: 'date'; readonly time: number }
+	/** Where a fork left the conversation `origin`, by the Agent's own id. */
+	| { readonly kind: 'fork'; readonly origin: string | null }
 	/** In a subagent's conversation, where what it sent back to the Agent that started it begins. */
 	| { readonly kind: 'handoff' }
 	| { readonly kind: 'rewind'; readonly turns: number }

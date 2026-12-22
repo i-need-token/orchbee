@@ -31,18 +31,18 @@
 //!   question started has no record until the first message. As a subagent starts, Antigravity notes it in its
 //!   conversation's folder as `.system_generated/subagents/<id>.json` and gives it a folder of its
 //!   own beside the conversation's, whose transcript is the subagent's record and which notes the
-//!   subagents it starts itself in the same way.
+//!   subagents it starts itself in the same way. A conversation forked from another comes with the
+//!   parts of the other's transcript it goes on from, as `forks` finds them, before its own first
+//!   message too, and the other's subagents are its own.
 
 use super::super::RunProbe;
-use super::{claude, codex, listed, unix_milliseconds};
-use orchbee_agent_records::{
-    Unnamed,
-    antigravity::{open_conversation, transcripts as antigravity_transcripts},
-};
+use super::forks::{self, Earlier, Forks};
+use super::{claude, codex, identity, listed, unix_milliseconds};
+use orchbee_agent_records::{Unnamed, antigravity::open_conversation};
 use orchbee_server::AgentResumeProvider;
 use orchbee_workbench_protocol::{
-    AgentConversation, AgentConversationAbsence as Absence, AgentConversationProvider as Provider,
-    MAXIMUM_AGENT_CONVERSATION_ID_BYTES, MAXIMUM_AGENT_CONVERSATION_PATH_BYTES,
+    AgentConversation, AgentConversationAbsence as Absence, AgentConversationEarlier,
+    AgentConversationProvider as Provider, MAXIMUM_AGENT_CONVERSATION_PATH_BYTES,
 };
 use std::{collections::HashSet, path::Path};
 
@@ -57,6 +57,7 @@ const MAXIMUM_SUBAGENT_DEPTH: usize = 8;
 #[derive(Debug, Default)]
 pub(crate) struct RecordMemory {
     codex: codex::Headers,
+    forks: Forks,
 }
 
 /// The record the published run `probe` writes now, or that of the subagent `subagent` of its
@@ -84,11 +85,11 @@ fn find(probe: &RunProbe, subagent: Option<&str>, memory: &mut RecordMemory) -> 
         AgentResumeProvider::ClaudeCode => claude_code(probe),
         AgentResumeProvider::Codex => {
             match codex::current(&home, &probe.run(), &mut memory.codex) {
-                Ok((id, record)) => located(Provider::Codex, &id, &record, None),
+                Ok((id, record)) => located(Provider::Codex, &id, Some(&record), None, &[]),
                 Err(reason) => absent(absence(reason)),
             }
         }
-        AgentResumeProvider::Antigravity => antigravity(&home, probe),
+        AgentResumeProvider::Antigravity => antigravity(&home, probe, &mut memory.forks),
         _ => absent(Absence::UnsupportedAgent),
     };
     let Some(subagent) = subagent else {
@@ -98,14 +99,19 @@ fn find(probe: &RunProbe, subagent: Option<&str>, memory: &mut RecordMemory) -> 
         AgentConversation::Located {
             provider: Provider::Antigravity,
             conversation_id,
+            earlier,
             ..
-        } => antigravity_subagent(&home, &conversation_id, subagent),
+        } => {
+            let earlier = earlier.iter().map(|part| part.conversation_id.as_str());
+            let conversations: Vec<_> = earlier.chain([conversation_id.as_str()]).collect();
+            antigravity_subagent(&home, &conversations, subagent)
+        }
         AgentConversation::Located {
             provider: Provider::Codex,
             conversation_id,
             ..
         } => match codex::subagent(&home, &conversation_id, subagent, &mut memory.codex) {
-            Some(record) => located(Provider::Codex, subagent, &record, None),
+            Some(record) => located(Provider::Codex, subagent, Some(&record), None, &[]),
             None => absent(Absence::NotFound),
         },
         AgentConversation::Located {
@@ -144,48 +150,47 @@ const fn absence(reason: Unnamed) -> Absence {
 fn located(
     provider: Provider,
     id: &str,
-    record: &Path,
+    record: Option<&Path>,
     directory: Option<&Path>,
+    earlier: &[Earlier],
 ) -> AgentConversation {
-    let carried = |path: &Path| {
-        path.to_str()
-            .filter(|text| {
-                (1..=MAXIMUM_AGENT_CONVERSATION_PATH_BYTES).contains(&text.len())
-                    && !text.contains('\0')
-            })
-            .map(str::to_owned)
+    // Whether each path that is there can be carried, and none for one that is not.
+    let path = |path: Option<&Path>| match path {
+        Some(path) => carried(path).map(Some),
+        None => Some(None),
     };
-    if !identity(id) {
-        return absent(Absence::NotFound);
-    }
-    let record = carried(record);
-    let directory = directory.map(carried);
-    match (record, directory) {
-        (Some(record), None) => AgentConversation::Located {
-            provider,
-            conversation_id: id.to_owned(),
-            record,
-            directory: None,
-            agent_started_at: None,
-        },
-        (Some(record), Some(Some(directory))) => AgentConversation::Located {
-            provider,
-            conversation_id: id.to_owned(),
-            record,
-            directory: Some(directory),
-            agent_started_at: None,
-        },
+    let earlier: Option<Vec<_>> = earlier.iter().map(carried_earlier).collect();
+    match (path(record), path(directory), earlier) {
+        (Some(record), Some(directory), Some(earlier)) if identity(id) => {
+            AgentConversation::Located {
+                provider,
+                conversation_id: id.to_owned(),
+                record,
+                directory,
+                agent_started_at: None,
+                earlier,
+            }
+        }
         _ => absent(Absence::NotFound),
     }
 }
 
-/// Whether `id` is a conversation identity the Panel Agent protocol carries, which names no other
-/// folder as a path's part.
-pub(super) fn identity(id: &str) -> bool {
-    (1..=MAXIMUM_AGENT_CONVERSATION_ID_BYTES).contains(&id.len())
-        && id
-            .bytes()
-            .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-' || byte == b'_')
+fn carried(path: &Path) -> Option<String> {
+    path.to_str()
+        .filter(|text| {
+            (1..=MAXIMUM_AGENT_CONVERSATION_PATH_BYTES).contains(&text.len())
+                && !text.contains('\0')
+        })
+        .map(str::to_owned)
+}
+
+fn carried_earlier(part: &Earlier) -> Option<AgentConversationEarlier> {
+    Some(AgentConversationEarlier {
+        conversation_id: part.conversation.clone(),
+        record: carried(&part.record)?,
+        directory: carried(&part.folder)?,
+        bytes: part.bytes,
+    })
 }
 
 fn claude_code(probe: &RunProbe) -> AgentConversation {
@@ -198,38 +203,54 @@ fn claude_code(probe: &RunProbe) -> AgentConversation {
         } => located(
             Provider::ClaudeCode,
             &session,
-            &transcript,
+            Some(&transcript),
             Some(&transcript.with_extension("")),
+            &[],
         ),
     }
 }
 
-fn antigravity(home: &Path, probe: &RunProbe) -> AgentConversation {
+fn antigravity(home: &Path, probe: &RunProbe, forks: &mut Forks) -> AgentConversation {
     let root = home.join(".gemini").join("antigravity-cli");
     let id = match antigravity_conversation(&root, probe) {
         Ok(id) => id,
         Err(reason) => return absent(reason),
     };
-    let folder = root.join("brain").join(&id);
-    match antigravity_transcripts(&folder).find(|record| record.is_file()) {
-        Some(record) => located(Provider::Antigravity, &id, &record, Some(&folder)),
-        None => absent(Absence::NotStarted),
+    let record = forks::transcript(&root, &id);
+    let earlier = forks.before(&root, &id, record.as_deref());
+    if record.is_none() && earlier.is_empty() {
+        return absent(Absence::NotStarted);
     }
+    located(
+        Provider::Antigravity,
+        &id,
+        record.as_deref(),
+        Some(&root.join("brain").join(&id)),
+        &earlier,
+    )
 }
 
-/// The record of `subagent` while the notes of the Antigravity conversation `conversation` lead to
-/// it.
-fn antigravity_subagent(home: &Path, conversation: &str, subagent: &str) -> AgentConversation {
-    let brain = home.join(".gemini").join("antigravity-cli").join("brain");
+/// The record of `subagent` while the notes of an Antigravity conversation, or of one it was forked
+/// from, lead to it: `conversations` names them all.
+fn antigravity_subagent(home: &Path, conversations: &[&str], subagent: &str) -> AgentConversation {
+    let root = home.join(".gemini").join("antigravity-cli");
+    let brain = root.join("brain");
     if !identity(subagent)
-        || subagent == conversation
-        || !antigravity_started(&brain, conversation, subagent)
+        || conversations.contains(&subagent)
+        || !conversations
+            .iter()
+            .any(|conversation| antigravity_started(&brain, conversation, subagent))
     {
         return absent(Absence::NotFound);
     }
-    let folder = brain.join(subagent);
-    match antigravity_transcripts(&folder).find(|record| record.is_file()) {
-        Some(record) => located(Provider::Antigravity, subagent, &record, Some(&folder)),
+    match forks::transcript(&root, subagent) {
+        Some(record) => located(
+            Provider::Antigravity,
+            subagent,
+            Some(&record),
+            Some(&brain.join(subagent)),
+            &[],
+        ),
         None => absent(Absence::NotStarted),
     }
 }

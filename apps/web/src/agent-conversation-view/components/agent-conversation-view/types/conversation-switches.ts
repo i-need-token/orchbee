@@ -29,6 +29,8 @@ export interface ConversationSwitches {
 	readonly picker: ConversationEarlierPicker | null;
 	/** Back to the one before this one, which has nothing in it yet. */
 	readonly previous: ConversationWay | null;
+	/** Goes to one of the Agent's conversations by its ID, or says why the Agent does not. */
+	readonly goTo: (conversationId: string) => void;
 	/** Whether the Agent is taking one of them, when nothing else goes to it. */
 	readonly underWay: boolean;
 }

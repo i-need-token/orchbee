@@ -64,9 +64,10 @@ fn an_antigravity_subagent_record_goes_only_with_the_conversation_whose_notes_le
     let located = |id: &str, record: PathBuf| AgentConversation::Located {
         provider: Provider::Antigravity,
         conversation_id: id.to_owned(),
-        record: record.to_str().unwrap().to_owned(),
+        record: Some(record.to_str().unwrap().to_owned()),
         directory: Some(home.brain().join(id).to_str().unwrap().to_owned()),
         agent_started_at: None,
+        earlier: Vec::new(),
     };
     // Another conversation's subagents, with records of their own, are not this conversation's.
     home.transcript(MINE);
@@ -74,25 +75,25 @@ fn an_antigravity_subagent_record_goes_only_with_the_conversation_whose_notes_le
     home.note(SUBAGENT, NESTED);
     let (record, nested) = (home.transcript(SUBAGENT), home.transcript(NESTED));
     for subagent in [SUBAGENT, NESTED] {
-        assert_eq!(antigravity_subagent(&home.0, MINE, subagent), NOT_FOUND);
+        assert_eq!(antigravity_subagent(&home.0, &[MINE], subagent), NOT_FOUND);
     }
     // Once this conversation notes the one, both are named with their own folders.
     home.note(MINE, SUBAGENT);
     assert_eq!(
-        antigravity_subagent(&home.0, MINE, SUBAGENT),
+        antigravity_subagent(&home.0, &[MINE], SUBAGENT),
         located(SUBAGENT, record)
     );
     assert_eq!(
-        antigravity_subagent(&home.0, MINE, NESTED),
+        antigravity_subagent(&home.0, &[MINE], NESTED),
         located(NESTED, nested)
     );
     // Notes that lead back to a conversation already read end.
     home.note(NESTED, SUBAGENT);
-    assert_eq!(antigravity_subagent(&home.0, MINE, THEIRS), NOT_FOUND);
+    assert_eq!(antigravity_subagent(&home.0, &[MINE], THEIRS), NOT_FOUND);
     // A noted subagent that has written nothing yet has not started.
     home.note(MINE, THEIRS);
     assert_eq!(
-        antigravity_subagent(&home.0, MINE, THEIRS),
+        antigravity_subagent(&home.0, &[MINE], THEIRS),
         AgentConversation::Absent {
             reason: Absence::NotStarted
         }
@@ -101,7 +102,7 @@ fn an_antigravity_subagent_record_goes_only_with_the_conversation_whose_notes_le
     home.note(MINE, MINE);
     for subagent in [MINE, "..", r"..\brain", "../brain"] {
         assert_eq!(
-            antigravity_subagent(&home.0, MINE, subagent),
+            antigravity_subagent(&home.0, &[MINE], subagent),
             NOT_FOUND,
             "{subagent}"
         );

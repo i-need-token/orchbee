@@ -372,6 +372,12 @@ export function AgentConversationView({
 		followEndAfterSending();
 		dock.current?.focusInput();
 	});
+	const noteFailure = useMemoizedFn(
+		(said: string, reason: string | null, cause?: ConversationHindrance) =>
+			dock.current?.noteFailure(said, reason, cause),
+	);
+	const switches = useConversationSwitches(feed.actions, snapshot, noteFailure);
+	const goToConversation = useMemoizedFn((id: string) => switches.goTo(id));
 	const capabilities = useMemo(
 		(): ConversationViewCapabilities | null =>
 			markdown.kind === 'loading'
@@ -381,6 +387,7 @@ export function AgentConversationView({
 						clock,
 						contents,
 						foldFromTop,
+						goToConversation,
 						hold,
 						links,
 						lostBackTo,
@@ -406,6 +413,7 @@ export function AgentConversationView({
 			conversation.workspace,
 			feed.actions,
 			foldFromTop,
+			goToConversation,
 			hold,
 			links,
 			lostBackTo,
@@ -436,11 +444,6 @@ export function AgentConversationView({
 		}),
 		[clock, feed.now, followEndAfterSending, latestConversation, outbox, ports, recentCommands],
 	);
-	const noteFailure = useMemoizedFn(
-		(said: string, reason: string | null, cause?: ConversationHindrance) =>
-			dock.current?.noteFailure(said, reason, cause),
-	);
-	const switches = useConversationSwitches(feed.actions, snapshot, noteFailure);
 	// The view's shortcuts act wherever focus is inside it; a key the view has nothing to do for is
 	// left to the element that has focus, as Alt+Backspace to a text box while the Agent is idle, or
 	// the arrows a text box moves its caret with.

@@ -127,6 +127,16 @@ const conversationPath = z
  */
 /** An Agent's own identity of a conversation. */
 const AgentConversationIdSchema = z.string().regex(/^[0-9A-Za-z_-]{1,128}$/u);
+/** The start of another conversation's record that a forked conversation goes on from. */
+const EarlierConversationSchema = z
+	.strictObject({
+		conversationId: AgentConversationIdSchema,
+		record: conversationPath,
+		directory: conversationPath,
+		/** How much of the record's start, whole lines, came before the fork. */
+		bytes: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER),
+	})
+	.readonly();
 /** A command's name without its slash, as the Agent's `commands` lookup lists it. */
 export const AgentCommandNameSchema = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_:.-]{0,63}$/u);
 const AgentConversationSchema = z.discriminatedUnion('kind', [
@@ -135,11 +145,15 @@ const AgentConversationSchema = z.discriminatedUnion('kind', [
 			kind: z.literal('located'),
 			provider: z.enum(['claude-code', 'codex', 'antigravity']),
 			conversationId: AgentConversationIdSchema,
-			record: conversationPath,
+			/** Null only while a forked conversation has none of its own. */
+			record: conversationPath.nullable(),
 			directory: conversationPath.nullable(),
 			/** Unix milliseconds by the clock of the terminal's machine, or null when it cannot be told. */
 			agentStartedAt: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER).nullable(),
+			/** The parts of other conversations' records it goes on from, the oldest first. */
+			earlier: z.array(EarlierConversationSchema).max(16).readonly(),
 		})
+		.refine(({ earlier, record }) => record !== null || earlier.length > 0)
 		.readonly(),
 	z
 		.strictObject({

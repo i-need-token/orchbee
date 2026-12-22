@@ -147,13 +147,16 @@ export class ConversationAssembler {
 			// The person went back into it, to a message they sent while it was under way.
 			turn.ending = 'completed';
 		}
+		const forks: DraftSeparator[] = [];
 		for (const entry of this.#entries.splice(mark.entries)) {
 			if (entry.kind === 'turn') rewound.push(entry);
+			// What is left still came from the conversation the fork left.
+			else if (entry.separator === 'fork') forks.push(entry);
 			else rewound.push(...(this.#rewound.get(entry) ?? []));
 		}
 		if (turn !== null) turn.closed = true;
 		this.#rewound.set(separator, rewound);
-		this.#entries.push(separator);
+		this.#entries.push(...forks, separator);
 		this.#turn = null;
 		this.#cut = false;
 	}

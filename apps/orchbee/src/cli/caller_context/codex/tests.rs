@@ -22,9 +22,10 @@ fn on(conversation: &str) -> AgentConversation {
     AgentConversation::Located {
         provider: AgentConversationProvider::Codex,
         conversation_id: conversation.into(),
-        record: format!("C:\\sessions\\rollout-{conversation}.jsonl"),
+        record: Some(format!("C:\\sessions\\rollout-{conversation}.jsonl")),
         directory: None,
         agent_started_at: None,
+        earlier: Vec::new(),
     }
 }
 

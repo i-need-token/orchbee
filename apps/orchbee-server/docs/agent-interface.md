@@ -226,8 +226,9 @@ last `last-prompt`, where nothing Claude Code adds itself counts, a command it m
 `<command-name>` included, with or without arguments, and a last prompt that repeats such a command
 does not count either; Codex's last nonblank `thread_name` for the thread in
 `~/.codex/session_index.jsonl`, else the first user message, past the instructions Codex puts first;
-agy's `title` in `annotations/<id>.pbtxt`, else the first request of its transcript, without the
-`/plan` agy records before a request it took in Plan mode. A message that starts with a path, such
+agy's `title` in `annotations/<id>.pbtxt`, else the first request of its transcript, or for a fork
+of the transcript of the conversation it was forked from, without the `/plan` agy records before a
+request it took in Plan mode. A message that starts with a path, such
 as `/etc/hosts`, is no command. The Server keeps only the
 title, in memory; it never logs it or writes it to a checkpoint, an Agent state record or a
 notification.

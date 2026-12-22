@@ -51,6 +51,7 @@ export const zhCNAgentConversationPreviewMessages = {
 	'agentConversationPreview.form.detailsSources': '带来源的结果',
 	'agentConversationPreview.form.detailsStdin': '向命令输入',
 	'agentConversationPreview.form.dividerCompaction': '压缩',
+	'agentConversationPreview.form.dividerFork': '副本开始',
 	'agentConversationPreview.form.dividerRewind': '回退',
 	'agentConversationPreview.form.dividerSettings': '设置变化',
 	'agentConversationPreview.form.errorAccount': '账号问题',
