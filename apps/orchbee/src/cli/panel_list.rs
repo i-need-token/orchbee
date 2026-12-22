@@ -205,7 +205,7 @@ impl Document {
                     r.state
                         .map_or("-", |s| CliText::new(locale).cli_projection_status(s))
                         .into(),
-                    super::present::truncate_terminal_cell(r.cwd.as_deref().unwrap_or("-"), cwd),
+                    super::present::truncate_folder_cell(r.cwd.as_deref().unwrap_or("-"), cwd),
                 ]
             },
         )

@@ -7,7 +7,7 @@ use crate::cli_text::{
 use crate::{
     cli::{
         output::{Bounded, TooLarge},
-        present::{table_rows, truncate_terminal_cell},
+        present::{table_rows, truncate_folder_cell, truncate_terminal_cell},
     },
     invocation::QueryCommand,
     localization::Locale,
@@ -18,11 +18,14 @@ use orchbee_workbench_protocol::WorkbenchPlacement;
 const MAXIMUM_NAME_WIDTH: usize = crate::invocation::MAXIMUM_AGENT_NAME;
 /// The widest program and machine an aligned list keeps whole.
 const MAXIMUM_LABEL_WIDTH: usize = 12;
+/// The widest Workspace name an aligned list keeps whole.
+const MAXIMUM_WORKSPACE_WIDTH: usize = 16;
 /// The narrowest directory column the aligned list keeps.
 const MINIMUM_CWD_WIDTH: usize = 12;
 
 /// The human Agent list. `*` marks the Agent that runs the command, and the machine is a column only
-/// where some Agent runs on another one. Handles are never cut, nor are names `agent start` gives.
+/// where some Agent runs on another one, as the Workspace is where they stand in several and there is
+/// room for it. Handles are never cut, nor are names `agent start` gives.
 pub(in crate::cli) fn render_list(
     out: &mut Bounded,
     list: &List,
@@ -40,7 +43,7 @@ pub(in crate::cli) fn render_list(
         .iter()
         .filter_map(|item| item.machine.as_ref())
         .any(|(machine, _)| machine != WorkbenchPlacement::LOCAL);
-    let [name, handle, agent, state, machine, cwd] = text.cli_projection_headers();
+    let [name, handle, agent, state, machine, workspace, cwd] = text.cli_projection_headers();
     let name = mark(false, name);
     let mut headers = vec![name.as_str(), handle, agent, state];
     headers.extend(elsewhere.then_some(machine));
@@ -68,19 +71,47 @@ pub(in crate::cli) fn render_list(
         .collect::<Vec<_>>();
     // 80 cells less the other columns and their two-cell gaps. A directory without room beside
     // them stays whole, and the table turns to records where it no longer fits.
-    let taken = headers.iter().enumerate().map(|(column, header)| {
-        2 + rows
-            .iter()
-            .map(|cells| display_width(&cells[column]))
-            .fold(display_width(header), usize::max)
-    });
-    let cwd_width = 80usize.saturating_sub(taken.sum());
+    let width = |header: &str, cells: &mut dyn Iterator<Item = usize>| {
+        2 + cells.fold(display_width(header), usize::max)
+    };
+    let mut taken: usize = headers
+        .iter()
+        .enumerate()
+        .map(|(column, header)| {
+            width(
+                header,
+                &mut rows.iter().map(|cells| display_width(&cells[column])),
+            )
+        })
+        .sum();
+    let workspaces: Vec<_> = list
+        .items
+        .iter()
+        .map(|item| {
+            let label = item.workspace.as_deref().unwrap_or("-");
+            truncate_terminal_cell(label, MAXIMUM_WORKSPACE_WIDTH)
+        })
+        .collect();
+    let workspace_width = width(
+        workspace,
+        &mut workspaces.iter().map(|cell| display_width(cell)),
+    );
+    if workspaces.iter().any(|other| *other != workspaces[0])
+        && taken + workspace_width + MINIMUM_CWD_WIDTH <= 80
+    {
+        taken += workspace_width;
+        headers.push(workspace);
+        for (cells, workspace) in rows.iter_mut().zip(workspaces) {
+            cells.push(workspace);
+        }
+    }
+    let cwd_width = 80usize.saturating_sub(taken);
     for (cells, item) in rows.iter_mut().zip(&list.items) {
         let directory = item.cwd.as_deref().unwrap_or("-");
         cells.push(if cwd_width < MINIMUM_CWD_WIDTH {
             unquoted(directory)
         } else {
-            truncate_terminal_cell(directory, cwd_width)
+            truncate_folder_cell(directory, cwd_width)
         });
     }
     headers.push(cwd);
@@ -96,7 +127,7 @@ pub(in crate::cli) fn render_inspection(
     command: &QueryCommand,
     locale: Locale,
 ) -> Result<(), TooLarge> {
-    let [_, _, agent, state, _, _] = CliText::new(locale).cli_projection_headers();
+    let [_, _, agent, state, ..] = CliText::new(locale).cli_projection_headers();
     out.write(format_args!(
         "{}: {}\n{}: {}\n",
         agent,
@@ -126,7 +157,8 @@ mod tests {
                 name: Some("reviewer".into()),
                 caller: true,
                 machine: Some(("local".into(), None)),
-                cwd: Some("C:\\项目\\very-long-directory-which-is-clipped".into()),
+                workspace: Some("shop".into()),
+                cwd: Some("C:\\项目\\very-long-directory-which-is-clipped\\at-its-start".into()),
                 client: None,
             }],
             revision: orchbee_agent_observation_protocol::AgentSafeInteger::new(2),
@@ -154,6 +186,13 @@ mod tests {
                     .all(|line| crate::cli_text::escape::display_width(line) <= 80),
                 "{text}"
             );
+            assert!(
+                !text.contains("shop"),
+                "one Workspace needs no column: {text}"
+            );
+            // A folder that does not fit keeps its end, which names it.
+            assert!(!text.contains("C:\\项目"), "{text}");
+            assert!(text.contains("-is-clipped\\at-its-start\n"), "{text}");
         }
     }
 
@@ -192,6 +231,7 @@ mod tests {
             name: None,
             caller: false,
             machine: Some(("local".into(), None)),
+            workspace: Some(format!("shop {index}")),
             cwd: Some("C:\\work\\a-directory-too-long-to-sit-beside-a-terminal-handle".into()),
             client: None,
         })

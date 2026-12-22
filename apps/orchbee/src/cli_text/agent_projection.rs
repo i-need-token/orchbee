@@ -9,10 +9,18 @@ impl super::CliText {
             Locale::ZhCn => ["#", "句柄", "标题", "Agent", "状态", "目录"],
         }
     }
-    pub(crate) fn cli_projection_headers(self) -> [&'static str; 6] {
+    pub(crate) fn cli_projection_headers(self) -> [&'static str; 7] {
         match self.locale {
-            Locale::EnUs => ["NAME", "HANDLE", "AGENT", "STATE", "MACHINE", "CWD"],
-            Locale::ZhCn => ["名称", "句柄", "Agent", "状态", "机器", "目录"],
+            Locale::EnUs => [
+                "NAME",
+                "HANDLE",
+                "AGENT",
+                "STATE",
+                "MACHINE",
+                "WORKSPACE",
+                "CWD",
+            ],
+            Locale::ZhCn => ["名称", "句柄", "Agent", "状态", "机器", "工作区", "目录"],
         }
     }
     pub(crate) fn cli_projection_status(self, value: &str) -> &'static str {

@@ -396,6 +396,26 @@ pub(super) fn truncate_terminal_cell(value: &str, width: usize) -> String {
     rendered
 }
 
+/// The folder `path` in at most `width` cells. A longer one loses its start: its end names the
+/// folder and tells it from the others.
+pub(super) fn truncate_folder_cell(path: &str, width: usize) -> String {
+    if terminal_cell_width(path) <= width {
+        return unquoted(path);
+    }
+    let mut kept = Vec::new();
+    let mut used = 1;
+    for grapheme in path.graphemes(true).rev() {
+        let fragment = unquoted(grapheme);
+        used += display_width(&fragment);
+        if used > width {
+            break;
+        }
+        kept.push(fragment);
+    }
+    kept.extend((width > 0).then(|| "…".to_owned()));
+    kept.into_iter().rev().collect()
+}
+
 fn terminal_cell_width(value: &str) -> usize {
     value
         .graphemes(true)

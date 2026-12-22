@@ -32,7 +32,7 @@ pub(crate) struct Placement {
     pub(crate) presentation: String,
     pub(crate) terminal: String,
     context: String,
-    workspace: Option<String>,
+    pub(crate) workspace: Option<String>,
     tab: String,
     order: usize,
 }

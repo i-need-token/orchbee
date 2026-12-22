@@ -12,8 +12,8 @@ const SAID_ROWS: usize = 60;
 /// Enough history for that many rows with blank ones between them.
 const SAID_LINES: u16 = 200;
 
-/// The last rows of the screen the terminal `terminal` shows, without the blank rows around and
-/// between them; empty where the terminal could not be read.
+/// The last rows of the screen the terminal `terminal` shows, without the rows that say nothing;
+/// empty where the terminal could not be read.
 pub(super) fn visible(terminal: &str) -> Vec<String> {
     read(terminal, OutputSource::Visible, None, ROWS)
 }
@@ -48,13 +48,17 @@ fn read(terminal: &str, source: OutputSource, lines: Option<u16>, rows: usize) -
         .unwrap_or_default()
 }
 
-/// The last `rows` rows of `text` that are not blank.
+/// The last `rows` rows of `text`, not counting blank ones and those that only draw a line, as an
+/// Agent draws two around its input box.
 fn last(text: &str, rows: usize) -> Vec<String> {
     let mut kept: Vec<String> = text
         .lines()
         .rev()
         .map(str::trim_end)
-        .filter(|row| !row.is_empty())
+        .filter(|row| {
+            row.chars()
+                .any(|cell| !matches!(cell, ' ' | '─' | '━' | '═' | '▔' | '▁'))
+        })
         .take(rows)
         .map(str::to_owned)
         .collect();

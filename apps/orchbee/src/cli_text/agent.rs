@@ -6,13 +6,13 @@ use crate::cli_outcome::Failure;
 pub(super) const HELP_AGENT_LIST_EN: crate::cli_text::HelpDetails =
     crate::cli_text::HelpDetails::new(
         "orchbee agent list [--include-ended] [--limit <n>] [--cursor <c>] [--client <id>] [--format text|json]",
-        "List the Agents of this Session, on every machine. NAME is the title of an\nAgent's terminal and HANDLE its address; the other Agent commands take either\none. '*' marks the Agent this command runs in. MACHINE appears when an Agent\nruns on another machine.\n\n'--include-ended' adds ended sessions. '--limit' selects 1-100 rows per page\n(default 50) and '--cursor' goes on after the page that printed it; when the\nlist has changed since, start again without it. '--client' adds what that\nClient has shown of each Agent. JSON uses orchbee.agent.list v1.",
+        "List the Agents of this Session, on every machine. NAME is the title of an\nAgent's terminal and HANDLE its address; the other Agent commands take either\none. '*' marks the Agent this command runs in. MACHINE appears when an Agent\nruns on another machine, WORKSPACE when they are in several and it fits.\n\n'--include-ended' adds ended sessions. '--limit' selects 1-100 rows per page\n(default 50) and '--cursor' goes on after the page that printed it; when the\nlist has changed since, start again without it. '--client' adds what that\nClient has shown of each Agent. JSON uses orchbee.agent.list v1.",
     );
 
 pub(super) const HELP_AGENT_LIST_ZH: crate::cli_text::HelpDetails =
     crate::cli_text::HelpDetails::new(
         "orchbee agent list [--include-ended] [--limit <n>] [--cursor <c>] [--client <id>] [--format text|json]",
-        "列出本会话在所有机器上的 Agent。“名称”是 Agent 所在终端的标题，“句柄”是它的地址，其他 Agent 命令两者都接受。“*” 标出运行本命令的 Agent。有 Agent 运行在别的机器上时，才会显示“机器”一列。\n\n'--include-ended' 加上已结束的会话。'--limit' 设置每页 1-100 条（默认 50），'--cursor' 从输出它的那一页之后继续；列表在此期间有变化时，请去掉它重新开始。'--client' 加上该客户端显示过的 Agent 状态。JSON 使用 orchbee.agent.list v1。",
+        "列出本会话在所有机器上的 Agent。“名称”是 Agent 所在终端的标题，“句柄”是它的地址，其他 Agent 命令两者都接受。“*” 标出运行本命令的 Agent。有 Agent 运行在别的机器上时，才会显示“机器”一列；它们分布在多个工作区且宽度足够时，才会显示“工作区”一列。\n\n'--include-ended' 加上已结束的会话。'--limit' 设置每页 1-100 条（默认 50），'--cursor' 从输出它的那一页之后继续；列表在此期间有变化时，请去掉它重新开始。'--client' 加上该客户端显示过的 Agent 状态。JSON 使用 orchbee.agent.list v1。",
     );
 
 pub(super) const HELP_AGENT_GET_EN: crate::cli_text::HelpDetails =

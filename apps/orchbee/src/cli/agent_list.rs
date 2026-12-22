@@ -98,6 +98,7 @@ pub(super) fn run(command: &QueryCommand, format: OutputFormat, locale: Locale) 
                 name: name(&snapshot, &row),
                 caller: own.as_deref().is_some_and(|own| row.in_presentation(own)),
                 machine: machine(&snapshot, &row, &mut labels),
+                workspace: workspace(&snapshot, &row),
                 row,
                 cwd: None,
                 client: None,
@@ -224,6 +225,16 @@ fn machine(
             .cloned()
     });
     Some((placement.as_str().to_owned(), label))
+}
+
+/// The name of the Workspace a listed Agent's terminal is in.
+fn workspace(snapshot: &Snapshot, row: &Row) -> Option<String> {
+    let id = row.placement.as_ref()?.workspace.as_deref()?;
+    let workspaces = &snapshot.navigation.workspaces;
+    let found = workspaces
+        .iter()
+        .find(|workspace| workspace.workspace_id.as_str() == id)?;
+    Some(found.label.as_str().to_owned())
 }
 
 fn client_memory(

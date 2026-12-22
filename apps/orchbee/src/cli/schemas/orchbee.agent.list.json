@@ -799,6 +799,10 @@
 					"description": "The name this computer saved for the machine.",
 					"type": ["string", "null"]
 				},
+				"workspaceLabel": {
+					"description": "The name of the Workspace the Agent's terminal is in.",
+					"type": ["string", "null"]
+				},
 				"client": {
 					"oneOf": [
 						{

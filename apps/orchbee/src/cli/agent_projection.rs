@@ -32,6 +32,8 @@ pub(crate) struct Item {
     /// The machine its terminal runs on, by its token and the label this computer saved for it;
     /// none for an Agent that stands in no terminal.
     pub(super) machine: Option<(String, Option<String>)>,
+    /// The name of the Workspace its terminal is in.
+    pub(super) workspace: Option<String>,
     pub(super) cwd: Option<String>,
     pub(super) client: Option<Value>,
 }
@@ -56,6 +58,7 @@ impl List {
                 row["machine"] = json!(i.machine.as_ref().map(|(machine, _)| machine));
                 row["machineLabel"] =
                     json!(i.machine.as_ref().and_then(|(_, label)| label.as_ref()));
+                row["workspaceLabel"] = json!(i.workspace);
                 row
             })
             .collect::<Vec<_>>();
