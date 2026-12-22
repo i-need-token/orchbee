@@ -162,13 +162,13 @@ export function FloatingFrame({
 	const pipDragThrough = (): boolean => kind === 'pip' && drags.runs();
 	const dragsRun = React.useSyncExternalStore(drags.subscribe, pipDragThrough, pipDragThrough);
 	const dragThrough = dragsRun && !takesDrag;
-	// A press on the scrim shrinks the frame to picture-in-picture and gives the terminal the keys. The
-	// scrim is gone before the press's mousedown, which would land on the Workbench root and blur the
-	// terminal again, so the press is cancelled.
+	// A press on the scrim shrinks the frame to picture-in-picture and gives the keys to what it was
+	// over. The scrim is gone before the press's mousedown, which would land on the Workbench root and
+	// blur that again, so the press is cancelled.
 	const dismiss = useMemoizedFn((event: React.PointerEvent<HTMLDivElement>) => {
 		if (event.button !== 0) return;
 		event.preventDefault();
-		dispatch({ type: 'dismissed' });
+		dispatch({ at: { x: event.clientX, y: event.clientY }, type: 'dismissed' });
 	});
 	const frameReference = React.useRef<HTMLElement | null>(null);
 	const attachFrame = useMemoizedFn((frame: HTMLElement | null) => {

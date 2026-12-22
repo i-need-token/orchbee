@@ -1962,6 +1962,7 @@ export function useWorkbench({
 		focusRouting.returnKeyboard();
 	});
 	const floatingFrame = useWorkbenchFloatingWindowFrame(
+		projectWorkspaceRuntime,
 		floatingWindows,
 		areasLaidOut ? shownWorkspaceId : null,
 		returnToTerminal,

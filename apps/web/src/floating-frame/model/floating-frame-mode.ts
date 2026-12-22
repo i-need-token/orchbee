@@ -15,8 +15,14 @@ export interface FloatingFrameMode {
 
 /** What changes a frame's mode or tier rather than what it holds. */
 export type FloatingFrameModeEvent =
-	/** The scrim was clicked, or an Esc reached the frame with nothing else consuming it. */
-	| { readonly type: 'dismissed' }
+	/**
+	 * The scrim was pressed, `at` a point of the window, or an Esc reached the frame with nothing else
+	 * consuming it.
+	 */
+	| {
+			readonly at?: { readonly x: number; readonly y: number } | undefined;
+			readonly type: 'dismissed';
+	  }
 	/**
 	 * A File Bar control was activated: a view toggle, the File Bar's button, or an item of the
 	 * toggles row's menu.

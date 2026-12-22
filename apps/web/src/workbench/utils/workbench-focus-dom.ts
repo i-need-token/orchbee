@@ -81,6 +81,23 @@ export function resolveWorkbenchDockedAreaFromTarget(target: EventTarget | null)
 }
 
 /**
+ * The docked Area of Tabs at a point of the window, under whatever lies over it, by its context, and
+ * the Panel there, null on the Area's Tab row; null where no such Area is.
+ */
+export function resolveWorkbenchDockedPanelAt(
+	root: DocumentOrShadowRoot,
+	{ x, y }: { readonly x: number; readonly y: number },
+): { readonly panelId: string | null; readonly terminalContextId: string } | null {
+	for (const element of root.elementsFromPoint(x, y)) {
+		const terminalContextId = resolveWorkbenchDockedAreaFromTarget(element);
+		if (terminalContextId === null) continue;
+		const panel = element.closest('[data-slot="workbench-panel"]');
+		return { panelId: panel?.getAttribute('data-panel-id') ?? null, terminalContextId };
+	}
+	return null;
+}
+
+/**
  * The layout's stops in its order, given as the layout holds them, with the File Bar where it takes
  * the keys: in its place in the layout, docked, opened over the layout from there, or behind a
  * maximized Area. One the layout does not hold stands at the side it shows on, and last without a

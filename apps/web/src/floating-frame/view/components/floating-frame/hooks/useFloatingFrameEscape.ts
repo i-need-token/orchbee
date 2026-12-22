@@ -17,10 +17,9 @@ interface FloatingFrameEscapeOptions {
 /**
  * Esc that nothing in the frame took: the focused widget, a field, a terminal or a drag takes its own
  * first, and the menus and pickers the frame's controls open lie outside it. The open frame shrinks
- * to picture-in-picture with the keys in the current terminal, as a press on the scrim does; in
- * picture-in-picture the terminal takes the keys. It is no shortcut binding, so the frame hears Esc
- * last, as it bubbles past React's root: content another component draws into the frame counts as
- * the frame's own.
+ * to picture-in-picture with the keys in the current terminal; in picture-in-picture the terminal
+ * takes the keys. It is no shortcut binding, so the frame hears Esc last, as it bubbles past React's
+ * root: content another component draws into the frame counts as the frame's own.
  */
 export function useFloatingFrameEscape({
 	dispatch,
