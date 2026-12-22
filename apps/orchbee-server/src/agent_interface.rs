@@ -218,6 +218,11 @@ pub(crate) struct AgentPage {
     pub(crate) view: AgentInterfacePage,
     /// The row of the screen each row of `view` stands in.
     pub(crate) lines: Vec<usize>,
+    /// The field of its form the page's mark stands on, by its index there, and the row of the
+    /// screen that shows its label.
+    pub(crate) form_mark: Option<(usize, usize)>,
+    /// The mark moves among what an open choice offers alone until that one closes.
+    pub(crate) confined: bool,
     /// The key that leaves it, Esc where its hints name none; none on a page that asks something,
     /// where every key answers.
     pub(crate) back_key: Option<String>,
@@ -248,12 +253,19 @@ impl AgentPage {
         self.view.rows.iter().position(|row| row.marked)
     }
 
+    /// The row of the screen the page's mark stands in.
+    fn marked_line(&self) -> Option<usize> {
+        let field = self.form_mark.map(|(_, line)| line);
+        field.or_else(|| self.lines.get(self.marked()?).copied())
+    }
+
     /// Whether the page takes no key: it only says what agy is busy with, and goes on by itself.
     pub(crate) fn takes_none(&self) -> bool {
         let view = &self.view;
         self.back_key.is_none()
             && view.ask.is_none()
             && view.field.is_none()
+            && view.form.is_empty()
             && view.actions.is_empty()
             && !view.rows.iter().any(takes_mark)
     }
@@ -273,16 +285,20 @@ impl AgentPage {
             &mine.note,
             &mine.tabs,
             &mine.field,
+            &mine.form,
             &mine.actions,
             &mine.ask,
+            self.form_mark.map(|(at, _)| at),
             self.submit_focused,
         ) == (
             &its.title,
             &its.note,
             &its.tabs,
             &its.field,
+            &its.form,
             &its.actions,
             &its.ask,
+            other.form_mark.map(|(at, _)| at),
             other.submit_focused,
         ) && lists(self) == lists(other)
     }
@@ -620,8 +636,7 @@ impl Reading {
         // on its title where a low window leaves them out.
         if let (Surface::AgentPage(page), Anchor::Hint | Anchor::Mark) = (&self.surface, anchor) {
             let hint = self.hint.clone()?;
-            let marked = page.marked().and_then(|row| page.lines.get(row).copied());
-            return Some(match marked {
+            return Some(match page.marked_line() {
                 Some(marked) if anchor == Anchor::Mark => {
                     marked.min(hint.start)..hint.end.max(marked + 1)
                 }

@@ -44,15 +44,15 @@ pub use start::{
 };
 pub use surface::{
     AgentInterface, AgentInterfaceAbsence, AgentInterfaceDraft, AgentInterfaceEnding,
-    AgentInterfaceField, AgentInterfaceMeaning, AgentInterfaceModel, AgentInterfaceModels,
-    AgentInterfaceOption, AgentInterfacePage, AgentInterfacePageAction, AgentInterfacePageAsk,
-    AgentInterfaceQueued, AgentInterfaceRetry, AgentInterfaceRow, AgentInterfaceRowKind,
-    AgentInterfaceSideQuestion, AgentInterfaceSideState, AgentInterfaceSize,
+    AgentInterfaceField, AgentInterfaceFormField, AgentInterfaceMeaning, AgentInterfaceModel,
+    AgentInterfaceModels, AgentInterfaceOption, AgentInterfacePage, AgentInterfacePageAction,
+    AgentInterfacePageAsk, AgentInterfaceQueued, AgentInterfaceRetry, AgentInterfaceRow,
+    AgentInterfaceRowKind, AgentInterfaceSideQuestion, AgentInterfaceSideState, AgentInterfaceSize,
     AgentInterfaceSubagent, AgentInterfaceSurface, AgentInterfaceTab, AgentInterfaceWindow,
-    MAXIMUM_AGENT_INTERFACE_EFFORTS, MAXIMUM_AGENT_INTERFACE_MODELS,
-    MAXIMUM_AGENT_INTERFACE_OPTIONS, MAXIMUM_AGENT_INTERFACE_PAGE_ACTIONS,
-    MAXIMUM_AGENT_INTERFACE_PAGE_ROWS, MAXIMUM_AGENT_INTERFACE_QUEUED,
-    MAXIMUM_AGENT_SIDE_ANSWER_BYTES, agent_side_answer,
+    MAXIMUM_AGENT_INTERFACE_EFFORTS, MAXIMUM_AGENT_INTERFACE_FORM_FIELDS,
+    MAXIMUM_AGENT_INTERFACE_MODELS, MAXIMUM_AGENT_INTERFACE_OPTIONS,
+    MAXIMUM_AGENT_INTERFACE_PAGE_ACTIONS, MAXIMUM_AGENT_INTERFACE_PAGE_ROWS,
+    MAXIMUM_AGENT_INTERFACE_QUEUED, MAXIMUM_AGENT_SIDE_ANSWER_BYTES, agent_side_answer,
 };
 mod observation;
 pub use explanation::{

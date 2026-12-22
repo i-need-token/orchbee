@@ -130,8 +130,16 @@ export type LiveInterfaceIntent =
 	  }
 	/** Shows another view of the open page. */
 	| { readonly kind: 'open-tab'; readonly page: string; readonly tab: string }
-	/** Puts text in the field of the open page in the place of what it holds. */
-	| { readonly kind: 'fill-field'; readonly page: string; readonly text: string }
+	/**
+	 * Puts text in the field of the open page, or in this one of its form, in the place of what that
+	 * holds.
+	 */
+	| {
+			readonly kind: 'fill-field';
+			readonly page: string;
+			readonly field: AgentPageChoice | null;
+			readonly text: string;
+	  }
 	/**
 	 * Goes back to before one of the person's messages and leaves files as they are: by its text or,
 	 * where not `whole`, the beginning of it, by how many messages come after it, and by how many of

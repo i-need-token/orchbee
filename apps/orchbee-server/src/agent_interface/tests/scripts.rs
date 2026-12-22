@@ -842,12 +842,91 @@ fn filled() -> Vec<Case> {
         name: "fill a field that shows an example".to_owned(),
         world,
         intent: Intent::FillField {
+            field: None,
             page: "Projects › errands".into(),
             text: NAME.into(),
         },
         settles: keys.len(),
         keys,
     }]
+}
+
+/// The pages of agy's plugins: a value for a field of the form that the mark is not on, over the one
+/// it holds, where the marked field shows the last row of a long one; and a key on another plugin
+/// while the mark stands on what the open one offers, which lets it go on by itself.
+fn plugins() -> Vec<Case> {
+    const ADDRESS: &str = "https://notes.example.com/of/another/person";
+    let first = recording("own-plugin-form-160-full");
+    let row = |capture: &Capture, words: &str| -> usize {
+        (capture.rows.iter().position(|row| row.contains(words))).expect("row")
+    };
+    let (address, token) = (
+        row(&first, "  Notes address *"),
+        row(&first, "> Notes API token *"),
+    );
+    let held = row(&first, "└─ https://");
+    let mut there = first.clone();
+    there.rows[address] = "> Notes address *".into();
+    there.rows[token] = "  Notes API token * required".into();
+    let holding = |text: &str| {
+        let mut capture = there.clone();
+        capture.rows[held] = format!("    └─ {text}");
+        capture
+    };
+    let offered = recording("own-plugin-offer-80-full");
+    let (offer, other) = (
+        row(&offered, "> Configure MCP servers..."),
+        row(&offered, "swarm (built-in)"),
+    );
+    let mut passed = offered.clone();
+    passed.rows[offer] = "      Configure MCP servers...".into();
+    passed.rows[other] = passed.rows[other].replacen("  [", "> [", 1);
+    let mut off = passed.clone();
+    off.rows[other] = off.rows[other].replace("[enabled] ", "[disabled]");
+    [
+        (
+            "fill a field of a form the mark is not on",
+            Intent::FillField {
+                page: "Configure sample-kit".into(),
+                field: Some(("Notes address".into(), 0)),
+                text: ADDRESS.into(),
+            },
+            vec![
+                (first, key(SendRegionKey::Up)),
+                (holding("until=the-end"), key(SendRegionKey::ControlU)),
+                (
+                    holding(" Enter Notes address"),
+                    StepKey::Paste(ADDRESS.into()),
+                ),
+            ],
+            holding("another/person"),
+        ),
+        (
+            "turn off a plugin below an open one",
+            Intent::PressKey {
+                page: "Plugins".into(),
+                key: "space".into(),
+                row: Some(("swarm".into(), 0)),
+            },
+            vec![
+                (offered, key(SendRegionKey::Down)),
+                (passed, key(SendRegionKey::Space)),
+            ],
+            off,
+        ),
+    ]
+    .into_iter()
+    .map(|(name, intent, steps, after)| {
+        let (world, keys) = along(steps, after);
+        Case {
+            name: name.to_owned(),
+            world,
+            intent,
+            settles: keys.len(),
+            keys,
+        }
+    })
+    .collect()
 }
 
 /// The buttons under agy's first pages, which Enter presses whatever the hints say of the row the
@@ -1772,7 +1851,14 @@ fn every_case(run: impl Fn(&Recognizers, &Case)) {
             run(&recognizers, &case);
         }
     }
-    let others = [several(), asked(), buttons(), crowded(), filled()];
+    let others = [
+        several(),
+        asked(),
+        buttons(),
+        crowded(),
+        filled(),
+        plugins(),
+    ];
     for case in others.into_iter().flatten() {
         run(&recognizers, &case);
     }

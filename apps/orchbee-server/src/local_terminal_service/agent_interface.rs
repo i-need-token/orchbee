@@ -444,7 +444,11 @@ fn intent(intent: &AgentInterfaceIntent) -> Option<Intent> {
             row: row.map(|row| (row.text, usize::from(row.above))),
         },
         AgentInterfaceIntent::OpenTab { page, tab } => Intent::OpenTab { page, tab },
-        AgentInterfaceIntent::FillField { page, text } => Intent::FillField { page, text },
+        AgentInterfaceIntent::FillField { page, field, text } => Intent::FillField {
+            page,
+            field: field.map(|field| (field.text, usize::from(field.above))),
+            text,
+        },
         AgentInterfaceIntent::StopTask { command, above } => Intent::StopTask {
             command,
             above: usize::from(above),

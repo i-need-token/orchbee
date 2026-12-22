@@ -27,6 +27,7 @@ function pageOn(reading: LiveInterfaceReading): AgentPage | null {
 		ask: null,
 		closable: true,
 		field: null,
+		form: [],
 		note: null,
 		rows: [],
 		tabs: [],

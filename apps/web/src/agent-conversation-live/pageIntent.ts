@@ -10,7 +10,7 @@ export function pageIntent(step: PageAct): LiveInterfaceIntent {
 		case 'close':
 			return { kind: 'close-page' };
 		case 'fill':
-			return { kind: 'fill-field', page: step.page, text: step.text };
+			return { field: step.field, kind: 'fill-field', page: step.page, text: step.text };
 		case 'press':
 			return { key: step.key, kind: 'press-key', page: step.page, row: step.row };
 		case 'tab':

@@ -1584,8 +1584,9 @@ which carries what the person saw when they decided, and optional `knownTexts`. 
   the same words, or null; `enter` also presses a button `row`, whatever the actions of the page say.
   While the page asks something only the keys of its `ask` go, with `row` the choice
   it asks about, or null where it asks about itself. `open-tab` the `page` and a `tab`; `fill-field`
-  the `page` and the `text` its field shall hold, which may be empty; `close-page`, which leaves
-  every page, nothing.
+  the `page`, the `text` its field shall hold, which may be empty, and the `field` of its form that
+  is meant, its label as `text` and how many `above` it have the same one, or null for a page whose
+  only field is no form's; `close-page`, which leaves every page, nothing.
 - **Beside a turn**: `stop-task` the `command` a background task runs and how many running ones
   `above` it run the same; `close-side-question` nothing.
 
@@ -1656,7 +1657,10 @@ terminal room while no other Client controls it. A surface is one of:
 - `page`, a page the Agent shows in its prompt box's place, one of its own that a command opened or
   its list of earlier conversations: its `title`, a `note` beside it or null, up to 16 `tabs`, one at
   most `current`, its `field` or null, with the `text` in it, its `hint` or null, whether it searches
-  the page (`search`) and whether `fill-field` can fill it (`fillable`), up to 256 `rows`, the
+  the page (`search`) and whether `fill-field` can fill it (`fillable`), the up to 64 fields of the
+  `form` in which it asks for several values at once, each with its `label`, what the page says
+  `about` it or null, the `text` in it, whether it may hold more than that (`cut`) and whether the
+  page takes the form only once it holds something (`required`), up to 256 `rows`, the
   `window` of `first` to `last` of `total` rows it shows or null where it shows all, up to 16
   `actions`, each a `key`, its `label` and whether it acts on the marked row (`onRow`), what it asks
   before it goes on (`ask`), with the `question`, the words of the choice it is `about` or null where

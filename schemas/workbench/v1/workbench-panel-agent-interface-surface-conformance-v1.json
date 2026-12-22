@@ -1180,6 +1180,7 @@
 									"search": true,
 									"fillable": false
 								},
+								"form": [],
 								"rows": [
 									{
 										"kind": "choice",
@@ -1275,6 +1276,7 @@
 									}
 								],
 								"field": null,
+								"form": [],
 								"rows": [
 									{
 										"kind": "heading",
@@ -1346,6 +1348,7 @@
 								"note": null,
 								"tabs": [],
 								"field": null,
+								"form": [],
 								"rows": [
 									{
 										"kind": "text",
@@ -1394,6 +1397,7 @@
 								"note": null,
 								"tabs": [],
 								"field": null,
+								"form": [],
 								"rows": [
 									{
 										"kind": "choice",
@@ -1451,6 +1455,7 @@
 								"note": null,
 								"tabs": [],
 								"field": null,
+								"form": [],
 								"rows": [],
 								"window": null,
 								"actions": [],
@@ -1491,6 +1496,7 @@
 								"note": null,
 								"tabs": [],
 								"field": null,
+								"form": [],
 								"rows": [
 									{
 										"kind": "heading",
@@ -1557,6 +1563,7 @@
 								"note": null,
 								"tabs": [],
 								"field": null,
+								"form": [],
 								"rows": [
 									{
 										"kind": "text",
@@ -1617,6 +1624,72 @@
 								],
 								"ask": null,
 								"closable": false
+							}
+						}
+					}
+				}
+			}
+		},
+		{
+			"name": "interface-page-with-a-form",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "interface",
+					"presentationId": "33333333333333333333333333333333",
+					"binding": {
+						"workerId": "44444444444444444444444444444444",
+						"terminalId": "66666666666666666666666666666666"
+					},
+					"interface": {
+						"kind": "read",
+						"surface": {
+							"kind": "page",
+							"page": {
+								"title": "Configure notes",
+								"note": "MCP server 1 of 2",
+								"tabs": [],
+								"field": null,
+								"form": [
+									{
+										"label": "Address",
+										"about": "Where the notes are kept.",
+										"text": "https://notes.exam",
+										"cut": true,
+										"required": true
+									},
+									{
+										"label": "Token",
+										"about": null,
+										"text": "",
+										"cut": false,
+										"required": true
+									}
+								],
+								"rows": [
+									{
+										"kind": "text",
+										"text": "The notes server requires configuration parameters before it can be started.",
+										"value": null,
+										"marked": false,
+										"checked": null,
+										"nested": false
+									}
+								],
+								"window": null,
+								"actions": [
+									{
+										"key": "ctrl+s",
+										"label": "Enable",
+										"onRow": false
+									}
+								],
+								"ask": null,
+								"closable": true
 							}
 						}
 					}
@@ -3583,6 +3656,7 @@
 									"search": true,
 									"fillable": false
 								},
+								"form": [],
 								"rows": [
 									{
 										"kind": "choice",
@@ -3669,6 +3743,7 @@
 								"note": null,
 								"tabs": [],
 								"field": null,
+								"form": [],
 								"rows": [
 									{
 										"kind": "choice",
@@ -3722,6 +3797,7 @@
 								"note": null,
 								"tabs": [],
 								"field": null,
+								"form": [],
 								"rows": [
 									{
 										"kind": "text",
@@ -3767,6 +3843,7 @@
 								"note": null,
 								"tabs": [],
 								"field": null,
+								"form": [],
 								"rows": [
 									{
 										"kind": "button",
@@ -3812,6 +3889,7 @@
 								"note": null,
 								"tabs": [],
 								"field": null,
+								"form": [],
 								"rows": [
 									{
 										"kind": "choice",
@@ -3857,6 +3935,7 @@
 								"note": null,
 								"tabs": [],
 								"field": null,
+								"form": [],
 								"rows": [],
 								"window": {
 									"first": 20,
@@ -3897,6 +3976,7 @@
 								"note": null,
 								"tabs": [],
 								"field": null,
+								"form": [],
 								"rows": [],
 								"window": null,
 								"actions": [
@@ -3906,6 +3986,51 @@
 										"onRow": true
 									}
 								],
+								"ask": null,
+								"closable": true
+							}
+						}
+					}
+				}
+			}
+		},
+		{
+			"name": "interface-page-with-a-form-field-of-no-label",
+			"direction": "response",
+			"boundary": "schema",
+			"document": {
+				"kind": "workbench.panel-agent.result",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"outcome": {
+					"kind": "interface",
+					"presentationId": "33333333333333333333333333333333",
+					"binding": {
+						"workerId": "44444444444444444444444444444444",
+						"terminalId": "66666666666666666666666666666666"
+					},
+					"interface": {
+						"kind": "read",
+						"surface": {
+							"kind": "page",
+							"page": {
+								"title": "Settings",
+								"note": null,
+								"tabs": [],
+								"field": null,
+								"form": [
+									{
+										"label": "",
+										"about": null,
+										"text": "",
+										"cut": false,
+										"required": true
+									}
+								],
+								"rows": [],
+								"window": null,
+								"actions": [],
 								"ask": null,
 								"closable": true
 							}
@@ -3938,6 +4063,7 @@
 								"note": null,
 								"tabs": [],
 								"field": null,
+								"form": [],
 								"rows": [
 									{
 										"kind": "choice",
@@ -3994,6 +4120,7 @@
 								"note": null,
 								"tabs": [],
 								"field": null,
+								"form": [],
 								"rows": [
 									{
 										"kind": "choice",

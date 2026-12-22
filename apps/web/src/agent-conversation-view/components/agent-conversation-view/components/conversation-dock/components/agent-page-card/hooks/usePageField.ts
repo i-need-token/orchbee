@@ -36,7 +36,9 @@ export function usePageField(
 	if (typed !== null && (typed.key !== key || typed.text === field?.text)) setTyped(null);
 	const text = typed?.key === key ? typed.text : (field?.text ?? '');
 	const unsent = useMemoizedFn((): AgentPageStep[] =>
-		field?.fillable === true && text !== field.text ? [{ kind: 'fill', page: title, text }] : [],
+		field?.fillable === true && text !== field.text
+			? [{ field: null, kind: 'fill', page: title, text }]
+			: [],
 	);
 	const endPause = useMemoizedFn(() => {
 		if (pause.current !== null) window.clearTimeout(pause.current);

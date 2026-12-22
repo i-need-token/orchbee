@@ -10,8 +10,9 @@ use super::{
 };
 use crate::agent_screen::Version;
 use orchbee_workbench_protocol::{
-    AgentInterface, AgentInterfaceModel, AgentInterfaceModels, AgentInterfacePage,
-    AgentInterfacePageAsk, AgentInterfaceRowKind, AgentInterfaceSurface,
+    AgentInterface, AgentInterfaceFormField, AgentInterfaceModel, AgentInterfaceModels,
+    AgentInterfacePage, AgentInterfacePageAction, AgentInterfacePageAsk, AgentInterfaceRowKind,
+    AgentInterfaceSurface,
 };
 
 fn read(recognizers: &Recognizers, capture: &Capture, version: Option<&str>) -> Option<Reading> {
@@ -722,7 +723,10 @@ fn check(name: &str, capture: &Capture, reading: &Reading) {
                 "own-mcp" => ("MCP Servers", None),
                 "own-plugin" => ("Plugins", Some("Installed (1)")),
                 "own-plugin-ask" => ("Plugins", Some("Installed (2)")),
-                "own-plugin-path" => ("Plugins", None),
+                "own-plugin-form" => ("Configure sample-kit", None),
+                "own-plugin-hooks" | "own-plugin-path" => ("Plugins", None),
+                "own-plugin-offer" => ("Plugins", Some("Installed (2)")),
+                "own-plugin-shelf" => ("Plugins", Some("Discover (162)")),
                 "own-project-cancel" => ("Projects › New Project", Some("Folders")),
                 "own-project-folder" => ("Projects › New Project", None),
                 "own-project-name" => ("Projects › errands", Some("Name")),
@@ -771,6 +775,7 @@ fn check(name: &str, capture: &Capture, reading: &Reading) {
                     }),
                     Some("y"),
                 ),
+                "own-plugin-hooks" => (None, Some("n")),
                 "own-projects-switching" => (None, None),
                 // What was decided there is submitted on the way out, and not forgotten.
                 "own-reviews" => (
@@ -805,9 +810,9 @@ fn check(name: &str, capture: &Capture, reading: &Reading) {
             // What agy says beside the title or under the field.
             let note = match surface {
                 "own-agents" => "Switch will fork the current conversation on exit",
-                "own-plugin-path" => {
-                    "Error: directory \"C:/kits/none\" does not contain a valid plugin"
-                }
+                "own-plugin-form" => "MCP server 1 of 2",
+                // Beside the title stands how the act before went.
+                "own-plugin-path" => "Directory not found (press Tab to complete)",
                 "own-project-folder" => {
                     "GetFileAttributesEx C:\\work\\none: The system cannot find the file spe..."
                 }
@@ -815,6 +820,61 @@ fn check(name: &str, capture: &Capture, reading: &Reading) {
             };
             if !note.is_empty() {
                 assert_eq!(page.view.note.as_deref(), Some(note), "{name}");
+            }
+            // What the page asks for a yes to, or has filled in, is on it to read.
+            let goes_on = match surface {
+                "own-plugin-form" => Some((
+                    ("ctrl+s", "Save & Continue"),
+                    "The sample-kit_notes MCP server requires configuration parameters before it can \
+                     be started.",
+                )),
+                "own-plugin-hooks" => Some((
+                    ("enter", "Install"),
+                    "Review hooks before installing hooked-kit",
+                )),
+                _ => None,
+            };
+            if let Some(((key, label), read)) = goes_on {
+                let action = AgentInterfacePageAction {
+                    key: key.into(),
+                    label: label.into(),
+                    on_row: false,
+                };
+                assert_eq!(page.view.actions, [action], "{name}");
+                assert_eq!(page.view.rows[0].text, read, "{name}");
+            }
+            // The form shows the beginning of what a field holds, and an example in an empty one.
+            let field = |label: &str, about: &str, text: &str| AgentInterfaceFormField {
+                label: label.into(),
+                about: Some(about.into()),
+                text: text.into(),
+                cut: !text.is_empty(),
+                required: true,
+            };
+            let form = if surface == "own-plugin-form" {
+                vec![
+                    field(
+                        "Notes address",
+                        "The full address of your notes, for example https://notes.example.com. It \
+                         is the one you see in your browser once you are signed in, without \
+                         anything after the first slash.",
+                        "https://notes.example.com/a/rather/long/address/that/does/not/fit/in/one/\
+                         row/of/a/narrow/window/at/all?with=a&query=too&and=more&words=here&until=\
+                         th...",
+                    ),
+                    field(
+                        "Notes API token",
+                        "The token from the settings of your notes.",
+                        "",
+                    ),
+                ]
+            } else {
+                Vec::new()
+            };
+            assert_eq!(page.view.form, form, "{name}");
+            if let Some((at, row)) = page.form_mark {
+                assert_eq!(at, 1, "{name}");
+                assert_eq!(gated(Anchor::Mark), row..gated(Anchor::Hint).end, "{name}");
             }
             let saves = (page.view.actions.iter())
                 .any(|action| action.key == "ctrl+s" && action.label == "Save" && !action.on_row);
@@ -846,6 +906,18 @@ fn check(name: &str, capture: &Capture, reading: &Reading) {
                     ("✓ notes", Some("Tools: add_note")),
                     ("weather", Some("initializing...")),
                 ]),
+                "own-plugin-offer" => Some(&[
+                    ("sample-kit", Some("⚠ needs setup A plugin for tests.")),
+                    ("Configure MCP servers...", None),
+                    (
+                        "swarm",
+                        Some("(built-in) Unlock the power of agent swarms."),
+                    ),
+                ]),
+                "own-plugin-shelf" => Some(&[
+                    ("✓ sample-maps", Some("Draws maps of what it finds.")),
+                    ("sample-charts", Some("Draws charts.")),
+                ]),
                 "own-projects-switching" => Some(&[]),
                 _ => None,
             };
@@ -856,6 +928,17 @@ fn check(name: &str, capture: &Capture, reading: &Reading) {
                     .collect();
                 assert_eq!(choices, listed, "{name}");
             }
+            // The mark goes on from what an open plugin offers to the next one by itself.
+            let offers: Vec<_> = (page.view.rows.iter())
+                .filter(|row| row.nested)
+                .map(|row| (row.text.as_str(), row.marked))
+                .collect();
+            let offered = surface == "own-plugin-offer";
+            assert_eq!(
+                offers == [("Configure MCP servers...", true)] && !page.confined,
+                offered,
+                "{name}"
+            );
             // agy goes on from there by itself.
             let busy = surface == "own-projects-switching";
             assert_eq!(page.takes_none(), busy, "{name}");

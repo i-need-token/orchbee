@@ -1,0 +1,26 @@
+size=160x25 cursor=159,24 bold=2,7,7 tab=2,8,13 bold=2,10,20 bold=2,13,13 bold=2,18,15 faint=8,20,21
+
+────────────────────────────────────────────────────────────
+> list the files in this folder
+
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+>
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  Plugins
+  Installed (2)    Discover (162)   (tab to cycle)
+
+  Configure sample-kit                                                                                                                      MCP server 1 of 2
+  The sample-kit_notes MCP server requires configuration parameters before it can be started.
+
+  Notes address *
+    The full address of your notes, for example https://notes.example.com. It is the one you see in your browser once you are signed in, without anything
+    after the first slash.
+    └─ https://notes.example.com/a/rather/long/address/that/does/not/fit/in/one/row/of/a/narrow/window/at/all?with=a&query=too&and=more&words=here&until=th...
+
+> Notes API token * required
+    The token from the settings of your notes.
+    └─  Enter Notes API token
+
+Keyboard: ↑↓ / tab Move Between Fields  enter / ctrl+s Save & Continue  esc Cancel
+
+                                                                                                                                          example/model-flash-01

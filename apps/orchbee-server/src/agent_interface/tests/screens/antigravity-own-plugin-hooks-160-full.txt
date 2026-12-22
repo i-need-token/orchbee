@@ -1,0 +1,20 @@
+size=160x19 cursor=159,18 bold=2,7,7 tab=2,8,13
+> list the files in this folder
+
+  The folder holds two files: notes.txt and todo.txt.
+
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+>
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  Plugins
+  Installed (1)    Discover (169)   (tab to cycle)
+
+  Review hooks before installing hooked-kit
+  ⚠ Hooks run local commands automatically during agent lifecycle events with access to conversation context.
+
+  { "hooks": { "PreToolUse": [ { "matcher": "run_command", "hooks": [ { "type": "command", "command": "echo hi" } ] } ] } }
+  { "hooks": { "PreToolUse": [ { "matcher": "run_command", "hooks": [ { "type": "command", "command": "echo hi" } ] } ] } }
+
+Keyboard: y / enter Install  n / esc Cancel  ↑/↓ Scroll
+
+                                                                                                                                          example/model-flash-01

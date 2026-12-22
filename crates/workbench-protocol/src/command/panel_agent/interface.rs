@@ -167,8 +167,14 @@ pub enum AgentInterfaceIntent {
     },
     /// Shows the tab `tab` of the open page `page`.
     OpenTab { page: String, tab: String },
-    /// Puts `text` in the field of the open page `page` in the place of what it holds.
-    FillField { page: String, text: String },
+    /// Puts `text` in the field of the open page `page`, or in `field` of its form, in the place of
+    /// what that holds.
+    FillField {
+        page: String,
+        #[serde(deserialize_with = "nullable")]
+        field: Option<AgentInterfaceRowName>,
+        text: String,
+    },
     /// Stops the background task that runs `command`, below `above` running ones that run the same.
     StopTask { command: String, above: u16 },
     /// Gives the person's decisions on files the Agent wrote for them to review, which the Agent
@@ -213,8 +219,8 @@ pub struct AgentInterfaceDecision {
     pub approve: bool,
 }
 
-/// One choice or button of a page, by its words and by how many of the page with the same words
-/// stand above it.
+/// One choice, button or form field of a page, by its words and by how many of the page with the
+/// same words stand above it.
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct AgentInterfaceRowName {
@@ -304,7 +310,13 @@ impl AgentInterfaceIntent {
                 words(page) && key_name(key) && row.as_ref().is_none_or(|row| field(&row.text))
             }
             Self::OpenTab { page, tab } => words(page) && field(tab),
-            Self::FillField { page, text: value } => words(page) && words(value),
+            Self::FillField {
+                page,
+                field: named,
+                text: value,
+            } => {
+                words(page) && named.as_ref().is_none_or(|named| field(&named.text)) && words(value)
+            }
             Self::StopTask { command, .. } => text(command),
             Self::GoBack {
                 message,

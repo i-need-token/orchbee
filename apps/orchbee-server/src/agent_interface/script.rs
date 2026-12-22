@@ -135,8 +135,13 @@ pub(crate) enum Intent {
     },
     /// Shows the tab `tab` of the open page `page`.
     OpenTab { page: String, tab: String },
-    /// Puts `text` in the field of the open page `page`.
-    FillField { page: String, text: String },
+    /// Puts `text` in the field of the open page `page`, or in the one of its form with the label of
+    /// `field` and as many with the same label above it.
+    FillField {
+        page: String,
+        field: Option<(String, usize)>,
+        text: String,
+    },
     /// Stops the background task that runs `command`, below `above` running ones with the same.
     StopTask { command: String, above: usize },
     /// Approves or rejects files the agent wrote for the person to review, by their names, and
@@ -458,7 +463,7 @@ impl Script {
             }
             Intent::PressKey { page, key, row } => pages(page, Deed::Press { key, row }),
             Intent::OpenTab { page, tab } => pages(page, Deed::Tab(tab)),
-            Intent::FillField { page, text } => pages(page, Deed::Fill(text)),
+            Intent::FillField { page, field, text } => pages(page, Deed::Fill { field, text }),
             Intent::StopTask { command, above } => errand(Errand::Stop { command, above }, room),
             Intent::Review { decisions } => errand(Errand::Review { decisions }, room),
             Intent::GoBack { target } => Flow::Back(Box::new(Back::new(target, room))),

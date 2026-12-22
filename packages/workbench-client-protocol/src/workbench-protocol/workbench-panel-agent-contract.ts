@@ -369,9 +369,17 @@ const AgentInterfaceIntentSchema = z.discriminatedUnion('kind', [
 	z
 		.strictObject({ kind: z.literal('open-tab'), page: interfaceWords, tab: interfaceField })
 		.readonly(),
-	/** Puts `text` in the field of the open `page` in the place of what it holds. */
+	/**
+	 * Puts `text` in the field of the open `page`, or in the `field` of its form, in the place of what
+	 * that holds. `above` counts the fields of the same label above that one.
+	 */
 	z
-		.strictObject({ kind: z.literal('fill-field'), page: interfaceWords, text: interfaceWords })
+		.strictObject({
+			kind: z.literal('fill-field'),
+			page: interfaceWords,
+			field: z.strictObject({ text: interfaceField, above: interfaceAbove }).readonly().nullable(),
+			text: interfaceWords,
+		})
 		.readonly(),
 	/** Stops the background task that runs `command`, below `above` running ones that run the same. */
 	z
@@ -582,6 +590,26 @@ const AgentInterfacePageSchema = z
 			})
 			.readonly()
 			.nullable(),
+		/**
+		 * The fields of the page's form, which asks for several values at once, in the order drawn. One
+		 * may hold more than its text where `cut`, and the page takes the form only once each
+		 * `required` one holds something. A low terminal shows only some of them, and others once the
+		 * page's mark goes on, as it does to a missing one when the page is to take the form.
+		 */
+		form: z
+			.array(
+				z
+					.strictObject({
+						label: interfaceField,
+						about: interfaceField.nullable(),
+						text: interfaceWords,
+						cut: z.boolean(),
+						required: z.boolean(),
+					})
+					.readonly(),
+			)
+			.max(64)
+			.readonly(),
 		rows: z
 			.array(AgentInterfaceRowSchema)
 			.max(256)

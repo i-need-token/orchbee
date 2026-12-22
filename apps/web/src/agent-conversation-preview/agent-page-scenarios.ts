@@ -69,6 +69,7 @@ function agentPage(title: string, page: Partial<AgentPage>): AgentPage {
 		ask: null,
 		closable: true,
 		field: null,
+		form: [],
 		note: null,
 		tabs: [],
 		window: null,

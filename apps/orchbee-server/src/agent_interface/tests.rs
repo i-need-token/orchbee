@@ -140,7 +140,11 @@ const RECORDED: &[(&str, &str)] = recorded![
     "own-mcp-80-full",
     "own-plugin-80-full",
     "own-plugin-ask-80-full",
+    "own-plugin-form-160-full",
+    "own-plugin-hooks-160-full",
+    "own-plugin-offer-80-full",
     "own-plugin-path-80-full",
+    "own-plugin-shelf-80-full",
     "own-project-cancel-48-full",
     "own-project-folder-80-full",
     "own-project-name-80-full",
@@ -439,6 +443,13 @@ const FAINT: TerminalTextStyle = TerminalTextStyle {
     ..BOLD
 };
 
+/// How agy draws the bullet before a plugin on offer that is installed.
+const GREEN: TerminalTextStyle = TerminalTextStyle {
+    foreground: 0x0300_0002,
+    flags: 0,
+    ..BOLD
+};
+
 /// The conversation the `resume-typed` recordings name.
 const EARLIER: &str = "8c1f0a52-3f0e-4a8e-9a53-0d2b7c5e6f10";
 
@@ -447,9 +458,9 @@ fn long_answer() -> String {
     ["a quiet parrot that likes the window seat"; 12].join(", ")
 }
 
-/// A recording's screen: its first line is `size=CxR cursor=X,Y`, with `tab=X,Y,LENGTH`, `bold=` and
-/// `faint=` for each run of cells a page draws as the current one of its tabs, bold or faint, then one
-/// line per row.
+/// A recording's screen: its first line is `size=CxR cursor=X,Y`, with `tab=X,Y,LENGTH`, `bold=`,
+/// `faint=` and `green=` for each run of cells a page draws as the current one of its tabs, bold,
+/// faint or green, then one line per row.
 fn capture(text: &str) -> Capture {
     let mut lines = text.lines();
     let head = lines.next().unwrap_or_default();
@@ -466,7 +477,13 @@ fn capture(text: &str) -> Capture {
         "rows of {head}"
     );
     let mut looks = vec![Vec::new(); rows.len()];
-    for (key, style) in [("tab=", CURRENT), ("bold=", BOLD), ("faint=", FAINT)] {
+    let styles = [
+        ("tab=", CURRENT),
+        ("bold=", BOLD),
+        ("faint=", FAINT),
+        ("green=", GREEN),
+    ];
+    for (key, style) in styles {
         for run in head.split(' ').filter_map(|part| part.strip_prefix(key)) {
             let mut run = (run.split(',')).map(|part| part.parse::<usize>().expect("run of cells"));
             let mut next = || run.next().expect("run of cells");

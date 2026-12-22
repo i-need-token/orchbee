@@ -23,6 +23,8 @@ pub const MAXIMUM_AGENT_INTERFACE_EFFORTS: usize = 9;
 /// The most rows a page shows, and the most tabs and actions it offers.
 pub const MAXIMUM_AGENT_INTERFACE_PAGE_ROWS: usize = 256;
 pub const MAXIMUM_AGENT_INTERFACE_PAGE_ACTIONS: usize = 16;
+/// The most fields the form of a page has.
+pub const MAXIMUM_AGENT_INTERFACE_FORM_FIELDS: usize = 64;
 /// The most UTF-8 bytes of a side question's answer. Line breaks are `\n`.
 pub const MAXIMUM_AGENT_SIDE_ANSWER_BYTES: usize = 64 * 1024;
 
@@ -218,6 +220,24 @@ pub struct AgentInterfaceField {
     pub fillable: bool,
 }
 
+/// One field of a form, in which a page asks for several values at once, such as the settings of a
+/// tool server.
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct AgentInterfaceFormField {
+    /// Its name, by which `fill-field` finds it.
+    pub label: String,
+    /// What the page says of it, or null.
+    #[serde(deserialize_with = "nullable")]
+    pub about: Option<String>,
+    /// What it holds, as far as the page shows that, empty where nothing.
+    pub text: String,
+    /// It may hold more than `text`.
+    pub cut: bool,
+    /// The page takes the form only once this field holds something.
+    pub required: bool,
+}
+
 /// What a row of a page is.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
@@ -250,8 +270,8 @@ pub struct AgentInterfaceRow {
     #[serde(deserialize_with = "nullable")]
     pub checked: Option<bool>,
     /// A choice the open one above it offers, such as a value of a setting. While a page shows
-    /// such ones, the mark moves among them alone; `press-key` on another choice closes the open
-    /// one first.
+    /// such ones, the mark may move among them alone; `press-key` on another choice then closes the
+    /// open one first.
     pub nested: bool,
 }
 
@@ -302,6 +322,10 @@ pub struct AgentInterfacePage {
     pub tabs: Vec<AgentInterfaceTab>,
     #[serde(deserialize_with = "nullable")]
     pub field: Option<AgentInterfaceField>,
+    /// The fields of the page's form, in the order drawn, empty where it has none. A low terminal
+    /// shows only some of them, and others once the page's mark goes on, as it does to a missing one
+    /// when the page is to take the form.
+    pub form: Vec<AgentInterfaceFormField>,
     pub rows: Vec<AgentInterfaceRow>,
     /// Which part of all its rows the page shows, where it shows only a part.
     #[serde(deserialize_with = "nullable")]
@@ -325,6 +349,12 @@ impl AgentInterfacePage {
                 .field
                 .as_ref()
                 .is_none_or(|shown| words(&shown.text) && shown.hint.as_deref().is_none_or(field))
+            && self.form.len() <= MAXIMUM_AGENT_INTERFACE_FORM_FIELDS
+            && self.form.iter().all(|shown| {
+                field(&shown.label)
+                    && shown.about.as_deref().is_none_or(field)
+                    && words(&shown.text)
+            })
             && self.rows.len() <= MAXIMUM_AGENT_INTERFACE_PAGE_ROWS
             && self.rows.iter().all(|row| {
                 let choice = row.kind == AgentInterfaceRowKind::Choice;

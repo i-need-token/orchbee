@@ -1,0 +1,24 @@
+size=80x23 cursor=79,22 bold=2,7,7 tab=2,8,13 bold=13,10,10 bold=13,17,5
+
+────────────────────────────────────────────────────────────
+> list the files in this folder
+
+────────────────────────────────────────────────────────────────────────────────
+>
+────────────────────────────────────────────────────────────────────────────────
+  Plugins
+  Installed (2)    Discover (162)   (tab to cycle)
+  Type to search plugins...
+  [disabled] sample-kit ⚠ needs setup A plugin for tests.
+      Description: A plugin for tests.
+      MCP:         maps   ✓ configured
+                   notes  ⚠ needs Notes address, Notes API token
+      Path:        C:/Users/user/.gemini/config/plugins/sample-kit
+      Version:     0.1.0
+    > Configure MCP servers...
+  [enabled]  swarm (built-in) Unlock the power of agent swarms.
+
+Keyboard: ↑/↓ Navigate  ←/→ Page  tab Cycle Tabs  enter Configure MCP Servers
+  space Toggle Enable  ctrl+s Uninstall  esc Exit
+
+                                                          example/model-flash-01

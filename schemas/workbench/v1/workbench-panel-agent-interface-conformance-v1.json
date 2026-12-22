@@ -597,6 +597,7 @@
 					"intent": {
 						"kind": "fill-field",
 						"page": "Plugins",
+						"field": null,
 						"text": "charts"
 					}
 				}
@@ -620,7 +621,35 @@
 					"intent": {
 						"kind": "fill-field",
 						"page": "Plugins",
+						"field": null,
 						"text": ""
+					}
+				}
+			}
+		},
+		{
+			"name": "interface-act-fill-a-field-of-a-form",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.panel-agent",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"action": {
+					"kind": "interface-act",
+					"presentationId": "33333333333333333333333333333333",
+					"expectedBinding": {
+						"workerId": "44444444444444444444444444444444",
+						"terminalId": "66666666666666666666666666666666"
+					},
+					"intent": {
+						"kind": "fill-field",
+						"page": "Configure notes",
+						"field": {
+							"text": "Address",
+							"above": 0
+						},
+						"text": "https://notes.example.com"
 					}
 				}
 			}

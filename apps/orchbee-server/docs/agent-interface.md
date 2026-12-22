@@ -485,13 +485,25 @@ Measured under Windows on agy 1.5.32, and on agy 1.6.1 or 1.6.2 where a point na
   move the mark; the last kind a surface leaves out, since a Client moves among the rows by itself.
   The hint is left out or cut in a narrow window, and `/tasks` and `/hooks` name no key for leaving,
   where Esc leaves all the same.
+- A page that asks for a yes to all it shows, such as the commands a plugin's hooks run, names it as
+  `y / enter Install`. The key is the page's, what it asks about are its rows, and the tabs above take
+  no key, so the surface leaves them out.
 - A page's mark moves to a choice before its key goes in, and is read there first. The choices an open
-  one offers hold the mark until it closes, so a key on another choice closes it first. A page that
-  shows only some of its rows shows the next ones by the keys its hint names or by the mark going past
-  its last row; the search field of `/config` takes no paste and filters nothing here.
+  one offers hold the mark until it closes, so a key on another choice closes it first, except what an
+  open plugin offers, which the mark passes like any row. A page that shows only some of its rows
+  shows the next ones by the keys its hint names or by the mark going past its last row; the search
+  field of `/config` takes no paste and filters nothing here.
+- Only the green of the bullet before a plugin on offer tells that it is installed, so its row's text
+  begins with a check, as agy writes one before an MCP server that runs.
 - agy draws an example in an empty field, faint, where a text would stand, and Ctrl+U does not take
   it away: `fill-field` pastes over what two of them left as it was. A list whose last row takes a
   path keeps its other rows and its tabs around that field, and none of them takes a key meanwhile.
+- The settings of a plugin's MCP server are a `form`: every field in one page, which Ctrl+S submits.
+  `fill-field` names the field by its label, moves the mark there and replaces what it holds. The
+  marked field shows only the last row of a long value and any other only its beginning, so such a
+  text is `cut`, and a Client neither takes it for the value nor sends it back. A low window shows the
+  fields that fit without a sign of the others: the mark goes round to find one, and a submit with a
+  field empty moves it to the first of those.
 - agy says how the last act went beside a page's title, as in `Plugins (updating...)`, in another
   style than the title's own. The words are the page's `note`, so that the page keeps its name.
 - A page that only says what agy is busy with, as `/projects` does while it switches, names no key,

@@ -1,0 +1,18 @@
+size=80x17 cursor=79,16 bold=2,7,7 tab=19,8,14 green=2,10,1 bold=4,10,11 bold=4,11,13
+
+────────────────────────────────────────────────────────────
+> list the files in this folder
+
+────────────────────────────────────────────────────────────────────────────────
+>
+────────────────────────────────────────────────────────────────────────────────
+  Plugins
+  Installed (2)    Discover (162)   (tab to cycle)
+  Search: sample
+> ● sample-maps Draws maps of what it finds.
+  ● sample-charts Draws charts.
+
+Keyboard: ↑/↓ Navigate  ←/→ Page  tab Cycle Tabs  enter Expand Details
+  ctrl+s Uninstall  esc Exit Search
+
+                                                          example/model-flash-01

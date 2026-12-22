@@ -69,6 +69,7 @@ export function pageTitled(title: string): LiveInterfaceReading {
 		ask: null,
 		closable: true,
 		field: null,
+		form: [],
 		note: null,
 		rows: [],
 		tabs: [],

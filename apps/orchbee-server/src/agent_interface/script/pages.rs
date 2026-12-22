@@ -67,8 +67,12 @@ pub(super) enum Deed {
     },
     /// Shows the tab.
     Tab(String),
-    /// Puts the text in the field.
-    Fill(String),
+    /// Puts the text in the field, or in the one of the page's form with this label and as many with
+    /// the same one above it.
+    Fill {
+        field: Option<(String, usize)>,
+        text: String,
+    },
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -91,6 +95,9 @@ pub(super) struct Pages {
     keys: usize,
     /// How many keys in a row before the last one changed nothing.
     vain: usize,
+    /// The label of the field from which the mark goes round a form that shows the wanted one no
+    /// more or not yet.
+    round: Option<String>,
 }
 
 /// `key`, as often as it takes to pass `steps` rows.
@@ -207,6 +214,7 @@ impl Pages {
             going: None,
             keys: 0,
             vain: 0,
+            round: None,
         }
     }
 
@@ -281,7 +289,7 @@ impl Pages {
                 };
             }
             // A key that empties the field does no harm where the one before it still will.
-            let emptying = self.last == Some(Key::Way) && matches!(self.deed, Deed::Fill(_));
+            let emptying = self.last == Some(Key::Way) && matches!(self.deed, Deed::Fill { .. });
             let patience = if emptying { QUIET } else { LOST };
             if before.stands(page) && seen.reads < patience {
                 return Move::Wait;
@@ -299,10 +307,10 @@ impl Pages {
                 let tab = tab.clone();
                 self.turn(page, &tab)
             }
-            Deed::Fill(text) => {
-                let text = text.clone();
-                self.fill(page, text, seen)
-            }
+            Deed::Fill { field, text } => match (field.clone(), text.clone()) {
+                (Some(field), text) => self.fill_in(page, &field, text),
+                (None, text) => self.fill(page, text, seen),
+            },
         }
     }
 
@@ -334,8 +342,7 @@ impl Pages {
             };
         }
         if let Some(target) = target {
-            // The mark moves among what an open choice offers until that one closes.
-            if page.view.rows.iter().any(|row| row.nested) && !page.view.rows[target].nested {
+            if page.confined && !page.view.rows[target].nested {
                 return self.back(page, Key::Way);
             }
             match page.marked() {
@@ -394,6 +401,51 @@ impl Pages {
             },
         };
         self.go(page, StepKey::Key(key), Anchor::Hint, Key::Way)
+    }
+
+    /// Puts `text` in the field `named` of the page's form, to which the mark goes first.
+    fn fill_in(&mut self, page: &AgentPage, named: &(String, usize), text: String) -> Move {
+        let form = &page.view.form;
+        let Some((marked, _)) = page.form_mark else {
+            return Move::Refuse(Stop::StateChanged);
+        };
+        let (label, above) = named;
+        let wanted = (0..form.len())
+            .filter(|&at| form[at].label == *label)
+            .nth(*above);
+        if wanted != Some(marked) {
+            // The mark leaves the last field for the first one.
+            let round = self.round.as_ref() == Some(&form[marked].label);
+            let key = match wanted {
+                Some(wanted) if wanted > marked => times(SendRegionKey::Down, wanted - marked),
+                Some(wanted) => times(SendRegionKey::Up, marked - wanted),
+                None if round => return Move::Refuse(Stop::StateChanged),
+                None => {
+                    self.round.get_or_insert_with(|| form[marked].label.clone());
+                    StepKey::Key(SendRegionKey::Down)
+                }
+            };
+            return self.go(page, key, Anchor::Mark, Key::Way);
+        }
+        let field = &form[marked];
+        let empty = field.text.is_empty() && !field.cut;
+        if self.last == Some(Key::Paste) {
+            // Of a text that takes several rows the field shows the last one, which may be empty.
+            let shown = compact(&field.text);
+            return if empty || !compact(&text).ends_with(&shown) {
+                Move::Lose(Stop::NoEffect)
+            } else {
+                Move::Done
+            };
+        }
+        match (empty, text.is_empty()) {
+            (true, true) => Move::Done,
+            (true, false) => self.go(page, StepKey::Paste(text), Anchor::Mark, Key::Paste),
+            (false, _) => {
+                let key = StepKey::Key(SendRegionKey::ControlU);
+                self.go(page, key, Anchor::Mark, Key::Way)
+            }
+        }
     }
 
     fn fill(&mut self, page: &AgentPage, text: String, seen: &Seen) -> Move {

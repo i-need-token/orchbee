@@ -2937,7 +2937,7 @@
 					"required": ["kind", "page", "tab"]
 				},
 				{
-					"$comment": "Puts the text in the open page's field in the place of what it holds.",
+					"$comment": "Puts the text in the open page's field, or in the named one of its form, in the place of what that holds.",
 					"type": "object",
 					"additionalProperties": false,
 					"properties": {
@@ -2947,11 +2947,33 @@
 						"page": {
 							"$ref": "#/$defs/interfaceWords"
 						},
+						"field": {
+							"anyOf": [
+								{
+									"type": "object",
+									"additionalProperties": false,
+									"properties": {
+										"text": {
+											"$ref": "#/$defs/interfaceField"
+										},
+										"above": {
+											"type": "integer",
+											"minimum": 0,
+											"maximum": 65535
+										}
+									},
+									"required": ["text", "above"]
+								},
+								{
+									"type": "null"
+								}
+							]
+						},
 						"text": {
 							"$ref": "#/$defs/interfaceWords"
 						}
 					},
-					"required": ["kind", "page", "text"]
+					"required": ["kind", "page", "field", "text"]
 				},
 				{
 					"$comment": "Stops the background task that runs the command, below that many running ones that run the same.",
@@ -3426,6 +3448,40 @@
 						}
 					]
 				},
+				"form": {
+					"$comment": "The fields of a form, in which the page asks for several values at once. One may hold more than its text where cut, and the page takes the form only once each required one holds something.",
+					"type": "array",
+					"maxItems": 64,
+					"items": {
+						"type": "object",
+						"additionalProperties": false,
+						"properties": {
+							"label": {
+								"$ref": "#/$defs/interfaceField"
+							},
+							"about": {
+								"anyOf": [
+									{
+										"$ref": "#/$defs/interfaceField"
+									},
+									{
+										"type": "null"
+									}
+								]
+							},
+							"text": {
+								"$ref": "#/$defs/interfaceWords"
+							},
+							"cut": {
+								"type": "boolean"
+							},
+							"required": {
+								"type": "boolean"
+							}
+						},
+						"required": ["label", "about", "text", "cut", "required"]
+					}
+				},
 				"rows": {
 					"type": "array",
 					"maxItems": 256,
@@ -3465,7 +3521,7 @@
 								]
 							},
 							"nested": {
-								"$comment": "A choice the open one above it offers. While a page shows such ones the mark moves among them alone.",
+								"$comment": "A choice the open one above it offers. While a page shows such ones the mark may move among them alone.",
 								"type": "boolean"
 							}
 						},
@@ -3560,7 +3616,18 @@
 					"type": "boolean"
 				}
 			},
-			"required": ["title", "note", "tabs", "field", "rows", "window", "actions", "ask", "closable"]
+			"required": [
+				"title",
+				"note",
+				"tabs",
+				"field",
+				"form",
+				"rows",
+				"window",
+				"actions",
+				"ask",
+				"closable"
+			]
 		},
 		"interfaceSurface": {
 			"oneOf": [

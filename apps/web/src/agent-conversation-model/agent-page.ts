@@ -20,6 +20,20 @@ interface AgentPageField {
 	readonly fillable: boolean;
 }
 
+/** One field of a form, in which a page asks for several values at once. */
+interface AgentPageFormField {
+	/** What it is for, in the Agent's words. */
+	readonly label: string;
+	/** What the Agent says of it; null for nothing. */
+	readonly about: string | null;
+	/** What it holds, as far as the Agent shows that. */
+	readonly text: string;
+	/** Whether it may hold more than that. */
+	readonly cut: boolean;
+	/** Whether the page takes the form only once it holds something. */
+	readonly required: boolean;
+}
+
 /**
  * One row of a page: a line of text, which is empty between two paragraphs; the title of the rows
  * under it; a choice; more on the choice above it; or a button of the page.
@@ -68,6 +82,11 @@ export interface AgentPage {
 	readonly note: string | null;
 	readonly tabs: readonly AgentPageTab[];
 	readonly field: AgentPageField | null;
+	/**
+	 * The fields of its form, empty where it has none. A low terminal shows only some of them, and
+	 * others once the Agent misses what these hold.
+	 */
+	readonly form: readonly AgentPageFormField[];
 	readonly rows: readonly AgentPageRow[];
 	/** Which of all its rows show, where only a part does; null where all do. */
 	readonly window: {
@@ -82,7 +101,7 @@ export interface AgentPage {
 	readonly closable: boolean;
 }
 
-/** A choice of a page by its words, below `above` choices with the same ones. */
+/** A choice or form field of a page by its words, below `above` such ones with the same words. */
 export interface AgentPageChoice {
 	readonly text: string;
 	readonly above: number;
@@ -90,13 +109,19 @@ export interface AgentPageChoice {
 
 /**
  * What the person does on the page titled `page`: closes it, shows one of its views, puts text in
- * its field, or takes one of its actions, on a choice or, for null, on the page itself. `go-back`
- * goes back to before the message that a choice of the page listing them stands for, as the action on
- * it does, but leaves files as they are.
+ * its field or in one of its form, or takes one of its actions, on a choice or, for null, on the
+ * page itself. `go-back` goes back to before the message that a choice of the page listing them
+ * stands for, as the action on it does, but leaves files as they are.
  */
 export type AgentPageStep =
 	| { readonly kind: 'close' }
-	| { readonly kind: 'fill'; readonly page: string; readonly text: string }
+	| {
+			readonly kind: 'fill';
+			readonly page: string;
+			/** The one of its form; null for a page whose only field is no form's. */
+			readonly field: AgentPageChoice | null;
+			readonly text: string;
+	  }
 	| { readonly kind: 'go-back'; readonly page: string; readonly row: AgentPageChoice }
 	| {
 			readonly kind: 'press';
