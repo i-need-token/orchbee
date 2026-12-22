@@ -39,8 +39,7 @@
 .row[data-pip] {
 	position: absolute;
 	width: calc(
-		var(--ob-comp-floating-frame-cover-inline-size) - 2 * var(--ob-ref-space-6) - 2 *
-			var(--ob-ref-border-width-default)
+		var(--ob-comp-floating-frame-open-inline-size) - 2 * var(--ob-ref-border-width-default)
 	);
 	visibility: hidden;
 }
@@ -112,12 +111,11 @@
 .areaContent[data-picture] {
 	inset: 0 auto auto 0;
 	width: calc(
-		var(--ob-comp-floating-frame-cover-inline-size) - 2 * var(--ob-ref-space-6) - 2 *
-			var(--ob-ref-border-width-default)
+		var(--ob-comp-floating-frame-open-inline-size) - 2 * var(--ob-ref-border-width-default)
 	);
 	height: calc(
-		var(--ob-comp-floating-frame-cover-block-size) - 2 * var(--ob-ref-space-6) - 2 *
-			var(--ob-ref-border-width-default) - var(--ob-comp-workbench-horizontal-chrome-height)
+		var(--ob-comp-floating-frame-open-block-size) - 2 * var(--ob-ref-border-width-default) -
+			var(--ob-comp-workbench-horizontal-chrome-height)
 	);
 	transform: translate(
 			var(--ob-comp-workbench-floating-window-picture-inline-start),

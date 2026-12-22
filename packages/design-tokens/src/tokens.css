@@ -1192,10 +1192,16 @@
 	--ob-comp-floating-frame-block-start: 0px;
 	--ob-comp-floating-frame-inline-size: 0px;
 	--ob-comp-floating-frame-block-size: 0px;
-	/* Which side of the large frame's middle picture-in-picture's is on along each axis, -1, 0 or 1,
-	   which the frame's motion between them follows. */
-	--ob-comp-floating-frame-pip-inline-side: 0;
-	--ob-comp-floating-frame-pip-block-side: 0;
+	/* The size of the large frame, which picture-in-picture keeps for what it shows a picture of. */
+	--ob-comp-floating-frame-open-inline-size: 0px;
+	--ob-comp-floating-frame-open-block-size: 0px;
+	/* Where the frame starts on its way into picture-in-picture or out of it: how far from where it
+	   ends, how large, and how many times as wide as it ends. */
+	--ob-comp-floating-frame-from-inline-offset: 0px;
+	--ob-comp-floating-frame-from-block-offset: 0px;
+	--ob-comp-floating-frame-from-inline-size: 0px;
+	--ob-comp-floating-frame-from-block-size: 0px;
+	--ob-comp-floating-frame-from-scale: 1;
 	/* How far a file tab moves along the overlay's tab row from its slot while a drag reorders it. */
 	--ob-comp-file-tab-reorder-offset: 0px;
 	/* How far a file tab still is from the tab dragged with it as it slides beside that one. */

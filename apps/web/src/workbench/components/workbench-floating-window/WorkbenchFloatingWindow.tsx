@@ -279,6 +279,7 @@ export function WorkbenchFloatingWindow({
 				focusContent={focusContent}
 				focusRequest={request}
 				focusTerminal={returnToTerminal}
+				frameId={workspaceId}
 				label={intl.formatMessage(workbenchMessages.floatingWindowLabel)}
 				mode={mode}
 				movePip={layout.movePip}

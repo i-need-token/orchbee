@@ -24,6 +24,7 @@ import {
 	useFileOverlayHostReturnFocus,
 	useFileOverlayHostShortcutLabels,
 	useFileOverlayHostStore,
+	useFileOverlayHostWorkspaceId,
 } from '../../contexts/file-overlay-host-store';
 import { FileOverlayFrameBody } from './components/file-overlay-frame-body/FileOverlayFrameBody';
 import { FileOverlayPipTitle } from './components/file-overlay-pip-title/FileOverlayPipTitle';
@@ -59,6 +60,7 @@ export function FileOverlayFrame({ drop, layout }: FileOverlayFrameProps): React
 	const returnFocus = useFileOverlayHostReturnFocus();
 	const shortcutLabels = useFileOverlayHostShortcutLabels();
 	const mode = useFileOverlayHostStore((state) => state.mode);
+	const workspaceId = useFileOverlayHostWorkspaceId();
 	const frameReference = useRef<HTMLElement | null>(null);
 	const [frame, setFrame] = useState<HTMLElement | null>(null);
 	const attachFrame = useMemoizedFn((element: HTMLElement | null) => {
@@ -89,6 +91,7 @@ export function FileOverlayFrame({ drop, layout }: FileOverlayFrameProps): React
 			focusContent={askRow}
 			focusRequest={focusRequest}
 			focusTerminal={focusTerminal}
+			frameId={workspaceId}
 			label={intl.formatMessage(fileOverlayMessages.label)}
 			mode={mode}
 			movePip={layout.movePip}

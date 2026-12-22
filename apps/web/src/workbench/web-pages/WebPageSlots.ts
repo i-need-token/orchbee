@@ -17,6 +17,8 @@ const PEEK = '[data-slot="workbench-web-peek"]';
 const RAISED = `${FLOATING_WINDOW}, ${PEEK}`;
 /** The floating window while it is picture-in-picture, which shows a picture of its pages. */
 const SMALL_WINDOW = '[data-slot="floating-frame"][data-pip]';
+/** The floating window on its way into picture-in-picture or out of it, as its pages cannot follow. */
+const MOVING_WINDOW = '[data-slot="floating-frame"][data-motion]';
 
 /**
  * The window's own layers that show over Panels: the floating window and the layout it dims, the
@@ -70,7 +72,7 @@ interface Shown {
 	readonly box: Box;
 	readonly element: HTMLElement;
 	readonly floating: Element | null;
-	/** Whether picture-in-picture shows a picture of it. */
+	/** Whether the floating window shows a picture of it, as picture-in-picture does. */
 	readonly picture: boolean;
 	readonly registration: Registration;
 	readonly stand: WorkbenchWebPageStand | null;
@@ -150,7 +152,8 @@ function popupHeaderHeight(header: HTMLElement | null): number {
  *
  * Picture-in-picture stands over the docked Areas while the person works in them, so a page under it
  * gives it room and stays in use, rather than turn into a still. Of its own pages it shows a picture,
- * so each is covered there and keeps the size it has in the large window.
+ * so each is covered there and keeps the size it has in the large window, which shows it again once it
+ * stands in its place.
  */
 export class WebPageSlots {
 	/** The pages covered, and where each stands in its place. */
@@ -259,7 +262,16 @@ export class WebPageSlots {
 		for (const { placement } of this.#registrations) this.#observe(null, placement);
 		this.#mutations = new MutationObserver(schedule);
 		this.#mutations.observe(this.#document.body, {
-			attributeFilter: ['class', 'data-mode', 'data-state', 'hidden', 'inert', 'open', 'style'],
+			attributeFilter: [
+				'class',
+				'data-mode',
+				'data-motion',
+				'data-state',
+				'hidden',
+				'inert',
+				'open',
+				'style',
+			],
 			attributes: true,
 			childList: true,
 			subtree: true,
@@ -308,7 +320,7 @@ export class WebPageSlots {
 			const placement = registration.placement;
 			if (placement === null || !placement.element.isConnected) continue;
 			const { element } = placement;
-			const picture = element.closest(SMALL_WINDOW) !== null;
+			const picture = element.closest(`${SMALL_WINDOW}, ${MOVING_WINDOW}`) !== null;
 			const box = picture ? drawnInSmallWindow(element) : drawn(element);
 			if (box === null) continue;
 			const place: Box = {
@@ -368,10 +380,12 @@ export class WebPageSlots {
 		if (this.#registrations.size === 0) this.#unfollow();
 	}
 
-	/** Picture-in-picture's box, while it shows and the person neither moves nor resizes it. */
+	/** Picture-in-picture's box, while it stands still. */
 	#smallWindow(): Box | null {
 		const frame = this.#document.querySelector(SMALL_WINDOW);
-		if (frame === null || frame.matches('[data-dragging], [data-resizing]')) return null;
+		if (frame === null || frame.matches('[data-dragging], [data-motion], [data-resizing]')) {
+			return null;
+		}
 		return drawn(frame);
 	}
 
@@ -517,12 +531,14 @@ export class WebPageSlots {
 
 	/**
 	 * Gives the keyboard to each page asked for once it shows: unless it is covered, or the window's
-	 * focus moved meanwhile into the page's own controls, or into a dialog or a menu.
+	 * focus moved meanwhile into the page's own controls, or into a dialog or a menu. The floating
+	 * window covers pages only in passing while it moves, so they wait until it stands.
 	 */
 	#answerFocusRequests(
 		shown: ReadonlyMap<string, Shown>,
 		covered: ReadonlyMap<string, unknown>,
 	): void {
+		if (this.#document.querySelector(MOVING_WINDOW) !== null) return;
 		for (const [contentId, keepIn] of this.#focusRequests) {
 			if (!shown.has(contentId)) continue;
 			this.#focusRequests.delete(contentId);

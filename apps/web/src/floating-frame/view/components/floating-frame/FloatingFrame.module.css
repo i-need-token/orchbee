@@ -67,10 +67,7 @@
 	background-color: var(--ob-comp-drop-surface);
 }
 
-/* The frame stands at the box the layer gives it, open or shrunk. It fades in where it stands as it
-   opens or shows again, since the tab that holds the keys on their way to the content may open its
-   tooltip, which would follow a moving tab every frame, and comes in from the side of the open frame
-   as it shrinks. It only ever moves and fades, so nothing in it lays out twice. */
+/* The frame stands at the box the layer gives it, open or shrunk, and fades in there as it opens. */
 .frame {
 	position: absolute;
 	top: var(--ob-comp-floating-frame-block-start);
@@ -85,8 +82,62 @@
 	background: var(--ob-sys-color-surface-canvas);
 	box-shadow: var(--ob-comp-floating-frame-shadow);
 	pointer-events: auto;
-	animation: floating-frame-show var(--ob-sys-motion-duration-normal)
-		var(--ob-sys-motion-easing-enter);
+	transition: opacity var(--ob-sys-motion-duration-normal) var(--ob-sys-motion-easing-enter);
+}
+
+@starting-style {
+	.frame {
+		opacity: 0;
+	}
+}
+
+/* Its rows and content, or picture-in-picture's title over the content. */
+.content {
+	position: relative;
+	display: flex;
+	min-height: 0;
+	flex: 1;
+	flex-direction: column;
+	transform-origin: 0 0;
+}
+
+/* Between its two boxes the frame itself moves, while what it shows lies at its final size from the
+   start, so that no terminal in it lays out on the way, and grows or shrinks along with it: the text
+   of picture-in-picture's picture starts out as large as it was in the open frame. */
+.frame[data-motion] {
+	animation-duration: var(--ob-sys-motion-duration-slow);
+	animation-timing-function: var(--ob-sys-motion-easing-standard);
+}
+
+.frame[data-motion] > .content {
+	width: calc(var(--ob-comp-floating-frame-inline-size) - 2 * var(--ob-ref-border-width-default));
+	height: calc(var(--ob-comp-floating-frame-block-size) - 2 * var(--ob-ref-border-width-default));
+	flex: none;
+	animation-duration: var(--ob-sys-motion-duration-slow);
+	animation-timing-function: var(--ob-sys-motion-easing-standard);
+}
+
+.frame[data-motion='shrink'] {
+	animation-name: floating-frame-shrink;
+}
+
+/* A web page stays in its place, over the window, until a still of it shows, and moves from there. */
+.frame[data-motion='shrink']:has([data-slot='workbench-panel-page']),
+.frame[data-motion='shrink']:has([data-slot='workbench-panel-page']) > .content {
+	animation-delay: var(--ob-sys-motion-duration-fast);
+	animation-fill-mode: backwards;
+}
+
+.frame[data-motion='shrink'] > .content {
+	animation-name: floating-frame-content-shrink;
+}
+
+.frame[data-motion='grow'] {
+	animation-name: floating-frame-grow;
+}
+
+.frame[data-motion='grow'] > .content {
+	animation-name: floating-frame-content-grow;
 }
 
 .frame::after {
@@ -95,7 +146,7 @@
 
 /* A drag showed this frame here already: only the color it showed it in fades. */
 .frame[data-foreshown] {
-	animation: none;
+	transition: none;
 }
 
 @starting-style {
@@ -124,7 +175,6 @@
 .frame[data-pip] {
 	border-radius: var(--ob-ref-radius-xl);
 	box-shadow: var(--ob-comp-floating-frame-pip-shadow);
-	animation-name: floating-frame-shrink;
 }
 
 .frame[data-pip][data-dragging] {
@@ -140,10 +190,32 @@
 
 @keyframes floating-frame-shrink {
 	from {
-		opacity: 0;
-		transform: translate(
-			calc(var(--ob-comp-floating-frame-pip-inline-side) * -1 * var(--ob-ref-space-6)),
-			calc(var(--ob-comp-floating-frame-pip-block-side) * -1 * var(--ob-ref-space-6))
-		);
+		width: var(--ob-comp-floating-frame-from-inline-size);
+		height: var(--ob-comp-floating-frame-from-block-size);
+		border-radius: var(--ob-ref-radius-2xl);
+		translate: var(--ob-comp-floating-frame-from-inline-offset)
+			var(--ob-comp-floating-frame-from-block-offset);
+	}
+}
+
+@keyframes floating-frame-content-shrink {
+	from {
+		scale: var(--ob-comp-floating-frame-from-scale);
+	}
+}
+
+@keyframes floating-frame-grow {
+	from {
+		width: var(--ob-comp-floating-frame-from-inline-size);
+		height: var(--ob-comp-floating-frame-from-block-size);
+		border-radius: var(--ob-ref-radius-xl);
+		translate: var(--ob-comp-floating-frame-from-inline-offset)
+			var(--ob-comp-floating-frame-from-block-offset);
+	}
+}
+
+@keyframes floating-frame-content-grow {
+	from {
+		scale: var(--ob-comp-floating-frame-from-scale);
 	}
 }

@@ -29,6 +29,7 @@ import { FloatingFrameEdges } from './components/floating-frame-edges/FloatingFr
 import { FloatingFramePip } from './components/floating-frame-pip/FloatingFramePip';
 import { useFloatingFrameCompactEditors } from './hooks/useFloatingFrameCompactEditors';
 import { useFloatingFrameEscape } from './hooks/useFloatingFrameEscape';
+import { useFloatingFrameMotion } from './hooks/useFloatingFrameMotion';
 import styles from './FloatingFrame.module.css';
 
 interface FloatingFrameProps {
@@ -63,6 +64,8 @@ interface FloatingFrameProps {
 	readonly focusRequest: FloatingFrameFocusRequest;
 	/** Gives the keys to the terminal behind the frame, as Esc in picture-in-picture does. */
 	readonly focusTerminal: () => void;
+	/** Which frame this is, where several show in one place in turn, as each Workspace has its own. */
+	readonly frameId: string;
 	/** The name of the region the frame is. */
 	readonly label: string;
 	readonly mode: FloatingFrameMode;
@@ -106,11 +109,6 @@ interface FloatingFrameProps {
 	readonly underFileBar: boolean;
 }
 
-/** Which side of the open frame's middle picture-in-picture is on along one axis: -1, 0 or 1. */
-function pipSide(start: number, size: number, openStart: number, openSize: number): number {
-	return Math.sign(start + size / 2 - (openStart + openSize / 2));
-}
-
 /**
  * A frame over the Workbench, outside its layout, so the terminal area keeps its size: a region
  * landmark, never a dialog, since the rest of the window stays operable. While it is open, the scrim
@@ -119,7 +117,8 @@ function pipSide(start: number, size: number, openStart: number, openSize: numbe
  * open frame's sides and corners resize it anywhere below the 36px row, over the Sidebar and the File
  * Bar too, and a double click on one puts it back inside the terminal area. Shrunk, the same frame
  * shows at picture-in-picture's box with everything around it operable, so its content stays
- * mounted, under a title and a click shield, and the scrim fades out of the way. While a drag inside the window runs, picture-in-picture fades and lets it through to
+ * mounted, under a title and a click shield, and the scrim fades out of the way. The frame moves from
+ * the one box to the other with what it shows, so that the eye follows where it went. While a drag inside the window runs, picture-in-picture fades and lets it through to
  * the places beneath; files dragged in from outside, which nothing beneath takes, still drop on it. A
  * File Bar shown over the terminal area covers it, and picture-in-picture shows again where it was
  * once that File Bar closes. Esc that nothing inside took shrinks the open frame. Closed, it shows
@@ -136,6 +135,7 @@ export function FloatingFrame({
 	focusContent,
 	focusRequest,
 	focusTerminal,
+	frameId,
 	label,
 	mode,
 	movePip,
@@ -161,6 +161,7 @@ export function FloatingFrame({
 	const [foreshown, setForeshown] = React.useState(false);
 	const standsForeshown = kind === 'open' ? foreshown : previews;
 	if (standsForeshown !== foreshown) setForeshown(standsForeshown);
+	const { end: endMotion, motion } = useFloatingFrameMotion(frameId, kind);
 	const measured = useFloatingFrameRegions(regions, fileBarPosition, shown || previews);
 	// An ask the frame does not show for lapses, so that it cannot move the keys when it shows later.
 	// While the frame shows, its content or picture-in-picture takes the ask.
@@ -228,6 +229,7 @@ export function FloatingFrame({
 	}
 	const pipBox = floatingFramePipBox(measured, pipPosition, pipSize);
 	const box = pip ? pipBox : openBox;
+	const from = pip ? openBox : pipBox;
 	// Each child keeps its place whichever mode shows, so the frame and its content stay mounted.
 	return (
 		<div
@@ -247,18 +249,13 @@ export function FloatingFrame({
 					'--ob-comp-floating-frame-block-start': `${box.top}px`,
 					'--ob-comp-floating-frame-inline-size': `${box.width}px`,
 					'--ob-comp-floating-frame-inline-start': `${box.left}px`,
-					'--ob-comp-floating-frame-pip-block-side': pipSide(
-						pipBox.top,
-						pipBox.height,
-						openBox.top,
-						openBox.height,
-					),
-					'--ob-comp-floating-frame-pip-inline-side': pipSide(
-						pipBox.left,
-						pipBox.width,
-						openBox.left,
-						openBox.width,
-					),
+					'--ob-comp-floating-frame-from-block-offset': `${from.top - box.top}px`,
+					'--ob-comp-floating-frame-from-block-size': `${from.height}px`,
+					'--ob-comp-floating-frame-from-inline-offset': `${from.left - box.left}px`,
+					'--ob-comp-floating-frame-from-inline-size': `${from.width}px`,
+					'--ob-comp-floating-frame-from-scale': from.width / box.width,
+					'--ob-comp-floating-frame-open-block-size': `${openBox.height}px`,
+					'--ob-comp-floating-frame-open-inline-size': `${openBox.width}px`,
 				} satisfies React.CSSProperties
 			}
 		>
@@ -277,31 +274,37 @@ export function FloatingFrame({
 				className={styles['frame']}
 				data-drop-target={dropLit || undefined}
 				data-foreshown={standsForeshown || undefined}
+				data-motion={motion ?? undefined}
 				data-pip={pip ? '' : undefined}
 				data-slot='floating-frame'
 				ref={attachFrame}
 				// A press where nothing takes focus keeps it in the open frame rather than letting the
 				// covered terminal take it; picture-in-picture's controls take their own.
 				tabIndex={pip ? undefined : -1}
+				onAnimationEnd={(event) => {
+					if (event.target === event.currentTarget) endMotion();
+				}}
 				onFocus={onFocus}
 			>
-				{children}
-				{pip ? (
-					<FloatingFramePip
-						box={pipBox}
-						close={close}
-						contentReference={contentReference}
-						dispatch={dispatch}
-						focusContent={focusContent}
-						focusRequest={focusRequest}
-						focusTerminal={focusTerminal}
-						frameReference={frameReference}
-						move={movePip}
-						regions={measured}
-						restoreLabel={restoreLabel}
-						title={pipTitle}
-					/>
-				) : null}
+				<div className={styles['content']}>
+					{children}
+					{pip ? (
+						<FloatingFramePip
+							box={pipBox}
+							close={close}
+							contentReference={contentReference}
+							dispatch={dispatch}
+							focusContent={focusContent}
+							focusRequest={focusRequest}
+							focusTerminal={focusTerminal}
+							frameReference={frameReference}
+							move={movePip}
+							regions={measured}
+							restoreLabel={restoreLabel}
+							title={pipTitle}
+						/>
+					) : null}
+				</div>
 			</section>
 			{/* Its sides and corners lie over its border, which the frame would clip. Expanded, it has none. */}
 			{pip ? (
