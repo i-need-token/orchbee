@@ -3120,9 +3120,11 @@ as the terminal's Alt chord on every platform, as a macOS Option key that acts a
 
 The input mutex owns the input record: the revision and monotonic time of the latest person's
 input, the monotonic time of the latest pointer motion that reached the program, and the revision
-the screen showed when the last gated key was typed. A whole-frame key names that revision, so a
-second key on it is refused; a region key may name an earlier one, so it is refused unless its frame
-was drawn after the last gated key. Publication of a client entry writes the record under the same
+the screen showed when the last gated key was typed, with its time. A whole-frame key names that
+revision, so a second key on it is refused; a region key may name an earlier one, so it is refused
+unless its frame was drawn after the last gated key or that key is the quiet time old. Without that
+end a key the program draws nothing for, as at the end of a list, would refuse every later one.
+Publication of a client entry writes the record under the same
 lock that queues the entry, and a client input that encodes to no bytes writes it when it commits.
 A focus report leaves it alone. Pointer motion with no button held records only its time, and
 only when it encodes to bytes: it is no person's input, but a program that tracks the pointer may

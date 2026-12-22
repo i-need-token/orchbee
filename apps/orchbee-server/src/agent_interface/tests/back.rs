@@ -23,6 +23,8 @@ const MARKED: TerminalTextStyle = TerminalTextStyle {
     flags: 0,
     underline: 0,
 };
+/// For how many reads the Host refuses a key where the last one changed nothing on the screen.
+const REFUSED: u32 = 50;
 /// How many of its rows the list shows, and the cells it cuts a message at.
 const LISTED: usize = 5;
 const CELLS: usize = 40;
@@ -190,7 +192,8 @@ impl Terminal for Agy {
     fn press(&mut self, key: &StepKey, capture: &Capture, rows: Range<usize>) -> Typed {
         let now = self.draw();
         if now.rows.get(rows.clone()) != capture.rows.get(rows)
-            || (self.typed_revision).is_some_and(|typed| typed >= capture.revision)
+            || (self.ticks < REFUSED
+                && (self.typed_revision).is_some_and(|typed| typed >= capture.revision))
         {
             return Typed::Changed;
         }
@@ -214,9 +217,11 @@ impl Terminal for Agy {
             (Showing::List(at), SendRegionKey::Enter) if at <= last => self.rewind(at),
             (showing, key) => panic!("{key:?} on {showing:?}"),
         };
-        self.late = Some((now, self.rng.below(4)));
         self.typed_revision = Some(self.revision);
-        self.revision += 1;
+        if next != self.showing {
+            self.late = Some((now, self.rng.below(4)));
+            self.revision += 1;
+        }
         self.showing = next;
         self.ticks = 0;
         Typed::Written
@@ -266,15 +271,21 @@ fn only_the_message_chosen_and_what_came_after_it_go() {
         let count = pick(9) + 1;
         let messages: Vec<String> = (0..count).map(|_| pool[pick(pool.len())].clone()).collect();
         let chosen = pick(count);
-        let text = &messages[chosen];
+        // Once in a while the conversation agy has open does not hold the message.
+        let gone = pick(8) == 0;
+        let text = if gone {
+            "not there"
+        } else {
+            messages[chosen].as_str()
+        };
         let same = messages[chosen + 1..]
             .iter()
-            .filter(|later| *later == text)
+            .filter(|later| later.as_str() == text)
             .count();
         let whole = pick(4) > 0;
         let target = Target {
             text: if whole {
-                text.clone()
+                text.to_owned()
             } else {
                 text.chars().take(30).collect()
             },
@@ -298,12 +309,14 @@ fn only_the_message_chosen_and_what_came_after_it_go() {
         let mut script = Script::new(Intent::GoBack { target }, room);
         let outcome = drive(&mut script, &recognizers, None, &mut agy);
         if outcome == Outcome::Confirmed {
+            assert!(!gone, "seed {seed}");
             went += 1;
             assert_eq!(agy.messages, messages[..chosen], "seed {seed}");
         } else {
+            assert!(gone, "seed {seed}: {outcome:?}");
             assert_eq!(agy.messages, messages, "seed {seed}: {outcome:?}");
         }
         assert_eq!(agy.showing, Showing::Box, "seed {seed}: {outcome:?}");
     }
-    assert_eq!(went, 600);
+    assert!(went > 400, "{went}");
 }

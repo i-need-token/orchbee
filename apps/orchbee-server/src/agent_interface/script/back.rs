@@ -5,6 +5,7 @@
 //! the way is read before the next key, and the one that goes back goes in only on the message the
 //! person chose. agy then puts its text into the prompt box.
 use orchbee_capability_node_protocol::SendRegionKey;
+use orchbee_workbench_protocol::AgentInterfaceRowKind;
 
 use super::super::{Anchor, Composer, Main, Surface};
 use super::rewound::{Marked, leaves_files, listed, lists_messages, went_back};
@@ -70,6 +71,17 @@ fn stands(before: &Surface, after: &Surface) -> bool {
         }
         _ => false,
     }
+}
+
+/// Whether the list `surface` marks the first message, which has none before it. The transcript mode
+/// shows that only by marking no other.
+fn at_first(surface: &Surface) -> bool {
+    let Surface::AgentPage(page) = surface else {
+        return false;
+    };
+    let first = (page.view.rows.iter()).position(|row| row.kind == AgentInterfaceRowKind::Choice);
+    let begins = page.view.window.is_none_or(|window| window.first <= 1);
+    begins && page.marked() == first
 }
 
 impl Target {
@@ -181,7 +193,7 @@ impl Back {
             _ if self.opens == 0 && self.keeps => Move::Refuse(Stop::StateChanged),
             surface if self.opens == 0 => self.way.leave(surface, seen),
             _ if stands && seen.reads < LOST => Move::Wait,
-            // The first message has none before it, and the key to mark one goes in once.
+            // The key to mark a message goes in once.
             _ if stands => self.end(Stop::StateChanged, seen),
             Surface::Transcript(transcript) => match &transcript.marked {
                 None if self.last == Some(Key::Open) => match SendRegionKey::character('r') {
@@ -271,6 +283,9 @@ impl Back {
             if self.target.meets(&marked, after, self.passed) {
                 return self.press(back, Anchor::Mark, Key::Settle, seen);
             }
+        }
+        if at_first(seen.surface) {
+            return self.end(Stop::StateChanged, seen);
         }
         if self.steps >= STEPS {
             return self.end(Stop::Unsupported, seen);

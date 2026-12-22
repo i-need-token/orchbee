@@ -4,13 +4,15 @@
 //! screen and no person has acted on this terminal since the sender first saw
 //! what it answers, nor shortly before the key. A region gate holds while the
 //! rows the decision rests on still show what the sender read, whatever the
-//! rest of the screen does, only on a frame drawn after the last gated key, and
-//! only while no person has acted since the request the key belongs to began,
-//! nor shortly before it.
+//! rest of the screen does, only on a frame drawn after the last gated key or
+//! once that key is long past, and only while no person has acted since the
+//! request the key belongs to began, nor shortly before it.
 const std = @import("std");
 const protocol = @import("terminal-protocol");
 
-/// A person's input this recent refuses the key. The sender cannot shorten it.
+/// A person's input this recent refuses the key, and so does the last gated key
+/// for a region key on a screen that shows nothing since. The sender cannot
+/// shorten it.
 pub const quiet_nanoseconds: u64 = protocol.Limits.screen_gate_quiet_milliseconds * std.time.ns_per_ms;
 
 pub const Error = error{
@@ -64,6 +66,13 @@ pub const PointerInput = struct {
     at_nanoseconds: ?u64,
 };
 
+/// The last gated key: the revision the screen showed as it was typed, and when.
+pub const TypedInput = struct {
+    revision: u64,
+    /// Null when the runtime had no clock; such a key never grows old.
+    at_nanoseconds: ?u64,
+};
+
 /// What the runtime remembers about client input. Every client input is a
 /// person's, whether or not it encodes to bytes, except a focus report,
 /// pointer motion without a button, a screen-gated key, and the cleanup of an
@@ -77,8 +86,7 @@ pub const InputRecord = struct {
     /// person's input, but a program that tracks the pointer may move a
     /// highlight under it, so a key waits until the program has drawn that.
     pointer: ?PointerInput = null,
-    /// The revision the screen showed when the last gated key was typed.
-    typed_revision: ?u64 = null,
+    typed: ?TypedInput = null,
 
     /// A terminal this Host launched: no person has acted on it yet.
     pub const launched: InputRecord = .{ .person = null };
@@ -91,8 +99,8 @@ pub const InputRecord = struct {
         self.pointer = .{ .at_nanoseconds = now_nanoseconds };
     }
 
-    pub fn noteTyped(self: *InputRecord, revision: u64) void {
-        self.typed_revision = revision;
+    pub fn noteTyped(self: *InputRecord, revision: u64, now_nanoseconds: ?u64) void {
+        self.typed = .{ .revision = revision, .at_nanoseconds = now_nanoseconds };
     }
 };
 
@@ -119,15 +127,18 @@ pub fn check(gate: Gate, screen: Screen, record: InputRecord, own_entries: usize
         if (screen.committing or screen.generation != gate.generation or
             screen.revision < gate.revision or !screen.region_holds) return error.ScreenChanged;
         // A frame that was already on screen when the last gated key was typed
-        // cannot show what that key did, so nothing is decided on it.
-        if (record.typed_revision) |typed| {
-            if (typed >= gate.revision) return error.ScreenAlreadyTyped;
+        // cannot show what that key did, so nothing is decided on it yet. Once
+        // the quiet time has passed the key changed nothing there, as at the
+        // end of a list; refused for good, no later key would ever go in.
+        if (record.typed) |typed| {
+            if (typed.revision >= gate.revision and
+                !quietBetween(typed.at_nanoseconds, screen.now_nanoseconds)) return error.ScreenAlreadyTyped;
         }
     } else {
         if (screen.committing or screen.generation != gate.generation or
             screen.revision != gate.revision) return error.ScreenChanged;
-        if (record.typed_revision) |typed| {
-            if (typed == gate.revision) return error.ScreenAlreadyTyped;
+        if (record.typed) |typed| {
+            if (typed.revision == gate.revision) return error.ScreenAlreadyTyped;
         }
     }
     if (screen.pending_entries != own_entries) return error.ScreenInputPending;

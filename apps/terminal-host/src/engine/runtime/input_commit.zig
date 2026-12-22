@@ -128,7 +128,10 @@ pub fn publishPreparedInput(
         if (expectations.screen_gate != null) {
             // A region gate may have held on a frame older than the screen;
             // either gate's next key must be decided on a frame drawn after this.
-            self.screen_gate_input.noteTyped(self.revision.load(.monotonic));
+            self.screen_gate_input.noteTyped(
+                self.revision.load(.monotonic),
+                clock.monotonicTimeNanoseconds(self),
+            );
         } else if (!expectations.unattended) {
             notePersonInputLocked(self);
         } else if (expectations.mouse_input_epoch != null) {

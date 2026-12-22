@@ -567,8 +567,9 @@ The Host types the input only when all of these hold:
 3. The terminal's generation equals the named one, its content revision is at or after the named
    one, no reader batch is between its parse and its commit, the screen has the named columns and
    rows, and the region's text hashes to the named digest.
-4. No gated input was typed while the screen showed the named revision or a later one, so each
-   input is decided on a frame drawn after the one before it.
+4. No gated input was typed within the quiet time while the screen showed the named revision or a
+   later one, so each input is decided on a frame drawn after the one before it, or on one that the
+   input before it evidently left as it was.
 5. No other client queue entry is pending. Host terminal replies do not count.
 6. No person's input was recorded at or after the beginning of the request, which the Host places
    on its own clock, the named age before it prepares the input.

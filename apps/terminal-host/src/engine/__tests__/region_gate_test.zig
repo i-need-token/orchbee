@@ -1,9 +1,9 @@
 //! Decision table for region-gated input: a key of the fixed set, or a
 //! bracketed paste, is typed only while the decided rows hash to the sender's
-//! digest in its geometry, on a frame drawn after the last gated key, for a
-//! process still in the terminal, and with no person acting since the request
-//! began or within the quiet time before it. Output elsewhere on the screen does
-//! not refuse it. A refusal queues nothing.
+//! digest in its geometry, on a frame drawn after the last gated key or once
+//! that key is the quiet time old, for a process still in the terminal, and with
+//! no person acting since the request began or within the quiet time before it.
+//! Output elsewhere on the screen does not refuse it. A refusal queues nothing.
 const harness = @import("runtime_harness.zig");
 const std = harness.std;
 const TerminalRuntime = harness.TerminalRuntime;
@@ -163,6 +163,14 @@ test "screen gate: region keys are typed while the decided rows hold, whatever t
     try fixture.expectRefused(error.ScreenAlreadyTyped, fixture.key(one));
     try fixture.output("\x1b[11;1H⣯");
     try fixture.expectTyped("2", fixture.key(two));
+
+    // A key the program draws nothing for holds the next one back for the quiet
+    // time, and not for good.
+    fixture.after(quiet - 1);
+    try fixture.expectRefused(error.ScreenAlreadyTyped, fixture.key(one));
+    fixture.after(1);
+    try fixture.expectTyped("1", fixture.key(one));
+    try fixture.expectRefused(error.ScreenAlreadyTyped, fixture.key(two));
 
     // Output inside the region refuses a key decided before it.
     try fixture.output("\x1b[12;1Hx");
