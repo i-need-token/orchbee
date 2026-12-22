@@ -630,16 +630,22 @@ export function Workbench({
 	// Whether the File Bar over the layout stands out of the way of a drag of it, until that settles.
 	const [fileBarAway, setFileBarAway] = React.useState(false);
 	const [fileBarElement, setFileBarElement] = React.useState<HTMLElement | null>(null);
-	const attachFileBar = useMemoizedFn((element: HTMLElement | null) => {
-		const detach = (fileBar?.column ?? fileBar?.overlay)?.attachElement(element);
-		setFileBarElement(element);
-		return () => {
-			detach?.();
-			setFileBarElement(null);
-		};
-	});
 	const fileBarShown = fileBar?.toggle.shown === true;
 	const fileBarContent = fileBarColumn ?? fileBarOverlay;
+	// Another function once the File Bar docks or stands over the layout, which attaches it anew, so
+	// that its new place can give the keys back.
+	const attachFileBarElement = fileBarContent?.attachElement;
+	const attachFileBar = React.useMemo(
+		() => (element: HTMLElement | null) => {
+			const detach = attachFileBarElement?.(element);
+			setFileBarElement(element);
+			return () => {
+				detach?.();
+				setFileBarElement(null);
+			};
+		},
+		[attachFileBarElement],
+	);
 	// The one frame over the layout: the shown Workspace's floating window or, where the authority
 	// moves no Areas, its file overlay.
 	const { floatingWindows } = view;
