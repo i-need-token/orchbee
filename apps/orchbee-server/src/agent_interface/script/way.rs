@@ -1,6 +1,6 @@
 //! The way to agy's empty prompt box, which every flow shares that needs it: a page or a list in
-//! its place is left, a menu that takes the box's keys is closed, and a draft is taken out and kept
-//! for the person.
+//! its place is left, a menu that takes the box's keys is closed, and a draft is read whole, taken
+//! out and kept for the person.
 use std::num::NonZeroU8;
 
 use orchbee_capability_node_protocol::SendRegionKey;
@@ -11,16 +11,15 @@ use orchbee_workbench_protocol::{
 
 use super::super::{Anchor, Draft, Main, Surface};
 use super::pages::{TO_SUBMIT, leaving};
-use super::text::{Held, held};
-use super::{LOST, Move, Seen, StepKey, Stop, hinted};
+use super::text::{Held, held, unfolded};
+use super::{LOST, Move, STEADY, Seen, StepKey, Stop, hinted};
 
-/// How many reads in a row the prompt box must stay as it is after a key that empties lines: agy
-/// may draw the box before it took all of them.
-const STEADY: usize = 3;
 /// How often each kind of key goes in at most.
 const LEAVES: usize = 6;
 const SHUTS: usize = 6;
 const CLEARS: usize = 6;
+/// The most rows of a draft that these keys empty.
+const ROWS: usize = CLEARS * MAXIMUM_REGION_GATED_PRESSES as usize / 2;
 
 /// Whose text the prompt box holds.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -39,6 +38,8 @@ enum Key {
     Shut,
     /// One that puts the cursor after the draft.
     End,
+    /// One that puts it into the first of the rows shown, below this many, or further up.
+    Up(usize),
     /// One that empties these rows of the box.
     Clear(Vec<String>),
 }
@@ -52,6 +53,8 @@ pub(super) struct Way {
     leaves: usize,
     shuts: usize,
     clears: usize,
+    /// The rows of the draft in the box, as far as the box has shown them.
+    rows: Vec<Option<String>>,
     /// The text the key named last takes out of the box, and those taken out before.
     taking: Option<String>,
     taken: Vec<String>,
@@ -103,6 +106,7 @@ impl Way {
             leaves: 0,
             shuts: 0,
             clears: 0,
+            rows: Vec::new(),
             taking: None,
             taken: Vec::new(),
         }
@@ -127,7 +131,7 @@ impl Way {
                 self.clears += 1;
                 self.taken.extend(self.taking.take());
             }
-            Some(Key::End) | None => {}
+            Some(Key::End | Key::Up(_)) | None => {}
         }
     }
 
@@ -168,13 +172,70 @@ impl Way {
         self.press(StepKey::Key(SendRegionKey::Escape), Anchor::Hint, Key::Shut)
     }
 
+    /// The rows of `draft`, once the box has shown them all.
+    fn whole(&mut self, draft: &Draft) -> Option<Vec<String>> {
+        let shown = draft.above..draft.above + draft.rows.len();
+        let rows = shown.end + draft.below;
+        let same = self.rows.len() == rows
+            && (self.rows[shown.clone()].iter().zip(&draft.rows))
+                .all(|(kept, row)| kept.as_ref().is_none_or(|kept| kept == row));
+        if !same {
+            self.rows = vec![None; rows];
+        }
+        for (kept, row) in self.rows[shown].iter_mut().zip(&draft.rows) {
+            *kept = Some(row.clone());
+        }
+        self.rows.iter().cloned().collect()
+    }
+
+    /// Shows the rows of `draft` above those the box of `main` shows: the cursor goes after the
+    /// draft, and up from there. It never goes past the first row, where the key would leave the
+    /// draft.
+    fn scroll(&mut self, main: &Main, draft: &Draft, seen: &Seen) -> Move {
+        let shown = draft.rows.len();
+        // How far the cursor stands below the first of the rows shown.
+        let within = match self.last {
+            Some(Key::Up(above)) if above > draft.above => 0,
+            _ if draft.end => shown - 1,
+            Some(Key::End) => return Move::Refuse(Stop::DraftPresent),
+            _ => return self.go_to_end(),
+        };
+        let stuck = self.last == Some(Key::Up(draft.above));
+        if stuck || draft.above == 0 || shown + draft.above > ROWS {
+            return Move::Refuse(Stop::DraftPresent);
+        }
+        // A menu takes the key.
+        if main.completing {
+            return self.shut(seen);
+        }
+        // One of the rows shown stays in sight.
+        let up = within + draft.above.min((shown - 1).max(1));
+        let most = MAXIMUM_REGION_GATED_PRESSES;
+        let presses = u8::try_from(up).map_or(most, |presses| presses.min(most));
+        let presses = NonZeroU8::new(presses).unwrap_or(NonZeroU8::MIN);
+        self.press(
+            StepKey::Times(SendRegionKey::Up, presses),
+            Anchor::Composer,
+            Key::Up(draft.above),
+        )
+    }
+
+    /// Puts the cursor after the draft.
+    fn go_to_end(&mut self) -> Move {
+        let end = StepKey::Key(SendRegionKey::ControlEnd);
+        self.press(end, Anchor::Composer, Key::End)
+    }
+
     /// Takes the draft `draft` out of the prompt box `main`: the cursor goes after it, and then it
     /// goes line by line. A person's is kept for them, and stays in the box where it can be neither
     /// read nor told by one of the texts their Client holds.
     pub(super) fn clear(&mut self, main: &Main, draft: &Draft, whose: Whose, seen: &Seen) -> Move {
         match &self.last {
             Some(Key::End) if !draft.end && seen.reads < LOST => return Move::Wait,
-            Some(Key::Clear(_)) if seen.still < STEADY => return Move::Wait,
+            Some(Key::Up(above)) if *above == draft.above && seen.reads < LOST => {
+                return Move::Wait;
+            }
+            Some(Key::Clear(_) | Key::Up(_)) if seen.still < STEADY => return Move::Wait,
             Some(Key::Clear(rows)) if *rows == draft.rows && seen.reads < LOST => {
                 return Move::Wait;
             }
@@ -185,14 +246,19 @@ impl Way {
         }
         // What an earlier key left of a draft is part of what it took.
         let rest = matches!(self.last, Some(Key::Clear(_) | Key::End)) && self.clears > 0;
-        self.taking = if whose == Whose::NoOne || (rest && !seen.person) {
-            None
-        } else {
-            let known = self
-                .known
-                .iter()
-                .find(|known| held(main, known) == Held::Whole);
-            let text = known.cloned().or_else(|| draft.text());
+        self.taking = None;
+        if whose == Whose::Person && (seen.person || !rest) {
+            let known = (self.known.iter()).find(|known| held(main, known) == Held::Whole);
+            let text = if let Some(text) = known {
+                Some(text.clone())
+            } else if unfolded(&draft.typed(&draft.rows), &self.known).is_none() {
+                None
+            } else {
+                match self.whole(draft) {
+                    Some(rows) => unfolded(&draft.typed(&rows), &self.known),
+                    None => return self.scroll(main, draft, seen),
+                }
+            };
             // What cannot be handed back stays in the box.
             let handed = |text: &String| {
                 self.taken.len() < MAXIMUM_AGENT_INTERFACE_TEXTS
@@ -200,20 +266,19 @@ impl Way {
                         <= MAXIMUM_AGENT_MESSAGE_BYTES
                     && agent_message_text(text)
             };
-            match text.filter(handed) {
-                Some(text) => Some(text),
-                None => return Move::Refuse(Stop::DraftPresent),
+            self.taking = text.filter(handed);
+            if self.taking.is_none() {
+                return Move::Refuse(Stop::DraftPresent);
             }
-        };
+        }
         if !draft.end && self.last != Some(Key::End) {
-            return self.press(
-                StepKey::Key(SendRegionKey::ControlEnd),
-                Anchor::Composer,
-                Key::End,
-            );
+            return self.go_to_end();
         }
         self.press(
-            StepKey::Times(SendRegionKey::ControlU, clearing(draft.rows.len())),
+            StepKey::Times(
+                SendRegionKey::ControlU,
+                clearing(draft.above + draft.rows.len()),
+            ),
             Anchor::Composer,
             Key::Clear(draft.rows.clone()),
         )

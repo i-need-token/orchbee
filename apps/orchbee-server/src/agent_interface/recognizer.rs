@@ -969,6 +969,7 @@ impl Recognizers {
                 composer: Composer::Draft(Draft {
                     above: 0,
                     rows: std::iter::once(command.to_owned()).chain(rest).collect(),
+                    below: 0,
                     width,
                     end: true,
                 }),
@@ -1000,10 +1001,11 @@ impl Recognizers {
         let rest = rest
             .iter()
             .map(|row| row.strip_prefix("  ").unwrap_or(row).to_owned());
-        let (above, rows) = match above(first).filter(|_| rest.len() > 0) {
-            Some(above) => (above, rest.collect()),
-            None => (0, std::iter::once(first.to_owned()).chain(rest).collect()),
-        };
+        let mut rows: Vec<String> = std::iter::once(first.to_owned()).chain(rest).collect();
+        let below = more(&rows[rows.len() - 1], "↓ ").filter(|_| rows.len() > 1);
+        rows.truncate(rows.len() - usize::from(below.is_some()));
+        let above = more(first, "↑ ").filter(|_| rows.len() > 1);
+        rows.drain(..usize::from(above.is_some()));
         // The cursor stands on the box's last row, after its text.
         let end = screen.cursor.is_some_and(|(x, y)| {
             usize::from(y) + 1 == row + raw.len()
@@ -1013,8 +1015,9 @@ impl Recognizers {
         });
         Some(Drawn {
             composer: Composer::Draft(Draft {
-                above,
+                above: above.unwrap_or(0),
                 rows,
+                below: below.unwrap_or(0),
                 width,
                 end,
             }),
@@ -1042,13 +1045,15 @@ impl Drawn {
     }
 }
 
-/// How many rows of the draft the prompt box has scrolled past, as its first row counts them.
-fn above(row: &str) -> Option<usize> {
-    row.strip_prefix("↑ ")?
+/// How many more rows of the draft than the prompt box shows, as its first or last `row` counts them
+/// behind the arrow `to` them.
+fn more(row: &str, to: &str) -> Option<usize> {
+    let count: u16 = row
+        .strip_prefix(to)?
         .strip_suffix(" more lines")?
         .parse()
-        .ok()
-        .filter(|above| *above > 0)
+        .ok()?;
+    (count > 0).then_some(usize::from(count))
 }
 
 /// The first row of `surface`'s block: with a `top`, the one row of that kind from which the

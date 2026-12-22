@@ -1608,9 +1608,9 @@ types one line into the shell instead: it is `confirmed` once the Agent runs the
 come to wait for a line, `unsupported` where the Server cannot tell that it does, and `no-effect`
 where the shell waits for the next line and no Agent runs. A draft
 in the prompt box makes room for a message that way, so it refuses one as `draft-present` only where
-the box shows it in part and no known text tells the rest. Where the box shows a message only in
-part, `take-back` leaves it there. The Server puts these texts only into the answer to the Client
-that sent the intent, keeps them nowhere and logs none of them.
+the box shows a part of it as a mark that no known text tells, or it is too long to take out. There
+`take-back` leaves a message in the box too. The Server puts these texts only into the answer to the
+Client that sent the intent, keeps them nowhere and logs none of them.
 
 A Presentation without a terminal fails `unbound`, and another terminal than the expected one
 `binding-changed`. A Client sends the action only after the Server's handshake answer lists the

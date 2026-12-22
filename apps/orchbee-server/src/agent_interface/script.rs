@@ -35,6 +35,10 @@ use way::Leave;
 
 /// How many reads a key's effect may take before the key counts as lost.
 const LOST: usize = 25;
+/// How many reads in a row the prompt box must stay as it is before it counts, where agy may draw it
+/// for a moment on the way to something else: before it took every key that empties lines, and
+/// between two of its pages.
+const STEADY: usize = 3;
 /// How many reads in a row no recognizer may read before the screen counts as one none knows: agy
 /// is at times read between two drawings.
 const UNREAD: usize = 25;

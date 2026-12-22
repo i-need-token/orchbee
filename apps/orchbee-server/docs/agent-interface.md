@@ -35,12 +35,12 @@ gate each key passes.
   holds the whole text, and no person typed since. Where the effect does not show and that is not
   certain either, the answer is `unknown`.
 - **No text of a person lost.** A draft in the prompt box makes room for what the person sends from
-  the conversation view: it is read back whole, taken out and returned in `displacedTexts`, as are
-  the waiting messages a stop or a `take-back` puts back into the box. A text the box shows only in
-  part is told by the one of the Client's `knownTexts` that starts, or ends, as the box shows it;
-  where none does, the intent refuses as `draft-present` with the box as it was. Only `clear-input`
-  empties a box without reading it, which the person asked for. The texts go to the connection that
-  sent the intent alone, and the Server keeps none of them.
+  the conversation view: it is read back whole, row by row where it is taller than the box, taken out
+  and returned in `displacedTexts`, as are the waiting messages a stop or a `take-back` puts back into
+  the box. A paste the box shows only as a mark is told by the one of the Client's `knownTexts` whose
+  size the mark gives; where none does, the intent refuses as `draft-present` with the text still in
+  the box. Only `clear-input` empties a box without reading it, which the person asked for. The texts
+  go to the connection that sent the intent alone, and the Server keeps none of them.
 - **No change to the Agent.** It adds no launch argument but the choices a person made for that
   one run, writes no Agent setting and changes no keybinding. Each key is the one the Agent's own
   hint names, so a person's bindings are followed; where no hint names a key, as for agy's modes,
@@ -353,14 +353,16 @@ Measured under Windows on agy 1.5.32, and on agy 1.6.1 or 1.6.2 where a point na
 - The prompt box grows to about half the window. A taller draft scrolls in it: the box then starts
   with `↑ N more lines`, counts with it the rows above those shown, and Enter still sends the whole
   text. `send` presses Enter once the rows shown are the end of its message and there are as many
-  rows as the message takes.
+  rows as the message takes. ↑ scrolls the box once the cursor passes its first row, and the box then
+  counts the rows below in the same way. So a script reads a person's draft from its end upwards, and
+  never presses ↑ on the draft's first row, where the key would leave it.
 - agy wraps a draft at a space, which stays at the end of its row, and a pasted tab shows as four
   spaces. A draft is read back by that rule from the box's width.
-- A paste of 16 lines or more, or with a line of more than 1,000 characters, shows in the prompt
-  box as one mark with its size, `[Pasted text #N +M lines]` or `[Pasted text #N M chars]`, which
-  leaves out line breaks at its end. Enter sends the whole text. `send` takes a mark for its
-  message when the size is that of the message. The `Your answer:` field shows every paste as it
-  is.
+- A paste of 16 lines or more, fewer in a low window, or with a line of more than 1,000 characters,
+  shows in the prompt box as one mark with its size, `[Pasted text #N +M lines]` or
+  `[Pasted text #N M chars]`, which leaves out line breaks at its end. Enter sends the whole text.
+  `send` takes a mark for its message when the size is that of the message. The `Your answer:` field
+  shows every paste as it is.
 - Enter while a turn works queues the message as `▸ text`, its first line only, and the last one
   names Alt+M, which sends all of them into the running turn as `⎿  Sending to agent...`. With a draft
   in the box Alt+M sends that too, so `send-now` first takes it out. ↑ in an empty box takes every

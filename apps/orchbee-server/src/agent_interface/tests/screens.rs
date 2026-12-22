@@ -92,6 +92,7 @@ fn drawn(text: &str, columns: u16, end: bool) -> Composer {
     Composer::Draft(Draft {
         above: 0,
         rows: vec![text.to_owned()],
+        below: 0,
         width: usize::from(columns) - 2,
         end,
     })

@@ -76,13 +76,18 @@ pub(crate) enum Composer {
     Draft(Draft),
 }
 
+/// How the mark starts that agy draws in the place of a long paste, and of a picture.
+pub(crate) const PASTED: &str = "[Pasted text #";
+pub(crate) const PICTURE: &str = "[Image #";
+
 /// The draft in the prompt box. The box grows to about half the window; a taller draft scrolls in
-/// it, under a row that counts the rows above those shown.
+/// it, between a row that counts the rows above those shown and one that counts those below.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) struct Draft {
     pub(crate) above: usize,
     /// The rows shown, without the prompt marker and indentation.
     pub(crate) rows: Vec<String>,
+    pub(crate) below: usize,
     /// The cells a row of the box holds.
     pub(crate) width: usize,
     /// The cursor stands after the last row's text.
@@ -90,12 +95,17 @@ pub(crate) struct Draft {
 }
 
 impl Draft {
-    /// The draft as it was typed, its wrapped rows joined again: none where the box shows only its
-    /// last rows, or a mark in the place of a paste or a picture.
+    /// The draft as it was typed: none where the box shows only some of its rows, or a mark in the
+    /// place of a paste or a picture.
     pub(crate) fn text(&self) -> Option<String> {
-        let marked = |row: &String| row.contains("[Pasted text #") || row.contains("[Image #");
-        (self.above == 0 && !self.rows.iter().any(marked))
-            .then(|| recognizer::rejoined(&self.rows, self.width))
+        let text = (self.above + self.below == 0).then(|| self.typed(&self.rows))?;
+        let marked = [PASTED, PICTURE].iter().any(|mark| text.contains(mark));
+        (!marked).then_some(text)
+    }
+
+    /// What the box wrapped into `rows`, all those of the draft.
+    pub(crate) fn typed(&self, rows: &[String]) -> String {
+        recognizer::rejoined(rows, self.width)
     }
 }
 

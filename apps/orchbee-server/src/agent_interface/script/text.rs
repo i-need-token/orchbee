@@ -1,6 +1,6 @@
 //! How much of a text a prompt box or an answer field holds. agy wraps and indents what it shows,
 //! folds a long paste into a mark, and scrolls a text taller than its box.
-use super::super::{Answer, Composer, Draft, Main};
+use super::super::{Answer, Composer, Draft, Main, PASTED, PICTURE};
 
 /// Text without its spacing: agy wraps and indents what it shows.
 pub(super) fn compact(text: &str) -> String {
@@ -21,13 +21,35 @@ pub(super) enum Held {
 /// with a long one, into a mark that gives its size, counted without the line breaks at its end.
 fn folds(row: &str, text: &str) -> bool {
     let text = text.trim_end_matches('\n');
-    row.strip_prefix("[Pasted text #")
+    row.strip_prefix(PASTED)
         .and_then(|mark| mark.strip_suffix(']'))
         .and_then(|mark| mark.split_once(' '))
         .is_some_and(|(_, size)| {
             size == format!("+{} lines", text.split('\n').count())
                 || size == format!("{} chars", text.chars().count())
         })
+}
+
+/// The draft that reads `typed`, with the one of the texts `known` in the place of each mark that
+/// gives its size: none where a mark stands for another paste, or for a picture.
+pub(super) fn unfolded(typed: &str, known: &[String]) -> Option<String> {
+    if typed.contains(PICTURE) {
+        return None;
+    }
+    let (mut out, mut rest) = (String::new(), typed);
+    while let Some((before, marked)) = rest.find(PASTED).map(|at| rest.split_at(at)) {
+        let (mark, after) = marked.split_at(marked.find(']')? + 1);
+        let mut fitting = known.iter().filter(|text| folds(mark, text));
+        let text = fitting.next()?;
+        if fitting.any(|other| other != text) {
+            return None;
+        }
+        out.push_str(before);
+        out.push_str(text);
+        rest = after;
+    }
+    out.push_str(rest);
+    Some(out)
 }
 
 /// How much of `text` the prompt box of `main` holds. A box that scrolled shows only the text's

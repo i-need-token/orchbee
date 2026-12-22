@@ -19,6 +19,8 @@ use super::{EARLIER, recording};
 
 const COLUMNS: u16 = 120;
 const ROWS: usize = 40;
+/// How many rows of a draft the prompt box shows at most.
+const SHOWN: usize = 12;
 const SPINNER: [char; 8] = ['⣾', '⣽', '⣻', '⢿', '⡿', '⣟', '⣯', '⣷'];
 
 const DRAFT: &str = "a short draft about the harbor";
@@ -79,8 +81,11 @@ struct Agy {
     text: String,
     /// The text is one long paste, which agy draws as a mark.
     folded: bool,
-    /// The cursor stands after the text.
+    /// The cursor stands after the text, or this many rows further up, where the box shows the rows
+    /// from `top` on.
     end: bool,
+    up: usize,
+    top: usize,
     /// The command the box says agy does not know.
     refused: Option<String>,
     menu: Option<Menu>,
@@ -110,6 +115,8 @@ impl Agy {
             text: String::new(),
             folded: false,
             end: true,
+            up: 0,
+            top: 0,
             refused: None,
             menu: None,
             opening: None,
@@ -143,6 +150,7 @@ impl Agy {
 
     /// The box's text changed: its menu opens after `late` reads.
     fn changed(&mut self, late: u64) {
+        self.up = 0;
         self.menu = None;
         self.opening = self.asks().map(|_| late);
     }
@@ -339,7 +347,7 @@ impl Agy {
         }
         match key {
             SendRegionKey::Enter => self.enter(),
-            SendRegionKey::ControlEnd => self.end = true,
+            SendRegionKey::ControlEnd => (self.end, self.up) = (true, 0),
             SendRegionKey::ControlU => {
                 assert!(self.end, "the text after the cursor would stay");
                 (0..times).for_each(|_| self.clear_line());
@@ -356,9 +364,13 @@ impl Agy {
                 );
                 self.sent.append(&mut self.queued);
             }
-            SendRegionKey::Up => {
-                assert!(self.text.is_empty(), "the key would move the cursor");
+            SendRegionKey::Up if self.text.is_empty() => {
                 self.text = std::mem::take(&mut self.queued).join("\n");
+            }
+            SendRegionKey::Up => {
+                (self.end, self.up) = (false, self.up + times);
+                assert!(self.menu.is_none(), "the key would move the menu's mark");
+                assert!(self.up < self.boxed().len(), "the key would leave the text");
             }
             key => panic!("{key:?} in the prompt box"),
         }
@@ -390,6 +402,28 @@ impl Agy {
             rows.push(row);
         }
         rows
+    }
+
+    /// Keeps the cursor's row in the part of the draft that the prompt box shows.
+    fn scroll(&mut self) {
+        let rows = self.boxed().len();
+        let cursor = rows - 1 - self.up;
+        self.top = (self.top.clamp((cursor + 1).saturating_sub(SHOWN), cursor))
+            .min(rows.saturating_sub(SHOWN));
+    }
+
+    /// The rows the prompt box draws, and the one among them that the cursor stands in.
+    fn seen(&self) -> (Vec<String>, usize) {
+        let rows = self.boxed();
+        let end = rows.len().min(self.top + SHOWN);
+        let above = (self.top > 0).then(|| format!("↑ {} more lines", self.top));
+        let below = (end < rows.len()).then(|| format!("↓ {} more lines", rows.len() - end));
+        let cursor = usize::from(above.is_some()) + rows.len() - 1 - self.up - self.top;
+        let shown = rows[self.top..end].iter().cloned();
+        (
+            above.into_iter().chain(shown).chain(below).collect(),
+            cursor,
+        )
     }
 
     /// The screen in rows, with the cursor's place where it shows.
@@ -458,8 +492,8 @@ impl Agy {
             rows.push(format!("{count:>room$}"));
         }
         rows.push(rule.clone());
-        let drawn = self.boxed();
-        let below = drawn.len();
+        let (drawn, at) = self.seen();
+        let below = drawn.len() - at;
         for (at, row) in drawn.iter().enumerate() {
             let mark = if at == 0 { "> " } else { "  " };
             rows.push(format!("{mark}{row}").trim_end().to_owned());
@@ -471,9 +505,8 @@ impl Agy {
         let shown = self.over.is_none() && self.refused.is_none();
         let last = drawn.last().map_or(0, |row| row.chars().count());
         let column = if self.end { 2 + last } else { 2 };
-        let row = if self.end { under + 1 } else { under + below };
         let cursor = shown.then(|| {
-            let row = ROWS - row;
+            let row = ROWS - under - below;
             (
                 u16::try_from(column).expect("column"),
                 u16::try_from(row).expect("row"),
@@ -623,6 +656,7 @@ impl Host {
     }
 
     fn capture(&mut self) -> Capture {
+        self.agy.scroll();
         let drawn = self.agy.draw(self.spin);
         if self.drawn != drawn {
             self.revision += 1;
@@ -824,6 +858,9 @@ fn starts() -> Vec<(&'static str, Agy, bool)> {
         agy
     };
     let long = "a draft of many words that agy wraps over some rows of its box ".repeat(4);
+    let tall: Vec<_> = (1..=40)
+        .map(|at| format!("line {at} of a tall draft"))
+        .collect();
     vec![
         ("idle", idle(), false),
         ("busy", busy(), false),
@@ -846,6 +883,11 @@ fn starts() -> Vec<(&'static str, Agy, bool)> {
             false,
         ),
         ("a long draft", draft(idle(), long.trim_end()), false),
+        (
+            "a draft taller than the box",
+            draft(busy(), &tall.join("\n")),
+            false,
+        ),
         (
             "a draft with the cursor inside",
             Agy {
