@@ -118,8 +118,10 @@ pub(super) fn server(
                         io::ErrorKind::NotFound | io::ErrorKind::ConnectionRefused
                     ) =>
                 {
+                    let (moved_to, interrupted) = ended(session.runtime_directory());
                     Server::Absent(Absence::Endpoint {
-                        moved_to: moved_to(session.runtime_directory()),
+                        moved_to,
+                        interrupted,
                     })
                 }
                 Err(error) => return Err(super::classify_query(error)),
@@ -170,11 +172,17 @@ fn cohort_issue(kind: io::ErrorKind) -> CohortIssue {
     }
 }
 
-/// The store's active version the idle move ended the Session in `runtime` to run, when its record
-/// says so; anything unreadable reads as none.
-fn moved_to(runtime: &std::path::Path) -> Option<String> {
-    let root = orchbee_local_runtime::DataRoot::resolve(|name| std::env::var_os(name)).ok()?;
-    orchbee_local_runtime::session_moved_to(&root, runtime)
-        .ok()
-        .flatten()
+/// How the Session in `runtime` ended, as its record says: the store's active version the idle move
+/// ended it to run, and whether its Server ended without a stop while its programs run on. Anything
+/// unreadable reads as neither.
+fn ended(runtime: &std::path::Path) -> (Option<String>, bool) {
+    let Ok(root) = orchbee_local_runtime::DataRoot::resolve(|name| std::env::var_os(name)) else {
+        return (None, false);
+    };
+    (
+        orchbee_local_runtime::session_moved_to(&root, runtime)
+            .ok()
+            .flatten(),
+        orchbee_local_runtime::session_interrupted(&root, runtime).unwrap_or(false),
+    )
 }

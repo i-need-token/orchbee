@@ -2147,8 +2147,11 @@ the TUI connects only, starting nothing, and opens the Workspace it showed once 
 Session again: the one a restart handed it to, or one someone started. The status line reads
 Reconnecting… meanwhile. A Session the automatic update's idle move ended names the version it moved
 to: a TUI whose update to that version is ready leaves for it as a click on Update does, and any
-other starts the Session within 20 seconds. A person's stop, or a crash nobody follows with a start,
-leaves the lost connection's status once the wait ends; a selection the person makes ends it. Where
+other starts the Session within 20 seconds. The TUI does the same once the Session's Server has been
+gone for two seconds without a stop while its programs run on, as after a crash: that start adopts
+them. It does so at most three times in ten minutes, since a Server that keeps ending is the person's
+to start. A person's stop, or a start that failed, leaves the lost connection's status once the wait
+ends; a selection the person makes ends it. Where
 the TUI offers the [Session switcher](session-switcher.md#in-the-tui), a Session read as stopped
 shows its stopped page instead, with no status, while the wait goes on beneath it.
 

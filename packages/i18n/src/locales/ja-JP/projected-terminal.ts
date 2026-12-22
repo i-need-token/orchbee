@@ -70,7 +70,7 @@ export const jaJPProjectedTerminalMessages = {
 		'Orchbeeはこのターミナルのマシンを、このコンピューターと同じバージョンに更新しています。そのマシンのプログラムは引き続き動作していますが、更新が終わるまでに入力した内容は送信されません。',
 	'terminal.projected.runtime.givenUp': '再接続できません',
 	'terminal.projected.runtime.givenUpDescription':
-		'プログラムは引き続き動作していますが、Orchbeeから接続できません。「すべてのセッションを停止して終了」でプログラムを停止できます。次回の起動時にレイアウトが再度開きます。',
+		'プログラムは引き続き動作していますが、Orchbeeから接続できません。接続は引き続き試みます。「すべてのセッションを停止して終了」でプログラムを停止できます。次回の起動時にレイアウトが再度開きます。',
 	'terminal.projected.runtime.reconnectingDescription':
 		'Orchbeeはターミナルとの通信が途絶えたため、再接続しています。プログラムは引き続き動作していますが、再接続するまでに入力した内容は送信されません。',
 	'terminal.projected.control.outcomeUnknown':

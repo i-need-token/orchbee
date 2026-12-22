@@ -277,8 +277,9 @@ the behavior above.
   The automatic budget starts over, closed Agent and title streams reopen, and nothing announces the
   return. A later serving revision counts as serving again even when the frames between never
   arrived, since the revision advances only with a change.
-- `given-up`: every running terminal shows `{label} · Can't reconnect`, the status notice explains
-  with the key that leaves the view, and Exit still leaves it.
+- `given-up`: every running terminal shows `{label} · Can't reconnect` while the Server's attempts
+  are spaced out, the status notice explains that Orchbee keeps trying, with the key that leaves the
+  view, and Exit still leaves it.
 
 A Panel without a running terminal, an ended terminal, a held restore and a failed launch show what
 they showed before. An ended or refused stream counts as serving and opens again after two seconds;

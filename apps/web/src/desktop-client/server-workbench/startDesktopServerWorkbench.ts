@@ -749,6 +749,7 @@ async function run(
 					onReconnect: reload,
 					router: surface.routing.router,
 					sessions,
+					startFailed: bootstrap.sessionName === null,
 					terminalSurfaceCapability: surface.runtime.terminalSurfaceCapability,
 					windowControls,
 				}),

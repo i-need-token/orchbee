@@ -70,7 +70,7 @@ export const zhTWProjectedTerminalMessages = {
 		'Orchbee 正在將此終端機所在的機器更新為與這台電腦相同的版本。程式會在那裡繼續執行；在此之前你輸入的任何內容都不會送出。',
 	'terminal.projected.runtime.givenUp': '無法重新連線',
 	'terminal.projected.runtime.givenUpDescription':
-		'程式仍在執行，但 Orchbee 無法連線到它們。「停止所有工作階段並結束」會停止這些程式；下次啟動時會重新開啟你的版面配置。',
+		'程式仍在執行，但 Orchbee 暫時無法連線到它們，會繼續嘗試。「停止所有工作階段並結束」會停止這些程式；下次啟動時會重新開啟你的版面配置。',
 	'terminal.projected.runtime.reconnectingDescription':
 		'Orchbee 與其終端機失去聯繫，正在重新連線。程式會繼續執行；在此之前你輸入的任何內容都不會送出。',
 	'terminal.projected.control.outcomeUnknown': '不確定是否已完成，請先檢查再重試。',

@@ -128,6 +128,7 @@ export function DemoPair({
 										onReconnect={onReload}
 										router={episode.routing.router}
 										sessions={sessions}
+										startFailed={false}
 										terminalSurfaceCapability={episode.runtime.terminalSurfaceCapability}
 										windowControls='leading'
 									/>

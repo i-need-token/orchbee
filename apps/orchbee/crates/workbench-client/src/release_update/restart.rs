@@ -14,7 +14,8 @@
 //! since that tier reads the store's active version.
 //!
 //! The terminals cannot always be kept: a Terminal Host that version's Worker cannot adopt, every
-//! Host slot taken by older Hosts, or a Session too old to hand its terminals over. The person then
+//! Host slot taken by older Hosts whose terminals no Keeper holds, or a Session too old to hand its
+//! terminals over. The person then
 //! confirms that every terminal restarts, and the confirmed decision reads the Session again first:
 //! it stops the Session through this TUI's own connection only while that is still so, and a
 //! Session that meanwhile moved, or no longer needs it, restarts or leaves as above instead. The
@@ -22,7 +23,7 @@
 //! capture. A Host that version must replace but whose terminals its Worker moves asks nothing.
 //!
 //! Once the Session runs this version, its own program watches the moves of terminals off older
-//! Hosts until they end, and reports the terminals they left there, which keep running.
+//! Hosts, and reports the terminals they left there, which keep running.
 use super::SessionWait;
 use crate::background_thread::BackgroundThread;
 use orchbee_local_client_protocol::{
@@ -71,8 +72,8 @@ const WATCH_PERIOD: Duration = Duration::from_secs(2);
 /// to go quiet, so the moves are read less often.
 const WATCH_BRISK: Duration = Duration::from_secs(180);
 const WATCH_SLOW_PERIOD: Duration = Duration::from_secs(15);
-/// How long the moves may run before the watch ends without a report: past the ten minutes the
-/// Worker waits for a terminal that keeps getting input.
+/// How long one watch reads the moves while they run: past the ten minutes after which a refused
+/// move is reported.
 const WATCH_BUDGET: Duration = Duration::from_secs(12 * 60);
 
 /// What the job reports, in order.
@@ -92,7 +93,8 @@ pub(super) enum Progress {
     Refused(SessionWait),
     /// The terminals cannot be kept, so every terminal restarts: the person confirms first.
     HostRequired,
-    /// A watch of the moves found them ended with these terminals left on older Hosts.
+    /// A watch of the moves ended while older Hosts still run terminals: these, which the moves
+    /// left there, or none while they still run.
     Left(crate::update_status::LeftTerminals),
     /// The store's active Client installs the ready version.
     Installing,
@@ -294,8 +296,8 @@ enum RestartAnswer {
     NotRunning,
     /// Another restart, a stop or a Worker replacement runs in the Session now.
     Busy,
-    /// No restart can keep the terminals: a Host cannot be adopted, every Host slot is taken, or
-    /// the Session is too old to hand them over.
+    /// No restart can keep the terminals: a Host cannot be adopted, every Host slot is taken by
+    /// Hosts whose terminals no Keeper holds, or the Session is too old to hand them over.
     KeepsNoTerminals,
     Refused(SessionWait),
     /// No answer says how it ended: it failed, timed out, was cancelled, or printed nothing.
@@ -563,28 +565,31 @@ fn pending_machines(document: &serde_json::Value) -> u32 {
         .map_or(0, |pending| u32::try_from(pending).unwrap_or(u32::MAX))
 }
 
-/// The terminals the Session's Worker left on Hosts older than it once its moves ended: reads
-/// `status server` every [`WATCH_PERIOD`], and every [`WATCH_SLOW_PERIOD`] after [`WATCH_BRISK`],
-/// while its `moves` state is `running`, for at most [`WATCH_BUDGET`]. `None` when the moves ended
-/// with none left, a running Session lists no such terminal, or the budget passed; a read that
-/// fails changes nothing. The watch reports once: it never starts a restart, and the Worker never
-/// moves a terminal it left.
+/// The terminals the Session's Worker left on Hosts older than it: reads `status server` every
+/// [`WATCH_PERIOD`], and every [`WATCH_SLOW_PERIOD`] after [`WATCH_BRISK`], while its `moves` state
+/// is `running`, for at most [`WATCH_BUDGET`], after which it lists none. `None` when no such Host
+/// runs a terminal, or no Session answered within that time; a read that fails before changes
+/// nothing. The watch never starts a restart. The Worker keeps trying a terminal it left, so the
+/// caller watches again after a while.
 fn moves_left(executable: &Path, session: &str) -> Option<crate::update_status::LeftTerminals> {
     let began = Instant::now();
     loop {
-        if let Some(document) = read_status(executable, session) {
+        let read = read_status(executable, session);
+        let running = read.as_ref().and_then(|document| {
             let server = &document["result"]["server"];
-            let moves = &server["moves"];
+            (server["state"] == "running").then_some(&server["moves"])
+        });
+        if let (Some(document), Some(moves)) = (&read, running) {
             match moves["state"].as_str() {
-                Some("stopped" | "settled") => return left(&document),
+                Some("stopped" | "settled") => return left(document),
                 Some(_) => {}
-                None if server["state"] == "running" && !moves.is_object() => return None,
+                None if !moves.is_object() => return None,
                 None => {}
             }
         }
         let elapsed = began.elapsed();
         if elapsed >= WATCH_BUDGET {
-            return None;
+            return running.map(|_| crate::update_status::LeftTerminals::default());
         }
         thread::sleep(if elapsed < WATCH_BRISK {
             WATCH_PERIOD

@@ -70,7 +70,7 @@ export const frFRProjectedTerminalMessages = {
 		'Orchbee met à jour la machine de ce terminal vers la version de cet ordinateur. Les programmes continuent de s’exécuter sur la machine ; ce que vous tapez d’ici là n’est pas envoyé.',
 	'terminal.projected.runtime.givenUp': 'Impossible de se reconnecter',
 	'terminal.projected.runtime.givenUpDescription':
-		'Les programmes continuent de s’exécuter, mais Orchbee ne peut pas les joindre. Arrêter toutes les sessions et quitter les arrête ; le prochain démarrage rouvre votre disposition.',
+		'Les programmes continuent de s’exécuter, mais Orchbee ne peut pas les joindre et continue d’essayer. Arrêter toutes les sessions et quitter les arrête ; le prochain démarrage rouvre votre disposition.',
 	'terminal.projected.runtime.reconnectingDescription':
 		'Orchbee a perdu le contact avec ses terminaux et tente de se reconnecter. Les programmes continuent de s’exécuter ; ce que vous tapez d’ici là n’est pas envoyé.',
 	'terminal.projected.control.outcomeUnknown':

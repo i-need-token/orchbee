@@ -17,7 +17,10 @@ type TerminalRuntimeOutcome = Extract<
 	{ readonly kind: 'workbench.terminal-runtime.result' }
 >['outcome'];
 type CurrentRuntime = Extract<TerminalRuntimeOutcome, { readonly kind: 'current' }>['runtime'];
-/** `serving`, `reconnecting` while the Server replaces a lost Worker, or `given-up`. */
+/**
+ * `serving`, `reconnecting` while the Server replaces a lost Worker, or `given-up` once its attempts
+ * failed, until a later one succeeds.
+ */
 export type ServerTerminalRuntimeState = CurrentRuntime['state'];
 /**
  * Why a machine's remote node serves none of the Session's terminals: `reconnecting` while the

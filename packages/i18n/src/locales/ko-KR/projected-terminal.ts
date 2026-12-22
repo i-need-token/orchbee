@@ -69,7 +69,7 @@ export const koKRProjectedTerminalMessages = {
 		'Orchbee가 이 터미널의 머신을 이 컴퓨터와 같은 버전으로 업데이트하는 중입니다. 프로그램은 해당 머신에서 계속 실행되지만, 그동안 입력한 내용은 전송되지 않습니다.',
 	'terminal.projected.runtime.givenUp': '다시 연결할 수 없음',
 	'terminal.projected.runtime.givenUpDescription':
-		'프로그램은 계속 실행되지만 Orchbee에서 연결할 수 없습니다. 모든 세션 중지 후 종료를 선택하면 프로그램이 중지되며, 다음에 시작할 때 레이아웃이 다시 열립니다.',
+		'프로그램은 계속 실행되지만 Orchbee에서 연결할 수 없습니다. 연결은 계속 시도합니다. 모든 세션 중지 후 종료를 선택하면 프로그램이 중지되며, 다음에 시작할 때 레이아웃이 다시 열립니다.',
 	'terminal.projected.runtime.reconnectingDescription':
 		'Orchbee가 터미널과 연결이 끊어져 다시 연결하는 중입니다. 프로그램은 계속 실행되지만, 그동안 입력한 내용은 전송되지 않습니다.',
 	'terminal.projected.control.outcomeUnknown':

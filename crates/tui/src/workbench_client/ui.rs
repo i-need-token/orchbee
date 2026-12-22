@@ -1654,7 +1654,7 @@ impl<'a> WorkbenchClientView<'a> {
     }
 
     /// Whether the shell is bringing this retired local connection back.
-    pub(crate) const fn rejoining(&self) -> bool {
+    pub const fn rejoining(&self) -> bool {
         self.rejoining && self.retirement.is_some()
     }
 
@@ -3253,10 +3253,10 @@ impl WorkbenchClientUi {
         })
     }
 
-    /// While the Server replaces its Worker, or once it gave up, or while the focused terminal's
-    /// machine serves none of its terminals, or once a machine stopped the focused terminal for
-    /// good, what is typed or pasted is dropped, never held or sent; the status already says why,
-    /// so no refusal notice follows.
+    /// While the Server replaces its Worker, whether or not its attempts fail, or while the focused
+    /// terminal's machine serves none of its terminals, or once a machine stopped the focused
+    /// terminal for good, what is typed or pasted is dropped, never held or sent; the status already
+    /// says why, so no refusal notice follows.
     fn focus_input_dropped(&self) -> bool {
         self.terminal_runtime_state != TerminalRuntimeState::Serving
             || self.shown_machine_unreachable()

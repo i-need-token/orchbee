@@ -583,14 +583,18 @@ impl WorkbenchClientUi {
     }
 
     /// Takes the terminals the Session's moves left on older Terminal Hosts, and names them in the
-    /// status line's notice; true when it shows. Before the Workbench loads, the notice waits for
-    /// it. A restart asked for, or one that failed, stays with its terminal.
+    /// status line's notice once any was not reported before; true when that shows. Before the
+    /// Workbench loads, the notice waits for it. A restart asked for, or one that failed, stays with
+    /// its terminal.
     pub fn report_left_terminals(&mut self, reported: LeftTerminals) -> bool {
         let left = self
             .machine_placement
             .left
             .get_or_insert_with(Left::default);
         let terminals = reported.terminals;
+        let news = terminals
+            .iter()
+            .any(|terminal| !left.terminals.contains(terminal));
         left.queue.retain(|terminal| terminals.contains(terminal));
         left.failed.retain(|terminal| terminals.contains(terminal));
         left.restarted
@@ -598,7 +602,7 @@ impl WorkbenchClientUi {
         left.terminals = terminals;
         // A Client started after the move hears of them before its Workbench loads.
         left.unannounced = self.state.is_none() && !left.terminals.is_empty();
-        self.show_left_notice()
+        news && self.show_left_notice()
     }
 
     /// Whether the action menu offers the list of the terminals left: some still run in the

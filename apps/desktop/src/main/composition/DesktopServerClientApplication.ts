@@ -175,6 +175,17 @@ const LINUX_CAPTION_BACKGROUND = '#ffffff00';
 const HIDDEN_WINDOW_BOUNDS = { height: 720, width: 1100 } as const;
 /** How often a window whose Server ended reads its Session while it waits for one. */
 const REJOIN_READ_INTERVAL_MILLISECONDS = 1_000;
+/**
+ * How long a Session stays without the Server that ended before the window that lost it starts it:
+ * long enough for the successor of a restart to have become its Server.
+ */
+const INTERRUPTED_MILLISECONDS = 2_000;
+/**
+ * How many times in the window's last ten minutes it starts a Session whose Server ended without a
+ * stop by itself; a Server that keeps ending is the person's to start.
+ */
+const REVIVALS = 3;
+const REVIVAL_WINDOW_MILLISECONDS = 10 * 60_000;
 /** What a terminal link may open, as the page's own link policy permits. */
 const EXTERNAL_LINK_PROTOCOLS = new Set(['http:', 'https:', 'mailto:']);
 /** The capability under which a Session carries web pages, which release builds do not offer yet. */
@@ -287,6 +298,9 @@ interface DocumentConnection {
 	readonly windowUpdate: { close(): void };
 }
 
+/** How the start a document asked for went: `refused` by a Server that runs, or `failed` otherwise. */
+type DocumentStart = 'connected' | 'failed' | 'refused';
+
 /** The page's background reports, each of which costs only its own call when it throws. */
 function containBackgroundSink(
 	sink: DesktopBackgroundStatusSink | undefined,
@@ -344,6 +358,8 @@ export class DesktopServerClientApplication {
 	 * them or the window closes; they stay in memory, as Main neither reads nor writes them.
 	 */
 	#editsLeft: { readonly edits: string; readonly session: string } | null = null;
+	/** When the window started a Session whose Server ended without a stop, within the last while. */
+	#revivals: readonly number[] = [];
 	/** Where the next document opens, as the last Session switch named it; taken once. */
 	#nextPlace: DesktopRelaunchPlace | null = null;
 	/** Read once, when the first document asks; a shell installed later shows after a restart. */
@@ -689,7 +705,7 @@ export class DesktopServerClientApplication {
 						// A failed start has no relay whose end would end the page's connection and begin the
 						// wait for a Server, so both happen here.
 						current.relay.close();
-						this.#awaitServer(window, current, refusal !== null);
+						this.#awaitServer(window, current, refusal === null ? 'failed' : 'refused');
 					}
 					// A Session older than this window moves onto its version by itself; its restart
 					// ends this connection, and the window loads again once the new Server serves.
@@ -718,19 +734,22 @@ export class DesktopServerClientApplication {
 	 * restart handed it to, or one someone started. A Session the automatic update ended to run a
 	 * newer installed version is started again, by that version's window when it joins, as a click on
 	 * Update does; this window, where its page holds unsaved edits, which a reload keeps and that window
-	 * would not. Edits the page cannot leave to its next document hold the reload back. A person's stop
-	 * or a crash that nobody follows with a start leaves the window Disconnected; the Server a stop is
-	 * still ending counts as none, because the reload would start the Session again behind it. So does
-	 * one that `refused` this document's start, because it would refuse the next one too. A newer
-	 * document, which a person's Reconnect loads, ends the wait.
+	 * would not. So is one whose Server ended without a stop while its programs run on, once per loss
+	 * and at most `REVIVALS` times in a while; after a start of its own that failed, the window leaves
+	 * the next one to the person. Edits the page cannot leave to its next document hold the reload
+	 * back. A person's stop leaves the window Disconnected; the Server a stop is still ending counts as
+	 * none, because the reload would start the Session again behind it. So does one that refused this
+	 * document's start, because it would refuse the next one too. A newer document, which a person's
+	 * Reconnect loads, ends the wait.
 	 */
 	async #rejoin(
 		window: BrowserWindow,
 		document: DocumentConnection,
-		refused: boolean,
+		start: DocumentStart,
 	): Promise<void> {
 		const options = this.#options;
-		let refusing = refused;
+		let refusing = start === 'refused';
+		let interruptedSince: number | undefined;
 		const until = Date.now() + DESKTOP_SESSION_REJOIN_MILLISECONDS;
 		const current = (): boolean => !window.isDestroyed() && this.#document === document;
 		while (current() && Date.now() < until) {
@@ -741,17 +760,26 @@ export class DesktopServerClientApplication {
 			);
 			if (!current()) return;
 			if (state !== 'running') refusing = false;
-			if (state === 'moved' && !document.fileHost.unsaved) {
+			if (state !== 'interrupted') interruptedSince = undefined;
+			else interruptedSince ??= Date.now();
+			const revive =
+				start === 'connected' &&
+				interruptedSince !== undefined &&
+				Date.now() - interruptedSince >= INTERRUPTED_MILLISECONDS &&
+				this.#mayRevive();
+			const startable = state === 'moved' || revive;
+			if (startable && !document.fileHost.unsaved) {
 				const update = options.windowUpdate;
 				if (await update.switchIfOffered(() => update.askPlace())) return;
 			}
 			// A switch that restarted the Session relaunches this window itself, or waits; the reload
 			// follows only once it settled without leaving.
-			const served = state === 'moved' || (state === 'running' && !refusing);
+			const served = startable || (state === 'running' && !refusing);
 			if (served && !options.windowUpdate.checking) {
 				const proceed = await document.fileHost.askReload();
 				if (!current()) return;
 				if (proceed && !options.windowUpdate.checking) {
+					if (revive) this.#revivals = [...this.#revivals, Date.now()];
 					window.webContents.reload();
 					return;
 				}
@@ -760,9 +788,20 @@ export class DesktopServerClientApplication {
 		}
 	}
 
+	/** Whether the window may start a Session whose Server ended without a stop by itself now. */
+	#mayRevive(): boolean {
+		const since = Date.now() - REVIVAL_WINDOW_MILLISECONDS;
+		this.#revivals = this.#revivals.filter((started) => started > since);
+		return this.#revivals.length < REVIVALS;
+	}
+
 	/** Waits for a Server on behalf of a document that lost its connection, or that got none. */
-	#awaitServer(window: BrowserWindow, document: DocumentConnection, refused = false): void {
-		void this.#rejoin(window, document, refused).catch(() => {
+	#awaitServer(
+		window: BrowserWindow,
+		document: DocumentConnection,
+		start: DocumentStart = 'connected',
+	): void {
+		void this.#rejoin(window, document, start).catch(() => {
 			this.#options.recordEvent('error', 'session-rejoin-failed');
 		});
 	}

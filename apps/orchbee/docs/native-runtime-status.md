@@ -130,18 +130,19 @@ Host's own tier by process ID, the `terminals` it runs, and `moves`: whether tha
 moves those terminals to its own Host, since that version moves terminals and its Worker shares a
 `worker-host` generation with the Host (a Host that offers no `handover` keeps them all the same);
 text names each `required` Host whose terminals do not move. A Host older than the Worker that
-still runs terminals after a failed move stopped the moves of a Worker older than the active
-version's is `recommended`, and so is the Session, since the restart's Worker moves them again; a
-Session whose Worker already runs the active version gets no tier for them, since its restart would
-start a Worker that fails alike. `doctor` carries the same member in its Session check, and text
+still runs terminals whose moves have been refused for long by a Worker older than the active
+version's is `recommended`, and so is the Session, since the restart's Worker moves them by its own
+rules; a Session whose Worker already runs the active version gets no tier for them, since that
+Worker keeps trying and a restart would start one that fails alike. `doctor` carries the same member in its Session check, and text
 labels it Restart for the update. While Hosts older than the Worker run terminals, `running` also
-carries `moves`: their `terminals`, the oldest such Host's `version`, once a failed move stopped the
-Worker's moves, `stopped` with the `step` that failed and its `reason`, as the Worker's
+carries `moves`: their `terminals`, the oldest such Host's `version`, once every one of them has been
+refused for long, `stopped` with the `step` that refused and its `reason`, as the Worker's
 `terminal-move-failed` diagnostic names them, and, from a Server that reports them, `state`
-(`running`, `stopped` or `settled`), while moves run and the last turn waited `waiting`, the token
+(`running`, `stopped` while they are held up so, or `settled`), while moves run and the last turn waited `waiting`, the token
 naming what it waited for (such as `input`, or `keeper-update` while the Session's Keeper waits for
 its update), and `left`: each product terminal still on such a Host, by the Workbench's
-`terminalId`, with that Host's `version`. Text shows the stop, labelled Terminal moves stopped,
+`terminalId`, with that Host's `version`. A Worker since 0.1.0-beta.35 goes on trying after `stopped`,
+where an earlier one ended its moves. Text shows the refusal, labelled Terminal moves held up,
 what running moves wait for, labelled Terminal moves wait for, or settled moves, labelled Terminal
 moves finished, with the terminals left. While the
 Server's `machine-updates` ([messages](../../../schemas/connection/README.md#messages)) says managed
@@ -151,7 +152,9 @@ most 64 objects with the `machine` ID and its `state` (`queued`, `installing`, `
 `failed`, `unreachable`); a member outside that grammar reads as absent, and `doctor` carries the
 same member. Text shows one Machine updates line: how many of the listed machines still install
 which version. A `not-running` Session the automatic update's idle move ended carries `movedTo`, the
-installed version it moved to, which the next start runs; a person's stop or a crash carries none. On Windows the scope is the Session name, the name of its runtime folder, and the read
+installed version it moved to, which the next start runs, and one whose Server ended without a stop
+while a Terminal Host or the Keeper runs on, as after a crash, carries `interrupted`: true, since the
+next start adopts what runs; a person's stop carries neither. On Windows the scope is the Session name, the name of its runtime folder, and the read
 does not activate a missing named Session.
 
 | Field      | Contract                                                                                                                                                                                                               |

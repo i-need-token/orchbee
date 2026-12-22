@@ -60,6 +60,9 @@
 								"movedTo": {
 									"type": "string",
 									"minLength": 1
+								},
+								"interrupted": {
+									"const": true
 								}
 							}
 						},

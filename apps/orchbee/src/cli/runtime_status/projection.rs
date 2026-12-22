@@ -75,9 +75,11 @@ impl Cohort {
 pub(super) enum Absence {
     Runtime,
     /// No Server answers; `moved_to` is the store's active version the idle move ended the
-    /// Session to run, when its record says so.
+    /// Session to run, when its record says so, and `interrupted` whether the Server ended without
+    /// a stop while the Session's programs run on.
     Endpoint {
         moved_to: Option<String>,
+        interrupted: bool,
     },
 }
 pub(super) enum Server {
@@ -152,9 +154,9 @@ pub(in crate::cli) fn process_lines(
 }
 /// The text label naming a process role.
 /// The `moves` member: the terminals that Hosts older than the Worker run, the oldest such Host's
-/// version, the failed move that stopped moving them, when one did, and from a Server that lists
-/// them, whether moves still run, what the last move waited for while they do, and each product
-/// terminal left behind with its Host's version.
+/// version, the refusal that has held their moves up for long, when one has, and from a Server that
+/// lists them, how the moves stand, what the last one waited for while they run, and each product
+/// terminal still to move with its Host's version.
 fn moves_json(moves: &crate::cli::server_query::Moves) -> Value {
     let mut value = json!({"terminals": moves.terminals, "version": moves.version});
     if let Some(stopped) = &moves.stopped {
@@ -227,13 +229,18 @@ impl Report {
                     Server::Absent(Absence::Runtime) => {
                         json!({"state":"not-running","reason":"runtime-absent"})
                     }
-                    Server::Absent(Absence::Endpoint { moved_to: None }) => {
-                        json!({"state":"not-running","reason":"endpoint-absent"})
-                    }
                     Server::Absent(Absence::Endpoint {
-                        moved_to: Some(version),
+                        moved_to,
+                        interrupted,
                     }) => {
-                        json!({"state":"not-running","reason":"endpoint-absent","movedTo":version})
+                        let mut server = json!({"state":"not-running","reason":"endpoint-absent"});
+                        if let Some(version) = moved_to {
+                            server["movedTo"] = json!(version);
+                        }
+                        if *interrupted {
+                            server["interrupted"] = json!(true);
+                        }
+                        server
                     }
                     Server::Observed(result, restart) => {
                         let mut server = json!({"state":"running",

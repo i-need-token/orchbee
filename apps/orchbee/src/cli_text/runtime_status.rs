@@ -68,7 +68,7 @@ impl super::CliText {
             "movedTo" => ("Moved to version", "已迁移到版本"),
             "restart" => ("Restart for the update", "为更新重启"),
             "restartStaying" => ("Terminals that can't move", "无法转移的终端"),
-            "movesStopped" => ("Terminal moves stopped", "终端转移已停止"),
+            "movesStopped" => ("Terminal moves held up", "终端转移受阻"),
             "movesWaiting" => ("Terminal moves wait for", "终端转移正在等待"),
             "movesSettled" => ("Terminal moves finished", "终端转移已结束"),
             "machineUpdates" => ("Machine updates", "机器更新"),

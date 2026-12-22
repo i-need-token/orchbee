@@ -31,6 +31,9 @@ use std::{
 
 /// How often a Client that lost its local Server tries again while it waits for one.
 const REJOIN_PAUSE: Duration = Duration::from_millis(250);
+/// How long a Session stays without the Server that ended before the Client that lost it starts it:
+/// long enough for the successor of a restart to have become its Server.
+const INTERRUPTED: Duration = Duration::from_secs(2);
 
 /// How long an activation that met a Server ending by a stop waits before it looks again. The stop
 /// refuses every look until it ends, so a shorter pause would only add work to the ending Server.
@@ -426,12 +429,16 @@ pub enum Rejoined {
     /// active version, and no Server serves it until a Client starts one, or a restart handed it
     /// to a newer Server that refuses this Client as too old.
     Moved,
+    /// The Server ended without a stop, as one that crashed or was ended does, and the Session's
+    /// programs run on; no Server serves them until a Client starts one, which adopts them.
+    Interrupted,
 }
 
 /// Waits until `deadline` for a Server to serve the local Session whose runtime folder is
 /// `runtime` again, connecting only: it never starts one. A Session the idle move ended, or a
-/// newer Server that refuses this Client, answers [`Rejoined::Moved`], so the caller leaves for or
-/// starts the store's active version. `cancelled` ends the wait.
+/// newer Server that refuses this Client, answers [`Rejoined::Moved`], and one whose Server ended
+/// without a stop [`Rejoined::Interrupted`], so the caller leaves for or starts the store's active
+/// version. `cancelled` ends the wait.
 pub fn rejoin_local_session(
     runtime: &Path,
     deadline: Instant,
@@ -453,6 +460,7 @@ pub fn rejoin_local_session(
         SessionScope::parse(scope).map_err(|_| ActivationFailure::bare(StartupFailure::Runtime))?;
     let root = orchbee_local_runtime::DataRoot::resolve(|name| std::env::var_os(name))
         .map_err(|_| runtime_location_failure(io::ErrorKind::NotFound.into()))?;
+    let mut interrupted: Option<Instant> = None;
     loop {
         if cancelled() {
             return Err(ActivationFailure::bare(StartupFailure::TimedOut));
@@ -476,6 +484,14 @@ pub fn rejoin_local_session(
             Ok(Some(_))
         ) {
             return Ok(Rejoined::Moved);
+        }
+        if !matches!(
+            orchbee_local_runtime::session_interrupted(&root, runtime),
+            Ok(true)
+        ) {
+            interrupted = None;
+        } else if interrupted.get_or_insert_with(Instant::now).elapsed() >= INTERRUPTED {
+            return Ok(Rejoined::Interrupted);
         }
         wait(deadline, REJOIN_PAUSE)?;
     }

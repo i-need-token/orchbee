@@ -36,6 +36,10 @@ const HUB_MESSAGES: [&str; 5] = [
 const REJOIN: Duration = Duration::from_secs(150);
 /// How long starting the local Session again may take, as a TUI start may.
 const REJOIN_START: Duration = Duration::from_secs(20);
+/// How many times in [`REVIVAL_WINDOW`] the TUI starts a Session whose Server ended without a stop
+/// by itself; a Server that keeps ending is the person's to start.
+const REVIVALS: usize = 3;
+const REVIVAL_WINDOW: Duration = Duration::from_secs(10 * 60);
 
 struct Attempt {
     context: Option<ClientStartupTarget>,
@@ -82,10 +86,12 @@ enum PreparedSelection {
     },
     /// The idle move ended the local Session to run the store's active version.
     Moved,
+    /// The local Session's Server ended without a stop, and its programs run on.
+    Interrupted,
 }
 
 /// The local Session's way back: waits, connecting only, for a Server to serve it again, or starts
-/// it when `start`, once the idle move ended it.
+/// it when `start`, once the idle move ended it or its Server ended without a stop.
 fn rejoin(
     runtime: &Path,
     deadline: Instant,
@@ -105,6 +111,7 @@ fn rejoin(
             Ok(PreparedSelection::Connection(*client))
         }
         Ok(crate::local_activation::Rejoined::Moved) => Ok(PreparedSelection::Moved),
+        Ok(crate::local_activation::Rejoined::Interrupted) => Ok(PreparedSelection::Interrupted),
         Err(failure) => Err(lost(failure)),
     }
 }
@@ -155,6 +162,9 @@ pub(super) struct Manager {
     /// The local surface on screen started its one wait for its Server; renewed once a
     /// connection serves it again.
     reattach_spent: bool,
+    /// When this TUI started a Session whose Server ended without a stop, within
+    /// [`REVIVAL_WINDOW`].
+    revivals: Vec<Instant>,
     /// The local Session's runtime folder, read from the surface that started it.
     local_runtime: Option<PathBuf>,
     discovery: Discovery,
@@ -242,6 +252,7 @@ impl Manager {
             selection_scope: None,
             reattach: false,
             reattach_spent: false,
+            revivals: Vec::new(),
             local_runtime: None,
             discovery: Discovery::new(wakeup.clone()),
             settings: crate::machine_settings_exchange::Exchange::default(),
@@ -275,8 +286,9 @@ impl Manager {
     }
     /// The local surface on screen lost its Server, so its Client retired. It waits [`REJOIN`],
     /// connecting only, for a Server to serve the Session again: the one a restart handed it to,
-    /// or one someone started. A Session the idle move ended to run the store's active version is
-    /// started again instead. Once per loss: a wait that ends without a Server stays Disconnected.
+    /// or one someone started. A Session the idle move ended to run the store's active version, and
+    /// one whose Server ended without a stop while its programs run on, is started again instead.
+    /// Once per loss: a wait that ends without a Server stays Disconnected.
     fn rejoin_local(&mut self, surface: &dyn TerminalSurface, now: Instant) {
         if self.local_runtime.is_none() {
             self.local_runtime = surface.local_runtime();
@@ -310,6 +322,17 @@ impl Manager {
             },
             deadline: now + REJOIN,
         });
+    }
+    /// Whether this TUI may start a Session whose Server ended without a stop by itself now, which
+    /// then counts.
+    fn revives(&mut self, now: Instant) -> bool {
+        self.revivals
+            .retain(|started| now.duration_since(*started) < REVIVAL_WINDOW);
+        if self.revivals.len() >= REVIVALS {
+            return false;
+        }
+        self.revivals.push(now);
+        true
     }
     fn finish_selection(&mut self, view: &mut ClientView) {
         if self
@@ -529,9 +552,13 @@ impl Manager {
                             deadline,
                         });
                     }
-                    Ok(PreparedSelection::Moved) => {
-                        // An older TUI leaves for the version the Session moved to, as a click on
-                        // Update does; any other starts the Session, which runs that version.
+                    Ok(PreparedSelection::Interrupted) if !self.revives(now) => {
+                        self.fail_selection(view, "failed");
+                    }
+                    Ok(PreparedSelection::Moved | PreparedSelection::Interrupted) => {
+                        // An older TUI leaves for the store's active version, which the Session
+                        // moved to or moves to, as a click on Update does; any other starts the
+                        // Session, which runs that version.
                         if surface.active().leave_for_moved_session() {
                             change.leave = true;
                         } else {

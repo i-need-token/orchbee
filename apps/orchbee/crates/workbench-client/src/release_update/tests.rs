@@ -234,29 +234,30 @@ fn a_held_client_never_moves_a_session_onto_itself() {
     assert_eq!(updater.offered(), Some("0.0.1"));
 }
 
-/// Moves that ended with terminals left on an older Host while nothing newer is offered hand those
-/// terminals over once: Update offers nothing for them, and a click starts no `server restart`, so
-/// pressing it cannot repeat a move that failed the same way.
+/// Terminals that moves left on an older Host while nothing newer is offered are handed over once:
+/// Update offers nothing for them, and a click starts no `server restart`, so pressing it cannot
+/// repeat a move that failed the same way. Once none is left, that is handed over too, so the notice
+/// goes.
 #[test]
-fn terminals_left_by_ended_moves_offer_no_update_and_no_restart() {
+fn terminals_moves_left_offer_no_update_and_no_restart() {
     let mut updater = Updater::with_store(store(CLIENT_VERSION, None), Box::new(|_| None));
     let left = LeftTerminals {
         terminals: vec![orchbee_workbench_protocol::TerminalId::parse(&"ab".repeat(16)).unwrap()],
     };
-    updater.session_move = SessionMove::Watching(
-        restart::Job::reporting(restart::Progress::Left(left.clone())).unwrap(),
-    );
-    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
-    let facts = SessionFacts::default();
-    while matches!(updater.session_move, SessionMove::Watching(_)) {
-        updater.follow(&facts);
-        assert_eq!(updater.take_restart(), None);
-        assert!(
-            std::time::Instant::now() < deadline,
-            "the watch never reported"
-        );
-        std::thread::sleep(std::time::Duration::from_millis(1));
-    }
+    let watched = |updater: &mut Updater, progress| {
+        updater.session_move = SessionMove::Watching(restart::Job::reporting(progress).unwrap());
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+        while matches!(updater.session_move, SessionMove::Watching(_)) {
+            updater.follow(&SessionFacts::default());
+            assert_eq!(updater.take_restart(), None);
+            assert!(
+                std::time::Instant::now() < deadline,
+                "the watch never reported"
+            );
+            std::thread::sleep(std::time::Duration::from_millis(1));
+        }
+    };
+    watched(&mut updater, restart::Progress::Left(left.clone()));
     assert_eq!(updater.offered(), None);
     assert_eq!(
         updater.switch(&SessionFacts {
@@ -266,9 +267,15 @@ fn terminals_left_by_ended_moves_offer_no_update_and_no_restart() {
         UpdateSwitch::Unavailable
     );
     assert!(matches!(updater.update, Update::Idle));
-    assert!(matches!(updater.session_move, SessionMove::Done));
-    assert_eq!(updater.take_left_terminals(), Some(left));
+    assert_eq!(updater.take_left_terminals(), Some(left.clone()));
     assert_eq!(updater.take_left_terminals(), None);
+    watched(&mut updater, restart::Progress::Left(left));
+    assert_eq!(updater.take_left_terminals(), None);
+    watched(&mut updater, restart::Progress::Waiting);
+    assert_eq!(
+        updater.take_left_terminals(),
+        Some(LeftTerminals::default())
+    );
 }
 
 /// A move of an older Session that waits ends once the connection reads the Session on this

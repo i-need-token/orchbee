@@ -42,6 +42,8 @@ export interface WorkbenchSessionMachine {
 export interface WorkbenchSessionRow {
 	/** The Agents its Server lists, while one answers and lists them. */
 	readonly agents: readonly WorkbenchSessionAgent[] | null;
+	/** Whether it reads as stopped because its Server ended without a stop, while its programs run on. */
+	readonly interrupted: boolean;
 	/** Its display name, which replaces its name in the switcher; null without one. */
 	readonly label: string | null;
 	/**

@@ -26,13 +26,14 @@ const SessionMovesDocumentSchema = z.looseObject({
 /**
  * What a running Session's `status server` says about the product terminals that Terminal Hosts
  * older than its Server still run: null while it lists none, `running` while its Worker still moves
- * terminals off them, or `ended` once those moves stopped or settled, with the `terminalIds` left
- * there and the oldest such Host's `version`. Only a restart of those terminals moves them on.
+ * terminals off them, or `left` once moves of every one left failed for long, or none of them can
+ * move, with the `terminalIds` left there and the oldest such Host's `version`. The Worker may still
+ * move them later; a restart of those terminals moves them at once.
  */
 export type SessionMoves =
 	| { readonly kind: 'running' }
 	| {
-			readonly kind: 'ended';
+			readonly kind: 'left';
 			readonly terminalIds: readonly string[];
 			readonly version: string;
 	  }
@@ -74,5 +75,5 @@ function interpretSessionMoves(stdout: string): SessionMoves | undefined {
 	if (moves?.state === undefined) return null;
 	if (moves.state !== 'stopped' && moves.state !== 'settled') return { kind: 'running' };
 	const terminalIds = (moves.left ?? []).map((left) => left.terminalId);
-	return terminalIds.length === 0 ? null : { kind: 'ended', terminalIds, version: moves.version };
+	return terminalIds.length === 0 ? null : { kind: 'left', terminalIds, version: moves.version };
 }

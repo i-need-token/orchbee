@@ -512,7 +512,7 @@ function createWindowUpdate(): DesktopWindowUpdate {
 					sessionArguments(),
 					resolveClientEnvironment(),
 				);
-				return state === 'absent' || state === 'moved';
+				return state === 'absent' || state === 'interrupted' || state === 'moved';
 			},
 		},
 		ownVersion,

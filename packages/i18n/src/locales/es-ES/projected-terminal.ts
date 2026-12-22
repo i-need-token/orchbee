@@ -71,7 +71,7 @@ export const esESProjectedTerminalMessages = {
 		'Orchbee está actualizando la máquina de este terminal a la versión de este equipo. Los programas siguen ejecutándose allí; lo que escribas hasta entonces no se envía.',
 	'terminal.projected.runtime.givenUp': 'No se puede volver a conectar',
 	'terminal.projected.runtime.givenUpDescription':
-		'Los programas siguen ejecutándose, pero Orchbee no puede llegar a ellos. Detener todas las sesiones y salir los detiene; el siguiente inicio vuelve a abrir tu diseño.',
+		'Los programas siguen ejecutándose, pero Orchbee no puede llegar a ellos y lo sigue intentando. Detener todas las sesiones y salir los detiene; el siguiente inicio vuelve a abrir tu diseño.',
 	'terminal.projected.runtime.reconnectingDescription':
 		'Orchbee ha perdido el contacto con sus terminales y está volviendo a conectarse. Los programas siguen ejecutándose; lo que escribas hasta entonces no se envía.',
 	'terminal.projected.control.outcomeUnknown':

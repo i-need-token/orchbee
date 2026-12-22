@@ -6,6 +6,7 @@ const DEMO_SESSIONS: WorkbenchSessionsSnapshot = {
 	sessions: [
 		{
 			agents: null,
+			interrupted: false,
 			label: null,
 			machines: null,
 			name: 'default',

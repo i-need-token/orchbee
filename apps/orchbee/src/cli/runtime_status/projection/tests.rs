@@ -195,8 +195,8 @@ fn stopped_moves_name_their_step_and_the_terminals_left_behind() {
         json!({"terminals": 24, "version": "1.9.0", "stopped": stopped})
     );
     for (locale, label) in [
-        (Locale::EnUs, "Terminal moves stopped"),
-        (Locale::ZhCn, "终端转移已停止"),
+        (Locale::EnUs, "Terminal moves held up"),
+        (Locale::ZhCn, "终端转移受阻"),
     ] {
         let text = String::from_utf8(
             emit(report(query(stopped.clone())), OutputFormat::Text, locale).stdout,
@@ -223,7 +223,7 @@ fn stopped_moves_name_their_step_and_the_terminals_left_behind() {
         .stdout,
     )
     .unwrap();
-    assert!(!text.contains("Terminal moves stopped"), "{text}");
+    assert!(!text.contains("Terminal moves held up"), "{text}");
 }
 
 /// Moves that still run name what their last turn waited for, in a document its schema admits and

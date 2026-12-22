@@ -67,8 +67,8 @@ type ProjectedTerminalLaunchFailure =
 	  };
 
 /**
- * Whether the Session's terminals are served, the Server is replacing a lost Worker, or it gave up,
- * as its `workbench.terminal-runtime` State stream says.
+ * Whether the Session's terminals are served, the Server is replacing a lost Worker, or that keeps
+ * failing, as its `workbench.terminal-runtime` State stream says.
  */
 export type ProjectedTerminalRuntimeState = 'given-up' | 'reconnecting' | 'serving';
 

@@ -827,16 +827,16 @@ impl Locale {
         }
     }
 
-    /// The status notice once the Server gave up; the key that leaves the view fills its slot when
-    /// the status line is drawn.
+    /// The status notice while the Server's attempts to reach the terminals keep failing; the key
+    /// that leaves the view fills its slot when the status line is drawn.
     pub(crate) fn terminal_given_up_notice(self) -> String {
         let detach = super::shell::EXIT_KEY_SLOT;
         match self {
             Self::EnUs => format!(
-                "Programs keep running, but Orchbee can't reach them. To stop them, leave with {detach} and run orchbee server stop; the next start reopens your layout."
+                "Programs keep running, but Orchbee can't reach them. It keeps trying. To stop them, leave with {detach} and run orchbee server stop; the next start reopens your layout."
             ),
             Self::ZhCn => format!(
-                "程序仍在运行，但 Orchbee 无法连接它们。如需停止，按 {detach} 离开后运行 orchbee server stop，下次启动时恢复布局。"
+                "程序仍在运行，但 Orchbee 暂时无法连接它们，会继续尝试。如需停止，按 {detach} 离开后运行 orchbee server stop，下次启动时恢复布局。"
             ),
         }
     }

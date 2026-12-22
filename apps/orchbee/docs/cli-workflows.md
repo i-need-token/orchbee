@@ -186,10 +186,11 @@ that Client, leaves the restart to the command. Either way the declared workflow
   successor or the running Server clears its entry.
 - A connected Client too old to come back to a new Server by itself refuses the restart (`clients`).
 - A Session whose every Terminal Host slot holds a Host, none of which runs this build's Host
-  program, refuses the restart (`hosts-full`): the new Worker would have no slot for a Host of its
-  own, so terminals on older Hosts must end first, and `status server` lists them. A Session that
-  runs no Host on this computer, as when every terminal runs on another machine, restarts with
-  nothing to adopt.
+  program, restarts too: the new Worker takes one of those Hosts over, whose programs the Session's
+  Keeper holds. Only without a Keeper is the restart refused (`hosts-full`), because the new Worker
+  would have no slot for a Host of its own; terminals on older Hosts must then end first, and
+  `status server` lists them. A Session that runs no Host on this computer, as when every terminal
+  runs on another machine, restarts with nothing to adopt.
 - A running Server that cannot confirm the restart's successor entry in the Session record, or cannot
   open or end the successor and its Worker, refuses it as `not-recorded`; its `handover` diagnostic
   record names the check that refused.

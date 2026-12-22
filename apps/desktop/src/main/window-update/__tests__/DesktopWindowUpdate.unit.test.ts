@@ -539,26 +539,6 @@ describe('DesktopWindowUpdate', () => {
 		});
 	});
 
-	it('reads the moves off older Hosts every two seconds for three minutes, then every fifteen, up to twelve minutes', async () => {
-		await withFakeTimers(async () => {
-			const readSessionMoves = vi.fn<() => Promise<SessionMoves | undefined>>(() =>
-				Promise.resolve({ kind: 'running' }),
-			);
-			const { update } = create({ readSessionMoves });
-			await update.moveSession(runs('0.2.0'));
-			await vi.advanceTimersByTimeAsync(10_000);
-			expect(readSessionMoves).toHaveBeenCalledTimes(6);
-			await vi.advanceTimersByTimeAsync(190_000);
-			const slow = readSessionMoves.mock.calls.length;
-			await vi.advanceTimersByTimeAsync(15_000);
-			expect(readSessionMoves).toHaveBeenCalledTimes(slow + 1);
-			await vi.advanceTimersByTimeAsync(600_000);
-			const ended = readSessionMoves.mock.calls.length;
-			await vi.advanceTimersByTimeAsync(60_000);
-			expect(readSessionMoves).toHaveBeenCalledTimes(ended);
-		});
-	});
-
 	it('follows a window store that appears after start once a document is served', async () => {
 		let reading = storeOf();
 		let changed: (() => void) | undefined;
@@ -730,13 +710,13 @@ describe('DesktopWindowUpdate', () => {
 		expect(await asked).toBeNull();
 	});
 
-	it('names the terminals left, and the version the Session runs, once moves ended, with no Update and no restart for them', async () => {
+	it('names the terminals left, and the version the Session runs, with no Update and no restart for them', async () => {
 		const restartSession = vi.fn<DesktopWindowUpdateOptions['restartSession']>(() =>
 			Promise.resolve('restarted'),
 		);
 		const { restartForVersion, update } = create({
 			readSessionMoves: () =>
-				Promise.resolve({ kind: 'ended', terminalIds: [TERMINAL], version: '0.1.0' }),
+				Promise.resolve({ kind: 'left', terminalIds: [TERMINAL], version: '0.1.0' }),
 			restartSession,
 		});
 		const document = fakePort();
@@ -766,13 +746,13 @@ describe('DesktopWindowUpdate', () => {
 		expect(document.sent.at(-1)).toEqual(left);
 	});
 
-	it('withdraws the terminals left once moves run again, and reads again after the page restarted them', async () => {
+	it('withdraws the terminals left by itself once their moves go on, and at once after the page restarted them', async () => {
 		await withFakeTimers(async () => {
 			const reads: (SessionMoves | undefined)[] = [
-				{ kind: 'ended', terminalIds: [TERMINAL], version: '0.1.0' },
+				{ kind: 'left', terminalIds: [TERMINAL], version: '0.1.0' },
 				{ kind: 'running' },
 				undefined,
-				{ kind: 'ended', terminalIds: [TERMINAL], version: '0.1.0' },
+				{ kind: 'left', terminalIds: [TERMINAL], version: '0.1.0' },
 				null,
 			];
 			let next = 0;
@@ -785,9 +765,9 @@ describe('DesktopWindowUpdate', () => {
 			await update.moveSession(runs('0.2.0'));
 			await vi.advanceTimersByTimeAsync(0);
 			expect(document.sent.at(-1)).toMatchObject({ offer: { kind: 'terminals-left' } });
-			await update.moveSession(runs('0.2.0'));
 			await vi.advanceTimersByTimeAsync(60_000);
-			expect(document.sent.at(-2)).toEqual({ offer: null, type: 'desktop-window-update-offered' });
+			expect(document.sent.at(-1)).toEqual({ offer: null, type: 'desktop-window-update-offered' });
+			await vi.advanceTimersByTimeAsync(50_000);
 			expect(document.sent.at(-1)).toMatchObject({ offer: { kind: 'terminals-left' } });
 			document.refresh();
 			await vi.advanceTimersByTimeAsync(0);

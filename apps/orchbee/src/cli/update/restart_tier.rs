@@ -84,12 +84,13 @@ pub(in crate::cli) fn active(query: &QueryResult) -> Option<Restart> {
 /// component, since a restart keeps every terminal and an older Server leaves the active version's
 /// features unavailable, and also when any Host is below its recommended floor. A Host is
 /// `required` below its security floor or without a `worker-host` generation in common with the
-/// active Worker, else `recommended` when, older than the Worker, it runs terminals after a failed
-/// move stopped the Worker's moves and that Worker is older than its active component, since the
-/// restart's Worker moves them again. A Session that already runs the active version gets no tier
-/// for terminals its moves left behind: its restart would start a Worker that fails alike, and those
-/// terminals are restarted one by one instead. Only a process older than its active component gets
-/// a tier; a floor or range the manifest omits imposes nothing.
+/// active Worker, else `recommended` when, older than the Worker, it runs terminals whose moves have
+/// been refused for long and that Worker is older than its active component, since the restart's
+/// Worker moves them by its own rules. A Session that already runs the active version gets no tier
+/// for terminals its moves left behind: its Worker keeps trying them, a restart would start one that
+/// fails alike, and a person who does not want to wait restarts those terminals one by one instead.
+/// Only a process older than its active component gets a tier; a floor or range the manifest omits
+/// imposes nothing.
 pub(super) fn evaluate(components: &[Component], query: &QueryResult) -> Restart {
     let processes = query.processes();
     let of = |role| processes.iter().filter(move |entry| entry.role == role);
@@ -118,8 +119,8 @@ pub(super) fn evaluate(components: &[Component], query: &QueryResult) -> Restart
             tier = tier.max(replacement(entry, worker));
         }
     }
-    // A Host older than the Worker still runs terminals that a failed move stopped moving, and the
-    // active version's Worker would try them again.
+    // A Host older than the Worker still runs terminals whose moves have been refused for long, and
+    // the active version's Worker would try them by its own rules.
     let stopped =
         crate::cli::server_query::moves(query).is_some_and(|moves| moves.stopped.is_some());
     let behind = |entry: &ProcessEntry| {

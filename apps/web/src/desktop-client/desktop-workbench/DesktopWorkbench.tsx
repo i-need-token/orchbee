@@ -38,12 +38,16 @@ export interface DesktopWorkbenchProps extends Omit<
 	readonly onReconnect: () => void;
 	/** This computer's Sessions, where the build offers the Session switcher. */
 	readonly sessions: WorkbenchSessions | undefined;
+	/** Whether the start of the Session this document asked for failed, so it never connected. */
+	readonly startFailed: boolean;
 	readonly windowControls: 'leading' | 'trailing';
 }
 
 /**
  * The window's Workbench and what it shows once its Session connection ends: the stopped Session's
  * page over it where the Session switcher reads that Session stopped, else the disconnected status.
+ * That status also stands for a Session whose Server ended without a stop, which Main starts again by
+ * itself, unless this document's own start of it failed.
  */
 export function DesktopWorkbench({
 	applicationLocaleSource,
@@ -53,6 +57,7 @@ export function DesktopWorkbench({
 	onReconnect,
 	router,
 	sessions,
+	startFailed,
 	terminalSurfaceCapability,
 	windowControls,
 }: DesktopWorkbenchProps): ReactNode {
@@ -61,13 +66,9 @@ export function DesktopWorkbench({
 		sessions?.subscribe ?? NO_SUBSCRIPTION,
 		sessions?.getSnapshot ?? NO_SNAPSHOT,
 	);
-	const stopped =
-		disconnected &&
-		snapshot !== null &&
-		currentWorkbenchSession(snapshot)?.state === 'stopped' &&
-		sessions !== undefined
-			? sessions
-			: undefined;
+	const session = snapshot === null ? undefined : currentWorkbenchSession(snapshot);
+	const returning = session?.interrupted === true && !startFailed;
+	const stopped = disconnected && session?.state === 'stopped' && !returning ? sessions : undefined;
 	return (
 		<div
 			className={styles['root']}

@@ -47,11 +47,21 @@ const MOVES_BRISK_PERIOD_MILLISECONDS = 2_000;
 const MOVES_BRISK_MILLISECONDS = 180_000;
 /** How often the moves are read after that. */
 const MOVES_SLOW_PERIOD_MILLISECONDS = 15_000;
+/** How long they are read that often: past the ten minutes after which a refused move is reported. */
+const MOVES_SLOW_MILLISECONDS = 12 * 60_000;
 /**
- * How long the moves are read before what is left counts as normal: past the ten minutes the
- * Worker waits for a terminal that keeps getting input.
+ * How often they are read after that, and while terminals are left, which the Worker tries again
+ * after minutes.
  */
-const MOVES_WATCH_MILLISECONDS = 12 * 60_000;
+const MOVES_LEFT_PERIOD_MILLISECONDS = 60_000;
+
+/** How long after a read of the moves the next one follows, `elapsed` after their watch began. */
+function movesPeriod(elapsed: number): number {
+	if (elapsed < MOVES_BRISK_MILLISECONDS) return MOVES_BRISK_PERIOD_MILLISECONDS;
+	return elapsed < MOVES_SLOW_MILLISECONDS
+		? MOVES_SLOW_PERIOD_MILLISECONDS
+		: MOVES_LEFT_PERIOD_MILLISECONDS;
+}
 
 /** The first wait before a store watch that failed, or could not start, is tried again. */
 const WATCH_RETRY_FIRST_MILLISECONDS = 2_000;
@@ -191,7 +201,7 @@ interface SessionMove {
 
 /**
  * The product terminals a Session that runs `sessionVersion` still runs on Terminal Hosts as old as
- * `hostVersion` once its Worker's moves ended, which only the person's restart moves on.
+ * `hostVersion` after its Worker's moves of them failed for long, which the person may restart.
  */
 interface TerminalsLeft {
 	readonly hostVersion: string;
@@ -246,9 +256,9 @@ interface ServedPort {
  * window switches to a newer one; only a move that cannot happen now is offered, with why it waits,
  * until a request or a later document carries it out. A Session that runs this window's version or
  * a newer one has the moves of terminals off its older Terminal Hosts watched after each connect;
- * once they ended with terminals left there, every document is told which, with no Update offered
- * and no restart run for them, since a restart's Worker would fail on them the same way: only the
- * person's restart of those terminals moves them.
+ * while they leave terminals there, every document is told which, with no Update offered and no
+ * restart run for them, since a restart's Worker would fail on them the same way: the Worker keeps
+ * trying them, and the person's restart of those terminals moves them at once.
  */
 export class DesktopWindowUpdate {
 	#checking = false;
@@ -696,12 +706,13 @@ export class DesktopWindowUpdate {
 
 	/**
 	 * Reads the moves of the Session, which runs `sessionVersion`, while its Worker still moves
-	 * terminals off Terminal Hosts older than its Server: every two seconds for three minutes, then
-	 * every fifteen, for twelve minutes in all. Once those moves ended with product terminals left
-	 * there, every document is told which, and the watch ends: nothing restarts the Session for
-	 * them, which would only fail on them again. Moves that run again, or a Session that lists none
-	 * left, withdraw them. A read that fails changes nothing; a later connect, or the page once it
-	 * restarted terminals left, starts the watch again.
+	 * terminals off Terminal Hosts older than its Server: every two seconds for three minutes, every
+	 * fifteen until twelve, then every minute. Moves that leave product terminals there have every
+	 * document told which; nothing restarts the Session for them, which would only fail on them
+	 * again. The Worker keeps trying them, so they are read every minute from then on, and moves that
+	 * go on, or a Session that lists none left, withdraw them. The watch ends once none is left, or
+	 * with a read that fails after twelve minutes while no document was told of any; a later connect,
+	 * or the page once it restarted terminals left, starts it again.
 	 */
 	async #watchMoves(sessionVersion: string): Promise<void> {
 		const watch = ++this.#movesWatch;
@@ -709,7 +720,7 @@ export class DesktopWindowUpdate {
 		for (;;) {
 			const moves = await this.#options.readSessionMoves().catch(() => undefined);
 			if (this.#disposed || watch !== this.#movesWatch) return;
-			if (moves?.kind === 'ended') {
+			if (moves?.kind === 'left') {
 				if (this.#left === null) {
 					this.#options.recordEvent('info', 'session-terminals-left', {
 						terminals: moves.terminalIds.length,
@@ -720,16 +731,12 @@ export class DesktopWindowUpdate {
 					sessionVersion,
 					terminalIds: moves.terminalIds,
 				});
-				return;
-			}
-			if (moves !== undefined) this.#setLeft(null);
+			} else if (moves !== undefined) this.#setLeft(null);
+			if (moves === null) return;
 			const elapsed = Date.now() - began;
-			if (moves === null || elapsed >= MOVES_WATCH_MILLISECONDS) return;
-			await delay(
-				elapsed < MOVES_BRISK_MILLISECONDS
-					? MOVES_BRISK_PERIOD_MILLISECONDS
-					: MOVES_SLOW_PERIOD_MILLISECONDS,
-			);
+			const none = this.#left === null;
+			if (none && moves === undefined && elapsed >= MOVES_SLOW_MILLISECONDS) return;
+			await delay(none ? movesPeriod(elapsed) : MOVES_LEFT_PERIOD_MILLISECONDS);
 			if (this.#disposed || watch !== this.#movesWatch) return;
 		}
 	}
@@ -976,7 +983,7 @@ export class DesktopWindowUpdate {
 	): Promise<void> {
 		const offer = this.#published;
 		if (this.#checking || offer === null || version !== offer.version) return;
-		// Terminals left on older Hosts are the person's to restart; no Update moves them.
+		// Terminals left on older Hosts are the person's to restart; no Update moves them sooner.
 		if (offer.kind === 'terminals-left') return;
 		if (offer.kind === 'session') {
 			await this.#requestSessionMove(served, offer.sessionVersion);

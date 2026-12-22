@@ -44,6 +44,9 @@ pub(crate) struct Row {
     pub(crate) name: String,
     pub(crate) label: Option<String>,
     pub(crate) state: RowState,
+    /// Whether it reads as stopped because its Server ended without a stop, while its programs run
+    /// on.
+    pub(crate) interrupted: bool,
     /// The terminals its Server runs, while one answers.
     pub(crate) terminals: Option<u32>,
     /// The Agents its Server lists, while one answers and lists them.
@@ -149,6 +152,11 @@ pub(crate) fn rows() -> Vec<Row> {
                 .map_or((None, None, None), |observed| {
                     (observed.terminals, observed.agents, observed.machines)
                 });
+            let interrupted = observed_state == Some(SessionState::RecoveryRequired)
+                && super::data_root().is_ok_and(|root| {
+                    orchbee_local_runtime::session_interrupted(&root, &entry.runtime)
+                        .unwrap_or(false)
+                });
             // What a deletion leaves running on other machines.
             if observed_state == Some(SessionState::Stopped) {
                 machines = super::kept_machines(entry);
@@ -157,6 +165,7 @@ pub(crate) fn rows() -> Vec<Row> {
                 name: entry.name.as_str().to_owned(),
                 label: entry.label.clone(),
                 state,
+                interrupted,
                 terminals,
                 agents,
                 machines,

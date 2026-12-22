@@ -391,8 +391,9 @@ once the cause ends, when the version it waits for is the store's active one, so
 says so in place of asking for Update, such as Once that ends, the Session updates by itself.
 (`等它结束后，会话会自行更新。`); a Server of 0.1.0-beta.30 or older never moves its Session while
 terminals run.
-A Host that must be replaced, every Host slot taken by older Hosts, or a Session too old to hand its
-terminals over keeps no terminal: the status line says so, and choosing Update asks Restart
+A Host that must be replaced, every Host slot taken by older Hosts whose terminals no Keeper holds,
+or a Session too old to hand its terminals over keeps no terminal: the status line says so, and
+choosing Update asks Restart
 terminals to update? first. Restart reads the Session again, and only while its terminals still
 cannot be kept stops it through the TUI's own connection and starts it with this version, which the
 TUI rejoins with every terminal restarted. A version the store makes active switches the TUI

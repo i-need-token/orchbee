@@ -52,8 +52,8 @@ pub(super) enum Refusal {
     Clients,
     WorkerUnavailable,
     Host,
-    /// Every Terminal Host slot holds a Host, and the new Worker needs one of its own: terminals on
-    /// older Hosts must end first.
+    /// Every Terminal Host slot holds a Host, no Keeper holds their terminals, and the new Worker
+    /// needs a Host of its own: terminals on older Hosts must end first.
     HostsFull,
     Records,
     /// The running Server did not find this restart recorded as its successor.

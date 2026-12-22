@@ -12,12 +12,13 @@ import styles from './ProjectedTerminalConnectionStatus.module.css';
 
 /**
  * Why a terminal shows no live attachment: its own attachment is `recovering` or `disconnected`, or
- * the Session's Server is `reconnecting` while it replaces a lost Worker, or `given-up` on it, or the
- * remote node of the `machine` it runs on serves none of its terminals, with the update the row
- * offers while that machine or this computer needs one, null where the window offers none, and,
- * while an older Session keeps the machine connections, that Session and the switch to it, null
- * where the switcher does not list it, or that machine `stopped` it for good, named as it is saved,
- * or null where no name is known, or a person `removed` that machine from the Session.
+ * the Session's Server is `reconnecting` while it replaces a lost Worker, or `given-up` once its
+ * attempts failed, until a later one succeeds, or the remote node of the `machine` it runs on
+ * serves none of its terminals, with the update the row offers while that machine or this computer
+ * needs one, null where the window offers none, and, while an older Session keeps the machine
+ * connections, that Session and the switch to it, null where the switcher does not list it, or that
+ * machine `stopped` it for good, named as it is saved, or null where no name is known, or a person
+ * `removed` that machine from the Session.
  */
 export type ProjectedTerminalConnectionState =
 	| { readonly kind: 'disconnected'; readonly onRetry: () => void }
@@ -51,15 +52,15 @@ interface ProjectedTerminalConnectionStatusProps {
 
 /**
  * The row across the top of a terminal that has no live attachment, with the action that answers it:
- * Retry for its own lost attachment, Quit All once the Server gave up, Update while its machine needs
- * an update, Update this computer while the machine's Orchbee is newer, and Switch to the Session
- * that keeps the machine connections, which moves it onto this window's version. A Server or machine
- * state also says what happens to the programs and to what the person types, a disconnected machine
- * how to connect it, one that needs an update, or whose Orchbee is newer, how to update, one an
- * older Session holds which Session that is and that machines connect by themselves once it
- * updates, and one an Orchbee running as administrator blocks that closing it reconnects the
- * machine. A terminal its machine stopped names that machine and says that its program ended, and
- * one whose machine was removed says so.
+ * Retry for its own lost attachment, Quit All while the Server's attempts keep failing, Update
+ * while its machine needs an update, Update this computer while the machine's Orchbee is newer, and
+ * Switch to the Session that keeps the machine connections, which moves it onto this window's
+ * version. A Server or machine state also says what happens to the programs and to what the person
+ * types, a disconnected machine how to connect it, one that needs an update, or whose Orchbee is
+ * newer, how to update, one an older Session holds which Session that is and that machines connect
+ * by themselves once it updates, and one an Orchbee running as administrator blocks that closing it
+ * reconnects the machine. A terminal its machine stopped names that machine and says that its
+ * program ended, and one whose machine was removed says so.
  */
 export function ProjectedTerminalConnectionStatus({
 	state,

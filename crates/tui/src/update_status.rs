@@ -28,9 +28,9 @@ pub enum SessionWait {
     BackgroundPrograms,
     /// An older Client that cannot come back to a new Server by itself is connected.
     Clients,
-    /// The terminals cannot be kept: a Terminal Host must be replaced, every Host slot is taken,
-    /// or the Session is too old to hand its terminals over. Every terminal restarts, so the
-    /// person decides.
+    /// The terminals cannot be kept: a Terminal Host must be replaced, every Host slot is taken by
+    /// Hosts whose terminals no Keeper holds, or the Session is too old to hand its terminals over.
+    /// Every terminal restarts, so the person decides.
     HostRequired,
     /// Another restart of the Session, such as its Server's own or another Client's, still ran
     /// when the wait for it ended.
@@ -39,10 +39,11 @@ pub enum SessionWait {
     Other,
 }
 
-/// The product terminals the Session's Worker left on Terminal Hosts older than it once its moves
-/// ended, while the Session runs the store's active version, so no Update moves them: each keeps
-/// running there until the person restarts it, on the Session's own Host.
-#[derive(Clone, Debug, Eq, PartialEq)]
+/// The product terminals the Session's Worker left on Terminal Hosts older than it after its moves
+/// of them failed for long, while the Session runs the store's active version, so no Update moves
+/// them sooner: each keeps running there until a later move takes it, or the person restarts it, on
+/// the Session's own Host.
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct LeftTerminals {
     /// The terminals as the Workbench binds them, in the order the Session listed them.
     pub terminals: Vec<orchbee_workbench_protocol::TerminalId>,

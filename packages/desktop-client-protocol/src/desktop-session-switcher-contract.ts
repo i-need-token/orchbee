@@ -67,6 +67,8 @@ const DesktopSessionMachineSchema = z.strictObject({
 export const DesktopSessionRowSchema = z.strictObject({
 	/** The Agents the Session's Server lists, while one answers and lists them. */
 	agents: z.array(DesktopSessionAgentSchema).max(64).nullable(),
+	/** Whether it reads as stopped because its Server ended without a stop, while its programs run on. */
+	interrupted: z.boolean(),
 	label: DesktopSessionLabelSchema.nullable(),
 	/**
 	 * Its terminals on each remote machine, while its Server answers and says; for a stopped

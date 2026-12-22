@@ -30,17 +30,19 @@ pub(super) fn read(
     )
 }
 
-/// The query extension naming the failed move that stopped the Session's Worker's moves.
+/// The query extension naming the refusal that has held up the Session's Worker's moves for long.
 const MOVES_STOPPED: &str = "moves-stopped";
 /// The query extension listing the product terminals Hosts older than the Worker still run,
-/// whether the Worker's moves still run, and what the last move turn waited for while they do.
+/// whether the Worker's moves still run, are held up or are over, and what the last move turn waited
+/// for while they run.
 const MOVES_LEFT: &str = "moves-left";
 
 /// What a Session's `query` answer says about the terminals its Worker moves onto its own Terminal
 /// Host: those that Hosts older than the Worker still run, the oldest such Host's version, the
-/// failed move that stopped every later move, when one did, and, from a Server that lists them,
-/// whether moves still run, what the last move turn waited for while they do, and each product
-/// terminal they left with its Host's version.
+/// refusal that has held its moves up for long, when one has, and, from a Server that lists them,
+/// how its moves stand, what the last move turn waited for while they run, and each product terminal
+/// still to move with its Host's version. A Worker before 0.1.0-beta.35 ends its moves at a failed
+/// one; a later one goes on trying.
 #[derive(Debug, Eq, PartialEq)]
 pub(super) struct Moves {
     pub(super) terminals: u32,
@@ -51,11 +53,11 @@ pub(super) struct Moves {
     pub(super) left: Vec<LeftTerminal>,
 }
 
-/// Whether the Worker's moves still run.
+/// How the Worker's moves stand.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(super) enum MovesState {
     Running,
-    /// A failed move stopped every later one.
+    /// Every terminal left has been refused for long.
     Stopped,
     /// No terminal is left that the Worker moves.
     Settled,
@@ -79,7 +81,7 @@ pub(super) struct LeftTerminal {
     pub(super) version: String,
 }
 
-/// The step of a failed move and its reason, as the Worker's diagnostics name them.
+/// The step of a refused move and its reason, as the Worker's diagnostics name them.
 #[derive(Debug, Eq, PartialEq)]
 pub(super) struct MovesStopped {
     pub(super) step: String,

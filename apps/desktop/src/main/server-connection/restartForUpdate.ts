@@ -94,9 +94,9 @@ interface RestartRefused {
  * restarted the Session's Server and Worker, keeping every terminal; {@link RestartRefused} or
  * `failed` when it could not, so the update waits; or `host-required` when no restart can keep the
  * terminals: a Terminal Host must be replaced whose terminals that version's Worker does not move,
- * every Host slot is taken, or the Session is too old to hand its terminals over. The person then
- * confirms a restart of every terminal first. Terminals that a Worker could not move off an older
- * Host stay where they run and ask for nothing here.
+ * every Host slot is taken by Hosts whose terminals no Keeper holds, or the Session is too old to
+ * hand its terminals over. The person then confirms a restart of every terminal first. Terminals that
+ * a Worker could not move off an older Host stay where they run and ask for nothing here.
  */
 export type UpdateRestart =
 	| 'failed'

@@ -96,6 +96,8 @@ as does the command that reopens this TUI after it exits.
 When the Session this TUI shows stops, by its switcher, `session stop` or the tray, the TUI stays.
 Once a reading finds the Session stopped while nothing serves it, its page stands in for the Tabs
 and terminals: "This Session is stopped", what Start brings back, and Start, which `Enter` presses.
+A Session whose Server ended without a stop while its programs run on reads stopped too, but the TUI
+[starts that one by itself](machines.md#reconnecting), so its page shows only once that failed.
 The sidebar keeps the switcher control, its toggle, Settings and Help; the Tab strip shows no Tabs,
 and no key or paste reaches a terminal. Start runs a switch to the same Session. A Server that
 serves the Session again while the TUI [waits for one](machines.md#reconnecting), such as one

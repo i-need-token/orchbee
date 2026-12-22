@@ -27,9 +27,10 @@ describe('interpretServerState', () => {
 		expect(interpretServerState(answering('draining'))).toBe('ending');
 	});
 
-	it('keeps a Session that ended apart from one the automatic update moved', () => {
+	it('keeps a Session that was stopped apart from one an update moved and one whose Server was lost', () => {
 		const ended = { reason: 'endpoint-absent', state: 'not-running' };
 		expect(interpretServerState(status(ended))).toBe('absent');
 		expect(interpretServerState(status({ ...ended, movedTo: '1.3.0' }))).toBe('moved');
+		expect(interpretServerState(status({ ...ended, interrupted: true }))).toBe('interrupted');
 	});
 });

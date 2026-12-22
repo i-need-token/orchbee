@@ -85,7 +85,7 @@ const WorkbenchTerminalRuntimeSchema = z
 		revision: WorkbenchRevisionSchema.refine((revision) => revision !== '0'),
 		/**
 		 * `serving` while a Worker serves the terminals, `reconnecting` while the Server replaces a
-		 * lost one, `given-up` once it stopped trying until the Session stops.
+		 * lost one, `given-up` once its attempts failed, until a later one succeeds.
 		 */
 		state: z.enum(['serving', 'reconnecting', 'given-up']),
 		/**

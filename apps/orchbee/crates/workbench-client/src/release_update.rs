@@ -18,9 +18,9 @@
 //! itself, keeping every terminal, unless the store's active version is newer, which the TUI
 //! switches to instead, or the store holds this Client's version back. Update offers the move again
 //! when it could not happen, and a reconnect tries it again. Once the Session runs this version or a
-//! newer one, the moves of terminals off older Terminal Hosts are watched until they end, and the
-//! terminals they left there are reported while nothing newer is offered; no Update offers a move
-//! for them. About's Check for updates asks the Session Server to run its update job now; see
+//! newer one, the moves of terminals off older Terminal Hosts are watched while such Hosts run any,
+//! and the terminals they left there are reported while nothing newer is offered; no Update offers a
+//! move for them. About's Check for updates asks the Session Server to run its update job now; see
 //! [`check`].
 
 use crate::background_thread::BackgroundThread;
@@ -37,7 +37,7 @@ use std::{
         Arc, Mutex, PoisonError,
         mpsc::{self, Receiver, RecvTimeoutError, Sender},
     },
-    time::Duration,
+    time::{Duration, Instant},
 };
 
 /// How often the watcher reads the store's pointer, so a version made active elsewhere, or staged
@@ -95,6 +95,10 @@ impl StoreReading {
 fn newer(version: &str, than: &str) -> bool {
     orchbee_local_runtime::compare_product_versions(version, than) == Ordering::Greater
 }
+
+/// How long after a watch of the moves that found terminals still on older Hosts the next one
+/// begins: the Worker tries a terminal it left again after minutes.
+const WATCH_AGAIN: Duration = Duration::from_secs(60);
 
 /// The last release whose Server never moves its Session onto a version the store makes active
 /// while terminals run. Desktop's window update keeps the same release, and a change sets both.
@@ -223,15 +227,17 @@ enum SessionMove {
     Untried,
     Running(restart::Job),
     /// The Session runs this Client's version or a newer one, and its moves off older Hosts are
-    /// watched until they end.
+    /// watched.
     Watching(restart::Job),
+    /// Older Hosts still ran terminals when that watch ended, so another one begins at this time.
+    WatchAgain(Instant),
     /// The Session moved, and its moves are watched once this connection reads its new version.
     Rewatch,
     /// The move could not happen, so Update offers it.
     Waiting(SessionWait),
     /// A click asked the person whether every terminal restarts.
     Asking,
-    /// The moves were watched to their end.
+    /// No older Host runs a terminal.
     Done,
 }
 
@@ -252,8 +258,10 @@ pub struct Updater {
     session_move: SessionMove,
     /// What the update reports to the shell, in order.
     reports: VecDeque<UpdateSwitch>,
-    /// The terminals the moves left on older Hosts, until the Workbench takes them.
-    left: Option<LeftTerminals>,
+    /// The terminals the last watch found left on older Hosts.
+    left: LeftTerminals,
+    /// Whether the Workbench has not taken them yet.
+    left_changed: bool,
 }
 
 /// The version this TUI chose to leave for, readable after the TUI that owns the [`Updater`]
@@ -305,7 +313,8 @@ impl Updater {
             clicked: false,
             session_move: SessionMove::Untried,
             reports: VecDeque::new(),
-            left: None,
+            left: LeftTerminals::default(),
+            left_changed: false,
         }
     }
 
@@ -596,8 +605,8 @@ impl Updater {
     /// Moves the local Session onto this Client's version by itself, once, when it runs an older
     /// version, this Client's version is not held back, and the store's active version is not
     /// newer, which the TUI switches to instead. A Session that runs this version or a newer one has
-    /// its moves of terminals off older Hosts watched once, and [`Self::take_left_terminals`] hands
-    /// over the terminals they left there. A move that waits, or asks first, ends once the
+    /// its moves of terminals off older Hosts watched while such Hosts run any, and
+    /// [`Self::take_left_terminals`] hands over the terminals they left there. A move that waits, or asks first, ends once the
     /// connection reads the Session on this version or a newer one, as another update leaves it, so
     /// no click moves it back: it reports [`UpdateSwitch::SessionUpdated`], or for a question still
     /// shown [`UpdateSwitch::HostReplacementWithdrawn`]. While no connection reads a version,
@@ -629,7 +638,8 @@ impl Updater {
                     self.session_move = SessionMove::Running(job);
                 }
             }
-            SessionMove::Untried | SessionMove::Rewatch if !older => {
+            SessionMove::WatchAgain(due) if Instant::now() < due => {}
+            SessionMove::Untried | SessionMove::Rewatch | SessionMove::WatchAgain(_) if !older => {
                 if let Some(job) = session.and_then(restart::Job::watch_moves) {
                     self.session_move = SessionMove::Watching(job);
                 }
@@ -647,10 +657,15 @@ impl Updater {
             let Some(progress) = job.poll() else {
                 return;
             };
-            if let restart::Progress::Left(left) = progress {
-                self.left = Some(left);
-            }
-            self.session_move = SessionMove::Done;
+            let left = if let restart::Progress::Left(left) = progress {
+                self.session_move = SessionMove::WatchAgain(Instant::now() + WATCH_AGAIN);
+                left
+            } else {
+                self.session_move = SessionMove::Done;
+                LeftTerminals::default()
+            };
+            self.left_changed |= left != self.left;
+            self.left = left;
             return;
         }
         let SessionMove::Running(job) = &self.session_move else {
@@ -765,6 +780,7 @@ impl Updater {
             SessionMove::Untried
             | SessionMove::Running(_)
             | SessionMove::Watching(_)
+            | SessionMove::WatchAgain(_)
             | SessionMove::Rewatch
             | SessionMove::Asking
             | SessionMove::Done => {}
@@ -778,13 +794,13 @@ impl Updater {
         self.reports.pop_front()
     }
 
-    /// The terminals the moves left on older Hosts, once, while nothing newer is offered: a newer
-    /// version's Worker moves them again.
+    /// The terminals the moves left on older Hosts, once each time they change, while nothing newer
+    /// is offered: a newer version's Worker moves them again.
     pub(crate) fn take_left_terminals(&mut self) -> Option<LeftTerminals> {
         if self.target().is_some() || self.install_offer().is_some() {
             return None;
         }
-        self.left.take()
+        std::mem::take(&mut self.left_changed).then(|| self.left.clone())
     }
 
     /// The person's answer to [`UpdateSwitch::HostReplacement`]. Confirmed, the decision reads the

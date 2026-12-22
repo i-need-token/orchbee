@@ -70,7 +70,7 @@ export const deDEProjectedTerminalMessages = {
 		'Orchbee aktualisiert die Maschine dieses Terminals auf die Version dieses Computers. Programme laufen dort weiter, Ihre Eingaben werden bis dahin nicht gesendet.',
 	'terminal.projected.runtime.givenUp': 'Keine Verbindung möglich',
 	'terminal.projected.runtime.givenUpDescription':
-		'Programme laufen weiter, aber Orchbee kann sie nicht erreichen. „Alle Sitzungen stoppen und beenden“ stoppt sie; beim nächsten Start wird Ihr Layout wieder geöffnet.',
+		'Programme laufen weiter, aber Orchbee kann sie nicht erreichen und versucht es weiter. „Alle Sitzungen stoppen und beenden“ stoppt sie; beim nächsten Start wird Ihr Layout wieder geöffnet.',
 	'terminal.projected.runtime.reconnectingDescription':
 		'Orchbee hat den Kontakt zu seinen Terminals verloren und stellt die Verbindung wieder her. Programme laufen weiter, Ihre Eingaben werden bis dahin nicht gesendet.',
 	'terminal.projected.control.outcomeUnknown':

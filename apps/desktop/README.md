@@ -89,12 +89,16 @@ about once a second, which starts nothing, and reloads the window once a Server 
 again. A Server that a stop is still ending answers too, but does not count, because the reload would
 start the Session again behind the stop. A Session the automatic update's idle move ended reports
 `movedTo`: Main switches to the newer window as a click on Update does when its Client joins and the
-File Bar holds no unsaved edits, and otherwise reloads, which starts the Session and keeps them.
+File Bar holds no unsaved edits, and otherwise reloads, which starts the Session and keeps them. It
+does the same for a Session that reads `interrupted` for two seconds, whose Server ended without a
+stop while its programs run on: once for each connection the page loses, at most three times in ten
+minutes, and not after a start of its own that failed.
 Edits too large to keep hold that reload back
 ([Window lifecycle](docs/window-lifecycle.md#unsaved-edits)). The page reads Reconnecting… meanwhile
 and Disconnected after it; the person's Reconnect reloads at any time, and a newer document ends the
 wait. Where the Sessions' list reads the window's Session stopped, the page says so instead, as
-[Session switching](#session-switching) describes.
+[Session switching](#session-switching) describes, unless the list marks it `interrupted` and this
+document's own start did not fail.
 
 One window, connection, message, or request never ends Main. A document whose connection cannot be
 made gets none, and a reload asks again; a throw or rejection that nothing else handled is
@@ -356,8 +360,8 @@ when the version it waits for is the store's active one, so the offer and the wi
 message carry `movesItself` and the notice says the Session then updates by itself rather than
 asking for a press; a Server of 0.1.0-beta.30 or older never moves its Session while terminals run.
 A Session too old to hand
-over its terminals, or one with no room for another Terminal Host (`hosts-full`), needs a Host
-replacement too. A Host replacement asks first, as a window switch's does. While the question is
+over its terminals, or one with no room for another Terminal Host and no Keeper that holds its
+terminals (`hosts-full`), needs a Host replacement too. A Host replacement asks first, as a window switch's does. While the question is
 open Main reads `status server` every ten seconds, and once the Session runs the version the
 question is about or a newer one, the question is withdrawn and the page says the Session was
 updated in the meantime and no terminal restarts. The confirmed replacement decides again first and
@@ -376,14 +380,15 @@ move ends, that connect's Session decides again, and a Host replacement asked fo
 offered stops nothing.
 
 A Session that runs the window's version can still run terminals on a Terminal Host of an older
-version, which its Worker moves one at a time; a move that fails and is undone skips only that
-terminal. After each connect, Main reads the bundled Client's `status server --format json` every
-two seconds for three minutes and then every fifteen seconds, for at most twelve minutes, while its
+version, which its Worker moves one at a time; one it cannot move now holds back no other and is
+tried again. After each connect, Main reads the bundled Client's `status server --format json` every
+two seconds for three minutes, every fifteen seconds until twelve and then every minute, while its
 [`server.moves`](../orchbee/docs/native-runtime-status.md#status-server) `state` is `running`.
 Once it is `stopped` or `settled` with product terminals listed in `left`, the port names them as
 `terminals-left`, with their terminal identities and `hostVersion`, the oldest such Host's version,
 and offers no Update: neither a press nor anything else restarts the Session for them, since its
-new Worker would fail on them the same way. The page's status line names the first of them in the
+new Worker would fail on them the same way. The Worker keeps trying them, so Main goes on reading
+every minute until none is left. The page's status line names the first of them in the
 sidebar's order, by the name its sidebar row shows, with its Workspace, and counts the rest, with
 Show terminals, which About › Updates offers too beside Check for updates. It opens their list: each
 terminal by that name and its Workspace, with its Agent and state as the sidebar shows them, Go to,

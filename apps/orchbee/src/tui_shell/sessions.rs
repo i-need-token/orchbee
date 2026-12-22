@@ -256,12 +256,23 @@ impl Sessions {
         self.wanted = wanted;
         if let Some(rows) = self.read.as_ref().and_then(Job::settled) {
             self.read = None;
+            let mut interrupted = false;
             if let Some(rows) = rows {
+                interrupted = rows.iter().any(|row| {
+                    row.interrupted && row.name.eq_ignore_ascii_case(view.sessions.current())
+                });
                 change.redraw |= view
                     .sessions
                     .replace_rows(rows.into_iter().map(row_for).collect());
             }
-            if lost && view.sessions.current_state() == Some(RowState::Stopped) {
+            // One whose Server ended without a stop is started again by this TUI itself, so its page
+            // shows only once that failed.
+            let returning = interrupted
+                && surface
+                    .active()
+                    .view()
+                    .is_some_and(|native| native.rejoining());
+            if lost && !returning && view.sessions.current_state() == Some(RowState::Stopped) {
                 change.redraw |= view.sessions.set_stopped(true);
             }
         }
