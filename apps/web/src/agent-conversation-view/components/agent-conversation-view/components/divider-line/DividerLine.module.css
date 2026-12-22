@@ -29,7 +29,7 @@
 	flex-wrap: wrap;
 	align-items: center;
 	justify-content: center;
-	column-gap: var(--ob-ref-space-1);
+	gap: var(--ob-ref-space-1) var(--ob-ref-space-2);
 }
 
 /* A compaction's word opens its summary, and takes the hover fill under the pointer, reaching a

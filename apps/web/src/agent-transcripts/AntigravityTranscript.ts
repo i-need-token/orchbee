@@ -474,6 +474,8 @@ export class AntigravityTranscript implements TranscriptReader {
 	readonly #steps: { readonly mark: AssemblerMark; readonly step: number }[] = [];
 	/** The error of the last try at a request that Antigravity goes on to make again; null for none. */
 	#tried: ConversationItem | null = null;
+	/** The last turn before a fork, until the fork's first message says how it ended. */
+	#leftByFork: DraftTurn | null = null;
 	/** Until when the calls of the last response went on; null where nothing says, or it made none. */
 	#calledUntil: number | null = null;
 	#firstPrompt: string | null = null;
@@ -628,10 +630,9 @@ export class AntigravityTranscript implements TranscriptReader {
 	 */
 	#fork(origin: string, line: JsonlLine): void {
 		this.#census.count('fork', 'divider');
-		this.#endTurn(false);
 		const { turn } = this.#assembler;
 		if (turn !== null) turn.closed = true;
-		this.#pending.clear();
+		this.#leftByFork = turn;
 		this.#schedules.clear();
 		this.#background.endWhere(() => true);
 		this.#assembler.separate({
@@ -663,7 +664,8 @@ export class AntigravityTranscript implements TranscriptReader {
 	 * by the person.
 	 */
 	#endTurn(failed: boolean): void {
-		const turn = this.#assembler.turn;
+		const turn = this.#assembler.turn ?? this.#leftByFork;
+		this.#leftByFork = null;
 		if (turn === null) return;
 		if (failed) turn.ending = 'failed';
 		else if (

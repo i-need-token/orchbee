@@ -75,6 +75,7 @@ function typed(text: string): ConversationUnsentDraft {
 function located(conversationId: string): WorkbenchAgentConversationState {
 	return {
 		conversationId,
+		forkedFrom: null,
 		kind: 'located',
 		provider: 'antigravity',
 		record: null,

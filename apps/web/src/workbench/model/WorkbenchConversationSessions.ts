@@ -170,6 +170,20 @@ function conversationKey(presentationId: TerminalPresentationId, id: string | nu
 }
 
 /**
+ * Gives the conversation `to` what the window saw of the one it was forked from, whose turns it starts
+ * with, for each kind of note it has none of.
+ */
+function noteForked(memory: ConversationMemory, from: string, to: string): void {
+	const give = <Noted>(notes: Map<string, Noted>): void => {
+		const noted = notes.get(from);
+		if (noted !== undefined && !notes.has(to)) notes.set(to, noted);
+	};
+	give(memory.endings);
+	give(memory.rewinds);
+	give(memory.turnEnds);
+}
+
+/**
  * Where the views of one conversation keep where the person reads it, which stays with the
  * conversation that the conversation before the Agent's first message goes on as.
  */
@@ -487,6 +501,13 @@ class WorkbenchConversationSession {
 				this.#presentationId,
 				conversationKey(this.#presentationId, id),
 			);
+			if (followed.kind === 'located' && followed.forkedFrom !== null) {
+				noteForked(
+					this.#memory,
+					conversationKey(this.#presentationId, followed.forkedFrom),
+					conversationKey(this.#presentationId, id),
+				);
+			}
 			const { endings, rewinds, turnEnds } = this.#memory;
 			const live = module.openLiveConversation({
 				act: this.#act,

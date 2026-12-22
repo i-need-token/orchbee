@@ -65,7 +65,7 @@ export function DividerLine({ row }: DividerLineProps): ReactNode {
 				<span className={styles['fork']}>
 					{intl.formatMessage(agentConversationMessages.dividerFork)}
 					{origin === null || actions.resumeConversation === undefined ? null : (
-						<Button size='xs' variant='ghost' onClick={() => goToConversation(origin)}>
+						<Button size='xs' variant='secondary' onClick={() => goToConversation(origin)}>
 							{intl.formatMessage(agentConversationMessages.dividerForkBack)}
 						</Button>
 					)}

@@ -296,7 +296,8 @@ class ServerConversationFollow implements WorkbenchAgentConversationFollow {
 		}
 		this.#endRecord();
 		const followed: { record: FollowedRecord | null } = { record: null };
-		const base = { conversationId, kind: 'located', provider } as const;
+		const forkedFrom = earlier.at(-1)?.conversationId ?? null;
+		const base = { conversationId, forkedFrom, kind: 'located', provider } as const;
 		this.#publish({ ...base, record: null, unreadable: false });
 		const follow = this.#followRecord({
 			changed: (state: ServerAgentRecordState) => {

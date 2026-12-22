@@ -54,6 +54,8 @@ export type WorkbenchAgentConversationState =
 			readonly provider: WorkbenchConversationProvider;
 			/** Tells one conversation from the next, as when the person clears it or resumes another. */
 			readonly conversationId: string;
+			/** The conversation it was forked from, which it starts as; null for one that starts by itself. */
+			readonly forkedFrom: string | null;
 			/** Null until the Session reports the file, and while it cannot follow it. */
 			readonly record: WorkbenchConversationRecord | null;
 			/** The Session stopped following the record and cannot read it. */
