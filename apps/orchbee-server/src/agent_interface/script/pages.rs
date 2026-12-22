@@ -10,7 +10,7 @@ use orchbee_workbench_protocol::{AgentInterfacePage, AgentInterfaceRow, AgentInt
 use super::super::{AgentPage, Anchor, Paging, Surface, Turns, takes_mark};
 use super::rewound::{listed, lists_messages, went_back};
 use super::text::compact;
-use super::{Intent, LOST, Move, Seen, StepKey, Stop, hinted};
+use super::{Intent, LOST, Move, STEADY, Seen, StepKey, Stop, hinted};
 
 /// How often the mark, a tab or the field takes a key at most on the way.
 const KEYS: usize = 24;
@@ -77,11 +77,19 @@ pub(super) enum Deed {
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum Key {
-    /// One on the way: to the row, to the tab, or to an empty field.
+    /// One on the way that any change of the page answers: to the tab, or to an empty field.
     Way,
+    /// Those that take the mark to the row or field: `beside` it in its line of the screen, or up
+    /// or down to that line. Of `several` each may still take the mark on.
+    Mark {
+        beside: bool,
+        several: bool,
+    },
     Paste,
     /// The one that settles the deed.
     Settle,
+    /// Several that settle it as they take the mark through a list.
+    Turn,
 }
 
 pub(super) struct Pages {
@@ -98,6 +106,10 @@ pub(super) struct Pages {
     /// The label of the field from which the mark goes round a form that shows the wanted one no
     /// more or not yet.
     round: Option<String>,
+    /// The page as the last read since the last key showed it, and how many reads in a row before
+    /// that one showed its mark in the same place.
+    shown: Option<Box<AgentPage>>,
+    still: usize,
 }
 
 /// `key`, as often as it takes to pass `steps` rows.
@@ -215,6 +227,8 @@ impl Pages {
             keys: 0,
             vain: 0,
             round: None,
+            shown: None,
+            still: 0,
         }
     }
 
@@ -227,6 +241,8 @@ impl Pages {
         self.last = Some(key);
         self.before = Some(page);
         self.keys += 1;
+        self.shown = None;
+        self.still = 0;
     }
 
     /// How many keys in a row, up to the last one, changed nothing on the page, now `page`.
@@ -239,15 +255,45 @@ impl Pages {
         if self.keys >= KEYS {
             return Move::Refuse(Stop::Unsupported);
         }
-        if going == Key::Way && self.in_vain(page) >= VAIN {
+        let settles = !matches!(going, Key::Way | Key::Mark { .. });
+        if !settles && self.in_vain(page) >= VAIN {
             return Move::Refuse(Stop::NoEffect);
         }
         self.going = Some((going, Box::new(page.clone())));
         Move::Press {
             key,
             anchor,
-            settles: going != Key::Way,
+            settles,
         }
+    }
+
+    /// Whether the mark may still be on its way: agy draws it on every row it passes, so where it
+    /// stands counts only where it was to go, or once it has stopped.
+    const fn moving(&self) -> bool {
+        matches!(self.last, Some(Key::Mark { .. })) && self.still < LOST
+    }
+
+    /// Whether one of several keys may still take the mark on from where it was to go.
+    const fn passing(&self) -> bool {
+        matches!(self.last, Some(Key::Mark { several: true, .. })) && self.still < STEADY
+    }
+
+    /// Takes the mark of `page` with `key` nearer to where the deed needs it.
+    fn bring(&mut self, page: &AgentPage, key: StepKey) -> Move {
+        let (beside, several) = match &key {
+            StepKey::Key(SendRegionKey::Left | SendRegionKey::Right) => (true, false),
+            StepKey::Times(SendRegionKey::Left | SendRegionKey::Right, _) => (true, true),
+            StepKey::Key(SendRegionKey::Up | SendRegionKey::Down) => (false, false),
+            StepKey::Times(SendRegionKey::Up | SendRegionKey::Down, _) => (false, true),
+            _ => return self.go(page, key, Anchor::Mark, Key::Way),
+        };
+        // It has reached the line once the way goes on along it.
+        let short = matches!(self.last, Some(Key::Mark { beside: last, .. }) if last == beside);
+        if self.passing() || short && self.moving() {
+            return Move::Wait;
+        }
+        let several = several || short;
+        self.go(page, key, Anchor::Mark, Key::Mark { beside, several })
     }
 
     /// Whether `page` is the one the person acts on. A page may name itself after its tab.
@@ -276,17 +322,25 @@ impl Pages {
                 (Surface::Main(main), Some(Key::Settle)) if self.goes_back() => {
                     went_back(main, seen.reads)
                 }
-                (_, Some(Key::Settle)) => Move::Done,
+                (_, Some(Key::Settle | Key::Turn)) => Move::Done,
                 _ => Move::Refuse(Stop::StateChanged),
             };
         };
+        if (self.shown.as_ref()).is_some_and(|shown| shown.marks_alike(page)) {
+            self.still += 1;
+        } else {
+            self.shown = Some(page.clone());
+            self.still = 0;
+        }
         if let Some(before) = &self.before {
-            if self.last == Some(Key::Settle) {
-                return if before == page && seen.reads < QUIET {
-                    Move::Wait
-                } else {
-                    Move::Done
-                };
+            let waits = match self.last {
+                Some(Key::Settle) => Some(before == page && seen.reads < QUIET),
+                Some(Key::Turn) if before.marks_alike(page) => Some(seen.reads < QUIET),
+                Some(Key::Turn) => Some(self.still < STEADY),
+                _ => None,
+            };
+            if let Some(waits) = waits {
+                return if waits { Move::Wait } else { Move::Done };
             }
             // A key that empties the field does no harm where the one before it still will.
             let emptying = self.last == Some(Key::Way) && matches!(self.deed, Deed::Fill { .. });
@@ -321,10 +375,11 @@ impl Pages {
                 let target = (0..rows.len())
                     .filter(|&at| takes_mark(&rows[at]) && rows[at].text == text)
                     .nth(above);
-                if target.is_none() {
-                    return Move::Refuse(Stop::StateChanged);
+                match target {
+                    None if self.moving() => return Move::Wait,
+                    None => return Move::Refuse(Stop::StateChanged),
+                    target => target,
                 }
-                target
             }
             None => None,
         };
@@ -346,17 +401,23 @@ impl Pages {
                 return self.back(page, Key::Way);
             }
             match page.marked() {
+                None if self.moving() => return Move::Wait,
                 None => return Move::Refuse(Stop::Unsupported),
                 Some(marked) if marked != target && !goes_on(page, marked, target) => {
                     let key = toward(page, marked, target);
-                    return self.go(page, key, Anchor::Mark, Key::Way);
+                    return self.bring(page, key);
                 }
+                Some(_) if self.passing() => return Move::Wait,
                 Some(_) => {}
             }
         }
         if key == BEFORE || key == AFTER {
             let key = turning(page, key == AFTER);
-            return self.go(page, key, Anchor::Hint, Key::Settle);
+            let going = match key {
+                StepKey::Times(..) => Key::Turn,
+                _ => Key::Settle,
+            };
+            return self.go(page, key, Anchor::Hint, going);
         }
         if key == BACK {
             return self.back(page, Key::Settle);
@@ -413,19 +474,25 @@ impl Pages {
         let wanted = (0..form.len())
             .filter(|&at| form[at].label == *label)
             .nth(*above);
-        if wanted != Some(marked) {
-            // The mark leaves the last field for the first one.
-            let round = self.round.as_ref() == Some(&form[marked].label);
-            let key = match wanted {
-                Some(wanted) if wanted > marked => times(SendRegionKey::Down, wanted - marked),
-                Some(wanted) => times(SendRegionKey::Up, marked - wanted),
-                None if round => return Move::Refuse(Stop::StateChanged),
-                None => {
-                    self.round.get_or_insert_with(|| form[marked].label.clone());
-                    StepKey::Key(SendRegionKey::Down)
+        let (key, steps) = match wanted {
+            Some(wanted) if wanted > marked => (SendRegionKey::Down, wanted - marked),
+            Some(wanted) => (SendRegionKey::Up, marked - wanted),
+            None if self.moving() => return Move::Wait,
+            None => {
+                // The mark leaves the last field for the first one.
+                if self.round.as_ref() == Some(&form[marked].label) {
+                    return Move::Refuse(Stop::StateChanged);
                 }
-            };
-            return self.go(page, key, Anchor::Mark, Key::Way);
+                self.round.get_or_insert_with(|| form[marked].label.clone());
+                let key = StepKey::Key(SendRegionKey::Down);
+                return self.go(page, key, Anchor::Mark, Key::Way);
+            }
+        };
+        if steps > 0 {
+            return self.bring(page, times(key, steps));
+        }
+        if self.passing() {
+            return Move::Wait;
         }
         let field = &form[marked];
         let empty = field.text.is_empty() && !field.cut;

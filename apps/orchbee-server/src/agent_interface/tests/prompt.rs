@@ -875,6 +875,23 @@ impl Terminal for Host {
             && self.rng.chance(50);
         if lost {
             self.trouble = Trouble::None;
+        } else if let StepKey::Times(key, times) = key {
+            // agy may draw what some of them did, and stand still, before it takes the others: no
+            // longer than the Host holds a key back after one of a person's.
+            let first = self.rng.below(u64::from(times.get()));
+            let first = u8::try_from(first).expect("a part of the presses");
+            let most = if self.trouble == Trouble::Person {
+                2
+            } else {
+                8
+            };
+            for part in [first, times.get() - first] {
+                if let Ok(part) = part.try_into() {
+                    let late = self.rng.below(most);
+                    self.keys
+                        .push_back((Some(StepKey::Times(*key, part)), late));
+                }
+            }
         } else {
             self.keys.push_back((Some(key.clone()), self.rng.below(3)));
         }

@@ -281,15 +281,25 @@ impl AgentPage {
             && !view.rows.iter().any(takes_mark)
     }
 
+    /// The rows its mark can stand on, each with its words, whether the mark is there and whether
+    /// it is checked.
+    fn stops(&self) -> Vec<(&str, bool, Option<bool>)> {
+        (self.view.rows.iter())
+            .filter(|row| takes_mark(row))
+            .map(|row| (row.text.as_str(), row.marked, row.checked))
+            .collect()
+    }
+
+    /// Whether the mark of `other` stands where this page's does, among the same rows.
+    pub(crate) fn marks_alike(&self, other: &Self) -> bool {
+        self.form_mark.map(|(at, _)| at) == other.form_mark.map(|(at, _)| at)
+            && self.view.window == other.view.window
+            && self.stops() == other.stops()
+    }
+
     /// Whether `other` is this page as far as a key could have changed it: what it only shows, such
     /// as the output of a task, may go on by itself.
     pub(crate) fn stands(&self, other: &Self) -> bool {
-        let lists = |page: &Self| -> Vec<_> {
-            (page.view.rows.iter())
-                .filter(|row| takes_mark(row))
-                .map(|row| (row.text.clone(), row.marked, row.checked))
-                .collect()
-        };
         let (mine, its) = (&self.view, &other.view);
         (
             &mine.title,
@@ -311,7 +321,7 @@ impl AgentPage {
             &its.ask,
             other.form_mark.map(|(at, _)| at),
             other.submit_focused,
-        ) && lists(self) == lists(other)
+        ) && self.stops() == other.stops()
     }
 }
 

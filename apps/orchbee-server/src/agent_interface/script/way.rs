@@ -38,8 +38,9 @@ enum Key {
     Shut,
     /// One that puts the cursor after the draft.
     End,
-    /// One that puts it into the first of the rows shown, below this many, or further up.
-    Up(usize),
+    /// Those that put it into the first of the rows shown, below `from` others, and on until only
+    /// `to` are above it.
+    Up { from: usize, to: usize },
     /// One that empties these rows of the box.
     Clear(Vec<String>),
 }
@@ -137,7 +138,7 @@ impl Way {
                 self.clears += 1;
                 self.taken.extend(self.taking.take());
             }
-            Some(Key::End | Key::Up(_)) | None => {}
+            Some(Key::End | Key::Up { .. }) | None => {}
         }
     }
 
@@ -201,12 +202,12 @@ impl Way {
         let shown = draft.rows.len();
         // How far the cursor stands below the first of the rows shown.
         let within = match self.last {
-            Some(Key::Up(above)) if above > draft.above => 0,
+            Some(Key::Up { from, .. }) if from > draft.above => 0,
             _ if draft.end => shown - 1,
             Some(Key::End) => return Move::Refuse(Stop::DraftPresent),
             _ => return self.go_to_end(),
         };
-        let stuck = self.last == Some(Key::Up(draft.above));
+        let stuck = matches!(self.last, Some(Key::Up { from, .. }) if from == draft.above);
         if stuck || draft.above == 0 || shown + draft.above > ROWS {
             return Move::Refuse(Stop::DraftPresent);
         }
@@ -219,10 +220,12 @@ impl Way {
         let most = MAXIMUM_REGION_GATED_PRESSES;
         let presses = u8::try_from(up).map_or(most, |presses| presses.min(most));
         let presses = NonZeroU8::new(presses).unwrap_or(NonZeroU8::MIN);
+        let from = draft.above;
+        let to = (from + within).saturating_sub(presses.get().into());
         self.press(
             StepKey::Times(SendRegionKey::Up, presses),
             Anchor::Composer,
-            Key::Up(draft.above),
+            Key::Up { from, to },
         )
     }
 
@@ -238,10 +241,11 @@ impl Way {
     pub(super) fn clear(&mut self, main: &Main, draft: &Draft, whose: Whose, seen: &Seen) -> Move {
         match &self.last {
             Some(Key::End) if !draft.end && seen.reads < LOST => return Move::Wait,
-            Some(Key::Up(above)) if *above == draft.above && seen.reads < LOST => {
+            // agy may still have some of them to take, and one more would leave the draft.
+            Some(Key::Up { to, .. }) if draft.above > *to && seen.still < LOST => {
                 return Move::Wait;
             }
-            Some(Key::Clear(_) | Key::Up(_)) if seen.still < STEADY => return Move::Wait,
+            Some(Key::Clear(_) | Key::Up { .. }) if seen.still < STEADY => return Move::Wait,
             Some(Key::Clear(rows)) if *rows == draft.rows && seen.reads < LOST => {
                 return Move::Wait;
             }

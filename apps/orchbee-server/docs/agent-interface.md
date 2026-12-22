@@ -504,11 +504,13 @@ Measured under Windows on agy 1.5.32, and on agy 1.6.1 or 1.6.2 where a point na
 - A page that asks for a yes to all it shows, such as the commands a plugin's hooks run, names it as
   `y / enter Install`. The key is the page's, what it asks about are its rows, and the tabs above take
   no key, so the surface leaves them out.
-- A page's mark moves to a choice before its key goes in, and is read there first. The choices an open
-  one offers hold the mark until it closes, so a key on another choice closes it first, except what an
-  open plugin offers, which the mark passes like any row. A page that shows only some of its rows
-  shows the next ones by the keys its hint names or by the mark going past its last row; the search
-  field of `/config` takes no paste and filters nothing here.
+- A page's mark moves to a choice before its key goes in, and is read there first. Of several arrow
+  keys sent at once agy takes one after another and draws the mark on every row it passes, so where
+  the mark stands counts only at the choice, or once it has stopped. The choices an open one offers
+  hold the mark until it closes, so a key on another choice closes it first, except what an open
+  plugin offers, which the mark passes like any row. A page that shows only some of its rows shows
+  the next ones by the keys its hint names or by the mark going past its last row; the search field
+  of `/config` takes no paste and filters nothing here.
 - Only the green of the bullet before a plugin on offer tells that it is installed, so its row's text
   begins with a check, as agy writes one before an MCP server that runs.
 - agy draws an example in an empty field, faint, where a text would stand, and Ctrl+U does not take

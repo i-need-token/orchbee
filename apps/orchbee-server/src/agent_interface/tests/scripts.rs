@@ -929,6 +929,90 @@ fn plugins() -> Vec<Case> {
     .collect()
 }
 
+/// Several arrow keys at once, whose steps agy draws one after another: the next key waits until the
+/// mark is where they take it, and a list is turned only once all of them are drawn.
+fn stepped() -> Vec<Case> {
+    const LISTED: &str = "Say the word harbor.";
+    let listed = |marked: usize| {
+        let mut capture = recording("conversations-80-normal");
+        let first = (capture.rows.iter())
+            .position(|row| row.starts_with("> Write the numbers"))
+            .expect("list");
+        capture.rows[first].replace_range(..1, " ");
+        capture.rows[first + marked].replace_range(..1, ">");
+        capture
+    };
+    // The window has room for three of the six options.
+    let asked = |first: usize, marked: usize| {
+        let mut capture = recording("question-more-100-full");
+        let height = capture.rows.len();
+        let options = (capture.rows.iter())
+            .position(|row| row.starts_with("> 1. "))
+            .expect("options");
+        let hints = (capture.rows.iter())
+            .position(|row| row.starts_with("  ↑/↓ Navigate"))
+            .expect("hints");
+        let mut rows = Vec::new();
+        rows.extend((first > 1).then(|| format!("  ↑ {} more", first - 1)));
+        rows.extend((first..first + 3).map(|option| {
+            let mark = if option == marked { '>' } else { ' ' };
+            format!("{mark} {option}. Rebuild it in {option} steps")
+        }));
+        rows.extend((first < 4).then(|| format!("  ↓ {} more", 4 - first)));
+        rows.push(String::new());
+        capture.rows.splice(options..hints, rows);
+        let missing = height - capture.rows.len();
+        (capture.rows).splice(0..0, std::iter::repeat_n(String::new(), missing));
+        capture
+    };
+    let down = |times: u8| StepKey::Times(SendRegionKey::Down, times.try_into().expect("times"));
+    let press = |page: &str, key: &str, row: Option<(String, usize)>| Intent::PressKey {
+        page: page.into(),
+        key: key.into(),
+        row,
+    };
+    let answered = recording("idle-80-normal");
+    [
+        (
+            "open the third of three alike below the mark",
+            press("Conversations", "enter", Some((LISTED.into(), 2))),
+            vec![(listed(0), down(3)), (listed(3), key(SendRegionKey::Enter))],
+            answered,
+            // agy may stand still for a moment on the way.
+            [vec![listed(1); 6], vec![listed(2)]].concat(),
+        ),
+        (
+            "show the options below",
+            press("Question", "pgdown", None),
+            vec![(asked(1, 1), down(5))],
+            asked(4, 6),
+            vec![asked(1, 2), asked(1, 3), asked(2, 4), asked(3, 5)],
+        ),
+    ]
+    .into_iter()
+    .map(|(name, intent, steps, after, passed)| {
+        let (mut world, keys) = along(steps, after);
+        let on = world.keys[0].2;
+        // The first key leads to the first of the screens on the way, and each to the next.
+        let between: Vec<usize> = (passed.into_iter().enumerate())
+            .map(|(at, capture)| world.screen(format!("passing {at}"), capture))
+            .collect();
+        world.keys[0].2 = between[0];
+        for (at, &from) in between.iter().enumerate() {
+            let to = between.get(at + 1).copied().unwrap_or(on);
+            world.redraws.push((from, to));
+        }
+        Case {
+            name: name.to_owned(),
+            world,
+            intent,
+            settles: keys.len(),
+            keys,
+        }
+    })
+    .collect()
+}
+
 /// The buttons under agy's first pages, which Enter presses whatever the hints say of the row the
 /// focus stands on.
 fn buttons() -> Vec<Case> {
@@ -1858,6 +1942,7 @@ fn every_case(run: impl Fn(&Recognizers, &Case)) {
         crowded(),
         filled(),
         plugins(),
+        stepped(),
     ];
     for case in others.into_iter().flatten() {
         run(&recognizers, &case);
@@ -1878,6 +1963,9 @@ fn a_script_left_alone_types_exactly_its_keys_and_confirms() {
             let outcome = carried(recognizers, &case.intent, &mut agy);
             assert_eq!(outcome, Outcome::Confirmed, "{} seed {seed}", case.name);
             assert_eq!(agy.typed, case.keys, "{} seed {seed}", case.name);
+            // It ends only once agy has drawn all that the keys do.
+            let drawn = !(case.world.redraws.iter()).any(|(from, _)| *from == agy.state);
+            assert!(drawn, "{} seed {seed}", case.name);
         }
     });
 }
