@@ -113,7 +113,7 @@ pub fn createWithOptionsUsingSpawner(
     errdefer cleanupFailedThreadStartup(self);
     wireStream(self);
     if (resolved_options.output_seed) |seed|
-        output_seed.apply(&self.stream, seed, if (resolved_launch.inherit_cursor) .in_view else .history);
+        output_seed.apply(&self.stream, seed, if (pty_process.keeps_console_screen) .history else .in_view);
     try startWorkers(self, resolved_launch, spawner);
     return self;
 }

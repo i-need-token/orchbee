@@ -11,11 +11,12 @@ const capture_limit_bytes = 512 * 1024;
 const marker_timeout_ns = 20 * std.time.ns_per_s;
 
 test {
-    // The same real-shell prompt gate witness, signal stall regression and reader pause witnesses
-    // also run on system ConHost in the engine suite.
+    // The first three also run on system ConHost in the engine suite; the screen witness depends on
+    // the pinned console's own way with a resize.
     _ = @import("prompt_gate_witness_test.zig");
     _ = @import("conpty_signal_stall_test.zig");
     _ = @import("conpty_reader_pause_test.zig");
+    _ = @import("console_screen_witness_test.zig");
 }
 
 test "bundled Windows ConPTY keeps Windows PowerShell input on its prompt line" {
@@ -219,7 +220,7 @@ test "bundled Windows ConPTY synchronizes cursor after history resize" {
     defer first_growth.deinit();
     try std.testing.expectEqual(@as(u16, 89), first_growth.geometry.columns);
     try std.testing.expectEqual(@as(u16, 37), first_growth.geometry.rows);
-    try expectContains(first_growth.text(), "CURSOR-GROW-1:0,36:89x37");
+    try expectContains(first_growth.text(), "CURSOR-GROW-1:0,23:89x37");
     try expectNumberedLines(first_growth.text(), "SEED", 400);
     try expectNumberedLines(first_growth.text(), "GROW-A", 31);
 
@@ -237,18 +238,18 @@ test "bundled Windows ConPTY synchronizes cursor after history resize" {
     defer final.deinit();
     try std.testing.expectEqual(@as(u16, 89), final.geometry.columns);
     try std.testing.expectEqual(@as(u16, 37), final.geometry.rows);
-    try expectContains(final.text(), "CURSOR-GROW-2:0,36:89x37");
+    try expectContains(final.text(), "CURSOR-GROW-2:0,23:89x37");
     try expectNumberedLines(final.text(), "SEED", 400);
     try expectNumberedLines(final.text(), "GROW-A", 31);
     try expectNumberedLines(final.text(), "GROW-B", 31);
     try expectOrderedMarkers(final.text(), &.{
         "SEED-000|",
         "SEED-399|",
-        "CURSOR-GROW-1:0,36:89x37",
+        "CURSOR-GROW-1:0,23:89x37",
         "GROW-A-000|",
         "GROW-A-030|",
         "CURSOR-SHRINK:0,23:80x24",
-        "CURSOR-GROW-2:0,36:89x37",
+        "CURSOR-GROW-2:0,23:89x37",
         "GROW-B-000|",
         "GROW-B-030|",
         "PHASE-B-DONE|",

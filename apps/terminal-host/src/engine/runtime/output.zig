@@ -20,6 +20,7 @@ const reader_pause = @import("reader_pause.zig");
 const scrollback_compression_ops = @import("scrollback_compression.zig");
 const terminal_geometry_effects = @import("terminal_geometry_effects.zig");
 const terminal_reply = @import("terminal_reply.zig");
+const terminal_resize = @import("terminal_resize.zig");
 const paste_events = @import("paste_events.zig");
 
 pub fn writePtyEffect(handler: *ghostty_vt.TerminalStream.Handler, bytes: []const u8) void {
@@ -318,6 +319,7 @@ fn commitReaderSlice(
     }
     const screen_changed = previous_screen != self.terminal.screens.active_key or
         screen_reset;
+    terminal_resize.primaryShownLocked(self);
     const graphics_changed = screen_changed or
         previous_graphics_generation != self.terminal.screens.active.kitty_images.generation;
     if (screen_changed or geometry_changed) self.generation += 1;

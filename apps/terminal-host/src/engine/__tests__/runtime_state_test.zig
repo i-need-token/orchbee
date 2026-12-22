@@ -2326,7 +2326,8 @@ const CursorQueryCall = struct {
     runtime: *TerminalRuntime,
 
     fn run(self: *@This()) void {
-        const outcome = commitReaderBatch(self.runtime, "\x1b[6n");
+        // The far corner names the committed size, wherever the resize left the cursor.
+        const outcome = commitReaderBatch(self.runtime, "\x1b[999;999H\x1b[6n");
         self.mutex.lock();
         self.outcome = outcome;
         self.mutex.unlock();
@@ -2396,7 +2397,7 @@ test "cursor query read during attachment resize replies from committed geometry
     try std.testing.expectEqual(@as(u16, 30), after_query.rows);
     try std.testing.expectEqual(before_resize.generation + 1, after_query.generation);
     try std.testing.expectEqual(before_resize.revision + 2, after_query.revision);
-    try probe.expectReply("\x1b[30;1R");
+    try probe.expectReply("\x1b[30;100R");
 
     var capture = try screen_text.read(runtime, std.testing.allocator, 64 * 1024);
     defer capture.deinit();

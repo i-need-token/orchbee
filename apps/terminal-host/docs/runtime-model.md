@@ -25,16 +25,24 @@ connection's Host aggregate, admitted by `engine/output_seed.zig` (UTF-8 text, C
 only). The next `CreateTerminal` on that connection takes the slot under the same aggregate lock
 whether or not its creation id matches, so staged bytes never outlive one creation attempt; a
 replayed creation frees them unused. A matching creation applies them to the canonical stream
-before the child or its worker exists, then resets style and ends the last line. Where the child
-can start below output already on the screen (`process.startsBelowOutput`), the seed stays in view
-with the cursor at the start of the next line: a POSIX PTY keeps no screen of its own, and the
-bundled ConPTY starts with `PSEUDOCONSOLE_INHERIT_CURSOR`, asks the screen for the cursor with a
-cursor position report that the Host answers, and writes below the seed. The system ConHost
-reflows its own blank buffer after a resize and then writes where the screen has moved on, so
-without the bundle the drawn rows scroll into history with `ESC [ 22 J`, the cursor homes, and the
-console's first output lands at the top of a blank screen; a later width change can pull the
-newest history rows back into it, where that ConHost's repaint overwrites them. Nothing reaches the
-PTY. The slot is freed with the aggregate.
+before the child or its worker exists, then resets style and ends the last line. A POSIX PTY keeps
+no screen of its own, so there the seed stays in view and the child writes below it. A Windows
+console starts on a [blank screen of its own](#windows-console-screen), so there the drawn rows
+scroll into history with `ESC [ 22 J` and the cursor homes, and the seed is one scroll away. Nothing
+reaches the PTY. The slot is freed with the aggregate.
+
+## Windows console screen
+
+A Windows console, the bundled ConPTY and the system ConHost alike, keeps a screen of its own and
+places a line edit, an absolute move and its own redraw by the rows of that screen, so the canonical
+screen must hold the same rows. The console has no history: a row that left its screen never comes
+back, a taller screen gains blank rows at the bottom, and a line whose start scrolled away reflows as
+the rows left of it. Ghostty instead pulls rows out of history onto a taller or reflowed screen.
+On Windows `engine/runtime/terminal_resize.zig` therefore returns those rows to history within the
+same resize, for a resize a program asks for as well. While the alternate screen shows, the console
+leaves its main screen alone and resizes it once on the way back, so the place where that screen
+starts is kept from the first resize behind the alternate screen until the main one shows again. A
+POSIX resize keeps what Ghostty does.
 
 ## Status and authority
 

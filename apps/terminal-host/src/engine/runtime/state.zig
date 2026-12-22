@@ -17,6 +17,7 @@ const program_status = @import("../program_status.zig");
 const contracts = @import("contracts.zig");
 const graphics_media = @import("graphics_media.zig");
 const paste_events = @import("paste_events.zig");
+const terminal_resize = @import("terminal_resize.zig");
 
 pub const State = struct {
     allocator: std.mem.Allocator,
@@ -182,6 +183,9 @@ pub const State = struct {
     // and cell geometry as one state transition.
     terminal_condition: thread_sync.Condition = .{},
     terminal_driven_resize_target: ?terminal_geometry.Geometry = null,
+    // terminal_mutex protects where the console's own screen starts while a resize is applied, and
+    // from the first resize behind the alternate screen until the primary one shows again.
+    console_top: ?terminal_resize.ConsoleTop = null,
     terminal_mutex: thread_sync.Mutex = .{},
     terminal_resize_failure_pending: bool = false,
     testing_hooks: contracts.RuntimeTestingHooks = .{},

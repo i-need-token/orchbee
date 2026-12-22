@@ -3,10 +3,10 @@
 //! A seed is admitted only when it is UTF-8 text, CR, LF and SGR sequences (`ESC [` digits,
 //! `;` and `:`, then `m`). That grammar has no query, reply, mode, clipboard, title, directory
 //! or application-signal effect, so applying it can never write to the PTY. The runtime feeds
-//! it to the canonical screen before any worker or child exists. Where the child can start below
-//! output already on the screen (`process.startsBelowOutput`), the seed stays in view with the
-//! child's first output directly below it. Elsewhere the child's console assumes a blank screen
-//! with the cursor home, so the seed moves into history above one.
+//! it to the canonical screen before any worker or child exists. A Windows console
+//! (`process.keeps_console_screen`) starts on a blank screen of its own with the cursor home, and
+//! rows only this screen has would put every later line out of place, so there the seed moves into
+//! history above one. Elsewhere it stays in view with the child's first output directly below it.
 const std = @import("std");
 
 /// The largest seed, including the caller's divider line.

@@ -10,6 +10,7 @@ const mode_effects = @import("mode_effects.zig");
 const output_ops = @import("output.zig");
 const reflow_hyperlinks = @import("reflow_hyperlinks.zig");
 const resize_ops = @import("resize.zig");
+const terminal_resize = @import("terminal_resize.zig");
 
 pub fn columnModeEffect(handler: *terminal_stream.Handler, enabled: bool) bool {
     const self = output_ops.runtimeFromHostHandler(handler);
@@ -110,18 +111,7 @@ fn applyTerminalGeometryMutation(
             );
         },
         .viewport => {
-            reflow_hyperlinks.fitReflow(terminal, next_geometry.columns);
-            try terminal.resize(
-                self.allocator,
-                .{
-                    .cell_size_px = .{
-                        .height = next_geometry.cell_pixel_height,
-                        .width = next_geometry.cell_pixel_width,
-                    },
-                    .cols = next_geometry.columns,
-                    .rows = next_geometry.rows,
-                },
-            );
+            try terminal_resize.applyLocked(self, next_geometry);
             self.cell_pixel_width = next_geometry.cell_pixel_width;
             self.cell_pixel_height = next_geometry.cell_pixel_height;
         },

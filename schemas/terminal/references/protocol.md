@@ -824,8 +824,9 @@ digits, `;` or `:`, ending in `m`); any other control, escape, DEL, C1 or invali
 one, and answers `TerminalOutputStaged` (kind 83, raw bytes): `OBSS` and the bytes `00 01 00 00`, the creation id,
 the staged length and four zero bytes. The next `CreateTerminal` takes the slot whether or not it
 matches; only a creation with the same creation id draws the output into the new screen before the
-child starts, then resets style, moves it into history and homes the cursor, so the console host
-starts from a blank screen. A replayed creation never draws it again.
+child starts, then resets style. On Windows it also moves the output into history and homes the
+cursor, so the console host starts from a blank screen; elsewhere the output stays in view above the
+child's. A replayed creation never draws it again.
 
 `TerminalBell` is an event-only control record containing `attachmentId` and a positive canonical
 terminal bell `sequence`. The Host baselines a new read-capable attachment at the terminal's current
