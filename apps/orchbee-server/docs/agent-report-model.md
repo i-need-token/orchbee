@@ -11,11 +11,13 @@ custom-report policy. State is idle/working/blocked/done/error/unknown; explicit
 turn outcomes and are never inferred from screen matching or read acknowledgement. Source names
 cannot grant provider identity, lifecycle authority or resumability. The public protocol admits only state, clear and release inputs; unknown kinds or fields are rejected before a transition.
 
-One aggregate belongs to one physical terminal generation. It retains current authority, source
-sequence watermarks, detected provider, fallback evidence and the latest confirmed exit. The core
-has no I/O, clock, canonical Session allocator, Names registry or persistence. The caller supplies
-owner-clock ticks; process observations retain their sample-start tick so an older exit cannot erase
-a newer custom report. Preparation returns a candidate without changing the input.
+One aggregate belongs to one physical terminal generation, and follows a terminal whose Worker was
+replaced or that moved to another Host: its programs ran on, so its reports, completion and history
+stay, and only the identity that names them changes, under a new report revision. It retains current
+authority, source sequence watermarks, detected provider, fallback evidence and the latest confirmed
+exit. The core has no I/O, clock, canonical Session allocator, Names registry or persistence. The
+caller supplies owner-clock ticks; process observations retain their sample-start tick so an older
+exit cannot erase a newer custom report. Preparation returns a candidate without changing the input.
 
 Presence-only process confirmation preserves fallback and its evidence time. Exit, provider change
 or a confirmed post-exit replacement clears old fallback when no fresh screen evidence is supplied.
@@ -131,7 +133,8 @@ retained physical proof must agree under Worker registry and Session gates; miss
 read. A terminal that no Worker serves now, such as one on a machine that is disconnected or was
 removed, has no current physical observation: `states` answers it with no snapshot while the other
 rows stand, so it never refuses a Session's Agent lists, and `observe` refuses it. A replacement
-cannot inherit an old cursor. Results include the effective report view,
+cannot inherit an old cursor, and neither can a terminal that moved to another Host, whose history
+stays under its new identity. Results include the effective report view,
 independent report revision and terminal-local semantic sequence. Names do not prove interactive readiness. Explicit reports may include done/error; screen observations do not infer those outcomes.
 
 Once the Server accepts a Close of a Panel, Tab, Tab set, Workspace or Workspace group, every

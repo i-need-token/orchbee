@@ -2345,7 +2345,8 @@ baseline; new/changed binding versions are unseen. Status always describes the
 reported Agent fact, independently of seen. Existing native attention supplies exact binding/version acknowledgements
 from visible terminal drawing or explicit focus. Listing, filtering and ordinary
 read requests cannot acknowledge terminals. Endpoint replacement/restart and
-physical rebinding cannot inherit another identity's acknowledgement.
+physical rebinding cannot inherit another identity's acknowledgement; a terminal that moved to
+another Host, whose versions go on, keeps its own.
 
 Projection reuses unchanged source checkpoints and reconciles each attention
 batch once. Private paint-version stamps are scoped to the current machine and

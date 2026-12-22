@@ -84,11 +84,12 @@ export class ServerAgentNameSource implements WorkbenchAgentNameSource {
 	readonly #session: { readonly snapshot: Pick<WorkbenchSnapshot, 'sessionId'> };
 	#again = false;
 	#ended = false;
+	/** The targets of the Server's last observations, which a round in flight may be behind. */
+	#followed: ReadonlyMap<string, Target> = new Map();
 	#inFlight = false;
 	#snapshot = NO_NAMES;
 	#stopAgents: (() => void) | null = null;
 	#stopEnd: (() => void) | null = null;
-	#targetKey = '';
 	#timer: ReturnType<typeof setTimeout> | null = null;
 
 	constructor(
@@ -136,17 +137,45 @@ export class ServerAgentNameSource implements WorkbenchAgentNameSource {
 
 	#follow(): void {
 		if (this.#ended) return;
-		// The Server's observations keep their order, so the same Agents give the same key.
-		const key = [...this.#targets()]
-			.map(([presentationId, { observation }]) => `${presentationId}:${observation.binding}`)
-			.join('\0');
-		if (key === this.#targetKey) return;
-		this.#targetKey = key;
+		const previous = this.#followed;
+		const targets = this.#targets();
+		if (
+			targets.size === previous.size &&
+			[...targets].every(([presentationId, target]) =>
+				sameIncarnation(previous.get(presentationId), target),
+			)
+		) {
+			return;
+		}
+		this.#followed = targets;
+		this.#keepMoved(previous);
 		if (this.#inFlight) {
 			this.#again = true;
 			return;
 		}
 		this.#start();
+	}
+
+	/** A terminal that moved to another Terminal Host is still the same one, so its names stay. */
+	#keepMoved(previous: ReadonlyMap<string, Target>): void {
+		const next = new Map(this.#snapshot);
+		let moved = false;
+		for (const [presentationId, target] of this.#followed) {
+			const before = previous.get(presentationId);
+			const names = next.get(presentationId);
+			if (
+				names === undefined ||
+				before === undefined ||
+				names.binding !== before.observation.binding ||
+				before.binding.generation !== target.binding.generation ||
+				sameIncarnation(before, target)
+			) {
+				continue;
+			}
+			next.set(presentationId, Object.freeze({ ...names, binding: target.observation.binding }));
+			moved = true;
+		}
+		if (moved) this.#publish(next);
 	}
 
 	#start(): void {
@@ -327,9 +356,15 @@ export class ServerAgentNameSource implements WorkbenchAgentNameSource {
 	/** Keeps each unchanged entry's identity, so a round that changes nothing publishes nothing. */
 	#merge(targets: ReadonlyMap<string, Target>, readings: ReadonlyMap<string, Reading>): void {
 		const next = new Map<string, WorkbenchAgentNames>();
-		for (const [presentationId, { observation }] of targets) {
+		for (const [presentationId, target] of targets) {
+			const { observation } = target;
 			const reading = readings.get(presentationId) ?? {};
 			const prior = this.#snapshot.get(presentationId);
+			// What was read of a terminal that moved meanwhile says nothing; the next round follows.
+			if (!sameIncarnation(this.#followed.get(presentationId), target)) {
+				if (prior !== undefined) next.set(presentationId, prior);
+				continue;
+			}
 			const kept = prior?.binding === observation.binding ? prior : undefined;
 			if (kept === undefined && Object.keys(reading).length === 0) continue;
 			const names: WorkbenchAgentNames = {
@@ -365,6 +400,10 @@ export class ServerAgentNameSource implements WorkbenchAgentNameSource {
 		this.#snapshot = snapshot;
 		notifyEachListener(this.#listeners, 'source-listener', (listener) => listener());
 	}
+}
+
+function sameIncarnation(left: Target | undefined, right: Target): boolean {
+	return left?.observation.binding === right.observation.binding;
 }
 
 function bindingKey({

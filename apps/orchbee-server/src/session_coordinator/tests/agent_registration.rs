@@ -876,6 +876,93 @@ mod process_samples {
         );
         assert_eq!(adopted(|process| process.creation_time += 1), None);
     }
+    /// A terminal runs on while the Worker that serves it is replaced, and again while that Worker
+    /// moves it to another Host. Its finished Agent stays its Agent all along, with its state, its
+    /// completion and its place in the history: before the next sample reads the terminal as it is
+    /// named now, and after it. Clients hear that what names the terminal changed.
+    #[test]
+    fn an_agent_stays_while_its_terminals_worker_is_replaced_and_its_host_changes() {
+        use crate::agent_screen::Detection;
+        use orchbee_capability_node_protocol::{HostEpoch, HostTerminalId};
+        use orchbee_workbench_protocol::{AgentCompletion, TerminalAgentStateSnapshot};
+        let state = |session: &mut SessionCoordinator| -> TerminalAgentStateSnapshot {
+            let fact = session.agent_registration_snapshot().unwrap().remove(0);
+            let request = PanelAgentRequest {
+                protocol_version: ProtocolVersion,
+                request_id: WorkbenchRequestId::parse(&format!("{:032x}", 778)).unwrap(),
+                session_id: session.workbench.as_ref().unwrap().session_id().clone(),
+                action: PanelAgentAction::States {
+                    presentation_ids: vec![fact.presentation_id().clone()],
+                },
+            };
+            let PanelAgentOutcome::States {
+                mut presentations, ..
+            } = session
+                .panel_agent(request, Instant::now())
+                .unwrap()
+                .outcome
+            else {
+                panic!("states")
+            };
+            presentations.remove(0).snapshot.unwrap()
+        };
+        let (mut session, mut target, mut sample) = fixture();
+        let now = Instant::now();
+        let observe = |session: &mut SessionCoordinator, target, sample: &_, after, state| {
+            let at = now + Duration::from_millis(after);
+            let shown = Detection {
+                state,
+                skip: false,
+                visible_working: state == PanelAgentState::Working,
+                visible_idle: state == PanelAgentState::Idle,
+                visible_blocker: false,
+            };
+            assert!(session.observe_host_screen(target, sample, Some(shown), at, at));
+        };
+        assert!(session.observe_host_process(target, &sample, now - SETTLE, now - SETTLE));
+        observe(&mut session, target, &sample, 0, PanelAgentState::Working);
+        observe(&mut session, target, &sample, 100, PanelAgentState::Idle);
+        let finished = state(&mut session);
+        assert_eq!(finished.agent.as_deref(), Some("claude"));
+        assert_eq!(finished.completion, AgentCompletion::AwaitingInput);
+
+        let signal = std::sync::Arc::new(orchbee_server::SessionChangeSignal::default());
+        session.event_journal().unwrap().watch(&signal);
+        session.import_adopted(worker(1), worker(2), &[target.terminal_id], &[]);
+        assert!(signal.commit_revision() > 0);
+        assert_eq!(state(&mut session), finished);
+        target.worker = worker(2);
+        observe(&mut session, target, &sample, 200, PanelAgentState::Idle);
+        assert_eq!(state(&mut session), finished);
+
+        let heard = signal.commit_revision();
+        let moved = HostTerminalIdentity::new(
+            target.identity.creation_id(),
+            HostEpoch::from_bytes([6; 16]).unwrap(),
+            HostTerminalId::from_bytes([7; 16]).unwrap(),
+        );
+        assert!(session.rebind_moved(worker(2), target.terminal_id, target.identity, moved));
+        assert!(signal.commit_revision() > heard);
+        target.identity = moved;
+        sample.terminal_id = TerminalId::from_bytes([7; 16]).unwrap();
+        let there = state(&mut session);
+        assert_ne!(there.binding, finished.binding);
+        assert_eq!(
+            TerminalAgentStateSnapshot {
+                binding: finished.binding.clone(),
+                ..there.clone()
+            },
+            finished
+        );
+        observe(&mut session, target, &sample, 300, PanelAgentState::Idle);
+        assert_eq!(state(&mut session), there);
+        // The next turn is one more step of the same history.
+        observe(&mut session, target, &sample, 400, PanelAgentState::Working);
+        assert_eq!(
+            state(&mut session).sequence.value(),
+            there.sequence.value() + 1
+        );
+    }
     #[test]
     fn screen_grace_idle_hold_missing_samples_and_generation_reset() {
         use crate::agent_screen::Detection;

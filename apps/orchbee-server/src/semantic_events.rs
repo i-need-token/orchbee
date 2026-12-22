@@ -308,6 +308,11 @@ impl SessionEventJournal {
             })
         })
     }
+    /// Terminals run on under other physical identities, which no commit records: every state
+    /// reader reads them again.
+    pub fn terminals_followed(&self) {
+        self.1.notify();
+    }
     /// A terminal's sampled working directory changed, which no commit records.
     pub fn terminal_directory_moved(&self) {
         self.1.notify_terminal_directories();

@@ -1,11 +1,13 @@
 //! Hands the bindings of a lost Worker to the replacement Worker that adopts its Host, each with
 //! the Close in flight on it, moves them and those Closes into the replacement's generation once it
-//! adopted, and rebinds a terminal the replacement moved to another Host. It sends nothing to a
-//! Worker.
+//! adopted, and rebinds a terminal the replacement moved to another Host. In both cases the
+//! terminal's program ran on, so what this Session observed of the terminal follows it. It sends
+//! nothing to a Worker.
 
 use orchbee_capability_node_protocol::{
     AdoptBinding, AdoptCloseInFlight, HostTerminalIdentity, TerminalId,
 };
+use orchbee_server::TerminalAgentBinding;
 
 use super::SessionCoordinator;
 use crate::terminal_coordinator::{AdoptionImport, WorkerPlacement};
@@ -47,12 +49,12 @@ impl SessionCoordinator {
         let import = self
             .terminals
             .import_adopted(lost, replacement, sent, missing);
+        let imported: Vec<TerminalId> = sent
+            .iter()
+            .filter(|terminal| !missing.contains(terminal))
+            .copied()
+            .collect();
         if let Some(authority) = self.workbench.as_mut() {
-            let imported: Vec<TerminalId> = sent
-                .iter()
-                .filter(|terminal| !missing.contains(terminal))
-                .copied()
-                .collect();
             authority.move_terminal_tab_close_targets(
                 lost.worker_id,
                 lost.generation,
@@ -60,6 +62,22 @@ impl SessionCoordinator {
                 &imported,
             );
         }
+        let worker = hex(lost.worker_id.as_bytes());
+        let imported: Vec<String> = imported
+            .iter()
+            .map(|terminal| hex(terminal.as_bytes()))
+            .collect();
+        self.follow_terminals(|physical| {
+            (physical.worker_generation == lost.generation
+                && physical.binding.worker_id.as_str() == worker
+                && imported
+                    .iter()
+                    .any(|terminal| terminal == physical.binding.terminal_id.as_str()))
+            .then(|| TerminalAgentBinding {
+                worker_generation: replacement.generation,
+                ..physical.clone()
+            })
+        });
         import
     }
 
@@ -73,6 +91,54 @@ impl SessionCoordinator {
         from: HostTerminalIdentity,
         to: HostTerminalIdentity,
     ) -> bool {
-        self.terminals.rebind_moved(worker, terminal, from, to)
+        let moved = self.terminals.rebind_moved(worker, terminal, from, to);
+        if moved {
+            self.follow_terminals(|physical| {
+                (physical.worker_generation == worker.generation && physical.identity == from).then(
+                    || TerminalAgentBinding {
+                        identity: to,
+                        ..physical.clone()
+                    },
+                )
+            });
+        }
+        moved
     }
+
+    /// Has what this Session observed of each terminal that runs on under another physical
+    /// identity follow it, where `renamed` gives that identity: its process samples, its semantic
+    /// observations, the Agent session it was resumed with, and its Agent's reports. So its Agent
+    /// stays recognised, with its state and history, and no Client sees it end and start again.
+    fn follow_terminals(
+        &mut self,
+        renamed: impl Fn(&TerminalAgentBinding) -> Option<TerminalAgentBinding>,
+    ) {
+        let held = self
+            .process_samples
+            .values_mut()
+            .map(|sample| &mut sample.target)
+            .chain(
+                self.terminal_observations
+                    .values_mut()
+                    .map(|observed| &mut observed.physical),
+            )
+            .chain(
+                self.carried_agent_sessions
+                    .values_mut()
+                    .map(|(physical, _)| physical),
+            );
+        for physical in held {
+            if let Some(followed) = renamed(physical) {
+                *physical = followed;
+            }
+        }
+        if let Some(workbench) = self.workbench.as_mut() {
+            workbench.follow_terminal_agents(renamed);
+        }
+    }
+}
+
+/// An identity as the Workbench names it.
+fn hex(bytes: [u8; 16]) -> String {
+    format!("{:032x}", u128::from_be_bytes(bytes))
 }

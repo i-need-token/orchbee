@@ -92,6 +92,8 @@ The existing `working` → `idle` notification remains a quiet-transition signal
 A candidate is eligible only after its delay and after at least one later successful complete draw,
 so zero delay still gives the visible pane an acknowledgement opportunity. At delivery the reducer
 rechecks the exact binding, sequence, state, Agent label, configuration revision and unseen state.
+A terminal that [moved to another Host](native-client-attention.md#physical-terminal-observation-and-paint)
+with its sequence going on takes its observation and candidate along under the new binding.
 A successful exact paint suppresses both popup and sound for that Client; another Client remains
 independent. This notification-only suppression is exact-version scoped and does not mark an
 attention badge seen while outer focus is known lost. Removal, replacement, state change,

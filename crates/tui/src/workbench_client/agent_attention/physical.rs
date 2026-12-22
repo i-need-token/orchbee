@@ -4,7 +4,8 @@ use std::collections::BTreeMap;
 use orchbee_agent_observation_protocol::AgentLaunchBinding;
 use orchbee_workbench_protocol::{
     ClientTerminalAgentAttentionEntry, ClientTerminalAgentAttentionSnapshot,
-    ClientTerminalAgentAttentionVersion, TerminalAgentStateSnapshot, WorkbenchRevision,
+    ClientTerminalAgentAttentionVersion, PanelAgentState, TerminalAgentStateSnapshot,
+    WorkbenchRevision,
 };
 
 pub(in crate::workbench_client) use crate::workbench_client::agent_read_port::physical_attention::{
@@ -101,10 +102,9 @@ impl PhysicalAttentionState {
         let mut entries = BTreeMap::new();
         for current in &round.states {
             let id = current.binding.presentation_id.as_str();
-            let previous = self
-                .entries
-                .get(id)
-                .filter(|old| old.current.binding == current.binding);
+            let previous = self.entries.get(id).filter(|old| {
+                terminal_version(&old.current).continues_in(&terminal_version(current))
+            });
             if let Some(old) = previous
                 && (current.sequence < old.current.sequence
                     || (current.sequence == old.current.sequence
@@ -301,6 +301,21 @@ impl PhysicalAttentionState {
             }
         }
         acknowledged
+    }
+}
+
+fn terminal_version(
+    state: &TerminalAgentStateSnapshot,
+) -> crate::agent_unread::TerminalVersion<'_, PanelAgentState> {
+    crate::agent_unread::TerminalVersion {
+        generation: state.binding.generation.as_str(),
+        host: (
+            state.binding.host_epoch.as_str(),
+            state.binding.host_terminal_id.as_str(),
+        ),
+        sequence: state.sequence.value(),
+        agent: state.agent.as_deref(),
+        state: state.state,
     }
 }
 

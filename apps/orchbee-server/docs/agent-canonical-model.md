@@ -282,7 +282,8 @@ terminal access. The protocol schema and CLI envelope versions must agree with e
 ## Process identity state
 
 On Windows the Session keeps one identity state per exact Terminal generation, fed only by complete
-Host process samples and failed sample attempts. The Agent observation protocol's per-sample
+Host process samples and failed sample attempts. It follows a Terminal whose Worker was replaced or
+that moved to another Host, since its programs ran on. The Agent observation protocol's per-sample
 verdict names the outermost candidate anchor, by process identifier and creation time, or why no
 anchor can be named. The state turns verdicts into one result: `agent` with grade `recognized` or
 `confirmed`, `none`, `unknown` with one closed reason, or `unsupported` with `remote-execution`.
@@ -296,9 +297,8 @@ anchor can be named. The state turns verdicts into one result: `agent` with grad
   last named the run's provider while it stays readable with the same command line, though its
   image no longer names it: an updater may rename the file a running Agent runs from to a form no
   registry entry lists, and exec, the only way one process runs another program, replaces its
-  command line. That proof outlives the identity state: a Worker replacement or a Host move hands it
-  to the Terminal's next generation, and the
-  [binding record](workbench-checkpoint.md#binding-record) to a Server that adopts the Terminal,
+  command line. That proof outlives the Server: the
+  [binding record](workbench-checkpoint.md#binding-record) hands it to one that adopts the Terminal,
   where it names the Agent only while the same anchor reads with the same command line, so the run
   settles there again. An Agent proven by a Server that wrote no proof, or in a record written
   without them over its bound, is recognised only by what its process shows.

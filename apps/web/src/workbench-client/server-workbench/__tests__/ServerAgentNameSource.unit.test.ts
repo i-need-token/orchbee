@@ -17,11 +17,11 @@ const BINDING = {
 };
 
 /** The session and binding as the Server's own answer types them. */
-function stateFixture(): {
+function stateFixture(named: Readonly<Record<keyof typeof BINDING, string>> = BINDING): {
 	readonly binding: ServerTerminalAgentBinding;
 	readonly sessionId: ReturnType<typeof parseStates>['sessionId'];
 } {
-	const response = parseStates();
+	const response = parseStates(named);
 	const binding =
 		response.outcome.kind === 'states'
 			? response.outcome.presentations[0]?.snapshot?.binding
@@ -30,7 +30,7 @@ function stateFixture(): {
 	return { binding, sessionId: response.sessionId };
 }
 
-function parseStates() {
+function parseStates(binding: Readonly<Record<keyof typeof BINDING, string>>) {
 	const response = parseWorkbenchResponse({
 		kind: 'workbench.panel-agent.result',
 		outcome: {
@@ -38,7 +38,7 @@ function parseStates() {
 			presentations: [
 				{
 					presentationId: PRESENTATION,
-					snapshot: { agent: 'claude', binding: BINDING, sequence: '1', state: 'working' },
+					snapshot: { agent: 'claude', binding, sequence: '1', state: 'working' },
 				},
 			],
 			reportRevision: '1',
@@ -214,6 +214,70 @@ describe('ServerAgentNameSource', () => {
 		});
 		source.dispose();
 		expect(source.getSnapshot().size).toBe(0);
+	});
+
+	it('keeps the names of a terminal that moves to another Host, also over a round it overtakes', async () => {
+		const { binding, sessionId } = stateFixture();
+		const hosted = (host: number, generation = BINDING.generation) =>
+			stateFixture({ ...BINDING, generation, hostEpoch: hex(host), hostTerminalId: hex(host + 1) })
+				.binding;
+		const bindings: Readonly<Record<string, ServerTerminalAgentBinding>> = {
+			first: binding,
+			replaced: hosted(0x70, hex(0x99)),
+			second: hosted(0x50),
+			third: hosted(0x60),
+		};
+		let shown = 'first';
+		let changed = (): void => undefined;
+		let rounds = 0;
+		let release = (): void => undefined;
+		const held = new Promise<void>((resolve) => {
+			release = resolve;
+		});
+		const source = new ServerAgentNameSource(
+			{
+				exchange: async (request) => {
+					// Each round begins with the names list. The second waits, and no later one answers.
+					if (request[2] === 0x41) rounds += 1;
+					if (rounds === 2) await held;
+					if (rounds > 2) await new Promise(() => undefined);
+					return exchange(request);
+				},
+			},
+			{ onEnded: () => () => undefined, snapshot: { sessionId } },
+			{
+				getSnapshot: () => ({
+					complete: true,
+					presentations: new Map([
+						[PRESENTATION, { agent: 'claude', binding: shown, sequence: 1n, state: 'working' }],
+					]),
+				}),
+				subscribe: (listener) => {
+					changed = listener;
+					return () => undefined;
+				},
+				terminalBinding: (observation) => bindings[observation.binding],
+			},
+		);
+		const names = { name: 'scout', reportedTitle: 'Ship login', terminalTitle: 'Fix tests' };
+		const move = (to: string): void => {
+			shown = to;
+			changed();
+		};
+		await vi.waitFor(() => {
+			expect(source.getSnapshot().get(PRESENTATION)).toEqual({ ...names, binding: 'first' });
+		});
+		move('second');
+		expect(source.getSnapshot().get(PRESENTATION)).toEqual({ ...names, binding: 'second' });
+		// The round that reads the second Host's terminal ends after the terminal has moved on.
+		move('third');
+		release();
+		await vi.waitFor(() => expect(rounds).toBe(3));
+		expect(source.getSnapshot().get(PRESENTATION)).toEqual({ ...names, binding: 'third' });
+		// Another terminal in its place has names of its own.
+		move('replaced');
+		expect(source.getSnapshot().get(PRESENTATION)?.binding).not.toBe('replaced');
+		source.dispose();
 	});
 
 	it('serves subscribe and getSnapshot detached from the instance, as useSyncExternalStore calls them', () => {

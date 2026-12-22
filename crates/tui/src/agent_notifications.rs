@@ -2,6 +2,7 @@
 
 // module-layer: values
 
+use crate::agent_unread::TerminalVersion;
 use std::collections::BTreeMap;
 
 const MAXIMUM_OBSERVATIONS: usize = 4096;
@@ -60,6 +61,23 @@ pub(crate) struct AgentNotificationObservation {
     pub(crate) agent: Option<String>,
     pub(crate) state: AgentNotificationState,
     pub(crate) seen: bool,
+}
+
+impl AgentNotificationObservation {
+    /// Whether `next` was read from the same terminal, which may have moved to another Host.
+    fn continues_in(&self, next: &Self) -> bool {
+        self.version().continues_in(&next.version())
+    }
+
+    fn version(&self) -> TerminalVersion<'_, AgentNotificationState> {
+        TerminalVersion {
+            generation: &self.identity.generation,
+            host: (&self.identity.host_epoch, &self.identity.host_terminal_id),
+            sequence: self.sequence,
+            agent: self.agent.as_deref(),
+            state: self.state,
+        }
+    }
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -223,7 +241,7 @@ impl AgentNotificationScheduler {
             let candidate =
                 previous.and_then(|previous| self.next_candidate(now_millis, previous, &current));
             let displayed = previous.is_some_and(|previous| {
-                previous.observation.identity == current.identity
+                previous.observation.continues_in(&current)
                     && previous.observation.sequence == current.sequence
                     && previous.displayed
             });
@@ -247,7 +265,7 @@ impl AgentNotificationScheduler {
         previous: &Tracked,
         current: &AgentNotificationObservation,
     ) -> Option<Candidate> {
-        if previous.observation.identity != current.identity
+        if !previous.observation.continues_in(current)
             || previous.observation.agent != current.agent
         {
             return None;
@@ -255,7 +273,11 @@ impl AgentNotificationScheduler {
         if previous.observation.sequence == current.sequence {
             return (!current.seen && !previous.displayed)
                 .then(|| previous.candidate.clone())
-                .flatten();
+                .flatten()
+                .map(|candidate| Candidate {
+                    identity: current.identity.clone(),
+                    ..candidate
+                });
         }
         if current.seen {
             return None;

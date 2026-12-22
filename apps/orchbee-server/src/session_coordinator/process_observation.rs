@@ -192,7 +192,7 @@ fn retains(terminals: &TerminalCoordinator, (worker, terminal): &(String, String
     )
 }
 pub(super) struct Sample {
-    target: TerminalAgentBinding,
+    pub(super) target: TerminalAgentBinding,
     started: Instant,
     identity: identity::IdentityState,
     input_revision: u64,
@@ -834,9 +834,8 @@ impl SessionCoordinator {
     }
 
     /// Keeps the samples of each exact Terminal generation `registered` names. A dropped sample's
-    /// proof waits for the next generation of its Terminal, such as after a Worker replacement or
-    /// a Host move, while the Session retains that Terminal in any phase; a Terminal it no longer
-    /// retains keeps none.
+    /// proof waits for the next generation of its Terminal while the Session retains that Terminal
+    /// in any phase; a Terminal it no longer retains keeps none.
     fn retain_process_samples(&mut self, registered: &[TerminalAgentBinding]) {
         let carried = &mut self.carried_recognitions;
         self.process_samples.retain(|key, sample| {

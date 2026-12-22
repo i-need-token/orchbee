@@ -124,6 +124,20 @@ fn endpoint_baseline_changed_new_rebound_and_restart_versions_are_distinct() {
     changed.rows = rows.into();
     assert!(attention.project(&local, &Arc::new(changed)).unwrap()[0].seen);
 }
+/// An update moves a running terminal to another Host: its Agent's row stays as seen as it was.
+#[test]
+fn a_moved_terminals_row_stays_as_seen_as_it_was() {
+    use orchbee_agent_observation_protocol::{AgentHostEpoch, AgentHostTerminalId};
+    let mut attention = Attention::default();
+    let mut done = row();
+    done.state = PanelAgentState::Done;
+    let round = super::super::test_support::checkpoint(vec![done.clone()]);
+    assert!(attention.project(&Choice::Local, &round).unwrap()[0].seen);
+    done.target.physical.host_epoch = AgentHostEpoch::parse(&"6".repeat(32)).unwrap();
+    done.target.physical.host_terminal_id = AgentHostTerminalId::parse(&"7".repeat(32)).unwrap();
+    let round = super::super::test_support::checkpoint(vec![done]);
+    assert!(attention.project(&Choice::Local, &round).unwrap()[0].seen);
+}
 #[test]
 fn invalid_complete_checkpoint_preserves_prior_attention_and_missing_members_are_pruned() {
     let mut attention = Attention::default();

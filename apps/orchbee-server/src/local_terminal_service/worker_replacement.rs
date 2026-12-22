@@ -72,7 +72,8 @@ impl LocalTerminalService {
     }
 
     /// Rebinds the binding of `terminal` that `worker` holds from `from` to `to`, the Host terminal
-    /// that Worker moved it to; whether one still named `from`.
+    /// that Worker moved it to; whether one still named `from`. Its title follows it first, so no
+    /// read finds the terminal without one.
     pub(crate) fn rebind_moved(
         &self,
         worker: WorkerPlacement,
@@ -80,6 +81,12 @@ impl LocalTerminalService {
         from: HostTerminalIdentity,
         to: HostTerminalIdentity,
     ) -> io::Result<bool> {
+        let titles = self
+            .workers
+            .lock()
+            .map_err(|_| io::Error::other("Worker registry poisoned"))?
+            .terminal_titles();
+        titles.follow(worker.generation, from, to);
         Ok(self
             .coordinator
             .lock()

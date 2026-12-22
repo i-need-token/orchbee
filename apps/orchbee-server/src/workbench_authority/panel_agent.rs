@@ -810,6 +810,30 @@ impl WorkbenchAuthority {
 }
 
 impl WorkbenchAuthority {
+    /// Has the reports and history of each terminal that runs on under another physical identity
+    /// follow it, where `renamed` gives that identity. Nothing about its Agent changed, so no Agent
+    /// event says so; the revision every Client fences its reads with advances, because what they
+    /// read names the identity.
+    pub fn follow_terminal_agents(
+        &mut self,
+        renamed: impl Fn(&TerminalAgentBinding) -> Option<TerminalAgentBinding>,
+    ) {
+        let Some(revision) = self.panel_agent.revision.checked_add(1) else {
+            return;
+        };
+        let mut followed = false;
+        for resource in self.panel_agent.resources.values_mut() {
+            if let Some(physical) = renamed(&resource.physical) {
+                resource.physical = physical;
+                followed = true;
+            }
+        }
+        if followed {
+            self.panel_agent.revision = revision;
+            self.event_journal().terminals_followed();
+        }
+    }
+
     /// Retires explicit reports only for removed memberships or positively replaced retained generations.
     /// Missing Host facts preserve historical report state and never synthesize process exit.
     /// # Errors

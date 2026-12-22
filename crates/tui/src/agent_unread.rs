@@ -1,5 +1,6 @@
 //! Which Agent state changes give the person something new to look at and so mark the Agent
-//! unread. The local physical acknowledgement owner and the machine Agent rows share this rule.
+//! unread, and which two versions belong to one terminal. The local physical acknowledgement owner
+//! and the machine Agent rows share both rules, and the Agent notifications the second one.
 
 // module-layer: values
 
@@ -10,6 +11,34 @@ use orchbee_workbench_protocol::{AgentCompletion, PanelAgentState};
 pub struct UnreadVersion {
     pub state: PanelAgentState,
     pub completion: AgentCompletion,
+}
+
+/// One Agent version of the terminal in a Presentation, as the owners that keep the last one they
+/// read compare it with the next.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct TerminalVersion<'a, State> {
+    /// The incarnation of the terminal, which it keeps when the Session moves it to another Host.
+    pub(crate) generation: &'a str,
+    /// The epoch of the Host that runs it and its identity there.
+    pub(crate) host: (&'a str, &'a str),
+    pub(crate) sequence: u64,
+    pub(crate) agent: Option<&'a str>,
+    pub(crate) state: State,
+}
+
+impl<State: PartialEq> TerminalVersion<'_, State> {
+    /// Whether `next` was read from the terminal of this version, so what the person saw of it
+    /// still counts. A terminal that moved to another Host is still that terminal while its
+    /// versions go on from this one; an older Server starts them over there, which reads as a
+    /// terminal seen for the first time.
+    pub(crate) fn continues_in(&self, next: &Self) -> bool {
+        self.generation == next.generation
+            && (self.host == next.host
+                || self.sequence < next.sequence
+                || (self.sequence == next.sequence
+                    && self.agent == next.agent
+                    && self.state == next.state))
+    }
 }
 
 /// Whether a terminal's new Agent version starts seen. A finished turn, a request or a failure

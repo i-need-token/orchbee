@@ -184,6 +184,37 @@ fn seen_state_identity_and_configuration_changes_cancel_old_candidates() {
     assert_eq!(scheduler.take_ready(8_000, true), None);
 }
 
+/// An update may move a terminal to another Host in the second before its notification is due: the
+/// notification still comes, once, and names the terminal as it is named by then.
+#[test]
+fn a_terminal_that_moves_keeps_its_due_notification() {
+    let first = identity("pane", "generation-1");
+    let moved = AgentNotificationIdentity {
+        host_epoch: "newer-host-epoch".into(),
+        host_terminal_id: "moved-terminal".into(),
+        ..first.clone()
+    };
+    let mut scheduler = AgentNotificationScheduler::default();
+    for (now, identity, sequence, state) in [
+        (0, &first, 1, AgentNotificationState::Working),
+        (100, &first, 2, AgentNotificationState::Idle),
+        (600, &moved, 2, AgentNotificationState::Idle),
+    ] {
+        observe(&mut scheduler, now, observation(identity, sequence, state));
+    }
+    scheduler.after_draw();
+    assert_eq!(scheduler.take_ready(1_099, true), None);
+    let command = scheduler.take_ready(1_100, true).unwrap();
+    assert_eq!((command.identity, command.sequence), (moved.clone(), 2));
+    observe(
+        &mut scheduler,
+        1_200,
+        observation(&moved, 2, AgentNotificationState::Idle),
+    );
+    scheduler.after_draw();
+    assert_eq!(scheduler.take_ready(9_000, true), None);
+}
+
 #[test]
 fn client_acknowledgement_is_local_and_busy_sink_preserves_one_exact_candidate() {
     let id = identity("pane", "generation-1");

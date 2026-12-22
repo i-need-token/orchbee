@@ -219,6 +219,44 @@ fn titles_follow_identity_generation_and_removal() {
     assert_eq!(titles.next_read(now + READ_INTERVAL), NextRead::Wait(None));
 }
 
+/// A terminal that moved to another Host keeps its title under its new identity until the Worker
+/// reports one for it, whichever of the two identities the Worker reports first.
+#[test]
+fn a_moved_terminal_keeps_its_title() {
+    let titles = TerminalTitles::default();
+    let now = Instant::now();
+    titles.begin(worker(), generation(1));
+    let (from, to) = (identity(1, 1), identity(2, 1));
+    let request = read(&titles, now);
+    titles.apply(
+        &request,
+        Some(page(vec![observed(from, Some("build"))], 1, true)),
+        now,
+    );
+    titles.follow(WorkerGeneration::new(generation(1)), from, to);
+    assert_eq!(shown(&titles, 1, from), text("build"));
+    assert_eq!(shown(&titles, 1, to), text("build"));
+
+    let gone = TerminalTitleRow {
+        identity: from,
+        observation: TerminalTitleObservation::Unavailable,
+    };
+    titles.note(generation(1), generation(3));
+    let request = read(&titles, now + READ_INTERVAL);
+    titles.apply(&request, Some(page(vec![gone], 2, false)), now);
+    assert_eq!(shown(&titles, 1, from), PresentationTitle::Unavailable {});
+    assert_eq!(shown(&titles, 1, to), text("build"));
+    let request = read(&titles, now + READ_INTERVAL);
+    titles.apply(
+        &request,
+        Some(page(vec![observed(to, Some("tests"))], 3, true)),
+        now,
+    );
+    // A terminal the Worker already reports under its new identity keeps what it reported.
+    titles.follow(WorkerGeneration::new(generation(1)), from, to);
+    assert_eq!(shown(&titles, 1, to), text("tests"));
+}
+
 #[test]
 fn the_registry_stays_bounded_and_publishes_only_title_changes() {
     let titles = TerminalTitles::default();

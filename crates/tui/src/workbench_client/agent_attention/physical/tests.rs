@@ -176,6 +176,38 @@ fn physical_replacement_removal_and_child_entries_do_not_inherit_seen() {
     assert_eq!(seen(&owner, &replacement), Some(false));
 }
 
+/// An update moves a running terminal to another Host. What the person saw of its Agent still
+/// counts there, and what they did not see stays new. A Server that starts the Agent's versions over
+/// with the move reads as a terminal seen for the first time, not as a broken round.
+#[test]
+fn a_terminal_that_moved_to_another_host_keeps_what_was_seen_of_it() {
+    let on = |host: u64, sequence, state_: PanelAgentState| {
+        let mut moved = state(1, 1, sequence);
+        moved.binding.host_epoch = serde_json::from_value(format!("{host:032x}").into()).unwrap();
+        moved.binding.host_terminal_id =
+            serde_json::from_value(format!("{host:032x}").into()).unwrap();
+        moved.state = state_;
+        moved
+    };
+    let mut owner = PhysicalAttentionState::default();
+    let seen_done = on(1, 4, PanelAgentState::Done);
+    publish(&mut owner, 4, std::slice::from_ref(&seen_done));
+    assert_eq!(seen(&owner, &seen_done), Some(true));
+    let moved = on(2, 4, PanelAgentState::Done);
+    publish(&mut owner, 5, std::slice::from_ref(&moved));
+    assert_eq!(seen(&owner, &moved), Some(true));
+
+    let unseen = on(2, 5, PanelAgentState::Blocked);
+    publish(&mut owner, 6, std::slice::from_ref(&unseen));
+    let moved = on(3, 5, PanelAgentState::Blocked);
+    publish(&mut owner, 7, std::slice::from_ref(&moved));
+    assert_eq!(seen(&owner, &moved), Some(false));
+
+    let started_over = on(4, 1, PanelAgentState::Done);
+    publish(&mut owner, 8, std::slice::from_ref(&started_over));
+    assert_eq!(seen(&owner, &started_over), Some(false));
+}
+
 #[test]
 fn ordinary_terminal_changes_do_not_create_agent_badges() {
     let mut owner = PhysicalAttentionState::default();

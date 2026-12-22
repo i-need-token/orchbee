@@ -4,11 +4,12 @@
 // module-layer: state
 
 use super::checkpoint::{Checkpoint, MAXIMUM_ROWS};
-use crate::agent_unread::UnreadVersion;
+use crate::agent_unread::{TerminalVersion, UnreadVersion};
 use crate::machines::Choice;
 use orchbee_agent_observation_protocol::AgentLaunchBinding;
 use orchbee_workbench_protocol::{
-    ClientTerminalAgentAttentionSnapshot, SessionId, TerminalPresentationId, WorkbenchRevision,
+    ClientTerminalAgentAttentionSnapshot, PanelAgentState, SessionId, TerminalPresentationId,
+    WorkbenchRevision,
 };
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -26,6 +27,23 @@ struct Endpoint {
     session: SessionId,
     report: WorkbenchRevision,
     versions: BTreeMap<TerminalPresentationId, Version>,
+}
+fn terminal_version<'a>(
+    binding: &'a AgentLaunchBinding,
+    sequence: WorkbenchRevision,
+    agent: &'a str,
+    state: PanelAgentState,
+) -> TerminalVersion<'a, PanelAgentState> {
+    TerminalVersion {
+        generation: binding.generation.as_str(),
+        host: (
+            binding.host_epoch.as_str(),
+            binding.host_terminal_id.as_str(),
+        ),
+        sequence: sequence.value(),
+        agent: Some(agent),
+        state,
+    }
 }
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub(crate) struct Attention {
@@ -57,9 +75,18 @@ impl Attention {
             {
                 return Err(());
             }
+            let current = terminal_version(
+                &row.target.physical,
+                row.sequence,
+                &row.target.agent,
+                row.state,
+            );
             let old = previous
                 .and_then(|e| e.versions.get(&row.target.member))
-                .filter(|v| v.binding == row.target.physical);
+                .filter(|v| {
+                    terminal_version(&v.binding, v.sequence, &v.agent, v.facts.state)
+                        .continues_in(&current)
+                });
             if old.is_some_and(|v| {
                 v.sequence > row.sequence
                     || (v.sequence == row.sequence

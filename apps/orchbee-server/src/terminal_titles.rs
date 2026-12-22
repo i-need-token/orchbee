@@ -94,6 +94,18 @@ impl TerminalTitles {
         self.publish(changed);
     }
 
+    /// The terminal `generation` serves as `from` runs on as `to`: it keeps its title until the
+    /// Worker reports one for `to`. Until it reports `from` unavailable, both hold it.
+    pub(crate) fn follow(
+        &self,
+        generation: WorkerGeneration,
+        from: HostTerminalIdentity,
+        to: HostTerminalIdentity,
+    ) {
+        let changed = self.lock().follow(generation, from, to);
+        self.publish(changed);
+    }
+
     /// Waits for a wake, the deadline or a stop, whichever comes first.
     pub(crate) fn wait(&self, deadline: Option<Instant>) {
         let state = self.lock();
@@ -332,6 +344,31 @@ impl State {
                 false
             }
         }
+    }
+
+    fn follow(
+        &mut self,
+        generation: WorkerGeneration,
+        from: HostTerminalIdentity,
+        to: HostTerminalIdentity,
+    ) -> bool {
+        let Some(current) = self.generation_mut(generation) else {
+            return false;
+        };
+        let key = to.terminal_id().as_bytes();
+        if current.titles.len() >= MAXIMUM_TERMINALS || current.titles.contains_key(&key) {
+            return false;
+        }
+        let Some((_, title)) = current
+            .titles
+            .get(&from.terminal_id().as_bytes())
+            .filter(|(retained, _)| *retained == from)
+            .cloned()
+        else {
+            return false;
+        };
+        current.titles.insert(key, (to, title));
+        true
     }
 
     fn title(

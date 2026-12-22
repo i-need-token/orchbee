@@ -73,12 +73,17 @@ unavailable canonical observations cannot be used as physical evidence or vice v
 | First complete baseline                                         | Seed current physical sequences as seen.                                                                                               |
 | Same binding and Agent, newer semantic sequence                 | Replace the current state; the new sequence is unseen when it hands over, seen when it works, else keeps the previous acknowledgement. |
 | Message/reference-only update                                   | Preserve acknowledgement because the semantic sequence is unchanged.                                                                   |
+| Same terminal moved to another Host, sequence going on          | Follow it: an unchanged sequence keeps the previous acknowledgement, a newer one counts as above.                                      |
 | New physical binding, another Agent or reappearing entry        | After the initial baseline, start unseen when the state hands over, else seen.                                                         |
 | Removed or unavailable binding                                  | Remove its readable entry; no seen/unseen fact is manufactured.                                                                        |
 | Sequence regression or changed Agent/state at the same sequence | Reject the round before any partial publication.                                                                                       |
 | Failed round within ten seconds of the last complete one        | Keep entries and notification baselines: a commit landing inside a read says nothing about them.                                       |
 | Older read failure, retirement or shutdown                      | Disable acknowledgement; interrupt and join owned readers.                                                                             |
 | Successful visible paint                                        | Acknowledge only the exact binding/sequence, Host frame route and paint serial still current after drawing.                            |
+
+A terminal that an update moves to another Host keeps its Presentation and `generation` and changes
+only its Host epoch and terminal ID, and the Server goes on with its Agent's sequence. An older
+Server starts the sequence over there, which makes the binding a new one.
 
 The existing overlay, scrollback, maximization, geometry and outer-focus gates apply to physical paint too.
 An old Host frame cannot acknowledge a replacement terminal. A read never counts as a paint.
