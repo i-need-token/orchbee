@@ -276,6 +276,19 @@ function shouldUseNativeTextInput(event: KeyboardEvent): boolean {
 	return /^[0-9]$/.test(event.key) || !/^[A-Za-z]$/.test(event.key);
 }
 
+/**
+ * Whether a press outside macOS is a zoom key of the window, which the program never gets: Control
+ * with the character plus, whichever key types it, or with the number pad's minus or zero.
+ */
+function isWindowZoomPress(event: KeyboardEvent): boolean {
+	if (!event.ctrlKey || event.altKey || event.metaKey) return false;
+	return (
+		event.key === '+' ||
+		(event.key === '-' && event.code === 'NumpadSubtract') ||
+		(event.key === '0' && event.code === 'Numpad0')
+	);
+}
+
 function clipboardContainsImage(clipboardData: DataTransfer | null): boolean {
 	const items = clipboardData?.items;
 	if (items === undefined) return false;
@@ -5878,7 +5891,7 @@ export class ProjectedTerminal {
 			return;
 		}
 		if ((event.ctrlKey || event.metaKey) && event.code === 'KeyV') return;
-		if (this.#surfaceMousePlatform === 'macos' && event.metaKey) return;
+		if (this.#surfaceMousePlatform === 'macos' ? event.metaKey : isWindowZoomPress(event)) return;
 		if (!this.#inputOperationIsCurrent(inputOperationEpoch)) {
 			if (!preserveNativeDefault) event.preventDefault();
 			event.stopPropagation();

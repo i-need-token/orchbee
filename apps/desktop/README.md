@@ -698,7 +698,9 @@ its process and reloads it once that process is gone.
   roles, so the system still performs them. It is installed once the window has opened, because a hidden title bar never opens the menu that would refresh what its
   accelerators may do. On macOS, Workbench owns `Command+W` as Close Terminal: the native Close
   Window item stays clickable but registers no accelerator, so a terminal-close key cannot fall
-  through and close the window.
+  through and close the window. Workbench sizes text with the standard zoom keys, so the zoom items
+  show the [keys it leaves to the window](../web/docs/keyboard-shortcuts.md#initial-catalog); the
+  standard keys zoom where no Workbench shortcut acts, as in Settings.
 
 ### Native window drag-region projection
 

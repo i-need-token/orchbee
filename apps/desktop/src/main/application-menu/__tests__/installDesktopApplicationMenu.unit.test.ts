@@ -107,6 +107,26 @@ describe('installDesktopApplicationMenu', () => {
 		}
 	});
 
+	it('shows no zoom key that Workbench sizes text with, and keeps those where it has no use', () => {
+		const textSizeKeys = ['=', '-', '0'].map((key) => `CommandOrControl+${key}`);
+		for (const platform of ['darwin', 'linux', 'win32'] as const) {
+			const menuApi = createMenuApi(null);
+			installDesktopApplicationMenu(createActions(), englishText, platform, menuApi);
+
+			const items = (menuApi.setApplicationMenu.mock.calls[0]?.[0]?.items ?? [])
+				.flatMap((root) => root.submenu?.items ?? [])
+				.filter(({ role }) => /zoom/iu.test(role ?? ''));
+			const shown = items.filter(({ visible }) => visible);
+			expect(shown.map(({ role }) => role)).toEqual(['resetZoom', 'zoomIn', 'zoomOut']);
+			expect(shown.filter(({ accelerator }) => textSizeKeys.includes(accelerator ?? ''))).toEqual(
+				[],
+			);
+			expect(items.map(({ accelerator }) => accelerator)).toEqual(
+				expect.arrayContaining(textSizeKeys),
+			);
+		}
+	});
+
 	it('omits Secure Keyboard Entry outside macOS', () => {
 		const actions = createActions();
 		const menuApi = createMenuApi(null);

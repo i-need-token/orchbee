@@ -1,6 +1,5 @@
 import {
 	formatKeyboardShortcutChord,
-	matchesKeyboardShortcutChord,
 	type KeyboardShortcutChord,
 	type KeyboardShortcutEvent,
 } from '@orchbee/keyboard-shortcuts';
@@ -26,7 +25,10 @@ function chord(
 	return { code, modifiers };
 }
 
-/** The keys Chrome binds the same on every platform. */
+/**
+ * The keys Chrome binds the same on every platform. The zoom keys include every one of the window's
+ * own, which would otherwise zoom a page without its address bar knowing.
+ */
 const SHARED_PAGE_KEYS: readonly WebPageKeyBinding[] = [
 	{ chord: chord('KeyW'), command: 'close' },
 	{ chord: chord('KeyL'), command: 'focus-address' },
@@ -34,8 +36,12 @@ const SHARED_PAGE_KEYS: readonly WebPageKeyBinding[] = [
 	{ chord: chord('KeyF'), command: 'find' },
 	{ chord: chord('Equal'), command: 'zoom-in' },
 	{ chord: chord('Equal', ['mod', 'shift']), command: 'zoom-in' },
+	{ chord: chord('NumpadAdd'), command: 'zoom-in' },
 	{ chord: chord('Minus'), command: 'zoom-out' },
+	{ chord: chord('Minus', ['mod', 'shift']), command: 'zoom-out' },
+	{ chord: chord('NumpadSubtract'), command: 'zoom-out' },
 	{ chord: chord('Digit0'), command: 'actual-size' },
+	{ chord: chord('Numpad0'), command: 'actual-size' },
 ];
 
 /**
@@ -47,6 +53,7 @@ const WEB_PAGE_KEYS: Readonly<Record<WorkbenchShortcutPlatform, readonly WebPage
 		...SHARED_PAGE_KEYS,
 		{ chord: chord('BracketLeft'), command: 'back' },
 		{ chord: chord('BracketRight'), command: 'forward' },
+		{ chord: chord('Digit0', ['mod', 'shift']), command: 'actual-size' },
 	],
 	standard: [
 		...SHARED_PAGE_KEYS,
@@ -83,9 +90,17 @@ export function matchWebPageKey(
 	event: KeyboardShortcutEvent,
 	platform: WorkbenchShortcutPlatform,
 ): WebPageKeyCommand | null {
+	if (event.isComposing || event.keyCode === 229 || event.repeat) return null;
+	const pressed = signature({
+		alt: event.altKey,
+		code: event.code,
+		control: event.ctrlKey,
+		meta: event.metaKey,
+		shift: event.shiftKey,
+	});
 	return (
-		WEB_PAGE_KEYS[platform].find((binding) =>
-			matchesKeyboardShortcutChord(event, binding.chord, platform),
+		WEB_PAGE_KEYS[platform].find(
+			(binding) => signature(keyFlags(binding.chord, platform)) === pressed,
 		)?.command ?? null
 	);
 }

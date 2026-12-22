@@ -105,6 +105,17 @@ export function installDesktopApplicationMenu(
 		role: NonNullable<MenuItemConstructorOptions['role']>,
 		descriptor: MessageDescriptor,
 	): MenuItemConstructorOptions => ({ label: format(descriptor), role });
+	/** A zoom item under the first of its keys, and once more, unseen, under each other one. */
+	const zoom = (
+		role: 'resetZoom' | 'zoomIn' | 'zoomOut',
+		descriptor: MessageDescriptor,
+		keys: readonly string[],
+	): MenuItemConstructorOptions[] =>
+		keys.map((accelerator, index) => ({
+			...standard(role, descriptor),
+			accelerator,
+			visible: index === 0,
+		}));
 	const darwin = platform === 'darwin';
 	const background = darwin ? actions.background : undefined;
 	const diagnostics = actions.saveDiagnosticBundle;
@@ -211,9 +222,25 @@ export function installDesktopApplicationMenu(
 		},
 		standard('toggleDevTools', desktopMenuMessages.toggleDeveloperTools),
 		separator(),
-		standard('resetZoom', desktopMenuMessages.actualSize),
-		standard('zoomIn', desktopMenuMessages.zoomIn),
-		standard('zoomOut', desktopMenuMessages.zoomOut),
+		// Workbench sizes its terminals' text with Mod+=, Mod+- and Mod+0, so each item shows a key
+		// that Workbench and a focused terminal leave to the window. The others act where the page
+		// has no use for them, as in Settings.
+		...zoom('resetZoom', desktopMenuMessages.actualSize, [
+			...(darwin ? ['Shift+Command+0'] : []),
+			'CommandOrControl+num0',
+			'CommandOrControl+0',
+		]),
+		...zoom('zoomIn', desktopMenuMessages.zoomIn, [
+			'CommandOrControl+Plus',
+			'CommandOrControl+numadd',
+			'CommandOrControl+=',
+		]),
+		...zoom('zoomOut', desktopMenuMessages.zoomOut, [
+			...(darwin ? ['Shift+Command+-'] : []),
+			'CommandOrControl+numsub',
+			'CommandOrControl+-',
+			...(darwin ? [] : ['Control+Shift+-']),
+		]),
 		separator(),
 		{
 			accelerator: darwin ? 'Control+Command+F' : 'F11',

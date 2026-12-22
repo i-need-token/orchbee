@@ -64,6 +64,12 @@ that window is suppressed and receives no separate later publication; the curren
 sole native, fallback, or no-op outcome. A cancelled timer identity and epoch are inert after repair
 and re-admission.
 
+The window keeps the keys that zoom it, as VS Code's window does over its terminal: outside macOS the
+terminal neither sends nor cancels Control with the character plus, whichever key types it, or with
+the number pad's minus or zero, so the Desktop's menu or the browser acts on them. Control with
+Shift and the hyphen stays the program's, as the shell's undo. On macOS every Command chord is left
+alone.
+
 On macOS, the projected terminal also consumes a source-neutral Option-as-Alt mode: `off`, `left`,
 `right`, or `both`. It tracks the physical Option side from `AltLeft` and `AltRight`, resolves one
 boolean semantic intent per admitted key event, and updates that mode live without recreating the

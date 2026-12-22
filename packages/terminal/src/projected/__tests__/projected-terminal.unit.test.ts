@@ -3562,6 +3562,52 @@ describe('ProjectedTerminal', () => {
 		terminal.dispose();
 	});
 
+	it('leaves the zoom keys of the window to it and keeps the chords beside them', async () => {
+		const browser = createFakeBrowser();
+		vi.stubGlobal('document', browser.document);
+		vi.stubGlobal('window', browser.document.defaultView);
+		vi.stubGlobal('navigator', { platform: 'Win32' });
+		const pressed: string[] = [];
+		const terminal = new ProjectedTerminal({
+			attachmentId,
+			creationId,
+			hostEpoch,
+			labels: { input: 'input', screen: 'screen' },
+			port: {
+				send: (command) => {
+					if (command.kind === 'key-input') pressed.push(command.payload.key);
+				},
+			},
+			terminalId,
+		});
+		await terminal.open(browser.root);
+		const input = terminal.textarea as unknown as FakeElement;
+		const preventDefault = vi.fn<() => void>();
+		const press = (code: string, key: string, shiftKey = false): void => {
+			for (const type of ['keydown', 'keyup'] as const) {
+				input.dispatch(
+					type,
+					keyboardEvent(type, code, key, 0, { ctrlKey: true, preventDefault, shiftKey }),
+				);
+			}
+		};
+
+		press('Equal', '+', true);
+		// A German layout types the plus without Shift.
+		press('BracketRight', '+');
+		press('NumpadAdd', '+');
+		press('NumpadSubtract', '-');
+		press('Numpad0', '0');
+		expect(pressed).toEqual([]);
+		expect(preventDefault).not.toHaveBeenCalled();
+
+		press('Minus', '_', true);
+		// The number pad's zero without Num Lock.
+		press('Numpad0', 'Insert');
+		expect(pressed).toEqual(['Minus', 'Minus', 'Numpad0', 'Numpad0']);
+		terminal.dispose();
+	});
+
 	it('normalizes legacy OS modifier codes to Ghostty Meta keys', async () => {
 		const browser = createFakeBrowser();
 		vi.stubGlobal('document', browser.document);
