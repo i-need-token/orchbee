@@ -203,14 +203,23 @@ impl CliText {
         Some(line)
     }
 
-    /// `on this computer`, or the machine `owner` names by the label this computer saved for it.
+    /// `on this computer` for the one the command ran on, which a terminal on another machine makes
+    /// that machine; else the Session's computer, or the machine `owner` names by its saved label.
     fn browser_machine(self, owner: &Value) -> String {
         let en = matches!(self.locale, Locale::EnUs);
-        if owner["machine"] == "local" {
+        if owner["onThisComputer"] == true {
             return if en {
                 "on this computer"
             } else {
                 "在这台电脑上"
+            }
+            .to_owned();
+        }
+        if owner["machine"] == "local" {
+            return if en {
+                "on the Session's computer"
+            } else {
+                "在会话所在的电脑上"
             }
             .to_owned();
         }

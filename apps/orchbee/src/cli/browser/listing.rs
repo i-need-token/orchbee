@@ -3,7 +3,7 @@
 //! A list names each address without its query and fragment, which may carry a one-time login code
 //! or a signature; `get` names it whole, as an Agent needs it.
 
-use super::{answer, machine_label, profile_json, refusal, registry};
+use super::{answer, machine_label, own_machine, profile_json, refusal, registry};
 use crate::{
     cli::{
         Failure, FailureKind, Output, command_interrupt::ArmedSignals,
@@ -63,6 +63,7 @@ fn read(
     drop(client);
     let source = results::snapshot_source(&snapshot);
     let pages = pages(&snapshot, registry.as_ref());
+    let own = own_machine(&snapshot);
     let desktop = registry
         .as_ref()
         .map_or(Value::Null, |registry| json!(registry.desktop));
@@ -75,7 +76,7 @@ fn read(
                 "desktop": desktop,
                 "pages": pages
                     .iter()
-                    .map(|page| row(&snapshot, page, false))
+                    .map(|page| row(&snapshot, page, &own, false))
                     .collect::<Vec<_>>(),
             },
         })),
@@ -88,7 +89,7 @@ fn read(
                 "source": source,
                 "result": {
                     "desktop": desktop,
-                    "page": row(&snapshot, found, true),
+                    "page": row(&snapshot, found, &own, true),
                 },
             }))
         }
@@ -178,8 +179,9 @@ pub(super) fn pages<'a>(
     pages
 }
 
-/// One page as the documents name it; `whole` keeps its address's query and fragment.
-fn row(snapshot: &Snapshot, page: &Page<'_>, whole: bool) -> Value {
+/// One page as the documents name it to a command that runs on `own`; `whole` keeps its address's
+/// query and fragment.
+fn row(snapshot: &Snapshot, page: &Page<'_>, own: &WorkbenchPlacement, whole: bool) -> Value {
     json!({
         "contentId": page.content_id,
         "handle": crate::invocation::handles::content(page.content_id),
@@ -187,6 +189,7 @@ fn row(snapshot: &Snapshot, page: &Page<'_>, whole: bool) -> Value {
         "title": page.title.as_str(),
         "machine": page.machine.as_str(),
         "machineLabel": machine_label(page.machine),
+        "onThisComputer": page.machine == own,
         "profile": profile_json(snapshot, page.profile),
         "place": page.place,
         "state": page.registered.map(|page| json!(page.state)),

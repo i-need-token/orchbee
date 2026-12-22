@@ -2,7 +2,9 @@
 //! machine or with another profile, as a new instance under the same identity. A page that asks
 //! before it is left is refused as `page-unsaved`: only a person may leave it.
 
-use super::{answer, choice_json, from_server, machine_label, profile_choice, refusal};
+use super::{
+    answer, choice_json, from_server, machine_label, own_machine, profile_choice, refusal,
+};
 use crate::{
     cli::{
         Failure, FailureKind, Output, command_interrupt::ArmedSignals,
@@ -116,6 +118,10 @@ fn change(
             },
             "machineLabel": match change {
                 Change::Machine(machine) => machine_label(machine),
+                Change::Profile(_) => Value::Null,
+            },
+            "onThisComputer": match change {
+                Change::Machine(machine) => json!(*machine == own_machine(&snapshot)),
                 Change::Profile(_) => Value::Null,
             },
             "profile": chosen.as_ref().map_or(Value::Null, |choice| choice_json(&snapshot, choice)),

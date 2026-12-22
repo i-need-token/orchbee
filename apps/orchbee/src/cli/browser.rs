@@ -12,6 +12,7 @@ mod profiles;
 
 use super::{
     Failure, FailureKind, Output,
+    caller_context::CallerTerminal,
     command_interrupt::{ArmedSignals, Finish},
     console_interrupt::SignalWatch,
     execution, failure_output, output, query,
@@ -259,12 +260,27 @@ fn profile_json(snapshot: &Snapshot, profile: &WebContentProfile) -> Value {
 }
 
 /// The label this computer saved for `machine`, which the documents name beside its token; `null`
-/// for this computer and for a machine it saved no label for.
+/// for the Session's computer and for a machine it saved no label for.
 fn machine_label(machine: &WorkbenchPlacement) -> Value {
     machine
         .machine()
         .and_then(|id| super::query::saved_machine_labels().remove(id.as_str()))
         .map_or(Value::Null, Value::String)
+}
+
+/// Where this command runs, as the Session names it: its terminal's machine, which may be another
+/// than the Session's computer, and the Session's computer outside the Session's terminals.
+fn own_machine(snapshot: &Snapshot) -> WorkbenchPlacement {
+    CallerTerminal::read_optional(|name| std::env::var_os(name))
+        .ok()
+        .flatten()
+        .and_then(|caller| {
+            super::results::terminal_rows(snapshot)
+                .into_iter()
+                .find(|row| caller.binds(row))
+        })
+        .and_then(|row| open::terminal_machine(snapshot, &row).ok())
+        .unwrap_or(WorkbenchPlacement::Local)
 }
 
 /// A profile choice as the machine documents name it, before a page takes it.

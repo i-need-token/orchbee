@@ -4,7 +4,8 @@
 //! into the layout with no window running, and loads once Desktop shows the Session.
 
 use super::{
-    address, answer, choice_json, from_server, machine_label, profile_choice, refusal, registry,
+    address, answer, choice_json, from_server, machine_label, own_machine, profile_choice, refusal,
+    registry,
 };
 use crate::{
     cli::{
@@ -181,6 +182,7 @@ fn execute(
             "clientId": null,
             "machine": prepared.machine.as_str(),
             "machineLabel": machine_label(&prepared.machine),
+            "onThisComputer": prepared.machine == own_machine(&snapshot),
             "profile": choice_json(&snapshot, &prepared.profile),
             "desktop": desktop(registry.as_ref(), windows.as_deref()),
             "state": state(registry.as_ref(), &placed.content),
@@ -344,7 +346,7 @@ fn caller_row(
 }
 
 /// Where the caller's terminal runs: its own machine, a child terminal's included.
-fn terminal_machine(
+pub(super) fn terminal_machine(
     snapshot: &Snapshot,
     row: &results::TerminalRow,
 ) -> Result<WorkbenchPlacement, Failure> {
@@ -692,6 +694,7 @@ fn peek(
                     "clientId": window.client_id.as_str(),
                     "machine": machine.as_str(),
                     "machineLabel": machine_label(&machine),
+                    "onThisComputer": machine == own_machine(snapshot),
                     "profile": choice_json(snapshot, &profile),
                     "desktop": desktop(registry.as_ref(), Some(std::slice::from_ref(&window))),
                     "state": state(registry.as_ref(), content_id),

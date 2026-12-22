@@ -16,7 +16,7 @@
 			"pattern": "^@content:0x[0-9a-f]+$"
 		},
 		"machine": {
-			"description": "Where the page runs, whose localhost it loads and whose network its requests leave from: local for this computer, else the machine's ID.",
+			"description": "Where the page runs, whose localhost it loads and whose network its requests leave from: local for the Session's computer, else the machine's ID.",
 			"anyOf": [
 				{
 					"const": "local"
@@ -27,8 +27,12 @@
 			]
 		},
 		"machineLabel": {
-			"description": "The name this computer saved for that machine; null for this computer or a machine it saved none for.",
+			"description": "The name this computer saved for that machine; null for the Session's computer or a machine it saved none for.",
 			"type": ["string", "null"]
+		},
+		"onThisComputer": {
+			"description": "Whether the page runs on the computer the command ran on. In a terminal of another machine that is this machine, not the Session's computer.",
+			"type": "boolean"
 		},
 		"profile": {
 			"description": "The browser profile whose logins the page uses.",
@@ -212,6 +216,7 @@
 				"clientId",
 				"machine",
 				"machineLabel",
+				"onThisComputer",
 				"profile",
 				"desktop",
 				"state",
@@ -309,6 +314,9 @@
 				},
 				"machineLabel": {
 					"$ref": "#/$defs/machineLabel"
+				},
+				"onThisComputer": {
+					"$ref": "#/$defs/onThisComputer"
 				},
 				"profile": {
 					"$ref": "#/$defs/profile"
