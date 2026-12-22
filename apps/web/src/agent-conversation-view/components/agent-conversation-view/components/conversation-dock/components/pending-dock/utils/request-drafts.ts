@@ -1,3 +1,4 @@
+import type { ConversationQuestion } from '../../../../../../../../agent-conversation-model';
 import type { QuestionDraft, RequestDraft } from '../types/request-draft';
 
 const EMPTY_DRAFT: RequestDraft = {
@@ -20,9 +21,15 @@ export function draftOf(
 	return drafts.get(requestId) ?? EMPTY_DRAFT;
 }
 
-/** What the person did with a question so far; nothing for one they have not touched. */
-export function questionDraftOf(draft: RequestDraft, questionId: string): QuestionDraft {
-	return draft.answers[questionId] ?? EMPTY_QUESTION;
+/** What the person did with a question so far, here or before that on the Agent's own screen. */
+export function questionDraftOf(
+	draft: RequestDraft,
+	{ begun, id }: ConversationQuestion,
+): QuestionDraft {
+	const here = draft.answers[id];
+	if (here !== undefined || begun === undefined) return here ?? EMPTY_QUESTION;
+	const { optionIds, other } = begun;
+	return { chosen: optionIds, note: null, other: other ?? '', otherChosen: other !== null };
 }
 
 /** What the person typed into a request and did not send, each piece apart, in the card's order. */

@@ -106,7 +106,7 @@ export function QuestionCard({
 		setConfirming(false);
 		change((current) => ({
 			...current,
-			answers: { ...current.answers, [question.id]: update(questionDraftOf(current, question.id)) },
+			answers: { ...current.answers, [question.id]: update(questionDraftOf(current, question)) },
 		}));
 	});
 	const send = useMemoizedFn(() => {
@@ -163,7 +163,7 @@ export function QuestionCard({
 		(words ?? input).focus();
 	});
 	if (question === undefined) return null;
-	const own = questionDraftOf(draft, question.id);
+	const own = questionDraftOf(draft, question);
 	let dismiss: string | null = null;
 	if (!request.blocking) dismiss = intl.formatMessage(messages.dismissAsked);
 	else if (set.dismiss !== null && source === 'claude-code') {
@@ -226,7 +226,7 @@ export function QuestionCard({
 							<QuestionTabs
 								answered={(index) => {
 									const at = set.questions[index];
-									return at !== undefined && answered(at, questionDraftOf(draft, at.id));
+									return at !== undefined && answered(at, questionDraftOf(draft, at));
 								}}
 								current={page}
 								questions={set.questions}

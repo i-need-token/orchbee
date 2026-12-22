@@ -35,9 +35,9 @@ const messages = agentConversationMessages;
  * What the Agent made of a question the person asked on the side, right under the question, a size
  * smaller than the conversation's answers and set apart from them: while the Agent answers it, a line
  * that says so, with the way to cancel it while that still can; then its answer in Markdown, folded
- * when long, or that it could not be read; or that it got no answer. Under the newest alone, a quiet line says what is
- * unusual of them all, once: that neither the conversation nor the Agent keeps them. The way to copy
- * an answer comes after it.
+ * when long, or that it could not be read; or that it got no answer. Under the newest alone, a quiet
+ * line says what is unusual of them all, once: that neither the conversation nor the Agent keeps
+ * them. The way to copy an answer comes after it.
  */
 export function SideAnswer({ row }: SideAnswerProps): ReactNode {
 	const intl = useOrchbeeIntl();

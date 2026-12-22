@@ -211,9 +211,19 @@ function questionAsked(surface: Extract<LiveInterfaceSurface, { kind: 'question'
 	if (choices.some((option) => option.number === null || option.meaning === 'write-in')) {
 		return null;
 	}
+	const checked = choices.filter((option) => option.checked === true);
+	// A text the box shows only in part reads as null, and stays there.
+	const other = surface.writing?.text ?? '';
 	const question: ConversationQuestion = {
 		allowsNote: false,
 		allowsOther: own,
+		begun:
+			checked.length === 0 && other === ''
+				? undefined
+				: {
+						optionIds: checked.map(({ number }) => String(number)),
+						other: other === '' ? null : other,
+					},
 		header: null,
 		id: 'question',
 		multiple,

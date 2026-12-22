@@ -30,7 +30,7 @@ export function unansweredQuestions(
 ): readonly number[] {
 	const places: number[] = [];
 	set.questions.forEach((question, index) => {
-		if (!answered(question, questionDraftOf(draft, question.id))) places.push(index);
+		if (!answered(question, questionDraftOf(draft, question))) places.push(index);
 	});
 	return places;
 }
@@ -42,7 +42,7 @@ export function answersOf(
 ): readonly ConversationQuestionAnswer[] {
 	const answers: ConversationQuestionAnswer[] = [];
 	for (const question of set.questions) {
-		const answer = questionDraftOf(draft, question.id);
+		const answer = questionDraftOf(draft, question);
 		if (!answered(question, answer)) continue;
 		const known = new Set(question.options.map((option) => option.id));
 		const note = answer.note?.trim() ?? '';

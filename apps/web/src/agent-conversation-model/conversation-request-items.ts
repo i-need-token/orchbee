@@ -82,6 +82,8 @@ export interface ConversationQuestion {
 	readonly allowsOther: boolean;
 	/** Whether the person can add a note to the answer. */
 	readonly allowsNote: boolean;
+	/** What the person began to answer on the Agent's own screen, where that shows it. */
+	readonly begun?: Pick<ConversationQuestionAnswer, 'optionIds' | 'other'> | undefined;
 }
 
 export interface ConversationQuestionOption {
