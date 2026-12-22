@@ -3,10 +3,11 @@
 //! cancellation without advancing the close state machine itself.
 
 use std::{
+    fmt,
     sync::{
         Arc,
         atomic::{AtomicBool, Ordering},
-        mpsc::{self, Receiver},
+        mpsc::{self, Receiver, TryRecvError},
     },
     time::Instant,
 };
@@ -33,27 +34,79 @@ impl PendingLifecycleResult {
     }
 
     pub(crate) fn wait(self) -> Result<TerminalLifecycleResult, WorkerRequestError> {
-        match self.result.recv() {
-            Ok(Ok(WorkerOperationResult::Lifecycle(result))) => Ok(result),
-            Ok(Ok(_)) => Err(WorkerRequestError::PostDeliveryOutcomeUnknown(
+        self.read(self.result.recv().ok())
+    }
+
+    /// The answer once there is one, without waiting for it. Whoever read it asks no more.
+    pub(crate) fn answered(&self) -> Option<Result<TerminalLifecycleResult, WorkerRequestError>> {
+        match self.result.try_recv() {
+            Ok(result) => Some(self.read(Some(result))),
+            Err(TryRecvError::Disconnected) => Some(self.read(None)),
+            Err(TryRecvError::Empty) => None,
+        }
+    }
+
+    /// What `delivered` answers, `None` being a carrier that went without one.
+    fn read(
+        &self,
+        delivered: Option<Result<WorkerOperationResult, WorkerRequestError>>,
+    ) -> Result<TerminalLifecycleResult, WorkerRequestError> {
+        match delivered {
+            Some(Ok(WorkerOperationResult::Lifecycle(result))) => Ok(result),
+            Some(Ok(_)) => Err(WorkerRequestError::PostDeliveryOutcomeUnknown(
                 WorkerResponseFailure::WrongResultKind,
             )),
-            Ok(Err(error)) => Err(error),
-            Err(_) if self.complete_write.load(Ordering::Acquire) => {
+            Some(Err(error)) => Err(error),
+            None if self.complete_write.load(Ordering::Acquire) => {
                 Err(WorkerRequestError::PostDeliveryOutcomeUnknown(
                     WorkerResponseFailure::CarrierStopped,
                 ))
             }
-            Err(_) => Err(WorkerRequestError::Unavailable),
+            None => Err(WorkerRequestError::Unavailable),
         }
     }
 }
 
+/// Tells a requester that does not wait that its request settled, by going with it: it is dropped
+/// once the answer was delivered, or none can come any more.
+pub(super) struct SettledNotice(Arc<dyn Fn() + Send + Sync>);
+
+impl Drop for SettledNotice {
+    fn drop(&mut self) {
+        (self.0)();
+    }
+}
+
+impl fmt::Debug for SettledNotice {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str("SettledNotice")
+    }
+}
+
 impl WorkerRequestHandle {
+    /// Queues `request` for a requester that waits for its answer.
     pub(crate) fn submit_lifecycle(
         &self,
         request: TerminalLifecycleRequest,
-    ) -> Result<super::PendingLifecycleResult, WorkerRequestError> {
+    ) -> Result<PendingLifecycleResult, WorkerRequestError> {
+        self.admit_lifecycle(request, None)
+    }
+
+    /// Queues `request` for a requester that goes on: `wake` runs, on the wire owner's thread, once
+    /// [`PendingLifecycleResult::answered`] has the answer. It must not block.
+    pub(crate) fn submit_lifecycle_waking(
+        &self,
+        request: TerminalLifecycleRequest,
+        wake: Arc<dyn Fn() + Send + Sync>,
+    ) -> Result<PendingLifecycleResult, WorkerRequestError> {
+        self.admit_lifecycle(request, Some(SettledNotice(wake)))
+    }
+
+    fn admit_lifecycle(
+        &self,
+        request: TerminalLifecycleRequest,
+        settled: Option<SettledNotice>,
+    ) -> Result<PendingLifecycleResult, WorkerRequestError> {
         if !self.is_active() {
             return Err(WorkerRequestError::Unavailable);
         }
@@ -75,6 +128,7 @@ impl WorkerRequestHandle {
             request,
             wait: super::UnwrittenWait::Since(Instant::now()),
             place: super::WindowPlace::Taken,
+            _settled: settled,
         };
         match self.queue.try_admit(RequestLane::High, pending) {
             AdmitOutcome::Admitted => Ok(PendingLifecycleResult {

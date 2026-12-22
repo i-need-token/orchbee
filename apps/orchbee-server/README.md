@@ -531,9 +531,10 @@ the Server retries. Before that
 Worker serves the Session, the Server carries out the recorded stop of each terminal it adopted as a
 Close ends one: asked to end, forced once 5 seconds pass, then disposed and forgotten by the Worker,
 all within 15 seconds. Then the bindings it imports move into its generation, and those its
-inventory lacks read unavailable, or retire when they hold a recorded stop. Close maintenance
-carries out every stop the Worker did not finish in that time and every one recorded later, one step
-at a time among the Closes. No Tab names such a terminal any more, so a stop is never given up: one
+inventory lacks read unavailable, or retire when they hold a recorded stop. Close maintenance has
+every stop the Worker did not finish in that time and every one recorded later carried out beside
+the Closes, each machine's on a thread of its own. No Tab names such a terminal any more, so a stop
+is never given up: one
 that does not finish is tried again after 15 seconds, a wait that doubles up to 10 minutes, and at
 once by the node's next Worker.
 `host-gone`, a Host gone with no Keeper left running, leaves every binding of the lost Worker
@@ -1086,6 +1087,8 @@ charge the admitted step even if owner-gate reacquisition happens after the atte
 `wait(self)` consumes the receipt and returns the exact typed result or original carrier error;
 lost completion still distinguishes pre-write Unavailable from post-write OutcomeUnknown using the
 existing complete-write marker. Dropping a receipt does not cancel the submitted operation.
+Close maintenance submits through `submit_lifecycle_waking` and does not wait: `answered()` reads the
+same result, or that there is none yet, and its wake runs on the wire owner's thread once there is.
 This boundary adds no queue, thread, timeout, retry, step counter or scheduling policy, and does not
 change the existing blocking `request()` path. Held-owner queue, timestamp bounds, backpressure,
 route rejection, completion-loss and real carrier result tests cover the admission/settlement split;

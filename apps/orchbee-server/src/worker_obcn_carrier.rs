@@ -662,6 +662,7 @@ impl WorkerRequestHandle {
                 request,
                 wait: UnwrittenWait::Since(Instant::now()),
                 place,
+                _settled: None,
             },
             (Admission::Try | Admission::Feedback, None) => PendingRequest {
                 completion: CompletionDelivery::for_request(&request, completion),
@@ -670,6 +671,7 @@ impl WorkerRequestHandle {
                 request,
                 wait: UnwrittenWait::Since(Instant::now()),
                 place,
+                _settled: None,
             },
             // A cleanup caller may stop waiting while its request stays queued.
             (Admission::Cleanup(_), _) => PendingRequest {
@@ -679,6 +681,7 @@ impl WorkerRequestHandle {
                 request,
                 wait: UnwrittenWait::Cleanup,
                 place,
+                _settled: None,
             },
         };
         let admitted = match (&pending.request, admission) {
@@ -735,6 +738,7 @@ impl WorkerRequestHandle {
                 request,
                 wait: UnwrittenWait::Cleanup,
                 place: WindowPlace::Taken,
+                _settled: None,
             },
             Some(self.cleanup_deadline()),
         );
@@ -876,6 +880,8 @@ struct PendingRequest {
     request: WorkerOperationRequest,
     wait: UnwrittenWait,
     place: WindowPlace,
+    /// Dropped after `completion`, so the requester it tells finds its answer there.
+    _settled: Option<lifecycle::SettledNotice>,
 }
 
 /// Whether a request holds one of the window's places from its write until its answer.

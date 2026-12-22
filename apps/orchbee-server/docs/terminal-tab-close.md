@@ -34,12 +34,12 @@ An open Close holds back what would change what it removes, and nothing else, be
 publication re-proves that exactly the terminals it ended stand there. Until it has published, these
 answer `terminal-busy`:
 
-| Open Close         | Held back                                                                                                                                                                     |
-| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| One child terminal | Starting that child and changing its machine                                                                                                                                  |
-| A Panel            | A new child terminal in it, starting any of its terminals, changing the machine of any of them, and moving the Panel to another Tab or its content to another place           |
-| A Tab              | The same in each of its Panels, and every split, Panel move, Panel and content that would change its layout                                                                   |
-| A Workspace        | Every change of what its Areas of Tabs hold or where they stand, and of the Workspace's machine                                                                               |
+| Open Close         | Held back                                                                                                                                                           |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| One child terminal | Starting that child and changing its machine                                                                                                                        |
+| A Panel            | A new child terminal in it, starting any of its terminals, changing the machine of any of them, and moving the Panel to another Tab or its content to another place |
+| A Tab              | The same in each of its Panels, and every split, Panel move, Panel and content that would change its layout                                                         |
+| A Workspace        | Every change of what its Areas of Tabs hold or where they stand, and of the Workspace's machine                                                                     |
 
 Everything else goes ahead. A Panel with a closing child takes a new child, closes another one beside
 it, splits and moves. A closing Tab, or one with a closing Panel, moves within its Area of Tabs, to
@@ -505,11 +505,13 @@ renewal replaced is `stale`, whose status read shows the Server still continuing
 
 Each visible Tab has at most one Close owner, with 256 Tabs per context. Session-wide primaries and
 aliases share the [command ledger](workbench-authority.md#commit-and-replay). One maintenance owner
-serves the current single `LocalTerminalService`/Session. Each turn admits at most one Worker step,
-yields on backpressure and holds no registry/Session lock while waiting. Round-robin selection is
-not an OS fairness guarantee. Blocking receipt waits serialize Close steps in that Session; other
-Client threads may write Session state and share the existing bounded Worker carrier. Client
-disconnect does not cancel the Server-owned attempt.
+serves the current single `LocalTerminalService`/Session. Each turn settles the steps their Workers
+answered, hands out at most one more, yields on backpressure and waits for no Worker: an answer wakes
+the owner. A Worker holds one step at a time and a Close has one out at a time, so a machine that
+answers late, up to its whole response budget, holds up only the Closes that end a terminal there.
+Round-robin selection is not an OS fairness guarantee. Other Client threads may write Session state
+and share the existing bounded Worker carrier. Client disconnect does not cancel the Server-owned
+attempt.
 
 Both production Session constructors start one named maintenance thread before Client admission;
 spawn failure prevents startup. The service retains its handle and the thread holds only a weak
@@ -521,13 +523,15 @@ Reads and retained acknowledgments remain available if that owner stops.
 
 The wake flag is cleared before scanning retained canonical operations, and notifications set it
 after owner gates are released. Waiting rechecks that flag and the earliest retained due time, so
-a wake between scan and wait cannot disappear. The round-robin cursor stores only a request ID;
-all operation state remains in the primary authority record. Backpressure uses the core's 250 ms
+a wake between scan and wait cannot disappear. Between turns the owner keeps its round-robin cursor,
+a request ID, and the steps its Workers hold; all operation state remains in the primary authority
+record. Backpressure uses the core's 250 ms
 retry-not-before time without renewing its deadline. Pre-token identity/lease candidate failure
 uses the same 250 ms wake cadence, with the core deadline checked before each retry.
 A prepared exact step seal is retained before
-`submit_lifecycle`; successful enqueue is charged using `admitted_observed_at`, even after expiry,
-and its receipt is always awaited and settled outside transport-spanning owner locks. KnownDisposed
+it is submitted; successful enqueue is charged using `admitted_observed_at`, even after expiry,
+and its answer is always settled, also before an owner that stops ends, outside transport-spanning
+owner locks. KnownDisposed
 Resume validates the retained old target and local dependencies without requiring a live Worker.
 
 An attempt has **30 seconds**, **32 submitted Host steps**, and **at least 250 ms between query

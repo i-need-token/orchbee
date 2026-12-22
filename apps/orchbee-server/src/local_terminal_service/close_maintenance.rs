@@ -12,7 +12,7 @@ use std::{
     time::Instant,
 };
 
-use super::{LocalTerminalService, recorded_stops::CarriedStops};
+use super::{LocalTerminalService, tab_close::CloseTurns};
 
 #[derive(Default)]
 struct WakeState {
@@ -236,8 +236,15 @@ impl LocalTerminalService {
 
 fn run(service: Weak<LocalTerminalService>, wake: Arc<Wake>) {
     let _running = RunningOwner(Arc::clone(&wake));
-    let mut cursor = None;
-    let mut carried_stops = CarriedStops::default();
+    let mut turns = CloseTurns::default();
+    take_turns(&service, &wake, &mut turns);
+    if let Some(service) = service.upgrade() {
+        service.settle_held_steps(&mut turns.held);
+    }
+}
+
+/// Takes turns until the owner is stopped, its service is gone, or a turn cannot go on.
+fn take_turns(service: &Weak<LocalTerminalService>, wake: &Wake, turns: &mut CloseTurns) {
     loop {
         {
             let Ok(mut state) = wake.state.lock() else {
@@ -253,9 +260,9 @@ fn run(service: Weak<LocalTerminalService>, wake: Arc<Wake>) {
             return;
         };
         let popup_due = service.popup_maintenance_turn();
-        let stops_due = service.recorded_stops_turn(&mut carried_stops);
+        let stops_due = service.recorded_stops_turn();
         let graphics_due = service.graphics_maintenance_turn();
-        let Ok(due) = service.close_maintenance_turn(&mut cursor) else {
+        let Ok(due) = service.close_maintenance_turn(turns) else {
             return;
         };
         let due = [due, popup_due, stops_due, graphics_due]

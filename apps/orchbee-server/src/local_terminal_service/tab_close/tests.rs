@@ -11,9 +11,10 @@ use crate::{
 use orchbee_capability_node_protocol::{
     CapabilityNodeMessage, HostCreationId, HostEpoch, HostLaunchAccepted, HostLaunchState,
     HostTerminalId, HostTerminalIdentity, LifecycleInventoryPage, LifecycleTargetObservation,
-    LifecycleTerminalPhase, TerminalLaunchMode, TerminalLaunchOutcome, TerminalLaunchResult,
-    TerminalLifecycleAction, TerminalLifecycleOutcome, TerminalLifecycleRequest,
-    TerminalLifecycleResult, WorkerGeneration, read_message, write_message,
+    LifecycleTerminalPhase, LifecycleUnknownReason, TerminalLaunchMode, TerminalLaunchOutcome,
+    TerminalLaunchResult, TerminalLifecycleAction, TerminalLifecycleOutcome,
+    TerminalLifecycleRequest, TerminalLifecycleResult, WorkerGeneration, read_message,
+    write_message,
 };
 use orchbee_workbench_protocol::{
     ProtocolVersion, WorkbenchAction, WorkbenchCommandOutcome, WorkbenchLabel, WorkbenchRequest,

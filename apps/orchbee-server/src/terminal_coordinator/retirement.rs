@@ -8,7 +8,7 @@ use orchbee_capability_node_protocol::{
     HostTerminalIdentity, LeaseExpiresAtUnixMilliseconds, LeaseId, LifecycleStepOrdinal,
     OperationId, TERMINAL_LIFECYCLE_CAPABILITY_VERSION, TerminalId, TerminalLifecycleAction,
     TerminalLifecycleAuthorization, TerminalLifecycleRequest, TerminalOperationAuthorization,
-    TerminalOperationLease, WorkerId,
+    TerminalOperationLease, WorkerGeneration, WorkerId,
 };
 use orchbee_client_server_protocol::CreateOutcome;
 
@@ -203,32 +203,31 @@ impl TerminalCoordinator {
         self.worker_retirements.push_back(retirement);
     }
 
-    /// The next queued retirement for a Worker generation in `serving`, as a fresh lifecycle
-    /// request addressed to that generation. Retirements for a generation that serves no more are
-    /// dropped: that Worker and its Disposed records are gone. While no Worker serves, the queue
-    /// waits unchanged.
+    /// The next queued retirement for a Worker generation in `serving` but none of `held`, which
+    /// hold another lifecycle step, as a fresh lifecycle request addressed to that generation.
+    /// Retirements for a generation that serves no more are dropped: that Worker and its Disposed
+    /// records are gone. While no Worker serves, the queue waits unchanged.
     pub(crate) fn next_worker_retirement(
         &mut self,
         serving: &[WorkerPlacement],
+        held: &[(WorkerId, WorkerGeneration)],
         expiry: LeaseExpiresAtUnixMilliseconds,
     ) -> Option<TerminalLifecycleRequest> {
         if serving.is_empty() {
             return None;
         }
-        while let Some(retirement) = self.worker_retirements.pop_front() {
-            if !serving
+        self.worker_retirements.retain(|retirement| {
+            serving
                 .iter()
                 .any(|worker| matches_placement(retirement.authorization, *worker))
-            {
-                continue;
-            }
-            let request = self.worker_retirement_request(retirement, expiry);
-            if request.is_none() {
-                self.worker_retirements.push_front(retirement);
-            }
-            return request;
-        }
-        None
+        });
+        let index = self.worker_retirements.iter().position(|retirement| {
+            let authorization = retirement.authorization;
+            !held.contains(&(authorization.worker_id(), authorization.worker_generation()))
+        })?;
+        let request = self.worker_retirement_request(self.worker_retirements[index], expiry)?;
+        self.worker_retirements.remove(index);
+        Some(request)
     }
 
     fn worker_retirement_request(

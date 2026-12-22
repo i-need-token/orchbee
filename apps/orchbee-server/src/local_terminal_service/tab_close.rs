@@ -4,8 +4,7 @@
 
 use std::time::{Duration, Instant};
 
-use orchbee_capability_node_protocol::LifecycleUnknownReason;
-use orchbee_server::{CloseContinuationNext, CloseStepObservation, CloseStepPrequeueFailure};
+use orchbee_server::CloseContinuationNext;
 use orchbee_workbench_protocol::{
     WorkbenchCommand, WorkbenchCommandResult, WorkbenchRequestId, WorkbenchTabCloseRead,
     WorkbenchTabCloseReadResult, WorkbenchTabCloseResume, WorkbenchTabCloseResumeResult,
@@ -13,23 +12,31 @@ use orchbee_workbench_protocol::{
     WorkbenchWorkspaceCloseResumeResult,
 };
 
+use self::held_steps::HeldSteps;
 use super::{LocalTerminalService, lease_expiry, placement, serving_placements, target_handle};
 use crate::{
     page_registry::LeaveGate,
     session_coordinator::{PostcommitCoordinationError, command_page_unsaved},
     terminal_coordinator::WorkerPlacement,
-    worker_obcn_carrier::{WorkerOperationRequest, WorkerRequestError, WorkerResponseFailure},
     worker_registry::WorkerRegistry,
 };
 
 // Inert candidate failure yields at this cadence; it never renews the retained attempt.
 const CANDIDATE_RETRY: Duration = Duration::from_millis(250);
 pub(in crate::local_terminal_service) mod evidence;
+mod held_steps;
 pub(in crate::local_terminal_service) mod idle;
 mod idle_read;
 
 #[cfg(test)]
 mod tests;
+
+/// Where the maintenance owner stands: the Close it looked at last, and the steps its Workers hold.
+#[derive(Default)]
+pub(super) struct CloseTurns {
+    cursor: Option<WorkbenchRequestId>,
+    pub(super) held: HeldSteps,
+}
 
 impl LocalTerminalService {
     pub(crate) fn execute_project_dissolve_if_idle(
@@ -238,10 +245,14 @@ impl LocalTerminalService {
         result
     }
 
+    /// Settles the steps their Workers answered and takes the next one due, without waiting for a
+    /// Worker: an answer wakes the owner. Returns when there is more to do, `None` until it is woken.
     pub(super) fn close_maintenance_turn(
         &self,
-        cursor: &mut Option<WorkbenchRequestId>,
+        turns: &mut CloseTurns,
     ) -> Result<Option<Instant>, PostcommitCoordinationError> {
+        self.settle_answered_steps(&mut turns.held)?;
+        let held = turns.held.workers();
         let expiry = lease_expiry();
         let (close_id, token, handle, dependencies_match) = {
             let workers = self.workers.lock().ok();
@@ -259,7 +270,8 @@ impl LocalTerminalService {
                 .terminal_tab_close_operations()
                 .cloned()
                 .collect();
-            let pivot = cursor
+            let pivot = turns
+                .cursor
                 .as_ref()
                 .map_or(0, |cursor| operations.partition_point(|id| id <= cursor));
             let mut due = None;
@@ -268,7 +280,7 @@ impl LocalTerminalService {
                 let now = Instant::now();
                 let step = coordinator
                     .close_authority()?
-                    .next_terminal_tab_close_step_target(id, now)
+                    .next_terminal_tab_close_step_beside(id, &held, now)
                     .map_err(|_| PostcommitCoordinationError)?;
                 let next = step.next();
                 match next {
@@ -290,7 +302,7 @@ impl LocalTerminalService {
                 // Idle: retire what Closes ended, then let the Worker forget one Disposed record.
                 coordinator.retire_released_terminals();
                 let retirement = expiry
-                    .and_then(|expiry| coordinator.next_worker_retirement(&serving, expiry))
+                    .and_then(|expiry| coordinator.next_worker_retirement(&serving, &held, expiry))
                     .and_then(|request| {
                         let worker = request.authorization.worker_id;
                         let generation = request.authorization.worker_generation;
@@ -303,15 +315,13 @@ impl LocalTerminalService {
                 drop(workers);
                 return Ok(match retirement {
                     Some((handle, request)) => {
-                        // Every answer ends it: Retired, or a refusal that leaves the Worker a
-                        // record it no longer counts.
-                        let _answer = handle.request(WorkerOperationRequest::Lifecycle(request));
+                        self.hand_out_retirement(&mut turns.held, &handle, request);
                         Some(Instant::now())
                     }
                     None => due,
                 });
             };
-            *cursor = Some(id.clone());
+            turns.cursor = Some(id.clone());
             match next {
                 CloseContinuationNext::TargetCleanup => {
                     let runtime = step
@@ -380,79 +390,13 @@ impl LocalTerminalService {
             }
         };
 
-        // Prepared state is already retained. No owner gate spans queue admission or wait.
-        let submitted = match handle.filter(|_| dependencies_match) {
-            Some(handle) => handle.submit_lifecycle(token.request()),
-            None => Err(WorkerRequestError::Unavailable),
-        };
-        let receipt = match submitted {
-            Ok(receipt) => receipt,
-            Err(error) => {
-                let failure = match error {
-                    WorkerRequestError::Backpressure => CloseStepPrequeueFailure::Backpressure,
-                    WorkerRequestError::Unavailable => CloseStepPrequeueFailure::Unavailable,
-                    _ => CloseStepPrequeueFailure::IdentityConflict,
-                };
-                self.coordinator
-                    .lock()
-                    .map_err(|_| PostcommitCoordinationError)?
-                    .close_authority()?
-                    .reject_terminal_tab_close_step_prequeue(
-                        &close_id,
-                        token,
-                        Instant::now(),
-                        failure,
-                    )
-                    .map_err(|_| PostcommitCoordinationError)?;
-                return Ok(Some(Instant::now()));
-            }
-        };
-        // Confirmation cannot be suppressed by attempt expiry or Worker replacement.
-        #[cfg(test)]
-        self.run_close_admission_hook();
-        let confirmation = self
-            .coordinator
-            .lock()
-            .map_err(|_| PostcommitCoordinationError)
-            .and_then(|mut coordinator| {
-                coordinator
-                    .close_authority()?
-                    .confirm_terminal_tab_close_step_admitted(
-                        &close_id,
-                        &token,
-                        receipt.admitted_observed_at(),
-                    )
-                    .map_err(|_| PostcommitCoordinationError)
-            });
-        let result = receipt.wait();
-        confirmation?;
-        #[cfg(test)]
-        self.run_close_result_hook();
-        let observation = match &result {
-            Ok(result) => CloseStepObservation::Result(result),
-            // A decline means the Worker did nothing for this step.
-            Err(
-                WorkerRequestError::Unavailable
-                | WorkerRequestError::NotDelivered(_)
-                | WorkerRequestError::Declined,
-            ) => CloseStepObservation::NotDelivered,
-            Err(WorkerRequestError::PostDeliveryOutcomeUnknown(reason)) => {
-                CloseStepObservation::OutcomeUnknown(match reason {
-                    WorkerResponseFailure::TimedOut => LifecycleUnknownReason::Deadline,
-                    WorkerResponseFailure::Disconnected
-                    | WorkerResponseFailure::CarrierStopped
-                    | WorkerResponseFailure::Io(_) => LifecycleUnknownReason::TransportLost,
-                    _ => LifecycleUnknownReason::InvalidResponse,
-                })
-            }
-            Err(_) => CloseStepObservation::OutcomeUnknown(LifecycleUnknownReason::InvalidResponse),
-        };
-        self.coordinator
-            .lock()
-            .map_err(|_| PostcommitCoordinationError)?
-            .close_authority()?
-            .settle_terminal_tab_close_step(&close_id, token, Instant::now(), observation)
-            .map_err(|_| PostcommitCoordinationError)?;
+        // Prepared state is already retained. No owner gate spans queue admission.
+        self.hand_out_close_step(
+            &mut turns.held,
+            handle.filter(|_| dependencies_match).as_ref(),
+            close_id,
+            token,
+        )?;
         Ok(Some(Instant::now()))
     }
 }

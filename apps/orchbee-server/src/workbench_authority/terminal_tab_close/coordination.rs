@@ -6,7 +6,7 @@
 use std::{collections::BTreeSet, num::NonZeroU64, time::Instant};
 
 use orchbee_capability_node_protocol::{
-    TERMINAL_LIFECYCLE_CAPABILITY_VERSION, TerminalLifecycleRequest,
+    TERMINAL_LIFECYCLE_CAPABILITY_VERSION, TerminalLifecycleRequest, WorkerGeneration, WorkerId,
 };
 use orchbee_workbench_protocol::WorkbenchRequestId;
 
@@ -249,14 +249,25 @@ impl WorkbenchAuthority {
         close_request_id: &WorkbenchRequestId,
         now: Instant,
     ) -> Result<WorkbenchTabCloseStepTarget, CloseStepTokenMismatch> {
+        self.next_terminal_tab_close_step_beside(close_request_id, &[], now)
+    }
+
+    /// The next step of a Close whose Workers in `held` still hold a step, of any Close: one of
+    /// theirs waits like an outstanding one, and the terminals of the others go on.
+    pub fn next_terminal_tab_close_step_beside(
+        &mut self,
+        close_request_id: &WorkbenchRequestId,
+        held: &[(WorkerId, WorkerGeneration)],
+        now: Instant,
+    ) -> Result<WorkbenchTabCloseStepTarget, CloseStepTokenMismatch> {
         let waits = self.close_waits(close_request_id);
         let record = self
             .close_record_mut(close_request_id)
             .ok_or(CloseStepTokenMismatch)?;
-        let next = record.step(waits, now);
+        let next = record.step(waits, held, now);
         // A renewed attempt has its next step at once.
         Ok(if record.renew_if_parked(now) {
-            record.step(waits, now)
+            record.step(waits, held, now)
         } else {
             next
         })

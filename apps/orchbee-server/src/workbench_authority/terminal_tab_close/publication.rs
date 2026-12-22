@@ -88,7 +88,8 @@ impl WorkbenchAuthority {
         let Some(record) = self.close_record_mut(close_request_id) else {
             return Err(WorkbenchTabClosePublicationError::OperationUnavailable);
         };
-        if record.step(false, now).next() != super::continuation::CloseContinuationNext::Publication
+        if record.step(false, &[], now).next()
+            != super::continuation::CloseContinuationNext::Publication
             || !record.publication_ready()
         {
             record.renew_if_parked(now);

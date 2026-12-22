@@ -601,7 +601,11 @@ impl CloseRecord {
         }
     }
 
-    fn next_step(&mut self, now: Instant) -> WorkbenchTabCloseStepTarget {
+    fn next_step(
+        &mut self,
+        held: &[(WorkerId, WorkerGeneration)],
+        now: Instant,
+    ) -> WorkbenchTabCloseStepTarget {
         if self.workspace_retained {
             return WorkbenchTabCloseStepTarget {
                 target: None,
@@ -670,6 +674,16 @@ impl CloseRecord {
                 continue;
             };
             match next {
+                CloseContinuationNext::Lifecycle { .. }
+                    if self
+                        .target(index)
+                        .and_then(WorkbenchTabCloseTarget::runtime)
+                        .is_some_and(|runtime| {
+                            held.contains(&(runtime.worker_id(), runtime.worker_generation()))
+                        }) =>
+                {
+                    outstanding = true;
+                }
                 CloseContinuationNext::Lifecycle { .. } | CloseContinuationNext::TargetCleanup => {
                     self.scheduler_cursor = (index + 1) % count;
                     return WorkbenchTabCloseStepTarget {
@@ -713,17 +727,23 @@ impl CloseRecord {
         }
     }
 
-    /// The next step. While the Close `waits`, for a Worktree operation that holds it or for a
-    /// Close inside it, its ready publication is deferred without spending the attempt budget,
-    /// which restarts at the first step after the wait; lifecycle work keeps its own budget.
-    fn step(&mut self, waits: bool, now: Instant) -> WorkbenchTabCloseStepTarget {
+    /// The next step, past those of the Workers in `held`, which still hold one. While the Close
+    /// `waits`, for a Worktree operation that holds it or for a Close inside it, its ready
+    /// publication is deferred without spending the attempt budget, which restarts at the first
+    /// step after the wait; lifecycle work keeps its own budget.
+    fn step(
+        &mut self,
+        waits: bool,
+        held: &[(WorkerId, WorkerGeneration)],
+        now: Instant,
+    ) -> WorkbenchTabCloseStepTarget {
         if !waits {
             if std::mem::take(&mut self.held) {
                 for continuation in &mut self.continuations {
                     continuation.renew_publication(now);
                 }
             }
-            return self.next_step(now);
+            return self.next_step(held, now);
         }
         if !self.targets.is_empty() && !self.is_finished() && self.publication_ready() {
             self.held = true;
@@ -732,7 +752,7 @@ impl CloseRecord {
                 next: CloseContinuationNext::Parked,
             };
         }
-        let mut step = self.next_step(now);
+        let mut step = self.next_step(held, now);
         if step.next() == CloseContinuationNext::Publication {
             step.next = CloseContinuationNext::Parked;
         }

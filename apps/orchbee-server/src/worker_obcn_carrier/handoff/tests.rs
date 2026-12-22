@@ -59,6 +59,7 @@ fn pending(
             complete_write: Arc::new(AtomicBool::new(false)),
             wait: super::super::UnwrittenWait::Since(std::time::Instant::now()),
             place: super::super::WindowPlace::Taken,
+            _settled: None,
         },
         receiver,
     )

@@ -225,9 +225,10 @@ impl Fixture {
             result.outcome,
             WorkbenchCommandOutcome::TabCloseAccepted { .. }
         ));
-        let mut cursor = None;
+        let mut turns = crate::local_terminal_service::tab_close::CloseTurns::default();
         for _ in 0..6 {
-            self.service.close_maintenance_turn(&mut cursor).unwrap();
+            self.service.close_maintenance_turn(&mut turns).unwrap();
+            self.service.settle_held_steps(&mut turns.held);
         }
     }
     pub(super) fn barrier(&self) -> Result<Vec<Effect>, String> {

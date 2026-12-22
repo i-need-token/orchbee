@@ -4,7 +4,7 @@ mod idle;
 mod idle_read;
 use crate::session_coordinator::PendingTerminalTabCreate;
 use orchbee_client_server_protocol::RequestId;
-use orchbee_server::WorkbenchGrant;
+use orchbee_server::{CloseStepObservation, WorkbenchGrant};
 use orchbee_workbench_protocol::{
     WorkbenchDirectoryPath, WorkbenchProjectId, WorkbenchTerminalContextId,
     WorkbenchWorkspaceCloseRead, WorkbenchWorkspaceCloseReadOutcome, WorkbenchWorkspaceCloseResume,

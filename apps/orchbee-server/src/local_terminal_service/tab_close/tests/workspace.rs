@@ -2,7 +2,7 @@ use super::*;
 use crate::session_coordinator::PendingTerminalTabCreate;
 use crate::terminal_coordinator::{CreateInputs, LaunchCapture};
 use orchbee_client_server_protocol::RequestId;
-use orchbee_server::WorkbenchGrant;
+use orchbee_server::{CloseStepObservation, WorkbenchGrant};
 use orchbee_workbench_protocol::{
     WorkbenchCommandResult, WorkbenchDirectoryPath, WorkbenchTabMoveDirection,
     WorkbenchTerminalContextId,

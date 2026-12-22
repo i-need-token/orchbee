@@ -691,6 +691,7 @@ fn partial_request_frame_write_is_not_delivered() -> TestResult {
         request,
         wait: UnwrittenWait::Since(Instant::now()),
         place: WindowPlace::Taken,
+        _settled: None,
     };
     let carrier = create_worker_carrier_with_limits(
         LOCAL_WORKER_ID,
@@ -2098,6 +2099,7 @@ fn enqueue_waiting(
             request,
             wait,
             place: WindowPlace::Taken,
+            _settled: None,
         },
     ) {
         AdmitOutcome::Admitted => Ok(result),
@@ -3085,6 +3087,7 @@ fn pending_for_test(
             request,
             wait: UnwrittenWait::Since(Instant::now()),
             place: WindowPlace::Taken,
+            _settled: None,
         },
         result,
     ))

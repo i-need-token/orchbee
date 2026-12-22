@@ -2,12 +2,13 @@
 //! terminals a change of machine replaced. A Close published while no Worker served leaves its
 //! terminal running on the machine, and the Session records its stop; the node's next Worker ends
 //! each recorded terminal before it serves the Session, for as long as that may keep it waiting,
-//! and the maintenance owner ends the rest and those recorded since on the serving Worker, a step
-//! at a time between those of Closes. Each ends as a Close ends one: asked to end, forced once its
-//! grace passes, then disposed and forgotten, and its binding retires. A stop a Worker does not
-//! finish stays recorded and is tried there again after a growing wait, and by the Worker that
-//! serves next at once.
+//! and the maintenance owner has the rest and those recorded since ended on the serving Worker, on
+//! a thread of their own, so a machine that answers late holds up no Close. Each ends as a Close
+//! ends one: asked to end, forced once its grace passes, then disposed and forgotten, and its
+//! binding retires. A stop a Worker does not finish stays recorded and is tried there again after a
+//! growing wait, and by the Worker that serves next at once.
 use std::{
+    sync::Arc,
     thread,
     time::{Duration, Instant},
 };
@@ -55,8 +56,8 @@ enum Stage {
 }
 
 /// One recorded stop being carried out: its steps so far and when it is observed next.
-struct Carried {
-    stop: RecordedStop,
+struct Carried<'stop> {
+    stop: &'stop RecordedStop,
     ordinal: u8,
     /// Whether the Worker holds a step of this try, so the next one is a later attempt.
     taken: bool,
@@ -65,13 +66,8 @@ struct Carried {
     wait: Duration,
 }
 
-/// The recorded stops the maintenance owner is carrying out, each on the Worker it was taken up
-/// for.
-#[derive(Default)]
-pub(super) struct CarriedStops(Vec<(WorkerRequestHandle, Carried)>);
-
-impl Carried {
-    const fn new(stop: RecordedStop, now: Instant) -> Self {
+impl<'stop> Carried<'stop> {
+    const fn new(stop: &'stop RecordedStop, now: Instant) -> Self {
         Self {
             stop,
             ordinal: 0,
@@ -100,7 +96,6 @@ impl LocalTerminalService {
         held: WorkerPlacement,
         skip: &[TerminalId],
     ) -> bool {
-        let deadline = Instant::now() + CARRY_OUT;
         let Some(worker) = placement(Some(handle)) else {
             return false;
         };
@@ -112,10 +107,20 @@ impl LocalTerminalService {
         else {
             return false;
         };
-        let mut stops: Vec<Carried> = claimed
-            .into_iter()
-            .map(|stop| Carried::new(stop, now))
-            .collect();
+        self.carry_out_claimed(handle, &claimed, Some(now + CARRY_OUT))
+    }
+
+    /// Carries out `claimed` on `handle`'s Worker until each ended or that Worker left it
+    /// unfinished, or `deadline` passes, and defers those that did not end; whether each did.
+    fn carry_out_claimed(
+        &self,
+        handle: &WorkerRequestHandle,
+        claimed: &[RecordedStop],
+        deadline: Option<Instant>,
+    ) -> bool {
+        let now = Instant::now();
+        let mut stops: Vec<Carried<'_>> =
+            claimed.iter().map(|stop| Carried::new(stop, now)).collect();
         // Every terminal is asked to end before any is waited on, so the stops share one grace.
         loop {
             let now = Instant::now();
@@ -133,7 +138,7 @@ impl LocalTerminalService {
             else {
                 break;
             };
-            if next >= deadline {
+            if deadline.is_some_and(|deadline| next >= deadline) {
                 break;
             }
             thread::sleep(next.saturating_duration_since(Instant::now()));
@@ -155,15 +160,15 @@ impl LocalTerminalService {
             .is_ok_and(|coordinator| coordinator.holds_recorded_stop(worker))
     }
 
-    /// Takes up into `carried` the recorded stops due on each serving Worker, such as one of a
-    /// terminal a change of machine replaced, one that did not end before that Worker served, or
-    /// one tried before, and takes the next step of the one that waited longest. Returns when this
-    /// has more to do.
-    pub(super) fn recorded_stops_turn(&self, carried: &mut CarriedStops) -> Option<Instant> {
+    /// Has the recorded stops due on each serving Worker carried out, such as one of a terminal a
+    /// change of machine replaced, one that did not end before that Worker served, or one tried
+    /// before. Returns when the first of those deferred is due.
+    pub(super) fn recorded_stops_turn(self: &Arc<Self>) -> Option<Instant> {
         let handles = self.workers.lock().ok()?.serving_handles();
         let now = Instant::now();
-        for handle in &handles {
-            let Some(worker) = placement(Some(handle)) else {
+        let mut due: Option<Instant> = None;
+        for handle in handles {
+            let Some(worker) = placement(Some(&handle)) else {
                 continue;
             };
             let claimed =
@@ -171,32 +176,39 @@ impl LocalTerminalService {
                     .lock()
                     .ok()?
                     .claim_recorded_stops(worker, worker, &[], now);
-            carried.0.extend(
-                claimed
-                    .into_iter()
-                    .map(|stop| (handle.clone(), Carried::new(stop, now))),
-            );
+            if !claimed.is_empty() {
+                self.carry_out_beside(handle, worker, claimed);
+            }
+            let again = self.coordinator.lock().ok()?.recorded_stop_due(worker);
+            due = due.into_iter().chain(again).min();
         }
-        if let Some((handle, stop)) = carried
-            .0
-            .iter_mut()
-            .filter(|(_, stop)| stop.next <= now)
-            .min_by_key(|(_, stop)| stop.next)
+        due
+    }
+
+    /// Carries out `claimed` on `handle`'s Worker, `worker`, on a thread that ends with them and
+    /// then wakes the maintenance owner for those it deferred.
+    fn carry_out_beside(
+        self: &Arc<Self>,
+        handle: WorkerRequestHandle,
+        worker: WorkerPlacement,
+        claimed: Vec<RecordedStop>,
+    ) {
+        let claimed = Arc::new(claimed);
+        let (service, stops) = (Arc::clone(self), Arc::clone(&claimed));
+        let carrier = thread::Builder::new()
+            .name("orchbee-recorded-stops".into())
+            .spawn(move || {
+                service.carry_out_claimed(&handle, &stops, None);
+                service.release_held_back(worker);
+                service.close_maintenance.notify();
+            });
+        if carrier.is_err()
+            && let Ok(mut coordinator) = self.coordinator.lock()
         {
-            self.advance(handle, stop);
-            match stop.stage {
-                Stage::Ended => self.release_held_back(stop.stop.target().worker),
-                Stage::Unfinished => self.defer(stop),
-                Stage::Observe | Stage::Asked { .. } | Stage::Forced => {}
+            for stop in claimed.iter() {
+                coordinator.defer_recorded_stop(stop, false, Instant::now() + RETRY_FIRST);
             }
         }
-        carried.0.retain(|(_, stop)| stop.waiting());
-        let coordinator = self.coordinator.lock().ok()?;
-        handles
-            .iter()
-            .filter_map(|handle| coordinator.recorded_stop_due(placement(Some(handle))?))
-            .chain(carried.0.iter().map(|(_, stop)| stop.next))
-            .min()
     }
 
     /// Tells the Session's nodes once no recorded stop waits on `worker` any more.
@@ -210,7 +222,7 @@ impl LocalTerminalService {
 
     /// Leaves `carried`'s stop, which did not end, to be tried on its Worker again: at once when
     /// only time ran out, else after a wait that grows with each try.
-    fn defer(&self, carried: &Carried) {
+    fn defer(&self, carried: &Carried<'_>) {
         let tries = carried.stop.tries();
         let wait = if carried.waiting() {
             Duration::ZERO
@@ -225,12 +237,12 @@ impl LocalTerminalService {
                 .min(RETRY_MOST)
         };
         if let Ok(mut coordinator) = self.coordinator.lock() {
-            coordinator.defer_recorded_stop(&carried.stop, carried.taken, Instant::now() + wait);
+            coordinator.defer_recorded_stop(carried.stop, carried.taken, Instant::now() + wait);
         }
     }
 
     /// Observes `carried`'s terminal and takes its next step.
-    fn advance(&self, handle: &WorkerRequestHandle, carried: &mut Carried) {
+    fn advance(&self, handle: &WorkerRequestHandle, carried: &mut Carried<'_>) {
         carried.stage = match self.ended(handle, carried) {
             None => Stage::Unfinished,
             Some(true) => self.dispose(handle, carried),
@@ -271,7 +283,7 @@ impl LocalTerminalService {
 
     /// Whether `carried`'s terminal ended, or is gone from its Worker's inventory; `None` when the
     /// Worker does not say.
-    fn ended(&self, handle: &WorkerRequestHandle, carried: &mut Carried) -> Option<bool> {
+    fn ended(&self, handle: &WorkerRequestHandle, carried: &mut Carried<'_>) -> Option<bool> {
         let mut cursor = None;
         loop {
             let (target, next) =
@@ -296,7 +308,7 @@ impl LocalTerminalService {
     }
 
     /// Disposes `carried`'s ended terminal, has its Worker forget it, and retires its binding.
-    fn dispose(&self, handle: &WorkerRequestHandle, carried: &mut Carried) -> Stage {
+    fn dispose(&self, handle: &WorkerRequestHandle, carried: &mut Carried<'_>) -> Stage {
         if self.step(handle, carried, Action::Dispose) != Some(Outcome::Disposed) {
             return Stage::Unfinished;
         }
@@ -307,7 +319,7 @@ impl LocalTerminalService {
         let released = self
             .coordinator
             .lock()
-            .is_ok_and(|mut coordinator| coordinator.release_recorded_stop(&carried.stop, retired));
+            .is_ok_and(|mut coordinator| coordinator.release_recorded_stop(carried.stop, retired));
         if released {
             Stage::Ended
         } else {
@@ -319,7 +331,7 @@ impl LocalTerminalService {
     fn step(
         &self,
         handle: &WorkerRequestHandle,
-        carried: &mut Carried,
+        carried: &mut Carried<'_>,
         action: Action,
     ) -> Option<Outcome> {
         carried.ordinal = carried
@@ -327,7 +339,7 @@ impl LocalTerminalService {
             .checked_add(1)
             .filter(|ordinal| *ordinal <= STEPS)?;
         let request = self.coordinator.lock().ok()?.recorded_stop_request(
-            &carried.stop,
+            carried.stop,
             carried.ordinal,
             action,
             lease_expiry()?,

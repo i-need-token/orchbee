@@ -1,16 +1,17 @@
 //! A Workspace whose Directory is on a remote node's Worker runs its terminals there: creation,
 //! each Close step and the Worker's retirement reach that node's carrier, never the local one. A
-//! Close made while no Worker of the node serves publishes at once, and the node's next Worker
-//! ends its terminal before it serves the Session, or once it serves, also after a Server that
-//! ended meanwhile, when nothing but that stop names the machine any more. A
-//! Session stop made then leaves the terminal running, and the next start ends it the same way,
-//! then starts its Tab's terminal there again, with the shell it was created with, in the
-//! Workspace's folder; nothing starts in its place while its stop waits. A Tab whose terminal ran a
-//! command is held ended instead, and starts a shell there once the person reopens it. A terminal
-//! the machine stopped for good, as a reclaim stops it, never starts there again, also after the
-//! Server starts from its checkpoint, and its Tab closes unasked. A viewer whose node went away before it answered holds back no observation. A Tab of a
-//! Workspace on this computer that names the machine starts on the node too, in the machine's home
-//! when the node lacks the Workspace's folder, and records the machine on the Tab and its terminal.
+//! Close made while no Worker of the node serves publishes at once, and the node's next Worker ends
+//! its terminal before it serves the Session, or once it serves, also after a Server that ended
+//! meanwhile, when nothing but that stop names the machine any more. A Session stop made then
+//! leaves the terminal running, and the next start ends it the same way, then starts its Tab's
+//! terminal there again, with the shell it was created with, in the Workspace's folder; nothing
+//! starts in its place while its stop waits. A Tab whose terminal ran a command is held ended
+//! instead, and starts a shell there once the person reopens it. A terminal the machine stopped for
+//! good, as a reclaim stops it, never starts there again, also after the Server starts from its
+//! checkpoint, and its Tab closes unasked. A node that answers late holds up no Close elsewhere. A
+//! viewer whose node went away before it answered holds back no observation. A Tab of a Workspace
+//! on this computer that names the machine starts on the node too, in the machine's home when the
+//! node lacks the Workspace's folder, and records the machine on the Tab and its terminal.
 use super::*;
 use orchbee_capability_node_protocol::{TerminalCwdValidationOutcome, TerminalCwdValidationResult};
 
@@ -458,6 +459,49 @@ fn a_workspace_on_a_remote_node_creates_and_closes_its_terminals_there() {
     );
     reply(&mut node.peer, retire, TerminalLifecycleOutcome::Retired);
     assert!(closed(&service, &close));
+
+    service.stop_close_maintenance();
+    node.end();
+    local.end();
+}
+
+#[test]
+fn a_node_that_answers_late_holds_up_no_close_elsewhere() {
+    let registry = Arc::new(Mutex::new(WorkerRegistry::new()));
+    let mut local = local_wire(&registry);
+    let mut node = node_wire(&registry, true);
+    let (service, mut elsewhere) = service_with_a_tab_elsewhere(&registry, &mut node.peer);
+    let here = add_terminal(&service, 1);
+    elsewhere.expected_revision = here.expected_revision;
+    service.start_close_maintenance().unwrap();
+    let accept = |close: &WorkbenchCommand| {
+        assert!(matches!(
+            service
+                .execute_terminal_tab_close(close.clone(), None)
+                .unwrap()
+                .outcome,
+            WorkbenchCommandOutcome::TabCloseAccepted { .. }
+        ));
+    };
+    let end = |peer: &mut UnixStream, query: TerminalLifecycleRequest, close: &WorkbenchCommand| {
+        reply(peer, query, settled_page());
+        let dispose = lifecycle(peer);
+        assert_eq!(dispose.action, TerminalLifecycleAction::Dispose);
+        reply(peer, dispose, TerminalLifecycleOutcome::Disposed);
+        let retire = lifecycle(peer);
+        assert_eq!(retire.action, TerminalLifecycleAction::Retire);
+        assert!(closed(&service, close));
+        reply(peer, retire, TerminalLifecycleOutcome::Retired);
+    };
+
+    // The node owes its answer while the Close on this computer runs to its end.
+    accept(&elsewhere);
+    let owed = lifecycle(&mut node.peer);
+    accept(&here);
+    let query = lifecycle(&mut local.peer);
+    end(&mut local.peer, query, &here);
+    assert!(!closed(&service, &elsewhere));
+    end(&mut node.peer, owed, &elsewhere);
 
     service.stop_close_maintenance();
     node.end();

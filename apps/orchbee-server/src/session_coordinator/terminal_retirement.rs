@@ -4,7 +4,8 @@
 //! and Workbench membership; it never closes, disposes or publishes.
 
 use orchbee_capability_node_protocol::{
-    LeaseExpiresAtUnixMilliseconds, TerminalId, TerminalLifecycleRequest, WorkerId,
+    LeaseExpiresAtUnixMilliseconds, TerminalId, TerminalLifecycleRequest, WorkerGeneration,
+    WorkerId,
 };
 use orchbee_workbench_protocol::PresentationBinding;
 
@@ -66,13 +67,15 @@ impl SessionCoordinator {
         });
     }
 
-    /// The next retired binding whose Disposed record the current Worker still holds.
+    /// The next retired binding whose Disposed record a Worker in `serving` still holds, one that
+    /// holds no lifecycle step of `held` besides.
     pub(crate) fn next_worker_retirement(
         &mut self,
         serving: &[WorkerPlacement],
+        held: &[(WorkerId, WorkerGeneration)],
         expiry: LeaseExpiresAtUnixMilliseconds,
     ) -> Option<TerminalLifecycleRequest> {
-        self.terminals.next_worker_retirement(serving, expiry)
+        self.terminals.next_worker_retirement(serving, held, expiry)
     }
 }
 

@@ -36,15 +36,15 @@ abandoned drain exchange). There is no hidden or unbounded queue behind the lane
 
 The lane follows producer semantics, not the wire variant alone:
 
-| Submit path                                                  | Variants                                                             | Lane | Admission                                          |
-| ------------------------------------------------------------ | -------------------------------------------------------------------- | ---- | -------------------------------------------------- |
-| `request()`, `submit_lifecycle()`, `validate_terminal_cwd()` | CwdValidation, Lifecycle, Control (non-cleanup), Launch, Start, Send | high | try-admit; full or waiter-present → `Backpressure` |
-| `request()`                                                  | Viewer (Attach/Poll/ReadRows/feedback/explicit Detach)               | low  | try-admit; full → `Backpressure`                   |
-| `feedback_in_background()`                                   | A pushed viewer's frame feedback (FrameApplied, NeedSnapshot)        | low  | try-admit, 512 own places; full → `Backpressure`   |
-| `cleanup_control()`                                          | Control Release                                                      | high | FIFO wait; priority over try-admit                 |
-| `enqueue_detach()`                                           | Viewer Detach                                                        | high | FIFO wait; priority over try-admit                 |
-| `admit_agent_drain()`                                        | AgentDrain                                                           | low  | try-admit; full → `Backpressure`                   |
-| `admit_title_changes()`                                      | TitleChanges                                                         | idle | try-admit; one slot, full → `Backpressure`         |
+| Submit path                                                                               | Variants                                                             | Lane | Admission                                          |
+| ----------------------------------------------------------------------------------------- | -------------------------------------------------------------------- | ---- | -------------------------------------------------- |
+| `request()`, `submit_lifecycle()`, `submit_lifecycle_waking()`, `validate_terminal_cwd()` | CwdValidation, Lifecycle, Control (non-cleanup), Launch, Start, Send | high | try-admit; full or waiter-present → `Backpressure` |
+| `request()`                                                                               | Viewer (Attach/Poll/ReadRows/feedback/explicit Detach)               | low  | try-admit; full → `Backpressure`                   |
+| `feedback_in_background()`                                                                | A pushed viewer's frame feedback (FrameApplied, NeedSnapshot)        | low  | try-admit, 512 own places; full → `Backpressure`   |
+| `cleanup_control()`                                                                       | Control Release                                                      | high | FIFO wait; priority over try-admit                 |
+| `enqueue_detach()`                                                                        | Viewer Detach                                                        | high | FIFO wait; priority over try-admit                 |
+| `admit_agent_drain()`                                                                     | AgentDrain                                                           | low  | try-admit; full → `Backpressure`                   |
+| `admit_title_changes()`                                                                   | TitleChanges                                                         | idle | try-admit; one slot, full → `Backpressure`         |
 
 The identical Viewer Detach variant is high when produced by session-drop cleanup and low when
 produced by ordinary observation. A pushed viewer's frame feedback, which the Server answers
