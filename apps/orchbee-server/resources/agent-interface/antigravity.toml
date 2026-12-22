@@ -278,6 +278,25 @@ rows = [
 ]
 options = [{ meaning = "allow" }, { meaning = "deny" }]
 
+# A change to a file. agy folds a long one so that the whole is still a row or more taller than the
+# window, whatever its height: then the title is off the screen, or in agy's full screen what stands
+# under the options. It takes no Esc, which it says once Esc was pressed.
+[[surface]]
+name = "edit-file"
+versions = { from = "1.6.0" }
+top = 'Pending edit'
+volatile = ["usage"]
+rows = [
+	'(?:(?:Pending edit\n)?{rule}\n)?',
+	'(?:\n)?',
+	'(?P<subject>[^ \n][^\n]*)\n',
+	'(?P<diff>(?:(?:  [^\n]*|…[^\n]*)?\n)*?)',
+	'(?P<asked>Accept this file edit\?)\n',
+	'(?P<options>[> ] 1\. Yes, accept this change\n[> ] 2\. No, reject this change\n)',
+	'(?:\n(?:  ↑/↓ Navigate[^\n]*\n(?:(?:Esc disabled [^\n]*\n)?{dialog_footer}{usage})?)?)?',
+]
+options = [{ meaning = "allow" }, { meaning = "deny" }]
+
 # Any other permission agy asks for, each drawn the same way: a title over a rule, what the call is
 # about, the question and its numbered answers. A file edit shows the lines it changes under the
 # path, and takes no Esc, which it says once Esc was pressed.

@@ -85,6 +85,8 @@ const RECORDED: &[(&str, &str)] = recorded![
     "create-file-80-full",
     "create-file-80-normal",
     "create-file-low-100-full",
+    "edit-file-low-80-normal",
+    "edit-file-low-80-full",
     "draft-120-full",
     "draft-120-normal",
     "draft-200-full",

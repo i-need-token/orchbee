@@ -1,0 +1,25 @@
+size=80x24 cursor=79,23
+● Edited 1 file (plan.txt) (ctrl+o to expand)
+
+Pending edit
+────────────────────────────────────────────────────────────────────────────────
+
+C:\work\demo-workspace\sample-application\documentation\drafts\weekend\plan.txt
+   1  -  second
+   1  +  line 1 of the errands for the weekend
+   2  +  line 2 of the errands for the weekend
+   3  +  line 3 of the errands for the weekend
+   4  +  line 4 of the errands for the weekend
+   5  +  line 5 of the errands for the weekend
+   6  +  line 6 of the errands for the weekend
+   7  +  line 7 of the errands for the weekend
+   8  +  line 8 of the errands for the weekend
+   9  +  line 9 of the errands for the weekend
+  10  +  line 10 of the errands for the weekend
+  11  +  line 11 of the errands for the weekend
+  … 49 more lines (f for full diff)
+
+  shift+tab to auto-approve file edits
+Accept this file edit?
+> 1. Yes, accept this change
+  2. No, reject this change

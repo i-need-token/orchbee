@@ -1176,7 +1176,8 @@ fn check(name: &str, capture: &Capture, reading: &Reading) {
             let known = [Some((Meaning::Allow, false)), Some((Meaning::Deny, false))];
             assert_eq!(reading.meanings(), meanings(&known), "{name}");
         }
-        "command" | "command-strict" | "create-file" | "create-file-low" | "trust" => {
+        "command" | "command-strict" | "create-file" | "create-file-low" | "edit-file-low"
+        | "trust" => {
             let Surface::Dialog(dialog) = &reading.surface else {
                 panic!("{name} reads {:?}", reading.surface)
             };
@@ -1201,6 +1202,11 @@ fn check(name: &str, capture: &Capture, reading: &Reading) {
                     if full { PLAN } else { LIST },
                     choices(&["Yes, allow creation", "No, deny creation"]),
                 ),
+                "edit-file-low" => (
+                    DialogKind::FileEdit,
+                    if full { PLAN } else { LIST },
+                    choices(&["Yes, accept this change", "No, reject this change"]),
+                ),
                 _ => (
                     DialogKind::Trust,
                     r"C:\work\demo-workspace\sample-application\checkouts\review-branch-for-the-weekend-release",
@@ -1217,7 +1223,7 @@ fn check(name: &str, capture: &Capture, reading: &Reading) {
             assert_eq!(dialog.kind, kind, "{name}");
             // The trust prompt wraps its path at the screen's width; a file dialog cuts it there.
             let drawn: String = match surface {
-                "create-file" | "create-file-low" => {
+                "create-file" | "create-file-low" | "edit-file-low" => {
                     subject.chars().take(capture.columns.into()).collect()
                 }
                 _ => subject.to_owned(),
@@ -1233,7 +1239,7 @@ fn check(name: &str, capture: &Capture, reading: &Reading) {
                     Some((Meaning::AllowAlways, true)),
                     Some((Meaning::Deny, false)),
                 ]),
-                "command-strict" | "create-file" | "create-file-low" => {
+                "command-strict" | "create-file" | "create-file-low" | "edit-file-low" => {
                     meanings(&[Some((Meaning::Allow, false)), Some((Meaning::Deny, false))])
                 }
                 _ => meanings(&[Some((Meaning::Trust, true)), Some((Meaning::Exit, false))]),
@@ -1269,9 +1275,9 @@ fn every_recording_reads_as_the_surface_it_shows() {
                 "{name}"
             );
         }
-        // The version Orchbee read covers the same surfaces: agy's own pages from 1.6.0 and side
-        // questions from 1.6.1, where they were recorded.
-        let version = if name.starts_with("own-") {
+        // The version Orchbee read covers the same surfaces: agy's own pages and file edits from
+        // 1.6.0 and side questions from 1.6.1, where they were recorded.
+        let version = if name.starts_with("own-") || name.starts_with("edit-file-") {
             "1.6.0"
         } else if name.starts_with("side-") {
             "1.6.1"

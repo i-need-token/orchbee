@@ -420,6 +420,9 @@ Measured under Windows on agy 1.5.32, and on agy 1.6.1 or 1.6.2 where a point na
   column, so the subject holds the command's own lines. It cuts a command in a long row with `...`,
   sooner in a low window, and counts the last lines of a script it leaves out, for which the subject
   ends in a line of `…`.
+- agy folds a long change to a file to the window's rows less twelve, and draws thirteen or more
+  besides, so such a request is taller than the window at any height: inline its title is scrolled
+  off, and in agy's full screen the row of keys is missing. It reads by its question and options.
 - A question that takes several options checks each with its digit and moves the mark there; Enter
   submits them. `answer-many` changes only the checks that differ from the ones asked for and
   presses Enter once they stand as asked. agy sends the checked options along with an answer in

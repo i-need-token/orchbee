@@ -167,6 +167,7 @@ enum Kind {
     Models,
     Command,
     FileWrite,
+    FileEdit,
     /// Any other permission agy asks for.
     Request,
     Question,
@@ -285,6 +286,7 @@ fn parse(source: &str) -> Result<Parsed, String> {
             "models" => Kind::Models,
             "command" | "command-strict" => Kind::Command,
             "create-file" => Kind::FileWrite,
+            "edit-file" => Kind::FileEdit,
             "request" => Kind::Request,
             "question" => Kind::Question,
             "question-write-in" => Kind::WriteIn,
@@ -305,7 +307,12 @@ fn parse(source: &str) -> Result<Parsed, String> {
         };
         let lists = matches!(
             kind,
-            Kind::Command | Kind::FileWrite | Kind::Trust | Kind::Question | Kind::WriteIn
+            Kind::Command
+                | Kind::FileWrite
+                | Kind::FileEdit
+                | Kind::Trust
+                | Kind::Question
+                | Kind::WriteIn
         );
         if (!surface.options.is_empty() || surface.last_option.is_some())
             && (!lists || (!surface.options.is_empty() && surface.last_option.is_some()))
@@ -721,23 +728,27 @@ impl Recognizers {
                     marked,
                 })
             }
-            Kind::Command | Kind::FileWrite | Kind::Trust => {
+            Kind::Command | Kind::FileWrite | Kind::FileEdit | Kind::Trust => {
                 let (options, marked) = options(&lines("options"), screen.columns)?;
                 let subject = match surface.kind {
                     Kind::Command => command(&lines("subject"), screen.columns),
-                    Kind::FileWrite => vec![counted_path(text("subject")?).to_owned()],
+                    Kind::FileWrite | Kind::FileEdit => {
+                        vec![counted_path(text("subject")?).to_owned()]
+                    }
                     _ => lines("subject"),
                 };
                 Surface::Dialog(Dialog {
                     kind: match surface.kind {
                         Kind::Command => DialogKind::Command,
                         Kind::FileWrite => DialogKind::FileWrite,
+                        Kind::FileEdit => DialogKind::FileEdit,
                         _ => DialogKind::Trust,
                     },
                     // A low window may have scrolled past it.
                     title: match surface.kind {
                         Kind::Command => "Command",
                         Kind::FileWrite => "Create file",
+                        Kind::FileEdit => "Pending edit",
                         _ => block.row(start),
                     }
                     .to_owned(),
