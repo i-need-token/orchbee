@@ -177,9 +177,13 @@ struct HostTerminal<'a> {
 
 impl Terminal for HostTerminal<'_> {
     fn read(&mut self) -> Result<Option<Capture>, Stop> {
-        let Some((capture, run)) = self.service.request_interface_screen(&self.target) else {
+        let Some(read) = self
+            .service
+            .request_interface_screen(&self.target, self.agent)
+        else {
             return Ok(None);
         };
+        let (capture, run) = read?;
         let agent = *self.agent.get_or_insert(run);
         if run == agent && run.provider == AgentReportProvider::Antigravity {
             Ok(Some(capture))

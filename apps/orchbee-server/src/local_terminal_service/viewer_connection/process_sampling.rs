@@ -10,7 +10,7 @@ use super::{
 };
 use crate::agent_screen::ScreenDetector;
 use crate::local_terminal_service::agent_quota_resume::QuotaResumes;
-use crate::session_coordinator::ProcessObservationTarget;
+use crate::session_coordinator::{HostAgentRun, ProcessObservationTarget};
 use crate::worker_obcn_carrier::{ExchangeWait, PendingExchange};
 use orchbee_capability_node_protocol::{
     OperationId, ViewerRejection, ViewerSampleRows, ViewerSampleStep,
@@ -254,22 +254,17 @@ impl LocalTerminalService {
         (explanation, pending)
     }
     /// One read of `target`'s screen for acting on its Agent's interface, with the Agent run it
-    /// shows.
+    /// shows, or that the Agent is gone where `run` ended there.
     pub(in crate::local_terminal_service) fn sample_interface_screen(
         &self,
         target: &ProcessObservationTarget,
+        run: Option<HostAgentRun>,
         stop: &AtomicBool,
         until: Option<Instant>,
-    ) -> (
-        Option<(
-            crate::agent_interface::Capture,
-            crate::session_coordinator::HostAgentRun,
-        )>,
-        Option<PendingCleanup>,
-    ) {
+    ) -> (Option<screen::InterfaceRead>, Option<PendingCleanup>) {
         let mut screen = None;
         let pending = self.with_observation_viewer(target, stop, until, |viewer, template| {
-            screen = screen::interface_screen(viewer, template, stop);
+            screen = screen::interface_screen(viewer, template, stop, run);
         });
         (screen, pending)
     }
