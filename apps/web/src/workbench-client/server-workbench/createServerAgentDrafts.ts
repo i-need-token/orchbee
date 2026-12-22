@@ -11,7 +11,7 @@ import {
 
 import { readServerWorkbenchAction } from './readServerWorkbenchAction';
 import type { ServerWorkbenchSession, ServerWorkbenchSubmission } from './ServerWorkbenchSession';
-import { DEFAULT_TERMINAL_GEOMETRY } from './workspace-launch';
+import { UNSHOWN_TERMINAL_GEOMETRY } from './unshown-terminal';
 
 type DraftSession = Pick<ServerWorkbenchSession, 'submit'>;
 
@@ -23,12 +23,6 @@ interface DraftPlace {
 }
 
 const GONE = { kind: 'gone' } as const;
-/**
- * The size of a terminal whose Agent's conversation shows in its place, until a person shows the
- * terminal: large enough that the Agent draws the rows of its pages and lists whole, which the
- * conversation reads them from.
- */
-const UNSHOWN_TERMINAL_GEOMETRY = { ...DEFAULT_TERMINAL_GEOMETRY, columns: 160, rows: 50 };
 
 /**
  * The Session's drafts of Agent starts, each named by the Presentation that holds it. A change sends

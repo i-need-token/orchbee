@@ -19,6 +19,7 @@ export {
 	followServerTerminalLastLine,
 	type ServerTerminalLastLineListener,
 } from './followServerTerminalLastLine';
+export { resizeServerTerminal } from './resizeServerTerminal';
 export {
 	type ServerTerminalBinding,
 	type ServerTerminalProjection,

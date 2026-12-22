@@ -1,3 +1,4 @@
+import type { TerminalGeometry } from '@orchbee/terminal-protocol';
 import {
 	WORKBENCH_PROTOCOL_VERSION,
 	type TerminalPresentationId,
@@ -19,15 +20,25 @@ import {
 import { createWorkbenchRequestId } from './createWorkbenchRequestId';
 import type { ServerPanelAgentOutcome } from './ServerPresentationRowSource';
 import type { ServerWorkbenchSession } from './ServerWorkbenchSession';
+import { roomForUnshownTerminal } from './unshown-terminal';
 
 type InterfaceOutcome = Extract<ServerPanelAgentOutcome, { readonly kind: 'interface' }>;
 type AgentInterface = InterfaceOutcome['interface'];
 type AgentInterfaceStart = InterfaceOutcome['start'];
 type AgentSurface = Extract<AgentInterface, { readonly kind: 'read' }>['surface'];
 type InterfaceConnection = Pick<ServerConnection, 'subscribe'>;
+type InterfaceBinding = NonNullable<InterfaceOutcome['binding']>;
+/** Resizes the terminal of a watched Agent; false where that is not to be had now. */
+type ResizeTerminal = (
+	presentationId: TerminalPresentationId,
+	binding: InterfaceBinding,
+	geometry: TerminalGeometry,
+) => Promise<boolean>;
 
 /** A stream the Server closed for capacity is opened again after this long. */
 const CAPACITY_RETRY_MILLISECONDS = 5000;
+/** A terminal too small to read whole, which another Client controls, is asked for again after this. */
+const ROOM_RETRY_MILLISECONDS = 5000;
 
 const PENDING: LiveInterfaceReading = { kind: 'pending' };
 const NONE: LiveInterfaceReading = { kind: 'none' };
@@ -113,19 +124,26 @@ class ServerInterfaceWatch implements WorkbenchAgentInterfaceWatch {
 	readonly #presentationId: TerminalPresentationId;
 	#reading = PENDING;
 	#requestId = '';
+	readonly #resize: ResizeTerminal;
+	/** Whether the terminal is being given room, or waits to be. */
+	#resizing = false;
 	#retry: ReturnType<typeof setTimeout> | null = null;
 	readonly #session: Pick<ServerWorkbenchSession, 'snapshot'>;
 	#start: WorkbenchAgentStartProgress | null = null;
+	/** Where the last reading was read. */
+	#latest: Pick<InterfaceOutcome, 'binding' | 'size'> | null = null;
 	#subscription: ServerSubscription | null = null;
 
 	constructor(
 		connection: InterfaceConnection,
 		session: Pick<ServerWorkbenchSession, 'snapshot'>,
 		presentationId: TerminalPresentationId,
+		resize: ResizeTerminal,
 		onClose: () => void,
 	) {
 		this.#connection = connection;
 		this.#onClose = onClose;
+		this.#resize = resize;
 		this.#presentationId = presentationId;
 		this.#session = session;
 		this.#open();
@@ -204,7 +222,24 @@ class ServerInterfaceWatch implements WorkbenchAgentInterfaceWatch {
 			return;
 		}
 		this.#start = startOf(outcome.start);
+		this.#latest = { binding: outcome.binding, size: outcome.size };
 		this.#publish(readingOf(outcome.interface));
+		this.#giveRoom(this.#latest);
+	}
+
+	/**
+	 * Gives the terminal the room its Agent needs to draw what the conversation reads, for as long as
+	 * its readings say it has less.
+	 */
+	#giveRoom({ binding, size }: Pick<InterfaceOutcome, 'binding' | 'size'>): void {
+		const room = size === null || size === undefined ? null : roomForUnshownTerminal(size);
+		if (binding === null || room === null || this.#resizing) return;
+		this.#resizing = true;
+		void this.#resize(this.#presentationId, binding, room).then(async (resized) => {
+			if (!resized) await new Promise((resolve) => setTimeout(resolve, ROOM_RETRY_MILLISECONDS));
+			this.#resizing = false;
+			if (!resized && !this.#closed && this.#latest !== null) this.#giveRoom(this.#latest);
+		});
 	}
 
 	#closedBy(requestId: string, reason: string): void {
@@ -234,11 +269,17 @@ class ServerInterfaceWatch implements WorkbenchAgentInterfaceWatch {
  */
 export class ServerAgentInterfaces implements WorkbenchAgentInterfaces {
 	readonly #connection: InterfaceConnection;
+	readonly #resize: ResizeTerminal;
 	readonly #session: Pick<ServerWorkbenchSession, 'snapshot'>;
 	readonly #watches = new Set<ServerInterfaceWatch>();
 
-	constructor(connection: InterfaceConnection, session: Pick<ServerWorkbenchSession, 'snapshot'>) {
+	constructor(
+		connection: InterfaceConnection,
+		session: Pick<ServerWorkbenchSession, 'snapshot'>,
+		resize: ResizeTerminal,
+	) {
 		this.#connection = connection;
+		this.#resize = resize;
 		this.#session = session;
 	}
 
@@ -247,6 +288,7 @@ export class ServerAgentInterfaces implements WorkbenchAgentInterfaces {
 			this.#connection,
 			this.#session,
 			presentationId,
+			this.#resize,
 			() => this.#watches.delete(watch),
 		);
 		this.#watches.add(watch);

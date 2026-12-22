@@ -543,7 +543,13 @@ export function createServerWorkbenchRuntime({
 					agentConversations.remote,
 				);
 	const interfaces = agentInterfaceSurface
-		? new ServerAgentInterfaces(connection, session)
+		? new ServerAgentInterfaces(connection, session, (presentationId, binding, geometry) =>
+				projectionClient.resizeUnshown(
+					presentationId,
+					{ sessionId: session.snapshot.sessionId, ...binding },
+					geometry,
+				),
+			)
 		: undefined;
 	const terminalRuntimeSource = terminalRuntime
 		? new ServerTerminalRuntime({ connection, sessionId: session.snapshot.sessionId })

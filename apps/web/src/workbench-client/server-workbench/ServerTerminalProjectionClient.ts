@@ -9,6 +9,7 @@ import {
 	ServerTerminalProjectionError,
 	type ServerTerminalSettlement,
 	openServerTerminalProjection,
+	resizeServerTerminal,
 } from '../server-connection';
 import type { TerminalProjectionClient, TerminalProjectionRequest } from '../terminal-projection';
 import { findServerTerminalBinding, serverTerminalBindingKey } from './server-terminal-binding';
@@ -36,6 +37,9 @@ function refusedRequest(code: string, retryable: boolean): TerminalProjectionReq
  * sees reaches `onSettled` with the binding it opened, which the Presentation may have left since.
  * A closed lane may free the room on its machine that another projection waits for to take its
  * terminal's input, so each one waiting asks again then, the focused one first.
+ *
+ * A terminal whose Agent's conversation shows in its place is resized here too, in turn with those
+ * opens, so that a surface never meets the control this holds for it.
  */
 export class ServerTerminalProjectionClient implements TerminalProjectionClient {
 	readonly #closing = new Map<string, Promise<void>>();
@@ -125,7 +129,35 @@ export class ServerTerminalProjectionClient implements TerminalProjectionClient 
 			this.#driveFocus();
 			return opened;
 		});
-		const settled = result.then(
+		this.#queue(key, result);
+		return { release, result };
+	}
+
+	/**
+	 * Resizes the terminal of a Presentation whose Agent's conversation shows in its place. A terminal
+	 * this window shows keeps the size its surface gives it; false where another Client controls it, or
+	 * where it cannot be resized now.
+	 */
+	resizeUnshown(
+		presentationId: TerminalPresentationId,
+		binding: ServerTerminalBinding,
+		geometry: TerminalGeometry,
+	): Promise<boolean> {
+		const key = serverTerminalBindingKey(binding);
+		const resized = (this.#tails.get(key) ?? Promise.resolve())
+			.then(async () => {
+				await this.#closing.get(key);
+				if (this.#disposed || this.#opened.has(presentationId)) return true;
+				return resizeServerTerminal(this.#connection, binding, geometry);
+			})
+			.catch(() => false);
+		this.#queue(key, resized);
+		return resized;
+	}
+
+	/** Has the next work on the terminal wait for `work`. */
+	#queue(key: string, work: Promise<unknown>): void {
+		const settled = work.then(
 			() => undefined,
 			() => undefined,
 		);
@@ -133,7 +165,6 @@ export class ServerTerminalProjectionClient implements TerminalProjectionClient 
 		void settled.then(() => {
 			if (this.#tails.get(key) === settled) this.#tails.delete(key);
 		});
-		return { release, result };
 	}
 
 	#roomFreed(): void {
