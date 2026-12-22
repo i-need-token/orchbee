@@ -558,9 +558,14 @@ export function AgentConversationView({
 				shown.placeholderHeight === null &&
 				sideQuestions.length === 0 ? (
 					<EmptyConversation
-						away={away}
 						previous={switches.previous}
 						source={conversation.source}
+						takesMessage={
+							!away &&
+							(snapshot.agentPage ?? null) === null &&
+							snapshot.agentScreenUnread !== true &&
+							snapshot.pending.length === 0
+						}
 					/>
 				) : null}
 				{find.open ? <FindBar find={find} /> : null}
