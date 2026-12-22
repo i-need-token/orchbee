@@ -179,7 +179,8 @@ are recorded as `agent-quota-resume` in the [diagnostic log](../README.md#diagno
 
 ## Program status precedence
 
-OpenCode, Pi, OMP and Antigravity CLI (1.4 and later) report their own state through the
+OpenCode, Pi, OMP, Antigravity CLI (1.4 and later) and Codex (0.163 and later) report their own
+state through the
 [OSC 7501 Program Status protocol](https://www.superlogical.com/rex/docs/build/program-status).
 The Host answers the protocol's query and projects the terminal's root record in optional OBTF
 kind 7 with the real time it received the report. It removes the record on `state=clear`, RIS,
