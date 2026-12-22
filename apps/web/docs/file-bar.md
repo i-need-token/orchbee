@@ -198,19 +198,22 @@ is 4 ms.
   text stays in its tab all the same, as does what a diff compares it with, and can still be saved
   until the window's connection or the file service there ends.
 - What only a terminal's own scope serves goes through the terminal a tab was opened through while
-  that is open, and through the session that reads the tab's file from then on: versions in Git, Git
-  Output, breadcrumbs, links in its text, the images of a Markdown text outside its own folder, the
-  [files of an HTML page](html-preview.md#what-a-page-reaches), Copy Relative Path and the folder
-  Save As starts in. A Panel's content on the Workspace's machine names no terminal, so there all of
-  it goes through the Workspace's session. A diff's version in a repository that session does not
-  list is read for that one file, as Git stores it.
-- The tab of a group, a commit or a stash lists its own repository whichever terminal the File Bar
-  follows, and acts on it: a session that shows the repository reads the list and runs what the tab
-  changes, such as Stage or Apply Stash. That is the Workspace's own where it shows it, else a
-  terminal's, first of those the tab was opened through and the File Bar follows, then of those that
-  stand at the repository's top, inside it or right above it. Once that session shows the repository
-  no more, as after its terminal closed or went elsewhere, the list stays while another is looked for;
-  with none the tab says that the repository is no longer open here, until a terminal shows it again.
+  that is open, and through the session that reads the tab's file from then on: Git Output,
+  breadcrumbs, links in its text, the images of a Markdown text outside its own folder, the [files
+  of an HTML page](html-preview.md#what-a-page-reaches), Copy Relative Path and the folder Save As
+  starts in. A Panel's content on the Workspace's machine names no terminal, so there all of it goes
+  through the Workspace's session.
+- A tab's Git is that of its own repository whichever terminal the File Bar follows: the list of a
+  group, a commit or a stash, a file's change bars, blame and Open Changes, the versions a diff
+  compares, and what the tab changes, such as Stage or Apply Stash. It goes through a session that
+  shows the repository: the Workspace's own where that does, else a terminal's, first of those the tab
+  was opened through and the File Bar follows, then of those that stand at the repository's top,
+  inside it or right above it. A file's repository is the innermost around it that these sessions
+  tell of, so a worktree inside its own repository counts while a terminal stands in it. Once the
+  session shows the repository no more, as after its terminal closed or went elsewhere, a list stays
+  while another is looked for. With none, until a terminal shows the repository again, a list says that
+  it is no longer open here, a file's tab has no Git, and the session that reads a diff's file reads
+  its versions for that one file, as Git stores them.
 - A tab is its file's machine and key, so the same path opened on two machines shows in two tabs, and
   what a tab opens, such as a link in its text, its Markdown preview or a side of its diff, opens on
   its machine. Reveal in File Explorer is there only for this computer's files. A search reads the

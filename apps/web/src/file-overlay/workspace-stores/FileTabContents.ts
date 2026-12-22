@@ -330,10 +330,11 @@ export class FileTabContents {
 		this.views.get(tabId)?.scope ?? null;
 
 	/**
-	 * The documents of what only this terminal's own scope serves, as versions in Git; null once the
-	 * terminal has closed, and until the code editor has loaded.
+	 * The documents of what only this terminal's own scope serves, as versions in Git, or for null the
+	 * Workspace's; null once the terminal has closed, and until the code editor has loaded.
 	 */
-	public scopeOn(terminal: string): CodeEditorOverlayDocuments | null {
+	public scopeOn(terminal: string | null): CodeEditorOverlayDocuments | null {
+		if (terminal === null) return this.documentsOf(undefined);
 		const { create } = this;
 		if (create === null || !this.sessions.has(terminal)) return null;
 		for (const files of this.files.values()) {

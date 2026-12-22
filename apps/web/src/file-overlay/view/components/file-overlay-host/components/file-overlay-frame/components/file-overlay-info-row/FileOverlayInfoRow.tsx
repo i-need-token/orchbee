@@ -17,6 +17,7 @@ import {
 	useFileOverlayHostImage,
 	useFileOverlayHostRenderBlame,
 	useFileOverlayHostShownFile,
+	useFileOverlayHostShownTab,
 	useFileOverlayHostTextEditor,
 } from '../../../../contexts/file-overlay-host-store';
 import {
@@ -63,6 +64,7 @@ export function FileOverlayInfoRow({ shown }: FileOverlayInfoRowProps): ReactNod
 	const image = useFileOverlayHostImage();
 	const blamed = useFileOverlayHostBlamedEditor();
 	const renderBlame = useFileOverlayHostRenderBlame();
+	const tab = useFileOverlayHostShownTab();
 	const active = useFileOverlayHostShownFile();
 	const textDocument = active?.hold.kind === 'text' ? active.hold.document : null;
 	const state = useSyncExternalStore(
@@ -118,7 +120,7 @@ export function FileOverlayInfoRow({ shown }: FileOverlayInfoRowProps): ReactNod
 			{status === null ? null : (
 				<>
 					{/* Picture-in-picture shows no row, whose blame Git then need not read. */}
-					{!shown || blamed === null ? null : renderBlame?.(blamed)}
+					{!shown || blamed === null || tab === null ? null : renderBlame?.(blamed, tab)}
 					{status.columnSelection ? (
 						<InfoRowButton
 							name={intl.formatMessage(fileOverlayMessages.infoRowDisableColumnSelection)}

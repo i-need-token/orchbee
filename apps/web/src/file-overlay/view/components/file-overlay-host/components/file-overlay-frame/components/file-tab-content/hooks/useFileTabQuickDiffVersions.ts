@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useState, useSyncExternalStore } from 'reac
 
 import type { CodeEditorOverlayDocuments } from '../../../../../../../../../code-editor';
 import type { FileResource } from '../../../../../../../../../file-session';
-import { useFileOverlayHostChanges } from '../../../../../contexts/file-overlay-host-store';
+import type { FileOverlayFileGit } from '../../../../../../../file-overlay-contract';
 
 type VersionHold = ReturnType<CodeEditorOverlayDocuments['openVersion']>;
 type VersionDocument = VersionHold['document'];
@@ -26,16 +26,16 @@ const subscribeToNothing = (): (() => void) => () => undefined;
 /**
  * Holds the versions of a file that VS Code's Quick Diff compares its text with, while its tab shows,
  * read in the encoding its text has. Null for a file without them, as outside a repository, and for a
- * null `document` or `resource`.
+ * null `git`, `document` or `resource`.
  */
 export function useFileTabQuickDiffVersions(
+	git: FileOverlayFileGit | null,
 	documents: CodeEditorOverlayDocuments | null,
 	document: VersionDocument | null,
 	resource: FileResource | null,
 ): FileTabQuickDiffVersions | null {
-	const changes = useFileOverlayHostChanges();
-	const compared = () => (resource === null ? null : (changes?.quickDiff(resource) ?? null));
-	const subscribe = changes?.subscribe ?? subscribeToNothing;
+	const compared = () => (resource === null ? null : (git?.quickDiff(resource) ?? null));
+	const subscribe = git?.subscribe ?? subscribeToNothing;
 	const repository = useSyncExternalStore(subscribe, () => compared()?.repository ?? null);
 	const index = useSyncExternalStore(subscribe, () => compared()?.index === true);
 	const head = useSyncExternalStore(subscribe, () => compared()?.head === true);
@@ -45,13 +45,13 @@ export function useFileTabQuickDiffVersions(
 	});
 	const [link, setLink] = useState<ByFile<boolean> | null>(null);
 	useEffect(() => {
-		if (changes === null || repository === null || resource === null) return undefined;
+		if (git === null || repository === null || resource === null) return undefined;
 		const controller = new AbortController();
-		void changes.isLink(resource, controller.signal).then((value) => {
+		void git.isLink(resource, controller.signal).then((value) => {
 			if (!controller.signal.aborted) setLink({ key: resource.key, value });
 		});
 		return () => controller.abort();
-	}, [changes, repository, resource]);
+	}, [git, repository, resource]);
 	const known = link !== null && link.key === resource?.key;
 	const compares = known && !link.value;
 	const [held, setHeld] = useState<ByFile<FileTabQuickDiffVersions> | null>(null);

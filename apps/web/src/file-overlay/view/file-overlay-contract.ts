@@ -354,33 +354,41 @@ export interface FileOverlayStagedText {
 /** What a shown stash's title offers. */
 export type FileOverlayStashCommand = 'apply' | 'drop';
 
+/** The session that Git's facts of a tab are read through. */
+export interface FileOverlayGitReader {
+	/** Whether no session shows the tab's repository, so that nothing can read it. */
+	readonly gone: boolean;
+	/**
+	 * The terminal whose session it is, by its Presentation, or null for the Workspace's own; the last
+	 * one's until another is found, and undefined before the first.
+	 */
+	readonly terminal: string | null | undefined;
+}
+
 /**
- * Source Control's changes in the session the File Bar shows, as the tabs of its files follow them
- * and change them: a file's tab offers Open Changes while its file has one. The rows are read while
- * anything follows them. What changes the index says its failure in VS Code's words itself.
+ * What Git tells of the file whose editor a tab shows, and does with it, as VS Code's Git serves an
+ * editor: a file's tab offers Open Changes while its file has one. It goes through a session that
+ * shows the repository of the file, which is looked for while anything follows it, so nothing is told
+ * and nothing done until one is found. What changes the index says its failure in VS Code's words
+ * itself.
  */
-export interface FileOverlayChanges {
+export interface FileOverlayFileGit {
 	/**
 	 * The change VS Code's Open Changes opens from a file's editor, the Changes group's before the
 	 * staged one's; null while the file has none to compare, as an untracked file has none.
 	 */
 	change(resource: FileResource): FileTabChange | null;
-	/** Where the repository that holds the file lists it; null outside every listed repository. */
+	/** Where the repository that holds the file lists it; null while no session shows that. */
 	file(resource: FileResource): FileOverlayFileChanges | null;
 	/** Whether the file is a link, which VS Code's Git gives its Quick Diff no versions for. */
 	isLink(resource: FileResource, signal: AbortSignal): Promise<boolean>;
 	/**
-	 * The changes of the repository that a tab lists, whichever session the File Bar shows: one object
-	 * for as long as the tab lists it. Null for a tab that lists none.
-	 */
-	list(tab: Pick<FileTab, 'input' | 'machine' | 'terminal'>): FileOverlayListChanges | null;
-	/** Where the Workspace's files are, as its session last told; null before it has. */
-	place(): FileOverlayPlace | null;
-	/**
-	 * The versions Quick Diff compares the file's text with, as the rows tell it; null outside every
-	 * listed repository and until its rows are read.
+	 * The versions Quick Diff compares the file's text with, as the rows tell it; null while no session
+	 * shows its repository and until its rows are read.
 	 */
 	quickDiff(resource: FileResource): FileOverlayQuickDiffVersions | null;
+	/** The session it goes through, the same object until it changes. */
+	reader(): FileOverlayGitReader;
 	/**
 	 * Stage Changes for one file, as VS Code's runs on the file of an editor. It marks its Action
 	 * committed itself, once the person has answered what it asks about a merge conflict.
@@ -401,15 +409,25 @@ export interface FileOverlayChanges {
 	unstage(resource: FileResource, signal: AbortSignal): Promise<ActionResult<void>>;
 }
 
-/** The session through which a tab's list of changes is read. */
-export interface FileOverlayListReader {
-	/** Whether no session shows the list's repository, so that nothing can read the list. */
-	readonly gone: boolean;
+/**
+ * Source Control as the overlay's tabs follow it: each tab has the Git of its own repository, whichever
+ * session the File Bar shows, and that session's place. The rows are read while anything follows them.
+ */
+export interface FileOverlayChanges {
 	/**
-	 * The terminal whose session it is, by its Presentation, or null for the Workspace's own; the last
-	 * one's until another is found, and undefined before the first.
+	 * Git for the file whose editor a tab shows: one object for as long as the tab shows it. Null for a
+	 * tab without one.
 	 */
-	readonly terminal: string | null | undefined;
+	git(tab: Pick<FileTab, 'input' | 'machine' | 'terminal'>): FileOverlayFileGit | null;
+	/**
+	 * The changes of the repository that a tab lists: one object for as long as the tab lists it. Null
+	 * for a tab that lists none.
+	 */
+	list(tab: Pick<FileTab, 'input' | 'machine' | 'terminal'>): FileOverlayListChanges | null;
+	/** Where the Workspace's files are, as the File Bar's session last told; null before it has. */
+	place(): FileOverlayPlace | null;
+	/** Calls `listener` after any change of that session; the returned function stops following. */
+	subscribe(listener: () => void): () => void;
 }
 
 /**
@@ -419,8 +437,8 @@ export interface FileOverlayListReader {
  * found and has read it.
  */
 export interface FileOverlayListChanges extends Pick<
-	FileOverlayChanges,
-	'place' | 'stage' | 'subscribe' | 'unstage'
+	FileOverlayFileGit,
+	'reader' | 'stage' | 'subscribe' | 'unstage'
 > {
 	/**
 	 * Applies or drops a stash, as the buttons of VS Code's stash editor do, and calls `close` where
@@ -444,8 +462,8 @@ export interface FileOverlayListChanges extends Pick<
 		repository: string,
 		group: 'index' | 'merge' | 'workingTree',
 	): readonly FileOverlayChange[] | null;
-	/** The session they are read through, the same object until it changes. */
-	reader(): FileOverlayListReader;
+	/** Where that session's files are; null while none is found. */
+	place(): FileOverlayPlace | null;
 	/** A stash's changes from the commit it was made on, then the untracked files it holds. */
 	stash(stash: FileTabStashDiff): readonly FileOverlayChange[] | null;
 }
@@ -544,8 +562,11 @@ export interface FileOverlayBlamedEditor {
 	readonly side: FileChangeSide;
 }
 
-/** Renders what Git's blame says of an editor's current line. */
-export type FileOverlayRenderBlame = (editor: FileOverlayBlamedEditor) => ReactNode;
+/** Renders what Git's blame says of the current line of an editor that a tab shows. */
+export type FileOverlayRenderBlame = (
+	editor: FileOverlayBlamedEditor,
+	tab: Pick<FileTab, 'input' | 'machine' | 'terminal'>,
+) => ReactNode;
 
 /** A Panel of the shown Workspace that shows a file content, into which the overlay draws its view. */
 export interface FileOverlayPanelView {

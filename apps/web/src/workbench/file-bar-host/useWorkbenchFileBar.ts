@@ -64,9 +64,10 @@ import {
 	type WorkbenchFileBarSurface,
 } from './useWorkbenchFileBarSurface';
 import { useWorkbenchFileBarVisibility } from './useWorkbenchFileBarVisibility';
-import { useWorkbenchListedRepositories } from './useWorkbenchListedRepositories';
+import { useWorkbenchTabRepositories } from './useWorkbenchTabRepositories';
+import type { WorkbenchTabRepositories } from './WorkbenchTabRepositories';
 import { FileBarWarmSessions } from './FileBarWarmSessions';
-import type { WorkbenchListedRepositoryPlace } from './WorkbenchListedRepository';
+import type { WorkbenchTabRepositoryPlace } from './WorkbenchTabRepository';
 
 /** The File Bar's panel in the Workbench's resizable group. */
 const FILE_BAR_PANEL_ID = 'file-bar';
@@ -202,6 +203,8 @@ interface WorkbenchFileBarGitSession {
 	/** Git's decorations of the held session's files, for the overlay; null while it holds none. */
 	readonly decorations: ReturnType<FileBarModule['overlayGitDecorations']> | null;
 	readonly GitSession: FileBarModule['FileBarGitSession'];
+	/** The repositories whose Git the Workspace's tabs show; null without a Workspace. */
+	readonly repositories: WorkbenchTabRepositories | null;
 	/** The session the File Bar holds; null while it holds none. */
 	readonly session: FileWorkspaceSession | null;
 }
@@ -321,7 +324,7 @@ interface UseWorkbenchFileBarOptions {
 	 */
 	readonly machineDeleted: WorkbenchFileBarMachineDeletedState | null;
 	/** The machine that holds a Workspace's files, by its id, or that runs a terminal. */
-	readonly machineOf: WorkbenchListedRepositoryPlace['machineOf'];
+	readonly machineOf: WorkbenchTabRepositoryPlace['machineOf'];
 	/** The mobile layout, where the File Bar never docks and fills the window as it opens. */
 	readonly mobile: boolean;
 	/** The window's notification cards, where the overlay's Git commands tell a failure. */
@@ -362,7 +365,7 @@ interface UseWorkbenchFileBarOptions {
 	 */
 	readonly terminal: string | null;
 	/** A Workspace's terminals on a machine, where a tab's list finds one that shows its repository. */
-	readonly terminalsOn: WorkbenchListedRepositoryPlace['terminalsOn'];
+	readonly terminalsOn: WorkbenchTabRepositoryPlace['terminalsOn'];
 	/**
 	 * Called as a File Bar control acts, a view toggle, the File Bar's button or an item of the toggles
 	 * row's menu, to take away what covers the File Bar's views: the file overlay's full tier.
@@ -1118,7 +1121,7 @@ export function useWorkbenchFileBar({
 		shown,
 	};
 	const loaded = load.kind === 'ready' ? load.module : null;
-	const listed = useWorkbenchListedRepositories({
+	const repositories = useWorkbenchTabRepositories({
 		gitSessions,
 		intl,
 		loaded,
@@ -1132,15 +1135,15 @@ export function useWorkbenchFileBar({
 	});
 	const changes = React.useMemo(
 		() =>
-			loaded === null || session === null || listed === null
+			loaded === null || session === null || repositories === null
 				? null
 				: loaded.overlayChanges(session, intl, {
 						gitSessions,
-						list: listed.of,
 						notifications,
 						questions,
+						tabs: repositories,
 					}),
-		[gitSessions, intl, listed, loaded, notifications, questions, session],
+		[gitSessions, intl, loaded, notifications, questions, repositories, session],
 	);
 	const decorations = React.useMemo(
 		() =>
@@ -1155,6 +1158,7 @@ export function useWorkbenchFileBar({
 					GitSession: loaded.FileBarGitSession,
 					changes,
 					decorations,
+					repositories,
 					session,
 				};
 	const base = {

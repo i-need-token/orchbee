@@ -10,7 +10,7 @@ import type {
 import { fileNameComparer } from '../../../../../../../../../../file-session';
 import type { FileTabChangeList } from '../../../../../../../../../file-tab-inputs';
 import { fileTabId, unsavedListedTabs } from '../../../../../../../../../model';
-import type { FileOverlayListReader } from '../../../../../../../../file-overlay-contract';
+import type { FileOverlayGitReader } from '../../../../../../../../file-overlay-contract';
 import {
 	useFileOverlayHostChanges,
 	useFileOverlayHostChangeDiffView,
@@ -35,7 +35,7 @@ import { multiDiffFileRows, multiDiffFilesOf } from './utils/multi-diff-file-row
 
 type CodeEditorRuntime = Awaited<ReturnType<typeof loadCodeEditor>>;
 
-const NO_READER: FileOverlayListReader = { gone: false, terminal: undefined };
+const NO_READER: FileOverlayGitReader = { gone: false, terminal: undefined };
 const subscribeToNothing = (): (() => void) => () => undefined;
 
 interface FileTabMultiDiffProps {

@@ -5,11 +5,11 @@ import type { FileBarModule } from '../../file-bar';
 import type { FileSessionRegistry } from '../../file-session';
 import type { SourceControlGitSessions, SourceControlNotifications } from '../../source-control';
 import type { WorkbenchQuestions } from '../components/workbench-question-dialog/model/WorkbenchQuestions';
-import { WorkbenchListedRepositories } from './WorkbenchListedRepositories';
-import type { WorkbenchListedRepositoryPlace } from './WorkbenchListedRepository';
+import { WorkbenchTabRepositories } from './WorkbenchTabRepositories';
+import type { WorkbenchTabRepositoryPlace } from './WorkbenchTabRepository';
 
-interface UseWorkbenchListedRepositoriesOptions extends Pick<
-	WorkbenchListedRepositoryPlace,
+interface UseWorkbenchTabRepositoriesOptions extends Pick<
+	WorkbenchTabRepositoryPlace,
 	'machineOf' | 'terminalsOn'
 > {
 	readonly gitSessions: SourceControlGitSessions;
@@ -25,8 +25,8 @@ interface UseWorkbenchListedRepositoriesOptions extends Pick<
 	readonly workspaceId: string | null;
 }
 
-/** The repositories whose changes the active Workspace's tabs list, whichever files the File Bar shows. */
-export function useWorkbenchListedRepositories({
+/** The repositories whose Git the active Workspace's tabs show, whichever files the File Bar shows. */
+export function useWorkbenchTabRepositories({
 	gitSessions,
 	intl,
 	loaded,
@@ -37,32 +37,32 @@ export function useWorkbenchListedRepositories({
 	terminal,
 	terminalsOn,
 	workspaceId,
-}: UseWorkbenchListedRepositoriesOptions): WorkbenchListedRepositories | null {
-	const listedIn = React.useMemo(() => {
+}: UseWorkbenchTabRepositoriesOptions): WorkbenchTabRepositories | null {
+	const repositoriesIn = React.useMemo(() => {
 		if (loaded === null || sessions === null) return null;
-		// A Workspace shown again reads its lists where it did last.
-		const known = new Map<string, WorkbenchListedRepositories>();
-		return (id: string): WorkbenchListedRepositories => {
+		// A Workspace shown again reads its tabs' Git where it did last.
+		const known = new Map<string, WorkbenchTabRepositories>();
+		return (id: string): WorkbenchTabRepositories => {
 			const before = known.get(id);
 			if (before !== undefined) return before;
-			const listed: WorkbenchListedRepositories = new WorkbenchListedRepositories({
+			const repositories: WorkbenchTabRepositories = new WorkbenchTabRepositories({
 				changesOf: (session) =>
 					loaded.overlayChanges(session, intl, {
 						gitSessions,
-						list: listed.of,
 						notifications,
 						questions,
+						tabs: repositories,
 					}),
 				machineOf,
 				sessions,
 				terminalsOn,
 				workspaceId: id,
 			});
-			known.set(id, listed);
-			return listed;
+			known.set(id, repositories);
+			return repositories;
 		};
 	}, [gitSessions, intl, loaded, machineOf, notifications, questions, sessions, terminalsOn]);
-	const repositories = workspaceId === null ? null : (listedIn?.(workspaceId) ?? null);
-	React.useEffect(() => repositories?.follow(terminal), [repositories, terminal]);
-	return repositories;
+	const shown = workspaceId === null ? null : (repositoriesIn?.(workspaceId) ?? null);
+	React.useEffect(() => shown?.follow(terminal), [shown, terminal]);
+	return shown;
 }

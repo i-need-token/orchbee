@@ -21,7 +21,9 @@ import {
 	useFileOverlayHostFocusRequest,
 	useFileOverlayHostStore,
 } from '../../../../../../contexts/file-overlay-host-store';
+import { useFileTabGit } from '../../hooks/useFileTabGit';
 import { useFileTabQuickDiffVersions } from '../../hooks/useFileTabQuickDiffVersions';
+import { useFileTabVersionScope } from '../../hooks/useFileTabVersionScope';
 import { FileTabEditorFrame } from '../file-tab-editor-frame/FileTabEditorFrame';
 import { FileTabGit } from '../file-tab-git/FileTabGit';
 import { FileTabCommitMessage } from './components/file-tab-commit-message/FileTabCommitMessage';
@@ -44,7 +46,7 @@ interface FileTabTextEditorProps {
 	/** The file that Git's commands and Quick Diff act on; null where the text is no file's own. */
 	readonly resource: FileResource | null;
 	readonly runtime: CodeEditorRuntime;
-	/** The documents the file's versions are held from; null until attached. */
+	/** The documents of the tab's terminal, which hold the file's versions before its Git is found. */
 	readonly scope: CodeEditorOverlayDocuments | null;
 	/** The tab the editor shows, whose open may have asked for a range to select. */
 	readonly tabId: string;
@@ -102,7 +104,9 @@ export function FileTabTextEditor({
 	const revealFolder = useMemoizedFn(() => commands.revealTab(tabId, 'button'));
 	const onRevealed = useMemoizedFn((serial: number) => openings?.revealed(tabId, serial));
 	const [handle, setHandle] = useState<CodeEditorTextHandle | null>(null);
-	const versions = useFileTabQuickDiffVersions(scope, document, resource);
+	const git = useFileTabGit(tabId);
+	const versionScope = useFileTabVersionScope(git, scope);
+	const versions = useFileTabQuickDiffVersions(git, versionScope, document, resource);
 	const { conflictLenses, onConflictLens } = useFileTabConflictLenses(document, resource);
 	const side = useMemo(
 		(): FileChangeSide | null => (resource === null ? version : { kind: 'file', resource }),

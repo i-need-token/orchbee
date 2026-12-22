@@ -1,14 +1,6 @@
-import {
-	filePathKey,
-	filePathParent,
-	isFilePathWithin,
-	type FilePathRules,
-} from '../../file-session';
+import { filePathKey, filePathParent, isFilePathWithin } from '../../file-session';
+import { looseRulesOf } from './looseRulesOf';
 import type { StandingTerminal } from './standingTerminals';
-
-/** Compares paths as loosely as any machine does, where one terminal too many does no harm. */
-const WINDOWS_RULES: FilePathRules = { caseSensitive: false, os: 'windows', separator: '\\' };
-const POSIX_RULES: FilePathRules = { caseSensitive: false, os: 'macos', separator: '/' };
 
 /**
  * The terminals whose Source Control may show a repository, the likeliest first: one that stands at
@@ -18,7 +10,7 @@ export function terminalsNear(
 	standing: readonly StandingTerminal[],
 	repository: string,
 ): readonly string[] {
-	const rules = repository.includes('\\') ? WINDOWS_RULES : POSIX_RULES;
+	const rules = looseRulesOf(repository);
 	const parent = filePathParent(repository, rules);
 	const isAt = (folder: string, path: string): boolean =>
 		filePathKey(folder, rules) === filePathKey(path, rules);

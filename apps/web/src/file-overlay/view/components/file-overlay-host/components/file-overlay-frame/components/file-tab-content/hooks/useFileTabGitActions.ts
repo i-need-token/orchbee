@@ -16,16 +16,16 @@ import type {
 import type { FileResource } from '../../../../../../../../../file-session';
 import { FILE_OVERLAY_GIT_ACTION_IDS } from '../../../../../../../../file-overlay-actions';
 import type {
-	FileOverlayChanges,
+	FileOverlayFileGit,
 	FileOverlayMenuCommand,
 	FileOverlayStagedText,
 } from '../../../../../../../file-overlay-contract';
 import {
-	useFileOverlayHostChanges,
 	useFileOverlayHostCommands,
 	useFileOverlayHostEditor,
 } from '../../../../../contexts/file-overlay-host-store';
 import { useFileOverlayFrameContentMenu } from '../../../contexts/file-overlay-frame-store';
+import { useFileTabGit } from './useFileTabGit';
 import { useFileTabMenuCommands } from './useFileTabMenuCommands';
 
 type FileTabGitCommand = keyof typeof FILE_OVERLAY_GIT_ACTION_IDS;
@@ -92,24 +92,24 @@ const SCOPE_CHANGED: ActionResult<void> = { code: 'scope-changed', kind: 'blocke
 function availabilityOf(
 	command: FileTabGitCommand,
 	editor: FileTabGitEditor,
-	changes: FileOverlayChanges,
+	git: FileOverlayFileGit,
 ): ActionAvailability {
 	if (!editor.current()) return HIDDEN;
 	const offered = (): boolean => {
+		// The text and its tab are all that undoing a change needs.
+		if (command === 'revertRanges') {
+			return editor.version === 'workingTree' && editor.ranges() !== null;
+		}
+		// Nothing can be staged in a repository that no session shows.
+		const file = git.file(editor.resource);
+		if (file === null) return false;
 		switch (command) {
-			case 'revertRanges':
+			case 'stage':
+				return editor.version === 'workingTree' && (editor.diff || file.unstaged || file.merge);
 			case 'stageRanges':
 				return editor.version === 'workingTree' && editor.ranges() !== null;
-			case 'stage': {
-				if (editor.version !== 'workingTree') return false;
-				if (editor.diff) return true;
-				const file = changes.file(editor.resource);
-				return file !== null && (file.unstaged || file.merge);
-			}
 			case 'unstage':
-				return editor.diff
-					? editor.version === 'index'
-					: changes.file(editor.resource)?.staged === true;
+				return editor.diff ? editor.version === 'index' : file.staged;
 			case 'unstageRanges':
 				return editor.version === 'index' && editor.ranges() !== null;
 		}
@@ -125,13 +125,13 @@ function availabilityOf(
  */
 export function useFileTabGitActions(editor: FileTabGitEditor | null): void {
 	const intl = useOrchbeeIntl();
-	const changes = useFileOverlayHostChanges();
+	const git = useFileTabGit(editor?.tabId ?? null);
 	const commands = useFileOverlayHostCommands();
 	const { actionRuntime, actionScope, inform } = useFileOverlayHostEditor();
 	const menuCommands = useFileTabMenuCommands();
 	const availability = useMemoizedFn(
 		(command: FileTabGitCommand): ActionAvailability =>
-			editor === null || changes === null ? HIDDEN : availabilityOf(command, editor, changes),
+			editor === null || git === null ? HIDDEN : availabilityOf(command, editor, git),
 	);
 	/** Says that the selections touch no change, as VS Code's Git does. */
 	const untouched = (): ActionResult<void> => {
@@ -145,10 +145,10 @@ export function useFileTabGitActions(editor: FileTabGitEditor | null): void {
 	): Promise<ActionResult<void>> => {
 		if (edit.kind === 'untouched') return untouched();
 		const encoding = target.encoding();
-		if (edit.kind === 'unavailable' || encoding === null || changes === null) return UNCHANGED;
+		if (edit.kind === 'unavailable' || encoding === null || git === null) return UNCHANGED;
 		context.markCommitted();
 		const { text } = edit;
-		return changes.stageText(target.resource, { ...encoding, text }, context.signal);
+		return git.stageText(target.resource, { ...encoding, text }, context.signal);
 	};
 	const execute = useMemoizedFn(
 		async (
@@ -156,7 +156,7 @@ export function useFileTabGitActions(editor: FileTabGitEditor | null): void {
 			context: ActionExecutionContext,
 		): Promise<ActionResult<void>> => {
 			const ranges = editor?.ranges() ?? null;
-			if (editor === null || changes === null) return SCOPE_CHANGED;
+			if (editor === null || git === null) return SCOPE_CHANGED;
 			switch (command) {
 				case 'revertRanges': {
 					if (ranges === null) return SCOPE_CHANGED;
@@ -168,22 +168,22 @@ export function useFileTabGitActions(editor: FileTabGitEditor | null): void {
 					return COMPLETED;
 				}
 				case 'stage':
-					return changes.stage(editor.resource, context);
+					return git.stage(editor.resource, context);
 				case 'stageRanges':
 					if (ranges === null) return SCOPE_CHANGED;
 					return stageEdit(editor, await ranges.stage(), context);
 				case 'unstage':
 					context.markCommitted();
-					return changes.unstage(editor.resource, context.signal);
+					return git.unstage(editor.resource, context.signal);
 				case 'unstageRanges':
 					if (ranges === null) return SCOPE_CHANGED;
 					// VS Code unstages ranges only of a file that Staged Changes lists.
-					if (changes.file(editor.resource)?.staged !== true) return UNCHANGED;
+					if (git.file(editor.resource)?.staged !== true) return UNCHANGED;
 					return stageEdit(editor, await ranges.unstage(), context);
 			}
 		},
 	);
-	const shown = editor !== null && changes !== null;
+	const shown = editor !== null && git !== null;
 	useEffect(() => {
 		if (!shown) return undefined;
 		const registrations = DIFF_MENU.map((command) =>
@@ -212,14 +212,11 @@ export function useFileTabGitActions(editor: FileTabGitEditor | null): void {
 	}, [actionRuntime, actionScope, availability, execute, shown]);
 	// Where the file is listed stays current only while the rows are followed; the Stage and
 	// Unstage rows that menus and Action search read stand as each change of it says.
-	useEffect(
-		() => changes?.subscribe(() => actionRuntime.notifyChanged()),
-		[actionRuntime, changes],
-	);
+	useEffect(() => git?.subscribe(() => actionRuntime.notifyChanged()), [actionRuntime, git]);
 	const menu = useMemoizedFn((): readonly FileOverlayMenuCommand[] => {
 		if (editor === null) return [];
 		// VS Code lists Stage Changes for a file in Changes, not for one Merge Changes lists.
-		const stages = editor.diff || changes?.file(editor.resource)?.unstaged === true;
+		const stages = editor.diff || git?.file(editor.resource)?.unstaged === true;
 		return menuCommands(
 			(editor.diff ? DIFF_MENU : FILE_MENU)
 				.filter((command) => command !== 'stage' || stages)

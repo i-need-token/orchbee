@@ -20,9 +20,11 @@ import {
 	useFileOverlayHostReplacePreviews,
 	useFileOverlayHostWorkspaceId,
 } from '../../../../../../contexts/file-overlay-host-store';
+import { useFileTabGit } from '../../hooks/useFileTabGit';
 import { useFileTabGitActions, type FileTabGitVersion } from '../../hooks/useFileTabGitActions';
 import { useFileTabQuickDiffVersions } from '../../hooks/useFileTabQuickDiffVersions';
 import { useFileTabTitleButtons, type FileTabTitleItem } from '../../hooks/useFileTabTitleButtons';
+import { useFileTabVersionScope } from '../../hooks/useFileTabVersionScope';
 import { FileTabEditorFrame } from '../file-tab-editor-frame/FileTabEditorFrame';
 import { FileTabMarkdown } from '../file-tab-markdown/FileTabMarkdown';
 import { FileTabTextEditor } from '../file-tab-text-editor/FileTabTextEditor';
@@ -41,7 +43,7 @@ interface FileTabChangeProps {
 	readonly change: ChangeTabInput;
 	readonly documents: CodeEditorOverlayDocuments;
 	readonly runtime: CodeEditorRuntime;
-	/** The documents its versions in Git are held from. */
+	/** The documents of its terminal, which hold its versions in Git before its repository is found. */
 	readonly scope: CodeEditorOverlayDocuments;
 	readonly tabId: string;
 	/** The terminal whose files the tab shows, by its Presentation; absent for the Workspace's own. */
@@ -137,7 +139,9 @@ export function FileTabChange({
 	const diffView = useFileOverlayHostDiffView();
 	const changeDiffView = useFileOverlayHostChangeDiffView();
 	const previews = useFileOverlayHostReplacePreviews();
-	const held = useFileTabChangeDocuments(documents, scope, opened, openedId, previews);
+	const git = useFileTabGit(openedId);
+	const versionScope = useFileTabVersionScope(git, scope);
+	const held = useFileTabChangeDocuments(documents, versionScope, opened, openedId, previews);
 	const change = held?.change ?? opened;
 	const tabId = held?.tabId ?? openedId;
 	const openings = useFileOverlayHostContents()?.store.openings ?? null;
@@ -179,7 +183,8 @@ export function FileTabChange({
 	const modifiedIsCurrent = (): boolean => handle?.modifiedIsCurrent() === true;
 	// VS Code's Git tells what a line comes from where the left side is the version before it.
 	const fileVersions = useFileTabQuickDiffVersions(
-		scope,
+		git,
+		versionScope,
 		modified,
 		ranges === 'workingTree' ? resource : null,
 	);

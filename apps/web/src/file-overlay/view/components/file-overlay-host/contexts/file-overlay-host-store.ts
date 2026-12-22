@@ -20,7 +20,12 @@ import type {
 	ImagePreviewHandle,
 } from '../../../../../code-editor';
 import type { FileChangeSide } from '../../../../file-tab-inputs';
-import type { FileOverlayDiffView, FileOverlayEvent, FileOverlayState } from '../../../../model';
+import type {
+	FileOverlayDiffView,
+	FileOverlayEvent,
+	FileOverlayState,
+	FileTab,
+} from '../../../../model';
 import type { FileOverlayStore, FileTabContents, FileTabShown } from '../../../../workspace-stores';
 import type {
 	FileOverlayBlamedEditor,
@@ -747,6 +752,14 @@ export function useFileOverlayHostBlamedEditor(): FileOverlayBlamedEditor | null
 	const host = useFileOverlayHostValue();
 	const textEditor = useContext(FileOverlayHostViewTabContext)?.textEditor ?? host.textEditor;
 	return useSyncExternalStore(textEditor.subscribe, textEditor.blamed, textEditor.blamed);
+}
+
+/** The tab whose content shows: a Panel's view's own within that view, else the active one. */
+export function useFileOverlayHostShownTab(): FileTab | null {
+	const own = useContext(FileOverlayHostViewTabContext)?.tabId;
+	return useFileOverlayHostStore(
+		({ tabs: { activeId, tabs } }) => tabs.find(({ id }) => id === (own ?? activeId)) ?? null,
+	);
 }
 
 const NO_CONTENTS = (): (() => void) => () => undefined;

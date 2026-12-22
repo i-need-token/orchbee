@@ -1,9 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { FileSessionRegistry, FileWorkspaceSession } from '../../../file-session';
+import type {
+	FileResource,
+	FileSessionRegistry,
+	FileWorkspaceSession,
+} from '../../../file-session';
 import type { StandingTerminal } from '../standingTerminals';
-import { WorkbenchListedRepositories } from '../WorkbenchListedRepositories';
-import type { WorkbenchListedRepositoryPlace } from '../WorkbenchListedRepository';
+import { WorkbenchTabRepositories } from '../WorkbenchTabRepositories';
+import type { WorkbenchTabRepositoryPlace } from '../WorkbenchTabRepository';
 
 const HERE = 'this-computer';
 const REPOSITORY = '/work/other';
@@ -39,12 +43,23 @@ function workspaceWith(own: readonly string[] | null) {
 	const changesOf = ({ terminal, workspaceId }: FileWorkspaceSession) => {
 		const id = terminal ?? workspaceId;
 		return {
+			around: ({ path }: FileResource) => {
+				const known = shown.get(id);
+				if (known === undefined || known === null) return undefined;
+				const holds = (repository: string): boolean => path.startsWith(`${repository}/`);
+				const repository = known.find(holds);
+				if (repository !== undefined) return { repository, shown: true };
+				// The Workspace's own session reads the file, and finds the repository around it.
+				return terminal === null && holds(REPOSITORY)
+					? { repository: REPOSITORY, shown: false }
+					: null;
+			},
 			group: () => (shown.get(id)?.includes(REPOSITORY) ? [{ readBy: id }] : null),
 			shows: (repository: string) => shown.get(id)?.includes(repository) ?? null,
 			subscribe: listen,
-		} as unknown as ReturnType<WorkbenchListedRepositoryPlace['changesOf']>;
+		} as unknown as ReturnType<WorkbenchTabRepositoryPlace['changesOf']>;
 	};
-	const repositories = new WorkbenchListedRepositories({
+	const repositories = new WorkbenchTabRepositories({
 		changesOf,
 		machineOf: (id) => machines.get(id) ?? HERE,
 		sessions,
@@ -86,6 +101,17 @@ function workspaceWith(own: readonly string[] | null) {
 				leave,
 				readBy: () => list.group(REPOSITORY, 'workingTree')?.[0],
 			};
+		},
+		/** Shows the tab of a file, which names no terminal. */
+		show: (path: string) => {
+			const git = repositories.git({
+				input: { kind: 'file', resource: { key: path, path } },
+				machine: undefined,
+				terminal: undefined,
+			});
+			if (git === null) throw new Error('The tab shows a file.');
+			const leave = git.subscribe(() => undefined);
+			return { leave, readBy: () => git.reader().terminal };
 		},
 		openSessions: () => [...open].filter(([, holds]) => holds > 0).map(([id]) => id),
 	};
@@ -152,5 +178,26 @@ describe('the changes a tab lists', () => {
 		await settle();
 		expect(opened.readBy()).toBeUndefined();
 		expect(opened.gone()).toBe(false);
+	});
+});
+
+describe("the Git of a file's tab", () => {
+	it('goes through a session that shows the innermost repository around the file', async () => {
+		const worktree = '/work/main/worktrees/fix';
+		const workspace = workspaceWith(['/work/main']);
+		workspace.addTerminal('in-main', '/work/main/src', ['/work/main']);
+		workspace.addTerminal('in-other', REPOSITORY, [REPOSITORY]);
+		workspace.addTerminal('in-worktree', `${worktree}/src`, [worktree]);
+		const inMain = workspace.show('/work/main/src/file.ts');
+		const inOther = workspace.show(`${REPOSITORY}/file.ts`);
+		const inWorktree = workspace.show(`${worktree}/file.ts`);
+		await settle();
+		expect(inMain.readBy()).toBeNull();
+		expect(inOther.readBy()).toBe('in-other');
+		expect(inWorktree.readBy()).toBe('in-worktree');
+		inOther.leave();
+		inWorktree.leave();
+		await settle();
+		expect(workspace.openSessions()).toEqual(['workspace']);
 	});
 });

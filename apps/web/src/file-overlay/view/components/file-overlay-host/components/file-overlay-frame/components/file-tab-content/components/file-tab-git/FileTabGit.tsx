@@ -5,10 +5,10 @@ import type { CodeEditorQuickDiff } from '../../../../../../../../../../code-edi
 import type { FileResource } from '../../../../../../../../../../file-session';
 import { FILE_OVERLAY_ACTION_IDS } from '../../../../../../../../../file-overlay-actions';
 import {
-	useFileOverlayHostChanges,
 	useFileOverlayHostContents,
 	useFileOverlayHostWorkspaceId,
 } from '../../../../../../contexts/file-overlay-host-store';
+import { useFileTabGit } from '../../hooks/useFileTabGit';
 import { useFileTabGitActions } from '../../hooks/useFileTabGitActions';
 import { useFileTabTitleButtons, type FileTabTitleItem } from '../../hooks/useFileTabTitleButtons';
 
@@ -30,12 +30,12 @@ interface FileTabGitProps {
  * reverted by VS Code's commands for both. It draws nothing.
  */
 export function FileTabGit({ quickDiff, resource, tabId }: FileTabGitProps): ReactNode {
-	const changes = useFileOverlayHostChanges();
+	const git = useFileTabGit(tabId);
 	const contents = useFileOverlayHostContents();
 	const workspaceId = useFileOverlayHostWorkspaceId();
 	const change = useSyncExternalStore(
-		changes?.subscribe ?? subscribeToNothing,
-		() => changes?.change(resource) ?? null,
+		git?.subscribe ?? subscribeToNothing,
+		() => git?.change(resource) ?? null,
 	);
 	const items = useMemo(
 		(): readonly FileTabTitleItem[] =>

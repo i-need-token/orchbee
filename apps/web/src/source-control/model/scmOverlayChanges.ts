@@ -5,6 +5,7 @@ import type {
 	FileOverlayChange,
 	FileOverlayChanges,
 	FileOverlayFileChanges,
+	FileOverlayFileGit,
 	FileOverlayListChanges,
 	FileOverlayPlace,
 	FileOverlayQuickDiffVersions,
@@ -53,14 +54,27 @@ const NO_CHANGES: readonly FileOverlayChange[] = [];
 /** What the overlay's Git commands keep, and where they tell and ask what VS Code's Git does. */
 interface ScmOverlayPorts {
 	readonly gitSessions: SourceControlGitSessions;
-	/** Finds the changes of the repository a tab lists, which this session may not show. */
-	readonly list: FileOverlayChanges['list'];
 	readonly notifications: SourceControlNotifications;
 	readonly questions: SourceControlQuestions;
+	/** Finds the Git of a tab's own repository, which this session may not show. */
+	readonly tabs: Pick<FileOverlayChanges, 'git' | 'list'>;
 }
 
-/** One session's changes, for the files it shows and for the tabs that list a repository it shows. */
-interface ScmSessionChanges extends FileOverlayChanges, Omit<FileOverlayListChanges, 'reader'> {
+/** The innermost repository around a file. */
+interface ScmRepositoryAround {
+	readonly repository: string;
+	/** Whether the session shows it, rather than waiting for the person's word to. */
+	readonly shown: boolean;
+}
+
+/** One session's changes, for the files and the lists of the repositories it shows. */
+interface ScmSessionChanges
+	extends
+		FileOverlayChanges,
+		Omit<FileOverlayFileGit, 'reader'>,
+		Omit<FileOverlayListChanges, 'reader'> {
+	/** The repository around a file; null without one, and undefined until its Git has told. */
+	around(file: FileResource): ScmRepositoryAround | null | undefined;
 	/** Whether the session shows this repository; null until its Git has told which it does. */
 	shows(repository: string): boolean | null;
 }
@@ -143,6 +157,7 @@ class ScmOverlayChanges implements ScmSessionChanges {
 	readonly #commitLists = new Map<string, ListedCommit>();
 	#files: FileChanges | null = null;
 	readonly #groups = new Map<string, ListedGroup>();
+	readonly git: FileOverlayChanges['git'];
 	readonly #git: ReturnType<typeof scmGitRun>;
 	readonly #gitSessions: SourceControlGitSessions;
 	readonly #intl: IntlShape;
@@ -159,6 +174,7 @@ class ScmOverlayChanges implements ScmSessionChanges {
 	readonly #workspace: ScmWorkspace;
 
 	constructor(session: FileWorkspaceSession, intl: IntlShape, ports: ScmOverlayPorts) {
+		this.git = ports.tabs.git;
 		this.#git = scmGitRun({ ...ports, intl, session });
 		this.#commits = new ScmCommitChanges({
 			git: session.git,
@@ -169,12 +185,28 @@ class ScmOverlayChanges implements ScmSessionChanges {
 		});
 		this.#gitSessions = ports.gitSessions;
 		this.#intl = intl;
-		this.list = ports.list;
+		this.list = ports.tabs.list;
 		this.#questions = ports.questions;
 		this.#session = session;
 		const separator = (): string => this.#rules?.separator ?? '/';
 		this.#staging = scmStaging({ ...ports, intl, separator, session });
 		this.#workspace = scmWorkspaceOf(session.git);
+	}
+
+	around({ path }: FileResource): ScmRepositoryAround | null | undefined {
+		const rules = this.#rules;
+		const { repositories, summary } = this.#workspace.state;
+		if (rules === null || summary === null) return undefined;
+		const holding = [
+			...repositories.map((each) => ({ repository: each.summary.repository, shown: true })),
+			...summary.candidates.map((repository) => ({ repository, shown: false })),
+		].filter(({ repository }) => isFilePathWithin(path, repository, rules));
+		// Each lies in the next, so the innermost has the longest path.
+		return holding.reduce<ScmRepositoryAround | null>(
+			(inner, each) =>
+				inner !== null && inner.repository.length >= each.repository.length ? inner : each,
+			null,
+		);
 	}
 
 	change(resource: FileResource): FileTabChange | null {
@@ -305,7 +337,7 @@ class ScmOverlayChanges implements ScmSessionChanges {
 
 	async stage(
 		{ key }: FileResource,
-		context: Parameters<FileOverlayChanges['stage']>[1],
+		context: Parameters<FileOverlayFileGit['stage']>[1],
 	): Promise<ActionResult<void>> {
 		const change = this.#find(key, FILE_GROUPS);
 		if (change === null) return UNCHANGED;

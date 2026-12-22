@@ -16,10 +16,10 @@ import type {
 import type { FileResource } from '../../../../../../../../../../../../../file-session';
 import { FILE_OVERLAY_QUICK_DIFF_ACTION_IDS } from '../../../../../../../../../../../../file-overlay-actions';
 import {
-	useFileOverlayHostChanges,
 	useFileOverlayHostCommands,
 	useFileOverlayHostEditor,
 } from '../../../../../../../../../contexts/file-overlay-host-store';
+import { useFileTabGit } from '../../../../../hooks/useFileTabGit';
 
 type TextDocument = ComponentProps<
 	Awaited<ReturnType<typeof loadCodeEditor>>['CodeEditorTextView']
@@ -100,7 +100,7 @@ function offers(command: FileTabQuickDiffCommand, quickDiff: CodeEditorQuickDiff
  * in the file, which is then saved, with the cursor left below the line it starts at.
  */
 export function useFileTabQuickDiffActions(editor: FileTabQuickDiffEditor): void {
-	const changes = useFileOverlayHostChanges();
+	const fileGit = useFileTabGit(editor.tabId);
 	const commands = useFileOverlayHostCommands();
 	const { actionRuntime, actionScope } = useFileOverlayHostEditor();
 	const availability = useMemoizedFn(
@@ -111,9 +111,9 @@ export function useFileTabQuickDiffActions(editor: FileTabQuickDiffEditor): void
 		const { document, quickDiff, resource } = editor;
 		const change = await quickDiff.change();
 		const state = document.getState();
-		if (change === null || changes === null || state.kind !== 'text') return UNCHANGED;
+		if (change === null || fileGit === null || state.kind !== 'text') return UNCHANGED;
 		const { bom, encoding } = state.content;
-		const staged = changes.stageText(resource, { bom, encoding, text: change.staged }, signal);
+		const staged = fileGit.stageText(resource, { bom, encoding, text: change.staged }, signal);
 		change.leave();
 		return staged;
 	};
