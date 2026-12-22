@@ -16,7 +16,7 @@ export interface WorkbenchAreaMergeTarget {
  * The docked Areas of Tabs an Area of Tabs merges into, as its menu and Search list them: the ones
  * beside a docked Area, and for the floating window the one this window's keys last acted on. None
  * for a Workspace's only docked Area, nor for the floating window while that one holds no Tab, which
- * Put back in layout fills instead.
+ * docking the window fills instead.
  */
 export function listWorkbenchAreaMergeTargets(
 	runtime: WorkbenchProjectWorkspaceRuntime,

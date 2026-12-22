@@ -337,7 +337,7 @@ interface WorkbenchAreaTabs {
 interface WorkbenchFloatingAreas {
 	/** Closes the Area with all its Tabs, asking first. */
 	readonly closeArea: (terminalContextId: string) => void;
-	/** The window's own rows of its menu: Put back in layout and New terminal. */
+	/** The window's own rows of its menu, docking it among them. */
 	readonly menu: (terminalContextId: string) => readonly WorkbenchActionMenuEntry[];
 }
 

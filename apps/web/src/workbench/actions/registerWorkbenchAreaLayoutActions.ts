@@ -60,7 +60,7 @@ interface RegisterWorkbenchAreaLayoutActionsOptions {
 /**
  * The commands of whole Areas: a docked Area of Tabs maximized over its layout in this window or
  * restored, closed with all its Tabs, merged into another Area of Tabs; an Area of Tabs or the File
- * Bar moved within the layout, the floating window's put back into it; and a divider's new shares.
+ * Bar moved within the layout, the floating window's docked in it; and a divider's new shares.
  * The Workspace's last docked Area of Tabs never closes or merges away, as the Session refuses.
  */
 export function registerWorkbenchAreaLayoutActions({

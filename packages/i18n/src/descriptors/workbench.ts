@@ -2673,7 +2673,7 @@ export const workbenchMessages = defineMessages({
 		id: 'workbench.areas.relocate',
 		defaultMessage: enUSWorkbenchMessages['workbench.areas.relocate'],
 		description:
-			'Title of the Action that moves a whole Area, an Area of Tabs or the File Bar, within the layout, or puts the floating window back into it.',
+			'Title of the Action that moves a whole Area, an Area of Tabs or the File Bar, within the layout, or docks the floating window in it.',
 	},
 	areasMergeAction: {
 		id: 'workbench.areas.mergeAction',
