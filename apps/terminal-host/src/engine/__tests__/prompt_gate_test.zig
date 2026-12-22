@@ -154,6 +154,10 @@ test "only a quiet, fresh, empty prompt of the root interactive shell admits a l
         try fixture.output("\x1b[?1049h");
         fixture.after(100 * ms);
         try fixture.expectRefused(error.PromptFullScreen);
+        // A program that ended without leaving it leaves the shell to prompt there.
+        try fixture.output("\r\n" ++ prompt);
+        fixture.after(100 * ms);
+        try fixture.expectAccepted(line, "echo hi\r");
     }
     {
         // A shell that never marked a prompt, such as `cmd /Q` or an unmanaged PowerShell.

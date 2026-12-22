@@ -152,7 +152,10 @@ pub const Tracker = struct {
         input: InputFacts,
         own_entries: usize,
     ) Refusal!Ready {
-        if (terminal.screens.active_key != .primary) return error.PromptFullScreen;
+        const active = terminal.screens.active_key;
+        // A program that ended without leaving the alternate screen left the shell to prompt there.
+        const prompts_there = if (self.anchor) |anchor| anchor.screen_key == active else false;
+        if (active != .primary and !prompts_there) return error.PromptFullScreen;
         const anchor = switch (self.phase) {
             .unmarked => return error.PromptUnmarked,
             .prompting, .right_prompt, .away => return error.PromptNotAtPrompt,

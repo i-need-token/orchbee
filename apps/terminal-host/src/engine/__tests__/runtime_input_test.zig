@@ -2378,6 +2378,34 @@ test "confirmed local prompt clears orphaned mouse tracking and hidden cursor wi
     try expectCursorVisible(runtime, false);
 }
 
+test "a confirmed prompt of a shell that never asks for input encodings clears the ones a lost program left" {
+    inline for (.{
+        .{ .managed_powershell, false },
+        .{ .cmd, false },
+        .{ .managed_bash, true },
+        .{ .managed_fish, true },
+        .{ .other, true },
+    }) |case| {
+        const kind, const kept = case;
+        var probe: ActiveCommandProbe = .{ .observation = .inactive };
+        const runtime = try createRuntimeWithHooks(probe.hooks());
+        defer {
+            clearTestingHooks(runtime);
+            runtime.destroy();
+        }
+        runtimeState(runtime).process.launch_kind = kind;
+        try std.testing.expectEqual(
+            ReaderBatchOutcome.committed,
+            commitReaderBatch(runtime, "\x1b[?2004h\x1b[>4;2m\x1b[>5u\x1b]133;P\x07"),
+        );
+        const terminal = &runtimeState(runtime).terminal;
+        try std.testing.expectEqual(kept, terminal.modes.get(.bracketed_paste));
+        try std.testing.expectEqual(kept, terminal.flags.modify_other_keys_2);
+        const keyboard = terminal.screens.active.kitty_keyboard.current().int();
+        try std.testing.expectEqual(kept, keyboard != 0);
+    }
+}
+
 test "in-band size mode reports enable and both geometry commit paths" {
     var probe: GatedReaderProbe(WriterProbe) = .{ .probe = .{ .pause_at = .copied } };
     const runtime = try createRuntimeWithHooks(probe.hooks());
