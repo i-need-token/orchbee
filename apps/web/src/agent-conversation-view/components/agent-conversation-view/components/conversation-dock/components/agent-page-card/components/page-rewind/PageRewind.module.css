@@ -1,5 +1,9 @@
-/* The message the conversation goes back to, on one line over what goes with it. */
+/* The message the conversation goes back to, its first two lines over what goes with it. */
 .message {
+	display: -webkit-box;
+	overflow: hidden;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
 	margin: 0;
 	padding-inline-start: var(--ob-ref-space-2);
 	border-inline-start: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-default);

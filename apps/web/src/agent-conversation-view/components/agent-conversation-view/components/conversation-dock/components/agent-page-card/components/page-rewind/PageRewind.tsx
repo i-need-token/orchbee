@@ -1,10 +1,9 @@
 import { agentConversationPageMessages, useOrchbeeIntl } from '@orchbee/i18n';
 import type { ReactNode } from 'react';
 
-import {
-	withoutDirectionControls,
-	type RewindLoss,
-	type RewoundFiles,
+import type {
+	RewindLoss,
+	RewoundFiles,
 } from '../../../../../../../../../agent-conversation-policy';
 import { RewindDetails } from '../../../../../rewind-details/RewindDetails';
 import { PageQuestion } from '../page-question/PageQuestion';
@@ -51,7 +50,7 @@ export function PageRewind({ agent, busy, loss, message, onAnswer }: PageRewindP
 			onAnswer={(yes) => onAnswer(yes ? 'change' : null)}
 		>
 			<p className={styles['message']} dir='auto'>
-				{withoutDirectionControls(message)}
+				{message}
 			</p>
 			<RewindDetails
 				agent={agent}

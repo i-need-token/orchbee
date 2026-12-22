@@ -23,6 +23,13 @@ const CHANGED = /\bfiles? changed\b/u;
 /** What it says under a message whose steps it no longer keeps. */
 const CLEARED = /\bcan't rewind here\b/u;
 
+/** What the person decided about a file the Agent wrote for them. */
+export interface FileDecision {
+	readonly approved: boolean;
+	/** What the Agent calls the file. */
+	readonly name: string;
+}
+
 /**
  * Something Antigravity CLI keeps as a message of the person's, before which the conversation can go
  * back: one they sent, a command among them, or what they decided about files it wrote, which goes to
@@ -35,6 +42,8 @@ export interface RewindPoint {
 	readonly whole: boolean;
 	/** The message the person sent; null for what they decided about files. */
 	readonly message: ConversationUserMessage | null;
+	/** What they decided about files; empty for a message they sent. */
+	readonly decisions: readonly FileDecision[];
 }
 
 /** Where the person went back to in a conversation. */
@@ -65,6 +74,9 @@ export interface RewindLoss {
 /** Whether the files go back to what they were with the conversation, or stay as they are. */
 export type RewoundFiles = 'change' | 'stay';
 
+/** Shared, so that a page that lists no messages changes nothing as the conversation goes on. */
+const NO_POINTS: readonly (RewindPoint | null)[] = [];
+
 /** Whether a page lists the person's messages, each of which the conversation can go back to. */
 export function listsMessages({ title }: AgentPage): boolean {
 	return MESSAGE_LIST.test(title);
@@ -72,6 +84,7 @@ export function listsMessages({ title }: AgentPage): boolean {
 
 function sentPoint(message: ConversationUserMessage): RewindPoint {
 	return {
+		decisions: [],
 		id: message.id,
 		kept: keptWords(message),
 		message,
@@ -79,24 +92,28 @@ function sentPoint(message: ConversationUserMessage): RewindPoint {
 	};
 }
 
-/** What the Agent keeps of a decision about a file it wrote; null for any other item. */
-function decisionWords(item: ConversationItem): string | null {
+/** What the person decided about a file the Agent wrote; null for any other item. */
+function decisionIn(item: ConversationItem): FileDecision | null {
 	if (item.kind !== 'request' || item.request.kind !== 'plan-review') return null;
 	const { name, option } = item.request;
-	return `[${option?.kind === 'allow-once' ? 'Approved' : 'Rejected'}] ${name}`;
+	return name === null ? null : { approved: option?.kind === 'allow-once', name };
 }
 
 /** The decisions a turn starts with, which went together; null for a turn that starts otherwise. */
 function decidedPoint({ items, prompt }: ConversationTurn): RewindPoint | null {
 	const [first] = items;
-	if (prompt !== null || first === undefined || decisionWords(first) === null) return null;
-	const words: string[] = [];
+	if (prompt !== null || first === undefined) return null;
+	const decisions: FileDecision[] = [];
 	for (const item of items) {
-		const decision = decisionWords(item);
+		const decision = decisionIn(item);
 		if (decision === null) break;
-		words.push(decision);
+		decisions.push(decision);
 	}
-	return { id: first.id, kept: words.join('\n'), message: null, whole: true };
+	if (decisions.length === 0) return null;
+	const kept = decisions
+		.map(({ approved, name }) => `[${approved ? 'Approved' : 'Rejected'}] ${name}`)
+		.join('\n');
+	return { decisions, id: first.id, kept, message: null, whole: true };
 }
 
 function pointsIn(turn: ConversationTurn): RewindPoint[] {
@@ -186,6 +203,29 @@ export function listedPoint(
 	return same.length === 1 ? (same[0] ?? null) : null;
 }
 
+/** The choices of a page in their order, each as a step names it. */
+function choicesOf({ rows }: AgentPage): AgentPageChoice[] {
+	const above = new Map<string, number>();
+	return rows.flatMap(({ kind, text }) => {
+		if (kind !== 'choice') return [];
+		const choice = { above: above.get(text) ?? 0, text };
+		above.set(text, choice.above + 1);
+		return [choice];
+	});
+}
+
+/**
+ * The points that the choices of the page that lists the messages stand for, in their order, each
+ * null where the conversation does not tell; empty for any other page.
+ */
+export function listedPoints(
+	conversation: AgentConversation,
+	page: AgentPage | null,
+): readonly (RewindPoint | null)[] {
+	if (page === null || !listsMessages(page)) return NO_POINTS;
+	return choicesOf(page).map((choice) => listedPoint(conversation, page, choice));
+}
+
 /** Whether the conversation can go back to a message, by what the list says under it. */
 export function keepsMessage(said: string): boolean {
 	return !CLEARED.test(said);
@@ -200,11 +240,7 @@ export function messageRow(
 	page: AgentPage,
 	messageId: string,
 ): AgentPageChoice | null {
-	const above = new Map<string, number>();
-	for (const { kind, text } of page.rows) {
-		if (kind !== 'choice') continue;
-		const row = { above: above.get(text) ?? 0, text };
-		above.set(text, row.above + 1);
+	for (const row of choicesOf(page)) {
 		if (listedPoint(conversation, page, row)?.id !== messageId) continue;
 		const said = rowsFrom(page, row)[1];
 		return said?.kind === 'detail' && !keepsMessage(said.text) ? null : row;

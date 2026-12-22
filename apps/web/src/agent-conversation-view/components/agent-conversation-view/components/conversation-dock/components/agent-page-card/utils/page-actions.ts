@@ -79,6 +79,11 @@ export function pageActions({ actions, field }: AgentPage): PageActions {
 	};
 }
 
+/** Whether a step on one choice is on the other. */
+export function isAt(one: AgentPageChoice | null, other: AgentPageChoice): boolean {
+	return one !== null && one.text === other.text && one.above === other.above;
+}
+
 /** The choice a page asks about, as a step names it; null where it asks about itself, or nothing. */
 export function askedChoice({ ask, rows }: AgentPage): AgentPageChoice | null {
 	const at = rows.findIndex(({ marked }) => marked);

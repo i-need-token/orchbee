@@ -7,7 +7,7 @@ import type {
 	AgentPageChoice,
 	AgentPageStep,
 } from '../../../../../agent-conversation-model';
-import { listsMessages, rewindLoss } from '../../../../../agent-conversation-policy';
+import { listedPoints, listsMessages, rewindLoss } from '../../../../../agent-conversation-policy';
 import type {
 	ConversationActions,
 	ConversationAnswerResult,
@@ -167,6 +167,8 @@ export const ConversationDock = memo(function ConversationDock({
 	const lossAt = useMemoizedFn((shown: AgentPage, row: AgentPageChoice) =>
 		rewindLoss(snapshot.conversation, shown, row),
 	);
+	const { conversation } = snapshot;
+	const points = useMemo(() => listedPoints(conversation, agentPage), [agentPage, conversation]);
 	const actOnShown = useMemoizedFn(
 		async (step: AgentPageStep): Promise<ConversationAnswerResult> => {
 			if (actOnPage === undefined) return { kind: 'failed', reason: null };
@@ -222,6 +224,7 @@ export const ConversationDock = memo(function ConversationDock({
 					ref={page}
 					act={actOnShown}
 					page={agentPage}
+					points={points}
 					rewindLoss={lossAt}
 					source={snapshot.conversation.source}
 					takesFocus={pageTakesFocus}

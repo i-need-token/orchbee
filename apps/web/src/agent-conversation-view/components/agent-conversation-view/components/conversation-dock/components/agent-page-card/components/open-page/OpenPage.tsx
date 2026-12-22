@@ -14,7 +14,10 @@ import type {
 	AgentPageChoice,
 	AgentPageStep,
 } from '../../../../../../../../../agent-conversation-model';
-import { withoutDirectionControls } from '../../../../../../../../../agent-conversation-policy';
+import {
+	withoutDirectionControls,
+	type RewindPoint,
+} from '../../../../../../../../../agent-conversation-policy';
 import type { ConversationActions } from '../../../../../../../../agent-conversation-view-ports';
 import { leavesCard } from '../../../../utils/card-keys';
 import { usePageField } from '../../hooks/usePageField';
@@ -22,10 +25,17 @@ import { usePageRewind, type RewindLossOf } from '../../hooks/usePageRewind';
 import { usePageScroll } from '../../hooks/usePageScroll';
 import { usePageSteps, type PageTrouble } from '../../hooks/usePageSteps';
 import { usePageTrail } from '../../hooks/usePageTrail';
-import { askedChoice, pageActions } from '../../utils/page-actions';
+import { askedChoice, isAt, pageActions } from '../../utils/page-actions';
 import { matchingEntries } from '../../utils/matchingEntries';
 import { pageLayout } from '../../utils/pageLayout';
-import { actionWords, fieldWords, noteText, tabWords, titleText } from '../../utils/page-words';
+import {
+	actionWords,
+	choiceText,
+	fieldWords,
+	noteText,
+	tabWords,
+	titleText,
+} from '../../utils/page-words';
 import { PageAsk } from '../page-ask/PageAsk';
 import { PageEntries } from '../page-entries/PageEntries';
 import { PageField } from '../page-field/PageField';
@@ -34,6 +44,8 @@ import styles from './OpenPage.module.css';
 
 interface OpenPageProps {
 	readonly page: AgentPage;
+	/** What the choices of the page that lists the person's messages stand for, in order. */
+	readonly points: readonly (RewindPoint | null)[];
 	/** The Agent's name, as the product writes it. */
 	readonly agent: string;
 	readonly act: ConversationActions['actOnPage'];
@@ -106,6 +118,7 @@ export function OpenPage({
 	onLeave,
 	openLink,
 	page,
+	points,
 	rewindLoss,
 }: OpenPageProps): ReactNode {
 	const intl = useOrchbeeIntl();
@@ -115,7 +128,7 @@ export function OpenPage({
 	const { body, turn } = usePageScroll(page);
 	const rewind = usePageRewind(page, body, rewindLoss, run);
 	const [filter, setFilter] = useState({ text: '', title: page.title });
-	const layout = useMemo(() => pageLayout(page), [page]);
+	const layout = useMemo(() => pageLayout(page, points), [page, points]);
 	const { ask, closable, field, tabs, window: shown } = page;
 	const asks = ask !== null || rewind.asked !== null;
 	const note = asks ? null : page.note;
@@ -203,7 +216,12 @@ export function OpenPage({
 	if (ask !== null) {
 		content = <PageAsk ask={ask} busy={running !== null} onAnswer={answer} />;
 	} else if (rewind.asked !== null) {
-		const { loss, message } = rewind.asked;
+		const { loss, row } = rewind.asked;
+		const asked = layout.entries.find(
+			(entry) => entry.kind === 'choice' && isAt(entry.choice.at, row),
+		);
+		const message =
+			asked?.kind === 'choice' ? choiceText(intl, page.title, asked.choice) : row.text;
 		content = (
 			<PageRewind
 				agent={agent}

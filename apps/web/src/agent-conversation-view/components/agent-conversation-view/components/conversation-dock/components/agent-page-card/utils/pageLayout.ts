@@ -3,7 +3,11 @@ import type {
 	AgentPageChoice,
 	AgentPageRow,
 } from '../../../../../../../../agent-conversation-model';
-import { editDiff, listsMessages } from '../../../../../../../../agent-conversation-policy';
+import {
+	editDiff,
+	listsMessages,
+	type RewindPoint,
+} from '../../../../../../../../agent-conversation-policy';
 import type { PageChoice, PageEntry, PageFact, PageLayout } from '../types/page-layout';
 import { messageEntries } from './messageEntries';
 import { usageEntries } from './usageEntries';
@@ -291,9 +295,12 @@ function partsOf(rows: readonly AgentPageRow[], reviews: boolean): PagePart[] {
 	return parts;
 }
 
-/** A page's rows as the card draws them, by how Antigravity CLI writes its pages. */
-export function pageLayout(page: AgentPage): PageLayout {
-	if (listsMessages(page)) return { described: true, entries: messageEntries(page) };
+/**
+ * A page's rows as the card draws them, by how Antigravity CLI writes its pages. `points` are what the
+ * choices of the page that lists the person's messages stand for.
+ */
+export function pageLayout(page: AgentPage, points: readonly (RewindPoint | null)[]): PageLayout {
+	if (listsMessages(page)) return { described: true, entries: messageEntries(page, points) };
 	const { title } = page;
 	const rows = page.rows.filter(({ text }) => text !== ASKED);
 	const texts = rows.flatMap(({ kind, text }) => (kind === 'text' ? [text] : []));

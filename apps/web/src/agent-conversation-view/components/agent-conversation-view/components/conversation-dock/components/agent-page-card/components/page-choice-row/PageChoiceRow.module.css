@@ -66,6 +66,14 @@
 	overflow-wrap: anywhere;
 }
 
+/* A message of the person's may be long; its first two lines tell which one it is. */
+.text[data-message] {
+	display: -webkit-box;
+	overflow: hidden;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
+}
+
 .text[data-code] {
 	flex: 1 1 auto;
 	font: var(--ob-sys-typography-code-sm);

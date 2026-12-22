@@ -110,6 +110,17 @@ export function filesBesides(files: readonly string[], named: readonly string[])
 	return kept;
 }
 
+/** A message's words on one line, each file it names by its name alone. */
+export function messageLine(text: string, attached: readonly string[]): string {
+	const pieces = messagePieces(text, attached);
+	const names = fileNames(pieces.flatMap((piece) => (piece.kind === 'file' ? [piece.path] : [])));
+	return pieces
+		.map((piece) => (piece.kind === 'file' ? (names.get(piece.path) ?? piece.path) : piece.text))
+		.join('')
+		.replace(/\s+/gu, ' ')
+		.trim();
+}
+
 /** A path's parts, by either separator. */
 function partsOf(path: string): string[] {
 	return path.split(/[\\/]+/u).filter((part) => part !== '');

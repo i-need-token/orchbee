@@ -16,8 +16,8 @@ interface AskedRewind {
 }
 
 export interface PageRewind {
-	/** What the person is asked before the conversation goes back; null for nothing. */
-	readonly asked: { readonly loss: RewindLoss; readonly message: string } | null;
+	/** What the person is asked before the conversation goes back to a row; null for nothing. */
+	readonly asked: { readonly loss: RewindLoss; readonly row: AgentPageChoice } | null;
 	/** Does a step at once, or asks first where the conversation would go back past changed files. */
 	readonly take: (step: AgentPageStep) => void;
 	/** Goes back with the files or without them, or, for null, not at all. */
@@ -26,8 +26,6 @@ export interface PageRewind {
 
 /** What a step takes back besides the conversation; null for one that goes back past nothing. */
 export type RewindLossOf = (page: AgentPage, row: AgentPageChoice) => RewindLoss | null;
-
-const CUT = /\.{3}$/u;
 
 /**
  * The question before the conversation goes back to a message after which the Agent changed files,
@@ -76,7 +74,7 @@ export function usePageRewind(
 	});
 	return {
 		answer,
-		asked: stands ? { loss: asked.loss, message: asked.row.text.replace(CUT, '…') } : null,
+		asked: stands ? asked : null,
 		take,
 	};
 }

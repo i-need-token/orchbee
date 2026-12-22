@@ -8,8 +8,7 @@ import type {
 	AgentPageChoice,
 	AgentPageStep,
 } from '../../../../../../../../../agent-conversation-model';
-import { withoutDirectionControls } from '../../../../../../../../../agent-conversation-policy';
-import { choiceActions, opensMore } from '../../utils/page-actions';
+import { choiceActions, isAt, opensMore } from '../../utils/page-actions';
 import type { PageChoice, PageMessage } from '../../types/page-layout';
 import {
 	actionWords,
@@ -39,10 +38,6 @@ const messages = agentConversationPageMessages;
 /** The choice a step under way is on; null for a step on the page itself, or none. */
 function steppedOn(step: AgentPageStep | null): AgentPageChoice | null {
 	return step?.kind === 'press' ? step.row : null;
-}
-
-function isAt(one: AgentPageChoice | null, other: AgentPageChoice): boolean {
-	return one !== null && one.text === other.text && one.above === other.above;
 }
 
 /** What the page tells of a message of the person's: when it went, and what was changed for it. */
@@ -101,7 +96,7 @@ export function PageChoiceRow({
 	const listed = options.length > 0;
 	const open = listed || choice.details.length > 0;
 	const adding = choice.adds ? addingWords(choice.text) : null;
-	let text = choiceText(intl, page.title, choice.text) ?? withoutDirectionControls(choice.text);
+	let text = choiceText(intl, page.title, choice);
 	if (choice.more !== null) text = intl.formatMessage(messages.more, { count: choice.more });
 	else if (adding !== null) text = intl.formatMessage(adding);
 	else if (text === '' && choice.current) text = intl.formatMessage(messages.current);
@@ -123,6 +118,7 @@ export function PageChoiceRow({
 				<span
 					className={styles['text']}
 					data-code={choice.time === null ? undefined : ''}
+					data-message={choice.message === null ? undefined : ''}
 					dir='auto'
 				>
 					{text}

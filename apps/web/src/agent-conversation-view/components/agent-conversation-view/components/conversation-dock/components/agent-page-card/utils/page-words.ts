@@ -1,9 +1,14 @@
 import {
 	agentConversationPageMessages,
+	agentConversationRequestsMessages,
 	type IntlShape,
 	type MessageDescriptor,
 } from '@orchbee/i18n';
 
+import {
+	withoutDirectionControls,
+	type FileDecision,
+} from '../../../../../../../../agent-conversation-policy';
 import type { PageChoice } from '../types/page-layout';
 
 const messages = agentConversationPageMessages;
@@ -276,11 +281,34 @@ export function addingWords(text: string): MessageDescriptor | null {
 	return ADDING.get(text) ?? null;
 }
 
-/** What a choice of a page says in Orchbee's words; null where it has none. */
-export function choiceText(intl: IntlShape, title: string, text: string): string | null {
-	if (title === SCOPES) return scopeText(intl, text);
+/** What the person decided about files, as the conversation says it where they did. */
+function decisionsText(intl: IntlShape, decisions: readonly FileDecision[]): string {
+	const { recordPlanApprovedNamed, recordPlanRejectedNamed } = agentConversationRequestsMessages;
+	return decisions
+		.map(({ approved, name }) =>
+			intl.formatMessage(approved ? recordPlanApprovedNamed : recordPlanRejectedNamed, {
+				name: withoutDirectionControls(name),
+			}),
+		)
+		.join(' · ');
+}
+
+/**
+ * What a choice of the page `title` says: a message of the person's in their own words, and anything
+ * else in Orchbee's where it has some.
+ */
+export function choiceText(
+	intl: IntlShape,
+	title: string,
+	{ message, text }: Pick<PageChoice, 'message' | 'text'>,
+): string {
+	const said = withoutDirectionControls(text);
+	if (message !== null) {
+		return message.decisions.length === 0 ? said : decisionsText(intl, message.decisions);
+	}
+	if (title === SCOPES) return scopeText(intl, text) ?? said;
 	const words = WAYS.get(text);
-	return words === undefined ? null : intl.formatMessage(words);
+	return words === undefined ? said : intl.formatMessage(words);
 }
 
 /** What the title of some rows says in Orchbee's words; null where it has none. */

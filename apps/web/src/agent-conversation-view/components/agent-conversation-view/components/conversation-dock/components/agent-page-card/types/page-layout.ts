@@ -1,5 +1,5 @@
 import type { AgentPageChoice } from '../../../../../../../../agent-conversation-model';
-import type { EditDiff } from '../../../../../../../../agent-conversation-policy';
+import type { EditDiff, FileDecision } from '../../../../../../../../agent-conversation-policy';
 
 /** Something a page tells by a name for it, as what a background task ran. */
 export interface PageFact {
@@ -22,6 +22,8 @@ export interface PageMessage {
 	} | null;
 	/** Whether the conversation can still go back to it. */
 	readonly kept: boolean;
+	/** What the person decided about files, where that is the message; empty for one they sent. */
+	readonly decisions: readonly FileDecision[];
 }
 
 /** A choice of a page without the marks Antigravity CLI draws beside its words. */

@@ -14,6 +14,7 @@ import type {
 	AgentConversationSource,
 	AgentPage,
 } from '../../../../../../../agent-conversation-model';
+import type { RewindPoint } from '../../../../../../../agent-conversation-policy';
 import type { ConversationActions } from '../../../../../../agent-conversation-view-ports';
 import { ConversationViewContext } from '../../../../contexts/conversation-view-context';
 import { agentName } from '../../../../utils/agentName';
@@ -28,6 +29,8 @@ interface AgentPageCardProps {
 	readonly ref?: Ref<DockCardHandle> | undefined;
 	/** The page the Agent shows in its input box's place; null for none. */
 	readonly page: AgentPage | null;
+	/** What its choices stand for in the conversation, in order, where it lists the person's messages. */
+	readonly points: readonly (RewindPoint | null)[];
 	/** Whether the Agent shows a screen there that nothing here can read. */
 	readonly unread: boolean;
 	readonly source: AgentConversationSource;
@@ -63,6 +66,7 @@ export const AgentPageCard = memo(function AgentPageCard({
 	act,
 	onLeave,
 	page,
+	points,
 	ref,
 	rewindLoss,
 	source,
@@ -96,6 +100,7 @@ export const AgentPageCard = memo(function AgentPageCard({
 				agent={agent}
 				openLink={capabilities.messagePorts.openLink}
 				page={page}
+				points={points}
 				rewindLoss={rewindLoss}
 				onLeave={onLeave}
 			/>
