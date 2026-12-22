@@ -50,6 +50,7 @@ export function FileOverlayPanelView({ active, view }: FileOverlayPanelViewProps
 		offerTitleMenu,
 		tabId,
 		titleActions,
+		titleActionsMost,
 		titleActionsSize,
 	} = view;
 	const intl = useOrchbeeIntl();
@@ -124,6 +125,7 @@ export function FileOverlayPanelView({ active, view }: FileOverlayPanelViewProps
 													<FileTabTitleActions
 														hostMenu={hostMenu}
 														keysArea={keysArea}
+														most={titleActionsMost}
 														rowGroups={false}
 														size={titleActionsSize}
 														tabId={tabId}

@@ -5,6 +5,7 @@ import { useEffect, useLayoutEffect, useReducer, useState, type ReactNode } from
 import { TitleActionButton, type FrameKeysArea } from '../../../../../../../../floating-frame';
 import type {
 	FileOverlayMenuCommand,
+	FileOverlayTitleButton,
 	FileOverlayTitleMenuEntry,
 } from '../../../../../../file-overlay-contract';
 import {
@@ -31,6 +32,8 @@ interface FileTabTitleActionsProps {
 		| undefined;
 	/** Where a press leaves the keys; the overlay's frame the actions are in when absent. */
 	readonly keysArea?: FrameKeysArea | undefined;
+	/** How many buttons their place has room for; absent, it has room for them all. */
+	readonly most?: number | undefined;
 	/**
 	 * Whether More Actions also holds the overlay's own groups, such as Close All, which act on the
 	 * row's tabs and so stay in the overlay's row.
@@ -46,11 +49,13 @@ interface FileTabTitleActionsProps {
  * A tab's title actions, as VS Code's editor title has them: those VS Code shows as buttons, the
  * ones its content adds first, then More Actions with the rest, while there are any, as the Actions
  * say each time they change. What the content adds comes from the frame store of the view that
- * shows it. Where the place they stand in has a menu of its own, More Actions' rows join it.
+ * shows it. Buttons past what their place has room for are the first rows of More Actions instead.
+ * Where the place they stand in has a menu of its own, More Actions' rows join it.
  */
 export function FileTabTitleActions({
 	hostMenu,
 	keysArea,
+	most,
 	rowGroups,
 	size,
 	tabId,
@@ -78,7 +83,7 @@ export function FileTabTitleActions({
 	// A button that takes another's place, as Expand All Diffs takes Collapse All Diffs', is the same
 	// element, so it keeps the keys, as VS Code's toolbar gives them back to the same place.
 	const places: ReactNode[] = [];
-	for (const [place, button] of buttons.entries()) {
+	for (const [place, button] of buttons.slice(0, most).entries()) {
 		places.push(
 			<TitleActionButton
 				disabled={button.disabled}
@@ -109,6 +114,7 @@ export function FileTabTitleActions({
 	}
 	const moreActions = useMemoizedFn((): readonly FileOverlayTitleMenuEntry[] =>
 		titleMenuGroups([
+			most === undefined ? [] : buttons.slice(most).flatMap(titleButtonRows),
 			...contentMenus.map(({ items }) => items()),
 			shownId === null || !rowGroups ? [] : commands.titleActions(shownId).more,
 		]),
@@ -153,6 +159,17 @@ function OfferedRows({
 }): ReactNode {
 	const [rows] = useState(entries);
 	return <FileOverlayTitleMenuRows entries={rows} inset onChoose={onChoose} />;
+}
+
+/** A title button as rows of a menu: itself, then the dropdown of a split one. */
+function titleButtonRows(button: FileOverlayTitleButton): readonly FileOverlayTitleMenuEntry[] {
+	const { menu } = button;
+	return menu === undefined
+		? [button]
+		: [
+				button,
+				{ entries: menu.entries(), id: `${button.id}-menu`, kind: 'submenu', label: menu.label },
+			];
 }
 
 /** Groups of a title menu's rows, with VS Code's line between each two. */

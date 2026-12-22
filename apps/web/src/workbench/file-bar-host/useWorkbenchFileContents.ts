@@ -1027,7 +1027,8 @@ export function useWorkbenchFileContents({
 		() =>
 			!areas || workspaceMachine === null
 				? undefined
-				: files.flatMap(({ content, element, offerTitleMenu, titleActions, titleActionsSize }) => {
+				: files.flatMap((file) => {
+						const { content, element, offerTitleMenu } = file;
 						// A content this window renamed shows the new file before the Session publishes it.
 						const update = pendingUpdate(content, pendingShown);
 						const shown =
@@ -1047,8 +1048,9 @@ export function useWorkbenchFileContents({
 								label: shown.label,
 								offerTitleMenu,
 								tabId: fileContentTab(shown, workspaceMachine)?.id ?? null,
-								titleActions,
-								titleActionsSize,
+								titleActions: file.titleActions,
+								titleActionsMost: file.titleActionsMost,
+								titleActionsSize: file.titleActionsSize,
 							},
 						];
 					}),

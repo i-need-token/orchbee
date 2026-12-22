@@ -117,13 +117,13 @@ function HorizontalTrack({ view }: { readonly view: TabStripViewModel }): ReactN
 		rovingFocusKey,
 		addTab,
 		newTabMenuAvailable,
+		newTabMenuButtonShown,
 		finishHorizontalDragSettle,
 		paintedHorizontalBounds,
 		settleTargetLeft,
 	} = view;
 	const newTabCreationEnabled =
 		actions.getCreationAvailability({ groupId: null, kind: 'new-tab' }).kind === 'enabled';
-	const newTabMenuShown = showNewTabButton && newTabMenuAvailable;
 	const newTabMenuOpen = menu?.kind === 'new-tab';
 	// A press on the menu button while its menu is open closes the menu, so its click opens nothing.
 	const newTabMenuOpenAtPress = useRef(false);
@@ -254,7 +254,10 @@ function HorizontalTrack({ view }: { readonly view: TabStripViewModel }): ReactN
 			0,
 			size.width -
 				HORIZONTAL_CONTROLS_END_SPACE -
-				horizontalControlsWidth({ newTabButton: showNewTabButton, newTabMenu: newTabMenuShown }),
+				horizontalControlsWidth({
+					newTabButton: showNewTabButton,
+					newTabMenu: newTabMenuButtonShown,
+				}),
 		),
 	);
 
@@ -607,7 +610,7 @@ function HorizontalTrack({ view }: { readonly view: TabStripViewModel }): ReactN
 					inlineStart={newTabButtonStart}
 				/>
 			) : null}
-			{newTabMenuShown ? (
+			{newTabMenuButtonShown ? (
 				// Its menu is the one a secondary click on + opens, here below the button.
 				<TabStripControlButton
 					variantClass='ct-new-tab-menu'

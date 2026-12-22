@@ -67,7 +67,7 @@ export function FileOverlayWindowViews({
 				? null
 				: createPortal(
 						<FileOverlayWindowPart front place='title-actions'>
-							<FileTabTitleActions rowGroups size='icon-sm' />
+							<FileTabTitleActions most={slots.titleActionsMost} rowGroups size='icon-sm' />
 						</FileOverlayWindowPart>,
 						slots.titleActions,
 					)}

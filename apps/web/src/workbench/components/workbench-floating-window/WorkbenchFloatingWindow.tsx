@@ -9,6 +9,7 @@ import {
 	type FloatingFrameClose,
 	type FloatingFrameFocusRequest,
 } from '../../../floating-frame';
+import { useTabRowShare } from '../../hooks/useTabRowShare';
 import type { WorkbenchFloatingDockCommand } from '../../hooks/useWorkbenchAreaLayout';
 import type {
 	WorkbenchFloatingWindowFront,
@@ -207,9 +208,12 @@ export function WorkbenchFloatingWindow({
 	});
 	const [ownTabs, setOwnTabs] = React.useState<HTMLDivElement | null>(null);
 	const [titleActions, setTitleActions] = React.useState<HTMLDivElement | null>(null);
+	const [row, setRow] = React.useState<HTMLDivElement | null>(null);
+	const share = useTabRowShare(row, count, String(dock !== null && areaInFront));
+	const titleActionsMost = share.titleActions;
 	const rowActions = React.useMemo(
-		() => (titleActions === null ? null : { element: titleActions }),
-		[titleActions],
+		() => (titleActions === null ? null : { element: titleActions, most: titleActionsMost }),
+		[titleActions, titleActionsMost],
 	);
 	const [ownContent, setOwnContent] = React.useState<HTMLDivElement | null>(null);
 	const [ownPipTitle, setOwnPipTitle] = React.useState<HTMLDivElement | null>(null);
@@ -220,8 +224,9 @@ export function WorkbenchFloatingWindow({
 			pipTitle: ownPipTitle,
 			row: ownTabs,
 			titleActions,
+			titleActionsMost,
 		}),
-		[count, ownContent, ownPipTitle, ownTabs, titleActions],
+		[count, ownContent, ownPipTitle, ownTabs, titleActions, titleActionsMost],
 	);
 	const focusContent = useMemoizedFn(() => {
 		if (areaInFront) focusArea();
@@ -322,6 +327,7 @@ export function WorkbenchFloatingWindow({
 					data-pip={pip || undefined}
 					data-slot='workbench-floating-window-row'
 					inert={pip}
+					ref={setRow}
 				>
 					<div className={styles['tabs']}>
 						{context === null ? null : (

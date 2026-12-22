@@ -358,6 +358,7 @@ export function WorkbenchPanel({
 						offerTitleMenu={showHeader ? setFileMenuRows : rowPlace?.offerMenu}
 						panelId={panel.id}
 						titleActions={showHeader ? fileTitleActions : (rowPlace?.element ?? null)}
+						titleActionsMost={showHeader ? undefined : rowPlace?.most}
 						titleActionsSize={showHeader ? 'icon-xs' : 'icon-sm'}
 						view={view}
 					/>

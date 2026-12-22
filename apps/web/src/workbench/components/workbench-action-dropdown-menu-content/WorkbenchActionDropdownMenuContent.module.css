@@ -3,6 +3,12 @@
 	composes: menu from '../workbench-action-menu-columns-group/WorkbenchActionMenuColumnsGroup.module.css';
 }
 
+/* A file menu's rows bring their menu's width, so a two-chord shortcut keeps its row. */
+.led {
+	composes: menu;
+	width: var(--ob-ref-size-menu-wide);
+}
+
 /* Every row stays on one line: the label gives way first, down to two fifths of the row, then the
    trailing slot, so a place that tells rows apart outlasts the name before it. */
 .label {

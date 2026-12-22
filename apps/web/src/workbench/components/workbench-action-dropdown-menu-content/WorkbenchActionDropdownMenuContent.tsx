@@ -35,7 +35,7 @@ interface WorkbenchActionDropdownMenuContentProps {
 	 * its trigger does, for a menu a key opens with no trigger to press.
 	 */
 	readonly highlightFirst?: boolean | undefined;
-	/** Rows of another owner, before `entries` and apart from them. */
+	/** A file menu's rows, before `entries` and apart from them. */
 	readonly leading?: React.ReactNode;
 	readonly side?: 'bottom' | 'right' | 'top';
 	readonly sideOffset?: number | undefined;
@@ -70,7 +70,7 @@ export function WorkbenchActionDropdownMenuContent({
 			align={align}
 			alignOffset={alignOffset}
 			anchor={anchor}
-			className={styles['menu']}
+			className={styles[leading === null ? 'menu' : 'led']}
 			finalFocus={finalFocus}
 			ref={attachPopup}
 			side={side}

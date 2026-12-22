@@ -23,6 +23,8 @@ export type {
 export { TabStripOrientation } from './types/tab-strip-types';
 export { TabModel, type TabData } from './model/tab-model';
 export { getTabCloseTargets } from './model/tab-close-targets';
+// A host that puts more into the strip's row leaves the strip the room these say.
+export { HORIZONTAL_STRIP_SPACE } from './utils/horizontal-strip-space';
 // A host that draws one Tab outside the strip draws its icon and title as the strip does.
 export { TabIcon } from './components/tab-strip-view/components/tab-button/components/tab-icon/TabIcon';
 export { getVisibleTabTitle } from './components/tab-strip-view/components/tab-button/utils/getVisibleTabTitle';

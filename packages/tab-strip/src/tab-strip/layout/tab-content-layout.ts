@@ -179,6 +179,8 @@ export function calculateHorizontalTabChildVisibility(
 
 /** A title narrower than this is little more than its 12 px fade, so a narrow Tab leaves it out. */
 const HORIZONTAL_TAB_MINIMUM_TITLE_WIDTH = 24;
+/** The start of a title that still tells what an active Tab is. */
+const HORIZONTAL_TAB_TELLING_TITLE_WIDTH = 40;
 /** What the stylesheet keeps clear at the content's end for a close button over it. */
 const TAB_CLOSE_RESERVE = 24;
 const TAB_CLOSE_TOUCH_RESERVE = 32;
@@ -196,18 +198,21 @@ interface NarrowHorizontalTabInput {
 export interface HorizontalTabChildVisibility extends TabChildVisibility {
 	/** Close is visible in the icon's slot. */
 	closeOverIcon: boolean;
+	/** The icon or state glyph is left out for the title. */
+	iconGivesWay: boolean;
 }
 
 /**
- * The title uses the space left by the controls. When those controls cannot fit side by side,
- * a current Tab with a pointer shows its icon at rest and Close in the same slot on hover or
- * focus. Touch keeps the close control available.
+ * The title uses the space left by the controls. A current Tab too narrow for a telling title beside
+ * its icon and Close leaves its icon out, since what it shows is in sight. When those controls cannot
+ * fit side by side, a current Tab with a pointer shows its icon at rest and Close in the same slot on
+ * hover or focus. Touch keeps the close control available.
  */
 export function narrowHorizontalTabChildVisibility(
 	visibility: Readonly<TabChildVisibility>,
 	input: Readonly<NarrowHorizontalTabInput>,
 ): HorizontalTabChildVisibility {
-	const kept = { ...visibility, closeOverIcon: false };
+	const kept = { ...visibility, closeOverIcon: false, iconGivesWay: false };
 	// Chrome lays out nothing below its minimum width, and leaves pinned Tabs and media alerts alone.
 	const laidOut = visibility.showTitle || visibility.centerSingleControl;
 	if (input.pinned || !laidOut || visibility.showAlert || !input.hasIcon) return kept;
@@ -219,20 +224,26 @@ export function narrowHorizontalTabChildVisibility(
 		input.contentsWidth < TAB_FAVICON_DESIGN_WIDTH + closeReserve;
 	const showTrailingClose = visibility.showClose && !closeNeedsIconSlot;
 	const closeOverIcon = closeNeedsIconSlot && input.interacted;
-	const titleWidth =
-		input.contentsWidth -
-		TAB_FAVICON_DESIGN_WIDTH -
-		(showTrailingClose ? closeReserve : 0) -
-		TAB_PRE_TITLE_PADDING -
-		TAB_AFTER_TITLE_PADDING;
-	const showTitle = visibility.showTitle && titleWidth >= HORIZONTAL_TAB_MINIMUM_TITLE_WIDTH;
+	const titleWidthAlone =
+		input.contentsWidth - (showTrailingClose ? closeReserve : 0) - TAB_AFTER_TITLE_PADDING;
+	const titleWidthBesideIcon = titleWidthAlone - TAB_FAVICON_DESIGN_WIDTH - TAB_PRE_TITLE_PADDING;
+	const iconGivesWay =
+		input.active &&
+		showTrailingClose &&
+		visibility.showTitle &&
+		titleWidthBesideIcon < HORIZONTAL_TAB_TELLING_TITLE_WIDTH &&
+		titleWidthAlone >= HORIZONTAL_TAB_MINIMUM_TITLE_WIDTH;
+	const showTitle =
+		iconGivesWay ||
+		(visibility.showTitle && titleWidthBesideIcon >= HORIZONTAL_TAB_MINIMUM_TITLE_WIDTH);
 	return {
 		...visibility,
-		showFavicon: true,
+		showFavicon: !iconGivesWay,
 		showClose: showTrailingClose || closeOverIcon,
 		showTitle,
 		centerSingleControl: !showTitle && (!showTrailingClose || input.touchUi === true),
 		closeOverIcon,
+		iconGivesWay,
 	};
 }
 

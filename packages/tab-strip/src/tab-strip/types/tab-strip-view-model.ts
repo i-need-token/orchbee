@@ -56,7 +56,10 @@ export interface TabStripViewModel {
 	readonly onNameGroup: TabStripOptions['onNameGroup'];
 	readonly offerGroups: boolean;
 	readonly newTabSections: TabStripOptions['newTabSections'];
+	/** Whether the New Tab menu holds choices beyond what + starts. */
 	readonly newTabMenuAvailable: boolean;
+	/** Whether a horizontal strip has the button that opens that menu. */
+	readonly newTabMenuButtonShown: boolean;
 	readonly ariaLabel: string;
 	readonly snapshot: TabModelSnapshot;
 	readonly verticalTabCountTransitionSuppressed: boolean;

@@ -31,6 +31,34 @@ export const TAB_SIZE: Readonly<TabSizeInfo> = {
 	standardWidth: 200,
 };
 
+/** The narrowest Tab with an icon. */
+const ICON_TAB_WIDTH = 44;
+/** The narrowest active Tab with its close button beside its icon and the start of its title. */
+const CLOSABLE_TAB_WIDTH = 100;
+
+/**
+ * A Tab's sizes in a row that shows `room` px of its Tabs. The active Tab never is wider than that, so
+ * its close button never lies past what the row shows, and a row of `several` Tabs shows the one
+ * beside it whole: the others get narrower first, down to their icons, then the active one does.
+ */
+export function tabSizeWithin(room: number, several: boolean): Readonly<TabSizeInfo> {
+	if (room <= 0) return TAB_SIZE;
+	const { minActiveWidth, minInactiveWidth } = TAB_SIZE;
+	const { tabOverlap } = DEFAULT_TAB_STYLE_METRICS;
+	const widest = Math.floor(room);
+	const beside = several ? ICON_TAB_WIDTH - tabOverlap : 0;
+	const least = widest >= CLOSABLE_TAB_WIDTH ? CLOSABLE_TAB_WIDTH : ICON_TAB_WIDTH;
+	const active = Math.min(minActiveWidth, Math.max(least, widest - beside));
+	return {
+		...TAB_SIZE,
+		minActiveWidth: active,
+		minInactiveWidth: Math.min(
+			minInactiveWidth,
+			Math.max(ICON_TAB_WIDTH, widest - active + tabOverlap),
+		),
+	};
+}
+
 export const TAB_BOUNDS_ANIMATION_DURATION_MS = 200;
 
 export function joinClassNames(...classNames: ReadonlyArray<string | undefined>): string {
@@ -777,8 +805,11 @@ export function groupHeaderWidth(group: Readonly<TabGroupData>, tabCount = 1): n
 	);
 }
 
-export function sizeInfoForItem(item: VisualItem): TabSizeInfo {
-	if (item.type === 'tab') return TAB_SIZE;
+export function sizeInfoForItem(
+	item: VisualItem,
+	tabSize: Readonly<TabSizeInfo>,
+): Readonly<TabSizeInfo> {
+	if (item.type === 'tab') return tabSize;
 	const width = groupHeaderWidth(item.group);
 	return {
 		pinnedTabWidth: width,

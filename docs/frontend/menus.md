@@ -59,9 +59,9 @@ not implement parallel mutations for those invocation paths.
 
 - Dropdown, Context, Menubar, and submenu surfaces use `--ob-ref-size-menu` (`250px`) and shrink
   only when the available viewport is narrower. Consumers do not assign one-off menu widths.
-- A File Bar or file overlay menu, its submenus included, is one exception: it uses
-  `--ob-ref-size-menu-wide` (`320px`), so a two-chord shortcut such as `Ctrl+K Ctrl+Shift+C` stays
-  on its row, and shrinks the same way.
+- A File Bar or file overlay menu, its submenus included, and any menu its rows lead are one
+  exception: they use `--ob-ref-size-menu-wide` (`320px`), so a two-chord shortcut such as
+  `Ctrl+K Ctrl+Shift+C` stays on its row, and shrink the same way.
 - A menu holding a group whose rows end in columns, as Change machine's list of machines does, is
   the other: it is as wide as the group's labels and columns need, never narrower than
   `--ob-ref-size-menu`, and where the room is narrower the rows' labels give way first; a window

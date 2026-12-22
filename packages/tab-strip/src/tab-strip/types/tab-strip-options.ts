@@ -270,6 +270,11 @@ export interface TabStripOptions {
 	 */
 	showTabHoverCards?: boolean;
 	showNewTabButton?: boolean;
+	/**
+	 * Whether a horizontal strip has its New Tab menu's own button after +, while that menu has choices;
+	 * absent, it does. Without it, a secondary click on + still opens the menu.
+	 */
+	showNewTabMenuButton?: boolean | undefined;
 	horizontalFrameCondensed?: boolean;
 	/**
 	 * Mirrors ui::TouchUiController's touch-optimized tab metrics. A vertical strip's rows, group

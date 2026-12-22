@@ -277,9 +277,9 @@ describe('TabStrip', () => {
 			y: 0,
 			left: 0,
 			top: 0,
-			right: 120,
+			right: 300,
 			bottom: 40,
-			width: 120,
+			width: 300,
 			height: 40,
 			toJSON: () => ({}),
 		} as DOMRect);

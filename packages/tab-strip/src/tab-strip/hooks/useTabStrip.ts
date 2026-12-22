@@ -92,6 +92,7 @@ import type {
 } from '../types/tab-strip-options';
 import {
 	TAB_SIZE,
+	tabSizeWithin,
 	TAB_BOUNDS_ANIMATION_DURATION_MS,
 	requestManagedAnimationFrame,
 	cancelManagedAnimationFrame,
@@ -181,6 +182,7 @@ export function useTabStrip(
 		showGroupHoverCards = true,
 		showTabHoverCards = true,
 		showNewTabButton = true,
+		showNewTabMenuButton = true,
 		horizontalFrameCondensed = false,
 		touchUi = false,
 		verticalFill = false,
@@ -841,9 +843,10 @@ export function useTabStrip(
 	// One choice is what the button's own click already does.
 	const newTabMenuAvailable =
 		(newTabSections ?? []).reduce((count, section) => count + section.choices.length, 0) > 1;
+	const newTabMenuButtonShown = showNewTabButton && showNewTabMenuButton && newTabMenuAvailable;
 	const controlsWidth = horizontalControlsWidth({
 		newTabButton: showNewTabButton,
-		newTabMenu: newTabMenuAvailable,
+		newTabMenu: newTabMenuButtonShown,
 	});
 	const controlsSpace =
 		controlsWidth === 0
@@ -851,6 +854,11 @@ export function useTabStrip(
 			: HORIZONTAL_CONTROL_GAP + controlsWidth + HORIZONTAL_CONTROLS_END_SPACE;
 	const layoutWidth = Math.max(0, size.width - controlsSpace);
 	const effectiveLayoutWidth = Math.min(layoutWidth, tabClosingMode?.width ?? layoutWidth);
+	const severalItems = items.length > 1;
+	const tabSize = useMemo(
+		() => tabSizeWithin(layoutWidth, severalItems),
+		[layoutWidth, severalItems],
+	);
 	const expandedHeaderDragGroupId =
 		horizontal && drag?.started && drag.groupHeaderId !== null && !drag.groupWasCollapsedBeforeDrag
 			? drag.groupHeaderId
@@ -881,7 +889,7 @@ export function useTabStrip(
 				item.type === 'group' && item.group.id === expandedHeaderDragGroupId
 					? { ...item, group: { ...item.group, collapsed: false } }
 					: item;
-			const sizeInfo = sizeInfoForItem(sizeItem);
+			const sizeInfo = sizeInfoForItem(sizeItem, tabSize);
 			activationIndependentGeometry.push({
 				id: item.id,
 				open: state.open,
@@ -898,7 +906,7 @@ export function useTabStrip(
 				insertionGap.pinned ? TabPinned.Pinned : TabPinned.Unpinned,
 				TabActive.Inactive,
 			);
-			constraints.splice(gapAt, 0, new TabWidthConstraints(gapState, TAB_SIZE));
+			constraints.splice(gapAt, 0, new TabWidthConstraints(gapState, tabSize));
 		}
 		const layout = calculateTabBounds(constraints, effectiveLayoutWidth);
 		const gapBounds = gapAt === null ? null : (layout.bounds.splice(gapAt, 1)[0] ?? null);
@@ -926,6 +934,7 @@ export function useTabStrip(
 		snapshot.groups,
 		snapshot.activeTabId,
 		snapshot.tabs,
+		tabSize,
 	]);
 	const horizontalLayout = horizontalLayoutProjection?.layout ?? null;
 	const naturalTrailing = horizontalLayoutProjection?.naturalTrailing ?? null;
@@ -2678,6 +2687,7 @@ export function useTabStrip(
 		offerGroups,
 		newTabSections,
 		newTabMenuAvailable,
+		newTabMenuButtonShown,
 		ariaLabel: ariaLabel ?? messages.tabStripLabel,
 		snapshot,
 		verticalTabCountTransitionSuppressed: tabCountChanged || verticalTabCountTransitionSuppressed,

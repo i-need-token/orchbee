@@ -1,6 +1,7 @@
 export {
 	getTabCloseTargets,
 	getVisibleTabTitle,
+	HORIZONTAL_STRIP_SPACE,
 	TabIcon,
 	TabModel,
 	TabStrip,

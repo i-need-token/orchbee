@@ -391,11 +391,13 @@ export function Workbench({
 	const terminalContext = view.terminalContext;
 	const tabListShown = view.tabListOpen && terminalContext !== null;
 	// The Session switcher follows the sidebar button, from the end of the button's place: in the
-	// sidebar's top row while the sidebar shows, floating while it hides, and left out of the mobile
-	// layout's bar and Tab list, which hold the button's row.
+	// sidebar's top row while the sidebar shows, floating while it hides, and left out over a row too
+	// narrow for it and its Tabs, and of the mobile layout's bar and Tab list, which hold the button's
+	// row.
+	const [rowSparesSession, setRowSparesSession] = React.useState(true);
 	let sessionSwitcherPlace: 'floating' | 'none' | 'sidebar' = 'none';
 	if (view.sidebarPresentation !== 'hidden') sessionSwitcherPlace = 'sidebar';
-	else if (!view.mobileLayout) sessionSwitcherPlace = 'floating';
+	else if (!view.mobileLayout && rowSparesSession) sessionSwitcherPlace = 'floating';
 	const sessionSwitcher = useWorkbenchSessionSwitcher({
 		actionRuntime,
 		actionScope: view.actionScope,
@@ -1300,7 +1302,7 @@ export function Workbench({
 		return (
 			<WorkbenchTabBar
 				actionRuntime={actionRuntime}
-				contentActions={rowContentActions.attach(terminalContextId)}
+				contentActions={rowContentActions.giver(terminalContextId)}
 				contentDrops={tabRowContentDrops}
 				contentMenuRows={rowContentActions.menuOf(terminalContextId)}
 				newTabSections={view.newTabSections}
@@ -1329,6 +1331,7 @@ export function Workbench({
 				onSetTabTitle={
 					first ? view.setTabTitle : (tabId) => areaTabs.rename(terminalContextId, tabId)
 				}
+				onSparesSession={setRowSparesSession}
 				onTabsChange={
 					first
 						? view.onTabsChange

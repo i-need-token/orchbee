@@ -216,7 +216,14 @@ describe('the file overlay focus request', () => {
 						front: false,
 						kind: 'window',
 						panelViews: views,
-						slots: { content: null, count: 1, pipTitle: null, row: null, titleActions: null },
+						slots: {
+							content: null,
+							count: 1,
+							pipTitle: null,
+							row: null,
+							titleActions: null,
+							titleActionsMost: 0,
+						},
 					}}
 					platform='standard'
 					ref={reference}

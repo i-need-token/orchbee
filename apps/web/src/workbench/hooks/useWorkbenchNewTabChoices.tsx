@@ -20,6 +20,7 @@ import type {
 } from '../types/workbench-child-terminal-creation';
 import type { WorkbenchAgentCatalogSource } from '../types/workbench-agent-start';
 import type { WorkbenchLaunchProfiles } from '../types/workbench-authority';
+import { newTabCatalog } from '../utils/new-tab-menu';
 import { subscribeToNothing } from '../utils/subscribeToNothing';
 
 interface WorkbenchNewTabChoices {
@@ -236,34 +237,7 @@ export function useWorkbenchNewTabChoices({
 				if (sections.reduce((count, section) => count + section.choices.length, 0) < 2) {
 					return { catalog: undefined, create };
 				}
-				return {
-					catalog: {
-						emptyLabel: () => intl.formatMessage(workbenchTabMessages.newTabMenuNoMatch),
-						groups: (query) => {
-							// As the New Tab menu matches its choices: by name, ignoring case.
-							const needle = query.trim().toLocaleLowerCase();
-							return sections.map((section) => ({
-								commands: section.choices
-									.filter((choice) => choice.label.toLocaleLowerCase().includes(needle))
-									.map((choice) => ({
-										icon: choice.icon,
-										id: choice.id,
-										kind: 'command',
-										label: choice.label,
-										...(choice.leadingMark === undefined
-											? {}
-											: { leadingMark: choice.leadingMark }),
-										onSelect: choice.select,
-										detail: choice.note,
-									})),
-								id: section.id,
-								label: section.label,
-							}));
-						},
-						searchLabel: intl.formatMessage(workbenchTabMessages.newTabMenuSearch),
-					},
-					create,
-				};
+				return { catalog: newTabCatalog(sections, intl), create };
 			},
 		[
 			agents,

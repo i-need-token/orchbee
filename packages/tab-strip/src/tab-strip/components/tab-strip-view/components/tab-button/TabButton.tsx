@@ -211,7 +211,7 @@ export const TabButton = memo(function TabButton({
 					interacted: visualHovered || focused,
 					hasIcon: hasFavicon || hasStatusSymbol,
 				})
-			: { ...chromeVisibility, closeOverIcon: false };
+			: { ...chromeVisibility, closeOverIcon: false, iconGivesWay: false };
 	const pinningControlOffset =
 		orientation === TabStripOrientation.Horizontal && slotPinTransition === 'pinning'
 			? calculateHorizontalPinnedControlOffset({
@@ -257,7 +257,7 @@ export const TabButton = memo(function TabButton({
 	const tooltipDisabled = dragging || slotDragging === true;
 	const content = (
 		<span className={styles['ct-tab__content']} data-tab-content=''>
-			{childVisibility.showFavicon || hasStatusSymbol ? (
+			{(childVisibility.showFavicon || hasStatusSymbol) && !childVisibility.iconGivesWay ? (
 				<TabIcon
 					tab={tab}
 					availableWidth={Math.max(0, renderedWidth - 18)}

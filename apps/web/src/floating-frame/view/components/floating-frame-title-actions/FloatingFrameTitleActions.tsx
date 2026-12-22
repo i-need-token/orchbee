@@ -42,7 +42,7 @@ export function FloatingFrameTitleActions({
 			<div className={styles['contentActions']} ref={contentActions}>
 				{children}
 			</div>
-			<div className={styles['frameActions']}>
+			<div className={styles['frameActions']} data-tab-row-fixed='end'>
 				{dock === undefined ? null : (
 					<TitleActionButton
 						icon='panels'

@@ -23,6 +23,7 @@ import { useMemoizedFn } from '@orchbee/foundation/react';
 import { ProductIcon } from '@orchbee/ui/components';
 import {
 	memo,
+	useLayoutEffect,
 	useState,
 	useSyncExternalStore,
 	type PointerEvent,
@@ -30,6 +31,8 @@ import {
 	type SyntheticEvent,
 } from 'react';
 
+import { useTabRowShare } from '../../hooks/useTabRowShare';
+import type { WorkbenchRowContentPlaceGiver } from '../../hooks/useWorkbenchRowContentActions';
 import { useWorkbenchTabIcons } from '../../hooks/useWorkbenchTabIcons';
 import { useWorkbenchUnsavedTabs } from '../../hooks/useWorkbenchUnsavedTabs';
 import type { WorkbenchActionMenuEntry } from '../../types/workbench-action-menu';
@@ -39,6 +42,7 @@ import { WorkbenchActionContextMenuContent } from '../workbench-action-context-m
 import { TabMoveMenu } from './components/tab-move-menu/TabMoveMenu';
 import { TabRowAreaMenu } from './components/tab-row-area-menu/TabRowAreaMenu';
 import type { PanelWorkspaceStore } from '../workbench-panel-workspace/model/PanelWorkspaceStore';
+import { useRowSparesSession } from './hooks/useRowSparesSession';
 import { useTabGroupNameDialog } from './hooks/useTabGroupNameDialog';
 import { useWorkbenchTabRowDrop, type WorkbenchTabRowDrops } from './hooks/useWorkbenchTabRowDrop';
 import styles from './WorkbenchTabBar.module.css';
@@ -72,7 +76,7 @@ interface WorkbenchTabBarProps {
 	 * Takes the place at the row's end, before its own controls, where a file alone in the shown Tab
 	 * draws its title actions, as VS Code's editor title does; absent where the row offers none.
 	 */
-	readonly contentActions?: ((element: HTMLElement | null) => void) | undefined;
+	readonly contentActions?: WorkbenchRowContentPlaceGiver | undefined;
 	/** The rows that file's More Actions adds to the row's ⋯; null without any. */
 	readonly contentMenuRows?: ReactNode;
 	/**
@@ -130,6 +134,11 @@ interface WorkbenchTabBarProps {
 	readonly onSelectTab?: TabStripSelectCallback | undefined;
 	readonly onSetTabTitle: (tabId: string) => void;
 	readonly onTabsChange: TabStripChangeCallback | undefined;
+	/**
+	 * Hears whether the row, which stands at the window's top start with the Sidebar hidden, is wide
+	 * enough for the Session switcher beside the sidebar button.
+	 */
+	readonly onSparesSession?: ((spares: boolean) => void) | undefined;
 	/** Keeps a place at the end for the File Bar button, which floats over it. */
 	readonly reserveFileBarToggleSpace?: boolean | undefined;
 	readonly reserveSidebarToggleSpace: boolean;
@@ -187,6 +196,7 @@ export const WorkbenchTabBar = memo(function WorkbenchTabBar({
 	moveMenu,
 	onSelectTab,
 	onSetTabTitle,
+	onSparesSession,
 	onTabsChange,
 	parentActionScope,
 	reserveFileBarToggleSpace = false,
@@ -224,6 +234,21 @@ export const WorkbenchTabBar = memo(function WorkbenchTabBar({
 		(detach: TabStripDragDetach) => onTabDragDetach?.(detach, iconOf(detach.tabIds[0])) ?? false,
 	);
 	const orientation = fill ? TabStripOrientation.Vertical : TabStripOrientation.Horizontal;
+	// A docked row shares its width out: its Tabs come first, and what finds no room is in its ⋯.
+	const docked = !fill && !floating;
+	const readTabCount = () => tabModel.getSnapshot().tabs.length;
+	const tabCount = useSyncExternalStore(tabModel.subscribe, readTabCount, readTabCount);
+	const parts = [
+		reserveSidebarToggleSpace,
+		reserveFileBarToggleSpace,
+		reserveWindowControlsSpace,
+	].join();
+	const share = useTabRowShare(docked ? root : null, tabCount, parts);
+	useRowSparesSession(docked && reserveSidebarToggleSpace ? root : null, parts, onSparesSession);
+	const { titleActions } = share;
+	useLayoutEffect(() => contentActions?.spare(titleActions), [contentActions, titleActions]);
+	const choices = (newTabSections ?? []).reduce((sum, section) => sum + section.choices.length, 0);
+	const newTabInMenu = docked && (!share.newTab || (!share.newTabMenu && choices > 1));
 	return (
 		<>
 			<div
@@ -258,12 +283,16 @@ export const WorkbenchTabBar = memo(function WorkbenchTabBar({
 									<div
 										className={styles['contentActions']}
 										data-slot='workbench-tab-bar-content-actions'
-										ref={contentActions}
+										ref={contentActions.attach}
 									/>
 								)}
-								{areaMenu === undefined && contentMenuRows === null ? null : (
+								{areaMenu === undefined && contentMenuRows === null && !newTabInMenu ? null : (
 									<div className={styles['areaMenu']} data-slot='workbench-tab-bar-area-menu'>
-										<TabRowAreaMenu entries={areaMenu} fileRows={contentMenuRows} />
+										<TabRowAreaMenu
+											entries={areaMenu}
+											fileRows={contentMenuRows}
+											newTabSections={newTabInMenu ? newTabSections : undefined}
+										/>
 									</div>
 								)}
 								{reserveFileBarToggleSpace ? (
@@ -271,12 +300,14 @@ export const WorkbenchTabBar = memo(function WorkbenchTabBar({
 										className={styles['fileBarTogglePlace']}
 										data-file-bar-toggle-place=''
 										data-slot='workbench-tab-bar-file-bar-toggle-place'
+										data-tab-row-fixed='end'
 									/>
 								) : null}
 								{reserveWindowControlsSpace ? (
 									<div
 										className={styles['trailingActions']}
 										data-slot='workbench-tab-bar-trailing'
+										data-tab-row-fixed='end'
 									/>
 								) : null}
 							</>
@@ -288,6 +319,7 @@ export const WorkbenchTabBar = memo(function WorkbenchTabBar({
 								className={styles['leadingActions']}
 								data-sidebar-toggle-place=''
 								data-slot='workbench-tab-bar-leading-actions'
+								data-tab-row-fixed='start'
 							/>
 						) : null
 					}
@@ -325,7 +357,10 @@ export const WorkbenchTabBar = memo(function WorkbenchTabBar({
 					showHoverCardPreviews={false}
 					showTabHoverCards={false}
 					newTabSections={newTabSections}
-					showNewTabButton={!fill && (!floating || (!followed && onNewTerminal !== undefined))}
+					showNewTabButton={
+						docked ? share.newTab : !fill && !followed && onNewTerminal !== undefined
+					}
+					showNewTabMenuButton={share.newTabMenu}
 					touchUi={touchUi}
 					verticalFill={fill}
 				/>

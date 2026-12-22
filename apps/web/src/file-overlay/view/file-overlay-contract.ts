@@ -518,6 +518,8 @@ export interface FileOverlayPanelView {
 	 * VS Code's editors add theirs to the editor title; null while there is none.
 	 */
 	readonly titleActions: HTMLElement | null;
+	/** How many buttons that place has room for; absent, it has room for them all. */
+	readonly titleActionsMost?: number | undefined;
 	/** The size of the controls there. */
 	readonly titleActionsSize: 'icon-sm' | 'icon-xs';
 	/**
@@ -578,6 +580,8 @@ export interface FileOverlayWindowSlots {
 	readonly row: HTMLElement | null;
 	/** Where the title actions of what the window shows stand. */
 	readonly titleActions: HTMLElement | null;
+	/** How many buttons that place has room for. */
+	readonly titleActionsMost: number;
 }
 
 /**
