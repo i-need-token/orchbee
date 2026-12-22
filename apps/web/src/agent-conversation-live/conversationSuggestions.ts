@@ -5,15 +5,15 @@ import type {
 	AgentConversationSource,
 	ConversationCommandGroup,
 	ConversationSuggestion,
-} from '../../../../agent-conversation-model';
-import type { ConversationActions } from '../../../../agent-conversation-view';
+} from '../agent-conversation-model';
+import type { ConversationActions } from '../agent-conversation-view';
 import type {
 	LiveAgentCommand,
 	LiveCommandList,
 	LiveFileFinder,
 	LiveFileMatch,
-} from '../../../agent-conversation-live-contract';
-import { builtInCommandWords, unlistedCommand } from './agent-command-words';
+} from './agent-conversation-live-contract';
+import { builtInCommandWords, needsTurns, unlistedCommand } from './agent-command-words';
 
 /** How many of the files the conversation named, the latest first, `@` offers before a query. */
 const NAMED_OFFERED = 8;
@@ -106,7 +106,8 @@ function commandSuggestion(
 /**
  * What the input box suggests from here: the files after `@`, those the conversation named first,
  * and after `/` the Agent's commands, listed once while the menu shows and kept a little while for
- * its next opening; each arrives in one batch. Nothing is suggested where neither can be listed.
+ * its next opening, without those that work on what was said while nothing was; each arrives in one
+ * batch. Nothing is suggested where neither can be listed.
  */
 export function conversationSuggestions(
 	intl: IntlShape,
@@ -152,9 +153,11 @@ export function conversationSuggestions(
 			);
 		} else if (trigger === '/' && commands !== null) {
 			void listCommands(commands).then((found) => {
-				const { source } = conversation();
+				const { entries, source } = conversation();
 				const shown = (found ?? []).filter(
-					({ kind, name }) => kind !== 'built-in' || !unlistedCommand(source, name),
+					({ kind, name }) =>
+						kind !== 'built-in' ||
+						!(unlistedCommand(source, name) || (entries.length === 0 && needsTurns(source, name))),
 				);
 				answer(shown.map((command) => commandSuggestion(intl, source, command)));
 			});

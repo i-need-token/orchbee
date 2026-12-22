@@ -57,6 +57,7 @@ import {
 } from './server-refused-machine';
 import {
 	findServerContextMachine,
+	findServerPresentation,
 	findServerPresentationMachine,
 	listServerPresentations,
 } from './server-presentation-lookup';
@@ -701,8 +702,12 @@ export function createServerWorkbenchAuthority({
 					},
 				}
 			: {}),
-		terminalDirectory: async (workspaceId, panel) =>
-			(await readServerCurrentDirectory(session, workspaceId, panel))?.directory ?? null,
+		terminalDirectory: async (workspaceId, panel) => {
+			// A draft's Agent, which has no terminal yet, starts in the folder the draft names, if any.
+			const { agentDraft } = findServerPresentation(session.snapshot, panel.presentationId) ?? {};
+			if (typeof agentDraft?.directory === 'string') return agentDraft.directory;
+			return (await readServerCurrentDirectory(session, workspaceId, panel))?.directory ?? null;
+		},
 		terminalPresentation: (terminalId) =>
 			listServerPresentations(session.snapshot).find(
 				(presentation) => presentation.binding?.terminalId === terminalId,

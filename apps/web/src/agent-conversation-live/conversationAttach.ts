@@ -4,8 +4,8 @@ import {
 	type MessageDescriptor,
 } from '@orchbee/i18n';
 
-import type { ConversationActions } from '../../../../agent-conversation-view';
-import type { LiveFileStore, LiveStoredFile } from '../../../agent-conversation-live-contract';
+import type { ConversationActions } from '../agent-conversation-view';
+import type { LiveFileStore, LiveStoredFile } from './agent-conversation-live-contract';
 
 type NotStored = Extract<LiveStoredFile, { readonly kind: 'failed' }>['reason'];
 

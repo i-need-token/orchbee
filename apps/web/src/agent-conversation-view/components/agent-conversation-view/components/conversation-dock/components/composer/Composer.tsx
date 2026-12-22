@@ -345,10 +345,13 @@ export const Composer = memo(function Composer({
 			}),
 		[actions.compact, hasModel, source, switches.earlier, switches.fresh, usage],
 	);
-	const ownSuggestions = useMemo(
-		() => (capabilities.commands ? viewSuggestions(intl, source, ownCommands) : []),
-		[capabilities.commands, intl, ownCommands, source],
-	);
+	const starts = start !== null;
+	const ownSuggestions = useMemo(() => {
+		if (!capabilities.commands) return [];
+		// An Agent that has not started has no answer to copy.
+		const shown = starts ? ownCommands.filter(({ work }) => work !== 'copy') : ownCommands;
+		return viewSuggestions(intl, source, shown);
+	}, [capabilities.commands, intl, ownCommands, source, starts]);
 	const typed = typedCommand(text);
 	const command = typed === null ? null : `/${typed.name}`;
 	const own = typed === null ? null : viewCommandOf(ownCommands, typed);

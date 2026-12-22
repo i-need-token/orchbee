@@ -4,11 +4,11 @@ import * as React from 'react';
 import type {
 	LiveCommandList,
 	LiveEarlierConversations,
-} from '../../../../../../../../../../agent-conversation-live';
+} from '../../../../../../../../agent-conversation-live';
 import type {
 	WorkbenchAgentLookups,
 	WorkbenchConversationProvider,
-} from '../../../../../../../../../types/workbench-agent-conversations';
+} from '../../../../../../../types/workbench-agent-conversations';
 
 /** What a conversation asks the Session of its Agent, each null where the Session lists none of it. */
 interface ConversationLookups {

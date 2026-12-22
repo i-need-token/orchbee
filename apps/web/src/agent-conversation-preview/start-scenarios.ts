@@ -15,7 +15,9 @@ import {
 	type ConversationStart,
 } from '../agent-conversation-view';
 import {
+	scenarioAttach,
 	scenarioDraft,
+	scenarioEarlier,
 	scenarioQueueActions,
 	scenarioSend,
 	scenarioSetControl,
@@ -299,6 +301,8 @@ function startScenario(
 				...scenarioDraft(more.draft ?? ''),
 				...scenarioQueueActions(stage),
 				...startSend(stage, plan),
+				...scenarioEarlier(stage, draftConversation(id, stage), false),
+				attach: scenarioAttach(stage),
 				chooseStart: chooseStart(stage),
 				setControl: scenarioSetControl(stage, null),
 				suggest: scenarioSuggest(stage),

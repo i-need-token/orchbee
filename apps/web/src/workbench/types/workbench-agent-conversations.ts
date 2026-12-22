@@ -108,6 +108,8 @@ type WorkbenchAgentStartFailure =
  * starting, waiting for the person, or being typed; taken; perhaps taken; or not taken, and why.
  */
 export interface WorkbenchAgentStartProgress {
+	/** What the Agent printed for a delivered message that was a command and opened nothing; else null. */
+	readonly answer: string | null;
 	/** Whether the message was to be sent, or only left in the Agent's input box. */
 	readonly kind: 'draft' | 'send';
 	readonly reason: WorkbenchAgentStartFailure | null;

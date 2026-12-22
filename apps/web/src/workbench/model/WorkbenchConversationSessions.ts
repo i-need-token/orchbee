@@ -4,6 +4,7 @@ import {
 	loadAgentConversationLive,
 	type AgentConversationLiveModule,
 	type ConversationEnding,
+	type LiveAnsweredCommand,
 	type LiveConversation,
 	type LiveConversationActivity,
 	type LiveConversationDraft,
@@ -143,6 +144,8 @@ class ConversationChunk {
  * it is there again when one does. It is in memory only: nothing stores it, and it goes with the window.
  */
 interface ConversationMemory extends WorkbenchConversationDraftMemory {
+	/** A command that started each terminal's Agent, answered before a conversation showed there. */
+	readonly answered: Map<TerminalPresentationId, LiveAnsweredCommand>;
 	/** The ID of the last conversation seen in each terminal whose Agent can be sent back to it. */
 	readonly last: Map<TerminalPresentationId, string>;
 	/** How turns of each conversation ended that its record does not say, by `conversationKey`. */
@@ -374,6 +377,15 @@ class WorkbenchConversationSession {
 		this.#toTerminal = toTerminal;
 	}
 
+	/** Shows the command that started the Agent with its answer, once a conversation is open to. */
+	showAnswered(): void {
+		const { answered } = this.#memory;
+		const command = answered.get(this.#presentationId);
+		if (this.#conversation === null || command === undefined) return;
+		answered.delete(this.#presentationId);
+		this.#conversation.live.showAnswered(command);
+	}
+
 	retry(): void {
 		if (this.#shown.kind === 'load-failed') {
 			this.#chunk.retry();
@@ -508,6 +520,7 @@ class WorkbenchConversationSession {
 			this.#conversation = conversation;
 			const watched = this.#watch;
 			if (watched !== null) live.setInterface(watched.watch.getSnapshot());
+			this.showAnswered();
 		}
 		// While the Session finds the file again, the conversation read so far stays.
 		if (followed.kind === 'located' && followed.record !== null) {
@@ -591,6 +604,7 @@ class WorkbenchConversationSession {
 export class WorkbenchConversationSessions {
 	readonly #chunk = new ConversationChunk();
 	readonly #memory: ConversationMemory = {
+		answered: new Map(),
 		drafts: new Map(),
 		endings: new Map(),
 		handed: new Map(),
@@ -687,6 +701,15 @@ export class WorkbenchConversationSessions {
 	 */
 	returnMessage(presentationId: TerminalPresentationId, message: LiveReturnedMessage): void {
 		this.#memory.returned.set(presentationId, message);
+	}
+
+	/**
+	 * Gives the conversation that shows in a terminal, or shows there next, the command that started its
+	 * Agent, with what the Agent printed for it.
+	 */
+	showAnswered(presentationId: TerminalPresentationId, command: LiveAnsweredCommand): void {
+		this.#memory.answered.set(presentationId, command);
+		this.#sessions.get(presentationId)?.showAnswered();
 	}
 
 	/**

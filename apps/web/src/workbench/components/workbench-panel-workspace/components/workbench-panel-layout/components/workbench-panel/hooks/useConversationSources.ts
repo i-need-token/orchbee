@@ -1,0 +1,57 @@
+import type { TerminalPresentationId } from '@orchbee/workbench-client-protocol';
+import * as React from 'react';
+
+import type {
+	LiveEarlierConversations,
+	LiveInputSources,
+} from '../../../../../../../../agent-conversation-live';
+import type { WorkbenchConversationProvider } from '../../../../../../../types/workbench-agent-conversations';
+import type { WorkbenchPanelAgentConversations } from '../../../../../../../types/workbench-panel-agent-conversations';
+import type { WorkbenchPanelWorkspaceView } from '../../../../../types/panel-workspace-view';
+import { useConversationFiles } from './useConversationFiles';
+import { useConversationLookups } from './useConversationLookups';
+
+/** What a Panel's conversation takes from where its Agent runs, or is to start. */
+interface ConversationSources {
+	/** The Agent's earlier conversations in its folder; null where the Session lists none. */
+	readonly earlier: LiveEarlierConversations | null;
+	readonly input: LiveInputSources;
+}
+
+/**
+ * What the conversation of the Agent in a Panel takes from where that Agent runs, or, for one that
+ * has not started, from where it is to: the files of its folder, `folder` or the one the Session says
+ * its terminal stands in, its commands and its earlier conversations there, and the place its machine
+ * keeps the files the person adds.
+ */
+export function useConversationSources(
+	conversations: WorkbenchPanelAgentConversations,
+	view: WorkbenchPanelWorkspaceView,
+	panelId: string,
+	presentationId: TerminalPresentationId,
+	provider: WorkbenchConversationProvider,
+	folder: string | null,
+): ConversationSources {
+	const { lookups, storeFile: storeTerminalFile, terminalFolder } = conversations;
+	const findFiles = useConversationFiles(view, panelId, presentationId);
+	const readFolder = React.useMemo(
+		() =>
+			terminalFolder === undefined ? undefined : () => terminalFolder(panelId, presentationId),
+		[panelId, presentationId, terminalFolder],
+	);
+	const { commands, earlier } = useConversationLookups(lookups, provider, folder, readFolder);
+	return React.useMemo(
+		() => ({
+			earlier,
+			input: {
+				commands,
+				findFiles,
+				storeFile:
+					storeTerminalFile === undefined
+						? null
+						: (file, progress) => storeTerminalFile(presentationId, file, progress),
+			},
+		}),
+		[commands, earlier, findFiles, presentationId, storeTerminalFile],
+	);
+}

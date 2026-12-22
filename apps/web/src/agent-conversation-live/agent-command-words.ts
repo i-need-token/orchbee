@@ -7,8 +7,8 @@ import {
 import type {
 	AgentConversationSource,
 	ConversationCommandGroup,
-} from '../../../../agent-conversation-model';
-import { agentName, type ConversationCommandTime } from '../../../../agent-conversation-view';
+} from '../agent-conversation-model';
+import { agentName, type ConversationCommandTime } from '../agent-conversation-view';
 
 const messages = agentConversationComposerMessages;
 
@@ -183,6 +183,11 @@ export function neededCommandArgument(
 /** Whether the menu leaves out the Agent's own command by this name, which who types it may still send. */
 export function unlistedCommand(source: AgentConversationSource, name: string): boolean {
 	return BOOKS[source].unlisted.has(name);
+}
+
+/** Whether the Agent's own command by this name works on what was said, so that it needs some of it. */
+export function needsTurns(source: AgentConversationSource, name: string): boolean {
+	return BOOKS[source].listed.get(name)?.time === 'between-turns';
 }
 
 /** When the Agent takes its own command by this name, or another name of it, from the conversation. */

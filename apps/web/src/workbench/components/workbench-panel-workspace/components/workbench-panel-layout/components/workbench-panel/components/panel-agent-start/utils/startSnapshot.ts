@@ -11,25 +11,13 @@ import type {
 } from '../../../../../../../../../../agent-conversation-view';
 import type { WorkbenchAgentStartView } from '../../../../../../../../../model/WorkbenchAgentStarts';
 
-/** A new conversation takes one first message of plain text, and nothing more while its Agent starts. */
-const CAPABILITIES: ConversationCapabilities = {
-	answersAfterTurn: false,
-	attachesFiles: false,
-	attachesImages: false,
-	attachmentBytes: null,
-	busySendModes: [],
-	commands: false,
-	mentions: false,
-	messagesSubagents: false,
-	readsPaths: false,
-	sendsCommands: false,
-	sideQuestions: false,
-};
 const NONE: readonly never[] = [];
 
 interface StartPage {
 	/** The Agents the conversation can start, its own among them. */
 	readonly agents: readonly AgentConversationSource[];
+	/** What the input box takes for the first message, as it takes any later one. */
+	readonly capabilities: ConversationCapabilities;
 	readonly controls: readonly ConversationControl[];
 	/** Tells this page's conversation from any other. */
 	readonly id: string;
@@ -51,6 +39,7 @@ interface StartPage {
  */
 export function startSnapshot({
 	agents,
+	capabilities,
 	controls,
 	id,
 	late,
@@ -107,7 +96,7 @@ export function startSnapshot({
 		agentScreenUnread: start.unread,
 		autoAllow: null,
 		background: NONE,
-		capabilities: CAPABILITIES,
+		capabilities,
 		controls,
 		conversation: {
 			background: NONE,

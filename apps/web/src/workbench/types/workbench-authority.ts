@@ -770,7 +770,8 @@ export interface WorkbenchAuthority {
 	readonly launchProfiles?: WorkbenchLaunchProfiles | undefined;
 	/**
 	 * Where the terminal a Workspace's Panel shows stands now: the directory its shell reported, else
-	 * its process's, else the Workspace's own; null without an answer. Absent where nothing reads it.
+	 * its process's, else the Workspace's own; null without an answer. For a draft of an Agent's start,
+	 * which has no terminal yet, the folder it starts in. Absent where nothing reads it.
 	 */
 	readonly terminalDirectory?:
 		| ((workspaceId: string, panel: WorkbenchPanelTerminal) => Promise<string | null>)

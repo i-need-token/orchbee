@@ -9,6 +9,7 @@ import { COMPACT_COMMAND } from '../agent-conversation-policy';
 import type { ConversationOutgoingMessage } from '../agent-conversation-view';
 import type {
 	LiveActResult,
+	LiveAnsweredCommand,
 	LiveCompactResult,
 	LiveConversationActivity,
 	LiveSendResult,
@@ -318,6 +319,17 @@ export class LiveTerminal implements Pick<
 		if (typed.kind === 'unknown') return DONE;
 		this.#delivered(sent);
 		return sent.place === 'item' ? this.#intoTurn(sent) : DONE;
+	}
+
+	/** Shows a command sent before the conversation did, with the line the Agent answered it with. */
+	showAnswered({ answer, sentAt, text }: LiveAnsweredCommand): void {
+		const command = commandIn(text);
+		if (command === null) return;
+		const sent = this.#show(globalThis.crypto.randomUUID(), text, 'turn', command, sentAt);
+		sent.answer = answer;
+		sent.shows = true;
+		this.#anchorAnswers();
+		this.#delivered(sent);
 	}
 
 	async stop(): Promise<LiveActResult> {
@@ -750,6 +762,7 @@ export class LiveTerminal implements Pick<
 		text: string,
 		place: Place,
 		command: TypedCommand | null = null,
+		sentAt = Date.now(),
 	): Outgoing {
 		const sent: Outgoing = {
 			after: this.#recordedCount,
@@ -763,7 +776,7 @@ export class LiveTerminal implements Pick<
 			queue: null,
 			recorded: false,
 			sending: true,
-			sentAt: Date.now(),
+			sentAt,
 			shows: command === null || command.arguments !== null,
 			text,
 		};

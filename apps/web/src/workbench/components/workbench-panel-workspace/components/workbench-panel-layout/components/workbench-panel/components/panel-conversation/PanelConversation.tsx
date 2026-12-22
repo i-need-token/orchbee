@@ -6,8 +6,6 @@ import * as React from 'react';
 import type {
 	LiveConversation,
 	LiveConversationActivity,
-	LiveConversationPorts,
-	LiveFileStore,
 } from '../../../../../../../../../agent-conversation-live';
 import type {
 	ConversationFocusRequest,
@@ -26,9 +24,8 @@ import type { TerminalPresentation } from '../../../../../../model/panel-workspa
 import type { WorkbenchPanelWorkspaceView } from '../../../../../../types/panel-workspace-view';
 import type { TerminalTabPresentationLayer } from '../../../../../../types/terminal-tab-presentation-layer';
 import { ReadOnlyLine } from './components/read-only-line/ReadOnlyLine';
-import { useConversationFiles } from './hooks/useConversationFiles';
-import { useConversationLookups } from './hooks/useConversationLookups';
 import { useConversationMessagePorts } from '../../hooks/useConversationMessagePorts';
+import { useConversationSources } from '../../hooks/useConversationSources';
 import { conversationStatusText } from '../../utils/conversationStatusText';
 import styles from './PanelConversation.module.css';
 
@@ -167,35 +164,14 @@ export function PanelConversation({
 		takeKeys();
 	}, [autoFocus, focusRequest, layer.mode, presentationId, starts, takeKeys]);
 
-	const messagePorts = useConversationMessagePorts(
+	const ports = useConversationMessagePorts(
 		conversations,
 		panelId,
 		presentationId,
 		view,
+		presentation.currentCwd,
 		conversations.recentCommands.of(agent.provider),
 		showHeading,
-	);
-	// Files on the computer the Agent runs on already, which it reads where they are, are picked there
-	// from its terminal's folder on; any other is stored there first.
-	const { filePicker, storeFile: storeTerminalFile } = conversations;
-	const folder = presentation.currentCwd;
-	const ports = React.useMemo(
-		(): LiveConversationPorts =>
-			filePicker?.picksFor(presentationId) === true
-				? {
-						...messagePorts,
-						pickFiles: () => filePicker.pick(presentationId, folder),
-						placesOf: filePicker.arriving,
-					}
-				: messagePorts,
-		[filePicker, folder, messagePorts, presentationId],
-	);
-	const storeFile = React.useMemo(
-		(): LiveFileStore | null =>
-			storeTerminalFile === undefined
-				? null
-				: (file, progress) => storeTerminalFile(presentationId, file, progress),
-		[presentationId, storeTerminalFile],
 	);
 	const agentStatus = view.presentationAgentStatuses.get(presentationId);
 	// The status and the conversation take each other's place, as one conversation does the other's;
@@ -216,18 +192,13 @@ export function PanelConversation({
 		conversations.views.set(presentationId, 'terminal');
 		view.requestTerminalFocus();
 	});
-	const findFiles = useConversationFiles(view, panelId, presentationId);
-	const { terminalFolder } = conversations;
-	const readFolder = React.useMemo(
-		() =>
-			terminalFolder === undefined ? undefined : () => terminalFolder(panelId, presentationId),
-		[panelId, presentationId, terminalFolder],
-	);
-	const { commands, earlier } = useConversationLookups(
-		conversations.lookups,
+	const { earlier, input } = useConversationSources(
+		conversations,
+		view,
+		panelId,
+		presentationId,
 		agent.provider,
 		presentation.currentCwd,
-		readFolder,
 	);
 	const line = (
 		<ReadOnlyLine
@@ -248,19 +219,19 @@ export function PanelConversation({
 			>
 				<AgentConversationLive
 					key={viewed.serial}
-					commands={commands}
+					commands={input.commands}
 					conversation={shown.conversation}
 					draft={shown.draft}
 					earlier={earlier}
 					feed={shown.feed}
-					findFiles={findFiles}
+					findFiles={input.findFiles}
 					focusRequest={keysAsked?.conversation === conversation ? keysAsked.request : null}
 					hoverless={conversations.touch}
 					input={line}
 					keep={shown.keep}
 					ports={ports}
 					previous={shown.previous}
-					storeFile={storeFile}
+					storeFile={input.storeFile}
 					subagents={shown.subagents}
 				/>
 			</div>

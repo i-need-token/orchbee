@@ -29,9 +29,12 @@ import type { WorkbenchConversationSessions } from './WorkbenchConversationSessi
 type AgentInterfaceAct = NonNullable<WorkbenchAuthority['actOnAgentInterface']>;
 /**
  * What the conversation that takes over from a draft's page is given: the first message the running
- * Agent did not take, and what the page's box held.
+ * Agent did not take, what it printed for one that was a command, and what the page's box held.
  */
-type HandedOver = Pick<WorkbenchConversationSessions, 'handDraft' | 'returnMessage'>;
+type HandedOver = Pick<
+	WorkbenchConversationSessions,
+	'handDraft' | 'returnMessage' | 'showAnswered'
+>;
 
 /**
  * Why a start went back to its draft, which its page says as the message goes back in its box:
@@ -101,8 +104,13 @@ export interface WorkbenchAgentStartView {
 interface Run {
 	/** The Agent whose conversation shows once it runs; null for one whose conversations do not. */
 	readonly agent: WorkbenchConversationAgent | null;
+	/** Whether the first message is one of the Agent's commands, which its record may not hold. */
+	readonly command: boolean;
 	readonly draft: WorkbenchAgentDraft;
-	/** The first message to send; null for a start that leaves its text in the Agent's input box. */
+	/**
+	 * The first message, as the page shows it; null for a start that leaves its text in the Agent's
+	 * input box, and for one that goes to an earlier conversation.
+	 */
 	readonly first: WorkbenchAgentFirstMessage | null;
 	readonly settle: (end: WorkbenchAgentStartEnd) => void;
 	/** Whether the person types on the page now, which the conversation that takes over goes on with. */
@@ -110,6 +118,7 @@ interface Run {
 	step: StartStep;
 	takenAt: number | null;
 	late: boolean;
+	/** Ends the wait for the conversation that holds the message: the page says it is late, or it goes. */
 	lateTimer: ReturnType<typeof setTimeout> | null;
 	cards: LiveRequestCards | null;
 	watch: WorkbenchAgentInterfaceWatch | null;
@@ -141,7 +150,7 @@ interface Place {
 /** What the Agent's screen says of a start's first message, read as what comes of it. */
 type StartRead =
 	| { readonly kind: 'on'; readonly step: Exclude<StartStep, 'taken'> }
-	| { readonly kind: 'delivered' }
+	| { readonly kind: 'delivered'; readonly answer: string | null }
 	| {
 			readonly kind: 'back';
 			readonly reason: WorkbenchAgentStartReturn;
@@ -168,6 +177,11 @@ const STARTING: StartRead = { kind: 'on', step: 'starting' };
  * second or so.
  */
 const LOCATE_MS = 5_000;
+/**
+ * How long the page of a first message that was one of the Agent's commands waits for its record to
+ * hold it, as it does one that starts a turn, before the conversation takes over without it.
+ */
+const COMMAND_RECORD_MS = 1_500;
 /** The Agents whose conversations show, by the Agent a draft starts, working as they start. */
 const STARTED_AGENTS = new Map<WorkbenchAgentStartProvider, WorkbenchConversationAgent>([
 	['antigravity', { provider: 'antigravity', state: 'working' }],
@@ -189,7 +203,7 @@ function readStart(start: WorkbenchAgentStartProgress | null): StartRead {
 		case 'typing':
 			return { kind: 'on', step: 'taking' };
 		case 'delivered':
-			return { kind: 'delivered' };
+			return { answer: start.answer, kind: 'delivered' };
 		case 'unsure':
 			return { kind: 'stays', refusal: null };
 		case 'failed':
@@ -370,6 +384,20 @@ export class WorkbenchAgentStarts {
 	}
 
 	/**
+	 * Starts the draft in the Agent's earlier conversation `conversationId`, by the Agent's own command
+	 * to go to one, which the page shows nothing of; null where a start is under way already.
+	 */
+	resume(
+		presentationId: TerminalPresentationId,
+		draft: WorkbenchAgentDraft,
+		conversationId: string,
+		typing: () => boolean,
+	): Promise<WorkbenchAgentStartEnd> | null {
+		const message = { kind: 'send', text: `/resume ${conversationId}` } as const;
+		return this.#run(presentationId, draft, null, message, typing);
+	}
+
+	/**
 	 * Starts the draft with what its box holds left in the Agent's input box, for its terminal to show
 	 * instead; null where a start is under way already. One that goes back keeps the text in the box,
 	 * with why for the box to say once it shows again.
@@ -482,6 +510,7 @@ export class WorkbenchAgentStarts {
 			const run: Run = {
 				agent: STARTED_AGENTS.get(draft.providerId) ?? null,
 				cards: null,
+				command: message?.kind === 'send' && message.text.trimStart().startsWith('/'),
 				done: false,
 				draft,
 				first,
@@ -545,7 +574,7 @@ export class WorkbenchAgentStarts {
 					const cards = module.openRequestCards(
 						(intent, known) => act(presentationId, intent, known),
 						() => {
-							if (!run.done) this.#update(place);
+							if (!run.done) this.#cardsChanged(presentationId, place, run);
 						},
 						{ commands: false, trust: this.#trust },
 					);
@@ -565,9 +594,9 @@ export class WorkbenchAgentStarts {
 		if (run.done || watch === null) return;
 		run.cards?.read(watch.getSnapshot());
 		// Once the Agent took the message, only what its screen asks changes until its conversation
-		// takes over.
+		// takes over, which also shows the page a command opened.
 		if (run.step === 'taken') {
-			this.#update(place);
+			this.#cardsChanged(presentationId, place, run);
 			return;
 		}
 		const read = readStart(watch.getStart());
@@ -577,7 +606,7 @@ export class WorkbenchAgentStarts {
 				this.#update(place);
 				return;
 			case 'delivered':
-				this.#taken(place, run);
+				this.#taken(presentationId, place, run, read.answer);
 				return;
 			case 'back':
 				this.#back(place, run, read.reason, read.rows, true);
@@ -592,6 +621,13 @@ export class WorkbenchAgentStarts {
 				}
 				this.#handOver(presentationId, place, run);
 		}
+	}
+
+	/** Shows what the starting Agent asks now, or has the conversation show the page a command opened. */
+	#cardsChanged(presentationId: TerminalPresentationId, place: Place, run: Run): void {
+		const opened = run.step === 'taken' && run.command && (run.cards?.page() ?? null) !== null;
+		if (opened) this.#handOver(presentationId, place, run);
+		else this.#update(place);
 	}
 
 	/**
@@ -609,17 +645,37 @@ export class WorkbenchAgentStarts {
 
 	/**
 	 * The Agent took the first message, which stays on the page until the conversation it writes holds
-	 * it, and the page says so where that takes longer than it usually does.
+	 * it, and the page says so where that takes longer than it usually does. Its record may hold
+	 * nothing of a command: one it answered goes to the conversation with its `answer`, and for any
+	 * other the conversation takes over after a moment all the same, as it does for an earlier
+	 * conversation that has nothing in it to show.
 	 */
-	#taken(place: Place, run: Run): void {
+	#taken(
+		presentationId: TerminalPresentationId,
+		place: Place,
+		run: Run,
+		answer: string | null,
+	): void {
 		run.step = 'taken';
 		run.takenAt = Date.now();
-		run.lateTimer = setTimeout(() => {
-			run.lateTimer = null;
-			if (run.done) return;
-			run.late = true;
-			this.#update(place);
-		}, LOCATE_MS);
+		if (run.first !== null && answer !== null) {
+			this.#sessions.showAnswered(presentationId, { ...run.first, answer });
+			this.#handOver(presentationId, place, run);
+			return;
+		}
+		run.lateTimer = setTimeout(
+			() => {
+				run.lateTimer = null;
+				if (run.done) return;
+				if (run.command) {
+					this.#handOver(presentationId, place, run);
+					return;
+				}
+				run.late = true;
+				this.#update(place);
+			},
+			run.command && run.first !== null ? COMMAND_RECORD_MS : LOCATE_MS,
+		);
 		this.#update(place);
 	}
 

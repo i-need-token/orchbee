@@ -1,6 +1,10 @@
+import { useOrchbeeIntl } from '@orchbee/i18n';
 import * as React from 'react';
 
-import type { AgentConversationLiveModule } from '../../../../../../../../../../../agent-conversation-live';
+import type {
+	AgentConversationLiveModule,
+	LiveInputSources,
+} from '../../../../../../../../../../../agent-conversation-live';
 import type {
 	AgentConversationViewPorts,
 	ConversationActions,
@@ -14,6 +18,8 @@ interface StartConversationProps {
 	readonly actions: Partial<ConversationActions>;
 	readonly focusRequest: ConversationFocusRequest | null;
 	readonly hoverless: boolean;
+	/** What the input box takes from where the Agent is to start. */
+	readonly input: LiveInputSources;
 	readonly module: AgentConversationLiveModule;
 	readonly ports: AgentConversationViewPorts;
 	/** What the page shows now, which the view reads as each one comes. */
@@ -25,20 +31,26 @@ export function StartConversation({
 	actions,
 	focusRequest,
 	hoverless,
+	input,
 	module,
 	ports,
 	snapshot,
 }: StartConversationProps): React.ReactNode {
+	const intl = useOrchbeeIntl();
 	const [shown] = React.useState(() => new StartFeed(snapshot));
 	React.useLayoutEffect(() => shown.show(snapshot), [shown, snapshot]);
+	const inputActions = React.useMemo(
+		() => module.inputActions(intl, () => shown.current().conversation, input),
+		[input, intl, module, shown],
+	);
 	const feed = React.useMemo(
 		(): ConversationFeed => ({
-			actions,
+			actions: { ...inputActions, ...actions },
 			current: shown.current,
 			now: shown.now,
 			subscribe: shown.subscribe,
 		}),
-		[actions, shown],
+		[actions, inputActions, shown],
 	);
 	const { AgentConversationView } = module;
 	return (

@@ -2,7 +2,6 @@ import type {
 	AgentConversation,
 	BackgroundTask,
 	ConversationActivity,
-	ConversationCapabilities,
 	ConversationRequestRecord,
 	ConversationRetry,
 	ConversationSubagentState,
@@ -17,6 +16,7 @@ import {
 	type ConversationSnapshot,
 } from '../agent-conversation-view';
 import type {
+	LiveAnsweredCommand,
 	LiveConversationActivity,
 	LiveConversationFeed,
 	LiveConversationOptions,
@@ -26,6 +26,7 @@ import type {
 import { answerResult } from './answerResult';
 import { endedWithEarlierRun } from './endedWithEarlierRun';
 import type { LiveInterfaceMain, LiveInterfaceReading } from './live-interface-contract';
+import { inputCapabilities } from './inputCapabilities';
 import { LiveBackground } from './LiveBackground';
 import { LiveControls } from './LiveControls';
 import { LiveConversationSwitch } from './LiveConversationSwitch';
@@ -44,34 +45,6 @@ import { pageIntent } from './pageIntent';
 import { withoutSpace } from './withoutSpace';
 
 const MEGABYTE = 1024 * 1024;
-
-/**
- * What the input box offers where the person sends through Antigravity CLI's terminal: while the Agent
- * works, Enter there queues a message until the turn ends, and a queued message can go into the turn
- * under way at once. It reads any file of its computer, images too, that a message names as
- * `@path`, which is how the input box sends every file: those there already, and those the Session
- * stores there for it, which takes no larger one than this; of its commands, only
- * those the conversation does itself go from the input box where the Session takes no others.
- */
-const TERMINAL_CAPABILITIES: ConversationCapabilities = {
-	answersAfterTurn: false,
-	attachesFiles: true,
-	attachesImages: true,
-	attachmentBytes: 64 * MEGABYTE,
-	busySendModes: ['after-turn', 'into-turn'],
-	commands: true,
-	mentions: true,
-	messagesSubagents: false,
-	readsPaths: true,
-	sendsCommands: false,
-	sideQuestions: false,
-};
-/** The same where the Session runs the Agent's commands for the person, a question on the side among them. */
-const COMMAND_CAPABILITIES: ConversationCapabilities = {
-	...TERMINAL_CAPABILITIES,
-	sendsCommands: true,
-	sideQuestions: true,
-};
 /** How tall the part of a record still being read is guessed to be, for each megabyte of it. */
 const PLACEHOLDER_PIXELS_PER_MEGABYTE = 400;
 /** The longest one timer waits, as a timer takes no more than 2^31 - 1 milliseconds. */
@@ -464,6 +437,11 @@ export class LiveRecordFeed implements LiveConversationFeed {
 
 	readonly now = (): number => Date.now();
 
+	/** Shows a command that started the Agent, with what it printed for it, which no record holds. */
+	showAnswered(command: LiveAnsweredCommand): void {
+		this.#terminal?.showAnswered(command);
+	}
+
 	/** The conversation as its record has it. */
 	recorded(): AgentConversation {
 		return this.#conversation;
@@ -740,7 +718,7 @@ export class LiveRecordFeed implements LiveConversationFeed {
 			agentDraft: this.#agentDraft,
 			agentPage: this.#pages?.page() ?? null,
 			agentScreenUnread: this.#pages?.unread() ?? false,
-			capabilities: terminal.takesCommands ? COMMAND_CAPABILITIES : TERMINAL_CAPABILITIES,
+			capabilities: inputCapabilities(terminal.takesCommands),
 			controls:
 				this.#controls?.controls(last?.kind === 'turn' && last.ending === null) ??
 				snapshot.controls,

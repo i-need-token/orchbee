@@ -13,22 +13,18 @@ import type {
 	AgentConversationLiveProps,
 	LiveActResult,
 	LiveAnswerResult,
-	LiveCommandList,
 	LiveConversationDraft,
 	LiveConversationFeed,
 	LiveEarlierConversations,
-	LiveFileFinder,
-	LiveFileStore,
+	LiveInputSources,
 	LiveTerminalActions,
 } from '../../agent-conversation-live-contract';
 import type { LiveInterfaceRefusal } from '../../live-interface-contract';
+import { inputActions } from '../../inputActions';
 import { refusalText } from '../../refusalText';
 import { SubagentConversation } from './components/subagent-conversation/SubagentConversation';
 import { useConversationPorts } from './hooks/useConversationPorts';
 import { useOpenedSubagent } from './hooks/useOpenedSubagent';
-import { commandTime, neededCommandArgument } from './utils/agent-command-words';
-import { conversationAttach } from './utils/conversationAttach';
-import { conversationSuggestions } from './utils/conversationSuggestions';
 
 const messages = agentConversationComposerMessages;
 /** What became of an answer to a request, as the view takes it. */
@@ -49,15 +45,9 @@ const LASTING: ReadonlyMap<LiveInterfaceRefusal, ConversationHindrance> = new Ma
 	['unknown-screen', 'agent-screen'],
 ]);
 
-/**
- * What the input box suggests from the Agent's folder and commands, its earlier conversations, and
- * where the files the person adds go.
- */
-interface Sources {
-	readonly commands: LiveCommandList | null;
+/** What the input box takes from where the Agent runs, and the Agent's earlier conversations there. */
+interface Sources extends LiveInputSources {
 	readonly earlier: LiveEarlierConversations | null;
-	readonly findFiles: LiveFileFinder | null;
-	readonly storeFile: LiveFileStore | null;
 }
 
 /**
@@ -71,14 +61,8 @@ function terminalActions(
 	terminal: LiveTerminalActions,
 	draft: LiveConversationDraft,
 	previous: string | null,
-	{ commands, earlier, findFiles, storeFile }: Sources,
+	{ earlier, ...sources }: Sources,
 ): Partial<ConversationActions> {
-	const suggest = conversationSuggestions(
-		intl,
-		() => feed.current().conversation,
-		findFiles,
-		commands,
-	);
 	// The Agent's name, which the words of what it did not do name it by.
 	const agent = (): string => agentName(intl, feed.current().conversation.source);
 	const refusal = (reason: LiveInterfaceRefusal): string => refusalText(intl, reason, agent());
@@ -101,9 +85,9 @@ function terminalActions(
 			? { ...refused(reason), clearDraft: async () => answered(await terminal.clearInput()) }
 			: refused(reason);
 	return {
+		...inputActions(intl, () => feed.current().conversation, sources),
 		actOnPage: async (step) => answered(await terminal.actOnPage(step)),
 		answer: async (answer) => answered(await terminal.answer(answer)),
-		...(storeFile === null ? {} : { attach: conversationAttach(intl, agent, storeFile) }),
 		closeControl: async (controlId) => acted(await terminal.closeControl(controlId)),
 		compact: async () => {
 			const result = await terminal.compact();
@@ -116,7 +100,6 @@ function terminalActions(
 					return refused(result.reason);
 			}
 		},
-		commandTime: (command) => commandTime(feed.current().conversation.source, command),
 		dismiss: async (requestId) => answered(await terminal.dismiss(requestId)),
 		// The Agent's earlier conversations are picked from the view's own list of them, never its own.
 		...(earlier === null
@@ -129,8 +112,6 @@ function terminalActions(
 		editQueued: async (messageId) => acted(await terminal.editQueued(messageId)),
 		newConversation: async () => acted(await terminal.newConversation()),
 		openControl: async (controlId) => acted(await terminal.openControl(controlId)),
-		neededArgument: (command) =>
-			neededCommandArgument(intl, feed.current().conversation.source, command),
 		...(previous === null
 			? {}
 			: { previousConversation: async () => acted(await terminal.resume(previous)) }),
@@ -173,7 +154,6 @@ function terminalActions(
 		showBackground: async (taskId) => acted(await terminal.showBackground(taskId)),
 		stop: async () => acted(await terminal.stop()),
 		stopBackground: async (taskId) => acted(await terminal.stopBackground(taskId)),
-		...(suggest === undefined ? {} : { suggest }),
 		takeHandedBack: (id) => terminal.takeHandedBack(id),
 		...(cancelSideQuestion === null
 			? {}

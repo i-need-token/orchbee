@@ -4,6 +4,7 @@ import type {
 } from '../agent-conversation-model';
 import { LiveTranscript, TranscriptWorkerClient } from '../agent-transcripts';
 import type {
+	LiveAnsweredCommand,
 	LiveConversation,
 	LiveConversationActivity,
 	LiveConversationOptions,
@@ -160,6 +161,10 @@ export class RecordConversation implements LiveConversation {
 		this.#interface = reading;
 		this.#feed?.setInterface(reading);
 		this.#watchCommand();
+	}
+
+	showAnswered(command: LiveAnsweredCommand): void {
+		this.#feed?.showAnswered(command);
 	}
 
 	readonly readContent = (reference: ConversationContentReference): Promise<ConversationContent> =>

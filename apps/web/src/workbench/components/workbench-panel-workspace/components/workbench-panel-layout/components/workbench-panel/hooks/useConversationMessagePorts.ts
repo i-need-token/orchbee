@@ -4,6 +4,7 @@ import {
 	useOrchbeeIntl,
 	type MessageDescriptor,
 } from '@orchbee/i18n';
+import type { TerminalPresentationId } from '@orchbee/workbench-client-protocol';
 import * as React from 'react';
 
 import type {
@@ -28,19 +29,21 @@ const OPEN_FAILURES: ReadonlyMap<string, MessageDescriptor> = new Map([
  * one is looked up as the terminal looks up its links' files, a web address in the person's
  * browser, and a failure says why where the terminal's link would. The commands the
  * person ran lately are those of every conversation of the same Agent, and what names the
- * conversation goes to the Panel's header through `showHeading`.
+ * conversation goes to the Panel's header through `showHeading`. Files on the computer the Agent runs
+ * on already, which it reads where they are, are picked there from `folder` on, the Agent's.
  */
 export function useConversationMessagePorts(
 	conversations: WorkbenchPanelAgentConversations,
 	panelId: string,
-	presentationId: string,
+	presentationId: TerminalPresentationId,
 	view: WorkbenchPanelWorkspaceView,
+	folder: string | null,
 	recentCommands: LiveRecentCommands,
 	showHeading: NonNullable<LiveConversationPorts['showHeading']>,
 ): LiveConversationPorts {
 	const intl = useOrchbeeIntl();
 	const locale = resolveOrchbeeLocale([intl.locale]);
-	const { openExternal, shortcutPlatform } = conversations;
+	const { filePicker, openExternal, shortcutPlatform } = conversations;
 	const fileLinks = view.terminalFileLinks;
 	const notifications = view.terminalNotifications;
 	return React.useMemo((): LiveConversationPorts => {
@@ -65,6 +68,12 @@ export function useConversationMessagePorts(
 			);
 		};
 		return {
+			...(filePicker?.picksFor(presentationId) === true
+				? {
+						pickFiles: () => filePicker.pick(presentationId, folder),
+						placesOf: filePicker.arriving,
+					}
+				: {}),
 			copyPath: (path) => {
 				navigator.clipboard
 					.writeText(path)
@@ -95,6 +104,8 @@ export function useConversationMessagePorts(
 		};
 	}, [
 		fileLinks,
+		filePicker,
+		folder,
 		intl,
 		locale,
 		notifications,

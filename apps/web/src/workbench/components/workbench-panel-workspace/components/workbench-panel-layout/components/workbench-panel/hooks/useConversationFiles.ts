@@ -1,7 +1,7 @@
 import * as React from 'react';
 
-import type { LiveFileFinder } from '../../../../../../../../../../agent-conversation-live';
-import type { WorkbenchPanelWorkspaceView } from '../../../../../../../types/panel-workspace-view';
+import type { LiveFileFinder } from '../../../../../../../../agent-conversation-live';
+import type { WorkbenchPanelWorkspaceView } from '../../../../../types/panel-workspace-view';
 
 /**
  * The files and folders under where a Panel's main terminal stands, for the person to name after `@`

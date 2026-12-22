@@ -4,7 +4,7 @@ import type {
 } from '@orchbee/workbench-client-protocol';
 import { describe, expect, it, vi } from 'vitest';
 
-import type { LiveReturnedMessage } from '../../../agent-conversation-live';
+import type { LiveAnsweredCommand, LiveReturnedMessage } from '../../../agent-conversation-live';
 import type { WorkbenchAgentStartProgress } from '../../types/workbench-agent-conversations';
 import type { WorkbenchAgentDraftStart } from '../../types/workbench-agent-start';
 import { WorkbenchAgentStarts } from '../WorkbenchAgentStarts';
@@ -33,6 +33,7 @@ function startedDraft(started: WorkbenchAgentDraftStart) {
 	let heard = (): void => undefined;
 	const returned: LiveReturnedMessage[] = [];
 	const handed: string[] = [];
+	const answered: LiveAnsweredCommand[] = [];
 	const starts = new WorkbenchAgentStarts(
 		{
 			start: () => Promise.resolve(started),
@@ -41,6 +42,7 @@ function startedDraft(started: WorkbenchAgentDraftStart) {
 		{
 			handDraft: (_presentationId, text) => handed.push(text),
 			returnMessage: (_presentationId, message) => returned.push(message),
+			showAnswered: (_presentationId, command) => answered.push(command),
 		},
 		{
 			watch: () => ({
@@ -57,10 +59,10 @@ function startedDraft(started: WorkbenchAgentDraftStart) {
 		false,
 	);
 	const report = (next: Partial<WorkbenchAgentStartProgress>): void => {
-		start = { kind: 'send', reason: null, rows: null, state: 'starting', ...next };
+		start = { answer: null, kind: 'send', reason: null, rows: null, state: 'starting', ...next };
 		heard();
 	};
-	return { handed, report, returned, starts };
+	return { answered, handed, report, returned, starts };
 }
 
 describe('WorkbenchAgentStarts', () => {

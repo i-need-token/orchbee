@@ -71,17 +71,28 @@ export function findServerPresentationMachine(
 		for (const tab of context.tabs) {
 			const presentation = findInNode(tab.root, presentationId);
 			if (presentation === null) continue;
-			const machine =
-				presentation.machine ?? findServerContextMachine(snapshot, context.terminalContextId);
+			const machine = placementOf(snapshot, context, presentation);
 			return machine === LOCAL ? null : machine;
 		}
 	}
 	return null;
 }
 
+/** Where a Presentation's terminal runs, or, for a draft, where its Agent starts. */
+function placementOf(
+	snapshot: WorkbenchSnapshot,
+	context: WorkbenchTerminalContext,
+	{ agentDraft, machine }: WorkbenchPresentation,
+): string {
+	return (
+		agentDraft?.machine ?? machine ?? findServerContextMachine(snapshot, context.terminalContextId)
+	);
+}
+
 /**
  * The machine that runs a Presentation's terminal, `local` for this computer: its own machine, else
- * its Workspace's; null when this snapshot holds no such Presentation.
+ * its Workspace's, and for a draft the one it starts on; null when this snapshot holds no such
+ * Presentation.
  */
 export function findServerPresentationPlacement(
 	snapshot: WorkbenchSnapshot,
@@ -90,8 +101,7 @@ export function findServerPresentationPlacement(
 	for (const context of snapshot.terminalContexts) {
 		for (const tab of context.tabs) {
 			const presentation = findInNode(tab.root, presentationId);
-			if (presentation === null) continue;
-			return presentation.machine ?? findServerContextMachine(snapshot, context.terminalContextId);
+			if (presentation !== null) return placementOf(snapshot, context, presentation);
 		}
 	}
 	return null;

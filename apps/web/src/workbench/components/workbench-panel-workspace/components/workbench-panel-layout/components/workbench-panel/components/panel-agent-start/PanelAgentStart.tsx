@@ -25,6 +25,7 @@ import type {
 	ConversationFocusRequest,
 	ConversationHeading,
 } from '../../../../../../../../../agent-conversation-view';
+import type { WorkbenchAgentStartEnd } from '../../../../../../../../model/WorkbenchAgentStarts';
 import type { WorkbenchConversationShown } from '../../../../../../../../model/WorkbenchConversationSessions';
 import type { WorkbenchAgentDraftUpdate } from '../../../../../../../../types/workbench-agent-start';
 import type {
@@ -37,6 +38,7 @@ import type { TerminalPresentation } from '../../../../../../model/panel-workspa
 import type { WorkbenchPanelWorkspaceView } from '../../../../../../types/panel-workspace-view';
 import type { TerminalTabPresentationLayer } from '../../../../../../types/terminal-tab-presentation-layer';
 import { useConversationMessagePorts } from '../../hooks/useConversationMessagePorts';
+import { useConversationSources } from '../../hooks/useConversationSources';
 import { conversationStatusText } from '../../utils/conversationStatusText';
 import { StartConversation } from './components/start-conversation/StartConversation';
 import { useLiveModule } from './hooks/useLiveModule';
@@ -129,13 +131,15 @@ function answered(
 
 /**
  * The page of a new conversation before its Agent starts, in the terminal's place: the Agent, its
- * folder and its choices by an empty input box, each change going to the Session's draft. The first
- * message starts the Agent with it and shows at once, the line under it saying how the start goes;
- * what the Agent asks and shows meanwhile shows as cards. A start that goes back puts the message
- * back in the box with why and what to do, and the words the Agent left where it stopped; sending
- * again tries again. Once the Agent runs, its conversation takes over, for a message
- * the Agent took once the conversation holds it, and the line says so where that takes longer than it
- * usually does. The text in the box stays in this window.
+ * folder and its choices by an empty input box, each change going to the Session's draft. The box
+ * takes the files, the names and the commands it takes once the Agent runs, and one of the Agent's
+ * earlier conversations in the folder can open instead. The first message starts the Agent with it
+ * and shows at once, the line under it saying how the start goes; what the Agent asks and shows
+ * meanwhile shows as cards. A start that goes back puts the message back in the box with why and what
+ * to do, and the words the Agent left where it stopped; sending again tries again. Once the Agent
+ * runs, its conversation takes over, for a message the Agent took once the conversation holds it, and
+ * the line says so where that takes longer than it usually does. The text in the box stays in this
+ * window.
  */
 export function PanelAgentStart({
 	autoFocus,
@@ -218,10 +222,20 @@ export function PanelAgentStart({
 		return source === null || found.includes(source) ? found : [source, ...found];
 	}, [listed, source]);
 
+	const { earlier, input } = useConversationSources(
+		conversations,
+		view,
+		panelId,
+		presentationId,
+		source ?? 'antigravity',
+		workspaceFolder,
+	);
+	const runsCommands = input.commands !== null;
 	const snapshot = React.useMemo(() => {
 		if (module === null || source === null || shownDraft === null) return null;
 		return startSnapshot({
 			agents,
+			capabilities: module.inputCapabilities(runsCommands),
 			controls: startControls(
 				module.agentOwnSetting,
 				shownDraft.providerId,
@@ -242,6 +256,7 @@ export function PanelAgentStart({
 		options,
 		presentationId,
 		progress,
+		runsCommands,
 		shownDraft,
 		source,
 		workspaceFolder,
@@ -259,19 +274,28 @@ export function PanelAgentStart({
 	const typing = useMemoizedFn(
 		() => root.current?.contains(root.current.ownerDocument.activeElement) === true,
 	);
-	const send = useMemoizedFn(async (message: Parameters<Actions['send']>[0]) => {
-		// Only a draft that stands now starts.
-		if (draft === null) return NOT_DONE;
-		const first = { sentAt: Date.now(), text: message.text };
-		const started = store.send(presentationId, draft, first, typing);
+	/** What became of a start; its conversation shows once the Agent runs, whatever this device shows first. */
+	const startedAs = async (
+		started: Promise<WorkbenchAgentStartEnd> | null,
+	): Promise<ConversationActionResult> => {
 		if (started === null) return NOT_DONE;
-		// The conversation shows once the Agent runs, whatever this device shows first.
 		conversations.views.starts(presentationId);
 		const end = await started;
 		return end.kind === 'running'
 			? DONE
-			: { kind: 'failed' as const, reason: startFailureText(intl, end.reason, agentName) };
-	});
+			: { kind: 'failed', reason: startFailureText(intl, end.reason, agentName) };
+	};
+	// Only a draft that stands now starts.
+	const send = useMemoizedFn(async ({ text }: Parameters<Actions['send']>[0]) =>
+		draft === null
+			? NOT_DONE
+			: startedAs(store.send(presentationId, draft, { sentAt: Date.now(), text }, typing)),
+	);
+	const resumeConversation = useMemoizedFn(async (conversationId: string) =>
+		draft === null
+			? NOT_DONE
+			: startedAs(store.resume(presentationId, draft, conversationId, typing)),
+	);
 	const chooseStart = useMemoizedFn(async (choice: Parameters<Actions['chooseStart']>[0]) => {
 		if (draft === null) return NOT_DONE;
 		// The workspace's folder is the one it starts in.
@@ -316,6 +340,9 @@ export function PanelAgentStart({
 			answer,
 			chooseStart,
 			dismiss,
+			...(earlier === null || !runsCommands
+				? {}
+				: { earlierConversations: earlier, resumeConversation }),
 			readDraft,
 			send,
 			setControl,
@@ -327,7 +354,10 @@ export function PanelAgentStart({
 			answer,
 			chooseStart,
 			dismiss,
+			earlier,
 			readDraft,
+			resumeConversation,
+			runsCommands,
 			send,
 			setControl,
 			takeReturned,
@@ -362,6 +392,7 @@ export function PanelAgentStart({
 		panelId,
 		presentationId,
 		view,
+		workspaceFolder,
 		conversations.recentCommands.of(source ?? 'antigravity'),
 		showHeading,
 	);
@@ -405,6 +436,7 @@ export function PanelAgentStart({
 					actions={actions}
 					focusRequest={keys}
 					hoverless={conversations.touch}
+					input={input}
 					module={module}
 					ports={ports}
 					snapshot={snapshot}

@@ -3,9 +3,11 @@ import type { ReactNode } from 'react';
 import type { IntlShape } from '@orchbee/i18n';
 
 import type {
+	AgentConversation,
 	AgentConversationSource,
 	AgentPage,
 	AgentPageStep,
+	ConversationCapabilities,
 	ConversationError,
 	ConversationLink,
 	PendingRequest,
@@ -14,6 +16,7 @@ import type { ConversationRewind } from '../agent-conversation-policy';
 import type {
 	AgentConversationViewPorts,
 	AgentConversationViewProps,
+	ConversationActions,
 	ConversationFeed,
 	ConversationFocusRequest,
 	ConversationEarlierList,
@@ -68,6 +71,8 @@ export interface LiveConversation {
 	setActivity(activity: LiveConversationActivity): void;
 	/** What the Session reads of the Agent's screen now, which the conversation shows as cards. */
 	setInterface(reading: LiveInterfaceReading): void;
+	/** Shows a command that started the Agent, with what it printed for it, which no record holds. */
+	showAnswered(command: LiveAnsweredCommand): void;
 	/**
 	 * Whether another conversation the window hears of now is one the person went to from this one, as
 	 * opposed to one the Agent went to from its terminal.
@@ -261,6 +266,15 @@ export interface LiveReturnedMessage {
 	readonly text: string;
 }
 
+/** One of the Agent's commands that opened nothing, sent before its conversation showed, and its answer. */
+export interface LiveAnsweredCommand {
+	/** What the Agent printed for it. */
+	readonly answer: string;
+	readonly sentAt: number;
+	/** The command as the person wrote it. */
+	readonly text: string;
+}
+
 /**
  * What the window does with a message's files, links and code, whichever conversation shows, and
  * the files it picks for the next message.
@@ -417,4 +431,30 @@ export interface AgentConversationLiveModule {
 	) => LiveRequestCards;
 	/** Why Orchbee did not do what the person asked, in their words, which name the Agent `agent`. */
 	readonly refusalText: (intl: IntlShape, reason: LiveInterfaceRefusal, agent: string) => string;
+	/**
+	 * What the input box takes for Antigravity CLI, where the Session runs its commands and where it
+	 * does not.
+	 */
+	readonly inputCapabilities: (commands: boolean) => ConversationCapabilities;
+	/** The view's actions for what the input box takes besides words, by what `sources` can do. */
+	readonly inputActions: (
+		intl: IntlShape,
+		conversation: () => AgentConversation,
+		sources: LiveInputSources,
+	) => LiveInputActions;
 }
+
+/**
+ * What the input box takes from where the Agent runs: its folder's files, its commands, and where the
+ * files the person adds go, each null where there is none.
+ */
+export interface LiveInputSources {
+	readonly commands: LiveCommandList | null;
+	readonly findFiles: LiveFileFinder | null;
+	readonly storeFile: LiveFileStore | null;
+}
+
+/** The actions of the conversation view that need only those, whether the Agent runs yet or not. */
+export type LiveInputActions = Partial<
+	Pick<ConversationActions, 'attach' | 'commandTime' | 'neededArgument' | 'suggest'>
+>;

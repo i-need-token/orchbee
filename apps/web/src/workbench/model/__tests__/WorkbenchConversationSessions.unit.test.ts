@@ -36,6 +36,7 @@ vi.mock('../../../agent-conversation-live', () => ({
 					readContent: () => Promise.resolve({ kind: 'unreadable' }),
 					setActivity: () => undefined,
 					setInterface: () => undefined,
+					showAnswered: () => undefined,
 					subscribe: () => () => undefined,
 					update: () => undefined,
 				};

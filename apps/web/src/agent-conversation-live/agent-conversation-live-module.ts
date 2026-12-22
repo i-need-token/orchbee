@@ -5,6 +5,8 @@ import type {
 	LiveConversationOptions,
 } from './agent-conversation-live-contract';
 import { AgentConversationLive } from './components/agent-conversation-live/AgentConversationLive';
+import { inputActions } from './inputActions';
+import { inputCapabilities } from './inputCapabilities';
 import { openRequestCards } from './openRequestCards';
 import { RecordConversation } from './RecordConversation';
 import { refusalText } from './refusalText';
@@ -14,6 +16,8 @@ export const agentConversationLiveModule: AgentConversationLiveModule = {
 	AgentConversationLive,
 	AgentConversationView,
 	agentOwnSetting: AGENT_OWN_SETTING,
+	inputActions,
+	inputCapabilities,
 	openLiveConversation: (options: LiveConversationOptions): LiveConversation =>
 		new RecordConversation(options),
 	openRequestCards,

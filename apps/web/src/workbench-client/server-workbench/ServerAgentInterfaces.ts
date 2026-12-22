@@ -98,7 +98,8 @@ function startOf(
 	start: AgentInterfaceStart | null | undefined,
 ): WorkbenchAgentStartProgress | null {
 	if (start === null || start === undefined) return null;
-	return { kind: start.kind, reason: start.reason, rows: start.rows ?? null, state: start.state };
+	const { answer = null, kind, reason, rows = null, state } = start;
+	return { answer, kind, reason, rows, state };
 }
 
 function readingOf(read: AgentInterface): LiveInterfaceReading {
