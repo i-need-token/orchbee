@@ -34,8 +34,10 @@ const BRANCH: &str = "agent-sidebar";
 const LISTED: Duration = Duration::from_secs(20);
 /// Long enough for several state changes of each Agent.
 const WATCH: Duration = Duration::from_secs(12);
-/// A title flip every 1.5 s and a line every 100 ms, as a working Codex does.
+/// Bracketed paste on first, then a title flip every 1.5 s and a line every 100 ms, as a working
+/// Codex does: its idle title counts only once the program has taken the terminal over.
 const FAKE_CODEX: &str = "$spin = [char]0x280B\r\n\
+    [Console]::Write([char]27 + '[?2004h')\r\n\
     while ($true) {\r\n  \
       $Host.UI.RawUI.WindowTitle = \"$spin fake\"\r\n  \
       1..15 | ForEach-Object { Write-Host \"working $_\"; Start-Sleep -Milliseconds 100 }\r\n  \
