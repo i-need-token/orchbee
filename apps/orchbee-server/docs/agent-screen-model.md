@@ -147,9 +147,15 @@ notice after a Session restart stays unarmed. A local time with no unique instan
 owns that format.
 
 The same process brackets every frame. A due prompt requires a current idle or completed
-screen status, the latest red usage-limit entry, a live composer, and a recognized footer. An empty
-composer takes the prompt. A composer holding a draft that a person left unsent submits the draft
-as it stands, and the prompt is not typed.
+screen status, the latest red usage-limit entry, the main conversation's live composer, and nothing
+but Codex's own rows under it. An empty composer takes the prompt. A composer holding a draft that a
+person left unsent submits the draft as it stands, and the prompt is not typed.
+Codex's catalog names models and efforts, a person orders the status items and remaps the keys, and
+Codex rewords its hints, so the composer and the rows under it are known by how they are drawn: a
+bold prompt, a faint hint alone in an empty composer, and at most four inset rows of status and
+hints. Only what is drawn like the main composer but would send nothing there is told by its words:
+a side conversation, a sub-agent's view and Vim's normal mode. A document or another conversation
+beside the main one is left out by the line between them.
 Every turn starts with a marked message entry, so an unmarked cell that Codex prints after the
 notice, such as a generated image, leaves the notice the latest entry. An incomplete or hidden notice preserves the original deadline and suspends delivery. A resize or
 Worker reconnect on the same Host terminal preserves the original input floor. A newly observed
@@ -168,8 +174,8 @@ Transient refusals that prove zero queued input can retry from a fresh frame eve
 for up to five minutes from the first sample after the deadline, so a machine that slept through
 the deadline still resumes when it wakes. A human takeover or an outcome that may have queued
 input consumes the notice. On Windows, Right ends the Codex paste burst before Enter submits the
-composer. Each notice's arming and the end of its delivery are recorded as `agent-quota-resume` in
-the [diagnostic log](../README.md#diagnostic-log).
+composer. Each notice's arming, the end of its delivery and a screen that keeps it from being used
+are recorded as `agent-quota-resume` in the [diagnostic log](../README.md#diagnostic-log).
 
 ## Program status precedence
 

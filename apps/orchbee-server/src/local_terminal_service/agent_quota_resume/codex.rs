@@ -1,15 +1,28 @@
 //! Codex renders a timed usage error as a red history entry and puts the cursor
 //! back in the composer, empty or holding a draft. Only the latest visible entry can arm a resume;
 //! an unmarked cell after it cannot start a turn and does not replace it.
+//!
+//! The composer and its footer are known by how Codex draws them, not by their words: the catalog
+//! names models and efforts, a person orders the status items and remaps the keys, and Codex
+//! rewords its hints.
+use std::borrow::Cow;
+
 use orchbee_local_runtime::{LocalClock, local_clock, unix_milliseconds_at_local};
 use orchbee_terminal_protocol::{
-    TerminalTextCell, TerminalTextFrame, TerminalTextRow, terminal_palette_index,
+    COLOR_DEFAULT, TerminalTextCell, TerminalTextFrame, TerminalTextRow, terminal_palette_index,
 };
 
+const BOLD: u16 = 1;
 const FAINT: u16 = 1 << 2;
-const EMPTY_COMPOSER: &str = "Ask Codex to do anything";
+/// The hints of a side conversation's composer and of a sub-agent's, which takes no input. Nothing
+/// else about an empty one tells it from the main conversation's.
+const OTHER_CONVERSATIONS: [&str; 2] = [
+    "Ask a follow-up question",
+    "Viewing sub-agent — direct input is disabled",
+];
 const MAX_NOTICE_ROWS: usize = 12;
-const MAX_FOOTER_ROWS: usize = 6;
+/// The most rows of status and hints Codex draws under its composer.
+const MAX_FOOTER_ROWS: usize = 4;
 const MINUTE_MS: u64 = 60_000;
 const MAX_WAIT_MS: u64 = 8 * 24 * 60 * MINUTE_MS;
 
@@ -23,15 +36,36 @@ pub(super) struct RetryTime {
 /// What the composer held when the reset came due.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(super) enum Input {
-    /// Only the placeholder, so the prompt is typed into the composer.
+    /// Only a hint, so the prompt is typed into the composer.
     Empty,
     /// Text a person typed and has not sent. It is submitted as it stands.
     Draft,
 }
 
+/// Why the usage-limit notice that ends the transcript cannot be used.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(super) enum Unread {
+    /// The cursor is in no composer that would send the conversation's next message.
+    Composer,
+    /// Something other than Codex's status and hints is under the composer.
+    Footer,
+    /// The notice names no time that can be read.
+    Time,
+}
+
 pub(super) enum Composer {
     Clear,
     Quota { retry: RetryTime, input: Input },
+    Unread(Unread),
+}
+
+/// What ends the visible transcript.
+enum Latest {
+    /// A usage-limit notice, its rows joined into one line, and whether a list opened over the
+    /// composer takes Enter for its marked row.
+    Limit { message: String, listed: bool },
+    /// A message, or the welcome card.
+    Other,
 }
 
 impl RetryTime {
@@ -63,28 +97,57 @@ impl RetryTime {
 
 pub(super) fn composer(frame: &TerminalTextFrame) -> Option<Composer> {
     // Codex renders its conversation in either terminal buffer.
-    if frame.route.base_revision.is_some()
-        || !frame.cursor.visible
-        || !frame.interaction.bracketed_paste()
-    {
+    if frame.route.base_revision.is_some() {
         return None;
     }
-    let cursor = usize::from(frame.cursor.row);
-    let (above, rest) = frame.rows.split_at_checked(cursor)?;
-    let (cursor_row, below) = rest.split_first()?;
-    composer_rows(above, cursor_row, below)
+    if takes_text(frame) {
+        let rows = conversation(&frame.rows, usize::from(frame.cursor.column));
+        return composer_at(&rows, usize::from(frame.cursor.row));
+    }
+    // A picker or another view took the composer's place.
+    let rows = conversation(&frame.rows, 0);
+    matches!(latest(&rows)?, Latest::Limit { .. }).then_some(Composer::Unread(Unread::Composer))
+}
+
+fn takes_text(frame: &TerminalTextFrame) -> bool {
+    frame.cursor.visible && frame.interaction.bracketed_paste()
+}
+
+/// The rows of the conversation at a column. Codex can show a document, another conversation or
+/// its list of Agents beside it, behind a line down the whole screen.
+fn conversation(rows: &[TerminalTextRow], column: usize) -> Cow<'_, [TerminalTextRow]> {
+    let line = |column: &usize| {
+        rows.iter().all(|row| {
+            row.cells
+                .get(*column)
+                .is_some_and(|cell| cell.text.as_ref() == "│")
+        })
+    };
+    let width = rows.first().map_or(0, |row| row.cells.len());
+    let column = column.min(width);
+    let left = (0..column).rev().find(line).map_or(0, |line| line + 1);
+    let right = (column..width).find(line).unwrap_or(width);
+    if left == 0 && right == width {
+        return Cow::Borrowed(rows);
+    }
+    rows.iter()
+        .map(|row| TerminalTextRow {
+            index: row.index,
+            flags: row.flags,
+            prompt_class: row.prompt_class,
+            cells: row.cells.get(left..right).unwrap_or_default().to_vec(),
+        })
+        .collect()
 }
 
 /// The current turn's visible interrupt hint. A working title can lag behind the
 /// transcript, so it does not by itself prove that a new turn replaced a notice.
 pub(super) fn active_turn(frame: &TerminalTextFrame) -> bool {
-    if frame.route.base_revision.is_some()
-        || !frame.cursor.visible
-        || !frame.interaction.bracketed_paste()
-    {
+    if frame.route.base_revision.is_some() || !takes_text(frame) {
         return false;
     }
-    let Some(above) = frame.rows.get(..usize::from(frame.cursor.row)) else {
+    let rows = conversation(&frame.rows, usize::from(frame.cursor.column));
+    let Some(above) = rows.get(..usize::from(frame.cursor.row)) else {
         return false;
     };
     latest_entry(above).is_some_and(|(_, entry)| {
@@ -107,27 +170,39 @@ pub(super) fn active_turn(frame: &TerminalTextFrame) -> bool {
     })
 }
 
-fn composer_rows(
-    above: &[TerminalTextRow],
-    cursor_row: &TerminalTextRow,
-    below: &[TerminalTextRow],
-) -> Option<Composer> {
-    let start = prompt_start(above, cursor_row)?;
-    let (history, draft) = above.split_at(start);
-    let lines: Vec<&TerminalTextRow> = draft.iter().chain([cursor_row]).collect();
-    let input = input_state(&lines)?;
-    let footer = footer_start(below)?;
-    if !normal_footer(&below[footer..]) {
+fn composer_at(rows: &[TerminalTextRow], cursor: usize) -> Option<Composer> {
+    let below = rows.get(cursor + 1..)?;
+    let through = &rows[..=cursor];
+    let start = prompt_start(through);
+    let latest = latest(&rows[..start.unwrap_or(cursor)])?;
+    let input = start.and_then(|start| input_state(&through[start..]));
+    let footer = footer(below);
+    match latest {
+        Latest::Limit { message, listed } => {
+            let input = input
+                .filter(|input| !listed && (*input == Input::Draft || !vim_normal_mode(below)));
+            Some(match (input, footer, retry_time(&message)) {
+                (None, _, _) => Composer::Unread(Unread::Composer),
+                (_, false, _) => Composer::Unread(Unread::Footer),
+                (_, _, None) => Composer::Unread(Unread::Time),
+                (Some(input), true, Some(retry)) => Composer::Quota { retry, input },
+            })
+        }
+        // Only an empty composer ends an observed turn. A draft at a later entry is not recognized.
+        Latest::Other => (footer && input == Some(Input::Empty)).then_some(Composer::Clear),
+    }
+}
+
+fn latest(mut above: &[TerminalTextRow]) -> Option<Latest> {
+    if matches!(latest_entry(above)?.1, [row] if way_back(row)) {
         return None;
     }
-    let mut above = history;
     let mut unmarked_rows = 0;
+    let mut over_hint = false;
+    let mut listed = false;
     loop {
         let (earlier, entry) = latest_entry(above)?;
-        let [first, ..] = entry else {
-            return None;
-        };
-        let lead = first_text_cell(first)?;
+        let lead = first_text_cell(entry.first()?)?;
         let red = matches!(terminal_palette_index(lead.style.foreground), Some(1 | 9));
         let error = lead.text.as_ref() == "■";
         if red || error {
@@ -140,42 +215,83 @@ fn composer_rows(
                 .map(|row| row.trim().to_owned())
                 .collect::<Vec<_>>()
                 .join(" ");
-            return retry_time(&message).map(|retry| Composer::Quota { retry, input });
+            return message
+                .to_ascii_lowercase()
+                .contains("usage limit")
+                .then_some(Latest::Limit { message, listed });
         }
-        // A new baseline needs a visible Codex message marker or welcome card.
-        if matches!(lead.text.as_ref(), "›" | "»" | "•" | "◦")
+        if let Some(option) = entry.iter().find_map(marked_option) {
+            // Codex lists what a person can do about a limit by number, over a faint line of keys,
+            // and leaves Enter to a composer with text. Suggestions for a draft take it.
+            listed |= !(over_hint && numbered(&option));
+        } else if matches!(lead.text.as_ref(), "›" | "»" | "•" | "◦")
             || entry
                 .iter()
                 .take(MAX_NOTICE_ROWS)
                 .any(|row| row_text(row).contains(">_ OpenAI Codex (v"))
         {
-            // Only an empty composer ends an observed turn. A draft at a later entry is not recognized.
-            return (input == Input::Empty).then_some(Composer::Clear);
+            // A new baseline needs a visible Codex message marker or welcome card.
+            return (!listed).then_some(Latest::Other);
+        } else {
+            // Every turn starts with a marked entry, so an unmarked one, such as a
+            // generated image that Codex flushes after the turn's error, leaves the
+            // entry above it as the latest. An empty spacer or the tail of a clipped
+            // entry has none above it.
+            unmarked_rows += entry.len();
+            if unmarked_rows > MAX_NOTICE_ROWS {
+                return None;
+            }
         }
-        // Every turn starts with a marked entry, so an unmarked one, such as a
-        // generated image that Codex flushes after the turn's error, leaves the
-        // entry above it as the latest. An empty spacer or the tail of a clipped
-        // entry has none above it.
-        unmarked_rows += entry.len();
-        if unmarked_rows > MAX_NOTICE_ROWS {
-            return None;
-        }
+        over_hint = entry.iter().flat_map(|row| &row.cells).all(blank_or_faint);
         above = earlier;
     }
 }
 
+/// Codex's centered offer to go back to the end of a transcript that is scrolled away from it.
+fn way_back(row: &TerminalTextRow) -> bool {
+    row.cells
+        .iter()
+        .position(|cell| !blank_cell(cell))
+        .is_some_and(|column| column > 2)
+        && row.cells.iter().any(|cell| cell.text.as_ref() == "↓")
+}
+
+/// The text of a list's marked row. The same mark is faint at a message Codex has sent.
+fn marked_option(row: &TerminalTextRow) -> Option<String> {
+    let marker = prompt_marker(row)?;
+    (row.cells[marker].style.flags & FAINT == 0).then(|| cells_text(&row.cells[marker + 2..]))
+}
+
+fn numbered(option: &str) -> bool {
+    option
+        .split_once(". ")
+        .is_some_and(|(number, _)| digits(number).is_some())
+}
+
 /// The rows before the latest entry, and the entry.
 fn latest_entry(above: &[TerminalTextRow]) -> Option<(&[TerminalTextRow], &[TerminalTextRow])> {
-    let last = above.iter().rposition(|row| !blank_row(row))?;
+    let last = above.iter().rposition(|row| !separates(row))?;
     let first = above[..last]
         .iter()
-        .rposition(blank_row)
-        .map_or(0, |blank| blank + 1);
+        .rposition(separates)
+        .map_or(0, |row| row + 1);
     Some((&above[..first], &above[first..=last]))
+}
+
+/// A blank row, or the rule Codex draws around its composer where it does not know the terminal's
+/// background.
+fn separates(row: &TerminalTextRow) -> bool {
+    row.cells
+        .iter()
+        .all(|cell| blank_cell(cell) || cell.text.as_ref() == "─")
 }
 
 fn blank_cell(cell: &TerminalTextCell) -> bool {
     cell.text.trim().is_empty()
+}
+
+fn blank_or_faint(cell: &TerminalTextCell) -> bool {
+    blank_cell(cell) || cell.style.flags & FAINT != 0
 }
 
 fn blank_row(row: &TerminalTextRow) -> bool {
@@ -219,13 +335,10 @@ fn indented(row: &TerminalTextRow) -> bool {
         .is_some_and(|column| column >= 2)
 }
 
-/// Where the composer's prompt row begins among the rows above the cursor's row. The draft
-/// lines after the prompt are indented under it, and blank lines may sit between them.
-fn prompt_start(above: &[TerminalTextRow], cursor_row: &TerminalTextRow) -> Option<usize> {
-    if prompt_marker(cursor_row).is_some() {
-        return Some(above.len());
-    }
-    for (index, row) in above.iter().enumerate().rev() {
+/// Where the composer's prompt row is among the rows down to the cursor's. The draft lines after
+/// the prompt are indented under it, and blank lines may sit between them.
+fn prompt_start(rows: &[TerminalTextRow]) -> Option<usize> {
+    for (index, row) in rows.iter().enumerate().rev() {
         if prompt_marker(row).is_some() {
             return Some(index);
         }
@@ -236,143 +349,64 @@ fn prompt_start(above: &[TerminalTextRow], cursor_row: &TerminalTextRow) -> Opti
     None
 }
 
-/// The composer's input from its prompt line and the draft lines after it: the placeholder
-/// alone, or text a person typed.
-fn input_state(lines: &[&TerminalTextRow]) -> Option<Input> {
+/// The composer's input from its prompt row down to the cursor's: a faint hint alone, or text a
+/// person typed.
+fn input_state(lines: &[TerminalTextRow]) -> Option<Input> {
     let (first, rest) = lines.split_first()?;
     let marker = prompt_marker(first)?;
-    let first_body = &first.cells[marker + 2..];
-    if rest.is_empty()
-        && cells_text(first_body).trim_end() == EMPTY_COMPOSER
-        && first_body
-            .iter()
-            .all(|cell| blank_cell(cell) || cell.style.flags & FAINT != 0)
+    // Codex dims the prompt while it takes no input, and its other inputs have no bold one. A
+    // search from the hint row holds the cursor outside the composer's fill.
+    if first.cells[marker].style.flags & (BOLD | FAINT) != BOLD
+        || rest.iter().any(|row| background(row) != background(first))
     {
-        return Some(Input::Empty);
+        return None;
     }
-    std::iter::once(first_body)
+    let body = &first.cells[marker + 2..];
+    if std::iter::once(body)
         .chain(rest.iter().map(|row| row.cells.as_slice()))
         .flatten()
-        .any(|cell| !blank_cell(cell) && cell.style.flags & FAINT == 0)
-        .then_some(Input::Draft)
-}
-
-/// Where the footer starts below the composer. Only blank and draft lines may come before it.
-fn footer_start(below: &[TerminalTextRow]) -> Option<usize> {
-    for (index, row) in below.iter().enumerate() {
-        let line = row_text(row);
-        if shortcut_row(&line) || model_status(&line) {
-            return Some(index);
-        }
-        if !blank_row(row) && !indented(row) {
-            return None;
-        }
+        .any(|cell| !blank_or_faint(cell))
+    {
+        return Some(Input::Draft);
     }
-    below.iter().all(blank_row).then_some(below.len())
-}
-
-fn normal_footer(rows: &[TerminalTextRow]) -> bool {
-    let mut rows = rows.iter().enumerate().filter(|(_, row)| !blank_row(row));
-    let Some((mut previous_index, mut previous)) = rows.next() else {
-        return true;
-    };
-    let status = row_text(previous);
-    if shortcut_row(&status) {
-        return rows.next().is_none();
-    }
-    if !model_status(&status) {
-        return false;
-    }
-    for (offset, (index, row)) in (&mut rows).enumerate() {
-        let line = row_text(row);
-        if shortcut_row(&line) {
-            return rows.next().is_none();
-        }
-        if offset >= MAX_FOOTER_ROWS - 1
-            || index != previous_index + 1
-            || !line.starts_with("  ")
-            || !continues_wrapped_row(previous, row)
-        {
-            return false;
-        }
-        (previous_index, previous) = (index, row);
-    }
-    true
-}
-
-fn shortcut_row(line: &str) -> bool {
-    let Some(line) = line.strip_prefix("  ") else {
-        return false;
-    };
-    let line = line.trim_end();
-    let (hints, warnings) = match line.split_once("  ") {
-        Some((hints, rest)) => (hints, Some(rest.trim_start())),
-        None => (line, None),
-    };
-    matches!(
-        hints,
-        "? for shortcuts" | "← for agents · ? for shortcuts" | "← for agents"
-    ) && warnings.is_none_or(warnings_hint)
-}
-
-/// Codex right-aligns its retained warnings on the shortcut row, for example
-/// `⚠ 7 warnings · f2 to view`.
-fn warnings_hint(text: &str) -> bool {
-    let Some(text) = text.strip_prefix('⚠') else {
-        return false;
-    };
-    let text = text.strip_prefix('\u{fe0f}').unwrap_or(text);
-    let fields: Vec<_> = text.split_ascii_whitespace().collect();
-    matches!(
-        fields.as_slice(),
-        [count, "warning" | "warnings", "·", _key, "to", "view"] if digits(count).is_some()
-    )
-}
-
-fn model_status(line: &str) -> bool {
-    let Some(line) = line.strip_prefix("  ") else {
-        return false;
-    };
-    let model = line.split_once(" · ").map_or(line, |(model, _)| model);
-    let mut fields = model.split_ascii_whitespace();
-    let Some(name) = fields.next() else {
-        return false;
-    };
-    let Some(version) = name
-        .strip_prefix("GPT-")
-        .or_else(|| name.strip_prefix("gpt-"))
-    else {
-        return false;
-    };
-    // Codex takes the model's display name from its catalog, where a name can hold
-    // several words. It prints the effort and service tier as lowercase words, and
-    // the catalog decides which words those are, so they are not listed here.
-    version.starts_with(|ch: char| ch.is_ascii_digit())
-        && version
-            .bytes()
-            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'.' | b'-'))
-        && fields
-            .skip_while(|field| field.starts_with(|ch: char| ch.is_ascii_uppercase()))
-            .all(|field| {
-                field
-                    .bytes()
-                    .all(|byte| byte.is_ascii_lowercase() || byte == b'-')
-            })
-}
-
-/// A wrapped status uses the continuation only if its first word could not fit
-/// in the space that remained on the preceding row.
-fn continues_wrapped_row(previous: &TerminalTextRow, next: &TerminalTextRow) -> bool {
-    let Some(last) = previous.cells.iter().rposition(|cell| !blank_cell(cell)) else {
-        return false;
-    };
-    let word_width = next
-        .cells
+    let hint = cells_text(body);
+    let hint = hint.trim_end();
+    // A narrow screen cuts the hint.
+    let other = OTHER_CONVERSATIONS
         .iter()
-        .skip_while(|cell| blank_cell(cell))
-        .take_while(|cell| !blank_cell(cell) || cell.width == 2)
-        .count();
-    word_width != 0 && previous.cells.len() - last - 1 <= word_width
+        .any(|other| other.starts_with(hint));
+    (rest.is_empty() && !hint.is_empty() && !other).then_some(Input::Empty)
+}
+
+fn background(row: &TerminalTextRow) -> u32 {
+    row.cells
+        .first()
+        .map_or(COLOR_DEFAULT, |cell| cell.style.background)
+}
+
+/// Whether only the rest of a draft and Codex's status and hints are under the cursor's row. All of
+/// them are inset, and the status and hints are the last few rows.
+fn footer(below: &[TerminalTextRow]) -> bool {
+    below.iter().all(|row| separates(row) || indented(row))
+        && latest_entry(below).is_none_or(|(_, footer)| {
+            footer.len() <= MAX_FOOTER_ROWS && !footer.iter().any(side_conversation)
+        })
+}
+
+/// The bold label that starts the hint row of a side conversation.
+fn side_conversation(row: &TerminalTextRow) -> bool {
+    first_text_cell(row).is_some_and(|cell| cell.style.flags & BOLD != 0)
+        && row_text(row).trim_start().starts_with("Side ")
+}
+
+/// Codex labels its hint row with the mode of its Vim keys. In normal mode the characters of the
+/// prompt can run as commands.
+fn vim_normal_mode(below: &[TerminalTextRow]) -> bool {
+    below.iter().any(|row| {
+        row_text(row)
+            .split_ascii_whitespace()
+            .any(|word| word == "NORMAL")
+    })
 }
 
 fn retry_time(message: &str) -> Option<RetryTime> {

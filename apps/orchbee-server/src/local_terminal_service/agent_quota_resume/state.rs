@@ -10,16 +10,23 @@ use orchbee_terminal_protocol::{SCREEN_GATE_QUIET_MILLISECONDS, TerminalFrameRou
 
 use crate::session_coordinator::HostAgentRun;
 
-use super::codex::{Input, RetryTime};
+use super::codex::{Input, RetryTime, Unread};
 
 const RETRY_WINDOW_MILLISECONDS: u64 = 5 * 60_000;
 const RETRY_INTERVAL: Duration = Duration::from_millis(SCREEN_GATE_QUIET_MILLISECONDS);
+/// How long a notice cannot be used before that is recorded, so a person at the composer is not.
+const UNREAD_HOLD: Duration = Duration::from_secs(60);
 
 #[derive(Clone, Copy)]
 pub(super) enum Screen {
     Clear,
     Working,
-    Quota { retry: RetryTime, input: Input },
+    Quota {
+        retry: RetryTime,
+        input: Input,
+    },
+    /// A notice that this screen cannot use.
+    Unread(Unread),
 }
 
 /// What one observation decided, for the sampler to carry out and record.
@@ -29,6 +36,8 @@ pub(super) enum Step {
     Quiet,
     /// The first sight of a notice.
     Notice(Arming),
+    /// A notice has stood unusable for a while, for this reason.
+    Unread(Unread),
     /// Type the prompt under this gate, or submit a draft as it stands.
     Send(SendScreenGate, Input),
     /// The delivery window closed before an attempt had a final outcome.
@@ -62,6 +71,8 @@ pub(super) struct Run {
     pub(super) agent: HostAgentRun,
     last_revision: Option<u64>,
     phase: Phase,
+    /// Since when the screens have shown a notice they cannot use, and whether that is recorded.
+    unread: Option<(Instant, bool)>,
 }
 
 enum Phase {
@@ -133,6 +144,7 @@ impl Run {
             agent,
             last_revision: None,
             phase: Phase::BeforeNotice(born_while_observed.map(Origin::Born)),
+            unread: None,
         }
     }
 
@@ -154,6 +166,7 @@ impl Run {
         }
         let changed = self.last_revision != Some(revision);
         self.last_revision = Some(revision);
+        let unread = self.unread.take();
 
         match screen {
             Screen::Clear => {
@@ -197,6 +210,17 @@ impl Run {
                     wait,
                 });
                 Step::Notice(arming)
+            }
+            Screen::Unread(reason) => {
+                // The notice keeps its deadline; a later screen may be usable again.
+                let (since, recorded) = unread.unwrap_or((tick, false));
+                let due = !recorded && tick.duration_since(since) >= UNREAD_HOLD;
+                self.unread = Some((since, recorded || due));
+                if due {
+                    Step::Unread(reason)
+                } else {
+                    Step::Quiet
+                }
             }
         }
     }

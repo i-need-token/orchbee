@@ -1,7 +1,8 @@
 //! The Session's periodic sampler owns pending quota resumes. Every attempt
 //! needs fresh evidence from the same live Agent and the Host's input gate.
-//! Each notice's arming and the end of its delivery are recorded in the
-//! diagnostic log, so a resume that never came names why.
+//! Each notice's arming, the end of its delivery and a screen that keeps it
+//! from being used are recorded in the diagnostic log, so a resume that never
+//! came names why.
 use std::{
     collections::{BTreeMap, BTreeSet},
     time::Instant,
@@ -27,7 +28,7 @@ use crate::{
 
 mod codex;
 mod state;
-use codex::{Composer, Input};
+use codex::{Composer, Input, Unread};
 use state::{Arming, Run, Screen, Step, unix_now};
 
 const RECORD: &str = "agent-quota-resume";
@@ -97,6 +98,7 @@ impl QuotaResumes {
         match step {
             Step::Quiet => {}
             Step::Notice(arming) => record_notice(arming),
+            Step::Unread(reason) => record_unread(reason),
             Step::Send(gate, input) => match service
                 .resume_quota_prompt(handle, target, agent, gate, input)
             {
@@ -137,6 +139,22 @@ fn record_notice(arming: Arming) {
     );
 }
 
+fn record_unread(reason: Unread) {
+    let reason = match reason {
+        Unread::Composer => "composer",
+        Unread::Footer => "footer",
+        Unread::Time => "time",
+    };
+    log_event(
+        LogLevel::Warning,
+        RECORD,
+        &[
+            ("outcome", LogValue::Token("unread")),
+            ("reason", LogValue::Token(reason)),
+        ],
+    );
+}
+
 /// Records how a notice's delivery ended after `attempts` attempts.
 fn record_end(level: LogLevel, outcome: &'static str, reason: Option<&'static str>, attempts: u32) {
     let outcome = ("outcome", LogValue::Token(outcome));
@@ -171,6 +189,7 @@ fn screen_evidence(frame: &TerminalTextFrame, detection: Option<Detection>) -> O
             match composer? {
                 Composer::Clear => Some(Screen::Clear),
                 Composer::Quota { retry, input } => Some(Screen::Quota { retry, input }),
+                Composer::Unread(reason) => Some(Screen::Unread(reason)),
             }
         }
         _ => None,

@@ -1,56 +1,148 @@
 use super::*;
-use orchbee_terminal_protocol::{COLOR_DEFAULT, COLOR_NONE, COLOR_PALETTE, TerminalTextStyle};
+use orchbee_terminal_protocol::{COLOR_NONE, COLOR_PALETTE, TerminalTextStyle};
 
+const COLUMNS: usize = 100;
+const RED: u32 = COLOR_PALETTE | 1;
+/// The fill of the composer's own rows on a terminal whose background Codex knows.
+const FILL: u32 = COLOR_PALETTE | 236;
+
+fn cell(text: &str, foreground: u32, flags: u16) -> TerminalTextCell {
+    TerminalTextCell {
+        text: text.into(),
+        width: 0,
+        style: TerminalTextStyle {
+            foreground,
+            background: COLOR_DEFAULT,
+            underline_color: COLOR_NONE,
+            flags,
+            underline: 0,
+        },
+    }
+}
+
+/// A row as a frame carries it: one cell for every column of the terminal.
 fn row(text: &str, foreground: u32, flags: u16) -> TerminalTextRow {
+    let mut cells: Vec<_> = text
+        .chars()
+        .map(|character| cell(&character.to_string(), foreground, flags))
+        .collect();
+    cells.resize(COLUMNS, cell("", COLOR_DEFAULT, 0));
     TerminalTextRow {
         index: 0,
         flags: 0,
         prompt_class: 0,
-        cells: text
-            .chars()
-            .map(|character| TerminalTextCell {
-                text: character.to_string().into(),
-                width: 0,
-                style: TerminalTextStyle {
-                    foreground,
-                    background: COLOR_DEFAULT,
-                    underline_color: COLOR_NONE,
-                    flags,
-                    underline: 0,
-                },
-            })
-            .collect(),
+        cells,
     }
+}
+
+fn plain(text: &str) -> TerminalTextRow {
+    row(text, COLOR_DEFAULT, 0)
+}
+
+/// A row that starts with Codex's mark: bold for its composer, bold and faint for a sent message,
+/// neither for a list.
+fn marked(mark: char, style: u16, body: &str, flags: u16) -> TerminalTextRow {
+    let mut line = row(&format!("{mark} {body}"), COLOR_DEFAULT, flags);
+    line.cells[0].style.flags = style;
+    line.cells[1].style.flags = 0;
+    line
+}
+
+fn hint(text: &str) -> TerminalTextRow {
+    marked('›', BOLD, text, FAINT)
+}
+
+fn draft(text: &str) -> TerminalTextRow {
+    marked('›', BOLD, text, 0)
+}
+
+fn sent(text: &str) -> TerminalTextRow {
+    marked('›', BOLD | FAINT, text, 0)
+}
+
+fn option(text: &str) -> TerminalTextRow {
+    marked('›', 0, text, 0)
+}
+
+fn empty() -> TerminalTextRow {
+    hint("Ask Codex to do anything")
+}
+
+fn filled(mut line: TerminalTextRow) -> TerminalTextRow {
+    for cell in &mut line.cells {
+        cell.style.background = FILL;
+    }
+    line
+}
+
+/// A timed usage-limit error as the latest entry, and the blank row Codex keeps under it.
+fn notice() -> Vec<TerminalTextRow> {
+    vec![
+        plain("• Earlier progress"),
+        plain(""),
+        row(
+            "■ You’ve hit your usage limit. Visit https://chatgpt.com/settings/usage to",
+            RED,
+            0,
+        ),
+        row(
+            "purchase more credits or try again at Nov 22nd, 2026 2:23 AM.",
+            RED,
+            0,
+        ),
+        plain(""),
+    ]
+}
+
+/// The composer's padding row, a status line and the hint row, as Codex draws them by default.
+fn footer() -> Vec<TerminalTextRow> {
+    vec![
+        plain(""),
+        plain("  GPT-6.3-Astra persistent · Context 92% used · 5h 100% left · weekly 84%"),
+        plain("  ? for shortcuts                                             ∞ Persistent"),
+    ]
+}
+
+fn read(
+    history: &[TerminalTextRow],
+    line: &TerminalTextRow,
+    below: &[TerminalTextRow],
+) -> Option<Composer> {
+    let rows = [history, std::slice::from_ref(line), below].concat();
+    composer_at(&rows, history.len())
+}
+
+/// What the composer under a notice holds, or why the notice cannot be used. Nothing when the
+/// notice is not known to be the latest entry.
+fn usable(
+    history: &[TerminalTextRow],
+    line: &TerminalTextRow,
+    below: &[TerminalTextRow],
+) -> Option<Result<Input, Unread>> {
+    match read(history, line, below)? {
+        Composer::Quota { input, .. } => Some(Ok(input)),
+        Composer::Unread(reason) => Some(Err(reason)),
+        Composer::Clear => None,
+    }
+}
+
+fn clear(history: &[TerminalTextRow]) -> bool {
+    matches!(read(history, &empty(), &footer()), Some(Composer::Clear))
+}
+
+fn text(rows: &[TerminalTextRow]) -> String {
+    let rows: Vec<_> = rows.iter().map(row_text).collect();
+    rows.iter()
+        .map(|row| row.trim_end())
+        .collect::<Vec<_>>()
+        .join("\n")
 }
 
 #[test]
 fn timed_error_has_to_end_the_transcript_at_a_live_composer() {
-    let red = COLOR_PALETTE | 1;
-    let mut history = vec![
-        row("• Earlier progress", COLOR_DEFAULT, 0),
-        row("", COLOR_DEFAULT, 0),
-        row(
-            "■ You’ve hit your usage limit. Visit https://chatgpt.com/settings/usage to",
-            red,
-            0,
-        ),
-        row("purchase more credits or try again", red, 0),
-        row("at Nov 22nd, 2026 2:23 AM.", red, 0),
-        row("", COLOR_DEFAULT, 0),
-    ];
-    let input = row("› Ask Codex to do anything", COLOR_DEFAULT, FAINT);
-    let footer = [
-        row("", COLOR_DEFAULT, 0),
-        row(
-            "  GPT-5.6-Sol default · Context 54% used · 5h 0% left",
-            COLOR_DEFAULT,
-            0,
-        ),
-        row("  weekly 22% left", COLOR_DEFAULT, 0),
-        row("  ← for agents · ? for shortcuts", COLOR_DEFAULT, 0),
-    ];
+    let mut history = notice();
     assert!(matches!(
-        composer_rows(&history, &input, &footer),
+        read(&history, &empty(), &footer()),
         Some(Composer::Quota {
             retry: RetryTime {
                 date: Some((2026, 11, 22)),
@@ -60,100 +152,278 @@ fn timed_error_has_to_end_the_transcript_at_a_live_composer() {
             input: Input::Empty,
         })
     ));
-    let collapsed = [row("  ? for shortcuts", COLOR_DEFAULT, 0)];
-    assert!(matches!(
-        composer_rows(&history, &input, &collapsed),
-        Some(Composer::Quota { .. })
-    ));
-    let with_warnings = [
-        row(
-            "  GPT-6.2-Sol max · Context 54% used · 5h 0% left · weekly 22% left · Standard",
-            COLOR_DEFAULT,
-            0,
-        ),
-        row(
-            "  ← for agents · ? for shortcuts                ⚠ 7 warnings · f2 to view",
-            COLOR_DEFAULT,
-            0,
-        ),
-    ];
-    assert!(matches!(
-        composer_rows(&history, &input, &with_warnings),
-        Some(Composer::Quota { .. })
-    ));
-    for overlay in [
-        "  Enter to confirm",
-        "  Enter to confirm · Esc to cancel",
-        "  ? for shortcuts                Enter to confirm",
-    ] {
-        assert!(composer_rows(&history, &input, &[row(overlay, COLOR_DEFAULT, 0)]).is_none());
-    }
-    let separate_overlay = [
-        row(
-            "  GPT-5.6-Sol default · repo                                        ",
-            COLOR_DEFAULT,
-            0,
-        ),
-        row("  Enter to confirm · Esc", COLOR_DEFAULT, 0),
-    ];
-    assert!(composer_rows(&history, &input, &separate_overlay).is_none());
     // Codex can flush a generated image after the error that ends its turn.
     let mut flushed = history.clone();
+    flushed.extend([plain("  Generated image"), plain("")]);
+    assert_eq!(
+        usable(&flushed, &empty(), &footer()),
+        Some(Ok(Input::Empty))
+    );
     flushed.extend([
-        row("  Generated image", COLOR_DEFAULT, 0),
-        row("", COLOR_DEFAULT, 0),
+        sent("Next prompt"),
+        plain(""),
+        plain("  Generated image"),
+        plain(""),
     ]);
-    assert!(matches!(
-        composer_rows(&flushed, &input, &footer),
-        Some(Composer::Quota { .. })
-    ));
-    flushed.extend([
-        row("› Next prompt", COLOR_DEFAULT, 0),
-        row("", COLOR_DEFAULT, 0),
-        row("  Generated image", COLOR_DEFAULT, 0),
-    ]);
-    assert!(matches!(
-        composer_rows(&flushed, &input, &footer),
-        Some(Composer::Clear)
-    ));
+    assert!(clear(&flushed));
+    // The entry has to be red, whole and end in its time.
     history[2].cells[0].style.foreground = COLOR_DEFAULT;
-    assert!(composer_rows(&history, &input, &footer).is_none());
-    history[2].cells[0].style.foreground = red;
-    assert!(composer_rows(&history[3..], &input, &footer).is_none());
-    history[4] = row("at 5:00 P", red, 0);
-    assert!(composer_rows(&history, &input, &footer).is_none());
-    history.push(row("• Started a new turn", COLOR_DEFAULT, 0));
-    assert!(matches!(
-        composer_rows(&history, &input, &footer),
-        Some(Composer::Clear)
-    ));
+    assert_eq!(usable(&history, &empty(), &footer()), None);
+    history[2].cells[0].style.foreground = RED;
+    assert_eq!(usable(&history[3..], &empty(), &footer()), None);
+    history[3] = row("purchase more credits or try again at 5:00 P", RED, 0);
+    assert_eq!(
+        usable(&history, &empty(), &footer()),
+        Some(Err(Unread::Time))
+    );
+    history.extend([plain("• Started a new turn"), plain("")]);
+    assert!(clear(&history));
 }
 
 #[test]
-fn footer_labels_follow_the_catalog_not_a_fixed_list() {
-    let red = COLOR_PALETTE | 1;
-    let history = [row(
-        "■ You’ve hit your usage limit. Try again at 8:39 PM.",
-        red,
-        0,
-    )];
-    let input = row("› Ask Codex to do anything", COLOR_DEFAULT, FAINT);
-    for footer in [
-        // An effort the catalog can give a model, here persistent.
-        "  GPT-6.3-Astra persistent · Context 92% used · 5h 100% left · weekly 84%",
-        // A catalog display name can hold more than one word.
-        "  GPT-6.1 Terra low · Context 54% used · 5h 0% left",
-        // A label this client does not know yet.
-        "  GPT-6.2-Sol turbo fast · Context 54% used",
+fn a_transcript_scrolled_away_from_its_end_says_nothing_about_the_latest_entry() {
+    let way_back = [
+        plain("                          ↓ Back to bottom · esc"),
+        plain(""),
+    ];
+    let scrolled = [notice(), way_back.to_vec()].concat();
+    assert!(read(&scrolled, &empty(), &footer()).is_none());
+    let older = [&notice()[..2], &way_back].concat();
+    assert!(read(&older, &empty(), &footer()).is_none());
+}
+
+#[test]
+fn the_footer_is_known_by_its_place_whatever_it_says() {
+    let rule = "─".repeat(76);
+    let footers = [
+        // The effort `persistent` labels the hint row too, unless a goal says more.
+        footer(),
+        vec![
+            plain(""),
+            plain("  GPT-6.3-Astra persistent · Context 92% used · 5h 0% left · weekly 84%"),
+            plain("                                     Goal hit usage limits (/goal resume)"),
+        ],
+        // A person orders the status items, and can leave the model out.
+        vec![
+            plain(""),
+            plain("  ~/project · main · 5h 0% left"),
+            plain("  ← for agents · ? for shortcuts                 ⚠ 7 warnings · f2 to view"),
+        ],
+        vec![
+            plain(""),
+            plain("  GPT-6.1 Terra turbo fast · Context 54% used · 5h 0% left"),
+            plain("  weekly 22% left"),
+            plain("  f1 for shortcuts                       Plan mode (shift+tab to cycle)"),
+        ],
+        // Without a status line the context meter shares the hint row.
+        vec![
+            plain(""),
+            plain("  ? for shortcuts                                    100% context left"),
+        ],
+        // Codex rules the composer off where it does not know the terminal's background.
+        vec![
+            plain(&rule),
+            plain("  gpt-6.1-terra medium · ~/project"),
+            plain("  ? for shortcuts"),
+            plain(""),
+        ],
+        // A long draft on a short screen leaves no room for it.
+        vec![plain("")],
+    ];
+    for below in footers {
+        for (line, input) in [
+            (empty(), Input::Empty),
+            (draft("[Image #1] fix it"), Input::Draft),
+        ] {
+            assert_eq!(
+                usable(&notice(), &line, &below),
+                Some(Ok(input)),
+                "{}",
+                text(&below)
+            );
+        }
+    }
+}
+
+#[test]
+fn rows_that_are_no_footer_leave_the_notice_unused() {
+    let list: Vec<_> = std::iter::once(plain(""))
+        .chain((1..=8).map(|entry| plain(&format!("  /command-{entry}  what it does"))))
+        .collect();
+    let mut side = plain("  Side from main thread · ⌃/ to switch · ⌃c to close");
+    for cell in &mut side.cells[2..6] {
+        cell.style.flags = BOLD;
+    }
+    for below in [
+        list,
+        // A side conversation is not the conversation that hit the limit.
+        vec![plain(""), plain("  gpt-6.1-terra medium"), side],
+        // Something else is drawn under the composer.
+        vec![plain(""), plain("Allow this command?"), plain("  1. Yes")],
+        vec![
+            plain(""),
+            plain("  gpt-6.1-terra medium"),
+            plain(""),
+            plain("C:\\project>"),
+        ],
     ] {
-        assert!(
-            matches!(
-                composer_rows(&history, &input, &[row(footer, COLOR_DEFAULT, 0)]),
-                Some(Composer::Quota { .. })
-            ),
-            "{footer}"
+        for line in [empty(), draft("fix it")] {
+            assert_eq!(
+                usable(&notice(), &line, &below),
+                Some(Err(Unread::Footer)),
+                "{}",
+                text(&below)
+            );
+        }
+    }
+}
+
+#[test]
+fn a_composer_is_empty_when_only_a_faint_hint_follows_its_bold_prompt() {
+    for line in [
+        empty(),
+        hint("Describe the next task"),
+        marked('»', BOLD, "Ask Codex to do anything", FAINT),
+    ] {
+        assert_eq!(
+            usable(&notice(), &line, &footer()),
+            Some(Ok(Input::Empty)),
+            "{}",
+            row_text(&line)
         );
     }
+    // The same words typed by a person are a draft.
+    assert_eq!(
+        usable(&notice(), &draft("Ask Codex to do anything"), &footer()),
+        Some(Ok(Input::Draft))
+    );
+    for line in [
+        // Another input of Codex's, such as a goal being edited, has a coloured prompt.
+        marked('›', 0, "Type a goal and press Enter", FAINT),
+        // Codex dims the prompt while it takes no input.
+        marked('›', FAINT, "Input disabled.", FAINT),
+        // These two composers belong to other conversations.
+        hint("Ask a follow-up question"),
+        hint("Viewing sub-agent — direct input is disabled"),
+        // Nothing says that the composer is ready.
+        hint(""),
+    ] {
+        assert_eq!(
+            usable(&notice(), &line, &footer()),
+            Some(Err(Unread::Composer)),
+            "{}",
+            row_text(&line)
+        );
+    }
+    // Vim's normal mode can run the prompt's characters as commands. A draft needs only Enter.
+    let mut normal = footer();
+    normal[2] = plain("  ? for shortcuts                                                NORMAL");
+    assert_eq!(
+        usable(&notice(), &empty(), &normal),
+        Some(Err(Unread::Composer))
+    );
+    assert_eq!(
+        usable(&notice(), &draft("fix it"), &normal),
+        Some(Ok(Input::Draft))
+    );
+}
+
+#[test]
+fn a_draft_is_recognized_on_one_line_or_several() {
+    // The cursor is on the draft's last line, and a blank line may sit inside it.
+    let mut above = notice();
+    above.extend([
+        filled(plain("")),
+        filled(draft("fix the failing build")),
+        filled(plain("")),
+    ]);
+    let last = filled(plain("  then run the tests"));
+    assert_eq!(usable(&above, &last, &footer()), Some(Ok(Input::Draft)));
+    // Ctrl+R searches earlier prompts from the hint row, where Enter would take what it found.
+    above.extend([plain("  gpt-6.1-terra medium · ~/project")]);
+    let query = plain("  reverse-i-search: build  enter accept · esc cancel");
+    assert_eq!(
+        usable(&above, &query, &[plain("")]),
+        Some(Err(Unread::Composer))
+    );
+}
+
+#[test]
+fn a_list_over_the_composer_is_neither_a_newer_message_nor_in_a_banners_way() {
+    let mut banner = notice();
+    banner.extend([
+        plain("  Usage limit reached"),
+        plain("  Your included usage is depleted."),
+        plain("  Choose an action to continue."),
+        plain(""),
+        option("1. Open usage settings"),
+        plain("  2. View usage"),
+        plain("  3. Extra action"),
+        plain(""),
+        row(
+            "  Press a number to choose · esc to dismiss",
+            COLOR_DEFAULT,
+            FAINT,
+        ),
+        row("  · type to continue", COLOR_DEFAULT, FAINT),
+        plain(""),
+        plain(""),
+    ]);
+    assert_eq!(usable(&banner, &empty(), &footer()), Some(Ok(Input::Empty)));
+    assert_eq!(
+        usable(&banner, &draft("fix it"), &footer()),
+        Some(Ok(Input::Draft))
+    );
+    // A numbered message sent after the notice still replaces it.
+    let mut newer = notice();
+    newer.extend([sent("1. fix the build"), plain("  2. run it"), plain("")]);
+    assert!(clear(&newer));
+    // Enter takes the marked row of open suggestions instead of sending the draft.
+    let mut suggestions = notice();
+    suggestions.extend([
+        plain("  Mentions"),
+        plain(""),
+        plain("  build.rs  apps/server"),
+        option("build.zig  apps/host"),
+        plain(""),
+        row(
+            "  enter/tab insert · esc close · ↑/↓ select",
+            COLOR_DEFAULT,
+            FAINT,
+        ),
+        plain(""),
+    ]);
+    assert_eq!(
+        usable(&suggestions, &draft("fix @build"), &footer()),
+        Some(Err(Unread::Composer))
+    );
+}
+
+#[test]
+fn a_conversation_is_read_from_its_own_columns() {
+    let rows = [notice(), vec![empty()], footer()].concat();
+    let cursor = notice().len();
+    let beside = |divider: &dyn Fn(usize) -> &'static str| {
+        let mut rows = rows.clone();
+        for (index, row) in rows.iter_mut().enumerate() {
+            row.cells.extend(plain(divider(index)).cells.drain(..1));
+            row.cells.extend(plain("  A step of the plan").cells);
+        }
+        rows
+    };
+    let split = beside(&|_| "│");
+    assert!(matches!(
+        composer_at(&conversation(&split, 2), cursor),
+        Some(Composer::Quota {
+            input: Input::Empty,
+            ..
+        })
+    ));
+    let other = conversation(&split, COLUMNS + 3);
+    assert_eq!(text(&other[cursor..=cursor]), "  A step of the plan");
+    // A line that does not run down the whole screen belongs to the conversation.
+    let table = beside(&|index| if index == cursor { " " } else { "│" });
+    assert_eq!(text(&conversation(&table, 2)), text(&table));
 }
 
 #[test]
@@ -184,55 +454,6 @@ fn reset_time_uses_the_host_date_and_waits_through_the_displayed_minute() {
     ] {
         assert!(retry_time(message).is_none(), "{message}");
     }
-}
-
-#[test]
-fn a_draft_in_the_composer_is_recognized_on_one_line_or_several() {
-    let red = COLOR_PALETTE | 1;
-    let history = [row(
-        "■ You’ve hit your usage limit. Try again at 8:39 PM.",
-        red,
-        0,
-    )];
-    let footer = [
-        row(
-            "  GPT-6.3-Astra persistent · Context 92% used · 5h 100% left · weekly 84%",
-            COLOR_DEFAULT,
-            0,
-        ),
-        row("  ← for agents · ? for shortcuts", COLOR_DEFAULT, 0),
-    ];
-    let placeholder = row("› Ask Codex to do anything", COLOR_DEFAULT, FAINT);
-    assert!(matches!(
-        composer_rows(&history, &placeholder, &footer),
-        Some(Composer::Quota {
-            input: Input::Empty,
-            ..
-        })
-    ));
-    let line = row("› [Image #1] fix the failing build", COLOR_DEFAULT, 0);
-    assert!(matches!(
-        composer_rows(&history, &line, &footer),
-        Some(Composer::Quota {
-            input: Input::Draft,
-            ..
-        })
-    ));
-    // A draft of several lines has the cursor on its last line, and a blank line may sit inside it.
-    let mut above = history.to_vec();
-    above.extend([
-        row("", COLOR_DEFAULT, 0),
-        row("› fix the failing build", COLOR_DEFAULT, 0),
-        row("", COLOR_DEFAULT, 0),
-    ]);
-    let last = row("  then run the tests", COLOR_DEFAULT, 0);
-    assert!(matches!(
-        composer_rows(&above, &last, &footer),
-        Some(Composer::Quota {
-            input: Input::Draft,
-            ..
-        })
-    ));
 }
 
 use super::super::state::{Run, Screen, Step};
@@ -298,6 +519,20 @@ impl Timeline {
         now: u64,
         enabled: bool,
     ) -> Option<SendScreenGate> {
+        match self.step(generation, revision, screen, now, enabled) {
+            Step::Send(gate, _) => Some(gate),
+            Step::Quiet | Step::Notice(_) | Step::Unread(_) | Step::Expired(_) => None,
+        }
+    }
+
+    fn step(
+        &mut self,
+        generation: u64,
+        revision: u64,
+        screen: Screen,
+        now: u64,
+        enabled: bool,
+    ) -> Step {
         let frame = TerminalFrameRoute {
             attachment_id: self.attachment_id,
             host_epoch: orchbee_terminal_protocol::HostEpoch::from_bytes(self.epoch).unwrap(),
@@ -306,16 +541,13 @@ impl Timeline {
             revision,
             base_revision: None,
         };
-        match self.run.observe(
+        self.run.observe(
             frame,
             screen,
             now,
             self.tick + Duration::from_millis(now.saturating_sub(local_at(22, 0, 0))),
             || enabled,
-        ) {
-            Step::Send(gate, _) => Some(gate),
-            Step::Quiet | Step::Notice(_) | Step::Expired(_) => None,
-        }
+        )
     }
 }
 
@@ -385,6 +617,32 @@ fn an_old_time_only_notice_keeps_its_date_across_unreadable_frames() {
     assert_eq!(gate.first_revision, 2);
     timeline.run.finish();
     assert!(timeline.see(3, 7, quota, tomorrow, true).is_none());
+}
+
+#[test]
+fn a_notice_that_stays_unreadable_is_recorded_once_and_keeps_its_deadline() {
+    let mut timeline = Timeline::new(None);
+    let due = local_at(22, 17, 1);
+    let mut see = |revision, screen, now| timeline.step(1, revision, screen, now, true);
+    let unread = Screen::Unread(Unread::Footer);
+    let quota = same_time_quota();
+    assert_eq!(see(1, Screen::Clear, due - 9 * MINUTE_MS), Step::Quiet);
+    assert!(matches!(
+        see(2, quota, due - 8 * MINUTE_MS),
+        Step::Notice(_)
+    ));
+    // A person at the composer covers it for a moment.
+    assert_eq!(see(3, unread, due - 7 * MINUTE_MS), Step::Quiet);
+    assert_eq!(see(4, quota, due - 6 * MINUTE_MS), Step::Quiet);
+    let since = due - 5 * MINUTE_MS;
+    assert_eq!(see(5, unread, since), Step::Quiet);
+    assert_eq!(see(5, unread, since + MINUTE_MS - 1), Step::Quiet);
+    assert_eq!(
+        see(5, unread, since + MINUTE_MS),
+        Step::Unread(Unread::Footer)
+    );
+    assert_eq!(see(6, unread, since + 3 * MINUTE_MS), Step::Quiet);
+    assert!(matches!(see(7, quota, due), Step::Send(..)));
 }
 
 #[test]
