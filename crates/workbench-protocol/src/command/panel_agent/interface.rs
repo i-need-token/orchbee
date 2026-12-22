@@ -7,11 +7,12 @@ use super::conversation::valid_id;
 use super::nullable;
 use serde::{Deserialize, Serialize};
 
-/// The most UTF-8 bytes of the text an intent sends or writes in. Line breaks are `\n`.
+/// The most UTF-8 bytes of the text an intent sends or writes in, and of a sub-agent's call, which
+/// may hold a whole script. Line breaks are `\n`.
 pub const MAXIMUM_AGENT_INTERFACE_TEXT_BYTES: usize = crate::MAXIMUM_AGENT_MESSAGE_BYTES;
 /// The most UTF-8 bytes of a command's name, without its slash.
 pub const MAXIMUM_AGENT_COMMAND_NAME_BYTES: usize = 64;
-/// The most UTF-8 bytes of a question, label, name, call or row an intent names.
+/// The most UTF-8 bytes of a question, label, name or row an intent names.
 pub const MAXIMUM_AGENT_INTERFACE_FIELD_BYTES: usize = 4096;
 /// The most rows of a dialog's subject an intent names.
 pub const MAXIMUM_AGENT_INTERFACE_SUBJECT_ROWS: usize = 128;
@@ -266,7 +267,9 @@ pub(super) fn words(value: &str) -> bool {
 
 /// Whether `value` is a call as the Agent draws it, which keeps its own line breaks.
 pub(super) fn call_text(value: &str) -> bool {
-    field(&value.replace('\n', " "))
+    !value.trim().is_empty()
+        && value.len() <= MAXIMUM_AGENT_INTERFACE_TEXT_BYTES
+        && value.chars().all(|c| c == '\n' || !c.is_control())
 }
 
 /// Whether `values` are texts of a person's, as many and as long together as the contract carries.

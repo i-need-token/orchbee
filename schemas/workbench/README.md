@@ -1590,11 +1590,12 @@ which carries what the person saw when they decided, and optional `knownTexts`. 
 - **Beside a turn**: `stop-task` the `command` a background task runs and how many running ones
   `above` it run the same; `close-side-question` nothing.
 
-A text is 1 to 131,072 UTF-8 bytes, not blank, with no control character but a tab or a line break;
-every other string is 1 to 4,096 UTF-8 bytes, not blank, with no control character but the line
-breaks of a `call`, and a key 1 to 16 printable ASCII characters. `knownTexts` are up to 16 texts the
-Client holds itself and knows the prompt box or the queue to hold, which come to at most 131,072
-bytes together, by which the Server tells one the screen shows only in part.
+A text is 1 to 131,072 UTF-8 bytes, not blank, with no control character but a tab or a line break,
+and so is a `call`, which may hold a whole script, but without tabs; every other string is 1 to 4,096
+UTF-8 bytes, not blank, with no control character, and a key 1 to 16 printable ASCII characters.
+`knownTexts` are up to 16 texts the Client holds itself and knows the prompt box or the queue to
+hold, which come to at most 131,072 bytes together, by which the Server tells one the screen shows
+only in part.
 
 The Server types the intent's keys into the Agent one at a time, each only while the screen still
 shows what it was decided on, and the `interface-acted` outcome carries the Presentation ID, its

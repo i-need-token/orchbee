@@ -202,7 +202,10 @@ const isWrittenText = (value: string, bytes: number) =>
 	trim(value).length > 0 &&
 	!/[\p{Cc}\uD800-\uDFFF]/u.test(value.replace(/[\t\n]/gu, '')) &&
 	encodedBytes(value) <= bytes;
-/** The most UTF-8 bytes of one message, and of the texts an answer hands back together. */
+/**
+ * The most UTF-8 bytes of one message, of the texts an answer hands back together, and of a call,
+ * which may hold a whole script.
+ */
 const MESSAGE_BYTES = 128 * 1024;
 /** Text an intent sends or writes in. */
 const interfaceText = z.string().refine((value) => isWrittenText(value, MESSAGE_BYTES));
@@ -212,16 +215,18 @@ const interfaceTexts = z
 	.max(16)
 	.refine((texts) => texts.reduce((sum, text) => sum + encodedBytes(text), 0) <= MESSAGE_BYTES)
 	.readonly();
-const isInterfaceField = (value: string) =>
-	trim(value).length > 0 && !/[\p{Cc}\uD800-\uDFFF]/u.test(value) && encodedBytes(value) <= 4096;
+const isInterfaceField = (value: string, most = 4096) =>
+	trim(value).length > 0 && !/[\p{Cc}\uD800-\uDFFF]/u.test(value) && encodedBytes(value) <= most;
 /** A question, label, name or row an intent names, as the Agent shows it. */
-const interfaceField = z.string().refine(isInterfaceField);
+const interfaceField = z.string().refine((value) => isInterfaceField(value));
 /** Words that may be missing. */
 const interfaceWords = z.string().refine((value) => value === '' || isInterfaceField(value));
 /** The rows a dialog shows its subject in, blank ones between them included. */
 const interfaceRows = z.array(interfaceWords).max(128).readonly();
 /** A call an intent names, which keeps the line breaks the Agent draws in it. */
-const interfaceCall = z.string().refine((value) => isInterfaceField(value.replaceAll('\n', ' ')));
+const interfaceCall = z
+	.string()
+	.refine((value) => isInterfaceField(value.replaceAll('\n', ' '), MESSAGE_BYTES));
 const interfaceOption = z.number().int().min(1).max(9);
 const interfaceTrusted = interfaceRows.refine((rows) => rows.length > 0);
 /** A key as the Agent names it in a hint, such as `k` or `shift+a`. */
