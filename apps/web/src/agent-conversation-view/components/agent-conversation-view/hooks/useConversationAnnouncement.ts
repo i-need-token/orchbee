@@ -19,9 +19,8 @@ export interface ConversationAnnouncement {
 	readonly serial: number;
 }
 
-/** The last turn of a conversation, as far as what is announced of it. */
-interface LastTurn {
-	readonly id: string;
+/** How a turn stands, as far as what is announced of it. */
+interface TurnStanding {
 	readonly ended: boolean;
 	/** The error it ended with; null for none, as while the Agent tries again after one. */
 	readonly error: ConversationError | null;
@@ -34,43 +33,46 @@ function spoken(text: ConversationText): string {
 	return textAtHand(text).trim().slice(0, SPOKEN_WORDS);
 }
 
-function lastTurnOf(conversation: AgentConversation): LastTurn | null {
-	let turn: ConversationTurn | undefined;
-	for (let index = conversation.entries.length - 1; index >= 0 && turn === undefined; index -= 1) {
-		const entry = conversation.entries[index];
-		if (entry?.kind === 'turn') turn = entry;
-	}
-	if (turn === undefined) return null;
-	const ended = turn.ending !== null;
-	const last = turn.items.at(-1);
+/** A turn that only started, or has yet to. */
+const STARTED: TurnStanding = { answer: null, ended: false, error: null };
+
+function standingOf({ ending, items, prompt }: ConversationTurn): TurnStanding {
+	const ended = ending !== null;
+	const last = items.at(-1);
 	const error = ended && last?.kind === 'error' ? last : null;
-	const output = turn.prompt?.via === 'command' ? turn.prompt.output : null;
-	return { answer: output === null ? null : spoken(output), ended, error, id: turn.id };
+	const output = prompt?.via === 'command' ? prompt.output : null;
+	return { answer: output === null ? null : spoken(output), ended, error };
 }
 
 /**
  * What a screen reader announces of the conversation as it goes on: that a turn ended, the error
  * that ended it, or what the Agent answered a command of its own with, but not the text the Agent
- * writes. What the conversation held when it first showed is not news. That something new waits for
- * the person is the requests' own to announce.
+ * writes. What the conversation held when it first showed is not news, nor is a turn that is the last
+ * one again as the person went back. That something new waits for them is the requests' own to
+ * announce.
  */
 export function useConversationAnnouncement(
 	conversation: AgentConversation,
 ): ConversationAnnouncement {
 	const intl = useOrchbeeIntl();
-	const known = useRef<LastTurn | null | undefined>(undefined);
+	/** The turns the conversation first showed with and each last one since, as they stood then. */
+	const known = useRef<Map<string, TurnStanding> | null>(null);
 	const [announcement, setAnnouncement] = useState<ConversationAnnouncement>({
 		serial: 0,
 		text: '',
 	});
 	useEffect(() => {
-		const last = known.current;
-		const now = lastTurnOf(conversation);
-		known.current = now;
-		if (last === undefined || now === null) return;
+		const turns = conversation.entries.filter((entry) => entry.kind === 'turn');
+		if (known.current === null) {
+			known.current = new Map(turns.map((turn) => [turn.id, standingOf(turn)]));
+			return;
+		}
+		const last = turns.at(-1);
+		if (last === undefined) return;
+		const now = standingOf(last);
 		// A turn that started since is news from its start.
-		const before =
-			last?.id === now.id ? last : { answer: null, ended: false, error: null, id: now.id };
+		const before = known.current.get(last.id) ?? STARTED;
+		known.current.set(last.id, now);
 		let text: string | null = null;
 		if (now.error !== null && now.error.id !== before.error?.id) {
 			const { cause, text: words } = now.error;
