@@ -134,7 +134,16 @@ function planItem(
 	path: string | null = null,
 	name: string | null = null,
 ): ConversationPlan {
-	return { id, kind: 'plan', name, path, review, text: { kind: 'inline', text }, time };
+	return {
+		asked: review !== null,
+		id,
+		kind: 'plan',
+		name,
+		path,
+		review,
+		text: { kind: 'inline', text },
+		time,
+	};
 }
 
 /** A step that updated the Agent's list of steps, as Codex's `update_plan` records it. */

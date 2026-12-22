@@ -437,6 +437,8 @@ export interface ConversationPlan extends ConversationItemBase {
 	 * does not say.
 	 */
 	readonly review: 'approved' | 'awaiting' | 'rejected' | 'superseded' | null;
+	/** Whether the Agent asked them to approve it, whatever became of that since. */
+	readonly asked: boolean;
 	/** The file the plan is, where the Agent keeps it in one. */
 	readonly path: string | null;
 	/** What the Agent calls it, where it has a name for it, such as its file's; null for just a plan. */

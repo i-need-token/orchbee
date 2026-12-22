@@ -295,6 +295,31 @@ function partedAt({ entries }: AgentConversation, messageId: string): PartedConv
 	return { after, before, pastFork };
 }
 
+/**
+ * What is left of a conversation the person went back in, with its plans as the Agent has them again:
+ * one waits for the person where what answered it or passed over it went, and none has a newer one
+ * that went.
+ */
+function waitingAgain(before: readonly ConversationEntry[]): ConversationEntry[] {
+	const newer = new Set<string>();
+	/** Whether nothing the person said comes after the place the way back from the end is at. */
+	let unanswered = true;
+	const again = (item: ConversationItem): ConversationItem => {
+		if (item.kind === 'user-message' || decisionIn(item) !== null) unanswered = false;
+		if (item.kind !== 'plan' || item.path === null || newer.has(item.path)) return item;
+		newer.add(item.path);
+		if (unanswered && item.asked) return { ...item, review: 'awaiting' };
+		return item.review === 'superseded' ? { ...item, review: null } : item;
+	};
+	const entries = [...before].reverse().map((entry) => {
+		if (entry.kind !== 'turn') return entry;
+		const items = [...entry.items].reverse().map(again).reverse();
+		if (entry.prompt !== null) unanswered = false;
+		return items.every((item, index) => item === entry.items[index]) ? entry : { ...entry, items };
+	});
+	return entries.reverse();
+}
+
 function separatorId({ to }: ConversationRewind): string {
 	return `rewound-${to}`;
 }
@@ -341,7 +366,7 @@ export function rewound(
 			time: rewind.time,
 			turns: parted.after,
 		};
-		conversation = { ...conversation, entries: [...parted.before, separator] };
+		conversation = { ...conversation, entries: [...waitingAgain(parted.before), separator] };
 	}
 	return conversation;
 }

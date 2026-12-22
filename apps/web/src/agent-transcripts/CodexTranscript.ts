@@ -1159,6 +1159,7 @@ export class CodexTranscript implements TranscriptReader {
 				const parsed = planItem.safeParse(value);
 				if (!parsed.success) return null;
 				add({
+					asked: false,
 					id,
 					kind: 'plan',
 					name: null,

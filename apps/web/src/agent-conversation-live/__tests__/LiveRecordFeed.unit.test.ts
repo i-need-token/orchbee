@@ -434,23 +434,29 @@ describe('a text that comes back out of the Agent’s input box', () => {
 describe('the files the Agent wrote for the person to review', () => {
 	const NAMES = ['a.md', 'b.md'] as const;
 
+	function planOf(
+		name: string,
+		review: ConversationPlan['review'],
+		{ asked: asks = true, id = name } = {},
+	): ConversationPlan {
+		return {
+			asked: asks,
+			id,
+			kind: 'plan',
+			name,
+			path: `/brain/${name}`,
+			review,
+			text: { kind: 'inline', text: name },
+			time: 1,
+		};
+	}
+
 	/** An Agent that rests with both files to review, `reviews` of them by its screen's count. */
-	function asked(reviews: number = NAMES.length) {
-		const plans = NAMES.map(
-			(name): ConversationPlan => ({
-				id: name,
-				kind: 'plan',
-				name,
-				path: `/brain/${name}`,
-				review: 'awaiting',
-				text: { kind: 'inline', text: name },
-				time: 1,
-			}),
-		);
-		const conversation = opened({
-			...record(['plan it']),
-			entries: [{ ...turn('0', 'plan it'), items: plans }],
-		});
+	function asked(
+		reviews: number = NAMES.length,
+		turns = [{ ...turn('0', 'plan it'), items: NAMES.map((name) => planOf(name, 'awaiting')) }],
+	) {
+		const conversation = opened({ ...record([]), entries: turns });
 		conversation.feed.setInterface(inputBox({ reviews }));
 		const cards = () =>
 			conversation.feed
@@ -532,6 +538,24 @@ describe('the files the Agent wrote for the person to review', () => {
 			{ decisions: [{ approve: true, name: 'a.md' }], kind: 'review' },
 			{ kind: 'send', text: 'b.md: Name it c.md.' },
 		]);
+	});
+
+	it('asks about them again once the person goes back past the message that passed over them', async () => {
+		const { answer, cards, stands, terminal } = asked(NAMES.length, [
+			{
+				...turn('0', 'plan it'),
+				items: [
+					planOf('a.md', null),
+					planOf('b.md', 'superseded'),
+					planOf('notes.md', null, { asked: false }),
+				],
+			},
+			{ ...turn('1', 'go on'), items: [planOf('b.md', 'awaiting', { id: 'anew' })] },
+		]);
+		void terminal.goBackTo?.('1', 'stay');
+		await answer(reply(CONFIRMED));
+		expect(stands()).toEqual(['awaiting', 'awaiting', null]);
+		expect(cards().map(({ name }) => name)).toEqual([...NAMES]);
 	});
 
 	it('asks nothing while the Agent works, or about files its record does not tell of', () => {

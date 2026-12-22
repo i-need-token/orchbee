@@ -207,8 +207,9 @@ export class ReviewedPlans {
 		const review = reviews.get(item);
 		if (plan === undefined || review === undefined) return item;
 		if (plan.shown === null || plan.shown.review !== review) {
-			const { path, text } = plan;
+			const { document, path, text } = plan;
 			plan.shown = {
+				asked: document === 'asks',
 				id: item.id,
 				kind: 'plan',
 				name: fileName(path),
