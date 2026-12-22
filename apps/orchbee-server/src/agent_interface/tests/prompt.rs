@@ -752,7 +752,6 @@ impl Terminal for Host {
         let now = self.capture();
         if now.rows.get(rows.clone()) != capture.rows.get(rows)
             || self.typed_at.is_some_and(|typed| typed >= capture.revision)
-            || !self.keys.is_empty()
         {
             return Typed::Changed;
         }
@@ -896,6 +895,7 @@ fn starts() -> Vec<(&'static str, Agy, bool)> {
             draft(idle(), "one line\n\nand another\n"),
             false,
         ),
+        ("nothing but line breaks", draft(busy(), "\n\n"), false),
         ("a long draft", draft(idle(), long.trim_end()), false),
         (
             "a draft taller than the box",

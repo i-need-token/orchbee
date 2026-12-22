@@ -371,6 +371,10 @@ Measured under Windows on agy 1.5.32, and on agy 1.6.1 or 1.6.2 where a point na
 - A message that ends in the name of a file after `@`, or whose words stand for a command, opens a
   menu that takes the Enter: `send` closes the menu with Esc first. agy goes on to send exactly the
   text typed.
+- agy shows what a key did only with a later frame, and later still while it works. An Enter that
+  follows the one of a command before that answers the page the command opened, or leaves a line
+  break in the box. So Enter goes in again only once agy has had the time to show the first, and a
+  box with nothing but line breaks is emptied like a draft, of which nothing is handed back.
 - A sub-agent's request for approval names its approve key; Ctrl+K approves it. No key there
   refuses it, so `deny` opens the sub-agent's page with the manage key the request names, Alt+J,
   presses the digit of `No, deny` while the page asks about the same call, and goes back with Esc.

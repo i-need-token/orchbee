@@ -985,7 +985,10 @@ impl Recognizers {
         if rest.is_empty() && first.is_empty() {
             return Some(Drawn::empty());
         }
-        let first = first.strip_prefix(' ')?;
+        // A draft may start with a line break.
+        let first = first
+            .strip_prefix(' ')
+            .or_else(|| first.is_empty().then_some(first))?;
         let width = usize::from(screen.columns).saturating_sub(2);
         if screen.cursor.is_none()
             && let Some(command) = first.strip_prefix(UNKNOWN_COMMAND)

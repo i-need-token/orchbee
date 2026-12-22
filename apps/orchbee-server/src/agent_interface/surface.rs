@@ -47,7 +47,7 @@ fn main(main: &Main, models: Option<Box<AgentInterfaceModels>>) -> AgentInterfac
         busy: main.busy(),
         draft: match &main.composer {
             // What agy says there of a command it does not know is no draft.
-            Composer::Draft(draft) if !main.refused => {
+            Composer::Draft(draft) if !main.refused && !draft.blank() => {
                 Some(AgentInterfaceDraft { text: draft.text() })
             }
             Composer::Draft(_) | Composer::Empty | Composer::Placeholder => None,

@@ -103,6 +103,11 @@ impl Draft {
         (!marked).then_some(text)
     }
 
+    /// Whether the box holds nothing but line breaks, which are nobody's text.
+    pub(crate) fn blank(&self) -> bool {
+        self.above + self.below == 0 && self.rows.iter().all(|row| row.trim().is_empty())
+    }
+
     /// What the box wrapped into `rows`, all those of the draft.
     pub(crate) fn typed(&self, rows: &[String]) -> String {
         recognizer::rejoined(rows, self.width)

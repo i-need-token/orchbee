@@ -244,6 +244,7 @@ impl Way {
         if self.clears >= CLEARS {
             return Move::Refuse(Stop::DraftPresent);
         }
+        let whose = if draft.blank() { Whose::NoOne } else { whose };
         // What an earlier key left of a draft is part of what it took.
         let rest = matches!(self.last, Some(Key::Clear(_) | Key::End)) && self.clears > 0;
         self.taking = None;

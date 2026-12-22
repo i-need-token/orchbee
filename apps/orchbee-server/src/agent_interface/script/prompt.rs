@@ -219,7 +219,7 @@ impl Prompt {
             Held::Whole if main.refused => self.end(Stop::UnknownCommand, seen),
             Held::Whole => self.enter(main, seen),
             _ if self.ours(seen) => self.way.clear(main, draft, Whose::NoOne, seen),
-            _ if self.keeps => Move::Refuse(Stop::DraftPresent),
+            _ if self.keeps && !draft.blank() => Move::Refuse(Stop::DraftPresent),
             _ => self.way.clear(main, draft, Whose::Person, seen),
         }
     }
@@ -276,10 +276,10 @@ impl Prompt {
             held(main, &self.text) == Held::Whole || self.drawn.as_ref() == Some(&main.composer);
         let again = self.enters < TRIES;
         match &main.composer {
-            // The key was lost, or went to a menu that opened as it came.
-            Composer::Draft(_) if whole && again && (main.completing || seen.reads >= LOST) => {
-                self.enter(main, seen)
-            }
+            // The key was lost, or went to a menu that opened as it came. Until agy has had the time
+            // to draw what the key did, a second one could follow it, which leaves a line break in
+            // the box behind a command.
+            Composer::Draft(_) if whole && again && seen.reads >= LOST => self.enter(main, seen),
             Composer::Draft(_) if whole => Move::Wait,
             // A menu that opened as the key came took it and changed the text.
             Composer::Draft(draft) if again && self.ours(seen) => {
