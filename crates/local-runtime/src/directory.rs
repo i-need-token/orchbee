@@ -17,22 +17,35 @@ pub const AGENT_START_VARIABLE: &str = "ORCHBEE_AGENT_START";
 /// The longest observation either decoder admits, before callers apply narrower path bounds.
 const OBSERVATION_LIMIT: usize = 16 * 1024;
 
-/// Decodes a terminal-reported directory, an OSC 7 report or a process directory, by this
-/// machine's path rules: drive and UNC paths on Windows, absolute paths and local `file:` URIs on
-/// POSIX. A Server and its Terminal Host share a machine, so their reports follow its rules.
+/// Decodes a directory a terminal of this machine reported, an OSC 7 report or a process directory,
+/// by this machine's path rules: drive and UNC paths on Windows, absolute paths and local `file:`
+/// URIs on POSIX.
 #[cfg(windows)]
 #[must_use]
 pub fn reported_directory(value: &str) -> Option<String> {
     windows_reported_directory(value)
 }
 
-/// Decodes a terminal-reported directory, an OSC 7 report or a process directory, by this
-/// machine's path rules: drive and UNC paths on Windows, absolute paths and local `file:` URIs on
-/// POSIX. A Server and its Terminal Host share a machine, so their reports follow its rules.
+/// Decodes a directory a terminal of this machine reported, an OSC 7 report or a process directory,
+/// by this machine's path rules: drive and UNC paths on Windows, absolute paths and local `file:`
+/// URIs on POSIX.
 #[cfg(unix)]
 #[must_use]
 pub fn reported_directory(value: &str) -> Option<String> {
     posix_reported_directory(value, crate::local_host_name)
+}
+
+/// Decodes a directory a terminal of another machine reported, by the path rules `spelled` shows: a
+/// directory that machine's Terminal Host read of one of the terminal's processes, which begins
+/// with `/` on POSIX alone. The name a POSIX machine goes by is not known here, so a `file:` URI
+/// naming a host refuses there.
+#[must_use]
+pub fn other_machine_reported_directory(value: &str, spelled: &str) -> Option<String> {
+    if spelled.starts_with('/') {
+        posix_reported_directory(value, || None)
+    } else {
+        windows_reported_directory(value)
+    }
 }
 
 /// Whether two directory spellings name one existing Windows folder through its long spelling, so a

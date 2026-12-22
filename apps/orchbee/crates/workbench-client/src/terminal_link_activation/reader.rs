@@ -8,7 +8,7 @@ use orchbee_workbench_protocol::{PluginInvocationContext, Snapshot};
 use crate::{
     local_client::LocalClient,
     terminal_buffer_text::TerminalTextPoint,
-    terminal_content::ReadAttachment as ContentReader,
+    terminal_content::{ReadAttachment as ContentReader, runs_here},
     terminal_link_activation::{Error, Guard, PaintedLinkSource, SnapshotMember, context},
     terminal_links::{self, LinkRead},
 };
@@ -112,7 +112,8 @@ impl<'a, G: Guard> ReadAttachment<'a, G> {
         member: &SnapshotMember,
         provided: PluginInvocationContext,
     ) -> Result<PluginInvocationContext, Error<G::Error>> {
-        let pane_directory = self.content.pane_directory().map_err(Error::from)?;
+        let here = runs_here(snapshot, &member.context, &member.presentation);
+        let pane_directory = self.content.pane_directory(here).map_err(Error::from)?;
         self.content
             .with_attached_observer(|client, deadline, guard| {
                 context::observe(

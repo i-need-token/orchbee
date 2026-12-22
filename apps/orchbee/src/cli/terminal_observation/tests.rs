@@ -36,6 +36,7 @@ pub(in crate::cli) fn observed() -> Read {
         terminal_context_id: "6".repeat(32),
     };
     Read {
+        here: true,
         frame: Metadata {
             route: frame.route,
             columns: frame.geometry.columns,
@@ -101,7 +102,10 @@ fn osc_directory_decodes_once_without_admitting_uri_syntax_as_a_windows_path() {
         ("file:///C:/a%2520b", "C:\\a%20b"),
         ("C:\\项目", "C:\\项目"),
     ] {
-        assert_eq!(reported_directory(raw).as_deref(), Some(expected));
+        assert_eq!(
+            reported_directory(raw, true, None).as_deref(),
+            Some(expected)
+        );
     }
     for raw in [
         "",
@@ -117,7 +121,43 @@ fn osc_directory_decodes_once_without_admitting_uri_syntax_as_a_windows_path() {
         "file://server/share/%0a",
         "\\\\.\\pipe\\not-a-directory",
     ] {
-        assert!(reported_directory(raw).is_none(), "{raw}");
+        assert!(reported_directory(raw, true, None).is_none(), "{raw}");
+    }
+}
+
+#[test]
+fn a_terminal_elsewhere_reports_by_the_rules_its_own_processes_show() {
+    let null = Value::Null;
+    for (report, process, cwd, source) in [
+        (
+            "file:///Users/bee/a%20b",
+            Some("/Users/bee"),
+            json!("/Users/bee/a b"),
+            json!("terminal-frame"),
+        ),
+        (
+            "file:///C:/a%20b",
+            Some("C:\\bee"),
+            json!("C:\\a b"),
+            json!("terminal-frame"),
+        ),
+        // The name another machine goes by is not known here.
+        (
+            "file://studio/Users/bee/work",
+            Some("/Users/bee"),
+            json!("/Users/bee"),
+            json!("root-process"),
+        ),
+        ("file:///Users/bee", None, null.clone(), null),
+    ] {
+        let mut read = observed();
+        read.here = false;
+        read.frame.current_directory = Some(report.into());
+        read.processes.as_mut().unwrap().1.info.processes[0].current_directory =
+            process.map(str::to_owned);
+        let fields = Observation::Observed(Box::new(read)).fields();
+        assert_eq!(fields["cwd"], cwd, "{report}");
+        assert_eq!(fields["cwdSource"], source, "{report}");
     }
 }
 

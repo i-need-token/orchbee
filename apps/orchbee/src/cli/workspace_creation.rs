@@ -17,6 +17,7 @@ use crate::{
 };
 use orchbee_workbench_protocol::{WorkbenchPanelId, WorkbenchTabId, WorkbenchWorkspaceId};
 use receipt::Receipt;
+pub(super) use source::folder_name;
 use std::time::{Duration, Instant};
 
 pub(crate) fn run(

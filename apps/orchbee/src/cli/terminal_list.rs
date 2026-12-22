@@ -567,6 +567,7 @@ mod tests {
         };
         super::super::terminal_observation::Observation::Observed(Box::new(
             crate::cli::terminal_observation::Read {
+                here: true,
                 frame: crate::cli::terminal_observation::Metadata {
                     route,
                     columns: 80,

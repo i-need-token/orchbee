@@ -20,6 +20,8 @@ pub(in crate::cli) struct Metadata {
 /// One frame metadata sample with the optional process facts sampled beside it.
 #[derive(Debug)]
 pub(in crate::cli) struct Read {
+    /// Whether the terminal runs on this computer, whose path rules its report then follows.
+    pub(in crate::cli) here: bool,
     pub(in crate::cli) frame: Metadata,
     pub(in crate::cli) processes: Option<(Value, PanelProcessInfoDoc)>,
 }
@@ -30,9 +32,7 @@ pub(super) enum Observation {
     Unavailable,
     Observed(Box<Read>),
 }
-use crate::terminal_title::stripped;
-
-use orchbee_local_runtime::reported_directory;
+use crate::{terminal_content::reported_directory, terminal_title::stripped};
 
 impl Observation {
     pub(super) fn fields(&self) -> Value {
@@ -58,10 +58,14 @@ impl Observation {
         },"processes":{"state":"unavailable","reason":"process-unavailable"}});
         fields["terminalTitle"] = json!(frame.title.as_deref());
         fields["terminalTitleStripped"] = json!(frame.title.as_deref().and_then(stripped));
+        let sample = read
+            .processes
+            .as_ref()
+            .map(|(_, processes)| &processes.info);
         let reported = frame
             .current_directory
             .as_deref()
-            .and_then(reported_directory);
+            .and_then(|value| reported_directory(value, read.here, sample));
         if let Some(cwd) = &reported {
             fields["cwd"] = json!(cwd);
             fields["cwdSource"] = json!("terminal-frame");

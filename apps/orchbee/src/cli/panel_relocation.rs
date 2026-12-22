@@ -550,9 +550,7 @@ fn source_directory(
         .find(|process| process.pid == info.info.root_pid)
         .ok_or_else(|| Failure::new(FailureKind::ServiceUnavailable))?;
     if let Some(path) = &root.current_directory {
-        if !std::path::Path::new(path).is_absolute() {
-            return Err(Failure::new(FailureKind::ProtocolInvalid));
-        }
+        // The folder is that terminal's machine's, absolute in either system's form.
         Ok((
             WorkbenchDirectoryPath::parse(path)
                 .map_err(|_| Failure::new(FailureKind::ProtocolInvalid))?,
@@ -572,9 +570,7 @@ fn source_directory(
     }
 }
 fn automatic_label(path: &WorkbenchDirectoryPath, locale: Locale) -> WorkbenchLabel {
-    let name = std::path::Path::new(path.as_str())
-        .file_name()
-        .and_then(|name| name.to_str())
+    let name = super::workspace_creation::folder_name(path)
         .unwrap_or(locale.cli_default_workspace_label());
     WorkbenchLabel::parse(&name.chars().take(512).collect::<String>()).unwrap_or_else(|_| {
         WorkbenchLabel::parse(locale.cli_default_workspace_label())

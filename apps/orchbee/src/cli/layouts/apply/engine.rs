@@ -234,7 +234,6 @@ impl<'a> Engine<'a> {
                 .iter()
                 .find(|process| process.pid == sample.info.root_pid)
                 .and_then(|process| process.current_directory.as_ref())
-                .filter(|path| std::path::Path::new(path).is_absolute())
                 .and_then(|path| WorkbenchDirectoryPath::parse(path).ok())),
             // A terminal that ended, or never started, has none to pass on.
             Err(failure)

@@ -8,11 +8,12 @@
 
 use std::time::Instant;
 
+mod directory;
 mod reader;
 use orchbee_tui::terminal_content::source;
 
+pub use directory::{reported_directory, runs_here};
 pub(crate) use reader::ReadAttachment;
-pub use reader::process_directory;
 pub(crate) use source::ContentSource;
 pub use source::SnapshotMember;
 

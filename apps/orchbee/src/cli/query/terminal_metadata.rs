@@ -1,10 +1,14 @@
 //! One read-only attachment samples frame metadata and the existing Windows Job facts.
 use super::{
-    BorrowedFd, Failure, Instant, LocalClient, Snapshot, Target, TerminalViewerAction,
+    BorrowedFd, Failure, FailureKind, Instant, LocalClient, Snapshot, Target, TerminalViewerAction,
     TerminalViewerRequest, attach_viewer_cancellable, obcs_request_id,
     poll_terminal_frame_cancellable, process_info,
 };
-use crate::cli::terminal_observation::{Metadata, Read};
+use crate::{
+    cli::terminal_observation::{Metadata, Read},
+    terminal_content::runs_here,
+};
+use orchbee_workbench_protocol::{TerminalPresentationId, WorkbenchTerminalContextId};
 
 pub(in crate::cli) fn read(
     client: &mut LocalClient,
@@ -16,6 +20,12 @@ pub(in crate::cli) fn read(
     let (row, viewer, attachment, epoch, projection) =
         attach_viewer_cancellable(client, deadline, snapshot, target, wake)?;
     let result = (|| {
+        let identity = |_| Failure::new(FailureKind::InternalFailure);
+        let here = runs_here(
+            snapshot,
+            &WorkbenchTerminalContextId::parse(&row.terminal_context_id).map_err(identity)?,
+            &TerminalPresentationId::parse(&row.presentation_id).map_err(identity)?,
+        );
         let frame = poll_terminal_frame_cancellable(client, deadline, &viewer, projection, wake)?;
         let metadata = Metadata {
             route: frame.route,
@@ -37,6 +47,7 @@ pub(in crate::cli) fn read(
             wake,
         )?;
         Ok(Read {
+            here,
             frame: metadata,
             processes,
         })
@@ -64,7 +75,6 @@ fn detach_after<T>(result: Result<T, Failure>, detach: impl FnOnce()) -> Result<
 
 #[cfg(test)]
 mod tests {
-    use super::super::FailureKind;
     use super::*;
 
     #[test]

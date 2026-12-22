@@ -342,25 +342,26 @@ fn root_directory(
         })
         .transpose()
 }
-fn automatic_label(
-    path: &WorkbenchDirectoryPath,
-    snapshot: &Snapshot,
-    locale: Locale,
-) -> WorkbenchLabel {
-    // The folder may be another machine's: a POSIX path separates with `/` only, a Windows one
-    // with either separator.
+/// The name of the folder `path`, which may be another machine's: a POSIX path separates with `/`
+/// only, a Windows one with either separator. None for a root.
+pub(in crate::cli) fn folder_name(path: &WorkbenchDirectoryPath) -> Option<&str> {
     let separators: &[char] = if path.as_str().starts_with('/') {
         &['/']
     } else {
         &['/', '\\']
     };
-    let name = path
-        .as_str()
+    path.as_str()
         .trim_end_matches(separators)
         .rsplit(separators)
         .next()
         .filter(|name| !matches!(*name, "" | "." | "..") && !name.ends_with(':'))
-        .unwrap_or(locale.cli_default_workspace_label());
+}
+fn automatic_label(
+    path: &WorkbenchDirectoryPath,
+    snapshot: &Snapshot,
+    locale: Locale,
+) -> WorkbenchLabel {
+    let name = folder_name(path).unwrap_or(locale.cli_default_workspace_label());
     let occupied: std::collections::HashSet<_> = snapshot
         .navigation
         .workspaces

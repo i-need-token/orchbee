@@ -8,13 +8,14 @@ use orchbee_client_server_protocol::{
 };
 use orchbee_terminal_protocol::{
     AttachmentId, ConnectionControl, HostEpoch, MessageRole, PayloadEncoding, ProcessInfoControl,
-    TerminalRenderRowWindow, TerminalTextFrame, TerminalTextRowWindow, TerminalTextWindowRow,
-    decode_connection_control, decode_process_info_control, decode_transport_envelope,
+    TerminalProcessInfo, TerminalRenderRowWindow, TerminalTextFrame, TerminalTextRowWindow,
+    TerminalTextWindowRow, decode_connection_control, decode_process_info_control,
+    decode_transport_envelope,
 };
 
 use crate::{local_client::LocalClient, terminal_projection::TerminalProjection};
 
-use super::{ContentSource, Error, Guard};
+use super::{ContentSource, Error, Guard, directory::reported_directory};
 
 const MAXIMUM_ROWS: usize = 65_536;
 const MAXIMUM_GLYPHS: usize = 1_048_576;
@@ -215,16 +216,34 @@ impl<'a, G: Guard> ReadAttachment<'a, G> {
         observe(self.client, self.deadline, self.guard)
     }
 
-    /// Read the best available root-process directory for this exact attachment.
-    pub(crate) fn pane_directory(&mut self) -> Result<Option<String>, Error<G::Error>> {
-        if let Some(directory) = self
-            .frame
-            .current_directory
-            .as_deref()
-            .and_then(orchbee_local_runtime::reported_directory)
+    /// The directory this exact terminal is in: the one it reported, else its root process's.
+    /// `here` is whether it runs on this computer.
+    pub(crate) fn pane_directory(&mut self, here: bool) -> Result<Option<String>, Error<G::Error>> {
+        let report = self.frame.current_directory.clone();
+        // A terminal elsewhere needs its processes to tell which rules its report follows.
+        if here
+            && let Some(directory) = report
+                .as_deref()
+                .and_then(|report| reported_directory(report, here, None))
         {
             return Ok(Some(directory));
         }
+        let Some(sample) = self.process_sample()? else {
+            return Ok(None);
+        };
+        let root = sample
+            .processes
+            .iter()
+            .find(|process| process.pid == sample.root_pid)
+            .and_then(|process| process.current_directory.as_deref());
+        Ok([report.as_deref(), root]
+            .into_iter()
+            .flatten()
+            .find_map(|value| reported_directory(value, here, Some(&sample))))
+    }
+
+    /// This terminal's processes as its Terminal Host samples them now; none where it cannot.
+    fn process_sample(&mut self) -> Result<Option<TerminalProcessInfo>, Error<G::Error>> {
         self.guard.check(self.deadline).map_err(Error::Gate)?;
         self.acknowledge_frame()?;
         let response = self
@@ -242,7 +261,7 @@ impl<'a, G: Guard> ReadAttachment<'a, G> {
             .map_err(|_| Error::TransportUnavailable)?;
         self.guard.check(self.deadline).map_err(Error::Gate)?;
         match response.outcome() {
-            TerminalViewerOutcome::Record(record) => process_directory(
+            TerminalViewerOutcome::Record(record) => decode_process_sample(
                 record,
                 self.frame.route.attachment_id,
                 self.frame.route.host_epoch,
@@ -651,16 +670,12 @@ fn paginate<X, E: From<Error<X>>>(
 }
 
 /// Decode a process sample from an already-open exact viewer.
-#[expect(
-    clippy::result_unit_err,
-    reason = "application-private boundary whose callers only branch on failure"
-)]
-pub fn process_directory(
+fn decode_process_sample(
     record: &[u8],
     attachment: AttachmentId,
     epoch: HostEpoch,
     terminal: &orchbee_terminal_protocol::TerminalId,
-) -> Result<Option<String>, ()> {
+) -> Result<Option<TerminalProcessInfo>, ()> {
     if record.len() > 64 + orchbee_terminal_protocol::MAXIMUM_CONTROL_JSON_BYTES {
         return Err(());
     }
@@ -680,12 +695,7 @@ pub fn process_directory(
         if info.attachment_id != attachment || &info.terminal_id != terminal {
             return Err(());
         }
-        return Ok(info
-            .processes
-            .iter()
-            .find(|process| process.pid == info.root_pid)
-            .and_then(|process| process.current_directory.as_deref())
-            .and_then(orchbee_local_runtime::reported_directory));
+        return Ok(Some(info));
     }
     if let Ok(ConnectionControl::TypedFailure(failure)) =
         decode_connection_control(envelope.kind, envelope.role, envelope.payload)

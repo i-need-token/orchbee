@@ -365,7 +365,7 @@ pub mod application {
     }
 
     pub mod terminal_content {
-        pub use crate::terminal_content::process_directory;
+        pub use crate::terminal_content::{reported_directory, runs_here};
     }
 
     pub mod terminal_copy {
