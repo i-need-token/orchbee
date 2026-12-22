@@ -13,7 +13,7 @@ describe('desktop window state', () => {
 				primaryWorkArea: { height: 900, width: 1_440, x: 0, y: 0 },
 				workAreas: [{ height: 900, width: 1_440, x: 0, y: 0 }],
 			}),
-		).toEqual({ bounds: { height: 720, width: 1_024 }, maximized: false });
+		).toEqual({ bounds: { height: 800, width: 1_280 }, maximized: false });
 	});
 
 	it('preserves a visible normal rectangle and its maximized intent', () => {

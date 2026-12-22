@@ -32,10 +32,11 @@ interface DesktopWindowStateV1 {
 ```
 
 Coordinates and dimensions are bounded integers. Missing, malformed, unreadable, or obsolete input
-falls back to a `1024 × 720` launch. A valid record is projected through the current Electron display
-topology: choose the work area with the greatest intersection, otherwise use the primary work area,
-shrink oversize dimensions, and clamp both axes so the complete window is visible. This projection
-also handles negative display coordinates and a removed monitor.
+falls back to a `1280 × 800` launch, or to the primary work area's own size where that is smaller. A
+valid record is projected through the current Electron display topology: choose the work area with
+the greatest intersection, otherwise use the primary work area, shrink oversize dimensions, and
+clamp both axes so the complete window is visible. This projection also handles negative display
+coordinates and a removed monitor.
 
 Only `BrowserWindow.getNormalBounds()` enters the record. Maximize records the restorable normal
 bounds plus `maximized: true`. Full-screen is transient and is never restored across process start.

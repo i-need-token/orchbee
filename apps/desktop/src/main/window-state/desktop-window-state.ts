@@ -1,7 +1,8 @@
 import { z } from 'zod';
 
-const DEFAULT_WINDOW_HEIGHT = 720;
-const DEFAULT_WINDOW_WIDTH = 1_024;
+/** The first window, where the display has the room: the side columns and two Areas side by side. */
+const DEFAULT_WINDOW_HEIGHT = 800;
+const DEFAULT_WINDOW_WIDTH = 1_280;
 const MAX_WINDOW_COORDINATE = 1_000_000;
 const MAX_WINDOW_DIMENSION = 32_768;
 const MIN_WINDOW_HEIGHT = 240;
@@ -103,9 +104,9 @@ export function resolveDesktopWindowLaunchState(
 	state: DesktopWindowState | null,
 	topology: DesktopWindowDisplayTopology,
 ): DesktopWindowLaunchState {
-	if (state === null) return defaultLaunchState();
 	const primaryWorkArea = validWorkArea(topology.primaryWorkArea);
-	if (primaryWorkArea === null) return { ...defaultLaunchState(), maximized: state.maximized };
+	if (state === null) return defaultLaunchState(primaryWorkArea);
+	if (primaryWorkArea === null) return { ...defaultLaunchState(null), maximized: state.maximized };
 	const workAreas = topology.workAreas
 		.map((workArea) => validWorkArea(workArea))
 		.filter((workArea): workArea is DesktopWindowBounds => workArea !== null);
@@ -123,9 +124,12 @@ export function resolveDesktopWindowLaunchState(
 	};
 }
 
-function defaultLaunchState(): DesktopWindowLaunchState {
+function defaultLaunchState(workArea: DesktopWindowBounds | null): DesktopWindowLaunchState {
 	return {
-		bounds: { height: DEFAULT_WINDOW_HEIGHT, width: DEFAULT_WINDOW_WIDTH },
+		bounds: {
+			height: Math.min(DEFAULT_WINDOW_HEIGHT, workArea?.height ?? DEFAULT_WINDOW_HEIGHT),
+			width: Math.min(DEFAULT_WINDOW_WIDTH, workArea?.width ?? DEFAULT_WINDOW_WIDTH),
+		},
 		maximized: false,
 	};
 }
