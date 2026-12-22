@@ -173,8 +173,7 @@ export function sidebarNavigationGroups(
 		for (const bucket of groups) {
 			for (const row of bucket.workspaces) {
 				let matches: boolean;
-				if (target.kind === 'terminal')
-					matches = workspaceHoldsArea(row, target.terminalContextId);
+				if (target.kind === 'terminal') matches = workspaceHoldsArea(row, target.terminalContextId);
 				else if (target.kind === 'close-project') matches = target.projectId === row.projectId;
 				else matches = target.workspaceId === row.id;
 				const current = bucket.busy.get(row.id)?.target.kind;
