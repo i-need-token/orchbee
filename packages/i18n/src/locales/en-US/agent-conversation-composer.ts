@@ -284,6 +284,7 @@ export const enUSAgentConversationComposerMessages = {
 	'agentConversationComposer.usage.quotaChip': 'Usage {share, number, percent}, resets at {time}',
 	'agentConversationComposer.usage.quotaChipNoReset': 'Usage {share, number, percent}',
 	'agentConversationComposer.waitForTurn': 'You can send once this turn ends',
+	'agentConversationComposer.waitForStep': 'Wait for the step above',
 	'agentConversationComposer.withReason': '{text}: {reason}',
 } as const;
 

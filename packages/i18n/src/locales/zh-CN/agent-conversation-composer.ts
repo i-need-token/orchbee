@@ -256,5 +256,6 @@ export const zhCNAgentConversationComposerMessages = {
 	'agentConversationComposer.usage.quotaChip': '额度 {share, number, percent}，{time} 恢复',
 	'agentConversationComposer.usage.quotaChipNoReset': '额度 {share, number, percent}',
 	'agentConversationComposer.waitForTurn': '这一轮结束后才能发送',
+	'agentConversationComposer.waitForStep': '等上面这一步做完',
 	'agentConversationComposer.withReason': '{text}：{reason}',
 } as const satisfies Readonly<Record<AgentConversationComposerMessageId, string>>;

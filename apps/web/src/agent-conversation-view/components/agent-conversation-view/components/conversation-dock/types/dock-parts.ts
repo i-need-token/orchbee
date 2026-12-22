@@ -76,10 +76,11 @@ export interface ConversationDockHandle {
 }
 
 /**
- * What the Agent waits on that the person deals with above the input box before a message can go: a
- * question, a step it stopped for, or a screen of its own that nothing here can read.
+ * What stands above the input box and comes before a message can go: a question, a step the Agent
+ * stopped for, a screen of its own that nothing here can read, or a step it is still busy with, which
+ * leaves the person nothing to do.
  */
-export type ComposerWait = 'question' | 'screen' | 'step-above';
+export type ComposerWait = 'agent-step' | 'question' | 'screen' | 'step-above';
 
 /** What the input box takes from the view around it, the same object while the view shows. */
 export interface ComposerHost {

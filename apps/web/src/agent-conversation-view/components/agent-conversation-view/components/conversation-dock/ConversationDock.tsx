@@ -45,9 +45,16 @@ const NOTHING_BACK: readonly ConversationHandedBack[] = [];
 /** The Agent's command that shows the files that wait for the person's review. */
 const REVIEW_COMMAND = '/artifact';
 
+/** Whether a page of the Agent's only says what the Agent is busy with. */
+function onlyTells({ actions, ask, closable, field, rows, tabs }: AgentPage): boolean {
+	const offers =
+		actions.length > 0 || tabs.length > 0 || rows.some(({ kind }) => kind === 'choice');
+	return !closable && !offers && ask === null && field === null;
+}
+
 /**
- * What the Agent waits on that the person deals with before a message can go; null for nothing. A
- * page of the Agent's that can be closed holds none back: sending leaves it first.
+ * What comes before a message can go; null for nothing. A page of the Agent's that can be closed
+ * holds none back: sending leaves it first.
  */
 function composerWait({
 	agentPage,
@@ -55,6 +62,7 @@ function composerWait({
 	pending,
 }: ConversationSnapshot): ComposerWait | null {
 	if (pending.some(({ blocking, kind }) => kind === 'question' && blocking)) return 'question';
+	if (agentPage !== null && agentPage !== undefined && onlyTells(agentPage)) return 'agent-step';
 	if (
 		agentPage?.closable === false ||
 		pending.some(

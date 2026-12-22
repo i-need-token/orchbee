@@ -994,6 +994,10 @@ export const agentConversationComposerMessages = defineMessages({
 		'agentConversationComposer.waitForTurn',
 		'Why the message cannot be sent: the Agent takes no message until its turn ends.',
 	),
+	waitForStep: message(
+		'agentConversationComposer.waitForStep',
+		"Why the input box takes no message while a page of the Agent's above it only says what the Agent is busy with.",
+	),
 	withReason: message(
 		'agentConversationComposer.withReason',
 		'A note followed by the reason the Agent gave, in its own words.',
