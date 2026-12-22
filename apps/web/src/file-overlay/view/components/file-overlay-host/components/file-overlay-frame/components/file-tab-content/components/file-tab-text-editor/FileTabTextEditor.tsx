@@ -38,14 +38,14 @@ interface FileTabTextEditorProps {
 	/** Whether the tab shows a commit's message, which its editor commits or cancels. */
 	readonly commitMessage: boolean;
 	readonly document: TextViewProps['document'];
-	/** The Workspace's documents, which the file's versions are held from; null until attached. */
-	readonly documents: CodeEditorOverlayDocuments | null;
 	/** Whether the tab shows a new file, which says how to start while it is empty. */
 	readonly emptyHint?: boolean | undefined;
 	readonly name: string;
 	/** The file that Git's commands and Quick Diff act on; null where the text is no file's own. */
 	readonly resource: FileResource | null;
 	readonly runtime: CodeEditorRuntime;
+	/** The documents the file's versions are held from; null until attached. */
+	readonly scope: CodeEditorOverlayDocuments | null;
 	/** The tab the editor shows, whose open may have asked for a range to select. */
 	readonly tabId: string;
 	/** The version of a file the text is, where it is no file's own; null or absent for none. */
@@ -62,11 +62,11 @@ function subscribeToNothing(): () => void {
 export function FileTabTextEditor({
 	commitMessage,
 	document,
-	documents,
 	emptyHint = false,
 	name,
 	resource,
 	runtime,
+	scope,
 	tabId,
 	version = null,
 	viewStateKey,
@@ -102,7 +102,7 @@ export function FileTabTextEditor({
 	const revealFolder = useMemoizedFn(() => commands.revealTab(tabId, 'button'));
 	const onRevealed = useMemoizedFn((serial: number) => openings?.revealed(tabId, serial));
 	const [handle, setHandle] = useState<CodeEditorTextHandle | null>(null);
-	const versions = useFileTabQuickDiffVersions(documents, document, resource);
+	const versions = useFileTabQuickDiffVersions(scope, document, resource);
 	const { conflictLenses, onConflictLens } = useFileTabConflictLenses(document, resource);
 	const side = useMemo(
 		(): FileChangeSide | null => (resource === null ? version : { kind: 'file', resource }),

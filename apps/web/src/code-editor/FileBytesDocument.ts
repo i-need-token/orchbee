@@ -12,6 +12,8 @@ interface FileBytesDocumentOptions {
 }
 
 const MISSING: FileBytesDocumentState = { kind: 'missing' };
+/** No terminal serves the file here any more, so the bytes read before give way too. */
+const UNSERVED: FileBytesDocumentState = { kind: 'missing' };
 
 /**
  * The bytes of one file that another file's preview takes in, such as a page's stylesheet. A reload
@@ -55,7 +57,7 @@ export class FileBytesDocument {
 		void this.read(controller.signal).then((next) => {
 			if (this.disposed || this.controller !== controller) return;
 			this.controller = null;
-			if (next.kind === 'missing' && this.state.kind === 'bytes') return;
+			if (next === MISSING && this.state.kind === 'bytes') return;
 			this.state = next;
 			for (const listener of this.listeners) listener();
 		});
@@ -64,7 +66,10 @@ export class FileBytesDocument {
 	private async read(signal: AbortSignal): Promise<FileBytesDocumentState> {
 		try {
 			const result = await this.options.read(signal);
-			if (result.kind === 'error' || result.value.kind !== 'bytes') return MISSING;
+			if (result.kind === 'error') {
+				return result.error.code === 'terminal-closed' ? UNSERVED : MISSING;
+			}
+			if (result.value.kind !== 'bytes') return MISSING;
 			return { bytes: result.value.bytes, kind: 'bytes' };
 		} catch {
 			return MISSING;

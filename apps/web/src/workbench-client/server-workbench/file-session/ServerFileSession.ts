@@ -52,6 +52,8 @@ interface ServerFileSessionOptions {
 	readonly onClosed: () => void;
 	/** Whether the Session still has the terminal; a Workspace's session never asks. */
 	readonly placed: () => boolean;
+	/** The session saved a file, or for null moved some, which Local History on its machine recorded. */
+	readonly recorded: (path: string | null) => void;
 	/** The terminal whose files it shows, by its Presentation; null for its Workspace's own. */
 	readonly terminal: string | null;
 	readonly workspaceId: string;
@@ -62,6 +64,9 @@ const THIS_COMPUTER = 'local';
 
 /** The paths `fs.stat` takes in one call, by the backend's bound. */
 const PATHS_PER_STAT = 256;
+
+/** The answer of a terminal's session once the Session no longer has the terminal. */
+const TERMINAL_CLOSED = { error: { code: 'terminal-closed' }, kind: 'error' } as const;
 
 /**
  * One Workspace's file session over a Server connection, or one of its terminals', whose requests
@@ -76,6 +81,10 @@ const PATHS_PER_STAT = 256;
  * files move to another machine, its streams open again there, each follower getting a gap and that
  * machine's snapshot, and the grants and folders the machine it left held for it end with the
  * connection there. Requests already sent finish where they went.
+ *
+ * A terminal's session reads its files only while the Session has the terminal: from then on a read
+ * and a grant are answered `terminal-closed` at once. What was edited before can still be saved, as
+ * the machine still writes the files this connection was granted.
  */
 export class ServerFileSession implements FileWorkspaceSession, ServerFileServiceFollower {
 	readonly capabilities: ReadonlySet<FileCapability>;
@@ -111,7 +120,7 @@ export class ServerFileSession implements FileWorkspaceSession, ServerFileServic
 		const scope = options.terminal ?? options.workspaceId;
 		this.#scope = scope;
 		this.capabilities = options.capabilities;
-		this.git = new ServerGitPort(options.channel, scope);
+		this.git = new ServerGitPort(options.channel, scope, (result) => this.#unplaced(result));
 		const history = new ServerLocalHistory(options.channel, scope, (signal, run) =>
 			this.#run(signal, run),
 		);
@@ -121,7 +130,7 @@ export class ServerFileSession implements FileWorkspaceSession, ServerFileServic
 			options.channel,
 			scope,
 			(signal, run) => this.#run(signal, run),
-			() => history.recorded(null),
+			() => options.recorded(null),
 		);
 		this.pickers = new ServerFilePickers(options.channel, scope, (signal, run) =>
 			this.#run(signal, run),
@@ -140,7 +149,7 @@ export class ServerFileSession implements FileWorkspaceSession, ServerFileServic
 		this.#root = new ServerFileRootStream(options.channel, scope);
 		this.content = {
 			guessEncoding: (path, signal) =>
-				this.#run(signal, (combined) =>
+				this.#runPlaced(signal, (combined) =>
 					this.#channel.request(
 						FILES_OPERATIONS['fs.guess-encoding'].encode({
 							op: 'fs.guess-encoding',
@@ -152,14 +161,14 @@ export class ServerFileSession implements FileWorkspaceSession, ServerFileServic
 					),
 				),
 			read: (request, signal) =>
-				this.#run(signal, (combined) =>
+				this.#runPlaced(signal, (combined) =>
 					readServerFile(this.#channel, this.#scope, request, combined),
 				),
 			write: async (request, signal) => {
 				const result = await this.#run(signal, (combined) =>
 					writeServerFile(this.#channel, this.#scope, request, combined),
 				);
-				if (result.kind === 'ok') history.recorded(request.path);
+				if (result.kind === 'ok') options.recorded(request.path);
 				return result;
 			},
 		};
@@ -284,19 +293,30 @@ export class ServerFileSession implements FileWorkspaceSession, ServerFileServic
 		return untilAborted(request(combined), combined).then((result) => this.#unplaced(result));
 	}
 
+	/** Runs a request that a terminal's session serves only while the Session has the terminal. */
+	#runPlaced<Value>(
+		signal: AbortSignal,
+		request: (combined: AbortSignal) => Promise<FileResult<Value>>,
+	): Promise<FileResult<Value>> {
+		return this.#hasTerminal() ? this.#run(signal, request) : Promise.resolve(TERMINAL_CLOSED);
+	}
+
+	/** Whether the Session still has the terminal whose files it shows; a Workspace's needs none. */
+	#hasTerminal(): boolean {
+		return this.terminal === null || this.#placed();
+	}
+
 	/**
 	 * What a terminal's session that is refused fails as once the Session no longer has the
 	 * terminal: `terminal-closed`, since no grant can bring its files back here. A Server or machine
-	 * that no longer serves the terminal's files denies the call, and its machine still reads and
-	 * writes only the files this connection opened before the terminal closed, the rest being
-	 * outside its scope.
+	 * that no longer serves the terminal's files denies the call, and its machine still serves only
+	 * the files this connection opened before the terminal closed, the rest being outside its scope.
 	 */
 	#unplaced<Value>(result: FileResult<Value>): FileResult<Value> {
 		if (result.kind === 'ok') return result;
 		const { code } = result.error;
 		if (code !== 'denied' && code !== 'outside-scope') return result;
-		if (this.terminal === null || this.#placed()) return result;
-		return { error: { code: 'terminal-closed' }, kind: 'error' };
+		return this.#hasTerminal() ? result : TERMINAL_CLOSED;
 	}
 
 	async #list(request: FileListRequest, signal: AbortSignal): Promise<FileResult<FileListPage>> {
@@ -414,6 +434,7 @@ export class ServerFileSession implements FileWorkspaceSession, ServerFileServic
 		signal: AbortSignal,
 	): Promise<FileResult<FileEntry | null>> {
 		if (this.#closed || signal.aborted) return Promise.resolve(CANCELLED);
+		if (!this.#hasTerminal()) return Promise.resolve(TERMINAL_CLOSED);
 		const record: GrantRecord = { moved: false, released: false, source, state: 'pending' };
 		let records = this.#granted.get(path);
 		if (records === undefined) {

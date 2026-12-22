@@ -36,10 +36,10 @@ export function FileTabHtmlPreview({
 	contents,
 	name,
 	page: {
-		documents,
 		hold: { document },
 		id,
 		resource,
+		scope,
 		tabId,
 	},
 	runtime,
@@ -76,12 +76,12 @@ export function FileTabHtmlPreview({
 	});
 	const ports = useMemo(
 		(): HtmlPreviewPorts => ({
-			holdFile: (file) => documents.openBytes(file),
+			holdFile: (file) => scope.openBytes(file),
 			locateFile: (path, from, signal) =>
 				markdownLinks.locate(from ?? resource, path, signal, contents.terminalOf(tabId)),
 			openLink,
 		}),
-		[contents, documents, markdownLinks, openLink, resource, tabId],
+		[contents, markdownLinks, openLink, resource, scope, tabId],
 	);
 	return (
 		<>

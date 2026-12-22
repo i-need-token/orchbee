@@ -23,13 +23,14 @@ import {
 	type FileTabContentPort,
 	type FileTabContents,
 } from '../../file-overlay';
-import type {
-	DesktopLocalFileHost,
-	FileContentVersion,
-	FileRecordStorage,
-	FileResult,
-	FileSessionHold,
-	FileSessionRegistry,
+import {
+	NO_FILE_TERMINAL,
+	type DesktopLocalFileHost,
+	type FileContentVersion,
+	type FileRecordStorage,
+	type FileResult,
+	type FileSessionHold,
+	type FileSessionRegistry,
 } from '../../file-session';
 import {
 	WORKBENCH_ACTION_IDS,
@@ -180,25 +181,39 @@ export function useWorkbenchFileSaves({
 }: UseWorkbenchFileSavesOptions): WorkbenchFileSavesView {
 	const intl = useOrchbeeIntl();
 	/**
-	 * The file session that asks for a source's file and writes it: its tab's own, of its Workspace's
-	 * files or its terminal's; or, once a Workspace is gone, that of another Workspace of the Session
-	 * whose files are on the same machine, since a gone Workspace admits no file any more; without
-	 * one, its own, which the Server refuses. A terminal's keeps the files it was granted after the
-	 * terminal is gone, so it serves its own tabs to the end.
+	 * The file session that asks for a source's file and writes it, by its Workspace and terminal. On
+	 * another machine than the Workspace's it is that of the terminal its tab reads through, open or
+	 * not, since any other would write the same path elsewhere. On the Workspace's machine it is that of
+	 * the terminal its tab was opened through while that is open, and otherwise the Workspace's own; or,
+	 * once the Workspace is gone, that of another Workspace of the Session whose files are on the same
+	 * machine, since a gone Workspace admits no file any more; without one, its own, which the Server
+	 * refuses.
 	 */
-	const servingWorkspace = useMemoizedFn((id: string, terminal: string | undefined): string => {
-		if (!isGone(id) || terminal !== undefined) return id;
-		const machine = machineOf(id);
-		const serves = (other: string): boolean => machineOf(other) === machine;
-		if (workspaceId !== null && serves(workspaceId)) return workspaceId;
-		return [...workspaceIds].find(serves) ?? id;
-	});
-	const holdServing = useMemoizedFn(
-		({ terminal, workspaceId: id }: WorkbenchSaveAsSource): FileSessionHold => {
-			if (sessions === null) throw new Error('A file was saved without file sessions.');
-			return sessions.hold(servingWorkspace(id, terminal), terminal ?? null);
+	const servingOf = useMemoizedFn(
+		({
+			machine: on,
+			terminal,
+			workspaceId: id,
+		}: WorkbenchSaveAsSource): {
+			readonly terminal: string | null;
+			readonly workspaceId: string;
+		} => {
+			if (on !== undefined) return { terminal: terminal ?? NO_FILE_TERMINAL, workspaceId: id };
+			if (terminal !== undefined && sessions?.has(terminal) === true) {
+				return { terminal, workspaceId: id };
+			}
+			if (!isGone(id)) return { terminal: null, workspaceId: id };
+			const machine = machineOf(id);
+			const serves = (other: string): boolean => machineOf(other) === machine;
+			if (workspaceId !== null && serves(workspaceId)) return { terminal: null, workspaceId };
+			return { terminal: null, workspaceId: [...workspaceIds].find(serves) ?? id };
 		},
 	);
+	const holdServing = useMemoizedFn((source: WorkbenchSaveAsSource): FileSessionHold => {
+		if (sessions === null) throw new Error('A file was saved without file sessions.');
+		const serving = servingOf(source);
+		return sessions.hold(serving.workspaceId, serving.terminal);
+	});
 	/**
 	 * The file on disk beside its text in Orchbee, opened pinned with the keys, as VS Code opens the
 	 * diffs of its save conflict and of Compare with Saved.
@@ -277,8 +292,8 @@ export function useWorkbenchFileSaves({
 			source: WorkbenchSaveAsSource,
 			signal: AbortSignal,
 		): Promise<FileResult<string | null>> => {
-			const serving = servingWorkspace(source.workspaceId, source.terminal);
-			const hold = registry.hold(serving, source.terminal ?? null);
+			const { terminal, workspaceId: serving } = servingOf(source);
+			const hold = registry.hold(serving, terminal);
 			try {
 				let { path } = source.resource;
 				const { document } = source;
@@ -402,7 +417,7 @@ export function useWorkbenchFileSaves({
 	const rewrite = useMemoizedFn((target: WorkbenchFileSaveTarget) =>
 		isGone(target.workspaceId)
 			? rewriteThroughSession(target.resource.path, () => {
-					const id = servingWorkspace(target.workspaceId, target.terminal);
+					const { workspaceId: id } = servingOf(target);
 					return id === target.workspaceId || sessions === null ? null : sessions.hold(id);
 				})
 			: undefined,

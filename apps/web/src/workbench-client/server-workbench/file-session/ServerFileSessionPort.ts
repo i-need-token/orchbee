@@ -85,6 +85,10 @@ export class ServerFileSessionPort implements FileSessionPort {
 		return this.#places.machineOf(id) !== null;
 	}
 
+	subscribe(listener: () => void): () => void {
+		return this.#places.subscribe(listener);
+	}
+
 	open(workspaceId: string, terminal: string | null): FileWorkspaceSession {
 		const machine = this.machineOf(terminal ?? workspaceId);
 		const session: ServerFileSession = new ServerFileSession({
@@ -93,6 +97,7 @@ export class ServerFileSessionPort implements FileSessionPort {
 			machine,
 			onClosed: () => this.#forget(session),
 			placed: () => terminal === null || this.has(terminal),
+			recorded: (path) => this.#recorded(session.machine, path),
 			terminal,
 			workspaceId,
 		});
@@ -121,6 +126,16 @@ export class ServerFileSessionPort implements FileSessionPort {
 			if (now === returns) continue;
 			this.#sessions.set(session, now);
 			session.retry();
+		}
+	}
+
+	/**
+	 * Tells every session on `machine`, which keeps one Local History, of a change to it: a file is
+	 * saved through its tab's session while the File Bar's shows its Timeline.
+	 */
+	#recorded(machine: string, path: string | null): void {
+		for (const session of this.#sessions.keys()) {
+			if (session.machine === machine) session.history.recorded(path);
 		}
 	}
 

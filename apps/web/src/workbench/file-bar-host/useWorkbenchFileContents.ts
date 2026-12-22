@@ -17,6 +17,7 @@ import {
 } from '../../file-overlay';
 import {
 	filePathKey,
+	NO_FILE_TERMINAL,
 	readFilePathRules,
 	type FilePathRules,
 	type FileSessionRegistry,
@@ -224,7 +225,8 @@ function machineTerminals(
 
 /**
  * A Workspace's file contents as its tabs read them. A content on another machine than the
- * Workspace's reads its files through a terminal of the Workspace on that machine, where one runs.
+ * Workspace's reads its files through a terminal of the Workspace on that machine, and where none
+ * runs through none, since the Workspace's own session has the same path on another machine.
  */
 function workspaceFileContents(
 	panels: readonly PlacedPanel[],
@@ -236,7 +238,8 @@ function workspaceFileContents(
 		if (content.kind !== 'file') return [];
 		const tab = fileContentTab(content, workspaceMachine);
 		if (tab === null) return [];
-		const terminal = tab.machine === undefined ? undefined : terminalOn(tab.machine);
+		const terminal =
+			tab.machine === undefined ? undefined : (terminalOn(tab.machine) ?? NO_FILE_TERMINAL);
 		return [{ input: tab.input, machine: tab.machine, terminal }];
 	});
 }

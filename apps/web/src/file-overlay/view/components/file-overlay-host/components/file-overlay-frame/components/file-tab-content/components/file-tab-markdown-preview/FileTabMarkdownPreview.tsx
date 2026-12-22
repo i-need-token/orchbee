@@ -22,14 +22,14 @@ import styles from './FileTabMarkdownPreview.module.css';
 
 interface FileTabMarkdownPreviewProps {
 	readonly contents: FileTabContents;
-	/** The Workspace's documents, which the preview's images are held from. */
-	readonly documents: CodeEditorOverlayDocuments;
 	readonly hold: Extract<CodeEditorOverlayHold, { readonly kind: 'text' }>;
 	/** What the tab shows: a preview, or a file whose preview takes its text's place. */
 	readonly input: FileTabInput;
 	/** The previewed file's name. */
 	readonly name: string;
 	readonly runtime: Awaited<ReturnType<typeof loadCodeEditor>>;
+	/** The documents the preview's images are held from. */
+	readonly scope: CodeEditorOverlayDocuments;
 	readonly tabId: string;
 }
 
@@ -40,11 +40,11 @@ interface FileTabMarkdownPreviewProps {
  */
 export function FileTabMarkdownPreview({
 	contents,
-	documents,
 	hold,
 	input,
 	name,
 	runtime,
+	scope,
 	tabId,
 }: FileTabMarkdownPreviewProps): ReactNode {
 	const intl = useOrchbeeIntl();
@@ -86,7 +86,6 @@ export function FileTabMarkdownPreview({
 		<FileTabMarkdownDocument
 			chunk={load.runtime}
 			contents={contents}
-			documents={documents}
 			handle={handle}
 			hold={hold}
 			// Each text starts where its own file's editor was left.
@@ -96,6 +95,7 @@ export function FileTabMarkdownPreview({
 			preview={input.kind === 'markdown-preview' ? input : null}
 			resource={input.kind === 'markdown-preview' || input.kind === 'file' ? input.resource : null}
 			runtime={runtime}
+			scope={scope}
 			tabId={tabId}
 			onOpenSource={openSource}
 			onShown={setShown}

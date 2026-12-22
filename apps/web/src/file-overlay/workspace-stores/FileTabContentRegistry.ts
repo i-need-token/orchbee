@@ -32,9 +32,12 @@ export class FileTabContentRegistry {
 		current?.dispose();
 		const contents = new FileTabContents(
 			store,
-			(terminal) => this.sessions.hold(workspaceId, terminal),
+			{
+				has: (terminal) => this.sessions.has(terminal),
+				hold: (terminal) => this.sessions.hold(workspaceId, terminal),
+				subscribe: (listener) => this.sessions.subscribe(listener),
+			},
 			this.searchEditorsOf(workspaceId),
-			(terminal) => this.sessions.has(terminal),
 		);
 		this.contents.set(workspaceId, contents);
 		return contents;

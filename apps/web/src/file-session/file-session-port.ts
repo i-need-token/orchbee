@@ -106,6 +106,13 @@ export interface FileWorkspaceSession {
 }
 
 /**
+ * The terminal of files on a machine where no terminal of their Workspace runs any more, so that
+ * nothing reads them: a Presentation no Session has. The Workspace's own session, which a file without
+ * a terminal reads through, would read the same path on the Workspace's machine instead.
+ */
+export const NO_FILE_TERMINAL = 'f'.repeat(32);
+
+/**
  * Where the Client's file sessions come from: one per Workspace, and one per terminal a File Bar
  * follows, opened on first need.
  */
@@ -131,4 +138,6 @@ export interface FileSessionPort {
 	 * starts nothing until its first request or subscription.
 	 */
 	open(workspaceId: string, terminal: string | null): FileWorkspaceSession;
+	/** Calls `listener` each time a Workspace or a terminal may have come, gone or changed machine. */
+	subscribe(listener: () => void): () => void;
 }

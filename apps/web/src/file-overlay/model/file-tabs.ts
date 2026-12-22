@@ -45,8 +45,11 @@ export interface FileTab {
 	 */
 	readonly panel?: true | undefined;
 	/**
-	 * The terminal whose files it shows, by its Presentation, as the File Bar that opened it showed
-	 * them: they are on the machine that runs it. Absent for the Workspace's own files.
+	 * The terminal it was opened through, by its Presentation, as the File Bar that opened it showed
+	 * that terminal's files: they are on the machine that runs it. What needs the terminal's own scope,
+	 * as versions in Git, goes through it, and on another machine than the Workspace's the files do too.
+	 * Absent for the Workspace's own files. Once the terminal closed, another one on that machine takes
+	 * its place, and on the Workspace's machine none.
 	 */
 	readonly terminal?: string | undefined;
 	/** Whether its content holds edits not yet saved. */
@@ -75,7 +78,7 @@ export interface FileTabContentSync {
 	readonly input: FileTabInput;
 	/** The machine of its files where that is not the Workspace's. */
 	readonly machine: string | undefined;
-	/** A terminal on that machine whose files a new tab reads, where the machine is not the Workspace's. */
+	/** The terminal its files are read through, where the machine is not the Workspace's. */
 	readonly terminal: string | undefined;
 }
 
@@ -247,10 +250,15 @@ export type FileTabsEvent =
 	 */
 	| { readonly moves: readonly FileTabRetarget[]; readonly type: 'tabs-retargeted' }
 	/**
-	 * Tabs of terminals the Session no longer has, whose files are on the Workspace's machine: each
-	 * reads its file through the Workspace's own session from now on.
+	 * Tabs of terminals the Session no longer has: from now on each goes through `terminal`, another one
+	 * on the machine of its files, or through none where that is the Workspace's, whose own session
+	 * serves it.
 	 */
-	| { readonly ids: readonly string[]; readonly type: 'tabs-rehomed' }
+	| {
+			readonly ids: readonly string[];
+			readonly terminal: string | undefined;
+			readonly type: 'tabs-rehomed';
+	  }
 	/**
 	 * The file contents of a Workspace laid out in Areas, which are its tabs there: a content no tab
 	 * shows yet joins the row as a pinned tab, behind the active one, and a tab no content names
@@ -848,10 +856,11 @@ function sync(
 		if (existing !== undefined) {
 			if (existing.panel !== true) {
 				unstick(draft, id);
-				const at = indexOfTab(draft, id);
-				draft.tabs[at] = { ...existing, panel: true };
 				if (draft.previewId === id) draft.previewId = null;
+			} else if (existing.terminal === terminal) {
+				continue;
 			}
+			draft.tabs[indexOfTab(draft, id)] = { ...existing, panel: true, terminal };
 			continue;
 		}
 		forget(draft, id);
@@ -1292,7 +1301,7 @@ export function transitionFileTabs(tabs: FileTabs, event: FileTabsEvent): FileTa
 			for (const id of event.ids) {
 				const index = indexOfTab(draft, id);
 				const tab = draft.tabs[index];
-				if (tab?.terminal !== undefined) draft.tabs[index] = { ...tab, terminal: undefined };
+				if (tab !== undefined) draft.tabs[index] = { ...tab, terminal: event.terminal };
 			}
 			break;
 		case 'tabs-discarded': {

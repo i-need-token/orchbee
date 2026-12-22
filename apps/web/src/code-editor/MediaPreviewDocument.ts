@@ -29,7 +29,8 @@ const FAILED: MediaPreviewDocumentState = { error: { code: 'failed' }, kind: 'er
 /**
  * One video or PDF file's content for its preview, as a `blob:` address, which the player and the
  * PDF viewer read in pieces. A reload gives it another address and lets the old one go, and keeps the
- * shown one when its read fails, as the image preview does while a file is being written.
+ * shown one when its read fails, as the image preview does while a file is being written, unless no
+ * terminal serves the file here any more.
  */
 export class MediaPreviewDocument {
 	/** No preview creates the file it shows. */
@@ -95,7 +96,8 @@ export class MediaPreviewDocument {
 				return;
 			}
 			this.controller = null;
-			if (next.kind === 'error' && this.state.kind === 'media') return;
+			const keeps = next.kind === 'error' && next.error.code !== 'terminal-closed';
+			if (keeps && this.state.kind === 'media') return;
 			this.letGo();
 			this.update(next);
 		});

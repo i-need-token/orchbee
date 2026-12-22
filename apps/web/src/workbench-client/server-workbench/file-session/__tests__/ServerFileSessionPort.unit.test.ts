@@ -26,6 +26,7 @@ const requestJson = z.looseObject({ op: z.string() });
 
 const encoder = new TextEncoder();
 const WORKSPACE = '0123456789abcdef0123456789abcdef';
+const TERMINAL = 'fedcba9876543210fedcba9876543210';
 const LINE_ENDINGS = { lf: 2, none: 1 } as const;
 const ENTRY = { mtimeMs: 1, name: 'a.txt', readonly: false, size: 3, symlink: false, type: 'file' };
 
@@ -182,12 +183,14 @@ async function settle(): Promise<void> {
 
 /** Where the test keeps the Workspace's files, and how often their machine came back. */
 class FakePlaces implements ServerFilePlaces {
+	/** The terminals the Session no longer has. */
+	readonly closed = new Set<string>();
 	machine = 'local';
 	returns = 0;
 	readonly #listeners = new Set<() => void>();
 
-	machineOf(): string {
-		return this.machine;
+	machineOf(id: string): string | null {
+		return this.closed.has(id) ? null : this.machine;
 	}
 
 	returnsOf(): number {
@@ -207,7 +210,10 @@ class FakePlaces implements ServerFilePlaces {
 	}
 }
 
-function openSession(remote = false): {
+function openSession(
+	remote = false,
+	terminal: string | null = null,
+): {
 	connection: FakeConnection;
 	places: FakePlaces;
 	session: FileWorkspaceSession;
@@ -221,7 +227,7 @@ function openSession(remote = false): {
 		remote,
 		session: null,
 	});
-	return { connection, places, session: port.open(WORKSPACE, null) };
+	return { connection, places, session: port.open(WORKSPACE, terminal) };
 }
 
 function follow(session: FileWorkspaceSession): FileRootEvent[] {
@@ -475,6 +481,38 @@ describe('ServerFileSessionPort', () => {
 			['/outside/twice'],
 			['/outside/closing'],
 		]);
+	});
+
+	it('reads nothing for a terminal that closed, but still writes the files it was granted', async () => {
+		const { connection, places, session } = openSession(false, TERMINAL);
+		const { signal } = new AbortController();
+		const closed = { error: { code: 'terminal-closed' }, kind: 'error' };
+		// What the machine refuses while the terminal is open is no word on the terminal.
+		const refused = session.grants.grant('/outside/a.txt', 'tree', signal);
+		await settle();
+		connection.answer('fs.grant', result({ error: { code: 'outside-scope' } }));
+		expect(await refused).toEqual({ error: { code: 'outside-scope' }, kind: 'error' });
+
+		places.closed.add(TERMINAL);
+		places.change({});
+		const { length } = connection.sent;
+		const path = '/work/a.txt';
+		expect(await session.content.read({ limit: 1024, mode: 'text', path }, signal)).toEqual(closed);
+		expect(await session.grants.grant(path, 'restored', signal)).toEqual(closed);
+		expect(connection.sent).toHaveLength(length);
+		void session.content.write(
+			{
+				bom: false,
+				encoding: 'utf8',
+				path,
+				precondition: 'none',
+				requestId: '1'.repeat(32),
+				text: 'edited\n',
+			},
+			signal,
+		);
+		await settle();
+		expect(connection.sent.at(-1)).toMatchObject({ op: 'fs.write', path, workspaceId: TERMINAL });
 	});
 
 	it('assembles a read in offset order whatever order its facts and chunks arrive in', async () => {

@@ -61,13 +61,16 @@ function startRun(stored: Map<string, string>) {
 	};
 	const contents = new FileTabContents(
 		store,
-		() => {
-			throw new Error('The fake documents hold no session.');
+		{
+			has: () => true,
+			hold: () => {
+				throw new Error('The fake documents hold no session.');
+			},
+			subscribe: () => () => undefined,
 		},
 		() => {
 			throw new Error('No tab is a search editor.');
 		},
-		() => true,
 	);
 	const hold = { document: {}, kind: 'image', release: () => undefined, viewStateKey: '' };
 	contents.attach(

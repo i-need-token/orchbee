@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { CodeEditorHeldText, CodeEditorOverlayDocuments } from '../../../code-editor';
-import type { FilePathRules } from '../../../file-session';
+import type { FilePathRules, FileSessionRegistry } from '../../../file-session';
 import type { FileTabSearchEditor, FileTabSearchResults } from '../file-tab-search-editor';
 import type { FileTabTextDocument } from '../file-tab-text-document';
 import { FileOverlayRegistry } from '../FileOverlayRegistry';
@@ -110,6 +110,44 @@ class FakeSearchEditor implements FileTabSearchEditor {
 	}
 }
 
+type FakeLease = ReturnType<FileSessionRegistry['hold']>;
+
+/** The Session's terminals, whose sessions the fake documents hold without reading through them. */
+class FakeSessions {
+	private readonly listeners = new Set<() => void>();
+	private readonly open: Set<string>;
+	private readonly terminals = new Map<FakeLease, string | null>();
+
+	public constructor(terminals: readonly string[] = []) {
+		this.open = new Set(terminals);
+	}
+
+	public readonly has = (terminal: string): boolean => this.open.has(terminal);
+
+	public readonly hold = (terminal: string | null): FakeLease => {
+		const lease = { release: () => undefined } as unknown as FakeLease;
+		this.terminals.set(lease, terminal);
+		return lease;
+	};
+
+	public readonly subscribe = (listener: () => void): (() => void) => {
+		this.listeners.add(listener);
+		return () => this.listeners.delete(listener);
+	};
+
+	/** The terminal whose session a lease holds; null for the Workspace's own. */
+	public terminalOf(lease: FakeLease): string | null {
+		return this.terminals.get(lease) ?? null;
+	}
+
+	/** Closes a terminal, and lets what follows the Session take it in. */
+	public async close(terminal: string): Promise<void> {
+		this.open.delete(terminal);
+		for (const listener of this.listeners) listener();
+		await new Promise((resolve) => setTimeout(resolve, 0));
+	}
+}
+
 const FILE = { kind: 'file', resource: { key: '/w/a', path: '/w/a' } } as const;
 const CHANGE = {
 	kind: 'change',
@@ -133,8 +171,10 @@ const LIST = {
 } as const;
 
 /** One overlay's content, whose documents the test attaches as the code editor loads. */
-function createContents(searchEditor = new FakeSearchEditor()) {
+function createContents(searchEditor = new FakeSearchEditor(), sessions = new FakeSessions()) {
 	const documents = new Map<string, FakeDocument>();
+	/** The terminal each move of some documents took them to, null for the Workspace's own session. */
+	const moves: (string | null)[] = [];
 	const shared = new Map<string, { readonly document: FakeDocument; holds: number }>();
 	const left = new Map<string, unknown>();
 	const viewStates = {
@@ -155,25 +195,19 @@ function createContents(searchEditor = new FakeSearchEditor()) {
 		return { document, kind: 'text', release, viewStateKey: key, viewStates };
 	};
 	const store = new FileOverlayRegistry().store('w');
-	const contents = new FileTabContents(
-		store,
-		() => {
-			throw new Error('The fake documents hold no session.');
-		},
-		() => searchEditor,
-		() => true,
-	);
+	const contents = new FileTabContents(store, sessions, () => searchEditor);
 	const attach = (): void =>
 		contents.attach(
-			() =>
+			(lease) =>
 				({
 					dispose: () => undefined,
+					move: () => moves.push(sessions.terminalOf(lease())),
 					open: ({ key }: { readonly key: string }) => open(key),
 					openUntitled: open,
 				}) as unknown as CodeEditorOverlayDocuments,
 		);
 	const row = () => store.state.getState().tabs.tabs.map(({ id, unsaved }) => ({ id, unsaved }));
-	return { attach, contents, documents, left, open, row, store };
+	return { attach, contents, documents, left, moves, open, row, store };
 }
 
 describe('FileTabContents', () => {
@@ -348,6 +382,51 @@ describe('FileTabContents', () => {
 		documents.get('/w/b')?.settle({ kind: 'error' });
 		expect(documents.get('/w/b')?.restored).toEqual([before.edits]);
 		expect(row()).toEqual([{ id: 'file:/w/b', unsaved: true }]);
+	});
+
+	it("keeps what the tabs of a closed terminal hold on the Workspace's machine, where only its scope goes", async () => {
+		const sessions = new FakeSessions(['one']);
+		const { attach, contents, documents, moves, row, store } = createContents(undefined, sessions);
+		attach();
+		store.dispatch({ input: FILE, preview: false, terminal: 'one', type: 'file-opened' });
+		const document = documents.get('/w/a');
+		document?.settle({ deleted: false, kind: 'text', unsaved: true });
+		expect(contents.getScope()).not.toBe(contents.getDocuments());
+
+		await sessions.close('one');
+		expect(contents.terminalOf('file:/w/a')).toBeNull();
+		expect(contents.getScope()).toBe(contents.getDocuments());
+		expect(contents.textDocument('file:/w/a')).toBe(document);
+		expect(row()).toEqual([{ id: 'file:/w/a', unsaved: true }]);
+		expect(moves).toEqual([]);
+	});
+
+	it("moves another machine's files to a terminal still open there, and never to the Workspace's session", async () => {
+		const sessions = new FakeSessions(['one', 'two', 'elsewhere']);
+		const { attach, contents, documents, moves, store } = createContents(undefined, sessions);
+		attach();
+		for (const [machine, terminal, path] of [
+			['other', 'elsewhere', '/w/c'],
+			['box', 'two', '/w/b'],
+			['box', 'one', '/w/a'],
+		] as const) {
+			const input = { kind: 'file', resource: { key: path, path } } as const;
+			store.dispatch({ input, machine, preview: false, terminal, type: 'file-opened' });
+		}
+		const { activeId } = store.state.getState().tabs;
+		const document = documents.get('/w/a');
+
+		const terminals = (): readonly (string | undefined)[] =>
+			store.state.getState().tabs.tabs.map(({ terminal }) => terminal);
+
+		await sessions.close('two');
+		expect(terminals()).toEqual(['elsewhere', 'one', 'one']);
+		expect(moves).toEqual(['one']);
+		// The last one there leaves nothing to go through, which its session then says.
+		await sessions.close('one');
+		expect(terminals()).toEqual(['elsewhere', 'one', 'one']);
+		expect(moves).toEqual(['one', 'one']);
+		expect(contents.textDocument(activeId ?? '')).toBe(document);
 	});
 
 	it('keeps a search editor going in the tab of the file it was saved as, and where that file moves', () => {

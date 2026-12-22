@@ -186,20 +186,29 @@ is 4 ms.
   last sampled from that terminal; for the Workspace's own session it is the Workspace's current
   directory, which only decides where a new Tab starts. A root move never clears the tree: the
   previous one stays until the new listing arrives.
-- A tab keeps the session it opened its file in, the Workspace's or a terminal's, and so that file's
-  machine, however the File Bar moves. A tab is that machine and its file's key, so the same path
-  opened on two machines shows in two tabs, and what a tab opens, such as a link in its text, its
-  Markdown preview or a side of its diff, opens where the tab reads its files. Whatever acts on a
-  tab's file uses its session: saves, Save As, Local History, breadcrumbs, links in its text and Copy
-  Relative Path, and Reveal in File Explorer only for this computer's files. A search reads the
+- A file's text belongs to the machine that holds it, not to the terminal its tab was opened through,
+  so what becomes of a tab never depends on whether the window was reloaded. On the Workspace's
+  machine every tab reads and saves its file through the Workspace's own session, which asks for that
+  one file wherever it lies, as for a restored tab, and again after the machine reconnects or its
+  file service restarts. A terminal that closes therefore takes nothing from its tabs: not their
+  unsaved text, their undo steps or a save still running.
+- On another machine the tabs read and save through a terminal of the Workspace there, and once that
+  one closes through another one there that a Panel's file or a tab goes through. With none left a tab
+  says that the file is no longer available here, and nothing falls back to another machine. Unsaved
+  text stays in its tab all the same, as does what a diff compares it with, and can still be saved
+  until the window's connection or the file service there ends.
+- What only a terminal's own scope serves goes through the terminal a tab was opened through while
+  that is open, and through the session that reads the tab's file from then on: versions in Git, the
+  images of a Markdown text, the [files of an HTML page](html-preview.md#what-a-page-reaches),
+  breadcrumbs, links in its text, Copy Relative Path and the folder Save As starts in. A Panel's
+  content on the Workspace's machine names no terminal, so there all of it goes through the
+  Workspace's session. A diff's version in a repository that session does not list is read for that
+  one file, as Git stores it.
+- A tab is its file's machine and key, so the same path opened on two machines shows in two tabs, and
+  what a tab opens, such as a link in its text, its Markdown preview or a side of its diff, opens on
+  its machine. Reveal in File Explorer is there only for this computer's files. A search reads the
   unsaved text only of tabs on the machine it searches, a move or delete reaches only tabs on the
-  machine it changed, and two files compare only on one machine. A terminal's tabs keep reading and
-  saving their files after it closes, until the window's connection ends. A tab of a terminal the
-  Session no longer has that holds no document yet, as after a reload or an update, reads its file
-  through the Workspace's session when the file is on the Workspace's machine, which asks for that
-  one file wherever it lies, as for a restored tab, and again after the machine reconnects. Nothing
-  is left to read another machine's file through, so its tab says that the file is no longer
-  available here, and nothing falls back to another machine.
+  machine it changed, and two files compare only on one machine.
 - A terminal link opens its file on the machine that runs the terminal, from where it stands; one
   that runs on another machine than the Workspace's opens it in that terminal's session. A leading
   `~` stands for that machine's home folder, which a session that cannot edit files does not
@@ -213,7 +222,8 @@ is 4 ms.
 - The Client asks for a grant only on an explicit gesture: opening, dropping, picking or typing a path,
   or following a terminal link, which grants the one file it opens wherever it lies
   ([why](../../orchbee-files/README.md#scope-and-grants)). Resting the pointer on a terminal link
-  states its places and grants none. Grants are those of one session, so a tab asks in its own.
+  states its places and grants none. Grants are those of one session, so the one that reads a tab's
+  file asks for it.
 - Git's prompts show only in a window viewing the Workspace. A secret lives in the quick input's
   memory alone and is cleared as the prompt settles; leaving the Workspace closes the question
   unanswered.

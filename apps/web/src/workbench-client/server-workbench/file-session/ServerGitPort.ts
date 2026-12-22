@@ -60,12 +60,19 @@ export class ServerGitPort implements GitPort, ServerFileServiceFollower {
 	/** What the backend was last told of focus; null before the first call. */
 	#focused: boolean | null = null;
 	readonly #relay: ServerGitRelayStream;
+	readonly #settled: <Value>(result: FileResult<Value>) => FileResult<Value>;
 	readonly #summary: ServerGitSummaryStream;
 	readonly #unfollow: () => void;
 	readonly #workspaceId: string;
 
-	constructor(channel: ServerFileChannel, workspaceId: string) {
+	/** `settled` says what a read's answer comes to in the session, as once its terminal closed. */
+	constructor(
+		channel: ServerFileChannel,
+		workspaceId: string,
+		settled: <Value>(result: FileResult<Value>) => FileResult<Value> = (result) => result,
+	) {
 		this.#channel = channel;
+		this.#settled = settled;
 		this.#workspaceId = workspaceId;
 		this.#summary = new ServerGitSummaryStream(channel, workspaceId);
 		this.#relay = new ServerGitRelayStream(channel, workspaceId);
@@ -448,7 +455,7 @@ export class ServerGitPort implements GitPort, ServerFileServiceFollower {
 	): GitRun<Value> {
 		if (this.#closed) return Promise.resolve(CANCELLED);
 		const combined = AbortSignal.any([signal, this.#abort.signal]);
-		return untilAborted(request(combined), combined);
+		return untilAborted(request(combined), combined).then((result) => this.#settled(result));
 	}
 
 	#read<Value>(

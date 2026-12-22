@@ -41,6 +41,8 @@ interface FileTabChangeProps {
 	readonly change: ChangeTabInput;
 	readonly documents: CodeEditorOverlayDocuments;
 	readonly runtime: CodeEditorRuntime;
+	/** The documents its versions in Git are held from. */
+	readonly scope: CodeEditorOverlayDocuments;
 	readonly tabId: string;
 	/** The terminal whose files the tab shows, by its Presentation; absent for the Workspace's own. */
 	readonly terminal: string | undefined;
@@ -127,6 +129,7 @@ export function FileTabChange({
 	change: opened,
 	documents,
 	runtime,
+	scope,
 	tabId: openedId,
 	terminal,
 }: FileTabChangeProps): ReactNode {
@@ -134,7 +137,7 @@ export function FileTabChange({
 	const diffView = useFileOverlayHostDiffView();
 	const changeDiffView = useFileOverlayHostChangeDiffView();
 	const previews = useFileOverlayHostReplacePreviews();
-	const held = useFileTabChangeDocuments(documents, opened, openedId, previews);
+	const held = useFileTabChangeDocuments(documents, scope, opened, openedId, previews);
 	const change = held?.change ?? opened;
 	const tabId = held?.tabId ?? openedId;
 	const openings = useFileOverlayHostContents()?.store.openings ?? null;
@@ -176,7 +179,7 @@ export function FileTabChange({
 	const modifiedIsCurrent = (): boolean => handle?.modifiedIsCurrent() === true;
 	// VS Code's Git tells what a line comes from where the left side is the version before it.
 	const fileVersions = useFileTabQuickDiffVersions(
-		documents,
+		scope,
 		modified,
 		ranges === 'workingTree' ? resource : null,
 	);
@@ -209,10 +212,10 @@ export function FileTabChange({
 			<FileTabTextEditor
 				commitMessage={false}
 				document={modified}
-				documents={documents}
 				name={name}
 				resource={null}
 				runtime={runtime}
+				scope={scope}
 				tabId={tabId}
 				version={side}
 				viewStateKey={tabId}

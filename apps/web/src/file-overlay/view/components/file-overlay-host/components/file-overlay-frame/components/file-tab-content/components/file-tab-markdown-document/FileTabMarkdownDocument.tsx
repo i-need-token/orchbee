@@ -39,8 +39,6 @@ interface FileTabMarkdownDocumentProps {
 	/** The Markdown preview's chunk. */
 	readonly chunk: Awaited<ReturnType<typeof loadMarkdownPreview>>;
 	readonly contents: FileTabContents;
-	/** The Workspace's documents, which the images are held from. */
-	readonly documents: CodeEditorOverlayDocuments;
 	/** This text's preview; null until it shows. */
 	readonly handle: MarkdownPreviewHandle | null;
 	/** The text's hold, with where its file's editor was left. */
@@ -54,6 +52,8 @@ interface FileTabMarkdownDocumentProps {
 	/** The previewed file; null for a new file. */
 	readonly resource: FileResource | null;
 	readonly runtime: Awaited<ReturnType<typeof loadCodeEditor>>;
+	/** The documents the images are held from. */
+	readonly scope: CodeEditorOverlayDocuments;
 	readonly tabId: string;
 }
 
@@ -64,7 +64,6 @@ interface FileTabMarkdownDocumentProps {
 export function FileTabMarkdownDocument({
 	chunk,
 	contents,
-	documents,
 	handle,
 	hold: { viewStateKey, viewStates },
 	label,
@@ -74,6 +73,7 @@ export function FileTabMarkdownDocument({
 	preview,
 	resource,
 	runtime,
+	scope,
 	tabId,
 }: FileTabMarkdownDocumentProps): ReactNode {
 	const platform = useFileOverlayHostPlatform();
@@ -128,24 +128,14 @@ export function FileTabMarkdownDocument({
 			holdImage: (path) =>
 				runtime.imagePreviewMimeType(path) === undefined
 					? null
-					: holdMarkdownImage(documents, (signal) =>
+					: holdMarkdownImage(scope, (signal) =>
 							markdownLinks.locate(resource, path, signal, contents.terminalOf(tabId)),
 						),
 			openImage,
 			openLink,
 			openSource: onOpenSource,
 		}),
-		[
-			contents,
-			documents,
-			markdownLinks,
-			onOpenSource,
-			openImage,
-			openLink,
-			resource,
-			runtime,
-			tabId,
-		],
+		[contents, markdownLinks, onOpenSource, openImage, openLink, resource, runtime, scope, tabId],
 	);
 	return (
 		<chunk.MarkdownPreview

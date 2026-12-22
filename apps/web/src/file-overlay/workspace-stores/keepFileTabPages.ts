@@ -10,11 +10,11 @@ type TextHold = Extract<CodeEditorOverlayHold, { readonly kind: 'text' }>;
 type MediaHold = Extract<CodeEditorOverlayHold, { readonly kind: 'media' }>;
 
 interface FileTabPageBase {
-	/** The documents its file's came from, which an HTML page's own files are held from. */
-	readonly documents: CodeEditorOverlayDocuments;
 	/** Names the page in this window for as long as it is kept. */
 	readonly id: number;
 	readonly resource: FileResource;
+	/** The documents that an HTML page's own files are held from, which its scripts may read. */
+	readonly scope: CodeEditorOverlayDocuments;
 	readonly tabId: string;
 }
 
@@ -30,7 +30,7 @@ export type FileTabPage = FileTabPageBase &
 
 /** What a tab shows now. */
 interface FileTabShowing {
-	readonly documents: CodeEditorOverlayDocuments | null;
+	readonly scope: CodeEditorOverlayDocuments | null;
 	/** Its file; null while it holds none. */
 	readonly shown: {
 		readonly hold: CodeEditorOverlayHold;
@@ -44,13 +44,13 @@ let lastId = 0;
 /** The page a tab shows, `before` while it is the one still; null for its text, an image or nothing. */
 function shownPage(
 	{ id: tabId, input }: FileTab,
-	{ documents, shown }: FileTabShowing,
+	{ scope, shown }: FileTabShowing,
 	before: FileTabPage | undefined,
 ): FileTabPage | null {
-	if (documents === null || shown === null || input.kind !== 'file') return null;
+	if (scope === null || shown === null || input.kind !== 'file') return null;
 	const { hold, preview } = shown;
 	const { resource } = input;
-	const base = { documents, id: before?.id ?? lastId + 1, resource, tabId };
+	const base = { id: before?.id ?? lastId + 1, resource, scope, tabId };
 	let page: FileTabPage;
 	if (hold.kind === 'media') {
 		const named = filePreviewOf(resource.path);
@@ -60,7 +60,7 @@ function shownPage(
 	} else {
 		return null;
 	}
-	if (before?.resource.path === resource.path) return before;
+	if (before?.resource.path === resource.path && before.scope === scope) return before;
 	lastId = Math.max(lastId, page.id);
 	return page;
 }

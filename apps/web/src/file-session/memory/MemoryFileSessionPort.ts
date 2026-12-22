@@ -321,6 +321,11 @@ export class MemoryFileSessionPort implements FileSessionPort {
 		return true;
 	}
 
+	/** Its Workspaces and terminals never change. */
+	public subscribe(): () => void {
+		return () => undefined;
+	}
+
 	public open(workspaceId: string): FileWorkspaceSession {
 		const session: MemorySessionState = {
 			closed: false,
@@ -489,7 +494,7 @@ export class MemoryFileSessionPort implements FileSessionPort {
 					);
 				},
 			},
-			subscribe: (listener) => this.subscribe(session, listener),
+			subscribe: (listener) => this.subscribeRoot(session, listener),
 			// A picker starts at the machine's root, which is its home too, and lists a folder in one page.
 			pickers: {
 				open: (signal) =>
@@ -563,7 +568,7 @@ export class MemoryFileSessionPort implements FileSessionPort {
 		session.summaryStreams.clear();
 	}
 
-	private subscribe(
+	private subscribeRoot(
 		session: MemorySessionState,
 		listener: (event: FileRootEvent) => void,
 	): () => void {

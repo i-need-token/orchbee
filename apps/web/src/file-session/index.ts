@@ -24,6 +24,7 @@ export { fileRequestId } from './fileRequestId';
 export { isExcludedByDefault } from './isExcludedByDefault';
 export { readFilePathRules } from './readFilePathRules';
 export { readFileSnapshot } from './readFileSnapshot';
+export { NO_FILE_TERMINAL } from './file-session-port';
 export type {
 	FileCapability,
 	FileChange,

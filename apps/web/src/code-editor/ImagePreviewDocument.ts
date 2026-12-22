@@ -19,7 +19,7 @@ const FAILED: ImagePreviewDocumentState = { error: { code: 'failed' }, kind: 'er
 /**
  * One image file's content for its preview, as a `data:` URL: Orchbee's content security policy
  * admits `data:` images but not `blob:`. A reload keeps the shown image when its read fails, as
- * VS Code's does while a file is being written.
+ * VS Code's does while a file is being written, unless no terminal serves the file here any more.
  */
 export class ImagePreviewDocument {
 	private controller: AbortController | null = null;
@@ -71,7 +71,8 @@ export class ImagePreviewDocument {
 		void this.read(controller.signal).then((next) => {
 			if (this.disposed || this.controller !== controller) return;
 			this.controller = null;
-			if (next.kind === 'error' && this.state.kind === 'image') return;
+			const keeps = next.kind === 'error' && next.error.code !== 'terminal-closed';
+			if (keeps && this.state.kind === 'image') return;
 			this.update(next);
 		});
 	}

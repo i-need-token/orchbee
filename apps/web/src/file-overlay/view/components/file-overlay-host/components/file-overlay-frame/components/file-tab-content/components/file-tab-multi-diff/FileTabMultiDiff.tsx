@@ -40,6 +40,8 @@ interface FileTabMultiDiffProps {
 	readonly documents: CodeEditorOverlayDocuments;
 	readonly multiDiff: FileTabChangeList;
 	readonly runtime: CodeEditorRuntime;
+	/** The documents its files' versions in Git are held from. */
+	readonly scope: CodeEditorOverlayDocuments;
 	readonly tabId: string;
 }
 
@@ -57,6 +59,7 @@ export function FileTabMultiDiff({
 	documents,
 	multiDiff,
 	runtime,
+	scope,
 	tabId,
 }: FileTabMultiDiffProps): ReactNode {
 	const intl = useOrchbeeIntl();
@@ -72,7 +75,7 @@ export function FileTabMultiDiff({
 	if (list !== multiDiff && fileTabId(list, undefined) !== fileTabId(multiDiff, undefined)) {
 		setList(multiDiff);
 	}
-	const listing = useMultiDiffEntries(documents, contents, changes, list, tabId);
+	const listing = useMultiDiffEntries(documents, scope, contents, changes, list, tabId);
 	const tabs = useFileOverlayHostStore((state) => state.tabs.tabs);
 	// The list's changes are read as its entries follow them.
 	const unsavedKeys = useMemo(

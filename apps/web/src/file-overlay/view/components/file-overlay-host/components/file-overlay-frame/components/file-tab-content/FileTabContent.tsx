@@ -16,7 +16,7 @@ export function FileTabContent({
 	readonly shownTab?: string | undefined;
 }): ReactNode {
 	const contents = useFileOverlayHostContents();
-	const { documents, load, retry, shown } = useFileTabDocuments(contents, shownTab);
+	const { documents, load, retry, scope, shown } = useFileTabDocuments(contents, shownTab);
 	if (load.kind === 'failed') return <FileTabContentFailure onRetry={retry} />;
 	if (load.kind !== 'ready' || contents === null) return null;
 	return (
@@ -24,6 +24,7 @@ export function FileTabContent({
 			contents={contents}
 			documents={documents}
 			runtime={load.runtime}
+			scope={scope}
 			shown={shown}
 			shownTab={shownTab}
 		/>

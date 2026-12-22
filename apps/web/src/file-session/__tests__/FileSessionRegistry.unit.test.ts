@@ -21,6 +21,7 @@ function recordingPort() {
 			};
 			return session as FileWorkspaceSession;
 		},
+		subscribe: () => () => undefined,
 	};
 	return { open, port };
 }

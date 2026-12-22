@@ -34,6 +34,11 @@ export class FileSessionRegistry {
 		return this.port.has(id);
 	}
 
+	/** Calls `listener` each time a Workspace or a terminal may have come, gone or changed machine. */
+	public subscribe(listener: () => void): () => void {
+		return this.port.subscribe(listener);
+	}
+
 	/**
 	 * Holds the session of a Workspace's files, or with `terminal`, a Presentation of the Workspace,
 	 * of that terminal's.

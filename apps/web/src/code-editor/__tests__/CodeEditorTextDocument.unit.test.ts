@@ -456,6 +456,29 @@ describe('CodeEditorTextDocument held edits', () => {
 		expect(document.held()).toBeNull();
 	});
 
+	it('gives its text up once no terminal serves the file, unless nothing else keeps that text', async () => {
+		const CLOSED = { error: { code: 'terminal-closed' }, kind: 'error' } as const;
+		const { document, model, reads, unsaved, writes } = await writable();
+		model.edit('edited');
+		document.reload();
+		reads.shift()?.(CLOSED);
+		await Promise.resolve();
+		expect(model.text).toBe('edited');
+		expect(unsaved()).toBe(true);
+
+		// The text of a save still running is no one else's before the save ends.
+		const saving = document.save();
+		document.reload();
+		reads.shift()?.(CLOSED);
+		await Promise.resolve();
+		expect(document.getState().kind).toBe('text');
+		writes.shift()?.resolve(WRITTEN);
+		expect((await saving).kind).toBe('saved');
+		reads.shift()?.(CLOSED);
+		await Promise.resolve();
+		expect(document.getState()).toEqual(CLOSED);
+	});
+
 	it('was let go of until the next edit', async () => {
 		const { document, model } = await writable();
 		model.edit('edited');

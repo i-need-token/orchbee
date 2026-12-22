@@ -90,6 +90,8 @@ class MultiDiffEntries {
 	private readonly listed: FileTabChangeList;
 	private readonly listeners = new Set<() => void>();
 	private listing: MultiDiffListing | null = null;
+	/** The documents the versions in Git are held from. */
+	private readonly scope: CodeEditorOverlayDocuments;
 	private shown = new Map<string, ListedEntry>();
 	private stop: (() => void) | null = null;
 	/** The list's tab, from which a listed file's edits open it beside the list. */
@@ -97,6 +99,7 @@ class MultiDiffEntries {
 
 	public constructor(
 		documents: CodeEditorOverlayDocuments,
+		scope: CodeEditorOverlayDocuments,
 		contents: FileTabContents | null,
 		changes: FileOverlayChanges,
 		listed: FileTabChangeList,
@@ -106,6 +109,7 @@ class MultiDiffEntries {
 		this.contents = contents;
 		this.documents = documents;
 		this.listed = listed;
+		this.scope = scope;
 		this.tabId = tabId;
 	}
 
@@ -199,9 +203,9 @@ class MultiDiffEntries {
 
 	private hold(side: FileChangeSide | null, path: string): SideHold {
 		if (side === null) return this.documents.openEmpty(path);
-		if (side.kind === 'git') return this.documents.openVersion(side);
+		if (side.kind === 'git') return this.scope.openVersion(side);
 		if (side.kind === 'disk') return this.documents.openDisk(side.resource);
-		const hold = this.documents.open(side.resource, { source: 'diff', text: true });
+		const hold = this.documents.open(side.resource, { source: 'restored', text: true });
 		if (hold.kind === 'text') return hold;
 		hold.release();
 		throw new Error('A file opened as text opened in the image preview.');
@@ -217,6 +221,7 @@ const nothingListed = (): null => null;
  */
 export function useMultiDiffEntries(
 	documents: CodeEditorOverlayDocuments,
+	scope: CodeEditorOverlayDocuments,
 	contents: FileTabContents | null,
 	changes: FileOverlayChanges | null,
 	listed: FileTabChangeList,
@@ -224,8 +229,10 @@ export function useMultiDiffEntries(
 ): MultiDiffListing | null {
 	const entries = useMemo(
 		() =>
-			changes === null ? null : new MultiDiffEntries(documents, contents, changes, listed, tabId),
-		[changes, contents, documents, listed, tabId],
+			changes === null
+				? null
+				: new MultiDiffEntries(documents, scope, contents, changes, listed, tabId),
+		[changes, contents, documents, listed, scope, tabId],
 	);
 	return useSyncExternalStore(
 		entries?.subscribe ?? subscribeToNothing,

@@ -7,11 +7,12 @@ import {
 	type CodeEditorOverlayHold,
 	type CodeEditorViewPosition,
 } from '../../code-editor';
-import type {
-	FileGrantSource,
-	FilePathRules,
-	FileResource,
-	FileSessionRegistry,
+import {
+	NO_FILE_TERMINAL,
+	type FileGrantSource,
+	type FilePathRules,
+	type FileResource,
+	type FileSessionRegistry,
 } from '../../file-session';
 import { isMarkdownPath, MARKDOWN_LANGUAGE_ID } from '../../markdown-preview';
 import {
@@ -58,8 +59,24 @@ type FileTabTextModel = Extract<
 /** Holds the file session of one set of documents. */
 type FileTabSessionLease = () => ReturnType<FileSessionRegistry['hold']>;
 
-/** Holds the session of the Workspace's files, or with `terminal` of that terminal's. */
-type FileTabSessionLeases = (terminal: string | null) => ReturnType<FileSessionRegistry['hold']>;
+/** The file sessions of one Workspace: its own, and those of its terminals, by their Presentations. */
+interface FileTabSessions {
+	/** Whether the Session still has a terminal. */
+	readonly has: (terminal: string) => boolean;
+	/** Holds the session of the Workspace's files, or with `terminal` of that terminal's. */
+	readonly hold: (terminal: string | null) => ReturnType<FileSessionRegistry['hold']>;
+	/** Calls `listener` each time a terminal may have come or gone; the returned call stops. */
+	readonly subscribe: (listener: () => void) => () => void;
+}
+
+/** The documents of the tabs' files on one machine. */
+interface FileTabMachineFiles {
+	readonly documents: CodeEditorOverlayDocuments;
+	/** Whether no terminal there that a tab names is left, so that nothing reads the files. */
+	gone: boolean;
+	/** The terminal they are read and saved through; null on the Workspace's machine. */
+	terminal: string | null;
+}
 
 /** The active tab's file, its own or a change's right side, and the document the tab holds. */
 export interface FileTabShown {
@@ -196,6 +213,9 @@ function isSearchInput(
  * shows its right side's; edits that no tab holds, to a file on a diff's left or in a list of changes,
  * open the file's own tab.
  * A tab that came back first shows where the device last kept that it was left.
+ * A file's text belongs to its machine, not to the terminal its tab was opened through: on the
+ * Workspace's machine the Workspace's own session reads and saves it, on another one a terminal there.
+ * Only what needs that terminal's own scope, as versions in Git, goes through it while it is open.
  */
 export class FileTabContents {
 	/** The tab that was active last. */
@@ -210,37 +230,39 @@ export class FileTabContents {
 	/** Makes the documents of one session's files, from the time the code editor has loaded. */
 	private create: ((lease: FileTabSessionLease) => CodeEditorOverlayDocuments) | null = null;
 	private disposed = false;
-	/**
-	 * The documents of the tabs, by the terminal whose files they read, the empty key for the
-	 * Workspace's own, each holding its session while it has any open.
-	 */
-	private readonly documents = new Map<string, CodeEditorOverlayDocuments>();
 	/** The unsaved edits that came back with a tab, by its id, until its document takes them. */
 	private readonly edits = new Map<string, FileTabEdits>();
+	/**
+	 * The documents of the tabs' files, by their machine, the empty key for the Workspace's, each
+	 * holding its session while it has any open.
+	 */
+	private readonly files = new Map<string, FileTabMachineFiles>();
 	/** A retarget is moving tabs, whose documents are followed once it is through. */
 	private retargeting = false;
 	private readonly holds = new Map<string, CodeEditorOverlayHold>();
 	/** By tab: the documents its hold came from, which a preview that reads elsewhere leaves. */
 	private readonly heldFrom = new Map<string, CodeEditorOverlayDocuments>();
-	/** Whether the Session still has a terminal, given by its Presentation. */
-	private readonly has: (terminal: string) => boolean;
-	private readonly leases: FileTabSessionLeases;
 	/** By tab: the text on the left of its diff. */
 	private readonly lefts = new Map<string, FileTabLeft>();
 	private readonly listeners = new Set<() => void>();
 	/** Where each tab's Markdown preview was left. */
 	private readonly markdownPlaces = new Map<string, FileTabMarkdownPlace>();
 	private pages: readonly FileTabPage[] = [];
-	/** Restored tabs not yet shown, whose files the backend admits as restored ones. */
-	private readonly restored: Set<string>;
 	/** Opens of a list of changes that has been scrolled to the change they name. */
 	private readonly revealed = new WeakSet<FileTabChangeList>();
+	/** The documents of what only an open terminal's own scope serves, by the terminal. */
+	private readonly scopes = new Map<string, CodeEditorOverlayDocuments>();
 	private readonly searchEditorOf: FileTabSearchEditorFactory;
 	/** Each open search editor, by its tab's id. */
 	private readonly searchEditors = new Map<string, FileTabSearchEditor>();
+	private readonly sessions: FileTabSessions;
 	private shown: FileTabShown | null = null;
 	/** The documents of the active tab's files, or of the Workspace's own without one. */
 	private shownDocuments: CodeEditorOverlayDocuments | null = null;
+	/** What `getScope` gives. */
+	private shownScope: CodeEditorOverlayDocuments | null = null;
+	/** Each terminal the tabs go through and whether the Session had it, as last published. */
+	private terminals = '';
 	/**
 	 * The tabs that Panels of this window show besides the active one, which hold their documents
 	 * and show them as the active tab does; null where the overlay shows the active tab alone.
@@ -252,7 +274,11 @@ export class FileTabContents {
 	 */
 	private readonly views = new Map<
 		string,
-		{ readonly documents: CodeEditorOverlayDocuments | null; readonly shown: FileTabShown | null }
+		{
+			readonly documents: CodeEditorOverlayDocuments | null;
+			readonly scope: CodeEditorOverlayDocuments | null;
+			readonly shown: FileTabShown | null;
+		}
 	>();
 	private unfollow: (() => void) | null = null;
 	/** By tab: stops reporting its text document's unsaved edits on it. */
@@ -261,15 +287,12 @@ export class FileTabContents {
 
 	public constructor(
 		store: FileOverlayStore,
-		leases: FileTabSessionLeases,
+		sessions: FileTabSessions,
 		searchEditorOf: FileTabSearchEditorFactory,
-		has: (terminal: string) => boolean,
 	) {
-		this.has = has;
-		this.leases = leases;
 		this.searchEditorOf = searchEditorOf;
+		this.sessions = sessions;
 		this.store = store;
-		this.restored = new Set(store.state.getInitialState().tabs.tabs.map((tab) => tab.id));
 	}
 
 	/**
@@ -285,6 +308,13 @@ export class FileTabContents {
 	public readonly getDocuments = (): CodeEditorOverlayDocuments | null => this.shownDocuments;
 
 	/**
+	 * The documents of what only the own scope of the active tab's terminal serves: versions in Git
+	 * and the images of a Markdown text. Once the terminal has closed, and for a tab without one, they
+	 * are those `getDocuments` gives.
+	 */
+	public readonly getScope = (): CodeEditorOverlayDocuments | null => this.shownScope;
+
+	/**
 	 * What a tab that a Panel of this window shows holds of a file it can write, as `getShown` gives
 	 * the active tab's; null until it is visible and its documents are attached.
 	 */
@@ -294,6 +324,10 @@ export class FileTabContents {
 	/** The documents a visible tab reads, as `getDocuments` gives the active tab's. */
 	public readonly getViewDocuments = (tabId: string): CodeEditorOverlayDocuments | null =>
 		this.views.get(tabId)?.documents ?? null;
+
+	/** What a visible tab reads in its terminal's scope, as `getScope` gives the active tab's. */
+	public readonly getViewScope = (tabId: string): CodeEditorOverlayDocuments | null =>
+		this.views.get(tabId)?.scope ?? null;
 
 	/** Holds the documents of the tabs that Panels of this window show, and lets the others go. */
 	public showVisible(tabIds: ReadonlySet<string>): void {
@@ -338,6 +372,7 @@ export class FileTabContents {
 			}
 		}
 		const unfollow = [
+			this.sessions.subscribe(() => this.followSessions()),
 			this.store.openings.subscribe(() => this.follow()),
 			this.store.state.subscribe(() => this.follow()),
 		];
@@ -778,10 +813,6 @@ export class FileTabContents {
 		this.edits.set(id, edits);
 		const editor = edits.asText ? 'text-editor' : undefined;
 		if (editor !== undefined && open?.editor === undefined) this.takeHold(id)?.release();
-		// The backend admits its file as it admits a restored tab's.
-		if (open === undefined && (input.kind === 'file' || input.kind === 'search-file')) {
-			this.restored.add(id);
-		}
 		this.store.dispatch({
 			active,
 			editor,
@@ -802,7 +833,7 @@ export class FileTabContents {
 		const kept = new Map<string, CodeEditorViewPosition>();
 		for (const tab of this.store.state.getState().tabs.tabs) {
 			const key = tabViewStateKey(tab);
-			const documents = this.documents.get(tab.terminal ?? '');
+			const documents = this.files.get(tab.machine ?? '')?.documents;
 			const position =
 				key === null || documents === undefined ? null : codeEditorViewPosition(documents, key);
 			if (position !== null) kept.set(tab.id, position);
@@ -824,12 +855,15 @@ export class FileTabContents {
 		this.lefts.clear();
 		this.holds.clear();
 		this.heldFrom.clear();
-		for (const documents of this.documents.values()) documents.dispose();
-		this.documents.clear();
+		for (const { documents } of this.files.values()) documents.dispose();
+		this.files.clear();
+		for (const documents of this.scopes.values()) documents.dispose();
+		this.scopes.clear();
 		this.create = null;
 		this.pages = [];
 		this.shown = null;
 		this.shownDocuments = null;
+		this.shownScope = null;
 		this.views.clear();
 		this.notify();
 		this.listeners.clear();
@@ -839,6 +873,7 @@ export class FileTabContents {
 	private follow(): void {
 		if (this.create === null || this.retargeting) return;
 		this.rehome();
+		this.moveFiles();
 		// Each choice is a change of the tabs, which are followed as it is made.
 		for (const { id } of this.store.state.getState().tabs.tabs) {
 			const editor = this.store.openings.takeEditor(id);
@@ -867,7 +902,7 @@ export class FileTabContents {
 			this.searchEditors.delete(tabId);
 			editor.dispose();
 		}
-		for (const tabIds of [this.edits, this.markdownPlaces, this.restored]) {
+		for (const tabIds of [this.edits, this.markdownPlaces]) {
 			for (const tabId of tabIds.keys()) if (!open.has(tabId)) tabIds.delete(tabId);
 		}
 		// A tab with unsaved edits its document has yet to take holds it at once, as does one whose
@@ -898,23 +933,24 @@ export class FileTabContents {
 					: { hold, path, preview, tabId };
 		}
 		const shownDocuments = this.documentsOf(active);
+		const shownScope = this.scopeOf(active);
 		const viewsChanged = this.followVisible(tabs.tabs);
 		const showing =
 			this.visible === null && active !== undefined
-				? new Map([[active.id, { documents: shownDocuments, shown }]])
+				? new Map([[active.id, { scope: shownScope, shown }]])
 				: this.views;
 		const pages = keepFileTabPages(this.pages, tabs.tabs, showing, this.holds);
 		const changed = viewsChanged || pages !== this.pages;
 		this.pages = pages;
+		const moved = shownDocuments !== this.shownDocuments || shownScope !== this.shownScope;
+		this.shownDocuments = shownDocuments;
+		this.shownScope = shownScope;
 		if (shown === this.shown) {
-			if (shownDocuments === this.shownDocuments && !changed) return;
-			this.shownDocuments = shownDocuments;
-			this.notify();
+			if (moved || changed) this.notify();
 			return;
 		}
 		if (shown?.tabId !== this.shown?.tabId) this.arrived = shown?.tabId ?? null;
 		this.shown = shown;
-		this.shownDocuments = shownDocuments;
 		this.notify();
 		this.followMarkdown();
 	}
@@ -935,6 +971,7 @@ export class FileTabContents {
 			const hold = this.hold(tab);
 			const before = this.views.get(tab.id);
 			const documents = this.documentsOf(tab);
+			const scope = this.scopeOf(tab);
 			let shown: FileTabShown | null = null;
 			if (hold !== null) {
 				const path = fileTabPath(tab.input);
@@ -945,51 +982,114 @@ export class FileTabContents {
 						? kept
 						: { hold, path, preview, tabId: tab.id };
 			}
-			if (before?.shown === shown && before.documents === documents) continue;
-			this.views.set(tab.id, { documents, shown });
+			const stays = before?.documents === documents && before.scope === scope;
+			if (stays && before.shown === shown) continue;
+			this.views.set(tab.id, { documents, scope, shown });
 			changed = true;
 		}
 		return changed;
 	}
 
 	/**
-	 * Moves each tab that holds no document yet, of a terminal the Session no longer has and of a file
-	 * on the Workspace's machine, to the Workspace's own session, which asks for its one file as it
-	 * does for a restored tab's, wherever the file lies. A tab that holds its document keeps the
-	 * terminal's session, which reads and saves the file while the window's connection lasts. A
-	 * terminal on another machine leaves no session there, so its tabs stay, as no longer available.
+	 * Follows the terminals the tabs go through as the Session publishes a change, which the Panels'
+	 * contents follow first: they may name another terminal on the machine of one that closed.
 	 */
-	private rehome(): void {
-		const ids = this.store.state
-			.getState()
-			.tabs.tabs.filter(
-				({ id, machine, terminal }) =>
-					terminal !== undefined &&
-					machine === undefined &&
-					!this.holds.has(id) &&
-					!this.has(terminal),
-			)
-			.map(({ id }) => id);
-		if (ids.length === 0) return;
-		for (const id of ids) this.restored.add(id);
-		this.store.dispatch({ ids, type: 'tabs-rehomed' });
+	private followSessions(): void {
+		const { tabs } = this.store.state.getState().tabs;
+		const named = new Set([...tabs, ...this.files.values()].map(({ terminal }) => terminal));
+		const terminals = [...named]
+			.map((terminal) => (terminal ? `${terminal} ${String(this.sessions.has(terminal))}` : ''))
+			.join('\n');
+		// A Session publishes far more often than a terminal comes or goes.
+		if (terminals === this.terminals) return;
+		this.terminals = terminals;
+		setTimeout(() => this.follow(), 0);
 	}
 
 	/**
-	 * The documents of a tab's files, those of the terminal whose files it shows, or of the
-	 * Workspace's own for a tab without one and for none; null until the code editor has loaded.
+	 * Takes the tabs of a terminal the Session no longer has off it. Where their files are on the
+	 * Workspace's machine, the Workspace's own session, which has read and saved their text all along,
+	 * serves the rest from now on, as it does after a reload; on another machine another terminal there
+	 * does, and without one they keep theirs, as no longer available.
+	 */
+	private rehome(): void {
+		for (const terminal of this.scopes.keys()) {
+			// The views let go of its documents as they take others.
+			if (!this.sessions.has(terminal)) this.scopes.delete(terminal);
+		}
+		const moved = new Map<string | undefined, string[]>();
+		for (const { id, machine, terminal } of this.store.state.getState().tabs.tabs) {
+			if (terminal === undefined || this.sessions.has(terminal)) continue;
+			const next = machine === undefined ? undefined : this.terminalOn(machine, terminal);
+			if (next !== terminal) moved.set(next, [...(moved.get(next) ?? []), id]);
+		}
+		for (const [terminal, ids] of moved) {
+			this.store.dispatch({ ids, terminal, type: 'tabs-rehomed' });
+		}
+	}
+
+	/**
+	 * Moves the files on each other machine to another terminal there once the one they went through
+	 * has closed. Without one, text the file holds too gives way to the message that the file is no
+	 * longer available here, while unsaved text stays, and is saved for as long as the window's
+	 * connection lasts; a terminal opened there later serves the files again.
+	 */
+	private moveFiles(): void {
+		for (const [machine, files] of this.files) {
+			if (files.terminal === null) continue;
+			const terminal = this.terminalOn(machine, files.terminal);
+			const gone = !this.sessions.has(terminal);
+			if (gone === files.gone && (gone || terminal === files.terminal)) continue;
+			files.gone = gone;
+			if (!gone) files.terminal = terminal;
+			files.documents.move();
+		}
+	}
+
+	/** `named` while the Session has it, or else another terminal on `machine` that a tab names. */
+	private terminalOn(machine: string, named: string): string {
+		const { tabs } = this.store.state.getState().tabs;
+		const others = tabs.flatMap((tab) => (tab.machine === machine ? (tab.terminal ?? []) : []));
+		return [named, ...others].find((terminal) => this.sessions.has(terminal)) ?? named;
+	}
+
+	/**
+	 * The documents of a tab's files, by the machine that holds them, or of the Workspace's own for no
+	 * tab; null until the code editor has loaded.
 	 */
 	private documentsOf(tab: FileTab | undefined): CodeEditorOverlayDocuments | null {
 		const { create } = this;
 		if (create === null) return null;
-		const terminal = tab?.terminal ?? null;
-		const key = terminal ?? '';
-		let documents = this.documents.get(key);
-		if (documents === undefined) {
-			documents = create(() => this.leases(terminal));
-			this.documents.set(key, documents);
+		const machine = tab?.machine ?? '';
+		const made = this.files.get(machine);
+		if (made !== undefined) return made.documents;
+		// Without a terminal there the Workspace's own session would read the same path on its machine.
+		const terminal =
+			tab?.machine === undefined
+				? null
+				: this.terminalOn(tab.machine, tab.terminal ?? NO_FILE_TERMINAL);
+		const files: FileTabMachineFiles = {
+			documents: create(() => this.sessions.hold(files.terminal)),
+			gone: terminal !== null && !this.sessions.has(terminal),
+			terminal,
+		};
+		this.files.set(machine, files);
+		return files.documents;
+	}
+
+	/** The documents of what only the own scope of a tab's terminal serves, as `getScope` says. */
+	private scopeOf(tab: FileTab | undefined): CodeEditorOverlayDocuments | null {
+		const { create } = this;
+		const documents = this.documentsOf(tab);
+		const terminal = tab?.terminal;
+		if (create === null || terminal === undefined || !this.sessions.has(terminal)) return documents;
+		if (this.files.get(tab?.machine ?? '')?.terminal === terminal) return documents;
+		let scope = this.scopes.get(terminal);
+		if (scope === undefined) {
+			scope = create(() => this.sessions.hold(terminal));
+			this.scopes.set(terminal, scope);
 		}
-		return documents;
+		return scope;
 	}
 
 	/**
@@ -1065,7 +1165,7 @@ export class FileTabContents {
 			input.kind === 'markdown-preview' &&
 			(held.viewStateKey !== input.resource.key || this.heldFrom.get(id) !== documents)
 		) {
-			// The preview moved to another file in its place, or to one another session reads.
+			// The preview moved to another file in its place, or to one on another machine.
 			const left = this.takeHold(id);
 			setTimeout(() => left?.release(), 0);
 			held = undefined;
@@ -1111,7 +1211,7 @@ export class FileTabContents {
 	): CodeEditorOverlayHold | null {
 		switch (input.kind) {
 			case 'change': {
-				const source = this.grantSource(id, 'diff');
+				const source = this.grantSource(id);
 				this.holdLeft(documents, id, input, source);
 				const { right } = input;
 				if (right.kind === 'untitled') return documents.openUntitled(right.name);
@@ -1120,7 +1220,7 @@ export class FileTabContents {
 					: null;
 			}
 			case 'commit-message':
-				return documents.open(input.resource, { source: 'diff', text: true });
+				return documents.open(input.resource, { source: 'restored', text: true });
 			case 'file':
 				return this.open(documents, id, input.resource, { text: editor !== undefined });
 			case 'git-output':
@@ -1198,16 +1298,18 @@ export class FileTabContents {
 		return documents.open(resource, {
 			codec,
 			encoding: this.store.openings.takeEncoding(tabId) ?? undefined,
-			source: this.grantSource(tabId, 'tree'),
+			source: this.grantSource(tabId),
 			text,
 		});
 	}
 
-	/** The gesture that admits the files of a tab's documents, as the tab first opens them. */
-	private grantSource(tabId: string, otherwise: FileGrantSource): FileGrantSource {
-		const restored = this.restored.delete(tabId);
-		const granted = this.store.openings.takeGrant(tabId);
-		return restored ? 'restored' : (granted ?? otherwise);
+	/**
+	 * What admits the files of a tab's documents as the tab first opens them: the gesture that names
+	 * one, or else the tab itself, as a restored one does. Its files may lie outside the folder of the
+	 * session that reads them, as those of another terminal's File Bar do.
+	 */
+	private grantSource(tabId: string): FileGrantSource {
+		return this.store.openings.takeGrant(tabId) ?? 'restored';
 	}
 
 	/** Takes a tab's document from it, for the caller to let go of; undefined while it holds none. */

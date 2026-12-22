@@ -17,11 +17,13 @@ type CodeEditorLoad =
 	| { readonly kind: 'ready'; readonly runtime: CodeEditorRuntime };
 
 interface FileTabDocuments {
-	/** The Workspace's documents, which a change's content holds its own from; null until attached. */
+	/** The documents of the tab's files, which a change's content holds its own from; null until attached. */
 	readonly documents: CodeEditorOverlayDocuments | null;
 	readonly load: CodeEditorLoad;
 	/** Loads the code editor again after its chunk failed to load. */
 	readonly retry: () => void;
+	/** The documents of what the tab's terminal alone serves, as versions in Git; null until attached. */
+	readonly scope: CodeEditorOverlayDocuments | null;
 	/**
 	 * The file and document of the active tab, or of the tab a Panel shows; null without one or until
 	 * the documents are attached.
@@ -77,15 +79,17 @@ export function useFileTabDocuments(
 		if (contents === null) return noDocuments();
 		return tabId === undefined ? contents.getDocuments() : contents.getViewDocuments(tabId);
 	});
-	const shown = useSyncExternalStore(contents?.subscribe ?? subscribeToNothing, shownOf, shownOf);
-	const documents = useSyncExternalStore(
-		contents?.subscribe ?? subscribeToNothing,
-		documentsOf,
-		documentsOf,
-	);
+	const scopeOf = useMemoizedFn((): CodeEditorOverlayDocuments | null => {
+		if (contents === null) return noDocuments();
+		return tabId === undefined ? contents.getScope() : contents.getViewScope(tabId);
+	});
+	const subscribe = contents?.subscribe ?? subscribeToNothing;
+	const shown = useSyncExternalStore(subscribe, shownOf, shownOf);
+	const documents = useSyncExternalStore(subscribe, documentsOf, documentsOf);
+	const scope = useSyncExternalStore(subscribe, scopeOf, scopeOf);
 	const retry = useMemoizedFn(() => {
 		setLoad(LOADING);
 		setAttempt((count) => count + 1);
 	});
-	return { documents, load, retry, shown };
+	return { documents, load, retry, scope, shown };
 }

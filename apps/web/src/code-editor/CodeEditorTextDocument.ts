@@ -131,6 +131,11 @@ export interface CodeEditorTextDocumentOptions<Model> {
 	readonly guessEncoding?:
 		| ((signal: AbortSignal) => Promise<FileResult<string | null>>)
 		| undefined;
+	/**
+	 * Whether its text stays though no terminal serves the file here any more, as beside edits it is
+	 * compared with; its own edits always stay.
+	 */
+	readonly keepsUnserved?: (() => boolean) | undefined;
 	/** The Client's ceiling in bytes before VS Code's large-file confirmation. */
 	readonly limit: number;
 	/** Reads the file as text, as `FileContentPort.read` does with the document's path. */
@@ -180,7 +185,8 @@ const SKIPPED: CodeEditorSaveOutcome = { kind: 'skipped' };
  * changed the file. Saves run one at a time, and those asked for while one runs share the next. A
  * reload never touches unsaved edits, nor text edited while its read ran; one asked for while a save
  * runs follows the save, so a change another writer made meanwhile still arrives. A file gone from
- * disk keeps its text, marked deleted until the file is found again or a save writes it.
+ * disk keeps its text, marked deleted until the file is found again or a save writes it. Once no
+ * terminal serves the file here any more, text that matches it gives way to that failure.
  */
 export class CodeEditorTextDocument<Model extends CodeEditorTextModel> {
 	/** Whether no file holds the text until Save As writes one. */
@@ -617,16 +623,36 @@ export class CodeEditorTextDocument<Model extends CodeEditorTextModel> {
 		result: FileResult<FileContent>,
 	): CodeEditorTextDocumentState<Model> | null {
 		if (result.kind === 'error') {
+			const { error } = result;
+			if (error.code === 'terminal-closed') return this.unserved(shown, error);
 			// A file gone from disk keeps its text, as VS Code's orphaned model does.
-			return result.error.code === 'not-found' && !shown.deleted
-				? { ...shown, deleted: true }
-				: null;
+			return error.code === 'not-found' && !shown.deleted ? { ...shown, deleted: true } : null;
 		}
 		// The file is there again, whatever the read found in it.
 		const found = shown.deleted ? { ...shown, deleted: false } : null;
 		if (result.value.kind !== 'text') return found;
 		if (this.writable && (shown.unsaved || this.saving !== null)) return found;
 		return this.take(shown, result.value);
+	}
+
+	/**
+	 * What the text becomes once no terminal serves its file here any more: `error` in its place where
+	 * the file holds the same, and otherwise the text, which nothing else keeps.
+	 */
+	private unserved(
+		shown: CodeEditorTextState<Model>,
+		error: FileError,
+	): CodeEditorTextDocumentState<Model> | null {
+		if (shown.unsaved || shown.deleted || this.options.keepsUnserved?.() === true) return null;
+		if (this.saving !== null) {
+			this.reloadAfterSave = true;
+			return null;
+		}
+		this.unwatch?.();
+		this.unwatch = null;
+		// The editors that show the model let go of it first.
+		setTimeout(() => shown.model.dispose(), 0);
+		return { error, kind: 'error' };
 	}
 
 	/** Takes a read's text into the shown model, which then matches the file. */

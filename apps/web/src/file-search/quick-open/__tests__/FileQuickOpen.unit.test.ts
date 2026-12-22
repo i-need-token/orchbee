@@ -115,6 +115,7 @@ function machine() {
 		has: () => true,
 		machineOf: () => 'local',
 		session: null,
+		subscribe: () => () => undefined,
 		open: (workspaceId) => {
 			const session = port.open(workspaceId);
 			return {

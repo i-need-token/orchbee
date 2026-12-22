@@ -1,11 +1,18 @@
 import { describe, expect, it } from 'vitest';
 
-import { FileSessionRegistry, MemoryFileSessionPort } from '../../file-session';
+import {
+	FileSessionRegistry,
+	MemoryFileSessionPort,
+	type FileWorkspaceSession,
+} from '../../file-session';
 import { CodeEditorFileDocuments } from '../CodeEditorFileDocuments';
 
 class FakeModel {
+	private readonly listeners = new Set<() => void>();
+	private version = 1;
+
 	public getAlternativeVersionId(): number {
-		return 1;
+		return this.version;
 	}
 
 	public getEOL(): string {
@@ -17,11 +24,12 @@ class FakeModel {
 	}
 
 	public getVersionId(): number {
-		return 1;
+		return this.version;
 	}
 
-	public onDidChangeContent(): { dispose(): void } {
-		return { dispose: () => undefined };
+	public onDidChangeContent(listener: () => void): { dispose(): void } {
+		this.listeners.add(listener);
+		return { dispose: () => this.listeners.delete(listener) };
 	}
 
 	public disposals = 0;
@@ -34,13 +42,45 @@ class FakeModel {
 	public dispose(): void {
 		this.disposals += 1;
 	}
+
+	public edit(text: string): void {
+		this.text = text;
+		this.version += 1;
+		for (const listener of this.listeners) listener();
+	}
 }
 
 const WORKSPACE = 'workspace';
 const FILE = { key: '/root/a.txt', path: '/root/a.txt' };
+const OTHER = { key: '/root/b.txt', path: '/root/b.txt' };
+
+const MODELS: ConstructorParameters<typeof CodeEditorFileDocuments<FakeModel, never>>[0]['models'] =
+	{
+		create: (content) => new FakeModel(content.text),
+		fileName: (_model, name) => name,
+		highlight: () => undefined,
+		mark: () => undefined,
+		marked: () => [],
+		update: (model, content) => model.edit(content.text),
+	};
 
 async function settle(): Promise<void> {
 	for (let turn = 0; turn < 20; turn += 1) await Promise.resolve();
+}
+
+/** Opens a file as text; `model` gives the model it shows. */
+function openText(documents: CodeEditorFileDocuments<FakeModel, never>, resource: typeof FILE) {
+	const hold = documents.open(resource, { source: 'restored', text: true });
+	if (hold.kind !== 'text') throw new Error('Expected a text document.');
+	const { document } = hold;
+	return {
+		document,
+		model: (): FakeModel => {
+			const state = document.getState();
+			if (state.kind !== 'text') throw new Error(`Expected text, got ${state.kind}.`);
+			return state.model;
+		},
+	};
 }
 
 describe('CodeEditorFileDocuments', () => {
@@ -51,16 +91,7 @@ describe('CodeEditorFileDocuments', () => {
 		const sessions = new FileSessionRegistry(port);
 		const documents = new CodeEditorFileDocuments<FakeModel, never>({
 			lease: () => sessions.hold(WORKSPACE),
-			models: {
-				create: (content) => new FakeModel(content.text),
-				fileName: (_model, name) => name,
-				highlight: () => undefined,
-				mark: () => undefined,
-				marked: () => [],
-				update: (model, content) => {
-					model.text = content.text;
-				},
-			},
+			models: MODELS,
 		});
 
 		const first = documents.open(FILE, { source: 'tree', text: false });
@@ -84,5 +115,94 @@ describe('CodeEditorFileDocuments', () => {
 		second.release();
 		expect(shown.model.disposals).toBe(1);
 		expect(port.openWorkspaces()).toEqual([]);
+	});
+
+	it('goes on in the session that takes the place of its own, with unsaved text and a save that runs', async () => {
+		const port = new MemoryFileSessionPort({
+			answering: 'manual',
+			capabilities: ['files', 'files-edit'],
+		});
+		const answer = async (): Promise<void> => {
+			do await settle();
+			while (port.flush() > 0);
+		};
+		port.setRoot(WORKSPACE, '/root');
+		for (const { path } of [FILE, OTHER]) port.writeFile(path, 'one\n');
+		const sessions = new FileSessionRegistry(port);
+		let terminal: string | null = 'terminal';
+		const documents = new CodeEditorFileDocuments<FakeModel, never>({
+			lease: () => sessions.hold(WORKSPACE, terminal),
+			models: MODELS,
+		});
+		const saved = openText(documents, FILE);
+		const edited = openText(documents, OTHER);
+		await answer();
+		const models = [saved.model(), edited.model()];
+		saved.model().edit('saved\n');
+		edited.model().edit('edited\n');
+		const saving = saved.document.save();
+		await settle();
+
+		terminal = null;
+		documents.move();
+		await settle();
+		// The save that runs keeps the session it began in.
+		expect(port.openWorkspaces()).toEqual([WORKSPACE, WORKSPACE]);
+		await answer();
+		expect((await saving).kind).toBe('saved');
+		expect(port.openWorkspaces()).toEqual([WORKSPACE]);
+		expect([saved.model(), edited.model()]).toEqual(models);
+		expect(models.map(({ text }) => text)).toEqual(['saved\n', 'edited\n']);
+
+		const later = edited.document.save();
+		await answer();
+		expect((await later).kind).toBe('saved');
+		port.writeFile(FILE.path, 'two\n');
+		await answer();
+		expect(saved.model().text).toBe('two\n');
+	});
+
+	it("reads a version of a repository its session's Git does not list while the file is granted", async () => {
+		const port = new MemoryFileSessionPort();
+		port.setRoot(WORKSPACE, '/root');
+		const path = '/outside/a.txt';
+		port.writeFile(path, 'new\n');
+		port.git.setShow('/outside', 'HEAD', path, 'old\n');
+		const granted = new Set<string>();
+		const session = port.open(WORKSPACE);
+		const serving: FileWorkspaceSession = {
+			...session,
+			git: {
+				...session.git,
+				show: (request, signal) =>
+					granted.has(request.path)
+						? session.git.show(request, signal)
+						: Promise.resolve({ error: { code: 'not-found' }, kind: 'error' }),
+			},
+			grants: {
+				...session.grants,
+				grant: (asked, source, signal) => {
+					granted.add(asked);
+					return session.grants.grant(asked, source, signal);
+				},
+				ungrant: (paths) => {
+					for (const each of paths) granted.delete(each);
+					session.grants.ungrant(paths);
+				},
+			},
+		};
+		const documents = new CodeEditorFileDocuments<FakeModel, never>({
+			lease: () => ({ release: () => undefined, session: serving }),
+			models: MODELS,
+		});
+		const { document } = documents.openVersion({
+			ref: 'HEAD',
+			repository: '/outside',
+			resource: { key: path, path },
+		});
+		await settle();
+		const shown = document.getState();
+		expect(shown.kind === 'text' ? shown.model.text : shown.kind).toBe('old\n');
+		expect(granted.size).toBe(0);
 	});
 });

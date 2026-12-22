@@ -28,6 +28,8 @@ interface FileTabShownContentProps {
 	/** The documents of the tab's files; null until they are attached. */
 	readonly documents: CodeEditorOverlayDocuments | null;
 	readonly runtime: Awaited<ReturnType<typeof loadCodeEditor>>;
+	/** The documents of what the tab's terminal alone serves, as versions in Git; null until attached. */
+	readonly scope: CodeEditorOverlayDocuments | null;
 	/** The tab's file and document; null for a tab that shows none. */
 	readonly shown: FileTabShown | null;
 	/** The tab a view shows; the active tab when absent. */
@@ -44,6 +46,7 @@ export function FileTabShownContent({
 	contents,
 	documents,
 	runtime,
+	scope,
 	shown,
 	shownTab,
 }: FileTabShownContentProps): ReactNode {
@@ -54,22 +57,24 @@ export function FileTabShownContent({
 	const input = active?.input ?? null;
 	if (active === null || input === null) return null;
 	if (input.kind === 'change') {
-		return documents === null ? null : (
+		return documents === null || scope === null ? null : (
 			<FileTabChange
 				change={input}
 				documents={documents}
 				runtime={runtime}
+				scope={scope}
 				tabId={active.id}
 				terminal={active.terminal}
 			/>
 		);
 	}
 	if (isFileTabChangeList(input)) {
-		return documents === null ? null : (
+		return documents === null || scope === null ? null : (
 			<FileTabMultiDiff
 				documents={documents}
 				multiDiff={input}
 				runtime={runtime}
+				scope={scope}
 				tabId={active.id}
 			/>
 		);
@@ -116,17 +121,17 @@ export function FileTabShownContent({
 	}
 	if (hold.kind === 'text') {
 		if (shown.preview === 'markdown-preview') {
-			if (documents === null) return null;
+			if (scope === null) return null;
 			return (
 				<>
 					{git}
 					<FileTabMarkdownPreview
 						contents={contents}
-						documents={documents}
 						hold={hold}
 						input={input}
 						name={name}
 						runtime={runtime}
+						scope={scope}
 						tabId={tabId}
 					/>
 				</>
@@ -156,11 +161,11 @@ export function FileTabShownContent({
 				<FileTabTextEditor
 					commitMessage={input.kind === 'commit-message'}
 					document={hold.document}
-					documents={documents}
 					emptyHint={input.kind === 'untitled'}
 					name={name}
 					resource={resource}
 					runtime={runtime}
+					scope={scope}
 					tabId={tabId}
 					viewStateKey={hold.viewStateKey}
 					viewStates={hold.viewStates}

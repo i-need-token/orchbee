@@ -13,6 +13,7 @@ import {
 	type FileTreePort,
 	type FileWorkspaceSession,
 	type FileWritten,
+	type GitPort,
 	type GitSummaryEvent,
 } from '../file-session';
 import type { CodeEditorTextRange } from './code-editor-text-handle';
@@ -126,7 +127,7 @@ interface CodeEditorFileModels<Model> {
 }
 
 interface CodeEditorFileDocumentsOptions<Model> {
-	/** Holds the Workspace's file session; the documents hold it while any is open. */
+	/** Holds the session that serves the files now; the documents hold it while any is open. */
 	readonly lease: () => CodeEditorFileSessionLease;
 	readonly models: CodeEditorFileModels<Model>;
 }
@@ -282,9 +283,10 @@ type DocumentEntry<Model extends CodeEditorTextModel> = FileDocument<Model> &
 
 /** A file some document shows, granted to the session while any does. */
 interface OpenedFile {
-	readonly grant: AbortController;
-	/** Settles once the grant does, given or not; a read waits for it, so it may pass the root. */
-	readonly granted: Promise<void>;
+	/** Gives up the grant asked for last, while it is still asked for. */
+	grant: AbortController;
+	/** Settles once that grant does, given or not; a read waits for it, so it may pass the root. */
+	granted: Promise<void>;
 	/** Whether the backend holds the grant, which closing the file gives back. */
 	held: boolean;
 	readonly path: string;
@@ -300,7 +302,8 @@ interface OpenedFile {
  * snapshot that ends a gap in the stream. Versions of files in Git, which the diffs of Source
  * Control's changes show, are read again whenever their repository's status moves on, as VS Code
  * reads its `git:` documents again on every change to the repository; a commit's version and what a
- * file's local history kept never change. The session is held while any document is open.
+ * file's local history kept never change. The session is held while any document is open, and
+ * another may take its place while they are, as `move` says.
  */
 export class CodeEditorFileDocuments<
 	Model extends CodeEditorTextModel,
@@ -330,8 +333,12 @@ export class CodeEditorFileDocuments<
 	private readonly untitled = new Map<string, UntitledEntry<Model>>();
 	private unfollow: (() => void) | null = null;
 	private unfollowGit: (() => void) | null = null;
+	/** The repositories the session's Git does not list, whose versions were read all the same. */
+	private readonly unlisted = new Set<string>();
 	/** By the reference, the encoding asked for and the file's key. */
 	private readonly versions = new Map<string, VersionEntry<Model>>();
+	/** What still writes files, whose session a move leaves only once it ended. */
+	private readonly writes = new Set<Promise<unknown>>();
 
 	public constructor(options: CodeEditorFileDocumentsOptions<Model>) {
 		this.options = options;
@@ -419,15 +426,19 @@ export class CodeEditorFileDocuments<
 			this.versions,
 			`${ref}:${encoding ?? ''}:${resource.key}`,
 			() => {
-				const { git } = this.hold().session;
-				this.unfollowGit ??= git.subscribe((event) => this.followGit(event));
+				const lease = this.hold();
+				this.unfollowGit ??= lease.session.git.subscribe((event) => this.followGit(event));
 				const { path } = resource;
 				return {
 					commit: /^[0-9a-f]+$/u.test(ref),
 					document: this.textDocument(
 						path,
 						(options, signal) =>
-							git.show({ ...options, mode: 'text', path, ref, repository }, signal),
+							this.showVersion(
+								this.served(lease),
+								{ ...options, mode: 'text', path, ref, repository },
+								signal,
+							),
 						undefined,
 						encoding,
 					),
@@ -492,7 +503,7 @@ export class CodeEditorFileDocuments<
 		resource: FileResource,
 		derived: CodeEditorDerivedText,
 	): CodeEditorTextHold<Model> {
-		const source = this.open(resource, { source: 'diff', text: true });
+		const source = this.open(resource, { source: 'restored', text: true });
 		if (source.kind !== 'text') {
 			source.release();
 			throw new Error('A file opened as text opened in the image preview.');
@@ -697,6 +708,32 @@ export class CodeEditorFileDocuments<
 		if (state.kind === 'text') this.options.models.highlight(state.model, highlights);
 	}
 
+	/**
+	 * Takes the session that `lease` holds now in place of the one the documents hold, as once the
+	 * terminal whose session read the files has closed, and reads what they show again, also from the
+	 * same session, which may have stopped serving the files or serve them again. Each file is asked
+	 * for as a restored tab's is, wherever it lies. The documents stay, with their unsaved text and
+	 * undo steps, and the next save goes through the new session, while one that still runs ends in
+	 * the session it began in.
+	 */
+	public move(): void {
+		const left = this.lease;
+		if (left === null) return;
+		const next = this.options.lease();
+		if (next.session === left.session) {
+			next.release();
+			// The session refused what was asked for while it did not serve the files.
+			for (const file of this.files.values()) {
+				if (!file.held) this.ask(left.session, file, 'restored');
+			}
+		} else {
+			this.takeLease(left, next);
+		}
+		for (const entries of [this.documents, this.versions]) {
+			for (const { document } of entries.values()) document.reload();
+		}
+	}
+
 	/** Closes every document, gives back every grant and lets go of the session. */
 	public dispose(): void {
 		if (this.disposed) return;
@@ -761,6 +798,8 @@ export class CodeEditorFileDocuments<
 			encoding,
 			exists: own?.exists,
 			guessEncoding: own?.guessEncoding,
+			// What edits are compared with stays beside them.
+			keepsUnserved: own?.write === undefined ? () => this.holdsUnsaved() : undefined,
 			limit: this.lease?.session.remote === true ? REMOTE_LIMIT : LOCAL_LIMIT,
 			read,
 			size: own?.size,
@@ -816,7 +855,7 @@ export class CodeEditorFileDocuments<
 		options: CodeEditorFileCreateOptions,
 	): CodeEditorTextHold<Model> {
 		const { entry, release } = this.takeDocument(id, () =>
-			this.create('text', resource, 'diff', options),
+			this.create('text', resource, 'restored', options),
 		);
 		if (entry.kind === 'text') return { document: entry.document, release };
 		release();
@@ -837,23 +876,32 @@ export class CodeEditorFileDocuments<
 	): DocumentEntry<Model> {
 		const lease = this.hold();
 		const file = this.openFile(lease.session, resource, source);
-		const { content, mutations, tree } = lease.session;
 		const { path } = resource;
+		/** The session that serves the file by then, once it was asked for the file. */
+		const granted = async (): Promise<FileWorkspaceSession> => {
+			for (;;) {
+				const { granted: asked } = file;
+				await asked;
+				if (asked === file.granted) return this.served(lease);
+			}
+		};
 		if (kind === 'bytes') {
 			const limit = lease.session.remote ? REMOTE_LIMIT : BYTES_LIMIT;
 			const document = new FileBytesDocument({
-				read: (signal) =>
-					file.granted.then(() => content.read({ limit, mode: 'bytes', path }, signal)),
+				read: async (signal) => {
+					const { content } = await granted();
+					return content.read({ limit, mode: 'bytes', path }, signal);
+				},
 			});
 			return { current: true, document, holders: 0, kind, resource };
 		}
 		if (kind === 'image') {
 			const document = new ImagePreviewDocument({
 				path,
-				read: (signal) =>
-					file.granted.then(() =>
-						content.read({ limit: IMAGE_LIMIT, mode: 'bytes', path }, signal),
-					),
+				read: async (signal) => {
+					const { content } = await granted();
+					return content.read({ limit: IMAGE_LIMIT, mode: 'bytes', path }, signal);
+				},
 			});
 			return { current: true, document, holders: 0, kind, resource };
 		}
@@ -861,9 +909,11 @@ export class CodeEditorFileDocuments<
 			const document = new MediaPreviewDocument({
 				limit: lease.session.remote ? REMOTE_LIMIT : LOCAL_MEDIA_LIMIT,
 				path,
-				read: (limit, signal) =>
-					file.granted.then(() => content.read({ limit, mode: 'bytes', path }, signal)),
-				size: (signal) => fileSize(tree, path, signal),
+				read: async (limit, signal) => {
+					const { content } = await granted();
+					return content.read({ limit, mode: 'bytes', path }, signal);
+				},
+				size: async (signal) => fileSize((await granted()).tree, path, signal),
 			});
 			return { current: true, document, holders: 0, kind, resource };
 		}
@@ -871,27 +921,34 @@ export class CodeEditorFileDocuments<
 		const writable = editable && lease.session.capabilities.has('files-edit');
 		const document = this.textDocument(
 			path,
-			({ encoding, forceText, limit }, signal) =>
-				file.granted.then(() =>
-					content.read({ encoding, forceText, history, limit, mode: 'text', path }, signal),
-				),
+			async ({ encoding, forceText, limit }, signal) => {
+				const { content } = await granted();
+				return content.read({ encoding, forceText, history, limit, mode: 'text', path }, signal);
+			},
 			{
 				codec,
 				...(history === undefined
 					? {
-							guessEncoding: (signal: AbortSignal) =>
-								file.granted.then(() => content.guessEncoding(path, signal)),
-							size: (signal: AbortSignal) => fileSize(tree, path, signal),
+							guessEncoding: async (signal: AbortSignal) =>
+								(await granted()).content.guessEncoding(path, signal),
+							size: async (signal: AbortSignal) => fileSize((await granted()).tree, path, signal),
 						}
 					: {}),
 				...(writable
 					? {
 							createFile: (signal: AbortSignal) =>
-								mutations.create({ path, requestId: fileRequestId(), type: 'file' }, signal),
-							exists: (signal: AbortSignal) =>
-								file.granted.then(() => fileExists(tree, path, signal)),
-							write: (request, signal) =>
-								file.granted.then(() => content.write({ ...request, path }, signal)),
+								this.writing(
+									this.served(lease).mutations.create(
+										{ path, requestId: fileRequestId(), type: 'file' },
+										signal,
+									),
+								),
+							exists: async (signal: AbortSignal) =>
+								fileExists((await granted()).tree, path, signal),
+							write: async (request, signal) => {
+								const { content } = await granted();
+								return this.writing(content.write({ ...request, path }, signal));
+							},
 						}
 					: {}),
 			},
@@ -912,24 +969,78 @@ export class CodeEditorFileDocuments<
 			opened.shownIn += 1;
 			return opened;
 		}
-		const grant = new AbortController();
 		const file: OpenedFile = {
-			grant,
-			granted: session.grants.grant(resource.path, source, grant.signal).then(
-				(result) => {
-					if (result.kind !== 'ok') return;
-					// Closed between the grant landing and this answer, too late for the abort.
-					if (grant.signal.aborted) session.grants.ungrant([resource.path]);
-					else file.held = true;
-				},
-				() => undefined,
-			),
+			grant: new AbortController(),
+			granted: Promise.resolve(),
 			held: false,
 			path: resource.path,
 			shownIn: 1,
 		};
+		this.ask(session, file, source);
 		this.files.set(resource.key, file);
 		return file;
+	}
+
+	/** Asks a session for a file, giving up what was still asked for before. */
+	private ask(session: FileWorkspaceSession, file: OpenedFile, source: FileGrantSource): void {
+		file.grant.abort();
+		const grant = new AbortController();
+		file.grant = grant;
+		file.held = false;
+		file.granted = session.grants.grant(file.path, source, grant.signal).then(
+			(result) => {
+				if (result.kind !== 'ok') return;
+				// Given up between the grant landing and this answer, too late for the abort.
+				if (grant.signal.aborted) session.grants.ungrant([file.path]);
+				else file.held = true;
+			},
+			() => undefined,
+		);
+	}
+
+	/**
+	 * Reads a file's version from Git. Of a repository the session does not list, as that of a diff
+	 * whose terminal has closed, Git reads the files the session was granted alone, so the version's is
+	 * asked for while it is read: as a Save As destination where the session saves, since the working
+	 * tree may no longer have it.
+	 */
+	private async showVersion(
+		{ capabilities, git, grants }: FileWorkspaceSession,
+		request: Parameters<GitPort['show']>[0],
+		signal: AbortSignal,
+	): Promise<FileResult<FileContent>> {
+		const listed = await git.show(request, signal);
+		const { path, repository } = request;
+		if (listed.kind === 'ok' || listed.error.code !== 'not-found') return listed;
+		if (this.revisions.has(repository)) return listed;
+		const source = capabilities.has('files-edit') ? 'save-as' : 'restored';
+		const grant = await grants.grant(path, source, signal);
+		if (grant.kind === 'error') return listed;
+		try {
+			const shown = await git.show(request, signal);
+			if (shown.kind === 'ok' && !this.revisions.has(repository)) this.unlisted.add(repository);
+			return shown;
+		} finally {
+			grants.ungrant([path]);
+		}
+	}
+
+	/** Counts what writes a file until it ends. */
+	private writing<Value>(write: Promise<Value>): Promise<Value> {
+		const ended = (): void => {
+			this.writes.delete(write);
+		};
+		this.writes.add(write);
+		void write.then(ended, ended);
+		return write;
+	}
+
+	/** Whether some file here has edits it does not hold yet. */
+	private holdsUnsaved(): boolean {
+		return [...this.documents.values()].some((entry) => {
+			const state = entry.kind === 'text' ? entry.document.getState() : null;
+			return state?.kind === 'text' && state.unsaved;
+		});
 	}
 
 	private close(entry: DocumentEntry<Model>): void {
@@ -960,6 +1071,33 @@ export class CodeEditorFileDocuments<
 		return lease;
 	}
 
+	/** The session that serves a document made while `lease` was held, whose place `move` may take. */
+	private served(lease: CodeEditorFileSessionLease): FileWorkspaceSession {
+		return (this.lease ?? lease).session;
+	}
+
+	/** Goes on with `next`, asking it for every file, and lets go of `left` once its writes ended. */
+	private takeLease(left: CodeEditorFileSessionLease, next: CodeEditorFileSessionLease): void {
+		this.unfollow?.();
+		this.unfollowGit?.();
+		// Each session's Git counts its own revisions.
+		this.revisions.clear();
+		this.unlisted.clear();
+		this.stale = false;
+		this.lease = next;
+		const held = [...this.files.values()].filter((file) => file.held).map(({ path }) => path);
+		for (const file of this.files.values()) this.ask(next.session, file, 'restored');
+		this.unfollow = next.session.subscribe((event) => this.follow(event));
+		this.unfollowGit =
+			this.versions.size === 0
+				? null
+				: next.session.git.subscribe((event) => this.followGit(event));
+		void Promise.allSettled(this.writes).then(() => {
+			left.session.grants.ungrant(held);
+			left.release();
+		});
+	}
+
 	private letGo(): void {
 		this.unfollow?.();
 		this.unfollow = null;
@@ -968,14 +1106,16 @@ export class CodeEditorFileDocuments<
 		this.lease?.release();
 		this.lease = null;
 		this.revisions.clear();
+		this.unlisted.clear();
 		this.rules = null;
 		this.stale = false;
 	}
 
 	/**
 	 * Reads a repository's versions again as its status moves on, as a commit or staging changes
-	 * them; a commit's stay. The revision the versions opened at is only noted, except that a version
-	 * read before Git found its repository, as a restored tab's is, failed and is read again.
+	 * them; a commit's stay. The revision the versions opened at is only noted, except that those read
+	 * before Git listed their repository, as a restored tab's are, are read again: they failed, or were
+	 * read without the text conversions the repository sets, which Git runs only where it is listed.
 	 */
 	private followGit(event: GitSummaryEvent): void {
 		if (event.kind !== 'summary') return;
@@ -983,9 +1123,11 @@ export class CodeEditorFileDocuments<
 			const known = this.revisions.get(repository);
 			this.revisions.set(repository, revision);
 			if (known === revision) continue;
+			const unlisted = this.unlisted.delete(repository);
 			for (const { commit, document, repository: own } of this.versions.values()) {
 				if (own !== repository) continue;
-				if (known === undefined) retryFailedRead(document);
+				if (unlisted) document.reload();
+				else if (known === undefined) retryFailedRead(document);
 				else if (!commit) document.reload();
 			}
 		}
