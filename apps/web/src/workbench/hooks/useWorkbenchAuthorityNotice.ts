@@ -488,6 +488,8 @@ export function useWorkbenchAuthorityNotice(
 			agentInterfaceIntents: authority.agentInterfaceIntents,
 			agentInterfaces: authority.agentInterfaces,
 			agentLookups: authority.agentLookups,
+			// How each file went shows in the input box it was added to, so it needs no notice here.
+			storeTerminalFile: authority.storeTerminalFile,
 			// This hook shows their notices itself, so no one below subscribes to them again.
 			agentResumeNotices: undefined,
 			agentStartNotices: undefined,

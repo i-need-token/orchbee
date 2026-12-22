@@ -18,6 +18,7 @@ import type {
 	LiveConversationFeed,
 	LiveEarlierConversations,
 	LiveFileFinder,
+	LiveFileStore,
 	LiveTerminalActions,
 } from '../../agent-conversation-live-contract';
 import type { LiveInterfaceRefusal } from '../../live-interface-contract';
@@ -26,6 +27,7 @@ import { SubagentConversation } from './components/subagent-conversation/Subagen
 import { useConversationPorts } from './hooks/useConversationPorts';
 import { useOpenedSubagent } from './hooks/useOpenedSubagent';
 import { commandTime, neededCommandArgument } from './utils/agent-command-words';
+import { conversationAttach } from './utils/conversationAttach';
 import { conversationSuggestions } from './utils/conversationSuggestions';
 
 const messages = agentConversationComposerMessages;
@@ -47,11 +49,15 @@ const LASTING: ReadonlyMap<LiveInterfaceRefusal, ConversationHindrance> = new Ma
 	['unknown-screen', 'agent-screen'],
 ]);
 
-/** What the input box suggests from the Agent's folder and commands, and its earlier conversations. */
+/**
+ * What the input box suggests from the Agent's folder and commands, its earlier conversations, and
+ * where the files the person adds go.
+ */
 interface Sources {
 	readonly commands: LiveCommandList | null;
 	readonly earlier: LiveEarlierConversations | null;
 	readonly findFiles: LiveFileFinder | null;
+	readonly storeFile: LiveFileStore | null;
 }
 
 /**
@@ -65,7 +71,7 @@ function terminalActions(
 	terminal: LiveTerminalActions,
 	draft: LiveConversationDraft,
 	previous: string | null,
-	{ commands, earlier, findFiles }: Sources,
+	{ commands, earlier, findFiles, storeFile }: Sources,
 ): Partial<ConversationActions> {
 	const suggest = conversationSuggestions(
 		intl,
@@ -97,6 +103,7 @@ function terminalActions(
 	return {
 		actOnPage: async (step) => answered(await terminal.actOnPage(step)),
 		answer: async (answer) => answered(await terminal.answer(answer)),
+		...(storeFile === null ? {} : { attach: conversationAttach(intl, agent, storeFile) }),
 		closeControl: async (controlId) => acted(await terminal.closeControl(controlId)),
 		compact: async () => {
 			const result = await terminal.compact();
@@ -199,6 +206,7 @@ export function AgentConversationLive({
 	keep,
 	ports,
 	previous,
+	storeFile,
 	subagents,
 }: AgentConversationLiveProps): ReactNode {
 	const intl = useOrchbeeIntl();
@@ -215,12 +223,13 @@ export function AgentConversationLive({
 							commands,
 							earlier,
 							findFiles,
+							storeFile,
 						}),
 						current: feed.current,
 						now: feed.now,
 						subscribe: feed.subscribe,
 					},
-		[commands, draft, earlier, feed, findFiles, intl, previous, terminal],
+		[commands, draft, earlier, feed, findFiles, intl, previous, storeFile, terminal],
 	);
 	if (opened !== null) {
 		return (

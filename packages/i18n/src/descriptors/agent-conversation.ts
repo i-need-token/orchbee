@@ -353,6 +353,10 @@ export const agentConversationMessages = defineMessages({
 		'agentConversation.image.open',
 		'Accessible name of a thumbnail that opens the image at full size.',
 	),
+	imageOpenNamed: message(
+		'agentConversation.image.openNamed',
+		"Accessible name of the button that shows an image file of a message, or of a step's result, at full size. {name} is the name of the file.",
+	),
 	imageTitle: message(
 		'agentConversation.image.title',
 		'Accessible title of the window that shows an image at full size.',

@@ -21,6 +21,8 @@ export interface ConversationViewCapabilities {
 	/** The time the counters of what is under way show, which stands still while the view is hidden. */
 	readonly clock: ConversationClock;
 	readonly contents: ConversationContents;
+	/** The pictures on the Agent's computer that show, by `pictureReference`. */
+	readonly pictures: ConversationContents;
 	/** What the cards show of the conversations they link to, as a subagent's last steps. */
 	readonly links: ConversationLinks;
 	/** Shows a message's Markdown; null where its chunk failed to load, and messages show as text. */

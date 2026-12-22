@@ -10,11 +10,13 @@ export type {
 	LiveConversationPorts,
 	LiveEarlierConversations,
 	LiveFileFinder,
+	LiveFileStore,
 	LiveRecentCommands,
 	LiveRecordFollow,
 	LiveRecordState,
 	LiveRequestCards,
 	LiveReturnedMessage,
+	LiveStoredFile,
 	LiveSubagentRecords,
 } from './agent-conversation-live-contract';
 export type {

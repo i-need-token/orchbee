@@ -962,6 +962,10 @@ export const agentConversationPreviewMessages = defineMessages({
 		'agentConversationPreview.scenario.composer.modelListOpen',
 		"Scenario: the Agent's own list of models is open though this conversation did not open it, and it shows only some of them.",
 	),
+	scenarioComposerNamedFiles: message(
+		'agentConversationPreview.scenario.composer.namedFiles',
+		'Scenario: messages that name files on the computer of the Agent by their paths, and an input box that holds some for the next one.',
+	),
 	scenarioConversationSteps: message(
 		'agentConversationPreview.scenario.conversation.steps',
 		'Scenario: a turn plays step by step, reading files, running a command, editing a file, thinking, writing between steps, and a command that fails.',

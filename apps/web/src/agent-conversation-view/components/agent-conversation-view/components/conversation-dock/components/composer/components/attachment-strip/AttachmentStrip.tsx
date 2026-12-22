@@ -9,19 +9,14 @@ import {
 import { FileIcon } from '@orchbee/ui/file-icon';
 import { useState, type ReactNode } from 'react';
 
-import type {
-	ComposerAttachmentItem,
-	ComposerPasted,
-	ComposerPicked,
-} from '../../types/composer-parts';
+import type { AgentConversationViewPorts } from '../../../../../../../../agent-conversation-view-ports';
+import type { ComposerAttachmentItem, ComposerPasted } from '../../types/composer-parts';
 import { lineCount } from '../../utils/composer-text';
 import styles from './AttachmentStrip.module.css';
-import { useObjectUrl } from './hooks/useObjectUrl';
+import { useAttachmentPicture } from './hooks/useAttachmentPicture';
 
 interface AttachmentStripProps {
 	readonly items: readonly ComposerAttachmentItem[];
-	/** The files picked on the Agent's computer, which the next message names by their paths. */
-	readonly picked: readonly ComposerPicked[];
 	/** The long texts pasted for the next message, each a piece of its own. */
 	readonly pasted: readonly ComposerPasted[];
 	/** The pasted text shown in full under the pieces; null for none. */
@@ -31,7 +26,8 @@ interface AttachmentStripProps {
 	/** Shows a pasted text in full, or hides it again. */
 	readonly onTogglePasted: (key: number) => void;
 	readonly onRemovePasted: (key: number) => void;
-	readonly onRemovePicked: (key: number) => void;
+	/** Reads a picture on the Agent's computer; absent where none can be. */
+	readonly readImage: AgentConversationViewPorts['readImage'];
 }
 
 /** The longest text a pasted piece names by its characters; a longer one goes by its lines. */
@@ -39,23 +35,40 @@ const NAMED_BY_LINES = 10;
 
 const messages = agentConversationComposerMessages;
 
-/**
- * A small picture of an image the person pasted or dropped, or the file icon until it shows and where
- * the browser cannot draw it.
- */
-function Thumbnail({ item }: { readonly item: ComposerAttachmentItem }): ReactNode {
-	const url = useObjectUrl(item.kind === 'image' ? item.file : null);
+/** A small picture of an image, or the file's icon for any other file and until the image draws. */
+function Thumbnail({
+	item,
+	readImage,
+}: {
+	readonly item: ComposerAttachmentItem;
+	readonly readImage: AgentConversationViewPorts['readImage'];
+}): ReactNode {
+	const attachment = item.state === 'ready' ? item.attachment : null;
+	const url = useAttachmentPicture({ ...item, attachment }, readImage);
 	const [broken, setBroken] = useState<string | null>(null);
-	if (url === null || broken === url) return <ProductIcon name='file' size='menu-leading' />;
+	if (url === null || broken === url) {
+		return <FileIcon name={item.name} path={attachment?.path ?? item.name} />;
+	}
 	return <img alt='' className={styles['thumbnail']} src={url} onError={() => setBroken(url)} />;
 }
 
-/** A small picture of an image the person picked, or the file's icon for any other file. */
-function PickedThumbnail({ file }: { readonly file: ComposerPicked }): ReactNode {
-	const [broken, setBroken] = useState(false);
-	if (file.image === null || broken) return <FileIcon name={file.name} path={file.path} />;
+/** What a file is called, with where it is on the Agent's computer on hover. */
+function ItemName({ item }: { readonly item: ComposerAttachmentItem }): ReactNode {
+	const path = item.state === 'ready' ? item.attachment.path : null;
+	if (path === null) {
+		return (
+			<span className={styles['name']} dir='auto'>
+				{item.name}
+			</span>
+		);
+	}
 	return (
-		<img alt='' className={styles['thumbnail']} src={file.image} onError={() => setBroken(true)} />
+		<Tooltip>
+			<TooltipTrigger render={<span className={styles['name']} dir='auto' />}>
+				{item.name}
+			</TooltipTrigger>
+			<TooltipContent>{path}</TooltipContent>
+		</Tooltip>
 	);
 }
 
@@ -84,20 +97,18 @@ function RemoveButton({
 /**
  * What the next message holds besides what is typed, above the input box: each image as a thumbnail
  * and each other file as a tag, with how much of it is read, why it could not be read and a way to try
- * again; each file picked on the Agent's computer the same way, with its path on hover; each long
- * text pasted as a piece named by its lines, which shows the text in full under the pieces; and a
- * way to take each out.
+ * again, and where it is on the Agent's computer on hover; each long text pasted as a piece named by
+ * its lines, which shows the text in full under the pieces; and a way to take each out.
  */
 export function AttachmentStrip({
 	items,
 	onRemove,
 	onRemovePasted,
-	onRemovePicked,
 	onRetry,
 	onTogglePasted,
 	openPasted,
 	pasted,
-	picked,
+	readImage,
 }: AttachmentStripProps): ReactNode {
 	const intl = useOrchbeeIntl();
 	const remove = intl.formatMessage(messages.attachmentRemoveShort);
@@ -108,10 +119,8 @@ export function AttachmentStrip({
 			<ul aria-label={intl.formatMessage(messages.attachmentsLabel)} className={styles['list']}>
 				{items.map((item) => (
 					<li key={item.key} className={styles['item']} data-state={item.state}>
-						<Thumbnail item={item} />
-						<span className={styles['name']} dir='auto'>
-							{item.name}
-						</span>
+						<Thumbnail item={item} readImage={readImage} />
+						<ItemName item={item} />
 						{item.state === 'reading' ? (
 							<span
 								aria-label={intl.formatMessage(messages.attachmentReading, {
@@ -143,22 +152,6 @@ export function AttachmentStrip({
 							label={intl.formatMessage(messages.attachmentRemove, { name: item.name })}
 							tooltip={remove}
 							onRemove={() => onRemove(item.key)}
-						/>
-					</li>
-				))}
-				{picked.map((file) => (
-					<li key={`picked-${String(file.key)}`} className={styles['item']} data-state='ready'>
-						<PickedThumbnail file={file} />
-						<Tooltip>
-							<TooltipTrigger render={<span className={styles['name']} dir='auto' />}>
-								{file.name}
-							</TooltipTrigger>
-							<TooltipContent>{file.path}</TooltipContent>
-						</Tooltip>
-						<RemoveButton
-							label={intl.formatMessage(messages.attachmentRemove, { name: file.name })}
-							tooltip={remove}
-							onRemove={() => onRemovePicked(file.key)}
 						/>
 					</li>
 				))}

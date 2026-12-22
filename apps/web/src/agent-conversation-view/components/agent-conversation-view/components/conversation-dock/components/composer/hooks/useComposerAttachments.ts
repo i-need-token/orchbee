@@ -9,43 +9,83 @@ import type {
 import type {
 	ConversationActions,
 	ConversationAttachResult,
+	ConversationPickedFile,
 } from '../../../../../../../agent-conversation-view-ports';
-import type { ComposerAttachmentItem } from '../types/composer-parts';
+import { fileName } from '../../../../../utils/conversation-format';
+import { isPicture } from '../../../../../utils/message-files';
+import type { ComposerAttachmentItem, FilePlaces } from '../types/composer-parts';
 
 /** What the files for the next message come to once the person sends. */
 type TakenAttachments =
 	| { readonly kind: 'failed' }
-	| { readonly kind: 'ready'; readonly attachments: readonly ConversationAttachment[] }
+	| {
+			readonly kind: 'ready';
+			/** Those that go with the message, rather than by a path it names. */
+			readonly attachments: readonly ConversationAttachment[];
+	  }
 	| { readonly kind: 'reading' };
 
 interface ComposerAttachments {
 	readonly items: readonly ComposerAttachmentItem[];
 	/** Whether a message waits for its files to be read, to go once they are. */
 	readonly waiting: boolean;
-	/** Adds what the person pasted or dropped, or says why a file was not added. */
-	readonly add: (files: readonly File[]) => void;
+	/**
+	 * Adds what the person pasted or dropped, or says why a file was not added; `places` tells where
+	 * they are on the Agent's computer, which reads one that is there as it is.
+	 */
+	readonly add: (files: readonly File[], places?: FilePlaces) => void;
+	/** Adds files the person picked on the Agent's computer, each once. */
+	readonly addPicked: (files: readonly ConversationPickedFile[]) => void;
 	readonly remove: (key: string) => void;
 	readonly retry: (key: string) => void;
 	/** What the next message takes, once every file is read. */
 	readonly taken: () => TakenAttachments;
+	/** The paths by which the next message names the files that are on the Agent's computer, in order. */
+	readonly paths: () => readonly string[];
 	/** Runs `send` once no file is being read; a file that could not be read cancels it. */
 	readonly whenRead: (send: () => void) => void;
 	/** Takes the files of a message back, before the ones the box holds. */
 	readonly restore: (attachments: readonly ConversationAttachment[]) => void;
+	/** Takes back the files a message named by these paths, before the ones the box holds. */
+	readonly restorePaths: (paths: readonly string[]) => void;
 	readonly clear: () => void;
 }
 
+interface ComposerAttachmentsOptions {
+	/** Names the Agent in what a note says. */
+	readonly agent: string;
+	readonly attach: ConversationActions['attach'] | undefined;
+	readonly capabilities: ConversationCapabilities;
+	/** Hears that the paths by which the next message names files changed, as the draft does. */
+	readonly changed: () => void;
+	readonly note: (text: string) => void;
+}
+
 const messages = agentConversationComposerMessages;
+
+/** The paths by which a message names those of `items` that are on the Agent's computer. */
+function pathsOf(items: readonly ComposerAttachmentItem[]): readonly string[] {
+	return items.flatMap((item) =>
+		item.state === 'ready' && item.attachment.path !== null ? [item.attachment.path] : [],
+	);
+}
 
 /**
  * The files of the next message, which reads that finish change outside a render: each read that
  * ends may let a message that waits for it go.
  */
 class AttachmentTray {
+	readonly #changed: () => void;
 	readonly #listeners = new Set<() => void>();
 	#items: readonly ComposerAttachmentItem[] = [];
+	/** What each file named by a path was added as, for one that comes back to show as it did. */
+	readonly #known = new Map<string, ComposerAttachmentItem>();
 	#waiting: (() => void) | null = null;
 	#serial = 0;
+
+	constructor(changed: () => void) {
+		this.#changed = changed;
+	}
 
 	readonly items = (): readonly ComposerAttachmentItem[] => this.#items;
 	readonly waiting = (): boolean => this.#waiting !== null;
@@ -62,20 +102,36 @@ class AttachmentTray {
 		return `attachment-${String(this.#serial)}`;
 	}
 
+	known(path: string): ComposerAttachmentItem | undefined {
+		return this.#known.get(path);
+	}
+
 	set(items: readonly ComposerAttachmentItem[]): void {
+		const before = pathsOf(this.#items);
 		this.#items = items;
+		for (const item of items) {
+			if (item.state === 'ready' && item.attachment.path !== null) {
+				this.#known.set(item.attachment.path, item);
+			}
+		}
+		const after = pathsOf(items);
+		if (after.length !== before.length || after.some((path, index) => path !== before[index])) {
+			// The draft hears it before a message that waits goes, which ends the draft.
+			this.#changed();
+		}
 		if (this.#waiting !== null && !items.some(({ state }) => state === 'reading')) {
 			const send = this.#waiting;
 			this.#waiting = null;
 			if (!items.some(({ state }) => state === 'failed')) send();
 		}
-		for (const listener of this.#listeners) listener();
+		this.#tell();
 	}
 
 	change(
 		key: string,
 		change: (item: ComposerAttachmentItem) => ComposerAttachmentItem | null,
 	): void {
+		if (!this.#items.some((item) => item.key === key)) return;
 		this.set(
 			this.#items.flatMap((item) => {
 				if (item.key !== key) return [item];
@@ -87,12 +143,23 @@ class AttachmentTray {
 
 	wait(send: () => void): void {
 		this.#waiting = send;
-		for (const listener of this.#listeners) listener();
+		this.#tell();
 	}
 
 	/** Forgets the message that waits, as for a box that goes. */
 	drop(): void {
 		this.#waiting = null;
+	}
+
+	/** Empties it for a message that goes, whose draft goes with it. */
+	clear(): void {
+		this.drop();
+		this.#items = [];
+		this.#tell();
+	}
+
+	#tell(): void {
+		for (const listener of this.#listeners) listener();
 	}
 }
 
@@ -163,20 +230,37 @@ function afterRead(
 	}
 }
 
+/** A file on the Agent's computer, which the next message names by `path`. */
+function namedFile(key: string, path: string, name: string, bytes: number | null) {
+	const kind = isPicture(path) ? 'image' : 'file';
+	return {
+		attachment: { bytes, id: path, kind, name, path },
+		file: null,
+		key,
+		kind,
+		name,
+		picture: null,
+		state: 'ready',
+	} as const satisfies ComposerAttachmentItem;
+}
+
 /**
- * The files the person pasted or dropped for their next message. Each is read through the Agent's
- * source, which tells how far it got; one the Agent does not take, or that is too large for it, does
- * not join, and the note above the box says why, naming the Agent `agent`. A message sent while a
- * file is read waits for it.
+ * The files of the next message, however the person added them: picked on the Agent's computer,
+ * which the message names by their paths; pasted or dropped, which it names the same way where they
+ * are on that computer already; or read through the Agent's source, which tells how far it got. One
+ * the Agent does not take, or that is too large for it, does not join, and the note above the box
+ * says why. A message sent while a file is read waits for it.
  */
-export function useComposerAttachments(
-	attach: ConversationActions['attach'] | undefined,
-	capabilities: ConversationCapabilities,
-	note: (text: string) => void,
-	agent: string,
-): ComposerAttachments {
+export function useComposerAttachments({
+	agent,
+	attach,
+	capabilities,
+	changed,
+	note,
+}: ComposerAttachmentsOptions): ComposerAttachments {
 	const intl = useOrchbeeIntl();
-	const [tray] = useState(() => new AttachmentTray());
+	const pathsChanged = useMemoizedFn(() => changed());
+	const [tray] = useState(() => new AttachmentTray(pathsChanged));
 	const items = useSyncExternalStore(tray.subscribe, tray.items);
 	const waiting = useSyncExternalStore(tray.subscribe, tray.waiting);
 	// A message that waits for its files does not outlive the box.
@@ -201,14 +285,20 @@ export function useComposerAttachments(
 			.then(said)
 			.catch(() => said({ kind: 'failed', reason: null }));
 	};
-	const add = useMemoizedFn((files: readonly File[]) => {
-		const added: { readonly key: string; readonly file: File }[] = [];
-		for (const file of files) {
-			const reason = refusal(intl, file, capabilities, attach !== undefined, agent);
-			if (reason === null) added.push({ file, key: tray.key() });
-			else note(reason);
+	/** Whether the next message names the file at `path` already. */
+	const holds = (path: string): boolean => pathsOf(tray.items()).includes(path);
+	/** Reads a file that is not on the Agent's computer, or says why the Agent does not take it. */
+	const admit = useMemoizedFn((key: string, file: File): void => {
+		const reason = refusal(intl, file, capabilities, attach !== undefined, agent);
+		if (reason === null) {
+			read(key, file);
+			return;
 		}
-		if (added.length === 0) return;
+		tray.change(key, () => null);
+		note(reason);
+	});
+	const add = useMemoizedFn((files: readonly File[], places?: FilePlaces) => {
+		const added = files.map((file) => ({ file, key: tray.key() }));
 		tray.set([
 			...tray.items(),
 			...added.map(
@@ -217,12 +307,32 @@ export function useComposerAttachments(
 					key,
 					kind: file.type.startsWith('image/') ? 'image' : 'file',
 					name: file.name,
+					picture: null,
 					share: 0,
 					state: 'reading',
 				}),
 			),
 		]);
-		for (const { file, key } of added) read(key, file);
+		const placed = (where: Awaited<FilePlaces>): void => {
+			for (const [index, { file, key }] of added.entries()) {
+				const path = where?.[index] ?? null;
+				if (path === null) admit(key, file);
+				else if (holds(path)) tray.change(key, () => null);
+				else {
+					tray.change(key, () => ({ ...namedFile(key, path, file.name, file.size), file }));
+				}
+			}
+		};
+		if (places === undefined) placed(null);
+		else places.then(placed, () => placed(null));
+	});
+	const addPicked = useMemoizedFn((files: readonly ConversationPickedFile[]) => {
+		const added = new Map<string, ComposerAttachmentItem>();
+		for (const { image, name, path } of files) {
+			if (holds(path) || added.has(path)) continue;
+			added.set(path, { ...namedFile(tray.key(), path, name, null), picture: image });
+		}
+		if (added.size > 0) tray.set([...tray.items(), ...added.values()]);
 	});
 	const remove = useMemoizedFn((key: string) => tray.change(key, () => null));
 	const retry = useMemoizedFn((key: string) => {
@@ -237,10 +347,13 @@ export function useComposerAttachments(
 		const attachments: ConversationAttachment[] = [];
 		for (const item of current) {
 			if (item.state === 'reading') return { kind: 'reading' };
-			if (item.state === 'ready') attachments.push(item.attachment);
+			if (item.state === 'ready' && item.attachment.path === null) {
+				attachments.push(item.attachment);
+			}
 		}
 		return { attachments, kind: 'ready' };
 	});
+	const paths = useMemoizedFn(() => pathsOf(tray.items()));
 	const whenRead = useMemoizedFn((send: () => void) => tray.wait(send));
 	const restore = useMemoizedFn((attachments: readonly ConversationAttachment[]) => {
 		if (attachments.length === 0) return;
@@ -251,14 +364,35 @@ export function useComposerAttachments(
 				key: tray.key(),
 				kind: attachment.kind,
 				name: attachment.name,
+				picture: null,
 				state: 'ready',
 			}),
 		);
 		tray.set([...restored, ...tray.items()]);
 	});
-	const clear = useMemoizedFn(() => {
-		tray.drop();
-		tray.set([]);
+	const restorePaths = useMemoizedFn((back: readonly string[]) => {
+		const restored = [...new Set(back)]
+			.filter((path) => !holds(path))
+			.map((path): ComposerAttachmentItem => {
+				const known = tray.known(path);
+				const key = tray.key();
+				return known === undefined ? namedFile(key, path, fileName(path), null) : { ...known, key };
+			});
+		if (restored.length > 0) tray.set([...restored, ...tray.items()]);
 	});
-	return { add, clear, items, remove, restore, retry, taken, waiting, whenRead };
+	const clear = useMemoizedFn(() => tray.clear());
+	return {
+		add,
+		addPicked,
+		clear,
+		items,
+		paths,
+		remove,
+		restore,
+		restorePaths,
+		retry,
+		taken,
+		waiting,
+		whenRead,
+	};
 }

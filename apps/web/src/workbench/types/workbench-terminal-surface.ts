@@ -112,6 +112,17 @@ export interface WorkbenchPanelTerminalFileLinks {
 		named: readonly string[],
 		signal: AbortSignal,
 	) => Promise<readonly WorkbenchTerminalFileMatch[] | null>;
+	/**
+	 * A picture that the conversation of the Agent the terminal runs names, as a `data:` URL, looked up
+	 * as a link's file is; null where it cannot be read or is no picture. One the person named in a
+	 * message of theirs is read wherever it lies, and one the Agent named only within the files the
+	 * terminal's links open without asking.
+	 */
+	readonly readImage: (
+		terminal: WorkbenchPanelTerminal,
+		path: string,
+		namedBy: 'agent' | 'person',
+	) => Promise<string | null>;
 }
 
 /**

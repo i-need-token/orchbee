@@ -244,6 +244,8 @@ export const enUSAgentConversationPreviewMessages = {
 	'agentConversationPreview.scenario.composer.mentions': '@ files in two batches',
 	'agentConversationPreview.scenario.composer.modelChanged': 'Model changes',
 	'agentConversationPreview.scenario.composer.modelFailed': 'Model change fails',
+	'agentConversationPreview.scenario.composer.namedFiles':
+		'Files and pictures named by their paths',
 	'agentConversationPreview.scenario.conversation.steps': 'A turn playing step by step',
 	'agentConversationPreview.scenario.request.planFiles':
 		'Two files to review, after an approved one',

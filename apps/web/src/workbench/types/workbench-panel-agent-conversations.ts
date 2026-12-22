@@ -11,6 +11,7 @@ import type {
 	WorkbenchConversationAgent,
 } from './workbench-agent-conversations';
 import type { WorkbenchAgentCatalogSource } from './workbench-agent-start';
+import type { WorkbenchAuthority } from './workbench-authority';
 
 /**
  * What a Panel running an Agent needs to show the Agent's conversation in place of its terminal;
@@ -27,6 +28,11 @@ export interface WorkbenchPanelAgentConversations {
 	readonly openExternal: ((target: string) => void) | undefined;
 	/** The commands the person ran lately from each Agent's conversations. */
 	readonly recentCommands: WorkbenchRecentCommands;
+	/**
+	 * Stores a file a person added to a conversation's message on the machine of the terminal, given by
+	 * its Presentation; absent where the Session keeps none there.
+	 */
+	readonly storeFile: WorkbenchAuthority['storeTerminalFile'];
 	/** The conversations the Panels show, each read only while one does. */
 	readonly sessions: WorkbenchConversationSessions;
 	/**
@@ -50,8 +56,8 @@ export interface WorkbenchPanelAgentConversations {
 }
 
 /**
- * The system's dialog for picking files of this computer, which a conversation's next message
- * names by their paths, for an Agent that runs here and so can read them.
+ * The files of this computer a conversation's next message names by their paths, picked in the
+ * system's dialog, pasted or dropped, for an Agent that runs here and so can read them.
  */
 export interface WorkbenchConversationFilePicker {
 	/** Whether the terminal, given by its Presentation, runs on this computer. */
@@ -64,6 +70,11 @@ export interface WorkbenchConversationFilePicker {
 		presentationId: TerminalPresentationId,
 		folder: string | null,
 	) => Promise<readonly ConversationPickedFile[] | null>;
+	/**
+	 * Where the files of the paste or the drop being handled are on this computer, in their order,
+	 * null for one that is nowhere on disk; null where it cannot be told. Call it while the event runs.
+	 */
+	readonly arriving: () => Promise<readonly (string | null)[] | null>;
 }
 
 /** What a Panel needs to show the page of a new conversation before its Agent starts. */

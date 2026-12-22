@@ -314,7 +314,8 @@ export interface ConversationActions {
 	readonly cancelSideQuestion: (questionId: string) => Promise<ConversationActionResult>;
 	/**
 	 * Takes a file the person pasted or dropped for their next message, telling how much of it is read
-	 * as a share from 0 to 1; what it became once read, or why the Agent did not take it.
+	 * as a share from 0 to 1; what it became once read, with the path the message names it by where
+	 * it was put on the Agent's computer, or why the Agent did not take it.
 	 */
 	readonly attach: (
 		file: File,
@@ -425,7 +426,24 @@ export interface AgentConversationViewPorts {
 	 * on another computer, or nothing can show that dialog.
 	 */
 	readonly pickFiles?: (() => Promise<readonly ConversationPickedFile[] | null>) | undefined;
+	/**
+	 * Where the files of the paste or the drop being handled are on the computer the Agent runs on,
+	 * in their order, null for one that is nowhere on its disk, as a picture copied from a page; null
+	 * where none can be told. The view asks once, while the event runs. Absent as `pickFiles` is.
+	 */
+	readonly placesOf?: (() => Promise<readonly (string | null)[] | null>) | undefined;
+	/**
+	 * Reads a picture on the Agent's computer by the path that names it, as a `data:` URL. One the
+	 * person named in a message of theirs is read wherever it is, and one the Agent named only in the
+	 * folders the person gave it. Absent where no file of that computer can be read.
+	 */
+	readonly readImage?:
+		| ((path: string, namedBy: ConversationImageNamer) => Promise<ConversationContent>)
+		| undefined;
 }
+
+/** Whose words name a picture by its path. */
+export type ConversationImageNamer = 'agent' | 'person';
 
 /** A file the person picked, which the next message names by its path. */
 export interface ConversationPickedFile {

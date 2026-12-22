@@ -136,6 +136,8 @@ interface ServerWorkbenchAuthorityOptions {
 	/** Takes out of view what a followed close removes; absent where no close leaves early. */
 	readonly leave?: ServerLeave | undefined;
 	readonly session: Parameters<typeof createServerWorkbenchClose>[0];
+	/** Absent where the Session keeps no file for a terminal on its machine. */
+	readonly storeTerminalFile?: WorkbenchAuthority['storeTerminalFile'];
 	/** Absent where this window reads no terminal-runtime stream naming the stops. */
 	readonly terminalStopped?: WorkbenchAuthority['terminalStopped'];
 }
@@ -432,6 +434,7 @@ export function createServerWorkbenchAuthority({
 	processes,
 	navigationIcons,
 	session,
+	storeTerminalFile,
 	terminalStopped,
 	worktreeRemovalFacts = false,
 	worktreesPath = false,
@@ -521,6 +524,7 @@ export function createServerWorkbenchAuthority({
 		...(agentInterfaceIntents === undefined ? {} : { agentInterfaceIntents }),
 		...(agentLookups === undefined ? {} : { agentLookups }),
 		...(configuredCommands === undefined ? {} : { configuredCommands }),
+		...(storeTerminalFile === undefined ? {} : { storeTerminalFile }),
 		...(terminalStopped === undefined ? {} : { terminalStopped }),
 		...(launchProfiles === undefined
 			? {}

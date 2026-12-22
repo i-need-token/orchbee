@@ -225,7 +225,7 @@ function StepDetails({ row }: StepLineProps): ReactNode {
 			const words = failureWords(step, presentation);
 			return (
 				<>
-					{step.images.length > 0 ? <ImageThumbnails align='start' images={step.images} /> : null}
+					{step.images.length > 0 ? <ImageThumbnails images={step.images} namedBy='agent' /> : null}
 					{words === null ? null : <p className={styles['failure']}>{words}</p>}
 				</>
 			);

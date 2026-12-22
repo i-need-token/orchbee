@@ -70,17 +70,12 @@ import { UsageDetails } from './components/usage-details/UsageDetails';
 import { useAgentDraft } from './hooks/useAgentDraft';
 import { useComposerAttachments } from './hooks/useComposerAttachments';
 import { useComposerDraft } from './hooks/useComposerDraft';
-import { useComposerPicks } from './hooks/useComposerPicks';
 import { useComposerSuggestions } from './hooks/useComposerSuggestions';
 import { useCopyAnswer } from './hooks/useCopyAnswer';
 import { useStopRequest } from './hooks/useStopRequest';
-import type {
-	ComposerNote,
-	ComposerNoteCause,
-	ComposerPasted,
-	ComposerPicked,
-} from './types/composer-parts';
+import type { ComposerNote, ComposerNoteCause, ComposerPasted } from './types/composer-parts';
 import { agentName } from '../../../../utils/agentName';
+import { comesBack } from '../../../../utils/message-files';
 import {
 	joinBefore,
 	lineCount,
@@ -88,6 +83,7 @@ import {
 	mentionMarks,
 	mentionShown,
 	mentionsSent,
+	namesOnly,
 	pathReference,
 	putBack,
 	suggestionTrigger,
@@ -199,19 +195,19 @@ function without<Key, Value>(
 
 /**
  * The whole message: what was typed, each file or folder it names written whole, then each text
- * pasted as a piece of its own, as it was pasted, then each file picked, by its path.
+ * pasted as a piece of its own, as it was pasted, then each file on the Agent's computer, by its path.
  */
 function composed(
 	text: string,
 	pasted: readonly ComposerPasted[],
 	mentions: Mentions,
-	picked: readonly ComposerPicked[],
+	paths: readonly string[],
 ): string {
 	const written = pasted.reduce(
 		(message, piece) => joinBefore(message, piece.text),
 		mentionsSent(text, mentions).trim(),
 	);
-	return joinBefore(written, picked.map(({ path }) => pathReference(path)).join(' '));
+	return joinBefore(written, paths.map(pathReference).join(' '));
 }
 
 /** Which files the Agent takes with a message, as the "＋" offers them. */
@@ -428,10 +424,12 @@ export const Composer = memo(function Composer({
 	const caretNow = (): number => input.current?.selectionStart ?? caret;
 	/**
 	 * Puts what comes back into the box before what the person typed there, with the caret where they
-	 * left it, and keeps it as the draft.
+	 * left it and the files it names at its end above the box again, and keeps it as the draft.
 	 */
 	const restoreText = useMemoizedFn((back: string) => {
-		const next = putBack(back, text, caretNow());
+		const { body, files } = capabilities.readsPaths ? comesBack(back) : { body: back, files: [] };
+		attachments.restorePaths(files);
+		const next = putBack(body, text, caretNow());
 		place(next.text, next.caret);
 	});
 	const draft = useComposerDraft(
@@ -443,15 +441,28 @@ export const Composer = memo(function Composer({
 	// Files the Agent reads by their paths come from the system's dialog where it runs on this
 	// computer.
 	const pickFiles = capabilities.readsPaths ? host.ports.pickFiles : undefined;
-	const picks = useComposerPicks(
-		pickFiles,
-		(next) => draft.change(composed(text, pasted, mentions, next)),
-		() => focus(),
-	);
+	const placesOf = capabilities.readsPaths ? host.ports.placesOf : undefined;
+	const attachments = useComposerAttachments({
+		agent,
+		attach: actions.attach,
+		capabilities,
+		changed: () => draft.change(composed(text, pasted, mentions, attachments.paths())),
+		note,
+	});
+	const pick = useMemoizedFn(() => {
+		pickFiles?.()
+			.then((files) => {
+				if (files === null || files.length === 0) return;
+				attachments.addPicked(files);
+				focus();
+			})
+			// A dialog that did not show picked nothing, as one the person cancelled did.
+			.catch(() => undefined);
+	});
 	const change = useMemoizedFn((next: string, at: number, named: Mentions = mentions) => {
 		setText(next);
 		setCaret(at);
-		draft.change(composed(next, pasted, named, picks.items));
+		draft.change(composed(next, pasted, named, attachments.paths()));
 	});
 	/** Changes the text and puts the caret at `at` at once, as for what the person chose. */
 	const place = useMemoizedFn((next: string, at: number, named: Mentions = mentions) => {
@@ -464,11 +475,10 @@ export const Composer = memo(function Composer({
 	const changePasted = useMemoizedFn((next: readonly ComposerPasted[]) => {
 		setPasted(next);
 		if (openPasted !== null && !next.some(({ key }) => key === openPasted)) setOpenPasted(null);
-		draft.change(composed(text, next, mentions, picks.items));
+		draft.change(composed(text, next, mentions, attachments.paths()));
 	});
 
-	const attachments = useComposerAttachments(actions.attach, capabilities, note, agent);
-	const withPieces = attachments.items.length > 0 || pasted.length > 0 || picks.items.length > 0;
+	const withPieces = attachments.items.length > 0 || pasted.length > 0;
 	const filled = text.trim() !== '' || withPieces;
 	const { copied, over } = useAgentDraft({
 		agentDraft,
@@ -628,7 +638,6 @@ export const Composer = memo(function Composer({
 		setCommandHint(null);
 		setRecall(null);
 		attachments.clear();
-		picks.clear();
 		hand(message);
 	});
 	const send = useMemoizedFn((chosen: ConversationSendMode | null): void => {
@@ -657,7 +666,7 @@ export const Composer = memo(function Composer({
 			attachments: taken.attachments,
 			localId: globalThis.crypto.randomUUID(),
 			mode,
-			text: composed(text, pasted, mentions, picks.items),
+			text: composed(text, pasted, mentions, attachments.paths()),
 		});
 	});
 	/**
@@ -855,7 +864,7 @@ export const Composer = memo(function Composer({
 	const recallOlder = (at: number): boolean => {
 		const continuing = recall !== null && text !== '' && text === recall.text;
 		if (text !== '' && (!continuing || text.slice(0, at).includes('\n'))) return false;
-		if (!continuing && (pasted.length > 0 || picks.items.length > 0)) return false;
+		if (!continuing && withPieces) return false;
 		const index = continuing ? recall.index + 1 : 0;
 		const older = sentHistory(host.conversation())[index];
 		if (older === undefined) return false;
@@ -925,9 +934,10 @@ export const Composer = memo(function Composer({
 	const paste = useMemoizedFn((event: ClipboardEvent<HTMLTextAreaElement>) => {
 		const files = [...event.clipboardData.files];
 		const words = event.clipboardData.getData('text/plain');
-		if (files.length > 0) {
-			if (words === '') event.preventDefault();
-			attachments.add(files);
+		// Cells of a sheet come with a picture of themselves, and files with their names.
+		if (files.length > 0 && namesOnly(words, files)) {
+			event.preventDefault();
+			attachments.add(files, placesOf?.());
 			return;
 		}
 		if (lineCount(words) <= PASTE_PIECE_LINES && words.length <= PASTE_PIECE_CHARACTERS) return;
@@ -950,7 +960,8 @@ export const Composer = memo(function Composer({
 		const files = [...event.dataTransfer.files];
 		if (!canType || files.length === 0) return;
 		event.preventDefault();
-		attachments.add(files);
+		attachments.add(files, placesOf?.());
+		focus();
 	});
 	/** Starts naming a file where the caret is, as typing `@` there does. */
 	const startMention = useMemoizedFn(() => {
@@ -1263,21 +1274,18 @@ export const Composer = memo(function Composer({
 							<span id={reasonId}>{reason}</span>
 						</p>
 					)}
-					{attachments.items.length === 0 &&
-					pasted.length === 0 &&
-					picks.items.length === 0 ? null : (
+					{withPieces ? (
 						<AttachmentStrip
 							items={attachments.items}
 							openPasted={openPasted}
 							pasted={pasted}
-							picked={picks.items}
+							readImage={host.ports.readImage}
 							onRemove={attachments.remove}
 							onRemovePasted={removePasted}
-							onRemovePicked={picks.remove}
 							onRetry={attachments.retry}
 							onTogglePasted={togglePasted}
 						/>
-					)}
+					) : null}
 					<ComposerInput
 						describedBy={reason === null ? undefined : reasonId}
 						disabled={!canType}
@@ -1312,7 +1320,7 @@ export const Composer = memo(function Composer({
 									? startMention
 									: null
 							}
-							onPick={pickFiles === undefined ? null : picks.pick}
+							onPick={pickFiles === undefined ? null : pick}
 						/>
 						{start === null ? null : (
 							<StartChoices

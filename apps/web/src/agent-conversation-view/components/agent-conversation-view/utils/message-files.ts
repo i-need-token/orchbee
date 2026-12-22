@@ -25,6 +25,14 @@ const ELSEWHERE = /:\/\/|^[^\\/:]{2,}:/u;
 /** A line with nothing on it but spaces, which ends a paragraph. */
 const BLANK_LINE = /\n[^\S\n]*\n/gu;
 
+/** A picture's name, by the kinds the view can show. */
+const PICTURE = /[^\\/]\.(?:avif|bmp|gif|ico|jpe?g|jpe|png|svg|webp)$/iu;
+
+/** Whether a path names a picture the view can show, by its extension. */
+export function isPicture(path: string): boolean {
+	return PICTURE.test(path);
+}
+
 /** A path with forward slashes and none at its end, as two ways of writing one path compare. */
 function plainPath(path: string): string {
 	return path.replaceAll('\\', '/').replace(/\/+$/u, '');
@@ -82,6 +90,15 @@ export function attachedAtEnd(text: string, attached: readonly string[]): Attach
 	const alone = pieces.every((piece) => piece.kind === 'file' || piece.text.trim() === '');
 	if (files.length === 0 || !alone) return { body: text, files: [] };
 	return { body: kept.slice(0, start).trimEnd(), files };
+}
+
+/**
+ * A message that comes back into the input box: its body, and the files the box added to it, which
+ * are those its last paragraph names alone, each by its whole path.
+ */
+export function comesBack(text: string): AttachedAtEnd {
+	const { body, files } = attachedAtEnd(text, []);
+	return files.every((path) => WHOLE_PATH.test(path)) ? { body, files } : { body: text, files: [] };
 }
 
 /** The files of `files` that none of `named` names, each once, in order. */

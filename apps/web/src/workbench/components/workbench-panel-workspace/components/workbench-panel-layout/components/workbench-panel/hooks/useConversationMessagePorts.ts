@@ -82,6 +82,13 @@ export function useConversationMessagePorts(
 				fileLinks === undefined
 					? undefined
 					: (path, signal) => fileLinks.probe({ panelId, presentationId }, { path }, signal),
+			readImage:
+				fileLinks === undefined
+					? undefined
+					: async (path, namedBy) => {
+							const text = await fileLinks.readImage({ panelId, presentationId }, path, namedBy);
+							return text === null ? { kind: 'unreadable' } : { kind: 'read', text };
+						},
 			recentCommands,
 			shortcutPlatform,
 			showHeading,

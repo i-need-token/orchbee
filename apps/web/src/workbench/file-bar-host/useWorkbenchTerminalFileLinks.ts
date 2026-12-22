@@ -42,7 +42,8 @@ function failed(code: string): WorkbenchTerminalFileOpenResult {
  * That code loads as its own chunk the first time a link is followed, and a chunk that fails to load
  * fails the link as a file that cannot open does. While the pointer rests on a link,
  * `TerminalFileLinkProbe` asks whether following it would open a file. `TerminalFileFinder` lists the
- * files under where a terminal stands for the conversation of the Agent it runs.
+ * files under where a terminal stands for the conversation of the Agent it runs, and
+ * `readTerminalPicture`, in a chunk of its own too, reads the pictures that conversation names.
  */
 export function useWorkbenchTerminalFileLinks({
 	actionScope,
@@ -107,6 +108,26 @@ export function useWorkbenchTerminalFileLinks({
 			return finder.find(sessions, placeOf(terminal, workspaceId), query, named, signal);
 		},
 	);
-	const links = React.useMemo(() => ({ find, open, probe }), [find, open, probe]);
+	const readImage = useMemoizedFn(
+		async (
+			terminal: WorkbenchPanelTerminal,
+			path: string,
+			namedBy: 'agent' | 'person',
+		): Promise<string | null> => {
+			if (sessions === null || workspaceId === null) return null;
+			const { readTerminalPicture } = await import('./readTerminalPicture');
+			return readTerminalPicture(
+				sessions,
+				placeOf(terminal, workspaceId),
+				path,
+				// A person names a picture in their message by adding it there, as they open one by a link.
+				namedBy === 'person',
+			);
+		},
+	);
+	const links = React.useMemo(
+		() => ({ find, open, probe, readImage }),
+		[find, open, probe, readImage],
+	);
 	return sessions === null ? undefined : links;
 }

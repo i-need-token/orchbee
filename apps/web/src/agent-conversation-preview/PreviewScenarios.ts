@@ -6,6 +6,7 @@ import type {
 } from './OpenedTranscript';
 import type { PreviewReplay, PreviewReplayState } from './PreviewReplay';
 import type { PreviewScenario, ScenarioCapabilities } from './preview-scenario';
+import { drawnPicture } from './drawnPicture';
 import { ScenarioFeed } from './ScenarioFeed';
 
 export type PreviewScenarioState =
@@ -50,6 +51,10 @@ export class PreviewScenarios {
 			followConversation: () => () => undefined,
 			openConversation: () => undefined,
 			readContent: () => Promise.resolve({ kind: 'unreadable' }),
+			readImage: (path) => {
+				const text = drawnPicture(view, path);
+				return Promise.resolve(text === null ? { kind: 'unreadable' } : { kind: 'read', text });
+			},
 		};
 	}
 

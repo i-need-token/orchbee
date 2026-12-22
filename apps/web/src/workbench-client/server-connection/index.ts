@@ -28,4 +28,5 @@ export {
 	openServerTerminalProjection,
 } from './server-terminal-projection';
 export type { ServerHostColors, ServerHostColorsSource } from './ServerHostColorsReport';
+export { storeServerTerminalFile } from './storeServerTerminalFile';
 export { decodeWorkbenchResponse, encodeWorkbenchRequest } from './workbench-carrier';

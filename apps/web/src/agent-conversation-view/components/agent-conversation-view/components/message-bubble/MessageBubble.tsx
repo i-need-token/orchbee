@@ -2,6 +2,7 @@ import { agentConversationMessages, useOrchbeeIntl } from '@orchbee/i18n';
 import { ProductIcon } from '@orchbee/ui/components';
 import type { ReactNode } from 'react';
 
+import type { ConversationImage } from '../../../../../agent-conversation-model';
 import {
 	CONVERSATION_LIMITS,
 	type MessageRow,
@@ -11,17 +12,23 @@ import {
 import { useConversationView } from '../../contexts/conversation-view-context';
 import { useConversationText } from '../../hooks/useConversationText';
 import { firstLines, lineCount } from '../../utils/conversation-format';
+import {
+	attachedAtEnd,
+	fileNames,
+	filesBesides,
+	isPicture,
+	messagePieces,
+} from '../../utils/message-files';
 import { messageTime } from '../../utils/messageTime';
 import { CopyButton } from '../copy-button/CopyButton';
+import { FileChip } from '../file-chip/FileChip';
 import { FoldedMarkdown } from '../folded-markdown/FoldedMarkdown';
 import { FoldedText } from '../folded-text/FoldedText';
 import { ImageThumbnails } from '../image-thumbnails/ImageThumbnails';
 import { LinkedText } from '../linked-text/LinkedText';
 import { OutputLines } from '../output-lines/OutputLines';
 import { SendingNote } from '../sending-note/SendingNote';
-import { FileChip } from './components/file-chip/FileChip';
 import styles from './MessageBubble.module.css';
-import { attachedAtEnd, fileNames, filesBesides, messagePieces } from './utils/message-files';
 
 interface MessageBubbleProps {
 	readonly row: MessageRow;
@@ -128,10 +135,10 @@ function MessageParts({
 /**
  * A message the person sent, as a bubble on the right with its text as they wrote it: a long one
  * folds to its first lines, a pasted block to a line, a command shows as one with what it printed,
- * and a message read partway through a turn, or a question asked on the side, says so. Its images
- * show above it, and the files it attached as chips that open them: those its record names and those
- * its last paragraph names alone, which the bubble then leaves out, as the input box adds the files
- * picked for it. A file named among its words is a chip there, and no message shows a file's `@` and
+ * and a message read partway through a turn, or a question asked on the side, says so. The files it
+ * attached show above it, pictures as thumbnails and others as chips that open them: those its record
+ * names and those its last paragraph names alone, which the bubble then leaves out, as the input box
+ * adds the files of a message. A file named among its words is a chip there, and no message shows a file's `@` and
  * path. Its time and a copy button, which copies the message as sent, show on hover, and while the
  * Agent has not confirmed it, that it is being sent. In a subagent's conversation, the task the main
  * Agent gave it shows as that Agent's text.
@@ -155,6 +162,11 @@ export function MessageBubble({ row }: MessageBubbleProps): ReactNode {
 	} else if (plain) worded = [body];
 	const named = filesIn(worded, attached);
 	const files = filesBesides([...atEnd, ...attached], named);
+	const shownFiles = files.filter((path) => !isPicture(path));
+	const images: readonly ConversationImage[] = [
+		...message.images,
+		...files.filter(isPicture).map((path) => ({ kind: 'file' as const, path })),
+	];
 	const words: MessageWords = {
 		attached,
 		names: fileNames([...named, ...files]),
@@ -198,14 +210,14 @@ export function MessageBubble({ row }: MessageBubbleProps): ReactNode {
 	return (
 		<div className={styles['root']}>
 			{label === null ? null : <span className={styles['label']}>{label}</span>}
-			{message.images.length > 0 ? (
+			{images.length > 0 ? (
 				<div className={styles['images']}>
-					<ImageThumbnails align='end' images={message.images} />
+					<ImageThumbnails images={images} names={words.names} namedBy='person' />
 				</div>
 			) : null}
-			{files.length > 0 ? (
+			{shownFiles.length > 0 ? (
 				<div className={styles['files']}>
-					{files.map((path) => (
+					{shownFiles.map((path) => (
 						<FileChip key={path} inline={false} name={words.names.get(path) ?? path} path={path} />
 					))}
 				</div>

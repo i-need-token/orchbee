@@ -48,6 +48,7 @@ import { ConversationViewport } from '../../ConversationViewport';
 import { RecentCommands } from '../../RecentCommands';
 import { ShownFeed } from '../../ShownFeed';
 import { withoutWithdrawn } from '../../withoutWithdrawn';
+import { readPicture } from './utils/picture-reference';
 import { startingActivity } from './utils/starting-activity';
 import styles from './AgentConversationView.module.css';
 import { BackButton } from './components/back-button/BackButton';
@@ -152,6 +153,7 @@ function freshSince(left: LeftAt | null, conversation: AgentConversation): boole
 interface ViewState {
 	readonly clock: ConversationClock;
 	readonly contents: ConversationContents;
+	readonly pictures: ConversationContents;
 	readonly disclosure: ConversationDisclosure;
 	readonly feed: ShownFeed;
 	readonly links: ConversationLinks;
@@ -207,14 +209,25 @@ export function AgentConversationView({
 			links: new ConversationLinks((link, read) => ports.followConversation(link, read)),
 			memory,
 			outbox: new ConversationOutbox(),
+			pictures: new ConversationContents((reference) => readPicture(ports.readImage, reference)),
 			recentCommands: ports.recentCommands ?? new RecentCommands(),
 			search: new ConversationSearch(),
 			timeline: new ConversationTimeline(disclosure),
 			viewport: new ConversationViewport(memory?.place() ?? null),
 		};
 	});
-	const { clock, contents, disclosure, links, memory, outbox, recentCommands, timeline, viewport } =
-		state;
+	const {
+		clock,
+		contents,
+		disclosure,
+		links,
+		memory,
+		outbox,
+		pictures,
+		recentCommands,
+		timeline,
+		viewport,
+	} = state;
 	// The views after this one start where it shows, even while it still does.
 	useLayoutEffect(
 		() => memory?.show({ disclosure, place: () => viewport.place() }),
@@ -353,6 +366,7 @@ export function AgentConversationView({
 						markdown: markdown.kind === 'loaded' ? markdown.component : null,
 						messagePorts,
 						outbox,
+						pictures,
 						ports,
 						reveal,
 						revealItem,
@@ -375,6 +389,7 @@ export function AgentConversationView({
 			markdown,
 			messagePorts,
 			outbox,
+			pictures,
 			ports,
 			reveal,
 			revealItem,

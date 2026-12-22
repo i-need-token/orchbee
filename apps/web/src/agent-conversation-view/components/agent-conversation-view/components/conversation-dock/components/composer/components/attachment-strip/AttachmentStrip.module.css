@@ -80,8 +80,8 @@
 
 .thumbnail {
 	flex: none;
-	inline-size: var(--ob-ref-size-control-xs);
-	block-size: var(--ob-ref-size-control-xs);
+	inline-size: var(--ob-ref-size-control-md);
+	block-size: var(--ob-ref-size-control-md);
 	border-radius: var(--ob-ref-radius-sm);
 	object-fit: cover;
 }

@@ -19,6 +19,10 @@ export const enUSAgentConversationComposerMessages = {
 	'agentConversationComposer.agentCommand.customizations':
 		'Ask how to customize {agent}: skills, rules, plugins and hooks',
 	'agentConversationComposer.agentCommand.config': 'Open {agent}’s settings',
+	'agentConversationComposer.attachment.noSpace': 'the computer {agent} runs on is out of space',
+	'agentConversationComposer.attachment.unreached': 'it didn’t reach the computer {agent} runs on',
+	'agentConversationComposer.attachment.unreadable':
+		'it can’t be read; a folder can’t be added this way',
 	'agentConversationComposer.command.copy': 'Copy {agent}’s last reply',
 	'agentConversationComposer.command.copied': 'Copied the last reply',
 	'agentConversationComposer.command.copyNothing': 'There’s no reply to copy yet',
@@ -60,20 +64,20 @@ export const enUSAgentConversationComposerMessages = {
 	'agentConversationComposer.start.workspaceFolder': 'Workspace folder',
 	'agentConversationComposer.answerFirst': 'Answer the question above first',
 	'agentConversationComposer.attachment.blocks':
-		'A file couldn’t be read: remove it or try it again',
-	'agentConversationComposer.attachment.failed': 'Couldn’t read it',
+		'A file couldn’t be added: remove it or try it again',
+	'agentConversationComposer.attachment.failed': 'Couldn’t add it',
 	'agentConversationComposer.attachment.list': 'Files for the next message',
 	'agentConversationComposer.attachment.noFiles': '{name} wasn’t added: {agent} doesn’t take files',
 	'agentConversationComposer.attachment.noImages':
 		'{name} wasn’t added: {agent} doesn’t take images',
-	'agentConversationComposer.attachment.reading': 'Reading {name}, {share, number, percent}',
+	'agentConversationComposer.attachment.reading': 'Adding {name}, {share, number, percent}',
 	'agentConversationComposer.attachment.refused': '{name} wasn’t added: {agent} didn’t take it',
 	'agentConversationComposer.attachment.refusedReason': '{name} wasn’t added: {reason}',
 	'agentConversationComposer.attachment.remove': 'Remove {name}',
 	'agentConversationComposer.attachment.removeShort': 'Remove',
 	'agentConversationComposer.attachment.tooLarge':
 		'{name} wasn’t added: it’s {size}, and {agent} takes up to {limit}',
-	'agentConversationComposer.attachment.waiting': 'Sends once the files are read',
+	'agentConversationComposer.attachment.waiting': 'Sends once the files are added',
 	'agentConversationComposer.autoAllow.failed': 'Couldn’t change Allow confirmations',
 	'agentConversationComposer.autoAllow.group': 'Orchbee',
 	'agentConversationComposer.autoAllow.on': 'Auto-allow',

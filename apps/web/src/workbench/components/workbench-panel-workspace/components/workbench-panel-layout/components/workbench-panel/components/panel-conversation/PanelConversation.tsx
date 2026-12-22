@@ -7,6 +7,7 @@ import type {
 	LiveConversation,
 	LiveConversationActivity,
 	LiveConversationPorts,
+	LiveFileStore,
 } from '../../../../../../../../../agent-conversation-live';
 import type {
 	ConversationFocusRequest,
@@ -174,16 +175,27 @@ export function PanelConversation({
 		conversations.recentCommands.of(agent.provider),
 		showHeading,
 	);
-	// The files the next message names by their paths are picked on the computer the Agent runs on,
-	// starting in its terminal's folder.
-	const { filePicker } = conversations;
+	// Files on the computer the Agent runs on already, which it reads where they are, are picked there
+	// from its terminal's folder on; any other is stored there first.
+	const { filePicker, storeFile: storeTerminalFile } = conversations;
 	const folder = presentation.currentCwd;
 	const ports = React.useMemo(
 		(): LiveConversationPorts =>
 			filePicker?.picksFor(presentationId) === true
-				? { ...messagePorts, pickFiles: () => filePicker.pick(presentationId, folder) }
+				? {
+						...messagePorts,
+						pickFiles: () => filePicker.pick(presentationId, folder),
+						placesOf: filePicker.arriving,
+					}
 				: messagePorts,
 		[filePicker, folder, messagePorts, presentationId],
+	);
+	const storeFile = React.useMemo(
+		(): LiveFileStore | null =>
+			storeTerminalFile === undefined
+				? null
+				: (file, progress) => storeTerminalFile(presentationId, file, progress),
+		[presentationId, storeTerminalFile],
 	);
 	const agentStatus = view.presentationAgentStatuses.get(presentationId);
 	// The status and the conversation take each other's place, as one conversation does the other's;
@@ -248,6 +260,7 @@ export function PanelConversation({
 					keep={shown.keep}
 					ports={ports}
 					previous={shown.previous}
+					storeFile={storeFile}
 					subagents={shown.subagents}
 				/>
 			</div>

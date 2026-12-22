@@ -83,6 +83,18 @@ export const agentConversationComposerMessages = defineMessages({
 		'agentConversationComposer.agentCommand.config',
 		"What Antigravity CLI's /config command does, in its row of the command menu; agent is the Agent's name where the words name it.",
 	),
+	attachmentNoSpace: message(
+		'agentConversationComposer.attachment.noSpace',
+		'Why a file could not be added to the next message: the disk of the computer the Agent runs on is full. {agent} is the name of the Agent.',
+	),
+	attachmentUnreached: message(
+		'agentConversationComposer.attachment.unreached',
+		'Why a file could not be added to the next message: it could not be sent to the computer the Agent runs on. {agent} is the name of the Agent.',
+	),
+	attachmentUnreadable: message(
+		'agentConversationComposer.attachment.unreadable',
+		'Why a file could not be added to the next message: this window could not read what the person pasted or dropped, as a folder.',
+	),
 	commandCopy: message(
 		'agentConversationComposer.command.copy',
 		"What the /copy command does here, in its row of the command menu: it copies the Agent's last answer; agent is the Agent's name.",

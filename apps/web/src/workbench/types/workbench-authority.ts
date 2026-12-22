@@ -11,6 +11,7 @@ import type {
 	LiveIntentsTaken,
 	LiveInterfaceIntent,
 	LiveInterfaceReply,
+	LiveStoredFile,
 } from '../../agent-conversation-live';
 import type { WorkbenchAgentConfirmations } from './workbench-agent-confirmations';
 import type {
@@ -699,6 +700,18 @@ export interface WorkbenchAuthority {
 	readonly agentResumeNotices?: WorkbenchAgentResumeNotices | undefined;
 	/** Absent where no Server delivers the Agent start a new terminal carries. */
 	readonly agentStartNotices?: WorkbenchAgentStartNotices | undefined;
+	/**
+	 * Stores a file on the machine that runs a Presentation's terminal, for the conversation of its
+	 * Agent to name in a message, `progress` hearing the share of it stored so far; that machine keeps
+	 * it for a week. Absent where no Server stores files there.
+	 */
+	readonly storeTerminalFile?:
+		| ((
+				presentationId: TerminalPresentationId,
+				file: File,
+				progress: (share: number) => void,
+		  ) => Promise<LiveStoredFile>)
+		| undefined;
 	/** Absent where this authority runs no configured commands. */
 	readonly configuredCommands?: WorkbenchConfiguredCommands | undefined;
 	change(

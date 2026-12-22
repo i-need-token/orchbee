@@ -97,6 +97,15 @@ function scenario(
 	};
 }
 
+/** Messages that name files by their paths, as the input box sends those a person adds. */
+const SENT_WITH_FILES = String.raw`The total on the left is right, and the one on the right is a cent off. Compare them.
+
+@"C:\Users\sam\Pictures\cart before.png" @C:\Users\sam\Pictures\cart-after.png @C:\Users\sam\Documents\prices.xlsx`;
+const SENT_PICTURE_ALONE = String.raw`@C:\Users\sam\Pictures\checkout.png @C:\Users\sam\Pictures\gone.png`;
+const DRAFT_WITH_FILES = String.raw`Now make the header match this.
+
+@C:\Users\sam\Pictures\header.png @"C:\Users\sam\Documents\brand colors.pdf"`;
+
 /** An idle Agent at the end of the made-up conversation. */
 function idleAgent(
 	id: string,
@@ -379,6 +388,28 @@ export const composerScenarios: readonly PreviewScenario[] = [
 		...idleAgent('composer-attachments', stage),
 		draft: 'The screenshot shows the wrong total.',
 	})),
+	scenario('composer', 'composer-named-files', messages.scenarioComposerNamedFiles, (stage) => {
+		const conversation = cartConversation('composer-named-files', stage, { source: 'antigravity' });
+		return {
+			activity: scenarioActivity('idle', null),
+			actions: {
+				attach: scenarioAttach(stage, String.raw`C:\Users\sam\AppData\Local\Temp\orchbee-paste`),
+			},
+			conversation: {
+				...conversation,
+				entries: [
+					...conversation.entries,
+					scenarioTurn('turn-files', stage.now() - 4 * MINUTE, SENT_WITH_FILES, [], 30_000),
+					scenarioTurn('turn-pictures', stage.now() - 3 * MINUTE, SENT_PICTURE_ALONE, [], 20_000),
+				],
+			},
+			draft: DRAFT_WITH_FILES,
+			snapshot: {
+				capabilities: { ...CAPABLE, attachmentBytes: 64 * 1024 * 1024, readsPaths: true },
+				controls: antigravityControls('default', {}),
+			},
+		};
+	}),
 	scenario('composer', 'composer-mentions', messages.scenarioComposerMentions, (stage) =>
 		idleAgent('composer-mentions', stage),
 	),

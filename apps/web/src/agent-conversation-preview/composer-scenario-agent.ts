@@ -805,7 +805,10 @@ export function scenarioSuggest(stage: ScenarioStage): ConversationActions['sugg
  * Reads a file a quarter at a time. The first file read fails halfway, and reads once tried again;
  * an archive the Agent does not take.
  */
-export function scenarioAttach(stage: ScenarioStage): ConversationActions['attach'] {
+export function scenarioAttach(
+	stage: ScenarioStage,
+	folder: string | null = null,
+): ConversationActions['attach'] {
 	let reads = 0;
 	return (file, progress) => {
 		reads += 1;
@@ -833,6 +836,7 @@ export function scenarioAttach(stage: ScenarioStage): ConversationActions['attac
 						id: `attachment-${String(reads)}`,
 						kind: file.type.startsWith('image/') ? 'image' : 'file',
 						name: file.name,
+						path: folder === null ? null : `${folder}\\${String(reads)}-${file.name}`,
 					};
 					resolve({ attachment, kind: 'done' });
 				});

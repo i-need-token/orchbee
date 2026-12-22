@@ -3,6 +3,7 @@
 .root {
 	display: flex;
 	flex-wrap: wrap;
+	align-items: flex-end;
 	gap: var(--ob-ref-space-2);
 	min-inline-size: 0;
 }

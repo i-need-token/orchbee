@@ -97,6 +97,7 @@ export const zhCNAgentConversationMessages = {
 	'agentConversation.fold.workingUntimed': '工作中',
 	'agentConversation.image.close': '关闭',
 	'agentConversation.image.open': '看大图',
+	'agentConversation.image.openNamed': '看大图：{name}',
 	'agentConversation.image.title': '图片',
 	'agentConversation.latest.jump': '回到最新',
 	'agentConversation.latest.jumpNew': '回到最新，下面有新内容',

@@ -37,6 +37,7 @@ export { ServerAgentNameSource } from './ServerAgentNameSource';
 export { ServerTerminalAgentSource } from './ServerTerminalAgentSource';
 export { ServerTerminalDefaultSettingsClient } from './ServerTerminalDefaultSettingsClient';
 export { ServerTerminalLaunchProfileClient } from './ServerTerminalLaunchProfileClient';
+export { ServerTerminalFiles } from './ServerTerminalFiles';
 export { ServerTerminalLastLines } from './ServerTerminalLastLines';
 export { ServerTerminalProjectionClient } from './ServerTerminalProjectionClient';
 export { ServerTerminalRuntime } from './ServerTerminalRuntime';

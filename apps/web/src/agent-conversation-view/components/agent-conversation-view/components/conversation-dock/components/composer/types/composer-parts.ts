@@ -1,16 +1,18 @@
 import type { ConversationAttachment } from '../../../../../../../../agent-conversation-model';
-import type {
-	ConversationHindrance,
-	ConversationPickedFile,
-} from '../../../../../../../agent-conversation-view-ports';
+import type { ConversationHindrance } from '../../../../../../../agent-conversation-view-ports';
 
 interface ComposerAttachmentBase {
 	/** Unique among the files the input box held while it showed. */
 	readonly key: string;
 	readonly name: string;
 	readonly kind: ConversationAttachment['kind'];
-	/** What the person pasted or dropped; null for a file put back from a message that was not sent. */
+	/**
+	 * What the person pasted or dropped; null for a file picked on the Agent's computer, or put back
+	 * from a message that was not sent.
+	 */
 	readonly file: File | null;
+	/** A small square picture of an image, as a `data:` URL, that came with the file; null for none. */
+	readonly picture: string | null;
 }
 
 /** A file for the next message: being read, read, or one that could not be read and can be tried again. */
@@ -52,11 +54,11 @@ export interface ComposerNote {
 	readonly seen: boolean;
 }
 
-/** A file the person picked on the Agent's computer, which the next message names by its path. */
-export interface ComposerPicked extends ConversationPickedFile {
-	/** Unique among the files picked while the box showed. */
-	readonly key: number;
-}
+/**
+ * Where files the person pasted or dropped are on the Agent's computer, in their order, null for one
+ * that is not there; null where it cannot be told.
+ */
+export type FilePlaces = Promise<readonly (string | null)[] | null>;
 
 /** A long text the person pasted, which the box holds as one piece apart from what they typed. */
 export interface ComposerPasted {

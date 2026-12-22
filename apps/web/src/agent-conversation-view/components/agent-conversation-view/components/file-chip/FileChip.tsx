@@ -2,8 +2,8 @@ import { ProductIcon, Tooltip, TooltipContent, TooltipTrigger } from '@orchbee/u
 import { FileIcon } from '@orchbee/ui/file-icon';
 import type { ReactNode } from 'react';
 
-import { withoutDirectionControls } from '../../../../../../../agent-conversation-policy';
-import { useConversationView } from '../../../../contexts/conversation-view-context';
+import { withoutDirectionControls } from '../../../../../agent-conversation-policy';
+import { useConversationView } from '../../contexts/conversation-view-context';
 import styles from './FileChip.module.css';
 
 interface FileChipProps {

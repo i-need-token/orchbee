@@ -94,7 +94,9 @@ export interface ComposerHost {
 		| 'openConversation'
 		| 'openFile'
 		| 'pickFiles'
+		| 'placesOf'
 		| 'readContent'
+		| 'readImage'
 		| 'shortcutPlatform'
 	>;
 	/** The conversation as it stands, whose messages the box recalls. */

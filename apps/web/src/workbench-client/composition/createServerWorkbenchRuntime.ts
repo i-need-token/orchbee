@@ -77,6 +77,7 @@ import {
 	ServerPagesConfirmingLeave,
 	ServerTerminalAgentSource,
 	ServerTerminalEndObserver,
+	ServerTerminalFiles,
 	ServerTerminalLastLines,
 	ServerTerminalProjectionClient,
 	ServerProcesses,
@@ -303,7 +304,8 @@ export interface CreateServerWorkbenchRuntimeOptions {
 	/**
 	 * Whether the Session's Server stores pasted and dropped files on the machine a terminal runs
 	 * on, as its handshake answer lists `terminal-file-transfer`. Without it, a terminal on another
-	 * machine gets this computer's paths and the image key, as before.
+	 * machine gets this computer's paths and the image key, as before, and a conversation takes only
+	 * files its Agent can read where they are.
 	 */
 	readonly terminalFileTransfer?: boolean | undefined;
 	/**
@@ -551,6 +553,9 @@ export function createServerWorkbenchRuntime({
 				),
 			)
 		: undefined;
+	const terminalFiles = terminalFileTransfer
+		? new ServerTerminalFiles(connection, session)
+		: undefined;
 	const terminalRuntimeSource = terminalRuntime
 		? new ServerTerminalRuntime({ connection, sessionId: session.snapshot.sessionId })
 		: undefined;
@@ -613,6 +618,7 @@ export function createServerWorkbenchRuntime({
 		...(launchProfiles === undefined ? {} : { launchProfiles }),
 		leave: leaving,
 		session,
+		storeTerminalFile: terminalFiles?.store,
 		...(terminalRuntimeSource === undefined
 			? {}
 			: {
@@ -929,6 +935,7 @@ export function createServerWorkbenchRuntime({
 					() => confirmations?.dispose(),
 					() => conversations?.dispose(),
 					() => interfaces?.dispose(),
+					() => terminalFiles?.dispose(),
 					() => titleSource.dispose(),
 					() => workspaceLocationSource.dispose(),
 					() => terminalLastLines.dispose(),

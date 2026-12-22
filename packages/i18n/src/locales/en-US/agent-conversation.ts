@@ -105,6 +105,7 @@ export const enUSAgentConversationMessages = {
 	'agentConversation.fold.workingUntimed': 'Working',
 	'agentConversation.image.close': 'Close',
 	'agentConversation.image.open': 'View full size',
+	'agentConversation.image.openNamed': 'Show {name} at full size',
 	'agentConversation.image.title': 'Image',
 	'agentConversation.latest.jump': 'Jump to latest',
 	'agentConversation.latest.jumpNew': 'Jump to latest, new content below',

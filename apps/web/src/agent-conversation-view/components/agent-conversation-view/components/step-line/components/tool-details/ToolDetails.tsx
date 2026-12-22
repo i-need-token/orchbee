@@ -74,7 +74,7 @@ export function ToolDetails({ row }: ToolDetailsProps): ReactNode {
 					<h4 className={styles['heading']}>
 						{intl.formatMessage(agentConversationMessages.output)}
 					</h4>
-					{step.images.length > 0 ? <ImageThumbnails align='start' images={step.images} /> : null}
+					{step.images.length > 0 ? <ImageThumbnails images={step.images} namedBy='agent' /> : null}
 					{step.output === null ? null : (
 						<div className={styles['box']}>
 							{outputEntries === null ? (

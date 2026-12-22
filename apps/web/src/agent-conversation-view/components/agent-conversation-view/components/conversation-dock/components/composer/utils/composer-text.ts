@@ -6,6 +6,18 @@ export function pathReference(path: string): string {
 	return /\s/u.test(path) && !path.includes('"') ? `@"${path}"` : `@${path}`;
 }
 
+/**
+ * Whether the text pasted with `files` is none, or only what names them, a name or a path to a line,
+ * so that the files are what the person pastes; otherwise the text is, with a picture of it beside.
+ */
+export function namesOnly(text: string, files: readonly { readonly name: string }[]): boolean {
+	const names = new Set(files.map(({ name }) => name));
+	return text
+		.split(/[\r\n]+/u)
+		.map((line) => line.trim())
+		.every((line) => line === '' || names.has(line.split(/[\\/]/u).at(-1) ?? ''));
+}
+
 /** `first` with `rest` after it, a blank line between, or `first` alone where `rest` is blank. */
 export function joinBefore(first: string, rest: string): string {
 	if (rest.trim() === '') return first;

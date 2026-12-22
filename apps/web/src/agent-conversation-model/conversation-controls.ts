@@ -12,6 +12,11 @@ export interface ConversationAttachment {
 	readonly kind: 'file' | 'image';
 	readonly name: string;
 	readonly bytes: number | null;
+	/**
+	 * Where the Agent reads it on its computer, for the message to name it there; null for one that
+	 * goes with the message.
+	 */
+	readonly path: string | null;
 }
 
 /** A message the person sent that waits for the Agent to take it. */

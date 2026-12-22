@@ -272,7 +272,9 @@ export type LiveConversationPorts = Pick<
 	| 'openFile'
 	| 'openLink'
 	| 'pickFiles'
+	| 'placesOf'
 	| 'probeFile'
+	| 'readImage'
 	| 'recentCommands'
 	| 'revealFile'
 	| 'shortcutPlatform'
@@ -311,6 +313,11 @@ export interface AgentConversationLiveProps {
 	 * `@`, each path below there; null where none can be listed, and a null port where nothing lists them.
 	 */
 	readonly findFiles: LiveFileFinder | null;
+	/**
+	 * Stores a file the person added to their next message where the Agent runs, for the message to
+	 * name; null where none can be, which leaves the files the Agent can read where they are.
+	 */
+	readonly storeFile: LiveFileStore | null;
 	/** The commands the Agent's `/` takes, for the person to choose after `/`; null where none are listed. */
 	readonly commands: LiveCommandList | null;
 	/**
@@ -336,6 +343,21 @@ export type LiveFileFinder = (
 	named: readonly string[],
 	signal: AbortSignal,
 ) => Promise<readonly LiveFileMatch[] | null>;
+
+/** Where a file was stored on the Agent's machine, or why it was not. */
+export type LiveStoredFile =
+	| { readonly kind: 'stored'; readonly path: string }
+	| {
+			readonly kind: 'failed';
+			/** `unreadable` names one this window could not read, such as a dropped folder. */
+			readonly reason: 'no-space' | 'too-large' | 'unavailable' | 'unreadable';
+	  };
+
+/** Stores a file on the Agent's machine, `progress` hearing the share of it stored so far. */
+export type LiveFileStore = (
+	file: File,
+	progress: (share: number) => void,
+) => Promise<LiveStoredFile>;
 
 /** One of the commands the Agent's `/` takes, as the Session lists them. */
 export interface LiveAgentCommand {
