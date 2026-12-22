@@ -38,33 +38,31 @@ export function useWorkbenchListedRepositories({
 	terminalsOn,
 	workspaceId,
 }: UseWorkbenchListedRepositoriesOptions): WorkbenchListedRepositories | null {
-	const repositories = React.useMemo(() => {
-		if (loaded === null || sessions === null || workspaceId === null) return null;
-		const listed: WorkbenchListedRepositories = new WorkbenchListedRepositories({
-			changesOf: (session) =>
-				loaded.overlayChanges(session, intl, {
-					gitSessions,
-					list: listed.of,
-					notifications,
-					questions,
-				}),
-			machineOf,
-			sessions,
-			terminalsOn,
-			workspaceId,
-		});
-		return listed;
-	}, [
-		gitSessions,
-		intl,
-		loaded,
-		machineOf,
-		notifications,
-		questions,
-		sessions,
-		terminalsOn,
-		workspaceId,
-	]);
+	const listedIn = React.useMemo(() => {
+		if (loaded === null || sessions === null) return null;
+		// A Workspace shown again reads its lists where it did last.
+		const known = new Map<string, WorkbenchListedRepositories>();
+		return (id: string): WorkbenchListedRepositories => {
+			const before = known.get(id);
+			if (before !== undefined) return before;
+			const listed: WorkbenchListedRepositories = new WorkbenchListedRepositories({
+				changesOf: (session) =>
+					loaded.overlayChanges(session, intl, {
+						gitSessions,
+						list: listed.of,
+						notifications,
+						questions,
+					}),
+				machineOf,
+				sessions,
+				terminalsOn,
+				workspaceId: id,
+			});
+			known.set(id, listed);
+			return listed;
+		};
+	}, [gitSessions, intl, loaded, machineOf, notifications, questions, sessions, terminalsOn]);
+	const repositories = workspaceId === null ? null : (listedIn?.(workspaceId) ?? null);
 	React.useEffect(() => repositories?.follow(terminal), [repositories, terminal]);
 	return repositories;
 }

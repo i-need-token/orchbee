@@ -7,7 +7,7 @@ import type { StandingTerminal } from './standingTerminals';
 import { terminalsNear } from './terminalsNear';
 
 /** How long the sessions at hand have to show the repository before others are looked for. */
-const NEAR_AFTER_MS = 1000;
+const NEAR_AFTER_MS = 500;
 
 /**
  * How long a session has to find its repositories once it answers: a session that was just opened
