@@ -1,0 +1,41 @@
+size=48x40 cursor=2,35
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────
+> list the files in this folder
+
+  The folder holds two files: notes.txt and
+  todo.txt.
+
+ ┃ self: Errand writer needs approval for
+ ┃ Create
+ ┃ ──────────────────────────────────────────
+ ┃
+ ┃ Write:
+ ┃ C:\Works\demo\Samples\Notes\Plan\harbor\s\s
+ ┃ ummer_trips\lighthouse\ferrys\two-
+ ┃ better-days\notes.txt
+ ┃
+ ┃ ctrl+k approve · alt+j manage
+────────────────────────────────────────────────
+>
+────────────────────────────────────────────────
+  ● Agent(self: Errand writer)  Bloc... · 6s
+────────────────────────────────────────────────
+? for shortcuts     ⚑ 1 needs you · alt+[ agents

@@ -3,7 +3,8 @@
 use orchbee_capability_node_protocol::SendRegionKey;
 
 use super::super::{
-    Anchor, DialogKind, Offers, PageRequest, Question, SubagentPage, SubagentRequest, Surface,
+    Anchor, DialogKind, Offers, PageRequest, Question, SHELL, SubagentPage, SubagentRequest,
+    Surface,
 };
 use super::text::{Held, answered, compact};
 use super::walk::{self, Walk};
@@ -18,9 +19,6 @@ pub(super) const WRITE_IN: &str = "Write-in...";
 /// The number of the option that approves a request on a sub-agent's page.
 const APPROVE: u8 = 1;
 
-/// agy's name for its shell tool, whose calls are commands.
-const SHELL: &str = "Bash";
-
 /// Whether the request `asked` is sub-agent `name`'s to make the call `call`, whose spacing may
 /// read otherwise at another width.
 fn requests(asked: &SubagentRequest, name: &str, call: &str) -> bool {
@@ -33,9 +31,9 @@ fn bare(call: &str) -> bool {
     call.ends_with("()")
 }
 
-/// Whether a sub-agent's page asks to make the call `call`, which agy words above the prompt box
-/// as the tool with what it is to do in parentheses. The page draws a file's path after a label
-/// and with the system's own separators, and cuts a line at the screen's edge.
+/// Whether a sub-agent's page asks to make the call `call`, the tool with what it is to do in
+/// parentheses. The page draws a file's path after a label and with the system's own separators, cuts
+/// a line at the screen's edge, and shows nothing but the tool's name for one an MCP server offers.
 fn asks(request: &PageRequest, call: &str) -> bool {
     let Some((tool, what)) = call.strip_suffix(')').and_then(|call| call.split_once('(')) else {
         return false;
@@ -43,13 +41,16 @@ fn asks(request: &PageRequest, call: &str) -> bool {
     if request.tool != tool {
         return false;
     }
+    if matches!(request.rows.as_slice(), [(row, _)] if *row == request.tool) {
+        return true;
+    }
     let plain = |text: &str| compact(text).replace('\\', "/");
     let lines: Vec<String> = what.split('\n').map(plain).collect();
     let drawn: Vec<(String, bool)> = request
         .rows
         .iter()
         .map(|(row, cut)| {
-            let path = row.split_once(": ").filter(|_| tool != SHELL);
+            let path = row.split_once(": ").filter(|_| !SHELL.contains(&tool));
             (plain(path.map_or(row, |(_, path)| path)), *cut)
         })
         .collect();

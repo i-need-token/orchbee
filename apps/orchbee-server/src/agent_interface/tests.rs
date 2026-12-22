@@ -13,7 +13,8 @@
 //! The `side-` recordings show a side question agy 1.6.1 answers above the prompt box in full
 //! mode, with made-up questions and agy's own answers to them. `retrying` and `error-wrapped` show
 //! what agy 1.6.2 says of a model's service that answers with errors, and the ones at 100 and 160
-//! columns how it draws long commands and windows of 16 rows.
+//! columns how it draws long commands and windows of 16 rows. `subagent-beside`, `subagent-path`,
+//! `subagent-script` and `subagent-stopped` show a sub-agent's request as agy 1.6.2 draws it.
 mod back;
 mod prompt;
 mod screens;
@@ -160,6 +161,7 @@ const RECORDED: &[(&str, &str)] = recorded![
     "page-request-file-80-full",
     "page-request-left-110-full",
     "page-request-lines-80-full",
+    "page-request-script-120-full",
     "plan-120-full",
     "plan-120-normal",
     "plan-200-full",
@@ -224,9 +226,13 @@ const RECORDED: &[(&str, &str)] = recorded![
     "subagent-200-normal",
     "subagent-80-full",
     "subagent-80-normal",
+    "subagent-beside-160-full",
     "subagent-file-48-normal",
     "subagent-file-80-normal",
     "subagent-lines-80-full",
+    "subagent-path-48-normal",
+    "subagent-script-120-full",
+    "subagent-stopped-160-full",
     "subagent-unnamed-120-full",
     "subagent-working-120-full",
     "subagent-wrapped-120-normal",

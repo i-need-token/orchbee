@@ -1,0 +1,41 @@
+size=120x40 cursor=0,39
+  main › self
+  ● running · 6s · 3 steps
+  ID: 00000000-0000-4000-8000-000000000001
+  ────────────────────────────────────────────────────────────
+
+  Prompt
+  Run exactly the PowerShell script below in a single tool call, with its line breaks. Do not run any other command.
+  Report its output exactly.
+
+  $a = 'lantern'
+
+  foreach ($n in 1..2) {
+      Write-Output "$a $n"
+  }
+
+  Write-Output 'end'
+  ────────────────────────────────────────────────────────────
+
+  Tools
+    Bash
+  ────────────────────────────────────────────────────────────
+
+  ⚠ Approval Required
+    > Bash
+      $a = 'lantern'
+
+      foreach ($n in 1..2) {
+          Write-Output "$a $n"
+      }
+
+      Write-Output 'end'
+      > 1. Yes, approve
+        2. No, deny
+
+  ────────────────────────────────────────────────────────────
+
+  Trajectory — self (3 steps)
+  (1–37 of 39 lines)
+  ↑/↓ navigate · / select · enter confirm · esc cancel
+esc to cancel                               example/model-flash-01 · 1 subagent · /agents · ⚑ 1 needs you · alt+[ agents

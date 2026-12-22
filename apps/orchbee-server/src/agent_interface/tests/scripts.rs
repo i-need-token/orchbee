@@ -1325,6 +1325,7 @@ fn cases(columns: u16, mode: &str, usage: bool) -> Vec<Case> {
         ("subagent-wrapped", "page-request-cut"),
         ("subagent-file", "page-request-file"),
         ("subagent-lines", "page-request-lines"),
+        ("subagent-script", "page-request-script"),
     ] {
         if !has(request, columns, mode, usage) || !has(page, columns, "full", usage) {
             continue;
@@ -1356,6 +1357,43 @@ fn cases(columns: u16, mode: &str, usage: bool) -> Vec<Case> {
         );
         add(
             &format!("refuse {request}"),
+            world,
+            Intent::Deny {
+                name: "self".into(),
+                call,
+            },
+            vec![
+                key(SendRegionKey::AltJ),
+                key(digit(2)),
+                key(SendRegionKey::Escape),
+            ],
+        );
+    }
+
+    // Its page shows nothing but the tool's name for a call an MCP server takes.
+    if has("subagent", columns, mode, usage) && has("page-refused", columns, "full", usage) {
+        const TOOL: &str = "notes/add_note";
+        let on_page = |surface: &str| named(surface, columns, "full", usage).1;
+        let change = |capture: &mut Capture, start: &str, row: String| {
+            let at = capture.rows.iter().position(|row| row.starts_with(start));
+            capture.rows[at.expect("request")] = row;
+        };
+        let call = format!(r#"{TOOL}({{"title":"list"}})"#);
+        let mut start = at("subagent").1;
+        let heading = " ┃ self needs approval for ";
+        change(&mut start, heading, format!("{heading}{TOOL}"));
+        change(&mut start, " ┃ ● ", format!(" ┃ ● {call}"));
+        let mut page = asking(&on_page("page-request"), TOOL);
+        change(&mut page, "    > Bash", format!("    > {TOOL}"));
+        let mut world = World::new(("asked".into(), start));
+        let asked = world.screen("its page", page);
+        let refused = world.screen("refused", on_page("page-refused"));
+        let working = world.screen("working", at("working").1);
+        world.key(0, key(SendRegionKey::AltJ), asked);
+        world.key(asked, key(digit(2)), refused);
+        world.key(refused, key(SendRegionKey::Escape), working);
+        add(
+            "refuse an MCP call",
             world,
             Intent::Deny {
                 name: "self".into(),
@@ -2080,9 +2118,8 @@ fn an_intent_the_screen_does_not_match_takes_no_key() {
         mode: Mode::AcceptEdits,
     };
     refused(recording("subagent-80-full"), mode, Stop::TurnRunning);
-    let side = |name: &str| with_side(&recording(name), "Name a fruit that is yellow.", true);
     refused(
-        side("subagent-80-full"),
+        recording("subagent-beside-160-full"),
         Intent::CloseSideQuestion,
         Stop::TurnRunning,
     );

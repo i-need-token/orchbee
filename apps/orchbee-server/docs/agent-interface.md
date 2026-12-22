@@ -381,6 +381,12 @@ Measured under Windows on agy 1.5.32, and on agy 1.6.1 or 1.6.2 where a point na
   without its text, as `RunCommand()`, as it does once the main turn was cancelled: no one can tell
   what it would run, so `approve` refuses it as `unsupported`. The page still shows the call, which
   `open-request` opens, and there it can be approved or denied.
+- agy 1.6.2 draws a command in the request by itself, without its lines' indentation, and a file
+  after `Read: ` or `Write: `; only an MCP call still follows a mark, and of that one the page shows
+  only the tool's name. The surface gives each as the tool with what it is to do in parentheses.
+- The request waits on while the main turn goes on or was stopped, whose `Interrupted` row then
+  stands below it, and agy gives it up by itself after a minute. A frame with such a request that no
+  surface reads leaves the screen `unknown`, so that nobody misses it.
 - A sub-agent's page longer than the window shows only its first rows, and its arrow keys do not
   scroll it. A request below them cannot be read, so `deny` ends as `unknown-screen`.
 - Under `toolPermission: strict`, file writes ask too, and a command dialog has two options;
@@ -525,13 +531,14 @@ Measured under Windows on agy 1.5.32, and on agy 1.6.1 or 1.6.2 where a point na
   most run at once, some are queued as a message is. `/exit` leaves no prompt box to show its effect,
   so it is confirmed once agy's screen is gone.
 - On agy 1.6.1, `/btw` asks a side question, which agy answers in a conversation of its own beside
-  the open one, while a turn runs too. It draws the question in a frame of `┃` rows above the
-  prompt box and any waiting message, then a spinner with `Enter/Esc to cancel` while it answers,
-  and then the answer with hints that end in `Enter/Esc to dismiss`; an answer longer than twelve
-  rows is cut until Tab expands it, and ←/→ go to earlier side questions. It draws none of it while
-  a page or a list takes the prompt box's place, and draws it right on a question agy asks. A side
-  question anywhere else on the screen, as beside a dialog or a question's open answer field, leaves
-  the screen `unknown`. The spinner is framed, so it shows no turn at work.
+  the open one, while a turn runs too. It draws the question in a frame of `┃` rows above the prompt
+  box, a sub-agent's request and any waiting message, then a spinner with `Enter/Esc to cancel`
+  while it answers, and then the answer with hints that end in `Enter/Esc to dismiss`; an answer
+  longer than twelve rows is cut until Tab expands it, and ←/→ go to earlier side questions. It
+  draws none of it while a page or a list takes the prompt box's place, and draws it right on a
+  question agy asks. A side question anywhere else on the screen, as beside a dialog or a question's
+  open answer field, leaves the screen `unknown`. The spinner is framed, so it shows no turn at
+  work.
 - The prompt box takes messages, Ctrl+U and Shift+Tab beside a side question, which stays. Enter
   or Esc on an empty box closes it, and so does Esc while the box holds a draft, which stays, or
   while a turn runs, which goes on. So `close-side-question` presses Esc, gated on the question,

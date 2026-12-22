@@ -151,6 +151,10 @@ const LONG_CALL: &str = "git log --oneline --max-count=5 --since=yesterday -- no
 const EDITED: &str = "C:/Works/demo/Samples/Notes/Plan/harbor/s/summer_trips/lighthouse/ferrys/\
     two-better-days/notes.txt";
 
+/// A script as agy frames it, without the indentation of its lines.
+const SCRIPT: &str =
+    "$a = 'lantern'\n\nforeach ($n in 1..2) {\nWrite-Output \"$a $n\"\n}\n\nWrite-Output 'end'";
+
 const SPINNER: [char; 8] = ['⣾', '⣽', '⣻', '⢿', '⡿', '⣟', '⣯', '⣷'];
 
 /// Side questions agy wraps at 48, 80 and 200 columns, and the one asked beside a turn at work.
@@ -444,15 +448,27 @@ fn check(name: &str, capture: &Capture, reading: &Reading) {
             background: true,
             ..idle()
         }),
+        // agy 1.6.2 draws what the last four ask without a mark and without the tool's name.
         "subagent" | "subagent-wrapped" | "subagent-lines" | "subagent-file"
-        | "subagent-unnamed" => {
+        | "subagent-unnamed" | "subagent-path" | "subagent-script" | "subagent-beside"
+        | "subagent-stopped" => {
+            let path = EDITED.replace('/', r"\");
             let (tool, what) = match surface {
                 "subagent-wrapped" => ("Bash", LONG_CALL),
                 "subagent-lines" => ("Bash", "echo maple\necho cedar"),
                 "subagent-file" => ("Edit", EDITED),
                 "subagent-unnamed" => ("RunCommand", ""),
+                "subagent-path" => ("Create", path.as_str()),
+                "subagent-script" => ("Bash", SCRIPT),
+                "subagent-beside" => ("Bash", r#"node -e "console.log(6*7)""#),
+                "subagent-stopped" => ("RunCommand", "echo lantern"),
                 _ if narrow => ("Bash", "echo lantern"),
                 _ => ("Bash", "dir"),
+            };
+            let asker = if surface == "subagent-path" {
+                "self: Errand writer"
+            } else {
+                "self"
             };
             let Surface::Main(read) = &reading.surface else {
                 panic!("{name} reads {:?}", reading.surface)
@@ -460,27 +476,37 @@ fn check(name: &str, capture: &Capture, reading: &Reading) {
             main(Main {
                 cancel_key: read.cancel_key.clone(),
                 subagent: Some(SubagentRequest {
-                    name: "self".into(),
+                    name: asker.into(),
                     tool: tool.into(),
                     call: format!("{tool}({what})"),
                     approve_key: "ctrl+k".into(),
                     manage_key: Some("alt+j".into()),
                 }),
                 background: true,
+                side: (surface == "subagent-beside").then(|| Side {
+                    question: "What is the capital of Spain? One word.".into(),
+                    answered: true,
+                    close_keys: "Enter/Esc".into(),
+                }),
+                ended: (surface == "subagent-stopped").then_some(Ended::Interrupted),
                 ..idle()
             });
             // The timers below the box tick on their own and stay out of the gated rows.
             let rows = gated(Anchor::Subagent);
             let timer = row(capture, "  ● ");
-            for at in
-                row(capture, " ┃ self needs approval for ")..=row(capture, " ┃ ctrl+k approve")
+            for at in row(capture, &format!(" ┃ {asker} needs approval for"))
+                ..=row(capture, " ┃ ctrl+k approve")
             {
                 assert!(rows.contains(&at), "{name}");
             }
             assert!(!rows.contains(&timer), "{name}");
         }
-        "page-request" | "page-request-cut" | "page-request-lines" | "page-request-file"
-        | "page-request-left" => {
+        "page-request"
+        | "page-request-cut"
+        | "page-request-lines"
+        | "page-request-file"
+        | "page-request-left"
+        | "page-request-script" => {
             let cut = |text: &str| {
                 let room = usize::from(capture.columns) - 6;
                 (text[..text.len().min(room)].to_owned(), text.len() >= room)
@@ -493,6 +519,7 @@ fn check(name: &str, capture: &Capture, reading: &Reading) {
                     vec![cut(&format!("Write: {}", EDITED.replace('/', r"\")))],
                 ),
                 "page-request-left" => ("RunCommand", vec![cut("echo lantern")]),
+                "page-request-script" => ("Bash", SCRIPT.split('\n').map(cut).collect()),
                 _ => ("Bash", vec![cut("echo lantern")]),
             };
             let request = PageRequest {
@@ -1152,6 +1179,16 @@ fn a_screen_missing_a_mark_or_drawn_otherwise_reads_as_nothing() {
                 &replace(
                     " ┃ Tab to expand · ←/→ to navigate · Enter/Esc to dismiss",
                     " ┃ Tab to expand · ←/→ to navigate",
+                ),
+            ),
+        ),
+        (
+            "a sub-agent's request whose frame ends otherwise",
+            edited(
+                "subagent-80-full",
+                &replace(
+                    " ┃ ctrl+k approve · alt+j manage",
+                    " ┃ ctrl+k to approve it",
                 ),
             ),
         ),

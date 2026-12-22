@@ -20,7 +20,7 @@ use serde::Deserialize;
 use super::{
     Answer, Choice, Composer, Dialog, DialogKind, Draft, Efforts, Ended, Failure, Main, Meaning,
     Menu, Mode, Model, ModelList, Offers, OptionMeaning, PageRequest, Question, Queued, Reading,
-    Retry, Said, Screen, Side, SubagentPage, SubagentRequest, Surface, Transcript,
+    Retry, SHELL, Said, Screen, Side, SubagentPage, SubagentRequest, Surface, Transcript,
 };
 use crate::agent_screen::Version;
 
@@ -39,6 +39,10 @@ const SUBAGENT: &str = "  ● Agent(";
 const SIDE_QUESTION: &str = "/btw ";
 /// The frame agy draws a side question's rows in.
 const SIDE_FRAME: &str = " ┃ ";
+/// The cells agy keeps free of what it frames there: the frame, and as much on the right.
+const FRAME_MARGIN: usize = 5;
+/// What stands between a sub-agent and the tool it asks to use.
+const ASKS: &str = " needs approval for ";
 /// What agy says in the prompt box, before the draft it keeps, when it knows no such command.
 const UNKNOWN_COMMAND: &str = "Unknown command: ";
 /// How the first row starts that agy prints for a command, and the ones that continue it.
@@ -586,13 +590,17 @@ impl Recognizers {
                     queued: queued(&lines("queued"))?,
                     send_key: text("send_key").map(str::to_owned),
                     subagent: match text("subagent") {
-                        Some(_) => Some(SubagentRequest {
-                            name: text("subagent_name")?.to_owned(),
-                            tool: text("subagent_tool")?.to_owned(),
-                            call: call(&lines("subagent_call"), screen.columns)?,
-                            approve_key: text("approve_key")?.to_owned(),
-                            manage_key: text("manage_key").map(str::to_owned),
-                        }),
+                        Some(_) => {
+                            let heading = framed(&lines("subagent_heading"), screen.columns)?;
+                            let (name, tool) = heading.rsplit_once(ASKS)?;
+                            Some(SubagentRequest {
+                                name: name.to_owned(),
+                                tool: tool.to_owned(),
+                                call: call(&lines("subagent_call"), tool, screen.columns)?,
+                                approve_key: text("approve_key")?.to_owned(),
+                                manage_key: text("manage_key").map(str::to_owned),
+                            })
+                        }
                         None => None,
                     },
                     menu: match surface.kind {
@@ -604,7 +612,11 @@ impl Recognizers {
                     },
                     completing: matches!(surface.kind, Kind::SlashMenu | Kind::Completion),
                     artifacts: text("artifacts").map_or(Some(0), |count| count.parse().ok())?,
-                    ended: ended(block, start, screen.columns),
+                    ended: ended(
+                        block,
+                        range("stopped").map_or(start, |rows| rows.end),
+                        screen.columns,
+                    ),
                     said: said(block, start, screen.columns),
                     // The footer and the hint agree, unless agy is between two drawings.
                     mode: named
@@ -822,6 +834,17 @@ impl Recognizers {
                 .row(row)
                 .strip_prefix(SIDE_FRAME)
                 .is_some_and(|row| row.starts_with(SIDE_QUESTION))
+        }) {
+            return None;
+        }
+        // Nor may a sub-agent's request the surface does not read pass for a prompt box nobody waits
+        // at.
+        if matches!(
+            surface_read,
+            Surface::Main(_) | Surface::Survey(_) | Surface::Models(_)
+        ) && (0..start).any(|row| {
+            let row = block.row(row);
+            row.starts_with(SIDE_FRAME) && row.contains("approv")
         }) {
             return None;
         }
@@ -1133,30 +1156,65 @@ fn split_rows(text: &str) -> Vec<String> {
         .collect()
 }
 
-/// The call above the prompt box a sub-agent asks to make, as it was. agy frames it on a screen
-/// `columns` wide, wraps it two cells short of the frame, and starts it after a mark on its first
-/// row. A break where the next word still had room is one of the call's own.
-fn call(rows: &[String], columns: u16) -> Option<String> {
-    let width = usize::from(columns).checked_sub(5)?;
+/// What a sub-agent asks to do with `tool`, as the tool with that in parentheses. agy frames it on a
+/// screen `columns` wide and wraps it two cells short of the frame. A break where the next word still
+/// had room is one of its own, and so is a blank row. A mark on the first row starts the whole call.
+/// Without one, the rows hold a command, or a file's path after what is to become of the file.
+fn call(rows: &[String], tool: &str, columns: u16) -> Option<String> {
+    let width = usize::from(columns).checked_sub(FRAME_MARGIN)?;
     let (first, rest) = rows.split_first()?;
-    let mut text = first.trim_start().to_owned();
+    let first = unframed(first)?;
+    let marked = first.strip_prefix('●');
+    let mut text = marked.unwrap_or(first).trim_start().to_owned();
     let mut above = text.clone();
-    let mut room = width.checked_sub(2)?;
+    let mut room = if marked.is_some() {
+        width.checked_sub(2)?
+    } else {
+        width
+    };
     for row in rest {
-        let row = row.strip_prefix(" ┃ ")?;
+        let row = unframed(row)?;
         let word = row.split(' ').next().unwrap_or_default();
-        if !above.is_empty() {
-            if strays::width(&above) + 1 + strays::width(word) <= room {
-                text.push('\n');
-            } else if broke_at_space(&above, row, room) {
-                text.push(' ');
-            }
-        }
+        let fits = strays::width(&above) + 1 + strays::width(word) <= room;
+        text.push_str(if text.is_empty() {
+            // The word was longer than what the mark left of the first row.
+            ""
+        } else if above.is_empty() || row.is_empty() || fits {
+            "\n"
+        } else if broke_at_space(&above, row, room) {
+            " "
+        } else {
+            ""
+        });
         text.push_str(row);
         row.clone_into(&mut above);
         room = width;
     }
-    (!text.is_empty()).then_some(text)
+    if marked.is_some() {
+        return (!text.is_empty()).then_some(text);
+    }
+    let what = match text.split_once(": ") {
+        Some(("Read" | "Write", path)) if !SHELL.contains(&tool) => path,
+        // The tool's name alone tells nothing of the call.
+        _ if text == tool => "",
+        _ => &text,
+    };
+    Some(format!("{tool}({what})"))
+}
+
+/// A row of what agy frames above its prompt box, without the frame.
+fn unframed(row: &str) -> Option<&str> {
+    let row = row.strip_prefix(SIDE_FRAME.trim_end())?;
+    Some(row.strip_prefix(' ').unwrap_or(row))
+}
+
+/// A line agy frames above its prompt box and wraps on a screen `columns` wide.
+fn framed(rows: &[String], columns: u16) -> Option<String> {
+    let rows: Vec<String> = rows
+        .iter()
+        .map(|row| unframed(row).map(str::to_owned))
+        .collect::<Option<_>>()?;
+    unwrapped(&rows, usize::from(columns).checked_sub(FRAME_MARGIN)?)
 }
 
 /// The command agy asks to run, by its own lines. agy indents each and draws what it wraps of one in
@@ -1193,14 +1251,9 @@ fn within_bounds(lines: Vec<String>, rows: Vec<String>) -> Vec<String> {
 }
 
 /// The side question agy frames in `rows` on a screen `columns` wide, without the command that
-/// asked it. agy wraps it five cells short of the screen.
+/// asked it.
 fn side_question(rows: &[String], columns: u16) -> Option<String> {
-    let rows: Vec<String> = rows
-        .iter()
-        .map(|row| row.strip_prefix(SIDE_FRAME).map(str::to_owned))
-        .collect::<Option<_>>()?;
-    let width = usize::from(columns).checked_sub(5)?;
-    let question = unwrapped(&rows, width)?;
+    let question = framed(rows, columns)?;
     let question = question.strip_prefix(SIDE_QUESTION)?.trim();
     (!question.is_empty()).then(|| question.to_owned())
 }

@@ -61,9 +61,12 @@ above = ['  ⎿  Interrupted · ', '  ⎿  Compaction cancelled. ']
 
 [fragments]
 # A sub-agent's request for approval, with the key that approves it and the one that opens the
-# sub-agent's own page. The call wraps two cells short of the frame's rule; a word longer than a
-# row leaves the first row empty after the mark.
-subagent = '(?P<subagent> ┃ (?P<subagent_name>[^\n]+?) needs approval for (?P<subagent_tool>[^\n]+)\n ┃ ─+\n ┃\n ┃ ●(?P<subagent_call>(?: [^\n]+)?\n(?: ┃ [^\n]+\n)*) ┃\n ┃ (?P<approve_key>\S+) approve(?: · (?P<manage_key>\S+) manage)?\n)?'
+# sub-agent's own page. Its heading and what it asks to do wrap two cells short of the frame's rule.
+# Up to 1.6.1 agy draws the call after a mark, where a word longer than a row leaves the first row
+# empty; agy 1.6.2 draws a command by itself, and a file after `Read:` or `Write:`. While agy shows
+# it, it draws no spinner. A blank row stands above it, and below it the row that tells of a stopped
+# turn.
+subagent = '(?:\n?(?P<subagent>(?P<subagent_heading>(?: ┃ [^\n]+\n)+?) ┃ ─+\n ┃\n(?P<subagent_call>(?: ┃(?: [^\n]+)?\n)+?) ┃\n ┃ (?P<approve_key>\S+) approve(?: · (?P<manage_key>\S+) manage)?\n)(?P<stopped>  ⎿  Interrupted · [^\n]*\n)?)?'
 # The spinner's row, whose mark one or two spaces follow. While agy waits to ask the model again after
 # its service failed, the row counts down to the next try, as far as the screen's width shows it.
 spinner = '(?:(?P<spinner>[\x{2800}-\x{28FF}] {1,2}(?P<activity>[^\n]*?(?: \(attempt (?P<retry_attempt>[0-9]{1,4})/(?P<retry_attempts>[0-9]{1,4})\)(?:, retrying in (?P<retry_seconds>[0-9]{1,6})s)?[^\n]*)?))\n)?'
@@ -107,10 +110,10 @@ name = "main"
 versions = { from = "1.5.32" }
 volatile = ["spinner", "tips", "side", "status", "usage"]
 rows = [
-	'{subagent}',
 	'{spinner}',
 	'{tips}',
 	'{side}',
+	'{subagent}',
 	'{queued}',
 	'{composer}',
 	'(?P<status>(?:  [^\n]*\n)*)',
@@ -125,10 +128,10 @@ name = "slash-menu"
 versions = { from = "1.5.32" }
 volatile = ["spinner", "tips", "side", "usage"]
 rows = [
-	'{subagent}',
 	'{spinner}',
 	'{tips}',
 	'{side}',
+	'{subagent}',
 	'{queued}',
 	'{composer}',
 	# agy 1.6.1 counts the commands above and below the window of a long menu.
@@ -152,10 +155,10 @@ versions = { from = "1.6.0" }
 fallback = true
 volatile = ["spinner", "tips", "side", "lookup", "usage"]
 rows = [
-	'{subagent}',
 	'{spinner}',
 	'{tips}',
 	'{side}',
+	'{subagent}',
 	'{queued}',
 	'{composer}',
 	'(?:(?P<lookup>  [\x{2800}-\x{28FF}] {1,2}[^\n]*\n)\n+(?P<lookup_hint>  \S+ Cancel\n)',
@@ -189,9 +192,9 @@ name = "models"
 versions = { from = "1.5.32" }
 volatile = ["spinner", "tips", "usage"]
 rows = [
-	'{subagent}',
 	'{spinner}',
 	'{tips}',
+	'{subagent}',
 	'{queued}',
 	'{composer}',
 	'Switch Model\n',
@@ -360,7 +363,7 @@ rows = [
 	'\n',
 	'(?P<subagent>  ⚠ Approval Required\n',
 	'(?:    > (?P<subagent_tool>[^\n]+)\n',
-	'(?P<subagent_call>(?:      [^\n]+\n)+?)',
+	'(?P<subagent_call>      [^\n]+\n(?:(?:      [^\n]+)?\n)*?)',
 	'      [> ] 1\. Yes, approve\n',
 	'      [> ] (?P<deny_number>2)\. No, deny\n',
 	'|    (?P<left_tool>[^\n >][^\n]*)\n',
