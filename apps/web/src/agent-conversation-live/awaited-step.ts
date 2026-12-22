@@ -30,8 +30,12 @@ function asksAbout(subject: ConversationApprovalSubject, step: ConversationToolS
 		case 'access':
 			return step.subject !== null && sameFile(step.subject, subject.path);
 		case 'other':
-		case 'tool':
 			return true;
+		case 'tool':
+			return (
+				subject.server === null ||
+				(step.server === subject.server && step.toolName === subject.name)
+			);
 		// The Agent asks that before it starts, over a conversation it has yet to go on with.
 		case 'trust':
 			return false;
@@ -46,6 +50,29 @@ export function stepsAskedAbout(
 	return turn.items.flatMap((item) =>
 		item.kind === 'tool' && item.subagent === null && asksAbout(subject, item) ? [item] : [],
 	);
+}
+
+/**
+ * The requests with what a tool would be called with, which the Agent's screen leaves out: the call
+ * that waits in `conversation` holds it.
+ */
+export function withArguments(
+	requests: readonly PendingRequest[],
+	conversation: AgentConversation,
+): readonly PendingRequest[] {
+	const last = conversation.entries.at(-1);
+	const awaited = (last?.kind === 'turn' ? last.items : []).find(
+		(item) => item.kind === 'tool' && item.status === 'awaiting-approval',
+	);
+	if (awaited?.kind !== 'tool') return requests;
+	const { input } = awaited;
+	return requests.map((request) => {
+		if (request.kind !== 'approval' || request.origin.kind !== 'main') return request;
+		const { approval } = request;
+		return approval.subject.kind === 'tool' && approval.input === null
+			? { ...request, approval: { ...approval, input } }
+			: request;
+	});
 }
 
 /**

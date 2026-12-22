@@ -76,8 +76,12 @@ import {
 	type TranscriptReader,
 } from './transcript-reader';
 
+/** The call that stands for every tool of an MCP server, which its arguments name. */
+const MCP_CALL = 'call_mcp_tool';
+
 const ACTIONS: ReadonlyMap<string, ConversationToolAction> = new Map([
 	['ask_question', 'ask'],
+	[MCP_CALL, 'mcp'],
 	['edit_file', 'edit'],
 	['invoke_subagent', 'subagent'],
 	['manage_subagents', 'stop'],
@@ -175,6 +179,8 @@ const optionalCount = z
 
 const toolArguments = z.object({
 	Action: optionalString,
+	/** What a tool of an MCP server is called with. */
+	Arguments: z.unknown().optional(),
 	/** What the Agent says of a document it writes for the person, as a plan. */
 	ArtifactMetadata: z
 		.object({ RequestFeedback: z.boolean().optional().catch(undefined) })
@@ -195,10 +201,12 @@ const toolArguments = z.object({
 	Recipient: optionalString,
 	Replacement: optionalString,
 	Role: optionalString,
+	ServerName: optionalString,
 	StartLine: optionalCount,
 	Target: optionalString,
 	TaskId: optionalString,
 	TimerCondition: optionalString,
+	ToolName: optionalString,
 	TypeName: optionalString,
 	WaitMsBeforeAsync: optionalCount,
 	domain: optionalString,
@@ -987,8 +995,11 @@ export class AntigravityTranscript implements TranscriptReader {
 			this.#census.count(`${record.type}/tool_call/${call.name}`, lookup ? 'internal' : landing);
 			const argsPath = ['tool_calls', index, 'args'];
 			const step = this.#step(call.name, args, `${id}.${String(index)}`, time, line, argsPath);
-			const json = call.args === undefined ? '' : JSON.stringify(call.args, null, 2);
-			step.input = json === '' ? null : lineText(line, json, argsPath, 'json', TEXT_LIMITS.input);
+			const mcp = call.name === MCP_CALL;
+			const input = mcp ? args.Arguments : call.args;
+			const inputPath = mcp ? [...argsPath, 'Arguments'] : argsPath;
+			const json = input === undefined ? '' : JSON.stringify(input, null, 2);
+			step.input = json === '' ? null : lineText(line, json, inputPath, 'json', TEXT_LIMITS.input);
 			this.#change(step, call.name, args, line, argsPath, document);
 			const questions = call.name === 'ask_question' ? askedQuestions(args) : null;
 			if (questions !== null) {
@@ -1022,12 +1033,16 @@ export class AntigravityTranscript implements TranscriptReader {
 		let action = ACTIONS.get(name) ?? 'other';
 		if (name === 'write_file' && args.Overwrite === true) action = 'edit';
 		if (name === 'manage_task' && args.Action === 'kill') action = 'stop';
-		const step = toolStep(id, time, action, name, toolSubject(args));
+		const tool = action === 'mcp' ? (args.ToolName ?? name) : name;
+		const step = toolStep(id, time, action, tool, toolSubject(args));
 		const markdown = (key: string, value: string | undefined): ReturnType<typeof lineText> | null =>
 			value === undefined || value.trim() === ''
 				? null
 				: lineText(line, value, [...argsPath, key], 'text', TEXT_LIMITS.reply);
 		switch (action) {
+			case 'mcp':
+				step.server = args.ServerName ?? null;
+				break;
 			case 'message': {
 				const text = markdown('Message', args.Message);
 				step.message = text === null ? null : { task: false, text };

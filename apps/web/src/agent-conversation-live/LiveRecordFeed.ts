@@ -34,7 +34,7 @@ import type {
 } from './agent-conversation-live-contract';
 import { actResult } from './actResult';
 import { answerResult } from './answerResult';
-import { stepsAskedAbout, withAwaitedStep } from './awaited-step';
+import { stepsAskedAbout, withArguments, withAwaitedStep } from './awaited-step';
 import { endedInRecord } from './endedInRecord';
 import { endedWithEarlierRun } from './endedWithEarlierRun';
 import type {
@@ -915,7 +915,7 @@ export class LiveRecordFeed implements LiveConversationFeed {
 				snapshot.controls,
 			conversation: this.#settingsLines.placed(conversation),
 			handedBack: this.#driver?.handedBack(),
-			pending: requests,
+			pending: withArguments(requests, conversation),
 			queue: terminal.queued(),
 			reviews: runs ? (this.#plans?.untold() ?? 0) : 0,
 			sideQuestions: this.#sides?.asked(),
