@@ -3,7 +3,7 @@
 //! within its automatic allowance. It updates canonical close state without performing Worker
 //! requests or directly publishing topology removal.
 
-use std::{num::NonZeroU64, time::Instant};
+use std::{collections::BTreeSet, num::NonZeroU64, time::Instant};
 
 use orchbee_capability_node_protocol::{
     TERMINAL_LIFECYCLE_CAPABILITY_VERSION, TerminalLifecycleRequest,
@@ -73,7 +73,7 @@ impl WorkbenchAuthority {
         true
     }
 
-    /// Product identities are never reused; retained tombstones also fence new target effects.
+    /// Whether a Close not yet [settled](Self::settle_ended_closes) names `binding` as a member.
     #[must_use]
     pub fn has_terminal_tab_close(
         &self,
@@ -83,13 +83,14 @@ impl WorkbenchAuthority {
             .is_some()
     }
 
+    /// The Close not yet [settled](Self::settle_ended_closes) that names `binding` as a member.
     #[must_use]
     pub fn terminal_tab_close_request_for_binding(
         &self,
         binding: &orchbee_workbench_protocol::PresentationBinding,
     ) -> Option<&WorkbenchRequestId> {
         self.ledger
-            .iter()
+            .in_flight()
             .find_map(|(request_id, entry)| match entry {
                 RetainedRequest::TabClose(record)
                     if record.target_index_for_binding(binding).is_some() =>
@@ -110,7 +111,7 @@ impl WorkbenchAuthority {
 
     pub fn terminal_tab_close_operations(&self) -> impl Iterator<Item = &WorkbenchRequestId> {
         self.ledger
-            .iter()
+            .in_flight()
             .filter_map(|(request_id, entry)| match entry {
                 RetainedRequest::TabClose(record) if !record.is_finished() => Some(request_id),
                 _ => None,
@@ -147,9 +148,9 @@ impl WorkbenchAuthority {
         record.continuation(index).map(CloseContinuation::status)
     }
 
-    /// Every retained close target whose terminal has ended, with the member binding that named
-    /// it: the exact runtime once its continuation knows that terminal Disposed, or no runtime for
-    /// an uncreated member once its Close is published.
+    /// Every target of a Close not yet [settled](Self::settle_ended_closes) whose terminal has
+    /// ended, with the member binding that named it: the exact runtime once its continuation knows
+    /// that terminal Disposed, or no runtime for an uncreated member once its Close is published.
     pub fn ended_terminal_tab_close_targets(
         &self,
     ) -> impl Iterator<
@@ -159,8 +160,8 @@ impl WorkbenchAuthority {
         ),
     > {
         self.ledger
-            .values()
-            .filter_map(|entry| match entry {
+            .in_flight()
+            .filter_map(|(_, entry)| match entry {
                 RetainedRequest::TabClose(record) => Some(record),
                 _ => None,
             })
@@ -180,6 +181,40 @@ impl WorkbenchAuthority {
                     ended.then(|| (target.member().binding(), target.runtime()))
                 })
             })
+    }
+
+    /// Settles the finished Closes, whose records may then give way to newer requests, but those
+    /// that are still the evidence for a member's binding the caller `holds`: that a Close ended
+    /// its terminal. One Close is evidence enough for a binding, the last one asked for.
+    pub fn settle_ended_closes(
+        &mut self,
+        holds: impl Fn(&orchbee_workbench_protocol::PresentationBinding) -> bool,
+    ) {
+        let mut finished: Vec<_> = self
+            .ledger
+            .in_flight()
+            .filter_map(|(_, entry)| match entry {
+                RetainedRequest::TabClose(record) if record.is_finished() => Some(&**record),
+                _ => None,
+            })
+            .collect();
+        finished.sort_by_key(|record| std::cmp::Reverse(record.command.expected_revision));
+        let mut evidenced = BTreeSet::new();
+        let mut ended = Vec::new();
+        for record in finished {
+            let mut evidence = false;
+            for member in record.members() {
+                let binding = member.binding();
+                evidence |=
+                    holds(binding) && evidenced.insert((&binding.terminal_id, &binding.worker_id));
+            }
+            if !evidence {
+                ended.push(record.command.request_id.clone());
+            }
+        }
+        for request_id in &ended {
+            self.ledger.settle(request_id);
+        }
     }
 
     #[must_use]

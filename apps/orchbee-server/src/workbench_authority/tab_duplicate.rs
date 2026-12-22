@@ -1,7 +1,10 @@
 //! Retained Tab duplication admission and ordered copy facts. Every copy is an ordinary duplicate
 //! Tab creation, which owns its membership commit and terminal launch; this owner freezes the
 //! scope, keeps each member's copy monotone and proves completion before publishing it.
-use super::{WorkbenchAuthority, WorkbenchGrant};
+use super::{
+    WorkbenchAuthority, WorkbenchGrant,
+    retained_operations::{RetainedOperation, RetainedOperations},
+};
 use orchbee_workbench_protocol::{
     MAXIMUM_TABS_PER_CONTEXT, ProtocolVersion, TabDuplicateAction as Action,
     TabDuplicateFailure as Failure, TabDuplicateMember, TabDuplicateOutcome as Outcome,
@@ -10,10 +13,6 @@ use orchbee_workbench_protocol::{
     WorkbenchTabDuplicateRequest, WorkbenchTabDuplicateResult, WorkbenchTabId,
     WorkbenchTerminalContextId, WorkbenchTerminalGeometry,
 };
-use std::collections::BTreeMap;
-
-/// Retained operations. At capacity the oldest settled one gives way; a pending one never does.
-const MAXIMUM_OPERATIONS: usize = 64;
 
 /// The owned driver's copy of one claimed operation; publication re-proves its frozen scope.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -29,20 +28,24 @@ struct Record {
     expected_revision: WorkbenchRevision,
     status: Status,
     claimed: bool,
-    sequence: u64,
+}
+
+impl RetainedOperation for Record {
+    fn may_give_way(&self) -> bool {
+        !matches!(self.status, Status::Pending {})
+    }
 }
 
 #[derive(Default)]
 pub(super) struct TabDuplicates {
-    records: BTreeMap<WorkbenchRequestId, Record>,
-    admitted: u64,
+    records: RetainedOperations<Record>,
 }
 
 impl WorkbenchAuthority {
     pub(super) fn tab_duplicates_pending(&self) -> bool {
         self.tab_duplicates
             .records
-            .values()
+            .iter()
             .any(|record| matches!(record.status, Status::Pending {}))
     }
 
@@ -121,6 +124,9 @@ impl WorkbenchAuthority {
                 Outcome::Conflict {}
             });
         }
+        if self.tab_duplicates.records.gave_way(&operation_id) {
+            return Err(Outcome::Conflict {});
+        }
         let unavailable = |reason| Outcome::Unavailable { reason };
         if self.retired || !owner_available {
             return Err(unavailable(Unavailable::ServiceUnavailable));
@@ -160,13 +166,7 @@ impl WorkbenchAuthority {
         {
             return Err(unavailable(Unavailable::Busy));
         }
-        if self.tab_duplicates.records.len() >= MAXIMUM_OPERATIONS
-            && self
-                .tab_duplicates
-                .records
-                .values()
-                .all(|record| matches!(record.status, Status::Pending {}))
-        {
+        if !self.tab_duplicates.records.has_room() {
             return Err(unavailable(Unavailable::Capacity));
         }
         Ok((
@@ -188,31 +188,14 @@ impl WorkbenchAuthority {
         expected_revision: WorkbenchRevision,
         plan: TabDuplicatePlan,
     ) -> Outcome {
-        let duplicates = &mut self.tab_duplicates;
-        if duplicates.records.len() >= MAXIMUM_OPERATIONS {
-            let oldest = duplicates
-                .records
-                .iter()
-                .filter(|(_, record)| !matches!(record.status, Status::Pending {}))
-                .min_by_key(|(_, record)| record.sequence)
-                .map(|(id, _)| id.clone());
-            let Some(oldest) = oldest else {
-                return Outcome::Unavailable {
-                    reason: Unavailable::Capacity,
-                };
-            };
-            duplicates.records.remove(&oldest);
-        }
-        duplicates.admitted += 1;
         let record = Record {
             plan,
             expected_revision,
             status: Status::Pending {},
             claimed: false,
-            sequence: duplicates.admitted,
         };
         let outcome = record.outcome();
-        duplicates
+        self.tab_duplicates
             .records
             .insert(record.plan.operation_id.clone(), record);
         outcome
@@ -223,9 +206,8 @@ impl WorkbenchAuthority {
         let record = self
             .tab_duplicates
             .records
-            .values_mut()
-            .filter(|record| !record.claimed && matches!(record.status, Status::Pending {}))
-            .min_by_key(|record| record.sequence)?;
+            .iter_mut()
+            .find(|record| !record.claimed && matches!(record.status, Status::Pending {}))?;
         record.claimed = true;
         Some(record.plan.clone())
     }
@@ -255,7 +237,6 @@ impl WorkbenchAuthority {
             expected_revision: record.expected_revision,
             status,
             claimed: true,
-            sequence: record.sequence,
         };
         let published = result(
             plan.operation_id.clone(),

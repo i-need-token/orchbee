@@ -37,7 +37,7 @@ fn active_exposure_requires_the_exact_current_session_worker_and_terminal_withou
     authority.append_fixture_tab(selected.clone()).unwrap();
     let before = authority.projection.snapshot().clone();
     let cursor = authority.last_identity;
-    let ledger_bytes = authority.ledger_bytes;
+    let ledger_bytes = authority.ledger.bytes();
 
     for (selected_session, candidate, expected) in [
         (
@@ -68,7 +68,7 @@ fn active_exposure_requires_the_exact_current_session_worker_and_terminal_withou
     }
     assert_eq!(authority.projection.snapshot(), &before);
     assert_eq!(authority.last_identity, cursor);
-    assert_eq!(authority.ledger_bytes, ledger_bytes);
+    assert_eq!(authority.ledger.bytes(), ledger_bytes);
     assert_eq!(authority.ledger.len(), 1);
 }
 

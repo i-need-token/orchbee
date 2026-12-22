@@ -1,7 +1,7 @@
-//! Retires the terminal bindings that retained Closes ended once no committed Presentation names
-//! them, and records the stop of a terminal a published Close left running on a remote node no
-//! Worker served. It reads Close evidence and Workbench membership; it never closes, disposes or
-//! publishes.
+//! Retires the terminal bindings that Closes ended once no committed Presentation names them,
+//! records the stop of a terminal a published Close left running on a remote node no Worker
+//! served, and settles each Close no binding needs as evidence any more. It reads Close evidence
+//! and Workbench membership; it never closes, disposes or publishes.
 
 use orchbee_capability_node_protocol::{
     LeaseExpiresAtUnixMilliseconds, TerminalId, TerminalLifecycleRequest, WorkerId,
@@ -12,23 +12,21 @@ use super::SessionCoordinator;
 use crate::terminal_coordinator::WorkerPlacement;
 
 impl SessionCoordinator {
-    /// Retires every Workbench binding whose terminal a retained Close disposed, or whose create a
+    /// Retires every Workbench binding whose terminal a Close disposed, or whose create a
     /// published Close ended without a terminal, once no committed Presentation names it. A
     /// rebound or published-away member therefore stops counting against the binding bound. A
     /// binding whose terminal a published Close could not reach keeps its terminal's stop instead.
+    /// A finished Close with no binding left to retire settles.
     pub(crate) fn retire_released_terminals(&mut self) {
         let Self {
             terminals,
             workbench,
             ..
         } = self;
-        let Some(authority) = workbench.as_ref() else {
+        let Some(authority) = workbench.as_mut() else {
             return;
         };
         let retained = terminals.workbench_terminal_ids();
-        if retained.is_empty() {
-            return;
-        }
         let candidates: Vec<_> = authority
             .ended_terminal_tab_close_targets()
             .filter_map(|(binding, runtime)| {
@@ -48,20 +46,24 @@ impl SessionCoordinator {
                     .then(|| (binding.clone(), terminal_id, worker_id, identity))
             })
             .collect();
-        if candidates.is_empty() {
-            return;
-        }
-        let named = authority.terminal_restart_bindings();
-        for (binding, terminal_id, worker_id, identity) in candidates {
-            // A Close that published while no Worker of the terminal's remote node served it left
-            // the terminal running there, so its stop waits for the node's next Worker.
-            if !named.contains(&binding)
-                && !terminals.retire_closed(terminal_id, worker_id, identity)
-                && identity.is_none()
-            {
-                terminals.record_stop(terminal_id, worker_id);
+        if !candidates.is_empty() {
+            let named = authority.terminal_restart_bindings();
+            for (binding, terminal_id, worker_id, identity) in candidates {
+                // A Close that published while no Worker of the terminal's remote node served it
+                // left the terminal running there, so its stop waits for the node's next Worker.
+                if !named.contains(&binding)
+                    && !terminals.retire_closed(terminal_id, worker_id, identity)
+                    && identity.is_none()
+                {
+                    terminals.record_stop(terminal_id, worker_id);
+                }
             }
         }
+        authority.settle_ended_closes(|binding| {
+            physical_ids(binding).is_some_and(|(terminal_id, worker_id)| {
+                terminals.awaits_retirement(terminal_id, worker_id)
+            })
+        });
     }
 
     /// The next retired binding whose Disposed record the current Worker still holds.

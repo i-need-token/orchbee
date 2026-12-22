@@ -37,7 +37,7 @@ fn resume(
 }
 
 #[test]
-fn full_ordinary_ledger_does_not_block_resume_receipt_replay_or_replacement() {
+fn an_open_close_outlives_more_requests_than_the_ledger_retains_and_still_resumes() {
     let (mut authority, grant) = fixture(1);
     let now = Instant::now();
     let close = close_command(&authority, 10000, 0);
@@ -48,7 +48,8 @@ fn full_ordinary_ledger_does_not_block_resume_receipt_replay_or_replacement() {
         .unwrap()
         .terminal_context_id()
         .clone();
-    for index in 1..MAXIMUM_LEDGER_ENTRIES {
+    let maximum = RequestLedger::<RetainedRequest>::MAXIMUM_ENTRIES;
+    for index in 1..=maximum {
         let noop = command(
             &authority,
             20000 + index as u128,
@@ -62,7 +63,7 @@ fn full_ordinary_ledger_does_not_block_resume_receipt_replay_or_replacement() {
         // The fixture Tab already carries this explicit label, so every rename is retained as a no-op.
         assert!(matches!(outcome, WorkbenchCommandOutcome::Unchanged { .. }));
     }
-    let bytes = authority.ledger_bytes;
+    let bytes = authority.ledger.bytes();
     let revision = authority.projection.snapshot().revision;
     spend_automatic_renewals(&mut authority, &close.request_id);
     let expired = now + Duration::from_secs(30);
@@ -113,8 +114,8 @@ fn full_ordinary_ledger_does_not_block_resume_receipt_replay_or_replacement() {
             attempt_generation: WorkbenchTabCloseAttemptGeneration::new(3).unwrap()
         }
     );
-    assert_eq!(authority.ledger.len(), MAXIMUM_LEDGER_ENTRIES);
-    assert_eq!(authority.ledger_bytes, bytes);
+    assert_eq!(authority.ledger.len(), maximum);
+    assert_eq!(authority.ledger.bytes(), bytes);
     assert_eq!(authority.projection.snapshot().revision, revision);
     assert_eq!(authority.outstanding_close_credits().ok(), Some(1));
 }
@@ -248,7 +249,7 @@ fn resume_authorization_operation_and_generation_precedence_are_effect_free() {
         .next_terminal_tab_close_step(&close.request_id, parked)
         .unwrap();
     let before = status(&authority, &grant, &close);
-    let bytes = authority.ledger_bytes;
+    let bytes = authority.ledger.bytes();
     let reader = WorkbenchGrant::read_only(authority.session_id().clone());
     let valid = resume_request(&close, 11000, 1);
     assert!(matches!(
@@ -300,7 +301,7 @@ fn resume_authorization_operation_and_generation_precedence_are_effect_free() {
         WorkbenchTabCloseResumeOutcome::Unavailable { .. }
     ));
     assert_eq!(status(&authority, &grant, &close), before);
-    assert_eq!(authority.ledger_bytes, bytes);
+    assert_eq!(authority.ledger.bytes(), bytes);
 }
 
 fn ordinary_join(

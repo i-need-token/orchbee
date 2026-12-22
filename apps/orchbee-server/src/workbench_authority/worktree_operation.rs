@@ -1,5 +1,8 @@
 //! Retained Worktree intent, publication and canonical Workspace membership.
-use super::{WorkbenchAuthority, WorkbenchGrant};
+use super::{
+    WorkbenchAuthority, WorkbenchGrant,
+    retained_operations::{RetainedOperation, RetainedOperations},
+};
 use orchbee_workbench_protocol::{
     ProtocolVersion, WorkbenchProjectId, WorkbenchRequestId, WorkbenchWorkspaceId,
     WorkbenchWorktreeAction, WorkbenchWorktreeOutcome, WorkbenchWorktreeRequest,
@@ -7,9 +10,7 @@ use orchbee_workbench_protocol::{
     WorktreeOperationPhase, WorktreeOperationStatus, WorktreeProgress, WorktreeSource,
     WorktreeWorkspaceDisposition,
 };
-use std::{collections::BTreeMap, num::NonZeroU64, time::Instant};
-
-const MAXIMUM_OPERATIONS: usize = 64;
+use std::{num::NonZeroU64, time::Instant};
 
 mod restoration;
 pub use restoration::{PreparedWorktreeRebind, WorktreeRebindError};
@@ -43,16 +44,21 @@ struct Record {
     claimed: bool,
     close_hold: Option<WorkbenchRequestId>,
 }
+impl RetainedOperation for Record {
+    fn may_give_way(&self) -> bool {
+        !matches!(self.status, WorktreeOperationStatus::Pending { .. }) && self.close_hold.is_none()
+    }
+}
 #[derive(Default)]
 pub(super) struct WorktreeOperations {
-    records: BTreeMap<WorkbenchRequestId, Record>,
+    records: RetainedOperations<Record>,
     pub(super) associations: Vec<super::worktree_membership::Association>,
 }
 
 impl WorktreeOperations {
-    /// Whether the Server already took the operation `operation_id`, which a Start then replays.
+    /// Whether the Server already took the operation `operation_id`, which no Start runs again.
     pub(super) fn holds(&self, operation_id: &WorkbenchRequestId) -> bool {
-        self.records.contains_key(operation_id)
+        self.records.admitted(operation_id)
     }
 }
 
@@ -60,7 +66,7 @@ impl WorkbenchAuthority {
     pub(super) fn worktrees_pending(&self) -> bool {
         self.worktrees
             .records
-            .values()
+            .iter()
             .any(|record| matches!(record.status, WorktreeOperationStatus::Pending { .. }))
     }
 
@@ -132,6 +138,8 @@ impl WorkbenchAuthority {
             }
         } else if !matches!(action, WorkbenchWorktreeAction::Start { .. }) {
             return WorkbenchWorktreeOutcome::NotFound {};
+        } else if self.worktrees.records.gave_way(&id) {
+            return WorkbenchWorktreeOutcome::Conflict {};
         }
         if self.retired || !owner_available {
             return unavailable(WorktreeAdmissionFailure::ServiceUnavailable);
@@ -146,7 +154,7 @@ impl WorkbenchAuthority {
             WorkbenchWorktreeAction::Start {
                 project_id, intent, ..
             } => {
-                if self.worktrees.records.len() >= MAXIMUM_OPERATIONS {
+                if !self.worktrees.records.has_room() {
                     return unavailable(WorktreeAdmissionFailure::Capacity);
                 }
                 let Some((source, source_workspace_id)) =
@@ -344,7 +352,7 @@ impl WorkbenchAuthority {
     }
 
     pub fn claim_worktree_operation(&mut self) -> Option<WorktreeOperationPlan> {
-        let record = self.worktrees.records.values_mut().find(|record| {
+        let record = self.worktrees.records.iter_mut().find(|record| {
             !record.claimed && matches!(record.status, WorktreeOperationStatus::Pending { .. })
         })?;
         record.claimed = true;
@@ -488,12 +496,12 @@ impl WorkbenchAuthority {
     pub(super) fn worktree_holds_close(&self, close: &WorkbenchRequestId) -> bool {
         self.worktrees
             .records
-            .values()
+            .iter()
             .any(|record| record.close_hold.as_ref() == Some(close))
     }
 
     pub(super) fn worktree_close_join_allowed(&self, close: &WorkbenchRequestId) -> bool {
-        self.worktrees.records.values().all(|record| {
+        self.worktrees.records.iter().all(|record| {
             record.close_hold.as_ref() != Some(close)
                 || matches!(record.status, WorktreeOperationStatus::Failed { .. })
         })
@@ -505,7 +513,7 @@ impl WorkbenchAuthority {
         close: &WorkbenchRequestId,
         now: Instant,
     ) {
-        for record in self.worktrees.records.values_mut() {
+        for record in self.worktrees.records.iter_mut() {
             if record.close_hold.as_ref() == Some(close)
                 && matches!(record.status, WorktreeOperationStatus::Failed { .. })
             {
@@ -601,7 +609,7 @@ impl WorkbenchAuthority {
     }
 
     pub(super) fn worktree_removal_active(&self) -> bool {
-        self.worktrees.records.values().any(|record| {
+        self.worktrees.records.iter().any(|record| {
             matches!(record.plan.intent, WorktreeIntent::Remove { .. })
                 && matches!(record.status, WorktreeOperationStatus::Pending { .. })
         })

@@ -79,6 +79,46 @@ fn close_publication_cleans_only_vacated_source_group_and_preserves_peer_empty_g
 }
 
 #[test]
+fn a_closes_record_gives_way_once_it_closed_and_nothing_needs_it_and_its_replay_closes_nothing() {
+    let (mut authority, grant) = fixture(2);
+    let now = Instant::now();
+    let close = close_command(&authority, 10000, 0);
+    accept(&mut authority, &grant, close.clone(), now);
+    dispose_and_cleanup(&mut authority, &close.request_id, now);
+    let retained = |authority: &mut WorkbenchAuthority, binding_held: bool| {
+        authority.settle_ended_closes(|_| binding_held);
+        let current = authority.projection.snapshot().revision;
+        authority.ledger.settled_give_way(current);
+        authority.ledger.contains(&close.request_id)
+    };
+    assert!(retained(&mut authority, false), "an open Close stays");
+    let _closed = authority
+        .prepare_terminal_tab_close_publication(&close.request_id, now)
+        .unwrap()
+        .commit();
+    assert!(
+        retained(&mut authority, true),
+        "a Close whose member's binding is still to retire stays"
+    );
+    assert!(!retained(&mut authority, false));
+
+    let before = authority.projection.snapshot().clone();
+    let WorkbenchTabCloseBegin::Ready(replayed) =
+        authority.begin_terminal_tab_close(Some(&grant), close.clone())
+    else {
+        panic!("a replay of the Close ran again")
+    };
+    assert!(matches!(
+        replayed.outcome,
+        WorkbenchCommandOutcome::Rejected {
+            reason: WorkbenchRejectionReason::RevisionMismatch,
+            ..
+        }
+    ));
+    assert_eq!(authority.projection.snapshot(), &before);
+}
+
+#[test]
 fn finalization_removes_only_current_exact_member_after_create_move_and_rename() {
     let (mut authority, grant) = fixture(2);
     let now = Instant::now();
@@ -127,7 +167,7 @@ fn finalization_removes_only_current_exact_member_after_create_move_and_rename()
     );
     submit(&mut authority, &grant, rename);
     let before = authority.projection.snapshot().clone();
-    let bytes = authority.ledger_bytes;
+    let bytes = authority.ledger.bytes();
     let entries = authority.ledger.len();
     let prepared = authority
         .prepare_terminal_tab_close_publication(&close.request_id, now)
@@ -161,7 +201,7 @@ fn finalization_removes_only_current_exact_member_after_create_move_and_rename()
         .tabs
         .retain(|tab| &tab.tab_id != removed.tab_id());
     assert_eq!(authority.projection.snapshot(), &expected);
-    assert_eq!(authority.ledger_bytes, bytes);
+    assert_eq!(authority.ledger.bytes(), bytes);
     assert_eq!(authority.ledger.len(), entries);
     assert_eq!(authority.outstanding_close_credits().ok(), Some(0));
     assert!(authority.has_terminal_tab_close(removed.binding()));
@@ -211,7 +251,7 @@ fn publication_rechecks_deadline_and_retirement_preserves_disposal_membership_an
         accept(&mut authority, &grant, close.clone(), now);
         dispose_and_cleanup(&mut authority, &close.request_id, now);
         let before = authority.projection.snapshot().clone();
-        let bytes = authority.ledger_bytes;
+        let bytes = authority.ledger.bytes();
         if retire {
             authority.retire_terminal_membership();
         }
@@ -229,7 +269,7 @@ fn publication_rechecks_deadline_and_retirement_preserves_disposal_membership_an
                 | WorkbenchTabClosePublicationError::NotReady)
         ));
         assert_eq!(authority.projection.snapshot(), &before);
-        assert_eq!(authority.ledger_bytes, bytes);
+        assert_eq!(authority.ledger.bytes(), bytes);
         assert_eq!(authority.outstanding_close_credits().ok(), Some(1));
         assert!(matches!(
             status(&authority, &grant, &close),

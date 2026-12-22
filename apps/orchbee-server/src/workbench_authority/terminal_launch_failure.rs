@@ -83,7 +83,7 @@ impl WorkbenchAuthority {
     /// Makes `draft` the draft the unbound Presentation `presentation_id` holds, as an update of
     /// it would, before a start of it; whether the Presentation holds that draft now. Nothing
     /// advances when it holds it already.
-    pub fn hold_agent_draft(
+    pub(super) fn hold_agent_draft(
         &mut self,
         presentation_id: &TerminalPresentationId,
         draft: &AgentDraft,

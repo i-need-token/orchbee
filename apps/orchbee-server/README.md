@@ -1559,14 +1559,16 @@ deterministic runtime and codec evidence.
 
 ### Terminal binding retirement
 
-A Workbench binding retires once nothing can address its terminal again: a retained Close disposed
-exactly the Host terminal the binding started (or its create definitively made none and the Close
-published), and no committed Presentation, including a bound snapshot member a Restart could
-reuse, names it. The Session checks after each Close publication and on idle Close maintenance
-turns, so a member that was rebound or published away retires too. Retirement removes the binding;
-a later OBCS start, viewer or send naming its create reference reads it as unknown, exactly as
-one never issued, and the monotonic allocator never issues its IDs again. A binding that is
-creating, starting or unknown is never retired. Popup bindings keep their own release path.
+A Workbench binding retires once nothing can address its terminal again: a Close disposed exactly
+the Host terminal the binding started, or published over a binding whose create definitively made
+none or whose Host no longer runs it, and no committed Presentation, including a bound snapshot
+member a Restart could reuse, names it. The Session checks after each Close publication and on idle
+Close maintenance turns, so a member that was rebound or published away retires too. The Close keeps
+its place in the [request ledger](docs/workbench-authority.md#commit-and-replay) until then, as the
+proof the retirement needs. Retirement removes the binding; a later OBCS start, viewer or send
+naming its create reference reads it as unknown, exactly as one never issued, and the monotonic
+allocator never issues its IDs again. A binding that is creating, starting or unknown is never
+retired. Popup bindings keep their own release path.
 
 The Worker retires second. It stops counting a binding against its own 1,024 bound as soon as it
 records the terminal Disposed or its Launch definitively failed, before the Server can learn
@@ -1952,7 +1954,7 @@ This refinement reuses the Tab creation commit and settlement owner. Verificatio
 
 ## Retained Worktree continuation
 
-Worktree operations, source queries and Workspace group Close are served on every platform. `workbench.worktree.operation` admits Start, pure Read and attempt-fenced Resume. The Workbench authority retains at most 64 operations, one Pending globally, and canonical Workspace association; a lazy maintenance owner continues after Client disconnect. Registry-to-Session admission and publication recheck the source and exact Worker incarnation; OBCN IPC runs outside both gates. Create/Open observe Worker checkout facts before reusing or launching a Workspace. A Create's optional `agentStart` travels to the launched Workspace's first shell as that launch's `agentStart`, under a new Tab's fallback; a reused Workspace launches nothing and starts nothing, and a Resume launches with the retained intent's selector. Remove checks dirty state before Close, reserves new Workspace/directory admissions, holds canonical publication and waits for terminal disposal plus cleanup before Git removal. A known Git failure verifies the original checkout and restores fresh default shells into the retained presentation slots; independent bounded restoration counts preserve failed and unknown launches. Unknown deletion keeps the layout fenced without launching shells. Known success releases publication; final Close retries never repeat Git. Explicit ordinary Close after a failed Worktree can release the hold without Git. Explicit Session stop joins this owner before Close maintenance and Worker carrier freeze. See the [CLI/continuation contract](../orchbee/docs/windows-worktrees.md) and [shared protocol](../../schemas/workbench/v1/workbench-worktree.schema.json) for limits and recovery.
+Worktree operations, source queries and Workspace group Close are served on every platform. `workbench.worktree.operation` admits Start, pure Read and attempt-fenced Resume. The Workbench authority retains at most 64 operations, the oldest settled one giving way to a new one, one Pending globally, and canonical Workspace association; a lazy maintenance owner continues after Client disconnect. Registry-to-Session admission and publication recheck the source and exact Worker incarnation; OBCN IPC runs outside both gates. Create/Open observe Worker checkout facts before reusing or launching a Workspace. A Create's optional `agentStart` travels to the launched Workspace's first shell as that launch's `agentStart`, under a new Tab's fallback; a reused Workspace launches nothing and starts nothing, and a Resume launches with the retained intent's selector. Remove checks dirty state before Close, reserves new Workspace/directory admissions, holds canonical publication and waits for terminal disposal plus cleanup before Git removal. A known Git failure verifies the original checkout and restores fresh default shells into the retained presentation slots; independent bounded restoration counts preserve failed and unknown launches. Unknown deletion keeps the layout fenced without launching shells. Known success releases publication; final Close retries never repeat Git. Explicit ordinary Close after a failed Worktree can release the hold without Git. Explicit Session stop joins this owner before Close maintenance and Worker carrier freeze. See the [CLI/continuation contract](../orchbee/docs/windows-worktrees.md) and [shared protocol](../../schemas/workbench/v1/workbench-worktree.schema.json) for limits and recovery.
 
 `workbench.worktree-removal-facts` says what removing one Workspace's linked checkout would discard,
 for a Client whose handshake lists `worktree-branch-removal`. One settled Worker discovery job on

@@ -162,7 +162,7 @@ fn preserves_the_graph_and_profiles_without_retaining_process_authority() {
     assert_eq!(source.catalog_revision, 8);
     assert_eq!(restored.catalog_revision, 0);
     assert!(restored.ledger.is_empty());
-    assert_eq!(restored.ledger_bytes, 0);
+    assert_eq!(restored.ledger.bytes(), 0);
     assert_eq!(
         restored.projection.publications_since(
             WorkbenchRevision::new(u64::MAX),

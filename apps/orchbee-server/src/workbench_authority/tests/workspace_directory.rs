@@ -270,13 +270,13 @@ fn association_capacity_failures_preserve_canonical_state_and_ledger() {
                 .unwrap();
                 command.expected_revision = WorkbenchRevision::new(u64::MAX);
             }
-            "ledger" => authority.ledger_bytes = MAXIMUM_LEDGER_BYTES,
+            "ledger" => authority.ledger.leave_room(0),
             _ => unreachable!(),
         }
         let before = authority.projection.snapshot().clone();
         let cursor = authority.last_identity;
         let entries = authority.ledger.len();
-        let bytes = authority.ledger_bytes;
+        let bytes = authority.ledger.bytes();
         let result = authority.accept_workspace_directory(Some(&grant), command, worker());
         match exhausted {
             "identity" => assert!(matches!(
@@ -304,7 +304,7 @@ fn association_capacity_failures_preserve_canonical_state_and_ledger() {
         assert_eq!(authority.projection.snapshot(), &before);
         assert_eq!(authority.last_identity, cursor);
         assert_eq!(authority.ledger.len(), entries);
-        assert_eq!(authority.ledger_bytes, bytes);
+        assert_eq!(authority.ledger.bytes(), bytes);
     }
 }
 
@@ -352,7 +352,7 @@ fn former_project_directory_limit_is_allowed_and_encoded_capacity_still_refuses_
         .unwrap();
         authority.last_identity = 20_000;
         let entries = authority.ledger.len();
-        let bytes = authority.ledger_bytes;
+        let bytes = authority.ledger.bytes();
         let outcome = authority
             .accept_workspace_directory(Some(&grant), command, worker())
             .outcome;
@@ -377,47 +377,18 @@ fn former_project_directory_limit_is_allowed_and_encoded_capacity_still_refuses_
         assert_eq!(authority.projection.snapshot(), &snapshot);
         assert_eq!(authority.last_identity, 20_000);
         assert_eq!(authority.ledger.len(), entries);
-        assert_eq!(authority.ledger_bytes, bytes);
+        assert_eq!(authority.ledger.bytes(), bytes);
     }
 }
 
 #[test]
-fn exact_association_replay_survives_both_full_ledger_limits() {
+fn an_exact_association_replay_is_answered_without_room_for_a_new_one() {
     let (mut authority, grant, command) = empty_workspace();
     let accepted = authority.accept_workspace_directory(Some(&grant), command.clone(), worker());
     let before = authority.projection.snapshot().clone();
-    let project_id = before.navigation.projects[0].project_id.clone();
-    for index in authority.ledger.len()..MAXIMUM_LEDGER_ENTRIES {
-        let unchanged = submit(
-            &mut authority,
-            &grant,
-            super::command(
-                1_000 + index as u128,
-                3,
-                WorkbenchAction::ProjectRename {
-                    project_id: project_id.clone(),
-                    label: WorkbenchLabel::parse("Project").unwrap(),
-                },
-            ),
-        );
-        assert!(matches!(
-            unchanged.outcome,
-            WorkbenchCommandOutcome::Unchanged { .. }
-        ));
-    }
-    assert_eq!(authority.ledger.len(), MAXIMUM_LEDGER_ENTRIES);
-    authority.ledger_bytes = MAXIMUM_LEDGER_BYTES;
+    authority.ledger.leave_room(0);
     let cursor = authority.last_identity;
-    let mut new_command = command.clone();
-    new_command.request_id = WorkbenchRequestId::parse(&identity(9_000)).unwrap();
-    assert!(matches!(
-        authority
-            .accept_workspace_directory(Some(&grant), new_command, worker())
-            .outcome,
-        WorkbenchCommandOutcome::Unavailable {
-            reason: WorkbenchCommandUnavailableReason::RequestLedgerFull
-        }
-    ));
+    let entries = authority.ledger.len();
     assert_eq!(
         authority.preflight_workspace_directory(Some(&grant), &command),
         Some(accepted.clone())
@@ -428,6 +399,5 @@ fn exact_association_replay_survives_both_full_ledger_limits() {
     );
     assert_eq!(authority.projection.snapshot(), &before);
     assert_eq!(authority.last_identity, cursor);
-    assert_eq!(authority.ledger.len(), MAXIMUM_LEDGER_ENTRIES);
-    assert_eq!(authority.ledger_bytes, MAXIMUM_LEDGER_BYTES);
+    assert_eq!(authority.ledger.len(), entries);
 }

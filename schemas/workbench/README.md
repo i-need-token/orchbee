@@ -1282,7 +1282,9 @@ draft's Agent, choices, folder and machine together, `draft` having the shape of
 Server decides it against the current draft rather than the expected revision, so the last update
 wins: it answers `agent-draft-updated` with the revision that holds the draft, the current one when
 nothing changed, or `rejected/panel-unavailable` once the Presentation holds no draft. Choices the
-Agent does not take fail it as an invalid payload, as for a creation.
+Agent does not take fail it as an invalid payload, as for a creation. An expected revision whose
+answers the Server [no longer retains](../../apps/orchbee-server/docs/workbench-authority.md#commit-and-replay)
+is `rejected/revision-mismatch`, since the command may be a replay of one that already ran.
 
 `panel.start-agent-draft {terminalContextId, tabId, panelId, presentationId, draft, geometry,
 agentMessage}` starts a draft in place; `agentMessage` is an
@@ -1290,7 +1292,8 @@ agentMessage}` starts a draft in place; `agentMessage` is an
 the draft, as an update would, so the start uses what its sender showed; then it binds the same
 Presentation, in the same Panel and Tab, to a new terminal of `geometry` that starts the Agent as a
 creation with that `agentStart`, `agentChoices`, `cwd`, `machine` and `agentMessage` would. It
-decides against the current draft: it answers `panel-terminal-created` with the launch outcome,
+decides against the current draft, with the same bound on the expected revision: it answers
+`panel-terminal-created` with the launch outcome,
 `panel-terminal-pending` until that is known, or `rejected/panel-unavailable` once the Presentation
 holds no draft. While its terminal runs, the Presentation holds no `agentDraft`; with
 `agent-new-conversation`, it carries the [`newConversation`](#projection) that names it

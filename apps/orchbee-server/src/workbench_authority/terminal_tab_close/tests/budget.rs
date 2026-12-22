@@ -163,7 +163,7 @@ fn empty_workspace_close_reserves_positive_fixed_heap_for_record_key_and_identit
     let now = Instant::now();
     let close = workspace_close_command(&authority, 10000, 1, 0);
     let acknowledgment = accept_workspace(&mut authority, &grant, close.clone(), now);
-    let reserved = authority.ledger_bytes;
+    let reserved = authority.ledger.bytes();
     let record = authority.close_record(&close.request_id).unwrap();
     assert!(record.targets.is_empty());
     let heap = record_controlled_heap(record).unwrap();
@@ -286,7 +286,7 @@ fn resume_receipts_coexist_inside_two_slots_and_an_oversized_candidate_is_busy_w
     record.receipt_slot_bytes = 0;
     let generation = record.generation;
     let status = record.status();
-    let ledger_bytes = authority.ledger_bytes;
+    let ledger_bytes = authority.ledger.bytes();
     let ledger_entries = authority.ledger.len();
     let denied = workspace_resume(
         &mut authority,
@@ -311,20 +311,17 @@ fn resume_receipts_coexist_inside_two_slots_and_an_oversized_candidate_is_busy_w
                 WorkbenchWorkspaceCloseResumeOutcome::Resumed { .. }
             )
     ));
-    assert_eq!(authority.ledger_bytes, ledger_bytes);
+    assert_eq!(authority.ledger.bytes(), ledger_bytes);
     assert_eq!(authority.ledger.len(), ledger_entries);
     assert!(!authority.retired);
 }
 
-/// Checked overflow: a synthetic member count overflows the reservation
-/// into `None`, and an overdrawn ledger finishes as a zero-effect failure
-/// with no retained record.
+/// Checked overflow: a synthetic member count overflows the reservation into `None`.
 #[test]
-fn synthetic_member_count_overflow_returns_none_and_an_overdrawn_ledger_inserts_nothing() {
+fn a_synthetic_member_count_overflow_reserves_nothing() {
     let (mut authority, grant) = workspace_fixture(1);
-    let now = Instant::now();
     let close = workspace_close_command(&authority, 10000, 1, 0);
-    let acknowledgment = accept_workspace(&mut authority, &grant, close.clone(), now);
+    let acknowledgment = accept_workspace(&mut authority, &grant, close.clone(), Instant::now());
     let record = authority.close_record(&close.request_id).unwrap();
     assert_eq!(
         entry_reservation(
@@ -336,40 +333,17 @@ fn synthetic_member_count_overflow_returns_none_and_an_overdrawn_ledger_inserts_
         ),
         None
     );
-
-    let (mut authority, grant) = workspace_fixture(1);
-    authority.ledger_bytes = usize::MAX;
-    let close = workspace_close_command(&authority, 10000, 1, 0);
-    let primary = primary_workspace(&mut authority, &grant, close);
-    let runtimes = primary
-        .members()
-        .iter()
-        .map(|member| (runtime(member), Some(LifecycleTerminalPhase::AwaitingStart)))
-        .collect();
-    assert!(matches!(
-        primary.finish_members(runtimes, now),
-        WorkbenchTabClosePreparation::Ready(WorkbenchCommandResult {
-            outcome: WorkbenchCommandOutcome::Unavailable {
-                reason: WorkbenchCommandUnavailableReason::ServiceUnavailable
-            },
-            ..
-        })
-    ));
-    assert!(authority.ledger.is_empty());
-    assert_eq!(authority.ledger_bytes, usize::MAX);
-    assert!(authority.retired);
 }
 
-/// Exact boundary: `ledger_bytes + charge == MAXIMUM_LEDGER_BYTES` admits;
-/// one byte past rejects with no ledger delta.
+/// Exact boundary: a Close that fills the ledger's room to its last byte is admitted; one byte
+/// less room refuses it with no ledger delta.
 #[test]
-fn ledger_bytes_plus_charge_at_maximum_admits_and_one_past_rejects() {
+fn a_close_takes_exactly_the_room_it_charges_and_is_refused_with_one_byte_less() {
     let (mut authority, grant) = workspace_fixture(1);
     let now = Instant::now();
     let close = workspace_close_command(&authority, 10000, 1, 0);
     accept_workspace(&mut authority, &grant, close.clone(), now);
-    let charge = authority.ledger_bytes;
-    let maximum = crate::workbench_authority::MAXIMUM_LEDGER_BYTES;
+    let charge = authority.ledger.bytes();
     let runtimes = |primary: &WorkbenchTabClosePrimaryAdmission<'_>| {
         primary
             .members()
@@ -379,7 +353,7 @@ fn ledger_bytes_plus_charge_at_maximum_admits_and_one_past_rejects() {
     };
 
     let (mut constrained, grant) = workspace_fixture(1);
-    constrained.ledger_bytes = maximum - charge;
+    constrained.ledger.leave_room(charge);
     let close = workspace_close_command(&constrained, 10000, 1, 0);
     let primary = primary_workspace(&mut constrained, &grant, close);
     let member_runtimes = runtimes(&primary);
@@ -389,10 +363,10 @@ fn ledger_bytes_plus_charge_at_maximum_admits_and_one_past_rejects() {
         panic!("the exact boundary must admit")
     };
     drop(prepared.commit());
-    assert_eq!(constrained.ledger_bytes, maximum);
+    assert!(constrained.ledger.admits(0) && !constrained.ledger.admits(1));
 
     let (mut constrained, grant) = workspace_fixture(1);
-    constrained.ledger_bytes = maximum - charge + 1;
+    constrained.ledger.leave_room(charge - 1);
     let close = workspace_close_command(&constrained, 10000, 1, 0);
     let primary = primary_workspace(&mut constrained, &grant, close);
     let member_runtimes = runtimes(&primary);
@@ -406,7 +380,7 @@ fn ledger_bytes_plus_charge_at_maximum_admits_and_one_past_rejects() {
         })
     ));
     assert!(constrained.ledger.is_empty());
-    assert_eq!(constrained.ledger_bytes, maximum - charge + 1);
+    assert!(constrained.ledger.admits(charge - 1));
 }
 
 /// The leaf Tab path carries the same actual accounting at N=1 — one future
@@ -417,7 +391,7 @@ fn leaf_close_uses_the_same_actual_accounting_and_busy_denial_is_effect_free() {
     let now = Instant::now();
     let close = close_command(&authority, 10000, 0);
     let acknowledgment = accept(&mut authority, &grant, close.clone(), now);
-    let reserved = authority.ledger_bytes;
+    let reserved = authority.ledger.bytes();
     let record = authority.close_record(&close.request_id).unwrap();
     assert_eq!(record.targets.len(), 1);
     assert!(
@@ -452,7 +426,7 @@ fn leaf_close_uses_the_same_actual_accounting_and_busy_denial_is_effect_free() {
     record.receipt_slot_bytes = 0;
     let generation = record.generation;
     let status = record.status();
-    let ledger_bytes = authority.ledger_bytes;
+    let ledger_bytes = authority.ledger.bytes();
     let denied = leaf_resume(
         &mut authority,
         &grant,
@@ -469,6 +443,6 @@ fn leaf_close_uses_the_same_actual_accounting_and_busy_denial_is_effect_free() {
     assert_eq!(record.generation, generation);
     assert_eq!(record.status(), status);
     assert!(record.resume_receipt.is_none());
-    assert_eq!(authority.ledger_bytes, ledger_bytes);
+    assert_eq!(authority.ledger.bytes(), ledger_bytes);
     assert!(!authority.retired);
 }

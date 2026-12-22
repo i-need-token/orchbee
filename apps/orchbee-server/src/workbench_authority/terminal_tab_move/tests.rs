@@ -6,9 +6,7 @@ mod metadata;
 mod stateful;
 mod workspace;
 use crate::workbench_authority::terminal_membership::{append_simple_tab, parse_tab_ids};
-use crate::workbench_authority::{
-    MAXIMUM_LEDGER_BYTES, MAXIMUM_LEDGER_ENTRIES, WorkbenchReadOrNavigationRequest, identity,
-};
+use crate::workbench_authority::{WorkbenchReadOrNavigationRequest, identity};
 use crate::workbench_projection::WorkbenchProjectionStore;
 use orchbee_workbench_protocol::{
     PresentationBinding, SessionId, TerminalId, WorkbenchRequest, WorkbenchRequestId,
@@ -259,7 +257,7 @@ fn dropping_move_admission_or_prepared_commit_preserves_projection_cursor_and_le
     drop(prepared);
     assert_eq!(authority.projection.snapshot(), &before);
     assert_eq!(authority.last_identity, cursor);
-    assert_eq!(authority.ledger_bytes, 0);
+    assert_eq!(authority.ledger.bytes(), 0);
     assert!(authority.ledger.is_empty());
     assert!(matches!(
         submit(&mut authority, &grant, request).outcome,
@@ -268,12 +266,12 @@ fn dropping_move_admission_or_prepared_commit_preserves_projection_cursor_and_le
 }
 
 #[test]
-fn move_entry_and_byte_capacity_refusal_is_unretained_and_preserves_prepared_order() {
+fn a_move_without_ledger_room_is_refused_unretained_and_runs_once_there_is() {
     let (mut authority, grant) = authority(3);
     let before = authority.projection.snapshot().clone();
     let cursor = authority.last_identity;
     let request = command(&authority, 10, 0, WorkbenchTabMoveDirection::Last);
-    authority.ledger_bytes = MAXIMUM_LEDGER_BYTES;
+    authority.ledger.leave_room(0);
     assert_eq!(
         submit(&mut authority, &grant, request.clone()).outcome,
         unavailable(WorkbenchCommandUnavailableReason::RequestLedgerFull)
@@ -281,29 +279,12 @@ fn move_entry_and_byte_capacity_refusal_is_unretained_and_preserves_prepared_ord
     assert_eq!(authority.projection.snapshot(), &before);
     assert!(authority.ledger.is_empty());
     assert_eq!(authority.last_identity, cursor);
-    authority.ledger_bytes = 0;
-    let retained = submit(&mut authority, &grant, request.clone());
-    for index in 1..MAXIMUM_LEDGER_ENTRIES {
-        let noop = command(
-            &authority,
-            100 + index as u128,
-            0,
-            WorkbenchTabMoveDirection::Last,
-        );
-        assert!(matches!(
-            submit(&mut authority, &grant, noop).outcome,
-            WorkbenchCommandOutcome::Unchanged { .. }
-        ));
-    }
-    let before = authority.projection.snapshot().clone();
-    assert_eq!(submit(&mut authority, &grant, request), retained);
-    let fresh = command(&authority, 9000, 1, WorkbenchTabMoveDirection::Last);
-    assert_eq!(
-        submit(&mut authority, &grant, fresh).outcome,
-        unavailable(WorkbenchCommandUnavailableReason::RequestLedgerFull)
-    );
-    assert_eq!(authority.projection.snapshot(), &before);
-    assert_eq!(authority.ledger.len(), MAXIMUM_LEDGER_ENTRIES);
+    authority.ledger.free_room();
+    assert!(matches!(
+        submit(&mut authority, &grant, request).outcome,
+        WorkbenchCommandOutcome::TabMoved { .. }
+    ));
+    assert_eq!(authority.ledger.len(), 1);
     assert_eq!(authority.last_identity, cursor);
 }
 
@@ -405,7 +386,8 @@ fn maximum_membership_move_and_exact_byte_reservation_boundaries_preserve_order_
     for available in [charge - 1, charge, charge + 1] {
         let (mut authority, grant) = authority(2);
         let before = authority.projection.snapshot().clone();
-        authority.ledger_bytes = MAXIMUM_LEDGER_BYTES - available;
+        authority.ledger.leave_room(available);
+        let held = authority.ledger.bytes();
         let request = command(&authority, 10, 0, WorkbenchTabMoveDirection::Last);
         let result = submit(&mut authority, &grant, request);
         if available < charge {
@@ -414,17 +396,14 @@ fn maximum_membership_move_and_exact_byte_reservation_boundaries_preserve_order_
                 unavailable(WorkbenchCommandUnavailableReason::RequestLedgerFull)
             );
             assert_eq!(authority.projection.snapshot(), &before);
-            assert_eq!(authority.ledger_bytes, MAXIMUM_LEDGER_BYTES - available);
+            assert_eq!(authority.ledger.bytes(), held);
             assert!(authority.ledger.is_empty());
         } else {
             assert!(matches!(
                 result.outcome,
                 WorkbenchCommandOutcome::TabMoved { .. }
             ));
-            assert_eq!(
-                authority.ledger_bytes,
-                MAXIMUM_LEDGER_BYTES - available + charge
-            );
+            assert_eq!(authority.ledger.bytes(), held + charge);
             assert_eq!(authority.ledger.len(), 1);
         }
         assert_eq!(authority.last_identity, 10);

@@ -19,8 +19,8 @@ use orchbee_workbench_protocol::{
 };
 
 use super::super::{
-    MAXIMUM_LEDGER_ENTRIES, WorkbenchGrant, WorkbenchTabCreateBegin, WorkbenchTabCreatePreparation,
-    WorkbenchTabMoveBegin, WorkbenchTabMovePreparation, identity,
+    WorkbenchGrant, WorkbenchTabCreateBegin, WorkbenchTabCreatePreparation, WorkbenchTabMoveBegin,
+    WorkbenchTabMovePreparation, identity, request_ledger::RequestLedger,
 };
 use super::*;
 use crate::workbench_projection::WorkbenchProjectionStore;
@@ -84,8 +84,7 @@ pub(super) fn fixture(count: u128) -> (WorkbenchAuthority, WorkbenchGrant) {
         authority.append_fixture_tab(binding(700)).unwrap();
         // Close accounting starts like a restored Session: the first Tab exists without a
         // retained TabCreate, so only the scenario's own requests occupy the ledger.
-        authority.ledger.clear();
-        authority.ledger_bytes = 0;
+        authority.ledger = RequestLedger::default();
     }
     for index in 1..count {
         let command = create_command(&authority, 500 + index, &format!("tab {index}"));

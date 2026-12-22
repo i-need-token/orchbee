@@ -10,7 +10,7 @@ fn reservation_covers_simultaneous_maximum_tombstone_status_and_resume_receipt()
     let (mut authority, grant) = fixture(1);
     let close = close_command(&authority, 10000, 0);
     let acknowledgment = accept(&mut authority, &grant, close.clone(), Instant::now());
-    let reserved = authority.ledger_bytes;
+    let reserved = authority.ledger.bytes();
     let record = authority.close_record_mut(&close.request_id).unwrap();
     record.generation = WorkbenchTabCloseAttemptGeneration::new(u64::MAX).unwrap();
     record
@@ -72,7 +72,7 @@ fn primary_byte_exhaustion_is_transient_and_aliases_pay_their_own_fixed_entry() 
     let now = Instant::now();
     let close = close_command(&authority, 10000, 0);
     let acknowledgment = accept(&mut authority, &grant, close.clone(), now);
-    let charge = authority.ledger_bytes;
+    let charge = authority.ledger.bytes();
     let alias = close_command(&authority, 10001, 0);
     let alias_charge = ledger_size(
         &alias,
@@ -92,9 +92,9 @@ fn primary_byte_exhaustion_is_transient_and_aliases_pay_their_own_fixed_entry() 
         admission.resolve_after_composition(),
         WorkbenchTabCloseResolution::Ready(_)
     ));
-    assert_eq!(authority.ledger_bytes, charge + alias_charge);
+    assert_eq!(authority.ledger.bytes(), charge + alias_charge);
     let (mut constrained, grant) = fixture(1);
-    constrained.ledger_bytes = super::super::super::MAXIMUM_LEDGER_BYTES - charge + 1;
+    constrained.ledger.leave_room(charge - 1);
     let close = close_command(&constrained, 10000, 0);
     let primary = super::super::tests::primary(&mut constrained, &grant, close);
     let runtime = super::super::tests::runtime(primary.member());

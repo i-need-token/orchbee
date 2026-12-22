@@ -923,13 +923,13 @@ impl WorkbenchAuthority {
     }
 
     fn outstanding_close_credits(&self) -> Result<u64, PlanFailure> {
-        // The shared ledger's 4096-entry bound also bounds all Close owner/tombstone scans.
+        // The shared ledger's entry bound also bounds every scan of its Closes.
         let count = self
             .ledger
-            .values()
-            .filter(
-                |entry| matches!(entry, RetainedRequest::TabClose(record) if !record.is_finished()),
-            )
+            .in_flight()
+            .filter(|(_, entry)| {
+                matches!(entry, RetainedRequest::TabClose(record) if !record.is_finished())
+            })
             .count();
         u64::try_from(count).map_err(|_error| PlanFailure::Internal)
     }
@@ -942,7 +942,7 @@ impl WorkbenchAuthority {
         context_id: &WorkbenchTerminalContextId,
         tab_id: &WorkbenchTabId,
     ) -> bool {
-        self.ledger.values().any(|entry| {
+        self.ledger.in_flight().any(|(_, entry)| {
             matches!(entry, RetainedRequest::TabClose(record)
                 if record.fences_tab_structure(context_id, tab_id))
         })
@@ -953,8 +953,8 @@ impl WorkbenchAuthority {
         &self,
     ) -> impl Iterator<Item = &orchbee_workbench_protocol::PresentationBinding> {
         self.ledger
-            .values()
-            .filter_map(|entry| match entry {
+            .in_flight()
+            .filter_map(|(_, entry)| match entry {
                 RetainedRequest::TabClose(record) if record.removing() => Some(&**record),
                 RetainedRequest::TabClose(_)
                 | RetainedRequest::Settled(_)
@@ -972,7 +972,7 @@ impl WorkbenchAuthority {
         tab_id: &WorkbenchTabId,
         panel_id: &WorkbenchPanelId,
     ) -> bool {
-        self.ledger.values().any(|entry| {
+        self.ledger.in_flight().any(|(_, entry)| {
             matches!(entry, RetainedRequest::TabClose(record)
                 if !record.is_finished() && record.overlaps_tab_scope(context_id, tab_id, Some(panel_id)))
         })
@@ -985,7 +985,7 @@ impl WorkbenchAuthority {
         context_id: &WorkbenchTerminalContextId,
         tab_id: &WorkbenchTabId,
     ) -> bool {
-        self.ledger.values().any(|entry| {
+        self.ledger.in_flight().any(|(_, entry)| {
             matches!(entry, RetainedRequest::TabClose(record)
                 if !record.is_finished() && record.overlaps_tab_scope(context_id, tab_id, None))
         })
@@ -998,7 +998,7 @@ impl WorkbenchAuthority {
         &self,
         context_id: &WorkbenchTerminalContextId,
     ) -> bool {
-        self.ledger.values().any(|entry| {
+        self.ledger.in_flight().any(|(_, entry)| {
             matches!(entry, RetainedRequest::TabClose(record)
                 if record.fences_context_structure(context_id))
         })
@@ -1010,7 +1010,7 @@ impl WorkbenchAuthority {
         &self,
         context_id: &WorkbenchTerminalContextId,
     ) -> bool {
-        self.ledger.values().any(|entry| {
+        self.ledger.in_flight().any(|(_, entry)| {
             matches!(entry, RetainedRequest::TabClose(record)
                 if !record.is_finished() && record.matches_context(context_id))
         })
@@ -1023,7 +1023,7 @@ impl WorkbenchAuthority {
         &self,
         context_id: &WorkbenchTerminalContextId,
     ) -> bool {
-        self.ledger.values().any(|entry| match entry {
+        self.ledger.in_flight().any(|(_, entry)| match entry {
             RetainedRequest::PendingTabCreate(entry) => {
                 entry.metadata().terminal_context_id() == context_id
             }

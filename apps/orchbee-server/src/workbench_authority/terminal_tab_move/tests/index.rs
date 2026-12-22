@@ -145,14 +145,14 @@ fn bounds_target_noop_revision_and_ledger_precedence_are_atomic() {
         )
         .unwrap();
         let request = indexed(&authority, 10, source, boundary);
-        authority.ledger_bytes = MAXIMUM_LEDGER_BYTES;
+        authority.ledger.leave_room(0);
         assert_eq!(
             submit(&mut authority, &grant, request.clone()).outcome,
             unavailable(WorkbenchCommandUnavailableReason::RequestLedgerFull)
         );
         assert!(authority.ledger.is_empty());
         assert_eq!(authority.projection.snapshot(), &snapshot);
-        authority.ledger_bytes = 0;
+        authority.ledger.free_room();
         let result = submit(&mut authority, &grant, request.clone());
         match expected {
             Some(expected) => assert!(

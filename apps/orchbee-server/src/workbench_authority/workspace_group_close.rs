@@ -1,5 +1,8 @@
 //! Retained group admission and ordered child observations; no runtime or Git effects occur here.
-use super::{WorkbenchAuthority, WorkbenchGrant, WorktreeSourceTarget};
+use super::{
+    WorkbenchAuthority, WorkbenchGrant, WorktreeSourceTarget,
+    retained_operations::{RetainedOperation, RetainedOperations},
+};
 use orchbee_workbench_protocol::{
     MAXIMUM_WORKSPACE_GROUP_CLOSE_ATTEMPTS, MAXIMUM_WORKSPACE_GROUP_CLOSE_MEMBERS, ProtocolVersion,
     WorkbenchProjectId, WorkbenchRequestId, WorkbenchTerminalContextId,
@@ -8,8 +11,7 @@ use orchbee_workbench_protocol::{
     WorkspaceGroupCloseOutcome as Outcome, WorkspaceGroupCloseStatus as Status,
     WorkspaceGroupCloseUnavailable as Unavailable,
 };
-use std::{collections::BTreeMap, num::NonZeroU64};
-const MAXIMUM_OPERATIONS: usize = 64;
+use std::num::NonZeroU64;
 
 /// Frozen canonical scope and compact child truth for the owned submitter.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -32,15 +34,20 @@ struct Record {
     status: Status,
     claimed: bool,
 }
+impl RetainedOperation for Record {
+    fn may_give_way(&self) -> bool {
+        !matches!(self.status, Status::Pending {})
+    }
+}
 #[derive(Default)]
 pub(super) struct WorkspaceGroupCloses {
-    records: BTreeMap<WorkbenchRequestId, Record>,
+    records: RetainedOperations<Record>,
 }
 
 impl WorkspaceGroupCloses {
-    /// Whether the Server already took the operation `operation_id`, which a Start then replays.
+    /// Whether the Server already took the operation `operation_id`, which no Start runs again.
     pub(super) fn holds(&self, operation_id: &WorkbenchRequestId) -> bool {
-        self.records.contains_key(operation_id)
+        self.records.admitted(operation_id)
     }
 }
 
@@ -49,7 +56,7 @@ impl WorkbenchAuthority {
         &self,
         workspace_id: &WorkbenchWorkspaceId,
     ) -> bool {
-        self.workspace_groups.records.values().any(|record| {
+        self.workspace_groups.records.iter().any(|record| {
             matches!(record.status, Status::Pending {})
                 && record
                     .plan
@@ -97,14 +104,15 @@ impl WorkbenchAuthority {
                 .get(&id)
                 .map_or(Outcome::NotFound {}, Record::outcome);
         }
-        if let Action::Start { project_id, .. } = &action
-            && let Some(record) = self.workspace_groups.records.get(&id)
-        {
-            return if record.plan.project_id == *project_id {
-                record.outcome()
-            } else {
-                Outcome::Conflict {}
-            };
+        if let Action::Start { project_id, .. } = &action {
+            match self.workspace_groups.records.get(&id) {
+                Some(record) if record.plan.project_id == *project_id => return record.outcome(),
+                Some(_) => return Outcome::Conflict {},
+                None if self.workspace_groups.records.gave_way(&id) => {
+                    return Outcome::Conflict {};
+                }
+                None => {}
+            }
         }
         let unavailable = |reason| Outcome::Unavailable { reason };
         if self.retired || !owner_available {
@@ -119,7 +127,7 @@ impl WorkbenchAuthority {
                 project_id,
                 ..
             } => {
-                if self.workspace_groups.records.len() >= MAXIMUM_OPERATIONS {
+                if !self.workspace_groups.records.has_room() {
                     return unavailable(Unavailable::Capacity);
                 }
                 let navigation = &self.snapshot().navigation;
@@ -224,7 +232,7 @@ impl WorkbenchAuthority {
         let record = self
             .workspace_groups
             .records
-            .values_mut()
+            .iter_mut()
             .find(|record| !record.claimed && matches!(record.status, Status::Pending {}))?;
         record.claimed = true;
         Some(record.plan.clone())
@@ -327,7 +335,7 @@ impl WorkbenchAuthority {
         let navigation = &self.snapshot().navigation;
         self.workspace_groups
             .records
-            .values()
+            .iter()
             .filter(|record| matches!(record.status, Status::Pending {}))
             .flat_map(|record| &record.plan.members)
             .flat_map(move |member| {
@@ -340,7 +348,7 @@ impl WorkbenchAuthority {
     pub(super) fn workspace_group_close_active(&self) -> bool {
         self.workspace_groups
             .records
-            .values()
+            .iter()
             .any(|record| matches!(record.status, Status::Pending {}))
     }
 }

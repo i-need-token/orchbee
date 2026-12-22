@@ -479,11 +479,11 @@ fn run(steps: &[Step]) -> Result<(), String> {
         }
         let encoded_bytes: usize = authority
             .ledger
-            .values()
+            .requests()
             .map(|entry| ledger_size(entry.command(), entry.replay_result()).unwrap())
             .sum();
         require(
-            encoded_bytes == authority.ledger_bytes,
+            encoded_bytes == authority.ledger.bytes(),
             "canonical ledger accounting diverged",
         )?;
     }

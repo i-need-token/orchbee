@@ -11,9 +11,9 @@ use orchbee_workbench_protocol::{
     WorkbenchCommandOutcome, WorkbenchCommandUnavailableReason, WorkbenchTerminalOutcome,
 };
 
-/// Creates one Tab in the fixture Workspace, settles its terminal as started, and closes it
-/// through Close publication. Returns the create reference its binding used.
-fn create_and_close(coordinator: &mut SessionCoordinator, base: u128) -> u128 {
+/// Creates one Tab in the fixture Workspace and settles its terminal as started. Returns the
+/// create reference its binding used.
+fn create_started(coordinator: &mut SessionCoordinator, base: u128) -> u128 {
     let committed = snapshot(coordinator);
     let context = committed.navigation.workspaces[0]
         .terminal_context_id
@@ -41,9 +41,34 @@ fn create_and_close(coordinator: &mut SessionCoordinator, base: u128) -> u128 {
         "create {base} must start: {:?}",
         completed.result.outcome
     );
+    base + 1
+}
+
+/// Creates a Tab as [`create_started`] does and closes it through Close publication.
+fn create_and_close(coordinator: &mut SessionCoordinator, base: u128) -> u128 {
+    let created = create_started(coordinator, base);
     let (context, tab, panel) = workspace_leaf(coordinator);
     close_leaf(coordinator, context, tab, panel, base + 2);
-    base + 1
+    created
+}
+
+#[test]
+fn a_closed_terminal_still_reads_disposed_once_its_close_settled() {
+    use crate::session_coordinator::{TargetLifecycle, target_lifecycle::target_binding};
+    let mut coordinator = session();
+    let created = create_started(&mut coordinator, 0x40_0000);
+    let target = coordinator.viewer_target(&id(created), worker(1)).unwrap();
+    assert_eq!(
+        coordinator.target_lifecycle(target),
+        TargetLifecycle::Unfenced
+    );
+    let (context, tab, panel) = workspace_leaf(&mut coordinator);
+    close_leaf(&mut coordinator, context, tab, panel, 0x40_0002);
+    assert!(!coordinator.binding_has_close(&target_binding(target).unwrap()));
+    assert_eq!(
+        coordinator.target_lifecycle(target),
+        TargetLifecycle::Disposed
+    );
 }
 
 #[test]

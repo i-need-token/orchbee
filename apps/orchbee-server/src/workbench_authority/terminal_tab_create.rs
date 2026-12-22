@@ -15,10 +15,11 @@ use orchbee_workbench_protocol::{
 };
 
 use super::creation_machine::{LaunchTarget, OtherMachineLaunch, held_target, launch_target};
+use super::request_ledger::RequestLedger;
 use super::terminal_membership::parse_tab_ids;
 use super::{
-    CommitPlan, MAXIMUM_LEDGER_BYTES, PlanFailure, RetainedRequest, SettledRequest,
-    WorkbenchAuthority, WorkbenchGrant, allocate, ledger_size, result, unavailable,
+    CommitPlan, PlanFailure, RetainedRequest, SettledRequest, WorkbenchAuthority, WorkbenchGrant,
+    allocate, ledger_size, result, unavailable,
 };
 use crate::workbench_projection::PreparedProjectionAdvance;
 
@@ -443,11 +444,9 @@ impl<'a> WorkbenchTabCreateAdmission<'a> {
         let Some(results) = TabCreateResultTable::new(&command, &metadata) else {
             return WorkbenchTabCreatePreparation::Ready(retire(authority, &command));
         };
-        let reserved_bytes = results.maximum_charge();
-        let Some(next_ledger_bytes) = authority.ledger_bytes.checked_add(reserved_bytes) else {
-            return WorkbenchTabCreatePreparation::Ready(retire(authority, &command));
-        };
-        if next_ledger_bytes > MAXIMUM_LEDGER_BYTES {
+        // The settled result keeps the room of the largest it may be.
+        let charge = results.maximum_charge();
+        if !authority.ledger.admits(charge) {
             return WorkbenchTabCreatePreparation::Ready(result(
                 &command,
                 unavailable(WorkbenchCommandUnavailableReason::RequestLedgerFull),
@@ -455,13 +454,11 @@ impl<'a> WorkbenchTabCreateAdmission<'a> {
         }
         let entry_seal = Arc::new(SettlementSeal);
         let token_seal = Arc::clone(&entry_seal);
-        let request_id = command.request_id.clone();
         let pending_result = results.pending.result.clone();
         let entry = Box::new(PendingTabCreateEntry {
             command,
             pending_result,
             final_results: results,
-            reserved_bytes,
             metadata: metadata.clone(),
             seal: entry_seal,
         });
@@ -473,8 +470,7 @@ impl<'a> WorkbenchTabCreateAdmission<'a> {
             authority,
             projection,
             last_identity,
-            next_ledger_bytes,
-            request_id,
+            charge,
             entry,
             pending,
             plugins,
@@ -486,8 +482,7 @@ pub struct PreparedWorkbenchTabCreate<'a> {
     authority: &'a mut WorkbenchAuthority,
     projection: PreparedProjectionAdvance,
     last_identity: u128,
-    next_ledger_bytes: usize,
-    request_id: WorkbenchRequestId,
+    charge: usize,
     entry: Box<PendingTabCreateEntry>,
     pending: PendingWorkbenchTabCreate,
     plugins: Option<super::plugin_panes::Membership>,
@@ -506,11 +501,8 @@ impl PreparedWorkbenchTabCreate<'_> {
             self.authority.plugin_panes = plugins;
         }
         self.authority.last_identity = self.last_identity;
-        self.authority.ledger_bytes = self.next_ledger_bytes;
-        self.authority.ledger.insert(
-            self.request_id,
-            RetainedRequest::PendingTabCreate(self.entry),
-        );
+        self.authority
+            .retain_request(RetainedRequest::PendingTabCreate(self.entry), self.charge);
         CommittedWorkbenchTabCreate {
             pending: self.pending,
         }
@@ -549,11 +541,10 @@ impl PendingWorkbenchTabCreate {
 pub struct WorkbenchSettlementTokenMismatch;
 
 pub struct PreparedWorkbenchTabSettlement<'a> {
-    entry: &'a mut RetainedRequest,
-    ledger_bytes: &'a mut usize,
+    ledger: &'a mut RequestLedger<RetainedRequest>,
     settled: Box<SettledRequest>,
+    charge: usize,
     result: WorkbenchCommandResult,
-    next_ledger_bytes: usize,
 }
 
 impl PreparedWorkbenchTabSettlement<'_> {
@@ -564,8 +555,12 @@ impl PreparedWorkbenchTabSettlement<'_> {
 
     #[must_use]
     pub fn commit(self) -> WorkbenchCommandResult {
-        *self.entry = RetainedRequest::Settled(self.settled);
-        *self.ledger_bytes = self.next_ledger_bytes;
+        let request_id = self.settled.command.request_id.clone();
+        self.ledger.settle_as(
+            &request_id,
+            RetainedRequest::Settled(self.settled),
+            self.charge,
+        );
         self.result
     }
 }
@@ -810,7 +805,7 @@ impl WorkbenchAuthority {
     ) -> Result<PreparedWorkbenchTabSettlement<'_>, WorkbenchSettlementTokenMismatch> {
         let entry = self
             .ledger
-            .get_mut(pending.metadata.request_id())
+            .get(pending.metadata.request_id())
             .ok_or(WorkbenchSettlementTokenMismatch)?;
         let RetainedRequest::PendingTabCreate(retained) = entry else {
             return Err(WorkbenchSettlementTokenMismatch);
@@ -827,17 +822,12 @@ impl WorkbenchAuthority {
             command: retained.command.clone(),
             result: result.clone(),
         });
-        let next_ledger_bytes = self
-            .ledger_bytes
-            .checked_sub(retained.reserved_bytes)
-            .and_then(|bytes| bytes.checked_add(selected.charged_bytes))
-            .ok_or(WorkbenchSettlementTokenMismatch)?;
+        let charge = selected.charged_bytes;
         Ok(PreparedWorkbenchTabSettlement {
-            entry,
-            ledger_bytes: &mut self.ledger_bytes,
+            ledger: &mut self.ledger,
             settled,
+            charge,
             result,
-            next_ledger_bytes,
         })
     }
 }
@@ -846,7 +836,6 @@ pub(super) struct PendingTabCreateEntry {
     pub(super) command: WorkbenchCommand,
     pub(super) pending_result: WorkbenchCommandResult,
     final_results: TabCreateResultTable,
-    pub(super) reserved_bytes: usize,
     metadata: CommittedWorkbenchTabCreateMetadata,
     seal: Arc<SettlementSeal>,
 }

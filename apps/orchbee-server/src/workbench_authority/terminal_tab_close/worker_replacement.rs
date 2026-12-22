@@ -32,7 +32,7 @@ impl WorkbenchAuthority {
         generation: WorkerGeneration,
         terminal_id: TerminalId,
     ) -> Option<WorkbenchTabCloseInFlight> {
-        self.ledger.values().find_map(|entry| {
+        self.ledger.in_flight().find_map(|(_, entry)| {
             let RetainedRequest::TabClose(record) = entry else {
                 return None;
             };
@@ -69,7 +69,7 @@ impl WorkbenchAuthority {
         WorkbenchTabCloseInFlight,
     )> {
         let mut closes = Vec::new();
-        for entry in self.ledger.values() {
+        for (_, entry) in self.ledger.in_flight() {
             let RetainedRequest::TabClose(record) = entry else {
                 continue;
             };
@@ -120,7 +120,7 @@ impl WorkbenchAuthority {
         replacement: WorkerGeneration,
         imported: &[TerminalId],
     ) {
-        for entry in self.ledger.values_mut() {
+        for entry in self.ledger.in_flight_mut() {
             let RetainedRequest::TabClose(record) = entry else {
                 continue;
             };

@@ -1669,7 +1669,7 @@ recovery.
 
 Start validates Worker identity/generation before touching the slot. Equal retained
 ID/intent observes Existing; changed intent conflicts. One running job excludes another,
-and 64 lifetime admissions bound retained receipts without expiring mutation identities.
+and at most 64 receipts are retained, the oldest giving way to a new job.
 A channel releases the owner only after its intent and join handle are retained. Poll
 joins only an already-finished thread. A panic or unproven process cleanup retires new
 admission and stays PhysicalUnknown. Cancellation is a request, never rollback. Session

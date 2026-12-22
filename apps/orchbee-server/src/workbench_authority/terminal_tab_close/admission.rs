@@ -15,8 +15,8 @@ use orchbee_workbench_protocol::{
 use super::super::panel_contents;
 use super::super::terminal_membership::workspace_membership;
 use super::super::{
-    CommitPlan, MAXIMUM_LEDGER_BYTES, MAXIMUM_LEDGER_ENTRIES, PlanFailure, RetainedRequest,
-    WorkbenchAuthority, WorkbenchGrant, WorkbenchTerminalMembership, result, unavailable,
+    CommitPlan, PlanFailure, RetainedRequest, WorkbenchAuthority, WorkbenchGrant,
+    WorkbenchTerminalMembership, result, unavailable,
 };
 use super::{
     CloseContinuation, CloseRecord, CloseScope, WorkbenchTabCloseMemberRuntime,
@@ -79,9 +79,7 @@ pub enum WorkbenchTabClosePreparation<'a> {
 pub struct PreparedWorkbenchTabClose<'a> {
     authority: &'a mut WorkbenchAuthority,
     record: Box<CloseRecord>,
-    next_ledger_bytes: usize,
     response: WorkbenchCommandResult,
-    request_id: orchbee_workbench_protocol::WorkbenchRequestId,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -225,7 +223,7 @@ impl<'a> WorkbenchTabCloseAdmission<'a> {
         let covering = self
             .authority
             .ledger
-            .values()
+            .requests()
             .find_map(|entry| match entry {
                 RetainedRequest::TabClose(record)
                     if record.overlaps_tab_scope(
@@ -431,7 +429,7 @@ impl<'a> WorkbenchWorkspaceCloseAdmission<'a> {
         let same_scope = self
             .authority
             .ledger
-            .values()
+            .requests()
             .find_map(|entry| match entry {
                 RetainedRequest::TabClose(record)
                     if record.matches_context_scope(&workspace_id) =>
@@ -521,7 +519,7 @@ impl<'a> WorkbenchWorkspaceCloseAdmission<'a> {
         let covering = self
             .authority
             .ledger
-            .values()
+            .requests()
             .find_map(|entry| match entry {
                 RetainedRequest::TabClose(record)
                     if members.iter().any(|member| record.covers_member(member))
@@ -870,11 +868,7 @@ impl<'a> WorkbenchTabClosePrimaryAdmission<'a> {
         ) else {
             return WorkbenchTabClosePreparation::Ready(self.authority.retire(&record.command));
         };
-        let Some(next_ledger_bytes) = self.authority.ledger_bytes.checked_add(reserved_bytes)
-        else {
-            return WorkbenchTabClosePreparation::Ready(self.authority.retire(&record.command));
-        };
-        if next_ledger_bytes > MAXIMUM_LEDGER_BYTES {
+        if !self.authority.ledger.admits(reserved_bytes) {
             return WorkbenchTabClosePreparation::Ready(result(
                 &record.command,
                 unavailable(WorkbenchCommandUnavailableReason::RequestLedgerFull),
@@ -884,9 +878,7 @@ impl<'a> WorkbenchTabClosePrimaryAdmission<'a> {
         WorkbenchTabClosePreparation::Prepared(Box::new(PreparedWorkbenchTabClose {
             authority: self.authority,
             record,
-            next_ledger_bytes,
             response,
-            request_id,
         }))
     }
 }
@@ -902,10 +894,9 @@ impl PreparedWorkbenchTabClose<'_> {
     }
     #[must_use]
     pub fn commit(self) -> WorkbenchCommandResult {
-        self.authority.ledger_bytes = self.next_ledger_bytes;
+        let charge = self.record.reserved_bytes;
         self.authority
-            .ledger
-            .insert(self.request_id, RetainedRequest::TabClose(self.record));
+            .retain_request(RetainedRequest::TabClose(self.record), charge);
         self.response
     }
 }
@@ -969,7 +960,7 @@ impl WorkbenchAuthority {
                 unavailable(WorkbenchCommandUnavailableReason::ServiceUnavailable),
             ));
         }
-        if self.ledger.len() >= MAXIMUM_LEDGER_ENTRIES {
+        if !self.ledger.admits(0) {
             return WorkbenchTabCloseBegin::Ready(result(
                 &command,
                 unavailable(WorkbenchCommandUnavailableReason::RequestLedgerFull),
@@ -1129,7 +1120,7 @@ impl WorkbenchAuthority {
                 unavailable(WorkbenchCommandUnavailableReason::ServiceUnavailable),
             ));
         }
-        if self.ledger.len() >= MAXIMUM_LEDGER_ENTRIES {
+        if !self.ledger.admits(0) {
             return WorkbenchWorkspaceCloseBegin::Ready(result(
                 &command,
                 unavailable(WorkbenchCommandUnavailableReason::RequestLedgerFull),

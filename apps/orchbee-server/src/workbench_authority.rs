@@ -18,6 +18,8 @@ mod new_tab;
 mod page_address;
 mod panel_contents;
 mod peek_pages;
+mod request_ledger;
+mod retained_operations;
 mod unsaved_contents;
 mod web_content;
 pub use peek_pages::PeekRefusal;
@@ -150,9 +152,6 @@ pub use terminal_tab_close::{
     WorkbenchWorkspaceCloseResumeAdmission, WorkbenchWorkspaceCloseResumeBegin,
     WorkbenchWorkspaceCloseResumePreparation,
 };
-
-const MAXIMUM_LEDGER_ENTRIES: usize = 4096;
-const MAXIMUM_LEDGER_BYTES: usize = 8 * 1024 * 1024;
 
 #[derive(Clone, Debug)]
 pub struct WorkbenchGrant {
@@ -364,8 +363,7 @@ pub struct WorkbenchAuthority {
     projection: WorkbenchProjectionStore,
     last_identity: u128,
     project_identities: ProjectIdentities,
-    ledger: BTreeMap<WorkbenchRequestId, RetainedRequest>,
-    ledger_bytes: usize,
+    ledger: request_ledger::RequestLedger<RetainedRequest>,
     /// The per-Session ephemeral Launch Profile catalog: private Server state
     /// that never enters the public snapshot, journaled only through the same
     /// request ledger as every other command.
@@ -439,8 +437,7 @@ impl WorkbenchAuthority {
             projection: WorkbenchProjectionStore::load(&encoded)?,
             last_identity: 1,
             project_identities: ProjectIdentities::Random,
-            ledger: BTreeMap::new(),
-            ledger_bytes: 0,
+            ledger: request_ledger::RequestLedger::default(),
             catalog: Vec::new(),
             catalog_revision: 0,
             retired: false,
@@ -509,7 +506,7 @@ impl WorkbenchAuthority {
     /// Tab duplication not yet ended.
     #[must_use]
     pub fn operation_pending(&self) -> bool {
-        self.ledger.values().any(|request| {
+        self.ledger.in_flight().any(|(_, request)| {
             matches!(
                 request,
                 RetainedRequest::PendingTabCreate(_) | RetainedRequest::PendingPanelCreate(_)
@@ -782,7 +779,7 @@ impl WorkbenchAuthority {
                 )
             });
         }
-        if self.ledger.len() >= MAXIMUM_LEDGER_ENTRIES {
+        if !self.ledger.admits(0) {
             return Some(result(
                 command,
                 unavailable(WorkbenchCommandUnavailableReason::RequestLedgerFull),
@@ -797,19 +794,15 @@ impl WorkbenchAuthority {
         plan: CommitPlan,
     ) -> Result<PreparedCommandCommit<'_>, Box<WorkbenchCommandResult>> {
         let response = result(&command, plan.outcome);
-        let Some(entry_bytes) = ledger_size(&command, &response) else {
+        let Some(charge) = ledger_size(&command, &response) else {
             return Err(Box::new(self.retire(&command)));
         };
-        let Some(next_bytes) = self.ledger_bytes.checked_add(entry_bytes) else {
-            return Err(Box::new(self.retire(&command)));
-        };
-        if next_bytes > MAXIMUM_LEDGER_BYTES {
+        if !self.ledger.admits(charge) {
             return Err(Box::new(result(
                 &command,
                 unavailable(WorkbenchCommandUnavailableReason::RequestLedgerFull),
             )));
         }
-        let request_id = command.request_id.clone();
         let retained = Box::new(SettledRequest {
             command,
             result: response.clone(),
@@ -820,11 +813,29 @@ impl WorkbenchAuthority {
             last_identity: plan.last_identity,
             catalog_next: plan.catalog_next,
             peek: plan.peek,
-            next_bytes,
-            request_id,
+            charge,
             retained,
             response,
         })
+    }
+
+    /// Retains `request` as one in flight, charging the `charge` bytes the ledger admitted, once
+    /// its own effect is committed.
+    fn retain_request(&mut self, request: RetainedRequest, charge: usize) {
+        let command = request.command();
+        let request_id = command.request_id.clone();
+        let named = command.expected_revision;
+        let current = self.projection.snapshot().revision;
+        self.ledger
+            .insert(request_id, request, named, charge, current);
+    }
+
+    /// Whether a draft's `command`, which takes no revision check, must still be refused as one: a
+    /// replay of a request the ledger no longer retains would put an older draft over the present
+    /// one, and a revision the Session has not reached could never tell such a replay apart.
+    fn draft_command_refused(&self, command: &WorkbenchCommand) -> bool {
+        command.expected_revision > self.projection.snapshot().revision
+            || self.ledger.may_replay(command.expected_revision)
     }
 
     fn retain_rejection(
@@ -884,9 +895,12 @@ impl WorkbenchAuthority {
             return reject(WorkbenchRejectionReason::SessionMismatch);
         }
         // A draft's update is decided against the draft it names, so the last one wins.
-        if command.expected_revision != current.revision
-            && !matches!(action, PureWorkbenchAction::PanelUpdateAgentDraft { .. })
-        {
+        let refused = if matches!(action, PureWorkbenchAction::PanelUpdateAgentDraft { .. }) {
+            self.draft_command_refused(command)
+        } else {
+            command.expected_revision != current.revision
+        };
+        if refused {
             return reject(WorkbenchRejectionReason::RevisionMismatch);
         }
         let mut candidate = current.clone();
@@ -1526,7 +1540,7 @@ impl WorkbenchAuthority {
                     machine,
                 } => {
                     if self.peeks.contains(&content_id) {
-                        return Ok(self.peek_moved(content_id, &machine));
+                        return self.peek_moved(content_id, &machine);
                     }
                     if !web_content::set_machine(&mut candidate, &content_id, &machine)? {
                         return Ok(self.unchanged());
@@ -1742,8 +1756,7 @@ struct PreparedCommandCommit<'a> {
     last_identity: Option<u128>,
     catalog_next: Option<(Vec<LaunchProfileEntry>, u64)>,
     peek: Option<peek_pages::PeekChange>,
-    next_bytes: usize,
-    request_id: WorkbenchRequestId,
+    charge: usize,
     retained: Box<SettledRequest>,
     response: WorkbenchCommandResult,
 }
@@ -1763,10 +1776,10 @@ impl PreparedCommandCommit<'_> {
         if let Some(change) = self.peek {
             self.authority.peeks.apply(change);
         }
-        self.authority.ledger_bytes = self.next_bytes;
+        let request_id = self.retained.command.request_id.clone();
         self.authority
-            .ledger
-            .insert(self.request_id, RetainedRequest::Settled(self.retained));
+            .retain_request(RetainedRequest::Settled(self.retained), self.charge);
+        self.authority.ledger.settle(&request_id);
         self.response
     }
 }

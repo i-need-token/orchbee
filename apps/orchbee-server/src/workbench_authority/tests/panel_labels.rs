@@ -175,7 +175,7 @@ fn panel_labels_refuse_scope_authorization_and_capacity_before_any_change() {
         );
         assert_eq!(snapshot(&mut authority, &grant), before);
     }
-    authority.ledger_bytes = MAXIMUM_LEDGER_BYTES;
+    authority.ledger.leave_room(0);
     let ledger_count = authority.ledger.len();
     assert_eq!(
         submit(&mut authority, &grant, request).outcome,
@@ -184,7 +184,7 @@ fn panel_labels_refuse_scope_authorization_and_capacity_before_any_change() {
     assert_eq!(authority.ledger.len(), ledger_count);
     assert_eq!(snapshot(&mut authority, &grant), before);
     assert_eq!(authority.last_identity, cursor);
-    authority.ledger_bytes = 0;
+    authority.ledger.free_room();
     let mut exhausted = before.clone();
     exhausted.revision = WorkbenchRevision::new(u64::MAX);
     authority

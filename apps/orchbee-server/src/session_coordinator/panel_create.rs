@@ -158,22 +158,6 @@ impl SessionCoordinator {
             // Only a draft's start goes back to one.
             _ => None,
         };
-        // A draft's start first makes its draft the one its sender showed, as an update would.
-        if let Some(draft) = &draft
-            && let WorkbenchAction::PanelStartAgentDraft {
-                presentation_id, ..
-            } = &command.action
-            && !workbench.hold_agent_draft(presentation_id, draft)
-        {
-            return PreparedTerminalPanelCreate::Ready(WorkbenchCommandResult {
-                protocol_version: ProtocolVersion,
-                request_id: command.request_id.clone(),
-                outcome: WorkbenchCommandOutcome::Rejected {
-                    revision: workbench.snapshot().revision,
-                    reason: orchbee_workbench_protocol::WorkbenchRejectionReason::PanelUnavailable,
-                },
-            });
-        }
         let grant =
             WorkbenchGrant::manage_navigation_and_terminal_create(workbench.session_id().clone());
         let admission = match workbench.begin_terminal_panel_create(

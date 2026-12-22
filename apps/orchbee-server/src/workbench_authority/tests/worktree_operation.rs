@@ -188,29 +188,9 @@ fn resume_is_generation_fenced_and_old_owner_cannot_publish_into_new_attempt() {
     ));
 }
 #[test]
-fn capacity_never_expires_an_old_operation_and_unknown_failure_cannot_resume() {
+fn an_unknown_failure_is_replayed_and_cannot_resume() {
     let (mut authority, grant, project) = setup();
-    for id in 100..164 {
-        assert!(matches!(
-            apply(&mut authority, Some(&grant), start(&project, id), true),
-            Outcome::Available { attempt: 1, .. }
-        ));
-        let plan = authority.claim_worktree_operation().unwrap();
-        assert!(authority.publish_worktree_operation(
-            &plan,
-            Status::Failed {
-                reason: Failure::PhysicalUnknown {},
-                progress: plan.progress.clone(),
-                resumable: false
-            }
-        ));
-    }
-    assert_eq!(
-        apply(&mut authority, Some(&grant), start(&project, 164), true),
-        Outcome::Unavailable {
-            reason: WorktreeAdmissionFailure::Capacity
-        }
-    );
+    fail_unknown(&mut authority, &grant, &project, 100);
     assert!(matches!(
         apply(&mut authority, Some(&grant), start(&project, 100), false),
         Outcome::Available { attempt: 1, .. }
@@ -223,6 +203,50 @@ fn capacity_never_expires_an_old_operation_and_unknown_failure_cannot_resume() {
         matches!(apply(&mut authority, Some(&grant), resume, true), Outcome::Available { attempt: 1, status, .. } if matches!(*status, Status::Failed { resumable: false, .. }))
     );
     assert!(authority.claim_worktree_operation().is_none());
+}
+#[test]
+fn operations_never_run_out_and_one_whose_record_gave_way_never_runs_again() {
+    let (mut authority, grant, project) = setup();
+    for id in 100..200 {
+        fail_unknown(&mut authority, &grant, &project, id);
+    }
+    let read = |id| Action::Read {
+        operation_id: WorkbenchRequestId::parse(&identity(id)).unwrap(),
+    };
+    assert_eq!(
+        apply(&mut authority, Some(&grant), read(100), true),
+        Outcome::NotFound {}
+    );
+    assert_eq!(
+        apply(&mut authority, Some(&grant), start(&project, 100), true),
+        Outcome::Conflict {}
+    );
+    assert!(authority.claim_worktree_operation().is_none());
+    assert!(matches!(
+        apply(&mut authority, Some(&grant), read(199), true),
+        Outcome::Available { attempt: 1, .. }
+    ));
+}
+/// Runs the operation `id` to a failure whose physical outcome is unknown.
+fn fail_unknown(
+    authority: &mut WorkbenchAuthority,
+    grant: &WorkbenchGrant,
+    project: &WorkbenchProjectId,
+    id: u128,
+) {
+    assert!(matches!(
+        apply(authority, Some(grant), start(project, id), true),
+        Outcome::Available { attempt: 1, .. }
+    ));
+    let plan = authority.claim_worktree_operation().unwrap();
+    assert!(authority.publish_worktree_operation(
+        &plan,
+        Status::Failed {
+            reason: Failure::PhysicalUnknown {},
+            progress: plan.progress.clone(),
+            resumable: false
+        }
+    ));
 }
 #[test]
 fn wrong_session_denies_even_existing_receipts_and_missing_source_never_admits() {

@@ -97,7 +97,8 @@ attemptGeneration, status, counts, members}`: `members` preserves the frozen
 admission order with per-member lifecycle truth only — the close revision belongs
 solely to the scope `status` — and `counts` aggregates the same rows. Scope lookup
 includes the closed tombstone, so a scope already removed by publication still
-answers `available`. `workbench.workspace-close.resume {protocolVersion,
+answers `available` while the [ledger](workbench-authority.md#commit-and-replay)
+retains it. `workbench.workspace-close.resume {protocolVersion,
 requestId, sessionId, workspaceId, closeRequestId,
 expectedAttemptGeneration}` applies the identical generation discipline and
 reserved control storage, echoing the scope fields in every result.
@@ -376,11 +377,12 @@ the whole Tab answers: a Tab close, or a Panel close admitted as the close of th
 A leaf-scoped Panel close shares the Tab address without closing the Tab, so this read never
 answers with one; it is read by its operation through
 [`workbench.close-operation.read`](../../../crates/workbench-protocol/README.md#retained-close-identity-lookup),
-which reads a Tab close by its `closeRequestId` as well. Lookup includes closed tombstones. A Tab
-retains at most one close of its own, because a later close joins an open one and a closed Tab never
-returns under its monotonic ID, while leaf closes of its Panels may retain any number of records
-beside it. Should several Tab closes be retained, the open one answers, else the one admitted at the
-newest revision. Read authority does not authorize Resume.
+which reads a Tab close by its `closeRequestId` as well. Lookup includes closed tombstones; once the
+[ledger](workbench-authority.md#commit-and-replay) let one go, this read answers `not-closing` and
+the read by operation `not-found`. A Tab retains at most one close of its own, because a later close
+joins an open one and a closed Tab never returns under its monotonic ID, while leaf closes of its
+Panels may retain any number of records beside it. Should several Tab closes be retained, the open
+one answers, else the one admitted at the newest revision. Read authority does not authorize Resume.
 
 | Status                                             | Retained meaning and permitted continuation                                                                                                                                              |
 | -------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -475,12 +477,12 @@ renewal replaced is `stale`, whose status read shows the Server still continuing
 ## Server continuation and exact Host lifecycle
 
 Each visible Tab has at most one Close owner, with 256 Tabs per context. Session-wide primaries and
-aliases share the 4096-entry and 8 MiB command ledger limits. One
-maintenance owner serves the current single `LocalTerminalService`/Session. Each turn admits at most
-one Worker step, yields on backpressure and holds no registry/Session lock while waiting. Round-robin
-selection is not an OS fairness guarantee. Blocking receipt waits serialize Close steps in that
-Session; other Client threads may write Session state and share the existing bounded Worker carrier.
-Client disconnect does not cancel the Server-owned attempt.
+aliases share the [command ledger](workbench-authority.md#commit-and-replay). One maintenance owner
+serves the current single `LocalTerminalService`/Session. Each turn admits at most one Worker step,
+yields on backpressure and holds no registry/Session lock while waiting. Round-robin selection is
+not an OS fairness guarantee. Blocking receipt waits serialize Close steps in that Session; other
+Client threads may write Session state and share the existing bounded Worker carrier. Client
+disconnect does not cancel the Server-owned attempt.
 
 Both production Session constructors start one named maintenance thread before Client admission;
 spawn failure prevents startup. The service retains its handle and the thread holds only a weak
@@ -593,14 +595,18 @@ is valid at these cuts.
 The Server session refinement is implemented and covered by the carrier/process witnesses below.
 Viewer/controller owners retain the product Worker/Terminal IDs, Worker generation and full Host
 creation/epoch/terminal identity. The single Workbench Close primary, including its Closed
-tombstone, supplies the new-effect fence. Exactly matching DisposedAwaitingPublication/Closed
-supplies local attachment disposal proof; a Viewer-issued Start fence is historical, while
-maintenance cleanup validates the primary's entire accepted runtime including its fence. Close
-admission resolves exactly one retained binding: Creating/Starting is TerminalBusy; unknown,
-unavailable with a retained Host identity, missing or duplicate association is TerminalRuntimeUnavailable. A definitive uncreated binding follows the failed-launch removal contract below. A known identity also
-requires the current Worker generation, except on a remote node no Worker serves, where a confirmed
-Close resolves the member [unreachable](#unreachable-remote-node). Historical Started never implies
-that Host is still Running.
+tombstone, supplies the new-effect fence, and exactly matching DisposedAwaitingPublication/Closed
+supplies local attachment disposal proof, until the binding
+[retired](../README.md#terminal-binding-retirement). From then on its absence supplies both, since a
+binding leaves only once its terminal ended and no terminal ID is issued twice. A Viewer-issued
+Start fence is historical, while maintenance cleanup validates the primary's entire accepted runtime
+including its fence. Close admission resolves exactly one retained binding: Creating/Starting is
+TerminalBusy; unknown, unavailable with a retained Host identity, missing or duplicate association
+is TerminalRuntimeUnavailable. A definitive uncreated binding follows the failed-launch removal
+contract below. A known identity also requires the current Worker generation, except on a remote
+node no Worker serves, where a confirmed Close resolves the member
+[unreachable](#unreachable-remote-node). Historical Started never implies that Host is still
+Running.
 
 Preserve existing session/request/sequence/current-Worker checks. Newly fenced Attach uses
 TerminalUnavailable, Control uses ViewerUnavailable, and Start uses TerminalCreateUnavailable.
@@ -910,7 +916,7 @@ its Workspace belongs to a pending group Close. At most 64 sets are retained: th
 set gives way, a pending one never does (`capacity`). Admission freezes each member's display label
 and its complete ordered bound Presentations, and records the Worker incarnation. A repeated Start
 with equal context, members, condition and expected revision observes the existing set; any change
-under the same operation ID is a `conflict`.
+under the same operation ID is a `conflict`, and so is a Start repeated after its set gave way.
 
 An `if-idle` Start decides like a conditional [Workspace Close](#conditional-idle-admission): the
 gates capture every member's runtimes and reserve nothing, then one four-second budget covers every

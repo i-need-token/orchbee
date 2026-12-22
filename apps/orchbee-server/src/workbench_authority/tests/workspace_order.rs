@@ -352,7 +352,7 @@ fn workspace_order_obeys_ledger_revision_and_request_identity_fences() {
         workspace_id: ids[0].clone(),
         insert_index: WorkbenchWorkspaceInsertIndex::new(4).unwrap(),
     };
-    owner.ledger_bytes = MAXIMUM_LEDGER_BYTES;
+    owner.ledger.leave_room(0);
     let full = submit(
         &mut owner,
         &grant,
@@ -365,7 +365,7 @@ fn workspace_order_obeys_ledger_revision_and_request_identity_fences() {
         }
     ));
     assert_eq!(owner.snapshot(), &before);
-    owner.ledger_bytes = 0;
+    owner.ledger.free_room();
     let request = command(100, before.revision.value(), action.clone());
     submit(&mut owner, &grant, request.clone());
     let settled = owner.snapshot().clone();

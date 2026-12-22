@@ -30,8 +30,8 @@ impl SessionCoordinator {
             .is_some_and(|authority| authority.has_terminal_tab_close(binding))
     }
 
-    /// A retained Close's evidence decides first, so a terminal it disposed stays Disposed after
-    /// its binding is retired; a binding with no Close is fenced once retired or closing.
+    /// A Close still in flight decides first. Without one, a terminal with no binding left has
+    /// ended, and a target is fenced once its binding names another run of the terminal or closes.
     pub(crate) fn target_lifecycle(&self, target: BindingViewerTarget) -> TargetLifecycle {
         let Some(authority) = self.workbench.as_ref() else {
             return TargetLifecycle::Unfenced;
@@ -40,7 +40,12 @@ impl SessionCoordinator {
             return TargetLifecycle::Fenced;
         };
         let Some(close_id) = authority.terminal_tab_close_request_for_binding(&binding) else {
-            return if self.terminals.target_retired(target) {
+            return if self
+                .terminals
+                .terminal_ended(target.terminal_id, target.worker.worker_id)
+            {
+                TargetLifecycle::Disposed
+            } else if self.terminals.target_retired(target) {
                 TargetLifecycle::Fenced
             } else {
                 TargetLifecycle::Unfenced

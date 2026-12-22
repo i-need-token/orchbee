@@ -67,7 +67,7 @@ fn reload_receipts_survive_duplicates_failures_and_stop_without_replaying() {
     );
 }
 #[test]
-fn failed_install_and_full_receipt_ledger_preserve_the_installed_snapshot() {
+fn a_failed_install_keeps_the_snapshot_and_the_oldest_receipt_gives_way() {
     let registry = Registry::default();
     registry
         .initialize(None, &ScreenDetector::bundled().unwrap())
@@ -96,7 +96,7 @@ fn failed_install_and_full_receipt_ledger_preserve_the_installed_snapshot() {
     {
         let mut lock = registry.0.lock().unwrap();
         let state = lock.as_mut().unwrap();
-        for n in 2..=RECEIPTS as u64 {
+        for n in 2..RECEIPTS as u64 {
             state.operations.insert(
                 id(n),
                 Receipt {
@@ -110,17 +110,31 @@ fn failed_install_and_full_receipt_ledger_preserve_the_installed_snapshot() {
     }
     assert_eq!(
         registry.execute(&Action::Reload {
-            operation_id: id(RECEIPTS as u64 + 1)
-        }),
-        failed(Failure::ResourceLimit)
-    );
-    assert_eq!(
-        registry.execute(&Action::Reload {
             operation_id: id(1)
         }),
         settled
     );
     assert!(registry.take().is_none());
+    // Two more than are retained: the oldest gives way and the reload is taken.
+    for n in [RECEIPTS as u64, RECEIPTS as u64 + 1] {
+        assert!(matches!(
+            registry.execute(&Action::Reload {
+                operation_id: id(n)
+            }),
+            Outcome::Operation {
+                status: Operation::Pending {},
+                ..
+            }
+        ));
+        assert!(registry.take().is_some());
+        registry.complete(id(n), Ok(ScreenDetector::bundled().unwrap()), |_| Ok(()));
+    }
+    assert_eq!(
+        registry.execute(&Action::Operation {
+            operation_id: id(1)
+        }),
+        failed(Failure::NotFound)
+    );
 }
 #[test]
 fn reload_installs_changed_rules_once_from_the_original_root() {

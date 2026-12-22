@@ -155,7 +155,7 @@ fn materialization_checks_grants_revisions_identity_and_ledger_before_effects() 
     ));
     assert_eq!(owner.last_identity, u128::MAX - 9);
     owner.last_identity = 1;
-    owner.ledger_bytes = MAXIMUM_LEDGER_BYTES;
+    owner.ledger.leave_room(0);
     let mut fresh = request;
     fresh.request_id = WorkbenchRequestId::parse(&identity(1002)).unwrap();
     assert!(matches!(

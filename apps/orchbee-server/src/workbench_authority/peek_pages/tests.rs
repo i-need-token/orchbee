@@ -9,7 +9,8 @@ use crate::workbench_authority::{WorkbenchGrant, WorkbenchReadOrNavigationReques
 use orchbee_workbench_protocol::{
     BrowserProfileName, PresentationBinding, ProtocolVersion, SessionId, TerminalId,
     WorkbenchAction, WorkbenchBrowserProfileId, WorkbenchMachineId, WorkbenchRejectionReason,
-    WorkbenchRequest, WorkbenchRequestId, WorkbenchResponse, WorkbenchWebOpenDestination, WorkerId,
+    WorkbenchRequest, WorkbenchRequestId, WorkbenchResponse, WorkbenchRevision,
+    WorkbenchWebOpenDestination, WorkerId,
 };
 
 fn execute(
@@ -205,9 +206,7 @@ fn a_peek_page_enters_the_layout_once_under_its_identity() {
     let (mut authority, grant) = fixture();
     let default = WebContentProfileChoice::Default {};
     let (content_id, _) = peek(&mut authority, &default).unwrap();
-    let revision = authority.snapshot().revision;
-
-    // Moving a Peek page changes no revision.
+    let before = authority.snapshot().clone();
     let local = execute(
         &mut authority,
         &grant,
@@ -230,10 +229,16 @@ fn a_peek_page_enters_the_layout_once_under_its_identity() {
             leave_confirmed: false,
         },
     );
+    // It moved at a revision of its own, in a layout that stays as it was.
+    let mut after = before.clone();
+    after.revision = WorkbenchRevision::new(before.revision.value() + 1);
     assert_eq!(
         moved,
-        WorkbenchCommandOutcome::WebContentUpdated { revision }
+        WorkbenchCommandOutcome::WebContentUpdated {
+            revision: after.revision
+        }
     );
+    assert_eq!(authority.snapshot(), &after);
     assert_eq!(authority.peek_pages().next().unwrap().1.machine, machine);
 
     let action = open(&authority, default.clone(), Some(content_id.clone()));

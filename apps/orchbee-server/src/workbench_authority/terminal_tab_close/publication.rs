@@ -123,13 +123,6 @@ impl WorkbenchAuthority {
         let tab_id = record.tab_id().cloned();
         let panel_id = record.panel_id().cloned();
         let presentation_id = record.presentation_id().cloned();
-        if self.ledger_bytes < record.reserved_bytes {
-            return self.fail_close_publication(
-                now,
-                close_request_id,
-                WorkbenchTabClosePublicationError::CompositionMismatch,
-            );
-        }
         if (matches!(
             scope,
             CloseScope::Tab | CloseScope::Panel | CloseScope::Child

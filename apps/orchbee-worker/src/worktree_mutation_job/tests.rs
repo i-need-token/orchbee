@@ -78,17 +78,16 @@ fn duplicate_conflict_busy_and_cancel_preserve_the_original_receipt() {
 }
 
 #[test]
-fn capacity_does_not_expire_old_mutation_identity_or_block_observation() {
+fn jobs_never_run_out_and_the_latest_receipts_stay() {
     let slot = WorktreeMutationSlot::new(done);
-    for byte in 1..=64 {
+    for byte in 1..=100 {
         assert_eq!(slot.start(id(byte), intent("C:/one")), Start::Accepted);
         assert!(matches!(settled(&slot, id(byte)), Poll::Completed(_)));
     }
-    assert_eq!(slot.start(id(65), intent("C:/one")), Start::Full);
-    assert_eq!(slot.start(id(1), intent("C:/one")), Start::Existing);
-    assert!(matches!(slot.poll(id(1)), Poll::Completed(_)));
-    assert_eq!(slot.poll(id(65)), Poll::Unknown);
-    assert_eq!(slot.cancel(id(65)), Cancel::Unknown);
+    assert_eq!(slot.poll(id(1)), Poll::Unknown);
+    assert_eq!(slot.cancel(id(1)), Cancel::Unknown);
+    assert_eq!(slot.start(id(99), intent("C:/one")), Start::Existing);
+    assert!(matches!(slot.poll(id(99)), Poll::Completed(_)));
 }
 
 #[test]

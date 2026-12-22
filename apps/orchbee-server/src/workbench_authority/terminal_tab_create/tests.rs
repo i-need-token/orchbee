@@ -1,4 +1,4 @@
-use super::super::{MAXIMUM_LEDGER_ENTRIES, WorkbenchReadOrNavigationRequest};
+use super::super::{WorkbenchReadOrNavigationRequest, request_ledger::RequestLedger};
 use super::*;
 use crate::test_support::WorkbenchFixture;
 use crate::workbench_authority::terminal_membership::append_simple_tab;
@@ -163,7 +163,7 @@ fn assert_retained_rejection(
     let before = authority.projection.snapshot().clone();
     let cursor = authority.last_identity;
     let ledger_len = authority.ledger.len();
-    let ledger_bytes = authority.ledger_bytes;
+    let ledger_bytes = authority.ledger.bytes();
     let WorkbenchTabCreateBegin::Ready(first) =
         authority.begin_terminal_tab_create(Some(grant), command.clone(), None)
     else {
@@ -179,10 +179,10 @@ fn assert_retained_rejection(
     assert_eq!(authority.projection.snapshot(), &before);
     assert_eq!(authority.last_identity, cursor);
     assert_eq!(authority.ledger.len(), ledger_len + 1);
-    assert!(authority.ledger_bytes > ledger_bytes);
+    assert!(authority.ledger.bytes() > ledger_bytes);
     assert!(!authority.retired);
 
-    let retained_bytes = authority.ledger_bytes;
+    let retained_bytes = authority.ledger.bytes();
     let WorkbenchTabCreateBegin::Ready(replay) =
         authority.begin_terminal_tab_create(Some(grant), command, None)
     else {
@@ -192,7 +192,7 @@ fn assert_retained_rejection(
     assert_eq!(authority.projection.snapshot(), &before);
     assert_eq!(authority.last_identity, cursor);
     assert_eq!(authority.ledger.len(), ledger_len + 1);
-    assert_eq!(authority.ledger_bytes, retained_bytes);
+    assert_eq!(authority.ledger.bytes(), retained_bytes);
 }
 
 #[test]
@@ -425,7 +425,7 @@ fn exact_pending_replay_and_every_semantic_difference_conflict_without_mutation(
     let request = tab_command(&authority, 1, 0, "one");
     let (_pending, _metadata) = commit(&mut authority, &grant, request.clone(), binding(20));
     let before = authority.projection.snapshot().clone();
-    let old_bytes = authority.ledger_bytes;
+    let old_bytes = authority.ledger.bytes();
 
     let mut differences = Vec::new();
     let mut changed = request.clone();
@@ -472,87 +472,56 @@ fn exact_pending_replay_and_every_semantic_difference_conflict_without_mutation(
             } if revision == WorkbenchRevision::new(1)
         ));
         assert_eq!(authority.projection.snapshot(), &before);
-        assert_eq!(authority.ledger_bytes, old_bytes);
+        assert_eq!(authority.ledger.bytes(), old_bytes);
     }
 }
 
 #[test]
-fn full_entry_ledger_still_replays_and_conflicts_before_refusing_a_new_tab_create() {
+fn a_pending_tab_create_outlives_more_requests_than_the_ledger_retains() {
     let (mut authority, grant) = authority();
     let original = tab_command(&authority, 1, 0, "one");
-    let (_pending, _metadata) = commit(&mut authority, &grant, original.clone(), binding(20));
-
-    for request in 2..=u128::try_from(MAXIMUM_LEDGER_ENTRIES).unwrap() {
-        let filler = tab_command(&authority, request, 0, "filler");
-        let response = result(
-            &filler,
-            authority.rejected(WorkbenchRejectionReason::RevisionMismatch),
-        );
-        let charged_bytes = ledger_size(&filler, &response).unwrap();
-        authority.ledger_bytes += charged_bytes;
-        authority.ledger.insert(
-            filler.request_id.clone(),
-            RetainedRequest::Settled(Box::new(SettledRequest {
-                command: filler,
-                result: response,
-            })),
-        );
+    let (pending, _metadata) = commit(&mut authority, &grant, original.clone(), binding(20));
+    let maximum = u128::try_from(RequestLedger::<RetainedRequest>::MAXIMUM_ENTRIES).unwrap();
+    for request in 0..2 * maximum {
+        let stale = tab_command(&authority, 100 + request, 0, "stale");
+        let WorkbenchTabCreateBegin::Ready(refused) =
+            authority.begin_terminal_tab_create(Some(&grant), stale, None)
+        else {
+            panic!("a stale create was admitted")
+        };
+        assert!(matches!(
+            refused.outcome,
+            WorkbenchCommandOutcome::Rejected {
+                reason: WorkbenchRejectionReason::RevisionMismatch,
+                ..
+            }
+        ));
     }
-    assert_eq!(authority.ledger.len(), MAXIMUM_LEDGER_ENTRIES);
-    assert!(authority.ledger_bytes < MAXIMUM_LEDGER_BYTES);
-    let before = authority.projection.snapshot().clone();
-    let cursor = authority.last_identity;
-    let ledger_bytes = authority.ledger_bytes;
 
     let WorkbenchTabCreateBegin::Ready(replay) =
         authority.begin_terminal_tab_create(Some(&grant), original.clone(), None)
     else {
-        panic!("exact pending replay was blocked by ledger count")
+        panic!("a replay of the pending create ran again")
     };
     assert!(matches!(
         replay.outcome,
         WorkbenchCommandOutcome::TabCreatePending { .. }
     ));
-
-    let mut conflict = original;
-    let WorkbenchAction::TabCreate { label, .. } = &mut conflict.action else {
-        unreachable!()
-    };
-    *label = WorkbenchLabel::parse("different").unwrap();
-    let WorkbenchTabCreateBegin::Ready(conflict_result) =
-        authority.begin_terminal_tab_create(Some(&grant), conflict, None)
+    let settled = authority
+        .prepare_terminal_tab_settlement(
+            pending,
+            WorkbenchTerminalOutcome::Started {
+                geometry: geometry(80),
+            },
+        )
+        .unwrap()
+        .commit();
+    let WorkbenchTabCreateBegin::Ready(replay) =
+        authority.begin_terminal_tab_create(Some(&grant), original, None)
     else {
-        panic!("same-identity conflict was blocked by ledger count")
+        panic!("a replay of the settled create ran again")
     };
-    assert!(matches!(
-        conflict_result.outcome,
-        WorkbenchCommandOutcome::Rejected {
-            reason: WorkbenchRejectionReason::RequestIdentityConflict,
-            ..
-        }
-    ));
-
-    let mut new_request = command(
-        10_000,
-        99,
-        WorkbenchTerminalContextId::parse(&identity(900)).unwrap(),
-        "new",
-        geometry(80),
-    );
-    new_request.session_id = SessionId::parse(&identity(101)).unwrap();
-    let WorkbenchTabCreateBegin::Ready(full) =
-        authority.begin_terminal_tab_create(Some(&grant), new_request, None)
-    else {
-        panic!("new command was admitted at the ledger entry limit")
-    };
-    assert_eq!(
-        full.outcome,
-        unavailable(WorkbenchCommandUnavailableReason::RequestLedgerFull)
-    );
-    assert_eq!(authority.projection.snapshot(), &before);
-    assert_eq!(authority.last_identity, cursor);
-    assert_eq!(authority.ledger.len(), MAXIMUM_LEDGER_ENTRIES);
-    assert_eq!(authority.ledger_bytes, ledger_bytes);
+    assert_eq!(replay, settled);
 }
 
 #[test]
@@ -562,7 +531,7 @@ fn full_byte_ledger_refuses_pending_reservation_without_committing_membership() 
     let before = authority.projection.snapshot().clone();
     let cursor = authority.last_identity;
     // Boundary injection: pending size is known only after the runtime binding is supplied.
-    authority.ledger_bytes = MAXIMUM_LEDGER_BYTES;
+    authority.ledger.leave_room(0);
     let WorkbenchTabCreateBegin::Admitted(admission) =
         authority.begin_terminal_tab_create(Some(&grant), request, None)
     else {
@@ -578,7 +547,6 @@ fn full_byte_ledger_refuses_pending_reservation_without_committing_membership() 
     assert_eq!(authority.projection.snapshot(), &before);
     assert_eq!(authority.last_identity, cursor);
     assert!(authority.ledger.is_empty());
-    assert_eq!(authority.ledger_bytes, MAXIMUM_LEDGER_BYTES);
     assert!(!authority.retired);
 }
 
@@ -639,7 +607,7 @@ fn foreign_same_state_token_and_wrong_started_geometry_are_rejected_before_mutat
     let (second_pending, _second_metadata) =
         commit(&mut second, &second_grant, second_request, binding(20));
     let before = second.projection.snapshot().clone();
-    let old_bytes = second.ledger_bytes;
+    let old_bytes = second.ledger.bytes();
     assert!(
         second
             .prepare_terminal_tab_settlement(
@@ -649,7 +617,7 @@ fn foreign_same_state_token_and_wrong_started_geometry_are_rejected_before_mutat
             .is_err()
     );
     assert_eq!(second.projection.snapshot(), &before);
-    assert_eq!(second.ledger_bytes, old_bytes);
+    assert_eq!(second.ledger.bytes(), old_bytes);
 
     assert!(
         second
@@ -662,7 +630,7 @@ fn foreign_same_state_token_and_wrong_started_geometry_are_rejected_before_mutat
             .is_err()
     );
     assert_eq!(second.projection.snapshot(), &before);
-    assert_eq!(second.ledger_bytes, old_bytes);
+    assert_eq!(second.ledger.bytes(), old_bytes);
 }
 
 #[test]
@@ -685,7 +653,7 @@ fn stale_duplicate_wrong_seal_and_changed_metadata_tokens_cannot_settle_an_entry
         seal: Arc::clone(&pending.seal),
     };
     let before = authority.projection.snapshot().clone();
-    let old_bytes = authority.ledger_bytes;
+    let old_bytes = authority.ledger.bytes();
     for invalid in [wrong_seal, changed] {
         assert!(
             authority
@@ -696,7 +664,7 @@ fn stale_duplicate_wrong_seal_and_changed_metadata_tokens_cannot_settle_an_entry
                 .is_err()
         );
         assert_eq!(authority.projection.snapshot(), &before);
-        assert_eq!(authority.ledger_bytes, old_bytes);
+        assert_eq!(authority.ledger.bytes(), old_bytes);
     }
 
     let _final_result = authority
@@ -704,7 +672,7 @@ fn stale_duplicate_wrong_seal_and_changed_metadata_tokens_cannot_settle_an_entry
         .unwrap()
         .commit();
     let settled = authority.projection.snapshot().clone();
-    let settled_bytes = authority.ledger_bytes;
+    let settled_bytes = authority.ledger.bytes();
     assert!(
         authority
             .prepare_terminal_tab_settlement(
@@ -714,7 +682,7 @@ fn stale_duplicate_wrong_seal_and_changed_metadata_tokens_cannot_settle_an_entry
             .is_err()
     );
     assert_eq!(authority.projection.snapshot(), &settled);
-    assert_eq!(authority.ledger_bytes, settled_bytes);
+    assert_eq!(authority.ledger.bytes(), settled_bytes);
 }
 
 #[test]
@@ -749,7 +717,9 @@ fn pending_reserves_the_largest_prebuilt_result_and_settlement_only_releases_byt
     let (mut authority, grant) = authority();
     let request = tab_command(&authority, 1, 0, "one");
     let (pending, _metadata) = commit(&mut authority, &grant, request, binding(20));
-    let RetainedRequest::PendingTabCreate(entry) = authority.ledger.values().next().unwrap() else {
+    let (RetainedRequest::PendingTabCreate(entry), reserved) =
+        authority.ledger.charges().next().unwrap()
+    else {
         panic!("expected pending entry")
     };
     let maximum = entry
@@ -760,8 +730,8 @@ fn pending_reserves_the_largest_prebuilt_result_and_settlement_only_releases_byt
         .chain(std::iter::once(entry.final_results.pending.charged_bytes))
         .max()
         .unwrap();
-    assert_eq!(entry.reserved_bytes, maximum);
-    let reserved_total = authority.ledger_bytes;
+    assert_eq!(reserved, maximum);
+    let reserved_total = authority.ledger.bytes();
     let _final_result = authority
         .prepare_terminal_tab_settlement(
             pending,
@@ -771,7 +741,7 @@ fn pending_reserves_the_largest_prebuilt_result_and_settlement_only_releases_byt
         )
         .unwrap()
         .commit();
-    assert!(authority.ledger_bytes <= reserved_total);
+    assert!(authority.ledger.bytes() <= reserved_total);
 }
 
 #[test]
@@ -1152,8 +1122,7 @@ fn run_trace(steps: &[TraceStep]) -> Result<(), String> {
                     let request_id = next_request;
                     next_request += 1;
                     let request = trace_command(&authority, request_id, selector);
-                    let actual_bytes = authority.ledger_bytes;
-                    authority.ledger_bytes = MAXIMUM_LEDGER_BYTES;
+                    authority.ledger.leave_room(0);
                     let WorkbenchTabCreateBegin::Admitted(admission) =
                         authority.begin_terminal_tab_create(Some(&grant), request, None)
                     else {
@@ -1166,7 +1135,7 @@ fn run_trace(steps: &[TraceStep]) -> Result<(), String> {
                     else {
                         return Err("full byte ledger prepared a commit".to_owned());
                     };
-                    authority.ledger_bytes = actual_bytes;
+                    authority.ledger.free_room();
                     require_trace(
                         response.outcome
                             == unavailable(WorkbenchCommandUnavailableReason::RequestLedgerFull)
@@ -1191,21 +1160,19 @@ fn run_trace(steps: &[TraceStep]) -> Result<(), String> {
                 == committed_tabs,
             "replay or settlement changed membership",
         )?;
-        let accounted = authority
-            .ledger
-            .values()
-            .map(|entry| match entry {
-                RetainedRequest::Settled(entry) => {
-                    ledger_size(&entry.command, &entry.result).unwrap()
-                }
-                RetainedRequest::PendingTabCreate(entry) => entry.reserved_bytes,
-                RetainedRequest::PendingPanelCreate(entry) => entry.reserved_bytes,
-                RetainedRequest::TabClose(_) => panic!("Create trace generated Close"),
-            })
-            .sum::<usize>();
         require_trace(
-            accounted == authority.ledger_bytes,
-            "pending/settled byte accounting diverged",
+            authority
+                .ledger
+                .charges()
+                .all(|(request, charge)| match request {
+                    RetainedRequest::Settled(entry) => {
+                        ledger_size(&entry.command, &entry.result) == Some(charge)
+                    }
+                    RetainedRequest::PendingTabCreate(_)
+                    | RetainedRequest::PendingPanelCreate(_) => true,
+                    RetainedRequest::TabClose(_) => false,
+                }),
+            "a settled create charges other than its two documents",
         )?;
     }
     Ok(())

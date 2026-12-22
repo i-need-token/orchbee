@@ -301,7 +301,7 @@ impl WorkbenchAuthority {
             WorkbenchTabCloseReadOutcome::Denied {}
         } else {
             self.ledger
-                .values()
+                .requests()
                 .filter_map(|entry| match entry {
                     RetainedRequest::TabClose(record)
                         if record
@@ -485,7 +485,7 @@ impl WorkbenchAuthority {
             WorkbenchWorkspaceCloseReadOutcome::Denied {}
         } else {
             self.ledger
-                .values()
+                .requests()
                 .find_map(|entry| match entry {
                     RetainedRequest::TabClose(record)
                         if record.matches_context_scope(&request.workspace_id) =>

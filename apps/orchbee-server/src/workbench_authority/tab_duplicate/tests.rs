@@ -326,7 +326,7 @@ fn progress_only_moves_forward_and_duplicated_needs_every_copy_started() {
 #[test]
 fn pending_operations_are_retained_while_settled_ones_give_way() {
     let mut fixture = Fixture::new(2);
-    for operation in 0..MAXIMUM_OPERATIONS {
+    for operation in 0..RetainedOperations::<Record>::MAXIMUM {
         let outcome = fixture.apply(fixture.start(1000 + operation as u128, &[0]));
         assert!(matches!(outcome, Outcome::Available { .. }));
     }
@@ -346,4 +346,8 @@ fn pending_operations_are_retained_while_settled_ones_give_way() {
     ));
     assert_eq!(fixture.read(1000), Outcome::NotFound {});
     assert!(matches!(fixture.read(1001), Outcome::Available { .. }));
+    assert_eq!(
+        fixture.apply(fixture.start(1000, &[0])),
+        Outcome::Conflict {}
+    );
 }

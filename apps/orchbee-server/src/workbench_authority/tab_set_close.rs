@@ -1,7 +1,10 @@
 //! Retained Tab set admission and ordered child observations. Every member closes through its own
 //! retained Tab Close, which owns all runtime effects; this owner freezes the scope, proves each
 //! child submission and keeps the children's observations monotone.
-use super::{WorkbenchAuthority, WorkbenchGrant, WorkbenchTerminalTab};
+use super::{
+    WorkbenchAuthority, WorkbenchGrant, WorkbenchTerminalTab,
+    retained_operations::{RetainedOperation, RetainedOperations},
+};
 use orchbee_workbench_protocol::{
     ProtocolVersion, TabSetCloseAction as Action, TabSetCloseCondition as Condition,
     TabSetCloseFailure as Failure, TabSetCloseMember, TabSetCloseOutcome as Outcome,
@@ -10,10 +13,7 @@ use orchbee_workbench_protocol::{
     WorkbenchTabId, WorkbenchTabSetCloseRequest, WorkbenchTabSetCloseResult,
     WorkbenchTerminalContextId, WorkerId,
 };
-use std::{collections::BTreeMap, num::NonZeroU64};
-
-/// Retained sets. At capacity the oldest settled set gives way; a pending one never does.
-const MAXIMUM_OPERATIONS: usize = 64;
+use std::num::NonZeroU64;
 
 /// One frozen member: what the set reports about it and every bound Presentation its Tab held at
 /// admission, in canonical membership order.
@@ -64,19 +64,23 @@ struct Record {
     expected_revision: WorkbenchRevision,
     status: Status,
     claimed: bool,
-    sequence: u64,
+}
+
+impl RetainedOperation for Record {
+    fn may_give_way(&self) -> bool {
+        !matches!(self.status, Status::Pending {})
+    }
 }
 
 #[derive(Default)]
 pub(super) struct TabSetCloses {
-    records: BTreeMap<WorkbenchRequestId, Record>,
-    admitted: u64,
+    records: RetainedOperations<Record>,
 }
 
 impl TabSetCloses {
-    /// Whether the Server already took the operation `operation_id`, which a Start then replays.
+    /// Whether the Server already took the operation `operation_id`, which no Start runs again.
     pub(super) fn holds(&self, operation_id: &WorkbenchRequestId) -> bool {
-        self.records.contains_key(operation_id)
+        self.records.admitted(operation_id)
     }
 }
 
@@ -107,36 +111,18 @@ impl TabSetCloseAdmission<'_> {
     /// Retains the set for its one submitter.
     #[must_use]
     pub fn admit(self) -> WorkbenchTabSetCloseResult {
-        let sets = &mut self.authority.tab_sets;
-        if sets.records.len() >= MAXIMUM_OPERATIONS {
-            let oldest = sets
-                .records
-                .iter()
-                .filter(|(_, record)| !matches!(record.status, Status::Pending {}))
-                .min_by_key(|(_, record)| record.sequence)
-                .map(|(id, _)| id.clone());
-            let Some(oldest) = oldest else {
-                return result(
-                    self.request_id,
-                    self.plan.operation_id,
-                    Outcome::Unavailable {
-                        reason: Unavailable::Capacity,
-                    },
-                );
-            };
-            sets.records.remove(&oldest);
-        }
-        sets.admitted += 1;
         let record = Record {
             plan: self.plan,
             expected_revision: self.expected_revision,
             status: Status::Pending {},
             claimed: false,
-            sequence: sets.admitted,
         };
         let operation_id = record.plan.operation_id.clone();
         let outcome = record.outcome();
-        sets.records.insert(operation_id.clone(), record);
+        self.authority
+            .tab_sets
+            .records
+            .insert(operation_id.clone(), record);
         result(self.request_id, operation_id, outcome)
     }
 }
@@ -145,7 +131,7 @@ impl WorkbenchAuthority {
     pub(super) fn tab_sets_pending(&self) -> bool {
         self.tab_sets
             .records
-            .values()
+            .iter()
             .any(|record| matches!(record.status, Status::Pending {}))
     }
 
@@ -234,6 +220,9 @@ impl WorkbenchAuthority {
                 Outcome::Conflict {}
             });
         }
+        if self.tab_sets.records.gave_way(&operation_id) {
+            return Err(Outcome::Conflict {});
+        }
         let unavailable = |reason| Outcome::Unavailable { reason };
         if self.retired || !owner_available {
             return Err(unavailable(Unavailable::ServiceUnavailable));
@@ -273,13 +262,7 @@ impl WorkbenchAuthority {
         {
             return Err(unavailable(Unavailable::Busy));
         }
-        if self.tab_sets.records.len() >= MAXIMUM_OPERATIONS
-            && self
-                .tab_sets
-                .records
-                .values()
-                .all(|record| matches!(record.status, Status::Pending {}))
-        {
+        if !self.tab_sets.records.has_room() {
             return Err(unavailable(Unavailable::Capacity));
         }
         let membership = self
@@ -324,7 +307,7 @@ impl WorkbenchAuthority {
     ) -> bool {
         self.open_close_covers_tab(context_id, tab_id)
             || self.pending_terminal_covers_tab(context_id, tab_id)
-            || self.tab_sets.records.values().any(|record| {
+            || self.tab_sets.records.iter().any(|record| {
                 matches!(record.status, Status::Pending {})
                     && record.plan.terminal_context_id == *context_id
                     && record
@@ -342,7 +325,7 @@ impl WorkbenchAuthority {
     ) -> impl Iterator<Item = &orchbee_workbench_protocol::PresentationBinding> {
         self.tab_sets
             .records
-            .values()
+            .iter()
             .filter(|record| matches!(record.status, Status::Pending {}))
             .flat_map(|record| &record.plan.members)
             .flat_map(|member| &member.presentations)
@@ -354,9 +337,8 @@ impl WorkbenchAuthority {
         let record = self
             .tab_sets
             .records
-            .values_mut()
-            .filter(|record| !record.claimed && matches!(record.status, Status::Pending {}))
-            .min_by_key(|record| record.sequence)?;
+            .iter_mut()
+            .find(|record| !record.claimed && matches!(record.status, Status::Pending {}))?;
         record.claimed = true;
         Some(record.plan.clone())
     }
@@ -384,7 +366,6 @@ impl WorkbenchAuthority {
             expected_revision: record.expected_revision,
             status,
             claimed: true,
-            sequence: record.sequence,
         };
         let published = result(
             plan.operation_id.clone(),

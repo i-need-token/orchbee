@@ -23,7 +23,7 @@ impl WorkbenchAuthority {
             WorkbenchRequest::Command(command) => {
                 command.session_id == snapshot.session_id
                     && command.expected_revision == snapshot.revision
-                    && !self.ledger.contains_key(&command.request_id)
+                    && !self.ledger.contains(&command.request_id)
             }
             WorkbenchRequest::TabSetClose(request) => {
                 request.session_id == snapshot.session_id

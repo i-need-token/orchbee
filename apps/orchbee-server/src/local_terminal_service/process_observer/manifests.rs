@@ -1,4 +1,4 @@
-//! One observer-owned install point and bounded, non-evicting Session-lifetime receipts.
+//! One observer-owned install point and the receipts of its latest operations.
 use super::{LocalTerminalService, ScreenDetector, Wake};
 use crate::agent_screen::updating::{self, Failure as UpdateFailure, UpdateReport};
 use orchbee_workbench_protocol::{
@@ -8,7 +8,7 @@ use orchbee_workbench_protocol::{
     AgentManifestsResult, AgentManifestsSnapshot, ProtocolVersion, WorkbenchRequestId,
     WorkbenchRevision,
 };
-use std::{collections::BTreeMap, path::PathBuf, sync::Mutex};
+use std::{collections::VecDeque, path::PathBuf, sync::Mutex};
 mod scheduling;
 mod worker;
 use scheduling::Schedule;
@@ -20,6 +20,7 @@ impl Drop for Lifetime<'_> {
         self.0.cancel();
     }
 }
+/// The most operations whose receipts are retained.
 const RECEIPTS: usize = 1024;
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Kind {
@@ -29,6 +30,30 @@ enum Kind {
 struct Receipt {
     kind: Kind,
     status: Operation,
+}
+/// The receipts of the latest operations, the oldest first.
+#[derive(Default)]
+struct Receipts(VecDeque<(WorkbenchRequestId, Receipt)>);
+impl Receipts {
+    fn get(&self, id: &WorkbenchRequestId) -> Option<&Receipt> {
+        self.0
+            .iter()
+            .find_map(|(known, receipt)| (known == id).then_some(receipt))
+    }
+    fn get_mut(&mut self, id: &WorkbenchRequestId) -> Option<&mut Receipt> {
+        self.0
+            .iter_mut()
+            .find_map(|(known, receipt)| (known == id).then_some(receipt))
+    }
+    /// Retains the receipt of a new operation while none is active, so the oldest one has settled
+    /// and gives way at the bound. Asked for again, that reload or update only reads the rules once
+    /// more.
+    fn insert(&mut self, id: WorkbenchRequestId, receipt: Receipt) {
+        if self.0.len() >= RECEIPTS {
+            self.0.pop_front();
+        }
+        self.0.push_back((id, receipt));
+    }
 }
 #[derive(Clone, PartialEq, Eq)]
 enum Owner {
@@ -48,7 +73,7 @@ struct State {
     source: updating::Source,
     update_disabled: bool,
     snapshot: AgentManifestsSnapshot,
-    operations: BTreeMap<WorkbenchRequestId, Receipt>,
+    operations: Receipts,
     active: Option<Owner>,
     schedule: Option<Schedule>,
     taken: bool,
@@ -136,7 +161,7 @@ impl Registry {
             source,
             update_disabled: false,
             snapshot,
-            operations: BTreeMap::new(),
+            operations: Receipts::default(),
             active: None,
             schedule: None,
             taken: false,
@@ -207,9 +232,6 @@ impl Registry {
         }
         if state.active.is_some() {
             return failed(Failure::Busy);
-        }
-        if state.operations.len() == RECEIPTS {
-            return failed(Failure::ResourceLimit);
         }
         if kind == Kind::Update && !available(state) {
             return failed(Failure::UpdateUnavailable);

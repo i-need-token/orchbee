@@ -172,7 +172,7 @@ fn swap_refusals_preserve_projection_and_allocates_no_identity_even_at_exhaustio
             WorkbenchCommandOutcome::Rejected { reason: actual, .. } if actual == reason));
         assert_eq!(authority.projection.snapshot(), &before);
     }
-    authority.ledger_bytes = crate::workbench_authority::MAXIMUM_LEDGER_BYTES;
+    authority.ledger.leave_room(0);
     let retained = authority.ledger.len();
     assert_eq!(
         submit(&mut authority, &grant, swap.clone()).outcome,
@@ -180,7 +180,7 @@ fn swap_refusals_preserve_projection_and_allocates_no_identity_even_at_exhaustio
     );
     assert_eq!(authority.ledger.len(), retained);
     assert_eq!(authority.projection.snapshot(), &before);
-    authority.ledger_bytes = 0;
+    authority.ledger.free_room();
     authority.last_identity = u128::MAX;
     let accepted = submit(&mut authority, &grant, swap.clone());
     assert!(matches!(

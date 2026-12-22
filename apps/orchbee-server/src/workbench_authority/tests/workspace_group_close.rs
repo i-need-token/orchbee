@@ -407,9 +407,9 @@ fn partial_failure_resume_preserves_children_and_fences_prior_attempt_publicatio
 }
 
 #[test]
-fn capacity_preserves_pure_reads_and_equal_start_observations() {
+fn closes_never_run_out_and_one_whose_record_gave_way_never_runs_again() {
     let mut fixture = Fixture::new();
-    for index in 0..64 {
+    for index in 0..100 {
         assert!(matches!(
             fixture.apply(fixture.start(100 + index)),
             Outcome::Available { .. }
@@ -425,22 +425,16 @@ fn capacity_preserves_pure_reads_and_equal_start_observations() {
         );
     }
     assert_eq!(
-        fixture.apply(fixture.start(164)),
-        Outcome::Unavailable {
-            reason: Unavailable::Capacity
-        }
-    );
-    assert!(matches!(
-        fixture.apply(fixture.start(100)),
-        Outcome::Available {
-            status: Status::Closed {},
-            ..
-        }
-    ));
-    assert!(matches!(
         fixture.apply(Action::Read {
             operation_id: id(100)
         }),
+        Outcome::NotFound {}
+    );
+    // Run again, it would close the members the Project has now.
+    assert_eq!(fixture.apply(fixture.start(100)), Outcome::Conflict {});
+    assert!(fixture.authority.claim_workspace_group_close().is_none());
+    assert!(matches!(
+        fixture.apply(fixture.start(199)),
         Outcome::Available {
             status: Status::Closed {},
             ..

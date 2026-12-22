@@ -395,15 +395,24 @@ impl Driver<'_> {
         else {
             return Err(Failure::Internal {});
         };
-        let session_id = self
-            .service
-            .coordinator
-            .lock()
-            .map_err(|_| Failure::Internal {})?
-            .worktree_authority()
-            .ok_or(Failure::Internal {})?
-            .session_id()
-            .clone();
+        let (session_id, present) = {
+            let mut coordinator = self
+                .service
+                .coordinator
+                .lock()
+                .map_err(|_| Failure::Internal {})?;
+            let authority = coordinator
+                .worktree_authority()
+                .ok_or(Failure::Internal {})?;
+            (
+                authority.session_id().clone(),
+                authority
+                    .snapshot()
+                    .navigation
+                    .workspace(&workspace_id)
+                    .is_some(),
+            )
+        };
         let mut may_resume = self.plan.attempt > 1;
         loop {
             self.check()?;
@@ -416,14 +425,22 @@ impl Driver<'_> {
                     workspace_id: workspace_id.clone(),
                 })
                 .ok_or(Failure::CloseIncomplete {})?;
-            let WorkbenchWorkspaceCloseReadOutcome::Available {
-                close_request_id: observed,
-                attempt_generation,
-                status,
-                ..
-            } = result.outcome
-            else {
-                return Err(Failure::CloseIncomplete {});
+            let (observed, attempt_generation, status) = match result.outcome {
+                WorkbenchWorkspaceCloseReadOutcome::Available {
+                    close_request_id,
+                    attempt_generation,
+                    status,
+                    ..
+                } => (close_request_id, attempt_generation, status),
+                // Only a Close takes a Workspace away, and one that is no longer retained finished.
+                WorkbenchWorkspaceCloseReadOutcome::NotClosing {} if !present => {
+                    self.plan.progress.workspace = WorktreeWorkspaceDisposition::Closed {
+                        workspace_id,
+                        close_request_id,
+                    };
+                    return Ok(());
+                }
+                _ => return Err(Failure::CloseIncomplete {}),
             };
             if observed != close_request_id {
                 return Err(Failure::CloseIncomplete {});

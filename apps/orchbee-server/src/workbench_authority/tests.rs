@@ -10,6 +10,7 @@ mod launch_profile;
 mod layout_create;
 mod navigation_configuration;
 mod panel_labels;
+mod request_replay;
 mod split_ratios;
 mod stateful;
 mod tab_configuration;
@@ -540,7 +541,7 @@ fn navigation_grant_can_rename_a_tab_without_terminal_grant_or_partial_ledger_ef
     let reader = WorkbenchGrant::read_only(grant.session_id.clone());
     let before = snapshot(&mut authority, &grant);
     // The fixture tab's own TabCreate stays retained; denied attempts must add nothing.
-    let ledger = authority.ledger.keys().cloned().collect::<Vec<_>>();
+    let ledger = authority.ledger.ids().cloned().collect::<Vec<_>>();
     assert_eq!(
         authority.execute(
             Some(&reader),
@@ -551,18 +552,18 @@ fn navigation_grant_can_rename_a_tab_without_terminal_grant_or_partial_ledger_ef
         WorkbenchResponse::Command(result(&request, WorkbenchCommandOutcome::Denied {}))
     );
     assert_eq!(snapshot(&mut authority, &grant), before);
-    assert!(authority.ledger.keys().eq(&ledger));
+    assert!(authority.ledger.ids().eq(&ledger));
 
-    authority.ledger_bytes = MAXIMUM_LEDGER_BYTES;
+    authority.ledger.leave_room(0);
     assert_eq!(
         submit(&mut authority, &grant, request.clone()).outcome,
         unavailable(WorkbenchCommandUnavailableReason::RequestLedgerFull)
     );
     assert_eq!(snapshot(&mut authority, &grant), before);
-    assert!(authority.ledger.keys().eq(&ledger));
+    assert!(authority.ledger.ids().eq(&ledger));
     assert!(!authority.retired);
 
-    authority.ledger_bytes = 0;
+    authority.ledger.free_room();
     assert_eq!(
         submit(&mut authority, &grant, request).outcome,
         WorkbenchCommandOutcome::Renamed {
@@ -618,70 +619,12 @@ fn identity_and_revision_exhaustion_are_atomic_and_equal_rename_is_still_unchang
 }
 
 #[test]
-fn ledger_count_rejects_new_requests_without_eviction_and_retained_replay_survives() {
-    let (mut authority, grant) = authority();
-    let first = command(1, 0, create("P"));
-    let accepted = submit(&mut authority, &grant, first.clone());
-    for id in 2..=u128::try_from(MAXIMUM_LEDGER_ENTRIES).unwrap() {
-        let rejected = submit(&mut authority, &grant, command(id, 0, create("Stale")));
-        assert!(matches!(
-            rejected.outcome,
-            WorkbenchCommandOutcome::Rejected {
-                reason: WorkbenchRejectionReason::RevisionMismatch,
-                ..
-            }
-        ));
-    }
-    let before = snapshot(&mut authority, &grant);
-    let full = submit(&mut authority, &grant, command(10000, 0, create("P")));
-    assert_eq!(
-        full.outcome,
-        unavailable(WorkbenchCommandUnavailableReason::RequestLedgerFull)
-    );
-    assert_eq!(submit(&mut authority, &grant, first), accepted);
-    assert_eq!(snapshot(&mut authority, &grant), before);
-}
-
-#[test]
-fn ledger_bytes_include_both_canonical_documents_and_stop_before_count_capacity() {
-    let (mut authority, grant) = authority();
-    let label = "\u{1f41d}".repeat(512);
-    for id in 1..=u128::try_from(MAXIMUM_LEDGER_ENTRIES).unwrap() {
-        let request = command(id, 0, create(&label));
-        let response = submit(&mut authority, &grant, request.clone());
-        if matches!(
-            response.outcome,
-            WorkbenchCommandOutcome::Unavailable { .. }
-        ) {
-            assert!(authority.ledger.len() < MAXIMUM_LEDGER_ENTRIES);
-            let prospective = result(
-                &request,
-                authority.rejected(WorkbenchRejectionReason::RevisionMismatch),
-            );
-            assert!(
-                authority.ledger_bytes + ledger_size(&request, &prospective).unwrap()
-                    > MAXIMUM_LEDGER_BYTES
-            );
-            let actual: usize = authority
-                .ledger
-                .values()
-                .map(|entry| ledger_size(entry.command(), entry.replay_result()).unwrap())
-                .sum();
-            assert_eq!(actual, authority.ledger_bytes);
-            assert_eq!(snapshot(&mut authority, &grant).revision.value(), 1);
-            return;
-        }
-    }
-    panic!("expected byte exhaustion before count exhaustion");
-}
-
-#[test]
 fn prepared_publication_is_discarded_when_ledger_byte_reservation_fails() {
     let (mut authority, grant) = authority();
     let request = command(1, 0, create("Prepared"));
     let before = snapshot(&mut authority, &grant);
     let old_identity = authority.last_identity;
-    authority.ledger_bytes = MAXIMUM_LEDGER_BYTES;
+    authority.ledger.leave_room(0);
 
     assert_eq!(
         submit(&mut authority, &grant, request.clone()).outcome,
@@ -690,10 +633,9 @@ fn prepared_publication_is_discarded_when_ledger_byte_reservation_fails() {
     assert_eq!(authority.projection.snapshot(), &before);
     assert_eq!(authority.last_identity, old_identity);
     assert!(authority.ledger.is_empty());
-    assert_eq!(authority.ledger_bytes, MAXIMUM_LEDGER_BYTES);
     assert!(!authority.retired);
 
-    authority.ledger_bytes = 0;
+    authority.ledger.free_room();
     assert!(matches!(
         submit(&mut authority, &grant, request).outcome,
         WorkbenchCommandOutcome::ProjectCreated { .. }
@@ -707,7 +649,7 @@ fn publication_preflight_failure_precedes_ledger_byte_refusal_atomically() {
     let before = snapshot(&mut authority, &grant);
     // Fault injection: a broken allocator would reuse the fixture Workspace's identity.
     authority.last_identity = 1;
-    authority.ledger_bytes = MAXIMUM_LEDGER_BYTES;
+    authority.ledger.leave_room(0);
     let response = submit(
         &mut authority,
         &grant,
@@ -727,7 +669,6 @@ fn publication_preflight_failure_precedes_ledger_byte_refusal_atomically() {
     assert!(authority.retired);
     assert_eq!(authority.projection.snapshot(), &before);
     assert_eq!(authority.ledger.len(), 1);
-    assert_eq!(authority.ledger_bytes, MAXIMUM_LEDGER_BYTES);
     assert_eq!(authority.last_identity, 1);
 }
 

@@ -341,7 +341,7 @@ fn publication_only_close_fences_child_creation_and_existing_member_binding() {
                 reason: WorkbenchCommandUnavailableReason::TerminalBusy
             }
         ));
-        assert!(!authority.ledger.contains_key(&command.request_id));
+        assert!(!authority.ledger.contains(&command.request_id));
         assert_eq!(authority.snapshot(), &snapshot);
         assert_eq!(authority.last_identity, cursor);
     }

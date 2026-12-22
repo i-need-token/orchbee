@@ -1,9 +1,10 @@
 //! The pages Desktop windows show as their Peek, which no Workspace holds: each one's identity,
 //! from the Session's one allocator, and what it shows. They live while the page host that
 //! registered them stays attached; a page that opens under a Peek page's identity ends it, which is
-//! how a Peek page enters the layout, with the title it showed. A Peek page moves to another machine or profile as a page of
-//! the layout does, without a revision. Their profiles count as pages' do: a named profile a Peek
-//! page uses is in use, and a Temporary instance it uses is live.
+//! how a Peek page enters the layout, with the title it showed. A Peek page moves to another
+//! machine or profile as a page of the layout does, at a revision of its own. Their profiles count
+//! as pages' do: a named profile a Peek page uses is in use, and a Temporary instance it uses is
+//! live.
 
 use std::collections::BTreeMap;
 
@@ -190,14 +191,14 @@ impl WorkbenchAuthority {
         &self,
         content_id: WorkbenchContentId,
         machine: &WorkbenchPlacement,
-    ) -> CommitPlan {
+    ) -> Result<CommitPlan, PlanFailure> {
         match self.peeks.0.get(&content_id) {
             Some(peek) if &peek.machine != machine => {
                 let mut next = peek.clone();
                 next.machine = machine.clone();
                 self.peek_changed(PeekChange::Replace(content_id, next), None)
             }
-            _ => self.unchanged(),
+            _ => Ok(self.unchanged()),
         }
     }
 
@@ -226,20 +227,27 @@ impl WorkbenchAuthority {
         }
         let mut next = peek.clone();
         next.profile = profile;
-        Ok(self.peek_changed(PeekChange::Replace(content_id, next), last_identity))
+        self.peek_changed(PeekChange::Replace(content_id, next), last_identity)
     }
 
-    /// The plan that commits `change` and no revision, answered as a page's change.
-    fn peek_changed(&self, change: PeekChange, last_identity: Option<u128>) -> CommitPlan {
-        CommitPlan {
-            projection: None,
+    /// The plan that commits `change`, answered as a page's change. The layout stays as it is and
+    /// takes the next revision all the same, so a replay of the command never finds the revision
+    /// it named current again.
+    fn peek_changed(
+        &self,
+        change: PeekChange,
+        last_identity: Option<u128>,
+    ) -> Result<CommitPlan, PlanFailure> {
+        let revision = self.next_revision()?;
+        let mut candidate = self.snapshot().clone();
+        candidate.revision = revision;
+        Ok(CommitPlan {
+            projection: Some(self.prepare_projection(candidate)?),
             last_identity,
             catalog_next: None,
             peek: Some(change),
-            outcome: WorkbenchCommandOutcome::WebContentUpdated {
-                revision: self.snapshot().revision,
-            },
-        }
+            outcome: WorkbenchCommandOutcome::WebContentUpdated { revision },
+        })
     }
 }
 

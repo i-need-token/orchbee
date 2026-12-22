@@ -340,9 +340,8 @@ configuration parent resolved at startup. It runs between observer turns; sampli
 switch together. Under the maintenance lock and Session gate, installation clears screen stabilization
 without discarding process identity or explicit reports, then publishes the new engine and revision.
 
-Reload shares one queued/running slot with Update. Up to 1,024 operation receipts are retained for
-the Session lifetime without eviction; duplicates return the existing receipt, and busy/capacity
-refusals occur before admission. Reload transitions pending -> applied(revision) or failed(reason).
+Reload shares one queued/running slot with Update. The receipts of the latest 1,024 operations are
+retained; duplicates return the existing receipt, and a busy refusal occurs before admission. Reload transitions pending -> applied(revision) or failed(reason).
 Stopping cancels pending operations before installation. A failed load retains the prior engine.
 Read/status use read policy; Reload/Update use navigation-management policy. CLI uses one bounded budget,
 submits once, and retains the operation ID with pending/unknown results after lost acknowledgement

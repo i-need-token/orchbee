@@ -213,7 +213,7 @@ The page and its Panel take two identities; a new Tab takes one more, a split th
 
 When the new Area or the split passes a bound, of Areas, depth, Panel nodes or Areas of Tabs, the page opens in a new Tab right after the caller's Tab instead, past its pinned Tabs, with `fallback` `area-limit` or `split-limit`; past a bound even then, the command is `resource-limit`. Before anything opens in an existing Area of Tabs, a page of that Area with the same `url`, machine and profile is named in `web-content-opened` with `existing: true`, at the current revision, and nothing opens; a blank page, a new Temporary instance or an adopted Peek page is never one. After that, an open Close of the Area the page joins, a Close or settling terminal over the Tab a split divides, or for a new Area or float an open Close of the Workspace or the caller's Area, answers `terminal-busy`. An opener is kept as sent: it may close while the page stays.
 
-`content.web.set-machine` and `content.web.set-profile` change the page `contentId` wherever it sits, the profile resolving as an open's does; a terminal or file content, or an identity no content holds, is `content-unavailable`, and a change that leaves the page as it stands is `unchanged`. Each answers `web-content-updated`; a Peek page, which no Workspace holds, changes without a commit, at the current revision. Both first run the leave check of the page, as the [page registry](#page-registry) does for every command that unloads pages. `content.web.update` is the page host's report of what a page of the layout shows, not a ledger request, and commits at the rate its [command](../../../schemas/workbench/README.md#web-page-commands) states. It describes the page rather than what a window saw, so it is never `revision-mismatch`; another Session is `session-mismatch`, and a Peek page, whose page host reports it with `update-peek`, or an identity no page of the layout holds, is `content-unavailable`.
+`content.web.set-machine` and `content.web.set-profile` change the page `contentId` wherever it sits, the profile resolving as an open's does; a terminal or file content, or an identity no content holds, is `content-unavailable`, and a change that leaves the page as it stands is `unchanged`. Each answers `web-content-updated`; a change of a Peek page, which no Workspace holds, leaves the layout as it is and takes the next revision all the same, so a repeat of the command never runs again. Both first run the leave check of the page, as the [page registry](#page-registry) does for every command that unloads pages. `content.web.update` is the page host's report of what a page of the layout shows, not a ledger request, and commits at the rate its [command](../../../schemas/workbench/README.md#web-page-commands) states. It describes the page rather than what a window saw, so it is never `revision-mismatch`; another Session is `session-mismatch`, and a Peek page, whose page host reports it with `update-peek`, or an identity no page of the layout holds, is `content-unavailable`.
 
 The browser profile catalog keeps each named profile `listed` or `deleting`. `browser-profile.create` refuses a name the catalog holds in any case, a deleting profile's included, as `profile-name-taken`, and a full catalog as `resource-limit`; the new profile takes one identity. Deletion takes two requests:
 
@@ -402,7 +402,7 @@ and cursor/ledger moves, with no recoverable check after the first mutation. An 
 unpublishable candidate cannot consume an identity or ledger capacity. The transport writes the correlated response after releasing state ownership.
 Losing that response never rolls back the committed state.
 
-Decision precedence is authorization, retired state, retained replay/conflict, ledger count, Session,
+Decision precedence is authorization, retired state, retained replay/conflict, ledger room, Session,
 expected revision, exact target context and then target member, equal-rename no-op, collection capacity, identity allocation,
 changed revision, and encoded candidate capacity. An equal rename is unchanged at `u64::MAX`.
 Workspace creation preflights both identities together. Finally, canonical ledger byte accounting
@@ -419,9 +419,19 @@ key order and equivalent escapes. Duplicate JSON keys are protocol failures befo
 The ledger retains settled well-formed requests, including rejections and unchanged results.
 Reusing an identity with different content does not replace its existing record. The limits are
 4,096 retained request identities and 8 MiB of combined canonical request/result JSON. These are
-serialized accounting bounds, not an exact heap-size claim. New work exceeding either limit is
-unavailable without effects; exact retained replay remains available. There is no automatic
-eviction that could turn an old request into a new effect.
+serialized accounting bounds, not an exact heap-size claim. A new request takes the room it needs
+from the longest settled ones, so a Session never refuses work because of its own history. A request
+still in flight never gives way: a creation until its terminal answered, and a Close until it ended
+and every terminal binding it proves ended has [retired](../README.md#terminal-binding-retirement).
+Only when those alone leave no room is new work unavailable, without effects.
+
+A replay whose record gave way is judged as a new request, and no effect happens twice. Every effect
+advanced the revision past the one its request named, so its replay is `revision-mismatch`; a
+request that had none is answered again. Two rules cover the effects outside that check.
+`panel.update-agent-draft` and `panel.start-agent-draft` also commit against an earlier revision, so
+they are `revision-mismatch` once a request naming the same revision or a later one gave way. A
+Close that joined an open one took no revision, and its replay joins the same Close again, which at
+most renews it as any other Close of that target does.
 
 This ledger and Session identity are process-local until the persistence/recovery integration is
 implemented. A disconnected Client does not destroy the Session, and a replacement Client may
@@ -440,7 +450,7 @@ cross-restart request replay. A new Session identity rejects requests addressed 
 | Retained identity with different semantic command content                      | rejected: request-identity-conflict                                                                        |
 | Project, Workspace, context count or encoded snapshot bound exceeded           | rejected: resource-limit                                                                                   |
 | Navigation identity cursor or changed revision cannot advance                  | rejected: identity-exhausted or revision-exhausted                                                         |
-| New request exceeds either ledger bound                                        | unavailable: request-ledger-full                                                                           |
+| Requests in flight alone leave a new one no room in the ledger                 | unavailable: request-ledger-full                                                                           |
 | Service retired or unexpected internal candidate/serialization invariant fails | unavailable: service-unavailable; the service retires rather than representing a bug as a client rejection |
 
 ## Launch Profile catalog
@@ -481,6 +491,7 @@ never executable text from another resolution.
 | Retirement fences subsequent reads, writes and replay                                             | [Authorization/retirement tests][authority-tests]                                              | Process-local retirement, no recovery claim                                   |
 | A slow snapshot writer does not block another Client                                              | [Stalled-writer application-session test][session-tests]                                       | Controlled stalled writer; response I/O follows cloning and lock release      |
 | Exact replay survives response loss without a new effect                                          | [Replay/conflict traces][authority-stateful] and [disconnect process trace][authority-process] | Retained Session-process ledger only                                          |
+| A Session's own history refuses no request, and a replay whose record gave way has no effect      | [Replays of retired requests][authority-replay]                                                | Requests in flight within the ledger's limits                                 |
 | A Tab rename changes only its target label and replays its original revision after a later commit | [Concrete rename tests][authority-tests] and [stateful traces][authority-stateful]             | Exact target, Unicode and byte cases; finite generated histories              |
 | Navigation remains valid and rejection is effect-free                                             | [Stateful command traces][authority-stateful] and snapshot validator                           | Existing snapshot collection, identity and byte limits                        |
 | Contract meanings agree across languages                                                          | Shared navigation command corpus consumed by Rust and TypeScript                               | Strict decoded JSON plus encoded carrier limits                               |
@@ -712,8 +723,8 @@ member (`resource-limit`). A Close that fences the context, or a pending group C
 Workspace, answers `busy`, since every copy would be refused. At most 64 operations are retained:
 the oldest settled one gives way, a pending one never does (`capacity`). A repeated Start with
 equal context, members, expected revision and geometry observes the existing operation; any change
-under the same operation ID is a `conflict`. Refusals retain nothing and the operation ID stays
-free.
+under the same operation ID is a `conflict`, and so is a Start repeated after its operation gave way.
+Refusals retain nothing and the operation ID stays free.
 
 One owner thread, `orchbee-tab-duplicate`, runs pending operations in admission order, each for at
 most 120 seconds, one member at a time. For each member it takes the registry → Session gates,
@@ -819,6 +830,7 @@ slots, and the floating window those it opens with. A template holding a page is
 [panel-label-tests]: ../src/workbench_authority/tests/panel_labels.rs
 [authority-tests]: ../src/workbench_authority/tests.rs
 [authority-stateful]: ../src/workbench_authority/tests/stateful.rs
+[authority-replay]: ../src/workbench_authority/tests/request_replay.rs
 [authority-process]: ../tests/client_process/workbench.rs
 [session-tests]: ../src/local_client_service/application_connection/tests/workbench.rs
 [workspace-process]: ../tests/client_process/terminal_operations/workspace.rs

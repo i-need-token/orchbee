@@ -63,6 +63,7 @@ fn automatic_real_update_avoids_the_manual_ledger() {
             .as_ref()
             .unwrap()
             .operations
+            .0
             .len(),
         1
     );

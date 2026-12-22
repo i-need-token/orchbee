@@ -51,11 +51,31 @@ impl TerminalCoordinator {
             .collect()
     }
 
+    /// Whether the Workbench binding of `terminal_id` on `worker_id` is still here to retire. One
+    /// that only waits to have its recorded stop carried out needs no Close for that.
+    pub(crate) fn awaits_retirement(&self, terminal_id: TerminalId, worker_id: WorkerId) -> bool {
+        self.bindings.values().any(|binding| {
+            !binding.popup_owned
+                && binding.recorded_stop.is_none()
+                && binding.authorization.terminal_id() == terminal_id
+                && binding.authorization.worker_id() == worker_id
+        })
+    }
+
+    /// Whether no binding of `terminal_id` on `worker_id` is left. Each one leaves only once its
+    /// terminal has ended, and no terminal ID is issued twice.
+    pub(crate) fn terminal_ended(&self, terminal_id: TerminalId, worker_id: WorkerId) -> bool {
+        !self.bindings.values().any(|binding| {
+            binding.authorization.terminal_id() == terminal_id
+                && binding.authorization.worker_id() == worker_id
+        })
+    }
+
     /// Retires the one Workbench binding of `terminal_id` on `worker_id` that a Close ended: with
     /// `identity`, the exact Host terminal the Close disposed; without one, a create that
-    /// definitively made no terminal. The caller proves that Close and that no committed
-    /// Presentation names the binding. A request naming it afterwards finds it unknown, and the
-    /// monotonic allocator never issues its IDs again.
+    /// definitively made no terminal; either way, one whose Host no longer runs it. The caller
+    /// proves that Close and that no committed Presentation names the binding. A request naming it
+    /// afterwards finds it unknown, and the monotonic allocator never issues its IDs again.
     pub(crate) fn retire_closed(
         &mut self,
         terminal_id: TerminalId,
@@ -90,8 +110,13 @@ impl TerminalCoordinator {
             {
                 None
             }
-            // Its machine ended the terminal and its Worker, which kept no record to forget.
-            (None, TerminalPhase::Unavailable(Some(_))) if binding.machine_stopped => None,
+            // Its Host no longer runs the terminal, and no Worker kept a record to forget.
+            (Some(expected), TerminalPhase::Unavailable(Some(actual)))
+                if names(expected, actual) =>
+            {
+                None
+            }
+            (None, TerminalPhase::Unavailable(Some(_))) => None,
             _ => return false,
         };
         let reference = reference.clone();

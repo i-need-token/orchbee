@@ -274,7 +274,7 @@ fn dropping_workspace_preparation_preserves_every_owner_fact() {
     drop(prepared);
     assert_eq!(authority.projection.snapshot(), &before);
     assert_eq!(authority.last_identity, u128::MAX);
-    assert_eq!(authority.ledger_bytes, 0);
+    assert_eq!(authority.ledger.bytes(), 0);
     assert!(authority.ledger.is_empty());
     assert!(!authority.retired);
 }

@@ -675,7 +675,7 @@ fn either_cross_context_close_fences_transfer_without_retaining_or_allocating() 
                 direction: WorkbenchPanelSplitDirection::Below,
             },
         );
-        let bytes = owner.ledger_bytes;
+        let bytes = owner.ledger.bytes();
         let before = owner.snapshot().clone();
         let result = submit(&mut owner, &grant, request);
         assert!(matches!(
@@ -685,7 +685,7 @@ fn either_cross_context_close_fences_transfer_without_retaining_or_allocating() 
             }
         ));
         assert_eq!(owner.snapshot(), &before);
-        assert_eq!(owner.ledger_bytes, bytes);
+        assert_eq!(owner.ledger.bytes(), bytes);
         assert_eq!(owner.last_identity, 3000);
     }
 }

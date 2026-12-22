@@ -857,17 +857,17 @@ and never begin with `-`; Git remains the reference-syntax authority. Variable f
 sum to at most 7936 bytes per intent or checkout observation. Diagnostics retain at
 most 2048 raw bytes; they are data, never product copy or shell input.
 
-| Owner state / event            | Guard and observable next state                                     | Effect and recovery                                                  |
-| ------------------------------ | ------------------------------------------------------------------- | -------------------------------------------------------------------- |
-| Idle / Start                   | Current Worker generation, valid intent and free capacity: Accepted | Retain intent and Job ID before one owner thread can run Git         |
-| Retained ID / Start            | Identical intent: Existing; different intent: Conflict              | Neither repeats Git                                                  |
-| Running / another Start        | Busy                                                                | No second physical job                                               |
-| Receipt capacity / fresh Start | Full after 64 lifetime admissions                                   | No expiry permits mutation replay; restart changes Worker generation |
-| Running / Poll                 | Pending until owner settlement                                      | No Git command is triggered by observation                           |
-| Running / Cancel               | Registered                                                          | Request cancellation; never imply rollback or discard a known effect |
-| Settled / Poll or Cancel       | Retained outcome or AlreadyTerminal                                 | Repeat observation does not consume the receipt                      |
-| Unproven physical cleanup      | PhysicalUnknown and retired admission                               | No later root status upgrades uncertainty into completion            |
-| Wrong Worker or generation     | RejectedFencing                                                     | No owner state or process is touched                                 |
+| Owner state / event        | Guard and observable next state                                     | Effect and recovery                                                  |
+| -------------------------- | ------------------------------------------------------------------- | -------------------------------------------------------------------- |
+| Idle / Start               | Current Worker generation, valid intent and free capacity: Accepted | Retain intent and Job ID before one owner thread can run Git         |
+| Retained ID / Start        | Identical intent: Existing; different intent: Conflict              | Neither repeats Git                                                  |
+| Running / another Start    | Busy                                                                | No second physical job                                               |
+| 64 receipts / fresh Start  | Accepted; the oldest receipt gives way. An older Worker: Full       | The Server sends each Start once, so no Start of that job is to come |
+| Running / Poll             | Pending until owner settlement                                      | No Git command is triggered by observation                           |
+| Running / Cancel           | Registered                                                          | Request cancellation; never imply rollback or discard a known effect |
+| Settled / Poll or Cancel   | Retained outcome or AlreadyTerminal                                 | Repeat observation does not consume the receipt                      |
+| Unproven physical cleanup  | PhysicalUnknown and retired admission                               | No later root status upgrades uncertainty into completion            |
+| Wrong Worker or generation | RejectedFencing                                                     | No owner state or process is touched                                 |
 
 The runtime owner must implement these transitions; codec tests establish only their
 representation. A successful checkout observation contains canonical repository root,

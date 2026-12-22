@@ -355,7 +355,7 @@ impl WorkbenchAuthority {
         context: &WorkbenchTerminalContextId,
         tab: &WorkbenchTabId,
     ) -> bool {
-        self.ledger.values().any(|entry| match entry {
+        self.ledger.in_flight().any(|(_, entry)| match entry {
             RetainedRequest::PendingTabCreate(entry) => {
                 entry.metadata().terminal_context_id() == context
                     && entry.metadata().tab_id() == tab
@@ -376,7 +376,7 @@ impl WorkbenchAuthority {
         terminal_context_id: &WorkbenchTerminalContextId,
         panel_id: &WorkbenchPanelId,
     ) -> bool {
-        self.ledger.values().any(|entry| match entry {
+        self.ledger.in_flight().any(|(_, entry)| match entry {
             RetainedRequest::PendingTabCreate(entry) => {
                 entry.metadata().terminal_context_id() == terminal_context_id
                     && entry.metadata().panel_id() == panel_id

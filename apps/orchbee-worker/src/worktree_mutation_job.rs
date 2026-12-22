@@ -5,6 +5,7 @@ use orchbee_capability_node_protocol::{
     WorktreeMutationStartOutcome as Start,
 };
 use std::{
+    collections::VecDeque,
     io,
     sync::{
         Arc, Mutex,
@@ -15,6 +16,7 @@ use std::{
     time::{Duration, Instant},
 };
 
+/// The most jobs whose receipts are retained.
 const CAPACITY: usize = 64;
 const WORK_BUDGET: Duration = Duration::from_secs(30);
 type Report = Result<WorktreeMutationCompletion, ()>;
@@ -36,7 +38,8 @@ struct Record {
 }
 
 struct Inner {
-    records: Vec<Record>,
+    /// The oldest first.
+    records: VecDeque<Record>,
     retired: bool,
     stopping: bool,
 }
@@ -50,7 +53,7 @@ impl WorktreeMutationSlot {
     pub(crate) fn new(execute: Execute) -> Self {
         Self {
             inner: Mutex::new(Inner {
-                records: Vec::with_capacity(CAPACITY),
+                records: VecDeque::with_capacity(CAPACITY),
                 retired: false,
                 stopping: false,
             }),
@@ -80,8 +83,11 @@ impl WorktreeMutationSlot {
         {
             return Start::Busy;
         }
+        // Nothing runs, so every receipt is complete and the oldest one gives way. The Server never
+        // sends a Start twice, and a lane keeps the order of its requests, so no Start of the job
+        // that gave way is still to come.
         if inner.records.len() >= CAPACITY {
-            return Start::Full;
+            inner.records.pop_front();
         }
         let (admit, admitted) = mpsc::channel();
         let cancel = Arc::new(AtomicBool::new(false));
@@ -98,7 +104,7 @@ impl WorktreeMutationSlot {
             Ok(join) => join,
             Err(_) => return Start::SpawnFailed,
         };
-        inner.records.push(Record {
+        inner.records.push_back(Record {
             id,
             intent,
             state: State::Running { cancel, join },

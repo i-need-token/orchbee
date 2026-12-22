@@ -293,7 +293,7 @@ fn invalid_targets_and_ledger_refusal_do_not_allocate_or_partially_move() {
     }
     let before = owner.snapshot().clone();
     let high = owner.last_identity;
-    owner.ledger_bytes = MAXIMUM_LEDGER_BYTES;
+    owner.ledger.leave_room(0);
     assert!(matches!(
         apply(
             &mut owner,
