@@ -398,8 +398,16 @@ fn dialog(capture: &Capture) -> (DialogKind, String, Vec<String>) {
 /// The call a sub-agent asks to make, as a conversation view is given it.
 fn requested(capture: &Capture) -> String {
     let recognizers = Recognizers::bundled().expect("bundled recognizers");
-    let main = main_screen(&recognizers, capture);
-    main.subagent.expect("a sub-agent's request").call
+    let request = match interface(&recognizers, &screen(capture), None) {
+        AgentInterface::Read {
+            surface: AgentInterfaceSurface::Main { subagent, .. },
+        } => subagent,
+        AgentInterface::Read {
+            surface: AgentInterfaceSurface::Subagent { request, .. },
+        } => request,
+        _ => None,
+    };
+    request.expect("a sub-agent's request").call
 }
 
 /// A sub-agent's page whose request is to run `command`.
@@ -1408,9 +1416,12 @@ fn cases(columns: u16, mode: &str, usage: bool) -> Vec<Case> {
     }
 
     // Approve a call on the sub-agent's own page, which lets go of it and is left.
-    if has("page-request", columns, "full", usage) && has("page-refused", columns, "full", usage) {
+    for page in ["page-request", "page-request-file"] {
+        if !has(page, columns, "full", usage) || !has("page-refused", columns, "full", usage) {
+            continue;
+        }
         let on_page = |surface: &str| named(surface, columns, "full", usage).1;
-        let mut world = World::new(("its page".into(), on_page("page-request")));
+        let mut world = World::new(("its page".into(), on_page(page)));
         let let_go = world.screen("approved", on_page("page-refused"));
         let working = world.screen("working", at("working").1);
         world.key(0, key(digit(1)), let_go);
@@ -1421,17 +1432,20 @@ fn cases(columns: u16, mode: &str, usage: bool) -> Vec<Case> {
             asking(&on_page("page-request"), "echo another"),
         );
         add(
-            "approve on its page",
+            &format!("approve on the page {page}"),
             world,
             Intent::Approve {
                 name: "self".into(),
-                call: "Bash(echo lantern)".into(),
+                call: requested(&on_page(page)),
             },
             vec![key(digit(1)), key(SendRegionKey::Escape)],
         );
+    }
 
-        // Its options may be put away: one key brings them back for an answer, and without them
-        // the page is left with the request still waiting.
+    // Its options may be put away: one key brings them back for an answer, and without them the
+    // page is left with the request still waiting.
+    if has("page-request", columns, "full", usage) && has("page-refused", columns, "full", usage) {
+        let on_page = |surface: &str| named(surface, columns, "full", usage).1;
         let respond = SendRegionKey::character('a').expect("letter");
         let away = put_away(&on_page("page-request"));
         let mut world = World::new(("its options away".into(), away.clone()));

@@ -514,10 +514,10 @@ fn check(name: &str, capture: &Capture, reading: &Reading) {
             let (tool, rows) = match surface {
                 "page-request-cut" => ("Bash", vec![cut(LONG_CALL)]),
                 "page-request-lines" => ("Bash", vec![cut("echo maple"), cut("echo cedar")]),
-                "page-request-file" => (
-                    "Edit",
-                    vec![cut(&format!("Write: {}", EDITED.replace('/', r"\")))],
-                ),
+                "page-request-file" => {
+                    let (row, cut) = cut(&format!("Write: {}", EDITED.replace('/', r"\")));
+                    ("Edit", vec![(row["Write: ".len()..].to_owned(), cut)])
+                }
                 "page-request-left" => ("RunCommand", vec![cut("echo lantern")]),
                 "page-request-script" => ("Bash", SCRIPT.split('\n').map(cut).collect()),
                 _ => ("Bash", vec![cut("echo lantern")]),

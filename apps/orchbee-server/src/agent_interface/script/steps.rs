@@ -3,8 +3,7 @@
 use orchbee_capability_node_protocol::SendRegionKey;
 
 use super::super::{
-    Anchor, DialogKind, Offers, PageRequest, Question, SHELL, SubagentPage, SubagentRequest,
-    Surface,
+    Anchor, DialogKind, Offers, PageRequest, Question, SubagentPage, SubagentRequest, Surface,
 };
 use super::text::{Held, answered, compact};
 use super::walk::{self, Walk};
@@ -32,8 +31,8 @@ fn bare(call: &str) -> bool {
 }
 
 /// Whether a sub-agent's page asks to make the call `call`, the tool with what it is to do in
-/// parentheses. The page draws a file's path after a label and with the system's own separators, cuts
-/// a line at the screen's edge, and shows nothing but the tool's name for one an MCP server offers.
+/// parentheses. The page draws a file's path with the system's own separators, cuts a line at the
+/// screen's edge, and shows nothing but the tool's name for one an MCP server offers.
 fn asks(request: &PageRequest, call: &str) -> bool {
     let Some((tool, what)) = call.strip_suffix(')').and_then(|call| call.split_once('(')) else {
         return false;
@@ -46,13 +45,8 @@ fn asks(request: &PageRequest, call: &str) -> bool {
     }
     let plain = |text: &str| compact(text).replace('\\', "/");
     let lines: Vec<String> = what.split('\n').map(plain).collect();
-    let drawn: Vec<(String, bool)> = request
-        .rows
-        .iter()
-        .map(|(row, cut)| {
-            let path = row.split_once(": ").filter(|_| !SHELL.contains(&tool));
-            (plain(path.map_or(row, |(_, path)| path)), *cut)
-        })
+    let drawn: Vec<(String, bool)> = (request.rows.iter())
+        .map(|(row, cut)| (plain(row), *cut))
         .collect();
     if drawn.iter().any(|(_, cut)| *cut) {
         lines.len() == drawn.len()

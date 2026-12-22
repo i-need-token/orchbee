@@ -20,7 +20,7 @@ use serde::Deserialize;
 use super::{
     Answer, Choice, Composer, Dialog, DialogKind, Draft, Efforts, Ended, Failure, Main, Meaning,
     Menu, Mode, Model, ModelList, Offers, OptionMeaning, PageRequest, Question, Queued, Reading,
-    Retry, SHELL, Said, Screen, Side, SubagentPage, SubagentRequest, Surface, Transcript,
+    Retry, Said, Screen, Side, SubagentPage, SubagentRequest, Surface, Transcript,
 };
 use crate::agent_screen::Version;
 
@@ -43,6 +43,9 @@ const SIDE_FRAME: &str = " ┃ ";
 const FRAME_MARGIN: usize = 5;
 /// What stands between a sub-agent and the tool it asks to use.
 const ASKS: &str = " needs approval for ";
+/// agy's names for its shell tool, whose calls are commands: its own, and its runtime's, which agy
+/// draws for a request that still waits once the turn that started the sub-agent was stopped.
+const SHELL: [&str; 2] = ["Bash", "RunCommand"];
 /// What agy says in the prompt box, before the draft it keeps, when it knows no such command.
 const UNKNOWN_COMMAND: &str = "Unknown command: ";
 /// How the first row starts that agy prints for a command, and the ones that continue it.
@@ -789,15 +792,15 @@ impl Recognizers {
                 } else {
                     ("subagent_tool", "subagent_call")
                 };
-                let request = match text("subagent") {
-                    Some(_) => Some(PageRequest {
-                        tool: text(tool)?.to_owned(),
+                let request = match (text("subagent"), text(tool)) {
+                    (Some(_), Some(tool)) => Some(PageRequest {
+                        tool: tool.to_owned(),
                         rows: lines(call)
                             .iter()
                             .map(|row| {
                                 // A character two cells wide may leave the last one free.
                                 let cut = strays::width(row) + 1 >= usize::from(screen.columns);
-                                (row.trim_start().to_owned(), cut)
+                                (unlabelled(row.trim_start(), tool).to_owned(), cut)
                             })
                             .collect(),
                         offers: match put_away {
@@ -807,7 +810,7 @@ impl Recognizers {
                             },
                         },
                     }),
-                    None => None,
+                    _ => None,
                 };
                 // The sub-agent's prompt above the request could spell one too.
                 let marks = (start..block.len())
@@ -1193,13 +1196,17 @@ fn call(rows: &[String], tool: &str, columns: u16) -> Option<String> {
     if marked.is_some() {
         return (!text.is_empty()).then_some(text);
     }
-    let what = match text.split_once(": ") {
+    // The tool's name alone tells nothing of the call.
+    let what = if text == tool { "" } else { &text };
+    Some(format!("{tool}({})", unlabelled(what, tool)))
+}
+
+/// What `tool` is to do as agy draws it, without the word that says of a file what the tool's name does.
+fn unlabelled<'a>(what: &'a str, tool: &str) -> &'a str {
+    match what.split_once(": ") {
         Some(("Read" | "Write", path)) if !SHELL.contains(&tool) => path,
-        // The tool's name alone tells nothing of the call.
-        _ if text == tool => "",
-        _ => &text,
-    };
-    Some(format!("{tool}({what})"))
+        _ => what,
+    }
 }
 
 /// A row of what agy frames above its prompt box, without the frame.

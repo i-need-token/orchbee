@@ -384,7 +384,8 @@ Measured under Windows on agy 1.5.32, and on agy 1.6.1 or 1.6.2 where a point na
   `open-request` opens, and there it can be approved or denied.
 - agy 1.6.2 draws a command in the request by itself, without its lines' indentation, and a file
   after `Read: ` or `Write: `; only an MCP call still follows a mark, and of that one the page shows
-  only the tool's name. The surface gives each as the tool with what it is to do in parentheses.
+  only the tool's name. The surfaces of both give each as the tool with what it is to do in
+  parentheses, and an answer may name the call as either gives it.
 - The request waits on while the main turn goes on or was stopped, whose `Interrupted` row then
   stands below it, and agy gives it up by itself after a minute. A frame with such a request that no
   surface reads leaves the screen `unknown`, so that nobody misses it.

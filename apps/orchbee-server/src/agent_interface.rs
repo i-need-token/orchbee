@@ -158,10 +158,6 @@ pub(crate) struct Retry {
     pub(crate) seconds: Option<u32>,
 }
 
-/// agy's names for its shell tool, whose calls are commands: its own, and its runtime's, which agy
-/// draws for a request that still waits once the turn that started the sub-agent was stopped.
-const SHELL: [&str; 2] = ["Bash", "RunCommand"];
-
 /// A sub-agent's request for approval above the prompt box.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) struct SubagentRequest {
