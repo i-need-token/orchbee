@@ -991,6 +991,7 @@ export class ClaudeCodeTranscript implements TranscriptReader {
 			background: this.#background.list(),
 			entries,
 			id: this.#id ?? this.#context.id ?? 'claude-code',
+			lastStep: null,
 			parent: this.#parent,
 			pullRequest: this.#pullRequest,
 			source: 'claude-code',

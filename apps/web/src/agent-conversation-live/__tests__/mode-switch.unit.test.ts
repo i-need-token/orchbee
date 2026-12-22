@@ -23,6 +23,7 @@ function conversationWith(ending: ConversationTurn['ending']): AgentConversation
 			},
 		],
 		id: 'conversation',
+		lastStep: null,
 		parent: null,
 		pullRequest: null,
 		source: 'antigravity',

@@ -103,6 +103,7 @@ export function startSnapshot({
 			background: NONE,
 			entries,
 			id,
+			lastStep: null,
 			parent: null,
 			pullRequest: null,
 			source,

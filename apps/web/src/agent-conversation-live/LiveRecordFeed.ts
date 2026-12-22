@@ -519,7 +519,7 @@ export class LiveRecordFeed implements LiveConversationFeed {
 			last?.kind === 'turn' &&
 			last.ending === 'unfinished' &&
 			this.#activity === 'idle' &&
-			this.#terminal?.startedTurn(this.#conversation) !== true;
+			!this.#startsTurn();
 		if (!cutShort) return background;
 		return background.map((task) =>
 			task.kind === 'subagent' && task.state === 'running' ? { ...task, state: 'unknown' } : task,
@@ -688,9 +688,21 @@ export class LiveRecordFeed implements LiveConversationFeed {
 
 	/** Takes what the screen says of the last turn's ending for the last turn, once the record has it. */
 	#placeEnding(): void {
-		if (this.#terminal?.startedTurn(this.#conversation) === true) return;
+		const { entries, lastStep } = this.#conversation;
+		const last = entries.at(-1);
+		if (last?.kind !== 'turn') return;
+		const started = this.#terminal?.startedTurn(this.#conversation) === true;
+		this.#endings.place(last, lastStep, started);
+	}
+
+	/**
+	 * Whether a message sent here started the last turn, on which the Agent is not seen at work yet.
+	 * One that failed before it was is over.
+	 */
+	#startsTurn(): boolean {
 		const last = this.#conversation.entries.at(-1);
-		if (last?.kind === 'turn') this.#endings.place(last);
+		if (last?.kind !== 'turn' || this.#endings.shown(last) !== last) return false;
+		return this.#terminal?.startedTurn(this.#conversation) === true;
 	}
 
 	/** The commands the Agent runs in the background now. */
@@ -742,7 +754,7 @@ export class LiveRecordFeed implements LiveConversationFeed {
 	#settleTurn(activity: LiveConversationActivity): void {
 		const last = this.#conversation.entries.at(-1);
 		// One a message sent here started is under way, whatever was read before.
-		if (last?.kind !== 'turn' || this.#terminal?.startedTurn(this.#conversation) === true) return;
+		if (last?.kind !== 'turn' || this.#startsTurn()) return;
 		const busy = !this.#leaves() && (activity === 'working' || activity === 'waiting');
 		this.#turnEnds.read(last, { busy, rests: this.#screenActivity === 'idle' }, this.now());
 	}
@@ -847,7 +859,7 @@ export class LiveRecordFeed implements LiveConversationFeed {
 	#take(): ConversationSnapshot {
 		const terminal = this.#terminal;
 		// A turn a message sent here started is under way before the Agent is seen working on it.
-		const started = terminal?.startedTurn(this.#conversation) === true;
+		const started = this.#startsTurn();
 		let activity = this.#activity;
 		if (started) activity = 'working';
 		else if (this.#leaves() && !agentAway(activity)) activity = 'idle';

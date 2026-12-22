@@ -115,6 +115,7 @@ export class RecordConversation implements LiveConversation {
 						background: [],
 						entries: [],
 						id: source,
+						lastStep: null,
 						parent: null,
 						pullRequest: null,
 						source,

@@ -28,6 +28,7 @@ function conversationWith(
 		background,
 		entries: [],
 		id: 'conversation',
+		lastStep: null,
 		parent: null,
 		pullRequest: null,
 		source,
@@ -338,6 +339,36 @@ describe('a turn whose record does not say how it ended', () => {
 		expect(endings()).toEqual(['interrupted', 'failed']);
 		feed.show(open(['one', 'two', 'three']), 0);
 		expect(endings()).toEqual(['interrupted', 'failed', 'failed']);
+	});
+
+	it('fails at the step after its last, though it failed before it was seen under way', async () => {
+		const { answer, feed, send } = opened();
+		const endings = () =>
+			feed
+				.current()
+				.conversation.entries.flatMap((entry) =>
+					entry.kind === 'turn' ? [[entry.prompt?.id, entry.ending]] : [],
+				);
+		const sends = async (text: string) => {
+			void send(text);
+			await answer(reply(CONFIRMED));
+		};
+		await sends('one');
+		feed.show({ ...open(['one']), lastStep: 0 }, 0);
+		expect(endings()).toEqual([['0', null]]);
+		feed.setInterface(failed(1));
+		expect(endings()).toEqual([['0', 'failed']]);
+
+		// Of the turn before, nothing else tells how it ended, and the record lacks the one that failed.
+		feed.show({ ...open(['one', 'two']), lastStep: 2 }, 0);
+		feed.setInterface(failed(5));
+		expect(endings().at(-1)).toEqual(['1', 'unfinished']);
+		feed.show({ ...open(['one', 'two', 'three']), lastStep: 4 }, 0);
+		expect(endings()).toEqual([
+			['0', 'failed'],
+			['1', 'unfinished'],
+			['2', 'failed'],
+		]);
 	});
 });
 

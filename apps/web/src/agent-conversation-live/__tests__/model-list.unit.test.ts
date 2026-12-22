@@ -14,6 +14,7 @@ const CONVERSATION: AgentConversation = {
 	background: [],
 	entries: [],
 	id: 'conversation',
+	lastStep: null,
 	parent: null,
 	pullRequest: null,
 	source: 'antigravity',

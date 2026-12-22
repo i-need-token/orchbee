@@ -603,6 +603,7 @@ export class AntigravityTranscript implements TranscriptReader {
 				),
 			entries: this.#plans.placed(entries),
 			id: this.#context.id ?? 'antigravity',
+			lastStep: this.#steps.at(-1)?.step ?? null,
 			parent: this.#parent,
 			pullRequest: null,
 			source: 'antigravity',

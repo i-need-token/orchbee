@@ -22,6 +22,11 @@ export interface AgentConversation {
 	 * turn may lack its start.
 	 */
 	readonly truncatedStart: boolean;
+	/**
+	 * The number of the last step in the Agent's record, which leaves out the error that ends a turn at
+	 * the step after it; null for an Agent whose record numbers none.
+	 */
+	readonly lastStep: number | null;
 	/** For a subagent's conversation, the conversation of the Agent that started it. */
 	readonly parent: ConversationLink | null;
 	/** The pull request the Agent opened, the last where it opened several; null for none. */

@@ -76,6 +76,7 @@ export function ownRecord(
 			},
 		],
 		id: 'subagent',
+		lastStep: null,
 		parent: null,
 		pullRequest: null,
 		source: 'antigravity',
