@@ -33,3 +33,10 @@
 	font: var(--ob-sys-typography-label-sm);
 	overflow-wrap: anywhere;
 }
+
+/* The Agent's own words for a model, which many share, take one line; its name tells it apart. */
+.description[data-original] {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}

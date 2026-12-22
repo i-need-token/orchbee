@@ -12,11 +12,22 @@ interface MenuSearchProps {
 	readonly query: string;
 }
 
-const ROW = '[role="menuitem"]:not([aria-disabled="true"])';
+const ROW = ':is([role="menuitem"], [role="menuitemradio"]):not([aria-disabled="true"])';
+
+/**
+ * The row Enter runs from the field: the first, or among values of which one is set, before anything
+ * is typed, that one, so that Enter alone changes nothing.
+ */
+function aimedRow(listed: readonly HTMLElement[], query: string): HTMLElement | undefined {
+	const [first] = listed;
+	if (query !== '' || first?.getAttribute('role') !== 'menuitemradio') return first;
+	return listed.find((row) => row.getAttribute('aria-checked') === 'true');
+}
 
 /**
  * A search field heading a menu that lists a whole catalog, whose rows scroll at the menu list
- * length. The field holds the keyboard: Enter runs the first row and the arrows move into the list.
+ * length, open where the value that is set stands. The field holds the keyboard: Enter runs the first
+ * row, or the one that is set until something is typed, and the arrows move into the list from there.
  * Typing on a row returns to the field, and a touch does not raise the on-screen keyboard.
  */
 export function MenuSearch({
@@ -30,9 +41,14 @@ export function MenuSearch({
 	const results = useRef<HTMLDivElement>(null);
 	const rows = () => Array.from(results.current?.querySelectorAll<HTMLElement>(ROW) ?? []);
 	useEffect(() => {
-		if (window.matchMedia?.('(pointer: coarse)').matches) return undefined;
-		// After the menu has placed its own focus on opening.
-		const frame = requestAnimationFrame(() => field.current?.focus());
+		// After the menu has placed itself and its own focus on opening.
+		const frame = requestAnimationFrame(() => {
+			const set = results.current?.querySelector('[role="menuitemradio"][aria-checked="true"]');
+			set?.scrollIntoView({ block: 'center' });
+			if (!window.matchMedia?.('(pointer: coarse)').matches) {
+				field.current?.focus({ preventScroll: true });
+			}
+		});
 		return () => cancelAnimationFrame(frame);
 	}, []);
 	const onFieldKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
@@ -41,13 +57,16 @@ export function MenuSearch({
 			if (event.key === 'ArrowLeft' && query === '') return;
 			if (event.key === 'Enter') {
 				event.preventDefault();
-				rows()[0]?.click();
+				aimedRow(rows(), query)?.click();
 			}
 			if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
 				event.preventDefault();
 				const listed = rows();
-				// The first row already shows as current, so Down moves past it.
-				(event.key === 'ArrowDown' ? (listed[1] ?? listed[0]) : listed.at(-1))?.focus();
+				const aimed = aimedRow(listed, query);
+				const at = aimed === undefined ? -1 : listed.indexOf(aimed);
+				// The aimed row already shows as current, so an arrow moves past it.
+				const next = event.key === 'ArrowDown' ? (listed[at + 1] ?? aimed) : listed.at(at - 1);
+				next?.focus();
 			}
 		}
 		// The menu's own type-ahead and arrows must not act on what the field is editing.

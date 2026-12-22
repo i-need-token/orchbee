@@ -36,9 +36,12 @@
 	overscroll-behavior: contain;
 }
 
-/* The row Enter starts while the keyboard is in the field. */
+/* The row Enter starts while the keyboard is in the field: the first one, or among values of which one
+   is set, before anything is typed, that one. */
 .field:focus ~ .results > [role='menuitem']:first-child,
-.field:focus ~ .results > :first-child > :nth-child(1 of [role='menuitem']) {
+.field:focus ~ .results > :first-child > :nth-child(1 of [role='menuitem']),
+.field:focus:placeholder-shown ~ .results [role='menuitemradio'][aria-checked='true'],
+.field:focus:not(:placeholder-shown) ~ .results :nth-child(1 of [role='menuitemradio']) {
 	color: var(--ob-sys-color-text-primary);
 	background-color: var(--ob-sys-color-action-secondary-hover);
 }

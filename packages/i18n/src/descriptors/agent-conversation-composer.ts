@@ -677,6 +677,18 @@ export const agentConversationComposerMessages = defineMessages({
 		'agentConversationComposer.modelList.opening',
 		"In the model menu while the Agent's list of models opens.",
 	),
+	modelSearch: message(
+		'agentConversationComposer.modelList.search',
+		"Placeholder and accessible name of the field that finds a model in the model menu's long list.",
+	),
+	modelNoMatch: message(
+		'agentConversationComposer.modelList.noMatch',
+		'In the model menu while no model holds the words typed in its search field.',
+	),
+	modelListCut: message(
+		'agentConversationComposer.modelList.cut',
+		"Under the models in the model menu, when the Agent's window, sized by another device that shows it, is too small for all of them. {agent} is a product name.",
+	),
 	notDiscarded: message(
 		'agentConversationComposer.notDiscarded',
 		'Line above the input box: the long text left unsent, which kept a message from going, was not discarded; the reason follows where there is one.',

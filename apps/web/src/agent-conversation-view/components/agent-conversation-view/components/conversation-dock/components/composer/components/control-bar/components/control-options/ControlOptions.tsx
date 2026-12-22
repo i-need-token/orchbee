@@ -11,9 +11,10 @@ import {
 	DropdownMenuRadioGroup,
 	DropdownMenuRadioItem,
 	DropdownMenuSeparator,
+	MenuSearch,
 	ProductIcon,
 } from '@orchbee/ui/components';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 
 import type {
 	AgentConversationSource,
@@ -40,6 +41,8 @@ interface ControlOptionsProps {
 }
 
 const messages = agentConversationComposerMessages;
+/** From how many models on the Agent's list has a field to find one by. */
+const LONG_LIST = 9;
 /** A model's efforts, which go by the names the effort of any Agent does. */
 const EFFORTS = { category: 'effort', groupLabel: null } as const;
 
@@ -122,7 +125,12 @@ function OptionRows({
 								)}
 							</span>
 							{description === null ? null : (
-								<span className={styles['description']}>{description}</span>
+								<span
+									className={styles['description']}
+									data-original={control.category === 'model' ? '' : undefined}
+								>
+									{description}
+								</span>
 							)}
 							{note === null ? null : <span className={styles['description']}>{note}</span>}
 						</span>
@@ -133,9 +141,21 @@ function OptionRows({
 	);
 }
 
+/** The models whose name or description holds every word typed. */
+function matchingModels(
+	options: readonly ConversationControlOption[],
+	typed: string,
+): readonly ConversationControlOption[] {
+	const words = typed.toLowerCase().split(/\s+/u).filter(Boolean);
+	return options.filter(({ description, original }) => {
+		const said = `${original}\n${description ?? ''}`.toLowerCase();
+		return words.every((word) => said.includes(word));
+	});
+}
+
 /**
- * The Agent's own list while it is open: its models, where a choice is saved, and the efforts the
- * current model can think with.
+ * The Agent's own list while it is open: its models, found by a field once there are many, where a
+ * choice is saved, and the efforts the current model can think with.
  */
 function ListedValues({
 	list,
@@ -151,29 +171,51 @@ function ListedValues({
 	readonly source: AgentConversationSource;
 }): ReactNode {
 	const intl = useOrchbeeIntl();
-	const { current, efforts, options, writesAgentConfig } = list;
+	const [query, setQuery] = useState('');
+	const { current, efforts, more, options, writesAgentConfig } = list;
 	const { choosing, control, group } = shown;
+	const searched = options.length >= LONG_LIST;
+	const found = searched ? matchingModels(options, query) : options;
+	const models = (
+		<DropdownMenuGroup>
+			<DropdownMenuLabel>{group}</DropdownMenuLabel>
+			{writesAgentConfig ? (
+				<p className={styles['line']}>
+					{intl.formatMessage(agentConversationRequestsMessages.writesSettings, {
+						agent: agentName(intl, source),
+					})}
+				</p>
+			) : null}
+			<OptionRows
+				control={control}
+				held={false}
+				options={found}
+				source={source}
+				value={choosing ?? current ?? ''}
+				onChoose={onChoose}
+				onKeep={onKeep}
+			/>
+			{more ? (
+				<p className={styles['line']}>
+					{intl.formatMessage(messages.modelListCut, { agent: agentName(intl, source) })}
+				</p>
+			) : null}
+		</DropdownMenuGroup>
+	);
 	return (
 		<>
-			<DropdownMenuGroup>
-				<DropdownMenuLabel>{group}</DropdownMenuLabel>
-				{writesAgentConfig ? (
-					<p className={styles['line']}>
-						{intl.formatMessage(agentConversationRequestsMessages.writesSettings, {
-							agent: agentName(intl, source),
-						})}
-					</p>
-				) : null}
-				<OptionRows
-					control={control}
-					held={false}
-					options={options}
-					source={source}
-					value={choosing ?? current ?? ''}
-					onChoose={onChoose}
-					onKeep={onKeep}
-				/>
-			</DropdownMenuGroup>
+			{searched ? (
+				<MenuSearch
+					emptyLabel={found.length === 0 ? intl.formatMessage(messages.modelNoMatch) : undefined}
+					label={intl.formatMessage(messages.modelSearch)}
+					query={query}
+					onQueryChange={setQuery}
+				>
+					{models}
+				</MenuSearch>
+			) : (
+				models
+			)}
 			{efforts === null ? null : (
 				<>
 					<DropdownMenuSeparator />
