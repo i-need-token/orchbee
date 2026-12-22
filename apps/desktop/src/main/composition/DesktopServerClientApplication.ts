@@ -281,7 +281,7 @@ interface DocumentConnection {
 	readonly folderAcquisition: DesktopProjectFolderAcquisitionBroker;
 	readonly machines: DesktopMachinesAttachment;
 	readonly notificationClaims: { close(): void };
-	readonly relay: ServerConnectionRelay;
+	readonly relay: { close(): void };
 	readonly sessions: DesktopSessionsAttachment;
 	readonly webPages: { close(): void };
 	readonly windowUpdate: { close(): void };
@@ -685,6 +685,12 @@ export class DesktopServerClientApplication {
 					});
 					this.#document = current;
 					everConnected = true;
+					if (session === null) {
+						// A failed start has no relay whose end would end the page's connection and begin the
+						// wait for a Server, so both happen here.
+						current.relay.close();
+						this.#awaitServer(window, current, refusal !== null);
+					}
 					// A Session older than this window moves onto its version by itself; its restart
 					// ends this connection, and the window loads again once the new Server serves.
 					void options.windowUpdate.moveSession(answer);
@@ -713,11 +719,18 @@ export class DesktopServerClientApplication {
 	 * newer installed version is started again, by that version's window when it joins, as a click on
 	 * Update does; this window, where its page holds unsaved edits, which a reload keeps and that window
 	 * would not. Edits the page cannot leave to its next document hold the reload back. A person's stop
-	 * or a crash that nobody follows with a start leaves the window Disconnected. A newer document, which
-	 * a person's Reconnect loads, ends the wait.
+	 * or a crash that nobody follows with a start leaves the window Disconnected; the Server a stop is
+	 * still ending counts as none, because the reload would start the Session again behind it. So does
+	 * one that `refused` this document's start, because it would refuse the next one too. A newer
+	 * document, which a person's Reconnect loads, ends the wait.
 	 */
-	async #rejoin(window: BrowserWindow, document: DocumentConnection): Promise<void> {
+	async #rejoin(
+		window: BrowserWindow,
+		document: DocumentConnection,
+		refused: boolean,
+	): Promise<void> {
 		const options = this.#options;
+		let refusing = refused;
 		const until = Date.now() + DESKTOP_SESSION_REJOIN_MILLISECONDS;
 		const current = (): boolean => !window.isDestroyed() && this.#document === document;
 		while (current() && Date.now() < until) {
@@ -727,13 +740,15 @@ export class DesktopServerClientApplication {
 				options.clientEnvironment,
 			);
 			if (!current()) return;
+			if (state !== 'running') refusing = false;
 			if (state === 'moved' && !document.fileHost.unsaved) {
 				const update = options.windowUpdate;
 				if (await update.switchIfOffered(() => update.askPlace())) return;
 			}
 			// A switch that restarted the Session relaunches this window itself, or waits; the reload
 			// follows only once it settled without leaving.
-			if ((state === 'running' || state === 'moved') && !options.windowUpdate.checking) {
+			const served = state === 'moved' || (state === 'running' && !refusing);
+			if (served && !options.windowUpdate.checking) {
 				const proceed = await document.fileHost.askReload();
 				if (!current()) return;
 				if (proceed && !options.windowUpdate.checking) {
@@ -743,6 +758,13 @@ export class DesktopServerClientApplication {
 			}
 			await new Promise((resolve) => setTimeout(resolve, REJOIN_READ_INTERVAL_MILLISECONDS));
 		}
+	}
+
+	/** Waits for a Server on behalf of a document that lost its connection, or that got none. */
+	#awaitServer(window: BrowserWindow, document: DocumentConnection, refused = false): void {
+		void this.#rejoin(window, document, refused).catch(() => {
+			this.#options.recordEvent('error', 'session-rejoin-failed');
+		});
 	}
 
 	/** VS Code's dialog for a download: it starts where the last one went, else where downloads go. */
@@ -762,7 +784,11 @@ export class DesktopServerClientApplication {
 		return filePath;
 	}
 
-	/** Connects one document; what a failure had already started is ended before it rethrows. */
+	/**
+	 * Connects one document; what a failure had already started is ended before it rethrows. A start
+	 * that failed names no Session, and its document gets no relay: `server connect` starts a Session
+	 * too, and the page would run one whose name and capabilities it was never told.
+	 */
 	#connect(
 		window: BrowserWindow,
 		webPages: DesktopWebPages,
@@ -771,11 +797,6 @@ export class DesktopServerClientApplication {
 		const options = this.#options;
 		const sessionArguments = options.sessionArguments();
 		const session = sessionArguments.join(' ');
-		const relayProcess = spawn(
-			options.clientExecutable,
-			[...sessionArguments, 'server', 'connect'],
-			{ env: options.clientEnvironment, stdio: ['pipe', 'pipe', 'inherit'], windowsHide: true },
-		);
 		const connection = new MessageChannelMain();
 		const folders = new MessageChannelMain();
 		const backgroundStatus = new MessageChannelMain();
@@ -786,12 +807,19 @@ export class DesktopServerClientApplication {
 		const claims = new MessageChannelMain();
 		const pages = new MessageChannelMain();
 		let lost = (): void => undefined;
-		const relay = new ServerConnectionRelay(
-			relayProcess,
-			connection.port1,
-			options.recordEvent,
-			() => lost(),
-		);
+		const relay =
+			reply.bootstrap.sessionName === null
+				? { close: () => connection.port1.close() }
+				: new ServerConnectionRelay(
+						spawn(options.clientExecutable, [...sessionArguments, 'server', 'connect'], {
+							env: options.clientEnvironment,
+							stdio: ['pipe', 'pipe', 'inherit'],
+							windowsHide: true,
+						}),
+						connection.port1,
+						options.recordEvent,
+						() => lost(),
+					);
 		const folderAcquisition = new DesktopProjectFolderAcquisitionBroker(
 			folders.port1,
 			new DesktopProjectFolderAcquisitionRuntime(window),
@@ -897,11 +925,7 @@ export class DesktopServerClientApplication {
 			webPages: webPagesAttachment,
 			windowUpdate: windowUpdatePort,
 		};
-		lost = () => {
-			void this.#rejoin(window, document).catch(() => {
-				options.recordEvent('error', 'session-rejoin-failed');
-			});
-		};
+		lost = () => this.#awaitServer(window, document);
 		return document;
 	}
 }

@@ -86,14 +86,15 @@ certificates out of those requests.
 A connection the process ends before Main or the page closed it, because its Server ended, is
 waited on for `DESKTOP_SESSION_REJOIN_MILLISECONDS`, as the TUI waits. Main runs `status server`
 about once a second, which starts nothing, and reloads the window once a Server serves the Session
-again. A Session the automatic update's idle move ended reports `movedTo`: Main switches to the
-newer window as a click on Update does when its Client joins and the File Bar holds no unsaved
-edits, and otherwise reloads, which starts the Session and keeps them. Edits too large to keep hold
-that reload back ([Window lifecycle](docs/window-lifecycle.md#unsaved-edits)). The page reads
-Reconnecting… meanwhile and Disconnected after it; the person's
-Reconnect reloads at any time, and a newer document ends the wait. Where the Sessions' list reads the
-window's Session stopped, the page says so instead, as [Session switching](#session-switching)
-describes.
+again. A Server that a stop is still ending answers too, but does not count, because the reload would
+start the Session again behind the stop. A Session the automatic update's idle move ended reports
+`movedTo`: Main switches to the newer window as a click on Update does when its Client joins and the
+File Bar holds no unsaved edits, and otherwise reloads, which starts the Session and keeps them.
+Edits too large to keep hold that reload back
+([Window lifecycle](docs/window-lifecycle.md#unsaved-edits)). The page reads Reconnecting… meanwhile
+and Disconnected after it; the person's Reconnect reloads at any time, and a newer document ends the
+wait. Where the Sessions' list reads the window's Session stopped, the page says so instead, as
+[Session switching](#session-switching) describes.
 
 One window, connection, message, or request never ends Main. A document whose connection cannot be
 made gets none, and a reload asks again; a throw or rejection that nothing else handled is
@@ -126,6 +127,11 @@ the Session's, which a Session older than the handshake never states. Any other 
 a reason a newer CLI names, announces no reason, and so does a refusal the page cannot read, so the
 page shows its general sentence. A successful start also names the Session's `sessionVersion`, which
 [Session update](#session-update) compares with the window's own.
+
+A document whose start failed gets no `server connect` process. That command starts a Session too, and
+one it started then would reach a page that was told neither the Session's name nor its capabilities.
+Main ends that document's connection and waits for a Server as for a connection that ended. A Server
+that refused the start would refuse the next one too, so only a later one counts.
 
 ### Session switching
 
