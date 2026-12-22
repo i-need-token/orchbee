@@ -60,6 +60,7 @@ export const enUSAgentConversationPageMessages = {
 	'agentConversationPage.empty.tasks': 'No background tasks',
 	'agentConversationPage.fact.command': 'Command',
 	'agentConversationPage.fact.description': 'Description',
+	'agentConversationPage.fact.duration': 'Took',
 	'agentConversationPage.fact.format': 'Format',
 	'agentConversationPage.fact.path': 'Location',
 	'agentConversationPage.fact.started': 'Started',

@@ -61,6 +61,7 @@ export const zhCNAgentConversationPageMessages = {
 	'agentConversationPage.empty.tasks': '没有后台任务',
 	'agentConversationPage.fact.command': '命令',
 	'agentConversationPage.fact.description': '说明',
+	'agentConversationPage.fact.duration': '用时',
 	'agentConversationPage.fact.format': '格式',
 	'agentConversationPage.fact.path': '位置',
 	'agentConversationPage.fact.started': '开始时间',

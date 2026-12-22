@@ -182,6 +182,10 @@ export const agentConversationPageMessages = defineMessages({
 		'agentConversationPage.fact.description',
 		"Name of a fact about a plugin on a page of the Agent's: what it is for.",
 	),
+	factDuration: message(
+		'agentConversationPage.fact.duration',
+		"Name of a fact about a background task that ended, on a page of the Agent's: how long it ran. Beside factStarted.",
+	),
 	factFormat: message(
 		'agentConversationPage.fact.format',
 		'Name before how a permission rule is written, as action(target).',

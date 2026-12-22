@@ -24,6 +24,9 @@ const REVIEWS = /^(?:Artifacts$|Action required\b)/u;
 const ABOUT_CHOICE = /^(?:Settings|Permission Config Editor)$/u;
 /** The title of the tasks the Agent sent to the background itself, as it does nearly all. */
 const OWN_TASKS = 'Agent Backgrounded';
+/** What Antigravity CLI puts before what a task printed once it ended, how long it took first. */
+const TASK_ENDED =
+	/^(?:Duration: (\S+)\s+)?(?:Command exited with code -?\d+\.\s*)?(?:Command output:[^\S\n]*\n+|No output from the command\.$)?/u;
 /** What the title of the page already asks in Orchbee's words. */
 const ASKED = 'Select a config scope to edit:';
 /** What a page says beside its title where it shows one file's changes. */
@@ -185,13 +188,19 @@ function taskEntries(rows: readonly string[], width: number, scrolled: boolean):
 		.slice(at === -1 ? all : at + 1)
 		.join('\n')
 		.trim();
-	const facts = textEntries(
+	const parts = textEntries(
 		rows.slice(0, at === -1 ? all : at).filter((row) => !row.startsWith('Type:')),
 		'about',
 		width,
 		true,
 	);
-	return printed === '' ? facts : [...facts, { key: 'output', kind: 'output', text: printed }];
+	const [ended = '', took] = (at === -1 ? null : TASK_ENDED.exec(printed)) ?? [];
+	if (took !== undefined) {
+		parts.push({ facts: [{ label: 'Duration', value: took }], key: 'took', kind: 'facts' });
+	}
+	const text = printed.slice(ended.length);
+	if (text !== '') parts.push({ key: 'output', kind: 'output', text });
+	return withFactsJoined(parts);
 }
 
 /** A page that holds only text. */

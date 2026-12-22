@@ -10,7 +10,8 @@ import {
 	withoutDirectionControls,
 	type FileDecision,
 } from '../../../../../../../../agent-conversation-policy';
-import type { PageChoice } from '../types/page-layout';
+import { formatDuration } from '../../../../../utils/conversation-format';
+import type { PageChoice, PageFact } from '../types/page-layout';
 
 const messages = agentConversationPageMessages;
 
@@ -216,6 +217,7 @@ const FACTS: ReadonlyMap<string, MessageDescriptor> = new Map([
 	['Agent responses', messages.usageAnswers],
 	['Command', messages.factCommand],
 	['Description', messages.factDescription],
+	['Duration', messages.factDuration],
 	['Format', messages.factFormat],
 	['Free space', messages.usageFree],
 	['MCP tools', messages.usageMcpTools],
@@ -384,13 +386,25 @@ export function markWords(state: NonNullable<PageChoice['state']>): MessageDescr
 }
 
 /** How a background task stands in Orchbee's words, as a page writes it; null for anything else. */
-export function stateText(intl: IntlShape, value: string): string | null {
+function stateText(intl: IntlShape, value: string): string | null {
 	const [, name = '', code = '0'] = /^(?:● )?(\w+)(?: \(exit (-?\d+)\))?$/u.exec(value) ?? [];
 	const words = STATES.get(name);
 	if (words === undefined) return null;
 	return code === '0'
 		? intl.formatMessage(words)
 		: intl.formatMessage(agentConversationMessages.statusExitCode, { code });
+}
+
+/** What a fact says, in Orchbee's words where it has them. */
+export function factText(intl: IntlShape, { label, value }: PageFact): string {
+	if (label === 'Status') return stateText(intl, value) ?? value;
+	const time = label === 'Duration' ? /^(?:(\d+)h)?(?:(\d+)m)?([\d.]+)s$/u.exec(value) : null;
+	if (time === null) return value;
+	const [, hours = '0', minutes = '0', seconds] = time;
+	return formatDuration(
+		intl,
+		((Number(hours) * 60 + Number(minutes)) * 60 + Number(seconds)) * 1000,
+	);
 }
 
 /** What stands beside a choice in Orchbee's words; null where it has none. */
