@@ -407,6 +407,7 @@ export const zhCNWorkbenchMessages = {
 	'workbench.tabs.actions.new': '新建标签页',
 	'workbench.tabs.actions.newCurrentDirectory': '在当前目录新建标签页',
 	'workbench.tabs.actions.newBelow': '在此标签页下方新建',
+	'workbench.tabs.actions.newFile': '新建文件',
 	'workbench.tabs.actions.newToRight': '在此标签页右侧新建',
 	'workbench.tabs.actions.close': '关闭',
 	'workbench.tabs.actions.closeActive': '关闭标签页…',

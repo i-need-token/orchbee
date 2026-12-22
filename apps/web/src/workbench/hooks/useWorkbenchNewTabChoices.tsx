@@ -1,6 +1,5 @@
 import { useMemoizedFn } from '@orchbee/foundation/react';
 import {
-	fileOverlayMessages,
 	useOrchbeeIntl,
 	webPageMessages,
 	workbenchMessages,
@@ -279,7 +278,7 @@ function newFileChoice(
 	return {
 		icon: 'new-file',
 		id: 'new-file',
-		label: intl.formatMessage(fileOverlayMessages.newUntitledFile),
+		label: intl.formatMessage(workbenchTabMessages.newTabFile),
 		note: place,
 		select,
 	};

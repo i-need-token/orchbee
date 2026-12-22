@@ -162,6 +162,12 @@ export const workbenchTabMessages = defineMessages({
 		id: 'workbench.tabs.actions.newBelow',
 		defaultMessage: enUSWorkbenchMessages['workbench.tabs.actions.newBelow'],
 	},
+	newTabFile: {
+		id: 'workbench.tabs.actions.newFile',
+		defaultMessage: enUSWorkbenchMessages['workbench.tabs.actions.newFile'],
+		description:
+			'New Tab menu row that opens an empty file without a name; the place it opens in may stand beside it, so it stays short.',
+	},
 	newTabInGroup: {
 		id: 'workbench.tabs.actions.newInGroup',
 		defaultMessage: enUSWorkbenchMessages['workbench.tabs.actions.newInGroup'],

@@ -431,6 +431,7 @@ export const enUSWorkbenchMessages = {
 	'workbench.tabs.actions.new': 'New Tab',
 	'workbench.tabs.actions.newCurrentDirectory': 'New Tab in current directory',
 	'workbench.tabs.actions.newBelow': 'New Tab below',
+	'workbench.tabs.actions.newFile': 'New File',
 	'workbench.tabs.actions.newToRight': 'New Tab to right',
 	'workbench.tabs.actions.close': 'Close',
 	'workbench.tabs.actions.closeActive': 'Close Tab…',
