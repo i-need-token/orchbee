@@ -2972,6 +2972,33 @@
 					"required": ["kind", "command", "above"]
 				},
 				{
+					"$comment": "Takes the conversation back to before a message of the person's and leaves files as they are, by its text or, where not whole, the beginning of it, by how many messages come after it, and by how many of those have the same text, which are no more.",
+					"type": "object",
+					"additionalProperties": false,
+					"properties": {
+						"kind": {
+							"const": "go-back"
+						},
+						"message": {
+							"$ref": "#/$defs/interfaceText"
+						},
+						"whole": {
+							"type": "boolean"
+						},
+						"later": {
+							"type": "integer",
+							"minimum": 0,
+							"maximum": 65535
+						},
+						"same": {
+							"type": "integer",
+							"minimum": 0,
+							"maximum": 65535
+						}
+					},
+					"required": ["kind", "message", "whole", "later", "same"]
+				},
+				{
 					"$comment": "Gives the person's decisions on files the Agent wrote for them to review, each file named once, which the Agent takes together.",
 					"type": "object",
 					"additionalProperties": false,

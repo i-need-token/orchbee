@@ -32,7 +32,7 @@ use sha2::{Digest, Sha256};
 use super::{LocalTerminalService, agent_confirmation::terminal_key, serving_placement};
 use crate::agent_interface::{
     Capture, DialogKind, Intent, Mode, Open, Outcome, Recognizers, Room, SIDE_QUESTION_COMMAND,
-    Script, StepKey, Stop, Terminal, Typed, drive,
+    Script, StepKey, Stop, Target, Terminal, Typed, drive,
 };
 use crate::session_coordinator::{
     AntigravityRun, HostAgentRun, ProcessObservationTarget, RunProbe, antigravity_open,
@@ -451,6 +451,19 @@ fn intent(intent: &AgentInterfaceIntent) -> Intent {
                 .into_iter()
                 .map(|AgentInterfaceDecision { name, approve }| (name, approve))
                 .collect(),
+        },
+        AgentInterfaceIntent::GoBack {
+            message,
+            whole,
+            later,
+            same,
+        } => Intent::GoBack {
+            target: Target {
+                text: message,
+                whole,
+                later: usize::from(later),
+                same: usize::from(same),
+            },
         },
         AgentInterfaceIntent::CloseSideQuestion {} => Intent::CloseSideQuestion,
     }

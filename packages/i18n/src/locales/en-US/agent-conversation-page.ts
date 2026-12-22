@@ -71,8 +71,10 @@ export const enUSAgentConversationPageMessages = {
 	'agentConversationPage.field.project': 'Project name',
 	'agentConversationPage.field.rule': 'Rule, such as command(git status)',
 	'agentConversationPage.filter': 'Filter this list',
+	'agentConversationPage.goBack.chatOnly': 'Conversation only',
 	'agentConversationPage.goBack.failed': 'Couldn’t go back to that message',
 	'agentConversationPage.goBack.going': 'Going back…',
+	'agentConversationPage.goBack.withFiles': 'Conversation and files',
 	'agentConversationPage.hook.afterModel': 'After each request to the model',
 	'agentConversationPage.hook.afterTool': 'After a tool runs',
 	'agentConversationPage.hook.beforeModel': 'Before each request to the model',
@@ -99,7 +101,9 @@ export const enUSAgentConversationPageMessages = {
 		'Files {agent} changed by running commands stay as they are.',
 	'agentConversationPage.rewind.deletes': 'will be deleted',
 	'agentConversationPage.rewind.files':
-		'This message and what came after it go from the conversation. These files change back to what they were then, with anything you changed in them yourself since:',
+		'This message and what came after it go from the conversation. These files can change back to what they were then too, which loses anything you changed in them yourself since:',
+	'agentConversationPage.rewind.pastFork':
+		'Files stay as they are now: this message is from the original conversation.',
 	'agentConversationPage.rewind.question': 'Go back to before this message?',
 	'agentConversationPage.rewind.restores': 'will come back',
 	'agentConversationPage.rewind.someFiles':

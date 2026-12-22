@@ -12,6 +12,7 @@
 //! what each page shows made up. The `side-` recordings show a side question agy 1.6.1 answers above
 //! the prompt box in full mode, with made-up questions and agy's own answers to them. `retrying` and
 //! `error-wrapped` show what agy 1.6.2 says of a model's service that answers with errors.
+mod back;
 mod prompt;
 mod screens;
 mod scripts;

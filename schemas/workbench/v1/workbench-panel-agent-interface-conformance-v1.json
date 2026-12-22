@@ -605,6 +605,31 @@
 			}
 		},
 		{
+			"name": "interface-act-go-back",
+			"direction": "request",
+			"document": {
+				"kind": "workbench.panel-agent",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"action": {
+					"kind": "interface-act",
+					"presentationId": "33333333333333333333333333333333",
+					"expectedBinding": {
+						"workerId": "44444444444444444444444444444444",
+						"terminalId": "66666666666666666666666666666666"
+					},
+					"intent": {
+						"kind": "go-back",
+						"message": "Rename the page\nand its route.",
+						"whole": true,
+						"later": 3,
+						"same": 1
+					}
+				}
+			}
+		},
+		{
 			"name": "interface-act-review",
 			"direction": "request",
 			"document": {
@@ -1907,6 +1932,32 @@
 						"kind": "stop-task",
 						"command": "npm run dev",
 						"above": -1
+					}
+				}
+			}
+		},
+		{
+			"name": "interface-act-go-back-more-alike-than-later",
+			"direction": "request",
+			"boundary": "semantic",
+			"document": {
+				"kind": "workbench.panel-agent",
+				"protocolVersion": 1,
+				"requestId": "11111111111111111111111111111111",
+				"sessionId": "22222222222222222222222222222222",
+				"action": {
+					"kind": "interface-act",
+					"presentationId": "33333333333333333333333333333333",
+					"expectedBinding": {
+						"workerId": "44444444444444444444444444444444",
+						"terminalId": "66666666666666666666666666666666"
+					},
+					"intent": {
+						"kind": "go-back",
+						"message": "go on",
+						"whole": true,
+						"later": 1,
+						"same": 2
 					}
 				}
 			}

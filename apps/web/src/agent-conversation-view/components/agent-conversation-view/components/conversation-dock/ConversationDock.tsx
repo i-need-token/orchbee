@@ -2,10 +2,15 @@ import { useMemoizedFn } from '@orchbee/foundation/react';
 import { agentConversationPageMessages, useOrchbeeIntl } from '@orchbee/i18n';
 import { memo, useImperativeHandle, useMemo, useRef, type ReactNode, type Ref } from 'react';
 
-import type { AgentPage, AgentPageChoice } from '../../../../../agent-conversation-model';
-import { rewindLoss } from '../../../../../agent-conversation-policy';
+import type {
+	AgentPage,
+	AgentPageChoice,
+	AgentPageStep,
+} from '../../../../../agent-conversation-model';
+import { listsMessages, rewindLoss } from '../../../../../agent-conversation-policy';
 import type {
 	ConversationActions,
+	ConversationAnswerResult,
 	ConversationHandedBack,
 	ConversationHindrance,
 	ConversationSnapshot,
@@ -162,6 +167,21 @@ export const ConversationDock = memo(function ConversationDock({
 	const lossAt = useMemoizedFn((shown: AgentPage, row: AgentPageChoice) =>
 		rewindLoss(snapshot.conversation, shown, row),
 	);
+	const actOnShown = useMemoizedFn(
+		async (step: AgentPageStep): Promise<ConversationAnswerResult> => {
+			if (actOnPage === undefined) return { kind: 'failed', reason: null };
+			const goesBack =
+				agentPage !== null &&
+				listsMessages(agentPage) &&
+				(step.kind === 'go-back' || (step.kind === 'press' && step.row !== null));
+			const result = await actOnPage(step);
+			// The Agent closes its list before it goes back, so that nothing there could say it did not.
+			if (goesBack && result.kind === 'failed') {
+				noteFailure(intl.formatMessage(agentConversationPageMessages.goBackFailed), null);
+			}
+			return result;
+		},
+	);
 	const openReviews = useMemoizedFn(() => {
 		askedFrom.current = document.activeElement;
 		const failed = (reason: string | null, cause?: ConversationHindrance): void => {
@@ -200,7 +220,7 @@ export const ConversationDock = memo(function ConversationDock({
 			{actOnPage === undefined ? null : (
 				<AgentPageCard
 					ref={page}
-					act={actOnPage}
+					act={actOnShown}
 					page={agentPage}
 					rewindLoss={lossAt}
 					source={snapshot.conversation.source}

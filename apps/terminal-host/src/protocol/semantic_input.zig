@@ -203,8 +203,9 @@ pub const ScreenGatedKeyInput = union(enum) {
 };
 
 /// The keys a region-gated input may type, each as a person's keyboard sends
-/// it: the named ones, and every ASCII digit and letter under its own code, a
-/// capital with Shift. No other key, and no text but a paste, can be asked for.
+/// it: the named ones, and every ASCII digit and letter and `[` under its own
+/// code, a capital with Shift. No other key, and no text but a paste, can be
+/// asked for.
 pub const RegionGatedKey = enum(u8) {
     enter = 1,
     escape = 2,
@@ -230,7 +231,8 @@ pub const RegionGatedKey = enum(u8) {
     _,
 
     pub fn fromCode(code: u8) ?RegionGatedKey {
-        return if ((code >= 1 and code <= 21) or std.ascii.isAlphanumeric(code)) @enumFromInt(code) else null;
+        const known = (code >= 1 and code <= 21) or std.ascii.isAlphanumeric(code) or code == '[';
+        return if (known) @enumFromInt(code) else null;
     }
 
     /// Whether one input may press the key more than once: a key that only

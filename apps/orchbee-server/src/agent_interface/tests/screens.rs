@@ -38,6 +38,7 @@ fn idle() -> Main {
         model: None,
         background: false,
         side: None,
+        armed: false,
     }
 }
 
@@ -211,7 +212,10 @@ fn check(name: &str, capture: &Capture, reading: &Reading) {
     };
     match surface {
         "idle" | "rewind-armed" | "compact-stop-line" | "accept-edits" | "plan" => {
-            main(idle());
+            main(Main {
+                armed: surface == "rewind-armed",
+                ..idle()
+            });
             // An idle screen's footer names no key for cancelling: a stop rests on it.
             assert!(gated(Anchor::ComposerFooter).contains(&footer), "{name}");
         }

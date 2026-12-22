@@ -38,9 +38,17 @@ export interface RewindLoss {
 	 * the Agent's list says that there are some, or may be.
 	 */
 	readonly files: readonly ChangedFile[];
+	/**
+	 * Whether the message is from before the conversation was copied from another one. Antigravity CLI
+	 * goes back to it only with every file left as it is.
+	 */
+	readonly pastFork: boolean;
 	/** Whether the Agent ran commands since, whose changes to files stay. */
 	readonly ranCommands: boolean;
 }
+
+/** Whether the files go back to what they were with the conversation, or stay as they are. */
+export type RewoundFiles = 'change' | 'stay';
 
 /** Whether a page lists the person's messages, each of which the conversation can go back to. */
 export function listsMessages({ title }: AgentPage): boolean {
@@ -65,10 +73,31 @@ export function messageIn(
 	return messagesOf(conversation).find(({ id }) => id === messageId) ?? null;
 }
 
+/**
+ * How many of the person's messages come after one that the conversation goes on from, and how many of
+ * those have the same text, whatever its spaces and line breaks.
+ */
+export function messagesAfter(
+	conversation: AgentConversation,
+	{ id, text }: ConversationUserMessage,
+): { readonly later: number; readonly same: number } {
+	const messages = messagesOf(conversation);
+	const after = messages.slice(messages.findIndex((message) => message.id === id) + 1);
+	const words = withoutSpace(textAtHand(text));
+	return {
+		later: after.length,
+		same: after.filter((message) => withoutSpace(textAtHand(message.text)) === words).length,
+	};
+}
+
+function withoutSpace(text: string): string {
+	return text.replace(/\s+/gu, '');
+}
+
 /** Whether a row of the list, which shows a message on one line and cuts it short, shows this one. */
 function shows(row: string, { text }: ConversationUserMessage): boolean {
-	const whole = textAtHand(text).replace(/\s+/gu, '');
-	const shown = row.replace(/\s+/gu, '');
+	const whole = withoutSpace(textAtHand(text));
+	const shown = withoutSpace(row);
 	return (
 		whole === shown ||
 		(shown.endsWith(GOES_ON) && whole.startsWith(shown.slice(0, -GOES_ON.length)))
@@ -138,11 +167,15 @@ export function messageRow(
 	return null;
 }
 
+interface PartedConversation {
+	readonly before: readonly ConversationEntry[];
+	readonly after: readonly ConversationTurn[];
+	/** Whether the conversation was copied from another one after the message. */
+	readonly pastFork: boolean;
+}
+
 /** A conversation in two where a message starts: what comes before it, and its turns from there on. */
-function partedAt(
-	{ entries }: AgentConversation,
-	messageId: string,
-): { readonly before: readonly ConversationEntry[]; readonly after: ConversationTurn[] } | null {
+function partedAt({ entries }: AgentConversation, messageId: string): PartedConversation | null {
 	const at = entries.findIndex(
 		(entry) => entry.kind === 'turn' && messagesIn(entry).some(({ id }) => id === messageId),
 	);
@@ -169,13 +202,16 @@ function partedAt(
 			unrecognized: [],
 		});
 	}
+	let pastFork = false;
 	for (const entry of entries.slice(at + 1)) {
 		if (entry.kind === 'turn') after.push(entry);
-		// What is left still came from the conversation the fork left.
-		else if (entry.separator === 'fork') before.push(entry);
-		else after.push(...entry.turns);
+		else if (entry.separator === 'fork') {
+			// What is left still came from the conversation the fork left.
+			before.push(entry);
+			pastFork = true;
+		} else after.push(...entry.turns);
 	}
-	return { after, before };
+	return { after, before, pastFork };
 }
 
 function separatorId({ to }: ConversationRewind): string {
@@ -252,6 +288,7 @@ export function changedSince(
 	const steps = parted.after.flatMap(({ items }) => items.filter((item) => item.kind === 'tool'));
 	return {
 		files: changedFiles(steps, conversation.workspace).files,
+		pastFork: parted.pastFork,
 		ranCommands: steps.some((step) => {
 			const kind = stepKind(step);
 			const outcome = stepOutcome(step).kind;
@@ -265,7 +302,8 @@ export function changedSince(
 /**
  * What the person loses besides the conversation itself where they go back to the message a choice
  * of its page stands for; null for nothing. Antigravity CLI changes the files its tools for that
- * changed since then back at once, with what the person did to them after it.
+ * changed since then back at once, with what the person did to them after it, or, past a fork, leaves
+ * them as no one would expect.
  */
 export function rewindLoss(
 	conversation: AgentConversation,
@@ -280,5 +318,5 @@ export function rewindLoss(
 	);
 	// Of the messages further down than the page shows only the conversation tells.
 	if (!listed && !(goesOn(page) && (since === null || since.files.length > 0))) return null;
-	return since ?? { files: [], ranCommands: false };
+	return since ?? { files: [], pastFork: false, ranCommands: false };
 }

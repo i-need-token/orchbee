@@ -438,6 +438,18 @@ Measured under Windows on agy 1.5.32, and on agy 1.6.1 or 1.6.2 where a point na
   `answer` of the intent that ran it.
 - `/tasks` lists the commands in the background, and `k` there ends the marked one without asking.
   `stop-task` opens the page, marks the running one that has the same words, ends it and leaves.
+- `/rewind` lists the person's messages, and Enter on one goes back to before it and undoes what agy's
+  own tools changed in files since. The page closes first, and agy may still fail then, as it does for
+  every message from before a `/fork`: it prints `Failed to rewind: …`. Once it went back the prompt box
+  holds the message, so Enter on that page waits for one of the two.
+- Esc on the empty box of an idle agy, pressed again while agy asks for that, opens another way back,
+  which leaves files as they are and passes a `/fork`. In full mode it is the transcript mode: `r` marks
+  the last message, `[` goes to the one before, and `r` on a marked one goes back to before it. Only the
+  marked rows' background tells which one it is, and a key the mode does not know closes it and goes to
+  the box. In normal mode it is the list of the messages, which begins below the last one. `go-back`
+  goes there message by message, reads each before the next key, and takes only the one that has the
+  same text and as many like it after it; where agy cuts the text, its place counts. A conversation view
+  reads the transcript mode as the prompt box.
 - A file agy wrote for the person shows as `N artifacts` above the box once the turn is over, and
   Ctrl+R opens the list of those that wait, where `y` approves the marked one and `n` rejects it. A
   message passes over those that wait: they no longer count above the box and stay on the list. agy

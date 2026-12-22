@@ -29,10 +29,20 @@ function fate({ created, deleted }: ChangedFile): 'deleted' | 'restored' | null 
 /** What goes where the conversation goes back to a message: what came after it, and changes to files. */
 export function RewindDetails({
 	agent,
-	loss: { files, ranCommands },
+	loss: { files, pastFork, ranCommands },
 	unnamed,
 }: RewindDetailsProps): ReactNode {
 	const intl = useOrchbeeIntl();
+	if (pastFork) {
+		return (
+			<>
+				<p className={styles['said']}>{intl.formatMessage(messages.rewindAlone)}</p>
+				{files.length === 0 && !ranCommands ? null : (
+					<p className={styles['said']}>{intl.formatMessage(messages.rewindPastFork)}</p>
+				)}
+			</>
+		);
+	}
 	return (
 		<>
 			<p className={styles['said']}>

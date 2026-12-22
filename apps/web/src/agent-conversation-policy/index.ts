@@ -38,11 +38,13 @@ export {
 	listsMessages,
 	messageIn,
 	messageRow,
+	messagesAfter,
 	rewindLoss,
 	rewindTo,
 	rewound,
 	type ConversationRewind,
 	type RewindLoss,
+	type RewoundFiles,
 } from './rewinds';
 export { sideQuestionIn, sideQuestionPlaces } from './side-questions';
 export type {

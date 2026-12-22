@@ -35,9 +35,9 @@ impl SendRegionGate {
     }
 }
 
-/// One key a region-gated input may type: a key or a chord of a fixed table, or an ASCII digit or
-/// letter, a capital with Shift. Each is one stroke a person's keyboard makes; no other stroke is
-/// admitted under a region gate.
+/// One key a region-gated input may type: a key or a chord of a fixed table, an ASCII digit or
+/// letter, a capital with Shift, or `[`. Each is one stroke a person's keyboard makes; no other
+/// stroke is admitted under a region gate.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum SendRegionKey {
     Enter,
@@ -64,7 +64,7 @@ pub enum SendRegionKey {
     Character(SendRegionCharacter),
 }
 
-/// An ASCII digit or letter.
+/// An ASCII digit or letter, or `[`.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct SendRegionCharacter(char);
 
@@ -80,7 +80,7 @@ const ALT: u8 = 2;
 const SHIFT: u8 = 4;
 
 impl SendRegionKey {
-    /// Every key of the fixed table, which leaves out the digits and letters.
+    /// Every key of the fixed table, which leaves out the characters.
     pub const TABLE: [Self; 21] = [
         Self::Enter,
         Self::Escape,
@@ -105,10 +105,10 @@ impl SendRegionKey {
         Self::ControlU,
     ];
 
-    /// The key that types `value`, an ASCII digit or letter.
+    /// The key that types `value`, an ASCII digit or letter or `[`.
     #[must_use]
     pub const fn character(value: char) -> Option<Self> {
-        if value.is_ascii_alphanumeric() {
+        if value.is_ascii_alphanumeric() || value == '[' {
             Some(Self::Character(SendRegionCharacter(value)))
         } else {
             None

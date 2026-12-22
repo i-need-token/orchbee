@@ -34,7 +34,8 @@ function sameStep(one: AgentPageStep, other: AgentPageStep): boolean {
 	if (one.kind === 'tab' && other.kind === 'tab') {
 		return one.page === other.page && one.tab === other.tab;
 	}
-	return one.kind === 'close' && other.kind === 'close';
+	// While the conversation goes back, going back again would go further than the person asked.
+	return one.kind === other.kind && one.kind !== 'fill';
 }
 
 /**

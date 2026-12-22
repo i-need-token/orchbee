@@ -8,6 +8,7 @@ use orchbee_terminal_protocol::MAXIMUM_REGION_GATED_PRESSES;
 use orchbee_workbench_protocol::AgentInterfaceRowKind;
 
 use super::super::{AgentPage, Anchor, Paging, Surface, Turns};
+use super::rewound::{listed, lists_messages, went_back};
 use super::text::compact;
 use super::{LOST, Move, Seen, StepKey, Stop, hinted};
 
@@ -181,12 +182,22 @@ impl Pages {
         page.view.title == self.title || turned
     }
 
+    /// Whether the key takes the conversation back to a message, which agy may fail to do once the
+    /// page is gone.
+    fn goes_back(&self) -> bool {
+        matches!(&self.deed, Deed::Press { key, row: Some(_) } if key == "enter")
+            && (self.before.as_ref())
+                .is_some_and(|page| lists_messages(&page.view.title) && listed(page).is_some())
+    }
+
     pub(super) fn next(&mut self, seen: &Seen) -> Move {
         let Surface::AgentPage(page) = seen.surface else {
-            return if self.last == Some(Key::Settle) {
-                Move::Done
-            } else {
-                Move::Refuse(Stop::StateChanged)
+            return match (seen.surface, self.last) {
+                (Surface::Main(main), Some(Key::Settle)) if self.goes_back() => {
+                    went_back(main, seen.reads)
+                }
+                (_, Some(Key::Settle)) => Move::Done,
+                _ => Move::Refuse(Stop::StateChanged),
             };
         };
         if let Some(before) = &self.before {

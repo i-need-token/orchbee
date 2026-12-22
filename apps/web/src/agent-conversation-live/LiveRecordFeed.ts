@@ -8,7 +8,13 @@ import type {
 	ConversationTurn,
 	ConversationUserMessage,
 } from '../agent-conversation-model';
-import { COMPACT_COMMAND, messageIn, planUnderWay } from '../agent-conversation-policy';
+import {
+	changedSince,
+	COMPACT_COMMAND,
+	messageIn,
+	planUnderWay,
+	type RewoundFiles,
+} from '../agent-conversation-policy';
 import {
 	recordedSnapshot,
 	type ConversationActions,
@@ -406,6 +412,14 @@ export class LiveRecordFeed implements LiveConversationFeed {
 			this.terminal = {
 				actOnPage: async (step) => {
 					const message = rewinds.target(pages.page(), step);
+					// The Agent's own list refuses a message from before the conversation was copied.
+					const alone =
+						step.kind === 'go-back' ||
+						(message !== null && changedSince(this.#conversation, message.id)?.pastFork === true);
+					if (goingBack !== null && message !== null && alone) {
+						return goingBack.to(message, this.#conversation, 'stay');
+					}
+					if (step.kind === 'go-back') return { kind: 'refused', reason: 'state-changed' };
 					const outcome = await driver.act(pageIntent(step));
 					if (outcome.kind === 'confirmed' && message !== null) {
 						this.#wentBackTo(message);
@@ -421,7 +435,7 @@ export class LiveRecordFeed implements LiveConversationFeed {
 				compact: () => terminal.compact(),
 				dismiss: (requestId) => requests.dismiss(requestId),
 				editQueued: (messageId) => terminal.editQueued(messageId),
-				goBackTo: goingBack === null ? null : (id) => this.#goBackTo(goingBack, id),
+				goBackTo: goingBack === null ? null : (id, files) => this.#goBackTo(goingBack, id, files),
 				newConversation: () => conversations.start(),
 				openControl: (controlId) => controls.openList(controlId),
 				removeQueued: (messageId) => terminal.removeQueued(messageId),
@@ -599,14 +613,20 @@ export class LiveRecordFeed implements LiveConversationFeed {
 	}
 
 	/** Has the Agent go back to before the person's message with this id, which it does only at rest. */
-	#goBackTo(goingBack: LiveGoingBack, messageId: string): Promise<LiveActResult> {
+	#goBackTo(
+		goingBack: LiveGoingBack,
+		messageId: string,
+		files: RewoundFiles,
+	): Promise<LiveActResult> {
 		const refused = (reason: LiveInterfaceRefusal): Promise<LiveActResult> =>
 			Promise.resolve({ kind: 'refused', reason });
 		if (this.#activity === 'working' || this.#activity === 'waiting') {
 			return refused('turn-running');
 		}
 		const message = messageIn(this.#conversation, messageId);
-		return message === null ? refused('state-changed') : goingBack.to(message, this.#conversation);
+		return message === null
+			? refused('state-changed')
+			: goingBack.to(message, this.#conversation, files);
 	}
 
 	/** The Agent went back to `message`, whose text it put into its input box. */

@@ -175,6 +175,16 @@ pub enum AgentInterfaceIntent {
     Review {
         decisions: Vec<AgentInterfaceDecision>,
     },
+    /// Takes the conversation back to before a message of the person's, and leaves files as they
+    /// are: `message` is its text or, where not `whole`, the beginning of it, `later` how many
+    /// messages come after it, and `same` how many of those have the same text. What it said is in
+    /// the Agent's prompt box then, and what the box held comes back in `displacedTexts`.
+    GoBack {
+        message: String,
+        whole: bool,
+        later: u16,
+        same: u16,
+    },
     /// Closes the side question the Agent shows above its prompt box, with the key it names for
     /// that: one still answered is cancelled.
     CloseSideQuestion {},
@@ -288,6 +298,12 @@ impl AgentInterfaceIntent {
             Self::OpenTab { page, tab } => words(page) && field(tab),
             Self::FillField { page, text: value } => words(page) && words(value),
             Self::StopTask { command, .. } => text(command),
+            Self::GoBack {
+                message,
+                later,
+                same,
+                ..
+            } => text(message) && same <= later,
             Self::Review { decisions } => {
                 (1..=MAXIMUM_AGENT_INTERFACE_DECISIONS).contains(&decisions.len())
                     && decisions.iter().enumerate().all(

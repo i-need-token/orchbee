@@ -6,7 +6,7 @@ import type {
 	AgentPageChoice,
 	AgentPageStep,
 } from '../../../../../../../../agent-conversation-model';
-import type { RewindLoss } from '../../../../../../../../agent-conversation-policy';
+import type { RewindLoss, RewoundFiles } from '../../../../../../../../agent-conversation-policy';
 
 interface AskedRewind {
 	readonly loss: RewindLoss;
@@ -20,7 +20,8 @@ export interface PageRewind {
 	readonly asked: { readonly loss: RewindLoss; readonly message: string } | null;
 	/** Does a step at once, or asks first where the conversation would go back past changed files. */
 	readonly take: (step: AgentPageStep) => void;
-	readonly answer: (goesBack: boolean) => void;
+	/** Goes back with the files or without them, or, for null, not at all. */
+	readonly answer: (files: RewoundFiles | null) => void;
 }
 
 /** What a step takes back besides the conversation; null for one that goes back past nothing. */
@@ -67,10 +68,11 @@ export function usePageRewind(
 		pressed.current = buttons().findIndex((button) => button === document.activeElement);
 		setAsked({ loss, page: page.title, row, step });
 	});
-	const answer = useMemoizedFn((goesBack: boolean) => {
+	const answer = useMemoizedFn((files: RewoundFiles | null) => {
 		if (asked === null) return;
-		if (goesBack) run(asked.step);
-		else setAsked(null);
+		if (files === null) setAsked(null);
+		else if (files === 'stay') run({ kind: 'go-back', page: asked.page, row: asked.row });
+		else run(asked.step);
 	});
 	return {
 		answer,

@@ -109,7 +109,15 @@ function terminalActions(
 		editQueued: async (messageId) => acted(await terminal.editQueued(messageId)),
 		...(goBackTo === null
 			? {}
-			: { goBackTo: async (messageId) => acted(await goBackTo(messageId)) }),
+			: {
+					goBackTo: async (messageId, files) => {
+						const result = await goBackTo(messageId, files);
+						// The Agent said no, for a reason of its own.
+						return result.kind === 'refused' && result.reason === 'no-effect'
+							? { kind: 'failed', reason: null }
+							: acted(result);
+					},
+				}),
 		newConversation: async () => acted(await terminal.newConversation()),
 		openControl: async (controlId) => acted(await terminal.openControl(controlId)),
 		...(previous === null

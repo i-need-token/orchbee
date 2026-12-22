@@ -11,6 +11,8 @@ interface PageQuestionProps {
 	/** The answers: the one that changes nothing, and the one that goes on. */
 	readonly no: string;
 	readonly yes: string;
+	/** Another way to go on, between the two, which takes less away. */
+	readonly less?: { readonly label: string; readonly onPick: () => void } | undefined;
 	/** Whether a yes takes something away. */
 	readonly destructive: boolean;
 	/** Whether an answer is on its way already, which another one never overtakes. */
@@ -21,22 +23,23 @@ interface PageQuestionProps {
 }
 
 /**
- * A question in the place of what a page of the Agent's holds, with its two answers, the one that
- * changes nothing first, where focus lands.
+ * A question in the place of what a page of the Agent's holds, with its answers, the one that changes
+ * nothing first, where focus lands.
  */
 export function PageQuestion({
 	busy,
 	children,
 	destructive,
 	id,
+	less,
 	no,
 	onAnswer,
 	question,
 	yes,
 }: PageQuestionProps): ReactNode {
 	const armed = useArmed(id);
-	const answer = (goesOn: boolean): void => {
-		if (armed() && !busy) onAnswer(goesOn);
+	const pick = (then: () => void): void => {
+		if (armed() && !busy) then();
 	};
 	return (
 		<div className={styles['root']}>
@@ -45,13 +48,23 @@ export function PageQuestion({
 			</p>
 			{children}
 			<div className={styles['answers']}>
-				<Button data-page-ask='' size='sm' variant='secondary' onClick={() => answer(false)}>
+				<Button
+					data-page-ask=''
+					size='sm'
+					variant='secondary'
+					onClick={() => pick(() => onAnswer(false))}
+				>
 					{no}
 				</Button>
+				{less === undefined ? null : (
+					<Button size='sm' variant='secondary' onClick={() => pick(less.onPick)}>
+						{less.label}
+					</Button>
+				)}
 				<Button
 					size='sm'
 					variant={destructive ? 'destructive' : 'default'}
-					onClick={() => answer(true)}
+					onClick={() => pick(() => onAnswer(true))}
 				>
 					{yes}
 				</Button>

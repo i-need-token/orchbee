@@ -12,7 +12,7 @@ import type {
 	ConversationLink,
 	PendingRequest,
 } from '../agent-conversation-model';
-import type { ConversationRewind } from '../agent-conversation-policy';
+import type { ConversationRewind, RewoundFiles } from '../agent-conversation-policy';
 import type {
 	AgentConversationViewPorts,
 	AgentConversationViewProps,
@@ -212,10 +212,11 @@ export interface LiveTerminalActions {
 	/** Does on the page the Agent shows what the person does on its card. */
 	actOnPage(step: AgentPageStep): Promise<LiveAnswerResult>;
 	/**
-	 * Has the Agent go back to before the person's message with this id, or show its own list of their
-	 * messages where only that can tell which one it is; null where the Session runs no commands.
+	 * Has the Agent go back to before the person's message with this id, with the files it changed since
+	 * or without them, or show its own list of their messages where only that can tell which one it is;
+	 * null where the Session runs no commands.
 	 */
-	readonly goBackTo: ((messageId: string) => Promise<LiveActResult>) | null;
+	readonly goBackTo: ((messageId: string, files: RewoundFiles) => Promise<LiveActResult>) | null;
 	/** Stops the task with this id that runs in the background. */
 	stopBackground(taskId: string): Promise<LiveActResult>;
 	/** Has the Agent show what the task with this id printed, on a page of its own. */

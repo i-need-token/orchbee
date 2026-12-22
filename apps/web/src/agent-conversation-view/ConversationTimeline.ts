@@ -68,6 +68,11 @@ const IDLE_WAIT_MS = 50;
 const NO_PARTS: ReadonlySet<string> = new Set();
 const NOT_AUTO_OPEN: readonly string[] = [];
 
+/** What the line that a row draws says; null for any other row. */
+function dividerKind(row: ConversationRow | undefined): DividerRow['divider']['kind'] | null {
+	return row?.kind === 'divider' ? row.divider.kind : null;
+}
+
 /** The turns that went with a line that says the conversation went back; 0 for any other row. */
 function turnsLeft(row: ConversationRow | undefined): number {
 	return row?.kind === 'divider' && row.divider.kind === 'rewind' ? row.divider.turns : 0;
@@ -382,6 +387,8 @@ export class ConversationTimeline {
 				// Going back again from where the conversation went back to is one line with all that went.
 				const earlier = entry.separator === 'rewind' ? turnsLeft(rows.at(-1)) : 0;
 				if (earlier > 0) rows.pop();
+				// Of a copy of a copy that said nothing of its own, only the last line says something.
+				if (entry.separator === 'fork' && dividerKind(rows.at(-1)) === 'fork') rows.pop();
 				rows.push(this.#separatorRow(entry, earlier));
 				side(entry.id);
 				continue;

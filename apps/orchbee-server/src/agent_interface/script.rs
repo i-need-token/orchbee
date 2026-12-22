@@ -3,11 +3,13 @@
 //! from whatever it finds, and types nothing on a screen that is not on its way. The key that
 //! settles the intent, such as Enter after a paste or the digit of an option, goes in again only
 //! where the screen shows that agy did not take it.
+mod back;
 mod checks;
 mod errand;
 mod mode;
 mod pages;
 mod prompt;
+mod rewound;
 mod steps;
 mod text;
 mod turn;
@@ -19,6 +21,8 @@ use std::num::NonZeroU8;
 use orchbee_capability_node_protocol::SendRegionKey;
 
 use super::{Anchor, Composer, DialogKind, Main, Mode, Reading, Side, Surface};
+use back::Back;
+pub(crate) use back::Target;
 use checks::Checks;
 use errand::{Errand, Errands};
 use mode::Switch;
@@ -133,6 +137,8 @@ pub(crate) enum Intent {
     /// Approves or rejects files the agent wrote for the person to review, by their names, and
     /// submits it all together.
     Review { decisions: Vec<(String, bool)> },
+    /// Goes back to before the message `target` of the person's, and leaves files as they are.
+    GoBack { target: Target },
     /// Closes the side question agy shows above the prompt box, with the key it names for that,
     /// which is Esc: one agy still answers is cancelled.
     CloseSideQuestion,
@@ -296,6 +302,7 @@ enum Flow {
     Checks(Box<Checks>),
     Pages(Box<Pages>),
     Errands(Box<Errands>),
+    Back(Box<Back>),
     Steps(Box<Steps>),
 }
 
@@ -447,6 +454,7 @@ impl Script {
             Intent::FillField { page, text } => pages(page, Deed::Fill(text)),
             Intent::StopTask { command, above } => errand(Errand::Stop { command, above }, room),
             Intent::Review { decisions } => errand(Errand::Review { decisions }, room),
+            Intent::GoBack { target } => Flow::Back(Box::new(Back::new(target, room))),
             intent => Flow::Steps(Box::new(Steps::new(intent))),
         };
         Self {
@@ -490,6 +498,7 @@ impl Script {
             Flow::Prompt(prompt) => prompt.displaced(),
             Flow::Turn(turn) => turn.displaced(),
             Flow::Errands(errands) => errands.displaced(),
+            Flow::Back(back) => back.displaced(),
             Flow::Mode(_) | Flow::Leave(_) | Flow::Checks(_) | Flow::Pages(_) | Flow::Steps(_) => {
                 &[]
             }
@@ -582,6 +591,7 @@ impl Script {
             Flow::Checks(checks) => checks.next(&seen),
             Flow::Pages(pages) => pages.next(&seen),
             Flow::Errands(errands) => errands.next(&seen),
+            Flow::Back(back) => back.next(&seen),
             Flow::Steps(steps) => steps.next(&seen),
         };
         match next {
@@ -620,6 +630,7 @@ impl Script {
             Flow::Checks(checks) => checks.typed(),
             Flow::Pages(pages) => pages.typed(),
             Flow::Errands(errands) => errands.typed(self.inputs),
+            Flow::Back(back) => back.typed(),
             Flow::Steps(steps) => steps.typed(),
         }
     }
@@ -631,9 +642,12 @@ impl Script {
             Flow::Prompt(prompt) => prompt.went_through(),
             Flow::Steps(steps) => steps.tidying(),
             Flow::Errands(errands) => errands.tidying(),
-            Flow::Turn(_) | Flow::Mode(_) | Flow::Leave(_) | Flow::Checks(_) | Flow::Pages(_) => {
-                false
-            }
+            Flow::Turn(_)
+            | Flow::Mode(_)
+            | Flow::Leave(_)
+            | Flow::Checks(_)
+            | Flow::Pages(_)
+            | Flow::Back(_) => false,
         };
         if confirmed {
             Outcome::Confirmed

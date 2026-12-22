@@ -88,7 +88,7 @@ import { useTitleTooltip } from './hooks/useTitleTooltip';
 import { useToday } from './hooks/useToday';
 
 /** What going back changes where the conversation does not tell. */
-const NOTHING_LOST: RewindLoss = { files: [], ranCommands: false };
+const NOTHING_LOST: RewindLoss = { files: [], pastFork: false, ranCommands: false };
 
 export interface AgentConversationViewProps {
 	/**

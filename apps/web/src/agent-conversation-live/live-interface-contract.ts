@@ -131,6 +131,18 @@ export type LiveInterfaceIntent =
 	/** Puts text in the field of the open page in the place of what it holds. */
 	| { readonly kind: 'fill-field'; readonly page: string; readonly text: string }
 	/**
+	 * Goes back to before one of the person's messages and leaves files as they are: by its text or,
+	 * where not `whole`, the beginning of it, by how many messages come after it, and by how many of
+	 * those say the same. The Agent puts its words into its input box.
+	 */
+	| {
+			readonly kind: 'go-back';
+			readonly message: string;
+			readonly whole: boolean;
+			readonly later: number;
+			readonly same: number;
+	  }
+	/**
 	 * Gives the person's decisions on files the Agent wrote for them to review, by the files' names,
 	 * which the Agent takes together; it asks no more about any other that waits.
 	 */

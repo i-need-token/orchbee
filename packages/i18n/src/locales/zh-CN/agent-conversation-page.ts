@@ -72,8 +72,10 @@ export const zhCNAgentConversationPageMessages = {
 	'agentConversationPage.field.project': '项目名称',
 	'agentConversationPage.field.rule': '规则，例如 command(git status)',
 	'agentConversationPage.filter': '筛选这个列表',
+	'agentConversationPage.goBack.chatOnly': '只回退对话',
 	'agentConversationPage.goBack.failed': '没能回到这条消息',
 	'agentConversationPage.goBack.going': '正在回去…',
+	'agentConversationPage.goBack.withFiles': '对话和文件都回退',
 	'agentConversationPage.hook.afterModel': '每次请求模型之后',
 	'agentConversationPage.hook.afterTool': '运行工具之后',
 	'agentConversationPage.hook.beforeModel': '每次请求模型之前',
@@ -96,7 +98,8 @@ export const zhCNAgentConversationPageMessages = {
 	'agentConversationPage.rewind.commands': '{agent} 用命令改过的文件不会变。',
 	'agentConversationPage.rewind.deletes': '会删掉',
 	'agentConversationPage.rewind.files':
-		'这条消息和它后面的对话会撤掉。下面的文件会变回那时的样子，你后来自己在里面改的内容也会一起丢掉：',
+		'这条消息和它后面的对话会撤掉。下面的文件也可以一起变回那时的样子，你后来自己在里面改的内容会丢掉：',
+	'agentConversationPage.rewind.pastFork': '文件保持现在的样子：这条消息来自原来的对话。',
 	'agentConversationPage.rewind.question': '回到发这条消息之前？',
 	'agentConversationPage.rewind.restores': '会恢复',
 	'agentConversationPage.rewind.someFiles':

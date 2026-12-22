@@ -223,6 +223,10 @@ export const agentConversationPageMessages = defineMessages({
 		'agentConversationPage.filter',
 		"Placeholder and accessible name of the box that narrows the rows shown of a page of the Agent's.",
 	),
+	goBackChatOnly: message(
+		'agentConversationPage.goBack.chatOnly',
+		'Button under the question whether to go back to an earlier message: only the conversation goes back, and files stay as they are. Beside goBackWithFiles.',
+	),
 	goBackFailed: message(
 		'agentConversationPage.goBack.failed',
 		'Says in the question about going back to a message that it did not work, where nothing tells why.',
@@ -230,6 +234,10 @@ export const agentConversationPageMessages = defineMessages({
 	goBackHere: message(
 		'agentConversationPage.action.goBackHere',
 		"Button on one of the person's earlier messages, on the Agent's page to go back to one: goes back there, and the message returns to the input box.",
+	),
+	goBackWithFiles: message(
+		'agentConversationPage.goBack.withFiles',
+		'Button under the question whether to go back to an earlier message: the files named above it change back too. Beside goBackChatOnly.',
 	),
 	goingBack: message(
 		'agentConversationPage.goBack.going',
@@ -350,7 +358,11 @@ export const agentConversationPageMessages = defineMessages({
 	),
 	rewindFiles: message(
 		'agentConversationPage.rewind.files',
-		'Under the question whether to go back to an earlier message, above the files that change back.',
+		'Under the question whether to go back to an earlier message, above the files that can change back, which the person decides with one of two buttons.',
+	),
+	rewindPastFork: message(
+		'agentConversationPage.rewind.pastFork',
+		'Under the question whether to go back to an earlier message, in a copy of another conversation, where the message is from before the copy was made: the Agent cannot change files back then.',
 	),
 	rewindQuestion: message(
 		'agentConversationPage.rewind.question',

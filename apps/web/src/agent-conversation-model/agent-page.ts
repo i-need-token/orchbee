@@ -87,11 +87,14 @@ export interface AgentPageChoice {
 
 /**
  * What the person does on the page titled `page`: closes it, shows one of its views, puts text in
- * its field, or takes one of its actions, on a choice or, for null, on the page itself.
+ * its field, or takes one of its actions, on a choice or, for null, on the page itself. `go-back`
+ * goes back to before the message that a choice of the page listing them stands for, as the action on
+ * it does, but leaves files as they are.
  */
 export type AgentPageStep =
 	| { readonly kind: 'close' }
 	| { readonly kind: 'fill'; readonly page: string; readonly text: string }
+	| { readonly kind: 'go-back'; readonly page: string; readonly row: AgentPageChoice }
 	| {
 			readonly kind: 'press';
 			readonly page: string;

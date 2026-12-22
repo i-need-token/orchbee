@@ -14,6 +14,8 @@ import type { ServerWorkbenchSession } from './ServerWorkbenchSession';
 
 /** The Server waits a few seconds at most for each key of an intent to show on the Agent's screen. */
 const REPLY_MILLISECONDS = 30_000;
+/** The same where the Agent goes back through the person's messages, one after another. */
+const GO_BACK_MILLISECONDS = 120_000;
 /** The most text one intent types, in UTF-8 bytes, which bounds the texts it names together, too. */
 const TEXT_BYTES = 128 * 1024;
 /** The most text the field of a page takes, in UTF-8 bytes. */
@@ -59,6 +61,8 @@ function untaken(intent: LiveInterfaceIntent): LiveInterfaceRefusal | null {
 		case 'fill-field':
 			if (intent.text === '') return null;
 			return /[\t\n]/u.test(intent.text) ? 'unsendable' : untypable(intent.text, FIELD_BYTES);
+		case 'go-back':
+			return untypable(intent.message, TEXT_BYTES);
 		case 'stop-task':
 			return untypable(intent.command, TEXT_BYTES);
 		default:
@@ -114,7 +118,7 @@ export async function actOnServerAgentInterface(
 				requestId,
 				sessionId: session.snapshot.sessionId,
 			},
-			REPLY_MILLISECONDS,
+			intent.kind === 'go-back' ? GO_BACK_MILLISECONDS : REPLY_MILLISECONDS,
 		);
 	} catch {
 		return UNKNOWN;

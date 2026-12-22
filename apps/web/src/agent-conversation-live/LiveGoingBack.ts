@@ -4,7 +4,14 @@ import type {
 	AgentPageChoice,
 	ConversationUserMessage,
 } from '../agent-conversation-model';
-import { listsMessages, messageRow, rewindLoss } from '../agent-conversation-policy';
+import {
+	listsMessages,
+	messageRow,
+	messagesAfter,
+	rewindLoss,
+	textAtHand,
+	type RewoundFiles,
+} from '../agent-conversation-policy';
 import { actResult } from './actResult';
 import type { LiveActResult } from './agent-conversation-live-contract';
 import type { LiveInterfaceReading } from './live-interface-contract';
@@ -37,10 +44,11 @@ function wordsOf({ text }: ConversationUserMessage, held: string | null): string
 }
 
 /**
- * Takes a conversation back to before one of the person's messages, which the Agent's own list of
- * them does: Orchbee opens it, goes to the message and picks it, and the list never shows. Where the
- * list does not tell which row is that message, or says more goes with it than the person was told,
- * it stays for them to pick there.
+ * Takes a conversation back to before one of the person's messages. With the files the Agent changed
+ * since, the Agent's own list of the messages does it: Orchbee opens it, goes to the message and picks
+ * it, and the list never shows. Where the list does not tell which row is that message, or says more
+ * goes with it than the person was told, it stays for them to pick there. With files left as they are
+ * the Session finds the message itself.
  */
 export class LiveGoingBack {
 	readonly #driver: LiveDriver;
@@ -61,8 +69,14 @@ export class LiveGoingBack {
 	}
 
 	/** Goes back to before `message` of `conversation`; done too where the Agent's list stays instead. */
-	to(message: ConversationUserMessage, conversation: AgentConversation): Promise<LiveActResult> {
-		return this.#driver.through(() => this.#go(message, conversation));
+	to(
+		message: ConversationUserMessage,
+		conversation: AgentConversation,
+		files: RewoundFiles,
+	): Promise<LiveActResult> {
+		return this.#driver.through(() =>
+			files === 'stay' ? this.#goAlone(message, conversation) : this.#go(message, conversation),
+		);
 	}
 
 	/**
@@ -87,6 +101,27 @@ export class LiveGoingBack {
 
 	dispose(): void {
 		this.#waits.end();
+	}
+
+	/** Goes back with the conversation alone. */
+	async #goAlone(
+		message: ConversationUserMessage,
+		conversation: AgentConversation,
+	): Promise<LiveActResult> {
+		const { text } = message;
+		const went = await this.#driver.act({
+			...messagesAfter(conversation, message),
+			kind: 'go-back',
+			message: textAtHand(text),
+			whole: text.kind === 'inline',
+		});
+		if (went.kind === 'confirmed') await this.#arrived(message);
+		return actResult(went);
+	}
+
+	async #arrived(message: ConversationUserMessage): Promise<void> {
+		this.#went(message);
+		await this.words(message);
 	}
 
 	async #go(
@@ -140,10 +175,7 @@ export class LiveGoingBack {
 			page: page.title,
 			row,
 		});
-		if (picked.kind === 'confirmed') {
-			this.#went(message);
-			await this.words(message);
-		}
+		if (picked.kind === 'confirmed') await this.#arrived(message);
 		return actResult(picked);
 	}
 }

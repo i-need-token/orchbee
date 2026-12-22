@@ -24,7 +24,11 @@ import type {
 	PlanProgress,
 	QueuedMessage,
 } from '../agent-conversation-model';
-import type { ConversationPlace, SubagentSibling } from '../agent-conversation-policy';
+import type {
+	ConversationPlace,
+	RewoundFiles,
+	SubagentSibling,
+} from '../agent-conversation-policy';
 import type { MarkdownMessagePorts } from '../markdown-preview';
 import type { ConversationViewMemory } from './ConversationViewMemory';
 
@@ -218,7 +222,7 @@ export type ConversationActionResult =
  * What became of an answer to a request: as for any action, or unconfirmed, where it went to the
  * Agent and its effect never showed, so it may or may not have taken effect.
  */
-type ConversationAnswerResult = ConversationActionResult | { readonly kind: 'unconfirmed' };
+export type ConversationAnswerResult = ConversationActionResult | { readonly kind: 'unconfirmed' };
 
 /**
  * What became of a message: as for any action, or, for one sent into the turn under way, queued until
@@ -280,10 +284,11 @@ export interface ConversationActions {
 	readonly resumeConversation: (conversationId: string) => Promise<ConversationActionResult>;
 	/**
 	 * Has an idle Agent go back to before the person's message with this id, which leaves the
-	 * conversation with all that came after it, its text back in the Agent's input box. Done too where
-	 * the Agent's own list of the person's messages shows instead, for them to pick it there.
+	 * conversation with all that came after it, its text back in the input box. The files the Agent
+	 * changed since go back too, or stay as they are. Done too where the Agent's own list of the
+	 * person's messages shows instead, for them to pick it there.
 	 */
-	readonly goBackTo: (messageId: string) => Promise<ConversationActionResult>;
+	readonly goBackTo: (messageId: string, files: RewoundFiles) => Promise<ConversationActionResult>;
 	/** Has an idle Agent go back to the conversation it was in before this one; absent where it was in none. */
 	readonly previousConversation: () => Promise<ConversationActionResult>;
 	/** Answers the request with this id; an id that is no longer asked makes the answer void. */

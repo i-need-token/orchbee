@@ -7,6 +7,7 @@
 //! rule a key may follow ships only inside a release.
 mod page;
 mod strays;
+mod transcript;
 
 use std::collections::BTreeMap;
 use std::ops::Range;
@@ -18,7 +19,7 @@ use serde::Deserialize;
 use super::{
     Answer, Choice, Composer, Dialog, DialogKind, Draft, Efforts, Ended, Failure, Main, Meaning,
     Menu, Mode, Model, ModelList, Offers, OptionMeaning, PageRequest, Question, Queued, Reading,
-    Retry, Said, Screen, Side, SubagentPage, SubagentRequest, Surface,
+    Retry, Said, Screen, Side, SubagentPage, SubagentRequest, Surface, Transcript,
 };
 use crate::agent_screen::Version;
 
@@ -44,6 +45,10 @@ const SAID: &str = "  ⎿  ";
 const SAID_ON: &str = "     ";
 /// How the row starts that agy prints for a turn the person stopped.
 const INTERRUPTED: &str = "  ⎿  Interrupted · ";
+/// How agy says under the prompt box, once Esc went in there, what the next one does: `browse or
+/// rewind` in full mode, and `rewind` in normal mode.
+const ARMED: &str = "  press esc again to ";
+const REWINDS: &str = "rewind";
 /// How an error starts that agy prints for a turn it ended, and the row that numbers it.
 const ERROR: &str = "⚠ ";
 const ERROR_NUMBER: &str = "Error ID: ";
@@ -538,6 +543,11 @@ impl Recognizers {
             }),
             None => None,
         };
+        // The row that names the keys of the transcript mode.
+        let keys = range("status")
+            .filter(|_| surface.kind == Kind::Main)
+            .and_then(|mut rows| rows.find(|&row| transcript::named(block.row(row))))
+            .map(|row| row..row + 1);
         let surface_read = match surface.kind {
             Kind::Main | Kind::SlashMenu | Kind::Completion | Kind::Survey | Kind::Models => {
                 let drawn = match surface.kind {
@@ -594,6 +604,8 @@ impl Recognizers {
                     model,
                     background: lines("status").iter().any(|row| row.starts_with(SUBAGENT)),
                     side,
+                    armed: (lines("status").iter())
+                        .any(|row| row.starts_with(ARMED) && row.ends_with(REWINDS)),
                 };
                 if surface.kind == Kind::Models {
                     let (models, marked) = models(&lines("models"), screen.columns)?;
@@ -616,6 +628,20 @@ impl Recognizers {
                     })
                 } else if surface.kind == Kind::Survey {
                     Surface::Survey(main)
+                } else if let Some(keys) = &keys {
+                    let mut shown: Vec<&str> = (0..start).map(|row| block.row(row)).collect();
+                    let marked = transcript::marked(&shown, screen.looks);
+                    shown.push(block.row(keys.start));
+                    Surface::Transcript(Box::new(Transcript {
+                        // What stands above the box is any part of the conversation.
+                        main: Main {
+                            ended: None,
+                            said: None,
+                            ..main
+                        },
+                        marked,
+                        shown: shown.into_iter().map(str::to_owned).collect(),
+                    }))
                 } else {
                     Surface::Main(main)
                 }
@@ -787,6 +813,7 @@ impl Recognizers {
         let drawn = match &surface_read {
             Surface::Main(_)
             | Surface::Survey(_)
+            | Surface::Transcript(_)
             | Surface::Models(_)
             | Surface::Page(_)
             | Surface::AgentPage(_) => 0,
@@ -822,7 +849,7 @@ impl Recognizers {
             block: start..block.len(),
             composer: range("composer"),
             subagent: range("subagent").filter(|range| !range.is_empty()),
-            hint: range("hint").or_else(|| range("lookup_hint")),
+            hint: range("hint").or_else(|| range("lookup_hint")).or(keys),
             side: range("side_question"),
             volatile,
         })

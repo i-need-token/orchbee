@@ -171,6 +171,8 @@ fn surface(reading: &Reading) -> AgentInterfaceSurface {
     match &reading.surface {
         // Any message closes the survey agy shows by itself in the prompt box's place.
         Surface::Main(shown) | Surface::Survey(shown) => main(shown, None),
+        // The conversation itself shows what the transcript mode does.
+        Surface::Transcript(transcript) => main(&transcript.main, None),
         Surface::Models(list) => main(&list.main, Some(Box::new(models(list)))),
         Surface::Dialog(dialog) => {
             let options = options(&dialog.options, meanings);

@@ -68,6 +68,7 @@ fn way_back(surface: &Surface) -> Result<(SendRegionKey, Anchor), Stop> {
         Surface::AgentPage(page) => (page.back_key.as_ref(), leaving(page)),
         Surface::Page(page) => (page.back_key.as_ref(), Anchor::Hint),
         Surface::Survey(_) => return Ok((SendRegionKey::Escape, Anchor::Block)),
+        Surface::Transcript(_) => return Ok((SendRegionKey::Escape, Anchor::Hint)),
         Surface::Main(_) | Surface::Dialog(_) | Surface::Question(_) => (None, Anchor::Block),
     };
     let key = hinted(name.ok_or(Stop::StateChanged)?).ok_or(Stop::Unsupported)?;
@@ -77,7 +78,9 @@ fn way_back(surface: &Surface) -> Result<(SendRegionKey, Anchor), Stop> {
 /// Whether `after` is still the page or list `before`, whatever agy draws around it.
 fn stands(before: &Surface, after: &Surface) -> bool {
     match (before, after) {
-        (Surface::Models(_), Surface::Models(_)) | (Surface::Survey(_), Surface::Survey(_)) => true,
+        (Surface::Models(_), Surface::Models(_))
+        | (Surface::Survey(_), Surface::Survey(_))
+        | (Surface::Transcript(_), Surface::Transcript(_)) => true,
         (Surface::AgentPage(before), Surface::AgentPage(after)) => before.stands(after),
         (before, after) => before == after,
     }

@@ -23,7 +23,10 @@ export const openRequestCards: AgentConversationLiveModule['openRequestCards'] =
 	const pages = new LivePageWatch(driver, changed);
 	const requests = new LiveRequests(driver, pages, changed, () => undefined, trust);
 	return {
-		actOnPage: async (step) => answerResult(await driver.act(pageIntent(step))),
+		actOnPage: async (step) =>
+			step.kind === 'go-back'
+				? { kind: 'refused', reason: 'state-changed' }
+				: answerResult(await driver.act(pageIntent(step))),
 		answer: (answer) => requests.answer(answer),
 		dismiss: (requestId) => requests.dismiss(requestId),
 		dispose: () => {

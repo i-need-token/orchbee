@@ -15,7 +15,7 @@ use orchbee_workbench_protocol::{AgentInterfacePage, AgentInterfaceRowKind};
 pub(crate) use recognizer::Recognizers;
 use script::Next;
 pub(crate) use script::{
-    Intent, Open, Outcome, Room, SIDE_QUESTION_COMMAND, Script, StepKey, Stop,
+    Intent, Open, Outcome, Room, SIDE_QUESTION_COMMAND, Script, StepKey, Stop, Target,
 };
 use serde::Deserialize;
 pub(crate) use surface::interface;
@@ -313,6 +313,32 @@ pub(crate) struct Main {
     pub(crate) background: bool,
     /// The side question agy shows above the prompt box.
     pub(crate) side: Option<Side>,
+    /// agy says that Esc, pressed once more, opens the person's messages to go back to.
+    pub(crate) armed: bool,
+}
+
+/// agy's transcript mode, which shows the whole conversation above the empty prompt box and takes
+/// every key until it closes. A key that is none of its own closes it and goes to the box.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(crate) struct Transcript {
+    /// The prompt box and what agy draws around it.
+    pub(crate) main: Main,
+    /// The rows above the prompt box, and then the one that names the keys, which in a wide window
+    /// also tells which lines of the conversation those are.
+    pub(crate) shown: Vec<String>,
+    /// The person's message its keys act on; none until one of them marks it.
+    pub(crate) marked: Option<MarkedMessage>,
+}
+
+/// A message of the person's that agy's transcript mode marks.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(crate) struct MarkedMessage {
+    /// The row of the screen it starts in.
+    pub(crate) row: usize,
+    /// The rows it shows in, joined, without the mark before the first.
+    pub(crate) text: String,
+    /// It reaches the last row above the prompt box, so more of it may stand below.
+    pub(crate) cut: bool,
 }
 
 /// A side question `/btw` asked, which agy answers above the prompt box beside the conversation:
@@ -468,6 +494,7 @@ pub(crate) enum Surface {
     AgentPage(Box<AgentPage>),
     /// The main screen with a survey of agy's in the prompt box's place, where a digit rates agy.
     Survey(Main),
+    Transcript(Box<Transcript>),
 }
 
 /// What choosing an option does, as the conversation view words it.
@@ -506,7 +533,7 @@ pub(crate) struct Reading {
     /// The rows of the main screen's prompt box and of its sub-agent request.
     composer: Option<std::ops::Range<usize>>,
     subagent: Option<std::ops::Range<usize>>,
-    /// The rows of a page or of the prompt box's menu that name its keys.
+    /// The rows of a page, of the prompt box's menu or of the transcript mode that name its keys.
     hint: Option<std::ops::Range<usize>>,
     /// The rows of the question of the side question above the prompt box or a question.
     side: Option<std::ops::Range<usize>>,
@@ -526,13 +553,14 @@ pub(crate) enum Anchor {
     ComposerFooter,
     /// A sub-agent's request and the rows joined to it.
     Subagent,
-    /// The rows of a page or of the prompt box's menu that name its keys, and the rows joined to
-    /// them.
+    /// The rows of a page, of the prompt box's menu or of the transcript mode that name its keys,
+    /// and the rows joined to them.
     Hint,
     /// The question of the side question above the prompt box or a question, and the rows joined
     /// to it.
     Side,
-    /// The marked row of a page of agy's own, down to the page's key hints.
+    /// The marked row of a page of agy's own, or the marked message of its transcript mode, down to
+    /// the key hints.
     Mark,
     /// Every row, of a screen no recognizer reads.
     Screen,
@@ -558,6 +586,9 @@ impl Reading {
                 Some(marked) if anchor == Anchor::Mark => marked.min(hint.start)..hint.end,
                 _ => hint,
             });
+        }
+        if let (Surface::Transcript(transcript), Anchor::Mark) = (&self.surface, anchor) {
+            return Some(transcript.marked.as_ref()?.row..self.hint.clone()?.end);
         }
         let still = |row: usize| !self.volatile.iter().any(|range| range.contains(&row));
         let mut foot = self.block.end;

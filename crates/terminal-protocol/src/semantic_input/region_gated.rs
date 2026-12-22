@@ -23,7 +23,7 @@ pub const SCREEN_REGION_DIGEST_BYTES: usize = 32;
 pub const MAXIMUM_REGION_GATED_PRESSES: u8 = 64;
 
 /// One key a region-gated input may type, as a person's keyboard sends it: a key or a chord of the
-/// fixed table, or an ASCII digit or letter, a capital with Shift.
+/// fixed table, an ASCII digit or letter, a capital with Shift, or `[`.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct RegionGatedKey(u8);
 
@@ -50,7 +50,7 @@ impl RegionGatedKey {
     pub const CONTROL_S: Self = Self(20);
     pub const CONTROL_U: Self = Self(21);
 
-    /// The wire code, which for a digit or a letter is its ASCII code; zero is a paste.
+    /// The wire code, which for a digit, a letter or `[` is its ASCII code; zero is a paste.
     #[must_use]
     pub const fn code(self) -> u8 {
         self.0
@@ -58,20 +58,20 @@ impl RegionGatedKey {
 
     #[must_use]
     pub const fn from_code(code: u8) -> Option<Self> {
-        if matches!(code, 1..=21) || code.is_ascii_alphanumeric() {
+        if matches!(code, 1..=21 | b'[') || code.is_ascii_alphanumeric() {
             Some(Self(code))
         } else {
             None
         }
     }
 
-    /// The key that types `value`, an ASCII digit or letter.
+    /// The key that types `value`, an ASCII digit or letter or `[`.
     pub fn character(value: char) -> Result<Self, ProtocolError> {
         u8::try_from(value)
             .ok()
-            .filter(u8::is_ascii_alphanumeric)
+            .filter(|value| value.is_ascii_alphanumeric() || *value == b'[')
             .map(Self)
-            .ok_or_else(|| invalid_field("RegionGatedKeyInput types only digits and letters"))
+            .ok_or_else(|| invalid_field("RegionGatedKeyInput types only digits, letters and ["))
     }
 
     /// Whether one input may press the key more than once: a key that only moves or deletes.

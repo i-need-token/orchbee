@@ -149,7 +149,7 @@ export function OpenPage({
 		}
 		event.preventDefault();
 		if (ask !== null) answer(ask.no);
-		else if (rewind.asked !== null) rewind.answer(false);
+		else if (rewind.asked !== null) rewind.answer(null);
 		else if (goesBack) goBack();
 		else if (closable) close();
 		else onLeave();

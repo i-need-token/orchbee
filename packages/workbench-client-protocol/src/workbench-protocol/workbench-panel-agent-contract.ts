@@ -376,6 +376,22 @@ const AgentInterfaceIntentSchema = z.discriminatedUnion('kind', [
 		.strictObject({ kind: z.literal('stop-task'), command: interfaceText, above: interfaceAbove })
 		.readonly(),
 	/**
+	 * Takes the conversation back to before a message of the person's, and leaves files as they are:
+	 * `message` is its text or, where not `whole`, the beginning of it, `later` counts the messages
+	 * after it, and `same` those of them with the same text. Its words are in the Agent's prompt box
+	 * then, and what the box held comes back in `displacedTexts`.
+	 */
+	z
+		.strictObject({
+			kind: z.literal('go-back'),
+			message: interfaceText,
+			whole: z.boolean(),
+			later: interfaceAbove,
+			same: interfaceAbove,
+		})
+		.refine(({ later, same }) => same <= later)
+		.readonly(),
+	/**
 	 * Gives the person's decisions on files the Agent wrote for them to review, which the Agent takes
 	 * together. It asks no more about any other file that waits.
 	 */

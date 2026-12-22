@@ -46,7 +46,8 @@ export class LiveRewinds {
 	/** The message a step on `page` goes back to; null for any other step, or where nothing tells which. */
 	target(page: AgentPage | null, step: AgentPageStep): ConversationUserMessage | null {
 		if (page === null || !listsMessages(page)) return null;
-		if (step.kind !== 'press' || step.key !== 'enter' || step.row === null) return null;
+		const picks = step.kind === 'go-back' || (step.kind === 'press' && step.key === 'enter');
+		if (!picks || step.row === null) return null;
 		return listedMessage(this.conversation(), page, step.row);
 	}
 

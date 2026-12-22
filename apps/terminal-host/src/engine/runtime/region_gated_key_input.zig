@@ -88,8 +88,8 @@ fn encodeKey(
     return line.toOwnedSlice(self.allocator);
 }
 
-/// Each key exactly as a person's keyboard delivers it to the Host. A digit's
-/// or letter's text is the byte of `key` itself, its ASCII code.
+/// Each key exactly as a person's keyboard delivers it to the Host. A
+/// character's text is the byte of `key` itself, its ASCII code.
 pub fn stroke(key: *const terminal_input.RegionGatedKey) key_tap.Stroke {
     return switch (key.*) {
         .enter => .{ .name = "Enter" },
@@ -137,10 +137,11 @@ fn chord(text: *const [1]u8, modifiers: terminal_input.Modifiers) key_tap.Stroke
     };
 }
 
-/// The W3C code of the key that types an ASCII digit or letter.
+/// The W3C code of the key that types an ASCII digit or letter or `[`.
 fn codeName(value: u8) []const u8 {
     const digits = "Digit0Digit1Digit2Digit3Digit4Digit5Digit6Digit7Digit8Digit9";
     const letters = "KeyAKeyBKeyCKeyDKeyEKeyFKeyGKeyHKeyIKeyJKeyKKeyLKeyMKeyNKeyOKeyPKeyQKeyRKeySKeyTKeyUKeyVKeyWKeyXKeyYKeyZ";
+    if (value == '[') return "BracketLeft";
     if (std.ascii.isDigit(value)) return digits[@as(usize, value - '0') * 6 ..][0..6];
     return letters[@as(usize, std.ascii.toUpper(value) - 'A') * 4 ..][0..4];
 }

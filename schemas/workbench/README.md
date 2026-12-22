@@ -1570,7 +1570,10 @@ which carries what the person saw when they decided, and optional `knownTexts`. 
   `open-models` and `close-models` nothing; `choose-model` the `label` of a model in the open list
   and an `effort` it offers, or null for the one the list puts it at.
 - **Conversations**: `new-conversation` and `open-conversations` nothing; `resume` the
-  `conversationId` of an earlier conversation, as `conversation` names one.
+  `conversationId` of an earlier conversation, as `conversation` names one. `go-back` takes the
+  conversation back to before a `message` of the person's and leaves files as they are: its text, or
+  where not `whole` the beginning of it, how many messages come `later`, and how many of those say the
+  `same`, which are no more. Its words are in the Agent's prompt box then.
 - **Pages the Agent shows in its prompt box's place**: `press-key` the `page`, which is its title as
   read or empty where it scrolled past it, a `key` the page names among its actions, `pgup` or
   `pgdown` for the rows before and after those it shows, or `back` for what was opened last on it,

@@ -298,6 +298,8 @@ function stepped(page: AgentPage, step: AgentPageStep): AgentPage | null {
 	switch (step.kind) {
 		case 'close':
 			return null;
+		case 'go-back':
+			return null;
 		case 'fill':
 			return page.field === null ? page : { ...page, field: { ...page.field, text: step.text } };
 		case 'tab':
@@ -349,7 +351,8 @@ function onPage(stage: ScenarioStage): ConversationActions['actOnPage'] {
 		stage.reply(STEP_MS, DONE).then((result) => {
 			stage.update((snapshot) => {
 				const { agentPage: page, conversation } = snapshot;
-				const chosen = step.kind === 'press' && step.key === 'enter' ? step.row : null;
+				const picks = step.kind === 'go-back' || (step.kind === 'press' && step.key === 'enter');
+				const chosen = picks ? step.row : null;
 				const message =
 					page?.title === REWIND.title && chosen !== null
 						? listedMessage(conversation, page, chosen)

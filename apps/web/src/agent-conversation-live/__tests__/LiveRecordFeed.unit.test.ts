@@ -379,7 +379,7 @@ describe('a conversation the person goes back in', () => {
 		const { act, answer, feed, terminal } = opened(record(texts));
 		const { goBackTo } = terminal;
 		if (goBackTo === null) throw new Error('The Session runs commands.');
-		const gone = goBackTo('1');
+		const gone = goBackTo('1', 'change');
 		feed.setInterface(messageList(['three'], { first: 3, last: 4, total: 4 }));
 		await answer(reply(CONFIRMED));
 		feed.setInterface(messageList(texts));
