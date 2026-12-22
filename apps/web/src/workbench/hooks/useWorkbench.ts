@@ -222,6 +222,7 @@ import {
 	useWorkbenchHostReplacement,
 	type WorkbenchHostReplacementView,
 } from './useWorkbenchHostReplacement';
+import { useWorkbenchKeysAfterPress } from './useWorkbenchKeysAfterPress';
 import type { WorkbenchClientUpdate } from '../types/workbench-client-update';
 import type { WorkbenchAgentNavigationInput } from '../model/project-workbench-agent-overview';
 import {
@@ -1198,7 +1199,6 @@ export function useWorkbench({
 		() => new WorkbenchAgentPanelViews(storage, () => mobileLayout.current),
 	);
 	const [floatDrop] = React.useState(() => new WorkbenchFloatDrop());
-	const giveAreaKeys = useMemoizedFn(() => {
 	const [tabRowDrag] = React.useState(
 		() =>
 			new WorkbenchTabRowDrag((terminalContextId) => {
@@ -1206,6 +1206,7 @@ export function useWorkbench({
 				return context?.tabModel.getSnapshot().tabs.map((tab) => tab.id) ?? [];
 			}),
 	);
+	const giveAreaKeys = useMemoizedFn(() => {
 		focusRouting.returnKeyboard();
 	});
 	const giveLostKeys = useMemoizedFn(() => {
@@ -1221,13 +1222,13 @@ export function useWorkbench({
 		() => ({
 			float: floatDrop,
 			hover: dragHover,
-			menu: contentMoveMenu,
 			rowDrag: tabRowDrag,
-			scene: (terminalContextId) =>
+			menu: contentMoveMenu,
 			placeInRow: (terminalContextId) => {
 				const context = projectWorkspaceRuntime.getTerminalContext(terminalContextId);
 				return context === null ? 0 : placeAfterShownTab(context.tabModel.getSnapshot(), true);
 			},
+			scene: (terminalContextId) =>
 				readWorkbenchMoveScene(projectWorkspaceRuntime, terminalContextId),
 		}),
 		[contentMoveMenu, dragHover, floatDrop, projectWorkspaceRuntime, tabRowDrag],
@@ -1344,12 +1345,12 @@ export function useWorkbench({
 	const areaDrags = useWorkbenchAreaDrags({
 		authority: authorityNotice.authority,
 		float: floatDrop,
-		hiddenDockedAreas,
 		giveKeysBack: giveLostKeys,
+		hiddenDockedAreas,
 		hover: dragHover,
 		invoke: actions.invoke,
-		projectWorkspaceRuntime,
 		rowDrag: tabRowDrag,
+		projectWorkspaceRuntime,
 	});
 	const hostReplacement = useWorkbenchHostReplacement(clientUpdate);
 	const startAgent = useMemoizedFn((input: WorkbenchAgentStartInput) => {
@@ -1825,12 +1826,8 @@ export function useWorkbench({
 		invokeConfiguredCommandKey,
 		shortcutScopes,
 	);
-	useWorkbenchAreaFocus(
-		projectWorkspaceRuntime,
-		floatingWindows,
-		shortcutScopeReference,
-		giveAreaKeys,
-	);
+	useWorkbenchAreaFocus(projectWorkspaceRuntime, floatingWindows, shortcutScopeReference);
+	useWorkbenchKeysAfterPress(projectWorkspaceRuntime, shortcutScopeReference, giveAreaKeys);
 
 	// The sidebar, the Tab bar and the panels skip renders whose inputs keep their identity, so the
 	// callbacks and message sets handed to them stay the same object from render to render.

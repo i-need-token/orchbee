@@ -72,7 +72,6 @@ export function useWorkbenchAreaFocus(
 	runtime: WorkbenchProjectWorkspaceRuntime,
 	windows: WorkbenchFloatingWindows,
 	rootReference: React.RefObject<HTMLElement | null>,
-	focusTerminal: () => void,
 ): void {
 	// A request that names an Area, as a control from the Session does, brings it in front first.
 	React.useLayoutEffect(
@@ -97,16 +96,7 @@ export function useWorkbenchAreaFocus(
 		const root = rootReference.current;
 		if (root === null) return undefined;
 		const { ownerDocument } = root;
-		// A press that uncovers the docked Area gives it the keys as it ends: until then the press would
-		// leave them on the Tab.
-		let uncovered = false;
-		const settle = (): void => {
-			if (!uncovered) return;
-			uncovered = false;
-			focusTerminal();
-		};
 		const take = (event: Event): void => {
-			if (event.type === 'pointerdown') uncovered = false;
 			const { target } = event;
 			if (!(target instanceof Element) || !root.contains(target)) return;
 			const floating = resolveWorkbenchFloatingAreaFromTarget(target);
@@ -119,21 +109,17 @@ export function useWorkbenchAreaFocus(
 			if (docked === null) return;
 			const workspace = shownWorkspace(runtime);
 			if (workspace !== undefined && pressesTab(event, target)) {
-				const before = windows.of(workspace.id);
 				windows.dispatch(workspace.id, { type: 'terminal-replaced' });
-				uncovered = windows.of(workspace.id) !== before;
 			}
 			runtime.focusArea(docked.getAttribute('data-terminal-context-id'));
 		};
-		ownerDocument.addEventListener('click', settle, true);
 		ownerDocument.addEventListener('pointerdown', take, true);
 		ownerDocument.addEventListener('focusin', take, true);
 		return () => {
-			ownerDocument.removeEventListener('click', settle, true);
 			ownerDocument.removeEventListener('pointerdown', take, true);
 			ownerDocument.removeEventListener('focusin', take, true);
 		};
-	}, [focusTerminal, rootReference, runtime, windows]);
+	}, [rootReference, runtime, windows]);
 	React.useLayoutEffect(() => {
 		let shownId = shownWorkspace(runtime)?.id ?? null;
 		const follow = (): void => {

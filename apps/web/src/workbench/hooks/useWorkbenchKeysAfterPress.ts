@@ -1,0 +1,94 @@
+import * as React from 'react';
+
+import type { WorkbenchProjectWorkspaceRuntime } from '../model/WorkbenchProjectWorkspaceRuntime';
+import {
+	resolveWorkbenchFocusRegionFromTarget,
+	resolveWorkbenchTabRowFocus,
+} from '../utils/workbench-focus-dom';
+
+/** What a mouse press moved the keys from, and where it landed. */
+interface Press {
+	/** The Area whose Tab row was pressed on a Tab, and that Tab, or on its blank part. */
+	readonly row: { readonly tabId: string | null; readonly terminalContextId: string } | null;
+	readonly before: Element | null;
+	readonly pointerId: number;
+	readonly target: Element;
+}
+
+/** Whether the keys are nowhere, where nothing typed would show. */
+function keysNowhere(ownerDocument: Document): boolean {
+	const { activeElement } = ownerDocument;
+	return activeElement === null || activeElement === ownerDocument.body;
+}
+
+/**
+ * Keeps the keys with what the person works in while the mouse presses something that has no use for
+ * them. The browser moves them to a pressed control, or nowhere from a blank part of the window, and
+ * what is typed next would be lost. So as the press ends, a Tab its Area shows already and the blank
+ * part of a Tab row give them to what that Area shows, and a control of no region, as a column's
+ * toggle, and a blank place leave them where they were. A press that selected text keeps its selection,
+ * and a finger's press raises no keyboard.
+ */
+export function useWorkbenchKeysAfterPress(
+	runtime: WorkbenchProjectWorkspaceRuntime,
+	rootReference: React.RefObject<HTMLElement | null>,
+	giveAreaKeys: () => void,
+): void {
+	React.useEffect(() => {
+		const root = rootReference.current;
+		const view = root?.ownerDocument.defaultView ?? null;
+		if (root === null || view === null) return undefined;
+		const { ownerDocument } = root;
+		let press: Press | null = null;
+		const begin = (event: PointerEvent): void => {
+			press = null;
+			const { target } = event;
+			if (event.button !== 0 || !event.isPrimary || event.pointerType === 'touch') return;
+			if (!(target instanceof Element) || !root.contains(target)) return;
+			const choosesSeveral = event.ctrlKey || event.metaKey || event.shiftKey;
+			const onControl = target.closest('button, input') !== null;
+			press = {
+				before: ownerDocument.activeElement,
+				pointerId: event.pointerId,
+				row: choosesSeveral || onControl ? null : resolveWorkbenchTabRowFocus(target),
+				target,
+			};
+		};
+		const end = (event: PointerEvent): void => {
+			const ended = press;
+			if (ended === null || ended.pointerId !== event.pointerId) return;
+			press = null;
+			const { before, row, target } = ended;
+			if (row !== null) {
+				const tabs = runtime.getTerminalContext(row.terminalContextId)?.tabModel.getSnapshot();
+				// Another Tab hands the keys over by itself, once it shows.
+				if (row.tabId === null || row.tabId === tabs?.activeTabId) giveAreaKeys();
+				return;
+			}
+			const { activeElement } = ownerDocument;
+			const onFrame =
+				activeElement !== null &&
+				activeElement.contains(target) &&
+				activeElement.closest('button') !== null &&
+				resolveWorkbenchFocusRegionFromTarget(activeElement) === null;
+			if (!onFrame && !keysNowhere(ownerDocument)) return;
+			if (ownerDocument.getSelection()?.isCollapsed === false) return;
+			if (before instanceof HTMLElement && before !== activeElement && before.isConnected) {
+				before.focus({ preventScroll: true });
+				if (ownerDocument.activeElement === before) return;
+			}
+			giveAreaKeys();
+		};
+		const drop = (): void => {
+			press = null;
+		};
+		view.addEventListener('pointerdown', begin, true);
+		view.addEventListener('pointerup', end, true);
+		view.addEventListener('pointercancel', drop, true);
+		return () => {
+			view.removeEventListener('pointerdown', begin, true);
+			view.removeEventListener('pointerup', end, true);
+			view.removeEventListener('pointercancel', drop, true);
+		};
+	}, [giveAreaKeys, rootReference, runtime]);
+}
