@@ -1813,7 +1813,7 @@
 							"type": "object",
 							"properties": {
 								"kind": {
-									"enum": ["primary", "caller"]
+									"enum": ["primary", "caller", "client-view"]
 								}
 							},
 							"required": ["kind"],

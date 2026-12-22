@@ -5,6 +5,7 @@ use super::*;
 fn plugin_context_preflight_uses_exact_caller_or_client_and_refuses_selection_races() {
     for case in [
         "client",
+        "window",
         "caller-child",
         "explicit",
         "busy",
@@ -14,15 +15,15 @@ fn plugin_context_preflight_uses_exact_caller_or_client_and_refuses_selection_ra
     ] {
         let fixture = Fixture::new();
         let listener = LocalListener::bind(fixture.rendezvous().client_socket_path()).unwrap();
-        let submitted = matches!(case, "client" | "caller-child" | "explicit" | "busy");
+        let submitted = matches!(
+            case,
+            "client" | "window" | "caller-child" | "explicit" | "busy"
+        );
         let server = peer(&fixture, listener, move |mut stream| {
             snapshot_reply(&mut stream);
             let mut listed = None;
             if case != "caller-child" {
-                let mut selected = record(10, 6);
-                if case == "busy" {
-                    selected["view"]["phase"] = json!("busy");
-                }
+                let mut selected = enrichment::listed(10, 6, case);
                 if case == "wrong-tab" {
                     selected["view"]["selection"]["tabId"] = json!(id(99));
                 }

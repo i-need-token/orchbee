@@ -775,12 +775,13 @@ impl AgentProjectionFixture {
                     }
                 }
             }
+            // Area by Area, as the CLI reads them; the snapshot lists its contexts by ID.
+            let contexts = &self.snapshot.terminal_contexts;
             let mut expected = Vec::new();
-            for tab in self
-                .snapshot
-                .terminal_contexts
-                .iter()
-                .flat_map(|context| &context.tabs)
+            for tab in (self.snapshot.navigation.workspaces.iter())
+                .flat_map(|workspace| workspace.terminal_contexts())
+                .filter_map(|id| (contexts.iter()).find(|area| &area.terminal_context_id == id))
+                .flat_map(|area| &area.tabs)
             {
                 collect(&tab.root, &mut expected);
             }

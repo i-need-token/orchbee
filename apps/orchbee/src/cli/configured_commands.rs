@@ -217,12 +217,13 @@ fn execute(
         let (context, member) = super::plugin_preparation::context::observe(
             &mut client,
             &snapshot,
-            super::plugin_preparation::context::Source::current(Some(&record.client_id)),
+            super::plugin_preparation::context::Source::member(&record.client_id),
             (**provided).clone(),
             operation_id.as_str(),
             deadline,
             signals,
-        )?;
+        )
+        .map_err(client_control::selection::client_refused)?;
         let source = match (record.view.selection.as_ref(), member) {
             (Some(selection), Some(member)) => Some(ConfiguredCommandSource {
                 client_id: record.client_id.clone(),

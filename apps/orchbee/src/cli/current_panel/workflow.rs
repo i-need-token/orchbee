@@ -5,9 +5,10 @@ use super::{
 use crate::cli::{
     Failure, FailureKind,
     caller_context::PanelTarget,
-    client_control::{exchange::exchange, selection, view_fence::ViewFence},
+    client_control::{exchange::exchange, selection},
     command_interrupt::{ArmedSignals, Finish},
     console_interrupt::SignalWatch,
+    current_presentation::{self, Origin, Resolved},
     query, results, stage_details, workbench_query,
 };
 use orchbee_workbench_protocol::{ClientViewAction, ClientViewOutcome};
@@ -114,7 +115,6 @@ fn collect(
     check_pending(deadline, signals)?;
     let result = match command {
         QueryCommand::PanelCurrent(_) => (|| {
-            use crate::cli::current_presentation::{self, Origin, Resolved};
             let projection = results::project(&QueryCommand::PanelGet(panel.clone()), &snapshot)?;
             let results::Projection::PanelGet(doc) = &projection else {
                 return Err(Failure::new(FailureKind::InternalFailure));
@@ -129,19 +129,14 @@ fn collect(
                 let panel_id =
                     orchbee_workbench_protocol::WorkbenchPanelId::parse(&doc.row.panel_id)
                         .map_err(|_| Failure::new(FailureKind::InternalFailure))?;
-                // The current member depends on the Client's selection and member, not its whole
-                // view, which also steps when unrelated commits refresh the Client.
-                Some(Origin::Client(Box::new(
-                    current_presentation::read_with_receipt(
-                        &mut client,
-                        &snapshot,
-                        record,
-                        &panel_id,
-                        ViewFence::Selection,
-                        deadline,
-                        signals,
-                    )?,
-                )))
+                Some(current_presentation::shown(
+                    &mut client,
+                    &snapshot,
+                    record,
+                    &panel_id,
+                    deadline,
+                    signals,
+                )?)
             } else if let Some(terminal) = caller_terminal {
                 Some(Origin::Caller(terminal))
             } else {
@@ -177,26 +172,29 @@ fn collect(
                 .and_then(|record| record.view.selection.as_ref())
                 .and_then(|selection| selection.panel_id.clone());
             let member = if let (Some(selected), Some(panel_id)) = (&selected, &panel_id) {
-                Some(
-                    crate::cli::current_presentation::read_with_receipt(
-                        &mut client,
-                        &snapshot,
-                        selected,
-                        panel_id,
-                        ViewFence::Selection,
-                        deadline,
-                        signals,
-                    )?
-                    .member,
-                )
+                let origin = current_presentation::shown(
+                    &mut client,
+                    &snapshot,
+                    selected,
+                    panel_id,
+                    deadline,
+                    signals,
+                )?;
+                let projection =
+                    results::project(&QueryCommand::PanelGet(panel.clone()), &snapshot)?;
+                let results::Projection::PanelGet(doc) = &projection else {
+                    return Err(Failure::new(FailureKind::InternalFailure));
+                };
+                Some((selected, Resolved::new(doc, origin)?))
             } else {
                 None
             };
             let terminal = if let Some(terminal) = caller_terminal {
                 crate::invocation::Target::Id(terminal.to_string())
-            } else if let Some(member) = &member {
+            } else if let Some((_, member)) = &member {
                 let binding = member
-                    .binding()
+                    .binding
+                    .as_ref()
                     .ok_or_else(|| failure(FailureKind::NotFound))?;
                 crate::invocation::Target::Id(binding.terminal_id.to_string())
             } else {
@@ -221,22 +219,15 @@ fn collect(
             if final_snapshot.revision != snapshot.revision {
                 return Err(crate::cli::query::workbench_failure("workbench-changed"));
             }
-            if let (Some(selected), Some(panel_id), Some(original)) =
-                (&selected, &panel_id, &member)
-            {
-                let final_member = crate::cli::current_presentation::reread(
+            if let Some((selected, member)) = &member {
+                current_presentation::confirm(
                     &mut client,
                     &snapshot,
                     selected,
-                    panel_id,
-                    ViewFence::Selection,
+                    member,
                     deadline,
                     signals,
-                )?
-                .member;
-                if !original.same_member(&final_member) {
-                    return Err(crate::cli::query::workbench_failure("client-changed"));
-                }
+                )?;
             }
             Ok(result)
         })(),
@@ -244,7 +235,8 @@ fn collect(
     };
     // Cancellation/expiry wins over a provisional transport fault; session drops before output.
     check_pending(deadline, signals)?;
-    result.map_err(|mut error| {
+    result.map_err(|error| {
+        let mut error = selection::client_refused(error);
         // Enrichment failures have their own closed envelopes and provenance contracts.
         if error.failure_schema.is_some() {
             error

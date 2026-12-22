@@ -122,7 +122,7 @@ fn execute(
         let (context, member) = context::observe(
             &mut client,
             &snapshot,
-            context::Source::current(Some(&selected.client_id)),
+            context::Source::member(&selected.client_id),
             PluginInvocationContext::default(),
             id.as_str(),
             deadline,

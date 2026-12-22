@@ -52,6 +52,7 @@
 								"program-unavailable",
 								"interrupted",
 								"client-unavailable",
+								"client-refused",
 								"destination-unavailable",
 								"invalid-receipt",
 								"layout-changed",
@@ -72,6 +73,37 @@
 								"content-unsaved",
 								"page-unsaved"
 							]
+						},
+						"clientReason": {
+							"enum": [
+								"busy",
+								"modal-open",
+								"insufficient-space",
+								"stale-view",
+								"target-unavailable",
+								"projection-unavailable",
+								"interrupted",
+								"client-disconnected",
+								"expired",
+								"unsupported",
+								"peek-busy",
+								"agent-pages-disabled"
+							]
+						}
+					},
+					"if": {
+						"properties": {
+							"reason": {
+								"const": "client-refused"
+							}
+						}
+					},
+					"then": {
+						"required": ["clientReason"]
+					},
+					"else": {
+						"not": {
+							"required": ["clientReason"]
 						}
 					}
 				}

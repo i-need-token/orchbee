@@ -3,7 +3,7 @@ mod closing;
 mod view;
 mod workspace;
 use super::{
-    error, exchange, launch, ownership,
+    client_refused, error, exchange, launch, ownership,
     receipt::{Change, Receipt},
     targeting::Destination,
 };
@@ -265,17 +265,17 @@ impl<'a> Engine<'a> {
         {
             return Ok(());
         }
-        // A replaced Tab's focused or first terminal; a file or page has no directory.
+        // A replaced Tab's focused terminal, or its first where no Client names a focus there; a
+        // file or page has no directory.
         let panel = if let Some(old) = old {
-            if self.selected.is_some() {
-                self.read_layout(&context, &old)?
-                    .focused_panel_id
-                    .filter(|panel| ownership::member(&old.root, panel, 0).is_some())
-            } else {
-                crate::cli::results::panel_ids_in(&old.root)
+            let terminal =
+                |panel: &WorkbenchPanelId| ownership::member(&old.root, panel, 0).is_some();
+            match self.focused_panel(&context, &old)? {
+                Some(focused) => Some(focused).filter(terminal),
+                None => crate::cli::results::panel_ids_in(&old.root)
                     .into_iter()
-                    .find(|panel| ownership::member(&old.root, panel, 0).is_some())
-                    .cloned()
+                    .find(|panel| terminal(panel))
+                    .cloned(),
             }
         } else {
             source

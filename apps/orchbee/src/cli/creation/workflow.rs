@@ -734,7 +734,11 @@ fn prepare(
             deadline,
             signals,
         )?;
-        let member = match answer.reply.as_ref().map(|reply| &reply.outcome) {
+        let outcome = answer.reply.as_ref().map(|reply| &reply.outcome);
+        if let Some(failure) = control::submission_refusal(answer.exit_code(), outcome) {
+            return Err(selection::client_refused(failure));
+        }
+        let member = match outcome {
             Some(ClientViewOutcome::Operation { operation }) => match &operation.status {
                 orchbee_workbench_protocol::ClientViewControlStatus::PresentationRead {
                     presentation,

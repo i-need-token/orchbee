@@ -252,8 +252,16 @@ pub(super) fn enrich(document: Option<&Document>, result: &mut Value) {
     }
 }
 
-/// Reuse the exact installed-member observation captured before enrichment.
+/// Reuse the exact installed-member observation captured before enrichment. A Desktop window's view,
+/// which names a terminal alone, tells nothing of its viewport.
 pub(super) fn from_current(member: &super::current_presentation::Resolved) -> Option<Document> {
+    if member.viewed() {
+        return Some(Document {
+            operations: vec![],
+            unsupported: true,
+            rows: BTreeMap::new(),
+        });
+    }
     member.client().map(|read| Document {
         operations: vec![],
         unsupported: false,

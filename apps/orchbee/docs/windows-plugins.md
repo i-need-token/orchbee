@@ -137,12 +137,12 @@ Server validates source membership and canonical labels, fixes `invocationSource
 
 The CLI selects the explicit target Panel for split/zoomed context and the destination Workspace's remembered focus for Tab context. The CLI derives this source from the already resolved canonical creation command, never from a display label or a pending navigation intent. Overlay retains the original selected primary/child member. The existing private context uses native invocation source/correlation conventions. Pane launch does not automatically copy selection text .
 
-| Creation source               | Observation and absence policy                                                                                                                                                     |
-| ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Split or zoomed               | The exact target Panel and its canonical Tab/Workspace; use the actual caller/Client primary or child only when it belongs to that target, otherwise observe the canonical primary |
-| Tab in the current context    | The caller or selected Client's actual focus and primary/child member                                                                                                              |
-| Tab in an inactive context    | The exact observing Client's read-only remembered active Tab and layout focus; verify canonical parent membership, then observe that Panel's primary                               |
-| Empty or headless destination | Canonical Workspace label, cwd and worktree when available; omit unknown Tab, focus and physical facts rather than guessing the first tree member                                  |
+| Creation source               | Observation and absence policy                                                                                                                                                                                |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Split or zoomed               | The exact target Panel and its canonical Tab/Workspace; use the actual caller/Client primary or child only when it belongs to that target, otherwise observe the canonical primary                            |
+| Tab in the current context    | The caller or selected Client's actual focus and primary/child member                                                                                                                                         |
+| Tab in an inactive context    | The exact observing Client's read-only remembered active Tab and layout focus, or what a Desktop window's `workspace-view` shows there; verify canonical parent membership, then observe that Panel's primary |
+| Empty or headless destination | Canonical Workspace label, cwd and worktree when available; omit unknown Tab, focus and physical facts rather than guessing the first tree member                                                             |
 
 Client owns remembered Tab/focus; Session owns canonical membership and labels; the existing physical collector owns corroborated cwd/Agent observations and temporary viewer cleanup. A background layout probe uses a canonical Panel solely as its query anchor, never as a focus fallback. Native child-terminal selection in an inactive context is not exposed by these read-only memory contracts, so the background source is the canonical primary.
 

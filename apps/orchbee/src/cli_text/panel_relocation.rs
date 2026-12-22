@@ -25,12 +25,8 @@ impl super::CliText {
             value.as_str()
         };
         let cause = match (self.locale, field("reason")) {
-            (locale, Some("client-refused")) => {
-                let reason = self.client_control_reason(field("clientReason").unwrap_or(""));
-                match locale {
-                    Locale::EnUs => format!("The client refused: {reason}."),
-                    Locale::ZhCn => format!("客户端拒绝了：{reason}。"),
-                }
+            (_, Some("client-refused")) => {
+                self.cli_client_refused(field("clientReason").unwrap_or(""))
             }
             (Locale::EnUs, Some("client-selection-changed")) => {
                 "The client's focus changed meanwhile.".to_owned()

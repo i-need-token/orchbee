@@ -40,7 +40,8 @@ pub(in crate::cli) fn resolve(
     .map(|(context, _)| context)
 }
 
-/// Retain the actual passive Client member for callers that already pinned a source.
+/// Retain the actual passive Client member for callers that already pinned a source. A `source` that
+/// needs the member always yields it for a Client's terminal, or fails with the Client's refusal.
 pub(in crate::cli) fn observe(
     client: &mut LocalClient,
     snapshot: &Snapshot,
@@ -57,6 +58,7 @@ pub(in crate::cli) fn observe(
     Failure,
 > {
     signals.check_before(deadline)?;
+    let needs_member = source.needs_member;
     let observed = source.prepare(client, snapshot, deadline, signals)?;
     let pane_source::Observation {
         mut context,
@@ -91,15 +93,19 @@ pub(in crate::cli) fn observe(
         let origin = if let Some(record) = &selected {
             let id = WorkbenchPanelId::parse(&panel.row.panel_id).map_err(|_| invalid())?;
             // A plugin source depends on the Client's selection and member, not its whole view.
-            Origin::Client(Box::new(current_presentation::read_with_receipt(
-                client,
-                snapshot,
-                record,
-                &id,
-                ViewFence::Selection,
-                deadline,
-                signals,
-            )?))
+            if needs_member {
+                Origin::Client(Box::new(current_presentation::read_with_receipt(
+                    client,
+                    snapshot,
+                    record,
+                    &id,
+                    ViewFence::Selection,
+                    deadline,
+                    signals,
+                )?))
+            } else {
+                current_presentation::shown(client, snapshot, record, &id, deadline, signals)?
+            }
         } else if let Some(terminal) = terminal {
             Origin::Caller(terminal)
         } else {

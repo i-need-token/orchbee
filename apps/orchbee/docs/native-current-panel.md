@@ -36,13 +36,13 @@ The snapshot and Client record are successive observations. `panel current` pins
 selected Client's selection and current member before joining Agent, terminal, report,
 metadata and viewport observations for that member. It never reselects a Client or redirects to a new
 Panel. Before publication, the canonical revision must still match and the Client must still show
-the same selection and member token. The Client's view revision is not fenced: it also steps when
-an unrelated commit refreshes the Client. A Client read refused only as stale or busy is addressed
-again at the Client's current view revision, at most eight times in all, while a changed selection
-fails as `client-changed`. A Client read answered at a later Workbench revision fails as
-`workbench-changed`, like the canonical check. A move away and back therefore passes only when it
-leaves the member token unchanged. These fences do not make Host/process/scroll observations
-atomic; each retains its own provenance.
+the same selection and member token, or the same terminal in a Desktop window. The Client's view
+revision is not fenced: it also steps when an unrelated commit refreshes the Client. A Client read
+refused only as stale or busy is addressed again at the Client's current view revision, at most
+eight times in all, while a changed selection fails as `client-changed`. A Client read answered at a
+later Workbench revision fails as `workbench-changed`, like the canonical check. A move away and
+back therefore passes only when it leaves the member token unchanged. These fences do not make
+Host/process/scroll observations atomic; each retains its own provenance.
 
 Explicit/caller `panel current` reads remain headless: they receive resolved-member Agent membership, terminal
 title, directory and process observations, but no inferred Client focus. `scroll` is null with
@@ -101,6 +101,13 @@ the selected Presentation, binding, attachment generation and pane incarnation. 
 membership is unavailable, never a fallback to the primary. Existing process-info v1 already
 identifies the exact terminal and Presentation and remains closed.
 
+A Desktop window refuses the `Presentation` read. Its `workspace-view` read names the terminal each
+Panel of a shown Tab shows, and the snapshot at the same revision gives that terminal's binding. Both
+commands take the terminal from there and read it again before publication: the window must still
+select the same Panel and name the same terminal, while an attachment change is not seen. A Session
+or window without that read keeps the window's refusal, published as `client-refused` with its
+`clientReason`.
+
 The workflow is snapshot → exact member read → Host process read/viewer cleanup → canonical
 revision fence → exact member read. Both Client reads require the original selection under the
 same fence as `panel current`; their Presentation ID, binding, attachment generation and
@@ -125,9 +132,11 @@ writes](windows-panel-agent-reports.md#exact-member-targets) select an explicit 
 Explicit Panel targets choose their primary (including an unbound primary), caller metadata
 chooses that exact bound terminal, and Client targets use the passive exact-member read.
 `currentPresentation` identifies this member, its canonical label/override/binding and origin
-(`primary`, `caller`, `client` with local attachment generation/incarnation, or
-`client-unbound` with selection generation). Canonical
-`primaryPresentation` and `childPresentations` retain their actual structure. Panel Get/List retain their existing primary semantics.
+(`primary`, `caller`, `client` with local attachment generation/incarnation,
+`client-unbound` with selection generation, or `client-view` for the terminal a Desktop window's view
+names, whose `scrollObservation` is `unsupported`). Canonical `primaryPresentation` and
+`childPresentations` retain their actual structure. Panel Get/List retain their existing primary
+semantics.
 
 Current Agent membership, terminal title/directory/runtime, reports, metadata and Client scroll
 all use the same resolved member. Exact report reads validate Presentation ID, owning Panel and
@@ -138,10 +147,11 @@ read/fence order remain unchanged. Headless reads do not infer Client focus or s
 
 A Client member read brackets the joins and final canonical-revision check. Both receipts require
 the original Client selection; local member tokens must agree, while viewport updates and
-view-revision steps alone are allowed. Both operation IDs are retained in query provenance. Missing member,
-canonical change, reattachment or selection change yields no partial result. This uses one admitted
-session, the original five-second deadline, and existing signal/viewer cleanup owners. It does not
-claim atomic Host/process/Agent observations, and creates no input or focus effects.
+view-revision steps alone are allowed. Both operation IDs are retained in query provenance, which
+lists none for a Desktop window's view. Missing member, canonical change, reattachment or selection
+change yields no partial result. This uses one admitted session, the original five-second deadline,
+and existing signal/viewer cleanup owners. It does not claim atomic Host/process/Agent observations,
+and creates no input or focus effects.
 
 No new dependency or durable migration is required; the unbound wire alternative is described below.
 Roll out the updated native CLI with its existing matched cohort, and roll back by source. [Report

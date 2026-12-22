@@ -94,9 +94,9 @@ caller's directory.
 First create the complete unbound tree with one `tab.create-layout` transaction. Labels and ordered
 members are present immediately. Then bind only starting members through
 exact `panel.create-terminal` commands, primary before children. Missing root cwd follows the
-replaced Tab's remembered focused primary with a Client, or its first primary headlessly;
-otherwise it follows the caller's primary in the destination Area, else the selected Client's
-focused primary there, else the default.
+replaced Tab's remembered focused primary with a TUI, the focused one with a Desktop window that
+shows that Tab, or its first primary otherwise; without a replaced Tab it follows the caller's
+primary in the destination Area, else the selected Client's focused primary there, else the default.
 A split primary follows its source primary's cwd or inherited directory; children follow their
 primary or the same inherited directory. An unbound primary never borrows a child's runtime.
 Explicit cwd wins. Every intended member must reach Started before readiness and old-Tab Close.

@@ -23,8 +23,8 @@ use crate::{
 };
 use orchbee_connection_handshake::{WORKBENCH_AREAS, WORKBENCH_WEB_PAGES};
 use orchbee_workbench_protocol::{
-    ClientViewAction, ClientViewOutcome, ClientViewPhase, ClientViewRecord, Snapshot,
-    WorkbenchWorkspaceLayoutTemplate,
+    ClientViewAction, ClientViewControlReason, ClientViewOutcome, ClientViewPhase,
+    ClientViewRecord, Snapshot, WorkbenchWorkspaceLayoutTemplate,
 };
 use serde_json::{Map, json};
 use std::time::{Duration, Instant};
@@ -34,6 +34,15 @@ pub(super) fn error(kind: FailureKind, reason: &'static str) -> Failure {
     Failure::new(kind)
         .failure_schema("orchbee.cli.failure.layout-apply")
         .details(Map::from_iter([("reason".into(), json!(reason))]))
+}
+
+/// The Client refused, or did not finish, a step of this layout for `reason`.
+fn client_refused(reason: ClientViewControlReason) -> Failure {
+    let mut failure = error(FailureKind::Rejected, "client-refused");
+    if let Some(details) = &mut failure.details {
+        details.insert("clientReason".into(), json!(reason));
+    }
+    failure
 }
 
 /// Apply a fully admitted template and retain every known effect when later phases fail.

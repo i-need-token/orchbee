@@ -4,7 +4,11 @@ use crate::{
     cli::{
         Failure, FailureKind,
         caller_context::PanelTarget,
-        client_control::{exchange as control, selection, view_fence::ViewFence},
+        client_control::{
+            exchange as control, selection,
+            view_fence::ViewFence,
+            workspace_view::{self, Area},
+        },
         console_interrupt::SignalWatch,
         query, results,
     },
@@ -12,9 +16,10 @@ use crate::{
     local_client::LocalClient,
 };
 use orchbee_workbench_protocol::{
-    ClientViewAction, ClientViewAvailability, ClientViewControl, ClientViewControlStatus,
-    ClientViewIntent, ClientViewOutcome, ClientViewRecord, PluginInvocationContext, Snapshot,
-    WorkbenchClientId, WorkbenchPanelId, WorkbenchTabId, WorkbenchTerminalContextId,
+    ClientKind, ClientViewAction, ClientViewAvailability, ClientViewControl,
+    ClientViewControlStatus, ClientViewIntent, ClientViewOutcome, ClientViewRecord,
+    PluginInvocationContext, Snapshot, WorkbenchClientId, WorkbenchPanelId, WorkbenchTabId,
+    WorkbenchTerminalContextId,
 };
 use std::time::Instant;
 
@@ -30,6 +35,9 @@ enum TargetSource {
 pub(in crate::cli) struct Source<'a> {
     explicit: Option<&'a WorkbenchClientId>,
     target: TargetSource,
+    /// Whether the request goes on with the Client's own member, which a Desktop window, whose view
+    /// names a terminal alone, cannot give.
+    pub(super) needs_member: bool,
 }
 
 pub(super) struct Observation {
@@ -44,6 +52,15 @@ impl<'a> Source<'a> {
         Self {
             explicit,
             target: TargetSource::Current,
+            needs_member: false,
+        }
+    }
+
+    /// What `client` shows now, for a request that hands the Client's member on.
+    pub(in crate::cli) fn member(client: &'a WorkbenchClientId) -> Self {
+        Self {
+            needs_member: true,
+            ..Self::current(Some(client))
         }
     }
 
@@ -79,7 +96,11 @@ impl<'a> Source<'a> {
                 _ => return Err(invalid()),
             }
         };
-        Ok(Self { explicit, target })
+        Ok(Self {
+            explicit,
+            target,
+            needs_member: overlay,
+        })
     }
 
     fn contains(&self, snapshot: &Snapshot, panel: &Target) -> bool {
@@ -223,6 +244,35 @@ struct Memory {
 
 impl Memory {
     fn read(
+        client: &mut LocalClient,
+        snapshot: &Snapshot,
+        record: &ClientViewRecord,
+        context: &WorkbenchTerminalContextId,
+        deadline: Instant,
+        signals: &mut impl SignalWatch,
+    ) -> Result<Self, Failure> {
+        // A Desktop window reads neither its remembered selections nor its layout; its view of
+        // the Workspace names what the Area shows, and an Area it does not show has nothing.
+        if record.client_kind == Some(ClientKind::Desktop) {
+            let shown =
+                match workspace_view::area(client, snapshot, record, context, deadline, signals)? {
+                    Area::Shown(area) => Some((area.shown_tab_id, area.focused_panel_id)),
+                    Area::Hidden => Some((None, None)),
+                    Area::Unread => None,
+                };
+            if let Some((tab, focus)) = shown {
+                return Ok(Self {
+                    context: context.clone(),
+                    tab,
+                    focus,
+                });
+            }
+        }
+        Self::remembered(client, snapshot, record, context, deadline, signals)
+    }
+
+    /// The selection and layout focus a TUI remembers for the Area.
+    fn remembered(
         client: &mut LocalClient,
         snapshot: &Snapshot,
         record: &ClientViewRecord,

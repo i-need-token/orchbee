@@ -83,6 +83,18 @@ impl super::CliText {
             (Some("orchbee.cli.failure.layout"), Some("content-unsupported")) => {
                 return self.cli_layout_view_unsupported().to_owned();
             }
+            (
+                Some("orchbee.cli.failure.layout-apply" | "orchbee.cli.failure.client-control"),
+                Some("client-refused"),
+            ) => {
+                let reason = failure
+                    .details
+                    .as_ref()
+                    .and_then(|details| details.get("clientReason"))
+                    .and_then(serde_json::Value::as_str)
+                    .unwrap_or("");
+                return format!("{}\n", self.cli_client_refused(reason));
+            }
             (Some("orchbee.cli.failure.layout-apply"), Some(reason)) => {
                 if let Some(message) = self.cli_layout_apply_failure(failure.kind, reason) {
                     return message.to_owned();

@@ -1,6 +1,6 @@
 use super::*;
 
-fn leaf(n: u64, label: &str) -> Value {
+pub(super) fn leaf(n: u64, label: &str) -> Value {
     json!({"kind":"panel","panelId":id(n),
         "primaryPresentation":{"customLabel":null,"presentationId":id(n+100),"label":label,"binding":null},
         "childPresentations":[]})
@@ -10,13 +10,17 @@ fn split_root(first: u64, second: u64, ratio: f64) -> Value {
         "children":[{"slotId":id(51),"node":leaf(first,"First")},
                     {"slotId":id(52),"node":leaf(second,"Second")}]})
 }
-fn split_snapshot() -> Snapshot {
+pub(super) fn split_snapshot() -> Snapshot {
     let mut snapshot = snapshot();
     snapshot.terminal_contexts[0].tabs[0].root =
         serde_json::from_value(split_root(6, 8, 0.3)).unwrap();
     snapshot
 }
-fn outcome(stream: &mut LocalStream, command: &WorkbenchCommand, outcome: WorkbenchCommandOutcome) {
+pub(super) fn outcome(
+    stream: &mut LocalStream,
+    command: &WorkbenchCommand,
+    outcome: WorkbenchCommandOutcome,
+) {
     write_workbench_response(
         stream,
         &WorkbenchResponse::Command(WorkbenchCommandResult {
@@ -377,159 +381,4 @@ fn headless_apply_builds_and_exports_the_shared_tree_in_one_session() {
     assert_eq!(document["result"]["outcome"], "completed");
     assert_eq!(document["result"]["layout"]["root"]["ratio"], 0.7);
     assert!(document["source"]["clientId"].is_null());
-}
-
-/// A Desktop window that shows Tab 11 with `panel` focused. It answers no `layout` read.
-fn desktop(revision: u64, panel: u64) -> Value {
-    json!({"clientId":id(7),"heartbeat":"1","viewRevision":revision.to_string(),
-        "availability":"current","clientKind":"desktop","view":desktop_view(revision, panel)})
-}
-fn desktop_view(revision: u64, panel: u64) -> Value {
-    json!({"workbenchRevision":revision.to_string(),"phase":"ready","selection":{
-        "terminalContextId":id(4),"tabId":id(11),"panelId":id(panel),"zoomed":false,
-        "panelCount":if revision == 12 { 2 } else { 3 }}})
-}
-
-/// A Desktop window has no layout to give, so its view of the Workspace names the Panel the move
-/// lands beside. A window that refuses the read for a reason of its own stops the move, which says
-/// so.
-#[test]
-fn a_move_follows_the_focus_of_a_window_that_gives_no_layout() {
-    for refusal in ["unsupported", "modal-open"] {
-        let fixture = Fixture::new();
-        let listener = LocalListener::bind(fixture.rendezvous().client_socket_path()).unwrap();
-        let handler = peer(&fixture, listener, move |mut stream| {
-            let split = |split: u64, first: Value, second: Value| {
-                json!({"kind":"split","splitId":id(split),"orientation":"horizontal","ratio":0.5,
-                    "children":[{"slotId":id(split+1),"node":first},
-                                {"slotId":id(split+2),"node":second}]})
-            };
-            let mut current = split_snapshot();
-            current.terminal_contexts[0].tabs.push(
-                serde_json::from_value(json!({"tabId":id(11),"label":"Two","pinned":false,
-                    "groupId":null,"root":split(60, leaf(12, "Third"), leaf(14, "Fourth"))}))
-                .unwrap(),
-            );
-            let mut focused = 14;
-            while let Ok(request) = read_workbench_request(&mut stream) {
-                let revision = current.revision.value();
-                match request {
-                    WorkbenchRequest::SnapshotRead(request) => write_workbench_response(
-                        &mut stream,
-                        &WorkbenchResponse::Snapshot(WorkbenchSnapshotResult {
-                            protocol_version: ProtocolVersion,
-                            request_id: request.request_id,
-                            outcome: WorkbenchSnapshotOutcome::Available {
-                                snapshot: current.clone(),
-                            },
-                        }),
-                    )
-                    .unwrap(),
-                    WorkbenchRequest::ClientView(request) => {
-                        let answer = match &request.action {
-                            ClientViewAction::List {} => {
-                                json!({"kind":"listed","clients":[desktop(revision, focused)]})
-                            }
-                            ClientViewAction::Get { .. } => {
-                                json!({"kind":"found","client":desktop(revision, focused)})
-                            }
-                            ClientViewAction::Submit { command } => {
-                                let status = match &command.intent {
-                                    ClientViewIntent::Layout { .. } => {
-                                        json!({"kind":"rejected","reason":refusal})
-                                    }
-                                    ClientViewIntent::WorkspaceView { .. } => json!({
-                                        "kind":"workspace-view-read",
-                                        "workspace":{"workspaceId":id(4),
-                                            "workbenchRevision":revision.to_string(),"shown":true,
-                                            "window":null,
-                                            "focus":{"kind":"area","terminalContextId":id(4)},
-                                            "areas":[{"terminalContextId":id(4),
-                                                "shownTabId":id(11),"visibility":"visible",
-                                                "maximized":false,"focusedPanelId":id(focused),
-                                                "maximizedPanelId":null,"terminals":[]}],
-                                            "fileBar":{"visibility":"hidden","view":"explorer",
-                                                "followsPresentationId":null},
-                                            "peek":{"state":"none"}},
-                                        "view":desktop_view(revision, focused)}),
-                                    ClientViewIntent::Panel { panel_id, .. } => {
-                                        assert_eq!(panel_id.as_str(), id(8));
-                                        focused = 8;
-                                        json!({"kind":"applied","view":desktop_view(revision, 8)})
-                                    }
-                                    other => panic!("no other control: {other:?}"),
-                                };
-                                json!({"kind":"operation",
-                                    "operation":{"command":command,"status":status}})
-                            }
-                            other => panic!("every control settles at once: {other:?}"),
-                        };
-                        view_reply(&mut stream, &request, answer);
-                    }
-                    WorkbenchRequest::Command(command) => {
-                        let WorkbenchAction::PanelRelocate { destination, .. } = &command.action
-                        else {
-                            panic!("one move between Tabs")
-                        };
-                        assert!(matches!(destination,
-                            WorkbenchPanelRelocateDestination::Tab { target_panel_id: Some(target), .. }
-                                if target.as_str() == id(14)));
-                        current.revision = WorkbenchRevision::new(13);
-                        let tabs = &mut current.terminal_contexts[0].tabs;
-                        tabs[0].root = serde_json::from_value(leaf(6, "First")).unwrap();
-                        tabs[1].root = serde_json::from_value(split(
-                            60,
-                            leaf(12, "Third"),
-                            split(70, leaf(14, "Fourth"), leaf(8, "Second")),
-                        ))
-                        .unwrap();
-                        let result = json!({"kind":"panel-relocated","revision":"13",
-                            "terminalContextId":id(4),"tabId":id(5),"panelId":id(8),
-                            "targetTabId":id(11),"splitId":id(70),"firstSlotId":id(71),
-                            "secondSlotId":id(72)});
-                        outcome(
-                            &mut stream,
-                            &command,
-                            serde_json::from_value(result).unwrap(),
-                        );
-                    }
-                    other => panic!("no other request: {other:?}"),
-                }
-            }
-        });
-        let output = fixture.run(&[
-            "panel",
-            "move",
-            "@panel:0x8",
-            "--into-tab",
-            "@tab:0xb",
-            "--direction",
-            "right",
-            "--format=json",
-        ]);
-        handler.join().unwrap();
-        let printed = String::from_utf8_lossy(&output.stdout);
-        let document: Value = serde_json::from_slice(&output.stdout).unwrap();
-        validate(
-            &document,
-            include_str!("../../src/cli/schemas/orchbee.panel.move.json"),
-        );
-        let result = &document["result"];
-        if refusal == "unsupported" {
-            assert!(output.status.success(), "{printed}");
-            assert_eq!(result["outcome"], "completed", "{printed}");
-            assert_eq!(result["movement"]["result"]["targetTabId"], id(11));
-            assert_eq!(result["sourceLayout"], Value::Null);
-        } else {
-            assert_eq!(output.status.code(), Some(3), "{printed}");
-            assert_eq!(result["movement"], Value::Null, "{printed}");
-            let failure = &result["failure"];
-            assert_eq!(failure["details"]["clientReason"], refusal, "{printed}");
-            validate(
-                &json!({"schema":failure["schema"],"version":failure["version"],
-                    "failure":{"kind":failure["kind"],"details":failure["details"]}}),
-                include_str!("../../src/cli/schemas/orchbee.cli.failure.panel-move.json"),
-            );
-        }
-    }
 }

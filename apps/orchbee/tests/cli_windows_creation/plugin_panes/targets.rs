@@ -42,6 +42,22 @@ fn scene() -> Snapshot {
     serde_json::from_value(value).unwrap()
 }
 
+/// The [`scene`] with the source and the destination as the two Areas of one Workspace, which a
+/// Desktop window shows at once.
+fn one_workspace() -> Snapshot {
+    let mut value = json!(scene());
+    let workspaces = value["navigation"]["workspaces"].as_array_mut().unwrap();
+    workspaces.remove(0);
+    let split = |split: u64, first: Value, second: Value| {
+        json!({"kind":"split","splitId":id(split),"orientation":"horizontal","ratio":0.5,
+            "children":[{"slotId":id(split+1),"node":first},{"slotId":id(split+2),"node":second}]})
+    };
+    let tabs = |context: u64| json!({"kind":"tabs","terminalContextId":id(context)});
+    workspaces[0]["layout"] = json!({"root":split(80, split(83, tabs(11), tabs(4)),
+        json!({"kind":"file-bar","areaId":id(86)}))});
+    serde_json::from_value(value).unwrap()
+}
+
 fn list(stream: &mut LocalStream, record: Option<&Value>) {
     let request = view_request(stream);
     assert!(matches!(request.action, ClientViewAction::List {}));
@@ -247,12 +263,37 @@ fn memory(stream: &mut LocalStream, source: &Value, case: &str, second: bool) {
         panic!("passive navigation read");
     };
     assert_eq!(
-        json!(command.intent),
-        json!({"kind":"selections","terminalContextIds":[id(11)]})
-    );
-    assert_eq!(
         json!(command.expected_view_revision),
         source["viewRevision"]
+    );
+    if case == "window" {
+        // A Desktop window answers for both the Tab and its focus, and for no cells.
+        assert_eq!(
+            json!(command.intent),
+            json!({"kind":"workspace-view","workspaceId":id(12)})
+        );
+        let area = |context: u64, tab: u64, panel: u64| {
+            json!({"terminalContextId":id(context),"shownTabId":id(tab),"visibility":"visible",
+                "maximized":false,"focusedPanelId":id(panel),"maximizedPanelId":null,
+                "terminals":[]})
+        };
+        view_reply(
+            stream,
+            &request,
+            json!({"kind":"operation","operation":{"command":command,"status":{
+                "kind":"workspace-view-read","view":source["view"],"workspace":{
+                    "workspaceId":id(12),"workbenchRevision":"12","shown":true,"window":null,
+                    "focus":{"kind":"area","terminalContextId":id(4)},
+                    "areas":[area(11, 16, 18), area(4, 5, 6)],
+                    "fileBar":{"visibility":"visible","view":"explorer",
+                        "followsPresentationId":null},
+                    "peek":{"state":"none"}}}}}),
+        );
+        return;
+    }
+    assert_eq!(
+        json!(command.intent),
+        json!({"kind":"selections","terminalContextIds":[id(11)]})
     );
     let revision = if case == "stale-nav" { "13" } else { "12" };
     view_reply(
@@ -304,6 +345,7 @@ fn memory(stream: &mut LocalStream, source: &Value, case: &str, second: bool) {
 fn plugin_tab_reads_destination_remembered_nonfirst_focus_and_refuses_invalid_or_changed_memory() {
     for case in [
         "remembered",
+        "window",
         "other-caller",
         "headless",
         "no-tab",
@@ -322,9 +364,14 @@ fn plugin_tab_reads_destination_remembered_nonfirst_focus_and_refuses_invalid_or
         let fails =
             case.starts_with("wrong") || case.starts_with("stale") || case.starts_with("changed");
         let handler = peer(&fixture, listener, move |mut stream| {
-            let before = scene();
+            let mut source = record(false, false, false);
+            let before = if case == "window" {
+                source["clientKind"] = json!("desktop");
+                one_workspace()
+            } else {
+                scene()
+            };
             snapshot_reply(&mut stream, before.clone());
-            let source = record(false, false, false);
             list(&mut stream, (case != "headless").then_some(&source));
             if case != "headless" {
                 memory(&mut stream, &source, case, false);

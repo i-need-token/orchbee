@@ -19,6 +19,7 @@ pub(super) mod selection;
 mod swap;
 pub(super) mod view_fence;
 mod workflow;
+pub(super) mod workspace_view;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(super) enum Wait {

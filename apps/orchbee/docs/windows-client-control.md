@@ -65,7 +65,7 @@ Synchronize may name the Client's kind, `desktop` or `tui`, and each record then
 
 A control settled `rejected: stale-view` applied nothing: the registry settles it at Submit or at delivery when the Client's view revision or availability no longer matches, and a Client rejection precedes any action. For every `ClientCommand::Navigate` control — Workspace, Tab, Panel, terminal and directional focus, zoom, resize, split ratio, layout and Agent focus or attention — the CLI then reads a fresh snapshot, selects the Client and resolves the intent again under the original deadline, at most three times. It submits again only when the Client and intent are identical, under a fresh operation identity, because the registry retains each refusal under its operation identity and would replay it or report a conflict. A caller-supplied `--request-id` names the operation and is never replaced, so that control is not submitted again. `incomplete: stale-view` may follow partial work and, like queued, pending and unknown outcomes, is never submitted again. Swap does not retry.
 
-The boundary is additive within one Client ↔ Server protocol generation, and the handshake refuses a peer whose protocol differs, so an older build never silently reinterprets new messages. Rolling back discards only volatile view/control observations; it does not change canonical Workspace or terminal state. A Desktop window publishes its view as the TUI does and runs the Workspace, Tab, Panel, terminal and content focus, maximize and split-ratio controls; it rejects any other control, such as a resize, directional focus, a layout read or a popup, as `unsupported`, and so content focus on a Panel of a floating Area of Tabs, which its view does not yet report as shown. Content focus shows the named content in its Panel, a terminal content named by its main terminal, gives it the keyboard as terminal focus does, and answers `target-unavailable` for a Panel that does not hold it. The TUI publishes its view and runs the whole control lane on every platform. macOS admits the whole contract, with the same documents and exit codes, and cancels through the CLI interrupt-pair port. Linux admits only the read-only `client list` and `client get`, cancelled the same way; navigation, swap and reading a Client control with `operation status <id>` stay unsupported there.
+The boundary is additive within one Client ↔ Server protocol generation, and the handshake refuses a peer whose protocol differs, so an older build never silently reinterprets new messages. Rolling back discards only volatile view/control observations; it does not change canonical Workspace or terminal state. A Desktop window publishes its view as the TUI does and runs the Workspace, Tab, Panel, terminal and content focus, maximize and split-ratio controls; it rejects any other control, such as a resize, directional focus, a layout read or a popup, as `unsupported`, and so content focus on a Panel of a floating Area of Tabs, which its view does not yet report as shown. For such a window the CLI takes what the window shows from its `workspace-view` read. Content focus shows the named content in its Panel, a terminal content named by its main terminal, gives it the keyboard as terminal focus does, and answers `target-unavailable` for a Panel that does not hold it. The TUI publishes its view and runs the whole control lane on every platform. macOS admits the whole contract, with the same documents and exit codes, and cancels through the CLI interrupt-pair port. Linux admits only the read-only `client list` and `client get`, cancelled the same way; navigation, swap and reading a Client control with `operation status <id>` stay unsupported there.
 
 ## Client viewport observations
 
@@ -141,7 +141,7 @@ Windows `agent focus <target> [--client <id>]` resolves a canonical Session or t
 
 The `terminal-focus` capability gates the control both ways. A CLI refuses a Session whose Server does not list it as incompatible before anything is submitted. A Client whose handshake lacks it, such as 0.1.0-beta.27, cannot decode the control, so its Server settles one as `rejected: unsupported` at Submit instead of delivering it.
 
-A Client view names its Panel, not the terminal that Panel shows, so `client list`, `client get` and the receipt report the Panel only. `panel current` reads the shown terminal from a TUI through the passive `presentation` read; the Desktop refuses that read as unsupported.
+A Client view names its Panel, not the terminal that Panel shows, so `client list`, `client get` and the receipt report the Panel only. `panel current` reads the shown terminal from a TUI through the passive `presentation` read and from a Desktop window, which refuses that one, through its `workspace-view`.
 
 ## Content focus
 
@@ -168,10 +168,10 @@ Workspaces. Null means an empty context. Focus means selected in that Client, no
 operating-system window focus. Missing, inadmissibly busy, stale or ambiguous facts fail; no
 other Client is substituted.
 
-A Client that refuses a read as `unsupported`, as the desktop window does for every read, does not
-fail the query. `focused` still comes from its published selection, while
-Workspace `activeTabId` stays null and each Panel `scrollObservation` and Agent Session `client`
-is `{"kind":"unsupported"}`.
+A Client that refuses a read as `unsupported`, as the desktop window does for each read of these
+queries, does not fail the query. `focused` still comes from its published selection, while Workspace
+`activeTabId` stays null and each Panel `scrollObservation` and Agent Session `client` is
+`{"kind":"unsupported"}`.
 
 The read-only `Selections` intent carries 1–128 unique TerminalContext IDs. The
 TUI resolves current selection or its private navigation memory against one fresh

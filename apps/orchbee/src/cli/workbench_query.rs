@@ -542,29 +542,13 @@ pub(super) fn collect(
     if final_snapshot.revision != snapshot.revision {
         return Err(super::query::workbench_failure("workbench-changed"));
     }
-    if let (Some(original), Some(member), Some(first)) = (
-        &document.client,
-        &document.current_member,
-        document
-            .current_member
-            .as_ref()
-            .and_then(|member| member.client()),
-    ) {
+    if let (Some(original), Some(member)) = (&document.client, &document.current_member) {
         // The member reads above may move the Client's view; its fence decides whether only a
         // selection change, or any view change, fails the final re-read.
-        let last = super::current_presentation::reread(
-            client,
-            snapshot,
-            original,
-            &member.panel_id,
-            first.fence,
-            deadline,
-            signals,
+        let last = super::current_presentation::confirm(
+            client, snapshot, original, member, deadline, signals,
         )?;
-        if !first.member.same_member(&last.member) {
-            return Err(super::query::workbench_failure("client-changed"));
-        }
-        document.operations.push(last.operation_id);
+        document.operations.extend(last);
     } else if let Some(original) = &document.client {
         let final_client = current(
             client,

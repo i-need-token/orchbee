@@ -1,15 +1,22 @@
 //! Passive Client-local member reads and exact canonical identity validation.
 use super::{
-    Failure, FailureKind, client_control, client_control::view_fence::ViewFence,
-    console_interrupt::SignalWatch, query, results,
+    Failure, FailureKind,
+    client_control::{
+        exchange, selection,
+        view_fence::ViewFence,
+        workspace_view::{self, Area},
+    },
+    console_interrupt::SignalWatch,
+    query, results,
 };
 use crate::cli_text::CliText;
 use crate::local_client::LocalClient;
 use orchbee_workbench_protocol::{
-    ClientPresentationSelection, ClientPresentationSnapshot, ClientViewControl,
+    ClientKind, ClientPresentationSelection, ClientPresentationSnapshot, ClientViewControl,
     ClientViewControlStatus, ClientViewIntent, ClientViewObservation, ClientViewOutcome,
     ClientViewRecord, PresentationBinding, Snapshot, TerminalId, TerminalPresentationId,
-    WorkbenchClientViewResult, WorkbenchPanelId, WorkbenchRequestId, WorkerId,
+    WorkbenchClientViewResult, WorkbenchPanelId, WorkbenchRequestId, WorkbenchTerminalContextId,
+    WorkerId,
 };
 use std::time::Instant;
 
@@ -23,7 +30,7 @@ pub(super) struct Read {
 
 /// Reads the member again at the Client's record that still answers for `original` under
 /// `fence`; a moved Client fails with `client-changed`.
-pub(super) fn reread(
+fn reread(
     client: &mut LocalClient,
     snapshot: &Snapshot,
     original: &ClientViewRecord,
@@ -47,16 +54,7 @@ pub(super) fn read_with_receipt(
     deadline: Instant,
     signals: &mut impl SignalWatch,
 ) -> Result<Read, Failure> {
-    // A Panel that holds only files has no member to read.
-    let handle = crate::invocation::handles::panel(panel_id.as_str());
-    results::holds_terminal(
-        results::locate_panel(
-            snapshot,
-            &crate::invocation::Target::Id(panel_id.to_string()),
-        )?
-        .panel,
-        &handle,
-    )?;
+    located(snapshot, panel_id)?;
     let (operation_id, presentation, view) = fence.address(
         client,
         &snapshot.session_id,
@@ -78,7 +76,7 @@ pub(super) fn read_with_receipt(
     // The Client shows none of the Panel's terminals, such as while it shows one of its files.
     let member = presentation
         .presentation
-        .ok_or_else(|| client_control::selection::terminal_unavailable(selected, panel_id))?;
+        .ok_or_else(|| selection::terminal_unavailable(selected, panel_id))?;
     if let Some(binding) = member.binding() {
         let rows = results::terminal_rows(snapshot);
         if rows
@@ -120,6 +118,118 @@ pub(super) fn read_with_receipt(
     })
 }
 
+/// The terminal `selected`'s Client shows in `panel_id`: the member a TUI reads, or, from a Desktop
+/// window, which reads none, the terminal its view of the Workspace names.
+pub(super) fn shown(
+    client: &mut LocalClient,
+    snapshot: &Snapshot,
+    selected: &ClientViewRecord,
+    panel_id: &WorkbenchPanelId,
+    deadline: Instant,
+    signals: &mut impl SignalWatch,
+) -> Result<Origin, Failure> {
+    if selected.client_kind == Some(ClientKind::Desktop)
+        && let Some(terminal) = viewed(client, snapshot, selected, panel_id, deadline, signals)?
+    {
+        return Ok(Origin::View(terminal));
+    }
+    // The member depends on the Client's selection and member, not its whole view, which also
+    // steps when unrelated commits refresh the Client.
+    read_with_receipt(
+        client,
+        snapshot,
+        selected,
+        panel_id,
+        ViewFence::Selection,
+        deadline,
+        signals,
+    )
+    .map(|read| Origin::Client(Box::new(read)))
+}
+
+/// The terminal a Desktop window's view of the Workspace names in `panel_id`; none where the
+/// Session or the window reads no such view.
+fn viewed(
+    client: &mut LocalClient,
+    snapshot: &Snapshot,
+    selected: &ClientViewRecord,
+    panel_id: &WorkbenchPanelId,
+    deadline: Instant,
+    signals: &mut impl SignalWatch,
+) -> Result<Option<TerminalPresentationId>, Failure> {
+    let context = located(snapshot, panel_id)?;
+    let terminals =
+        match workspace_view::area(client, snapshot, selected, context, deadline, signals)? {
+            Area::Shown(area) => area.terminals,
+            Area::Hidden => Vec::new(),
+            Area::Unread => return Ok(None),
+        };
+    terminals
+        .into_iter()
+        .find(|shown| &shown.panel_id == panel_id)
+        .map(|shown| Some(shown.presentation_id))
+        .ok_or_else(|| selection::terminal_unavailable(selected, panel_id))
+}
+
+/// The Area of Tabs of a Panel that holds a terminal; one that holds only files shows none.
+fn located<'a>(
+    snapshot: &'a Snapshot,
+    panel_id: &WorkbenchPanelId,
+) -> Result<&'a WorkbenchTerminalContextId, Failure> {
+    let handle = crate::invocation::handles::panel(panel_id.as_str());
+    let located = results::locate_panel(
+        snapshot,
+        &crate::invocation::Target::Id(panel_id.to_string()),
+    )?;
+    results::holds_terminal(located.panel, &handle)?;
+    Ok(&located.context.terminal_context_id)
+}
+
+/// Fails with `client-changed` where `original`'s Client no longer shows `member`, which it was read
+/// from. The operation that read a TUI's member again is returned.
+pub(super) fn confirm(
+    client: &mut LocalClient,
+    snapshot: &Snapshot,
+    original: &ClientViewRecord,
+    member: &Resolved,
+    deadline: Instant,
+    signals: &mut impl SignalWatch,
+) -> Result<Option<WorkbenchRequestId>, Failure> {
+    let (same, operation_id) = match &member.origin {
+        Origin::Client(first) => {
+            let last = reread(
+                client,
+                snapshot,
+                original,
+                &member.panel_id,
+                first.fence,
+                deadline,
+                signals,
+            )?;
+            (
+                first.member.same_member(&last.member),
+                Some(last.operation_id),
+            )
+        }
+        Origin::View(first) => {
+            let last = viewed(
+                client,
+                snapshot,
+                original,
+                &member.panel_id,
+                deadline,
+                signals,
+            )?;
+            (last.as_ref() == Some(first), None)
+        }
+        Origin::Primary | Origin::Caller(_) => (true, None),
+    };
+    if !same {
+        return Err(super::query::workbench_failure("client-changed"));
+    }
+    Ok(operation_id)
+}
+
 /// One passive member read addressed at `record`'s view revision.
 fn submit(
     client: &mut LocalClient,
@@ -146,7 +256,7 @@ fn submit(
             panel_id: panel_id.clone(),
         },
     };
-    let answer = client_control::exchange::submit_control(
+    let answer = exchange::submit_control(
         client,
         &snapshot.session_id,
         command.clone(),
@@ -160,9 +270,7 @@ fn submit(
     {
         return Err(Failure::new(FailureKind::ProtocolInvalid));
     }
-    if let Some(failure) =
-        super::client_control::exchange::submission_refusal(answer.exit_code(), outcome)
-    {
+    if let Some(failure) = exchange::submission_refusal(answer.exit_code(), outcome) {
         return Err(failure);
     }
     let Some(WorkbenchClientViewResult {
@@ -183,6 +291,8 @@ pub(super) enum Origin {
     Primary,
     Caller(TerminalId),
     Client(Box<Read>),
+    /// A Desktop window's view names this terminal, without the window's own member of it.
+    View(TerminalPresentationId),
 }
 
 /// One resolved member shared by every enrichment; canonical Panel structure stays immutable.
@@ -209,6 +319,9 @@ impl Resolved {
                 .ok_or_else(invalid)?,
             Origin::Client(read) => members()
                 .find(|row| row.presentation_id == read.member.presentation_id().as_str())
+                .ok_or_else(invalid)?,
+            Origin::View(terminal) => members()
+                .find(|row| row.presentation_id == terminal.as_str())
                 .ok_or_else(invalid)?,
         };
         let binding = match (&presentation.terminal_id, &presentation.worker_id) {
@@ -239,11 +352,17 @@ impl Resolved {
             _ => None,
         }
     }
+    /// Whether a Desktop window's view named the terminal, so none of the window's own state of it
+    /// is known.
+    pub(super) const fn viewed(&self) -> bool {
+        matches!(self.origin, Origin::View(_))
+    }
     pub(super) fn value(&self) -> serde_json::Value {
         let mut value = results::presentation_json(&self.presentation);
         value["source"] = match &self.origin {
             Origin::Primary => serde_json::json!({"kind":"primary"}),
             Origin::Caller(_) => serde_json::json!({"kind":"caller"}),
+            Origin::View(_) => serde_json::json!({"kind":"client-view"}),
             Origin::Client(read) => match &read.member {
                 ClientPresentationSelection::Bound {
                     attachment_generation,

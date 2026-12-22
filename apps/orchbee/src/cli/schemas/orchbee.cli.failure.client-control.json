@@ -1,7 +1,7 @@
 {
 	"$schema": "https://json-schema.org/draft/2020-12/schema",
 	"$id": "orchbee.cli.failure.client-control",
-	"title": "Native Client routing and composed Agent read failures",
+	"title": "Native Client routing, Client read and composed Agent read failures",
 	"type": "object",
 	"properties": {
 		"schema": {
@@ -78,6 +78,45 @@
 								}
 							},
 							"required": ["stage"],
+							"additionalProperties": false
+						}
+					},
+					"required": ["kind", "details"],
+					"additionalProperties": false
+				},
+				{
+					"type": "object",
+					"properties": {
+						"kind": {
+							"const": "rejected"
+						},
+						"details": {
+							"type": "object",
+							"properties": {
+								"stage": {
+									"const": "client-read"
+								},
+								"reason": {
+									"const": "client-refused"
+								},
+								"clientReason": {
+									"enum": [
+										"busy",
+										"modal-open",
+										"insufficient-space",
+										"stale-view",
+										"target-unavailable",
+										"projection-unavailable",
+										"interrupted",
+										"client-disconnected",
+										"expired",
+										"unsupported",
+										"peek-busy",
+										"agent-pages-disabled"
+									]
+								}
+							},
+							"required": ["stage", "reason", "clientReason"],
 							"additionalProperties": false
 						}
 					},

@@ -2,12 +2,12 @@
 //! running, and how one explicitly named window shows it. The two parts carry their own
 //! revisions; the read never waits for them to meet.
 mod shared;
-pub(in crate::cli) mod window;
+mod window;
 
 use super::{
     Failure, FailureKind, Output,
     caller_context::CallerTerminal,
-    client_control::exchange,
+    client_control::{exchange, workspace_view},
     command_interrupt::{ArmedSignals, Finish},
     console_interrupt::SignalWatch,
     execution, failure_output, output, query, results, workbench_agents,
@@ -99,7 +99,7 @@ fn collect(
     let selected = command
         .client
         .as_ref()
-        .map(|id| window::select(&clients, id, &snapshot))
+        .map(|id| workspace_view::select(&clients, id, &snapshot))
         .transpose()?;
     let rows = results::terminal_rows(&snapshot);
     let caller_row = caller
@@ -145,7 +145,7 @@ fn collect(
     };
     let ready = clients
         .iter()
-        .filter(|record| window::ready(record))
+        .filter(|record| workspace_view::ready(record))
         .map(|record| ready_client(record, workspace))
         .collect();
     Ok(document(

@@ -10,18 +10,35 @@ use orchbee_workbench_protocol::{
 };
 use serde_json::{Map, json};
 
+const FAILURE_SCHEMA: &str = "orchbee.cli.failure.client-control";
+
 pub(in crate::cli) fn failure(
     kind: FailureKind,
     reason: &'static str,
     candidates: Vec<String>,
 ) -> Failure {
-    let mut failure = Failure::new(kind).details(Map::from_iter([
-        ("stage".into(), json!("client-selection")),
-        ("reason".into(), json!(reason)),
-        ("candidates".into(), json!(candidates)),
-    ]));
-    failure.failure_schema = Some("orchbee.cli.failure.client-control");
-    failure
+    Failure::new(kind)
+        .failure_schema(FAILURE_SCHEMA)
+        .details(Map::from_iter([
+            ("stage".into(), json!("client-selection")),
+            ("reason".into(), json!(reason)),
+            ("candidates".into(), json!(candidates)),
+        ]))
+}
+
+/// Publishes the reason a Client gave for refusing a read. A failure its owner already named, and
+/// one no Client gave a reason for, keep their own contract.
+pub(in crate::cli) fn client_refused(failure: Failure) -> Failure {
+    match failure.client_refusal {
+        Some(reason) if failure.details.is_none() && failure.failure_schema.is_none() => failure
+            .failure_schema(FAILURE_SCHEMA)
+            .details(Map::from_iter([
+                ("stage".into(), json!("client-read")),
+                ("reason".into(), json!("client-refused")),
+                ("clientReason".into(), json!(reason)),
+            ])),
+        _ => failure,
+    }
 }
 
 /// A selection failure naming `clients`, whose kinds its text names: a Desktop window or a TUI.

@@ -7,6 +7,33 @@ fn member(stream: &mut LocalStream, client: u64, panel: u64, case: &str, final_r
     assert_eq!(command.client_id.as_str(), id(client));
     assert_eq!(json!(command.expected_view_revision), "2");
     assert_eq!(json!(command.minimum_workbench_revision), "12");
+    if case.starts_with("window") {
+        // A Desktop window gives no member; its view of the Workspace names the terminal alone.
+        assert_eq!(
+            json!(command.intent),
+            json!({"kind":"workspace-view","workspaceId":id(4)})
+        );
+        let shown = panel
+            + if final_read && case == "window-moved" {
+                100
+            } else {
+                300
+            };
+        view_reply(
+            stream,
+            &request,
+            json!({"kind":"operation","operation":{"command":command,
+            "status":{"kind":"workspace-view-read","view":record(client, panel)["view"],"workspace":{
+                "workspaceId":id(4),"workbenchRevision":"12","shown":true,"window":null,
+                "focus":{"kind":"area","terminalContextId":id(4)},
+                "areas":[{"terminalContextId":id(4),"shownTabId":id(5),"visibility":"visible",
+                    "maximized":false,"focusedPanelId":id(panel),"maximizedPanelId":null,
+                    "terminals":[{"panelId":id(panel),"presentationId":id(shown),"holdsInput":true}]}],
+                "fileBar":{"visibility":"visible","view":"explorer","followsPresentationId":null},
+                "peek":{"state":"none"}}}}}),
+        );
+        return;
+    }
     assert_eq!(
         json!(command.intent),
         json!({"kind":"presentation","panelId":id(panel)})
@@ -36,16 +63,22 @@ use orchbee_agent_observation_protocol::{
     AgentRequest, AgentResult, read_agent_request, write_agent_result,
 };
 
+/// The listed record of the Client `case` names: a TUI, or a Desktop window.
+pub(super) fn listed(client: u64, panel: u64, case: &str) -> Value {
+    let mut listed = record(client, panel);
+    if case == "busy" {
+        listed["view"]["phase"] = json!("busy");
+    }
+    if case.starts_with("window") {
+        listed["clientKind"] = json!("desktop");
+    }
+    listed
+}
+
 /// A current-member read. The member reads are fenced on the Client's selection: before the final
 /// member re-read, the CLI re-reads the listed Client and addresses its current view.
 pub(super) fn read(stream: &mut LocalStream, panel: u64, client: Option<u64>, case: &str) {
-    let listed = client.map(|client| {
-        let mut listed = record(client, panel);
-        if case == "busy" {
-            listed["view"]["phase"] = json!("busy");
-        }
-        listed
-    });
+    let listed = client.map(|client| listed(client, panel, case));
     read_source(stream, panel, client, case, listed.as_ref());
 }
 
@@ -95,19 +128,27 @@ pub(super) fn read_source(
     );
     snapshot_reply(stream);
     if let Some(client) = client {
-        get_reply(stream, listed.expect("a listed Client record"));
+        // The answer to a window's view carries the selection it is fenced on.
+        if !case.starts_with("window") {
+            get_reply(stream, listed.expect("a listed Client record"));
+        }
         member(stream, client, panel, case, true);
     }
 }
 
 #[test]
 fn current_selection_cannot_move_during_joins_even_if_it_moves_back() {
-    for case in ["viewport-moved", "final-moved", "away-and-back"] {
+    for case in [
+        "viewport-moved",
+        "final-moved",
+        "away-and-back",
+        "window-moved",
+    ] {
         let fixture = Fixture::new();
         let listener = LocalListener::bind(fixture.rendezvous().client_socket_path()).unwrap();
         let server = peer(&fixture, listener, move |mut stream| {
             snapshot_reply(&mut stream);
-            list_reply(&mut stream, vec![record(10, 6)]);
+            list_reply(&mut stream, vec![listed(10, 6, case)]);
             read(&mut stream, 6, Some(10), case);
             assert_closed(&mut stream);
         });
@@ -121,6 +162,52 @@ fn current_selection_cannot_move_during_joins_even_if_it_moves_back() {
         );
         assert_eq!(doc["failure"]["details"]["reason"], "client-changed");
         assert!(doc.get("result").is_none());
+    }
+}
+
+/// `panel current` and `panel process-info` follow a Desktop window to the terminal it shows.
+#[test]
+fn a_window_names_the_terminal_its_panel_shows() {
+    for process in [false, true] {
+        let fixture = Fixture::new();
+        let listener = LocalListener::bind(fixture.rendezvous().client_socket_path()).unwrap();
+        let server = peer(&fixture, listener, move |mut stream| {
+            snapshot_reply(&mut stream);
+            list_reply(&mut stream, vec![listed(10, 6, "window")]);
+            if process {
+                member(&mut stream, 10, 6, "window", false);
+                process_read(&mut stream, 406, false);
+                snapshot_reply(&mut stream);
+                member(&mut stream, 10, 6, "window", true);
+            } else {
+                read(&mut stream, 6, Some(10), "window");
+            }
+            assert_closed(&mut stream);
+        });
+        let verb = if process { "process-info" } else { "current" };
+        let output = fixture.run(&["panel", verb, "--format=json"]);
+        server.join().unwrap();
+        assert!(output.status.success(), "{output:?}");
+        let doc = document(&output);
+        if process {
+            validate(
+                &doc,
+                include_str!("../../src/cli/schemas/orchbee.panel.process-info.json"),
+            );
+            assert_eq!(doc["result"]["terminal"]["terminalId"], id(406));
+        } else {
+            validate(
+                &doc,
+                include_str!("../../src/cli/schemas/orchbee.panel.current.json"),
+            );
+            let shown = &doc["result"]["panel"]["currentPresentation"];
+            assert_eq!(shown["presentationId"], id(306));
+            assert_eq!(shown["source"], json!({"kind":"client-view"}));
+            assert_eq!(
+                doc["result"]["panel"]["scrollObservation"],
+                json!({"kind":"unsupported"})
+            );
+        }
     }
 }
 

@@ -8,6 +8,8 @@ use serde_json::{Value, json};
 
 #[path = "cli_windows_layout_members/headless.rs"]
 mod headless;
+#[path = "cli_windows_layout_members/window.rs"]
+mod window;
 fn id(n: u64) -> String {
     format!("{n:032x}")
 }

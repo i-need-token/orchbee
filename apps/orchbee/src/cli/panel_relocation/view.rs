@@ -7,15 +7,13 @@ use super::{
 use crate::{
     cli::{
         Failure, FailureKind,
-        client_control::{Answer, exchange as control, view_fence},
+        client_control::{Answer, exchange as control, view_fence, workspace_view},
         command_interrupt::ArmedSignals,
         console_interrupt::SignalWatch,
         query,
-        workspace_layout::window,
     },
     local_client::LocalClient,
 };
-use orchbee_connection_handshake::WORKBENCH_AREAS;
 use orchbee_workbench_protocol::{
     ClientPanelLayout, ClientSplitIdentity, ClientSplitPath, ClientViewAction,
     ClientViewAvailability, ClientViewControl, ClientViewControlStatus, ClientViewIntent,
@@ -178,40 +176,18 @@ pub(super) fn shown(
             layout: Some(layout),
         });
     }
-    let workspace = snapshot
-        .navigation
-        .context_workspace(&target.terminal_context_id)
-        .filter(|_| client.server_serves(WORKBENCH_AREAS));
-    if let Some(workspace) = workspace
-        && let (_, Some(view)) = window::view(
-            client,
-            snapshot,
-            &current,
-            &workspace.workspace_id,
-            deadline,
-            signals,
-        )
-        .map_err(client_refused)?
-    {
-        let area = view.areas.into_iter().find(|area| {
-            area.terminal_context_id == target.terminal_context_id
-                && area.shown_tab_id.as_ref() == Some(&target.tab_id)
-        });
-        return Ok(Shown {
-            zoomed: area
-                .as_ref()
-                .is_some_and(|area| area.maximized_panel_id.is_some()),
-            focused_panel_id: area.and_then(|area| area.focused_panel_id),
-            layout: None,
-        });
-    }
-    let selection = current.view.selection.filter(|selection| {
-        selection.terminal_context_id == target.terminal_context_id
-            && selection.tab_id.as_ref() == Some(&target.tab_id)
-    });
+    let shown = workspace_view::tab(
+        client,
+        snapshot,
+        &current,
+        (&target.terminal_context_id, &target.tab_id),
+        deadline,
+        signals,
+    )
+    .map_err(client_refused)?;
     Ok(Shown {
-        zoomed: selection.as_ref().is_some_and(|selection| selection.zoomed),
-        focused_panel_id: selection.and_then(|selection| selection.panel_id),
+        zoomed: shown.zoomed,
+        focused_panel_id: shown.focused_panel_id,
         layout: None,
     })
 }

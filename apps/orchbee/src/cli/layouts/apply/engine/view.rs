@@ -1,14 +1,14 @@
 //! Shared ratio receipts advance exact tree fences; focus remains Client-owned.
-use super::{Destination, Engine, error, internal, ownership};
+use super::{Destination, Engine, client_refused, error, internal, ownership};
 use crate::cli::{
     Failure, FailureKind,
-    client_control::{Answer, exchange as control},
+    client_control::{Answer, exchange as control, workspace_view},
     query, stale_retry,
 };
 use orchbee_workbench_protocol::{
-    ClientPanelLayout, ClientViewAction, ClientViewAvailability, ClientViewControl,
+    ClientKind, ClientPanelLayout, ClientViewAction, ClientViewAvailability, ClientViewControl,
     ClientViewControlStatus, ClientViewIntent, ClientViewOutcome, ClientViewPhase,
-    ClientViewRecord, Tab, WorkbenchTerminalContextId,
+    ClientViewRecord, Tab, WorkbenchPanelId, WorkbenchTerminalContextId,
 };
 
 /// A refused ratio as a failure of the layout; an unknown outcome stays one.
@@ -120,12 +120,45 @@ impl Engine<'_> {
                     _ => FailureKind::Denied,
                 }
             };
-            return Err(error(kind, "client-unavailable"));
+            let outcome = answer.reply.as_ref().map(|reply| &reply.outcome);
+            return Err(match control::refusal_reason(outcome) {
+                Some(reason) if kind == FailureKind::Denied => client_refused(reason),
+                _ => error(kind, "client-unavailable"),
+            });
         }
         self.check()?;
         Ok(answer)
     }
-    pub(super) fn read_layout(
+    /// The Panel with the focus of `tab` in the selected Client; none without one, or where a
+    /// Desktop window, which gives no layout, does not show the Tab.
+    pub(super) fn focused_panel(
+        &mut self,
+        context: &WorkbenchTerminalContextId,
+        tab: &Tab,
+    ) -> Result<Option<WorkbenchPanelId>, Failure> {
+        let Some(selected) = &self.selected else {
+            return Ok(None);
+        };
+        if selected.client_kind != Some(ClientKind::Desktop) {
+            return Ok(self.read_layout(context, tab)?.focused_panel_id);
+        }
+        self.receipt.stage = "directory";
+        let current = self.current_view()?;
+        workspace_view::tab(
+            &mut self.client,
+            &self.snapshot,
+            &current,
+            (context, &tab.tab_id),
+            self.deadline,
+            self.signals,
+        )
+        .map(|shown| shown.focused_panel_id)
+        .map_err(|failure| match failure.client_refusal {
+            Some(reason) => client_refused(reason),
+            None => failure,
+        })
+    }
+    fn read_layout(
         &mut self,
         context: &WorkbenchTerminalContextId,
         tab: &Tab,

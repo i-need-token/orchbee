@@ -92,6 +92,16 @@ impl super::CliText {
         })
     }
 
+    /// The Client's own reason for refusing what a command asked of it; `reason` is its closed
+    /// protocol token.
+    pub(super) fn cli_client_refused(self, reason: &str) -> String {
+        let reason = self.client_control_reason(reason);
+        match self.locale {
+            Locale::EnUs => format!("The client refused: {reason}."),
+            Locale::ZhCn => format!("客户端拒绝了：{reason}。"),
+        }
+    }
+
     /// A Client's kind as `client list` names it.
     pub(super) fn client_kind_label(self, kind: ClientKind) -> &'static str {
         match (self.locale, kind) {
@@ -589,8 +599,8 @@ impl super::CliText {
             (Locale::ZhCn, "receipt-capacity") => "回执容量已满",
             (Locale::EnUs, "sequence-exhausted") => "Sequence exhausted",
             (Locale::ZhCn, "sequence-exhausted") => "序列已耗尽",
-            (Locale::EnUs, "unsupported") => "Unsupported",
-            (Locale::ZhCn, "unsupported") => "不支持",
+            (Locale::EnUs, "unsupported") => "Not supported by this Client",
+            (Locale::ZhCn, "unsupported") => "此客户端不支持",
             (Locale::EnUs, "detached") => "Waiting detached; operation continues",
             (Locale::ZhCn, "detached") => "已停止等待，操作继续",
             (Locale::EnUs, "cancelled") => "Waiting cancelled",

@@ -48,7 +48,8 @@ pub(super) fn run(command: PluginCommand, format: OutputFormat, locale: Locale) 
                     &id,
                     deadline,
                     &mut signals,
-                )?;
+                )
+                .map_err(crate::cli::plugin_preparation::failure::client_refusal)?;
                 operation_id = Some(id.clone());
                 (
                     PluginAction::Invoke {

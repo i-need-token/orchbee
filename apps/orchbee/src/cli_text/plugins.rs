@@ -103,10 +103,10 @@ impl super::CliText {
         let reason = self.client_control_reason(reason);
         match self.locale {
             Locale::EnUs => format!(
-                "The TUI Client refused the plugin request ({reason}). Nothing was opened; resolve it and retry.\n"
+                "The client refused the plugin request ({reason}). Nothing was opened; resolve it and retry.\n"
             ),
             Locale::ZhCn => {
-                format!("TUI 客户端拒绝了插件请求（{reason}）。未打开任何内容；处理后再重试。\n")
+                format!("客户端拒绝了插件请求（{reason}）。未打开任何内容；处理后再重试。\n")
             }
         }
     }
