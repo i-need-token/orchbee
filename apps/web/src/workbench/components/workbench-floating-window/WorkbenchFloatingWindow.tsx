@@ -292,7 +292,6 @@ export function WorkbenchFloatingWindow({
 						<WorkbenchDropBox ghost={floatDropState.ghost} head='tab-row' />
 					) : null
 				}
-				fileBarPosition={layout.fileBarPosition}
 				focusContent={focusContent}
 				focusRequest={request}
 				focusTerminal={returnToTerminal}

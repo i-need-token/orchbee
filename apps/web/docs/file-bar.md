@@ -298,7 +298,8 @@ says beside the overlay's own tabs; a Server without them keeps its file tabs al
 same frame (`src/floating-frame/`), which behaves as follows.
 
 - It renders over the Workbench root, outside the panel group, so it never resizes the terminal area
-  or a PTY. Every tier starts below the `36px` row, and the scrim dims only what the tier covers.
+  or a PTY. Every tier starts below the `36px` row, and the scrim dims only what the tier covers,
+  without a File Bar docked among the Areas.
 - A File Bar shown over the terminal area, in a narrow window or the mobile layout, covers
   picture-in-picture where they meet rather than picture-in-picture covering its list; closing the
   File Bar shows picture-in-picture again where it was.

@@ -26,8 +26,9 @@ export type FloatingFrameHandle = (typeof FLOATING_FRAME_HANDLES)[number];
 
 /**
  * Where a resize left the open frame: how far each of its edges stands inside the same edge of the
- * window below the 36px row, in whole pixels. It keeps them as the window or what lies beneath
- * changes, so the frame grows and shrinks with the window.
+ * room it opens in, in whole pixels, below zero where the resize took it past that edge. It keeps
+ * them as the window or what lies beneath changes, so the frame grows and shrinks with its room, and
+ * only a resize takes it over the Sidebar or the File Bar.
  */
 export interface FloatingFrameInsets {
 	readonly bottom: number;
@@ -53,6 +54,30 @@ export function floatingFrameWithin(
 	};
 }
 
+/**
+ * The room the open frame opens in: the terminal area, or beside a File Bar among its Areas the
+ * largest part of it that the File Bar leaves free, where one has room for a frame.
+ */
+export function floatingFrameRoom({ fileBar, terminal }: FloatingFrameRegions): FloatingFrameBox {
+	if (fileBar === null) return terminal;
+	const right = fileBar.left + fileBar.width;
+	const bottom = fileBar.top + fileBar.height;
+	const parts: readonly FloatingFrameBox[] = [
+		{ ...terminal, width: fileBar.left - terminal.left },
+		{ ...terminal, left: right, width: terminal.left + terminal.width - right },
+		{ ...terminal, height: fileBar.top - terminal.top },
+		{ ...terminal, height: terminal.top + terminal.height - bottom, top: bottom },
+	];
+	let room: FloatingFrameBox | null = null;
+	for (const part of parts) {
+		const fits =
+			part.width >= FLOATING_FRAME_MINIMUM_WIDTH + 2 * OPEN_INSET &&
+			part.height >= FLOATING_FRAME_MINIMUM_HEIGHT + 2 * OPEN_INSET;
+		if (fits && (room === null || part.width * part.height > room.width * room.height)) room = part;
+	}
+	return room ?? terminal;
+}
+
 function inset(box: FloatingFrameBox, by: number): FloatingFrameBox {
 	const width = Math.max(0, box.width - 2 * by);
 	const height = Math.max(0, box.height - 2 * by);
@@ -75,7 +100,7 @@ function openLeast(bounds: FloatingFrameBox): Pick<FloatingFrameBox, 'height' | 
 /**
  * The open frame's box. Expanded, it stands 24 px inside the window below the 36px row; otherwise
  * at the insets a resize left it at, no smaller than 360 × 240 px, or before a resize 24 px inside
- * the terminal area, which leaves the Sidebar and a File Bar at the layout's end clear.
+ * its room, which leaves the Sidebar and the File Bar clear.
  */
 export function floatingFrameOpenBox(
 	regions: FloatingFrameRegions,
@@ -84,14 +109,24 @@ export function floatingFrameOpenBox(
 ): FloatingFrameBox {
 	const bounds = floatingFrameBounds(regions);
 	if (tier === 'full') return inset(bounds, OPEN_INSET);
-	if (insets === null) return inset(regions.terminal, OPEN_INSET);
+	const room = floatingFrameRoom(regions);
+	if (insets === null) return inset(room, OPEN_INSET);
 	const least = openLeast(bounds);
-	return floatingFrameWithin(bounds, {
-		height: Math.max(least.height, bounds.height - insets.top - insets.bottom),
-		left: bounds.left + insets.left,
-		top: bounds.top + insets.top,
-		width: Math.max(least.width, bounds.width - insets.left - insets.right),
-	});
+	const box = {
+		height: Math.max(least.height, room.height - insets.top - insets.bottom),
+		left: room.left + insets.left,
+		top: room.top + insets.top,
+		width: Math.max(least.width, room.width - insets.left - insets.right),
+	};
+	// A room that has become too small for it moves it over what the resize took it to before anything
+	// else.
+	const reach = {
+		height: room.height - Math.min(0, insets.top) - Math.min(0, insets.bottom),
+		left: room.left + Math.min(0, insets.left),
+		top: room.top + Math.min(0, insets.top),
+		width: room.width - Math.min(0, insets.left) - Math.min(0, insets.right),
+	};
+	return floatingFrameWithin(bounds, floatingFrameWithin(reach, box));
 }
 
 /**
@@ -143,12 +178,11 @@ export function floatingFrameInsets(
 	regions: FloatingFrameRegions,
 	box: FloatingFrameBox,
 ): FloatingFrameInsets {
-	const bounds = floatingFrameBounds(regions);
-	const gap = (distance: number): number => Math.max(0, Math.round(distance));
+	const room = floatingFrameRoom(regions);
 	return {
-		bottom: gap(bounds.top + bounds.height - box.top - box.height),
-		left: gap(box.left - bounds.left),
-		right: gap(bounds.left + bounds.width - box.left - box.width),
-		top: gap(box.top - bounds.top),
+		bottom: Math.round(room.top + room.height - box.top - box.height),
+		left: Math.round(box.left - room.left),
+		right: Math.round(room.left + room.width - box.left - box.width),
+		top: Math.round(box.top - room.top),
 	};
 }

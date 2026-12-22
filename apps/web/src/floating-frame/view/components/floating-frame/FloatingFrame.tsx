@@ -51,11 +51,6 @@ interface FloatingFrameProps {
 	 */
 	readonly dropPreview?: React.ReactNode;
 	/**
-	 * The File Bar's side of the terminal area. Moving it shifts the terminal area without resizing
-	 * it, so the frame measures what it lies over again.
-	 */
-	readonly fileBarPosition: 'left' | 'right';
-	/**
 	 * The box picture-in-picture last left by itself, as it does to make room for what it lay over: it
 	 * glides from there to where it now shows. Each new one glides once.
 	 */
@@ -114,10 +109,11 @@ interface FloatingFrameProps {
 /**
  * A frame over the Workbench, outside its layout, so the terminal area keeps its size: a region
  * landmark, never a dialog, since the rest of the window stays operable. While it is open, the scrim
- * dims the terminal area, which leaves the Sidebar and a File Bar at the layout's end operable, or
- * expanded the whole width below the 36px row. What drops on the scrim drops on what it covers. The
+ * dims the terminal area, which leaves the Sidebar and the docked File Bar operable, or expanded the
+ * whole width below the 36px row. A Sidebar it lies over dims with it and stays operable. What drops
+ * on the scrim drops on what it covers. The
  * open frame's sides and corners resize it anywhere below the 36px row, over the Sidebar and the File
- * Bar too, and a double click on one puts it back inside the terminal area. Shrunk, the same frame
+ * Bar too, and a double click on one puts it back in its room. Shrunk, the same frame
  * shows at picture-in-picture's box with everything around it operable, so its content stays
  * mounted, under a title and a click shield, and the scrim fades out of the way. The frame moves from
  * the one box to the other with what it shows, so that the eye follows where it went. While a drag
@@ -134,7 +130,6 @@ export function FloatingFrame({
 	dispatch,
 	dropLit = false,
 	dropPreview = null,
-	fileBarPosition,
 	focusContent,
 	focusRequest,
 	focusTerminal,
@@ -166,7 +161,7 @@ export function FloatingFrame({
 	const standsForeshown = kind === 'open' ? foreshown : previews;
 	if (standsForeshown !== foreshown) setForeshown(standsForeshown);
 	const { end: endMotion, motion } = useFloatingFrameMotion(frameId, kind, pipGlideFrom);
-	const measured = useFloatingFrameRegions(regions, fileBarPosition, shown || previews);
+	const measured = useFloatingFrameRegions(regions, shown || previews);
 	// An ask the frame does not show for lapses, so that it cannot move the keys when it shows later.
 	// While the frame shows, its content or picture-in-picture takes the ask.
 	React.useLayoutEffect(() => {
@@ -232,6 +227,8 @@ export function FloatingFrame({
 		);
 	}
 	const pipBox = floatingFramePipBox(measured, pipPosition, pipSize);
+	const gap = cover.gap ?? { height: 0, left: cover.left, top: cover.top, width: 0 };
+	const overSidebar = !pip && tier !== 'full' && openBox.left < measured.sidebar;
 	const box = pip ? pipBox : openBox;
 	const largeOrSmall = pip ? openBox : pipBox;
 	const from = motion === 'glide' && pipGlideFrom !== null ? pipGlideFrom : largeOrSmall;
@@ -250,6 +247,11 @@ export function FloatingFrame({
 					'--ob-comp-floating-frame-cover-block-start': `${cover.top}px`,
 					'--ob-comp-floating-frame-cover-inline-size': `${cover.width}px`,
 					'--ob-comp-floating-frame-cover-inline-start': `${cover.left}px`,
+					'--ob-comp-floating-frame-gap-block-end': `${gap.top + gap.height - cover.top}px`,
+					'--ob-comp-floating-frame-gap-block-start': `${gap.top - cover.top}px`,
+					'--ob-comp-floating-frame-gap-inline-end': `${gap.left + gap.width - cover.left}px`,
+					'--ob-comp-floating-frame-gap-inline-start': `${gap.left - cover.left}px`,
+					'--ob-comp-floating-frame-sidebar-inline-size': `${measured.sidebar}px`,
 					'--ob-comp-floating-frame-block-size': `${box.height}px`,
 					'--ob-comp-floating-frame-block-start': `${box.top}px`,
 					'--ob-comp-floating-frame-inline-size': `${box.width}px`,
@@ -267,12 +269,16 @@ export function FloatingFrame({
 				aria-hidden='true'
 				className={styles['scrim']}
 				data-drop-target={scrimLit || undefined}
+				data-gap={cover.gap === null ? undefined : ''}
 				data-hidden={pip ? '' : undefined}
 				data-slot='floating-frame-scrim'
 				key='scrim'
 				onPointerDown={dismiss}
 				ref={setScrim}
 			/>
+			{overSidebar ? (
+				<div aria-hidden='true' className={styles['sidebarDim']} key='sidebar-dim' />
+			) : null}
 			<section
 				aria-label={label}
 				className={styles['frame']}

@@ -25,6 +25,8 @@ const regionsArbitrary = fc
 	})
 	.map(
 		({ fileBar, height, row, sidebar, terminal }): FloatingFrameRegions => ({
+			fileBar: null,
+			sidebar,
 			terminal: { height, left: sidebar, top: row, width: terminal },
 			width: sidebar + terminal + fileBar,
 		}),
@@ -81,6 +83,8 @@ function insideTerminalArea({ terminal }: FloatingFrameRegions, box: FloatingFra
 }
 
 const WIDE: FloatingFrameRegions = {
+	fileBar: null,
+	sidebar: 300,
 	terminal: { height: 864, left: 300, top: 36, width: 1000 },
 	width: 1600,
 };
@@ -154,6 +158,8 @@ describe('picture-in-picture geometry', () => {
 		);
 		expect(nearBottomRight.corner).toBe('bottom-right');
 		const narrower: FloatingFrameRegions = {
+			fileBar: null,
+			sidebar: 0,
 			terminal: { height: 600, left: 0, top: 36, width: 900 },
 			width: 1200,
 		};

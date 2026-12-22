@@ -37,6 +37,34 @@
 		visibility var(--ob-sys-motion-duration-normal) var(--ob-sys-motion-easing-standard);
 }
 
+/* A File Bar docked among the Areas stays clear, to the eye and to the pointer. */
+.scrim[data-gap] {
+	clip-path: polygon(
+		evenodd,
+		0 0,
+		100% 0,
+		100% 100%,
+		0 100%,
+		0 0,
+		var(--ob-comp-floating-frame-gap-inline-start) var(--ob-comp-floating-frame-gap-block-start),
+		var(--ob-comp-floating-frame-gap-inline-end) var(--ob-comp-floating-frame-gap-block-start),
+		var(--ob-comp-floating-frame-gap-inline-end) var(--ob-comp-floating-frame-gap-block-end),
+		var(--ob-comp-floating-frame-gap-inline-start) var(--ob-comp-floating-frame-gap-block-end),
+		var(--ob-comp-floating-frame-gap-inline-start) var(--ob-comp-floating-frame-gap-block-start)
+	);
+}
+
+/* The Sidebar under a frame that a resize took over it. */
+.sidebarDim {
+	position: absolute;
+	top: var(--ob-comp-floating-frame-cover-block-start);
+	left: 0;
+	width: var(--ob-comp-floating-frame-sidebar-inline-size);
+	height: var(--ob-comp-floating-frame-cover-block-size);
+	background: var(--ob-sys-color-surface-scrim-subtle);
+	pointer-events: none;
+}
+
 @starting-style {
 	.scrim:not([data-hidden]) {
 		opacity: 0;

@@ -13,6 +13,7 @@ export {
 	FLOATING_FRAME_HANDLES,
 	floatingFrameInsets,
 	floatingFrameOpenBox,
+	floatingFrameRoom,
 	resizeFloatingFrame,
 } from './floating-frame-box';
 export type { FloatingFrameHandle, FloatingFrameInsets } from './floating-frame-box';

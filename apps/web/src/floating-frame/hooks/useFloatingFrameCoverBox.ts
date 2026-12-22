@@ -1,5 +1,5 @@
 import {
-	floatingFrameCover,
+	floatingFrameRoom,
 	type FloatingFrameBox,
 	type FloatingFramePipPosition,
 	type FloatingFramePipSize,
@@ -9,20 +9,19 @@ import { useFloatingFrameRegions } from './useFloatingFrameRegions';
 
 /** What decides where picture-in-picture stands. */
 export interface FloatingFramePipPlace {
-	readonly fileBarPosition: 'left' | 'right';
 	readonly pipPosition: FloatingFramePipPosition | null;
 	readonly pipSize: FloatingFramePipSize | null;
 	readonly regions: FloatingFrameRegionElements;
 }
 
 /**
- * The box a floating frame covers as it first opens, in the Workbench root's coordinates, for what
- * shows there by itself. It follows the terminal area while `active`; null until it is measured.
+ * The room a floating frame opens in, in the Workbench root's coordinates, for what shows there by
+ * itself. It follows the terminal area while `active`; null until it is measured.
  */
 export function useFloatingFrameCoverBox(
-	{ fileBarPosition, regions }: Pick<FloatingFramePipPlace, 'fileBarPosition' | 'regions'>,
+	{ regions }: Pick<FloatingFramePipPlace, 'regions'>,
 	active: boolean,
 ): FloatingFrameBox | null {
-	const measured = useFloatingFrameRegions(regions, fileBarPosition, active);
-	return measured === null ? null : floatingFrameCover(measured, 'default');
+	const measured = useFloatingFrameRegions(regions, active);
+	return measured === null ? null : floatingFrameRoom(measured);
 }

@@ -1,9 +1,13 @@
 import type * as React from 'react';
 
-import type { FloatingFrameRegions } from '../model';
+import type { FloatingFrameBox, FloatingFrameRegions } from '../model';
 
 /** The Workbench's elements whose boxes place a floating frame. */
 export interface FloatingFrameRegionElements {
+	/** Changes with the layout, which can move the others without giving them another size. */
+	readonly arrangement: string;
+	/** The File Bar while it docks in the layout; null while it does not. */
+	readonly fileBar: HTMLElement | null;
 	/** The Workbench root, whose top-left corner the boxes are measured from. */
 	readonly root: React.RefObject<HTMLElement | null>;
 	/**
@@ -15,19 +19,38 @@ export interface FloatingFrameRegionElements {
 
 /** What a floating frame lies over now; null until the elements exist. */
 export function measureFloatingFrameRegions({
+	fileBar,
 	root,
 	terminalArea,
 }: FloatingFrameRegionElements): FloatingFrameRegions | null {
 	if (root.current === null || terminalArea === null) return null;
 	const origin = root.current.getBoundingClientRect();
 	const area = terminalArea.getBoundingClientRect();
+	const bar = fileBar === null ? null : shared(area, fileBar.getBoundingClientRect());
+	const beside = bar !== null && bar.height > area.height - 1;
+	const atLeft = beside && bar.left < area.left + 1;
+	const atRight = beside && !atLeft && bar.right > area.right - 1;
+	const left = atLeft ? bar.right : area.left;
+	const right = atRight ? bar.left : area.right;
+	const boxOf = (rect: DOMRectReadOnly): FloatingFrameBox => ({
+		height: rect.height,
+		left: rect.left - origin.left,
+		top: rect.top - origin.top,
+		width: rect.width,
+	});
 	return {
-		terminal: {
-			height: area.height,
-			left: area.left - origin.left,
-			top: area.top - origin.top,
-			width: area.width,
-		},
+		fileBar: bar === null || atLeft || atRight ? null : boxOf(bar),
+		sidebar: area.left - origin.left,
+		terminal: boxOf(new DOMRectReadOnly(left, area.top, right - left, area.height)),
 		width: origin.width,
 	};
+}
+
+/** The part of `area` that `other` takes; null where they do not meet. */
+function shared(area: DOMRectReadOnly, other: DOMRectReadOnly): DOMRectReadOnly | null {
+	const left = Math.max(area.left, other.left);
+	const top = Math.max(area.top, other.top);
+	const width = Math.min(area.right, other.right) - left;
+	const height = Math.min(area.bottom, other.bottom) - top;
+	return width > 0 && height > 0 ? new DOMRectReadOnly(left, top, width, height) : null;
 }

@@ -83,13 +83,14 @@ const NO_EDITOR: FileOverlayEditorHost = {
 function frameLayout(): FileOverlayFrameLayout {
 	const element = (): HTMLElement => document.body.appendChild(document.createElement('div'));
 	return {
-		fileBarPosition: 'right',
 		kind: 'frame',
 		movePip: () => undefined,
 		openInsets: null,
 		pipPosition: null,
 		pipSize: null,
 		regions: {
+			arrangement: '',
+			fileBar: null,
 			root: { current: element() },
 			terminalArea: element(),
 		},

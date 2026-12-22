@@ -602,11 +602,6 @@ export interface FileOverlayPanelView {
 
 /** Where the overlay shows in a floating frame of its own, over the terminal area. */
 export interface FileOverlayFrameLayout {
-	/**
-	 * The File Bar's side of the terminal area. Moving it shifts the terminal area without resizing
-	 * it, so the overlay measures what it lies over again.
-	 */
-	readonly fileBarPosition: 'left' | 'right';
 	readonly kind: 'frame';
 	/** Keeps where a drag left picture-in-picture, which every Workspace's overlay shares. */
 	readonly movePip: (position: FloatingFramePipPosition) => void;

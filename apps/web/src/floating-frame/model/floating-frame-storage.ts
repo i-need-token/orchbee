@@ -11,7 +11,7 @@ import {
 
 const FLOATING_FRAME_PIP_POSITION_STORAGE_KEY = 'orchbee:file-overlay:pip-position:v1';
 const FLOATING_FRAME_PIP_SIZE_STORAGE_KEY = 'orchbee:file-overlay:pip-size:v1';
-const FLOATING_FRAME_INSETS_STORAGE_KEY = 'orchbee:floating-frame:insets:v1';
+const FLOATING_FRAME_INSETS_STORAGE_KEY = 'orchbee:floating-frame:insets:v2';
 /** Farther from a corner or an edge, or larger, than any window reaches, so nothing this device kept. */
 const MAXIMUM_PIP_PIXELS = 100_000;
 const StoredFloatingFramePipPositionSchema = z.strictObject({
@@ -24,12 +24,13 @@ const StoredFloatingFramePipSizeSchema = z.strictObject({
 	width: z.number().int().min(FLOATING_FRAME_PIP_MINIMUM_WIDTH).max(MAXIMUM_PIP_PIXELS),
 });
 /** Null once the frame was put back where it first opens. */
+const StoredInsetSchema = z.number().int().min(-MAXIMUM_PIP_PIXELS).max(MAXIMUM_PIP_PIXELS);
 const StoredFloatingFrameInsetsSchema = z
 	.strictObject({
-		bottom: z.number().int().min(0).max(MAXIMUM_PIP_PIXELS),
-		left: z.number().int().min(0).max(MAXIMUM_PIP_PIXELS),
-		right: z.number().int().min(0).max(MAXIMUM_PIP_PIXELS),
-		top: z.number().int().min(0).max(MAXIMUM_PIP_PIXELS),
+		bottom: StoredInsetSchema,
+		left: StoredInsetSchema,
+		right: StoredInsetSchema,
+		top: StoredInsetSchema,
 	})
 	.nullable();
 

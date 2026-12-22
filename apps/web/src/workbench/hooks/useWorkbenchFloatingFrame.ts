@@ -1,7 +1,6 @@
 import { useMemoizedFn } from '@orchbee/foundation/react';
 import * as React from 'react';
 
-import type { FileBarPosition } from '../../file-bar';
 import {
 	floatingFramePipAside,
 	floatingFramePipSize,
@@ -38,12 +37,15 @@ const OVER_LAYOUT = ['[data-slot="floating-frame"]', '[data-slot="floating-frame
 const SMALL_WINDOW = '[data-slot="floating-frame"][data-pip]';
 
 interface UseWorkbenchFloatingFrameOptions {
+	/** Changes with the docked layout, which can move what the frame lies over without resizing it. */
+	readonly arrangement: string;
+	/** The docked File Bar's element, which the frame leaves clear; null while it does not dock. */
+	readonly fileBar: HTMLElement | null;
 	/**
 	 * Whether the File Bar shows over the terminal area, where the scrim lies beneath it: the keys
 	 * entering it shrink the frame, whose picture-in-picture it then covers.
 	 */
 	readonly fileBarOverContent: boolean;
-	readonly fileBarPosition: FileBarPosition;
 	/** The frame over the shown Workspace's layout; null where none can show. */
 	readonly frame: WorkbenchFloatingFrame | null;
 	/** The Workbench root, which places the frame. */
@@ -87,8 +89,9 @@ function overlap(first: DOMRect, second: DOMRect): boolean {
  * terminal does, so the frame shrinks and the keys stay where they went.
  */
 export function useWorkbenchFloatingFrame({
+	arrangement,
+	fileBar,
 	fileBarOverContent,
-	fileBarPosition,
 	frame,
 	rootReference,
 	runtime,
@@ -97,8 +100,8 @@ export function useWorkbenchFloatingFrame({
 }: UseWorkbenchFloatingFrameOptions): WorkbenchFloatingFrameView {
 	const [terminalArea, setTerminalArea] = React.useState<HTMLDivElement | null>(null);
 	const regions = React.useMemo<FloatingFrameRegionElements>(
-		() => ({ root: rootReference, terminalArea }),
-		[rootReference, terminalArea],
+		() => ({ arrangement, fileBar, root: rootReference, terminalArea }),
+		[arrangement, fileBar, rootReference, terminalArea],
 	);
 	// Every Workspace's frame opens where a resize last left one.
 	const [openInsets, setOpenInsets] = React.useState<FloatingFrameInsets | null>(() =>
@@ -137,7 +140,7 @@ export function useWorkbenchFloatingFrame({
 		const aside = floatingFramePipAside(
 			measured,
 			pipSize,
-			pipCornersByPreference(terminalArea),
+			pipCornersByPreference(regions),
 			({ height, left, top, width }) =>
 				shareLeft(new DOMRectReadOnly(origin.left + left, origin.top + top, width, height)),
 		);
@@ -171,8 +174,8 @@ export function useWorkbenchFloatingFrame({
 		[coveredTerminal, terminalPathDrops, uncoverTerminal],
 	);
 	// The open frame lies over what it or its scrim shares any of its box with: everything in the
-	// terminal area, and the Sidebar or a File Bar at the layout's end where a resize or Expand took
-	// the frame over them; the 36px row stays clear.
+	// terminal area but the docked File Bar, which the scrim leaves out, and that or the Sidebar where
+	// a resize or Expand took the frame over them; the 36px row stays clear.
 	const covers = useMemoizedFn((target: EventTarget | null): boolean => {
 		const mode = frame?.getMode();
 		if (mode?.kind !== 'open' || !(target instanceof Element)) return false;
@@ -181,7 +184,9 @@ export function useWorkbenchFloatingFrame({
 		const box = target.getBoundingClientRect();
 		return OVER_LAYOUT.some((selector) => {
 			const over = rootReference.current?.querySelector(selector);
-			return over !== null && over !== undefined && overlap(over.getBoundingClientRect(), box);
+			if (over === null || over === undefined) return false;
+			if (over.hasAttribute('data-gap') && fileBar?.contains(target) === true) return false;
+			return overlap(over.getBoundingClientRect(), box);
 		});
 	});
 	React.useEffect(() => {
@@ -196,7 +201,6 @@ export function useWorkbenchFloatingFrame({
 	return {
 		covers,
 		layout: {
-			fileBarPosition,
 			movePip,
 			openInsets,
 			pipGlideFrom,

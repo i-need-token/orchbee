@@ -1,3 +1,4 @@
+import { useMemoizedFn } from '@orchbee/foundation/react';
 import * as React from 'react';
 
 import {
@@ -20,8 +21,9 @@ export function useFloatingWindowPipPosition(
 ): FloatingFramePipPosition | null {
 	const { terminalArea } = regions;
 	const [lower, setLower] = React.useState(false);
+	const beginsAtTop = useMemoizedFn(() => beginsAtTopOf(regions, 'right'));
 	React.useLayoutEffect(() => {
-		if (pip && terminalArea !== null) setLower(beginsAtTopOf(terminalArea, 'right'));
-	}, [pip, terminalArea, workspaceId]);
+		if (pip && terminalArea !== null) setLower(beginsAtTop());
+	}, [beginsAtTop, pip, terminalArea, workspaceId]);
 	return pipPosition ?? (lower ? FLOATING_FRAME_PIP_LOWER_POSITION : null);
 }

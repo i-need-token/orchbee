@@ -87,7 +87,6 @@ export function FileOverlayFrame({ drop, layout }: FileOverlayFrameProps): React
 			contentReference={contentReference}
 			dispatch={dispatch}
 			dropLit={lit}
-			fileBarPosition={layout.fileBarPosition}
 			focusContent={askRow}
 			focusRequest={focusRequest}
 			focusTerminal={focusTerminal}

@@ -630,15 +630,24 @@ export function Workbench({
 	const fileBarOverlay = fileBar?.overlay ?? null;
 	// Whether the File Bar over the layout stands out of the way of a drag of it, until that settles.
 	const [fileBarAway, setFileBarAway] = React.useState(false);
+	const [fileBarElement, setFileBarElement] = React.useState<HTMLElement | null>(null);
+	const attachFileBar = useMemoizedFn((element: HTMLElement | null) => {
+		const detach = (fileBar?.column ?? fileBar?.overlay)?.attachElement(element);
+		setFileBarElement(element);
+		return () => {
+			detach?.();
+			setFileBarElement(null);
+		};
+	});
 	const fileBarShown = fileBar?.toggle.shown === true;
 	const fileBarContent = fileBarColumn ?? fileBarOverlay;
 	// The one frame over the layout: the shown Workspace's floating window or, where the authority
 	// moves no Areas, its file overlay.
 	const { floatingWindows } = view;
-	const fileBarPosition = fileBar?.position ?? 'right';
 	const floatingFrame = useWorkbenchFloatingFrame({
+		arrangement: JSON.stringify([fileBar?.position, dockedTree, maximizedArea]),
+		fileBar: fileBarColumn === null ? null : fileBarElement,
 		fileBarOverContent: fileBarOverlay !== null,
-		fileBarPosition,
 		frame: fileOverlay === undefined ? view.floatingFrame : fileOverlay.frame,
 		rootReference: view.shortcutScopeReference,
 		runtime: projectWorkspaceRuntime,
@@ -1595,7 +1604,7 @@ export function Workbench({
 				data-slot='file-bar'
 				data-workbench-focus-region='file-bar'
 				onKeyDown={fileBarOverlay?.onKeyDown}
-				ref={fileBarContent.attachElement}
+				ref={attachFileBar}
 			>
 				{FileBarColumn === null || fileBarView.searchViews === null ? null : (
 					// While the active Workspace's machine was deleted the views stay mounted but hidden, so

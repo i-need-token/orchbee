@@ -1175,6 +1175,12 @@
 	--ob-comp-floating-frame-cover-block-start: 0px;
 	--ob-comp-floating-frame-cover-inline-size: 0px;
 	--ob-comp-floating-frame-cover-block-size: 0px;
+	/* The docked File Bar the scrim leaves out, measured in the scrim, and the Sidebar's width. */
+	--ob-comp-floating-frame-gap-inline-start: 0px;
+	--ob-comp-floating-frame-gap-block-start: 0px;
+	--ob-comp-floating-frame-gap-inline-end: 0px;
+	--ob-comp-floating-frame-gap-block-end: 0px;
+	--ob-comp-floating-frame-sidebar-inline-size: 0px;
 	/* What the floating frame, and it shrunk to picture-in-picture, cast on what they float over,
 	   which no surface beneath sets them apart from. A shadow deepens with the theme's scrim. */
 	--ob-comp-floating-frame-shadow:

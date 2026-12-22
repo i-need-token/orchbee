@@ -26,7 +26,7 @@ interface WorkbenchWebPeekProps {
 	readonly closeShortcut: string | undefined;
 	readonly host: WorkbenchWebPageHost;
 	/** What decides the place it lies over, which is the floating window's. */
-	readonly place: Pick<FloatingFramePipPlace, 'fileBarPosition' | 'regions'>;
+	readonly place: Pick<FloatingFramePipPlace, 'regions'>;
 	readonly view: WorkbenchWebPeekView;
 }
 
