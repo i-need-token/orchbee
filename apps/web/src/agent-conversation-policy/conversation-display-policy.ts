@@ -22,7 +22,6 @@ import type {
 	ChangedFile,
 	ConversationPlace,
 	ConversationRow,
-	ErrorResume,
 	StepRow,
 	FilePlace,
 	FilePlaces,
@@ -38,6 +37,7 @@ import type {
 	SubagentSibling,
 	TaskNotice,
 	TextPiece,
+	TurnResume,
 	TurnTrigger,
 } from './conversation-rows';
 import { agentAway } from './agentAway';
@@ -151,8 +151,8 @@ export interface TurnRowsInput {
 	readonly handoff: boolean;
 	/** What the Agent is doing, for a turn under way; null for any other turn, or where it says nothing. */
 	readonly activity: ConversationActivity | null;
-	/** Whether the conversation ends with the error the turn ended on. */
-	readonly lastError: boolean;
+	/** Whether the conversation ends with the turn, so that what the person can do next is still to do. */
+	readonly last: boolean;
 }
 
 /** Removes the characters that change the direction of text, for a name or a command on a row. */
@@ -1099,9 +1099,9 @@ class TurnRowWriter {
 	/** Whether the turn goes on, whose steps without a result are on their way. */
 	readonly #live: boolean;
 	/** What the person can send to go on after the error this turn ended on; null for nothing. */
-	readonly #resume: ErrorResume | null;
-	/** The error the conversation ends with, where this turn ended on it. */
-	readonly #lastError: ConversationItem | undefined;
+	readonly #resume: TurnResume | null;
+	/** The item the conversation ends with, where it ends with this turn. */
+	readonly #lastItem: ConversationItem | undefined;
 	/** The rows open only by default that the rows written now show in. */
 	#autoOpen: readonly string[] = NOT_AUTO_OPEN;
 
@@ -1111,15 +1111,15 @@ class TurnRowWriter {
 		names: ReadonlyMap<string, string>,
 		workspace: string | null,
 		live: boolean,
-		lastError: ConversationItem | undefined,
-		resume: ErrorResume | null,
+		lastItem: ConversationItem | undefined,
+		resume: TurnResume | null,
 	) {
 		this.#turn = turn;
 		this.#disclosure = disclosure;
 		this.#names = names;
 		this.#workspace = workspace;
 		this.#live = live;
-		this.#lastError = lastError;
+		this.#lastItem = lastItem;
 		this.#resume = resume;
 	}
 
@@ -1209,7 +1209,7 @@ class TurnRowWriter {
 	}
 
 	error(error: ConversationError, fold: string | null, depth: 0 | 1, tries = 1): void {
-		const last = error === this.#lastError;
+		const last = error === this.#lastItem;
 		this.rows.push({
 			...this.base(`e:${error.id}`, fold, depth),
 			error,
@@ -1427,6 +1427,7 @@ class TurnRowWriter {
 			...this.base(`f:${firstPart?.id ?? this.#turn}`, null, 0),
 			kind: 'fold',
 			open: false,
+			resume: null,
 			summary: {
 				counts: [],
 				durationMs: null,
@@ -1488,9 +1489,7 @@ function outsideLiveProcess(item: ConversationItem): boolean {
 function outOfTouch(activity: ConversationActivity | null): boolean {
 	return (
 		activity !== null &&
-		(agentAway(activity.state) ||
-			activity.state === 'disconnected' ||
-			activity.state === 'unknown')
+		(agentAway(activity.state) || activity.state === 'disconnected' || activity.state === 'unknown')
 	);
 }
 
@@ -1539,8 +1538,8 @@ function activityPresentation(
 		: { heading: null, kind: 'thinking' };
 }
 
-/** What the person can send for the Agent to go on after an error ended the turn; null for nothing. */
-function resumeOf({ items, prompt }: ConversationTurn): ErrorResume | null {
+/** What the person can send for the Agent to go on after a turn that broke off; null for nothing. */
+function resumeOf({ items, prompt }: ConversationTurn): TurnResume | null {
 	const begun = items.some(({ kind }) => kind === 'tool' || kind === 'assistant-message');
 	if (begun || prompt === null) return { kind: 'continue' };
 	// A message with images, or one read only in part, would not go again as it was.
@@ -1562,7 +1561,7 @@ export function turnRows({
 	activity,
 	disclosure,
 	handoff,
-	lastError,
+	last: endsWithTurn,
 	showInternalSteps,
 	task,
 	turn,
@@ -1594,7 +1593,7 @@ export function turnRows({
 		names,
 		workspace,
 		turn.ending === null && !outOfTouch(activity),
-		lastError ? items.at(-1) : undefined,
+		endsWithTurn ? items.at(-1) : undefined,
 		resumeOf(turn),
 	);
 	if (turn.prompt !== null) writer.message(turn.prompt, false, task, null);
@@ -1735,6 +1734,11 @@ export function turnRows({
 			autoOpen: open ? [foldKey] : NOT_AUTO_OPEN,
 			kind: 'fold',
 			open,
+			// An error the turn breaks off with offers it itself.
+			resume:
+				endsWithTurn && summary.ending === 'truncated' && endingError === undefined
+					? resumeOf(turn)
+					: null,
 			summary,
 		});
 		if (open && part !== null) writer.process(entries.get(part) ?? [], foldKey, 1);
@@ -1930,11 +1934,11 @@ export function placeOf(
 
 /** Where an item of a turn shows; null where no row shows it. */
 export function itemLocation(
-	input: Omit<TurnRowsInput, 'disclosure' | 'lastError'>,
+	input: Omit<TurnRowsInput, 'disclosure' | 'last'>,
 	itemId: string,
 	offset: number | null = null,
 ): ConversationPlace | null {
-	const rows = turnRows({ ...input, disclosure: EVERYTHING_OPEN, lastError: false });
+	const rows = turnRows({ ...input, disclosure: EVERYTHING_OPEN, last: false });
 	const index = rows.findIndex((row) => rowShows(row, itemId));
 	if (index < 0) return null;
 	// A long text shows in pieces of their own: the place at `offset` is in the piece that holds it.

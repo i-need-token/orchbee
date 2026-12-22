@@ -324,6 +324,11 @@ export interface TriggerRow extends RowBase {
 
 export interface FoldRow extends RowBase {
 	readonly kind: 'fold';
+	/**
+	 * What the person can send for the Agent to go on, on the last fold of a turn the record breaks off
+	 * in, while the conversation ends with it; null for nothing.
+	 */
+	readonly resume: TurnResume | null;
 	readonly summary: FoldSummary;
 }
 
@@ -371,14 +376,14 @@ export interface ErrorRow extends RowBase {
 	/** Whether the conversation ends with it, so that what the person can do about it is still to do. */
 	readonly last: boolean;
 	/** What the person can send to go on after it, while the conversation ends with it; null for nothing. */
-	readonly resume: ErrorResume | null;
+	readonly resume: TurnResume | null;
 }
 
 /**
- * How the person goes on after an error: with the message again that the Agent did nothing for, or
- * by telling the Agent to carry on with what it had begun.
+ * How the person goes on after a turn that did not get to its end: with the message again that the
+ * Agent did nothing for, or by telling the Agent to carry on with what it had begun.
  */
-export type ErrorResume =
+export type TurnResume =
 	| { readonly kind: 'again'; readonly text: string }
 	| { readonly kind: 'continue' };
 

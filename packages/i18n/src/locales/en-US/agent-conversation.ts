@@ -100,7 +100,7 @@ export const enUSAgentConversationMessages = {
 	'agentConversation.fold.interrupted': 'You stopped this turn',
 	'agentConversation.fold.longerExplanation': 'A longer explanation is in the steps',
 	'agentConversation.fold.noAnswer': 'No written answer',
-	'agentConversation.fold.truncated': 'The record ends here; outcome unknown',
+	'agentConversation.fold.truncated': 'Cut off here; may not have finished',
 	'agentConversation.fold.worked': 'Worked for {duration}',
 	'agentConversation.fold.workedUntimed': 'Worked',
 	'agentConversation.fold.working': 'Working for {duration}',

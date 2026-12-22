@@ -42,8 +42,8 @@ interface TurnShape {
 	readonly handoff: boolean;
 	/** What the Agent is doing, for the turn under way. */
 	readonly activity: ConversationActivity | null;
-	/** Whether the conversation ends with the error the turn ended on. */
-	readonly lastError: boolean;
+	/** Whether the conversation ends with the turn, which is over. */
+	readonly last: boolean;
 }
 
 interface TurnRows extends TurnShape {
@@ -153,13 +153,6 @@ function lastEntry({ entries }: AgentConversation): ConversationEntry | null {
 	return null;
 }
 
-/** Whether a turn's last item is an error, but for what the person sent while the Agent tried again. */
-function endsWithError({ items }: ConversationTurn): boolean {
-	let last = items.length - 1;
-	while (items[last]?.kind === 'user-message') last -= 1;
-	return items[last]?.kind === 'error';
-}
-
 function turnShape(
 	input: Pick<ConversationTimelineInput, 'activity' | 'conversation' | 'showInternalSteps'>,
 	ends: ReturnType<typeof subagentEnds>,
@@ -169,8 +162,7 @@ function turnShape(
 		activity: turn.ending === null ? input.activity : null,
 		handoff: turn === ends.last,
 		internal: input.showInternalSteps,
-		lastError:
-			turn.ending !== null && turn === lastEntry(input.conversation) && endsWithError(turn),
+		last: turn.ending !== null && turn === lastEntry(input.conversation),
 		task: turn === ends.first,
 		workspace: input.conversation.workspace,
 	};
@@ -455,7 +447,7 @@ export class ConversationTimeline {
 			activity: shape.activity,
 			disclosure: this.#disclosure,
 			handoff: shape.handoff,
-			lastError: shape.lastError,
+			last: shape.last,
 			showInternalSteps: shape.internal,
 			task: shape.task,
 			turn,
@@ -487,7 +479,7 @@ export class ConversationTimeline {
 			kept.workspace === shape.workspace &&
 			kept.task === shape.task &&
 			kept.handoff === shape.handoff &&
-			kept.lastError === shape.lastError &&
+			kept.last === shape.last &&
 			kept.activity === shape.activity
 			? kept.rows
 			: null;

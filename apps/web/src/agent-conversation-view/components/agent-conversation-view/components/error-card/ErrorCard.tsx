@@ -16,6 +16,7 @@ import { agentName } from '../../utils/agentName';
 import { errorSummary, toldByWords } from '../../utils/error-summary';
 import { resetTime } from '../../utils/resetTime';
 import { FoldedText } from '../folded-text/FoldedText';
+import { ResumeButton } from '../resume-button/ResumeButton';
 import styles from './ErrorCard.module.css';
 
 interface ErrorCardProps {
@@ -80,7 +81,7 @@ function nextSteps(
  */
 export function ErrorCard({ row }: ErrorCardProps): ReactNode {
 	const intl = useOrchbeeIntl();
-	const { actions, outbox, source, today, toggle } = useConversationView();
+	const { actions, source, today, toggle } = useConversationView();
 	const { error, resume, tries } = row;
 	const reset = useHasPassed(row.last ? error.resetsAt : null);
 	const [notCompacted, setNotCompacted] = useState<string | null>(null);
@@ -108,12 +109,6 @@ export function ErrorCard({ row }: ErrorCardProps): ReactNode {
 		actions.send !== undefined &&
 		error.cause !== 'refused' &&
 		error.cause !== 'too-long';
-	const goOn = useMemoizedFn(() => {
-		if (resume === null) return;
-		outbox.send(
-			resume.kind === 'again' ? resume.text : intl.formatMessage(messages.errorCarryOnMessage),
-		);
-	});
 	const limitPerModel = source === 'antigravity';
 	const said = row.last ? nextSteps(intl, error, { limitPerModel, reset, sends, today }) : [];
 	if (tries > 1) said.unshift(intl.formatMessage(messages.errorTries, { count: tries }));
@@ -134,17 +129,9 @@ export function ErrorCard({ row }: ErrorCardProps): ReactNode {
 			))}
 			{wordsShown ? <div className={styles['text']}>{words}</div> : null}
 			{sends ? (
-				<Button
-					className={styles['action']}
-					size='xs'
-					type='button'
-					variant='secondary'
-					onClick={goOn}
-				>
-					{intl.formatMessage(
-						resume.kind === 'again' ? messages.errorResend : messages.errorCarryOn,
-					)}
-				</Button>
+				<span className={styles['action']}>
+					<ResumeButton resume={resume} />
+				</span>
 			) : null}
 			{ask === undefined ? null : (
 				<>

@@ -6,6 +6,7 @@ import type { FoldRow } from '../../../../../agent-conversation-policy';
 import { useConversationView } from '../../contexts/conversation-view-context';
 import { formatDuration } from '../../utils/conversation-format';
 import { ProcessLine } from '../process-line/ProcessLine';
+import { ResumeButton } from '../resume-button/ResumeButton';
 import { StepSummary } from '../step-summary/StepSummary';
 import { WorkingLine } from '../working-line/WorkingLine';
 import styles from './FoldLine.module.css';
@@ -41,12 +42,13 @@ function foldWords(intl: IntlShape, { summary }: FoldRow): ReactNode {
 /**
  * The line a part of a turn's process folds into: on the turn's first, how long it worked, which the
  * line that counted the time while the turn went on becomes in its place; on the others, what the
- * steps did. The turn's last says how it ended where that was out of the ordinary. It opens the
- * process in place, and links to a text in it far longer than the answer.
+ * steps did. The turn's last says how it ended where that was out of the ordinary, and offers to have
+ * the Agent go on where the conversation breaks off there. It opens the process in place, and links to
+ * a text in it far longer than the answer.
  */
 export function FoldLine({ row, sticky }: FoldLineProps): ReactNode {
 	const intl = useOrchbeeIntl();
-	const { foldFromTop, reveal, toggle } = useConversationView();
+	const { actions, foldFromTop, reveal, toggle } = useConversationView();
 	const { summary } = row;
 	if (summary.working !== null) return <WorkingLine since={summary.working.since} />;
 	const notes: ReactNode[] = [];
@@ -79,6 +81,9 @@ export function FoldLine({ row, sticky }: FoldLineProps): ReactNode {
 				<ProcessLine open={null} words={words} />
 			)}
 			{notes}
+			{row.resume === null || sticky || actions.send === undefined ? null : (
+				<ResumeButton resume={row.resume} />
+			)}
 			{longerExplanation !== null && !row.open ? (
 				<a
 					className={styles['link']}

@@ -92,7 +92,7 @@ export const zhCNAgentConversationMessages = {
 	'agentConversation.fold.interrupted': '你中断了这一轮',
 	'agentConversation.fold.longerExplanation': '过程里有一段更长的说明',
 	'agentConversation.fold.noAnswer': '这一轮没有文字回答',
-	'agentConversation.fold.truncated': '记录到这里为止，结果未知',
+	'agentConversation.fold.truncated': '到这里就断了，可能没做完',
 	'agentConversation.fold.worked': '工作了 {duration}',
 	'agentConversation.fold.workedUntimed': '工作过程',
 	'agentConversation.fold.working': '已工作 {duration}',

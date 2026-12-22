@@ -87,5 +87,6 @@ export type {
 	ThinkingRow,
 	ThoughtRow,
 	TriggerRow,
+	TurnResume,
 	UnrecognizedRow,
 } from './conversation-rows';

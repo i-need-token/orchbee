@@ -235,7 +235,7 @@ export const agentConversationMessages = defineMessages({
 	),
 	errorCarryOn: message(
 		'agentConversation.error.carryOn',
-		'Button on the card of an error that stopped the Agent partway through its work: sends it errorCarryOnMessage.',
+		'Button on the card of an error that stopped the Agent partway through its work, and beside a turn that broke off there: sends it errorCarryOnMessage.',
 	),
 	errorCarryOnMessage: message(
 		'agentConversation.error.carryOnMessage',
@@ -267,7 +267,7 @@ export const agentConversationMessages = defineMessages({
 	),
 	errorResend: message(
 		'agentConversation.error.resend',
-		'Button on the card of an error that kept the Agent from answering: sends the same message again.',
+		'Button on the card of an error that kept the Agent from answering, and beside a turn that broke off before the Agent did anything: sends the same message again.',
 	),
 	errorResetsAt: message(
 		'agentConversation.error.resetsAt',
@@ -331,7 +331,7 @@ export const agentConversationMessages = defineMessages({
 	),
 	foldTruncated: message(
 		'agentConversation.fold.truncated',
-		'Line a turn’s steps fold into, when the Agent’s record stops before the turn ended.',
+		"Beside the line a turn's steps fold into, where the Agent's record stops before the turn ended, as when the Agent exited in the middle of it: whether it got done is not known.",
 	),
 	foldWorked: message(
 		'agentConversation.fold.worked',
