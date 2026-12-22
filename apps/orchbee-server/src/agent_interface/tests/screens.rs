@@ -780,29 +780,32 @@ fn check(name: &str, capture: &Capture, reading: &Reading) {
             assert_eq!(page.view.ask, ask, "{name}");
             assert_eq!(page.back_key.as_deref(), back, "{name}");
             assert_eq!(page.view.closable, back.is_some(), "{name}");
-            // What a field holds, with its name and what agy says beside it.
+            // What a field holds, and its name.
             let field = match surface {
-                "own-plugin-path" => Some((
-                    "C:/kits/none",
-                    "Install from local directory",
-                    Some("Error: directory \"C:/kits/none\" does not contain a valid plugin"),
-                )),
-                "own-project-folder" => Some((
-                    "C:/work/none",
-                    "Folders",
-                    Some(
-                        "GetFileAttributesEx C:\\work\\none: The system cannot find the file spe...",
-                    ),
-                )),
-                "own-project-name" => Some(("", "Project Name", None)),
+                "own-plugin-path" => Some(("C:/kits/none", "Install from local directory")),
+                "own-project-folder" => Some(("C:/work/none", "Folders")),
+                "own-project-name" => Some(("", "Project Name")),
                 _ => None,
             };
-            if let Some((text, label, note)) = field {
+            if let Some((text, label)) = field {
                 let shown = page.view.field.as_ref().expect("field");
                 assert!(shown.fillable && !shown.search, "{name}");
                 assert_eq!(shown.text, text, "{name}");
                 assert_eq!(shown.hint.as_deref(), Some(label), "{name}");
-                assert_eq!(page.view.note.as_deref(), note, "{name}");
+            }
+            // What agy says beside the title or under the field.
+            let note = match surface {
+                "own-agents" => "Switch will fork the current conversation on exit",
+                "own-plugin-path" => {
+                    "Error: directory \"C:/kits/none\" does not contain a valid plugin"
+                }
+                "own-project-folder" => {
+                    "GetFileAttributesEx C:\\work\\none: The system cannot find the file spe..."
+                }
+                _ => "",
+            };
+            if !note.is_empty() {
+                assert_eq!(page.view.note.as_deref(), Some(note), "{name}");
             }
             let saves = (page.view.actions.iter())
                 .any(|action| action.key == "ctrl+s" && action.label == "Save" && !action.on_row);
@@ -824,8 +827,11 @@ fn check(name: &str, capture: &Capture, reading: &Reading) {
             // A mark that turns is no part of a row, and the choice in use is one of its list.
             let listed: Option<&[_]> = match surface {
                 "own-agents" => Some(&[
-                    ("default (current)", Some("Default agent")),
-                    ("reviewer", Some("Reads a change and lists what it finds.")),
+                    ("default", Some("Default agent")),
+                    (
+                        "reviewer (current)",
+                        Some("Reads a change and lists what it finds."),
+                    ),
                 ]),
                 "own-mcp" => Some(&[
                     ("✓ notes", Some("Tools: add_note")),
@@ -1571,6 +1577,12 @@ fn a_mode_and_a_model_are_told_only_where_the_screen_is_sure_of_them() {
         ),
         (
             "plan · Example · xhigh · 1 subagent(s) · 12 task(s) · /tasks",
+            mode(Mode::Plan, "Example · xhigh"),
+            mode(Mode::Plan, "Example · xhigh"),
+        ),
+        // The model of an Agent the person defined.
+        (
+            "plan · reviewer (Example · xhigh)  /agents · 1 task(s) · /tasks",
             mode(Mode::Plan, "Example · xhigh"),
             mode(Mode::Plan, "Example · xhigh"),
         ),

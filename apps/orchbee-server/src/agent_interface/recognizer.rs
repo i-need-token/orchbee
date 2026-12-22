@@ -928,6 +928,15 @@ impl Recognizers {
             _ => None,
         };
         let effort = |part: &str| self.efforts.iter().any(|effort| effort == part);
+        // An Agent of the person's own stands before the model: `[mode · ]name (model)  /agents`.
+        let other = drawn.split_once("  /agents").and_then(|(agent, counts)| {
+            let (before, model) = agent.split_once(" (")?;
+            let mode = before
+                .rfind(" · ")
+                .map_or("", |at| &before[..at + " · ".len()]);
+            Some([mode, model.strip_suffix(')')?, counts].concat())
+        });
+        let drawn = other.as_deref().unwrap_or(drawn);
         let mut parts: Vec<&str> = drawn.split(" · ").collect();
         while parts.last().is_some_and(|part| counts(part)) {
             parts.pop();

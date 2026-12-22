@@ -11,14 +11,14 @@ size=110x24 cursor=109,23 bold=0,12,17
 ──────────────────────────────────────────────────────────────────────────────────────────────────────────────
 >
 ──────────────────────────────────────────────────────────────────────────────────────────────────────────────
-Create New Agents
+Create New Agents  [ Switch will fork the current conversation on exit ]
   Workspace: C:/work/errands/.agents/agents/{agent_name}/agent.md
   Global: C:\Users\user\.gemini\config\agents\{agent_name}\agent.md
 
 
-Available Agents
-  ● default  Default agent
->   reviewer  Reads a change and lists what it finds.
+Available Agents  (active: reviewer)
+    default  Default agent
+> ● reviewer  Reads a change and lists what it finds.
 
 Keyboard: ↑/↓ Navigate  enter Select / Toggle  k Kill Active Subagent  esc Go Back
 

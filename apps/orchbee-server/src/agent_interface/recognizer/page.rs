@@ -1116,7 +1116,7 @@ fn titled(
 ) -> (String, Option<String>) {
     let text = text.strip_prefix("└ ").unwrap_or(text);
     if let Some((title, asked)) = (text.strip_suffix(']')).and_then(|text| text.split_once(" [")) {
-        return (title.to_owned(), Some(asked.to_owned()));
+        return (title.trim_end().to_owned(), Some(asked.trim().to_owned()));
     }
     let mut apart = stretches(text).into_iter().map(|(_, stretch)| stretch);
     let title = apart.next().unwrap_or(text);

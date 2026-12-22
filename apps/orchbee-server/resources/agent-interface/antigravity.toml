@@ -33,9 +33,10 @@
 # an option by its meaning and still shows its label; one without a meaning shows the label alone.
 #
 # `setup` and `setup_alone` capture the footer's right part, `[mode · ]model[ · effort]` and then how
-# many sub-agents and tasks run, which tells agy's mode and model. agy names no mode while it is the
-# default one. Where the screen has no room it leaves out the counts first, then mode and model
-# together, never one without the other. A part of any other shape tells neither.
+# many sub-agents and tasks run, which tells agy's mode and model. Under an Agent the person defined
+# the model stands as `name (model[ · effort])  /agents`. agy names no mode while it is the default
+# one. Where the screen has no room it leaves out the counts first, then mode and model together,
+# never one without the other. A part of any other shape tells neither.
 
 # Hints agy draws in an empty prompt box, each with the mode it names.
 placeholders = [
