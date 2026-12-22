@@ -13,9 +13,12 @@ use super::text::compact;
 use super::way::{Way, Whose};
 use super::{LOST, Move, Ready, Room, Seen, StepKey, Stop, close_main_side};
 
-/// How often Esc goes in at most to open the way, and the key to the message before.
+/// How often Esc goes in at most to open the way.
 const OPENS: usize = 6;
-const STEPS: usize = 200;
+/// How many messages past the place of the one to go back to the way looks for it: agy may count
+/// some that the conversation's record does not show as the person's.
+const PAST: usize = 200;
+
 /// The message to go back to.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) struct Target {
@@ -46,16 +49,17 @@ pub(super) struct Back {
     /// Another text in the box stops the way.
     keeps: bool,
     way: Way,
+    /// The key that went in last, and the screen as it was decided on it.
     last: Option<Key>,
-    going: Option<Key>,
+    before: Option<Surface>,
+    /// The key named last, with its screen.
+    going: Option<(Key, Surface)>,
     opens: usize,
     steps: usize,
     /// How many messages like the one to go back to the way has passed, and whether the key named
     /// last passes one.
     passed: usize,
     passing: bool,
-    /// The screen as the key named last was decided on it.
-    before: Option<Surface>,
     /// Why the way ends, once what it opened is closed again.
     ending: Option<Stop>,
 }
@@ -119,12 +123,12 @@ impl Back {
             keeps,
             way: Way::new(known),
             last: None,
+            before: None,
             going: None,
             opens: 0,
             steps: 0,
             passed: 0,
             passing: false,
-            before: None,
             ending: None,
         }
     }
@@ -136,7 +140,9 @@ impl Back {
 
     /// The key named last may have gone in.
     pub(super) fn typed(&mut self) {
-        self.last = self.going.take();
+        let (last, before) = self.going.take().unzip();
+        self.last = last;
+        self.before = before.or(self.before.take());
         match self.last {
             Some(Key::Open) => self.opens += 1,
             Some(Key::Before) => {
@@ -149,8 +155,7 @@ impl Back {
     }
 
     fn press(&mut self, key: SendRegionKey, anchor: Anchor, going: Key, seen: &Seen) -> Move {
-        self.going = Some(going);
-        self.before = Some(seen.surface.clone());
+        self.going = Some((going, seen.surface.clone()));
         Move::Press {
             key: StepKey::Key(key),
             anchor,
@@ -289,8 +294,8 @@ impl Back {
         if at_first(seen.surface) {
             return self.end(Stop::StateChanged, seen);
         }
-        if self.steps >= STEPS {
-            return self.end(Stop::Unsupported, seen);
+        if self.steps >= self.target.later.saturating_add(PAST) {
+            return self.end(Stop::StateChanged, seen);
         }
         self.press(before, Anchor::Mark, Key::Before, seen)
     }

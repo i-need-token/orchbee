@@ -268,9 +268,11 @@ fn only_the_message_chosen_and_what_came_after_it_go() {
         let mut pick = |bound: usize| {
             usize::try_from(rng.below(u64::try_from(bound).expect("bound"))).expect("pick")
         };
-        let count = pick(9) + 1;
+        // Some go back by hundreds of messages.
+        let far = seed % 100 == 0;
+        let count = if far { 260 } else { pick(9) + 1 };
         let messages: Vec<String> = (0..count).map(|_| pool[pick(pool.len())].clone()).collect();
-        let chosen = pick(count);
+        let chosen = pick(if far { 40 } else { count });
         // Once in a while the conversation agy has open does not hold the message.
         let gone = pick(8) == 0;
         let text = if gone {
