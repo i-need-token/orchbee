@@ -4,9 +4,10 @@
 //! `terminal.send`/`terminal.send.result` exchange, so every outcome class —
 //! accepted, rejected, unavailable, outcome-unknown — is exercised against
 //! the production code path. Every test asserts the wire shape the CLI
-//! submitted: exactly one snapshot read, then exactly one `terminal.send`
-//! carrying the snapshot's Session/worker/terminal identities under a fresh
-//! request identity — never a TUI controller, viewer, or resize message.
+//! submitted: exactly one snapshot read, for `--enter` one read of the
+//! terminal's Agent, then exactly one `terminal.send` carrying the
+//! snapshot's Session/worker/terminal identities under a fresh request
+//! identity — never a TUI controller, viewer, or resize message.
 #![cfg(any(target_os = "linux", target_os = "macos"))]
 
 use std::{
@@ -33,7 +34,8 @@ use orchbee_client_server_protocol::{
 };
 use orchbee_local_client_protocol::{LocalClientMessage, read_message, write_message};
 use orchbee_workbench_protocol::{
-    ProtocolVersion, WorkbenchRequest, WorkbenchResponse, WorkbenchSnapshotOutcome,
+    PanelAgentAction, PanelAgentOutcome, PanelAgentResult, ProtocolVersion, TerminalAgentStateRow,
+    WorkbenchRequest, WorkbenchResponse, WorkbenchRevision, WorkbenchSnapshotOutcome,
     WorkbenchSnapshotResult, parse_snapshot, read_workbench_request, write_workbench_response,
 };
 use sha2::{Digest, Sha256};
@@ -219,6 +221,38 @@ fn admit_and_serve_snapshot(stream: &UnixStream) -> orchbee_workbench_protocol::
     request_id
 }
 
+/// Answers the read of the terminal's Agent that precedes text submitted with
+/// `--enter`: the terminal runs a shell, so the text and its CR stay one record.
+fn serve_no_agent(stream: &UnixStream) {
+    let request = match read_workbench_request(&mut &*stream) {
+        Ok(WorkbenchRequest::PanelAgent(request)) => request,
+        other => panic!("peer expected the Agent state read, got {other:?}"),
+    };
+    let PanelAgentAction::States { presentation_ids } = request.action else {
+        panic!("the Agent read has no effect");
+    };
+    write_workbench_response(
+        &mut &*stream,
+        &WorkbenchResponse::PanelAgent(PanelAgentResult {
+            protocol_version: ProtocolVersion,
+            request_id: request.request_id,
+            session_id: request.session_id,
+            outcome: PanelAgentOutcome::States {
+                workbench_revision: WorkbenchRevision::new(7),
+                report_revision: WorkbenchRevision::new(1),
+                presentations: presentation_ids
+                    .into_iter()
+                    .map(|presentation_id| TerminalAgentStateRow {
+                        presentation_id,
+                        snapshot: None,
+                    })
+                    .collect(),
+            },
+        }),
+    )
+    .expect("peer writes the Agent state");
+}
+
 /// Read the one OBCS message the send must produce. Any other client message
 /// — a TUI viewer, control, open, or a second send — fails the script.
 fn read_send(stream: &UnixStream) -> orchbee_client_server_protocol::TerminalSendRequest {
@@ -384,6 +418,7 @@ fn terminal_send_text_with_enter_lands_one_record() -> TestResult {
     let seen = submitted.clone();
     let peer = spawn_peer(&scope, move |stream| {
         let snapshot_request = admit_and_serve_snapshot(&stream);
+        serve_no_agent(&stream);
         let request = read_send(&stream);
         assert_send_base(&request, snapshot_request.as_str());
         *seen.lock().unwrap() = request.request_id().as_str().to_owned();
@@ -884,7 +919,8 @@ fn staged_file(base: &Path, name: &str, bytes: &[u8]) -> PathBuf {
 }
 
 /// The scripted exchange a materialized source must produce: the same one
-/// snapshot read plus one `terminal.send` carrying the folded text.
+/// snapshot read, the Agent read of `--enter`, plus one `terminal.send`
+/// carrying the folded text.
 fn serve_send(
     scope: &Path,
     expected_text: String,
@@ -893,6 +929,9 @@ fn serve_send(
 ) -> thread::JoinHandle<()> {
     spawn_peer(scope, move |stream| {
         let snapshot_request = admit_and_serve_snapshot(&stream);
+        if enter {
+            serve_no_agent(&stream);
+        }
         let request = read_send(&stream);
         assert_send_base(&request, snapshot_request.as_str());
         let [SendRecord::Text(input)] = request.records().as_slice() else {

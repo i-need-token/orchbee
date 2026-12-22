@@ -862,6 +862,53 @@ pub(super) fn terminal_agent_state(
     })
 }
 
+/// Answers the read of the primary terminal's Agent that precedes a submitted line: `shown` is the
+/// program and the state the Server shows there, `None` for a terminal without an Agent.
+#[allow(
+    dead_code,
+    reason = "Shared integration fixture helpers are consumed by separate test crate owners."
+)]
+pub(super) fn submitted_line_agent_reply(stream: &mut LocalStream, shown: Option<(&str, &str)>) {
+    use orchbee_workbench_protocol::*;
+    const PRESENTATION: &str = "11111111111111111111111111111111";
+    let WorkbenchRequest::PanelAgent(request) = read_workbench_request(stream).unwrap() else {
+        panic!("the terminal's Agent is read before a line is submitted")
+    };
+    let presentation_id = TerminalPresentationId::parse(PRESENTATION).unwrap();
+    assert!(matches!(
+        &request.action,
+        PanelAgentAction::States { presentation_ids } if presentation_ids[..] == [presentation_id.clone()]
+    ));
+    let snapshot = shown.map(|(program, state)| {
+        serde_json::from_value(terminal_agent_state(
+            PRESENTATION,
+            "33333333333333333333333333333333",
+            "66666666666666666666666666666666",
+            "77777777777777777777777777777777",
+            Some(program),
+            state,
+        ))
+        .unwrap()
+    });
+    write_workbench_response(
+        stream,
+        &WorkbenchResponse::PanelAgent(PanelAgentResult {
+            protocol_version: ProtocolVersion,
+            request_id: request.request_id,
+            session_id: request.session_id,
+            outcome: PanelAgentOutcome::States {
+                workbench_revision: WorkbenchRevision::new(9),
+                report_revision: WorkbenchRevision::new(7),
+                presentations: vec![TerminalAgentStateRow {
+                    presentation_id,
+                    snapshot,
+                }],
+            },
+        }),
+    )
+    .unwrap();
+}
+
 pub(super) fn resolve_reply(stream: &mut LocalStream, outcome: Value) -> String {
     let AgentRequest::Names(request) = read_agent_request(stream).unwrap() else {
         panic!("resolve first");

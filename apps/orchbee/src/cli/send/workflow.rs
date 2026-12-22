@@ -1,13 +1,14 @@
 //! Shared single-submission send lifecycle, source arbitration and delivery receipts.
 use std::time::{Duration, Instant};
 
+use orchbee_agent_observation_protocol::AgentPresentationId;
 use orchbee_client_server_protocol::{
     SendBytes, SendCleanupStatus, SendKey, SendKeyStroke, SendPasteContent, SendRecord,
     SendRecords, SendRejectedReason, SendStrokeKey, SendText, SendTextInput, SendUnavailableReason,
     SessionId as ObcsSessionId, TerminalId as ObcsTerminalId, TerminalSendOutcome,
     TerminalSendRequest, TerminalSendResult, WorkerId as ObcsWorkerId,
 };
-use orchbee_workbench_protocol::Snapshot;
+use orchbee_workbench_protocol::{PanelAgentState, Snapshot};
 use serde_json::{Map, Value, json};
 
 use super::super::query::{obcs_request_id, snapshot_session_until};
@@ -240,9 +241,63 @@ fn execute(target: SendTarget<'_>, input: &TerminalSendInput) -> Result<SendAnsw
             &agent_target
         }
     };
-    let result = submit_on_session(&mut client, &snapshot, target, &input, deadline);
+    let result = match agent_records(&mut client, &snapshot, target, &input, deadline) {
+        Some(records) => {
+            submit_records_on_session(&mut client, &snapshot, target, records, deadline, None)
+        }
+        None => submit_on_session(&mut client, &snapshot, target, &input, deadline),
+    };
     drop(client);
     result.map(Receipt::into_answer).map_err(SendError::Failure)
+}
+
+/// The records that submit `input` to an Agent: its text as a paste and its Enter as a key of its
+/// own, as `agent prompt` sends them, since an Agent takes text and an Enter that arrive together
+/// for pasted text and leaves them in its input box. None where that rule does not hold: input
+/// without `--enter`, content that is not plain text, a terminal the Server shows no Agent in, and
+/// an Agent that asks a question, whose choices read keys and ignore a paste. One character is such
+/// a key too, whatever the Server shows.
+fn agent_records(
+    client: &mut crate::local_client::LocalClient,
+    snapshot: &Snapshot,
+    target: &Target,
+    input: &TerminalSendInput,
+    deadline: Instant,
+) -> Option<SendRecords> {
+    let content = match input {
+        TerminalSendInput::Text { text, enter: true } => text.as_bytes(),
+        TerminalSendInput::Bytes {
+            bytes: content,
+            enter: true,
+        }
+        | TerminalSendInput::Paste {
+            content,
+            enter: true,
+        } => content,
+        _ => return None,
+    };
+    let text = std::str::from_utf8(content).ok().filter(|text| {
+        text.chars().nth(1).is_some()
+            && !text
+                .chars()
+                .any(|character| character.is_control() && !matches!(character, '\t' | '\n' | '\r'))
+    })?;
+    crate::cli::execution::admit(crate::cli::execution::Capability::AgentProjection).ok()?;
+    let row = results::terminal_select(snapshot, target).ok()?;
+    let presentation = AgentPresentationId::parse(&row.presentation_id).ok()?;
+    let shown = super::super::query::terminal_agent::current(
+        client,
+        snapshot,
+        &presentation,
+        deadline,
+        None,
+    )
+    .ok()??;
+    let provider = crate::agent_projection::provider(shown.agent.as_deref()?)?;
+    if shown.state == PanelAgentState::Blocked {
+        return None;
+    }
+    prompt_records(text, provider == "codex").ok()
 }
 
 /// A held-session caller retains typed delivery facts until its session

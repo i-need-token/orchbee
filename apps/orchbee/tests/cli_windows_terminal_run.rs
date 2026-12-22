@@ -21,6 +21,7 @@ fn windows_run_sends_one_opaque_paste_then_enter_and_preserves_partial_receipts(
         let command = "  Write-Output '中文';\nWrite-Output \"quoted\"  ";
         let handler = peer(&fixture, listener, move |mut stream| {
             bound_snapshot_reply(&mut stream);
+            submitted_line_agent_reply(&mut stream, None);
             let ClientMessage::TerminalSend(request) = read_client_message(&mut stream).unwrap()
             else {
                 panic!("single send, no readiness/viewer/controller operation");
@@ -106,6 +107,57 @@ fn windows_run_sends_one_opaque_paste_then_enter_and_preserves_partial_receipts(
     }
 }
 
+/// An Agent takes text and an Enter that arrive together for pasted text and leaves both in its
+/// input box, so a line submitted to one carries its Enter apart. A question reads keys instead.
+#[test]
+fn a_line_submitted_to_an_agent_carries_its_enter_apart_unless_the_agent_asks() {
+    const TEXT: &str = "run the tests again";
+    for (shown, apart) in [
+        (Some(("claude", "working")), true),
+        (Some(("codex", "idle")), true),
+        (Some(("claude", "blocked")), false),
+        (None, false),
+    ] {
+        let fixture = Fixture::new();
+        let rendezvous = fixture.rendezvous();
+        let listener = LocalListener::bind(rendezvous.client_socket_path()).unwrap();
+        let handler = peer(&fixture, listener, move |mut stream| {
+            bound_snapshot_reply(&mut stream);
+            submitted_line_agent_reply(&mut stream, shown);
+            let ClientMessage::TerminalSend(request) = read_client_message(&mut stream).unwrap()
+            else {
+                panic!("one send after the Agent read");
+            };
+            let records = request.records().as_slice();
+            if apart {
+                assert!(matches!(
+                    &records[0],
+                    SendRecord::Paste { content } if content.as_bytes() == TEXT.as_bytes()
+                ));
+                assert!(matches!(
+                    records.last(),
+                    Some(SendRecord::Stroke(stroke))
+                        if stroke.key() == SendStrokeKey::Named(SendKey::Enter)
+                ));
+            } else {
+                assert!(matches!(
+                    records,
+                    [SendRecord::Text(input)] if input.text().as_str() == TEXT && input.enter()
+                ));
+            }
+        });
+        let _output = fixture.run(&[
+            "terminal",
+            "send",
+            "33333333333333333333333333333333",
+            "--text",
+            TEXT,
+            "--enter",
+        ]);
+        handler.join().unwrap();
+    }
+}
+
 #[test]
 fn windows_run_lost_reply_keeps_unknown_instead_of_resending_command() {
     for format in ["json", "text"] {
@@ -114,6 +166,7 @@ fn windows_run_lost_reply_keeps_unknown_instead_of_resending_command() {
         let listener = LocalListener::bind(rendezvous.client_socket_path()).unwrap();
         let handler = peer(&fixture, listener, move |mut stream| {
             bound_snapshot_reply(&mut stream);
+            submitted_line_agent_reply(&mut stream, None);
             assert!(matches!(
                 read_client_message(&mut stream).unwrap(),
                 ClientMessage::TerminalSend(_)

@@ -66,10 +66,10 @@ impl super::CliText {
     pub(crate) fn cli_agent_runtime_hint(self, reason: &str) -> Option<&'static str> {
         match (self.locale, reason) {
             (Locale::EnUs, "agent-provider-unsupported") => Some(
-                "This Agent provider has no runtime identification rule. Inspect panel process-info before using terminal send explicitly.",
+                "Orchbee cannot recognize this Agent's program, so it types nothing into it. Run orchbee panel process-info to see what the terminal runs. To type anyway, run orchbee terminal send with --text, then again with --key enter.",
             ),
             (Locale::ZhCn, "agent-provider-unsupported") => Some(
-                "此 Agent provider 尚无运行时识别规则。请先检查 panel process-info，再显式使用 terminal send。",
+                "Orchbee 无法识别此 Agent 的程序，因此不会向它输入。运行 orchbee panel process-info 可查看终端中运行的内容。如仍要输入，请先用 orchbee terminal send 的 --text 发送文字，再用 --key enter 发送一次。",
             ),
             (Locale::EnUs, "agent-not-running") => Some(
                 "The terminal no longer contains the expected Agent. Inspect panel process-info and agent get before sending input.",
@@ -84,10 +84,10 @@ impl super::CliText {
                 Some("多个 Agent 进程无法确定为一条前台链。发送前请检查 panel process-info。")
             }
             (Locale::EnUs, "agent-identity-unknown") => Some(
-                "The terminal's Agent cannot be identified well enough to receive input now. Inspect the identity in panel process-info, or use terminal send for explicit input.",
+                "Orchbee cannot tell for certain which Agent this terminal runs, so it types nothing into it now. Run orchbee panel process-info to see what the terminal runs. To type anyway, run orchbee terminal send with --text, then again with --key enter.",
             ),
             (Locale::ZhCn, "agent-identity-unknown") => Some(
-                "目前无法充分确认终端中的 Agent 身份，暂不发送输入。请查看 panel process-info 中的身份信息，或用 terminal send 显式发送。",
+                "Orchbee 目前无法确定此终端运行的是哪个 Agent，因此暂不输入。运行 orchbee panel process-info 可查看终端中运行的内容。如仍要输入，请先用 orchbee terminal send 的 --text 发送文字，再用 --key enter 发送一次。",
             ),
             (Locale::EnUs, "agent-provider-mismatch") => Some(
                 "The running Agent differs from the selected session. Inspect panel process-info and select the intended Agent.",
