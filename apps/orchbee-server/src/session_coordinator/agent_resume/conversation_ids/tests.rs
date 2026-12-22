@@ -198,6 +198,21 @@ fn carried_options_keep_launch_options_and_drop_prompts_and_bindings() {
         carried(P::Codex, &["--search", "resume", UUID]),
         ["--search"]
     );
+    // The person's `claude` adds its settings each time a resume runs it.
+    assert_eq!(
+        carried(
+            P::ClaudeCode,
+            &[
+                "--settings=a",
+                "--resume",
+                UUID,
+                "--model",
+                "opus",
+                "--settings=a"
+            ],
+        ),
+        ["--model", "opus", "--settings=a"]
+    );
     // Codex refuses to resume in a new worktree.
     assert_eq!(
         carried(P::Codex, &["--no-daemon", "--worktree", "fix the bug"]),

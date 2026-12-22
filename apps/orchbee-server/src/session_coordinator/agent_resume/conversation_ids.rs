@@ -128,8 +128,8 @@ const PROMPT_OPTIONS: [&str; 3] = ["-i", "--prompt-interactive", "--image"];
 /// subcommand words, everything after `--`, the options and flags through which the table above
 /// binds or voids a conversation, prompt options, and any option whose tokens are not inert
 /// ([`RetainedAgentSession::valid_arguments`]), so `claude --model opus "fix it"` carries
-/// `--model opus`. An option given again with the same value goes along once: the person's own
-/// function of the program's name gives its options at every run.
+/// `--model opus`. An option repeated with the same value is carried once, in its last place: the
+/// person's alias or function adds its own again each time a resume runs it.
 pub(crate) fn carried_options(provider: AgentResumeProvider, arguments: &[String]) -> Vec<String> {
     let Some(grammar) = AgentReportProvider::from_native_provider_id(provider.provider_id())
         .map(|provider| provider.registry_entry().grammar)
@@ -137,8 +137,7 @@ pub(crate) fn carried_options(provider: AgentResumeProvider, arguments: &[String
         return Vec::new();
     };
     let binding = binding(provider);
-    let mut carried: Vec<String> = Vec::new();
-    let mut last: std::collections::BTreeMap<&str, Vec<String>> = std::collections::BTreeMap::new();
+    let mut carried: Vec<Vec<String>> = Vec::new();
     let mut index = 0;
     while let Some(argument) = arguments.get(index) {
         index += 1;
@@ -176,15 +175,12 @@ pub(crate) fn carried_options(provider: AgentResumeProvider, arguments: &[String
             continue;
         }
         let option: Vec<String> = std::iter::once(argument).chain(value).cloned().collect();
-        if !RetainedAgentSession::valid_arguments(&option) {
-            continue;
-        }
-        let again = last.insert(name, option.clone()).as_ref() == Some(&option);
-        if !again || (value.is_none() && inline.is_none()) {
-            carried.extend(option);
+        if RetainedAgentSession::valid_arguments(&option) {
+            carried.retain(|earlier| *earlier != option);
+            carried.push(option);
         }
     }
-    carried
+    carried.concat()
 }
 
 /// The session `arguments`, the arguments after the program of an interactive run of `provider`,
