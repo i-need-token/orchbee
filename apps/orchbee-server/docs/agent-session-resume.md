@@ -490,7 +490,8 @@ resume tokens.
 
 - **Kept.** The grammar's options with their values, its optional-value options and its flags. An
   alias or function that adds options, such as one expanding `cc` to `claude --model opus`, leaves
-  them on the Agent's own command line, so they are kept too.
+  them on the Agent's own command line, so they are kept too. It may add them again at the resume,
+  so an option that repeats with the same value is kept once.
 - **Dropped.** Positional words and everything after `--`; every option that binds or voids a
   conversation, as the command-line table lists, and Letta's `--agent`; the prompt options `-i`,
   `--prompt-interactive` and `--image`; an option missing its value; and any option whose tokens

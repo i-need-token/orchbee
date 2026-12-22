@@ -211,4 +211,14 @@ fn carried_options_keep_launch_options_and_drop_prompts_and_bindings() {
         .is_empty()
     );
     assert!(carried(P::Gemini, &["-i", "write a poem"]).is_empty());
+    // A function named `agy` gives its options at every run, beside the carried ones.
+    let settings = ["--settings", "C:\\agy.json"];
+    let model = ["--model", "flash"];
+    assert_eq!(
+        carried(
+            P::Antigravity,
+            &[&settings[..], &["--conversation", UUID], &settings, &model].concat()
+        ),
+        [settings, model].concat()
+    );
 }
