@@ -41,8 +41,19 @@ const PROCESS_QUERY_LIMITED_INFORMATION: windows.DWORD = 0x1000;
 const record_header_bytes = 32;
 const max_chunk_bytes = 4 * 1024 * 1024;
 
-var job_assigned = false;
+/// Runs since the first fixture, which starts with this process.
+var process_timer: ?monotonic.Timer = null;
 var directories_made: u32 = 0;
+
+/// Thirty seconds after a process starts, Windows closes an RPC connection it opened there and
+/// keeps a thread and an event from then on. In this process that one handle more would count as
+/// Host A's, so a witness with Host A here that could still run at that moment starts after it.
+fn passRpcCleanup() void {
+    const longest_witness = 12 * std.time.ns_per_s;
+    const cleaned_up = 31 * std.time.ns_per_s;
+    const age = process_timer.?.read();
+    if (age < cleaned_up and age + longest_witness > cleaned_up) monotonic.sleep(cleaned_up - age);
+}
 
 pub fn report(comptime format: []const u8, arguments: anytype) void {
     std.debug.print("handover: " ++ format ++ "\n", arguments);
@@ -203,11 +214,12 @@ pub const Fixture = struct {
 
     fn allocate(a_kind: HostKind) !*Fixture {
         const allocator = std.testing.allocator;
-        if (!job_assigned) {
+        if (process_timer == null) {
             // Every process this test starts ends with it.
             try support.assignSelf(try support.killOnCloseJob());
-            job_assigned = true;
+            process_timer = try monotonic.Timer.start();
         }
+        if (a_kind == .service) passRpcCleanup();
         const timer = try monotonic.Timer.start();
         const self_process = try support.selfProcess();
         const probe = try std.fs.path.resolve(allocator, &.{ probe_options.build_root, probe_options.probe });
