@@ -98,6 +98,8 @@ export const frFRWorkbenchMessages = {
 		'Mettre à jour la session vers Orchbee {version}. Les terminaux continuent de s’exécuter.',
 	'workbench.repository.star': 'Mettre une étoile sur GitHub',
 	'workbench.repository.starButton': 'Mettre une étoile',
+	'workbench.repository.starHint':
+		'Orchbee vous plaît ? Une étoile sur GitHub aide d’autres personnes à le découvrir.',
 	'workbench.update.unavailable': 'Il n’y a rien à mettre à jour pour le moment.',
 	'workbench.update.installing': 'Installation de la mise à jour…',
 	'workbench.update.installFailed':

@@ -1,0 +1,41 @@
+/* A quiet block of the sidebar itself, above the footer: filled like a settings group and flat, so
+   it neither floats over the list nor stands out from it. The dark theme fills the sidebar the same,
+   where the hairline alone keeps the block together. */
+.card {
+	display: grid;
+	flex: none;
+	grid-template-columns: minmax(0, 1fr) auto;
+	align-items: start;
+	gap: var(--ob-ref-space-2);
+	margin: var(--ob-ref-space-2) var(--ob-ref-space-2) var(--ob-ref-space-0);
+	padding: var(--ob-ref-space-2) var(--ob-ref-space-2) var(--ob-ref-space-3) var(--ob-ref-space-3);
+	border: var(--ob-ref-border-width-default) solid var(--ob-sys-color-border-subtle);
+	border-radius: var(--ob-ref-radius-ui-lg);
+	background: var(--ob-sys-color-surface-subtle);
+	font: var(--ob-sys-typography-body-sm);
+}
+
+.message {
+	margin: var(--ob-ref-space-0);
+	padding-block: var(--ob-ref-space-1);
+	overflow-wrap: anywhere;
+}
+
+.close {
+	color: var(--ob-sys-color-text-secondary);
+}
+
+.action {
+	grid-column: 1 / -1;
+	justify-self: start;
+}
+
+/* The touch sizes of the sidebar's other controls. */
+:global([data-workbench-touch]) .close {
+	width: calc(var(--ob-ref-size-control-lg) + var(--ob-ref-space-2));
+	height: calc(var(--ob-ref-size-control-lg) + var(--ob-ref-space-2));
+}
+
+:global([data-workbench-touch]) .action {
+	height: calc(var(--ob-ref-size-control-lg) + var(--ob-ref-space-2));
+}

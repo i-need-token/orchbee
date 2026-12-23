@@ -117,6 +117,7 @@ fn answers_another_program(request: &invocation::Request) -> bool {
             | invocation::Request::DesktopSessions
             | invocation::Request::DesktopPages
             | invocation::Request::CreateWindowFolder
+            | invocation::Request::StarHint { .. }
             | invocation::Request::AutomaticUpdate
             | invocation::Request::InstallerUninstall { .. }
     )
@@ -331,6 +332,7 @@ fn main() -> ExitCode {
             Ok(invocation::Request::InstallerWindow) => cli::update::installer_window(locale),
             Ok(invocation::Request::TendWindowStore) => cli::update::tend_window_store(),
             Ok(invocation::Request::CreateWindowFolder) => cli::window_folder::create(locale),
+            Ok(invocation::Request::StarHint { claim }) => cli::star_hint::run(claim),
             Ok(invocation::Request::RecordClientFailure { version }) => {
                 cli::update::record_client_failure(&version)
             }

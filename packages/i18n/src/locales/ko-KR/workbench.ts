@@ -97,6 +97,8 @@ export const koKRWorkbenchMessages = {
 		'세션을 Orchbee {version}(으)로 업데이트합니다. 터미널은 계속 실행됩니다.',
 	'workbench.repository.star': 'GitHub에서 Star 누르기',
 	'workbench.repository.starButton': 'Star 누르기',
+	'workbench.repository.starHint':
+		'Orchbee가 마음에 드시나요? GitHub Star는 다른 사람들이 Orchbee를 찾는 데 도움이 됩니다.',
 	'workbench.update.unavailable': '지금은 업데이트할 항목이 없습니다.',
 	'workbench.update.installing': '업데이트를 설치하는 중…',
 	'workbench.update.installFailed':

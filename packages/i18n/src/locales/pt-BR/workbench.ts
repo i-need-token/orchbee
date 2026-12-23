@@ -98,6 +98,8 @@ export const ptBRWorkbenchMessages = {
 		'Atualizar a sessão para o Orchbee {version}. Os terminais continuam em execução.',
 	'workbench.repository.star': 'Dar uma estrela no GitHub',
 	'workbench.repository.starButton': 'Dar uma estrela',
+	'workbench.repository.starHint':
+		'Está gostando do Orchbee? Uma estrela no GitHub ajuda outras pessoas a encontrá-lo.',
 	'workbench.update.unavailable': 'Não há nada para atualizar no momento.',
 	'workbench.update.installing': 'Instalando a atualização…',
 	'workbench.update.installFailed':

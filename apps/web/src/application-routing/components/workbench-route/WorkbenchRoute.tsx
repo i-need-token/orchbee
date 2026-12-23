@@ -33,6 +33,7 @@ export function WorkbenchRoute(): ReactNode {
 		projectWorkspaceRuntime,
 		sessions,
 		shortcutPlatform,
+		starHint,
 		subscribeAgentNavigation,
 		terminalDefaultSettingsControl,
 		terminalFeedbackSettingsController,
@@ -73,6 +74,7 @@ export function WorkbenchRoute(): ReactNode {
 			projectWorkspaceRuntime={projectWorkspaceRuntime}
 			sessions={sessions}
 			shortcutPlatform={shortcutPlatform}
+			starHint={starHint}
 			subscribeAgentNavigation={subscribeAgentNavigation}
 			terminalDefaultSettingsControl={terminalDefaultSettingsControl}
 			terminalFeedbackSettingsController={terminalFeedbackSettingsController}

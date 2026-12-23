@@ -32,6 +32,7 @@ Desktop keeps its own files under `internal/`:
 | `internal/state/desktop-tray.json`    | Whether the one-time notification-area notice has been shown    |
 | `internal/state/desktop-session.json` | The Session the window last showed, created by the first switch |
 | `internal/notified/`                  | The window's claims on Agent notifications, shared with the TUI |
+| `internal/state/one-time-hints.json`  | Days of use and the hints shown once, shared with the TUI       |
 | `internal/development-checkout.json`  | Development scope marker                                        |
 | `internal/version.json`               | Layout record and the newest version that opened the root       |
 

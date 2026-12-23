@@ -24,6 +24,7 @@ import {
 	loadWorkbenchFileBarHost,
 	matchesWorkbenchProjectCreation,
 	resolveActiveTerminalPresentationId,
+	WorkbenchStarHintModel,
 	WorkbenchUpdateCheckModel,
 	type WorkbenchClientUpdate,
 	type WorkbenchSessions,
@@ -91,6 +92,7 @@ import {
 	type OlderSessionStopSource,
 } from '../session-unavailable';
 import { DesktopSessionsClient, sessionsAskingToLeave } from '../sessions';
+import { DesktopStarHintClient } from '../star-hint';
 import { WorkbenchFailure } from '../workbench-failure';
 import { followDesktopWindowCaption } from '../window-caption';
 import { forwardDesktopWindowFaults } from '../window-fault';
@@ -119,6 +121,7 @@ interface DesktopServerConnectionAnnouncement {
 	readonly notificationClaimsPort: MessagePort;
 	readonly projectFolderPort: MessagePort;
 	readonly sessionsPort: MessagePort;
+	readonly starHintPort: MessagePort;
 	readonly webPagesPort: MessagePort;
 	readonly windowUpdatePort: MessagePort;
 }
@@ -139,6 +142,7 @@ function receiveConnection(targetWindow: Window): Promise<DesktopServerConnectio
 			const fileHostPort = portFor('file-host');
 			const notificationClaimsPort = portFor('notification-claims');
 			const webPagesPort = portFor('web-pages');
+			const starHintPort = portFor('star-hint');
 			const message = DesktopServerConnectionWindowMessageSchema.safeParse(event.data);
 			if (
 				message.success &&
@@ -151,7 +155,8 @@ function receiveConnection(targetWindow: Window): Promise<DesktopServerConnectio
 				sessionsPort !== undefined &&
 				fileHostPort !== undefined &&
 				notificationClaimsPort !== undefined &&
-				webPagesPort !== undefined
+				webPagesPort !== undefined &&
+				starHintPort !== undefined
 			) {
 				resolve({
 					backgroundStatusPort,
@@ -162,6 +167,7 @@ function receiveConnection(targetWindow: Window): Promise<DesktopServerConnectio
 					notificationClaimsPort,
 					projectFolderPort,
 					sessionsPort,
+					starHintPort,
 					webPagesPort,
 					windowUpdatePort,
 				});
@@ -286,6 +292,7 @@ async function run(
 		notificationClaimsPort,
 		projectFolderPort,
 		sessionsPort,
+		starHintPort,
 		webPagesPort,
 		windowUpdatePort,
 	} = await receiveConnection(targetWindow);
@@ -293,6 +300,8 @@ async function run(
 	targetWindow.addEventListener('unload', () => notificationClaims.dispose(), { once: true });
 	const webPages = new DesktopWebPagesClient(webPagesPort);
 	targetWindow.addEventListener('unload', () => webPages.dispose(), { once: true });
+	const starHintRecord = new DesktopStarHintClient(starHintPort);
+	targetWindow.addEventListener('unload', () => starHintRecord.dispose(), { once: true });
 	const backgroundStatus = new DesktopBackgroundStatusClient(backgroundStatusPort);
 	targetWindow.addEventListener('unload', () => backgroundStatus.dispose(), { once: true });
 	const takeFileDrop = receiveDesktopFileDrops(targetWindow);
@@ -398,6 +407,10 @@ async function run(
 		subscribeMachines: windowUpdate.subscribeMachines,
 		subscribeWaiting: windowUpdate.subscribeWaiting,
 	};
+
+	// A window whose Session connection ended says so, and asks for nothing beside it.
+	const starHint = new WorkbenchStarHintModel(starHintRecord);
+	session.onEnded(() => starHint.dispose());
 
 	// The File Bar's code loads before anything that lists its shortcuts, opens its sessions or shows
 	// it, so nothing ever shows part of it.
@@ -506,6 +519,7 @@ async function run(
 					() => runtime?.dispose(),
 					() => projectFolderAcquisition.dispose(),
 					() => updateCheck.dispose(),
+					() => starHint.dispose(),
 					() => keyboardShortcutSettingsController.dispose(),
 					() => terminalSettingsController.dispose(),
 					() => terminalInteractionSettingsController.dispose(),
@@ -680,6 +694,7 @@ async function run(
 			openExternalBrowserUrl(targetWindow, target);
 		},
 		sessions,
+		starHint,
 		webPages,
 		shortcutPlatform,
 		terminalDefaultSettingsControl: terminalDefaultSettingsClient,

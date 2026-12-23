@@ -19,6 +19,7 @@ import {
 	type WorkbenchSessions,
 	type WorkbenchShortcutPlatform,
 	type WorkbenchShortcutClaim,
+	type WorkbenchStarHintModel,
 	type WorkbenchTerminalActionShortcutLabels,
 	type WorkbenchTerminalIsland,
 	type WorkbenchTerminalSurface,
@@ -117,6 +118,8 @@ export interface WebApplicationProps {
 	readonly sessions?: WorkbenchSessions | undefined;
 
 	readonly shortcutPlatform: WorkbenchShortcutPlatform;
+	/** The one-time hint that asks for a star, where the window shares a record of the days it is used. */
+	readonly starHint?: WorkbenchStarHintModel | undefined;
 	readonly subscribeAgentNavigation?: WorkbenchAgentNavigationSubscription | undefined;
 
 	readonly terminalSettingsController: TerminalSettingsController;
@@ -165,6 +168,7 @@ export const WebApplication = React.memo(function WebApplication({
 	projectFolderAcquisition,
 	sessions,
 	shortcutPlatform,
+	starHint,
 	subscribeAgentNavigation,
 	terminalSettingsController,
 	terminalInteractionSettingsController,
@@ -324,6 +328,7 @@ export const WebApplication = React.memo(function WebApplication({
 					sessions={sessions}
 					shortcutBindings={keyboardShortcuts.bindings}
 					shortcutPlatform={shortcutPlatform}
+					starHint={starHint}
 					suppressClientUpdateFailureNotice={view.settingsOpen}
 					terminalActionShortcutLabels={terminalActionShortcutLabels}
 					terminalLastLines={terminalLastLines}

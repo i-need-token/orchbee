@@ -70,6 +70,7 @@ import {
 } from '../server-connection';
 import type { DesktopMachinesAttachment, DesktopMachinesProcess } from '../remote-machines';
 import type { DesktopSessionsAttachment, DesktopSessionsProcess } from '../session-switcher';
+import { runStarHintStep, serveDesktopStarHint } from '../star-hint';
 import type { DesktopWindowStateAttachment, DesktopWindowStateOwner } from '../window-state';
 import { type DesktopPagesProcess, DesktopWebPages } from '../web-pages';
 import type { DesktopWindowUpdateFocus, DesktopWindowUpdatePort } from '../window-update';
@@ -297,7 +298,7 @@ function hideWindow(window: BrowserWindow, platform: NodeJS.Platform): void {
 /**
  * What Main holds for one document: its Client connection, the folder picker it may open, its
  * background-status port, its window-update port, its machines port, its sessions port, its
- * file-host port, its notification-claims port, and its web-pages port.
+ * file-host port, its notification-claims port, its web-pages port, and its star-hint port.
  */
 interface DocumentConnection {
 	readonly backgroundStatus: DesktopBackgroundStatusPort;
@@ -308,6 +309,7 @@ interface DocumentConnection {
 	readonly notificationClaims: { close(): void };
 	readonly relay: { close(): void };
 	readonly sessions: DesktopSessionsAttachment;
+	readonly starHint: { close(): void };
 	readonly webPages: { close(): void };
 	readonly windowUpdate: { close(): void };
 }
@@ -648,6 +650,7 @@ export class DesktopServerClientApplication {
 			current?.machines.close();
 			current?.sessions.close();
 			current?.notificationClaims.close();
+			current?.starHint.close();
 			current?.webPages.close();
 			current?.fileHost.dispose();
 			if (this.#document === current) this.#document = undefined;
@@ -859,6 +862,7 @@ export class DesktopServerClientApplication {
 		const files = new MessageChannelMain();
 		const claims = new MessageChannelMain();
 		const pages = new MessageChannelMain();
+		const starHint = new MessageChannelMain();
 		let lost = (): void => undefined;
 		const relay =
 			reply.bootstrap.sessionName === null
@@ -900,6 +904,7 @@ export class DesktopServerClientApplication {
 		let windowUpdatePort: { close(): void } | undefined;
 		let machinesAttachment: DesktopMachinesAttachment | undefined;
 		let sessionsAttachment: DesktopSessionsAttachment | undefined;
+		let starHintPort: { close(): void } | undefined;
 		let webPagesAttachment: { close(): void } | undefined;
 		try {
 			folderAcquisition.start();
@@ -914,6 +919,11 @@ export class DesktopServerClientApplication {
 			notificationClaimsPort = serveDesktopNotificationClaims(
 				claims.port1,
 				options.notificationClaims,
+				options.recordEvent,
+			);
+			starHintPort = serveDesktopStarHint(
+				starHint.port1,
+				(step) => runStarHintStep(options.clientExecutable, options.clientEnvironment, step),
 				options.recordEvent,
 			);
 			if (options.machines === undefined) {
@@ -946,6 +956,7 @@ export class DesktopServerClientApplication {
 				'project-folder-acquisition': folders.port2,
 				'server-connection': connection.port2,
 				sessions: sessions.port2,
+				'star-hint': starHint.port2,
 				'web-pages': pages.port2,
 				'window-update': windowUpdate.port2,
 			};
@@ -959,6 +970,7 @@ export class DesktopServerClientApplication {
 			backgroundStatusPort?.close();
 			windowUpdatePort?.close();
 			notificationClaimsPort?.close();
+			starHintPort?.close();
 			machinesAttachment?.close();
 			sessionsAttachment?.close();
 			webPagesAttachment?.close();
@@ -975,6 +987,7 @@ export class DesktopServerClientApplication {
 			notificationClaims: notificationClaimsPort,
 			relay,
 			sessions: sessionsAttachment,
+			starHint: starHintPort,
 			webPages: webPagesAttachment,
 			windowUpdate: windowUpdatePort,
 		};

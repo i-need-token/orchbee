@@ -1077,6 +1077,12 @@ pub(crate) enum Request {
     /// follows, printing nothing, or a JSON failure document that names a refusal; hidden from
     /// help, completion and the Agent guide.
     CreateWindowFolder,
+    /// The star-hint helper Desktop Main runs through its bundled Client: counts today as a day of
+    /// use and prints whether the one-time hint about a star is due, or with `claim` whether the
+    /// window won it, as `true` or `false`; hidden from help, completion and the Agent guide.
+    StarHint {
+        claim: bool,
+    },
     /// `uninstall`: removes the installed release, its PATH entry, installer entries and Agent
     /// integrations; data stays unless `delete_data`.
     Uninstall {

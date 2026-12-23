@@ -64,6 +64,8 @@ On macOS and Linux `install`, `uninstall`, `update` and the automatic helper wor
 
 The hidden `--create-window-folder`, which Desktop Main runs through its bundled Client on every platform while `<data root>/internal/desktop/` is missing, creates the data root, `internal/` and that folder with `create_private_directory`, the rule by which every Client creates its folders, so the window never makes a folder its Session would refuse. After the data root's layout admission it prints nothing and exits `0`, or answers the shared JSON failure document `check-failed` `{stage:"data-root"}`, whose `refusal` names the item and the rule it breaks when the Client refused one. A Client also answers its earlier spelling, `--create-window-folder-v1`, the only one releases up to 0.1.0-beta.24 know. Help, completion and the `--skill` guide leave both out, and its grammar never changes.
 
+The hidden `--star-hint (count|claim)`, which Desktop Main runs through its bundled Client, counts today as a day of use or claims the [one-time hint](../../crates/local-runtime/README.md#one-time-hints) that asks for a star, so the window shares the TUI's record without a second program that writes it. It prints `true` when the hint is due or the claim won, else `false`. Help, completion and the `--skill` guide leave it out, and its grammar never changes.
+
 Windows `uninstall [--delete-data]` is the inverse: it stops the environment's Sessions, disables
 every Agent integration, removes the user `Path` entry, the installer entries and the store root,
 and removes logs, caches and runtime state from the data root; settings and Sessions stay unless

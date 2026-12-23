@@ -34,6 +34,8 @@ export type {
 	WorkbenchUpdateWait,
 } from './types/workbench-client-update';
 export { WorkbenchUpdateCheckModel } from './model/WorkbenchUpdateCheckModel';
+export { WorkbenchStarHintModel } from './model/WorkbenchStarHintModel';
+export type { WorkbenchStarHintRecord } from './types/workbench-star-hint';
 export { WorkbenchTerminalsLeftChannel } from './model/WorkbenchTerminalsLeftChannel';
 export { invokeWorkbenchClientUpdate } from './actions/invokeWorkbenchClientUpdate';
 export { invokeWorkbenchRepositoryStar } from './actions/invokeWorkbenchRepositoryStar';

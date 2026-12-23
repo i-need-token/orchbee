@@ -34,7 +34,7 @@ one quit that stops every Session, and it asks first.
 
 ## Server connection
 
-Each document gets one `orchbee server connect` process and nine transferred ports, in the order
+Each document gets one `orchbee server connect` process and ten transferred ports, in the order
 `DESKTOP_SERVER_CONNECTION_PORT_ROLES` fixes. `ServerConnectionRelay` moves bytes between the
 process and the first port without reading any, bounded both ways: the page reports each chunk
 it has read, and Main pauses the process's output while 4 MiB it relayed are unread, until half is
@@ -77,6 +77,11 @@ The ninth is its web-pages port, over which `src/main/web-pages/` shows the Sess
 [web pages](#web-pages) over the document. Main serves it only to a document whose Session
 negotiated `workbench-web-pages`, which release builds do not offer yet, and otherwise closes it and
 every page the window holds.
+
+The tenth is its star-hint port, over which the page counts the days a person uses the window and
+claims the [one-time hint](../../crates/local-runtime/README.md#one-time-hints) that asks for a star
+on GitHub. `src/main/star-hint/` runs each step through the bundled Client's hidden `--star-hint`, so
+one program alone writes that record, under the lock this computer's TUIs use.
 
 Besides its connections, the page reaches other servers only for the web images of a
 [Markdown preview](../web/docs/markdown-preview.md#links-and-images) and for what the page of an

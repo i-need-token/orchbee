@@ -59,6 +59,13 @@ export type {
 } from './desktop-notification-claim-contract';
 
 export {
+	DesktopStarHintMainMessageSchema,
+	DesktopStarHintRendererMessageSchema,
+	type DesktopStarHintMainMessage,
+	type DesktopStarHintRendererMessage,
+} from './desktop-star-hint-contract';
+
+export {
 	DESKTOP_WEB_PAGE_DIALOG_TEXT_LENGTH,
 	DesktopWebPagesMainMessageSchema,
 	DesktopWebPagesRendererMessageSchema,

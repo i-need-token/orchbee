@@ -109,6 +109,7 @@ mod server_restart;
 mod server_stop;
 mod session_machines;
 mod stale_retry;
+pub(crate) mod star_hint;
 mod terminal_observation;
 pub(crate) mod update;
 pub(crate) mod window_folder;

@@ -19,6 +19,7 @@ import { useWorkspaceCreationActivation } from '../../hooks/useWorkspaceCreation
 import type { WorkbenchTerminalLocationActivationOrigin } from '../../model/workbench-terminal-location-activation';
 import { NameDialog } from '../name-dialog/NameDialog';
 import { ProjectNavigationItem } from './components/project-navigation-item/ProjectNavigationItem';
+import { StarHintCard } from './components/star-hint-card/StarHintCard';
 import { useWorkbenchSidebar } from './hooks/useWorkbenchSidebar';
 import type { WorkbenchDragHover } from '../../model/WorkbenchDragHover';
 import { useSidebarDragRest } from './hooks/useSidebarDragRest';
@@ -109,6 +110,8 @@ interface WorkbenchSidebarProps {
 	readonly settingsLabel: string;
 	readonly settingsShortcutId: string;
 	readonly settingsShortcutLabel: string | undefined;
+	/** The one-time hint that asks for a star, above the footer, present only while it shows. */
+	readonly starHint?: { readonly onClose: () => void; readonly onStar: () => void } | undefined;
 	readonly toggleProjectExpansion: (projectId: string) => void;
 	readonly toggleRecentsExpansion: () => void;
 	readonly toggleMainAgentRow: (panelId: string) => void;
@@ -169,6 +172,7 @@ export const WorkbenchSidebar = React.memo(function WorkbenchSidebar({
 	settingsLabel,
 	settingsShortcutId,
 	settingsShortcutLabel,
+	starHint,
 	toggleProjectExpansion,
 	toggleRecentsExpansion,
 	toggleMainAgentRow,
@@ -402,6 +406,13 @@ export const WorkbenchSidebar = React.memo(function WorkbenchSidebar({
 				</div>
 				{/* Holds the raised copy of a dragged row, so it outlives the row's move between lists. */}
 				<div aria-hidden='true' className={styles['dragLayer']} data-sidebar-drag-layer='true' />
+				{starHint === undefined ? null : (
+					<StarHintCard
+						onClose={starHint.onClose}
+						onStar={starHint.onStar}
+						returnFocus={returnToTerminal}
+					/>
+				)}
 				<div className={styles['footer']}>
 					{/* Settings: the gear alone at the footer's start, as in Cursor; its tooltip names it. */}
 					<Tooltip>

@@ -1567,6 +1567,12 @@ export const workbenchMessages = defineMessages({
 		description:
 			'Button that runs the same Action beside text that already names GitHub, so it stays short.',
 	},
+	starHint: {
+		id: 'workbench.repository.starHint',
+		defaultMessage: enUSWorkbenchMessages['workbench.repository.starHint'],
+		description:
+			'Hint above the sidebar footer that shows once, after a week of use, with that button beneath it.',
+	},
 	updateSessionUpdating: {
 		id: 'workbench.update.session.updating',
 		defaultMessage: enUSWorkbenchMessages['workbench.update.session.updating'],

@@ -33,6 +33,8 @@ const CREATE_WINDOW_FOLDER: CrossBuildName = CrossBuildName {
     current: "--create-window-folder",
     earlier: "--create-window-folder-v1",
 };
+/// The star-hint helper, which Desktop Main runs through its own bundled Client.
+const STAR_HINT: &str = "--star-hint";
 
 /// Parse the full argv tail into a typed request. The argv envelope (UTF-8 and
 /// total byte budget) is validated before any option interpretation.
@@ -120,7 +122,27 @@ pub(crate) fn parse_selected_request(
             session: None,
         });
     }
+    if let Some(request) = star_hint(&tokens) {
+        return Ok(SelectedRequest {
+            availability: super::grammar::Availability::Portable,
+            format: None,
+            request,
+            session: None,
+        });
+    }
     machine_routing::parse(tokens)
+}
+
+/// The star-hint helper `--star-hint (count|claim)`, run by Desktop Main through its own bundled
+/// Client. This helper grammar is permanent; a change adds a new helper name.
+fn star_hint(tokens: &[String]) -> Option<super::Request> {
+    let [first, step] = tokens else { return None };
+    let claim = match step.as_str() {
+        "count" => false,
+        "claim" => true,
+        _ => return None,
+    };
+    (first == STAR_HINT).then_some(super::Request::StarHint { claim })
 }
 
 /// The window-folder helper `--create-window-folder`, alone, run by Desktop Main through its own

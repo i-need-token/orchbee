@@ -91,6 +91,7 @@ export const zhTWWorkbenchMessages = {
 		'將工作階段更新至 Orchbee {version}。終端機會繼續執行。',
 	'workbench.repository.star': '在 GitHub 上按 Star',
 	'workbench.repository.starButton': '按個 Star',
+	'workbench.repository.starHint': '用得還順手嗎？在 GitHub 上按個 Star，能讓更多人認識 Orchbee。',
 	'workbench.update.unavailable': '目前沒有可更新的內容。',
 	'workbench.update.installing': '正在安裝更新…',
 	'workbench.update.installFailed': '無法安裝更新。請再試一次，或執行 orchbee update。',

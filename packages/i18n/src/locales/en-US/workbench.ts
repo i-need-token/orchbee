@@ -95,6 +95,7 @@ export const enUSWorkbenchMessages = {
 		'Update the Session to Orchbee {version}. Terminals keep running.',
 	'workbench.repository.star': 'Star on GitHub',
 	'workbench.repository.starButton': 'Star on GitHub',
+	'workbench.repository.starHint': 'Enjoying Orchbee? A star on GitHub helps others find it.',
 	'workbench.update.unavailable': "There's nothing to update right now.",
 	'workbench.update.installing': 'Installing the update…',
 	'workbench.update.installFailed':

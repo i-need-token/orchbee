@@ -205,8 +205,9 @@ export const DesktopServerConnectionReplySchema = z.strictObject({
  * summary of terminals and Agents the page reports for the notification-area or menu-bar icon, the
  * newer window version Main offers to switch to, the saved machines, this computer's Sessions
  * for the Session switcher, what the File Bar asks of this computer's file manager, the claims
- * on Agent notifications that Main shares with this computer's other Clients, and the web pages Main
- * shows over the document.
+ * on Agent notifications that Main shares with this computer's other Clients, the web pages Main
+ * shows over the document, and the days of use and the one-time hint for a star, which Main shares
+ * with those Clients too.
  */
 export const DESKTOP_SERVER_CONNECTION_PORT_ROLES = [
 	'server-connection',
@@ -218,6 +219,7 @@ export const DESKTOP_SERVER_CONNECTION_PORT_ROLES = [
 	'file-host',
 	'notification-claims',
 	'web-pages',
+	'star-hint',
 ] as const;
 
 export type DesktopServerConnectionPortRole = (typeof DESKTOP_SERVER_CONNECTION_PORT_ROLES)[number];

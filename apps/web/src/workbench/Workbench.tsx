@@ -82,6 +82,7 @@ import {
 	WORKBENCH_ACTION_IDS,
 	type WorkbenchAgentConfirmationChooseInput,
 } from './actions/workbench-action-ids';
+import { invokeWorkbenchRepositoryStar } from './actions/invokeWorkbenchRepositoryStar';
 import { EMPTY_WORKBENCH_SEARCH_PROVIDERS } from './constants/search-providers';
 import {
 	FileContentIconContext,
@@ -96,6 +97,7 @@ import { useWorkbenchActionShortcutLabel } from './hooks/useWorkbenchActionShort
 import { useWorkbenchMachineMenu } from './hooks/useWorkbenchMachineMenu';
 import { useWorkbenchRepositoryStar } from './hooks/useWorkbenchRepositoryStar';
 import { useWorkbenchRowContentActions } from './hooks/useWorkbenchRowContentActions';
+import { useWorkbenchStarHint } from './hooks/useWorkbenchStarHint';
 import { useWorkbenchWindowView } from './hooks/useWorkbenchWindowView';
 import { useWorkbenchSessionSwitcher } from './hooks/useWorkbenchSessionSwitcher';
 import { useWorkbenchSessionSwitcherPlace } from './hooks/useWorkbenchSessionSwitcherPlace';
@@ -141,6 +143,7 @@ import { workbenchEnvironmentMarkerView } from './model/workbenchEnvironmentMark
 import { WorkbenchAgentStarts } from './model/WorkbenchAgentStarts';
 import { WorkbenchConversationSessions } from './model/WorkbenchConversationSessions';
 import { WorkbenchRecentCommands } from './model/WorkbenchRecentCommands';
+import type { WorkbenchStarHintModel } from './model/WorkbenchStarHintModel';
 import { WORKBENCH_RESIZE_TARGET_SIZE_PX } from './model/workbench-resize-target';
 import {
 	findFileBarPlace,
@@ -268,6 +271,8 @@ interface WorkbenchProps {
 	readonly scopedShortcutBindings?: readonly WorkbenchScopedShortcutBinding[] | undefined;
 	readonly shortcutBindings?: WorkbenchShortcutBindings | undefined;
 	readonly shortcutPlatform: WorkbenchShortcutPlatform;
+	/** The one-time hint that asks for a star, where the window shares a record of the days it is used. */
+	readonly starHint?: WorkbenchStarHintModel | undefined;
 	/** Suppresses the window-level Update failure toast while another surface presents it. */
 	readonly suppressClientUpdateFailureNotice?: boolean | undefined;
 	readonly terminalActionShortcutLabels?: WorkbenchTerminalActionShortcutLabels | undefined;
@@ -326,6 +331,7 @@ export function Workbench({
 	scopedShortcutBindings,
 	shortcutBindings,
 	shortcutPlatform,
+	starHint,
 	subscribeAgentNavigation,
 	suppressClientUpdateFailureNotice = false,
 	terminalActionShortcutLabels,
@@ -410,6 +416,7 @@ export function Workbench({
 		[subscribeAgentNavigation, navigateAgent],
 	);
 	useWorkbenchRepositoryStar({
+		hint: starHint,
 		openExternal,
 		registrationScope: hostActionScope ?? view.actionScope,
 		runtime: actionRuntime,
@@ -1195,6 +1202,36 @@ export function Workbench({
 			agentMenuHandlers,
 		),
 	);
+	const sequenceNotice = view.shortcutSequenceNotice;
+	// An offer never covers what just happened: it shows once the line is free.
+	const statusLineFree =
+		!preferencesUnreadable && sequenceNotice === null && view.authorityNotice === null;
+	const terminalsLeftNotice = terminalsLeft.notice;
+	const referenceOffer = webPageReferences.offer;
+	const starHintShown = useWorkbenchStarHint({
+		agentOverviews: agentPresentation.workspaceAgentOverviews,
+		cards: fileBarView?.notifications,
+		hint: starHint,
+		quiet:
+			view.isSidebarVisible &&
+			view.update === undefined &&
+			statusLineFree &&
+			referenceOffer === null &&
+			confirmationOffer === null &&
+			terminalsLeftNotice === null,
+		rootReference: view.shortcutScopeReference,
+		sessions,
+	});
+	const starHintCard = React.useMemo(
+		() =>
+			starHint === undefined
+				? undefined
+				: {
+						onClose: starHint.close,
+						onStar: () => invokeWorkbenchRepositoryStar(actionRuntime, view.actionScope),
+					},
+		[actionRuntime, starHint, view.actionScope],
+	);
 	const sidebarToggle = (
 		<WorkbenchColumnToggle
 			column='sidebar'
@@ -1260,6 +1297,7 @@ export function Workbench({
 				settingsLabel={view.settingsLabel}
 				settingsShortcutId={view.settingsShortcutId}
 				settingsShortcutLabel={view.settingsShortcutLabel}
+				starHint={starHintShown ? starHintCard : undefined}
 				toggleProjectExpansion={view.toggleProjectExpansion}
 				toggleRecentsExpansion={view.toggleRecentsExpansion}
 				toggleMainAgentRow={agentPresentation.toggleMainAgentRow}
@@ -1790,12 +1828,6 @@ export function Workbench({
 		);
 	}
 
-	const sequenceNotice = view.shortcutSequenceNotice;
-	// An offer never covers what just happened: it shows once the line is free.
-	const statusLineFree =
-		!preferencesUnreadable && sequenceNotice === null && view.authorityNotice === null;
-	const terminalsLeftNotice = terminalsLeft.notice;
-	const referenceOffer = webPageReferences.offer;
 	const statusNotice = (
 		<div className={styles['statusNotice']} data-slot='workbench-status-notice' role='status'>
 			{sequenceNotice === null ? null : (
