@@ -18,13 +18,16 @@ import { withoutSpace } from './withoutSpace';
 
 const DONE: LiveActResult = { kind: 'done' };
 const NO_EFFECT: LiveActResult = { kind: 'refused', reason: 'no-effect' };
-/** Antigravity CLI's list of its commands and schedules, by its title and the command that opens it. */
+/** Antigravity CLI's list of commands and schedules, by its title and the command that opens it. */
 const TASKS = { command: 'tasks', title: 'Tasks' };
 /** Its page of agents, which lists the subagents it started. */
 const AGENTS = { command: 'agents', title: 'Create New Agents' };
 /** The key that stops a task or a subagent on those lists. */
 const STOPS = 'k';
-/** What the list of tasks says beside one that runs, and the page of agents beside a subagent that is over. */
+/**
+ * What the list of tasks says beside one that runs, and the page of agents beside a subagent that is
+ * over.
+ */
 const RUNNING = 'running';
 const OVER = /^Killed$| · worked /u;
 /** When a task started, before its command in that list, by the clock of the Agent's computer. */
@@ -33,7 +36,10 @@ const STARTED = /^\[\d+:(\d+):(\d+)\]\s+/u;
 const QUARTER_S = 900;
 /** How much later than the record that list may say a task started. */
 const LATER_S = 2;
-/** What that list calls a schedule: one that repeats, as `cron (every hour)`, or a timer, as `1m 30s timer`. */
+/**
+ * What that list calls a schedule: one that repeats, as `cron (every hour)`, or a timer, as
+ * `1m 30s timer`.
+ */
 const REPEATS = /^cron \(/u;
 const TIMER = /^[\d.hms ]+ timer$/u;
 /** The model a subagent has of its own, behind its name in that page. */
@@ -69,7 +75,7 @@ function listOf({ kind }: BackgroundTask): typeof TASKS | null {
 	return kind === 'monitor' ? null : TASKS;
 }
 
-/** Whether a row of the list that has `task` stands for it, or one like it, whether or not it goes on. */
+/** Whether a row of the list that has `task` stands for it, or one like it, going on or not. */
 function standsForTask({ kind, nested, text }: AgentPageRow, task: BackgroundTask): boolean {
 	if (kind !== 'choice') return false;
 	if (task.kind === 'subagent') {
@@ -119,10 +125,11 @@ function taskRow(
 }
 
 /**
- * What the Agent does in the background, as its screen tells it: its record says that a command or a
- * subagent was stopped only once the person's next message went, or not at all, but the Agent counts
- * what goes on beside its input box. And what the person does with it, for which Orchbee goes to the
- * Agent's own lists: it stops, and what a command printed shows on a page of the Agent's.
+ * What the Agent does in the background, as its screen tells it: its record says that a command or
+ * a subagent was stopped only once the person's next message went, or not at all, but the Agent
+ * counts what goes on beside its input box. And what the person does with it, for which Orchbee
+ * goes to the Agent's own lists: it stops, and what a command printed shows on a page of the
+ * Agent's.
  */
 export class LiveBackground {
 	readonly #changed: () => void;
@@ -192,13 +199,16 @@ export class LiveBackground {
 		this.#waits.look();
 	}
 
-	/** The record holds something new `now`, which may be the start of a task the Agent has yet to count. */
+	/** The record holds something new `now`, maybe the start of a task the Agent has yet to count. */
 	recorded(now: number): void {
 		this.#unchanged = false;
 		this.#since = now;
 	}
 
-	/** Whether a task the record leaves going on is over, by what was done here or what the Agent counts. */
+	/**
+	 * Whether a task the record leaves going on is over, by what was done here or what the Agent
+	 * counts.
+	 */
 	over({ id, kind, startedAt }: BackgroundTask, now: number): boolean {
 		if (this.#ended.get(id) === startedAt) return true;
 		// What started long before the first count would be in it.
@@ -238,7 +248,7 @@ export class LiveBackground {
 		});
 	}
 
-	/** Shows what the command printed; the Agent's whole list where that no longer shows it running. */
+	/** Shows what the command printed, or the Agent's list where that no longer shows it running. */
 	show(taskId: string): Promise<LiveActResult> {
 		return this.#next(async () => {
 			const opened = await this.#open(TASKS);
