@@ -275,7 +275,7 @@ export const jaJPTerminalSettingsMessages = {
 	'terminal.settings.page.automaticUpdates.aliases':
 		'アップグレード, アップデート, upgrade, update',
 	'terminal.settings.page.automaticUpdates.description':
-		'新しいバージョンをバックグラウンドでダウンロードしてインストールします。このコンピューター上のすべてのセッションに適用されます。「更新」をクリックするまで何も再起動されません。',
+		'新しいバージョンをバックグラウンドでダウンロードします。このコンピューター上のすべてのセッションに適用されます。「更新」をクリックするまで何も再起動されません。',
 	'terminal.settings.page.applicationTheme.label': 'アプリケーションのテーマ',
 	'terminal.settings.page.applicationTheme.aliases':
 		'ダーク モード, ライト モード, 配色, dark mode, light mode',

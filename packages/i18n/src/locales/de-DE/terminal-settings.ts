@@ -278,7 +278,7 @@ export const deDETerminalSettingsMessages = {
 	'terminal.settings.page.automaticUpdates.label': 'Automatische Updates',
 	'terminal.settings.page.automaticUpdates.aliases': 'Upgrade, upgrade, Aktualisierung',
 	'terminal.settings.page.automaticUpdates.description':
-		'Lädt neue Versionen im Hintergrund herunter und installiert sie, für jede Sitzung auf diesem Computer. Nichts wird neu gestartet, bis Sie auf „Aktualisieren“ klicken.',
+		'Lädt neue Versionen im Hintergrund herunter, für jede Sitzung auf diesem Computer. Nichts wird neu gestartet, bis Sie auf „Aktualisieren“ klicken.',
 	'terminal.settings.page.applicationTheme.label': 'App-Design',
 	'terminal.settings.page.applicationTheme.aliases':
 		'Dunkelmodus, Hellmodus, dark mode, light mode',

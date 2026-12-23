@@ -270,7 +270,7 @@ export const koKRTerminalSettingsMessages = {
 	'terminal.settings.page.automaticUpdates.label': '자동 업데이트',
 	'terminal.settings.page.automaticUpdates.aliases': 'upgrade, 업그레이드, 업데이트',
 	'terminal.settings.page.automaticUpdates.description':
-		'이 컴퓨터의 모든 세션에 대해 새 버전을 백그라운드에서 다운로드하고 설치합니다. 업데이트를 클릭하기 전까지는 아무것도 다시 시작되지 않습니다.',
+		'이 컴퓨터의 모든 세션에 대해 새 버전을 백그라운드에서 다운로드합니다. 업데이트를 클릭하기 전까지는 아무것도 다시 시작되지 않습니다.',
 	'terminal.settings.page.applicationTheme.label': '애플리케이션 테마',
 	'terminal.settings.page.applicationTheme.aliases':
 		'dark mode, light mode, 다크 모드, 라이트 모드, 어두운 모드, 밝은 모드',

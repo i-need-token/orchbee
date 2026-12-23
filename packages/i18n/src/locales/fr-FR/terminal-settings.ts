@@ -278,7 +278,7 @@ export const frFRTerminalSettingsMessages = {
 	'terminal.settings.page.automaticUpdates.label': 'Mises à jour automatiques',
 	'terminal.settings.page.automaticUpdates.aliases': 'mise à niveau, mise à jour, upgrade, update',
 	'terminal.settings.page.automaticUpdates.description':
-		'Télécharger et installer les nouvelles versions en arrière-plan, pour toutes les sessions de cet ordinateur. Rien ne redémarre tant que vous n’avez pas cliqué sur Mettre à jour.',
+		'Télécharger les nouvelles versions en arrière-plan, pour toutes les sessions de cet ordinateur. Rien ne redémarre tant que vous n’avez pas cliqué sur Mettre à jour.',
 	'terminal.settings.page.applicationTheme.label': 'Thème de l’application',
 	'terminal.settings.page.applicationTheme.aliases':
 		'mode sombre, mode clair, dark mode, light mode',

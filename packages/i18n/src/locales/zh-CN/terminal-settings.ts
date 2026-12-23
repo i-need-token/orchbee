@@ -256,7 +256,7 @@ export const zhCNTerminalSettingsMessages = {
 	'terminal.settings.page.automaticUpdates.label': '自动更新',
 	'terminal.settings.page.automaticUpdates.aliases': '升级',
 	'terminal.settings.page.automaticUpdates.description':
-		'在后台下载并安装新版本，对这台电脑上的所有会话生效。点击“更新”前不会重启任何内容。',
+		'在后台下载新版本，对这台电脑上的所有会话生效。点击“更新”前不会重启任何内容。',
 	'terminal.settings.page.applicationTheme.label': '应用主题',
 	'terminal.settings.page.applicationTheme.aliases': '深色模式, 浅色模式',
 	'terminal.settings.page.applicationTheme.description':

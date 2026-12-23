@@ -266,7 +266,7 @@ export const enUSTerminalSettingsMessages = {
 	'terminal.settings.page.automaticUpdates.label': 'Automatic updates',
 	'terminal.settings.page.automaticUpdates.aliases': 'upgrade',
 	'terminal.settings.page.automaticUpdates.description':
-		'Download and install new versions in the background, for every Session on this computer. Nothing restarts until you click Update.',
+		'Download new versions in the background, for every Session on this computer. Nothing restarts until you click Update.',
 	'terminal.settings.page.applicationTheme.label': 'Application theme',
 	'terminal.settings.page.applicationTheme.aliases': 'dark mode, light mode',
 	'terminal.settings.page.applicationTheme.description':

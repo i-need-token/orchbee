@@ -277,7 +277,7 @@ export const esESTerminalSettingsMessages = {
 	'terminal.settings.page.automaticUpdates.label': 'Actualizaciones automáticas',
 	'terminal.settings.page.automaticUpdates.aliases': 'actualizar, actualización, upgrade',
 	'terminal.settings.page.automaticUpdates.description':
-		'Descarga e instala versiones nuevas en segundo plano, para todas las sesiones de este equipo. No se reinicia nada hasta que hagas clic en Actualizar.',
+		'Descarga versiones nuevas en segundo plano, para todas las sesiones de este equipo. No se reinicia nada hasta que hagas clic en Actualizar.',
 	'terminal.settings.page.applicationTheme.label': 'Tema de la aplicación',
 	'terminal.settings.page.applicationTheme.aliases':
 		'modo oscuro, modo claro, dark mode, light mode',

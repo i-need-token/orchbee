@@ -1225,7 +1225,7 @@ pub const SETTING_KEYS: &[SettingKey] = &[
         D::Boolean(true),
         (C::About, G::Updates),
         SERVER,
-        "Download and install new versions in the background; development builds ignore it.",
+        "Download new versions in the background; development builds ignore it.",
     )
     .page()
     .device(),

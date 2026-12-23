@@ -36,7 +36,7 @@ pub enum Row {
     CompletionThreshold,
     Sound,
     Scrollback,
-    /// Whether the Server installs new versions in the background (`update.automatic`).
+    /// Whether the Server downloads new versions in the background (`update.automatic`).
     AutomaticUpdates,
     /// Whether the Server answers Claude Code's routine confirmations
     /// (`agents.auto_allow.claude`).

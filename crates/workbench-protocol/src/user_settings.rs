@@ -150,8 +150,8 @@ pub struct UserSettingsValues {
     pub sound_enabled: bool,
     #[serde(deserialize_with = "scrollback_bytes")]
     pub scrollback_bytes: u32,
-    /// Whether the Server downloads and installs new versions in the background. A version
-    /// already installed still offers Update when this is off.
+    /// Whether the Server downloads new versions in the background. A version already downloaded
+    /// still offers Update when this is off.
     #[serde(default = "default_automatic_updates")]
     pub automatic_updates: bool,
     /// Whether the Server answers Claude Code's routine confirmations for the person.

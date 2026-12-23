@@ -256,7 +256,7 @@ export const zhTWTerminalSettingsMessages = {
 	'terminal.settings.page.automaticUpdates.label': '自動更新',
 	'terminal.settings.page.automaticUpdates.aliases': '升級, 更新, upgrade',
 	'terminal.settings.page.automaticUpdates.description':
-		'在背景下載並安裝新版本，套用至這台電腦上的所有工作階段。在你按一下「更新」之前，不會重新啟動任何項目。',
+		'在背景下載新版本，套用至這台電腦上的所有工作階段。在你按一下「更新」之前，不會重新啟動任何項目。',
 	'terminal.settings.page.applicationTheme.label': '應用程式佈景主題',
 	'terminal.settings.page.applicationTheme.aliases':
 		'深色模式, 淺色模式, 暗色, dark mode, light mode',

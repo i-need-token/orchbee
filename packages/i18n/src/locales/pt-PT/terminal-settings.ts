@@ -275,7 +275,7 @@ export const ptPTTerminalSettingsMessages = {
 	'terminal.settings.page.automaticUpdates.label': 'Atualizações automáticas',
 	'terminal.settings.page.automaticUpdates.aliases': 'upgrade, atualizar, atualização',
 	'terminal.settings.page.automaticUpdates.description':
-		'Transferir e instalar novas versões em segundo plano, para todas as sessões deste computador. Nada é reiniciado até clicar em Atualizar.',
+		'Transferir novas versões em segundo plano, para todas as sessões deste computador. Nada é reiniciado até clicar em Atualizar.',
 	'terminal.settings.page.applicationTheme.label': 'Tema da aplicação',
 	'terminal.settings.page.applicationTheme.aliases':
 		'modo escuro, modo claro, dark mode, light mode',
