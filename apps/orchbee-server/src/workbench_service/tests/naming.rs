@@ -36,6 +36,7 @@ fn a_named_reason_reaches_only_a_client_that_negotiated_it() {
         agent_provider_doubao: true,
         worktrees_path: true,
         worktree_branch_removal: true,
+        worktree_progress: true,
         workbench_areas: true,
         workbench_web_pages: true,
         workbench_processes: true,
@@ -783,6 +784,88 @@ fn workspace_git_changes_reach_only_a_peer_that_negotiated_them() {
         named_for_client(answer(counted), Naming::default()),
         answer(None)
     );
+}
+
+/// A Client whose handshake answer lacks `worktree-progress`, such as a 0.1.0-beta.34 one, refuses
+/// an operation that counts files or names what was in use, and would lose the operation with its
+/// connection, so it reads neither count nor name.
+#[test]
+fn a_worktree_operation_counts_files_and_names_what_is_in_use_only_to_a_peer_that_reads_it() {
+    use orchbee_workbench_protocol::{
+        WorkbenchWorkspaceId, WorkbenchWorktreeOutcome, WorkbenchWorktreeResult, WorktreeFileCount,
+        WorktreeGitEffect, WorktreeGitError, WorktreeGitStage, WorktreeOperationFailure,
+        WorktreeOperationPhase, WorktreeOperationStatus, WorktreeProgress,
+        WorktreeShellRestoration, WorktreeWorkspaceDisposition,
+    };
+    let workspace_id = WorkbenchWorkspaceId::parse(&format!("{:032x}", 9)).unwrap();
+    let answer = |status| {
+        WorkbenchExecution::Response(WorkbenchResponse::WorktreeOperation(
+            WorkbenchWorktreeResult {
+                protocol_version: ProtocolVersion,
+                request_id: WorkbenchRequestId::parse(&format!("{:032x}", 7)).unwrap(),
+                operation_id: WorkbenchRequestId::parse(&format!("{:032x}", 6)).unwrap(),
+                outcome: WorkbenchWorktreeOutcome::Available {
+                    project_id: None,
+                    attempt: 1,
+                    status: Box::new(status),
+                },
+            },
+        ))
+    };
+    let statuses = |files, failure: WorktreeOperationFailure| {
+        let progress = |restored| WorktreeProgress {
+            path: None,
+            checkout: None,
+            workspace: WorktreeWorkspaceDisposition::Open {
+                workspace_id: workspace_id.clone(),
+            },
+            git_effect: WorktreeGitEffect::MayHaveChanged,
+            files,
+            restoration: restored,
+        };
+        [
+            answer(WorktreeOperationStatus::Pending {
+                phase: WorktreeOperationPhase::Removing,
+                progress: progress(None),
+            }),
+            answer(WorktreeOperationStatus::Failed {
+                reason: failure.clone(),
+                progress: progress(Some(WorktreeShellRestoration {
+                    total: 1,
+                    attempted: 1,
+                    started: 0,
+                    failed: 1,
+                    unknown: 0,
+                    failure: Some(failure),
+                })),
+                resumable: true,
+            }),
+        ]
+    };
+    let told = statuses(
+        Some(WorktreeFileCount { done: 3, total: 9 }),
+        WorktreeOperationFailure::FileInUse {
+            path: Some("target/app.exe".into()),
+            program: Some("app.exe".into()),
+        },
+    );
+    let earlier = statuses(
+        None,
+        WorktreeOperationFailure::Git {
+            stage: WorktreeGitStage::Mutate,
+            error: WorktreeGitError::Io,
+            status: None,
+            diagnostics: vec![],
+        },
+    );
+    let named = Naming {
+        worktree_progress: true,
+        ..Naming::default()
+    };
+    for (told, earlier) in told.into_iter().zip(earlier) {
+        assert_eq!(named_for_client(told.clone(), named), told);
+        assert_eq!(named_for_client(told, Naming::default()), earlier);
+    }
 }
 
 /// An Agent catalog names a provider that joined it after a release sealed it, such as Doubao CLI,

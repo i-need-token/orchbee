@@ -177,6 +177,20 @@ const WorktreeWorkspaceDispositionSchema = z.discriminatedUnion('kind', [
 		})
 		.readonly(),
 ]);
+const shownNameSchema = (bytes: number) =>
+	z
+		.string()
+		.min(1)
+		.refine(
+			(value) =>
+				!/[\uD800-\uDFFF]/u.test(value) &&
+				[...value].every((character) => {
+					const code = character.codePointAt(0);
+					return code !== undefined && code >= 32 && code !== 127;
+				}) &&
+				new TextEncoder().encode(value).length <= bytes,
+			'Name must be bounded UTF-8 without control characters',
+		);
 const WorktreeOperationFailureSchema = z.discriminatedUnion('kind', [
 	z
 		.strictObject({
@@ -231,6 +245,17 @@ const WorktreeOperationFailureSchema = z.discriminatedUnion('kind', [
 			]),
 		})
 		.readonly(),
+	/**
+	 * A program has something of the checkout open, so it could not be deleted. `path` leads from the
+	 * checkout down and is null for its own folder; `program` is null where the system names none.
+	 */
+	z
+		.strictObject({
+			kind: z.literal('file-in-use'),
+			path: shownNameSchema(1024).nullable(),
+			program: shownNameSchema(256).nullable(),
+		})
+		.readonly(),
 ]);
 const shellCountSchema = z
 	.number()
@@ -256,12 +281,24 @@ const WorktreeShellRestorationSchema = z
 		);
 	}, 'Restoration counts must describe one serial launch prefix')
 	.readonly();
+const fileCountSchema = z
+	.number()
+	.int()
+	.min(0)
+	.max(4_294_967_295)
+	.transform((value) => (value === 0 ? 0 : value));
 const WorktreeProgressSchema = z
 	.strictObject({
 		path: WorkbenchDirectoryPathSchema.nullable(),
 		checkout: WorktreeCheckoutFactsSchema.nullable(),
 		workspace: WorktreeWorkspaceDispositionSchema,
 		gitEffect: z.enum(['none', 'may-have-changed', 'changed']),
+		/** How many of the checkout's files are written or deleted, only while an operation does either. */
+		files: z
+			.strictObject({ done: fileCountSchema, total: fileCountSchema })
+			.refine((files) => files.done <= files.total, 'No more files than there are')
+			.readonly()
+			.optional(),
 		restoration: WorktreeShellRestorationSchema.optional(),
 	})
 	.refine(

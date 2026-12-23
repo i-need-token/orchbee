@@ -230,6 +230,8 @@ function failureCause(reason: WorktreeOperationFailure): WorkbenchWorktreeFailur
 		case 'source-changed':
 		case 'unsupported':
 			return reason.kind;
+		case 'file-in-use':
+			return 'directory-in-use';
 		case 'worker-busy':
 		case 'worker-capacity':
 		case 'worker-unavailable':

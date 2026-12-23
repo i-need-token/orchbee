@@ -166,6 +166,7 @@ fn partial_git_failure_keeps_closed_truth_escapes_diagnostics_and_matches_schema
             path: Some(WorkbenchDirectoryPath::parse("C:/trees/work").unwrap()),
             checkout: None,
             git_effect: WorktreeGitEffect::MayHaveChanged,
+            files: None,
             restoration: None,
             workspace: WorktreeWorkspaceDisposition::Closed {
                 workspace_id: WorkbenchWorkspaceId::parse(&id(4)).unwrap(),
@@ -265,6 +266,7 @@ fn restoration_receipt_has_localized_counts_without_losing_git_failure() {
             path: Some(WorkbenchDirectoryPath::parse("C:/trees/work").unwrap()),
             checkout: None,
             git_effect: WorktreeGitEffect::MayHaveChanged,
+            files: None,
             workspace: WorktreeWorkspaceDisposition::Open {
                 workspace_id: WorkbenchWorkspaceId::parse(&id(4)).unwrap(),
             },

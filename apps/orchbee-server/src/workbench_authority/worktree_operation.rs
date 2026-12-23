@@ -184,6 +184,7 @@ impl WorkbenchAuthority {
                         }
                     },
                     git_effect: WorktreeGitEffect::None,
+                    files: None,
                     restoration: None,
                 };
                 let plan = WorktreeOperationPlan {

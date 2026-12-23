@@ -318,14 +318,16 @@ impl Locale {
             ) => "Git 已不再将此检出登记为工作树。请检查该目录和 git worktree list。",
             (
                 Self::EnUs,
-                F::Git {
+                F::FileInUse { .. }
+                | F::Git {
                     error: WorktreeGitError::Io,
                     ..
                 },
             ) => "The checkout directory is in use or cannot be deleted. Close programs using it.",
             (
                 Self::ZhCn,
-                F::Git {
+                F::FileInUse { .. }
+                | F::Git {
                     error: WorktreeGitError::Io,
                     ..
                 },

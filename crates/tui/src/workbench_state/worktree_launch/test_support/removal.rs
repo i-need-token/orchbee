@@ -72,6 +72,7 @@ pub fn failure(attempt: u32, resumable: bool) -> WorkbenchWorktreeOutcome {
                     workspace_id: WorkbenchWorkspaceId::parse(&format!("{:032x}", 80)).unwrap(),
                 },
                 git_effect: WorktreeGitEffect::None,
+                files: None,
                 restoration: None,
             },
             resumable,

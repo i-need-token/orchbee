@@ -2139,6 +2139,9 @@ pub(crate) struct Naming {
     pub(crate) worktrees_path: bool,
     /// `worktree-branch-removal`: what became of the branch a Worktree removal deleted.
     pub(crate) worktree_branch_removal: bool,
+    /// `worktree-progress`: how many files a Worktree operation has written or deleted, and what
+    /// was in use when one could not be deleted.
+    pub(crate) worktree_progress: bool,
     /// `workbench-areas`: Areas of Tabs beside a Workspace's first, Panels whose contents are not
     /// one terminal, the commands over them and the `content-focus` control.
     pub(crate) workbench_areas: bool,
@@ -2221,6 +2224,44 @@ fn earlier_client_children(context: &mut orchbee_workbench_protocol::TerminalCon
     }
     for tab in &mut context.tabs {
         panels(&mut tab.root);
+    }
+}
+
+/// Leaves a Worktree operation's status what a Client without `worktree-progress`, such as
+/// 0.1.0-beta.34, decodes: no file counts, and for something in use the failed deletion that its
+/// own release's Server answered.
+fn earlier_client_worktree(status: &mut orchbee_workbench_protocol::WorktreeOperationStatus) {
+    use orchbee_workbench_protocol::{
+        WorktreeGitError, WorktreeGitStage, WorktreeOperationFailure as Failure,
+        WorktreeOperationStatus as Status,
+    };
+    let earlier = |failure: &mut Failure| {
+        if matches!(failure, Failure::FileInUse { .. }) {
+            *failure = Failure::Git {
+                stage: WorktreeGitStage::Mutate,
+                error: WorktreeGitError::Io,
+                status: None,
+                diagnostics: Vec::new(),
+            };
+        }
+    };
+    let progress = match status {
+        Status::Pending { progress, .. } => progress,
+        Status::Failed {
+            reason, progress, ..
+        } => {
+            earlier(reason);
+            progress
+        }
+        Status::Opened { .. } | Status::Removed { .. } => return,
+    };
+    progress.files = None;
+    if let Some(failure) = progress
+        .restoration
+        .as_mut()
+        .and_then(|restoration| restoration.failure.as_mut())
+    {
+        earlier(failure);
     }
 }
 
@@ -2390,17 +2431,22 @@ fn named_for_client(execution: WorkbenchExecution, named: Naming) -> WorkbenchEx
             }
             WorkbenchExecution::Response(WorkbenchResponse::ConfiguredCommand(result))
         }
-        WorkbenchExecution::Response(WorkbenchResponse::WorktreeOperation(mut result))
-            if !named.worktree_branch_removal =>
-        {
+        WorkbenchExecution::Response(WorkbenchResponse::WorktreeOperation(mut result)) => {
             if let orchbee_workbench_protocol::WorkbenchWorktreeOutcome::Available {
                 status, ..
             } = &mut result.outcome
-                && let orchbee_workbench_protocol::WorktreeOperationStatus::Removed {
-                    branch, ..
-                } = status.as_mut()
             {
-                *branch = None;
+                if !named.worktree_progress {
+                    earlier_client_worktree(status);
+                }
+                if !named.worktree_branch_removal
+                    && let orchbee_workbench_protocol::WorktreeOperationStatus::Removed {
+                        branch,
+                        ..
+                    } = status.as_mut()
+                {
+                    *branch = None;
+                }
             }
             WorkbenchExecution::Response(WorkbenchResponse::WorktreeOperation(result))
         }

@@ -162,6 +162,12 @@ pub const WORKTREES_PATH: &str = "worktrees-path";
 /// and keeps the branch.
 pub const WORKTREE_BRANCH_REMOVAL: &str = "worktree-branch-removal";
 
+/// The `client-server` capability before a Server counts the files a Worktree operation has
+/// written or deleted in its progress, and names what keeps a checkout from being deleted with
+/// `file-in-use`. A Client without it reads that progress without the counts and that failure as
+/// Git's `io`, as its own release did.
+pub const WORKTREE_PROGRESS: &str = "worktree-progress";
+
 /// The `client-server` capability before a Server's `workbench.workspace-git` answer adds
 /// `changes`, the lines a Workspace's uncommitted changes add and remove. A Client without it
 /// reads the answer without them, as its own release did.
@@ -541,6 +547,7 @@ impl ConnectionKind {
                 WORKSPACE_GIT_CHANGES,
                 WORKSPACE_IDLE,
                 WORKTREE_BRANCH_REMOVAL,
+                WORKTREE_PROGRESS,
                 WORKTREES_PATH,
             ],
             Self::WorkerHost => &[
@@ -623,6 +630,7 @@ impl ConnectionKind {
                 WORKSPACE_GIT_CHANGES,
                 WORKSPACE_IDLE,
                 WORKTREE_BRANCH_REMOVAL,
+                WORKTREE_PROGRESS,
                 WORKTREES_PATH,
             ]),
             Self::WorkerHost => capability_set(&[

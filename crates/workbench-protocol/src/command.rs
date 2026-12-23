@@ -297,13 +297,15 @@ pub use workspace_metadata::{
     WorkspaceMetadataRequest, WorkspaceMetadataResult, WorkspaceMetadataRow,
 };
 pub use worktree_operation::{
-    MAXIMUM_ENCODED_WORKTREE_OPERATION_BYTES, MAXIMUM_WORKTREE_OPERATION_ATTEMPTS,
+    MAXIMUM_ENCODED_WORKTREE_OPERATION_BYTES, MAXIMUM_WORKTREE_FILE_IN_USE_PATH_BYTES,
+    MAXIMUM_WORKTREE_FILE_IN_USE_PROGRAM_BYTES, MAXIMUM_WORKTREE_OPERATION_ATTEMPTS,
     WorkbenchWorktreeAction, WorkbenchWorktreeOutcome, WorkbenchWorktreeRequest,
     WorkbenchWorktreeResult, WorktreeAdmissionFailure, WorktreeBranchDeletion,
-    WorktreeBranchOutcome, WorktreeCheckoutFacts, WorktreeCommit, WorktreeGitEffect,
-    WorktreeGitError, WorktreeGitStage, WorktreeIntent, WorktreeOperationFailure,
-    WorktreeOperationPhase, WorktreeOperationStatus, WorktreeProgress, WorktreeReference,
-    WorktreeSelector, WorktreeShellRestoration, WorktreeSource, WorktreeWorkspaceDisposition,
+    WorktreeBranchOutcome, WorktreeCheckoutFacts, WorktreeCommit, WorktreeFileCount,
+    WorktreeGitEffect, WorktreeGitError, WorktreeGitStage, WorktreeIntent,
+    WorktreeOperationFailure, WorktreeOperationPhase, WorktreeOperationStatus, WorktreeProgress,
+    WorktreeReference, WorktreeSelector, WorktreeShellRestoration, WorktreeSource,
+    WorktreeWorkspaceDisposition,
 };
 mod worktree_removal_facts;
 pub use worktree_removal_facts::{

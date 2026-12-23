@@ -10,12 +10,8 @@ use orchbee_workbench_protocol::{
     serialize_workbench_response, write_workbench_request, write_workbench_response,
 };
 
-#[test]
-fn branch_removal_corpus_keeps_rust_and_typescript_semantics_aligned() {
-    let corpus: serde_json::Value = serde_json::from_str(include_str!(
-        "../../../schemas/workbench/v1/workbench-worktree-branch-removal-conformance-v1.json"
-    ))
-    .unwrap();
+/// Asserts that this binding takes each valid document of `corpus` and refuses each invalid one.
+fn assert_documents(corpus: &serde_json::Value) {
     for (group, expected) in [("valid", true), ("invalid", false)] {
         for case in corpus[group].as_array().unwrap() {
             let bytes = serde_json::to_vec(&case["document"]).unwrap();
@@ -27,6 +23,25 @@ fn branch_removal_corpus_keeps_rust_and_typescript_semantics_aligned() {
             assert_eq!(accepted, expected, "{}", case["name"]);
         }
     }
+}
+
+#[test]
+fn progress_corpus_keeps_rust_and_typescript_semantics_aligned() {
+    assert_documents(
+        &serde_json::from_str(include_str!(
+            "../../../schemas/workbench/v1/workbench-worktree-progress-conformance-v1.json"
+        ))
+        .unwrap(),
+    );
+}
+
+#[test]
+fn branch_removal_corpus_keeps_rust_and_typescript_semantics_aligned() {
+    let corpus: serde_json::Value = serde_json::from_str(include_str!(
+        "../../../schemas/workbench/v1/workbench-worktree-branch-removal-conformance-v1.json"
+    ))
+    .unwrap();
+    assert_documents(&corpus);
     // Git's retained diagnostics are bounded at 2048 bytes.
     let removed = |length: usize| {
         let mut case = corpus["valid"]
@@ -68,17 +83,7 @@ fn shared_worktree_corpus_keeps_rust_and_typescript_semantics_aligned() {
         "../../../schemas/workbench/v1/workbench-worktree-conformance-v1.json"
     ))
     .unwrap();
-    for (group, expected) in [("valid", true), ("invalid", false)] {
-        for case in corpus[group].as_array().unwrap() {
-            let bytes = serde_json::to_vec(&case["document"]).unwrap();
-            let accepted = match case["direction"].as_str().unwrap() {
-                "request" => parse_workbench_request(&bytes).is_ok(),
-                "response" => parse_workbench_response(&bytes).is_ok(),
-                _ => panic!("corpus direction"),
-            };
-            assert_eq!(accepted, expected, "{}", case["name"]);
-        }
-    }
+    assert_documents(&corpus);
     for case in corpus["validJson"].as_array().unwrap() {
         let bytes = case["json"].as_str().unwrap().as_bytes();
         let canonical = if case["direction"] == "request" {
@@ -143,6 +148,7 @@ fn progress() -> WorktreeProgress {
         checkout: None,
         workspace: WorktreeWorkspaceDisposition::Unassociated {},
         git_effect: WorktreeGitEffect::None,
+        files: None,
         restoration: None,
     }
 }
@@ -329,6 +335,7 @@ fn result_failures_preserve_raw_diagnostics_without_accepting_invalid_combinatio
         },
         progress: WorktreeProgress {
             git_effect: WorktreeGitEffect::MayHaveChanged,
+            files: None,
             restoration: None,
             ..progress()
         },

@@ -441,6 +441,23 @@
 				"gitEffect": {
 					"enum": ["none", "may-have-changed", "changed"]
 				},
+				"files": {
+					"type": "object",
+					"properties": {
+						"done": {
+							"type": "integer",
+							"minimum": 0,
+							"maximum": 4294967295
+						},
+						"total": {
+							"type": "integer",
+							"minimum": 0,
+							"maximum": 4294967295
+						}
+					},
+					"required": ["done", "total"],
+					"additionalProperties": false
+				},
 				"restoration": {
 					"$ref": "#/$defs/restoration"
 				}
@@ -596,6 +613,42 @@
 						}
 					},
 					"required": ["kind"],
+					"additionalProperties": false
+				},
+				{
+					"type": "object",
+					"properties": {
+						"kind": {
+							"const": "file-in-use"
+						},
+						"path": {
+							"anyOf": [
+								{
+									"type": "string",
+									"minLength": 1,
+									"maxLength": 1024,
+									"pattern": "^[^\\u0000-\\u001f\\u007f]*$"
+								},
+								{
+									"type": "null"
+								}
+							]
+						},
+						"program": {
+							"anyOf": [
+								{
+									"type": "string",
+									"minLength": 1,
+									"maxLength": 256,
+									"pattern": "^[^\\u0000-\\u001f\\u007f]*$"
+								},
+								{
+									"type": "null"
+								}
+							]
+						}
+					},
+					"required": ["kind", "path", "program"],
 					"additionalProperties": false
 				},
 				{

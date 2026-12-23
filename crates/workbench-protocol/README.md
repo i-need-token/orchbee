@@ -522,6 +522,17 @@ or `Unknown`; without `deleteBranch` both fields are absent and the bytes are un
 and TypeScript; the [Server](../../apps/orchbee-server/README.md#retained-worktree-continuation)
 owns the read and the deletion.
 
+## Worktree progress
+
+`WorktreeProgress::files` is a `WorktreeFileCount`, how many of the checkout's files a pending step
+has written or deleted and how many it will, absent while a step counts none.
+`WorktreeOperationFailure::FileInUse` fails a removal because a program keeps an entry of the
+checkout open: `path` stands below the checkout, or is absent for its own folder, and `program` is
+that program's file name where the system says it. A Server sends both only to a Client whose
+handshake lists `worktree-progress`; any other reads a progress without `files` and the failure as
+the Git failure `io`. The [schema and shared corpus](../../schemas/workbench/README.md#retained-worktree-operations)
+cover both Rust and TypeScript.
+
 ## Web pages
 
 The web page commands, `content.web.*` and `browser-profile.*`, add `WorkbenchAction` variants whose

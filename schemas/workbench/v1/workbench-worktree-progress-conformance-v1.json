@@ -1,0 +1,598 @@
+{
+	"contractVersion": 1,
+	"valid": [
+		{
+			"name": "creating-counts-files",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.worktree.operation.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000007",
+				"operationId": "00000000000000000000000000000003",
+				"outcome": {
+					"kind": "available",
+					"projectId": null,
+					"attempt": 1,
+					"status": {
+						"kind": "pending",
+						"phase": "creating",
+						"progress": {
+							"path": "C:/trees/work",
+							"checkout": null,
+							"workspace": {
+								"kind": "unassociated"
+							},
+							"gitEffect": "none",
+							"files": {
+								"done": 209,
+								"total": 10730
+							}
+						}
+					}
+				}
+			}
+		},
+		{
+			"name": "removing-counts-files",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.worktree.operation.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000007",
+				"operationId": "00000000000000000000000000000003",
+				"outcome": {
+					"kind": "available",
+					"projectId": null,
+					"attempt": 1,
+					"status": {
+						"kind": "pending",
+						"phase": "removing",
+						"progress": {
+							"path": "C:/trees/work",
+							"checkout": {
+								"repositoryRoot": "C:/repo",
+								"commonDirectory": "C:/repo/.git",
+								"path": "C:/trees/work",
+								"branch": "feature/login",
+								"dirty": false
+							},
+							"workspace": {
+								"kind": "closing",
+								"workspaceId": "00000000000000000000000000000005",
+								"closeRequestId": "00000000000000000000000000000006"
+							},
+							"gitEffect": "none",
+							"files": {
+								"done": 0,
+								"total": 4294967295
+							}
+						}
+					}
+				}
+			}
+		},
+		{
+			"name": "file-in-use-by-a-program",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.worktree.operation.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000007",
+				"operationId": "00000000000000000000000000000003",
+				"outcome": {
+					"kind": "available",
+					"projectId": null,
+					"attempt": 2,
+					"status": {
+						"kind": "failed",
+						"reason": {
+							"kind": "file-in-use",
+							"path": "node_modules/esbuild/esbuild.exe",
+							"program": "node.exe"
+						},
+						"progress": {
+							"path": "C:/trees/work",
+							"checkout": {
+								"repositoryRoot": "C:/repo",
+								"commonDirectory": "C:/repo/.git",
+								"path": "C:/trees/work",
+								"branch": "feature/login",
+								"dirty": false
+							},
+							"workspace": {
+								"kind": "open",
+								"workspaceId": "00000000000000000000000000000005"
+							},
+							"gitEffect": "may-have-changed"
+						},
+						"resumable": true
+					}
+				}
+			}
+		},
+		{
+			"name": "file-in-use-unnamed-program",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.worktree.operation.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000007",
+				"operationId": "00000000000000000000000000000003",
+				"outcome": {
+					"kind": "available",
+					"projectId": null,
+					"attempt": 2,
+					"status": {
+						"kind": "failed",
+						"reason": {
+							"kind": "file-in-use",
+							"path": "资料/报告.txt",
+							"program": null
+						},
+						"progress": {
+							"path": "C:/trees/work",
+							"checkout": {
+								"repositoryRoot": "C:/repo",
+								"commonDirectory": "C:/repo/.git",
+								"path": "C:/trees/work",
+								"branch": "feature/login",
+								"dirty": false
+							},
+							"workspace": {
+								"kind": "open",
+								"workspaceId": "00000000000000000000000000000005"
+							},
+							"gitEffect": "may-have-changed"
+						},
+						"resumable": true
+					}
+				}
+			}
+		},
+		{
+			"name": "checkout-folder-in-use",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.worktree.operation.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000007",
+				"operationId": "00000000000000000000000000000003",
+				"outcome": {
+					"kind": "available",
+					"projectId": null,
+					"attempt": 2,
+					"status": {
+						"kind": "failed",
+						"reason": {
+							"kind": "file-in-use",
+							"path": null,
+							"program": null
+						},
+						"progress": {
+							"path": "C:/trees/work",
+							"checkout": {
+								"repositoryRoot": "C:/repo",
+								"commonDirectory": "C:/repo/.git",
+								"path": "C:/trees/work",
+								"branch": "feature/login",
+								"dirty": false
+							},
+							"workspace": {
+								"kind": "open",
+								"workspaceId": "00000000000000000000000000000005"
+							},
+							"gitEffect": "may-have-changed"
+						},
+						"resumable": true
+					}
+				}
+			}
+		},
+		{
+			"name": "restoration-stopped-by-file-in-use",
+			"direction": "response",
+			"document": {
+				"kind": "workbench.worktree.operation.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000007",
+				"operationId": "00000000000000000000000000000003",
+				"outcome": {
+					"kind": "available",
+					"projectId": null,
+					"attempt": 2,
+					"status": {
+						"kind": "failed",
+						"reason": {
+							"kind": "checkout-in-use"
+						},
+						"progress": {
+							"path": "C:/trees/work",
+							"checkout": {
+								"repositoryRoot": "C:/repo",
+								"commonDirectory": "C:/repo/.git",
+								"path": "C:/trees/work",
+								"branch": "feature/login",
+								"dirty": false
+							},
+							"workspace": {
+								"kind": "open",
+								"workspaceId": "00000000000000000000000000000005"
+							},
+							"gitEffect": "may-have-changed",
+							"restoration": {
+								"total": 1,
+								"attempted": 0,
+								"started": 0,
+								"failed": 0,
+								"unknown": 0,
+								"failure": {
+									"kind": "file-in-use",
+									"path": null,
+									"program": "cmd.exe"
+								}
+							}
+						},
+						"resumable": true
+					}
+				}
+			}
+		}
+	],
+	"invalid": [
+		{
+			"name": "more-files-than-there-are",
+			"direction": "response",
+			"boundary": "semantic",
+			"document": {
+				"kind": "workbench.worktree.operation.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000007",
+				"operationId": "00000000000000000000000000000003",
+				"outcome": {
+					"kind": "available",
+					"projectId": null,
+					"attempt": 1,
+					"status": {
+						"kind": "pending",
+						"phase": "creating",
+						"progress": {
+							"path": "C:/trees/work",
+							"checkout": null,
+							"workspace": {
+								"kind": "unassociated"
+							},
+							"gitEffect": "none",
+							"files": {
+								"done": 2,
+								"total": 1
+							}
+						}
+					}
+				}
+			}
+		},
+		{
+			"name": "files-null",
+			"direction": "response",
+			"boundary": "schema",
+			"document": {
+				"kind": "workbench.worktree.operation.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000007",
+				"operationId": "00000000000000000000000000000003",
+				"outcome": {
+					"kind": "available",
+					"projectId": null,
+					"attempt": 1,
+					"status": {
+						"kind": "pending",
+						"phase": "creating",
+						"progress": {
+							"path": "C:/trees/work",
+							"checkout": null,
+							"workspace": {
+								"kind": "unassociated"
+							},
+							"gitEffect": "none",
+							"files": null
+						}
+					}
+				}
+			}
+		},
+		{
+			"name": "files-without-total",
+			"direction": "response",
+			"boundary": "schema",
+			"document": {
+				"kind": "workbench.worktree.operation.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000007",
+				"operationId": "00000000000000000000000000000003",
+				"outcome": {
+					"kind": "available",
+					"projectId": null,
+					"attempt": 1,
+					"status": {
+						"kind": "pending",
+						"phase": "creating",
+						"progress": {
+							"path": "C:/trees/work",
+							"checkout": null,
+							"workspace": {
+								"kind": "unassociated"
+							},
+							"gitEffect": "none",
+							"files": {
+								"done": 1
+							}
+						}
+					}
+				}
+			}
+		},
+		{
+			"name": "files-fraction",
+			"direction": "response",
+			"boundary": "schema",
+			"document": {
+				"kind": "workbench.worktree.operation.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000007",
+				"operationId": "00000000000000000000000000000003",
+				"outcome": {
+					"kind": "available",
+					"projectId": null,
+					"attempt": 1,
+					"status": {
+						"kind": "pending",
+						"phase": "creating",
+						"progress": {
+							"path": "C:/trees/work",
+							"checkout": null,
+							"workspace": {
+								"kind": "unassociated"
+							},
+							"gitEffect": "none",
+							"files": {
+								"done": 0.5,
+								"total": 1
+							}
+						}
+					}
+				}
+			}
+		},
+		{
+			"name": "files-overflow",
+			"direction": "response",
+			"boundary": "schema",
+			"document": {
+				"kind": "workbench.worktree.operation.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000007",
+				"operationId": "00000000000000000000000000000003",
+				"outcome": {
+					"kind": "available",
+					"projectId": null,
+					"attempt": 1,
+					"status": {
+						"kind": "pending",
+						"phase": "creating",
+						"progress": {
+							"path": "C:/trees/work",
+							"checkout": null,
+							"workspace": {
+								"kind": "unassociated"
+							},
+							"gitEffect": "none",
+							"files": {
+								"done": 0,
+								"total": 4294967296
+							}
+						}
+					}
+				}
+			}
+		},
+		{
+			"name": "file-in-use-without-program",
+			"direction": "response",
+			"boundary": "schema",
+			"document": {
+				"kind": "workbench.worktree.operation.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000007",
+				"operationId": "00000000000000000000000000000003",
+				"outcome": {
+					"kind": "available",
+					"projectId": null,
+					"attempt": 2,
+					"status": {
+						"kind": "failed",
+						"reason": {
+							"kind": "file-in-use",
+							"path": "a"
+						},
+						"progress": {
+							"path": "C:/trees/work",
+							"checkout": {
+								"repositoryRoot": "C:/repo",
+								"commonDirectory": "C:/repo/.git",
+								"path": "C:/trees/work",
+								"branch": "feature/login",
+								"dirty": false
+							},
+							"workspace": {
+								"kind": "open",
+								"workspaceId": "00000000000000000000000000000005"
+							},
+							"gitEffect": "may-have-changed"
+						},
+						"resumable": true
+					}
+				}
+			}
+		},
+		{
+			"name": "file-in-use-empty-path",
+			"direction": "response",
+			"boundary": "schema",
+			"document": {
+				"kind": "workbench.worktree.operation.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000007",
+				"operationId": "00000000000000000000000000000003",
+				"outcome": {
+					"kind": "available",
+					"projectId": null,
+					"attempt": 2,
+					"status": {
+						"kind": "failed",
+						"reason": {
+							"kind": "file-in-use",
+							"path": "",
+							"program": null
+						},
+						"progress": {
+							"path": "C:/trees/work",
+							"checkout": {
+								"repositoryRoot": "C:/repo",
+								"commonDirectory": "C:/repo/.git",
+								"path": "C:/trees/work",
+								"branch": "feature/login",
+								"dirty": false
+							},
+							"workspace": {
+								"kind": "open",
+								"workspaceId": "00000000000000000000000000000005"
+							},
+							"gitEffect": "may-have-changed"
+						},
+						"resumable": true
+					}
+				}
+			}
+		},
+		{
+			"name": "file-in-use-control-character",
+			"direction": "response",
+			"boundary": "schema",
+			"document": {
+				"kind": "workbench.worktree.operation.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000007",
+				"operationId": "00000000000000000000000000000003",
+				"outcome": {
+					"kind": "available",
+					"projectId": null,
+					"attempt": 2,
+					"status": {
+						"kind": "failed",
+						"reason": {
+							"kind": "file-in-use",
+							"path": "a\nb",
+							"program": null
+						},
+						"progress": {
+							"path": "C:/trees/work",
+							"checkout": {
+								"repositoryRoot": "C:/repo",
+								"commonDirectory": "C:/repo/.git",
+								"path": "C:/trees/work",
+								"branch": "feature/login",
+								"dirty": false
+							},
+							"workspace": {
+								"kind": "open",
+								"workspaceId": "00000000000000000000000000000005"
+							},
+							"gitEffect": "may-have-changed"
+						},
+						"resumable": true
+					}
+				}
+			}
+		},
+		{
+			"name": "file-in-use-path-utf8-overflow",
+			"direction": "response",
+			"boundary": "semantic",
+			"document": {
+				"kind": "workbench.worktree.operation.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000007",
+				"operationId": "00000000000000000000000000000003",
+				"outcome": {
+					"kind": "available",
+					"projectId": null,
+					"attempt": 2,
+					"status": {
+						"kind": "failed",
+						"reason": {
+							"kind": "file-in-use",
+							"path": "一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一",
+							"program": null
+						},
+						"progress": {
+							"path": "C:/trees/work",
+							"checkout": {
+								"repositoryRoot": "C:/repo",
+								"commonDirectory": "C:/repo/.git",
+								"path": "C:/trees/work",
+								"branch": "feature/login",
+								"dirty": false
+							},
+							"workspace": {
+								"kind": "open",
+								"workspaceId": "00000000000000000000000000000005"
+							},
+							"gitEffect": "may-have-changed"
+						},
+						"resumable": true
+					}
+				}
+			}
+		},
+		{
+			"name": "file-in-use-program-overflow",
+			"direction": "response",
+			"boundary": "schema",
+			"document": {
+				"kind": "workbench.worktree.operation.result",
+				"protocolVersion": 1,
+				"requestId": "00000000000000000000000000000007",
+				"operationId": "00000000000000000000000000000003",
+				"outcome": {
+					"kind": "available",
+					"projectId": null,
+					"attempt": 2,
+					"status": {
+						"kind": "failed",
+						"reason": {
+							"kind": "file-in-use",
+							"path": null,
+							"program": "ppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp"
+						},
+						"progress": {
+							"path": "C:/trees/work",
+							"checkout": {
+								"repositoryRoot": "C:/repo",
+								"commonDirectory": "C:/repo/.git",
+								"path": "C:/trees/work",
+								"branch": "feature/login",
+								"dirty": false
+							},
+							"workspace": {
+								"kind": "open",
+								"workspaceId": "00000000000000000000000000000005"
+							},
+							"gitEffect": "may-have-changed"
+						},
+						"resumable": true
+					}
+				}
+			}
+		}
+	]
+}

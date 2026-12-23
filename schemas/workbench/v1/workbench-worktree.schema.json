@@ -725,6 +725,9 @@
 				"gitEffect": {
 					"enum": ["none", "may-have-changed", "changed"]
 				},
+				"files": {
+					"$ref": "#/$defs/fileCount"
+				},
 				"restoration": {
 					"$ref": "#/$defs/restoration"
 				}
@@ -732,6 +735,24 @@
 			"required": ["path", "checkout", "workspace", "gitEffect"],
 			"additionalProperties": false,
 			"$comment": "Independent bindings require checkout.path to equal progress.path whenever checkout is present."
+		},
+		"fileCount": {
+			"$comment": "How many of a checkout's files are written or deleted, of how many; present only while an operation does either, and sent only to a Client that lists worktree-progress. Independent bindings require done not to exceed total.",
+			"type": "object",
+			"properties": {
+				"done": {
+					"type": "integer",
+					"minimum": 0,
+					"maximum": 4294967295
+				},
+				"total": {
+					"type": "integer",
+					"minimum": 0,
+					"maximum": 4294967295
+				}
+			},
+			"required": ["done", "total"],
+			"additionalProperties": false
 		},
 		"failure": {
 			"oneOf": [
@@ -885,6 +906,43 @@
 						}
 					},
 					"required": ["kind"],
+					"additionalProperties": false
+				},
+				{
+					"$comment": "A program has something of the checkout open, so it could not be deleted: path from the checkout down, null for its own folder, and the program's name, null where the system names none. Sent only to a Client that lists worktree-progress; another reads git with io. Independent bindings enforce 1024 and 256 UTF-8 bytes.",
+					"type": "object",
+					"properties": {
+						"kind": {
+							"const": "file-in-use"
+						},
+						"path": {
+							"anyOf": [
+								{
+									"type": "string",
+									"minLength": 1,
+									"maxLength": 1024,
+									"pattern": "^[^\\u0000-\\u001f\\u007f]*$"
+								},
+								{
+									"type": "null"
+								}
+							]
+						},
+						"program": {
+							"anyOf": [
+								{
+									"type": "string",
+									"minLength": 1,
+									"maxLength": 256,
+									"pattern": "^[^\\u0000-\\u001f\\u007f]*$"
+								},
+								{
+									"type": "null"
+								}
+							]
+						}
+					},
+					"required": ["kind", "path", "program"],
 					"additionalProperties": false
 				},
 				{

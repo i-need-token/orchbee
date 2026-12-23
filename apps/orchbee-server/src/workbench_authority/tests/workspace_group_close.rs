@@ -127,6 +127,7 @@ impl Fixture {
                 checkout: None,
                 workspace: WorktreeWorkspaceDisposition::Unassociated {},
                 git_effect: WorktreeGitEffect::None,
+                files: None,
                 restoration: None,
             },
         };

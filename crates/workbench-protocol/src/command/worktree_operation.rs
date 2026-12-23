@@ -9,6 +9,11 @@ use serde::{Deserialize, Deserializer, Serialize, de};
 
 pub const MAXIMUM_ENCODED_WORKTREE_OPERATION_BYTES: usize = 96 * 1024;
 pub const MAXIMUM_WORKTREE_OPERATION_ATTEMPTS: u32 = 64;
+/// The longest path below a checkout that `WorktreeOperationFailure::FileInUse` names, in UTF-8
+/// bytes.
+pub const MAXIMUM_WORKTREE_FILE_IN_USE_PATH_BYTES: usize = 1024;
+/// The longest program name that `WorktreeOperationFailure::FileInUse` carries, in UTF-8 bytes.
+pub const MAXIMUM_WORKTREE_FILE_IN_USE_PROGRAM_BYTES: usize = 256;
 
 #[derive(Clone, Debug, Eq, PartialEq, Serialize)]
 #[serde(transparent)]
@@ -393,12 +398,30 @@ pub struct WorktreeProgress {
     pub checkout: Option<WorktreeCheckoutFacts>,
     pub workspace: WorktreeWorkspaceDisposition,
     pub git_effect: WorktreeGitEffect,
+    /// How far writing or deleting the checkout's files has come, present only while an operation
+    /// does either and only for a Client that lists `worktree-progress`.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "deserialize_present"
+    )]
+    pub files: Option<WorktreeFileCount>,
     #[serde(
         default,
         skip_serializing_if = "Option::is_none",
         deserialize_with = "deserialize_present"
     )]
     pub restoration: Option<WorktreeShellRestoration>,
+}
+
+/// How many of a checkout's files are written or deleted, of how many.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct WorktreeFileCount {
+    #[serde(deserialize_with = "deserialize_file_count")]
+    pub done: u32,
+    #[serde(deserialize_with = "deserialize_file_count")]
+    pub total: u32,
 }
 
 /// Aggregate recovery receipt; exact bindings and Create outcomes retain their existing owners.
@@ -481,7 +504,18 @@ pub enum WorktreeOperationFailure {
     TransportUnknown {},
     PhysicalUnknown {},
     SourceChanged {},
+    /// Another Workspace stands in the checkout.
     CheckoutInUse {},
+    /// A program has something of the checkout open, so it could not be deleted. A Client that
+    /// does not list `worktree-progress` reads Git's `io` instead.
+    FileInUse {
+        /// The file or folder, from the checkout down; null for the checkout's own folder.
+        #[serde(deserialize_with = "deserialize_nullable")]
+        path: Option<String>,
+        /// The program by the name the system gives it; null where the system names none.
+        #[serde(deserialize_with = "deserialize_nullable")]
+        program: Option<String>,
+    },
     AssociationFailed {},
     CloseIncomplete {},
     #[serde(rename = "session-stopping")]
@@ -589,17 +623,7 @@ impl WorkbenchWorktreeResult {
                     {
                         return Err(ContractError::InvalidDocument);
                     }
-                    if let WorktreeOperationFailure::Git {
-                        error,
-                        status,
-                        diagnostics,
-                        ..
-                    } = reason
-                        && (diagnostics.len() > 2048
-                            || (*error != WorktreeGitError::GitFailed && status.is_some()))
-                    {
-                        return Err(ContractError::InvalidDocument);
-                    }
+                    validate_failure(reason)?;
                 }
                 WorktreeOperationStatus::Opened {
                     reused,
@@ -621,6 +645,32 @@ impl WorkbenchWorktreeResult {
         }
         Ok(())
     }
+}
+fn validate_failure(failure: &WorktreeOperationFailure) -> Result<(), ContractError> {
+    let shown = |text: &Option<String>, bytes: usize| {
+        text.as_ref().is_none_or(|text| {
+            !text.is_empty()
+                && text.len() <= bytes
+                && !text.bytes().any(|byte| byte.is_ascii_control())
+        })
+    };
+    let valid = match failure {
+        WorktreeOperationFailure::Git {
+            error,
+            status,
+            diagnostics,
+            ..
+        } => {
+            diagnostics.len() <= 2048 && (*error == WorktreeGitError::GitFailed || status.is_none())
+        }
+        WorktreeOperationFailure::FileInUse { path, program } => {
+            shown(path, MAXIMUM_WORKTREE_FILE_IN_USE_PATH_BYTES)
+                && shown(program, MAXIMUM_WORKTREE_FILE_IN_USE_PROGRAM_BYTES)
+        }
+        // Every other failure is a kind alone.
+        _ => true,
+    };
+    valid.then_some(()).ok_or(ContractError::InvalidDocument)
 }
 fn validate_attempt(attempt: u32) -> Result<(), ContractError> {
     if !(1..=MAXIMUM_WORKTREE_OPERATION_ATTEMPTS).contains(&attempt) {
@@ -662,17 +712,12 @@ fn validate_progress(progress: &WorktreeProgress) -> Result<(), ContractError> {
         {
             return Err(ContractError::InvalidDocument);
         }
-        if let Some(WorktreeOperationFailure::Git {
-            error,
-            status,
-            diagnostics,
-            ..
-        }) = &recovery.failure
-            && (diagnostics.len() > 2048
-                || (*error != WorktreeGitError::GitFailed && status.is_some()))
-        {
-            return Err(ContractError::InvalidDocument);
+        if let Some(failure) = &recovery.failure {
+            validate_failure(failure)?;
         }
+    }
+    if progress.files.is_some_and(|files| files.done > files.total) {
+        return Err(ContractError::InvalidDocument);
     }
     if let Some(checkout) = &progress.checkout
         && progress.path.as_ref() != Some(&checkout.path)
@@ -688,6 +733,15 @@ fn deserialize_shell_count<'de, D: Deserializer<'de>>(deserializer: D) -> Result
         Ok(value as u32)
     } else {
         Err(de::Error::custom("invalid restored shell count"))
+    }
+}
+
+fn deserialize_file_count<'de, D: Deserializer<'de>>(deserializer: D) -> Result<u32, D::Error> {
+    let value = f64::deserialize(deserializer)?;
+    if integral(value, 0.0, f64::from(u32::MAX)) {
+        Ok(value as u32)
+    } else {
+        Err(de::Error::custom("invalid Worktree file count"))
     }
 }
 

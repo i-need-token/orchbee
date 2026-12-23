@@ -150,6 +150,7 @@ impl Answer {
                             | F::LaunchRequestTooLarge {}
                             | F::SourceChanged { .. }
                             | F::CheckoutInUse { .. }
+                            | F::FileInUse { .. }
                             | F::AssociationFailed { .. }
                             | F::CloseIncomplete { .. } => 3,
                         }

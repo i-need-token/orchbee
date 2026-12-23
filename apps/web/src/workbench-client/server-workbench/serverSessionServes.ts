@@ -112,6 +112,9 @@ const NEEDED_BY: readonly (readonly [string, readonly ServerSessionAction[]])[] 
 	// Close and Remove Worktree… names the uncommitted files the removal would discard and offers to
 	// delete the branch only where it is listed; elsewhere it asks as before and keeps the branch.
 	['worktree-branch-removal', ['check-worktree-removals']],
+	// The Session reads it itself: elsewhere a running operation counts no files, and a removal that
+	// a program holds up names neither the file nor the program.
+	['worktree-progress', []],
 ];
 
 /**

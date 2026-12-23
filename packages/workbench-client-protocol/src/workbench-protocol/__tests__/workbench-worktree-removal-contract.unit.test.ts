@@ -27,13 +27,14 @@ const json = async (name: string) =>
 			),
 		);
 
-describe('Worktree removal with its branch', () => {
+describe('What a Worktree operation reports to a Client that lists the capability', () => {
 	it.each([
 		[
 			'workbench-worktree-removal-facts-conformance-v1.json',
 			'workbench-worktree-removal-facts.schema.json',
 		],
 		['workbench-worktree-branch-removal-conformance-v1.json', 'workbench-worktree.schema.json'],
+		['workbench-worktree-progress-conformance-v1.json', 'workbench-worktree.schema.json'],
 	])(
 		'%s shares strict documents with the independent Rust binding',
 		async (corpusName, schemaName) => {
