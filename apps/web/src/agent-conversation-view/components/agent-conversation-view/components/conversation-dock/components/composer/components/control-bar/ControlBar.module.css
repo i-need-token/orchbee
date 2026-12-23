@@ -1,6 +1,7 @@
 /* Quiet buttons in one line along the input box's bottom, wrapping only once everything that can has
    gone into "More": the controls from the start, and how much context and quota is used at the end,
-   next to the send button. A hidden copy of the buttons, taking no room, gives their widths. A value
+   next to the send button. The line never gets narrower than its widest button, which what stands
+   beside it gives way to. A hidden copy of the buttons, taking no room, gives their widths. A value
    that lets the Agent act without asking takes the danger color; a context nearly full, the warning
    color. */
 .root {
@@ -10,7 +11,7 @@
 	flex-wrap: wrap;
 	align-items: center;
 	gap: var(--ob-ref-space-0-5);
-	min-inline-size: 0;
+	min-inline-size: min-content;
 }
 
 .measure {

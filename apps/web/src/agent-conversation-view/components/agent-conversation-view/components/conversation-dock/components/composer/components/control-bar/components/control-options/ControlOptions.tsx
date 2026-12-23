@@ -64,8 +64,8 @@ function optionNote(
 
 /**
  * Values to choose from, each under Orchbee's name with the Agent's beside it and a line of what it
- * does, those the Agent cannot take now greyed with why, and one that counts only from the next message
- * saying so.
+ * does, in the Agent's words where Orchbee has none, those the Agent cannot take now greyed with why,
+ * and one that counts only from the next message saying so.
  */
 function OptionRows({
 	control,
@@ -101,8 +101,7 @@ function OptionRows({
 		>
 			{options.map((option) => {
 				const name = controlValueName(intl, source, control, option.original);
-				let description = name.description;
-				if (control.category === 'model') description = option.description;
+				let description = name.description ?? option.description;
 				if (description === null && option.danger) {
 					description = intl.formatMessage(messages.modeAsksNothing);
 				}
@@ -127,7 +126,9 @@ function OptionRows({
 							{description === null ? null : (
 								<span
 									className={styles['description']}
-									data-original={control.category === 'model' ? '' : undefined}
+									data-original={
+										control.category === 'model' && name.description === null ? '' : undefined
+									}
 								>
 									{description}
 								</span>
