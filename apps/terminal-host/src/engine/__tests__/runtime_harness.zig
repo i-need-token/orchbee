@@ -284,6 +284,9 @@ const ProgramOutput = struct {
     fn read(_: *anyopaque, buffer: []u8, mode: pty_process.ReadMode) anyerror!pty_process.Read {
         const output = current.?;
         while (true) {
+            // A Debug build checks a whole page for every line that scrolls, so a flood holds the
+            // terminal's lock almost without a gap, and a test that waits for it may wait a minute.
+            if (output.delivered.load(.acquire)) platform_boundary.monotonic.sleep(std.time.ns_per_ms);
             const result = try pty_process.readPausable(&output.state.process, buffer, mode);
             switch (result) {
                 .bytes => if (output.delivered.load(.acquire)) return result,

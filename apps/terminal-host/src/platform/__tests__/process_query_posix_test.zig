@@ -350,6 +350,9 @@ test "POSIX samples keep the image and arguments of a member whose program file 
     defer running.deinit();
     const started = found[1];
 
+    // macOS checks a program it has never run in the background, and ends it when its file is gone
+    // before the check is over, a tenth of a second or so after the start.
+    if (builtin.os.tag == .macos) monotonic.sleep(std.time.ns_per_s);
     try temporary.dir.deleteFile(std.testing.io, "removed-program");
     var removed = try subject.sampleProcesses(&shell.process, allocator);
     defer removed.deinit();
