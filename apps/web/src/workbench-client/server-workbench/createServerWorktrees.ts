@@ -4,6 +4,8 @@ import type {
 	WorkbenchWorktreeDiscovery,
 	WorkbenchWorktreeDiscoveryResult,
 	WorkbenchWorktreeFailureCause,
+	WorkbenchWorktreeFinding,
+	WorkbenchWorktreeInUse,
 	WorkbenchWorktreeOutcome,
 	WorkbenchWorktreeRemoval,
 	WorkbenchWorktreeRemovalFacts,
@@ -65,6 +67,9 @@ type DiscoveryReading =
 			>['reason'];
 	  };
 
+/** Told what a command finds out while it runs. */
+type OnFinding = ((finding: WorkbenchWorktreeFinding) => void) | undefined;
+
 /** What a settled operation must report to be the one this Client asked for. */
 type Expectation =
 	| { readonly kind: 'opened'; readonly path: string | null }
@@ -90,7 +95,10 @@ const REMOVAL_FACTS_MILLISECONDS = 8_000;
 const CONFIGURATION_MILLISECONDS = 5_000;
 /** The carrier's response budget for a request that starts or resumes an operation. */
 const START_MILLISECONDS = 20_000;
-/** How long the native Clients follow an operation before its outcome counts as unknown. */
+/**
+ * How long an operation may go without an answer before its outcome counts as unknown, as in the TUI.
+ * Each answer that it still runs, which a checkout of many files gives for minutes, begins this anew.
+ */
 const OPERATION_MILLISECONDS = 120_000;
 const FIRST_READ_MILLISECONDS = 250;
 const LAST_READ_MILLISECONDS = 2_000;
@@ -241,6 +249,14 @@ function failureCause(reason: WorktreeOperationFailure): WorkbenchWorktreeFailur
 	}
 }
 
+function whatIsInUse(reason: WorktreeOperationFailure): {
+	readonly inUse?: WorkbenchWorktreeInUse;
+} {
+	return reason.kind === 'file-in-use'
+		? { inUse: { path: reason.path, program: reason.program } }
+		: {};
+}
+
 function failed(cause: WorkbenchWorktreeFailureCause): WorkbenchWorktreeOutcome {
 	return { kind: 'failed', cause, resumable: null };
 }
@@ -347,27 +363,29 @@ export function createServerWorktrees(
 				) {
 					return { kind: 'unknown', operationId: operation.operationId };
 				}
-				const cause = failureCause(
+				const reason =
 					status.progress.restoration?.failure?.kind === 'launch-request-too-large'
 						? status.progress.restoration.failure
-						: status.reason,
-				);
+						: status.reason;
+				const failure = {
+					kind: 'failed',
+					cause: failureCause(reason),
+					...whatIsInUse(reason),
+				} as const;
 				if (
 					expectation.kind !== 'removed' ||
 					!status.resumable ||
 					outcome.attempt >= MAXIMUM_OPERATION_ATTEMPTS ||
 					(status.progress.restoration?.unknown ?? 0) !== 0 ||
-					// Refused for changes before anything closed: a new removal asks with them in view.
-					(cause === 'dirty' && status.progress.workspace.kind === 'open')
+					// Nothing closed, or the Workspace got its terminals back, where the person may have
+					// worked since: a new removal asks with what is there then in view.
+					status.progress.workspace.kind === 'open'
 				) {
-					return failed(cause);
+					return { ...failure, resumable: null };
 				}
+				const { cause } = failure;
 				stop({ cause, operation, workspaceId: expectation.workspaceId });
-				const removal: WorkbenchWorktreeStoppedRemoval = {
-					cause,
-					operationId: operation.operationId,
-				};
-				return { kind: 'failed', cause, resumable: removal };
+				return { ...failure, resumable: { cause, operationId: operation.operationId } };
 			}
 		}
 	}
@@ -390,10 +408,12 @@ export function createServerWorktrees(
 	async function follow(
 		operation: FollowedOperation,
 		started: ServerWorkbenchAnswer,
+		onFinding: OnFinding,
 	): Promise<WorkbenchWorktreeOutcome> {
 		if (started.kind === 'not-submitted') return failed('not-submitted');
-		const deadline = performance.now() + OPERATION_MILLISECONDS;
+		let lost = performance.now() + OPERATION_MILLISECONDS;
 		let answer: ServerWorkbenchAnswer = started;
+		let counted = false;
 		let decisive = true;
 		let wait = FIRST_READ_MILLISECONDS;
 		for (;;) {
@@ -402,21 +422,33 @@ export function createServerWorktrees(
 				answer.response.kind === 'workbench.worktree.operation.result' &&
 				answer.response.operationId === operation.operationId
 			) {
-				const outcome = settled(answer.response.outcome, operation, decisive);
-				if (outcome !== null) return outcome;
+				const { outcome } = answer.response;
+				const result = settled(outcome, operation, decisive);
+				if (result !== null) return result;
+				if (
+					outcome.kind === 'available' &&
+					outcome.attempt === operation.attempt &&
+					outcome.status.kind === 'pending'
+				) {
+					lost = performance.now() + OPERATION_MILLISECONDS;
+					const files = outcome.status.progress.files ?? null;
+					if (files !== null || counted) onFinding?.({ files });
+					counted = files !== null;
+				}
 			}
-			const remaining = deadline - performance.now() - wait;
-			if (remaining <= 0) return { kind: 'unknown', operationId: operation.operationId };
+			// Asked again before it counts as lost, however long the computer slept meanwhile.
+			if (performance.now() >= lost) return { kind: 'unknown', operationId: operation.operationId };
 			await delay(wait);
 			wait = Math.min(wait * 2, LAST_READ_MILLISECONDS);
 			decisive = false;
-			answer = await read(operation.operationId, Math.min(remaining, START_MILLISECONDS));
+			answer = await read(operation.operationId, START_MILLISECONDS);
 		}
 	}
 
 	async function start(
 		action: Readonly<Record<string, unknown>>,
 		operation: FollowedOperation,
+		onFinding: OnFinding,
 	): Promise<WorkbenchWorktreeOutcome> {
 		const request = readRequest({
 			kind: 'workbench.worktree.operation',
@@ -426,7 +458,7 @@ export function createServerWorktrees(
 			action,
 		});
 		if (request === null) return failed('internal');
-		return follow(operation, await session.ask(request, START_MILLISECONDS));
+		return follow(operation, await session.ask(request, START_MILLISECONDS), onFinding);
 	}
 
 	/** The folder an earlier Server's sealed `worktreesDirectory` names; null where it names none. */
@@ -454,7 +486,7 @@ export function createServerWorktrees(
 
 	async function run(
 		command: WorkbenchWorktreeCommand,
-		onRepository?: (root: string) => void,
+		onFinding?: OnFinding,
 	): Promise<WorkbenchWorktreeOutcome> {
 		if (command.kind === 'resume') {
 			const stopped = stoppedRemovals.get(command.operationId);
@@ -463,6 +495,7 @@ export function createServerWorktrees(
 			const outcome = await start(
 				{ kind: 'resume', operationId: operation.operationId, expectedAttempt: operation.attempt },
 				{ ...operation, attempt: operation.attempt + 1 },
+				onFinding,
 			);
 			// A Resume that never left keeps the removal resumable; any other end replaced or retired it.
 			if (
@@ -500,7 +533,7 @@ export function createServerWorktrees(
 		};
 		switch (command.kind) {
 			case 'create': {
-				onRepository?.(facts.repositoryRoot);
+				onFinding?.({ repositoryRoot: facts.repositoryRoot });
 				// Without an exact path the Server places the checkout by the Session's `worktrees.path`,
 				// or an earlier Server's configured folder takes it, just as CLI --path wins over it.
 				let { path } = command;
@@ -533,10 +566,11 @@ export function createServerWorktrees(
 						},
 					},
 					{ attempt: 1, expectation: { kind: 'opened', path: null }, operationId },
+					onFinding,
 				);
 			}
 			case 'open': {
-				onRepository?.(facts.repositoryRoot);
+				onFinding?.({ repositoryRoot: facts.repositoryRoot });
 				// Nobody was shown the checkouts of a folder, so the one that holds it can be meant as well.
 				const path = [
 					...facts.discovery.checkouts.map((checkout) => checkout.path),
@@ -551,6 +585,7 @@ export function createServerWorktrees(
 						intent: { kind: 'open', ...launch, selector: { kind: 'path', path } },
 					},
 					{ attempt: 1, expectation: { kind: 'opened', path }, operationId },
+					onFinding,
 				);
 			}
 			case 'remove': {
@@ -587,6 +622,7 @@ export function createServerWorktrees(
 						expectation: { kind: 'removed', path: removal.path, workspaceId },
 						operationId,
 					},
+					onFinding,
 				);
 			}
 		}

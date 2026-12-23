@@ -551,6 +551,8 @@ export const zhTWWorkbenchMessages = {
 	'workbench.worktrees.creating': '正在建立工作樹…',
 	'workbench.worktrees.opening': '正在開啟工作樹…',
 	'workbench.worktrees.removing': '正在移除工作樹…',
+	'workbench.worktrees.checkingOutFiles': '正在簽出檔案… {share, number, percent}',
+	'workbench.worktrees.deletingFiles': '正在刪除檔案… {share, number, percent}',
 	'workbench.worktrees.outcomeUnknown': '不確定是否已完成，請先檢查再重試。',
 	'workbench.worktrees.createFailed': '無法建立工作樹。',
 	'workbench.worktrees.openFailed': '無法開啟工作樹。',
@@ -563,6 +565,14 @@ export const zhTWWorkbenchMessages = {
 	'workbench.worktrees.failure.denied': '此視窗不得變更工作樹。',
 	'workbench.worktrees.failure.directoryInUse':
 		'簽出目錄正在使用中或無法刪除。請關閉正在使用它的程式。',
+	'workbench.worktrees.failure.fileInUse':
+		'無法移除工作樹：{program} 正在使用 {path}。請先將它關閉，然後再試一次。',
+	'workbench.worktrees.failure.fileInUseUnnamed':
+		'無法移除工作樹：有程式正在使用 {path}。請先將它關閉，然後再試一次。',
+	'workbench.worktrees.failure.folderUnknown':
+		'無法移除工作樹：Git 不認得這個目錄是工作樹，因此保留了它。你仍然可以關閉工作區。',
+	'workbench.worktrees.failure.folderInUse':
+		'無法移除工作樹：它的目錄正在使用中，例如有終端機或編輯器在其中開啟。請先將它關閉，然後再試一次。',
 	'workbench.worktrees.failure.dirty': '簽出目錄中有變更或未追蹤的檔案。請先提交、儲藏或清除它們。',
 	'workbench.worktrees.failure.git': '無法移除工作樹；Git 中途停止了。',
 	'workbench.worktrees.failure.gitFailed':

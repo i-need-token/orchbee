@@ -102,8 +102,30 @@ function WorkspaceChanges({
 	);
 }
 
+/** What runs on a Workspace, in words. */
+export interface WorkspaceRowProgress {
+	/** How far the files of its Worktree are, while the command writes or deletes them. */
+	readonly files: string | null;
+	readonly label: string;
+}
+
+/** Shows how far the files are in place of the label, which alone is read out, and only once. */
+function WorkspaceProgressText({
+	progress: { files, label },
+}: {
+	readonly progress: WorkspaceRowProgress;
+}): ReactNode {
+	if (files === null) return label;
+	return (
+		<>
+			<span aria-hidden='true'>{files}</span>
+			<span className={styles['spoken']}>{label}</span>
+		</>
+	);
+}
+
 interface WorkspaceNavigationRowProps {
-	readonly progress?: string | undefined;
+	readonly progress?: WorkspaceRowProgress | undefined;
 	readonly active: boolean;
 	readonly activateWorkspace: (
 		workspaceId: string,
@@ -158,7 +180,9 @@ interface WorkspaceNavigationRowProps {
  * elsewhere selects the Workspace, and a right-click anywhere opens its menu.
  */
 export function WorkspaceNavigationRow(
-	props: WorkspaceNavigationRowProps | { readonly pendingName: string; readonly progress: string },
+	props:
+		| WorkspaceNavigationRowProps
+		| { readonly pendingName: string; readonly progress: WorkspaceRowProgress },
 ): ReactNode {
 	// The tooltip of a cut name opens under the whole row, clear of its lower lines.
 	const rowReference = useRef<HTMLDivElement>(null);
@@ -176,7 +200,9 @@ export function WorkspaceNavigationRow(
 						<bdi className={styles['name']}>{props.pendingName}</bdi>
 					</span>
 					<span className={styles['line2']}>
-						<span className={styles['lineText']}>{props.progress}</span>
+						<span className={styles['lineText']}>
+							<WorkspaceProgressText progress={props.progress} />
+						</span>
 					</span>
 				</div>
 			</li>
@@ -485,7 +511,11 @@ export function WorkspaceNavigationRow(
 									className={styles['lineText']}
 									role={props.progress === undefined ? undefined : 'status'}
 								>
-									{props.progress ?? line}
+									{props.progress === undefined ? (
+										line
+									) : (
+										<WorkspaceProgressText progress={props.progress} />
+									)}
 								</span>
 							)}
 							{disconnected ? (

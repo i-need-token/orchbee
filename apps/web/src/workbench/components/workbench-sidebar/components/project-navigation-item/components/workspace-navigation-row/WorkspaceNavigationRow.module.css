@@ -249,6 +249,16 @@
 	flex: 0 1 auto;
 }
 
+.spoken {
+	position: absolute;
+	width: var(--ob-ref-border-width-default);
+	height: var(--ob-ref-border-width-default);
+	padding: var(--ob-ref-space-0);
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
+}
+
 /* Line 1's end: the machine mark at rest and the row tools under the pointer or focus, stacked in
    one cell as wide as the wider of the two, so the name keeps its width when the tools appear. The
    mark's text ends where line 2's does, and the tools 4 px from the row's end (G21). */

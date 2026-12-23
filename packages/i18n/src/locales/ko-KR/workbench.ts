@@ -579,6 +579,8 @@ export const koKRWorkbenchMessages = {
 	'workbench.worktrees.creating': '작업 트리를 만드는 중…',
 	'workbench.worktrees.opening': '작업 트리를 여는 중…',
 	'workbench.worktrees.removing': '작업 트리를 제거하는 중…',
+	'workbench.worktrees.checkingOutFiles': '파일을 체크 아웃하는 중… {share, number, percent}',
+	'workbench.worktrees.deletingFiles': '파일을 삭제하는 중… {share, number, percent}',
 	'workbench.worktrees.outcomeUnknown':
 		'완료되었는지 확실하지 않습니다. 확인한 후 다시 시도하세요.',
 	'workbench.worktrees.createFailed': '작업 트리를 만들 수 없습니다.',
@@ -594,6 +596,14 @@ export const koKRWorkbenchMessages = {
 	'workbench.worktrees.failure.denied': '이 창에서는 작업 트리를 변경할 수 없습니다.',
 	'workbench.worktrees.failure.directoryInUse':
 		'체크 아웃 디렉터리가 사용 중이거나 삭제할 수 없습니다. 이 디렉터리를 사용하는 프로그램을 닫으세요.',
+	'workbench.worktrees.failure.fileInUse':
+		'작업 트리를 제거할 수 없습니다. {program}에서 {path}을(를) 사용하고 있습니다. 닫은 후 다시 시도하세요.',
+	'workbench.worktrees.failure.fileInUseUnnamed':
+		'작업 트리를 제거할 수 없습니다. 다른 프로그램에서 {path}을(를) 사용하고 있습니다. 닫은 후 다시 시도하세요.',
+	'workbench.worktrees.failure.folderUnknown':
+		'작업 트리를 제거할 수 없습니다. Git에서 이 디렉터리를 작업 트리로 인식하지 않아 디렉터리를 그대로 두었습니다. 작업 영역은 닫을 수 있습니다.',
+	'workbench.worktrees.failure.folderInUse':
+		'작업 트리를 제거할 수 없습니다. 터미널이나 편집기에서 열려 있는 등 디렉터리가 사용 중입니다. 닫은 후 다시 시도하세요.',
 	'workbench.worktrees.failure.dirty':
 		'체크 아웃에 변경 내용이나 추적되지 않는 파일이 있습니다. 커밋, 스태시 또는 정리하세요.',
 	'workbench.worktrees.failure.git': '작업 트리를 제거할 수 없습니다. Git이 도중에 중지되었습니다.',

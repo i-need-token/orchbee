@@ -552,6 +552,8 @@ export const zhCNWorkbenchMessages = {
 	'workbench.worktrees.creating': '正在创建工作树…',
 	'workbench.worktrees.opening': '正在打开工作树…',
 	'workbench.worktrees.removing': '正在移除工作树…',
+	'workbench.worktrees.checkingOutFiles': '正在检出文件… {share, number, percent}',
+	'workbench.worktrees.deletingFiles': '正在删除文件… {share, number, percent}',
 	'workbench.worktrees.outcomeUnknown': '不确定是否完成，请先看一下再重试。',
 	'workbench.worktrees.createFailed': '没能创建工作树。',
 	'workbench.worktrees.openFailed': '没能打开工作树。',
@@ -562,6 +564,14 @@ export const zhCNWorkbenchMessages = {
 		'没能读取工作树配置。请运行 orchbee config check。',
 	'workbench.worktrees.failure.denied': '此窗口无权更改工作树。',
 	'workbench.worktrees.failure.directoryInUse': '检出目录正被占用或无法删除。请关闭占用它的程序。',
+	'workbench.worktrees.failure.fileInUse':
+		'没能移除工作树：{program} 正在使用 {path}。请先关闭它，然后重试。',
+	'workbench.worktrees.failure.fileInUseUnnamed':
+		'没能移除工作树：有程序正在使用 {path}。请先关闭它，然后重试。',
+	'workbench.worktrees.failure.folderUnknown':
+		'没能移除工作树：Git 不认得这个目录是工作树，因此保留了它。你仍然可以关闭工作区。',
+	'workbench.worktrees.failure.folderInUse':
+		'没能移除工作树：它的目录正在使用中，例如有终端或编辑器在其中打开。请先关闭它，然后重试。',
 	'workbench.worktrees.failure.dirty': '检出目录含修改或未跟踪文件。请先提交、贮藏或清理。',
 	'workbench.worktrees.failure.git': '没能移除工作树，Git 中途停止了。',
 	'workbench.worktrees.failure.gitFailed':

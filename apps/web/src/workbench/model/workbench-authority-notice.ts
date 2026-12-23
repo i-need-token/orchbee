@@ -32,7 +32,7 @@ import {
 	readWorkbenchDirectoryRefusal,
 	type WorkbenchDirectoryRefusal,
 } from './readWorkbenchDirectoryRefusal';
-import { workbenchWorktreeFailureDescriptor } from './workbench-worktree-failure';
+import { workbenchWorktreeFailureMessage } from './workbench-worktree-failure';
 
 export interface WorkbenchAuthorityNotice {
 	readonly descriptor:
@@ -771,7 +771,7 @@ export function workbenchWorktreeOutcomeNotice(
 			// The person is asked about the page that refused it, or told that it did not answer.
 			if (outcome.cause === 'page-unsaved') return null;
 			return {
-				descriptor: workbenchWorktreeFailureDescriptor(command.kind, outcome.cause),
+				...workbenchWorktreeFailureMessage(command.kind, outcome),
 				lifetime: 'until-press',
 			};
 	}

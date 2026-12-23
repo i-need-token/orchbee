@@ -95,7 +95,7 @@ function matches(query: string, ...texts: readonly (string | null)[]): boolean {
  * speaks for it, so a first opening usually finds its answer. The submenu shows only where Git is known, from the
  * row's branch or a discovery that found Git, so a Workspace outside Git never shows it. A Project
  * reads the repository of its first Workspace. The rows invoke Workbench Actions, which own the
- * decisions; while one runs, the rows wait for it.
+ * decisions; a checkout's row waits while one opens it, and a removal's while one removes it.
  */
 export function useWorkspaceWorktrees({
 	beginWorkspaceActivation,
@@ -106,7 +106,8 @@ export function useWorkspaceWorktrees({
 	const [discoveries, setDiscoveries] = React.useState<ReadonlyMap<string, WorkspaceWorktreeState>>(
 		() => new Map(),
 	);
-	const [pending, setPending] = React.useState(false);
+	/** The checkouts being opened, by path, and the Workspaces being removed, by ID. */
+	const [pending, setPending] = React.useState<ReadonlySet<string>>(() => new Set());
 	/** The read under way for each Workspace; an opening meanwhile awaits it rather than asking again. */
 	const reads = React.useRef(new Map<string, Promise<WorkbenchWorktreeDiscoveryResult>>());
 	const mounted = React.useRef(true);
@@ -166,28 +167,28 @@ export function useWorkspaceWorktrees({
 		read(commands, workspaceId);
 	});
 
-	const follow = <Output>(
+	/** Runs a command with the rows of `target` waiting for it. */
+	const follow = async <Output>(
+		target: string,
 		start: () => ActionExecution<Output>,
-		settle: (result: ActionResult<Output>) => void,
-	): void => {
-		setPending(true);
-		void start()
-			.completion.then((result) => {
-				if (mounted.current) settle(result);
-			})
-			.finally(() => {
-				if (mounted.current) setPending(false);
-			});
+	): Promise<ActionResult<Output>> => {
+		setPending((current) => new Set(current).add(target));
+		try {
+			return await start().completion;
+		} finally {
+			setPending((current) => new Set([...current].filter((kept) => kept !== target)));
+		}
 	};
 
 	/** A Worktree that opens becomes where the person is, unless they have moved on meanwhile. */
-	const openInto = (start: () => ActionExecution<WorkbenchWorktreeOpening>): void => {
+	const openInto = async (
+		run: () => Promise<ActionResult<WorkbenchWorktreeOpening>>,
+	): Promise<void> => {
 		const completeActivation = beginWorkspaceActivation();
-		follow(start, (result) => {
-			if (result.kind === 'completed' && result.value !== undefined) {
-				completeActivation(result.value.workspaceId);
-			}
-		});
+		const result = await run();
+		if (mounted.current && result.kind === 'completed' && result.value !== undefined) {
+			completeActivation(result.value.workspaceId);
+		}
 	};
 
 	/** What the rows show: the last answer, or while Git is asked again, the one that still holds. */
@@ -216,12 +217,12 @@ export function useWorkspaceWorktrees({
 		workspaceId: string,
 		discovery: WorkbenchWorktreeDiscovery | null,
 	): WorkbenchActionMenuCommand => ({
-		disabled: discovery === null || pending,
+		disabled: discovery === null,
 		icon: 'git-branch',
 		id: 'new-worktree',
 		kind: 'command',
 		label: intl.formatMessage(workbenchMessages.worktreeNew),
-		onSelect: () => openInto(() => available.create({ workspaceId })),
+		onSelect: () => void openInto(() => available.create({ workspaceId }).completion),
 	});
 
 	/**
@@ -267,12 +268,15 @@ export function useWorkspaceWorktrees({
 			!checkout.workspaceStands && matches(query, checkout.branch, checkout.path)
 				? [
 						{
-							disabled: pending,
+							disabled: pending.has(checkout.path),
 							icon: 'git-branch',
 							id: `worktree-checkout-${index}`,
 							kind: 'command',
 							label: checkout.branch ?? checkout.path,
-							onSelect: () => openInto(() => available.open({ path: checkout.path, workspaceId })),
+							onSelect: () =>
+								void openInto(() =>
+									follow(checkout.path, () => available.open({ path: checkout.path, workspaceId })),
+								),
 						},
 					]
 				: [],
@@ -333,28 +337,24 @@ export function useWorkspaceWorktrees({
 			const stopped = answer.kind === 'reading' ? null : answer.stoppedRemoval;
 			if (stopped !== null) {
 				return () =>
-					follow(
-						() =>
-							commands.resume({
-								cause: stopped.cause,
-								operationId: stopped.operationId,
-								workspaceId,
-							}),
-						() => undefined,
+					void follow(workspaceId, () =>
+						commands.resume({
+							cause: stopped.cause,
+							operationId: stopped.operationId,
+							workspaceId,
+						}),
 					);
 			}
 			const target = answer.kind === 'discovered' ? answer.discovery.removal : null;
 			if (target === null) return null;
 			return () =>
-				follow(
-					() =>
-						commands.remove({
-							branch: target.branch,
-							path: target.path,
-							terminalCount: target.terminalCount,
-							workspaceId,
-						}),
-					() => undefined,
+				void follow(workspaceId, () =>
+					commands.remove({
+						branch: target.branch,
+						path: target.path,
+						terminalCount: target.terminalCount,
+						workspaceId,
+					}),
 				);
 		};
 		const remove = removalIn(state);
@@ -363,7 +363,7 @@ export function useWorkspaceWorktrees({
 				? null
 				: {
 						destructive: true,
-						disabled: pending,
+						disabled: pending.has(workspaceId),
 						icon: 'trash',
 						id: 'remove-worktree',
 						kind: 'command',

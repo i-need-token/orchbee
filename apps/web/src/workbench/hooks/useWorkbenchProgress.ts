@@ -9,7 +9,11 @@ import type {
 	WorkbenchAuthorityClosure,
 	WorkbenchAuthorityCreation,
 } from '../types/workbench-authority';
-import type { WorkbenchWorktreeCommand } from '../types/workbench-worktrees';
+import type {
+	WorkbenchWorktreeCommand,
+	WorkbenchWorktreeFiles,
+	WorkbenchWorktreeFinding,
+} from '../types/workbench-worktrees';
 
 type Request =
 	| WorkbenchAuthorityChange
@@ -47,6 +51,8 @@ export interface WorkbenchProgress extends Activity {
 	readonly id: number;
 	/** Immutable navigation at dispatch, before an optimistic close or early publication. */
 	readonly before: ProjectWorkspaceState;
+	/** The files of a Worktree written or deleted so far, while its command does either. */
+	readonly files: WorkbenchWorktreeFiles | null;
 	readonly repositoryRoot: string | null;
 }
 
@@ -162,7 +168,7 @@ export function useWorkbenchProgress(runtime: WorkbenchProjectWorkspaceRuntime):
 	readonly progress: readonly WorkbenchProgress[];
 	readonly track: <Result>(
 		request: Request,
-		run: (onRepository: (root: string) => void) => Promise<Result>,
+		run: (onFinding: (finding: WorkbenchWorktreeFinding) => void) => Promise<Result>,
 	) => Promise<Result>;
 } {
 	const [progress, setProgress] = useState<readonly WorkbenchProgress[]>([]);
@@ -170,18 +176,16 @@ export function useWorkbenchProgress(runtime: WorkbenchProjectWorkspaceRuntime):
 	const track = useMemoizedFn(
 		async <Result>(
 			request: Request,
-			run: (onRepository: (root: string) => void) => Promise<Result>,
+			run: (onFinding: (finding: WorkbenchWorktreeFinding) => void) => Promise<Result>,
 		): Promise<Result> => {
 			const before = runtime.getSnapshot();
 			const item = activity(request, before);
 			if (item === null) return run(() => undefined);
 			const id = ++sequence.current;
-			setProgress((rows) => [...rows, { ...item, before, id, repositoryRoot: null }]);
+			setProgress((rows) => [...rows, { ...item, before, files: null, id, repositoryRoot: null }]);
 			try {
-				return await run((repositoryRoot) => {
-					setProgress((rows) =>
-						rows.map((row) => (row.id === id ? { ...row, repositoryRoot } : row)),
-					);
+				return await run((finding) => {
+					setProgress((rows) => rows.map((row) => (row.id === id ? { ...row, ...finding } : row)));
 				});
 			} finally {
 				setProgress((rows) => rows.filter((row) => row.id !== id));

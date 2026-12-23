@@ -604,6 +604,9 @@ export const ptPTWorkbenchMessages = {
 	'workbench.worktrees.creating': 'A criar a árvore de trabalho…',
 	'workbench.worktrees.opening': 'A abrir a árvore de trabalho…',
 	'workbench.worktrees.removing': 'A remover a árvore de trabalho…',
+	'workbench.worktrees.checkingOutFiles':
+		'A fazer checkout dos ficheiros… {share, number, percent}',
+	'workbench.worktrees.deletingFiles': 'A eliminar ficheiros… {share, number, percent}',
 	'workbench.worktrees.outcomeUnknown':
 		'Não é certo que tenha terminado. Verifique e tente novamente.',
 	'workbench.worktrees.createFailed': 'Não foi possível criar a árvore de trabalho.',
@@ -619,6 +622,14 @@ export const ptPTWorkbenchMessages = {
 	'workbench.worktrees.failure.denied': 'Esta janela não pode alterar árvores de trabalho.',
 	'workbench.worktrees.failure.directoryInUse':
 		'O diretório do checkout está em uso ou não pode ser eliminado. Feche os programas que o estão a usar.',
+	'workbench.worktrees.failure.fileInUse':
+		'Não foi possível remover a árvore de trabalho: {program} está a usar {path}. Feche-o e tente novamente.',
+	'workbench.worktrees.failure.fileInUseUnnamed':
+		'Não foi possível remover a árvore de trabalho: um programa está a usar {path}. Feche-o e tente novamente.',
+	'workbench.worktrees.failure.folderUnknown':
+		'Não foi possível remover a árvore de trabalho: o Git não reconhece este diretório como árvore de trabalho, pelo que foi mantido. Ainda é possível fechar o espaço de trabalho.',
+	'workbench.worktrees.failure.folderInUse':
+		'Não foi possível remover a árvore de trabalho: o respetivo diretório está em uso, por exemplo, por um terminal ou editor aberto nele. Feche-o e tente novamente.',
 	'workbench.worktrees.failure.dirty':
 		'O checkout tem alterações ou ficheiros não controlados. Faça commit, guarde-os no stash ou limpe-os.',
 	'workbench.worktrees.failure.git':

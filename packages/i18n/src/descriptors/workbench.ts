@@ -2183,6 +2183,18 @@ export const workbenchMessages = defineMessages({
 		defaultMessage: enUSWorkbenchMessages['workbench.worktrees.removing'],
 		description: 'Status line while a Worktree is removed.',
 	},
+	worktreeCheckingOutFiles: {
+		id: 'workbench.worktrees.checkingOutFiles',
+		defaultMessage: enUSWorkbenchMessages['workbench.worktrees.checkingOutFiles'],
+		description:
+			'Second line of the sidebar row of a Worktree that opens, while Git writes its files.',
+	},
+	worktreeDeletingFiles: {
+		id: 'workbench.worktrees.deletingFiles',
+		defaultMessage: enUSWorkbenchMessages['workbench.worktrees.deletingFiles'],
+		description:
+			'Second line of the sidebar row of a Workspace while the files of its Worktree are deleted.',
+	},
 	worktreeOutcomeUnknown: {
 		id: 'workbench.worktrees.outcomeUnknown',
 		defaultMessage: enUSWorkbenchMessages['workbench.worktrees.outcomeUnknown'],
@@ -2228,6 +2240,29 @@ export const workbenchMessages = defineMessages({
 		id: 'workbench.worktrees.failure.directoryInUse',
 		defaultMessage: enUSWorkbenchMessages['workbench.worktrees.failure.directoryInUse'],
 		description: 'Worktree removal stopped because the checkout directory could not be deleted.',
+	},
+	worktreeFailureFileInUse: {
+		id: 'workbench.worktrees.failure.fileInUse',
+		defaultMessage: enUSWorkbenchMessages['workbench.worktrees.failure.fileInUse'],
+		description:
+			'Worktree removal stopped because a program, named, has a file or folder of the checkout open.',
+	},
+	worktreeFailureFileInUseUnnamed: {
+		id: 'workbench.worktrees.failure.fileInUseUnnamed',
+		defaultMessage: enUSWorkbenchMessages['workbench.worktrees.failure.fileInUseUnnamed'],
+		description:
+			'Worktree removal stopped because a program has a file or folder of the checkout open.',
+	},
+	worktreeFailureFolderInUse: {
+		id: 'workbench.worktrees.failure.folderInUse',
+		defaultMessage: enUSWorkbenchMessages['workbench.worktrees.failure.folderInUse'],
+		description: 'Worktree removal stopped because the folder of the checkout itself is in use.',
+	},
+	worktreeFailureFolderUnknown: {
+		id: 'workbench.worktrees.failure.folderUnknown',
+		defaultMessage: enUSWorkbenchMessages['workbench.worktrees.failure.folderUnknown'],
+		description:
+			'Worktree removal stopped because the folder at its path is not the worktree Git knows; nothing was deleted.',
 	},
 	worktreeFailureDirty: {
 		id: 'workbench.worktrees.failure.dirty',

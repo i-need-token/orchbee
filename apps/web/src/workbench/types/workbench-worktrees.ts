@@ -25,7 +25,7 @@ type WorkbenchWorktreeUncommitted =
 	| { readonly kind: 'counted'; readonly changed: number; readonly untracked: number }
 	/** More files than Git counts. */
 	| { readonly kind: 'many' }
-	/** Git could not list them in time. */
+	/** Git could not list them, or not in time. */
 	| { readonly kind: 'unknown' };
 
 /** The branch checked out where a removal would delete the checkout. */
@@ -177,6 +177,14 @@ export type WorkbenchWorktreeCommand =
 			readonly workspaceId?: string | undefined;
 	  };
 
+/** What a program has open in a checkout, which keeps the checkout from being deleted. */
+export interface WorkbenchWorktreeInUse {
+	/** The file or folder from the checkout down; null for the checkout's own folder. */
+	readonly path: string | null;
+	/** By the name the system gives it; null where the system names none. */
+	readonly program: string | null;
+}
+
 export type WorkbenchWorktreeOutcome =
 	| { readonly kind: 'opened'; readonly workspaceId: string }
 	/** `branch` is there when the removal was asked to delete the branch. */
@@ -184,10 +192,26 @@ export type WorkbenchWorktreeOutcome =
 	| {
 			readonly kind: 'failed';
 			readonly cause: WorkbenchWorktreeFailureCause;
+			/** With `directory-in-use`, what is in use, where the Session says it. */
+			readonly inUse?: WorkbenchWorktreeInUse;
 			readonly resumable: WorkbenchWorktreeStoppedRemoval | null;
 	  }
 	/** The command may have taken effect, so it must not be repeated; the operation can be inspected. */
 	| { readonly kind: 'unknown'; readonly operationId: string };
+
+/** How many of a checkout's files an operation has written or deleted. */
+export interface WorkbenchWorktreeFiles {
+	readonly done: number;
+	readonly total: number;
+}
+
+/** What a command found out while it runs. */
+export interface WorkbenchWorktreeFinding {
+	/** The files so far, while the operation writes or deletes them. */
+	readonly files?: WorkbenchWorktreeFiles | null;
+	/** The repository Git identifies for a creation or opening. */
+	readonly repositoryRoot?: string;
+}
 
 /** Git Worktrees for Workspaces, decided by the authority that owns the Workbench. */
 export interface WorkbenchWorktrees {
@@ -214,9 +238,9 @@ export interface WorkbenchWorktrees {
 	 * where a removal asks without it and keeps the branch.
 	 */
 	removalFacts(workspaceId: string): Promise<WorkbenchWorktreeRemovalFacts | null>;
-	/** Reports the repository Git identifies for a creation or opening, then settles with the operation. */
+	/** Reports what the command finds out as it goes, then settles with the operation. */
 	run(
 		command: WorkbenchWorktreeCommand,
-		onRepository?: (root: string) => void,
+		onFinding?: (finding: WorkbenchWorktreeFinding) => void,
 	): Promise<WorkbenchWorktreeOutcome>;
 }

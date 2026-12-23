@@ -175,7 +175,7 @@ function reportingWorktrees(
 		const progress = workbenchWorktreeProgressNotice(command);
 		setNotice(progress);
 		try {
-			const outcome = await track(command, (onRepository) => worktrees.run(command, onRepository));
+			const outcome = await track(command, (onFinding) => worktrees.run(command, onFinding));
 			const next = workbenchWorktreeOutcomeNotice(command, outcome);
 			if (next !== null) setNotice(next);
 			return outcome;

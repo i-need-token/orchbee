@@ -605,6 +605,8 @@ export const frFRWorkbenchMessages = {
 	'workbench.worktrees.creating': 'Création de l’arbre de travail…',
 	'workbench.worktrees.opening': 'Ouverture de l’arbre de travail…',
 	'workbench.worktrees.removing': 'Suppression de l’arbre de travail…',
+	'workbench.worktrees.checkingOutFiles': 'Extraction des fichiers… {share, number, percent}',
+	'workbench.worktrees.deletingFiles': 'Suppression des fichiers… {share, number, percent}',
 	'workbench.worktrees.outcomeUnknown':
 		'Impossible de savoir si l’opération a abouti. Vérifiez, puis réessayez.',
 	'workbench.worktrees.createFailed': 'Impossible de créer l’arbre de travail.',
@@ -621,6 +623,14 @@ export const frFRWorkbenchMessages = {
 		'Cette fenêtre n’est pas autorisée à modifier les arbres de travail.',
 	'workbench.worktrees.failure.directoryInUse':
 		'Le répertoire de l’extraction est en cours d’utilisation ou ne peut pas être supprimé. Fermez les programmes qui l’utilisent.',
+	'workbench.worktrees.failure.fileInUse':
+		'Impossible de supprimer l’arbre de travail : {program} utilise {path}. Fermez-le, puis réessayez.',
+	'workbench.worktrees.failure.fileInUseUnnamed':
+		'Impossible de supprimer l’arbre de travail : un programme utilise {path}. Fermez-le, puis réessayez.',
+	'workbench.worktrees.failure.folderUnknown':
+		'Impossible de supprimer l’arbre de travail : Git ne reconnaît pas ce répertoire comme arbre de travail, il a donc été conservé. Vous pouvez tout de même fermer l’espace de travail.',
+	'workbench.worktrees.failure.folderInUse':
+		'Impossible de supprimer l’arbre de travail : son répertoire est en cours d’utilisation, par exemple par un terminal ou un éditeur qui y est ouvert. Fermez-le, puis réessayez.',
 	'workbench.worktrees.failure.dirty':
 		'L’extraction contient des modifications ou des fichiers non suivis. Validez-les, remisez-les ou nettoyez-les.',
 	'workbench.worktrees.failure.git':

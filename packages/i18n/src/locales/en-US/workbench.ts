@@ -582,6 +582,8 @@ export const enUSWorkbenchMessages = {
 	'workbench.worktrees.creating': 'Creating worktree…',
 	'workbench.worktrees.opening': 'Opening worktree…',
 	'workbench.worktrees.removing': 'Removing worktree…',
+	'workbench.worktrees.checkingOutFiles': 'Checking out files… {share, number, percent}',
+	'workbench.worktrees.deletingFiles': 'Deleting files… {share, number, percent}',
 	'workbench.worktrees.outcomeUnknown': 'Not sure it finished. Check, then try again.',
 	'workbench.worktrees.createFailed': "Couldn't create the worktree.",
 	'workbench.worktrees.openFailed': "Couldn't open the worktree.",
@@ -596,6 +598,14 @@ export const enUSWorkbenchMessages = {
 	'workbench.worktrees.failure.denied': 'This window may not change worktrees.',
 	'workbench.worktrees.failure.directoryInUse':
 		'The checkout directory is in use or cannot be deleted. Close programs using it.',
+	'workbench.worktrees.failure.fileInUse':
+		"Couldn't remove the worktree: {program} is using {path}. Close it, then try again.",
+	'workbench.worktrees.failure.fileInUseUnnamed':
+		"Couldn't remove the worktree: a program is using {path}. Close it, then try again.",
+	'workbench.worktrees.failure.folderUnknown':
+		"Couldn't remove the worktree: Git doesn't recognize this folder as one, so it was kept. You can still close the Workspace.",
+	'workbench.worktrees.failure.folderInUse':
+		"Couldn't remove the worktree: its folder is in use, for example by a terminal or an editor opened in it. Close it, then try again.",
 	'workbench.worktrees.failure.dirty':
 		'The checkout has changes or untracked files. Commit, stash or clean them.',
 	'workbench.worktrees.failure.git': "Couldn't remove the worktree; Git stopped partway.",

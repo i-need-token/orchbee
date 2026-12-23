@@ -1,4 +1,4 @@
-import { useOrchbeeIntl } from '@orchbee/i18n';
+import { useOrchbeeIntl, workbenchMessages } from '@orchbee/i18n';
 import {
 	ViewProgress,
 	ContextMenu,
@@ -13,6 +13,7 @@ import type { TerminalPresentationId } from '@orchbee/workbench-client-protocol'
 
 import type { ProjectWorkspaceState } from '../../../../../project-workspace';
 import type { WorkbenchMachineMarks } from '../../../../types/workbench-other-machines';
+import type { WorkbenchProgress } from '../../../../hooks/useWorkbenchProgress';
 import type { WorkbenchAgentNavigationInput } from '../../../../model/project-workbench-agent-overview';
 import type { WorkbenchAgentRowMenuHandlers } from '../../../../utils/workbench-agent-row-menu';
 
@@ -33,7 +34,10 @@ import type {
 } from '../../types/workbench-sidebar-types';
 import { SidebarTruncationTooltip } from '../sidebar-truncation-tooltip/SidebarTruncationTooltip';
 import { WorkbenchSidebarDropdownMenu } from '../workbench-sidebar-dropdown-menu/WorkbenchSidebarDropdownMenu';
-import { WorkspaceNavigationRow } from './components/workspace-navigation-row/WorkspaceNavigationRow';
+import {
+	WorkspaceNavigationRow,
+	type WorkspaceRowProgress,
+} from './components/workspace-navigation-row/WorkspaceNavigationRow';
 import { useProjectNavigationMenuFocus } from './hooks/useProjectNavigationMenuFocus';
 import {
 	navigationMenuAriaKeyShortcuts,
@@ -154,6 +158,19 @@ export function ProjectNavigationItem({
 	const menuFocus = useProjectNavigationMenuFocus();
 	const intl = useOrchbeeIntl();
 	const { project, workspaces, creations, pendingTitle, busy } = group;
+	const rowProgress = ({ files, label, target }: WorkbenchProgress): WorkspaceRowProgress => ({
+		files:
+			files === null || files.total === 0
+				? null
+				: intl.formatMessage(
+						target.kind === 'close'
+							? workbenchMessages.worktreeDeletingFiles
+							: workbenchMessages.worktreeCheckingOutFiles,
+						// Rounded down, so it says 100% only once no file is left.
+						{ share: Math.floor((files.done * 100) / files.total) / 100 },
+					),
+		label: intl.formatMessage(label),
+	});
 	const headerProgress = group.progress ?? (expanded ? undefined : busy.values().next().value);
 	// A folded heading is never current, but sidebar focus lands on the one hiding the active Workspace.
 	const holdsHiddenActiveWorkspace =
@@ -341,13 +358,13 @@ export function ProjectNavigationItem({
 								<WorkspaceNavigationRow
 									key={workspace.id}
 									pendingName={workspace.name}
-									progress={intl.formatMessage(progress.label)}
+									progress={rowProgress(progress)}
 								/>
 							);
 						return (
 							<WorkspaceNavigationRow
 								key={workspace.id}
-								progress={progress === undefined ? undefined : intl.formatMessage(progress.label)}
+								progress={progress === undefined ? undefined : rowProgress(progress)}
 								active={
 									activeLocation.kind === 'workspace' && activeLocation.workspaceId === workspace.id
 								}
@@ -384,11 +401,11 @@ export function ProjectNavigationItem({
 							/>
 						);
 					})}
-					{creations.map(({ id, name: pendingName, label }) => (
+					{creations.map((creation) => (
 						<WorkspaceNavigationRow
-							key={`creating-${id}`}
-							pendingName={pendingName || messages.createWorkspace}
-							progress={intl.formatMessage(label)}
+							key={`creating-${creation.id}`}
+							pendingName={creation.name || messages.createWorkspace}
+							progress={rowProgress(creation)}
 						/>
 					))}
 				</ul>

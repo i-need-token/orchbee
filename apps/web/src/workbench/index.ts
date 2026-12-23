@@ -105,6 +105,8 @@ export type {
 	WorkbenchWorktreeDiscovery,
 	WorkbenchWorktreeDiscoveryResult,
 	WorkbenchWorktreeFailureCause,
+	WorkbenchWorktreeFinding,
+	WorkbenchWorktreeInUse,
 	WorkbenchWorktreeOutcome,
 	WorkbenchWorktreeRemoval,
 	WorkbenchWorktreeRemovalFacts,

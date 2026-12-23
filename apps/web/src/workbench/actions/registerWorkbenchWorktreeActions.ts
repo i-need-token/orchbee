@@ -93,9 +93,15 @@ export function registerWorkbenchWorktreeActions({
 	worktrees,
 }: RegisterWorkbenchWorktreeActionsOptions): readonly ActionDisposable[] {
 	const category = { id: 'projects', title: workbenchMessages.actionCategoryProjects };
-	const workspaceExecution = {
+	/** Git can write a checkout for minutes, so further ones do not wait for it. */
+	const creationExecution = {
+		concurrency: 'parallel' as const,
+		concurrencyKey: () => 'worktree-creation',
+		mode: 'foreground' as const,
+	};
+	const openingExecution = {
 		concurrency: 'reject-duplicate' as const,
-		concurrencyKey: (input: { readonly workspaceId: string }) => input.workspaceId,
+		concurrencyKey: (input: { readonly path: string }) => input.path,
 		mode: 'foreground' as const,
 	};
 	const workspaceName = (workspaceId: string) =>
@@ -148,7 +154,7 @@ export function registerWorkbenchWorktreeActions({
 			scope,
 			defineAction({
 				category,
-				execution: workspaceExecution,
+				execution: creationExecution,
 				getAvailability: (_context, input) => workspaceAvailability(input),
 				handler: {
 					execute: async (context, input) => {
@@ -176,7 +182,7 @@ export function registerWorkbenchWorktreeActions({
 			scope,
 			defineAction({
 				category,
-				execution: workspaceExecution,
+				execution: openingExecution,
 				getAvailability: (_context, input) => workspaceAvailability(input),
 				handler: {
 					execute: async (context, input) =>
@@ -191,11 +197,7 @@ export function registerWorkbenchWorktreeActions({
 			scope,
 			defineAction({
 				category,
-				execution: {
-					concurrency: 'reject-duplicate',
-					concurrencyKey: () => 'focused-panel',
-					mode: 'foreground',
-				},
+				execution: creationExecution,
 				getAvailability: focusedPanelAvailability,
 				handler: {
 					execute: async (context, input) => {
@@ -233,7 +235,7 @@ export function registerWorkbenchWorktreeActions({
 			scope,
 			defineAction({
 				category,
-				execution: workspaceExecution,
+				execution: openingExecution,
 				getAvailability: (_context, input) => workspaceAvailability(input),
 				// Search picks the checkout from what Git listed where the focused Panel stands.
 				getDiscoveryAvailability: focusedPanelAvailability,
@@ -257,7 +259,11 @@ export function registerWorkbenchWorktreeActions({
 			scope,
 			defineAction({
 				category,
-				execution: workspaceExecution,
+				execution: {
+					concurrency: 'reject-duplicate',
+					concurrencyKey: (input) => input.workspaceId,
+					mode: 'foreground',
+				},
 				getAvailability: (_context, input) => workspaceAvailability(input),
 				handler: {
 					execute: async (context, input) => {

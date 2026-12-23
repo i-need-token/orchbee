@@ -589,6 +589,9 @@ export const jaJPWorkbenchMessages = {
 	'workbench.worktrees.creating': 'ワークツリーを作成しています…',
 	'workbench.worktrees.opening': 'ワークツリーを開いています…',
 	'workbench.worktrees.removing': 'ワークツリーを削除しています…',
+	'workbench.worktrees.checkingOutFiles':
+		'ファイルをチェックアウトしています… {share, number, percent}',
+	'workbench.worktrees.deletingFiles': 'ファイルを削除しています… {share, number, percent}',
 	'workbench.worktrees.outcomeUnknown':
 		'完了したかどうかわかりません。確認してから、もう一度お試しください。',
 	'workbench.worktrees.createFailed': 'ワークツリーを作成できませんでした。',
@@ -604,6 +607,14 @@ export const jaJPWorkbenchMessages = {
 	'workbench.worktrees.failure.denied': 'このウィンドウはワークツリーを変更できません。',
 	'workbench.worktrees.failure.directoryInUse':
 		'チェックアウト ディレクトリが使用中か、削除できません。ディレクトリを使用しているプログラムを閉じてください。',
+	'workbench.worktrees.failure.fileInUse':
+		'ワークツリーを削除できませんでした。{program}が{path}を使用しています。閉じてから、もう一度お試しください。',
+	'workbench.worktrees.failure.fileInUseUnnamed':
+		'ワークツリーを削除できませんでした。プログラムが{path}を使用しています。閉じてから、もう一度お試しください。',
+	'workbench.worktrees.failure.folderUnknown':
+		'ワークツリーを削除できませんでした。Gitがこのディレクトリをワークツリーとして認識しないため、ディレクトリは残してあります。ワークスペースを閉じることはできます。',
+	'workbench.worktrees.failure.folderInUse':
+		'ワークツリーを削除できませんでした。ターミナルやエディターで開かれているなど、ディレクトリが使用中です。閉じてから、もう一度お試しください。',
 	'workbench.worktrees.failure.dirty':
 		'チェックアウトに変更または追跡されていないファイルがあります。コミット、スタッシュ、またはクリーンアップしてください。',
 	'workbench.worktrees.failure.git':

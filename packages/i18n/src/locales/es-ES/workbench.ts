@@ -603,6 +603,8 @@ export const esESWorkbenchMessages = {
 	'workbench.worktrees.creating': 'Creando el árbol de trabajo…',
 	'workbench.worktrees.opening': 'Abriendo el árbol de trabajo…',
 	'workbench.worktrees.removing': 'Quitando el árbol de trabajo…',
+	'workbench.worktrees.checkingOutFiles': 'Desprotegiendo archivos… {share, number, percent}',
+	'workbench.worktrees.deletingFiles': 'Eliminando archivos… {share, number, percent}',
 	'workbench.worktrees.outcomeUnknown':
 		'No se sabe si ha terminado. Compruébalo y vuelve a intentarlo.',
 	'workbench.worktrees.createFailed': 'No se pudo crear el árbol de trabajo.',
@@ -618,6 +620,14 @@ export const esESWorkbenchMessages = {
 	'workbench.worktrees.failure.denied': 'Esta ventana no puede cambiar árboles de trabajo.',
 	'workbench.worktrees.failure.directoryInUse':
 		'El directorio de la copia de trabajo está en uso o no se puede eliminar. Cierra los programas que lo usen.',
+	'workbench.worktrees.failure.fileInUse':
+		'No se pudo quitar el árbol de trabajo: {program} está usando {path}. Ciérralo y vuelve a intentarlo.',
+	'workbench.worktrees.failure.fileInUseUnnamed':
+		'No se pudo quitar el árbol de trabajo: un programa está usando {path}. Ciérralo y vuelve a intentarlo.',
+	'workbench.worktrees.failure.folderUnknown':
+		'No se pudo quitar el árbol de trabajo: Git no reconoce este directorio como árbol de trabajo, así que se ha conservado. Aún puedes cerrar el espacio de trabajo.',
+	'workbench.worktrees.failure.folderInUse':
+		'No se pudo quitar el árbol de trabajo: su directorio está en uso, por ejemplo por un terminal o un editor abierto en él. Ciérralo y vuelve a intentarlo.',
 	'workbench.worktrees.failure.dirty':
 		'La copia de trabajo tiene cambios o archivos sin seguimiento. Confírmalos, guárdalos provisionalmente o límpialos.',
 	'workbench.worktrees.failure.git':

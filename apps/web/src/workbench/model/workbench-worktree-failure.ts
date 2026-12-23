@@ -3,16 +3,22 @@ import { workbenchMessages } from '@orchbee/i18n';
 import type {
 	WorkbenchWorktreeCommand,
 	WorkbenchWorktreeFailureCause,
+	WorkbenchWorktreeInUse,
 } from '../types/workbench-worktrees';
 
 type WorktreeFailureDescriptor = (typeof workbenchMessages)[keyof typeof workbenchMessages];
+
+interface WorktreeFailureMessage {
+	readonly descriptor: WorktreeFailureDescriptor;
+	readonly values?: Readonly<Record<string, string>>;
+}
 
 const WORKTREE_FAILURE_DESCRIPTORS: Readonly<
 	Record<WorkbenchWorktreeFailureCause, WorktreeFailureDescriptor>
 > = {
 	'launch-request-too-large': workbenchMessages.launchRequestTooLarge,
 	'checkout-in-use': workbenchMessages.worktreeFailureCheckoutInUse,
-	'checkout-not-found': workbenchMessages.worktreeFailureCheckoutNotFound,
+	'checkout-not-found': workbenchMessages.worktreeFailureFolderUnknown,
 	'close-incomplete': workbenchMessages.worktreeFailureCloseIncomplete,
 	'configuration-unavailable': workbenchMessages.worktreeFailureConfigurationUnavailable,
 	denied: workbenchMessages.worktreeFailureDenied,
@@ -35,7 +41,6 @@ const WORKTREE_FAILURE_DESCRIPTORS: Readonly<
 /** Causes whose words fit any Worktree command; the rest describe only a removal. */
 const WORKTREE_COMMAND_FAILURES: ReadonlySet<WorkbenchWorktreeFailureCause> = new Set([
 	'launch-request-too-large',
-	'checkout-not-found',
 	'configuration-unavailable',
 	'denied',
 	'internal',
@@ -59,11 +64,35 @@ export function workbenchWorktreeFailureDescriptor(
 	command: WorkbenchWorktreeCommand['kind'],
 	cause: WorkbenchWorktreeFailureCause,
 ): WorktreeFailureDescriptor {
-	if (command === 'create' && !WORKTREE_COMMAND_FAILURES.has(cause)) {
-		return workbenchMessages.worktreeCreateFailed;
-	}
-	if (command === 'open' && !WORKTREE_COMMAND_FAILURES.has(cause)) {
-		return workbenchMessages.worktreeOpenFailed;
+	if (command === 'create' || command === 'open') {
+		if (cause === 'checkout-not-found') return workbenchMessages.worktreeFailureCheckoutNotFound;
+		if (!WORKTREE_COMMAND_FAILURES.has(cause)) {
+			return command === 'create'
+				? workbenchMessages.worktreeCreateFailed
+				: workbenchMessages.worktreeOpenFailed;
+		}
 	}
 	return WORKTREE_FAILURE_DESCRIPTORS[cause];
+}
+
+/** What a failed Worktree command says: a removal names what is in use, where the Session says it. */
+export function workbenchWorktreeFailureMessage(
+	command: WorkbenchWorktreeCommand['kind'],
+	{
+		cause,
+		inUse,
+	}: {
+		readonly cause: WorkbenchWorktreeFailureCause;
+		readonly inUse?: WorkbenchWorktreeInUse;
+	},
+): WorktreeFailureMessage {
+	if (inUse === undefined || command === 'create' || command === 'open') {
+		return { descriptor: workbenchWorktreeFailureDescriptor(command, cause) };
+	}
+	const { path, program } = inUse;
+	// The system says who has a file open, and of a folder only that somebody does.
+	if (path === null) return { descriptor: workbenchMessages.worktreeFailureFolderInUse };
+	return program === null
+		? { descriptor: workbenchMessages.worktreeFailureFileInUseUnnamed, values: { path } }
+		: { descriptor: workbenchMessages.worktreeFailureFileInUse, values: { path, program } };
 }

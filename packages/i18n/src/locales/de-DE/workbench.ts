@@ -608,6 +608,8 @@ export const deDEWorkbenchMessages = {
 	'workbench.worktrees.creating': 'Worktree wird erstellt…',
 	'workbench.worktrees.opening': 'Worktree wird geöffnet…',
 	'workbench.worktrees.removing': 'Worktree wird entfernt…',
+	'workbench.worktrees.checkingOutFiles': 'Dateien werden ausgecheckt… {share, number, percent}',
+	'workbench.worktrees.deletingFiles': 'Dateien werden gelöscht… {share, number, percent}',
 	'workbench.worktrees.outcomeUnknown':
 		'Nicht sicher, ob der Vorgang abgeschlossen wurde. Prüfen Sie es und versuchen Sie es dann erneut.',
 	'workbench.worktrees.createFailed': 'Der Worktree konnte nicht erstellt werden.',
@@ -623,6 +625,14 @@ export const deDEWorkbenchMessages = {
 	'workbench.worktrees.failure.denied': 'Dieses Fenster darf keine Worktrees ändern.',
 	'workbench.worktrees.failure.directoryInUse':
 		'Das Checkout-Verzeichnis wird verwendet oder kann nicht gelöscht werden. Schließen Sie Programme, die es verwenden.',
+	'workbench.worktrees.failure.fileInUse':
+		'Der Worktree konnte nicht entfernt werden: {program} verwendet {path}. Schließen Sie das Programm und versuchen Sie es dann erneut.',
+	'workbench.worktrees.failure.fileInUseUnnamed':
+		'Der Worktree konnte nicht entfernt werden: Ein Programm verwendet {path}. Schließen Sie es und versuchen Sie es dann erneut.',
+	'workbench.worktrees.failure.folderUnknown':
+		'Der Worktree konnte nicht entfernt werden: Git erkennt dieses Verzeichnis nicht als Worktree, deshalb wurde es beibehalten. Den Arbeitsbereich können Sie trotzdem schließen.',
+	'workbench.worktrees.failure.folderInUse':
+		'Der Worktree konnte nicht entfernt werden: Sein Verzeichnis wird verwendet, zum Beispiel von einem darin geöffneten Terminal oder Editor. Schließen Sie es und versuchen Sie es dann erneut.',
 	'workbench.worktrees.failure.dirty':
 		'Der Checkout enthält Änderungen oder nicht nachverfolgte Dateien. Committen, stashen oder bereinigen Sie diese.',
 	'workbench.worktrees.failure.git':
