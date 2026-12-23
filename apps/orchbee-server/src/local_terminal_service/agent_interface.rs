@@ -150,7 +150,7 @@ impl Place {
         let run = self
             .run
             .filter(|run| run.provider == AgentReportProvider::Antigravity)?;
-        Some((run, antigravity_run(run)?))
+        Some((run, antigravity_run(run, true)?))
     }
 }
 

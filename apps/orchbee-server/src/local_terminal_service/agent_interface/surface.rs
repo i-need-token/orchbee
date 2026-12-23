@@ -172,7 +172,7 @@ impl Surfaces {
             }
         }
         let starting = antigravity_starting(run);
-        let release = antigravity_run(run).map(|files| files.version);
+        let release = antigravity_run(run, !starting).map(|files| files.version);
         // The next frame looks again while the run may still write what names it.
         if (release.is_some() || !starting)
             && let Some(entry) = self.watched().get_mut(&terminal)

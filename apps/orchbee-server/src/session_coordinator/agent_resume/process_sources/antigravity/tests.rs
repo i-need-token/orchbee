@@ -1,10 +1,10 @@
-//! A run's release comes only from the one log that run made, and its mode key only from bindings
-//! it can have started with.
+//! A run's release comes only from the one log that run made or shares with those started in the same
+//! second, and its mode key only from bindings it can have started with.
 use super::{AntigravityRun, read};
 use crate::agent_screen::Version;
 use std::{
     fs,
-    path::PathBuf,
+    path::{Path, PathBuf},
     time::{Duration, SystemTime},
 };
 
@@ -53,19 +53,31 @@ impl Home {
 
     /// A log as Antigravity starts one, of the process `pid`.
     fn log(&self, name: &str, pid: u32) {
-        let line = |text: &str| format!("I1217 01:50:16.506986      27 server.go:3675] {text}\n");
-        let text = [
-            line("Model resolved via default"),
-            line(&format!("Starting language server process with pid {pid}")),
-            line("Language server version: 1.5.32"),
-        ];
-        self.write(&format!("log/{name}"), &text.concat());
+        self.write(&format!("log/{name}"), &head(pid, "1.5.32"));
     }
 
     /// The files of the process `PID` started `later` milliseconds after this home was made.
     fn run(&self, later: i64) -> Option<AntigravityRun> {
-        read(&self.path, PID, self.started.saturating_add_signed(later))
+        let started = self.started.saturating_add_signed(later);
+        read(&self.path, PID, started, |_| false)
     }
+
+    /// The release of the process `PID`, which has the logs `open` open.
+    fn holding(&self, open: &[&str]) -> Option<Version> {
+        let holds = |log: &Path| open.iter().any(|name| log.ends_with(name));
+        read(&self.path, PID, self.started, holds).map(|run| run.version)
+    }
+}
+
+/// What Antigravity `release` writes first into its log, in the process `pid`.
+fn head(pid: u32, release: &str) -> String {
+    let line = |text: &str| format!("I1217 01:50:16.506986      27 server.go:3675] {text}\n");
+    [
+        line("Model resolved via default"),
+        line(&format!("Starting language server process with pid {pid}")),
+        line(&format!("Language server version: {release}")),
+    ]
+    .concat()
 }
 
 impl Drop for Home {
@@ -89,6 +101,32 @@ fn a_release_comes_only_from_the_one_log_its_run_made() {
     );
     home.log("cli-20261217_015017.log", PID);
     assert!(release(0).is_none(), "two logs that name the process");
+}
+
+#[test]
+fn runs_that_start_in_the_same_second_share_a_log() {
+    let home = Home::new();
+    let release = Version::parse("1.5.32");
+    home.log("cli-20261217_015016.log", PID + 1);
+    home.log("cli-20261217_015017.log", PID + 2);
+    assert!(home.holding(&[]).is_none(), "logs of other processes");
+    assert!(home.holding(&["cli-20261217_015016.log"]) == release);
+    let both = ["cli-20261217_015016.log", "cli-20261217_015017.log"];
+    assert!(home.holding(&both).is_none(), "no run has two logs");
+    home.log("cli-20261217_015018.log", PID);
+    assert!(home.holding(&both) == release, "its own log names it");
+}
+
+#[test]
+fn a_log_may_name_each_of_the_runs_that_share_it() {
+    let home = Home::new();
+    let shared = |other: &str| {
+        let heads = head(PID, "1.5.32") + &head(PID + 1, other);
+        home.write("log/cli-20261217_015016.log", &heads);
+        home.run(0).map(|run| run.version)
+    };
+    assert!(shared("1.5.32") == Version::parse("1.5.32"));
+    assert!(shared("1.6.1").is_none(), "two releases");
 }
 
 #[test]

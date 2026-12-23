@@ -14,6 +14,8 @@ mod run;
 mod times;
 
 pub use answer::{LastAnswer, last_answer};
-pub use files::{leading_lines, listed, modified, same_directory, system_milliseconds, text};
+pub use files::{
+    holds_open, leading_lines, listed, modified, same_directory, system_milliseconds, text,
+};
 pub use run::{Agent, Run, RunAnchor, Unnamed, is_conversation_id};
 pub use times::{rfc3339_milliseconds, since, unix_milliseconds};

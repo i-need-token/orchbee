@@ -315,8 +315,11 @@ Measured under Windows on agy 1.5.32, and on agy 1.6.1 or 1.6.2 where a point na
 - Every run writes a log of its own as it starts, in `~/.gemini/antigravity-cli/log`, and names its
   process id and its version in the first lines. The Server opens only the logs made as the run
   started, reads the first 4 KiB of each, and keeps nothing but the version: that of the one log
-  that names the run's process. With no such log, or several, the version is unknown. So it is for
-  a run started with another home or `--log-file`, or on another machine.
+  that names the run's process. The log's name is the second it is made in, so runs that start
+  within one second, as when several terminals open again, write into one log, which may name only
+  the last of them. For an intent the Server then asks the system which of the logs the run's
+  process holds open. With no such log, or several, the version is unknown. So it is for a run
+  started with another home or `--log-file`, or on another machine.
 - A digit in a confirmation or a question chooses that option and submits it, whichever is
   marked. Choosing the option that writes an answer opens a `Your answer:` field in the question.
 - That field shows three rows and scrolls without a sign of it, so of a longer answer it shows

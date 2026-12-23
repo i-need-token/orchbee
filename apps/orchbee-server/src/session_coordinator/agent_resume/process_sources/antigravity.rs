@@ -2,8 +2,11 @@
 //! whether Shift+Tab goes on to its next mode, and whether Alt+] does something else than leave its
 //! Agent View. Nothing else of either file is kept.
 //!
-//! - The release: every run writes a log of its own as it starts, under
-//!   `~/.gemini/antigravity-cli/log`, whose first lines name its process id and its release.
+//! - The release: every run writes a log as it starts, under `~/.gemini/antigravity-cli/log`, whose
+//!   first lines name its process id and its release. A log is named by the second it was made in,
+//!   so runs that start in the same one, as when a Session resumes them all, write into one file,
+//!   whose first lines name only the last of them: of the others, the log each still has open
+//!   tells, as they all started from the same program.
 //! - The keys: `~/.gemini/antigravity-cli/keybindings.json` gives the keys of each action a person
 //!   has bound; Antigravity's own defaults hold for the rest, and for all without the file. A run
 //!   reads it once, as it starts.
@@ -11,7 +14,10 @@
 //! A run started with another home writes its log there, so none here names it and nothing is told
 //! of it.
 
-use super::{created, json_file, listed, modified, since, system_milliseconds, unix_milliseconds};
+use super::{
+    RunAnchor, created, holds_open, json_file, listed, modified, since, system_milliseconds,
+    unix_milliseconds,
+};
 use crate::agent_screen::Version;
 use crate::session_coordinator::HostAgentRun;
 use std::{
@@ -48,12 +54,19 @@ pub(crate) struct AntigravityRun {
     pub(crate) rebinds_view: bool,
 }
 
-/// What `run`'s own files say of it; none while not exactly one log here names it.
-pub(crate) fn antigravity_run(run: HostAgentRun) -> Option<AntigravityRun> {
+/// What `run`'s own files say of it; none while not exactly one log here is its own. Only with
+/// `asks` does the system tell which log the run has open where none names it, which can take tens
+/// of milliseconds for each log made as it started.
+pub(crate) fn antigravity_run(run: HostAgentRun, asks: bool) -> Option<AntigravityRun> {
+    let process = RunAnchor {
+        pid: run.pid(),
+        created: run.created(),
+    };
     read(
         &std::env::home_dir()?,
-        run.pid(),
-        unix_milliseconds(run.created())?,
+        process.pid,
+        unix_milliseconds(process.created)?,
+        |log| asks && holds_open(process, log),
     )
 }
 
@@ -64,22 +77,28 @@ pub(crate) fn antigravity_starting(run: HostAgentRun) -> bool {
         .is_some_and(|(started, now)| now <= started.saturating_add(STARTING_MILLISECONDS))
 }
 
-fn read(home: &Path, pid: u32, started: u64) -> Option<AntigravityRun> {
+fn read(
+    home: &Path,
+    pid: u32,
+    started: u64,
+    holds: impl Fn(&Path) -> bool,
+) -> Option<AntigravityRun> {
     let data = home.join(".gemini").join("antigravity-cli");
     let bindings = bindings(&data.join("keybindings.json"), started);
     let keeps = |action| bindings.as_ref().map(|bindings| keeps(bindings, action));
     Some(AntigravityRun {
-        version: release(&data.join("log"), pid, started)?,
+        version: release(&data.join("log"), pid, started, holds)?,
         cycles_modes: keeps(CYCLE_MODE) == Some(true),
         rebinds_view: keeps(FOCUS_RIGHT) == Some(false),
     })
 }
 
 /// The release of the process `pid` started at `started`, from the one log in `logs` that names it,
-/// written since and, where the system tells, made as it started. An earlier process wrote its own
-/// log before, so a process id used again never takes that one's release.
-fn release(logs: &Path, pid: u32, started: u64) -> Option<Version> {
-    let mut named = listed(logs)
+/// else from the one that it `holds` open; written since and, where the system tells, made as it
+/// started. An earlier process wrote its own log before, so a process id used again never takes that
+/// one's release.
+fn release(logs: &Path, pid: u32, started: u64, holds: impl Fn(&Path) -> bool) -> Option<Version> {
+    let made: Vec<_> = listed(logs)
         .into_iter()
         .filter(|(name, _, metadata)| {
             metadata.is_file()
@@ -91,13 +110,25 @@ fn release(logs: &Path, pid: u32, started: u64) -> Option<Version> {
                 })
         })
         .take(MAXIMUM_LOGS)
-        .filter_map(|(_, log, _)| logged(&log, pid));
-    let release = named.next()?;
-    named.next().is_none().then_some(release)
+        .filter_map(|(_, log, _)| logged(&log).map(|(runs, release)| (runs, release, log)))
+        .collect();
+    let named = made.iter().any(|(runs, ..)| runs.contains(&pid));
+    let mut own = (made.into_iter())
+        .filter(|(runs, _, log)| {
+            if named {
+                runs.contains(&pid)
+            } else {
+                holds(log)
+            }
+        })
+        .map(|(_, release, _)| release);
+    let release = own.next()?;
+    own.next().is_none().then_some(release)
 }
 
-/// The release the log at `path` names, when its head names `pid` as its one process.
-fn logged(path: &Path, pid: u32) -> Option<Version> {
+/// The processes that the head of the log at `path` names, as several may that share it, and their
+/// one release.
+fn logged(path: &Path) -> Option<(Vec<u32>, Version)> {
     let mut head = Vec::new();
     File::open(path)
         .ok()?
@@ -105,18 +136,19 @@ fn logged(path: &Path, pid: u32) -> Option<Version> {
         .read_to_end(&mut head)
         .ok()?;
     let head = String::from_utf8_lossy(&head);
-    let sole = |said: &str| {
-        let mut found = head
-            .split_inclusive('\n')
+    let said = |what: &str| -> Vec<&str> {
+        head.split_inclusive('\n')
             .filter_map(|line| line.strip_suffix('\n')?.split_once("] "))
-            .filter_map(|(_, text)| text.strip_prefix(said));
-        let value = found.next()?.trim_end();
-        found.next().is_none().then_some(value)
+            .filter_map(|(_, text)| Some(text.strip_prefix(what)?.trim_end()))
+            .collect()
     };
-    let process = sole("Starting language server process with pid ")?;
-    (process.parse() == Ok(pid))
-        .then(|| Version::parse(sole("Language server version: ")?))
-        .flatten()
+    let runs = said("Starting language server process with pid ");
+    let releases = said("Language server version: ");
+    let (release, others) = releases.split_first()?;
+    Some((
+        runs.iter().filter_map(|run| run.parse().ok()).collect(),
+        Version::parse(release).filter(|_| others.iter().all(|other| other == release))?,
+    ))
 }
 
 /// The bindings of a run started at `started`, from the file at `path`. The run keeps those it

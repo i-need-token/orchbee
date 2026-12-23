@@ -1,6 +1,8 @@
 //! Bounded reads of the folders and files Agents write: a listing, a file's times and its leading
-//! lines. A read that fails or passes its bound gives nothing.
+//! lines, and whether a process holds a file open. A read that fails or passes its bound gives
+//! nothing.
 
+use crate::RunAnchor;
 use std::{
     fs::{File, Metadata},
     io::{BufRead, BufReader, Read},
@@ -38,6 +40,24 @@ pub fn system_milliseconds(time: std::io::Result<SystemTime>) -> Option<u64> {
 /// When `metadata`'s file was last written, in Unix milliseconds.
 pub fn modified(metadata: &Metadata) -> Option<u64> {
     system_milliseconds(metadata.modified())
+}
+
+/// Whether `process` holds `file` open, as far as the system tells.
+#[cfg(unix)]
+#[must_use]
+pub fn holds_open(process: RunAnchor, file: &Path) -> bool {
+    (file.parent().zip(file.file_name())).is_some_and(|(folder, name)| {
+        orchbee_local_runtime::open_files_in((process.pid, process.created), folder)
+            .is_some_and(|names| names.iter().any(|held| held == name))
+    })
+}
+
+/// Whether `process` holds `file` open, as far as the system tells.
+#[cfg(windows)]
+#[must_use]
+pub fn holds_open(process: RunAnchor, file: &Path) -> bool {
+    orchbee_local_runtime::file_holders(file)
+        .is_some_and(|holders| holders.contains(&(process.pid, process.created)))
 }
 
 /// The first `count` lines of a JSON Lines file parsed as JSON values, each within
