@@ -37,7 +37,7 @@ export type WorkbenchProcessesFailure =
 	| Extract<ProcessesOutcome, { readonly kind: 'failed' }>['reason']
 	| 'lost';
 
-export type WorkbenchProcessesAnswer<Value> =
+type WorkbenchProcessesAnswer<Value> =
 	| { readonly kind: 'done'; readonly value: Value }
 	| { readonly kind: 'failed'; readonly reason: WorkbenchProcessesFailure };
 

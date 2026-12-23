@@ -499,9 +499,6 @@ interface WorkbenchWebContent {
 	readonly url?: string | undefined;
 }
 
-/** A category of the page of ports and processes. */
-export type WorkbenchProcessesView = z.infer<typeof WorkbenchProcessesViewSchema>;
-
 /**
  * The page of ports and processes on one of its categories, the same in every window; only a Client
  * reading `workbench-processes` sees one. What it lists comes from `workbench.processes`.
@@ -509,7 +506,7 @@ export type WorkbenchProcessesView = z.infer<typeof WorkbenchProcessesViewSchema
 interface WorkbenchProcessesContent {
 	readonly contentId: WorkbenchContentId;
 	readonly kind: 'processes';
-	readonly view: WorkbenchProcessesView;
+	readonly view: z.infer<typeof WorkbenchProcessesViewSchema>;
 }
 
 type WorkbenchPanelContent =

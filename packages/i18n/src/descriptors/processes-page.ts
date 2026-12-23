@@ -103,7 +103,6 @@ export const processesPageMessages = defineMessages({
 		'A port a program opens for its own use, which is no service.',
 	),
 	othersUnnamed: message('processesPage.others.unnamed'),
-	port: message('processesPage.port', "A port's number for assistive technology."),
 	processIdentifier: message(
 		'processesPage.processIdentifier',
 		"The system's number of a program that holds a port.",

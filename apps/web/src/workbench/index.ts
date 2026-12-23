@@ -144,7 +144,6 @@ export type {
 	WorkbenchProcessesFailure,
 	WorkbenchProcessesReading,
 	WorkbenchProcessesReport,
-	WorkbenchProcessesView,
 } from './types/workbench-processes';
 export type {
 	WorkbenchBrowserProfile,

@@ -14,7 +14,7 @@ import type { PageMachines } from './page-machines';
 import type { PageTerminal } from './pageTerminals';
 
 /** A service as its row says it. */
-export interface ServiceItem {
+interface ServiceItem {
 	/**
 	 * What was typed, without the program's name the row says already; empty for nothing more, and where
 	 * the terminal's title says it, as a shell's does while a command runs in it.
@@ -32,7 +32,7 @@ export interface ServiceItem {
 }
 
 /** The services of a Workspace, under its name. */
-export interface WorkspaceItem {
+interface WorkspaceItem {
 	readonly key: string;
 	readonly kind: 'workspace';
 	/** Its machine, where that is not this computer. */
@@ -42,21 +42,21 @@ export interface WorkspaceItem {
 }
 
 /** A forwarded port whose service is not listed, which can still be ended. */
-export interface ForwardItem {
+interface ForwardItem {
 	readonly forward: WorkbenchPortForward;
 	readonly key: string;
 	readonly kind: 'forward';
 	readonly mark: WorkbenchMachineMark | null;
 }
 
-export interface ForwardsItem {
+interface ForwardsItem {
 	readonly key: string;
 	readonly kind: 'forwards';
 	readonly rows: readonly ForwardItem[];
 }
 
 /** A program that holds a port and is no service, which only its own terminal can be gone to. */
-export interface HolderItem {
+interface HolderItem {
 	readonly holder: WorkbenchPortHolder;
 	readonly key: string;
 	readonly kind: 'holder';

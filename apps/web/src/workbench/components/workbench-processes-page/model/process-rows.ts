@@ -18,7 +18,7 @@ export interface ProcessesSort {
 }
 
 /** A process as its row says it. */
-export interface ProcessItem {
+interface ProcessItem {
 	readonly command: string;
 	readonly key: string;
 	readonly kind: 'process';

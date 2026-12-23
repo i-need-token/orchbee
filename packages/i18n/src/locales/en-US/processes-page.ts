@@ -60,7 +60,6 @@ export const enUSProcessesPageMessages = {
 	'processesPage.others.orchbee': 'Orchbee',
 	'processesPage.others.private': 'Internal port',
 	'processesPage.others.unnamed': 'Unknown program',
-	'processesPage.port': 'Port {port}',
 	'processesPage.processIdentifier': 'PID {pid}',
 	'processesPage.stop': 'Stop',
 	'processesPage.stop.confirm': 'Stop and Close',

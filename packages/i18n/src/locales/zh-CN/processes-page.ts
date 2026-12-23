@@ -58,7 +58,6 @@ export const zhCNProcessesPageMessages = {
 	'processesPage.others.orchbee': 'Orchbee',
 	'processesPage.others.private': '内部端口',
 	'processesPage.others.unnamed': '未知程序',
-	'processesPage.port': '端口 {port}',
 	'processesPage.processIdentifier': 'PID {pid}',
 	'processesPage.stop': '停止',
 	'processesPage.stop.confirm': '停止并关闭',
