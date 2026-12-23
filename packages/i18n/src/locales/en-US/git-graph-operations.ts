@@ -436,7 +436,7 @@ export const enUSGitGraphOperationsMessages = {
 	'gitGraphOperations.save.label':
 		'{count, plural, one {Save {name} first} other {Save # open files first}}',
 	'gitGraphOperations.shared.copies':
-		'{kind, select, one {This commit is already on {remote}.} all {These commits are already on {remote}.} other {{count, plural, one {# of these commits is} other {# of these commits are}} already on {remote}.}} Changing them makes a second version, beside the one others may have.',
+		'{kind, select, one {This commit is already on {remote}.} all {These commits are already on {remote}.} other {{count, plural, one {# of these commits is} other {# of these commits are}} already on {remote}.}} Changing {kind, select, one {it} other {them}} makes a second version, beside the one others may have.',
 	'gitGraphOperations.shared.local':
 		'{branches, plural, one {{names} has} other {{names} have}} {kind, select, one {this commit} all {these commits} other {some of these commits}} too and {branches, plural, one {keeps} other {keep}} the old {kind, select, one {version} other {versions}}, so both will show.',
 	'gitGraphOperations.shared.others':
@@ -457,7 +457,7 @@ export const enUSGitGraphOperationsMessages = {
 	'gitGraphOperations.switch.behind':
 		'{count, plural, one {{branch} is # commit behind {upstream}.} other {{branch} is # commits behind {upstream}.}}',
 	'gitGraphOperations.switch.other':
-		'You have another {name} already, so this one needs a name of its own.',
+		'You already have another branch named {name}, so this one needs a different name.',
 	'gitGraphOperations.switch.update': 'Update',
 	'gitGraphOperations.tag.messageHint': 'With a message, the tag also says who made it and when.',
 	'gitGraphOperations.tag.push': 'Also push it to {remote}',

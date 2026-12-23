@@ -398,7 +398,7 @@ export const zhCNGitGraphOperationsMessages = {
 	'gitGraphOperations.save.label':
 		'{count, plural, =1 {先保存{name}} other {先保存 # 个打开的文件}}',
 	'gitGraphOperations.shared.copies':
-		'{kind, select, one {这个提交已在 {remote} 上。} all {这些提交已在 {remote} 上。} other {其中 {count} 个提交已在 {remote} 上。}}改动它们会产生第二个版本，与别人可能已有的版本并存。',
+		'{kind, select, one {这个提交已在 {remote} 上。} all {这些提交已在 {remote} 上。} other {其中 {count} 个提交已在 {remote} 上。}}改动{kind, select, one {它} other {它们}}会产生第二个版本，与别人可能已有的版本并存。',
 	'gitGraphOperations.shared.local':
 		'{branches, plural, =1 {{names} 中也有} =2 {{names} 中也有} other {{names}中也有}}{kind, select, one {这个提交} all {这些提交} other {其中一些提交}}，并会保留旧版本，之后图中会同时看到新旧两份。',
 	'gitGraphOperations.shared.others': '另外 {count} 个分支',
@@ -415,7 +415,7 @@ export const zhCNGitGraphOperationsMessages = {
 	'gitGraphOperations.stashBranch.summary':
 		'分支从创建贮藏时所在的提交开始，贮藏的更改会放回文件中，贮藏随后删除。',
 	'gitGraphOperations.switch.behind': '{branch} 比 {upstream} 落后 {count} 个提交。',
-	'gitGraphOperations.switch.other': '你已经有另一个 {name}，所以这个需要换一个名称。',
+	'gitGraphOperations.switch.other': '你已经有另一个名为 {name} 的分支，所以这个需要换一个名称。',
 	'gitGraphOperations.switch.update': '更新',
 	'gitGraphOperations.tag.messageHint': '填写消息后，标签还会记录创建者和时间。',
 	'gitGraphOperations.tag.push': '同时推送到 {remote}',
