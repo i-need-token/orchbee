@@ -6,6 +6,7 @@
 //! Output elsewhere on the screen does not refuse it. A refusal queues nothing.
 const harness = @import("runtime_harness.zig");
 const std = harness.std;
+const builtin = @import("builtin");
 const TerminalRuntime = harness.TerminalRuntime;
 const RuntimeTestingHooks = harness.RuntimeTestingHooks;
 const ReaderBatchOutcome = harness.ReaderBatchOutcome;
@@ -255,7 +256,7 @@ test "screen gate: region keys type what a person's keyboard types in the termin
         .{ character('z'), "z" },            .{ character('A'), "A" },            .{ character('!'), "!" },
         .{ .shift_arrow_left, "\x1b[1;2D" }, .{ .control_right_bracket, "\x1d" }, .{ .control_a, "\x01" },
         .{ .control_b, "\x02" },             .{ .control_c, "\x03" },             .{ .control_n, "\x0e" },
-        .{ .control_p, "\x10" },             .{ .control_slash, "\x1f" },
+        .{ .control_p, "\x10" },             .{ .alt_arrow_left, "\x1b[1;3D" },
     };
     for (legacy) |case| {
         try fixture.output("\x1b[20;1H.");
@@ -266,6 +267,12 @@ test "screen gate: region keys type what a person's keyboard types in the termin
     var down = fixture.key(.arrow_down);
     down.action.key.count = 3;
     try fixture.expectTyped("\x1b[B\x1b[B\x1b[B", down);
+    // A console program on Windows would take the C0 control for another chord.
+    try fixture.output("\x1b[20;1H.");
+    try fixture.expectTyped(
+        if (builtin.os.tag == .windows) "\x1b[191;53;47;1;8;1_\x1b[191;53;47;0;8;1_" else "\x1f",
+        fixture.key(.control_slash),
+    );
     // Under the Kitty keyboard protocol the chords are reported as such, press
     // and release alike, exactly as a person's would be.
     try fixture.output("\x1b[>11u");

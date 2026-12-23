@@ -3,6 +3,7 @@
 //! on still show what it read, the process it answers still runs here, and no
 //! person has acted since the request began, nor shortly before it.
 const std = @import("std");
+const builtin = @import("builtin");
 const terminal_input = @import("terminal-input");
 const terminal_input_encoding = @import("../input_encoding.zig");
 const clock = @import("clock.zig");
@@ -84,9 +85,18 @@ fn encodeKey(
     for (0..count) |_| {
         if (try key_tap.appendStroke(self, &line, pressed) == 0) return error.InvalidKey;
     }
+    if (builtin.os.tag == .windows and key == .control_slash and std.mem.eql(u8, line.items, "\x1f")) {
+        line.clearRetainingCapacity();
+        try line.appendSlice(self.allocator, windows_control_slash);
+    }
     if (line.items.len > maximum_bytes) return error.InputLimitExceeded;
     return line.toOwnedSlice(self.allocator);
 }
+
+/// Ctrl+/ as ConPTY's own key reports, press and release. The byte that stands for it elsewhere
+/// reaches a console program as Ctrl+Shift+-. The reports carry the character itself, so a program
+/// that goes by it finds the key under every keyboard layout.
+const windows_control_slash = "\x1b[191;53;47;1;8;1_\x1b[191;53;47;0;8;1_";
 
 /// Each key exactly as a person's keyboard delivers it to the Host. A
 /// character's text is the byte of `key` itself, its ASCII code.
@@ -122,6 +132,7 @@ pub fn stroke(key: *const terminal_input.RegionGatedKey) key_tap.Stroke {
         .control_n => chord("n", .{ .control = true }),
         .control_p => chord("p", .{ .control = true }),
         .control_slash => chord("/", .{ .control = true }),
+        .alt_arrow_left => .{ .name = "ArrowLeft", .modifiers = .{ .alt = true } },
         _ => character(std.mem.asBytes(key)),
     };
 }
