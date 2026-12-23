@@ -60,7 +60,7 @@ pub fn rebuild(runtime: *TerminalRuntime, region: *const shared_memory.Region) !
     state.terminal_mutex.lock();
     const theme = state.profile.themeDefaults(&state.terminal);
     state.terminal_mutex.unlock();
-    return TerminalRuntime.prepareRecovery(allocator, .{
+    const prepared = try TerminalRuntime.prepareRecovery(allocator, .{
         .identity = fixture.inputs.terminal.identity,
         .holding = [_]u8{0x21} ** 16,
         .mark = [_]u8{0x22} ** 16,
@@ -82,6 +82,9 @@ pub fn rebuild(runtime: *TerminalRuntime, region: *const shared_memory.Region) !
         },
         .scrollback_bytes = state.scrollback_bytes,
     }, null, .other, region);
+    // Its commit would bring the process, whose facts an export reads as well.
+    prepared.runtime.process = harness.pty_process.Process.settled(.other, false);
+    return prepared;
 }
 
 /// What the rebuilt terminal shows, history first, as plain text. The caller owns it.
