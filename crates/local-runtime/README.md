@@ -115,6 +115,9 @@ Two installed versions may use the record at once, so it never migrates: a field
 goes into `extensions`, which every build keeps. A record a build cannot read stays as it is, and no
 hint shows.
 
+To see a hint in a test data root without the wait, set `daysOfUse` to 3 or 7 and empty `shown` in the
+record a Client wrote there, then start a Client and use it for three minutes.
+
 ## Windows host appearance fallback
 
 `read_windows_apps_use_light_theme` performs a read-only current-user lookup of
