@@ -1,0 +1,9 @@
+.icon {
+	display: flex;
+	flex: none;
+	color: var(--ob-sys-color-icon-secondary);
+}
+
+.name {
+	min-width: 0;
+}

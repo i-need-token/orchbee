@@ -46,6 +46,8 @@ interface WorkbenchPanelPageProps {
 	readonly machineMenu: WorkbenchActionMenuEntry | undefined;
 	/** The machine mark of the page's address bar; absent where it names no machine. */
 	readonly mark: WorkbenchMachineMark | undefined;
+	/** What the page's place offers while it has no address yet. */
+	readonly offer?: React.ReactNode;
 	/** Closes the page, as its card's Close button does. */
 	readonly onClose: () => void;
 	/** The page took the keyboard, as a press in it does, which reaches no element of the window. */
@@ -77,7 +79,7 @@ const CLOSED_FIND: FindState = { matchCase: false, open: false, request: 0, text
  * what it asks the person and what it downloads, over the place Desktop lays the page in. Where the
  * page does not show itself, the place shows what it shows instead: its card, the header of its
  * popup, its still while something of the window covers it, or its title and address until the
- * still arrives. A JavaScript dialog of the page shows over its still, which Desktop shows meanwhile.
+ * still arrives; a page without an address shows what it can open. A JavaScript dialog of the page shows over its still, which Desktop shows meanwhile.
  */
 export function WorkbenchPanelPage({
 	autoFocus,
@@ -88,6 +90,7 @@ export function WorkbenchPanelPage({
 	host,
 	machineMenu,
 	mark,
+	offer,
 	onClose,
 	onFocused: onPageFocused,
 	panelMenu,
@@ -201,8 +204,10 @@ export function WorkbenchPanelPage({
 		event.stopPropagation();
 	};
 
+	// Desktop lays nothing over a page without an address, whose place is the window's own to fill.
+	const offers = blank && showsPage && popup === null;
 	const shownStill = card === null ? still : null;
-	const placeholder = isCovered && card === null && still === null;
+	const placeholder = isCovered && card === null && still === null && !offers;
 	// A still under picture-in-picture looks like the page, so what reaches for the page there brings it
 	// back, and a press gives it the keyboard as one in the page would.
 	const makeRoom = useMemoizedFn(() => host.makeRoom(contentId));
@@ -334,6 +339,7 @@ export function WorkbenchPanelPage({
 							onClosePage={onClose}
 						/>
 					)}
+					{offers ? offer : null}
 					{stillBelowHeader ? stillView : null}
 					{stillBelowHeader ? dialogView : null}
 				</div>

@@ -1,9 +1,7 @@
-import { ProductIcon } from '@orchbee/ui/components';
-import * as React from 'react';
+import type * as React from 'react';
 
-import { AgentProviderIcon } from '../../../../../agent-provider-icon';
 import type { PageTerminal } from '../../model/pageTerminals';
-import { CutText } from '../cut-text/CutText';
+import { TerminalName } from '../terminal-name/TerminalName';
 import styles from './RowTerminal.module.css';
 
 interface RowTerminalProps {
@@ -11,9 +9,8 @@ interface RowTerminalProps {
 	readonly terminal: PageTerminal;
 }
 
-/** The terminal a row belongs to, by its Agent's logo and title or its own, which a press goes to. */
+/** The terminal a row belongs to, which a press goes to. */
 export function RowTerminal({ onGo, terminal }: RowTerminalProps): React.ReactNode {
-	const gradientPrefix = React.useId();
 	return (
 		<button
 			className={styles['root']}
@@ -22,16 +19,7 @@ export function RowTerminal({ onGo, terminal }: RowTerminalProps): React.ReactNo
 			onClick={() => onGo(terminal)}
 			onMouseDown={(event) => event.preventDefault()}
 		>
-			<span className={styles['icon']}>
-				{terminal.agent === null ? (
-					<ProductIcon name='terminal' />
-				) : (
-					<AgentProviderIcon agents={[terminal.agent]} gradientPrefix={gradientPrefix} />
-				)}
-			</span>
-			<span className={styles['name']}>
-				<CutText text={terminal.name} />
-			</span>
+			<TerminalName terminal={terminal} />
 		</button>
 	);
 }

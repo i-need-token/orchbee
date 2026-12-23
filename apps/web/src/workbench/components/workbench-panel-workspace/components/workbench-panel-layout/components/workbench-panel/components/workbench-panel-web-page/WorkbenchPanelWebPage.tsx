@@ -11,6 +11,7 @@ import * as React from 'react';
 import { WORKBENCH_ACTION_IDS } from '../../../../../../../../actions/workbench-action-ids';
 import type { WorkbenchWebPageHost } from '../../../../../../../../types/workbench-web-pages';
 import { WebPageGrip } from '../../../../../../../workbench-panel-page/components/web-page-grip/WebPageGrip';
+import { WebPageServices } from '../../../../../../../workbench-panel-page/components/web-page-services/WebPageServices';
 import { WorkbenchPanelPage } from '../../../../../../../workbench-panel-page/WorkbenchPanelPage';
 import type { PanelWebContent } from '../../../../../../model/panel-workspace-state';
 import type { WorkbenchPanelWorkspaceView } from '../../../../../../types/panel-workspace-view';
@@ -97,6 +98,11 @@ export function WorkbenchPanelWebPage({
 			host={host}
 			machineMenu={view.panelMachineMenu(panelId)}
 			mark={view.machineMarks?.pages[content.contentId]}
+			offer={
+				view.processesPages === null ? null : (
+					<WebPageServices contentId={content.contentId} host={view.processesPages} shown={shown} />
+				)
+			}
 			panelMenu={{ entries, tookKeys }}
 			profile={content.profile}
 			shown={shown}

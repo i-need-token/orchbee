@@ -84,6 +84,7 @@ export const WORKBENCH_ACTION_IDS = {
 	openProcessesPage: 'workbench.processes-page.open',
 	turnProcessesPage: 'workbench.processes-page.turn',
 	openService: 'workbench.service.open',
+	openServiceInPage: 'workbench.service.open-in-page',
 	openServiceInSystemBrowser: 'workbench.service.open-in-system-browser',
 	copyServiceAddress: 'workbench.service.copy-address',
 	stopService: 'workbench.service.stop',
@@ -593,6 +594,11 @@ export interface WorkbenchProcessInput {
 /** A service in a terminal, by the port it serves and the process that listens on it. */
 export interface WorkbenchServiceInput extends WorkbenchPortInput, WorkbenchProcessInput {}
 
+/** A service, and the web page that opens it. */
+export interface WorkbenchServiceInPageInput extends WorkbenchServiceInput {
+	readonly contentId: string;
+}
+
 /** A name for a new browser profile of the Session. */
 export interface WorkbenchBrowserProfileCreateInput {
 	readonly name: string;
@@ -793,6 +799,7 @@ export interface WorkbenchActionCatalog
 	readonly [WORKBENCH_ACTION_IDS.openProcessesPage]: ActionSignature<WorkbenchProcessesPageOpenInput>;
 	readonly [WORKBENCH_ACTION_IDS.turnProcessesPage]: ActionSignature<WorkbenchProcessesPageTurnInput>;
 	readonly [WORKBENCH_ACTION_IDS.openService]: ActionSignature<WorkbenchServiceInput>;
+	readonly [WORKBENCH_ACTION_IDS.openServiceInPage]: ActionSignature<WorkbenchServiceInPageInput>;
 	readonly [WORKBENCH_ACTION_IDS.openServiceInSystemBrowser]: ActionSignature<WorkbenchServiceInput>;
 	readonly [WORKBENCH_ACTION_IDS.copyServiceAddress]: ActionSignature<WorkbenchServiceInput>;
 	readonly [WORKBENCH_ACTION_IDS.stopService]: ActionSignature<WorkbenchServiceInput>;
@@ -1798,6 +1805,17 @@ export const workbenchServiceInput: ActionInputValidation<WorkbenchServiceInput>
 		return port.success && process.success
 			? { success: true, data: { ...port.data, ...process.data } }
 			: { success: false, code: 'expected-service-input' };
+	},
+};
+
+export const workbenchServiceInPageInput: ActionInputValidation<WorkbenchServiceInPageInput> = {
+	name: 'WorkbenchServiceInPageInput',
+	parse: (input) => {
+		const { contentId } = isRecord(input) ? input : {};
+		const service = workbenchServiceInput.parse(input);
+		return isId(contentId) && service.success
+			? { success: true, data: { ...service.data, contentId } }
+			: { success: false, code: 'expected-service-in-page-input' };
 	},
 };
 

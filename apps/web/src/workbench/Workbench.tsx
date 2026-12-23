@@ -960,6 +960,8 @@ export function Workbench({
 		projectWorkspaceRuntime,
 		reportActionOutcome: view.reportActionOutcome,
 		scope: view.actionScope,
+		webContents: authority.webContents,
+		webPages: webPageHost?.pages ?? null,
 	});
 	const processesPageRow = processesPages.menuRow;
 	const workspaceFileBarMenu = fileBarView?.workspaceMenu;

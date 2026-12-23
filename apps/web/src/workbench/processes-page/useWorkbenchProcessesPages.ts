@@ -33,6 +33,10 @@ import type {
 	WorkbenchProcessesPageHost,
 } from '../types/workbench-processes-page';
 import type { WorkbenchShortcutPlatform } from '../types/workbench-shortcut-platform';
+import type { WorkbenchWebContents } from '../types/workbench-web-contents';
+import type { WorkbenchWebPages } from '../types/workbench-web-pages';
+import { findWorkbenchWebPage } from '../web-pages/findWorkbenchWebPage';
+import { createWebPageAddressOpening } from '../web-pages/createWebPageAddressOpening';
 import type { WorkbenchTerminalPage, WorkbenchWebPeekView } from '../web-pages/useWorkbenchWebPeek';
 import { findWorkbenchProcessesPage } from './findWorkbenchProcessesPage';
 import { ProcessesPageKeeper } from './ProcessesPageKeeper';
@@ -59,6 +63,10 @@ interface UseWorkbenchProcessesPagesOptions {
 	readonly reportActionOutcome: WorkbenchAuthorityNoticeView['reportActionOutcome'];
 	/** The Workbench's scope, where the page's commands are registered and run. */
 	readonly scope: ActionScope;
+	/** The Session's commands on web pages; absent where it has none. */
+	readonly webContents: WorkbenchWebContents | undefined;
+	/** Desktop's pages; null where the window shows none. */
+	readonly webPages: WorkbenchWebPages | null;
 }
 
 interface WorkbenchProcessesPages {
@@ -116,6 +124,8 @@ export function useWorkbenchProcessesPages({
 	projectWorkspaceRuntime,
 	reportActionOutcome,
 	scope,
+	webContents,
+	webPages,
 }: UseWorkbenchProcessesPagesOptions): WorkbenchProcessesPages {
 	const [keeper] = React.useState(() => new ProcessesPageKeeper());
 	const [activity] = React.useState(() => new WorkbenchProcessesActivity());
@@ -161,6 +171,10 @@ export function useWorkbenchProcessesPages({
 				activity,
 				clipboard: { writeText: (text) => navigator.clipboard.writeText(text) },
 				openExternal,
+				openInPage:
+					webContents === undefined || webPages === null
+						? null
+						: createWebPageAddressOpening(projectWorkspaceRuntime, webContents, webPages),
 				openPage: showsPages ? openInPeek : null,
 				processes,
 				scope,
@@ -183,6 +197,8 @@ export function useWorkbenchProcessesPages({
 		showsPages,
 		terminals,
 		typedRuntime,
+		webContents,
+		webPages,
 	]);
 	React.useEffect(
 		() => projectWorkspaceRuntime.bindPageInputFocus(keeper.focus),
@@ -217,6 +233,18 @@ export function useWorkbenchProcessesPages({
 				: { disabled: resolved.availability.kind === 'disabled', run };
 		return {
 			goToTerminal,
+			openInPage: (contentId, service, source) => {
+				reportActionOutcome(
+					source,
+					() =>
+						typedRuntime.execute(
+							WORKBENCH_ACTION_IDS.openServiceInPage,
+							{ ...service, contentId },
+							from(source),
+						),
+					webPageMessages.newWebPageFailed,
+				);
+			},
 			port: (name, input: WorkbenchPortInput) => {
 				const id = PORT_ACTIONS[name];
 				return command(typedRuntime.resolveAction(id, input, from('button')), (source) =>
@@ -283,7 +311,9 @@ export function useWorkbenchProcessesPages({
 				.workspaces.find(
 					({ id }) =>
 						findWorkbenchProcessesPage(projectWorkspaceRuntime, id)?.contentId === contentId,
-				)?.id ?? null,
+				)?.id ??
+			findWorkbenchWebPage(projectWorkspaceRuntime, contentId)?.workspaceId ??
+			null,
 	);
 	const { bindFocus, modelOf } = keeper;
 	const host = React.useMemo<WorkbenchProcessesPageHost | null>(

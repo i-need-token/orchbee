@@ -1,0 +1,112 @@
+.root {
+	position: absolute;
+	overflow: auto;
+	background: var(--ob-sys-color-surface-canvas);
+	container-type: inline-size;
+	inset: 0;
+}
+
+.body {
+	display: flex;
+	max-inline-size: var(--ob-ref-container-2xl);
+	flex-direction: column;
+	gap: var(--ob-ref-space-3);
+	margin-inline: auto;
+	padding-block: var(--ob-ref-space-12) var(--ob-ref-space-6);
+	padding-inline: var(--ob-ref-space-4);
+}
+
+.heading {
+	margin: 0;
+	padding-inline: var(--ob-ref-space-2);
+	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-label-sm);
+}
+
+.group {
+	display: flex;
+	flex-direction: column;
+}
+
+.workspace {
+	display: flex;
+	min-width: 0;
+	min-height: var(--ob-ref-size-control-sm);
+	align-items: center;
+	gap: var(--ob-ref-space-1);
+	margin: 0;
+	padding-inline: var(--ob-ref-space-2);
+	color: var(--ob-sys-color-text-primary);
+	font: var(--ob-sys-typography-label-sm-strong);
+}
+
+.workspaceName {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.service {
+	display: grid;
+	min-width: 0;
+	min-height: var(--ob-ref-size-control-md);
+	grid-template-columns: var(--ob-ref-size-control-lg) minmax(0, 2fr) minmax(0, 5fr) minmax(0, 3fr);
+	align-items: center;
+	column-gap: var(--ob-ref-space-3);
+	padding-block: 0;
+	padding-inline: var(--ob-ref-space-2);
+	border: none;
+	border-radius: var(--ob-ref-radius-ui-sm);
+	background: none;
+	color: var(--ob-sys-color-text-secondary);
+	font: var(--ob-sys-typography-label-sm);
+	text-align: start;
+}
+
+.service:hover {
+	background: var(--ob-sys-color-surface-hovered);
+}
+
+.service:active {
+	background: var(--ob-sys-color-surface-pressed);
+}
+
+.service:focus-visible {
+	outline: var(--ob-sys-focus-ring-width) solid var(--ob-sys-color-border-focus);
+	outline-offset: calc(var(--ob-sys-focus-ring-width) * -1);
+}
+
+.port {
+	color: var(--ob-sys-color-text-primary);
+	font: var(--ob-sys-typography-label-md);
+	font-variant-numeric: tabular-nums;
+}
+
+.program {
+	display: flex;
+	min-width: 0;
+	align-items: center;
+	gap: var(--ob-ref-space-1);
+	color: var(--ob-sys-color-text-primary);
+	font: var(--ob-sys-typography-body-sm);
+}
+
+.command,
+.terminal {
+	display: flex;
+	min-width: 0;
+	align-items: center;
+	gap: var(--ob-ref-space-1-5);
+}
+
+/* A narrow page keeps what tells its services apart: the port, the program and the terminal. */
+@container (max-inline-size: 40rem) {
+	.service {
+		grid-template-columns: var(--ob-ref-size-control-lg) minmax(0, 1fr) minmax(0, 1fr);
+	}
+
+	.command {
+		display: none;
+	}
+}

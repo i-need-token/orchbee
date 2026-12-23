@@ -13,6 +13,7 @@ import {
 	WORKBENCH_ACTION_IDS,
 	workbenchPortInput,
 	workbenchProcessInput,
+	workbenchServiceInPageInput,
 	workbenchServiceInput,
 	type WorkbenchActionCatalog,
 	type WorkbenchPortInput,
@@ -31,22 +32,19 @@ import type {
 } from '../types/workbench-processes';
 import { portActivityKey, processActivityKey } from './activity-keys';
 import { localAddress, serviceAddress } from './service-address';
+import type { OpenWebPageAddress } from '../web-pages/createWebPageAddressOpening';
+import type { WorkbenchTerminalPage } from '../web-pages/useWorkbenchWebPeek';
 import type { WorkbenchProcessesActivity } from './WorkbenchProcessesActivity';
-
-/** A page to open over the layout: an address on the machine of a terminal. */
-export interface WorkbenchServicePage {
-	readonly machine: string;
-	readonly presentationId: string;
-	readonly url: string;
-}
 
 interface RegisterServiceActionsOptions {
 	readonly activity: WorkbenchProcessesActivity;
 	readonly clipboard: Pick<Clipboard, 'writeText'>;
 	/** Opens an address in the system browser; absent where the window has no way to. */
 	readonly openExternal: ((url: string) => void) | undefined;
+	/** Opens an address in a page of the layout; null where the window shows no pages. */
+	readonly openInPage: OpenWebPageAddress | null;
 	/** Shows a page over the layout; null where the window shows no pages. */
-	readonly openPage: ((page: WorkbenchServicePage) => Promise<ActionResult<void>>) | null;
+	readonly openPage: ((page: WorkbenchTerminalPage) => Promise<ActionResult<void>>) | null;
 	readonly processes: WorkbenchProcesses;
 	readonly scope: ActionScope;
 	/** Every terminal of the Session by the name the person finds it by. */
@@ -73,8 +71,8 @@ function away(machines: readonly WorkbenchProcessesMachine[], machine: string): 
  * What a person does with a service, a port or a process of a terminal. Each acts on what the latest
  * report lists under that very identity, so that nothing acts on a program that took over a port or
  * a process's number since the row was drawn, and on nothing of a machine that cannot be reached.
- * A service opens over the layout on its own machine, else in the system browser, which reaches
- * another machine's port once this computer serves it too. Stopping one ends what serves the port and
+ * A service opens over the layout on its own machine, or in a page that offers it, else in the system
+ * browser, which reaches another machine's port once this computer serves it too. Stopping one ends what serves the port and
  * leaves its terminal, and asks only where the terminal ends with it; ending a process always asks,
  * as it may hold what nobody saved. How a stop, an end or a forward goes shows on its row, so the
  * window says nothing else of it.
@@ -83,6 +81,7 @@ export function registerServiceActions({
 	activity,
 	clipboard,
 	openExternal,
+	openInPage,
 	openPage,
 	processes,
 	scope,
@@ -226,6 +225,34 @@ export function registerServiceActions({
 				},
 				id: WORKBENCH_ACTION_IDS.openService,
 				input: workbenchServiceInput,
+				title: processesPageMessages.open,
+			}),
+		),
+		typedRuntime.register(
+			scope,
+			defineAction({
+				category: CATEGORY,
+				// A second press while the page moves to the service's machine opens nothing twice.
+				execution: {
+					concurrency: 'reject-duplicate',
+					concurrencyKey: ({ contentId }) => contentId,
+					mode: 'foreground',
+				},
+				getAvailability: (_context, input) =>
+					openInPage === null ? HIDDEN : serviceAvailability(input),
+				handler: {
+					execute: (context, input) => {
+						const service = serviceOf(input);
+						if (service === null || openInPage === null) return SCOPE_CHANGED;
+						return openInPage(context, {
+							contentId: input.contentId,
+							machine: service.machine,
+							url: serviceAddress(service),
+						});
+					},
+				},
+				id: WORKBENCH_ACTION_IDS.openServiceInPage,
+				input: workbenchServiceInPageInput,
 				title: processesPageMessages.open,
 			}),
 		),

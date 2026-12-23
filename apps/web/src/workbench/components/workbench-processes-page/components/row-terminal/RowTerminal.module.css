@@ -11,23 +11,10 @@
 	color: var(--ob-sys-color-text-secondary);
 	font: var(--ob-sys-typography-label-sm);
 	text-align: start;
+	text-underline-offset: var(--ob-ref-space-0-5);
 }
 
 .root:hover {
 	color: var(--ob-sys-color-text-primary);
-}
-
-.root:hover .name {
 	text-decoration: var(--ob-sys-text-decoration-link-hover);
-	text-underline-offset: var(--ob-ref-space-0-5);
-}
-
-.icon {
-	display: flex;
-	flex: none;
-	color: var(--ob-sys-color-icon-secondary);
-}
-
-.name {
-	min-width: 0;
 }

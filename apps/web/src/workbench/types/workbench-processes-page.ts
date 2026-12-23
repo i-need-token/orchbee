@@ -22,6 +22,12 @@ export interface WorkbenchProcessesPageCommand {
 /** What the page's rows do; each answers null where it does not apply to what it is asked for. */
 export interface WorkbenchProcessesPageCommands {
 	readonly goToTerminal: (terminal: Omit<WorkbenchAgentNavigationInput, 'terminal'>) => void;
+	/** Opens a service in a web page of the layout, as a page without an address offers it. */
+	readonly openInPage: (
+		contentId: string,
+		service: WorkbenchServiceInput,
+		source: ActionInvocationSource,
+	) => void;
 	readonly port: (
 		command: 'forward' | 'stop-forwarding',
 		port: WorkbenchPortInput,
@@ -43,7 +49,10 @@ export interface WorkbenchProcessesPageCommands {
 	) => void;
 }
 
-/** What the pages of ports and processes in a window share, whichever Panel shows one. */
+/**
+ * What the pages of ports and processes in a window share, whichever Panel shows one, and the web pages
+ * that offer the services with them.
+ */
 export interface WorkbenchProcessesPageHost {
 	readonly activity: WorkbenchProcessesActivity;
 	/** Takes how the page with this content takes the keyboard, while it is in the window. */
@@ -59,6 +68,6 @@ export interface WorkbenchProcessesPageHost {
 		getSnapshot(): readonly WorkbenchNamedTerminal[];
 		subscribe(listener: () => void): () => void;
 	};
-	/** The Workspace whose page this is; null once it has none. */
+	/** The Workspace that holds this page, or a web page; null once none does. */
 	readonly workspaceOf: (contentId: string) => string | null;
 }
