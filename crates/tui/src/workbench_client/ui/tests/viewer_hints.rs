@@ -249,6 +249,36 @@ fn a_lost_hint_recovers_at_the_fallback_shared_among_the_panes() {
     assert_ne!(first, second, "the fallback visits every pane in turn");
 }
 
+/// The Server replaces its Worker and every pane loses its viewer: nothing is left to poll, so the
+/// fallback that comes due meanwhile keeps no loop awake.
+#[test]
+fn a_window_without_viewers_has_no_poll_to_wake_for() {
+    let mut split = split();
+    split
+        .ui
+        .terminal_runtime
+        .observe(orchbee_workbench_protocol::TerminalRuntimeState::Reconnecting);
+    let fallback = split.ui.next_poll_delay().expect("a pane has its viewer");
+    for key in [split.focus.clone(), split.sibling.clone()] {
+        split
+            .mailbox
+            .publish_notice_before(
+                WorkerEvent::PaneFailed {
+                    key,
+                    fault: crate::workbench_state::PaneFault::ViewerLost,
+                },
+                split.clock.now() + Duration::from_secs(1),
+                &split.clock,
+            )
+            .block_on()
+            .unwrap();
+        split.ui.tick();
+    }
+    let due = u64::try_from(fallback.as_millis()).unwrap() + 1;
+    split.elapsed.fetch_add(due, Ordering::SeqCst);
+    assert_eq!(split.ui.next_poll_delay(), None);
+}
+
 #[test]
 fn a_hinted_poll_leaves_the_fallback_armed_for_its_sibling() {
     let mut split = split();

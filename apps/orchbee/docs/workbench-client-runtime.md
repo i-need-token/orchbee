@@ -546,7 +546,8 @@ polls that pane at once: the focused pane first, then the others in turn from th
 pane served last, so however busy some panes are, every other pane's records keep coming. A hint
 is advice: it moves no record and grants
 nothing, so a pane whose hint was lost recovers through a fallback poll every 250 ms, shared among
-the projected panes in rotation. That fallback also carries the Worker-loss and publication
+the projected panes in rotation; a window whose panes all lost their viewers has none to poll and
+wakes for no fallback. That fallback also carries the Worker-loss and publication
 observations an ordinary poll makes. A record on the UI's own snapshot subscription wakes it the
 same way, so a change made outside this Client shows without waiting for a poll or the outer ceiling.
 

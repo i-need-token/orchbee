@@ -2086,9 +2086,11 @@ impl WorkbenchClientUi {
         if self.retirement_failure.is_some() {
             return None;
         }
+        // Without a pane to poll the timer has nobody to wake for: what brings one back is an event
+        // of its own.
         let ordinary = self
             .next_unhinted_poll()
-            .filter(|_| self.ordinary_poll_serial.is_none());
+            .filter(|_| self.ordinary_poll_serial.is_none() && !self.poll_turns().is_empty());
         let close = self
             .state
             .as_ref()
@@ -5836,6 +5838,29 @@ impl WorkbenchClientUi {
             })
     }
 
+    /// The panes an ordinary poll turns among now. Only panes this UI projects are served: a live
+    /// pane whose projection was never installed here, or was already dropped, must not mint a
+    /// poll it cannot settle. A viewer whose Tab is closing is the close's.
+    fn poll_turns(&self) -> Vec<PaneRef> {
+        let Some(state) = self
+            .state
+            .as_ref()
+            .filter(|state| state.ready().is_some() || state.focus_parked())
+        else {
+            return Vec::new();
+        };
+        let mut pollable = state.pollable_panes();
+        pollable.retain(|key| {
+            !self.pane_stopped(key)
+                && !state.close_suppresses_attachment(key.pane().anchor())
+                && self
+                    .projections
+                    .iter()
+                    .any(|projection| projection.key == *key)
+        });
+        pollable
+    }
+
     fn next_unhinted_poll(&self) -> Option<orchbee_client_exchange::time::Instant> {
         if self.polls_follow_hints() {
             self.next_fallback_poll
@@ -5851,14 +5876,10 @@ impl WorkbenchClientUi {
         self.note_ready_viewers(mailbox);
         let now = self.clock.now();
         let follows_hints = self.polls_follow_hints();
+        let mut pollable = self.poll_turns();
         let Some(state) = self.state.as_ref() else {
             return;
         };
-        if state.ready().is_none() && !state.focus_parked() {
-            return;
-        }
-        let mut pollable = state.pollable_panes();
-        pollable.retain(|key| !self.pane_stopped(key));
         if pollable.is_empty() {
             self.poll_cursor = 0;
             return;
@@ -5872,14 +5893,14 @@ impl WorkbenchClientUi {
         // pane's records keep coming.
         let count = pollable.len();
         let start = self.poll_cursor % count;
-        let turns = (0..count).map(move |offset| (start + offset) % count);
+        let mut turns = (0..count).map(|offset| (start + offset) % count);
         // A pane with something to Poll needs no timer, and the one the user is watching goes
         // first, outside the turns.
         let focus = state
             .focus_pane_ref()
             .and_then(|focus| pollable.iter().position(|key| *key == focus))
             .filter(|&index| ready(&pollable[index]));
-        let hinted = focus.or_else(|| turns.clone().find(|&index| ready(&pollable[index])));
+        let hinted = focus.or_else(|| turns.find(|&index| ready(&pollable[index])));
         let due = if follows_hints {
             self.next_fallback_poll
         } else {
@@ -5888,39 +5909,15 @@ impl WorkbenchClientUi {
         if hinted.is_none() && due.is_some_and(|at| now < at) {
             return;
         }
-        // Only panes this UI actually projects are served — a state-side live
-        // pane whose projection was never installed here (or was already
-        // dropped) must not mint a poll it cannot settle.
         let is_hinted = hinted.is_some();
-        let index = hinted.or_else(|| {
-            turns.clone().find(|&index| {
-                self.projections
-                    .iter()
-                    .any(|projection| projection.key == pollable[index])
-            })
-        });
-        let Some(index) = index else {
-            self.poll_cursor = 0;
-            return;
-        };
+        let index = hinted.unwrap_or(start);
         // The focus's priority takes no turn, and a turn passes only once taken.
         let next_turn = focus.is_none().then_some(index.wrapping_add(1));
         let key = pollable.swap_remove(index);
-        let suppressed = state.close_suppresses_attachment(key.pane().anchor());
         let projection = self
             .projections
             .iter_mut()
             .find(|projection| projection.key == key);
-        if suppressed {
-            // The close owns this viewer; leaving the mark would keep its siblings waiting.
-            if let Some(projection) = projection {
-                projection.record_ready = false;
-            }
-            if let Some(next_turn) = next_turn {
-                self.poll_cursor = next_turn;
-            }
-            return;
-        }
         match mailbox.try_enqueue(QueuedCommand::Poll(Tagged::new(key, ()))) {
             Ok(serial) => {
                 if let Some(next_turn) = next_turn {
