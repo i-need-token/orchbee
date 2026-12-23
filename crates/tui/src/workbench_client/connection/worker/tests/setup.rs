@@ -10,11 +10,11 @@ use crate::workbench_client::mailbox::{
     WorkerEvent,
 };
 use crate::workbench_state::{
-    AttachmentKey, CarrierFailure, CleanupContinuation, CreateOperation, CreateOperationKey,
-    CreateProjectionDecision, FrameIdentity, OPERATION_TOTAL, OperationDeadlines, PaneKey, PaneRef,
-    PanelDecision, PanelOperation, PanelRequestKind, PanelResult, PendingCreateCommit,
-    PendingPanelCommit, ReadyDecision, RefreshDecision, SetupEventDisposition,
-    WorkbenchClientState,
+    AttachmentKey, CarrierFailure, CleanupContinuation, CompanionLeaves, CreateOperation,
+    CreateOperationKey, CreateProjectionDecision, FrameIdentity, OPERATION_TOTAL,
+    OperationDeadlines, PaneKey, PaneRef, PanelDecision, PanelOperation, PanelRequestKind,
+    PanelResult, PendingCreateCommit, PendingPanelCommit, ReadyDecision, RefreshDecision,
+    SetupEventDisposition, WorkbenchClientState,
 };
 use orchbee_client_exchange::workbench::WorkbenchTabCreateRequest;
 use orchbee_client_server_protocol::{
@@ -1245,6 +1245,33 @@ impl UiDriver {
         }
     }
 
+    /// Mirrors `WorkbenchClientUi::observe_companion_panes`: the visible Areas without the focus
+    /// sync the companion lane, whose snapshot the executor converges its attachments against.
+    pub(super) fn observe_companions(&mut self, observed: &[CompanionLeaves]) -> TestResult {
+        let now = self.clock.now();
+        let mailbox = Arc::clone(&self.mailbox);
+        let generation = mailbox.attachment_generation();
+        let state = self.state_mut();
+        state.sync_companions(observed, generation, now);
+        let Some(reconcile) = state.companion_reconcile(now) else {
+            return Ok(());
+        };
+        let named = reconcile
+            .targets
+            .iter()
+            .map(|target| target.pane_ref().clone())
+            .collect();
+        mailbox
+            .try_enqueue_companion_reconcile(
+                reconcile.anchors,
+                reconcile.targets,
+                reconcile.deadlines,
+            )
+            .map_err(|error| test_error(&format!("companion admission failed: {error:?}")))?;
+        state.note_companions_admitted(named);
+        Ok(())
+    }
+
     /// Mirrors `WorkbenchClientUi::toggle_zoom`: the mailbox admission serializes the
     /// flag flip against in-flight installs exactly like the production
     /// action, and the same `bool` reports whether the drawn set changed.
@@ -1415,13 +1442,21 @@ impl UiDriver {
             }
             WorkerEvent::PaneDetached { key } => {
                 if let Some(state) = self.state.as_mut() {
-                    assert!(state.settle_pane_detached(&key));
+                    if state.companion_holds(&key) {
+                        state.settle_companion_detached(&key);
+                    } else {
+                        assert!(state.settle_pane_detached(&key));
+                    }
                 }
                 Ok(UiEvent::PaneDetached)
             }
             WorkerEvent::PaneFailed { key, fault } => {
                 if let Some(state) = self.state.as_mut() {
-                    assert!(state.settle_pane_fault(&key, fault));
+                    if state.companion_holds(&key) {
+                        state.settle_companion_fault(&key, fault);
+                    } else {
+                        assert!(state.settle_pane_fault(&key, fault));
+                    }
                 }
                 Ok(UiEvent::PaneFailed)
             }

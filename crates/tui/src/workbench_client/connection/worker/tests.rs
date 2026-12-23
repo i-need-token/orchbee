@@ -1,5 +1,6 @@
 mod agent_startup;
 mod commands;
+mod companion_areas;
 mod context_selection;
 mod control_takeover;
 mod location_labels;

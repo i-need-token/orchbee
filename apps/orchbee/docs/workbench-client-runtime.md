@@ -485,10 +485,12 @@ of its own that runs all its detaches in one lease, then one attach per lease, a
 under the anchor the focus lane holds by then. A focus move onto such an Area while both lanes are
 quiet trades records: the target's become the focus lane's under its anchor, the left Area's join
 the companion lane, and nothing detaches or attaches. Otherwise the target's companion records
-detach first, queued ahead of the ordinary selection. A focus-lane epoch clear keeps the companion
-lane's projections. A controller refused at the machine's bound, `MAXIMUM_CONTROLLER_GRANTS`
-(eight on older Hosts), leaves the pane a live read-only one, as for a terminal another Client
-controls.
+detach first, queued ahead of the ordinary selection. A focus that lands on such an Area because the
+Session took the focused one away comes without a selection: the executor then detaches the Area's
+companion viewers itself before the focus lane's first attach there, since the Server gives a window
+one viewer of a terminal. A focus-lane epoch clear keeps the companion lane's projections. A
+controller refused at the machine's bound, `MAXIMUM_CONTROLLER_GRANTS` (eight on older Hosts), leaves
+the pane a live read-only one, as for a terminal another Client controls.
 
 Both lanes share one Server lane, whose viewers `MAXIMUM_CONNECTION_VIEWERS` bounds, and the
 focused Area's panes claim its room first: the companion lane attaches no pane while a pane of the focused Area waits to

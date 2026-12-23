@@ -598,6 +598,10 @@ impl<C: SessionCarrier> ClientExecutor<C> {
                 .settle_without_attachment(&target, forward_cutoff, false)
                 .await;
         }
+        if let SetupOwner::Lease(lease) | SetupOwner::Reconcile(lease) = owner {
+            self.release_companion_viewers(lease, &target.key, forward_cutoff)
+                .await?;
+        }
 
         let outcome = match self
             .viewer_for_initial_attach(
@@ -4055,47 +4059,8 @@ impl<C: SessionCarrier> ClientExecutor<C> {
         let total = deadlines.total();
         match step {
             ReconcileStep::Detach { key, announced } => {
-                if self.attachments.iter().all(|held| &held.key != key) {
-                    return Ok(ReconcileProgress::Done);
-                }
-                match self.detach_pane(key, total) {
-                    Ok(true) => {}
-                    Ok(false) => return Ok(ReconcileProgress::Retry),
-                    Err(CarrierFailure::Deadline) => {
-                        return Ok(self.reconcile_deadline_progress(total));
-                    }
-                    Err(failure) => return Err(failure),
-                }
-                // The disposal notice follows the *newest* snapshot
-                // membership, not this marker's targets: a pane re-admitted
-                // by a fresher reconcile is live, so its disposal is a
-                // `ViewerLost` the record survives — `PaneDetached` on a
-                // non-departing record is a protocol violation. A pane the
-                // newest snapshot dropped is departing and retired by the
-                // canonical proof. A half-setup the record never learned is
-                // silent either way.
-                let fence = self.mailbox.execution_fence(lease);
-                if !fence.lease_current() {
-                    return Ok(ReconcileProgress::Done);
-                }
-                match (fence.desired().contains(key), *announced) {
-                    (true, true) => {
-                        self.mailbox
-                            .publish_notice_before(
-                                WorkerEvent::PaneFailed {
-                                    key: key.clone(),
-                                    fault: PaneFault::ViewerLost,
-                                },
-                                total,
-                                &self.clock,
-                            )
-                            .await
-                            .map_err(event)?;
-                    }
-                    (true, false) => {}
-                    (false, _) => self.publish_pane_detached(key, total).await?,
-                }
-                Ok(ReconcileProgress::Done)
+                self.detach_reconcile_pane(lease, key, *announced, total)
+                    .await
             }
             ReconcileStep::Attach(index) => {
                 let Some(target) = targets.get(*index) else {
@@ -4133,6 +4098,88 @@ impl<C: SessionCarrier> ClientExecutor<C> {
                 }
             }
         }
+    }
+
+    /// One disposal of a reconcile plan: the viewer of `key`, which its record was told of while
+    /// `announced`, leaves by `total`, and its record hears how.
+    async fn detach_reconcile_pane(
+        &mut self,
+        lease: &CommandLease,
+        key: &PaneRef,
+        announced: bool,
+        total: Instant,
+    ) -> Result<ReconcileProgress> {
+        if self.attachments.iter().all(|held| &held.key != key) {
+            return Ok(ReconcileProgress::Done);
+        }
+        match self.detach_pane(key, total) {
+            Ok(true) => {}
+            Ok(false) => return Ok(ReconcileProgress::Retry),
+            Err(CarrierFailure::Deadline) => {
+                return Ok(self.reconcile_deadline_progress(total));
+            }
+            Err(failure) => return Err(failure),
+        }
+        // The disposal notice follows the *newest* snapshot
+        // membership, not this marker's targets: a pane re-admitted
+        // by a fresher reconcile is live, so its disposal is a
+        // `ViewerLost` the record survives — `PaneDetached` on a
+        // non-departing record is a protocol violation. A pane the
+        // newest snapshot dropped is departing and retired by the
+        // canonical proof. A half-setup the record never learned is
+        // silent either way.
+        let fence = self.mailbox.execution_fence(lease);
+        if !fence.lease_current() {
+            return Ok(ReconcileProgress::Done);
+        }
+        match (fence.desired().contains(key), announced) {
+            (true, true) => {
+                self.mailbox
+                    .publish_notice_before(
+                        WorkerEvent::PaneFailed {
+                            key: key.clone(),
+                            fault: PaneFault::ViewerLost,
+                        },
+                        total,
+                        &self.clock,
+                    )
+                    .await
+                    .map_err(event)?;
+            }
+            (true, false) => {}
+            (false, _) => self.publish_pane_detached(key, total).await?,
+        }
+        Ok(ReconcileProgress::Done)
+    }
+
+    /// Lets go of the viewers the companion lane still holds in the Tab the focus lane sets `key`
+    /// up in: a terminal takes one viewer of a window. That lane knows nothing of the focus yet
+    /// when the Session took the focused Area away, as when another Client empties a floating one,
+    /// and the focus lands on an Area the window draws beside it.
+    async fn release_companion_viewers(
+        &mut self,
+        lease: &CommandLease,
+        key: &PaneRef,
+        cutoff: Instant,
+    ) -> Result<()> {
+        let fence = self.mailbox.execution_fence(lease);
+        if fence.desired().companion_anchor(key.anchor()) {
+            return Ok(());
+        }
+        let held: Vec<(PaneRef, bool)> = self
+            .attachments
+            .iter()
+            .filter(|attached| {
+                let anchor = attached.key.anchor();
+                anchor.tab_id() == key.anchor().tab_id() && fence.desired().companion_anchor(anchor)
+            })
+            .map(|attached| (attached.key.clone(), attached.announced))
+            .collect();
+        for (held, announced) in held {
+            self.detach_reconcile_pane(lease, &held, announced, cutoff)
+                .await?;
+        }
+        Ok(())
     }
 
     /// `Deadline` from a bounded step is overloaded: before the shared total

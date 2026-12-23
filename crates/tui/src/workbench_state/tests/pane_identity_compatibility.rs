@@ -178,8 +178,11 @@ impl WorkbenchClientState {
         &mut self,
         key: &K,
     ) -> Option<SetupEventDisposition> {
-        key.resolve_pane_ref(self)
-            .and_then(|resolved| self.settle_attached_event(&resolved))
+        let resolved = key.resolve_pane_ref(self)?;
+        if self.companion_holds(&resolved) {
+            return Some(self.settle_companion_attached(&resolved));
+        }
+        self.settle_attached_event(&resolved)
     }
 
     pub(crate) fn settle_feedback_event_t<K: TestPaneRef + ?Sized>(
@@ -187,8 +190,11 @@ impl WorkbenchClientState {
         key: &K,
         frame: FrameIdentity,
     ) -> Option<SetupEventDisposition> {
-        key.resolve_pane_ref(self)
-            .and_then(|resolved| self.settle_feedback_event(&resolved, frame))
+        let resolved = key.resolve_pane_ref(self)?;
+        if self.companion_holds(&resolved) {
+            return Some(self.settle_companion_feedback(&resolved, frame));
+        }
+        self.settle_feedback_event(&resolved, frame)
     }
 
     pub(crate) fn settle_setup_configuration_event_t<K: TestPaneRef + ?Sized>(
@@ -197,9 +203,11 @@ impl WorkbenchClientState {
         mode: ControllerMode,
         applied_geometry: Option<Geometry>,
     ) -> Option<SetupEventDisposition> {
-        key.resolve_pane_ref(self).and_then(|resolved| {
-            self.settle_setup_configuration_event(&resolved, mode, applied_geometry)
-        })
+        let resolved = key.resolve_pane_ref(self)?;
+        if self.companion_holds(&resolved) {
+            return Some(self.settle_companion_configuration(&resolved, mode, applied_geometry));
+        }
+        self.settle_setup_configuration_event(&resolved, mode, applied_geometry)
     }
 
     pub(crate) fn settle_switch_entry_expired_t<K: TestPaneRef + ?Sized>(
