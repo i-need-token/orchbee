@@ -27,9 +27,6 @@ mod replacement;
 #[cfg(test)]
 mod tests;
 
-#[cfg(windows)]
-pub(super) use replacement::retire;
-
 /// How long after a failed update the next may begin.
 const RETRY_WAITS: Waits = (Duration::from_secs(30), Duration::from_secs(10 * 60));
 /// Failed updates after which moves run under the old Keeper instead of waiting for the next one.

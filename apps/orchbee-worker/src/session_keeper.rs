@@ -1,12 +1,12 @@
 //! The Session's Keeper as the Worker owns it: started once the Worker's first Host is ready, or
 //! adopted from the Session record by a replacement Worker; each Host it starts registered with it
-//! and told to attach it, again when its link failed; replaced once its process ended, never while
-//! it runs; and ended at a stop once the Host is gone. It is also updated when it runs another
-//! installation's program: on Windows a new Keeper replaces it, and a Keeper an update replaced or
-//! rolled back is retired (`retiring`); on macOS and Linux it executes the new program in its own
-//! process. A failed Keeper step leaves the terminals running unheld and the Worker serving, so
-//! nothing here ends a program or the Worker (`proposals/platform/host-handover.md`, The Keeper's
-//! life from H2, and the H4 design).
+//! and told to attach it, again when its link failed; replaced once its process ended or it hangs;
+//! and ended at a stop once the Host is gone. It is also updated when it runs another
+//! installation's program: on Windows a new Keeper replaces it, and on macOS and Linux it executes
+//! the new program in its own process. A Keeper another one took over from is retired (`retiring`).
+//! A failed Keeper step leaves the terminals running unheld and the Worker serving, so nothing here
+//! ends a program or the Worker (`proposals/platform/host-handover.md`, The Keeper's life from H2,
+//! and the H4 design).
 //!
 //! A Host exchange runs either inside the Server request it serves, which watches that request's
 //! Server stream, or between requests, where the Server's next request waits for it.
@@ -22,8 +22,8 @@ use std::{
 use orchbee_connection_handshake::{Build, ConnectionKind, EnvironmentName, Offer, ProductVersion};
 use orchbee_local_ipc::LocalStream;
 use orchbee_local_runtime::{
-    DataRoot, ExactProcess, KeeperClient, KeeperProcess, KeeperRefusal, KeeperSlot, KeeperStatus,
-    ModeCheckedLocalSessionRendezvous, RetainedChild,
+    DataRoot, ExactProcess, HoldingState, KeeperClient, KeeperProcess, KeeperRefusal, KeeperSlot,
+    KeeperStatus, ModeCheckedLocalSessionRendezvous, RetainedChild,
 };
 use orchbee_terminal_protocol::{
     AttachKeeper, HandoverControl, HandoverProcess, HandoverRefusal, MessageRole,
@@ -32,11 +32,9 @@ use orchbee_terminal_protocol::{
 use crate::host_connection::HostBrokerConnection;
 
 mod refused;
-#[cfg(windows)]
 mod retiring;
 
 pub(crate) use refused::{Refused, classify, token};
-#[cfg(windows)]
 pub(crate) use retiring::RetiringKeeper;
 
 /// How long a Keeper start or adoption may take, from its creation until it answered the Worker.
@@ -76,8 +74,9 @@ pub(crate) struct SessionKeeper {
     endpoint_id: [u8; 16],
     /// None after a request that failed: a late reply or a cut frame may be left on its connection.
     client: Option<KeeperClient>,
+    /// The programs its last status named, each terminal's and each background one.
+    programs: Vec<KeeperProcess>,
     /// A live Keeper an adoption found in the other slot, which this Worker retires.
-    #[cfg(windows)]
     other: Option<RetiringKeeper>,
 }
 
@@ -98,7 +97,6 @@ impl Error for HostRefusal {}
 
 impl HostRefusal {
     /// Whether `error` is a Host's refusal because a terminal of it still moves.
-    #[cfg(windows)]
     fn moving(error: &(dyn Error + 'static)) -> bool {
         error.downcast_ref::<Self>().is_some_and(|refusal| {
             refusal.0.code == "move-passing" && refusal.0.reason.as_deref() == Some("moving")
@@ -141,7 +139,7 @@ impl SessionKeeper {
                 slot,
                 endpoint_id: endpoint_id(runtime, slot)?,
                 client: Some(client),
-                #[cfg(windows)]
+                programs: Vec::new(),
                 other: None,
             }),
             Err(error) => {
@@ -155,8 +153,7 @@ impl SessionKeeper {
     /// Adopts a live Keeper the Session record names, which must be `expected` when the caller
     /// names one, and connects to it; `None` when the record names no live Keeper. Without
     /// `expected` it adopts the current Keeper, or the one live Keeper left in the other slot,
-    /// which it then makes current. On Windows a live Keeper in the slot not adopted is kept to
-    /// retire; only a Windows update starts a second Keeper.
+    /// which it then makes current. A live Keeper in the slot not adopted is kept to retire.
     ///
     /// # Errors
     ///
@@ -218,7 +215,6 @@ impl SessionKeeper {
                 Instant::now() + RECORD_BUDGET,
             )?;
         }
-        #[cfg(windows)]
         let other = live
             .pop()
             .map(|(slot, process)| RetiringKeeper::adopted(slot, process))
@@ -229,7 +225,7 @@ impl SessionKeeper {
             slot,
             endpoint_id: endpoint_id(runtime, slot)?,
             client: Some(client),
-            #[cfg(windows)]
+            programs: Vec::new(),
             other,
         }))
     }
@@ -371,7 +367,15 @@ impl SessionKeeper {
     ///
     /// Returns an error when the Keeper does not answer within its reply bound.
     pub(crate) fn status(&mut self) -> io::Result<KeeperStatus> {
-        self.ask(KeeperClient::status)
+        let status = self.ask(KeeperClient::status)?;
+        self.programs = programs(&status).map(|(_, program)| program).collect();
+        Ok(status)
+    }
+
+    /// The programs the last status named, which a Keeper that stopped answering holds still, but
+    /// for what its Hosts released since.
+    pub(crate) fn last_programs(&self) -> &[KeeperProcess] {
+        &self.programs
     }
 
     /// Assigns the orphaned `holding` to the registered Host `target` under `mark`.
@@ -445,6 +449,22 @@ impl SessionKeeper {
             .ask(|client| client.reexec(executable))?
             .map_err(refusal))
     }
+}
+
+/// Every program the Keeper of `status` holds, each terminal's and each background one, with the
+/// state of its holding.
+pub(crate) fn programs(
+    status: &KeeperStatus,
+) -> impl Iterator<Item = (HoldingState, KeeperProcess)> + '_ {
+    let terminals = status
+        .holdings
+        .iter()
+        .map(|holding| (holding.state, holding.program));
+    let background = status
+        .programs
+        .iter()
+        .map(|program| (program.state, program.process));
+    terminals.chain(background)
 }
 
 impl Owner {

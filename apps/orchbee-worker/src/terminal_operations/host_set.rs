@@ -136,9 +136,8 @@ pub(super) struct HostSet<'a> {
     next_start: Instant,
     /// The Session's Keeper this Worker answers for, which a stop ends once every Host is gone.
     keeper: Option<crate::session_keeper::SessionKeeper>,
-    /// A Keeper an update replaced or rolled back, or an adoption found beside the current one,
-    /// until every Host detached it and it ended.
-    #[cfg(windows)]
+    /// A Keeper another took over from or that was to take over, or one an adoption found beside the
+    /// current one, until every Host detached it and it ended.
     retiring: Option<crate::session_keeper::RetiringKeeper>,
     /// The care of the Session's Keeper between requests.
     care: super::keeper_care::KeeperCare,
@@ -170,7 +169,6 @@ impl<'a> HostSet<'a> {
             failed_starts: 0,
             next_start: Instant::now(),
             keeper: None,
-            #[cfg(windows)]
             retiring: None,
             // The first care is due at once, so a first Keeper starts right after the answer that
             // came before it.
@@ -222,11 +220,9 @@ impl<'a> HostSet<'a> {
         });
     }
 
-    /// Keeps `keeper`, the Session's Keeper this Worker started or adopted, and on Windows retires a
-    /// live Keeper its adoption found in the other slot.
-    #[cfg_attr(unix, expect(unused_mut))]
+    /// Keeps `keeper`, the Session's Keeper this Worker started or adopted, and retires a live Keeper
+    /// its adoption found in the other slot.
     pub(super) fn keep(&mut self, mut keeper: Option<crate::session_keeper::SessionKeeper>) {
-        #[cfg(windows)]
         if let Some(other) = keeper
             .as_mut()
             .and_then(crate::session_keeper::SessionKeeper::take_other)
@@ -241,12 +237,8 @@ impl<'a> HostSet<'a> {
     /// What moves wait for while the Session's Keeper changes: its replacement or update is due or
     /// under way, or a Keeper still retires. `None` while it does not change.
     pub(super) fn keeper_change(&self) -> Option<&'static str> {
-        #[cfg(windows)]
-        let retiring = self.retiring.is_some();
-        // A macOS or Linux Keeper retires only once updates arrive with H5's M7.
-        #[cfg(unix)]
-        let retiring = false;
-        self.care.keeper_change(self.keeper.as_ref(), retiring)
+        self.care
+            .keeper_change(self.keeper.as_ref(), self.retiring.is_some())
     }
 
     /// Whether this Worker owns its Hosts in a managed Session.
@@ -490,7 +482,6 @@ impl<'a> HostSet<'a> {
                 .collect(),
             epoch,
             keeper: &mut self.keeper,
-            #[cfg(windows)]
             retiring: &mut self.retiring,
         })
     }
@@ -553,7 +544,6 @@ impl HostSet<'_> {
             .collect();
         let keepers = Keepers {
             keeper: &mut self.keeper,
-            #[cfg(windows)]
             retiring: &mut self.retiring,
             program,
         };

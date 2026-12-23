@@ -37,8 +37,11 @@ holdings the Keeper carried into the program it executed, and `elapsedMs` when a
 when one rolled back, and `keeper-failed` for a step that
 failed, with `error`, `osError` and `step` (`start`, `replace`, `attach`, `adopt`, `discard`, `hold`
 when the Host runs a terminal its Keeper does not hold, `link` when a Host's link to the Keeper
-failed, `answer` when a living Keeper left the Worker unanswered, `detach`, `release`, or `end`). A
-step that keeps failing is recorded once until it succeeds. `host-hung` records a Host whose
+failed, `answer` when a living Keeper left the Worker unanswered, `compare` or `commit` when another
+could not take the place of one that hangs, `detach`, `release`, or `end`). A
+step that keeps failing is recorded once until it succeeds. `keeper-hung` records a living Keeper
+that answered nothing for `silentMs`: `replaced` when another took its place, and otherwise once
+while it has to stay. `host-hung` records a Host whose
 dispatch stopped turning: `stalledMs`, and `ended` when the Worker ended it. `host-taken-over`
 records the `slot` of an older Host the Worker ended so that its programs are recovered into a Host
 of its own version, and the `reason` no move could take its terminals. `host-epoch-unrecorded`
@@ -509,14 +512,14 @@ and `recovery` and has no Keeper gets one: the Worker starts it, registers the H
 Host attach it, so the Host holds each running terminal there. A Windows Host without `recovery`,
 such as one on the system ConHost, gets none, since no Host could take a kept program back. A
 replacement Worker adopts the recorded Keeper instead: the current one, or the one live Keeper left
-in the other slot, which it makes current, and on Windows it retires a live Keeper in the slot it
+in the other slot, which it makes current, and it retires a live Keeper in the slot it
 did not adopt. Every Host the Worker holds attaches the one Keeper, a Host the Worker
 starts later at its next care; an attachment that fails is recorded once, leaves that Host's
 terminals unheld, and is tried again after two seconds, doubling up to one minute. A failed Keeper
 step leaves the terminals running unheld and the Worker serving; Keeper starts are 30 seconds apart,
 and after failed ones up to ten minutes, for as long as the Worker runs. A Keeper the record names
-that lives but does not answer the adoption stays the Session's: the Worker starts no other beside
-it and asks again, as above. A macOS or Linux Worker does not wait for its care when it starts a Host for a request: the Host attaches the
+that lives but does not answer the adoption stays the Session's, and the Worker asks it again until
+it hangs, as below. A macOS or Linux Worker does not wait for its care when it starts a Host for a request: the Host attaches the
 Keeper, started first when none runs, before it starts that request's terminal, since a Keeper
 parents only the programs it starts and a terminal its Host forked loses its exit status once a move
 lets that Host end. A stop
@@ -550,12 +553,23 @@ A Host exchange between requests does not watch the Server, so a request that ar
 waits for it, at most three seconds for an `AttachKeeper`, and that request's bound runs from when
 the care began.
 
-A Keeper whose process ended is replaced, and every Host attaches the new one. One that lives is
-never ended for its silence, since it alone may hold a program whose Host ended and, on macOS and
-Linux, parents the programs of the Session. A Host fails its link to the Keeper for good at the first
+A Keeper whose process ended is replaced, and every Host attaches the new one. One that only is slow
+is waited for. A Host fails its link to the Keeper for good at the first
 answer it misses, and none of its terminals moves then. The Worker asks a Keeper that left it or a
 Host unanswered again after two seconds, doubling up to one minute; once it answers, each such Host
-detaches what is left of its link and attaches the Keeper anew. Once a minute the Worker discards
+detaches what is left of its link and attaches the Keeper anew.
+
+A living Keeper that answered nothing for 30 seconds, asked five times, counts as hung; a refusal is
+an answer, and the 30 seconds begin again when the care itself did not run for six. The Worker then
+starts another in the other slot, has every Host attach it, waits up to two seconds until it holds
+every program the hung one named in its last status that still runs, makes its slot current, and
+retires the hung one as an update does. The new Keeper knows only what running Hosts offered it, so
+a hung Keeper that alone holds a program is never ended, however long it is silent; the new one is
+ended instead, as after any other failure, and the next try follows 30 seconds later, doubling up to
+ten minutes. A hung Keeper that never answered this Worker names nothing: its silence would have
+failed the adoption had a recorded Host ended or a bound terminal been in none, so whatever it alone
+holds is bound nowhere. On macOS and Linux the programs the hung Keeper started lose their exit
+status, as when a Keeper ends by itself. Once a minute the Worker discards
 what the Keeper still holds of a program that ended with no Host left to release it, unless a binding
 names it.
 

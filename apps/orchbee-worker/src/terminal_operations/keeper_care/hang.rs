@@ -14,16 +14,13 @@ use winsafe::{HPROCESS, HPROCESSLIST, co};
 
 use orchbee_capability_node_protocol::HostTerminalIdentity;
 
-use super::{Cared, END_BOUND};
+use super::{Cared, END_BOUND, LOOK_GAP};
 use crate::{diagnostic_events, host_connection::PROBE_BOUND, session_keeper::SessionKeeper};
 
 /// How long a count that has not grown, or a Host that has not answered, counts as hung. Ending a
 /// Host costs its terminals their screens and history, and one that only is slow comes back, so
 /// this is longer than a busy computer has been seen to hold one up.
 const HANG_BOUND: Duration = Duration::from_secs(20);
-/// How long after the last look a Host's silence no longer tells that it hung: this Worker did not
-/// run either, as while the computer slept, so the Host gets the whole [`HANG_BOUND`] again.
-const LOOK_GAP: Duration = Duration::from_secs(6);
 
 /// Reads the Host's `dispatch-progress` and ends a Host hung for [`HANG_BOUND`] once the Keeper
 /// holds every terminal it runs.

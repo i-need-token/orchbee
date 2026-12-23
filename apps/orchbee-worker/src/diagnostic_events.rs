@@ -475,6 +475,19 @@ pub(crate) fn host_hung(ended: bool, stalled: Duration) {
     );
 }
 
+/// The living Keeper answered nothing for `silent`: `replaced` when another took its place;
+/// otherwise it stays, and the `keeper-failed` before this names the step that failed.
+pub(crate) fn keeper_hung(replaced: bool, silent: Duration) {
+    log_event(
+        LogLevel::Warning,
+        "keeper-hung",
+        &[
+            ("replaced", LogValue::Flag(replaced)),
+            ("silentMs", milliseconds(silent)),
+        ],
+    );
+}
+
 /// What a replacement Worker's adoption found: its target, its outcome token, and the counts it
 /// read. A failed adoption also writes an `exited` record at site `adopt`.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]

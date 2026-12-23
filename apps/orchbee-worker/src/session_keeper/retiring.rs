@@ -1,7 +1,7 @@
-//! The Keeper's update support and retirement on Windows: a Keeper an update replaced or rolled
-//! back, or one an adoption found beside the current Keeper, is retired. Each Host detaches it
-//! before it ends, so no Host reports it lost, and its slot in the Session record is then freed.
-//! Only a Host that keeps a copy whose claim this Keeper forgot, which never detaches it, loses it.
+//! A Keeper's retirement: one another Keeper took over from, or that was to take over and did not,
+//! or that an adoption found beside the current Keeper. Each Host detaches it before it ends, so no
+//! Host reports it lost, and its slot in the Session record is then freed. Only a Host that keeps a
+//! copy whose claim this Keeper forgot, which never detaches it, loses it.
 
 use std::{io, num::NonZeroU32, path::Path, time::Instant};
 
@@ -11,8 +11,7 @@ use orchbee_terminal_protocol::HandoverProcess;
 use super::{END_BOUND, HostRefusal, Owner, RECORD_BUDGET, SessionKeeper, data_root, detach};
 use crate::host_connection::HostBrokerConnection;
 
-/// A Keeper this Worker retires: one an update replaced or rolled back, or one an adoption found
-/// beside the current Keeper. Each Host detaches it, then it is ended and its slot freed.
+/// A Keeper this Worker retires. Each Host detaches it, then it is ended and its slot freed.
 pub(crate) struct RetiringKeeper {
     owner: Owner,
     process: KeeperProcess,
@@ -24,7 +23,7 @@ pub(crate) struct RetiringKeeper {
 }
 
 impl SessionKeeper {
-    /// Makes this Keeper's slot the Session record's current Keeper's, which commits an update.
+    /// Makes this Keeper's slot the Session record's current Keeper's, which commits its take-over.
     ///
     /// # Errors
     ///
@@ -57,6 +56,26 @@ impl SessionKeeper {
 }
 
 impl RetiringKeeper {
+    /// The live Keeper that the Session record at `runtime` names and this Worker could not adopt;
+    /// `None` when it ended, or another lives beside it.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the record cannot be read or the process cannot be ended.
+    pub(crate) fn unadopted(runtime: &Path) -> Result<Option<Self>, Box<dyn std::error::Error>> {
+        let recorded = orchbee_local_runtime::recorded_keepers(&data_root()?, runtime)?;
+        let mut live = recorded.live.into_iter();
+        match (live.next(), live.next()) {
+            (Some((slot, process)), None) => Ok(Some(Self::adopted(slot, process)?)),
+            _ => Ok(None),
+        }
+    }
+
+    /// The Keeper's slot in the Session record.
+    pub(crate) const fn slot(&self) -> KeeperSlot {
+        self.slot
+    }
+
     pub(super) fn adopted(slot: KeeperSlot, process: ExactProcess) -> io::Result<Self> {
         let (pid, created) = process.identity();
         Ok(Self {

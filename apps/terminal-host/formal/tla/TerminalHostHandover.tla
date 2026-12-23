@@ -12,9 +12,8 @@ EXTENDS Naturals, Sequences
 \* name only Hosts that may read, and a reader that remains while both Hosts
 \* run. It also covers that every quiesce settles, since the old Host exports
 \* one terminal at a time and an unsettled one holds back every other: a
-\* Keeper that answers settles it, and one that does not is never ended for
-\* that, so the terminal reads again without it and both Hosts attach it
-\* again.
+\* Keeper that answers settles it, and without one that does not the terminal
+\* reads again and both Hosts attach it again, or another in its place.
 \* A recovered terminal starts with an empty screen: it loses what the ended
 \* Host had read and repeats nothing.
 \*
@@ -602,8 +601,8 @@ StartSecondKeeper ==
                  moveVars, workerVars>>
 
 \* A Keeper ends: it crashes, or the Worker retires it once another holds what
-\* it holds; one that misses deadlines is never ended for that. Its duplicates
-\* close, so its holding is gone, and every Host loses its link.
+\* it holds, after an update or because it hangs. Its duplicates close, so its
+\* holding is gone, and every Host loses its link.
 KeeperEnds(k) ==
   /\ keeper[k].state = "live"
   /\ keeper' = [keeper EXCEPT ![k] = Empty("ended")]

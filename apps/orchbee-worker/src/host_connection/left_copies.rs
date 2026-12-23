@@ -147,8 +147,7 @@ impl HostBrokerConnection {
     }
 
     /// Whether this Host keeps a copy whose claim the Keeper that holds its mark forgot, so it
-    /// never detaches that Keeper. Only a Windows update ends the Keeper before it.
-    #[cfg(windows)]
+    /// never detaches that Keeper, which retires without it.
     pub(crate) fn holds_stranded_copy(&self) -> bool {
         self.left_copies
             .borrow()

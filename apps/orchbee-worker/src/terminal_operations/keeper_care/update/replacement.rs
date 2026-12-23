@@ -1,11 +1,8 @@
-//! The Keeper update and the retirement of a Keeper on Windows (`proposals/platform/host-handover.md`,
-//! H4 design). The Worker starts a new Keeper from its own program in the other slot, has every Host
-//! attach it, and commits once the new Keeper holds every program the old one does that still runs;
-//! the old Keeper is then retired. A failure before the commit retires the new Keeper instead, so the old one stays
-//! in charge. Moves wait while a Keeper retires.
-//!
-//! Retiring a Keeper has each Host detach it before it ends: a Host whose Keeper link ends without a
-//! detach reports that Keeper lost, which would replace the current one.
+//! The Keeper update on Windows (`proposals/platform/host-handover.md`, H4 design). The Worker starts
+//! a new Keeper from its own program in the other slot, has every Host attach it, and commits once
+//! the new Keeper holds every program the old one does that still runs; the old Keeper is then
+//! retired. A failure before the commit retires the new Keeper instead, so the old one stays in
+//! charge. Moves wait while a Keeper retires.
 
 use std::{
     error::Error,
@@ -18,13 +15,10 @@ use std::{
 use orchbee_local_runtime::{Holding, HoldingState, ProgramHolding};
 
 use super::{
-    super::{Cared, Keepers, stale::ended},
+    super::{Cared, Keepers, attach_all, stale::ended},
     KeeperUpdate, settled,
 };
-use crate::{
-    diagnostic_events,
-    session_keeper::{Serving, SessionKeeper},
-};
+use crate::{diagnostic_events, session_keeper::SessionKeeper};
 
 /// How long the new Keeper may take to hold every holding the old one holds: a Host offers each
 /// running terminal to a new link within 50 milliseconds.
@@ -49,15 +43,8 @@ pub(super) fn update(
         Ok(new) => new,
         Err(error) => return failed(update, "start", error.as_ref(), None, keepers),
     };
-    for host in hosts.iter().filter(|host| host.connection.keeper()) {
-        let attached = host
-            .managed
-            .host_identity()
-            .map_err(Into::into)
-            .and_then(|process| new.attach(host.connection, Serving::BetweenRequests, process));
-        if let Err(error) = attached {
-            return failed(update, "attach", error.as_ref(), Some(new), keepers);
-        }
+    if let Err(error) = attach_all(&mut new, hosts) {
+        return failed(update, "attach", error.as_ref(), Some(new), keepers);
     }
     let counts = match covered(old, &mut new) {
         Ok(counts) => counts,
@@ -84,24 +71,6 @@ fn failed(
     update.failed(step, error);
     if let Some(new) = new {
         *keepers.retiring = Some(new.retire());
-    }
-}
-
-/// Has every Host detach the Keeper being retired, then ends it; a failed detach waits for the next
-/// care.
-pub(in super::super) fn retire(hosts: &[Cared<'_>], keepers: &mut Keepers<'_>) {
-    let Some(retiring) = keepers.retiring.as_mut() else {
-        return;
-    };
-    let Some((runtime, _)) = keepers.program else {
-        return;
-    };
-    let detaching = hosts
-        .iter()
-        .filter(|host| host.connection.keeper())
-        .filter_map(|host| Some((host.connection, host.managed.host_identity().ok()?)));
-    if retiring.retire(runtime, detaching) {
-        *keepers.retiring = None;
     }
 }
 
