@@ -27,10 +27,11 @@ gate each key passes.
   set and still type only Enter.
 - **No key on a screen it cannot read, but for one Esc a person asked for.** A screen no recognizer
   reads whole takes no key, and an intent that meets one for longer than agy is at times read
-  between two drawings answers `unknown-screen`. Only a person who closes what stands there, or
-  stops the turn, sends one Esc into it, gated on every row: `close-page` unless a row says
-  `esc to cancel`, since the Esc would stop the turn, or belongs to a sub-agent's request, which hides
-  the row that would say so, and `stop` only where a row says so.
+  between two drawings answers `unknown-screen`, as does one whose reads fail for a whole step: that
+  the Agent exited is told only by a read that finds its process gone. Only a person who closes what
+  stands there, or stops the turn, sends one Esc into it, gated on every row: `close-page` unless a
+  row says `esc to cancel`, since the Esc would stop the turn, or belongs to a sub-agent's request,
+  which hides the row that would say so, and `stop` only where a row says so.
 - **Nothing sent twice.** The key that settles an intent, such as the Enter that sends a message,
   goes in again only where the screen shows that the Agent did not take it: the prompt box still
   holds the whole text, and no person typed since. Where the effect does not show and that is not

@@ -191,7 +191,7 @@ pub(crate) enum StepKey {
 /// Why a script stopped short of its effect.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum Stop {
-    /// No recognizer reads the screen whole.
+    /// No recognizer reads the screen whole, or no read of it came back.
     UnknownScreen,
     /// The screen is read, but it is not one the intent can go on from.
     StateChanged,

@@ -30,7 +30,7 @@ pub(crate) enum Typed {
     Person,
     /// The Host cannot gate a key on rows: nothing was typed.
     Unsupported,
-    /// The terminal or its process is gone: nothing was typed.
+    /// The Host did not find the process, which may be gone: nothing was typed.
     Gone,
     /// The key did not leave the Server: nothing was typed.
     NotSent,
@@ -70,10 +70,10 @@ pub(crate) fn drive(
         let capture = match terminal.read() {
             Ok(Some(capture)) => capture,
             _ if script.ended() => return Outcome::Confirmed,
-            // A read fails while the Agent's process changes or the terminal goes away; one that
-            // keeps failing for a whole step leaves nothing to act on.
+            // A read fails while the Agent's process changes, and where the computer has no time for
+            // it, which says nothing of whether the Agent still runs.
             Ok(None) if terminal.pause() => continue,
-            Ok(None) => return script.stopped(Stop::AgentGone),
+            Ok(None) => return script.stopped(Stop::UnknownScreen),
             Err(reason) => return script.stopped(reason),
         };
         // A screen that stands still reads as it did.
@@ -119,7 +119,8 @@ pub(crate) fn drive(
                     Typed::Person if terminal.quiet() => Stop::PersonTyped,
                     Typed::Person => return script.stopped(Stop::PersonTyped),
                     Typed::Unsupported => return script.stopped(Stop::Unsupported),
-                    Typed::Gone => return script.stopped(Stop::AgentGone),
+                    // The next read tells whether it is gone, or the computer had no time to look.
+                    Typed::Gone => Stop::UnknownScreen,
                     Typed::NotSent => return script.stopped(Stop::NotDelivered),
                 }
             }
