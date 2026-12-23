@@ -66,10 +66,10 @@ pub(super) enum Kind<'a> {
 }
 
 /// Find the Agent `target` names and who sends it a message of `kind`. An Agent that does not run
-/// yet is waited for, and so is one whose machine does not answer now, and the state of one whose
-/// screen does not tell it yet, while `deadline` leaves the time a delivery may take. So is the
-/// answer to what an Agent asks, except for its first task: the one who gives it that is the one to
-/// answer.
+/// yet is waited for, and so is one whose machine does not answer now, the connection to the
+/// Session where that ended, and the state of one whose screen does not tell it yet, while
+/// `deadline` leaves the time a delivery may take. So is the answer to what an Agent asks, except
+/// for its first task: the one who gives it that is the one to answer.
 pub(super) fn ends(
     target: &AgentTarget,
     kind: Kind<'_>,
@@ -101,6 +101,7 @@ pub(super) fn ends(
                 if now < ready
                     && (stale(&failure)
                         || failure.silent_machine().is_some()
+                        || failure.kind == FailureKind::TransportLoss
                         || may_appear(target, &failure)) => {}
             Err(failure) => return Err(failure),
         }
@@ -147,9 +148,9 @@ fn look(
 
 impl Ends {
     /// Sends `text` once: the line that names its sender, where an Agent sends it, then the text.
-    /// While its machine does not answer nothing is typed, and the delivery begins again as long as
-    /// `deadline` leaves the time it may take. Returns the state the receiver was seen in once it
-    /// had it.
+    /// Where a machine did not answer, or a connection ended, before anything was typed, the
+    /// delivery begins again as long as `deadline` leaves the time it may take. Returns the state
+    /// the receiver was seen in once it had it.
     pub(super) fn deliver(
         &self,
         kind: Kind<'_>,
@@ -176,8 +177,10 @@ impl Ends {
             let ends = Instant::now() + DELIVERS;
             match agent_prompt::deliver(terminal, &message, deadline.min(ends), signals) {
                 Err(failure)
-                    if failure.kind == FailureKind::ServiceUnavailable
-                        && Instant::now() + DELIVERS < deadline =>
+                    if matches!(
+                        failure.kind,
+                        FailureKind::ServiceUnavailable | FailureKind::TransportLoss
+                    ) && Instant::now() + DELIVERS < deadline =>
                 {
                     look_again(signals).map_err(Undelivered::Failed)?;
                 }

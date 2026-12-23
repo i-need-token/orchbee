@@ -146,8 +146,8 @@ pub(crate) struct StatusFacts {
 /// the same deadline. A failed read or query fails the command; there is no partial answer.
 pub(crate) fn status_read() -> Result<(Snapshot, StatusFacts), Failure> {
     super::execution::admit(super::execution::Capability::CanonicalWorkbenchRead)?;
-    let (cohort, session) =
-        session_preamble(deadline_after(COHORT_BUDGET)?, || Ok(())).map_err(|failure| {
+    let (cohort, session) = session_preamble(deadline_after(COHORT_BUDGET)?, None, || Ok(()))
+        .map_err(|failure| {
             // A default runtime base nothing has created yet holds no Session: the same
             // unavailable discovery as an absent Session folder, not a failed local check.
             let base_check = failure.kind == FailureKind::CheckFailed
@@ -741,7 +741,7 @@ fn classify_launch_profile_catalog_read(error: LaunchProfileCatalogReadError) ->
 /// the still admitted session; on any failure the session is already dropped.
 pub(crate) fn snapshot_session() -> Result<(LocalClient, Instant, Snapshot), Failure> {
     let cohort_deadline = deadline_after(COHORT_BUDGET)?;
-    let (cohort, session) = session_preamble(cohort_deadline, || Ok(()))?;
+    let (cohort, session) = session_preamble(cohort_deadline, None, || Ok(()))?;
     // Query and read callers keep their accepted budget: a fresh network
     // deadline sampled only after the preamble completes.
     let deadline = deadline_after(NETWORK_BUDGET)?;
@@ -767,7 +767,7 @@ fn admitted_snapshot(
     wake: Option<BorrowedFd<'_>>,
     multiplexed: bool,
 ) -> Result<(LocalClient, Snapshot), Failure> {
-    let (cohort, session) = session_preamble(deadline, || Ok(()))?;
+    let (cohort, session) = session_preamble(deadline, wake, || Ok(()))?;
     let mut client = connect(&session, Some(cohort), deadline, wake).map_err(classify_connect)?;
     if multiplexed {
         client = client
@@ -787,8 +787,32 @@ fn admitted_snapshot(
     }
 }
 
+/// The pause before a remote node's endpoint that no link serves is tried again.
+const LINK_PAUSE: Duration = Duration::from_millis(250);
+
+/// Whether a command on a remote node, whose endpoint no link serves now, tries it again: a lost
+/// link is made again within seconds, which `deadline` leaves it. Returns after a pause, or as
+/// soon as `wake` ends the command.
+fn link_may_return(deadline: Instant, wake: Option<BorrowedFd<'_>>) -> bool {
+    crate::local_activation::in_remote_node()
+        && Instant::now() + LINK_PAUSE < deadline
+        && !crate::agent_runtime::wait_backoff(wake, LINK_PAUSE)
+}
+
+/// Whether nothing answered at the endpoint. A remote node's endpoint ends a connection no relay
+/// took, before any answer.
+fn unanswered(error: &crate::local_client::LocalClientConnectError) -> bool {
+    matches!(
+        error,
+        crate::local_client::LocalClientConnectError::Admission(
+            ConnectClientError::ConnectFailed(source) | ConnectClientError::Io(source),
+        ) if source.kind() != std::io::ErrorKind::TimedOut
+    )
+}
+
 /// Connects to `session` before `deadline`. A handshake that got no answer within its two seconds,
-/// as on a computer with every processor busy, had no effect and begins again.
+/// as on a computer with every processor busy, had no effect and begins again, and so does one on
+/// a remote node whose link was lost.
 fn connect(
     session: &ModeCheckedLocalSessionRendezvous,
     cohort: Option<&Cohort>,
@@ -812,7 +836,12 @@ fn connect(
             }
             _ => false,
         };
-        if !late || Instant::now() >= deadline {
+        let again = if late {
+            Instant::now() < deadline
+        } else {
+            connected.as_ref().is_err_and(unanswered) && link_may_return(deadline, wake)
+        };
+        if !again {
             return connected;
         }
     }
@@ -827,7 +856,7 @@ pub(crate) fn snapshot_session_until(
     deadline: Instant,
 ) -> Result<(LocalClient, Instant, Snapshot), Failure> {
     let cohort_deadline = bounded_deadline(Instant::now(), COHORT_BUDGET, deadline)?;
-    let (cohort, session) = session_preamble(cohort_deadline, || Ok(()))?;
+    let (cohort, session) = session_preamble(cohort_deadline, None, || Ok(()))?;
     admit_snapshot(cohort, &session, deadline, || Ok(()))
 }
 
@@ -843,7 +872,8 @@ pub(crate) fn snapshot_session_until(
 fn snapshot_session_before(
     gate: &WaitGate<'_>,
 ) -> Result<(LocalClient, Instant, Snapshot), Failure> {
-    let (cohort, session) = session_preamble(gate.budget(COHORT_BUDGET)?, || gate.settle())?;
+    let budget = gate.budget(COHORT_BUDGET)?;
+    let (cohort, session) = session_preamble(budget, None, || gate.settle())?;
     // A slow filesystem step may already have spent the whole wait budget;
     // the network deadline is priced only from what remains.
     admit_snapshot(cohort, &session, gate.budget(NETWORK_BUDGET)?, || {
@@ -857,6 +887,7 @@ fn snapshot_session_before(
 /// against the total deadline and the pending termination signal first.
 fn session_preamble(
     cohort_deadline: Instant,
+    wake: Option<BorrowedFd<'_>>,
     settle: impl Fn() -> Result<(), Failure>,
 ) -> Result<(&'static Cohort, ModeCheckedLocalSessionRendezvous), Failure> {
     let cohort = admit_cohort(cohort_deadline);
@@ -869,8 +900,13 @@ fn session_preamble(
     let session = rendezvous();
     settle()?;
     let session = session?;
-    let socket_exists = session.client_socket_exists();
-    settle()?;
+    let socket_exists = loop {
+        let exists = session.client_socket_exists();
+        settle()?;
+        if !matches!(exists, Ok(false)) || !link_may_return(cohort_deadline, wake) {
+            break exists;
+        }
+    };
     match socket_exists {
         Ok(true) => Ok((cohort, session)),
         Ok(false) if crate::local_activation::in_remote_node() => Err(node_unreachable()),
@@ -2159,13 +2195,7 @@ fn rendezvous_path(error: &RendezvousError) -> Option<&std::path::Path> {
 
 pub(crate) fn classify_connect(error: crate::local_client::LocalClientConnectError) -> Failure {
     use orchbee_local_client_protocol::{ProtocolError, RejectionReason};
-    // A remote node's endpoint ends a connection no relay took, before any answer.
-    if let crate::local_client::LocalClientConnectError::Admission(
-        ConnectClientError::ConnectFailed(source) | ConnectClientError::Io(source),
-    ) = &error
-        && source.kind() != std::io::ErrorKind::TimedOut
-        && crate::local_activation::in_remote_node()
-    {
+    if unanswered(&error) && crate::local_activation::in_remote_node() {
         return node_unreachable();
     }
     match error {
@@ -2559,7 +2589,7 @@ pub(super) fn agent_session_until(
     wake: Option<BorrowedFd<'_>>,
 ) -> Result<LocalClient, AgentAdmissionError> {
     let (cohort, session) =
-        session_preamble(total, || Ok(())).map_err(AgentAdmissionError::Preamble)?;
+        session_preamble(total, wake, || Ok(())).map_err(AgentAdmissionError::Preamble)?;
     connect(&session, Some(cohort), total, wake).map_err(AgentAdmissionError::Connect)
 }
 
