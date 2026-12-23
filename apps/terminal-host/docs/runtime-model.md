@@ -2990,11 +2990,13 @@ time, and the client input facts read under the input mutex. Trailing cells with
 of the digest: a resize adds or removes them, and the pinned bundle and system ConHost leave
 resized cells empty rather than repainting them. Every written character counts, a space included.
 A console host draws its screen anew after a resize and may put the prompt in another row than
-Ghostty did, wrap it elsewhere, or leave its spaces unwritten. The anchor therefore also keeps a
-digest of the prompt's whole logical line, in which a space reads as an empty cell, and the number
-of its cells before the cursor, and preparation and a handover export first move the pin to the
-cursor where both still agree. An idle prompt so stays confirmable after a resize, and type-ahead
-in its line still refuses. A command start or
+Ghostty did, wrap it elsewhere, leave its spaces unwritten, or, on an alternate screen a crashed
+program left to the shell, cut what that program left behind the prompt. The anchor therefore also
+keeps the prompt's logical line, in which a space reads as an empty cell: the number and a digest of
+its cells before the cursor, and what its next cells read. Preparation and a handover export first
+move the pin to the cursor where the cells before it agree and those behind it read as kept, or as
+the start of that. An idle prompt so stays confirmable after a resize, and type-ahead in its line
+still refuses. A command start or
 end, a newer prompt start, a continuation or secondary prompt, or an input start without a
 candidate leaves the prompt; a right prompt before the input start does not. fish draws its right
 prompt after the input start: the anchor stays while the text behind it is the anchored text or

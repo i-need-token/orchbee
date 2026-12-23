@@ -150,6 +150,14 @@ fn witnessOnePowerShell(executable: []const u8) !void {
     try session.idle(run_marker ++ "[Console]::Write('=' * 120 + \"`r`n\")", "=" ** 120);
     try session.resize(160, 40);
     try session.idle(run_marker ++ "'resize-' + 'ok-6'", "resize-ok-6");
+
+    // A program that crashed on the alternate screen leaves it to the shell, with its rows behind
+    // the prompt, which a narrower window cuts there.
+    try session.typeLine(run_marker ++ "[Console]::Write(\"$([char]27)[?1049h\" + '=' * 160 + \"`r\")\r");
+    try std.testing.expect(session.waitForMarks(step_timeout_ns));
+    session.prompts = 0;
+    try session.resize(130, 40);
+    try session.idle(run_marker ++ "'cut-' + 'ok-7'", "cut-ok-7");
     try session.expectAbsent(&.{ "wrong-2", "wrong-3", "wrong-4" });
 }
 

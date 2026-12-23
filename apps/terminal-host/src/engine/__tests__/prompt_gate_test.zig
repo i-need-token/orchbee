@@ -351,6 +351,19 @@ test "any input or screen change after the input start refuses" {
         }
     }
     {
+        // A narrower window cuts what an ended program left behind the prompt. Type-ahead there is no
+        // such rest, wherever the cursor stands.
+        var fixture: Fixture = .{};
+        try fixture.init();
+        defer fixture.deinit();
+        try fixture.output("\x1b[5G====\r" ++ prompt);
+        try fixture.output("dir\x1b[3D");
+        fixture.after(100 * ms);
+        try fixture.expectRefused(error.PromptChanged);
+        try fixture.output("\x1b[2J\x1b[3;1HC:\\>==\x1b[2D");
+        try fixture.expectAccepted(line, "echo hi\r");
+    }
+    {
         // A focus report is not typed input.
         var fixture: Fixture = .{};
         try fixture.init();
