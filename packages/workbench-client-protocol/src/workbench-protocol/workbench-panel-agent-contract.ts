@@ -121,10 +121,6 @@ const conversationPath = z
 	.refine(
 		(v) => v.length > 0 && !v.includes('\u0000') && new TextEncoder().encode(v).length <= 4096,
 	);
-/**
- * The record the Agent in a Presentation's terminal writes now, on the terminal's machine, or why
- * there is none; `directory` holds the record's parts, such as a subagent's own record.
- */
 /** An Agent's own identity of a conversation. */
 const AgentConversationIdSchema = z.string().regex(/^[0-9A-Za-z_-]{1,128}$/u);
 /** The start of another conversation's record that a forked conversation goes on from. */
@@ -141,6 +137,10 @@ const EarlierConversationSchema = z
 export const AgentCommandNameSchema = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_:.-]{0,63}$/u);
 /** The Agent whose conversation it is. */
 const AgentConversationProviderSchema = z.enum(['claude-code', 'codex', 'antigravity']);
+/**
+ * The record the Agent in a Presentation's terminal writes now, on the terminal's machine, or why
+ * there is none; `directory` holds the record's parts, such as a subagent's own record.
+ */
 const AgentConversationSchema = z.discriminatedUnion('kind', [
 	z
 		.strictObject({
@@ -877,10 +877,6 @@ const AgentInterfaceStartSchema = z
 		({ reason, rows, state }) => rows === undefined || (state === 'failed' && reason === 'exited'),
 	)
 	.readonly();
-/**
- * What the Server reads of an Agent's interface: a surface; `unknown`, where the terminal itself
- * takes over; `pending` while no fresh reading is at hand; or why there is none.
- */
 /** A terminal's size, in cells. */
 const AgentInterfaceSizeSchema = z
 	.strictObject({
@@ -888,6 +884,10 @@ const AgentInterfaceSizeSchema = z
 		rows: z.number().int().min(1).max(65_535),
 	})
 	.readonly();
+/**
+ * What the Server reads of an Agent's interface: a surface; `unknown`, where the terminal itself
+ * takes over; `pending` while no fresh reading is at hand; or why there is none.
+ */
 const AgentInterfaceSchema = z.discriminatedUnion('kind', [
 	z.strictObject({ kind: z.literal('read'), surface: AgentInterfaceSurfaceSchema }).readonly(),
 	z.strictObject({ kind: z.literal('unknown'), request: z.boolean() }).readonly(),

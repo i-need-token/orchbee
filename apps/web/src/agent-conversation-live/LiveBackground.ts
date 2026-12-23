@@ -151,11 +151,11 @@ export class LiveBackground {
 	#since = 0;
 	/** Whether neither changed since the first count, which may have stood for long before. */
 	#unchanged = false;
-	/** What waits for the Agent's list to read. */
 	/** What goes on in the background as far as the record and this tell. */
 	readonly #tasks: () => readonly BackgroundTask[];
 	/** How many things the person did with a task are under way or wait. */
 	#underWay = 0;
+	/** What waits for the Agent's list to read. */
 	readonly #waits = new LiveWaits();
 
 	constructor(

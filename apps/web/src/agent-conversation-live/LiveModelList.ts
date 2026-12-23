@@ -165,7 +165,7 @@ export class LiveModelList {
 		this.#disposed = true;
 	}
 
-	/** Runs \`work\` once the keys before it are in. */
+	/** Runs `work` once the keys before it are in. */
 	#next(work: () => Promise<LiveActResult>): Promise<LiveActResult> {
 		if (this.#disposed) return Promise.resolve(DONE);
 		this.#working += 1;
