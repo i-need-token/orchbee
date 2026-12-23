@@ -51,6 +51,7 @@ pub mod native_settings;
 pub mod notifications;
 pub mod pane_canvas;
 pub mod peek_box;
+pub mod processes_page;
 pub mod read_only_view;
 pub mod remembered_answers;
 pub mod search_match;

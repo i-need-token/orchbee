@@ -15,8 +15,8 @@ use orchbee_connection_handshake::{
     TERMINAL_FILE_TRANSFER, TERMINAL_FOCUS, TERMINAL_LIMIT_REACHED, TERMINAL_RUNTIME,
     TERMINAL_RUNTIME_HUB_ELEVATED, TERMINAL_RUNTIME_MACHINE_UPDATES, TERMINAL_RUNTIME_MACHINES,
     TERMINAL_RUNTIME_STOPS, UNBOUNDED_CHILD_TERMINALS, UPDATE_CHECK, UPDATE_PHASES,
-    WORKBENCH_AREAS, WORKBENCH_WEB_PAGES, WORKSPACE_GIT_CHANGES, WORKSPACE_IDLE,
-    WORKTREE_BRANCH_REMOVAL, WORKTREES_PATH,
+    WORKBENCH_AREAS, WORKBENCH_PROCESSES, WORKBENCH_WEB_PAGES, WORKSPACE_GIT_CHANGES,
+    WORKSPACE_IDLE, WORKTREE_BRANCH_REMOVAL, WORKTREES_PATH,
 };
 
 /// A TUI action that only a Session listing a certain capability can serve.
@@ -154,6 +154,9 @@ const NEEDED_BY: &[(&str, &[SessionAction])] = &[
     // offers none of them, and the Server shows it each Workspace's first Area of Tabs alone and
     // each Panel's first terminal.
     (WORKBENCH_AREAS, &[]),
+    // The Ports & Processes page reads it itself through `serves_processes`: without it, no menu
+    // offers the page, and the Server shows each Workspace without one.
+    (WORKBENCH_PROCESSES, &[]),
     // The Server reads it itself: without it, each Workspace shows without its web pages, and
     // closing what holds one is refused. The TUI shows a page as a card, as it shows a file, and
     // reads it through `serves_web_pages` before a clicked web address goes anywhere but the
@@ -198,6 +201,12 @@ pub fn serves_area_commands(answer: Option<&CapabilitySet>) -> bool {
 /// serves them; until then a clicked web address opens in the system browser, as it always did.
 pub fn serves_web_pages(answer: Option<&CapabilitySet>) -> bool {
     answer.is_some_and(|answer| answer.contains(WORKBENCH_WEB_PAGES))
+}
+
+/// Whether the Session serves the Ports & Processes page and what acts on its rows. Only an answer
+/// that lists `workbench-processes` does.
+pub fn serves_processes(answer: Option<&CapabilitySet>) -> bool {
+    answer.is_some_and(|answer| answer.contains(WORKBENCH_PROCESSES))
 }
 
 #[cfg(test)]

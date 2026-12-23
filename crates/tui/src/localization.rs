@@ -56,6 +56,8 @@ pub(crate) use panel_contents::{
 mod peek_box;
 pub(crate) use peek_box::PeekHint;
 mod presentation;
+mod processes_page;
+pub(crate) use processes_page::{EndedWith, processes_act};
 mod release_update;
 mod tab_menu;
 pub(crate) use presentation::RecoveryVerb;

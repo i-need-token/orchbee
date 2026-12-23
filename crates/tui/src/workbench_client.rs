@@ -28,6 +28,7 @@ pub mod pane_graphics;
 pub mod panel_reports;
 pub mod plugin_overlay_port;
 pub mod presentation_rows;
+mod processes;
 pub mod settings_lane;
 pub mod settings_notice;
 pub mod shell_surface;
