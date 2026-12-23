@@ -61,8 +61,8 @@ export function ApprovalCard({
 		() => `${requestContentKey(request)}:${String(toRead)}`,
 		[request, toRead],
 	);
-	const armed = useArmed(content);
 	const seen = useSeenToEnd(content);
+	const armed = useArmed(`${content}:${String(seen.jumps)}`);
 	const busy = request.state === 'submitting' || draft.sent !== null;
 	const allow = approval.options.find((option) => option.kind === 'allow-once') ?? null;
 	const change = useMemoizedFn((update: (current: RequestDraft) => RequestDraft) =>

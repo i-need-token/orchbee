@@ -74,8 +74,8 @@ export function QuestionCard({
 	const page = Math.min(draft.question, count - 1);
 	const question = set.questions[page];
 	const content = useMemo(() => requestContentKey(request), [request]);
-	const armed = useArmed(content);
 	const seen = useSeenToEnd(`${content}:${String(page)}`);
+	const armed = useArmed(`${content}:${String(seen.jumps)}`);
 	const [confirming, setConfirming] = useState(false);
 	/** Whether the person submitted before there was an answer. */
 	const [early, setEarly] = useState(false);

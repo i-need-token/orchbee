@@ -6,6 +6,11 @@ export interface SeenToEnd {
 	readonly body: RefObject<HTMLDivElement | null>;
 	/** A mark at the body's end. */
 	readonly end: RefObject<HTMLDivElement | null>;
+	/**
+	 * How often a press scrolled to the end. The answers come under the pointer then, so each is to
+	 * take no second press of a double click.
+	 */
+	readonly jumps: number;
 	/** Whether nothing of the content is left below that has yet to be in sight. */
 	readonly seen: boolean;
 	readonly scrollToEnd: () => void;
@@ -20,6 +25,7 @@ export function useSeenToEnd(content: string): SeenToEnd {
 	const body = useRef<HTMLDivElement>(null);
 	const end = useRef<HTMLDivElement>(null);
 	const [unseen, setUnseen] = useState<string | null>(null);
+	const [jumps, setJumps] = useState(0);
 	useLayoutEffect(() => {
 		const root = body.current;
 		const mark = end.current;
@@ -42,7 +48,9 @@ export function useSeenToEnd(content: string): SeenToEnd {
 	}, [content]);
 	const scrollToEnd = useMemoizedFn(() => {
 		const root = body.current;
-		if (root !== null) root.scrollTop = root.scrollHeight;
+		if (root === null) return;
+		root.scrollTop = root.scrollHeight;
+		setJumps((count) => count + 1);
 	});
-	return { body, end, scrollToEnd, seen: unseen !== content };
+	return { body, end, jumps, scrollToEnd, seen: unseen !== content };
 }

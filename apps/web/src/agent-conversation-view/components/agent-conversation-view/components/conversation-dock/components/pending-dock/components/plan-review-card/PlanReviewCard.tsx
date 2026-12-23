@@ -50,8 +50,8 @@ export function PlanReviewCard({
 	const intl = useOrchbeeIntl();
 	const { review } = request;
 	const content = useMemo(() => requestContentKey(request), [request]);
-	const armed = useArmed(content);
 	const seen = useSeenToEnd(content);
+	const armed = useArmed(`${content}:${String(seen.jumps)}`);
 	const busy = request.state === 'submitting' || draft.sent !== null;
 	const ready = (): boolean => {
 		if (!armed() || busy) return false;
