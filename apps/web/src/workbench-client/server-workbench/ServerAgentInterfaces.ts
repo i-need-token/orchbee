@@ -20,7 +20,7 @@ import {
 import { createWorkbenchRequestId } from './createWorkbenchRequestId';
 import type { ServerPanelAgentOutcome } from './ServerPresentationRowSource';
 import type { ServerWorkbenchSession } from './ServerWorkbenchSession';
-import { roomForUnshownTerminal } from './unshown-terminal';
+import { UnshownTerminalRoom } from './UnshownTerminalRoom';
 
 type InterfaceOutcome = Extract<ServerPanelAgentOutcome, { readonly kind: 'interface' }>;
 type AgentInterface = InterfaceOutcome['interface'];
@@ -37,8 +37,6 @@ type ResizeTerminal = (
 
 /** A stream the Server closed for capacity is opened again after this long. */
 const CAPACITY_RETRY_MILLISECONDS = 5000;
-/** A terminal too small to read whole, which another Client controls, is asked for again after this. */
-const ROOM_RETRY_MILLISECONDS = 5000;
 
 const PENDING: LiveInterfaceReading = { kind: 'pending' };
 const NONE: LiveInterfaceReading = { kind: 'none' };
@@ -121,6 +119,8 @@ function readingOf(read: AgentInterface): LiveInterfaceReading {
  * the watch lasts and holds the terminal for meanwhile. Nothing here keeps any of it.
  */
 class ServerInterfaceWatch implements WorkbenchAgentInterfaceWatch {
+	/** The terminal that was read last. */
+	#binding: InterfaceBinding | null = null;
 	#closed = false;
 	readonly #connection: InterfaceConnection;
 	readonly #listeners = new Set<() => void>();
@@ -128,14 +128,10 @@ class ServerInterfaceWatch implements WorkbenchAgentInterfaceWatch {
 	readonly #presentationId: TerminalPresentationId;
 	#reading = PENDING;
 	#requestId = '';
-	readonly #resize: ResizeTerminal;
-	/** Whether the terminal is being given room, or waits to be. */
-	#resizing = false;
 	#retry: ReturnType<typeof setTimeout> | null = null;
+	readonly #room: UnshownTerminalRoom;
 	readonly #session: Pick<ServerWorkbenchSession, 'snapshot'>;
 	#start: WorkbenchAgentStartProgress | null = null;
-	/** Where the last reading was read. */
-	#latest: Pick<InterfaceOutcome, 'binding' | 'size'> | null = null;
 	#subscription: ServerSubscription | null = null;
 
 	constructor(
@@ -147,8 +143,17 @@ class ServerInterfaceWatch implements WorkbenchAgentInterfaceWatch {
 	) {
 		this.#connection = connection;
 		this.#onClose = onClose;
-		this.#resize = resize;
 		this.#presentationId = presentationId;
+		this.#room = new UnshownTerminalRoom(
+			(reading) => {
+				this.#reading = reading;
+				this.#tell();
+			},
+			(geometry) =>
+				this.#binding === null
+					? Promise.resolve(false)
+					: resize(presentationId, this.#binding, geometry),
+		);
 		this.#session = session;
 		this.#open();
 	}
@@ -171,6 +176,7 @@ class ServerInterfaceWatch implements WorkbenchAgentInterfaceWatch {
 		this.#subscription = null;
 		if (this.#retry !== null) clearTimeout(this.#retry);
 		this.#retry = null;
+		this.#room.close();
 		this.#listeners.clear();
 		this.#onClose();
 	}
@@ -212,38 +218,25 @@ class ServerInterfaceWatch implements WorkbenchAgentInterfaceWatch {
 		try {
 			response = decodeWorkbenchResponse(record);
 		} catch {
-			this.#publish(NONE);
+			this.#room.take(NONE, null);
 			return;
 		}
 		if (response.kind !== 'workbench.panel-agent.result' || response.requestId !== requestId) {
-			this.#publish(NONE);
+			this.#room.take(NONE, null);
 			return;
 		}
 		const { outcome } = response;
 		// The Session refused the reading, or cannot give it now, which reads as none.
 		if (outcome.kind !== 'interface' || outcome.presentationId !== this.#presentationId) {
-			this.#publish(NONE);
+			this.#room.take(NONE, null);
 			return;
 		}
+		const { binding, size = null } = outcome;
+		this.#binding = binding;
 		this.#start = startOf(outcome.start);
-		this.#latest = { binding: outcome.binding, size: outcome.size };
-		this.#publish(readingOf(outcome.interface));
-		this.#giveRoom(this.#latest);
-	}
-
-	/**
-	 * Gives the terminal the room its Agent needs to draw what the conversation reads, for as long as
-	 * its readings say it has less.
-	 */
-	#giveRoom({ binding, size }: Pick<InterfaceOutcome, 'binding' | 'size'>): void {
-		const room = size === null || size === undefined ? null : roomForUnshownTerminal(size);
-		if (binding === null || room === null || this.#resizing) return;
-		this.#resizing = true;
-		void this.#resize(this.#presentationId, binding, room).then(async (resized) => {
-			if (!resized) await new Promise((resolve) => setTimeout(resolve, ROOM_RETRY_MILLISECONDS));
-			this.#resizing = false;
-			if (!resized && !this.#closed && this.#latest !== null) this.#giveRoom(this.#latest);
-		});
+		const counts = this.#room.take(readingOf(outcome.interface), binding === null ? null : size);
+		// How the start stands may have changed all the same.
+		if (!counts) this.#tell();
 	}
 
 	#closedBy(requestId: string, reason: string): void {
@@ -257,11 +250,10 @@ class ServerInterfaceWatch implements WorkbenchAgentInterfaceWatch {
 			return;
 		}
 		// The Server stops answering while it replaces a lost Worker, and reopening asks again.
-		this.#publish(reason === 'stopping' || reason === 'outcome-unknown' ? PENDING : NONE);
+		this.#room.take(reason === 'stopping' || reason === 'outcome-unknown' ? PENDING : NONE, null);
 	}
 
-	#publish(reading: LiveInterfaceReading): void {
-		this.#reading = reading;
+	#tell(): void {
 		for (const listener of this.#listeners) listener();
 	}
 }

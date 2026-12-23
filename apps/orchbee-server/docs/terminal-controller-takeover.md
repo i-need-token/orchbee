@@ -97,9 +97,12 @@ the GUI in the [projected terminal](../../../packages/terminal/README.md)'s live
 
 While a GUI Panel shows an Agent's conversation in the terminal's place, that Client has no surface
 of the terminal. An Agent draws less in a small window, down to leaving out options of a question,
-so where the Server's reading of its screen names a terminal smaller than 160 by 50 cells, the Client
-acquires a terminal no one controls only to grow it to that size, and lets go of it at once. The
-Panel's own surface sizes it again as the person shows the terminal.
+so where the Server's reading of its screen names a terminal smaller than 160 by 120 cells, the Client
+acquires a terminal no one controls only to grow it to that size, and lets go of it at once. In the
+same way it gives a terminal of that size 480 rows where its screen cannot be read, as under a
+request higher than the window, and takes them back once the screen shows nothing that may need
+them or the rows did not help. The Panel's own surface sizes it again as the person shows the
+terminal.
 
 An acknowledged projection pause abandons that Viewer's outstanding frame flight in Host,
 Worker and Server. Relays release queued projection bytes, reject old feedback and keep the
